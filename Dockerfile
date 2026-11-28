@@ -7,9 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install curl for container health check
+# curl for the container health check; Tesseract (Vietnamese + English) reads photos
+# and scanned PDFs so their exercises can be quoted word for word (#226)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
+    curl tesseract-ocr tesseract-ocr-vie \
     && rm -rf /var/lib/apt/lists/*
 
 # Install python dependencies
