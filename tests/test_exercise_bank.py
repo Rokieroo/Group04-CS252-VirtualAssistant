@@ -288,8 +288,9 @@ def test_exercises_for_node_preloads_sources_and_catalog_without_n_plus_1(
             event.remove(engine, "before_cursor_execute", _track)
 
     assert payload["count"] >= 24
-    # 12 private + 12 catalog exercises -> 1 batched Source query and 2 Resource queries total (not 24+).
-    assert len(source_queries) == 1
+    # 12 private + 12 catalog exercises -> 1 batched Source query, 1 read of their file
+    # (a quote is checked against its whole file, #226) and 2 Resource queries, not 24+.
+    assert len(source_queries) == 2
     assert len(resource_queries) <= 2
     assert any(ex["citation"]["source_id"] == source_id for ex in payload["exercises"])
     assert any(ex["citation"]["resource_id"] == resource_id for ex in payload["exercises"])

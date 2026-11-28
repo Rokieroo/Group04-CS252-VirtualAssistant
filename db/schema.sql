@@ -325,6 +325,8 @@ CREATE TABLE IF NOT EXISTS exercises (
 	bloom_level TEXT NOT NULL,
 	license TEXT NOT NULL,
 	verification_status TEXT NOT NULL,
+	quote_start INTEGER,
+	quote_end INTEGER,
 	PRIMARY KEY (id),
 	CONSTRAINT ck_exercise_origin CHECK (origin IN ('catalog','user_material')),
 	CONSTRAINT ck_exercise_difficulty CHECK (difficulty BETWEEN 1 AND 5),
@@ -743,7 +745,7 @@ CREATE TABLE IF NOT EXISTS personal_sources (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0020_recommendation_kinds'
+SELECT '0021_exercise_quote_offsets'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE INDEX IF NOT EXISTS ix_roadmap_edges_roadmap_id ON roadmap_edges (roadmap_id);

@@ -10,13 +10,14 @@ from app.catalog.exercises import (
     classify,
     exact,
     extract_numbered,
+    file_documents,
     order_for,
     quote_hash,
-    store_private,
 )
 from app.catalog.grading import gradable, grade
 from app.catalog.sources import load_sources
 from app.catalog.taxonomy import ensure_taxonomy, save_tags, tag_resource
+from app.materials import REVIEW
 from app.roadmap import decode_covers
 
 from .catalog_models import (
@@ -33,24 +34,12 @@ from .models import Resource, RoadmapNode, Source
 
 # A checkpoint is a test: too few questions say nothing about mastery.
 REQUIRED = {"practice": 1, "checkpoint": 10}
+# A learner removes a wrong quote of their own material; it is kept, never shown.
+VERIFIED, REMOVED = "verified", "rejected"
 
 
 def _sha256(text):
     return hashlib.sha256(text.encode()).hexdigest()
-
-
-def import_private_exercises(db, source, owner_id):
-    items = store_private(
-        db,
-        {
-            "id": source.id,
-            "course_id": source.course_id,
-            "text": source.text,
-            "page": source.page,
-        },
-        owner_id,
-    )
-    return [db.get(Exercise, item["id"]) for item in items]
 
 
 # --- catalog -------------------------------------------------------------------------
@@ -209,26 +198,32 @@ def _candidate_ids(db, node_ids, roles):
             )
         )
     )
-    # Exercises quoted from a page of the learner's material attached to these nodes.
-    linked.update(
-        db.scalars(
-            select(Exercise.id)
-            .join(NodeMaterial, NodeMaterial.source_id == Exercise.source_id)
-            .where(NodeMaterial.node_id.in_(node_ids), NodeMaterial.confidence >= 0.6)
-        )
-    )
+    linked.update(_material_exercise_ids(db, node_ids))
     return linked
 
 
-def _private_citation(exercise, item, roadmap, course, source, source_hash):
-    """Only the owner sees it, and only while the page still says it word for word."""
+def _material_exercise_ids(db, node_ids):
+    """Exercises quoted from a page of the learner's material attached to these nodes."""
+    return set(
+        db.scalars(
+            select(Exercise.id)
+            .join(NodeMaterial, NodeMaterial.source_id == Exercise.source_id)
+            .where(NodeMaterial.node_id.in_(node_ids), NodeMaterial.confidence >= REVIEW)
+        )
+    )
+
+
+def _private_citation(exercise, item, roadmap, course, source, source_hash, document):
+    """Only the owner sees it, and only while the cited page is unchanged and its file
+    still says it word for word (a question may run onto the next page, #226)."""
     if (
         exercise.owner_id != roadmap.user_id
         or not source
         or source.course_id != course.id
         or exercise.page != source.page
-        or not exact(item, source.text)
         or source_hash != exercise.source_hash
+        or document is None
+        or not exact(item, document)
     ):
         return None
     return {
@@ -262,7 +257,9 @@ def _catalog_citation(exercise, item, public, licenses, original):
     return citation
 
 
-def _shown(exercise, roadmap, course, public, licenses, sources, source_hashes, originals):
+def _shown(
+    exercise, roadmap, course, public, licenses, sources, source_hashes, documents, originals
+):
     """The exercise as a learner sees it, or None when its evidence does not hold."""
     item = {
         "prompt": exercise.prompt,
@@ -272,7 +269,13 @@ def _shown(exercise, roadmap, course, public, licenses, sources, source_hashes, 
     if exercise.origin == "user_material":
         source = sources.get(exercise.source_id)
         citation = _private_citation(
-            exercise, item, roadmap, course, source, source_hashes.get(exercise.source_id)
+            exercise,
+            item,
+            roadmap,
+            course,
+            source,
+            source_hashes.get(exercise.source_id),
+            documents.get(source.file_name) if source else None,
         )
     else:
         citation = _catalog_citation(
@@ -299,12 +302,12 @@ def _shown(exercise, roadmap, course, public, licenses, sources, source_hashes, 
     }
 
 
-def _visible(db, node, roadmap, course, now, roles, only=None):
+def _visible(db, node, roadmap, course, now, roles, only=None, statuses=(VERIFIED,)):
     """(row, learner view) of every exercise in the node's pool whose evidence holds.
 
     The node listing and the marking of an answer both go through here, so an
     exercise the learner cannot see can never be marked either. ``only`` narrows
-    the pool to the given exercise IDs.
+    the pool to the given exercise IDs; only the review lists removed ones too.
     """
     candidates = _candidate_ids(db, _pool_nodes(db, node), roles)
     if only is not None:
@@ -314,7 +317,7 @@ def _visible(db, node, roadmap, course, now, roles, only=None):
     exercises = db.scalars(
         select(Exercise).where(
             Exercise.id.in_(candidates),
-            Exercise.verification_status == "verified",
+            Exercise.verification_status.in_(statuses),
         )
     ).all()
     if not exercises:
@@ -330,6 +333,7 @@ def _visible(db, node, roadmap, course, now, roles, only=None):
         else {}
     )
     source_hashes = {sid: _sha256(src.text) for sid, src in sources.items()}
+    documents = file_documents(db, course.id, {src.file_name for src in sources.values()})
 
     if any(e.origin != "user_material" for e in exercises):
         public = {r["id"]: r for r in verified_resources(db, now)}
@@ -350,7 +354,7 @@ def _visible(db, node, roadmap, course, now, roles, only=None):
     else:
         public, licenses, originals = {}, {}, {}
 
-    args = (roadmap, course, public, licenses, sources, source_hashes, originals)
+    args = (roadmap, course, public, licenses, sources, source_hashes, documents, originals)
     return [
         (exercise, view)
         for exercise in exercises
@@ -398,6 +402,43 @@ def markable_exercise(db, node, roadmap, course, now, *, only=None):
         if view["auto_grade"]
     ]
     return max(markable, key=lambda view: (view["difficulty"], view["id"]), default=None)
+
+
+# --- review --------------------------------------------------------------------------
+
+
+def material_exercises(db, node, roadmap, course, now):
+    """Every exercise quoted from the learner's material on ``node``, removed ones too,
+    in reading order, with the source's own answer so the learner can check the quote."""
+    found = _visible(
+        db,
+        node,
+        roadmap,
+        course,
+        now,
+        tuple(REQUIRED),
+        only=_material_exercise_ids(db, [node.id]),
+        statuses=(VERIFIED, REMOVED),
+    )
+    found.sort(key=lambda pair: (pair[1]["citation"]["title"], pair[0].page, pair[0].quote_start or 0))
+    return [
+        {**view, "answer": exercise.answer, "removed": exercise.verification_status == REMOVED}
+        for exercise, view in found
+    ]
+
+
+def review_exercise(db, node, roadmap, course, now, exercise_id, *, removed):
+    """Remove a wrong quote from practice, or bring it back; LookupError when it is not
+    one of this node's quotes of the learner's own material."""
+    found = next(
+        (view for view in material_exercises(db, node, roadmap, course, now) if view["id"] == exercise_id),
+        None,
+    )
+    if found is None:
+        raise LookupError("Exercise not found")
+    db.get(Exercise, exercise_id).verification_status = REMOVED if removed else VERIFIED
+    db.flush()
+    return {**found, "removed": removed}
 
 
 # --- attempts ------------------------------------------------------------------------

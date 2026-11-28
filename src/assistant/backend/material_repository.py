@@ -7,7 +7,8 @@ never goes through public verification (ADR 004). Callers check course ownership
 Mapping runs as a background job ("map_materials") after an upload or a new
 roadmap: it may call the LLM once per file, which does not belong in a request.
 The job only rewrites "auto" rows, so it is safe to repeat (jobs are at least once)
-and never overrides what the learner confirmed or rejected.
+and never overrides what the learner confirmed or rejected. Each mapped file's
+numbered exercises are quoted right after it is mapped (#226), with no model.
 """
 
 from collections import defaultdict
@@ -15,13 +16,13 @@ from datetime import datetime
 
 from sqlalchemy import delete, select
 
+from app.catalog.exercises import store_private
 from app.catalog.taxonomy import ensure_taxonomy, tag_resource
 from app.llm import get_client
 from app.llm.embeddings import get_embedding_encoder
 from app.materials import REVIEW, Node, map_pages
 
 from .catalog_models import NodeMaterial, SourceSubject
-from .exercise_repository import import_private_exercises
 from .jobs import enqueue, handler
 from .models import Course, Job, Roadmap, RoadmapNode, Source
 
@@ -73,13 +74,14 @@ def map_materials(db, payload: dict, now: datetime) -> dict:
         files[source.file_name].append(source)
     llm, embedding = get_client(), get_embedding_encoder()
     counts = {"status": "done", "files": len(files), "attached": 0, "suggested": 0}
-    for sources in files.values():
+    for file_name, sources in files.items():
         # Vision notes carry what the text layer misses (diagrams, photos).
         pages = [f"{s.text}\n{s.visual_notes or ''}" for s in sources]
         matches = map_pages(pages, nodes, embedding=embedding, llm=llm)
         tag_pages(db, sources)
         for match in _save(db, sources, matches):
             counts["attached" if match.confidence >= REVIEW else "suggested"] += 1
+        store_private(db, course.id, file_name, course.owner_id)
     return counts
 
 
@@ -149,8 +151,8 @@ def decide(db, node: RoadmapNode, source: Source, *, attached: bool, owner_id: s
         db.add(row)
     row.confidence, row.method = (ATTACHED if attached else REJECTED), "manual"
     if attached:
-        # Pages uploaded before exercise import (#115) still yield their exercises.
-        import_private_exercises(db, source, owner_id)
+        # Idempotent: a file the mapping job never reached still yields its exercises.
+        store_private(db, source.course_id, source.file_name, owner_id)
         tag_pages(db, [source])
     db.flush()
     return row

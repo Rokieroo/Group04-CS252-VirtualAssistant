@@ -476,6 +476,12 @@
 
 /* S6 Stage Sources & 7-Criteria Quality styles (Issue #58) */
 .core-sources-heading { margin: 8px 0 4px; font-size: 14px; font-weight: 600; color: var(--color-ink); }
+/* #226: exercises quoted from the learner's own files, reviewed before practice */
+.core-exercise-review > ol { display: grid; gap: var(--space-3); padding-left: 20px; }
+.core-exercise-prompt { margin: 0; white-space: pre-line; }
+.core-exercise-review li.removed { color: var(--color-muted); }
+.core-exercise-review li.removed .core-exercise-prompt { text-decoration: line-through; }
+.core-exercise-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 .core-source-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .core-format-filters { display: flex; gap: 4px; flex-wrap: wrap; }
 .core-filter-btn { border: 1px solid var(--color-line); border-radius: 999px; background: var(--color-surface); padding: 4px 12px; font-size: 13px; font-weight: 500; cursor: pointer; }

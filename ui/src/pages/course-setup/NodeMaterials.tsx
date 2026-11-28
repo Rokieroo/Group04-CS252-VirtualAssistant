@@ -10,6 +10,7 @@ import {
   pageRanges,
   type MaterialFile,
 } from "../../api/materials";
+import { ExerciseReview } from "./ExerciseReview";
 import {
   fetchNodeResources,
   searchNodeResources,
@@ -33,7 +34,8 @@ const POLL_MS = 3000;
 
 /**
  * S6 sources of one roadmap node (spec 8.6, 8.7, 12.1; #58, #114): the learner's own
- * pages first, then verified resources with filters, one-tap feedback and "Search again".
+ * pages first, with the exercises quoted from them to review (#226), then verified
+ * resources with filters, one-tap feedback and "Search again".
  * Each resource uses the VerifiedSourceCard the graph node panel shares (#104).
  */
 export function NodeMaterials({
@@ -177,6 +179,10 @@ export function NodeMaterials({
               </li>
             ))}
           </ul>
+          <ExerciseReview
+            nodeId={nodeId}
+            onOpenMaterialPage={onOpenMaterialPage}
+          />
         </div>
       )}
 

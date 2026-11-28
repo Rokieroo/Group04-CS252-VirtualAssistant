@@ -416,6 +416,33 @@ describe("NodePanel Component (Issue #109, Spec 8.6, 9.2, #94)", () => {
     expect(screen.getByRole("button", { name: "Search again" })).toBeTruthy();
   });
 
+  it("offers no quiz for a node with no quoted exercise, only its verified reading (#226)", async () => {
+    vi.spyOn(exercisesApi, "fetchNodeExercises").mockResolvedValue({
+      node_id: "node-2",
+      count: 0,
+      exercises: [],
+    });
+    render(
+      <NodePanel
+        roadmapId="rm-1"
+        node={sampleNode}
+        allNodes={allNodes}
+        edges={edges}
+        isOpen={true}
+        onClose={vi.fn()}
+        onOpenPractice={vi.fn()}
+      />,
+    );
+
+    expect(
+      await screen.findByText(/No cited practice exercises found/),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /Practice this stage/i }),
+    ).toBeNull();
+    expect((await screen.findAllByText(/Trees Lecture/)).length).toBeGreaterThan(0);
+  });
+
   it("displays exercises preview with citation chips and practice gateway", async () => {
     const practiceSpy = vi.fn();
     render(

@@ -1,11 +1,12 @@
 """Find the numbered exercises a concept's own pages already print; never write one (#115)."""
 
 import json
+from collections import defaultdict
 from uuid import uuid4
 
 from sqlalchemy import bindparam, text
 
-from app.catalog.exercises import exact, extract_numbered, from_offsets
+from app.catalog.exercises import extract_document, from_offsets, store_private
 from app.concepts.normalize import pages_in
 from app.retrieval import retrieve_top_k
 
@@ -57,18 +58,38 @@ def parse_items(answer, sources):
 
 
 def find_items(concept, sources):
-    """Quoted exercises from the concept's best pages, at most MAX_ITEMS."""
+    """Quoted exercises that start on the concept's best pages, at most MAX_ITEMS.
+
+    Each file is read whole (#226): a question keeps its continuation on the next
+    page and the answer the file's key prints for it.
+    """
+    starting_on = _items_by_page(sources)
     return [
         {**item, "source_id": page["id"]}
         for page in pick_pages(concept, sources)
-        for item in extract_numbered(page["text"])
+        for item in starting_on.get(page["id"], [])
     ][:MAX_ITEMS]
 
 
-def save_items(db, concept_id, items):
-    """FSRS compatibility rows always point at a verified, owner-scoped exercise."""
-    from app.catalog.exercises import store_private
+def _items_by_page(sources):
+    """Page id -> the exercises that start on it, each file read as one document."""
+    files = defaultdict(list)
+    for source in sources:
+        files[source.get("file_name")].append(source)
+    found = defaultdict(list)
+    for pages in files.values():
+        pages.sort(key=lambda page: page["page"])
+        for item in extract_document([page["text"] for page in pages]):
+            found[str(pages[item["page"] - 1]["id"])].append(item)
+    return found
 
+
+def save_items(db, concept_id, items):
+    """FSRS compatibility rows always point at a verified, owner-scoped exercise.
+
+    An item is saved only when its file, re-read here, still quotes it on that page,
+    and with the stored quote's words, never the caller's.
+    """
     course = db.execute(
         text(
             "SELECT c.course_id, cr.owner_id FROM concepts c "
@@ -79,46 +100,40 @@ def save_items(db, concept_id, items):
     if course is None or course.owner_id is None or not items:
         return []
     # items come from find_items, at most MAX_ITEMS, so one IN query needs no chunking.
-    sources = {
-        row["id"]: row
-        for row in db.execute(
+    files = set(
+        db.scalars(
             text(
-                "SELECT id,course_id,text,page FROM sources WHERE id IN :ids"
+                "SELECT DISTINCT file_name FROM sources WHERE id IN :ids AND course_id = :course"
             ).bindparams(bindparam("ids", expanding=True)),
-            {"ids": list({item.get("source_id") for item in items})},
-        ).mappings()
+            {"ids": list({item.get("source_id") for item in items}), "course": course.course_id},
+        )
+    )
+    exercises = {  # (page id, quote hash) -> exercise; one store_private per file
+        (exercise["source_id"], exercise["quote_hash"]): exercise
+        for name in sorted(files)
+        for exercise in store_private(db, course.course_id, name, course.owner_id)
     }
     known = set(
         db.scalars(
             text("SELECT exercise_id FROM items WHERE concept_id=:c"), {"c": concept_id}
         )
     )
-    exercises = {}  # source id -> quote hash -> exercise; one store_private per page
     saved = []
     for item in items:
-        source = sources.get(item.get("source_id"))
-        if (
-            source is None
-            or source["course_id"] != course.course_id
-            or not exact(item, source["text"])
-        ):
-            continue
-        if source["id"] not in exercises:
-            exercises[source["id"]] = {
-                e["quote_hash"]: e for e in store_private(db, source, course.owner_id)
-            }
-        exercise = exercises[source["id"]].get(item["quote_hash"])
+        exercise = exercises.get((item.get("source_id"), item.get("quote_hash")))
         if exercise is None or exercise["id"] in known:
             continue
         known.add(exercise["id"])
         saved.append(
             {
-                **item,
                 "id": str(uuid4()),
                 "concept_id": concept_id,
                 "exercise_id": exercise["id"],
-                "choices": json.dumps(item.get("choices") or [], ensure_ascii=False),
-                "answer": item.get("answer") or "",
+                "source_id": exercise["source_id"],
+                "type": exercise["type"],
+                "prompt": exercise["prompt"],
+                "choices": json.dumps(exercise["choices"], ensure_ascii=False),
+                "answer": exercise["answer"] or "",
                 "rubric": None,
             }
         )

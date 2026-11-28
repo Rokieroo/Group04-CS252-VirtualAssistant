@@ -374,7 +374,7 @@
           "Courses and sources"
         ],
         "summary": "Upload Source",
-        "description": "PDF, DOCX, PPTX, JPEG/PNG photo or UTF-8 .txt up to 20 MB; the type comes from name\nand content, not the client. Material is then mapped onto the roadmap in a job.",
+        "description": "PDF, DOCX, PPTX, JPEG/PNG photo or UTF-8 .txt up to 20 MB; the type comes from name\nand content, not the client. Material is then mapped onto the roadmap, and its\nnumbered exercises quoted, in a job.",
         "operationId": "upload_source_api_v1_courses__course_id__sources_post",
         "security": [
           {
@@ -3153,6 +3153,121 @@
         }
       }
     },
+    "/api/v1/roadmap-nodes/{node_id}/exercises:review": {
+      "get": {
+        "tags": [
+          "Node learning and graph"
+        ],
+        "summary": "List Exercise Review",
+        "description": "Exercises quoted from the learner's own material on this node, removed ones too,\nso a wrong quote can be taken out before it is practised (#226).",
+        "operationId": "list_exercise_review_api_v1_roadmap_nodes__node_id__exercises_review_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseReviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roadmap-nodes/{node_id}/exercises/{exercise_id}/review": {
+      "put": {
+        "tags": [
+          "Node learning and graph"
+        ],
+        "summary": "Set Exercise Review",
+        "description": "Remove one quote of the learner's material from practice, or bring it back.",
+        "operationId": "set_exercise_review_api_v1_roadmap_nodes__node_id__exercises__exercise_id__review_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          },
+          {
+            "name": "exercise_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Exercise Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseReviewIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewExerciseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roadmap-nodes/{node_id}/exercises/{exercise_id}/attempts": {
       "post": {
         "tags": [
@@ -5890,6 +6005,41 @@
         ],
         "title": "ExerciseOut"
       },
+      "ExerciseReviewIn": {
+        "properties": {
+          "removed": {
+            "type": "boolean",
+            "title": "Removed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "removed"
+        ],
+        "title": "ExerciseReviewIn"
+      },
+      "ExerciseReviewOut": {
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewExerciseOut"
+            },
+            "type": "array",
+            "title": "Exercises"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "exercises"
+        ],
+        "title": "ExerciseReviewOut"
+      },
       "ExercisesOut": {
         "properties": {
           "node_id": {
@@ -8389,6 +8539,101 @@
           "location"
         ],
         "title": "ReviewCardOut"
+      },
+      "ReviewExerciseOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "catalog",
+              "user_material"
+            ],
+            "title": "Origin"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "mcq",
+              "numeric",
+              "short",
+              "proof",
+              "code"
+            ],
+            "title": "Type"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "difficulty": {
+            "type": "integer",
+            "title": "Difficulty"
+          },
+          "bloom_level": {
+            "type": "string",
+            "title": "Bloom Level"
+          },
+          "auto_grade": {
+            "type": "boolean",
+            "title": "Auto Grade"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "citation": {
+            "$ref": "#/components/schemas/ExerciseCitationOut"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "removed": {
+            "type": "boolean",
+            "title": "Removed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "origin",
+          "type",
+          "prompt",
+          "choices",
+          "difficulty",
+          "bloom_level",
+          "auto_grade",
+          "location",
+          "citation",
+          "answer",
+          "removed"
+        ],
+        "title": "ReviewExerciseOut"
       },
       "ReviewResultOut": {
         "properties": {
