@@ -192,7 +192,11 @@ class Exercise(Base):
     difficulty: Mapped[int] = mapped_column(Integer, default=1)
     bloom_level: Mapped[str] = mapped_column(Text, default="understand")
     license: Mapped[str] = mapped_column(Text)
+    # "verified" is shown; a learner removes a wrong quote of their material as "rejected".
     verification_status: Mapped[str] = mapped_column(Text, default="verified")
+    # Where a private quote sits in its file (app.catalog.exercises.document_text).
+    quote_start: Mapped[int | None] = mapped_column(Integer)
+    quote_end: Mapped[int | None] = mapped_column(Integer)
     __table_args__ = (
         CheckConstraint(
             "origin IN ('catalog','user_material')", name="ck_exercise_origin"

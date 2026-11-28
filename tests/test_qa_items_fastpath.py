@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from sqlalchemy import event, text
 
-from app.catalog import exercises as catalog_exercises
 from app.catalog.exercises import extract_numbered
+from app.items import find
 from app.items.find import save_items
 from app.retrieval.bm25 import Bm25Index, _page_tokens
 
 
-def test_save_items_batches_queries_and_calls_store_private_once_per_source(
+def test_save_items_batches_queries_and_calls_store_private_once_per_file(
     app, client, headers, monkeypatch
 ):
     course_resp = client.post(
@@ -50,14 +50,14 @@ def test_save_items_batches_queries_and_calls_store_private_once_per_source(
         db.commit()
 
     store_calls = 0
-    orig_store_private = catalog_exercises.store_private
+    orig_store_private = find.store_private
 
-    def counted_store(db, source, owner):
+    def counted_store(db, course, file_name, owner):
         nonlocal store_calls
         store_calls += 1
-        return orig_store_private(db, source, owner)
+        return orig_store_private(db, course, file_name, owner)
 
-    monkeypatch.setattr(catalog_exercises, "store_private", counted_store)
+    monkeypatch.setattr(find, "store_private", counted_store)
 
     items = [
         *[{**item, "source_id": "s1"} for item in extract_numbered(page1)],
@@ -84,8 +84,9 @@ def test_save_items_batches_queries_and_calls_store_private_once_per_source(
         event.remove(engine, "before_cursor_execute", listener)
 
     assert len(saved) == 4
-    assert store_calls == 2
-    assert len([s for s in statements if "FROM sources" in s]) == 1
+    assert store_calls == 1  # both pages are one file, read as one document
+    # One lookup of the items' files, one read of that file's pages.
+    assert len([s for s in statements if "FROM sources" in s]) == 2
     assert len([s for s in statements if "INTO items" in s]) == 1
 
     with app.state.database.sessions() as db:

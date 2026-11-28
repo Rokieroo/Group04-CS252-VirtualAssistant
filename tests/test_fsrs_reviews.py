@@ -194,7 +194,7 @@ def test_setup(app, client, headers):
         )
         owner = db.scalar(text("SELECT owner_id FROM courses WHERE id=:c"), {"c": course_id})
         # #115: a review item is always a quoted exercise of the learner's material.
-        (exercise,) = store_private(db, page, owner)
+        (exercise,) = store_private(db, course_id, "trees.pdf", owner)
         db.execute(
             text(
                 "INSERT INTO items (id, concept_id, exercise_id, source_id, type, prompt, choices, answer, status) "

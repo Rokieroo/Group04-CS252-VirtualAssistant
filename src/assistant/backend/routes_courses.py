@@ -89,7 +89,8 @@ def upload_source(
     kind: Annotated[SourceKind, Form()] = "material",
 ):
     """PDF, DOCX, PPTX, JPEG/PNG photo or UTF-8 .txt up to 20 MB; the type comes from name
-    and content, not the client. Material is then mapped onto the roadmap in a job."""
+    and content, not the client. Material is then mapped onto the roadmap, and its
+    numbered exercises quoted, in a job."""
     course = owned_course(db, course_id, user.id)
     # Browsers may send a Windows path; keep only the base name.
     name = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
@@ -121,10 +122,8 @@ def upload_source(
                visual_notes=note or None, kind=kind)
         for number, (text, note) in enumerate(zip(pages, notes, strict=True), start=1)
     )
-    from .exercise_repository import import_private_exercises
     db.flush()
-    for source in db.scalars(select(Source).where(Source.course_id == course_id, Source.file_name == name)):
-        import_private_exercises(db, source, user.id)
+    # The mapping job quotes the file's numbered exercises once its pages are on nodes.
     job = (
         enqueue_mapping(db, course, request.app.state.now(), file_name=name)
         if kind == "material"
@@ -225,10 +224,10 @@ def course_concept(db, course_id: str, concept_id: str) -> dict:
 def concept_items(db, concept_id: str) -> list[dict]:
     import hashlib
 
-    from app.catalog.exercises import exact, quote_hash
+    from app.catalog.exercises import exact, file_documents, quote_hash
     rows = db.execute(text(
         "SELECT i.id, i.type, i.prompt, i.choices, i.answer, i.rubric, i.source_id, i.status, "
-        "s.page, s.file_name, s.text AS source_text, e.quote_hash, e.source_hash, "
+        "c.course_id, s.page, s.file_name, s.text AS source_text, e.quote_hash, e.source_hash, "
         "e.origin, e.location "
         "FROM items i JOIN sources s ON s.id = i.source_id "
         "JOIN exercises e ON e.id = i.exercise_id AND e.source_id = i.source_id "
@@ -236,12 +235,16 @@ def concept_items(db, concept_id: str) -> list[dict]:
         "WHERE i.concept_id = :id AND e.verification_status = 'verified' AND i.status <> 'rejected' "
         "AND s.course_id=c.course_id AND e.owner_id=co.owner_id "
         "ORDER BY s.file_name, s.page, i.type, i.id"),
-        {"id": concept_id}).mappings()
+        {"id": concept_id}).mappings().all()
+    # A quote may run onto the next page or take its answer from the file's key (#226).
+    documents = file_documents(
+        db, rows[0]["course_id"] if rows else None, {row["file_name"] for row in rows}
+    )
     result = []
     for row in rows:
         item = {**row, "choices": json.loads(row["choices"] or "[]"),
                 "rubric": json.loads(row["rubric"] or "[]")}
-        if (exact(item, row["source_text"]) and
+        if (exact(item, documents.get(row["file_name"], "")) and
                 hashlib.sha256(row["source_text"].encode()).hexdigest() == row["source_hash"] and
                 quote_hash(item["prompt"], item["choices"], item["answer"]) == row["quote_hash"]):
             result.append(item)

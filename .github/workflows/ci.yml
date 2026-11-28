@@ -56,6 +56,8 @@ jobs:
           python -m pip install --upgrade pip
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
           pip install ruff pytest
+          # OCR for photographed and scanned material (#226), as in the Docker image
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-vie
 
       - name: Lint code with Ruff
         run: |
@@ -72,6 +74,9 @@ jobs:
 
       - name: Validate benchmark file
         run: python dev.py ai benchmark validate
+
+      - name: Exercise extraction recall on real files (#226)
+        run: python eval/run_exercise_recall.py
 
       - name: Check branch name (pull requests only)
         if: github.event_name == 'pull_request'

@@ -23,7 +23,13 @@ from app.roadmap import (
 from .catalog_models import Concept, ExerciseAttempt, GraphLayout, RoadmapEdge
 from .catalog_repository import node_sources
 from .dependencies import DB, CurrentUser
-from .exercise_repository import exercises_for_node, record_attempt, visible_exercise
+from .exercise_repository import (
+    exercises_for_node,
+    material_exercises,
+    record_attempt,
+    review_exercise,
+    visible_exercise,
+)
 from .library_repository import edit_library, library_items, personal_states
 from .material_repository import decide, node_materials
 from .models import (
@@ -160,6 +166,21 @@ class ExercisesOut(BaseModel):
     sources: list[RankedSourceOut] = Field(default_factory=list)
 
 
+class ReviewExerciseOut(ExerciseOut):
+    answer: str | None  # the source's own answer, so the learner can check the quote
+    removed: bool
+
+
+class ExerciseReviewOut(BaseModel):
+    node_id: str
+    exercises: list[ReviewExerciseOut]
+
+
+class ExerciseReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    removed: bool
+
+
 class AttemptIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     response: str = Field(min_length=1, max_length=4000)
@@ -269,6 +290,40 @@ def exercises(
     result = exercises_for_node(db, node, roadmap, course, now, role=role, limit=limit)
     if result["status"] == "insufficient":
         result["sources"] = node_sources(db, [node], roadmap, course, now)[node.id]["sources"]
+    return result
+
+
+@router.get("/roadmap-nodes/{node_id}/exercises:review", response_model=ExerciseReviewOut)
+def list_exercise_review(node_id: str, db: DB, user: CurrentUser, request: Request):
+    """Exercises quoted from the learner's own material on this node, removed ones too,
+    so a wrong quote can be taken out before it is practised (#226)."""
+    node, roadmap, course = _node(db, node_id, user.id)
+    now = request.app.state.now()
+    return {"node_id": node.id, "exercises": material_exercises(db, node, roadmap, course, now)}
+
+
+@router.put(
+    "/roadmap-nodes/{node_id}/exercises/{exercise_id}/review",
+    response_model=ReviewExerciseOut,
+)
+def set_exercise_review(
+    node_id: str,
+    exercise_id: str,
+    data: ExerciseReviewIn,
+    db: DB,
+    user: CurrentUser,
+    request: Request,
+):
+    """Remove one quote of the learner's material from practice, or bring it back."""
+    node, roadmap, course = _node(db, node_id, user.id)
+    now = request.app.state.now()
+    try:
+        result = review_exercise(
+            db, node, roadmap, course, now, exercise_id, removed=data.removed
+        )
+    except LookupError:
+        raise HTTPException(404, "Exercise not found") from None
+    db.commit()
     return result
 
 

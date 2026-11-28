@@ -398,6 +398,8 @@ async function backend(page: Page, courseNodes: CourseNode[] = nodes) {
     }
     if (path.endsWith("/exercises"))
       return route.fulfill({ json: { exercises: [], count: 0 } });
+    if (path.endsWith("/exercises:review"))
+      return route.fulfill({ json: { node_id: "b", exercises: [] } });
     return route.fulfill({
       json: { status: "ready", sources: [], resources: [], gaps: [] },
     });

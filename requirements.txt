@@ -21,6 +21,7 @@ psycopg[binary]~=3.3      # driver Postgres cho Docker Compose và staging
 pypdf~=6.21
 python-docx~=1.2          # đọc syllabus DOCX theo trang
 pillow~=10.3              # ảnh chụp tài liệu → PDF một trang cho vision (#114)
+pytesseract~=0.3.13       # OCR ảnh chụp/scan để trích nguyên văn bài tập; cần binary tesseract (#226)
 
 # --- Security (#14) ---
 argon2-cffi~=25.1         # hash mật khẩu

@@ -54,7 +54,7 @@ def test_store_private_batches_select_and_insert_and_is_idempotent(app, client):
 
         # Wrong owner rejected immediately
         with pytest.raises(LookupError):
-            store_private(db, source, owner_id="wrong-user")
+            store_private(db, source["course_id"], "hw.txt", owner_id="wrong-user")
 
         executed: list[str] = []
 
@@ -64,26 +64,26 @@ def test_store_private_batches_select_and_insert_and_is_idempotent(app, client):
         engine = db.get_bind()
         event.listen(engine, "before_cursor_execute", _track)
         try:
-            first = store_private(db, source, owner_id=uid)
+            first = store_private(db, source["course_id"], "hw.txt", owner_id=uid)
             db.commit()
         finally:
             event.remove(engine, "before_cursor_execute", _track)
 
         assert len(first) == 12
-        # 1 owner check + 1 IN lookup + 1 batched executemany INSERT = 3 DBAPI calls
-        assert len(executed) == 3
+        # owner check + file's pages + 1 IN lookup + 1 batched executemany INSERT
+        assert len(executed) == 4
 
         # Re-running against partially or fully existing IDs inserts zero new rows
         executed.clear()
         event.listen(engine, "before_cursor_execute", _track)
         try:
-            second = store_private(db, source, owner_id=uid)
+            second = store_private(db, source["course_id"], "hw.txt", owner_id=uid)
             db.commit()
         finally:
             event.remove(engine, "before_cursor_execute", _track)
 
         assert [r["id"] for r in second] == [r["id"] for r in first]
-        assert len(executed) == 2
+        assert len(executed) == 3
         count = db.scalar(
             text("SELECT COUNT(*) FROM exercises WHERE source_id = :sid"),
             {"sid": source["id"]},

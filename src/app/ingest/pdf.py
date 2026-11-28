@@ -1,10 +1,11 @@
-"""PDF: one page of extracted text per PDF page (UC-01)."""
+"""PDF: one page of extracted text per PDF page (UC-01); a scanned page is OCR'd (#226)."""
 
 from io import BytesIO
 
 from pypdf import PdfReader
 
 from app.ingest.base import DocumentFormat, InvalidDocument
+from app.ingest.ocr import ocr
 
 SCANNED_RATIO = 0.8
 
@@ -24,14 +25,7 @@ class PdfFormat(DocumentFormat):
             reader = PdfReader(BytesIO(data))
             if reader.is_encrypted:
                 raise InvalidPdf("encrypted")
-            pages = [
-                "\n".join(
-                    " ".join(line.split())
-                    for line in (page.extract_text() or "").splitlines()
-                    if line.strip()
-                )
-                for page in reader.pages
-            ]
+            pages = [_page_text(page) for page in reader.pages]
         except InvalidPdf:
             raise
         except Exception as exc:  # pypdf raises many types for malformed files
@@ -42,6 +36,29 @@ class PdfFormat(DocumentFormat):
 
     def as_pdf(self, data: bytes) -> bytes:
         return data
+
+
+def _page_text(page) -> str:
+    """The page's text layer, or OCR of its biggest picture when it has none (a scan).
+
+    Many fonts map the hyphen they draw to U+00AD (soft hyphen); in a text layer it is a
+    visible "-", so it is read as one and a quote matches what the page shows.
+    """
+    layer = "\n".join(
+        " ".join(line.split())
+        for line in (page.extract_text() or "").replace("\xad", "-").splitlines()
+        if line.strip()
+    )
+    return layer or _picture_text(page)
+
+
+def _picture_text(page) -> str:
+    try:
+        pictures = [picture.image for picture in page.images if picture.image is not None]
+    except Exception:  # noqa: BLE001 - pypdf raises many types for odd image streams
+        # A picture it cannot decode leaves the page without text, as before OCR.
+        return ""
+    return ocr(max(pictures, key=lambda p: p.width * p.height)) if pictures else ""
 
 
 def looks_scanned(pages: list[str]) -> bool:

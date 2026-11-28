@@ -1,7 +1,7 @@
-"""Photos (JPEG, PNG) of notes, whiteboards or exam papers: one page, read visually (#114).
+"""Photos (JPEG, PNG) of notes, whiteboards or exam papers: one page (#114, #226).
 
-A photo has no text layer, so its page text is empty and the vision pass, which
-reads PDFs, gets the photo wrapped as a one-page PDF.
+A photo has no text layer: its page text is what OCR reads off it, and the vision
+pass, which reads PDFs, gets the photo wrapped as a one-page PDF.
 """
 
 import warnings
@@ -10,12 +10,12 @@ from io import BytesIO
 from PIL import Image
 
 from app.ingest.base import DocumentFormat, InvalidDocument
+from app.ingest.ocr import ocr
 
 
 class _ImageFormat(DocumentFormat):
     def read(self, data: bytes) -> list[str]:
-        self._open(data)
-        return [""]
+        return [ocr(self._open(data))]
 
     def as_pdf(self, data: bytes) -> bytes:
         output = BytesIO()
