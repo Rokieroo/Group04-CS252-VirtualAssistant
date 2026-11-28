@@ -1,0 +1,240 @@
+[
+  {
+    "file": "exam_midterm.pdf",
+    "ocr": false,
+    "exercises": [
+      {
+        "location": "Câu 1.",
+        "page": 1,
+        "prompt": "Tên biến nào sau đây hợp lệ trong Python?",
+        "choices": [
+          "2abc",
+          "ten_sv",
+          "my-var",
+          "class"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Câu 2.",
+        "page": 1,
+        "prompt": "Kết quả của biểu thức 7 // 2 trong Python là gì?",
+        "choices": [
+          "3.5",
+          "3",
+          "4",
+          "1"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Câu 3.",
+        "page": 1,
+        "prompt": "Cho danh sách xs = [4, 1, 3]. a) Viết lệnh sắp xếp xs theo thứ tự tăng dần. b) Cho biết phần tử lớn nhất của xs sau khi sắp xếp.",
+        "choices": [],
+        "answer": null
+      },
+      {
+        "location": "Câu 4.",
+        "page": 1,
+        "prompt": "Phát biểu nào đúng về vòng lặp while?",
+        "choices": [
+          "Luôn chạy ít nhất một lần",
+          "Dừng khi điều kiện lặp sai",
+          "Không dùng được lệnh break",
+          "Chỉ lặp trên danh sách"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Câu 5.",
+        "page": 1,
+        "prompt": "Giải thích sự khác nhau giữa danh sách (list) và bộ (tuple) trong Python, và cho một ví dụ minh họa cho mỗi loại.",
+        "choices": [],
+        "answer": null
+      },
+      {
+        "location": "Câu 6.",
+        "page": 2,
+        "prompt": "Hàm nào trả về số phần tử của một danh sách?",
+        "choices": [
+          "size()",
+          "count()",
+          "len()",
+          "length()"
+        ],
+        "answer": "C"
+      },
+      {
+        "location": "Câu 7.",
+        "page": 2,
+        "prompt": "Tính giá trị của tổng 1 + 2 + 3 + ... + 10.",
+        "choices": [],
+        "answer": "55"
+      },
+      {
+        "location": "Câu 8.",
+        "page": 2,
+        "prompt": "Kiểu dữ liệu của giá trị True trong Python là gì?",
+        "choices": [
+          "bool",
+          "int",
+          "str",
+          "float"
+        ],
+        "answer": "A"
+      },
+      {
+        "location": "Câu 9.",
+        "page": 2,
+        "prompt": "Độ phức tạp thời gian của tìm kiếm nhị phân trên mảng n phần tử là gì?",
+        "choices": [],
+        "answer": "O(log n)"
+      },
+      {
+        "location": "Câu 10.",
+        "page": 2,
+        "prompt": "Mô tả các bước của thuật toán tìm phần tử lớn nhất trong một danh sách.",
+        "choices": [],
+        "answer": null
+      },
+      {
+        "location": "Câu 11.",
+        "page": 3,
+        "prompt": "Lệnh nào dùng để thoát ngay khỏi một vòng lặp?",
+        "choices": [
+          "continue",
+          "pass",
+          "return",
+          "break"
+        ],
+        "answer": "D"
+      },
+      {
+        "location": "Câu 12.",
+        "page": 3,
+        "prompt": "Chứng minh rằng tìm kiếm tuyến tính kiểm tra tối đa n phần tử.",
+        "choices": [],
+        "answer": null
+      }
+    ]
+  },
+  {
+    "file": "worksheet_photo.jpg",
+    "ocr": true,
+    "exercises": [
+      {
+        "location": "Bài 1.",
+        "page": 1,
+        "prompt": "Viết chương trình in ra các số chẵn từ 2 đến 20.",
+        "choices": [],
+        "answer": null
+      },
+      {
+        "location": "Bài 2.",
+        "page": 1,
+        "prompt": "Tính tổng các chữ số của số nguyên 2026.",
+        "choices": [],
+        "answer": "10"
+      },
+      {
+        "location": "Bài 3.",
+        "page": 1,
+        "prompt": "Vì sao vòng lặp for chạy đúng năm lần với range(5)?",
+        "choices": [],
+        "answer": null
+      },
+      {
+        "location": "Bài 4.",
+        "page": 1,
+        "prompt": "Giải thích sự khác nhau giữa lệnh break và lệnh continue.",
+        "choices": [],
+        "answer": null
+      },
+      {
+        "location": "5a)",
+        "page": 1,
+        "prompt": "Vòng lặp while dừng lại khi nào?",
+        "choices": [],
+        "answer": null
+      },
+      {
+        "location": "5b)",
+        "page": 1,
+        "prompt": "Hãy nêu một ví dụ về vòng lặp vô hạn.",
+        "choices": [],
+        "answer": null
+      }
+    ]
+  },
+  {
+    "file": "chapter_loops.docx",
+    "ocr": false,
+    "exercises": [
+      {
+        "location": "Exercise 3.1",
+        "page": 1,
+        "prompt": "Which loop always runs its body at least once in C++?",
+        "choices": [
+          "for",
+          "while",
+          "do-while"
+        ],
+        "answer": "C"
+      },
+      {
+        "location": "Exercise 3.2",
+        "page": 1,
+        "prompt": "Write a program that prints the numbers from 1 to 10.",
+        "choices": [],
+        "answer": null
+      },
+      {
+        "location": "Exercise 3.3",
+        "page": 1,
+        "prompt": "Explain what an off-by-one error is.",
+        "choices": [],
+        "answer": null
+      },
+      {
+        "location": "Exercise 3.4",
+        "page": 2,
+        "prompt": "Compute the sum of the integers from 1 to 5.",
+        "choices": [],
+        "answer": "15"
+      },
+      {
+        "location": "Exercise 3.5",
+        "page": 2,
+        "prompt": "Compare a for loop with a while loop.",
+        "choices": [],
+        "answer": null
+      },
+      {
+        "location": "Exercise 3.6",
+        "page": 2,
+        "prompt": "Which statement leaves a loop immediately?",
+        "choices": [
+          "continue",
+          "break",
+          "pass"
+        ],
+        "answer": "B"
+      },
+      {
+        "location": "Exercise 3.7",
+        "page": 2,
+        "prompt": "Describe an infinite loop and give one way to stop it.",
+        "choices": [],
+        "answer": null
+      },
+      {
+        "location": "Exercise 3.8",
+        "page": 3,
+        "prompt": "Trace the loop for i in range(3): print(i * 2) and list what it prints.",
+        "choices": [],
+        "answer": null
+      }
+    ]
+  }
+]
