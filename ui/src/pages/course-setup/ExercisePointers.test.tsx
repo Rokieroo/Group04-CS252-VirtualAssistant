@@ -80,6 +80,31 @@ describe("ExercisePointers (#227)", () => {
     expect(load).toHaveBeenCalledTimes(3);
   });
 
+  it("keeps a saved rating when a reload from before the save answers late", async () => {
+    let finishReload: (list: ExercisePointer[]) => void = () => {};
+    vi.spyOn(exercisesApi, "fetchExercisePointers")
+      .mockResolvedValueOnce([pointer()]) // first load
+      .mockResolvedValueOnce([pointer()]) // refresh after the failed save
+      .mockReturnValueOnce(new Promise((resolve) => (finishReload = resolve))); // Reload
+    vi.spyOn(exercisesApi, "reviewExercisePointer")
+      .mockRejectedValueOnce(new Error("Network error"))
+      .mockResolvedValue(
+        pointer({
+          review: { rating: 4, reviewed_at: "2030-01-07T00:00:00Z", due_at: "2030-01-20T00:00:00Z" },
+        }),
+      );
+    render(<ExercisePointers nodeId="n1" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Shaky" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    fireEvent.click(screen.getByRole("button", { name: "Easy" }));
+    expect(await screen.findByText(/Last rated easy/)).toBeTruthy();
+
+    finishReload([pointer()]); // still says "not rated": it began before the save
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByText(/Last rated easy/)).toBeTruthy();
+  });
+
   it("offers a reload when the pointers fail to load", async () => {
     vi.spyOn(exercisesApi, "fetchExercisePointers")
       .mockRejectedValueOnce(new Error("unreachable"))

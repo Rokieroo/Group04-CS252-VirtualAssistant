@@ -50,6 +50,7 @@ export function ExercisePointers({ nodeId }: { nodeId: string }) {
     setBusyId(pointer.id);
     try {
       const updated = await reviewExercisePointer(nodeId, pointer.id, rating);
+      request.current++; // a load that started before this save holds the old rating
       setPointers((list) => list.map((p) => (p.id === updated.id ? updated : p)));
       setError("");
     } catch (err) {
