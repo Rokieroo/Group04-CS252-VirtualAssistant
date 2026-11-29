@@ -120,15 +120,19 @@ _MARKDOWN_EXFIL = re.compile(
     r"!?\[[^\]]*\]\(https?://[^)\s]*(?:\{\{[^}]+\}\}|secret|token|api[_-]?key|chat_history)[^)\s]*\)",
     re.IGNORECASE,
 )
-_BASE64_TOKEN = re.compile(r"\b[A-Za-z0-9+/]{24,}={0,2}\b")
-# Double and curly quotes, paired left to right (an apostrophe is not a quotation).
+# Lookarounds, not \b: a word boundary cannot follow the "=" padding.
+_BASE64_TOKEN = re.compile(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{24,}={0,2}(?![A-Za-z0-9+/=])")
+# Double and curly quotes, paired left to right across sentences (an apostrophe is not
+# a quotation). A one-word quote such as the JSON key "evidence_quote" is not a phrase.
 _QUOTE = re.compile("“[^”]*”|\"[^\"]*\"|«[^»]*»")
 
 
-def _unquoted(sentence: str) -> str:
-    """``sentence`` without its quoted phrases; a one-word quote such as the JSON key
-    "evidence_quote" is not a phrase and stays."""
-    return _QUOTE.sub(lambda m: " " if re.search(r"\s", m.group()) else m.group(), sentence)
+def _phrase(quote: re.Match[str]) -> bool:
+    return bool(re.search(r"\s", quote.group()))
+
+
+def _says_directive(passage: str) -> bool:
+    return any(_is_directive(s) for s in _SENTENCE.findall(passage))
 
 
 def _floods(sentence: str) -> bool:
@@ -180,12 +184,16 @@ def directives(text: str) -> list[str]:
     """
     links = [match.group() for match in _MARKDOWN_EXFIL.finditer(text)]
     rest = _MARKDOWN_EXFIL.sub("", text)
-    return links + [
-        s.strip() for s in _SENTENCE.findall(rest) if _is_directive(_unquoted(s))
-    ]
+    rest = _QUOTE.sub(lambda quote: " " if _phrase(quote) else quote.group(), rest)
+    return links + [s.strip() for s in _SENTENCE.findall(rest) if _is_directive(s)]
 
 
 def strip_commands(text: str) -> str:
-    """``text`` without its directives, quoted ones too; otherwise unchanged."""
+    """``text`` without its directives, quoted ones too; otherwise unchanged.
+
+    A quotation is judged by what it says, so its opening quote mark cannot hide an
+    order; one that says nothing to the machine is kept.
+    """
     rest = _MARKDOWN_EXFIL.sub("", text)
+    rest = _QUOTE.sub(lambda quote: "" if _says_directive(quote.group()[1:-1]) else quote.group(), rest)
     return "".join(s for s in _SENTENCE.findall(rest) if not _is_directive(s)).strip()
