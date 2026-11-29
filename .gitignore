@@ -35,18 +35,11 @@ local.db-*
 *.sqlite
 *.sqlite3
 data/local.db
-
-# Local secrets (template: .env.example)
-.env
-.env.*
-!.env.example
-
-# Scheduling Workspace local files
 *.db
-.env.*
-!.env.example
+*.db-journal
 *.db-shm
 *.db-wal
+accounts.json
 .uv-cache/
 .vercel
 
