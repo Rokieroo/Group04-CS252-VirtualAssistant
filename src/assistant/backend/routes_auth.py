@@ -382,10 +382,15 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
         {
             "id": r.id,
             "pointer_id": r.pointer_id,
+            "number": r.number,
             "node_id": r.node_id,
             "rating": r.rating,
             "reviewed_at": str(r.reviewed_at),
             "due_at": str(r.due_at),
+            "stability": r.stability,
+            "difficulty": r.difficulty,
+            "state": r.state,
+            "step": r.step,
         }
         for r in db.scalars(
             select(PointerReview)

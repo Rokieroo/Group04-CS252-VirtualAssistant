@@ -43,7 +43,7 @@ from .models import (
     Source,
     Task,
 )
-from .pointer_repository import latest_reviews, pointers_for_node, review_pointer
+from .pointer_repository import mastery_cards, pointers_for_node, review_pointer
 from .roadmap_repository import CycleError, add_roadmap_edge, owned_node, save_layouts
 from .routes_core import _latest_syllabus, _owned_roadmap
 from .schemas import RoadmapGraphOut
@@ -689,8 +689,8 @@ def _build_roadmap_graph(
             )
         )
     )
-    # A self-assessed exercise pointer is a card too (#227): its newest review.
-    cards += latest_reviews(db, user_id, node_ids=node_ids).values()
+    # A self-assessed exercise pointer is a card too (#227): its newest review on each node.
+    cards += mastery_cards(db, user_id, node_ids)
     # Only nodes with cards; the rest read as 0.0 below, as compute_node_mastery([]) does.
     cards_by_node: dict[str, list] = defaultdict(list)
     for c in cards:

@@ -39,6 +39,18 @@ describe("AdminExercisePointers (#227)", () => {
     expect(remove).toHaveBeenCalledWith("p1");
   });
 
+  it("keeps the form closed until the list has loaded", async () => {
+    let finish: (list: AdminExercisePointer[]) => void = () => {};
+    vi.spyOn(catalogApi, "fetchExercisePointers").mockReturnValue(
+      new Promise((resolve) => (finish = resolve)),
+    );
+    render(<AdminExercisePointers />);
+    const submit = screen.getByRole("button", { name: "Add pointer" }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    finish([]);
+    await vi.waitFor(() => expect(submit.disabled).toBe(false));
+  });
+
   it("sends a link and a location only, with the subjects split", async () => {
     vi.spyOn(catalogApi, "fetchExercisePointers").mockResolvedValue([]);
     const add = vi
@@ -53,7 +65,9 @@ describe("AdminExercisePointers (#227)", () => {
     type("Section", "chapter 9");
     type("Which exercises", "exercises 3-7");
     type("Subjects (comma-separated)", "ct.use-cases, ct.requirements");
-    fireEvent.click(screen.getByRole("button", { name: "Add pointer" }));
+    const submit = screen.getByRole("button", { name: "Add pointer" }) as HTMLButtonElement;
+    await vi.waitFor(() => expect(submit.disabled).toBe(false));
+    fireEvent.click(submit);
 
     await vi.waitFor(() => expect(add).toHaveBeenCalledTimes(1));
     expect(add.mock.calls[0][0]).toEqual({

@@ -99,12 +99,20 @@ def test_a_pointer_with_exercise_text_is_refused(field):
         ({"license": "CC-BY-SA-4.0"}, "license_not_allowed_for_provider"),
         ({"provider": "ror"}, "unknown_provider"),
         ({"subjects": ["ct.nope"]}, "unknown_subject"),
+        ({"subjects": ["ct.ladder", "ct.ladder"]}, "duplicate_subject"),
         ({"exercises": "Exercise 3: " + "explain why a solution ladder has rungs " * 3}, "80"),
     ],
 )
 def test_a_pointer_must_stay_on_its_provider_and_license(change, reason):
     with pytest.raises(ValidationError, match=reason):
         Pointer(**{**POINTER, **change})
+
+
+def test_a_pointer_id_cannot_be_forged_by_moving_text_between_its_parts():
+    first = Pointer(**{**POINTER, "section": "chapter 2", "exercises": "1#2"})
+    second = Pointer(**{**POINTER, "section": "chapter 2#1", "exercises": "2"})
+    assert first.id != second.id
+    assert first.id == Pointer(**first.model_dump()).id  # stable across saves
 
 
 # --- done-when 1: CSC10014 coverage ------------------------------------------------
@@ -202,6 +210,37 @@ def test_a_dead_pointer_stops_showing_after_two_checks(app, client, headers, clo
         assert bool(pointers(client, headers, node["id"])) is (day == 0)
 
 
+def test_a_server_that_refuses_head_does_not_hide_the_pointer(app, client, headers, clock, monkeypatch):
+    monkeypatch.setattr(maintenance.vetting, "check_url", lambda url, methods: 405)
+    node = generate(client, headers, [{"title": "Solution ladder", "week": 1}])["nodes"][0]
+    seed(app)
+    for day in range(3):
+        with app.state.database.sessions() as db:
+            assert maintenance.check_pointer_links(db, {}, clock[0] + timedelta(days=day))["dead"] == 0
+            db.commit()
+    assert [p["section"] for p in pointers(client, headers, node["id"])] == ["chapter 2"]
+
+
+def test_a_manual_only_provider_is_never_checked_automatically(app, client, headers, clock, monkeypatch):
+    checked = []
+    monkeypatch.setattr(
+        maintenance.vetting, "check_url", lambda url, methods: checked.append(url) or 404
+    )
+    node = generate(client, headers, [{"title": "Solution ladder", "week": 1}])["nodes"][0]
+    openlearn = Pointer(  # automated: false in data/policy/catalog_sources.yaml
+        **{**POINTER, "provider": "openlearn", "title": "OpenLearn course",
+           "url": "https://www.open.edu/openlearn/some-course/exercises"}
+    )
+    with app.state.database.sessions() as db:
+        save_pointer(db, openlearn)
+        assert maintenance.check_pointer_links(db, {}, clock[0]) == {"checked": 0, "dead": 0}
+        db.commit()
+    assert checked == []
+    assert [p["provider"] for p in pointers(client, headers, node["id"])] == [
+        "OpenLearn (The Open University)"
+    ]
+
+
 # --- done-when 3: FSRS and mastery -------------------------------------------------
 
 
@@ -229,8 +268,51 @@ def test_a_self_assessment_schedules_fsrs_and_raises_mastery(app, client, header
             (1, 3, node["id"]),
             (2, 4, node["id"]),
         ]
-    exported = client.get("/api/v1/me/export", headers=headers).json()
-    assert [r["rating"] for r in exported["pointer_reviews"]] == [3, 4]
+    exported = client.get("/api/v1/me/export", headers=headers).json()["pointer_reviews"]
+    assert [(r["number"], r["rating"]) for r in exported] == [(1, 3), (2, 4)]
+    assert {"stability", "difficulty", "state", "step"} <= exported[0].keys()
+
+
+def test_reviewing_a_pointer_on_its_milestone_keeps_the_topics_mastery(app, client, headers, clock):
+    roadmap = generate(
+        client,
+        headers,
+        [{"title": "Solution ladder", "week": 1}, {"title": "Midterm", "type": "milestone", "week": 1}],
+    )
+    topic, milestone = roadmap["nodes"]
+    seed(app)
+    for node in (topic, milestone):
+        pointer = next(p for p in pointers(client, headers, node["id"]) if p["section"] == "chapter 2")
+        reviewed = client.post(
+            f"/api/v1/roadmap-nodes/{node['id']}/exercise-pointers/{pointer['id']}/reviews",
+            headers=headers,
+            json={"rating": 3},
+        )
+        assert reviewed.status_code == 201, reviewed.text
+        clock[0] += timedelta(days=1)
+    assert mastery(client, headers, roadmap["id"], topic["id"]) > 0.0
+    assert mastery(client, headers, roadmap["id"], milestone["id"]) > 0.0
+
+
+def test_retiring_a_pointer_hides_it_but_keeps_learners_reviews(app, client, headers, account):
+    roadmap = generate(client, headers, [{"title": "Solution ladder", "week": 1}])
+    node = roadmap["nodes"][0]
+    seed(app)
+    pointer = pointers(client, headers, node["id"])[0]
+    client.post(
+        f"/api/v1/roadmap-nodes/{node['id']}/exercise-pointers/{pointer['id']}/reviews",
+        headers=headers,
+        json={"rating": 3},
+    )
+    make_admin(app, account["user"]["id"])
+    url = f"/api/v1/admin/catalog/exercise-pointers/{pointer['id']}"
+    assert client.delete(url, headers=headers).status_code == 204
+
+    assert pointers(client, headers, node["id"]) == []
+    assert mastery(client, headers, roadmap["id"], node["id"]) > 0.0
+    assert len(client.get("/api/v1/me/export", headers=headers).json()["pointer_reviews"]) == 1
+    seed(app)  # saving the same pointer again brings it back, with the learner's rating
+    assert pointers(client, headers, node["id"])[0]["review"]["rating"] == 3
 
 
 def test_a_review_needs_a_rating_and_a_pointer_the_node_shows(app, client, headers):

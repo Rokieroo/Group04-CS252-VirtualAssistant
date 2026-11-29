@@ -584,7 +584,8 @@ CREATE TABLE IF NOT EXISTS exercise_pointers (
     last_checked_at TIMESTAMP,
     failed_checks   INTEGER NOT NULL,
     created_by      TEXT REFERENCES users(id) ON DELETE SET NULL,
-    created_at      TIMESTAMP NOT NULL
+    created_at      TIMESTAMP NOT NULL,
+    retired_at      TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS exercise_pointer_subjects (

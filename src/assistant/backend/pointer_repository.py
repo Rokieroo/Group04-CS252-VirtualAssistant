@@ -41,26 +41,33 @@ def save_pointer(db, pointer: Pointer, *, by: str | None = None) -> ExercisePoin
         db.add(row)
     for field in FIELDS:
         setattr(row, field, getattr(pointer, field))
+    row.retired_at = None  # saving a retired pointer again brings it back
     db.execute(delete(ExercisePointerSubject).where(ExercisePointerSubject.pointer_id == row.id))
     db.add_all(ExercisePointerSubject(pointer_id=row.id, subject_id=s) for s in pointer.subjects)
     db.flush()
     return row
 
 
-def delete_pointer(db, pointer_id: str) -> None:
+def retire_pointer(db, pointer_id: str, now) -> None:
+    """Take a pointer out of the catalog. The row stays, so learners keep their reviews
+    of it and the mastery those reviews give; account deletion removes those apart."""
     row = db.get(ExercisePointer, pointer_id)
-    if row is None:
+    if row is None or row.retired_at is not None:
         raise LookupError("pointer_not_found")
-    db.delete(row)
+    row.retired_at = now
     db.flush()
 
 
 def all_pointers(db) -> list[dict]:
-    """Every pointer with its subjects and last link check, for the admin page."""
+    """Every pointer in the catalog with its subjects and last link check, for the admin page."""
     subjects = defaultdict(list)
     for link in db.scalars(select(ExercisePointerSubject).order_by(ExercisePointerSubject.subject_id)):
         subjects[link.pointer_id].append(link.subject_id)
-    rows = db.scalars(select(ExercisePointer).order_by(ExercisePointer.title, ExercisePointer.section))
+    rows = db.scalars(
+        select(ExercisePointer)
+        .where(ExercisePointer.retired_at.is_(None))
+        .order_by(ExercisePointer.title, ExercisePointer.section)
+    )
     return [
         {
             **_shown(row),
@@ -91,10 +98,11 @@ def pointers_for_node(db, node, user_id: str) -> list[dict]:
                 )
             ),
             ExercisePointer.failed_checks < DEAD_AFTER,
+            ExercisePointer.retired_at.is_(None),
         )
         .order_by(ExercisePointer.title, ExercisePointer.section)
     ).all()
-    latest = latest_reviews(db, user_id, pointer_ids=[row.id for row in rows])
+    latest = latest_reviews(db, user_id, [row.id for row in rows])
     return [{**_shown(row), "review": _review(latest.get(row.id))} for row in rows]
 
 
@@ -104,7 +112,7 @@ def review_pointer(db, node, pointer_id: str, user_id: str, rating: int, now) ->
     shown = next((p for p in pointers_for_node(db, node, user_id) if p["id"] == pointer_id), None)
     if shown is None:
         raise LookupError("pointer_not_found")
-    last = latest_reviews(db, user_id, pointer_ids=[pointer_id]).get(pointer_id)
+    last = latest_reviews(db, user_id, [pointer_id]).get(pointer_id)
     previous = {} if last is None else {
         "current_state": last.state,
         "current_step": last.step,
@@ -132,24 +140,40 @@ def review_pointer(db, node, pointer_id: str, user_id: str, rating: int, now) ->
     return {**shown, "review": _review(review)}
 
 
-def latest_reviews(db, user_id: str, *, pointer_ids=None, node_ids=None) -> dict[str, PointerReview]:
+def latest_reviews(db, user_id: str, pointer_ids) -> dict[str, PointerReview]:
     """pointer id -> the learner's newest review of it: their FSRS card for it."""
+    newest = _newest(db, user_id, PointerReview.pointer_id.in_(pointer_ids), PointerReview.pointer_id)
+    return {review.pointer_id: review for review in newest}
+
+
+def mastery_cards(db, user_id: str, node_ids) -> list[PointerReview]:
+    """Each node's newest review of each pointer: reviewing a pointer again on a
+    milestone keeps the evidence it left on the topic it was first done on."""
+    return _newest(
+        db, user_id, PointerReview.node_id.in_(node_ids), PointerReview.pointer_id, PointerReview.node_id
+    )
+
+
+def _newest(db, user_id: str, condition, *keys) -> list[PointerReview]:
+    """The highest-numbered review per ``keys`` among the learner's reviews that match."""
     newest = (
         select(PointerReview.pointer_id, func.max(PointerReview.number).label("number"))
-        .where(PointerReview.user_id == user_id)
-        .group_by(PointerReview.pointer_id)
+        .where(PointerReview.user_id == user_id, condition)
+        .group_by(*keys)
         .subquery()
     )
-    query = select(PointerReview).join(
-        newest,
-        (PointerReview.pointer_id == newest.c.pointer_id)
-        & (PointerReview.number == newest.c.number),
-    ).where(PointerReview.user_id == user_id)
-    if pointer_ids is not None:
-        query = query.where(PointerReview.pointer_id.in_(pointer_ids))
-    if node_ids is not None:
-        query = query.where(PointerReview.node_id.in_(node_ids))
-    return {review.pointer_id: review for review in db.scalars(query)}
+    # (user, pointer, number) is unique, so the join finds exactly one row per group.
+    return list(
+        db.scalars(
+            select(PointerReview)
+            .join(
+                newest,
+                (PointerReview.pointer_id == newest.c.pointer_id)
+                & (PointerReview.number == newest.c.number),
+            )
+            .where(PointerReview.user_id == user_id)
+        )
+    )
 
 
 def _shown(row: ExercisePointer) -> dict:

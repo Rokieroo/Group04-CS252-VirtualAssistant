@@ -38,11 +38,14 @@ export function AdminExercisePointers() {
   const [subjects, setSubjects] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Until the list arrives, an add could be overwritten by the older response.
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     fetchExercisePointers()
       .then(setPointers)
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load pointers."));
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load pointers."))
+      .finally(() => setLoaded(true));
   }, []);
 
   const add = async (event: FormEvent) => {
@@ -168,7 +171,7 @@ export function AdminExercisePointers() {
             The source forbids feeding it to AI (no_ai_ingest)
           </span>
         </label>
-        <button type="submit" className="acp-btn-verify" disabled={busy}>
+        <button type="submit" className="acp-btn-verify" disabled={busy || !loaded}>
           Add pointer
         </button>
       </form>

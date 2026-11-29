@@ -290,6 +290,8 @@ class ExercisePointer(Base):
         Text, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    # Removed from the catalog: no longer shown or checked, but learners keep its reviews.
+    retired_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class ExercisePointerSubject(Base):

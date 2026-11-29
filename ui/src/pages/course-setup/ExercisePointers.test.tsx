@@ -59,6 +59,37 @@ describe("ExercisePointers (#227)", () => {
     expect(save).toHaveBeenCalledWith("n1", "p1", 3);
   });
 
+  it("keeps the pointers after a failed save and shows what the server kept", async () => {
+    const saved = pointer({
+      review: { rating: 2, reviewed_at: "2030-01-07T00:00:00Z", due_at: "2030-01-08T00:00:00Z" },
+    });
+    const load = vi
+      .spyOn(exercisesApi, "fetchExercisePointers")
+      .mockResolvedValueOnce([pointer()])
+      .mockResolvedValue([saved]);
+    vi.spyOn(exercisesApi, "reviewExercisePointer").mockRejectedValue(new Error("Network error"));
+    render(<ExercisePointers nodeId="n1" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Shaky" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(await screen.findByText(/Last rated shaky/)).toBeTruthy(); // reloaded after the failure
+    expect(screen.getByRole("link", { name: "Open in OpenStax" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("offers a reload when the pointers fail to load", async () => {
+    vi.spyOn(exercisesApi, "fetchExercisePointers")
+      .mockRejectedValueOnce(new Error("unreachable"))
+      .mockResolvedValue([pointer()]);
+    render(<ExercisePointers nodeId="n1" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Reload" }));
+    expect(await screen.findByRole("link", { name: "Open in OpenStax" })).toBeTruthy();
+  });
+
   it("shows nothing for a node without pointers", async () => {
     const load = vi.spyOn(exercisesApi, "fetchExercisePointers").mockResolvedValue([]);
     const { container } = render(<ExercisePointers nodeId="n1" />);

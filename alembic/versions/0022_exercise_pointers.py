@@ -1,7 +1,8 @@
 """exercise_pointers: where a source's own exercises are, and learners' self-assessments (#227).
 
-A pointer has no prompt, choice or answer column. ``pointer_reviews`` is the review
-log of those self-assessments; each row carries the FSRS card it leaves.
+A pointer has no prompt, choice or answer column, and is retired rather than deleted
+so its reviews survive. ``pointer_reviews`` is the review log of those
+self-assessments; each row carries the FSRS card it leaves.
 
 Revision ID: 0022_exercise_pointers
 Revises: 0021_exercise_quote_offsets
@@ -43,6 +44,7 @@ def upgrade() -> None:
             nullable=True,
         ),
         sa.Column("created_at", sa.DateTime(), nullable=False),
+        sa.Column("retired_at", sa.DateTime(), nullable=True),
     )
     op.create_table(
         "exercise_pointer_subjects",

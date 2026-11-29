@@ -14,7 +14,7 @@ from . import catalog_verification
 from .catalog_health import catalog_health
 from .costs import cost_report
 from .dependencies import DB, AdminUser
-from .pointer_repository import all_pointers, delete_pointer, save_pointer
+from .pointer_repository import all_pointers, retire_pointer, save_pointer
 from .schemas import CatalogHealth, CostReport
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -128,9 +128,10 @@ def add_exercise_pointer(body: Pointer, db: DB, admin: AdminUser):
 
 
 @router.delete("/catalog/exercise-pointers/{pointer_id}", status_code=204)
-def remove_exercise_pointer(pointer_id: str, db: DB, admin: AdminUser):
+def remove_exercise_pointer(pointer_id: str, request: Request, db: DB, admin: AdminUser):
+    """Retire the pointer: learners stop seeing it but keep their reviews of it."""
     try:
-        delete_pointer(db, pointer_id)
+        retire_pointer(db, pointer_id, request.app.state.now())
     except LookupError:
         raise HTTPException(404, "pointer_not_found") from None
     db.commit()

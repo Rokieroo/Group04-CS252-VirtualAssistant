@@ -10,6 +10,7 @@ Pointers are entered by hand: reviewed in ``data/catalog/exercise_pointers.yaml`
 added on the admin catalog page. Both go through :class:`Pointer`.
 """
 
+import json
 from pathlib import Path
 from typing import Annotated
 from uuid import NAMESPACE_URL, uuid5
@@ -49,12 +50,15 @@ class Pointer(BaseModel):
             raise ValueError("url_not_on_provider_domain")
         if not set(self.subjects) <= {row["id"] for row in subjects()}:
             raise ValueError("unknown_subject")
+        if len(set(self.subjects)) != len(self.subjects):
+            raise ValueError("duplicate_subject")
         return self
 
     @property
     def id(self) -> str:
-        """Stable, so loading the same pointer twice updates it in place."""
-        return str(uuid5(NAMESPACE_URL, f"{self.url}#{self.section}#{self.exercises}"))
+        """Stable, so loading the same pointer twice updates it in place. JSON keeps
+        the parts apart: no section or exercises text can run into the next."""
+        return str(uuid5(NAMESPACE_URL, json.dumps([self.url, self.section, self.exercises])))
 
 
 def load_pointers(path: Path = PATH) -> list[Pointer]:

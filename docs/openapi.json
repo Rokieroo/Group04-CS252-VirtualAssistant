@@ -4891,6 +4891,7 @@
           "Admin"
         ],
         "summary": "Remove Exercise Pointer",
+        "description": "Retire the pointer: learners stop seeing it but keep their reviews of it.",
         "operationId": "remove_exercise_pointer_api_v1_admin_catalog_exercise_pointers__pointer_id__delete",
         "security": [
           {

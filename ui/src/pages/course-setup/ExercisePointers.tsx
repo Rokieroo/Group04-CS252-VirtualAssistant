@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import {
   fetchExercisePointers,
@@ -27,24 +27,24 @@ export function ExercisePointers({ nodeId }: { nodeId: string }) {
   const [pointers, setPointers] = useState<ExercisePointer[]>([]);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const request = useRef(0); // only the newest load may replace the list
+
+  const load = useCallback(async () => {
+    const id = ++request.current;
+    try {
+      const found = await fetchExercisePointers(nodeId);
+      if (id === request.current) setPointers(found);
+    } catch (err) {
+      if (id === request.current)
+        setError(err instanceof Error ? err.message : "Could not load exercises.");
+    }
+  }, [nodeId]);
 
   useEffect(() => {
-    let live = true;
     setPointers([]);
     setError("");
-    fetchExercisePointers(nodeId)
-      .then((found) => live && setPointers(found))
-      .catch(
-        (err) =>
-          live &&
-          setError(
-            err instanceof Error ? err.message : "Could not load exercises.",
-          ),
-      );
-    return () => {
-      live = false;
-    };
-  }, [nodeId]);
+    void load();
+  }, [load]);
 
   const rate = async (pointer: ExercisePointer, rating: PointerRating) => {
     setBusyId(pointer.id);
@@ -54,22 +54,28 @@ export function ExercisePointers({ nodeId }: { nodeId: string }) {
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save.");
+      await load(); // the rating may have been saved: show what was before another try
     } finally {
       setBusyId(null);
     }
   };
 
-  if (error)
-    return (
-      <p role="alert" className="row-error">
-        {error}
-      </p>
-    );
-  if (!pointers.length) return null;
+  const reload = () => {
+    setError("");
+    void load();
+  };
+
+  if (!pointers.length && !error) return null;
 
   return (
     <section className="core-exercise-pointers" aria-label="Exercises to do in the source">
       <h4 className="core-sources-heading">Exercises to do in the source</h4>
+      {error && (
+        <div role="alert" className="row-error core-exercise-actions">
+          <span>{error}</span>
+          <Button onClick={reload}>Reload</Button>
+        </div>
+      )}
       <ul>
         {pointers.map((pointer) => (
           <li key={pointer.id}>
