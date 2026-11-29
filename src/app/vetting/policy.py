@@ -125,6 +125,17 @@ class DomainPolicy:
         labels = _labels(url)
         return bool(labels) and self.paywalled.match(labels)
 
+    def imitates_paywalled(self, url: str) -> bool:
+        """The host borrows a paywalled site's name without being it (``scribd-vips.xyz``).
+
+        Names shorter than four letters ("ft") are skipped: they are words, not brands.
+        """
+        labels = _labels(url)
+        if not labels or self.paywalled.match(labels):
+            return False
+        brands = {name for name in (s.split(".")[0] for s in self.paywalled.suffixes) if len(name) >= 4}
+        return any(word in brands for label in labels[:-1] for word in label.split("-"))
+
 
 def _institution_domains(registry: str | Path | None) -> dict[int, frozenset[str]]:
     """Domains of the registry's tier 1 and tier 2 institutions; tier 3 earns nothing."""
