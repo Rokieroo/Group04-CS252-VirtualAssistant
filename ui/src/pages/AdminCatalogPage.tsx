@@ -3,8 +3,10 @@ import {
   fetchCatalogReviewQueue,
   rejectCatalogResource,
   verifyCatalogResource,
+  CATALOG_LICENSES,
   type CatalogReviewItem,
 } from "../api/catalog";
+import { AdminExercisePointers } from "./AdminExercisePointers";
 import "./AdminCatalogPage.css";
 
 const PRESET_VERIFY_REASONS = [
@@ -19,18 +21,6 @@ const PRESET_REJECT_REASONS = [
   "paywalled / login required",
   "pirated or unauthorized mirror",
   "broken link / 404",
-];
-
-// Must match `licenses` in data/policy/catalog_sources.yaml: verify rejects any other.
-const LICENSES = [
-  "CC-BY-3.0",
-  "CC-BY-4.0",
-  "CC-BY-SA-4.0",
-  "CC-BY-NC-SA-3.0",
-  "CC-BY-NC-SA-4.0",
-  "CC0-1.0",
-  "VN-LEGAL-TEXT",
-  "ALL-RIGHTS-RESERVED",
 ];
 
 export function AdminCatalogPage() {
@@ -415,7 +405,7 @@ export function AdminCatalogPage() {
                   onChange={(e) => setLicenseChoice((prev) => ({ ...prev, [selectedItem.id]: e.target.value }))}
                 >
                   <option value="">— Keep detected license —</option>
-                  {LICENSES.map((lic) => (
+                  {CATALOG_LICENSES.map((lic) => (
                     <option key={lic} value={lic}>
                       {lic}
                     </option>
@@ -527,6 +517,8 @@ export function AdminCatalogPage() {
           </section>
         </div>
       )}
+
+      <AdminExercisePointers />
     </div>
   );
 }

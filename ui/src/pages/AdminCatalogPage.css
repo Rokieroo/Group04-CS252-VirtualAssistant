@@ -403,3 +403,7 @@
 }
 
 }
+
+/* #227: exercise pointers, below the review queue */
+.acp-pointers { display: grid; gap: 0.85rem; margin-top: 2rem; }
+.acp-pointer-list { display: grid; gap: 0.5rem; padding-left: 1.2rem; }

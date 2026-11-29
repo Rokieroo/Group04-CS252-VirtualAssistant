@@ -67,3 +67,44 @@ export function reviewExercise(
     { method: "PUT", body: JSON.stringify({ removed }) },
   );
 }
+
+/** The learner's own 1-4 confidence after doing a pointer's exercises (#227). */
+export type PointerRating = 1 | 2 | 3 | 4;
+
+/** Where to do a source's own exercises; the exercises themselves are never stored (#227). */
+export type ExercisePointer = {
+  id: string;
+  provider: string; // e.g. "OpenStax"
+  title: string;
+  url: string;
+  section: string; // e.g. "chapter 2"
+  exercises: string; // e.g. "the Review Questions"
+  license: string;
+  license_name: string;
+  license_url: string | null;
+  no_ai_ingest: boolean;
+  review: { rating: PointerRating; reviewed_at: string; due_at: string } | null;
+};
+
+/** Exercise pointers whose subjects this node is tagged with. */
+export async function fetchExercisePointers(
+  nodeId: string,
+): Promise<ExercisePointer[]> {
+  return (
+    await call<{ pointers: ExercisePointer[] }>(
+      `${node(nodeId)}/exercise-pointers`,
+    )
+  ).pointers;
+}
+
+/** Mark a pointer's exercises done with a self-rated confidence; it updates mastery. */
+export function reviewExercisePointer(
+  nodeId: string,
+  pointerId: string,
+  rating: PointerRating,
+): Promise<ExercisePointer> {
+  return call<ExercisePointer>(
+    `${node(nodeId)}/exercise-pointers/${encodeURIComponent(pointerId)}/reviews`,
+    { method: "POST", body: JSON.stringify({ rating }) },
+  );
+}

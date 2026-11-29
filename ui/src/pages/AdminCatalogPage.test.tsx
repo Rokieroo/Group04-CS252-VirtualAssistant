@@ -42,6 +42,7 @@ describe("AdminCatalogPage (Issue #104, Spec 8.6, ADR 004)", () => {
 
   beforeEach(() => {
     vi.spyOn(catalogApi, "fetchCatalogReviewQueue").mockResolvedValue(mockQueue);
+    vi.spyOn(catalogApi, "fetchExercisePointers").mockResolvedValue([]);
     vi.spyOn(catalogApi, "verifyCatalogResource").mockResolvedValue({
       id: "res-1",
       verification_status: "verified",

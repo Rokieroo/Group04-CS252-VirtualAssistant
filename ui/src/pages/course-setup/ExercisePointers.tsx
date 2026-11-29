@@ -1,0 +1,124 @@
+import { useEffect, useState } from "react";
+import { Button } from "../../components/Button";
+import {
+  fetchExercisePointers,
+  reviewExercisePointer,
+  type ExercisePointer,
+  type PointerRating,
+} from "../../api/exercises";
+
+// FSRS ratings 1-4 (Again, Hard, Good, Easy), worded as the learner's own confidence.
+const RATINGS: { rating: PointerRating; label: string }[] = [
+  { rating: 1, label: "Not yet" },
+  { rating: 2, label: "Shaky" },
+  { rating: 3, label: "Confident" },
+  { rating: 4, label: "Easy" },
+];
+
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString("en", { month: "short", day: "numeric" });
+
+/**
+ * #227: exercises in a source we may only link to (e.g. OpenStax, CC BY-NC-SA).
+ * The learner does them there, then rates their own confidence; the rating is
+ * scheduled like a review card and counts toward this node's mastery.
+ */
+export function ExercisePointers({ nodeId }: { nodeId: string }) {
+  const [pointers, setPointers] = useState<ExercisePointer[]>([]);
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    setPointers([]);
+    setError("");
+    fetchExercisePointers(nodeId)
+      .then((found) => live && setPointers(found))
+      .catch(
+        (err) =>
+          live &&
+          setError(
+            err instanceof Error ? err.message : "Could not load exercises.",
+          ),
+      );
+    return () => {
+      live = false;
+    };
+  }, [nodeId]);
+
+  const rate = async (pointer: ExercisePointer, rating: PointerRating) => {
+    setBusyId(pointer.id);
+    try {
+      const updated = await reviewExercisePointer(nodeId, pointer.id, rating);
+      setPointers((list) => list.map((p) => (p.id === updated.id ? updated : p)));
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  if (error)
+    return (
+      <p role="alert" className="row-error">
+        {error}
+      </p>
+    );
+  if (!pointers.length) return null;
+
+  return (
+    <section className="core-exercise-pointers" aria-label="Exercises to do in the source">
+      <h4 className="core-sources-heading">Exercises to do in the source</h4>
+      <ul>
+        {pointers.map((pointer) => (
+          <li key={pointer.id}>
+            <p>
+              Do {pointer.exercises} at the end of {pointer.section} of{" "}
+              <cite>{pointer.title}</cite> ({pointer.provider},{" "}
+              {pointer.license_url ? (
+                <a href={pointer.license_url} target="_blank" rel="noopener noreferrer">
+                  {pointer.license_name}
+                </a>
+              ) : (
+                pointer.license_name
+              )}
+              ).
+            </p>
+            <a
+              className="core-pointer-open"
+              href={pointer.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open in {pointer.provider}
+            </a>
+            <div
+              className="core-exercise-actions"
+              role="group"
+              aria-label={`How confident are you after ${pointer.exercises}?`}
+            >
+              <span className="sm muted">Done? How confident are you now?</span>
+              {RATINGS.map(({ rating, label }) => (
+                <Button
+                  key={rating}
+                  primary={pointer.review?.rating === rating}
+                  disabled={busyId === pointer.id}
+                  onClick={() => void rate(pointer, rating)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            {pointer.review && (
+              <p className="sm muted" role="status">
+                Last rated {RATINGS[pointer.review.rating - 1].label.toLowerCase()}{" "}
+                · review again on {day(pointer.review.due_at)}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
