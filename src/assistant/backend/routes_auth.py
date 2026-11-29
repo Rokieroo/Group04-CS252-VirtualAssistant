@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.companion import girlfriend_mode_allowed
 
-from .catalog_models import ExerciseAttempt, Placement, RoadmapEdge
+from .catalog_models import ExerciseAttempt, Placement, PointerReview, RoadmapEdge
 from .dependencies import DB, CurrentUser
 from .library_repository import library_items
 from .models import (
@@ -378,6 +378,27 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
         for a in attempts
     ]
 
+    pointer_reviews_data = [
+        {
+            "id": r.id,
+            "pointer_id": r.pointer_id,
+            "number": r.number,
+            "node_id": r.node_id,
+            "rating": r.rating,
+            "reviewed_at": str(r.reviewed_at),
+            "due_at": str(r.due_at),
+            "stability": r.stability,
+            "difficulty": r.difficulty,
+            "state": r.state,
+            "step": r.step,
+        }
+        for r in db.scalars(
+            select(PointerReview)
+            .where(PointerReview.user_id == user_id)
+            .order_by(PointerReview.reviewed_at)
+        )
+    ]
+
     placements_data = [
         {
             "id": p.id,
@@ -409,6 +430,7 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
         "review_cards": review_cards_data,
         "review_logs": review_logs_data,
         "exercise_attempts": attempts_data,
+        "pointer_reviews": pointer_reviews_data,
         "placements": placements_data,
         "personal_library": library_items(db, user.id, request.app.state.now()),
     }
@@ -450,6 +472,7 @@ async def delete_account(
     db.execute(delete(Recommendation).where(Recommendation.user_id == user_id))
     db.execute(delete(ReviewLog).where(ReviewLog.user_id == user_id))
     db.execute(delete(ExerciseAttempt).where(ExerciseAttempt.user_id == user_id))
+    db.execute(delete(PointerReview).where(PointerReview.user_id == user_id))
     db.execute(delete(Placement).where(Placement.user_id == user_id))
     db.execute(delete(ReviewCard).where(ReviewCard.user_id == user_id))
 

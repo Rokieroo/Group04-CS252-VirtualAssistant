@@ -122,6 +122,8 @@ Vì sao không dùng thuần h-index cho Việt Nam: trên OpenAlex ngày 2026-1
 
 Giữ quy tắc spec 12.2: đề bài chỉ được lưu nguyên văn khi giấy phép có `verbatim: true` (CC0, CC BY, CC BY-SA, văn bản quy phạm pháp luật). Với CC BY-NC-SA (MIT OCW, Open Yale, OpenLearn, phần lớn OpenStax) và nguồn giữ mọi quyền, catalog chỉ lưu link + vị trí (trang, số bài).
 
+**Chỉ dẫn bài tập (#227).** Link + vị trí được lưu thành `exercise_pointers` (`src/app/catalog/pointers.py`): URL, chương/mục, số bài, giấy phép và cờ `no_ai_ingest`. Bảng không có cột đề, lựa chọn hay đáp án; API từ chối mọi trường thừa và link ngoài domain của provider. Chỉ dẫn được nhập tay (trang quản lý catalog, hoặc `data/catalog/exercise_pointers.yaml` qua PR) và gắn vào node qua subject. Không code path nào tải trang của chỉ dẫn: job `check_pointer_links` chỉ gửi `HEAD` mỗi ngày; nguồn có `no_ai_ingest` (OpenStax cấm đưa sách vào mô hình ngôn ngữ khi chưa xin phép) không bao giờ vào prompt. Người học làm bài ở trang gốc rồi tự chấm mức tự tin 1–4; lần tự chấm đó được lập lịch FSRS (`pointer_reviews`) và tính vào mastery của node.
+
 Lý do không mở rộng cho CC BY-NC-SA dù sản phẩm phi thương mại (spec 16): định nghĩa "thương mại" khác nhau giữa các bên (Open Yale coi cả việc nhận quảng cáo là thương mại), và điều khoản ShareAlike áp lên tác phẩm phái sinh. Chỉ lưu link giữ ta an toàn nếu sản phẩm đổi mô hình sau này.
 
 ### 7. Nguồn chỉ cho phép link

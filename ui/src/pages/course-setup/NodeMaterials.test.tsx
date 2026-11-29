@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NodeMaterials } from "./NodeMaterials";
+import * as exercisesApi from "../../api/exercises";
 import * as materialsApi from "../../api/materials";
 import * as resourcesApi from "../../api/resources";
 
@@ -24,6 +25,7 @@ const fullBreakdown = {
 describe("S6 NodeMaterials Component (Issue #58, Spec 8.6, 8.7)", () => {
   beforeEach(() => {
     vi.spyOn(materialsApi, "nodeMaterials").mockResolvedValue([]);
+    vi.spyOn(exercisesApi, "fetchExercisePointers").mockResolvedValue([]);
   });
 
   afterEach(() => {

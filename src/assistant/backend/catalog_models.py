@@ -1,10 +1,11 @@
-"""Catalog, private graph and quoted-exercise persistence (#96, #99, #100, #102, #115)."""
+"""Catalog, private graph, quoted-exercise and exercise-pointer persistence (#96, #99, #100, #102, #115, #227)."""
 
 from datetime import datetime
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -266,6 +267,76 @@ class ExerciseAttempt(Base):
     __table_args__ = (
         Index("ix_exercise_attempts_user_exercise", "user_id", "exercise_id"),
     )
+
+
+class ExercisePointer(Base):
+    """Where a source's own exercises are (#227, ``app.catalog.pointers``): no prompt,
+    choice or answer column exists, so none can be stored."""
+
+    __tablename__ = "exercise_pointers"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    provider: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    url: Mapped[str] = mapped_column(Text)
+    section: Mapped[str] = mapped_column(Text)
+    exercises: Mapped[str] = mapped_column(Text)
+    license: Mapped[str] = mapped_column(Text)
+    no_ai_ingest: Mapped[bool] = mapped_column(Boolean, default=True)
+    # The daily HEAD check (maintenance.check_pointer_links), as for Resource links.
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    failed_checks: Mapped[int] = mapped_column(Integer, default=0)
+    created_by: Mapped[str | None] = mapped_column(
+        Text, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    # Removed from the catalog: no longer shown or checked, but learners keep its reviews.
+    retired_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class ExercisePointerSubject(Base):
+    __tablename__ = "exercise_pointer_subjects"
+    pointer_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("exercise_pointers.id", ondelete="CASCADE"), primary_key=True
+    )
+    subject_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("subjects.id"), primary_key=True
+    )
+
+
+class PointerReview(Base):
+    """A learner's self-assessment after doing a pointer's exercises: a review-log row
+    that carries the FSRS card it leaves, so the highest ``number`` is the card."""
+
+    __tablename__ = "pointer_reviews"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("users.id", ondelete="CASCADE")
+    )
+    pointer_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("exercise_pointers.id", ondelete="CASCADE")
+    )
+    # 1, 2, ... per learner and pointer; unique, so two submits cannot both follow one card.
+    number: Mapped[int] = mapped_column(Integer)
+    node_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("roadmap_nodes.id", ondelete="SET NULL"), nullable=True
+    )
+    rating: Mapped[int] = mapped_column(Integer)  # 1 Again .. 4 Easy, the learner's own
+    reviewed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    due_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    stability: Mapped[float] = mapped_column(Float)
+    difficulty: Mapped[float] = mapped_column(Float)
+    state: Mapped[int] = mapped_column(Integer)
+    step: Mapped[int] = mapped_column(Integer)
+    __table_args__ = (
+        CheckConstraint("rating BETWEEN 1 AND 4", name="ck_pointer_review_rating"),
+        UniqueConstraint("user_id", "pointer_id", "number", name="uq_pointer_review_number"),
+    )
+
+    @property
+    def last_review(self) -> datetime:
+        """The card's name for it, so app.planner.fsrs reads this row as a card."""
+        return self.reviewed_at
 
 
 class Placement(Base):

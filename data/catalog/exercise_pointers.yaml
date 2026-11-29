@@ -1,0 +1,62 @@
+# Exercise pointers (#227, format: src/app/catalog/pointers.py), loaded with
+# `python dev.py db seed-pointers`. A pointer sends a learner to a source's own
+# exercises; it never stores them. Nodes find a pointer through its subjects
+# (data/catalog/subjects.yaml), as they find catalog exercises.
+#
+# OpenStax "Introduction to Computer Science" is CC BY-NC-SA 4.0 (link and location
+# only, ADR 004 section 6), and OpenStax forbids ingesting its books into language
+# models without permission, so these pointers are no_ai_ingest. The chapters were
+# read from the book's sitemap (https://openstax.org/rex/sitemaps/introduction-computer-science.xml,
+# URLs only) and each URL answered HEAD 200 on 2026-11-29; no page body was read.
+# A reviewer who opens a page may narrow `exercises` to numbers, e.g. "exercises 3-7".
+#
+# CSC10014 weeks (eval/syllabus/01_csc10014_problem_framing) and their pointer:
+#   1 framing, ladder, requirements  -> chapter 2 (computational thinking)
+#   2 decomposition, use cases       -> chapter 9 (software engineering)
+#   4 system architecture            -> chapter 10 (enterprise and solution architecture)
+#   9 deployment, CI/CD, containers  -> chapter 12 (cloud-native applications)
+# No pointer, because the book has no chapter on it:
+#   3 success pipelines, human-in-the-loop      (ct.pipelines)
+#   5 red-teaming, benchmarks, AI evaluation    (ct.evaluation)
+#   6 midterm report and presentation           (ct.project: project work)
+#   7 retrieval, LLM interface, citations       (ct.retrieval)
+#   8 caching, job queues, background workers   (ct.performance: chapters 5-6 teach
+#     hardware caches and OS processes, not application caching or queues)
+#   10 capstone defense                         (ct.evaluation, ct.project)
+# tests/test_exercise_pointers.py holds the same split against the real roadmap.
+pointers:
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/2-review-questions
+    section: chapter 2
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [ct.framing, ct.ladder]
+
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/9-review-questions
+    section: chapter 9
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [ct.requirements, ct.decomposition, ct.use-cases]
+
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/10-review-questions
+    section: chapter 10
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [ct.architecture]
+
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/12-review-questions
+    section: chapter 12
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [ct.deployment]

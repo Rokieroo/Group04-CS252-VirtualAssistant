@@ -1,4 +1,4 @@
-"""Node learning sources, quoted exercises and graph write contracts."""
+"""Node learning sources, quoted exercises, exercise pointers and graph write contracts."""
 
 import json
 import threading
@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.planner.fsrs import compute_node_mastery
 from app.qa import answer_question, exercise_hint
@@ -42,6 +43,7 @@ from .models import (
     Source,
     Task,
 )
+from .pointer_repository import mastery_cards, pointers_for_node, review_pointer
 from .roadmap_repository import CycleError, add_roadmap_edge, owned_node, save_layouts
 from .routes_core import _latest_syllabus, _owned_roadmap
 from .schemas import RoadmapGraphOut
@@ -359,6 +361,74 @@ def attempt(
     return result
 
 
+class PointerReviewOut(BaseModel):
+    rating: int
+    reviewed_at: datetime
+    due_at: datetime
+
+
+class ExercisePointerOut(BaseModel):
+    """Where to do a source's own exercises; never the exercises themselves (#227)."""
+
+    id: str
+    provider: str
+    title: str
+    url: str
+    section: str  # e.g. "chapter 2"
+    exercises: str  # e.g. "the Review Questions"
+    license: str
+    license_name: str
+    license_url: str | None
+    no_ai_ingest: bool
+    review: PointerReviewOut | None  # the learner's latest self-assessment
+
+
+class ExercisePointersOut(BaseModel):
+    node_id: str
+    pointers: list[ExercisePointerOut]
+
+
+class PointerReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rating: int = Field(ge=1, le=4)  # the learner's own confidence: 1 Again .. 4 Easy
+
+
+@router.get("/roadmap-nodes/{node_id}/exercise-pointers", response_model=ExercisePointersOut)
+def exercise_pointers(node_id: str, db: DB, user: CurrentUser):
+    """Exercises in sources we may only link to, for the learner to do there."""
+    node, _, _ = _node(db, node_id, user.id)
+    return {"node_id": node.id, "pointers": pointers_for_node(db, node, user.id)}
+
+
+@router.post(
+    "/roadmap-nodes/{node_id}/exercise-pointers/{pointer_id}/reviews",
+    response_model=ExercisePointerOut,
+    status_code=201,
+)
+def review_exercise_pointer(
+    node_id: str,
+    pointer_id: str,
+    body: PointerReviewIn,
+    db: DB,
+    user: CurrentUser,
+    request: Request,
+):
+    """Mark a pointer's exercises done with a self-rated confidence; it is scheduled
+    like any review card and counts toward the node's mastery."""
+    node, _, _ = _node(db, node_id, user.id)
+    try:
+        result = review_pointer(
+            db, node, pointer_id, user.id, body.rating, request.app.state.now()
+        )
+        db.commit()
+    except LookupError:
+        raise HTTPException(404, "Exercise pointer not found") from None
+    except IntegrityError:  # a second submit raced this one for the same card
+        db.rollback()
+        raise HTTPException(409, "Review already recorded; reload and try again") from None
+    return result
+
+
 class AskIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     question: str = Field(min_length=1, max_length=1000)
@@ -619,8 +689,10 @@ def _build_roadmap_graph(
             )
         )
     )
+    # A self-assessed exercise pointer is a card too (#227): its newest review on each node.
+    cards += mastery_cards(db, user_id, node_ids)
     # Only nodes with cards; the rest read as 0.0 below, as compute_node_mastery([]) does.
-    cards_by_node: dict[str, list[ReviewCard]] = defaultdict(list)
+    cards_by_node: dict[str, list] = defaultdict(list)
     for c in cards:
         cards_by_node[c.node_id].append(c)
     mastery_by_node = {

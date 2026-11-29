@@ -570,6 +570,47 @@ CREATE TABLE IF NOT EXISTS placements (
 );
 CREATE INDEX IF NOT EXISTS ix_placements_user_roadmap ON placements (user_id, roadmap_id);
 
+-- Where a source's own exercises are, never the exercises: no prompt or answer column (#227).
+CREATE TABLE IF NOT EXISTS exercise_pointers (
+    id              VARCHAR(36) PRIMARY KEY,
+    provider        TEXT NOT NULL,
+    title           TEXT NOT NULL,
+    url             TEXT NOT NULL,
+    section         TEXT NOT NULL,
+    exercises       TEXT NOT NULL,
+    license         TEXT NOT NULL,
+    no_ai_ingest    BOOLEAN NOT NULL,
+    http_status     INTEGER,
+    last_checked_at TIMESTAMP,
+    failed_checks   INTEGER NOT NULL,
+    created_by      TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at      TIMESTAMP NOT NULL,
+    retired_at      TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS exercise_pointer_subjects (
+    pointer_id VARCHAR(36) NOT NULL REFERENCES exercise_pointers(id) ON DELETE CASCADE,
+    subject_id TEXT NOT NULL REFERENCES subjects(id),
+    PRIMARY KEY (pointer_id, subject_id)
+);
+
+CREATE TABLE IF NOT EXISTS pointer_reviews (
+    id          VARCHAR(36) PRIMARY KEY,
+    user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    pointer_id  VARCHAR(36) NOT NULL REFERENCES exercise_pointers(id) ON DELETE CASCADE,
+    number      INTEGER NOT NULL,
+    node_id     VARCHAR(36) REFERENCES roadmap_nodes(id) ON DELETE SET NULL,
+    rating      INTEGER NOT NULL,
+    reviewed_at TIMESTAMP NOT NULL,
+    due_at      TIMESTAMP NOT NULL,
+    stability   REAL NOT NULL,
+    difficulty  REAL NOT NULL,
+    state       INTEGER NOT NULL,
+    step        INTEGER NOT NULL,
+    CONSTRAINT ck_pointer_review_rating CHECK (rating BETWEEN 1 AND 4),
+    CONSTRAINT uq_pointer_review_number UNIQUE (user_id, pointer_id, number)
+);
+
 CREATE TABLE IF NOT EXISTS search_runs (
     id             VARCHAR(36) PRIMARY KEY,
     user_id        TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -745,7 +786,7 @@ CREATE TABLE IF NOT EXISTS personal_sources (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0021_exercise_quote_offsets'
+SELECT '0022_exercise_pointers'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE INDEX IF NOT EXISTS ix_roadmap_edges_roadmap_id ON roadmap_edges (roadmap_id);

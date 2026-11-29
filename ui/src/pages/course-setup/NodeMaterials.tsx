@@ -10,6 +10,7 @@ import {
   pageRanges,
   type MaterialFile,
 } from "../../api/materials";
+import { ExercisePointers } from "./ExercisePointers";
 import { ExerciseReview } from "./ExerciseReview";
 import {
   fetchNodeResources,
@@ -185,6 +186,8 @@ export function NodeMaterials({
           />
         </div>
       )}
+
+      <ExercisePointers nodeId={nodeId} />
 
       {suggested.map((file) => (
         <div className="core-material-suggestion" key={file.file_name}>

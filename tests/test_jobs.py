@@ -109,6 +109,8 @@ def test_schedule_daily_enqueues_upkeep_once_per_day(sessions):
     assert [key for key in keys if not key.startswith("ingest_catalog:")] == [
         "check_links:2030-01-07",
         "check_links:2030-01-08",
+        "check_pointer_links:2030-01-07",
+        "check_pointer_links:2030-01-08",
         "fill_gaps:2030-01-07",
         "fill_gaps:2030-01-08",
         "prune:2030-01-07",
@@ -325,7 +327,12 @@ def test_worker_schedules_upkeep_and_runs_jobs_until_stopped(app, client, monkey
     worker.serve(app.state.database, stop)
     with app.state.database.sessions() as db:
         statuses = {job.kind: job.status for job in db.scalars(select(Job))}
-    assert statuses == {"check_links": "done", "prune": "done", "verify_catalog": "done"}
+    assert statuses == {
+        "check_links": "done",
+        "check_pointer_links": "done",
+        "prune": "done",
+        "verify_catalog": "done",
+    }
 
 
 def test_search_keys_come_from_the_environment_and_stay_out_of_repr(monkeypatch):

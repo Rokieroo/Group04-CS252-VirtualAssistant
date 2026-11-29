@@ -1,16 +1,20 @@
-"""Admin-only views: the cost and quota dashboard (issue #69), catalog review (#101)
-and catalog health (#105)."""
+"""Admin-only views: the cost and quota dashboard (issue #69), catalog review (#101),
+catalog health (#105) and exercise pointers (#227)."""
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
+from app.catalog.pointers import Pointer
+
 from . import catalog_verification
 from .catalog_health import catalog_health
 from .costs import cost_report
 from .dependencies import DB, AdminUser
+from .pointer_repository import all_pointers, retire_pointer, save_pointer
 from .schemas import CatalogHealth, CostReport
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -90,6 +94,47 @@ def subject_review_queue(db: DB, admin: AdminUser, limit: int = Query(100, ge=1,
     return {"labels": [{"resource_id": r.resource_id, "title": title,
                         "subject_id": r.subject_id, "confidence": r.confidence, "method": r.method}
                        for r, title in rows]}
+
+
+class AdminPointerOut(BaseModel):
+    id: str
+    provider: str
+    title: str
+    url: str
+    section: str
+    exercises: str
+    license: str
+    license_name: str
+    license_url: str | None
+    no_ai_ingest: bool
+    subjects: list[str]
+    http_status: int | None
+    last_checked_at: datetime | None
+    alive: bool  # False after two dead HEAD checks in a row: hidden from nodes
+
+
+@router.get("/catalog/exercise-pointers", response_model=list[AdminPointerOut])
+def list_exercise_pointers(db: DB, admin: AdminUser):
+    return all_pointers(db)
+
+
+@router.post("/catalog/exercise-pointers", response_model=AdminPointerOut, status_code=201)
+def add_exercise_pointer(body: Pointer, db: DB, admin: AdminUser):
+    """Point to a source's exercises by hand (#227). The body has no prompt, choice or
+    answer field: any extra field is refused, and so is a link off the provider's domains."""
+    row = save_pointer(db, body, by=admin.id)
+    db.commit()
+    return next(p for p in all_pointers(db) if p["id"] == row.id)
+
+
+@router.delete("/catalog/exercise-pointers/{pointer_id}", status_code=204)
+def remove_exercise_pointer(pointer_id: str, request: Request, db: DB, admin: AdminUser):
+    """Retire the pointer: learners stop seeing it but keep their reviews of it."""
+    try:
+        retire_pointer(db, pointer_id, request.app.state.now())
+    except LookupError:
+        raise HTTPException(404, "pointer_not_found") from None
+    db.commit()
 
 
 @router.get("/catalog/health", response_model=CatalogHealth)
