@@ -1,7 +1,7 @@
-"""Daily upkeep jobs: re-check the links learners see (spec 11.7), verify the shared
-catalog (#101, ``catalog_verification``), grow it where nodes lack sources (#105,
-``catalog_jobs``), renew studied nodes' search results at night (#161,
-``resources.refresh_searches``) and prune old rows."""
+"""Daily upkeep jobs: re-check the links learners see (spec 11.7) and exercise pointers'
+links (#227, HEAD only), verify the shared catalog (#101, ``catalog_verification``),
+grow it where nodes lack sources (#105, ``catalog_jobs``), renew studied nodes' search
+results at night (#161, ``resources.refresh_searches``) and prune old rows."""
 
 from datetime import datetime, timedelta
 
@@ -12,6 +12,7 @@ from app import vetting
 
 # Importing these registers their job handlers.
 from . import catalog_jobs, catalog_verification, resources
+from .catalog_models import ExercisePointer
 from .jobs import NetworkDown, enqueue, handler
 from .models import AuthSession, Job, NodeResource, Resource, SearchCacheEntry
 
@@ -19,7 +20,7 @@ CHECK_EVERY = timedelta(hours=24)
 DEAD_AFTER = 2  # consecutive dead checks before a link is removed (spec 11.7)
 BATCH = 25  # links per job: worst case 25 x 2 requests x 5 s stays inside the lease
 JOB_RETENTION = timedelta(days=30)
-DAILY = ("check_links", "prune", catalog_verification.KIND)
+DAILY = ("check_links", "check_pointer_links", "prune", catalog_verification.KIND)
 
 
 def schedule_daily(db: Session, now: datetime) -> None:
@@ -52,17 +53,46 @@ def check_links(db: Session, payload: dict, now: datetime) -> dict:
         raise NetworkDown  # retried later with backoff
     removed = 0
     for resource, status in zip(due, statuses):
-        resource.last_checked_at, resource.http_status = now, status
-        alive = vetting.link_verdict(status)
-        if alive:
-            resource.failed_checks = 0
-        elif alive is False:
-            resource.failed_checks += 1
-            if resource.failed_checks >= DEAD_AFTER:
-                removed += _remove_everywhere(db, resource.id)
+        if _record_check(resource, status, now):
+            removed += _remove_everywhere(db, resource.id)
     if len(due) == BATCH:
         enqueue(db, "check_links", now=now)
     return {"checked": len(due), "removed": removed}
+
+
+@handler("check_pointer_links")
+def check_pointer_links(db: Session, payload: dict, now: datetime) -> dict:
+    """HEAD one batch of exercise pointers that are due (#227); never GET, so a
+    ``no_ai_ingest`` page is not downloaded. A dead pointer stops showing on nodes."""
+    due = db.scalars(
+        select(ExercisePointer)
+        .where(
+            or_(
+                ExercisePointer.last_checked_at.is_(None),
+                ExercisePointer.last_checked_at <= now - CHECK_EVERY,
+            )
+        )
+        .order_by(ExercisePointer.id)
+        .limit(BATCH)
+    ).all()
+    statuses = [vetting.check_url(pointer.url, methods=("HEAD",)) for pointer in due]
+    if len(due) >= 3 and all(status is None for status in statuses):
+        raise NetworkDown
+    dead = sum(_record_check(pointer, status, now) for pointer, status in zip(due, statuses))
+    if len(due) == BATCH:
+        enqueue(db, "check_pointer_links", now=now)
+    return {"checked": len(due), "dead": dead}
+
+
+def _record_check(row: Resource | ExercisePointer, status: int | None, now: datetime) -> bool:
+    """Record one check; True when it makes the link dead DEAD_AFTER times in a row."""
+    row.last_checked_at, row.http_status = now, status
+    alive = vetting.link_verdict(status)
+    if alive:
+        row.failed_checks = 0
+    elif alive is False:
+        row.failed_checks += 1
+    return alive is False and row.failed_checks >= DEAD_AFTER
 
 
 def _remove_everywhere(db: Session, resource_id: str) -> int:

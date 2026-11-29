@@ -162,7 +162,7 @@ def _save_catalog_exercise(db, row, license_rule, source_text, item, source_hash
 # --- reading -------------------------------------------------------------------------
 
 
-def _pool_nodes(db, node):
+def pool_nodes(db, node):
     """A milestone's checkpoint draws on every topic it covers (the syllabus test)."""
     if node.type != "milestone":
         return [node.id]
@@ -309,7 +309,7 @@ def _visible(db, node, roadmap, course, now, roles, only=None, statuses=(VERIFIE
     exercise the learner cannot see can never be marked either. ``only`` narrows
     the pool to the given exercise IDs; only the review lists removed ones too.
     """
-    candidates = _candidate_ids(db, _pool_nodes(db, node), roles)
+    candidates = _candidate_ids(db, pool_nodes(db, node), roles)
     if only is not None:
         candidates &= set(only)
     if not candidates:

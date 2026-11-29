@@ -3335,6 +3335,121 @@
         }
       }
     },
+    "/api/v1/roadmap-nodes/{node_id}/exercise-pointers": {
+      "get": {
+        "tags": [
+          "Node learning and graph"
+        ],
+        "summary": "Exercise Pointers",
+        "description": "Exercises in sources we may only link to, for the learner to do there.",
+        "operationId": "exercise_pointers_api_v1_roadmap_nodes__node_id__exercise_pointers_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExercisePointersOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roadmap-nodes/{node_id}/exercise-pointers/{pointer_id}/reviews": {
+      "post": {
+        "tags": [
+          "Node learning and graph"
+        ],
+        "summary": "Review Exercise Pointer",
+        "description": "Mark a pointer's exercises done with a self-rated confidence; it is scheduled\nlike any review card and counts toward the node's mastery.",
+        "operationId": "review_exercise_pointer_api_v1_roadmap_nodes__node_id__exercise_pointers__pointer_id__reviews_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          },
+          {
+            "name": "pointer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pointer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PointerReviewIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExercisePointerOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roadmap-nodes/{node_id}/ask": {
       "post": {
         "tags": [
@@ -4695,6 +4810,121 @@
         }
       }
     },
+    "/api/v1/admin/catalog/exercise-pointers": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List Exercise Pointers",
+        "operationId": "list_exercise_pointers_api_v1_admin_catalog_exercise_pointers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminPointerOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Exercise Pointers Api V1 Admin Catalog Exercise Pointers Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Add Exercise Pointer",
+        "description": "Point to a source's exercises by hand (#227). The body has no prompt, choice or\nanswer field: any extra field is refused, and so is a link off the provider's domains.",
+        "operationId": "add_exercise_pointer_api_v1_admin_catalog_exercise_pointers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Pointer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPointerOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/catalog/exercise-pointers/{pointer_id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Remove Exercise Pointer",
+        "operationId": "remove_exercise_pointer_api_v1_admin_catalog_exercise_pointers__pointer_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pointer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pointer Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/catalog/health": {
       "get": {
         "tags": [
@@ -4819,6 +5049,109 @@
   },
   "components": {
     "schemas": {
+      "AdminPointerOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "exercises": {
+            "type": "string",
+            "title": "Exercises"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "license_name": {
+            "type": "string",
+            "title": "License Name"
+          },
+          "license_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Url"
+          },
+          "no_ai_ingest": {
+            "type": "boolean",
+            "title": "No Ai Ingest"
+          },
+          "subjects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Subjects"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "alive": {
+            "type": "boolean",
+            "title": "Alive"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "title",
+          "url",
+          "section",
+          "exercises",
+          "license",
+          "license_name",
+          "license_url",
+          "no_ai_ingest",
+          "subjects",
+          "http_status",
+          "last_checked_at",
+          "alive"
+        ],
+        "title": "AdminPointerOut"
+      },
       "AnswerCitationOut": {
         "properties": {
           "source_id": {
@@ -6004,6 +6337,104 @@
           "citation"
         ],
         "title": "ExerciseOut"
+      },
+      "ExercisePointerOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "exercises": {
+            "type": "string",
+            "title": "Exercises"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "license_name": {
+            "type": "string",
+            "title": "License Name"
+          },
+          "license_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Url"
+          },
+          "no_ai_ingest": {
+            "type": "boolean",
+            "title": "No Ai Ingest"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointerReviewOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "title",
+          "url",
+          "section",
+          "exercises",
+          "license",
+          "license_name",
+          "license_url",
+          "no_ai_ingest",
+          "review"
+        ],
+        "title": "ExercisePointerOut",
+        "description": "Where to do a source's own exercises; never the exercises themselves (#227)."
+      },
+      "ExercisePointersOut": {
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "pointers": {
+            "items": {
+              "$ref": "#/components/schemas/ExercisePointerOut"
+            },
+            "type": "array",
+            "title": "Pointers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "pointers"
+        ],
+        "title": "ExercisePointersOut"
       },
       "ExerciseReviewIn": {
         "properties": {
@@ -7544,6 +7975,108 @@
           "ends_at"
         ],
         "title": "PlanRequest"
+      },
+      "Pointer": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Url"
+          },
+          "section": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Section"
+          },
+          "exercises": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Exercises"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "no_ai_ingest": {
+            "type": "boolean",
+            "title": "No Ai Ingest",
+            "default": true
+          },
+          "subjects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Subjects"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "title",
+          "url",
+          "section",
+          "exercises",
+          "license",
+          "subjects"
+        ],
+        "title": "Pointer"
+      },
+      "PointerReviewIn": {
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Rating"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rating"
+        ],
+        "title": "PointerReviewIn"
+      },
+      "PointerReviewOut": {
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "title": "Rating"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reviewed At"
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Due At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rating",
+          "reviewed_at",
+          "due_at"
+        ],
+        "title": "PointerReviewOut"
       },
       "PositionIn": {
         "properties": {

@@ -25,12 +25,18 @@ def is_public_url(url: str) -> bool:
     return True
 
 
-def check_url(url: str, *, timeout: float = 5.0, transport=None) -> int | None:
-    """The link's HTTP status, or None when it is unsafe or does not answer."""
+def check_url(
+    url: str, *, timeout: float = 5.0, transport=None, methods=("HEAD", "GET")
+) -> int | None:
+    """The link's HTTP status, or None when it is unsafe or does not answer.
+
+    ``methods=("HEAD",)`` never requests the page itself, for sources whose
+    content must not be downloaded (``no_ai_ingest``, #227).
+    """
     try:
         target = httpx.URL(url)
         with pinned_client(transport) as client:
-            for method in ("HEAD", "GET"):
+            for method in methods:
                 response = send_pinned(
                     client, method, target, timeout=timeout, user_agent=USER_AGENT
                 )

@@ -96,6 +96,12 @@ def register(sub: argparse._SubParsersAction) -> None:
     seed.add_argument("--file", default=str(ROOT / "data/catalog/institutions.csv"))
     seed.set_defaults(func=_seed_institutions)
 
+    pointers = db_sub.add_parser(
+        "seed-pointers", help="load reviewed exercise pointers into DB (idempotent, #227)"
+    )
+    pointers.add_argument("--file", default=str(ROOT / "data/catalog/exercise_pointers.yaml"))
+    pointers.set_defaults(func=_seed_pointers)
+
     snapshot = db_sub.add_parser(
         "snapshot-catalog",
         help="export shared catalog (no user data) to a JSON file",
@@ -182,4 +188,18 @@ def _seed_institutions(args):
     with session_scope() as db:
         count = seed_institutions(db, rows)
     print(f"[ OK ] {count} institutions")
+    return 0
+
+
+def _seed_pointers(args):
+    from app.catalog.pointers import load_pointers
+    from assistant.backend.pointer_repository import save_pointer
+
+    pointers = load_pointers(Path(args.file))
+    database = _backend_database()
+    with database.sessions() as db:
+        for pointer in pointers:
+            save_pointer(db, pointer)
+        db.commit()
+    print(f"[ OK ] {len(pointers)} exercise pointers")
     return 0
