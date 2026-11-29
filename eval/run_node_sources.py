@@ -152,11 +152,12 @@ def _owner(db) -> User:
     return owner
 
 
-def _course(db, owner: User, stem: str, nodes: list[tuple[str, int]]):
+def _course(db, owner: User, stem: str, nodes: list[tuple[str, int]],
+            *, language: str = "en", level: str = "university"):
     """Course, syllabus with its outcomes, and a roadmap of ``(title, week)`` topics."""
     gold = json.loads((SYLLABUS_DIR / f"{stem}.gold.json").read_text(encoding="utf-8"))
-    course = Course(title=gold["course_name"], owner_id=owner.id, language="en",
-                    level="university")
+    course = Course(title=gold["course_name"], owner_id=owner.id, language=language,
+                    level=level)
     db.add(course)
     db.flush()
     syllabus = Syllabus(course_id=course.id,
@@ -354,6 +355,119 @@ def record_pages() -> int:
     return 0
 
 
+def cohen_kappa(rater_a: list[str], rater_b: list[str]) -> float:
+    """Compute Cohen's kappa for two equal-length lists of categorical labels."""
+    if not rater_a or len(rater_a) != len(rater_b):
+        return 0.0
+    n = len(rater_a)
+    po = sum(a == b for a, b in zip(rater_a, rater_b)) / n
+    labels = set(rater_a) | set(rater_b)
+    pe = sum((rater_a.count(k) / n) * (rater_b.count(k) / n) for k in labels)
+    return round((po - pe) / (1.0 - pe), 4) if pe < 1.0 else 1.0
+
+
+@dataclass(frozen=True)
+class SyllabusReport:
+    stem: str
+    course_code: str
+    level: str
+    language: str
+    nodes: int
+    covered: int
+    covered_rate: float
+    shown_nodes: int
+    strict_p5: float | None
+    judged_p5: float | None
+    unjudged_shown: int
+    failed_nodes: list[str]
+
+
+def _course_meta(stem: str) -> tuple[str, str]:
+    low = stem.casefold()
+    level = "k12" if "_k12_" in low else "university"
+    lang = "vi" if any(tag in low for tag in ("_k12_", "_hust_", "_hus_")) else "en"
+    return lang, level
+
+
+def evaluate_all_syllabi(now: datetime | None = None) -> tuple[list[SyllabusReport], list[dict]]:
+    """Run coverage and top-5 source matching across every ``*.gold.json`` in ``eval/syllabus/``."""
+    now = now or datetime.now(UTC)
+    label_rows = [json.loads(line) for line in LABELS.read_text(encoding="utf-8").splitlines() if line.strip()]
+    by_key = {
+        (row["node"]["course_code"], int(row["node"]["week"])): {
+            canonical_url(r["url"]): r["label"] for r in row["resources"]
+        }
+        for row in label_rows
+    }
+
+    database = _sample_catalog(now)
+    reports: list[SyllabusReport] = []
+    unlabelled: list[dict] = []
+    try:
+        with database.sessions() as db:
+            _add_labelled_pages(db, now, label_rows)
+            owner = _owner(db)
+            for gold_path in sorted(SYLLABUS_DIR.glob("*.gold.json")):
+                stem = gold_path.name.removesuffix(".gold.json")
+                gold = json.loads(gold_path.read_text(encoding="utf-8"))
+                topics = [(s.title, s.week) for s in SyllabusDemand.from_gold(gold).nodes()
+                          if s.kind == "topic"]
+                lang, level = _course_meta(stem)
+                course, roadmap, nodes = _course(db, owner, stem, topics, language=lang, level=level)
+                selected = refresh_node_sources(db, nodes, roadmap, course, now)
+
+                covered = 0
+                failed: list[str] = []
+                strict_scores: list[float] = []
+                judged_scores: list[float] = []
+                unjudged = 0
+                for node in nodes:
+                    info = selected[node.id]
+                    if info["user_material_count"] or info["source_count"] >= ENOUGH_CATALOG:
+                        covered += 1
+                    else:
+                        failed.append(f"W{node.week}: {node.title} ({info['status']}, {info['source_count']} sources)")
+                    srcs = info["sources"][:5]
+                    if not srcs:
+                        continue
+                    node_labels = by_key.get((gold["course_code"], int(node.week)), {})
+                    marks = [node_labels.get(canonical_url(s["url"])) for s in srcs]
+                    strict_scores.append(marks.count("good") / len(marks))
+                    seen = [m for m in marks if m is not None]
+                    unjudged += len(marks) - len(seen)
+                    if seen:
+                        judged_scores.append(seen.count("good") / len(seen))
+                    missing = [
+                        {"url": s["url"], "title": s.get("title", ""), "rater_a": "", "rater_b": "",
+                         "label": "", "reason": ""}
+                        for s, m in zip(srcs, marks) if m is None
+                    ]
+                    if missing:
+                        unlabelled.append({
+                            "id": f"{gold['course_code']}-W{node.week}",
+                            "node": {"title": node.title, "course_code": gold["course_code"], "week": node.week},
+                            "resources": missing,
+                        })
+
+                reports.append(SyllabusReport(
+                    stem=stem,
+                    course_code=gold["course_code"],
+                    level=level,
+                    language=lang,
+                    nodes=len(nodes),
+                    covered=covered,
+                    covered_rate=round(covered / len(nodes), 3) if nodes else 0.0,
+                    shown_nodes=len(strict_scores),
+                    strict_p5=round(sum(strict_scores) / len(strict_scores), 3) if strict_scores else None,
+                    judged_p5=round(sum(judged_scores) / len(judged_scores), 3) if judged_scores else None,
+                    unjudged_shown=unjudged,
+                    failed_nodes=failed,
+                ))
+    finally:
+        database.engine.dispose()
+    return reports, unlabelled
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--json", action="store_true")
@@ -362,11 +476,45 @@ def main() -> int:
     parser.add_argument("--token")
     parser.add_argument("--roadmap")
     parser.add_argument("--record", action="store_true")
+    parser.add_argument("--all-syllabi", action="store_true",
+                        help="evaluate coverage and top-5 sources across all eval/syllabus/*.gold.json")
+    parser.add_argument("--export-unlabelled", type=Path,
+                        help="write unlabelled top-5 sources from --all-syllabi to JSONL for two-rater labelling")
     args = parser.parse_args()
     if args.record:
         return record_pages()
     if args.base_url and not (args.token and args.roadmap):
         parser.error("--base-url needs --token and --roadmap")
+
+    if args.all_syllabi:
+        reports, unlabelled = evaluate_all_syllabi()
+        if args.export_unlabelled:
+            args.export_unlabelled.parent.mkdir(parents=True, exist_ok=True)
+            args.export_unlabelled.write_text(
+                "\n".join(json.dumps(row, ensure_ascii=False) for row in unlabelled) + ("\n" if unlabelled else ""),
+                encoding="utf-8",
+            )
+        if args.json:
+            print(json.dumps({"syllabi": [asdict(r) for r in reports], "unlabelled_nodes": len(unlabelled)},
+                             ensure_ascii=False, indent=2))
+        else:
+            total_nodes = sum(r.nodes for r in reports)
+            total_cov = sum(r.covered for r in reports)
+            total_unjudged = sum(r.unjudged_shown for r in reports)
+            print(f"All-syllabi benchmark ({len(reports)} syllabi, {total_nodes} nodes): "
+                  f"covered {total_cov}/{total_nodes} ({total_cov / total_nodes:.1%}), "
+                  f"unlabelled top-5 sources: {total_unjudged}")
+            for r in reports:
+                p5 = f"{r.strict_p5:.3f}" if r.strict_p5 is not None else "n/a"
+                print(f"  {r.stem:<44} {r.covered:2d}/{r.nodes:2d} ({r.covered_rate:5.1%}) | "
+                      f"P@5 strict={p5} | unlabelled={r.unjudged_shown}")
+                for fn in r.failed_nodes[:3]:
+                    print(f"      - {fn}")
+                if len(r.failed_nodes) > 3:
+                    print(f"      - ... (+{len(r.failed_nodes) - 3} more)")
+            if args.export_unlabelled:
+                print(f"Exported {len(unlabelled)} nodes with unlabelled top-5 sources to {args.export_unlabelled}")
+        return 0
 
     coverage, precision = evaluate_coverage(), evaluate_precision()
     latency = (latency_remote(args.base_url, args.token, args.roadmap) if args.base_url
