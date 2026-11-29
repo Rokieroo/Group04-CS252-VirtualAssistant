@@ -39,7 +39,9 @@ jobs:
 
   lint-and-sanity-check:
     name: Code Quality & Sanity Check
-    runs-on: ubuntu-latest
+    # Pinned: the ubuntu-26.04 image behind ubuntu-latest ships no Ubuntu archive in its
+    # apt sources, so tesseract-ocr cannot be installed there (2026-11-29).
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
