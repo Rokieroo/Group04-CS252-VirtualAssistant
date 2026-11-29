@@ -201,3 +201,13 @@ Requests are spaced per domain at `rate_limit_per_sec` and capped at 1,200 per d
 - **Health**: `GET /api/v1/admin/catalog/health?days=7` (also under `#costs`): insufficient nodes per subject, sources per status, connector failures, dead links and each gap run's before/after count.
 - **Copy the catalog to staging**: `python dev.py db snapshot-catalog --out catalog.json` on a machine with a verified catalog, then `python -m devcli db seed-catalog --file catalog.json` on staging (`docker compose exec api ...` locally). Only shared rows travel; a load merges by natural key and is safe to repeat. Sources whose checks are older than 30 days arrive as they are and the worker re-verifies them.
 - **Dev and CI**: `python dev.py db seed-catalog --sample` (Compose service `catalog-seed` runs it) loads `data/catalog/snapshots/csc10014-sample.json`, re-stamped as freshly checked by `seed:sample`. Never use `--sample` on staging.
+
+## 4. Releases (#69)
+
+Every release is an annotated tag `vX.Y` (or `vX.Y.Z`) with a GitHub Release. To cut one:
+
+1. Write the notes in `docs/releases/vX.Y.md` (highlights, numbers at the tag, upgrade notes, demo script).
+2. Set `version` in `ui/package.json` to `X.Y.0`, and merge both to `main`.
+3. Tag the merge commit and push the tag: `git tag -a vX.Y -m "Pathly vX.Y" && git push origin vX.Y`.
+
+`.github/workflows/release.yml` then runs the full CI, checks that the tag matches `ui/package.json`, builds the UI and publishes the Release with those notes and `pathly-ui-vX.Y.zip` (the built `ui/dist`) attached. A tag with a suffix such as `v0.5.0-rc.1` becomes a pre-release; a tag without a notes file gets GitHub's generated notes. `v0.1`–`v0.4` were tagged after the fact, at the commits named in their notes.

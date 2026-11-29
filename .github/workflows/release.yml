@@ -1,0 +1,48 @@
+name: Release
+
+# Pushing a tag v* (v0.5, v1.0.1, v1.1.0-rc.1) runs the full CI, builds the UI and
+# publishes a GitHub Release: notes from docs/releases/<tag>.md, ui/dist attached.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  release:
+    needs: ci
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      # A tag names the UI version it ships: v0.5 must sit on ui/package.json 0.5.0.
+      - name: Tag matches ui/package.json
+        run: |
+          version=${TAG#v}
+          [[ $version =~ ^[0-9]+\.[0-9]+$ ]] && version=$version.0
+          actual=$(jq -r .version ui/package.json)
+          [ "$actual" = "$version" ] || { echo "::error::$TAG needs ui/package.json version $version, found $actual"; exit 1; }
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: ui/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile && pnpm run build
+        working-directory: ui
+      - name: Publish the release
+        run: |
+          (cd ui/dist && zip -qr "../../pathly-ui-$TAG.zip" .)
+          notes=docs/releases/$TAG.md
+          if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
+          [[ $TAG == *-* ]] && set -- "$@" --prerelease
+          gh release create "$TAG" "pathly-ui-$TAG.zip" --title "Pathly $TAG" --verify-tag "$@"
