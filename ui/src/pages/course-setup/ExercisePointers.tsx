@@ -28,6 +28,7 @@ export function ExercisePointers({ nodeId }: { nodeId: string }) {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const request = useRef(0); // only the newest load may replace the list
+  const shown = useRef(nodeId); // the node on screen: a save may finish after a switch
 
   const load = useCallback(async () => {
     const id = ++request.current;
@@ -41,19 +42,22 @@ export function ExercisePointers({ nodeId }: { nodeId: string }) {
   }, [nodeId]);
 
   useEffect(() => {
+    shown.current = nodeId;
     setPointers([]);
     setError("");
     void load();
-  }, [load]);
+  }, [load, nodeId]);
 
   const rate = async (pointer: ExercisePointer, rating: PointerRating) => {
     setBusyId(pointer.id);
     try {
       const updated = await reviewExercisePointer(nodeId, pointer.id, rating);
+      if (nodeId !== shown.current) return; // saved for a node no longer on screen
       request.current++; // a load that started before this save holds the old rating
       setPointers((list) => list.map((p) => (p.id === updated.id ? updated : p)));
       setError("");
     } catch (err) {
+      if (nodeId !== shown.current) return;
       setError(err instanceof Error ? err.message : "Could not save.");
       await load(); // the rating may have been saved: show what was before another try
     } finally {
