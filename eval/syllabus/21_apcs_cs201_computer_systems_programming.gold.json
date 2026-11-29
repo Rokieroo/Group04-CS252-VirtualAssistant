@@ -1,0 +1,81 @@
+{
+  "id": "SYL-21",
+  "course_code": "CS201",
+  "course_name": "Computer Systems Programming",
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Explain common bit-level representations of numeric values (unsigned, two's complement, floating point) and bit-level operations.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CLO2",
+      "description": "Recognize the relation between C programs and assembly code (expressions, control, procedures, data structures).",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO3",
+      "description": "Understand basic intention of a program through its binary representation and apply these skills to debugging.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO4",
+      "description": "Explain computer memory hierarchy and apply cache/memory concepts to write faster programs.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Introduction, Bits and Bytes."
+    },
+    {
+      "week": 2,
+      "topic": "Integers and Floating points."
+    },
+    {
+      "week": 3,
+      "topic": "Machine Programming: Basics and Control."
+    },
+    {
+      "week": 4,
+      "topic": "Machine Programming: Procedures."
+    },
+    {
+      "week": 5,
+      "topic": "Review and Midterm Exam."
+    },
+    {
+      "week": 6,
+      "topic": "Machine Programming: Array and data."
+    },
+    {
+      "week": 7,
+      "topic": "Machine Programming: Advanced topics."
+    },
+    {
+      "week": 8,
+      "topic": "Memory Hierarchy."
+    },
+    {
+      "week": 9,
+      "topic": "Cache Memories and Virtual Memory."
+    },
+    {
+      "week": 10,
+      "topic": "Final Review."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Midterm Exam",
+      "weight": 40.0,
+      "due_week": 5
+    },
+    {
+      "name": "Final Exam",
+      "weight": 60.0,
+      "due_week": 10
+    }
+  ]
+}

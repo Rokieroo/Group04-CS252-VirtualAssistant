@@ -1,0 +1,83 @@
+{
+  "id": "SYL-22",
+  "course_code": "CS250",
+  "course_name": "Discrete Structures I",
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Explain propositional logic, predicates, quantifiers, and mathematical proofs.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CLO2",
+      "description": "Perform operations on sets and functions and use mathematical induction.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO3",
+      "description": "Apply combinatorics and recursive relations to solve counting problems.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO4",
+      "description": "Identify relations and their properties and apply basic concepts and algorithms of graphs and trees.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Propositional Logic, Equivalences, Predicates and Quantifiers."
+    },
+    {
+      "week": 2,
+      "topic": "Rules of Inference and Introduction to Proofs."
+    },
+    {
+      "week": 3,
+      "topic": "Sets and Functions."
+    },
+    {
+      "week": 4,
+      "topic": "Mathematical Induction, Strong Induction, and Recursive Definitions."
+    },
+    {
+      "week": 5,
+      "topic": "Basics of Counting, Permutations, and Combinations."
+    },
+    {
+      "week": 6,
+      "topic": "Recurrence Relations and Midterm Exam."
+    },
+    {
+      "week": 7,
+      "topic": "Relations, Equivalence Relations, and Partial Orderings."
+    },
+    {
+      "week": 8,
+      "topic": "Graphs and Trees."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Quiz 1",
+      "weight": 15.0,
+      "due_week": 2
+    },
+    {
+      "name": "Midterm Exam",
+      "weight": 35.0,
+      "due_week": 6
+    },
+    {
+      "name": "Quiz 2",
+      "weight": 15.0,
+      "due_week": 7
+    },
+    {
+      "name": "Final Exam",
+      "weight": 35.0,
+      "due_week": 8
+    }
+  ]
+}

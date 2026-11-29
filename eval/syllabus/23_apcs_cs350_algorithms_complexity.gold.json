@@ -1,0 +1,73 @@
+{
+  "id": "SYL-23",
+  "course_code": "CS350",
+  "course_name": "Algorithms and Complexity",
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Prove correctness of algorithms using inductive proofs and analyze asymptotic worst-case and average-case complexity.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO2",
+      "description": "Synthesize divide-and-conquer, dynamic programming, and greedy algorithms.",
+      "bloom_level": "create"
+    },
+    {
+      "code": "CLO3",
+      "description": "Explain and analyze major sorting algorithms and comparison lower bounds.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO4",
+      "description": "Explain and synthesize graph algorithms (BFS, DFS, Bellman-Ford, Dijkstra) to model engineering problems.",
+      "bloom_level": "create"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Introduction to Algorithms, Analysis, and Asymptotic Complexity."
+    },
+    {
+      "week": 2,
+      "topic": "Divide-and-conquer Design Paradigm."
+    },
+    {
+      "week": 3,
+      "topic": "Sorting and Order Statistics: Quick Sort, Heap Sort, Linear Time Sorting."
+    },
+    {
+      "week": 4,
+      "topic": "Midterm Examination."
+    },
+    {
+      "week": 5,
+      "topic": "Searching and Data Structures: Linear Search, Binary Search Tree, Hashing."
+    },
+    {
+      "week": 6,
+      "topic": "Optimization Algorithms: Dynamic Programming."
+    },
+    {
+      "week": 7,
+      "topic": "Optimization Algorithms: Greedy Algorithms."
+    },
+    {
+      "week": 8,
+      "topic": "Graph Algorithms: BFS, DFS, Bellman-Ford, DAG shortest paths, Dijkstra."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Midterm Examination",
+      "weight": 40.0,
+      "due_week": 4
+    },
+    {
+      "name": "Final Examination",
+      "weight": 60.0,
+      "due_week": 8
+    }
+  ]
+}

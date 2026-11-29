@@ -1,0 +1,64 @@
+10 
+ 
+VIET NAM NATIONAL UNIVERSITY  
+HO CHI MINH CITY 
+UNIVERSITY OF SCIENCE 
+SOCIALIST REPUBLIC OF VIETNAM 
+Independence - Freedom - Happiness 
+_____o 0 o_____ 
+ 
+CS201 – Computer Systems Programming 
+ 
+❖ General information 
+− Course ID  : CS201 
+− Knowledge block : Compulsory – Computer Science 
+− Number of credits : 4 
+• Credit hours for theory : 40 
+• Credit hours for practice : 0 
+• Credit hours for self-study : 30 
+− Prior-course  : Introduction to Computer Science I, Introduction to 
+Computer Science II   
+❖ Course description 
+The course is an introduction to computer systems from a software perspective. Topics include: 
+Basic machine organization; System p rogramming using C and assembly language; 
+Introduction to system programming tools (gcc, makefile, gdb); Data representation (bits & 
+bytes, characters, integers, floating point numbers), Implementation of control flow, procedure 
+class, and complex data types at machine level; Linking and loading; Exceptions and interrupts; 
+Process control and signals; System calls, File I/O; Timing and improving program 
+performance; Introduction to memory hierarchy, dynamic memory allocation techniques. 
+❖ Course goals 
+At the end of the course, students are able to 
+− Explain common bit -level representations of numeric values (unsigned, two’s 
+complement, floating point) and the consequent mathematical properties of arithmetic 
+and bit level operations on them 
+− Recognize the relation between programs expressed in C and in assembly code, 
+including the implementation of expressions, control, procedures, and data structures 
+− Demonstrate ability to understand basic intention of a program through its binary 
+representation and apply these skills to debugging programs 
+− Explain the concepts of computer memory and how it works, analyze the consequences 
+of imperfect system usage, such as poor memory and CPU performance and apply to 
+write better and faster programs 
+❖ Course content  
+− Introduction 
+− Bits and Bytes 
+− Integers and Floating points 
+− Machine Programming: Basics and Control 
+− Machine Programming: Procedures
+
+11 
+− Review 
+− Midterm Exam 
+− Machine Programming: Array and data 
+− Machine Programming: Advanced topics 
+− Memory Hierarchy 
+− Cache Memories 
+− Virtual Memory (optional) 
+− Review  
+❖ Resources 
+Textbooks 
+− Computer Systems: A programmer’s Perspective by Bryant  O’Hallaron  (main) 
+Others  
+− Digital Design and Computer Architecture by David Money Harris & Sarah L.Harris 
+(reference) 
+Tools  
+− N/A

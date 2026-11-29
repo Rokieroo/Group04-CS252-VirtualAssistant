@@ -1,0 +1,54 @@
+54 
+ 
+VIET NAM NATIONAL UNIVERSITY  
+HO CHI MINH CITY 
+UNIVERSITY OF SCIENCE 
+SOCIALIST REPUBLIC OF VIETNAM 
+Independence - Freedom - Happiness 
+_____o 0 o_____ 
+ 
+PH212 – General Physics II 
+ 
+❖ General information 
+− Course ID  : PH212 
+− Knowledge block : Compulsory – Physics 
+− Number of credits : 4 
+• Credit hours for theory : 40 
+• Credit hours for practice : 30 
+• Credit hours for self-study : 0 
+− Prior-course  : General Physics I  Calculus I  
+❖ Course description 
+This course is the second course of introductory physics. The course helps students understand 
+the basic phenomena of electricity and magnetism by introducing the concepts of 
+electromagnetic fields and forces. In addition, the course discusses the elements of circuits with 
+selected applications, Maxwell’s equations, and electromagnetic waves. Students are instructed 
+to develop better intuition about, and conceptual models of, physical phenomena in electricity 
+and magnetism. 
+❖ Course goals 
+At the end of the course, students are able to 
+− To describe, in English, the ways in which various concepts in electromagnetism come 
+into play in particular situations 
+− To represent these electromagnetic phenomena and fields mathematically in those 
+situations 
+− To predict outcomes in other similar situations 
+❖ Course content  
+− Introduction, Electric charge and Coulomb’s Law 
+− Electric field, Electric flux, Gauss’s law 
+− Electric potential, Electric energy 
+− Capacitance, Dipoles, Dielectrics 
+− Current, Resistance, direct-current Circuits, Kirchhoff’s Rules 
+− Magnetic field, magnetic force 
+− Source of magnetic field, Biot-Savart Law, Ampère’s Law 
+− Faraday’s Law, Lenz’s law, Inductance 
+− LC and RLC circuits, Alternating-current circuits 
+− Maxwell’s Equations, Electromagnetic waves
+
+55 
+❖ Resources 
+Textbooks 
+− Serway & Jewett, Physics for Scientists and Engineers with Modern Physics, 10th 
+edition, Cengage, 2018 
+Others  
+− Walker, Fundamentals of Physics, Extended, 11th edition, Wiley, 2018 
+Tools  
+− Mathematica, Wolframalpha.com

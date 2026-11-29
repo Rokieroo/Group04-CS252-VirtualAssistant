@@ -1,0 +1,68 @@
+{
+  "id": "SYL-25",
+  "course_code": "CS418",
+  "course_name": "Introduction to Natural Language Processing",
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Compare characteristics of English and Vietnamese in natural language processing.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO2",
+      "description": "Apply linguistic-based approaches, language models, morphological, grammatical, and semantic analysis.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO3",
+      "description": "Build and evaluate NLP systems and corpus linguistics datasets using open source tools.",
+      "bloom_level": "create"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Introduction to NLP: characteristics of English and Vietnamese."
+    },
+    {
+      "week": 2,
+      "topic": "Linguistic-based approach and labeled linguistic material."
+    },
+    {
+      "week": 3,
+      "topic": "Language models in natural language processing."
+    },
+    {
+      "week": 4,
+      "topic": "Morphological analysis techniques."
+    },
+    {
+      "week": 5,
+      "topic": "Analytical techniques for grammar and semantics."
+    },
+    {
+      "week": 6,
+      "topic": "Corpus linguistics: collecting, constructing, and labeling data."
+    },
+    {
+      "week": 7,
+      "topic": "Open source tools and components in an NLP system."
+    },
+    {
+      "week": 8,
+      "topic": "Evaluating NLP system performance and Vietnamese NLP characteristics."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Coursework report",
+      "weight": 50.0,
+      "due_week": 8
+    },
+    {
+      "name": "Final Exam",
+      "weight": 50.0,
+      "due_week": 8
+    }
+  ]
+}

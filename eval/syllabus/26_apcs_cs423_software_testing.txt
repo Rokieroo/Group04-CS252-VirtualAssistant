@@ -1,0 +1,91 @@
+87 
+ 
+VIET NAM NATIONAL UNIVERSITY  
+HO CHI MINH CITY 
+UNIVERSITY OF SCIENCE 
+SOCIALIST REPUBLIC OF VIETNAM 
+Independence - Freedom - Happiness 
+_____o 0 o_____ 
+ 
+CS423 – Software Testing 
+ 
+❖ General information 
+− Course ID  : CS423 
+− Knowledge block : Elective – Computer Science 
+− Number of credits : 4 
+• Credit hours for theory : 40 
+• Credit hours for practice : 0 
+• Credit hours for self-study : 30 
+− Prior-course  : OOP, Database, Software Engineering, Web Application 
+Development   
+❖ Course description 
+This course is for professionals and students who wish to gain a better understanding of 
+software testing techniques and/or specialize in software quality engineering.  The course will 
+cover selected techniques for black box and white box testing, testing tools, and process and 
+management issues.  The seminar will be a blend of software testing concepts and theories with 
+practical hands-on experience…  
+❖ Course goals 
+At the end of the course, students are able to 
+− Appreciate the fundamentals of software testing and its application through the 
+software life cycle. 
+− Develop skills in designing and executing software tests suitable for different stages in 
+the software life cycle. 
+− Work cooperatively in groups to complete small projects required by the subject. 
+− Build the test plan for software projects. 
+− Design and evaluate the test cases based on the software testing techniques 
+− Understand and appreciate the role of software testing in systems development, 
+deployment, and maintenance. 
+− Develop a continuing interest in software testing, and obtain satisfaction from its study 
+and practice 
+− Use appropriate methods and CASE Tools to test the software. 
+❖ Course content  
+− Course Introduction 
+− List of seminar topics 
+− Software Testing Concepts 
+− Software Testing Process  
+− Software Testing Classification
+
+88 
+− Software Testing Tools 
+− Test Case template 
+− Test Plan 
+− Problem Report 
+− Test automation 
+− Bug tracking system 
+− Test Management 
+− Test Roles 
+− Domain Testing 
+− State transition Testing 
+− Code Coverage 
+− Unit Testing (Control Flow) 
+− Document Testing 
+− Mid-Term Exam 
+− Seminar 
+• DB Testing 
+• GUI Testing 
+− Seminar 
+• Automation Testing for Web 
+• Automation Testing for Mobile 
+• Automation Testing for Desktop 
+−  Seminar 
+• Performance Testing 
+• Code Coverage 
+−  Seminar 
+• Mock/API Testing 
+• CI/CD 
+• BDD 
+− Review 
+❖ Resources 
+Textbooks 
+− Testing computer Software, Second Edition, by Kaner, Falk, and Nguyen, Wiley 
+Publishers, 1999. 
+− Effective Methods for Software Testing, Second Edition, by William E. Perry, Wiley 
+Publishers, 2006. 
+Others  
+− Software Testing Course by Cem Kaner. http://www.testingeducation.org/ 
+− Software Testing Tutorials https://www.guru99.com/software-testing.html 
+Tools  
+− Test Complete, Winrunner 
+− Mantis Bug Tracking
+
+89
