@@ -22,8 +22,10 @@ from app.vetting import score
 from app.vetting.document import Document, read_document
 from app.vetting.fetch import FetchResult, SafeFetcher
 from app.vetting.filters import Deduper, Learner, content_failure, fetch_failure
-from app.vetting.judge import judge, strip_commands
-from app.vetting.policy import DomainTier, default_policy
+from app.vetting.injection import directives
+from app.vetting.judge import judge
+from app.vetting.piracy import looks_pirated
+from app.vetting.policy import DomainPolicy, DomainTier, default_policy
 
 __all__ = ["Node", "ScoredResource", "Vetting", "resource_format", "vet"]
 
@@ -186,15 +188,12 @@ def vet(
     kept_pages: list[_Page] = []
     clean_texts: list[str] = []
     for page in pages:
-        if policy.tier(page.fetched.final_url) is DomainTier.BLOCKED:
-            dropped.append((page.candidate.url, "blocked_domain"))
-            continue
-        cleaned = strip_commands(page.document.text)
-        if not cleaned:
-            dropped.append((page.candidate.url, "no_text"))
+        reason = _unsafe(page, policy)
+        if reason:
+            dropped.append((page.candidate.url, reason))
             continue
         kept_pages.append(page)
-        clean_texts.append(cleaned)
+        clean_texts.append(page.document.text)
     pages = kept_pages
     if not pages:
         return Vetting([], dropped)
@@ -217,6 +216,25 @@ def vet(
         resources.append(resource)
     resources.sort(key=lambda resource: resource.score, reverse=True)
     return Vetting(resources, dropped)
+
+
+def _unsafe(page: _Page, policy: DomainPolicy) -> str | None:
+    """Why a fetched page must never be shown, or None (spec 11.3 step 2, 11.9, #229).
+
+    A page that addresses the model is dropped, not cleaned and shown: what it asks
+    of the grader it may also ask of the learner.
+    """
+    url, text = page.fetched.final_url, page.document.text
+    tier = policy.tier(url)
+    if tier is DomainTier.BLOCKED:
+        return "blocked_domain"
+    if not text.strip():
+        return "no_text"
+    if directives(text):
+        return "prompt_injection"
+    if tier is DomainTier.OTHER and looks_pirated(url, text, page.fetched.text, policy):
+        return "suspected_piracy"
+    return None
 
 
 def _score(
