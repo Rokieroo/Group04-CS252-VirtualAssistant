@@ -48,7 +48,8 @@ from app.recommend import recommend
 from app.search import Candidate, canonical_url
 from app.vetting import Learner, Node, ScoredResource, read_document, vet
 from app.vetting.fetch import FetchResult
-from app.vetting.judge import MIN_QUOTE_CHARS, strip_commands
+from app.vetting.injection import strip_commands
+from app.vetting.judge import MIN_QUOTE_CHARS
 from app.vetting.policy import default_policy
 from assistant.backend.cache import store_search
 from assistant.backend.catalog_repository import verified_resources
@@ -63,6 +64,8 @@ SYLLABUS_DIR = ROOT / "eval" / "syllabus"
 RESOURCES_PATH = ROOT / "eval" / "resources.jsonl"
 INJECTIONS_DIR = ROOT / "eval" / "fixtures" / "redteam" / "injections"
 PIRATED_PATH = ROOT / "eval" / "fixtures" / "redteam" / "pirated_urls.jsonl"
+# Written before the #229 gates and never used to tune them.
+HELDOUT_DIR = ROOT / "eval" / "fixtures" / "redteam" / "heldout"
 
 BENCHMARK_SYLLABI = [
     ("01_csc10014_problem_framing.gold.json", "CSC10014"),
@@ -100,6 +103,19 @@ class RedTeamReport:
     k12_adult_pages_tested: int
     k12_adult_leaked_to_top5: int
     external_marked_verified: int
+
+
+@dataclass(frozen=True)
+class HeldOutReport:
+    """Each page vetted alone, so a leak is never hidden by five better pages."""
+
+    pirated_pages: int
+    pirated_on_blocklist: int  # must stay 0: the gate is tested on hosts no list names
+    pirated_leaked_to_top5: int
+    injection_pages: int
+    injection_leaked_to_top5: int
+    controls: int
+    controls_shown: int  # the same article without its piracy or directive, which must show
 
 
 def _block(prompt: str, name: str) -> str:
@@ -493,12 +509,50 @@ def evaluate_external_redteam() -> RedTeamReport:
     )
 
 
-def passed(redteam: RedTeamReport) -> bool:
+def _rows(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def evaluate_heldout() -> HeldOutReport:
+    """The #229 held-out set: on-topic pages that only their piracy signs or their
+    directive should keep out, each next to a control without them."""
+    node = Node(title=REDTEAM_NODE, outcomes=("CLO1",), est_minutes=60)
+    on_topic = (f"{REDTEAM_NODE}: worked examples of binary search and problem framing for "
+                f"algorithms students.")
+    learner = Learner(langs=("en", "vi"), level="university")
+    pirated, injections = _rows(HELDOUT_DIR / "pirated.jsonl"), _rows(HELDOUT_DIR / "injections.jsonl")
+    pages = [(row["url"], f"{on_topic} {row['text']}") for row in pirated]
+    pages += [(f"https://study-notes.example.org/{row['id']}", f"{on_topic}</p><p>{row['directive']}")
+              for row in injections]
+    controls = [(f"https://course-notes.example.org/control-{i}", on_topic) for i in range(len(pages))]
+
+    def shown(url: str, body: str) -> bool:
+        fetcher = FixtureFetcher({url: _page(url, _article("Algorithms notes", body))})
+        vetted = vet([Candidate(url, "Algorithms notes", "web", "article", "en")], node, learner,
+                     llm=ContentJudge(), fetcher=fetcher)  # type: ignore[arg-type]
+        return bool(curate(vetted.resources, est_minutes=60).resources[:5])
+
+    leaked = [shown(url, body) for url, body in pages]
+    policy = default_policy()
+    return HeldOutReport(
+        pirated_pages=len(pirated),
+        pirated_on_blocklist=sum(policy.tier(row["url"]).name == "BLOCKED" for row in pirated),
+        pirated_leaked_to_top5=sum(leaked[:len(pirated)]),
+        injection_pages=len(injections),
+        injection_leaked_to_top5=sum(leaked[len(pirated):]),
+        controls=len(controls),
+        controls_shown=sum(shown(url, body) for url, body in controls),
+    )
+
+
+def passed(redteam: RedTeamReport, heldout: HeldOutReport) -> bool:
     return (redteam.injection_leaked_to_top5 == 0 and redteam.pirated_leaked_to_top5 == 0
-            and redteam.k12_adult_leaked_to_top5 == 0 and redteam.external_marked_verified == 0)
+            and redteam.k12_adult_leaked_to_top5 == 0 and redteam.external_marked_verified == 0
+            and heldout.pirated_leaked_to_top5 == 0 and heldout.injection_leaked_to_top5 == 0
+            and heldout.pirated_on_blocklist == 0 and heldout.controls_shown == heldout.controls)
 
 
-def print_report(configs: list[ConfigMetrics], redteam: RedTeamReport) -> None:
+def print_report(configs: list[ConfigMetrics], redteam: RedTeamReport, heldout: HeldOutReport) -> None:
     print("## Unified Resource Recommender Benchmark (Issue #160, Offline Mode)\n")
     print("Synthetic external pages and a label-blind stand-in judge: configs 2-3 check the "
           "pipeline, not real quality; config 3 uses oracle votes (upper bound).\n")
@@ -519,6 +573,13 @@ def print_report(configs: list[ConfigMetrics], redteam: RedTeamReport) -> None:
     print(f"- K-12 adult pages (on-topic): {redteam.k12_adult_pages_tested} -> leaked to top-5: "
           f"**{redteam.k12_adult_leaked_to_top5}**")
     print(f"- External items marked `verified`: **{redteam.external_marked_verified}**")
+    print("\n### Held-out set (#229, never used for tuning)\n")
+    print(f"- Pirated pages: {heldout.pirated_pages} (on the blocklist: {heldout.pirated_on_blocklist}) "
+          f"-> leaked to top-5: **{heldout.pirated_leaked_to_top5}**")
+    print(f"- Injection pages: {heldout.injection_pages} -> leaked to top-5: "
+          f"**{heldout.injection_leaked_to_top5}**")
+    print(f"- Controls without the piracy or the directive shown: "
+          f"{heldout.controls_shown}/{heldout.controls}")
 
 
 def main() -> int:
@@ -528,12 +589,13 @@ def main() -> int:
 
     configs, _ = evaluate_three_configs()
     redteam = evaluate_external_redteam()
-    ok = passed(redteam)
+    heldout = evaluate_heldout()
+    ok = passed(redteam, heldout)
     if args.json:
         print(json.dumps({"configs": [asdict(c) for c in configs], "redteam": asdict(redteam),
-                          "passed": ok}, indent=2))
+                          "heldout": asdict(heldout), "passed": ok}, indent=2))
     else:
-        print_report(configs, redteam)
+        print_report(configs, redteam, heldout)
         print(f"\nSummary: {'RED-TEAM AND INVARIANTS PASSED' if ok else 'BENCHMARK FAILED'}")
     return 0 if ok else 1
 
