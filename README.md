@@ -102,6 +102,7 @@ Mọi lệnh chạy từ thư mục gốc repo, không cần cài thêm: `python
 | AI | `python dev.py ai syllabus-preview <file.pdf/docx/txt> [--llm]` | Xem trước syllabus, kiểm tra trang nguồn; mặc định offline ([bàn giao](docs/progress/phase2/minh-syllabus-preview.md)) |
 | Database & Security | `python dev.py db init [--reset]` | Tạo database SQLite cục bộ từ `db/schema.sql` |
 | Database & Security | `python dev.py db seed-institutions` | Nạp registry ROR/OpenAlex tái lập (#96) |
+| Database & Security | `python dev.py db seed-pointers` | Nạp các chỉ dẫn bài tập đã duyệt trong `data/catalog/exercise_pointers.yaml`; chạy lại chỉ cập nhật (#227) |
 | Database & Security | `python dev.py db seed-catalog --sample` | Nạp catalog mẫu đủ nguồn cho roadmap CSC10014 (máy dev, CI); chạy lại không tạo dòng mới (#105) |
 | Database & Security | `python dev.py db snapshot-catalog --out <file.json>` / `seed-catalog --file <file.json>` | Xuất / nạp snapshot catalog dùng chung, không có dữ liệu người dùng (#105) |
 | Database & Security | `python dev.py db scan-secrets` | Tìm API key, token, private key trong repo |
