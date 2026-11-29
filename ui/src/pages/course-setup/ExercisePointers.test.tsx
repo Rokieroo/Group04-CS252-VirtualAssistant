@@ -126,6 +126,29 @@ describe("ExercisePointers (#227)", () => {
     expect(screen.queryByText(/Last rated/)).toBeNull();
   });
 
+  it("drops a save from an earlier visit when the learner comes back to the node", async () => {
+    let finishSave: (saved: ExercisePointer) => void = () => {};
+    let finishReturn: (list: ExercisePointer[]) => void = () => {};
+    vi.spyOn(exercisesApi, "fetchExercisePointers")
+      .mockResolvedValueOnce([pointer()]) // n1
+      .mockResolvedValueOnce([pointer({ id: "p2", section: "chapter 9" })]) // n2
+      .mockReturnValueOnce(new Promise((resolve) => (finishReturn = resolve))); // n1 again
+    vi.spyOn(exercisesApi, "reviewExercisePointer").mockReturnValue(
+      new Promise((resolve) => (finishSave = resolve)),
+    );
+    const { rerender } = render(<ExercisePointers nodeId="n1" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Easy" }));
+    rerender(<ExercisePointers nodeId="n2" />);
+    expect(await screen.findByText(/at the end of chapter 9/)).toBeTruthy();
+    rerender(<ExercisePointers nodeId="n1" />);
+    finishSave(pointer({ review: { rating: 4, reviewed_at: "2030-01-07T00:00:00Z", due_at: "2030-01-20T00:00:00Z" } }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    finishReturn([pointer({ review: { rating: 4, reviewed_at: "2030-01-07T00:00:00Z", due_at: "2030-01-20T00:00:00Z" } })]);
+
+    expect(await screen.findByText(/Last rated easy/)).toBeTruthy(); // the fresh load, not an empty panel
+  });
+
   it("offers a reload when the pointers fail to load", async () => {
     vi.spyOn(exercisesApi, "fetchExercisePointers")
       .mockRejectedValueOnce(new Error("unreachable"))
