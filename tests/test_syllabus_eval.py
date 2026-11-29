@@ -21,7 +21,7 @@ def as_parsed(gold: dict) -> dict:
 
 def test_a_perfect_parse_scores_one_on_every_gold_file():
     gold_files = sorted(DATASET.glob("*.gold.json"))
-    assert len(gold_files) == 10
+    assert len(gold_files) >= 10
     for gold_file in gold_files:
         gold = json.loads(gold_file.read_text(encoding="utf-8"))
         counts = score(as_parsed(gold), gold)

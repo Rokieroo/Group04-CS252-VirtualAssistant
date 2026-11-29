@@ -1,0 +1,68 @@
+{
+  "id": "SYL-19",
+  "course_code": "18.06SC",
+  "course_name": "Linear Algebra",
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Solve systems of linear equations using row reduction, echelon forms, and matrix inverses.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO2",
+      "description": "Analyze vector spaces, four fundamental subspaces, orthogonality, and least-squares.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO3",
+      "description": "Compute determinants, eigenvalues, eigenvectors, diagonalization, and SVD.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Systems of linear equations, row reduction, and matrix operations."
+    },
+    {
+      "week": 2,
+      "topic": "Vector spaces, linear independence, basis, and dimension."
+    },
+    {
+      "week": 3,
+      "topic": "The four fundamental subspaces and linear transformations."
+    },
+    {
+      "week": 4,
+      "topic": "Orthogonal bases, projections, Gram-Schmidt, and least-squares."
+    },
+    {
+      "week": 5,
+      "topic": "Determinants and Cramer's Rule."
+    },
+    {
+      "week": 6,
+      "topic": "Eigenvalues, eigenvectors, and diagonalization."
+    },
+    {
+      "week": 7,
+      "topic": "Symmetric and positive definite matrices."
+    },
+    {
+      "week": 8,
+      "topic": "Singular Value Decomposition (SVD) and applications."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Problem Sets",
+      "weight": 30.0,
+      "due_week": 7
+    },
+    {
+      "name": "Unit Exams & Final Exam",
+      "weight": 70.0,
+      "due_week": 8
+    }
+  ]
+}

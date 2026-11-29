@@ -1,0 +1,73 @@
+{
+  "id": "SYL-20",
+  "course_code": "6.7220J",
+  "course_name": "Nonlinear Optimization",
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Characterize optimal points in convex and nonconvex optimization using KKT conditions and normal cones.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO2",
+      "description": "Apply Lagrangian duality, separation theorems, and conic constraints.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO3",
+      "description": "Design and analyze gradient-based, subgradient, and second-order optimization algorithms.",
+      "bloom_level": "create"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Introduction to nonlinear optimization and Weierstrass's theorem."
+    },
+    {
+      "week": 2,
+      "topic": "First-order optimality conditions and normal cones."
+    },
+    {
+      "week": 3,
+      "topic": "Convex functions and sufficiency of normal cones."
+    },
+    {
+      "week": 4,
+      "topic": "Separation theorems as a proof system and driver of duality."
+    },
+    {
+      "week": 5,
+      "topic": "Functional constraints, Lagrange multipliers, and KKT conditions."
+    },
+    {
+      "week": 6,
+      "topic": "Lagrangian duality and conic constraints."
+    },
+    {
+      "week": 7,
+      "topic": "Polynomial optimization and gradient-based methods."
+    },
+    {
+      "week": 8,
+      "topic": "Preconditioned and second-order optimization algorithms."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Homework",
+      "weight": 40.0,
+      "due_week": 7
+    },
+    {
+      "name": "Midterm",
+      "weight": 30.0,
+      "due_week": 4
+    },
+    {
+      "name": "Final Exam",
+      "weight": 30.0,
+      "due_week": 8
+    }
+  ]
+}

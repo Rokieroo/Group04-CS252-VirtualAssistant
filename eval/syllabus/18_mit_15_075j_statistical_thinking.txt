@@ -1,0 +1,248 @@
+COURSE SYLLABUS
+Course: Statistical Thinking and Data Analysis
+Course Code: 15.075J
+Term: Fall 2011
+Level: Undergraduate
+
+1. COURSE DESCRIPTION
+This course is an introduction to statistical data analysis. Topics are chosen from applied probability, sampling, estimation, hypothesis testing, linear regression, analysis of variance, categorical data analysis, and nonparametric statistics.
+
+2. SYLLABUS
+Course Meeting Times
+
+Lectures: 2 sessions / week, 1.5 hours / session
+
+Recitations: 1 session / week, 1.5 hours / session
+
+    Course Prerequisites
+
+An understanding of Calculus and 6.041 Probabilistic Systems Analysis and Applied Probability or 18.440 Probability and Random Variables.
+
+    Overview
+
+This course follows the main outline of the course textbook very closely, skipping over various parts:
+
+Tamhane, Ajit C., and Dorothy D. Dunlop. Statistics and Data Analysis: From Elementary to Intermediate. Prentice Hall, 1999. ISBN: 9780137444267.
+
+This is an introductory statistics class, assuming probability as a prerequisite. We will review probability (Chapter 2), discuss sampling techniques (Chapter 3), data summarization (Chapter 4), common sampling distributions (Chapter 5), statistical inference and hypothesis testing (Chapters 6-9), regression (Chapters 10-11), and nonparametric inference (Chapter 14).
+
+    Computing
+
+We will use Excel, R, and MATLAB® in the class. It is not required that students learn MATLAB for the course, though we will use it in class. To obtain R, please visit the R Project website.
+
+    Homework
+
+The computer exercises are the only graded homework in this class. There is other homework assigned for this course, but it is optional, meaning that it will not count towards your final grade. The teaching assistant will answer questions about the homework during recitation. You are not permitted to work with others on the computer exercises; they are a type of take-home exam.
+
+    Examinations
+
+There will be four exams over the course of the semester. Exams will be based mostly on recent material but can require knowledge of previously covered material.
+
+    Grading
+
+ACTIVITIES
+
+PERCENTAGES
+
+ | 
+
+Exams (4 exams, 20% each)
+
+ | 
+
+80%
+
+ | 
+
+Computer exercises
+
+ | 
+
+20%
+
+3. SCHEDULE / CALENDAR
+This class will cover the following topics from the course textbook:
+
+Tamhane, Ajit C., and Dorothy D. Dunlop. Statistics and Data Analysis: From Elementary to Intermediate. Prentice Hall, 1999. ISBN: 9780137444267.
+
+CHAPTERS
+
+TITLES
+
+TOPICS
+
+ | 
+
+2
+
+ | 
+
+Review of Probability
+
+ | 
+
+Computing probabilities: conditional probabilities and Bayes’ rule
+
+Quantiles/percentiles, CDF’s, mean, median, variance, standard deviation, covariance, various distributions and what they are used for (particularly Bernoulli, Binomial, Multinomial, Hypergeometric, Poisson, normal)
+
+ | 
+
+3
+
+ | 
+
+Collecting Data
+
+ | 
+
+Sampling terminology: convenience sampling, SRS, stratified random sampling, multistage cluster sampling, 1 in K
+
+ | 
+
+4
+
+ | 
+
+Summarizing and Exploring Data
+
+ | 
+
+Summarizing univariate data: numerically (sample mean, IQR, etc.) and by plotting (pie/bar/pareto chart for categorical data, histogram, box plot, normal plot)
+
+Summarizing bivariate data: Simpson’s paradox, scatter plot, sample correlation coefficient
+
+Time series: MA, EWMA, forecast error and MAPE, auto-correlation coefficient
+
+ | 
+
+Exam 1: Chapters 2-4
+
+ | 
+
+5
+
+ | 
+
+Sampling Distributions of Statistics
+
+ | 
+
+Normal approximation to binomial distribution (which relies on the CLT), computing probabilities with chi-square distribution, t-distribution, F-distribution
+
+ | 
+
+6
+
+ | 
+
+Basic Concepts of Inference
+
+ | 
+
+Bias, MSE, setting up hypotheses, Type I error, Type II error, power
+
+For z-test: z-scores, p-values, confidence intervals
+
+ | 
+
+7
+
+ | 
+
+Inferences for Single Samples
+
+ | 
+
+Sample size calculation for confidence intervals on z-test, sample calculation for z-test, sample size calculation for power on z-test, t-test, chi-square test for variance
+
+ | 
+
+8
+
+ | 
+
+Inferences for Two Samples
+
+ | 
+
+QQ plots
+
+Comparison of two means for independent samples design (large samples z-test, small sample t-test using either a pooled variance or the Welch-Sattethwaite method)
+
+Comparison of two means for matched pairs design (t-test, power and sample-size calculation for power)
+
+Comparison of variance using the F-test
+
+ | 
+
+Exam 2: Chapters 5-8
+
+ | 
+
+9
+
+ | 
+
+Inferences for Proportions and Count Data
+
+ | 
+
+Comparison to a given proportion using large sample z-test, sample size calculation for confidence intervals
+
+Comparison of two proportions using large sample z-test
+
+Chi-square test (multinomial and goodness of fit)
+
+ | 
+
+10
+
+ | 
+
+Similar Linear Regression and Correlation
+
+ | 
+
+Computing the least square line, computing r^2, hypothesis testing on beta_1, understanding ANOVA regression tables
+
+Checking model assumptions and transforming data
+
+ | 
+
+11
+
+ | 
+
+Multiple Linear Regression
+
+ | 
+
+Understanding ANOVA regression tables, t-tests on individual regression coefficients
+
+Multicollinearity
+
+Logical regression
+
+ | 
+
+Exam 3: Chapters 9-11
+
+ | 
+
+14
+
+ | 
+
+Nonparametric Statistical Methods
+
+ | 
+
+Comparison to a given median using: sign test, Wilcoxon signed rank test (these tests can also be used on the di’s for matched pairs)
+
+Comparison of two distributions using Rank Sum test or MWU test
+
+Rank correlation methods: Spearman’s rank coefficient, Kendall’s Tau
+
+ | 
+
+Exam 4: Chapters 12, 14

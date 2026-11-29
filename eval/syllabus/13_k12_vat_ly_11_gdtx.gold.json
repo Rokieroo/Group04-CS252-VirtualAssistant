@@ -1,0 +1,73 @@
+{
+  "id": "SYL-13",
+  "course_code": "LY11",
+  "course_name": "Vật lí lớp 11 (Chương trình GDTX cấp THPT)",
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Mô tả và phân tích các đại lượng đặc trưng của dao động điều hòa và sóng cơ.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO2",
+      "description": "Vận dụng kiến thức về điện trường, tụ điện và định luật Coulomb.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO3",
+      "description": "Tính toán các đại lượng trong mạch điện một chiều, suất điện động và điện trở trong.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Dao động điều hòa và con lắc."
+    },
+    {
+      "week": 2,
+      "topic": "Dao động tắt dần, cưỡng bức và hiện tượng cộng hưởng."
+    },
+    {
+      "week": 3,
+      "topic": "Sóng và sự truyền sóng."
+    },
+    {
+      "week": 4,
+      "topic": "Giao thoa sóng và sóng dừng."
+    },
+    {
+      "week": 5,
+      "topic": "Điện trường, cường độ điện trường và điện thế."
+    },
+    {
+      "week": 6,
+      "topic": "Tụ điện và năng lượng tụ điện."
+    },
+    {
+      "week": 7,
+      "topic": "Dòng điện không đổi, nguồn điện và định luật Ohm."
+    },
+    {
+      "week": 8,
+      "topic": "Năng lượng và công suất điện."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Đánh giá thường xuyên",
+      "weight": 30.0,
+      "due_week": 6
+    },
+    {
+      "name": "Kiểm tra giữa kỳ",
+      "weight": 20.0,
+      "due_week": 4
+    },
+    {
+      "name": "Kiểm tra cuối kỳ",
+      "weight": 50.0,
+      "due_week": 8
+    }
+  ]
+}

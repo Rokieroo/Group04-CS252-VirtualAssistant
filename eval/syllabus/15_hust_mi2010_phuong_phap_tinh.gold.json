@@ -1,0 +1,64 @@
+{
+  "id": "SYL-15",
+  "course_code": "MI2010",
+  "course_name": "Phương pháp tính (Numerical Methods)",
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Xây dựng, chứng minh tính đúng đắn và phân tích phạm vi áp dụng của các thuật toán tính toán số.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO2",
+      "description": "Thiết kế, cài đặt và điều chỉnh thuật toán giải bài toán thực tiễn.",
+      "bloom_level": "create"
+    },
+    {
+      "code": "CLO3",
+      "description": "Vận dụng tư duy phản biện và kỹ năng tự học trong giải quyết bài toán số.",
+      "bloom_level": "evaluate"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Sai số và biểu diễn số gần đúng."
+    },
+    {
+      "week": 2,
+      "topic": "Giải gần đúng phương trình phi tuyến: chia đôi, lặp đơn, Newton, dây cung."
+    },
+    {
+      "week": 3,
+      "topic": "Giải hệ phương trình tuyến tính: Gauss, Gauss-Jordan, lặp đơn, Jacobi, Gauss-Seidel."
+    },
+    {
+      "week": 4,
+      "topic": "Nội suy đa thức: sơ đồ Horner, Lagrange, Newton."
+    },
+    {
+      "week": 5,
+      "topic": "Phương pháp bình phương tối thiểu."
+    },
+    {
+      "week": 6,
+      "topic": "Tính gần đúng đạo hàm và tích phân: hình thang, Simpson."
+    },
+    {
+      "week": 7,
+      "topic": "Giải gần đúng phương trình vi phân thường: bài toán Cauchy, Euler và Runge-Kutta."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Midterm Examination",
+      "weight": 30.0,
+      "due_week": 4
+    },
+    {
+      "name": "Final Examination",
+      "weight": 70.0,
+      "due_week": 7
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "id": "SYL-14",
+  "course_code": "MI1122",
+  "course_name": "Giải tích II (Calculus II)",
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Phân tích và giải các bài toán cơ bản bằng công cụ của Giải tích II.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO2",
+      "description": "Giải quyết vấn đề bằng tư duy, logic chặt chẽ.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO3",
+      "description": "Thể hiện thái độ làm việc nghiêm túc, chủ động sáng tạo.",
+      "bloom_level": "evaluate"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Hàm số nhiều biến số: khái niệm cơ bản, đạo hàm riêng và vi phân."
+    },
+    {
+      "week": 2,
+      "topic": "Cực trị của hàm số nhiều biến số và ứng dụng."
+    },
+    {
+      "week": 3,
+      "topic": "Tích phân kép và cách tính trong tọa độ Đề-các, tọa độ cực."
+    },
+    {
+      "week": 4,
+      "topic": "Tích phân bội ba và ứng dụng hình học."
+    },
+    {
+      "week": 5,
+      "topic": "Tích phân đường loại 1 và tích phân đường loại 2."
+    },
+    {
+      "week": 6,
+      "topic": "Công thức Green và điều kiện tích phân đường không phụ thuộc đường đi."
+    },
+    {
+      "week": 7,
+      "topic": "Tích phân mặt loại 1 và tích phân mặt loại 2."
+    },
+    {
+      "week": 8,
+      "topic": "Trường vectơ, công thức Stokes và công thức Ostrogradsky."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Online Quiz & Midterm Examination",
+      "weight": 40.0,
+      "due_week": 4
+    },
+    {
+      "name": "Final Examination",
+      "weight": 60.0,
+      "due_week": 8
+    }
+  ]
+}

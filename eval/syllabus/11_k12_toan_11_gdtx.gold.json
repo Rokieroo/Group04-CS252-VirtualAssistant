@@ -1,0 +1,86 @@
+{
+  "id": "SYL-11",
+  "course_code": "TOAN11",
+  "course_name": "Toán học lớp 11 (Chương trình GDTX cấp THPT)",
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Nhận biết và vận dụng hàm số lượng giác, phương trình lượng giác, dãy số, cấp số cộng, cấp số nhân và giới hạn.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO2",
+      "description": "Tính đạo hàm của các hàm số sơ cấp, hàm hợp và vận dụng ý nghĩa hình học của đạo hàm.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO3",
+      "description": "Phân tích quan hệ song song và quan hệ vuông góc trong không gian; tính góc và khoảng cách.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO4",
+      "description": "Xử lí mẫu số liệu ghép nhóm và vận dụng các quy tắc tính xác suất cổ điển.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Hàm số lượng giác và phương trình lượng giác."
+    },
+    {
+      "week": 2,
+      "topic": "Dãy số, cấp số cộng và cấp số nhân."
+    },
+    {
+      "week": 3,
+      "topic": "Giới hạn và hàm số liên tục."
+    },
+    {
+      "week": 4,
+      "topic": "Hàm số mũ và hàm số lôgarit."
+    },
+    {
+      "week": 5,
+      "topic": "Đạo hàm và đạo hàm cấp hai."
+    },
+    {
+      "week": 6,
+      "topic": "Đường thẳng và mặt phẳng trong không gian, quan hệ song song."
+    },
+    {
+      "week": 7,
+      "topic": "Quan hệ vuông góc trong không gian, góc và khoảng cách."
+    },
+    {
+      "week": 8,
+      "topic": "Mẫu số liệu ghép nhóm và các số đặc trưng."
+    },
+    {
+      "week": 9,
+      "topic": "Các quy tắc tính xác suất cổ điển."
+    },
+    {
+      "week": 10,
+      "topic": "Chuyên đề học tập Toán 11: Lý thuyết đồ thị, phép biến hình và vẽ kĩ thuật."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Đánh giá thường xuyên",
+      "weight": 30.0,
+      "due_week": 8
+    },
+    {
+      "name": "Kiểm tra giữa kỳ",
+      "weight": 20.0,
+      "due_week": 5
+    },
+    {
+      "name": "Kiểm tra cuối kỳ",
+      "weight": 50.0,
+      "due_week": 10
+    }
+  ]
+}
