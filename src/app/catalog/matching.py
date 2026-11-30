@@ -1,14 +1,16 @@
 """Rank verified catalog metadata by IDF-weighted term overlap + lexical embeddings (#102).
 
 Topical relevance to the node decides the order; the seven-criteria score only decides
-whether a source may be shown. ``CatalogIndex`` prepares the catalog once per request
-(title terms, stacked vectors, subject and audience masks), so each node costs array
-operations over its pool plus MMR over at most ``CANDIDATES`` sources, not Python work
-per (node, source) pair.
+whether a source may be shown. ``CatalogIndex`` prepares the catalog once per catalog
+version (title terms, stacked vectors, subject and audience masks), so each node costs
+array operations over its pool plus MMR over at most ``CANDIDATES`` sources, not Python
+work per (node, source) pair.
 """
 
+import hashlib
 from collections import Counter
 from functools import lru_cache
+from threading import Lock
 
 import numpy as np
 
@@ -21,6 +23,7 @@ NODE_KEYS = ("title", "language", "level")
 MIN_COVERAGE = 0.25  # term weight a title must share with the node, of either side's total
 MIN_SIMILARITY = 0.3  # a title below that coverage must be this close in meaning
 CANDIDATES = 25  # MMR reranks the most topical eligible sources, not the whole pool
+MEMO_SIZE = 4096  # entries per memo an index keeps (terms, subjects, pools, matches)
 REASON = "Matches the stage topic, level, and language; verified source."
 # English and (diacritic-free) Vietnamese function words, as ``normalize`` leaves them.
 FUNCTION_WORDS = frozenset({
@@ -64,6 +67,35 @@ def match_sources(node, resources, *, limit=5):
     return CatalogIndex(resources).match(node, limit=limit)
 
 
+def _digest(array):
+    """A short key for an array: a pool or a vector can be kilobytes long."""
+    return hashlib.blake2b(array.tobytes(), digest_size=16).digest()
+
+
+class _Memo:
+    """Values derived from an index, bounded and safe to share between threads.
+
+    An index lives until the catalog changes, so its memos must not grow with every
+    query term or pool a request brings. Shared arrays are read-only.
+    """
+
+    def __init__(self, size=MEMO_SIZE):
+        self._items, self._size, self._lock = {}, size, Lock()
+
+    def get(self, key, compute):
+        with self._lock:
+            if key in self._items:
+                return self._items[key]
+        value = compute()
+        if isinstance(value, np.ndarray):
+            value.setflags(write=False)
+        with self._lock:
+            self._items[key] = value
+            while len(self._items) > self._size:
+                del self._items[next(iter(self._items))]  # the oldest
+        return value
+
+
 class CatalogIndex:
     """Verified catalog rows prepared once for every node matched against them."""
 
@@ -77,22 +109,36 @@ class CatalogIndex:
             if self.rows
             else np.zeros((0, 0))
         )
-        self._audiences, self._subjects, self._models, self._bm25 = {}, {}, {}, {}
-        self._terms, self._weights = {}, {}
+        self._audiences, self._subjects, self._models = _Memo(), _Memo(), _Memo()
+        self._terms, self._bm25, self._weights = _Memo(), _Memo(), _Memo()
+        self._matches = _Memo()
 
     def match(self, node, *, limit=5, exclude=()):
-        """Up to ``limit`` sources for ``node``; ids in ``exclude`` are never chosen."""
+        """Up to ``limit`` sources for ``node``; ids in ``exclude`` are never chosen.
+
+        Ranking costs the size of the node's pool, so the result is remembered under
+        everything it depends on: a node asked for again costs nothing per catalog row.
+        """
         missing = [key for key in NODE_KEYS if not node.get(key)]
         if missing:
             raise ValueError(f"node context is missing {', '.join(missing)}")
-        subjects = set(node.get("subjects", []))
+        subjects = frozenset(node.get("subjects", []))
+        excluded = frozenset(i for i in exclude if i in self.position)
+        vector = node.get("vector")
+        key = (node["language"], node["level"], subjects, excluded, node["title"],
+               tuple(node.get("textbooks", [])), limit,
+               None if vector is None else (node.get("vector_model"),
+                                            _digest(np.asarray(vector))))
+        ranked = self._matches.get(key, lambda: self._rank(node, subjects, excluded, limit))
+        return [{**r, "breakdown": dict(r["breakdown"])} for r in ranked]
+
+    def _rank(self, node, subjects, excluded, limit):
         mask = self._audience(node["language"], node["level"]) & self._any_subject(subjects)
-        for identifier in exclude:
-            if identifier in self.position:
-                mask[self.position[identifier]] = False
+        for identifier in excluded:
+            mask[self.position[identifier]] = False
         pool = np.flatnonzero(mask)
         if not len(pool):
-            return []
+            return ()
         # The node's own title is the query: outcomes describe the whole course, so adding
         # them made every source of the course look relevant to every node of it.
         _, query_terms, query_vector = _title(node["title"])
@@ -133,28 +179,23 @@ class CatalogIndex:
             )
             if len(ranked) == CANDIDATES:
                 break
-        return [
+        return tuple(
             {k: v for k, v in r.items() if not k.startswith("_")}
             for r in _diversify(ranked, limit)
-        ]
+        )
 
     def _audience(self, language, level):
-        key = (language, level)
-        if key not in self._audiences:
-            self._audiences[key] = np.array(
-                [r.get("lang") == language and r.get("level") == level for r in self.rows],
-                dtype=bool,
-            )
-        return self._audiences[key].copy()
+        return self._audiences.get((language, level), lambda: np.array(
+            [r.get("lang") == language and r.get("level") == level for r in self.rows],
+            dtype=bool,
+        )).copy()
 
     def _any_subject(self, subjects):
         mask = np.zeros(len(self.rows), dtype=bool)
         for subject in subjects:
-            if subject not in self._subjects:
-                self._subjects[subject] = np.array(
-                    [subject in r.get("subjects", ()) for r in self.rows], dtype=bool
-                )
-            mask |= self._subjects[subject]
+            mask |= self._subjects.get(subject, lambda subject=subject: np.array(
+                [subject in r.get("subjects", ()) for r in self.rows], dtype=bool
+            ))
         return mask
 
     def _coverage(self, pool, terms):
@@ -178,18 +219,15 @@ class CatalogIndex:
     def _pool_weights(self, pool):
         """The pool's BM25 model and each pooled title's total term weight."""
         model = self._pool_bm25(pool)
-        key = pool.tobytes()
-        if key not in self._weights:
-            self._weights[key] = np.array(
-                [sum(model.idf.get(t, 0.0) for t in self.terms[i]) for i in pool]
-            )
-        return model, self._weights[key]
+        return model, self._weights.get(_digest(pool), lambda: np.array(
+            [sum(model.idf.get(t, 0.0) for t in self.terms[i]) for i in pool]
+        ))
 
     def _term(self, term):
         """Which rows' titles contain ``term``; shared by every node that uses it."""
-        if term not in self._terms:
-            self._terms[term] = np.array([term in terms for terms in self.terms], dtype=bool)
-        return self._terms[term]
+        return self._terms.get(term, lambda: np.array(
+            [term in terms for terms in self.terms], dtype=bool
+        ))
 
     def _pool_bm25(self, pool):
         """Positive IDF over the pool's titles, shared by the nodes with the same pool.
@@ -197,12 +235,9 @@ class CatalogIndex:
         Okapi's IDF drops to zero or below in the few-title pools the subject filter
         leaves, where a term in every title would then weigh nothing.
         """
-        key = pool.tobytes()
-        if key not in self._bm25:
-            self._bm25[key] = _PositiveIdfBM25(
-                [self.titles[i][1] or ("_",) for i in pool]
-            )
-        return self._bm25[key]
+        return self._bm25.get(_digest(pool), lambda: _PositiveIdfBM25(
+            [self.titles[i][1] or ("_",) for i in pool]
+        ))
 
     def _similarity(self, node, pool, query_vector):
         """Similarity of each pooled source to the node, and the vector it was taken from.
@@ -228,21 +263,24 @@ class CatalogIndex:
 
     def _model(self, model):
         """(rows embedded by ``model``, their vectors stacked; zeros elsewhere)."""
-        if model not in self._models:
-            found = {
-                i: np.asarray(r["vector"])
-                for i, r in enumerate(self.rows)
-                if r.get("vector") is not None and r.get("vector_model") == model
-            }
-            size = Counter(v.shape[0] for v in found.values()).most_common(1)
-            width = size[0][0] if size else 0
-            has = np.zeros(len(self.rows), dtype=bool)
-            matrix = np.zeros((len(self.rows), width))
-            for i, vector in found.items():
-                if vector.shape[0] == width:
-                    has[i], matrix[i] = True, vector
-            self._models[model] = has, matrix
-        return self._models[model]
+        return self._models.get(model, lambda: self._stack(model))
+
+    def _stack(self, model):
+        found = {
+            i: np.asarray(r["vector"])
+            for i, r in enumerate(self.rows)
+            if r.get("vector") is not None and r.get("vector_model") == model
+        }
+        size = Counter(v.shape[0] for v in found.values()).most_common(1)
+        width = size[0][0] if size else 0
+        has = np.zeros(len(self.rows), dtype=bool)
+        matrix = np.zeros((len(self.rows), width))
+        for i, vector in found.items():
+            if vector.shape[0] == width:
+                has[i], matrix[i] = True, vector
+        has.setflags(write=False)
+        matrix.setflags(write=False)
+        return has, matrix
 
     def _textbook(self, node, pool):
         textbooks = [normalize(title) for title in node.get("textbooks", [])]
