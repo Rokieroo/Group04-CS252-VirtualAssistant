@@ -177,6 +177,24 @@ def test_vietnamese_physics_and_math_taxonomy_without_false_matches():
     assert "physics.oscillations" not in {
         t.subject_id for t in tag_node({"title": "Arrays, Dynamic Vectors, and Singly/Doubly Linked Lists"}, course="CS201")
     }
+    assert [t.subject_id for t in tag_node({"title": "Phép biến hình"}, course="Toán học lớp 11")] == [
+        "k12.geometry"
+    ]
+    assert "math.numerical" not in {
+        t.subject_id for t in tag_node({"title": "Hình thang và dây cung"}, course="Toán học lớp 11")
+    }
+    assert "math.numerical" in {
+        t.subject_id for t in tag_node({"title": "Quy tắc hình thang và phương pháp dây cung"}, course="Phương pháp tính")
+    }
+    assert "physics.oscillations" not in {
+        t.subject_id for t in tag_node({"title": "Thermodynamics"})
+    }
+    assert "physics.oscillations" not in {
+        t.subject_id for t in tag_node({"title": "Nhiệt động lực học"})
+    }
+    assert "physics.oscillations" not in {
+        t.subject_id for t in tag_node({"title": "Classical mechanics and kinematics"})
+    }
 
     # Depth-3 course titles promote to their depth-2 subject in rule:course rather than dropping out.
     course_only = tag_node({"title": "Giữa kỳ"}, course="MAT2400 Đại số tuyến tính")

@@ -654,7 +654,6 @@ subjects:
   - graphs and trees
   - mathematics for computer science
   - lý thuyết đồ thị
-  - phép biến hình
 - id: math.analysis
   parent_id: math
   name: Mathematical analysis
@@ -711,7 +710,7 @@ subjects:
   - phương trình phi tuyến
   - chia đôi
   - lặp đơn
-  - dây cung
+  - phương pháp dây cung
   - khử Gauss
   - Gauss-Jordan
   - Jacobi
@@ -721,7 +720,7 @@ subjects:
   - Lagrange
   - bình phương tối thiểu
   - tính gần đúng đạo hàm và tích phân
-  - hình thang
+  - quy tắc hình thang
   - Simpson
   - phương trình vi phân thường
   - Cauchy
@@ -786,10 +785,19 @@ subjects:
   - general physics
 - id: physics.mechanics
   parent_id: physics
-  name: Mechanics and waves
-  name_vi: Cơ học và sóng
+  name: Classical mechanics
+  name_vi: Cơ học
   depth: 2
-  aliases: []
+  aliases:
+  - kinematics
+- id: physics.classical
+  parent_id: physics.mechanics
+  name: Newtonian mechanics
+  name_vi: Cơ học cổ điển
+  depth: 3
+  aliases:
+  - rotational motion
+  - rigid body
 - id: physics.oscillations
   parent_id: physics.mechanics
   name: Oscillations and waves
@@ -802,11 +810,23 @@ subjects:
   - wave propagation
   - standing waves
   - interference
-  - kinematics
-  - classical mechanics
-  - thermodynamics
-  - cơ học
-  - nhiệt động lực học
+- id: physics.thermodynamics
+  parent_id: physics
+  name: Thermodynamics
+  name_vi: Nhiệt động lực học
+  depth: 2
+  aliases:
+  - nhiệt học
+- id: physics.heat
+  parent_id: physics.thermodynamics
+  name: Heat and thermodynamics
+  name_vi: Nhiệt học và nhiệt động lực học
+  depth: 3
+  aliases:
+  - thermodynamic entropy
+  - laws of thermodynamics
+  - ideal gas
+  - heat transfer
 - id: physics.em
   parent_id: physics
   name: Electromagnetism
@@ -916,6 +936,7 @@ subjects:
   - khối đa diện
   - tam giác
   - đường tròn
+  - phép biến hình
 - id: k12.probability
   parent_id: k12.math
   name: High school probability and statistics

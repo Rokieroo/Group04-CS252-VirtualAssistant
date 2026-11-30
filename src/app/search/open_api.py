@@ -72,7 +72,7 @@ class OpenApiSearch(SearchProvider):
         safe: bool = True,
     ) -> list[Candidate]:
         wanted = kind.casefold() if kind else None
-        cleaned = " ".join(re.sub(r"\bfiletype:\S+", "", query).split())
+        cleaned = " ".join(re.sub(r"\bfiletype:\S+", "", query, flags=re.IGNORECASE).split())
         if not cleaned or (wanted and wanted not in self.kinds):
             return []
         self.last_error = None
@@ -89,6 +89,7 @@ class OpenApiSearch(SearchProvider):
                 not candidate.url.startswith("https://")
                 or not candidate.title
                 or candidate.license not in self.registry.licenses
+                or (wanted and candidate.kind.casefold() != wanted)
                 or candidate.url in seen
             ):
                 continue  # issue #157: no result without a URL or a registered license
