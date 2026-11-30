@@ -6,6 +6,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { errorMessage } from "../api/backend";
 import type { Edge, NodeStatus } from "../api/core";
 import type { RoadmapNode } from "../api/types";
 import { editLibrary, type SourceState } from "../api/personalLibrary";
@@ -263,7 +264,7 @@ export function NodePanel({
     try {
       await editLibrary(node.id,sourceId,{state});
       return version===loadVersion.current;
-    } catch(e){if(version===loadVersion.current)setLoadError(String(e));return false;}
+    } catch(e){if(version===loadVersion.current)setLoadError(errorMessage(e));return false;}
   };
   const handleFeedback = async (sourceId: string, helpful: boolean) => {
     if (!helpful) {

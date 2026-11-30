@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { call } from "../../api/backend";
+import { call, errorMessage } from "../../api/backend";
 import { Button } from "../../components/Button";
 import { Modal } from "../../components/Modal";
 
@@ -36,7 +36,7 @@ export function SourcePageDialog({
       .catch((e) => {
         if (active)
           setError(
-            e instanceof Error ? e.message : "Could not load source page.",
+            errorMessage(e, "Could not load source page."),
           );
       });
     return () => {

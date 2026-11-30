@@ -4,6 +4,7 @@ import {
   startPlacement,
   type PlacementState,
 } from "../api/placement";
+import { errorMessage } from "../api/backend";
 import { Modal } from "./Modal";
 
 /** Placement test (UC-17, #166): quoted, cited questions; the result marks the graph. */
@@ -31,7 +32,7 @@ export function PlacementDialog({
     let cancelled = false;
     startPlacement(roadmapId)
       .then((s) => !cancelled && show(s))
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)))
+      .catch((e) => !cancelled && setError(errorMessage(e)))
       .finally(() => !cancelled && setBusy(false));
     return () => {
       cancelled = true;
@@ -47,7 +48,7 @@ export function PlacementDialog({
       show(await answerPlacement(state.id, state.question.exercise.id, response));
       setResponse("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }

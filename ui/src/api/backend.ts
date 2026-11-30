@@ -49,6 +49,14 @@ export class BackendError extends Error {
   }
 }
 
+/** What to show for a caught error: its message, never `String(e)`'s "Error: " prefix. */
+export function errorMessage(
+  e: unknown,
+  fallback = "Something went wrong. Please try again.",
+): string {
+  return e instanceof Error && e.message ? e.message : fallback;
+}
+
 /** FastAPI's `detail`: a code string, or a 422's list of validation messages. */
 export async function errorDetail(response: Response): Promise<string> {
   const body = await response.json().catch(() => ({}));

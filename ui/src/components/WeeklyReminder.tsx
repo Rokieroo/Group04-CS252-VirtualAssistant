@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { call } from "../api/backend";
+import { call, errorMessage } from "../api/backend";
 
 /** Show the Sunday reminder in an open session using the learner's server timezone. */
 export function WeeklyReminder({ open }: { open: () => void }) {
@@ -48,7 +48,7 @@ export function WeeklyReminder({ open }: { open: () => void }) {
               });
               setDue(false);
             } catch (e) {
-              setError(String(e));
+              setError(errorMessage(e));
             } finally {
               setBusy(false);
             }
