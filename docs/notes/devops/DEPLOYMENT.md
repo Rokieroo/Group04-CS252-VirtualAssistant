@@ -210,4 +210,4 @@ Every release is an annotated tag `vX.Y` (or `vX.Y.Z`) with a GitHub Release. To
 2. Set `version` in `ui/package.json` to `X.Y.0`, and merge both to `main`.
 3. Tag the merge commit and push the tag: `git tag -a vX.Y -m "Pathly vX.Y" && git push origin vX.Y`.
 
-`.github/workflows/release.yml` then runs the full CI, checks that the tag matches `ui/package.json`, builds the UI and publishes the Release with those notes and `pathly-ui-vX.Y.zip` (the built `ui/dist`) attached. A tag with a suffix such as `v0.5.0-rc.1` becomes a pre-release; a tag without a notes file gets GitHub's generated notes. `v0.1`–`v0.4` were tagged after the fact, at the commits named in their notes.
+`.github/workflows/release.yml` then runs the full CI, checks that the tag matches `ui/package.json` (and, unless it is a pre-release, that it sits on `main`), builds the UI and publishes the Release with those notes and `pathly-ui-vX.Y.zip` (the built `ui/dist`) attached. A tag with a suffix such as `v0.5.0-rc.1` becomes a pre-release; a tag without a notes file gets GitHub's generated notes. `v0.1`–`v0.4` were tagged after the fact, at the commits named in their notes.
