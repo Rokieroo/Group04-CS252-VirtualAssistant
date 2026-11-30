@@ -78,6 +78,7 @@ class CatalogCache:
     def __init__(self):
         self._lock = Lock()
         self._entry = None  # (version, built_at, valid_until, snapshot)
+        self.versioned = None  # whether the database has catalog_state, once known
 
     def get(self, version: str | None, now: datetime, build):
         if version is None:  # the database cannot say when its catalog changes

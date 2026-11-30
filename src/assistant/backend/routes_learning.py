@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import threading
 from collections import defaultdict
 from datetime import datetime
@@ -730,6 +731,10 @@ def _build_roadmap_graph(
     }
 
 
+# RFC 9110: an entity-tag is [W/] and a quoted string without quotes, commas allowed.
+_ENTITY_TAG = re.compile(r'(?:W/)?("[^"]*")')
+
+
 def _conditional_json(request: Request, model: type[BaseModel], payload) -> Response:
     """``payload`` validated as ``model``, tagged so an unchanged copy costs a 304 (#232).
 
@@ -740,9 +745,8 @@ def _conditional_json(request: Request, model: type[BaseModel], payload) -> Resp
     body = model.model_validate(payload).model_dump_json().encode()
     etag = f'"{hashlib.blake2b(body, digest_size=16).hexdigest()}"'
     headers = {"ETag": etag, "Cache-Control": "private, no-cache"}
-    known = {tag.strip().removeprefix("W/") for tag in
-             request.headers.get("if-none-match", "").split(",")}
-    if etag in known or "*" in known:
+    field = request.headers.get("if-none-match", "").strip()
+    if field == "*" or etag in _ENTITY_TAG.findall(field):  # weak tags match too
         return Response(status_code=304, headers=headers)
     return Response(body, media_type="application/json", headers=headers)
 

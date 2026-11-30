@@ -543,9 +543,13 @@ def test_unchanged_graph_is_a_304_and_a_change_is_a_new_etag(client, headers, co
     etag = first.headers["ETag"]
     assert first.headers["Cache-Control"] == "private, no-cache"
 
-    unchanged = client.get(path, headers={**headers, "If-None-Match": f'"x", W/{etag}'})
+    unchanged = client.get(path, headers={**headers, "If-None-Match": f'"x,y", W/{etag}'})
     assert unchanged.status_code == 304 and unchanged.content == b""
     assert unchanged.headers["ETag"] == etag
+    assert client.get(path, headers={**headers, "If-None-Match": "*"}).status_code == 304
+    # A comma inside a quoted tag is part of the tag, not a list holding "*".
+    other = client.get(path, headers={**headers, "If-None-Match": '"a,*,b"'})
+    assert other.status_code == 200 and other.headers["ETag"] == etag
 
     topics = [n["id"] for n in first.json()["nodes"] if n["type"] == "topic"]
     added = client.post(f"/api/v1/roadmaps/{roadmap['id']}/graph/edges", headers=headers,

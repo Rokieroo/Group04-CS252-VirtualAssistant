@@ -6,6 +6,14 @@ changes. Triggers change it on every insert, update or delete in a table
 The token is random, not a counter: a rolled-back write or a database reset can never
 bring back a token that a worker cached with other rows.
 
+On PostgreSQL the token changes when the writing transaction commits (a deferred
+constraint trigger), once per transaction. Otherwise its row would stay locked through
+everything the writer does next, such as the verifier's batch of page fetches, and
+every other catalog write would wait for it. Until then an immediate trigger sets
+``pathly.catalog_written`` for the transaction: rows only it can see must not be cached
+under the token every other transaction still reads. SQLite has no row locks, and its
+uncommitted token is one no other transaction can read, so it changes at once.
+
 Revision ID: 0023_catalog_version
 Revises: 0022_exercise_pointers
 Create Date: 2026-11-30
@@ -37,7 +45,23 @@ TABLES = {
     "catalog_embeddings": _RESOURCE_ROW,
 }
 EVENTS = ("INSERT", "UPDATE", "DELETE")
-_TOKEN = {"sqlite": "lower(hex(randomblob(16)))", "postgresql": "gen_random_uuid()::text"}
+_SQLITE_TOKEN = "lower(hex(randomblob(16)))"
+_POSTGRES_FUNCTIONS = {
+    "mark_catalog_written": "PERFORM set_config('pathly.catalog_written', 'yes', true);",
+    "bump_catalog_version": (
+        "IF current_setting('pathly.catalog_bumped', true) IS DISTINCT FROM 'yes' THEN "
+        "UPDATE catalog_state SET version = gen_random_uuid()::text; "
+        "PERFORM set_config('pathly.catalog_bumped', 'yes', true); END IF;"
+    ),
+}
+
+
+def _triggers():
+    """(name, table, event, WHEN clause) of each trigger pair."""
+    for table, conditions in TABLES.items():
+        for event in EVENTS:
+            when = f"WHEN ({conditions[event]}) " if event in conditions else ""
+            yield f"{table}_{event.lower()}", table, event, when
 
 
 def upgrade() -> None:
@@ -46,33 +70,31 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("version", sa.Text(), nullable=False),
     )
-    dialect = op.get_bind().dialect.name
-    token = _TOKEN[dialect]
-    op.execute(f"INSERT INTO catalog_state (id, version) VALUES (1, {token})")
-    if dialect == "postgresql":
-        op.execute(
-            "CREATE FUNCTION bump_catalog_version() RETURNS trigger LANGUAGE plpgsql AS $$ "
-            f"BEGIN UPDATE catalog_state SET version = {token}; RETURN NULL; END $$"
-        )
-    for table, conditions in TABLES.items():
-        for event in EVENTS:
-            name = f"catalog_version_{table}_{event.lower()}"
-            when = f"WHEN ({conditions[event]}) " if event in conditions else ""
-            if dialect == "postgresql":
-                op.execute(f"CREATE TRIGGER {name} AFTER {event} ON {table} FOR EACH ROW "
-                           f"{when}EXECUTE FUNCTION bump_catalog_version()")
-            else:
-                op.execute(f"CREATE TRIGGER {name} AFTER {event} ON {table} FOR EACH ROW "
-                           f"{when}BEGIN UPDATE catalog_state SET version = {token}; END")
+    if op.get_bind().dialect.name != "postgresql":
+        op.execute(f"INSERT INTO catalog_state (id, version) VALUES (1, {_SQLITE_TOKEN})")
+        for name, table, event, when in _triggers():
+            op.execute(f"CREATE TRIGGER catalog_version_{name} AFTER {event} ON {table} "
+                       f"FOR EACH ROW {when}BEGIN "
+                       f"UPDATE catalog_state SET version = {_SQLITE_TOKEN}; END")
+        return
+    op.execute("INSERT INTO catalog_state (id, version) VALUES (1, gen_random_uuid()::text)")
+    for function, body in _POSTGRES_FUNCTIONS.items():
+        op.execute(f"CREATE FUNCTION {function}() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                   f"BEGIN {body} RETURN NULL; END $$")
+    for name, table, event, when in _triggers():
+        op.execute(f"CREATE TRIGGER catalog_written_{name} AFTER {event} ON {table} "
+                   f"FOR EACH ROW {when}EXECUTE FUNCTION mark_catalog_written()")
+        op.execute(f"CREATE CONSTRAINT TRIGGER catalog_version_{name} AFTER {event} "
+                   f"ON {table} DEFERRABLE INITIALLY DEFERRED FOR EACH ROW "
+                   f"{when}EXECUTE FUNCTION bump_catalog_version()")
 
 
 def downgrade() -> None:
-    dialect = op.get_bind().dialect.name
-    for table in TABLES:
-        for event in EVENTS:
-            name = f"catalog_version_{table}_{event.lower()}"
-            op.execute(f"DROP TRIGGER IF EXISTS {name}"
-                       + (f" ON {table}" if dialect == "postgresql" else ""))
-    if dialect == "postgresql":
-        op.execute("DROP FUNCTION IF EXISTS bump_catalog_version()")
+    postgres = op.get_bind().dialect.name == "postgresql"
+    for name, table, _, _ in _triggers():
+        for kind in ("catalog_version", "catalog_written") if postgres else ("catalog_version",):
+            op.execute(f"DROP TRIGGER IF EXISTS {kind}_{name}"
+                       + (f" ON {table}" if postgres else ""))
+    for function in _POSTGRES_FUNCTIONS if postgres else ():
+        op.execute(f"DROP FUNCTION IF EXISTS {function}()")
     op.drop_table("catalog_state")

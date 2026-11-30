@@ -12,7 +12,7 @@ from functools import lru_cache
 from typing import NamedTuple
 
 import numpy as np
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, inspect, select
 from sqlalchemy.orm import aliased
 
 from app.catalog.institutions import domain_of, parent_domains
@@ -170,8 +170,25 @@ def verified_catalog(db, now) -> VerifiedCatalog:
     cache = db.info.get("catalog_cache")
     if cache is None:
         return _build_catalog(db, now)[0]
-    version = db.scalar(select(CatalogState.version).where(CatalogState.id == 1))
+    if cache.versioned is None:  # a process may start on a database before migration 0023
+        cache.versioned = inspect(db.connection()).has_table(CatalogState.__tablename__)
+    version = _catalog_version(db) if cache.versioned else None
     return cache.get(version, now, lambda: _build_catalog(db, now))
+
+
+def _catalog_version(db):
+    """``catalog_state.version`` as this transaction may cache under it, or None.
+
+    On PostgreSQL the version changes when a writer commits (migration 0023), so a
+    transaction that wrote catalog rows itself sees rows no one else does yet.
+    """
+    columns = [CatalogState.version]
+    if db.get_bind().dialect.name == "postgresql":
+        columns.append(func.current_setting("pathly.catalog_written", True))
+    row = db.execute(select(*columns).where(CatalogState.id == 1)).first()
+    if row is None or "yes" in row[1:]:
+        return None
+    return row[0]
 
 
 def verified_resources(db, now):
