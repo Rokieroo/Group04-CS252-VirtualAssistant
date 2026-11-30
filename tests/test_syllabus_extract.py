@@ -129,6 +129,32 @@ def test_model_numbered_units_survive_review_as_estimated_weeks():
         (1, ["DAO ĐỘNG"], True), (2, ["SÓNG"], True)]
 
 
+def test_a_course_plan_heading_past_the_title_area_reaches_the_model():
+    from app.syllabus import preview_syllabus
+
+    cover = "\n".join(f"Trang bìa dòng {n}" for n in range(16))
+    page = cover + "\nKẾ HOẠCH GIÁO DỤC\nDao động điều hoà\nSóng cơ"
+    with pytest.raises(NotASyllabus):  # offline, no row to cite
+        preview_syllabus([page])
+    units = [dict(week(n, topic, page=1), estimated=True)
+             for n, topic in ((1, "Dao động điều hoà"), (2, "Sóng cơ"))]
+    data = answer(course=course(code=None, credits=None, term_start=None, term_end=None),
+                  outcomes=[], assessments=[], weeks=units)
+    draft = preview_syllabus([page], FakeLLM({"<document_text>": data}))
+    assert [w["topics"] for w in draft.parsed["weeks"]] == [["Dao động điều hoà"], ["Sóng cơ"]]
+
+
+def test_a_week_past_the_last_one_is_dropped_not_fatal():
+    from app.syllabus import preview_syllabus
+
+    units = [dict(week(n, topic, page=1), estimated=True)
+             for n, topic in ((1, "DAO ĐỘNG"), (2, "SÓNG"), (53, "SÓNG"))]
+    data = answer(course=course(code=None, credits=None, term_start=None, term_end=None),
+                  outcomes=[], assessments=[], weeks=units)
+    draft = preview_syllabus([UNIT_SYLLABI["k12"]], FakeLLM({"<document_text>": data}))
+    assert [w["week"] for w in draft.parsed["weeks"]] == [1, 2]
+
+
 REAL_SYLLABI = sorted(p for p in (Path(__file__).parents[1] / "eval/syllabus").glob("*.txt")
                       if int(p.name.split("_", 1)[0]) > 10)  # the real ones #228 adds
 

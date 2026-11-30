@@ -20,7 +20,7 @@ from app.llm import LLMClient
 from app.syllabus.anchors import SYLLABUS_HEADING
 from app.syllabus.extract import NotASyllabus
 from app.syllabus.extract import extract_syllabus as extract_with_llm
-from app.syllabus.schema import ParsedSyllabus
+from app.syllabus.schema import MAX_WEEK, ParsedSyllabus
 
 PROMPT_VERSION = "syllabus_v2"
 _WEEK = re.compile(r"(?:week|tuần)\s*(\d{1,2})(?!\d)", re.IGNORECASE)
@@ -175,7 +175,7 @@ def _estimated_weeks(pages: list[str]) -> list[dict]:
     plan = max(units.values(), key=len, default={})
     rows = list(plan.values()) if len(plan) >= 2 else bullets if len(bullets) >= 2 else []
     return [{"week": week, "topics": [title], "source_page": page, "estimated": True}
-            for week, (title, page) in enumerate(rows[:52], 1)]
+            for week, (title, page) in enumerate(rows[:MAX_WEEK], 1)]
 
 
 def _line_extract(pages: list[str]) -> dict:
@@ -353,7 +353,7 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                 warn("unknown_term", "Term dates are incomplete to validate the due date.", path, False)
         elif match := _WEEK.fullmatch(due):
             week = int(match.group(1))
-            if week < 1 or week > 52 or (numbers and week > max(numbers)):
+            if week < 1 or week > MAX_WEEK or (numbers and week > max(numbers)):
                 warn("due_outside_weeks", "Assessment week is outside the course schedule.", path)
     return parsed, warnings
 
@@ -439,10 +439,12 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
     # A document whose title area says "syllabus" is one, even if nothing parses offline.
     title_area = [line for line in pages[0].splitlines() if line.strip()][:15]
     declared = any(SYLLABUS_HEADING.search(line) for line in title_area)
+    # The model classifies the document itself, so a course-plan heading anywhere lets it read
+    # one that has no row the offline parser can find (#258).
     signature = (any(a.kind == "clo" for a in anchors) or
                  len({a.value for a in anchors if a.kind == "week"}) >= 2 or
-                 bool(fallback["assessments"]) or (bool(header) and bool(fallback["weeks"]))
-                 or declared)
+                 bool(fallback["assessments"]) or declared or
+                 (bool(header) and (bool(fallback["weeks"]) or client is not None)))
     if not signature:
         raise NotASyllabus("No weeks, assessments, or CLOs found; attach this document to a stage instead.")
     if client is None:

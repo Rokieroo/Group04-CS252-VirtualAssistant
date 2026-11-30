@@ -28,6 +28,7 @@ from app.syllabus.anchors import (
 )
 from app.syllabus.checks import SyllabusWarning, check_syllabus
 from app.syllabus.parse import integer, text
+from app.syllabus.schema import MAX_WEEK
 
 log = logging.getLogger("app.syllabus")
 
@@ -62,7 +63,8 @@ SYLLABUS_SCHEMA = {
         "outcomes": _list_of({"code": _TEXT, "text": {"type": "string"},
                               "bloom_level": {"type": "string", "enum": list(BLOOM_LEVELS)},
                               "source_page": _PAGE}),
-        "weeks": _list_of({"week": {"type": "integer"}, "topics": _TEXTS, "readings": _TEXTS,
+        "weeks": _list_of({"week": {"type": "integer", "minimum": 1, "maximum": MAX_WEEK},
+                           "topics": _TEXTS, "readings": _TEXTS,
                            "estimated": {"type": "boolean"}, "source_page": _PAGE}),
         "assessments": _list_of({"title": {"type": "string"},
                                  "kind": {"type": "string", "enum": list(ASSESSMENT_KINDS)},
@@ -216,7 +218,7 @@ def _outcome(raw: dict) -> dict[str, Any] | None:
 
 def _week(raw: dict) -> dict[str, Any] | None:
     week, topics = integer(raw.get("week")), _texts(raw.get("topics"))
-    if week is None or week < 1 or not topics:
+    if week is None or not 1 <= week <= MAX_WEEK or not topics:
         return None
     # A unit numbered by teaching order, not by the page: the review screen asks to verify it.
     return {"week": week, "topics": topics, "readings": _texts(raw.get("readings")),
