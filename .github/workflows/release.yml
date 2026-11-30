@@ -24,7 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
+      # A final release ships what main shipped; a pre-release (v0.5.0-rc.1) may sit anywhere.
+      - name: Final release is tagged on main
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
       # A tag names the UI version it ships: v0.5 must sit on ui/package.json 0.5.0.
       - name: Tag matches ui/package.json
         run: |
