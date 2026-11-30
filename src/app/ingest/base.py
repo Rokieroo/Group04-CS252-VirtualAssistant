@@ -67,11 +67,17 @@ def check_package(data: bytes, required: str) -> list[ZipInfo]:
 
 
 def split_text(text: str, limit: int = PAGE_CHARS) -> list[str]:
-    """Cut text into pieces of at most `limit` characters, at a line or word break if any."""
+    """Cut text into pieces of at most `limit` characters, at a line or word break if any.
+
+    A line break in the window's second half wins over a later space, so a heading such as
+    "Chapter 2. Sorting" stays on one page for the line-based syllabus parser.
+    """
     pieces = []
     text = text.strip()
     while len(text) > limit:
-        cut = max(text.rfind("\n", 0, limit + 1), text.rfind(" ", 0, limit + 1))
+        line_break = text.rfind("\n", 0, limit + 1)
+        cut = line_break if line_break >= limit // 2 else max(
+            line_break, text.rfind(" ", 0, limit + 1))
         if cut <= 0:
             cut = limit
         pieces.append(text[:cut].strip())

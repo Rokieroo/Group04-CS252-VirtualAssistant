@@ -25,9 +25,27 @@ PROMPT_VERSION = "syllabus_v1"
 _WEEK = re.compile(r"(?:week|tuần)\s*(\d{1,2})(?!\d)", re.IGNORECASE)
 _DATE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b")
 _PERCENT = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
-_CLO = re.compile(r"\bCLO\s*\d+\b", re.IGNORECASE)
+# CK ("chuẩn kiến thức") is how VNU-HUS syllabi number their course outcomes.
+_CLO = re.compile(r"\b(?:CLO|CK)\s*\d+\b", re.IGNORECASE)
 _WEEK_LINE = re.compile(r"^\s*(?:week|tuần)\s*(\d{1,2})\s*[:|.\-–]\s*(.+)$", re.IGNORECASE)
-_CLO_LINE = re.compile(r"^\s*[-•*]?\s*(CLO\s*\d+)\s*[:|.\-–]\s*(.+)$", re.IGNORECASE)
+# Any leading symbol is a bullet: PDF text keeps Wingdings glyphs such as U+F02D.
+_CLO_LINE = re.compile(r"^[^\w]*((?:CLO|CK)\s*\d+)\s*[:|.\-–]\s*(.+)$", re.IGNORECASE)
+# Real syllabi without week numbers still list their units in teaching order.
+_UNIT_LINE = re.compile(
+    r"^\s*(chương|chapter|chủ\s*đề|lecture|unit)\s+(\d{1,2}[a-z]?(?:-[a-z]+)?|[ivxlc]+)"
+    r"\s*[.:)\-–]\s*(.+)$", re.IGNORECASE)
+_CONTENT_HEADING = re.compile(
+    r"^\W*(?:course\s+(?:content|outline)|nội\s+dung\s+(?:môn\s+học|học\s+phần|chi\s+tiết))\W*$",
+    re.IGNORECASE)
+_BULLET = re.compile(r"^[^\w\s]\s+(.+)$")
+_SECTION_MARK = re.compile(r"^\s*[❖■◆]")
+_TITLE_TAIL = re.compile(r"\s*(?:\.{3,}|…{2,}).*$|\s+(?:CLO|CK|CS|CR)\s*\d.*$", re.IGNORECASE)
+_TABLE_WEIGHT = re.compile(r"^\d{1,2}\s+(\D{2,60}?)\s+(\d+(?:[.,]\d+)?)\s*%")
+_LONE_WEIGHT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*%$")
+_SYLLABUS_HEADER = re.compile(
+    r"\bsyllabus\b|đề\s+cương|course\s+(?:content|goals|outline)|learning\s+outcomes"
+    r"|chuẩn\s+đầu\s+ra|kế\s+hoạch\s+(?:giáo\s+dục|dạy\s+học)|hướng\s+dẫn\s+dạy\s+học",
+    re.IGNORECASE)
 _BLOOM = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
 _KINDS = {"quiz", "midterm", "final", "project", "homework", "other"}
 _MAX_CHARS = 120_000
@@ -125,6 +143,44 @@ def _kind(title: str) -> str:
     return "other"
 
 
+def _assessment(title: str, weight: str, tail: str, page: int) -> dict:
+    due_week, due_date = _WEEK.search(tail), _DATE.search(tail)
+    due = f"week {int(due_week.group(1))}" if due_week else (
+        due_date.group() if due_date else None)
+    return {"title": title.strip(), "kind": _kind(title),
+            "weight": float(weight.replace(",", ".")), "due": due, "source_page": page}
+
+
+def _estimated_weeks(pages: list[str]) -> list[dict]:
+    """One estimated week per unit heading or course-content bullet, in teaching order.
+
+    The week numbers are not on the page, so every row is marked estimated for review.
+    Units win over bullets; of several unit kinds, the one with most units is the plan.
+    """
+    units: dict[str, dict[str, tuple[str, int]]] = {}
+    bullets: list[tuple[str, int]] = []
+    in_content = False
+    for page, content in enumerate(pages, 1):
+        for line in content.splitlines():
+            text = line.strip()
+            if match := _UNIT_LINE.match(text):
+                title = _TITLE_TAIL.sub("", match.group(3)).strip()
+                kind = " ".join(match.group(1).casefold().split())
+                if title:  # the first mention (often the table of contents) names the unit
+                    units.setdefault(kind, {}).setdefault(match.group(2).upper(), (title, page))
+            if _CONTENT_HEADING.match(text):
+                in_content = True
+            elif _SECTION_MARK.match(text):
+                in_content = False
+            elif in_content and (match := _BULLET.match(text)):
+                # A wrapped bullet's later lines are skipped; its first line names the topic.
+                bullets.append((match.group(1).strip(), page))
+    plan = max(units.values(), key=len, default={})
+    rows = list(plan.values()) if len(plan) >= 2 else bullets if len(bullets) >= 2 else []
+    return [{"week": week, "topics": [title], "source_page": page, "estimated": True}
+            for week, (title, page) in enumerate(rows[:52], 1)]
+
+
 def _line_extract(pages: list[str]) -> dict:
     """Conservative offline fallback for explicitly labelled lines; no invented rows."""
     data = {"course": {}, "outcomes": [], "weeks": [], "assessments": [], "textbooks": []}
@@ -136,6 +192,7 @@ def _line_extract(pages: list[str]) -> dict:
         "term_end": r"(?:term end|ngày kết thúc)\s*[:：]\s*(.+)",
     }
     for page, content in enumerate(pages, 1):
+        label = None  # a grading table's row name, when its weight sits on a later line
         for line in content.splitlines():
             line = line.strip()
             for field, pattern in labels.items():
@@ -150,13 +207,18 @@ def _line_extract(pages: list[str]) -> dict:
                 data["weeks"].append({"week": int(match.group(1)),
                                       "topics": [match.group(2).strip()], "source_page": page})
             elif match := re.match(r"^[-•*]?\s*(.+?)\s*[:|]\s*(\d+(?:[.,]\d+)?)\s*%(.*)$", line):
-                title, weight, tail = match.groups()
-                due_week, due_date = _WEEK.search(tail), _DATE.search(tail)
-                due = f"week {int(due_week.group(1))}" if due_week else (
-                    due_date.group() if due_date else None)
-                data["assessments"].append({"title": title.strip(), "kind": _kind(title),
-                                            "weight": float(weight.replace(",", ".")),
-                                            "due": due, "source_page": page})
+                data["assessments"].append(_assessment(*match.groups(), page))
+            elif match := _TABLE_WEIGHT.match(line):  # "2 Giữa kỳ 20 % ..."
+                data["assessments"].append(
+                    _assessment(match.group(1), match.group(2), line[match.end():], page))
+            elif (match := _LONE_WEIGHT.match(line)) and label:  # "Midterm" ... "30%"
+                data["assessments"].append(_assessment(label, match.group(1), "", page))
+                label = None
+                continue
+            if re.search(r"\w", line):
+                label = line if len(line) <= 80 and not _LONE_WEIGHT.match(line) else None
+    if not data["weeks"]:
+        data["weeks"] = _estimated_weeks(pages)
     return data
 
 
@@ -376,10 +438,14 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
     anchors = find_anchors(pages)
     fallback = _line_extract(pages)
     # A lecture mentioning a week number in prose is not a weekly syllabus table.
-    header = re.search(r"\bsyllabus\b|đề\s+cương", "\n".join(pages), re.IGNORECASE)
+    header = _SYLLABUS_HEADER.search("\n".join(pages))
+    # A document whose title area says "syllabus" is one, even if nothing parses offline.
+    title_area = [line for line in pages[0].splitlines() if line.strip()][:15]
+    declared = any(_SYLLABUS_HEADER.search(line) for line in title_area)
     signature = (any(a.kind == "clo" for a in anchors) or
                  len({a.value for a in anchors if a.kind == "week"}) >= 2 or
-                 bool(fallback["assessments"]) or (bool(header) and bool(fallback["weeks"])))
+                 bool(fallback["assessments"]) or (bool(header) and bool(fallback["weeks"]))
+                 or declared)
     if not signature:
         raise NotASyllabus("No weeks, assessments, or CLOs found; attach this document to a stage instead.")
     if client is None:
@@ -398,10 +464,14 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
     parsed, warnings = _validate(data, pages)
     warnings = prior_warnings + warnings
     if not any(parsed[section] for section in ("weeks", "assessments", "outcomes")):
-        if any(w.blocking for w in warnings):
-            # The document looked like a syllabus, but the model did not ground any fields.
-            return SyllabusPreview(parsed, warnings, len(pages), "llm" if client else "deterministic",
-                                 PROMPT_VERSION if client else None)
-        raise InvalidSyllabusResponse("No syllabus fields were extracted")
+        if client is None:
+            # Not a model failure: this layout has no line the offline parser can cite.
+            warnings.append(Warning(
+                "offline_unreadable",
+                "No weeks, outcomes or assessments could be read without the AI parser; "
+                "parse with AI or enter them.", True, "weeks"))
+        elif not any(w.blocking for w in warnings):
+            raise InvalidSyllabusResponse("No syllabus fields were extracted")
+        # Otherwise the model answered but grounded nothing; its warnings say why.
     return SyllabusPreview(parsed, warnings, len(pages), "llm" if client else "deterministic",
                          PROMPT_VERSION if client else None)

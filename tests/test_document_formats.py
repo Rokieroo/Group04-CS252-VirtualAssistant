@@ -72,6 +72,8 @@ def test_split_text_prefers_line_then_word_breaks():
     assert split_text("aaaa\nbbbb cccc", limit=10) == ["aaaa\nbbbb", "cccc"]
     assert split_text("x" * 25, limit=10) == ["x" * 10, "x" * 10, "x" * 5]
     assert split_text("  ") == []
+    # #247: a late line break beats a later space, so "Chapter 2. ..." is not cut in two.
+    assert split_text("aaaaaaa\nbb cc", limit=10) == ["aaaaaaa", "bb cc"]
 
 
 def test_text_must_be_utf8_and_not_a_renamed_binary():

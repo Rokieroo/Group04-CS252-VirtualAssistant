@@ -415,3 +415,75 @@ def test_api_preview_provider_failure_is_generic_and_invalid_json_is_502(client,
     response = client.post(url, headers=headers, json={"text": "\n".join(PAGES), "use_llm": True})
     assert response.status_code == 503
     assert "private" not in response.text
+
+
+# #247: layouts of real syllabi (VNU-HUS, MIT OCW, APCS, K-12) parsed offline.
+HUS = """ĐỀ CƯƠNG HỌC PHẦN
+ CK1: Nắm được ma trận và định thức.
+- CK2: Vận dụng không gian véctơ.
+1 Thường xuyên 20 % Bài tập về nhà CK1
+2 Giữa kỳ 20 % Thi tự luận CK1, CK2
+3 Cuối kỳ 60 % Thi tự luận CK2
+Tổng 100%
+Chương 1. Ma trận và hệ phương trình CK1, CS1
+Chương 2. Không gian véctơ CK2
+Chương 3. Ánh xạ tuyến tính CK2
+"""
+
+
+def test_unit_headings_become_estimated_weeks_with_outcomes_and_table_weights():
+    draft = extract_syllabus([HUS], None)
+    parsed, codes = draft.parsed, {w.code for w in draft.warnings}
+    assert [(w["week"], w["topics"], w["estimated"]) for w in parsed["weeks"]] == [
+        (1, ["Ma trận và hệ phương trình"], True),
+        (2, ["Không gian véctơ"], True),
+        (3, ["Ánh xạ tuyến tính"], True),
+    ]
+    assert [o["code"] for o in parsed["outcomes"]] == ["CK1", "CK2"]
+    assert [(a["title"], a["kind"], a["weight"]) for a in parsed["assessments"]] == [
+        ("Thường xuyên", "other", 20.0), ("Giữa kỳ", "midterm", 20.0), ("Cuối kỳ", "final", 60.0)]
+    assert "weights_sum" not in codes
+    # Estimated weeks are a draft: the learner verifies them before confirming.
+    assert {"estimated_week", "unverified_estimate"} <= codes and not draft.can_confirm
+
+
+def test_table_of_contents_and_grading_lines_on_separate_rows():
+    toc = ("TÀI LIỆU HƯỚNG DẪN DẠY HỌC\nMỤC LỤC\n"
+           "CHỦ ĐỀ 1: GÓC LƯỢNG GIÁC ........ 48\nCHỦ ĐỀ 2: DÃY SỐ ........ 60\n"
+           "CHƯƠNG I: HÀM SỐ\nCHỦ ĐỀ 1: GÓC LƯỢNG GIÁC (nội dung chi tiết)\n")
+    weeks = extract_syllabus([toc], None).parsed["weeks"]
+    # The kind with most units is the plan, and its first (table of contents) entry names it.
+    assert [w["topics"] for w in weeks] == [["GÓC LƯỢNG GIÁC"], ["DÃY SỐ"]]
+
+    grading = "Course syllabus\nGrading\nHomework\n | \n40%\nMidterm\n | \n30%\nFinal Exam\n | \n30%\n"
+    assessments = extract_syllabus([grading], None).parsed["assessments"]
+    assert [(a["title"], a["weight"]) for a in assessments] == [
+        ("Homework", 40.0), ("Midterm", 30.0), ("Final Exam", 30.0)]
+
+
+def test_course_content_bullets_stop_at_the_next_section():
+    page = ("CS418 - Natural Language Processing\n❖ Course goals\n− Understand NLP.\n"
+            "❖ Course content\n− Introduction to NLP: characteristics of natural language,\n"
+            "English and Vietnamese characteristics\n− Part-of-speech tagging\n17\n"
+            "− Word sense disambiguation\n❖ Resources\n− A textbook, 2nd edition\n")
+    weeks = extract_syllabus([page], None).parsed["weeks"]
+    assert [w["topics"][0] for w in weeks] == [
+        "Introduction to NLP: characteristics of natural language,",
+        "Part-of-speech tagging", "Word sense disambiguation"]
+    assert all(w["estimated"] for w in weeks)
+
+
+def test_numbered_weeks_win_over_unit_headings():
+    page = "Syllabus\nChapter 1. Logic\nChapter 2. Sets\nWeek 1: Logic\nWeek 2: Sets\n"
+    weeks = extract_syllabus([page], None).parsed["weeks"]
+    assert [(w["week"], w["estimated"]) for w in weeks] == [(1, False), (2, False)]
+
+
+def test_declared_syllabus_with_nothing_readable_offline_is_a_blocked_draft():
+    # Before #247 this raised InvalidSyllabusResponse (HTTP 502 invalid_llm_response),
+    # although no model ran; text extraction had split every word across lines.
+    draft = extract_syllabus(["COURSE SYLLABUS\nCourse: Linear Algebra\nGi\nải\n tích"], None)
+    assert not any(draft.parsed[s] for s in ("weeks", "outcomes", "assessments"))
+    assert "offline_unreadable" in {w.code for w in draft.warnings if w.blocking}
+    with pytest.raises(NotASyllabus):  # an undeclared lecture is still not a syllabus
+        extract_syllabus(["Linear algebra lecture\nGaussian elimination step by step."], None)
