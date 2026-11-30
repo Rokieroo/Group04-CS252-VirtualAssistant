@@ -22,7 +22,8 @@ Return one JSON object with document_kind and five parts:
    estimated is false when the week number is written. When the document writes no week
    numbers but lists its units in teaching order (chapters, topics, lectures, sessions or
    a course-content list), give each unit one week numbered 1, 2, 3... in that order and
-   set estimated to true.
+   set estimated to true. A chapter, topic or lecture number is not a week number. A
+   lecture deck's agenda is not a list of units.
 4. assessments: each graded item with title (as written), kind (quiz, midterm, final,
    project or other), weight (percent of the final grade, as a number), due_week (number),
    due_date (YYYY-MM-DD), source_page. The criteria of one assignment's rubric are not
