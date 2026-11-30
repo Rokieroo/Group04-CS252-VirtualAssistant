@@ -8,7 +8,7 @@ Implementation landed in PR #207 and PR #218. Its review state and error handlin
 |---|---|---|---|---|
 | Onboarding guide (5 steps, can be skipped and reopened) | `components/LearningGuide.tsx`, shown on the course list, upload, review and roadmap | "Loading guide…" | Dismissed state keeps a "Show guide" button | Load failure: alert with the server's reason and "Retry loading guide". Save failure: alert under the guide; the steps stay visible |
 | Personal library (UC-15: pinned, hidden, notes per stage, search by course) | `pages/SourcesPage.tsx`, route `#sources` | "Loading sources…" | "No saved sources yet…" vs "No matching sources." | Alert with "Retry" |
-| Weekly summary (UC-16) | `components/WeeklySummary.tsx`, loaded by `Workspace.tsx` from `GET /reports/weekly`, route `#schedule` | "Loading your workspace…" | "No study activity recorded this week yet." and "No stages yet." | Alert with the server's reason, "Your workspace could not be loaded." and "Retry" |
+| Weekly summary (UC-16) | `components/WeeklySummary.tsx`, loaded by `Workspace.tsx` from `GET /reports/weekly`, route `#schedule` | "Loading weekly summary…" | "No study activity recorded this week yet." and "No stages yet." | Alert with the server's reason and "Retry weekly summary". The report and goal controls remain available when chat fails. |
 
 The gentle reminder (step 4) is `components/WeeklyReminder.tsx`. It can be turned off there or from the summary. Step 5 asked for Vietnamese first. That is superseded by the English-only runtime policy in PR #242. Vietnamese remains accepted as input.
 

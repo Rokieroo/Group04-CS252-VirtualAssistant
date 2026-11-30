@@ -11,7 +11,7 @@ import "./workspace.css";
 type Snapshot = {
   user: User; tasks: Task[]; goals: Goal[]; windows: FreeWindow[]; blocks: BusyBlock[];
   entries: Entry[]; notifications: Notification[];
-  report: Report; messages: Message[];
+  messages: Message[];
 };
 const text = (form: FormData, key: string) => String(form.get(key) || "");
 const number = (form: FormData, key: string) => Number(form.get(key));
@@ -30,6 +30,10 @@ export default function Workspace() {
   const activeToken = useRef(token);
   activeToken.current = token;
   const [data, setData] = useState<Snapshot | null>(null);
+  const [weekly, setWeekly] = useState<{report: Report; goals: Goal[]} | null>(null);
+  const [weeklyError, setWeeklyError] = useState("");
+  const [weeklySaving, setWeeklySaving] = useState(false);
+  const weeklyRequest = useRef(0);
   const [registering, setRegistering] = useState(false);
   const [tab, setTab] = useState("Planner");
   const [pending, setPending] = useState(false);
@@ -40,22 +44,47 @@ export default function Workspace() {
   const chatEnd = useRef<HTMLDivElement>(null);
   const expire = useCallback(() => {
     activeToken.current = "";
+    weeklyRequest.current++;
+    setWeekly(null); setWeeklyError(""); setWeeklySaving(false);
     setToken(""); setData(null); setPreview(null);
     try { sessionStorage.removeItem("pathly.session"); } catch { /* memory-only session */ }
   }, []);
   const api = useMemo(() => new ApiClient(token, expire), [token, expire]);
+  const loadWeekly = useCallback(async () => {
+    const request = ++weeklyRequest.current;
+    try {
+      const [report, goals] = await Promise.all([
+        api.request<Report>("/api/v1/reports/weekly"),
+        api.request<Goal[]>("/api/v1/goals"),
+      ]);
+      if (activeToken.current === token && request === weeklyRequest.current) {
+        setWeekly({report, goals});
+        setWeeklyError("");
+      }
+    } catch (e) {
+      if (activeToken.current === token && request === weeklyRequest.current)
+        setWeeklyError(errorMessage(e, "Could not refresh the weekly summary."));
+    }
+  }, [api, token]);
+  useEffect(() => {
+    if (!token) return;
+    void loadWeekly();
+    const timer = setInterval(loadWeekly, 30_000);
+    return () => { clearInterval(timer); weeklyRequest.current++; };
+  }, [loadWeekly, token]);
+
   const refresh = useCallback(async () => {
     if (!token) return;
-    const [user, tasks, goals, windows, blocks, entries, notifications, report, messages] =
+    const [user, tasks, goals, windows, blocks, entries, notifications, messages] =
       await Promise.all([
         api.request<User>("/api/v1/me"), api.request<Task[]>("/api/v1/tasks?limit=500"),
         api.request<Goal[]>("/api/v1/goals"), api.request<FreeWindow[]>("/api/v1/availability"),
         api.request<BusyBlock[]>("/api/v1/busy-blocks"), api.request<Entry[]>("/api/v1/schedule"),
-        api.request<Notification[]>("/api/v1/notifications"), api.request<Report>("/api/v1/reports/weekly"),
+        api.request<Notification[]>("/api/v1/notifications"),
         api.request<Message[]>("/api/v1/ai/messages"),
       ]);
     if (activeToken.current === token)
-      setData({ user, tasks, goals, windows, blocks, entries, notifications, report, messages });
+      setData({ user, tasks, goals, windows, blocks, entries, notifications, messages });
   }, [api, token]);
 
   useEffect(() => {
@@ -71,8 +100,8 @@ export default function Workspace() {
   useEffect(() => {
     if (!token) return;
     const timer = setInterval(() => {
-      Promise.all([api.request<Notification[]>("/api/v1/notifications"),api.request<Report>("/api/v1/reports/weekly")]).then(([notifications,report]) => {
-        if (activeToken.current === token) setData(current => current && { ...current, notifications, report });
+      api.request<Notification[]>("/api/v1/notifications").then((notifications) => {
+        if (activeToken.current === token) setData(current => current && { ...current, notifications });
       }).catch(() => { /* Foreground actions expose errors; polling resumes next time. */ });
     }, 30_000);
     return () => clearInterval(timer);
@@ -85,10 +114,25 @@ export default function Workspace() {
     if (!keepPreview) setPreview(null);
     try {
       await action();
-      if (token && activeToken.current === token) await refresh();
+      if (token && activeToken.current === token) await Promise.all([refresh(), loadWeekly()]);
       setStatus(message);
     } catch (e) { setError(errorMessage(e, "The request failed.")); }
     finally { setPending(false); }
+  };
+  const saveWeekly = async (action: () => Promise<unknown>, message: string) => {
+    setWeeklySaving(true);
+    setError(""); setStatus("");
+    try {
+      await action();
+      if (activeToken.current !== token) return;
+      await loadWeekly();
+      setStatus(message);
+      void refresh().catch(e => { if (activeToken.current === token) setError(errorMessage(e)); });
+    } catch (e) {
+      if (activeToken.current === token) setError(errorMessage(e, "Could not save the change."));
+    } finally {
+      if (activeToken.current === token) setWeeklySaving(false);
+    }
   };
   const submit = (event: FormEvent<HTMLFormElement>, action: (values: FormData, form: HTMLFormElement) => Promise<unknown>, message?: string) => {
     event.preventDefault();
@@ -105,6 +149,24 @@ export default function Workspace() {
     {error && <div role="alert" className="workspace-error">{error}</div>}
     {status && <div role="status" className="workspace-status">{status}</div>}
     {pending && <p role="status">Working…</p>}
+    {token && <>
+      {weeklyError && <p role="alert">{weeklyError} <button onClick={() => void loadWeekly()}>Retry weekly summary</button></p>}
+      {!weekly && !weeklyError && <p role="status">Loading weekly summary…</p>}
+      {weekly && <fieldset disabled={weeklySaving}>
+        <WeeklySummary report={weekly.report} goals={weekly.goals}
+          onGoal={(id,title,form)=>void saveWeekly(async()=>{
+            await api.request(id?"/api/v1/goals/"+encodeURIComponent(id):"/api/v1/goals",id?"PATCH":"POST",{title,due_at:weekly.goals.find(g=>g.id===id)?.due_at ?? weekly.report.next_week_deadline});
+            form.reset();
+          },"Next week's goal saved.")}
+          onReminder={enabled=>void saveWeekly(()=>api.request("/api/v1/me/learning-preferences","PATCH",{weekly_reminder:enabled}),"Reminder setting saved.")}
+          onAvailability={data ? ()=>{setTab("Planner");requestAnimationFrame(()=>document.getElementById("available-from")?.focus())} : undefined} />
+        <div className="workspace-stats" aria-label="This week's progress">
+          <div className="card"><b>{weekly.report.completed_tasks}/{weekly.report.total_tasks}</b><p>Tasks due this week completed</p></div>
+          <div className="card"><b>{weekly.report.completed_minutes} min</b><p>Study time checked in this week</p></div>
+          <div className="card"><b>{weekly.report.missed_sessions}</b><p>Missed sessions this week</p></div>
+        </div>
+      </fieldset>}
+    </>}
     <fieldset disabled={pending}>
       {!token ? <section className="card workspace-auth">
         <h2>{registering ? "Create your workspace" : "Sign in to your workspace"}</h2>
@@ -149,18 +211,6 @@ export default function Workspace() {
               await api.request("/api/v1/auth/logout", "POST"); expire();
             }, "Signed out.")}>Sign out</button>
           </div>
-        </div>
-        <WeeklySummary report={data.report} goals={data.goals}
-          onGoal={(id,title,form)=>void run(async()=>{
-            await api.request(id?"/api/v1/goals/"+encodeURIComponent(id):"/api/v1/goals",id?"PATCH":"POST",{title,due_at:data.goals.find(g=>g.id===id)?.due_at ?? data.report.next_week_deadline});
-            form.reset();
-          },"Next week's goal saved.")}
-          onReminder={enabled=>void run(()=>api.request("/api/v1/me/learning-preferences","PATCH",{weekly_reminder:enabled}),"Reminder setting saved.")}
-          onAvailability={()=>{setTab("Planner");requestAnimationFrame(()=>document.getElementById("available-from")?.focus())}} />
-        <div className="workspace-stats" aria-label="This week's progress">
-          <div className="card"><b>{data.report.completed_tasks}/{data.report.total_tasks}</b><p>Tasks due this week completed</p></div>
-          <div className="card"><b>{data.report.completed_minutes} min</b><p>Study time checked in this week</p></div>
-          <div className="card"><b>{data.report.missed_sessions}</b><p>Missed sessions this week</p></div>
         </div>
         <nav className="workspace-tabs" aria-label="Workspace sections">
           {["Planner", "Companion"].map(value => <button key={value} className={`button ${tab === value ? "primary" : ""}`}
