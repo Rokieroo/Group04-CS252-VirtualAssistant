@@ -75,6 +75,17 @@ class CatalogEmbedding(Base):
     )
 
 
+class CatalogState(Base):
+    """One row whose ``version`` triggers change on every catalog write (migration 0023).
+
+    No row means the database cannot say when its catalog changes, so nothing caches it.
+    """
+
+    __tablename__ = "catalog_state"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    version: Mapped[str] = mapped_column(Text)
+
+
 class NodeSourceStatus(Base):
     __tablename__ = "node_source_status"
     node_id: Mapped[str] = mapped_column(

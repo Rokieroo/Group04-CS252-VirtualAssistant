@@ -1,6 +1,7 @@
 """Caches.
 
 ReportCache: small, bounded, per-process progress cache; no cross-user keys.
+CatalogCache: the verified catalog (public data), one snapshot per process.
 Search cache: search results in the database, shared by every user and worker that
 studies the same node for 7 days (spec 11.8). Keys are node signatures built from
 course data only (app.search.node_signature), so no user data is shared.
@@ -62,6 +63,36 @@ class ReportCache:
         with self._lock:
             self._generation += 1
             self._items.clear()
+
+
+class CatalogCache:
+    """The last snapshot built, served while the catalog and the clock allow (#232).
+
+    ``version`` is ``catalog_state.version``, which triggers change on every catalog
+    write in any process. ``build`` returns the snapshot and the first moment from which
+    the passage of time alone may change it (a verification lapsing or taking effect),
+    or None. One build runs at a time, so a catalog change costs one rebuild, not one
+    per request in flight.
+    """
+
+    def __init__(self):
+        self._lock = Lock()
+        self._entry = None  # (version, built_at, valid_until, snapshot)
+        self.versioned = None  # whether the database has catalog_state, once known
+
+    def get(self, version: str | None, now: datetime, build):
+        if version is None:  # the database cannot say when its catalog changes
+            return build()[0]
+        with self._lock:
+            if self._entry is None or not self._serves(version, now):
+                snapshot, valid_until = build()
+                self._entry = (version, now, valid_until, snapshot)
+            return self._entry[3]
+
+    def _serves(self, version, now):
+        cached, built_at, valid_until, _ = self._entry
+        return (cached == version and built_at <= now
+                and (valid_until is None or now < valid_until))
 
 
 def cached_search(db: Session, signature: str, now: datetime) -> Any | None:

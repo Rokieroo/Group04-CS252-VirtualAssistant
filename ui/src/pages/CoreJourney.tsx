@@ -1,5 +1,5 @@
 import { LearningGuide } from "../components/LearningGuide";
-import { BackendError, call } from "../api/backend";
+import { BackendError, call, errorMessage } from "../api/backend";
 import {
   fetchRoadmapGraph,
   fetchGraphLayout,
@@ -200,7 +200,7 @@ export function CoreJourney({
       } catch (e) {
         if (!cancelled)
           setError(
-            e instanceof Error ? e.message : "Could not restore roadmap.",
+            errorMessage(e, "Could not restore roadmap."),
           );
       }
     };
@@ -239,7 +239,7 @@ export function CoreJourney({
       .catch((e) => {
         if (!cancelled)
           setGraphLoadError(
-            e instanceof Error ? e.message : "Could not load graph.",
+            errorMessage(e, "Could not load graph."),
           );
       })
       .finally(() => {
@@ -262,7 +262,7 @@ export function CoreJourney({
         if (cancelled) return;
         setPositions([]);
         setLayoutLoadError(
-          e instanceof Error ? e.message : "Could not load saved layout.",
+          errorMessage(e, "Could not load saved layout."),
         );
       });
     return () => {
@@ -297,7 +297,7 @@ export function CoreJourney({
           if (version === layoutVersion.current) {
             setFailedLayout(layout);
             setLayoutError(
-              e instanceof Error ? e.message : "Could not save layout.",
+              errorMessage(e, "Could not save layout."),
             );
           }
         }
@@ -1275,7 +1275,7 @@ export function CoreJourney({
                                 .then(() => setGraphReload((n) => n + 1))
                                 .catch((e) =>
                                   setError(
-                                    e instanceof Error ? e.message : String(e),
+                                    errorMessage(e),
                                   ),
                                 )
                       }

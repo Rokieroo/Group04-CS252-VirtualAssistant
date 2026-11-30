@@ -22,6 +22,8 @@ async function backend(page: Page, propose: (route: Route) => Promise<void>) {
         status: 201,
         json: { file_name: "week01.pdf", pages: 6, status: "processed", warning: null },
       });
+    if (path.endsWith("/learning-preferences"))
+      return route.fulfill({ json: { guide_enabled: true, weekly_reminder: true } });
     if (path.includes("concepts:propose")) return propose(route);
     return route.fulfill({ status: 500, json: { detail: "unexpected" } });
   });

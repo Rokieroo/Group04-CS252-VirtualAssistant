@@ -9,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 
 from alembic import command
 
-from .cache import ReportCache
+from .cache import CatalogCache, ReportCache
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -31,10 +31,11 @@ class Database:
                 cursor.close()
 
         self.report_cache = ReportCache()
+        self.catalog_cache = CatalogCache()
         self.sessions = sessionmaker(
             self.engine,
             expire_on_commit=False,
-            info={"report_cache": self.report_cache},
+            info={"report_cache": self.report_cache, "catalog_cache": self.catalog_cache},
         )
 
         @event.listens_for(self.sessions, "after_commit")

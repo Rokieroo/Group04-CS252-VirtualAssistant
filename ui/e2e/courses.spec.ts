@@ -60,6 +60,10 @@ async function backend(page: Page) {
       return route.fulfill({
         json: saved(path.endsWith("old") ? "old" : "new"),
       });
+    if (path.endsWith("/learning-preferences"))
+      return route.fulfill({
+        json: { guide_enabled: true, weekly_reminder: true },
+      });
     if (path.endsWith("/edges")) return route.fulfill({ json: [] });
     if (path.endsWith("/graph/layout"))
       return route.fulfill({ json: { positions: [] } });
@@ -215,7 +219,16 @@ test("weekly summary shows review data, saves a goal and disables reminders", as
     }
     return route.fulfill({ json: path.endsWith("/goals") ? goals : [] });
   });
+  await page.route("**/ai/messages", route =>
+    route.fulfill({ status: 503, json: { detail: "Chat temporarily unavailable" } }),
+  );
+  await page.route("**/reports/weekly", route =>
+    route.fulfill({ status: 503, json: { detail: "Report temporarily unavailable" } }),
+  );
   await page.goto("/#schedule");
+  await expect(page.getByRole("button", { name: "Retry weekly summary" })).toBeVisible();
+  await page.unroute("**/reports/weekly");
+  await page.getByRole("button", { name: "Retry weekly summary" }).click();
   const report = page.getByRole("region", { name: "Weekly summary" });
   await expect(report).toContainText("4 reviews");
   expect(

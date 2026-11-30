@@ -9,7 +9,7 @@ export function WeeklySummary({
   report: Report;
   goals: Goal[];
   onGoal: (id: string, title: string, form: HTMLFormElement) => void;
-  onAvailability: () => void;
+  onAvailability?: () => void;
   onReminder: (enabled: boolean) => void;
 }) {
   return (
@@ -114,7 +114,7 @@ export function WeeklySummary({
           <button>Save goal</button>
         </form>
       )}
-      <button onClick={onAvailability}>Adjust availability</button>
+      {onAvailability && <button onClick={onAvailability}>Adjust availability</button>}
       <button
         aria-pressed={!!report.reminder_enabled}
         onClick={() => onReminder(!report.reminder_enabled)}

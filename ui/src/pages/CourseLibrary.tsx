@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { call } from "../api/backend";
+import { call, errorMessage } from "../api/backend";
 
 export type OwnedCourse = { id: string; title: string; level: string };
 type SavedRoadmap = {
@@ -8,8 +8,6 @@ type SavedRoadmap = {
   created_at: string;
   nodes: { id: string }[];
 };
-const message = (e: unknown) =>
-  e instanceof Error ? e.message : "Could not load data.";
 
 function CourseCard({
   course,
@@ -33,7 +31,7 @@ function CourseCard({
         if (!cancelled) setRoadmaps(data);
       })
       .catch((e) => {
-        if (!cancelled) setError(message(e));
+        if (!cancelled) setError(errorMessage(e));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -127,7 +125,7 @@ export function CourseLibrary({
         if (!cancelled) setCourses(data);
       })
       .catch((e) => {
-        if (!cancelled) setError(message(e));
+        if (!cancelled) setError(errorMessage(e));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -162,7 +160,7 @@ export function CourseLibrary({
             setTitle("");
             onOpen(course, undefined, false);
           } catch (e) {
-            setCreateError(message(e));
+            setCreateError(errorMessage(e));
           } finally {
             setCreating(false);
           }

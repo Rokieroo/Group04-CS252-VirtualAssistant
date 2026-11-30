@@ -1,5 +1,6 @@
 import { GRADIENTS } from "../src/features/appearance/gradients";
 import { expect, test, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 const parsed = {
   course: {
     code: { value: "CSC10014", source_page: 1 },
@@ -264,6 +265,29 @@ test("pasted text can be reviewed and confirmed using only keyboard", async ({
   await expect(
     page.getByRole("button", { name: "Confirmed", exact: true }),
   ).toBeVisible();
+});
+test("onboarding upload and review steps have no axe violations in either theme", async ({
+  page,
+}) => {
+  const violations = async (scope: string) =>
+    (await new AxeBuilder({ page }).include(scope).analyze()).violations;
+  await backend(page);
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Add syllabus", exact: true })
+    .click();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(await violations(".core-upload")).toEqual([]);
+  }
+  await paste(page);
+  await expect(
+    page.getByRole("heading", { name: "Review your syllabus", exact: true }),
+  ).toBeVisible();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(await violations(".core-review-form")).toEqual([]);
+  }
 });
 for (const [status, message] of [
   [400, "The file is invalid or corrupted"],

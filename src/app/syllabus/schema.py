@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 
+MAX_WEEK = 52  # one term or school year; the extractor and its prompt keep weeks within it
+
 
 class Record(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
@@ -34,7 +36,7 @@ class CitedOutcome(CitedRecord):
 
 
 class CitedWeek(CitedRecord):
-    week: StrictInt = Field(ge=1, le=52)
+    week: StrictInt = Field(ge=1, le=MAX_WEEK)
     topics: list[StrictStr]
     readings: list[StrictStr] = Field(default_factory=list)
     estimated: bool = False

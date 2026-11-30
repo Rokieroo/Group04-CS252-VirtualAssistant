@@ -70,6 +70,7 @@ EXPECTED_TABLES = {
     "chat_messages",
     "alembic_version",
     "catalog_embeddings",
+    "catalog_state",
     "roadmap_edges",
     "graph_layouts",
     "node_materials",

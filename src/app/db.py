@@ -75,6 +75,7 @@ _TABLES = (
     "node_subjects",
     "tasks",
     "catalog_embeddings",
+    "catalog_state",
     "node_source_status",
     "roadmap_edges",
     "graph_layouts",

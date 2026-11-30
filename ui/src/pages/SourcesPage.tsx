@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { SourcePageDialog } from "./course-setup/SourcePageDialog";
 import { Button } from "../components/Button";
 import { pageLabels, type Page } from "../navigation";
-import { call } from "../api/backend";
+import { call, errorMessage } from "../api/backend";
 import { editLibrary, type LibraryItem } from "../api/personalLibrary";
 
 function SavedItem({
@@ -24,7 +24,7 @@ function SavedItem({
       await editLibrary(item.node_id, item.source_key, change);
       onChange({ ...item, ...change });
     } catch (e) {
-      setError(String(e));
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -123,7 +123,7 @@ export function SourcesPage({
         if (active) setItems(data);
       })
       .catch((e) => {
-        if (active) setError(String(e));
+        if (active) setError(errorMessage(e));
       });
     return () => {
       active = false;

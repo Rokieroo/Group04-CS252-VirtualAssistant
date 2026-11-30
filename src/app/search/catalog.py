@@ -38,7 +38,13 @@ class _Entry:
     candidate: Candidate
     search_text: str
     title_text: str
-    tags: tuple[str, ...]
+    tag_words: frozenset[str]
+
+
+def _tag_words(tags: list[str] | tuple[str, ...]) -> frozenset[str]:
+    """Each word of each tag, so "algebra" matches the tag "linear algebra"."""
+
+    return frozenset(word for tag in tags for word in _normalize(tag).split())
 
 
 def _as_text(value: Any) -> str:
@@ -155,7 +161,7 @@ class CatalogSearch(SearchProvider):
                             )
                         ),
                         title_text=_normalize(candidate.title),
-                        tags=tuple(_normalize(tag) for tag in tags if tag),
+                        tag_words=_tag_words(tags),
                     )
                 )
         return entries
@@ -188,10 +194,10 @@ class CatalogSearch(SearchProvider):
             (str(path), path.stat().st_mtime_ns, path.stat().st_size) for path in files
         )
         if self._signature != signature:
+            # A reload reports this read's problems: a broken file stays reported beside good ones.
+            self.last_error = None
             self._entries = self._read_entries(files)
             self._signature = signature
-            if self._entries:
-                self.last_error = None
         return self._entries
 
     def _database_entries(self):
@@ -219,9 +225,9 @@ class CatalogSearch(SearchProvider):
             kind = row["format"] or row["kind"] or "article"
             lang_val = row["lang"] or "vi"
             candidate = Candidate(row["url"], row["title"], "catalog", kind, lang_val)
-            tags = tuple(filter(None, (_normalize(kind), _normalize(lang_val))))
             search_text = _normalize(f"{row['title']} {kind} {lang_val}")
-            entries.append(_Entry(candidate, search_text, _normalize(row["title"]), tags))
+            entries.append(_Entry(candidate, search_text, _normalize(row["title"]),
+                                  _tag_words((kind, lang_val))))
         return entries
 
     def search(
@@ -250,12 +256,13 @@ class CatalogSearch(SearchProvider):
             else:
                 score = 0
                 for token in query_tokens:
+                    # Tags are also in search_text, so check them first or they only earn +1.
                     if token in entry.title_text.split():
                         score += 3
+                    elif token in entry.tag_words:
+                        score += 2
                     elif token in entry.search_text:
                         score += 1
-                    elif token in entry.tags:
-                        score += 2
                 if query_text and query_text in entry.title_text:
                     score += 5
             if score > 0:

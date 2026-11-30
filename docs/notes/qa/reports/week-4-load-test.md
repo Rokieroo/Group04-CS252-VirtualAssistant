@@ -98,6 +98,34 @@ Run on `main` at `3e4f97d` on the same laptop:
 
 Details are in `week-4.md` section 7.
 
+## 7. Issue #232: catalog snapshot and graph ETag (2026-11-30)
+
+Same laptop and stack as above (Docker Desktop, 16 CPUs, 8 GB VM, `API_WORKERS=2`), one fresh database per pair. The "before" image is `main` at `d0893e0`; "after" is the #232 branch, which upgraded that same database with migration 0023.
+
+**Full loop, generator on the host through Caddy (the scenario above):**
+
+| In flight | Image | req/s | overall p95 | `graph` p95 | `sources` p95 | `recommendations` p95 |
+| ---: | :--- | ---: | ---: | ---: | ---: | ---: |
+| 25 | before | 68.8 | 598.1 | 712.2 | 363.6 | 568.5 |
+| 25 | after | 101.6 | 398.2 | 443.2 | 268.0 | 410.4 |
+| 50 | before | 59.4 | 2,392.9 | 2,309.0 | 2,222.4 | 2,200.1 |
+| 50 | after | 52.5 | 3,057.6 | 2,779.8 | 3,068.2 | 2,882.3 |
+
+At 50 in flight neither image does better than ~50–70 req/s, even with `API_WORKERS=4` (126 s, `graph` p95 2,903.6 ms). Two things set that ceiling, not the three reads:
+
+- `login` holds its row lock (and so a pooled connection) through Argon2 (64 MiB, 4 lanes); 26–28 of the 30 pooled connections stood `idle in transaction` during the run.
+- The host path: with logins done first, the five reads alone reach only 68 req/s through Windows port forwarding and Caddy, and 160 req/s from a container on the compose network.
+
+**The five reads alone at 50 in flight, from a container on the compose network** (`http://api:8000`, logins done first, same data):
+
+| Image, workers | req/s | `graph` p95 | `sources` p95 | `recommendations` p95 |
+| :--- | ---: | ---: | ---: | ---: |
+| before, 2 | 136.6 | 718.0 | 503.0 | 655.9 |
+| after, 2 | 160.1 | 592.6 | 434.3 | 529.5 |
+| after, 4 | 226.4 | 499.8 | 278.8 | 432.9 |
+
+The #232 targets at 50 (`graph` < 400 ms, `sources` and `recommendations` < 250 ms) are **not met** on this laptop. This catalog is empty, as above, so the snapshot saves little here; what remains is Python work spread over every step on two workers. The snapshot matters as the catalog grows. In process, with a 1,500-source catalog, p50 went from 158.8 to 21.3 ms for `graph`, from 148.3 to 10.5 ms for `/concepts/{id}/sources`, and from 155.0 to 19.2 ms for `recommendations`. A 5× catalog adds 0.1 % to the Python work of `sources:summary` (`tests/test_catalog_cache.py`); before, it added 127 %.
+
 ## Reproduce
 
 ```bash

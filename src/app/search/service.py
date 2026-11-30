@@ -96,6 +96,30 @@ def generate_queries(
     return queries
 
 
+# A topic's phrases: punctuation, and the Vietnamese conjunctions that chain concepts.
+# English "and" stays: it is often part of a name ("Bits and Bytes").
+_PHRASE_BREAK = re.compile(r"[,.;()]|\s(?:và|hoặc)\s", re.IGNORECASE)
+_GENERIC = re.compile(
+    r"^(?:course\s+)?(?:introduction|overview|(?:final\s+)?review|applications?|giới thiệu|"
+    r"tổng quan|ôn tập|ứng dụng)$|\b(?:midterm|final|exam|quiz|kiểm tra|thi)\b",
+    re.IGNORECASE)
+
+
+def concept_query(topic: str) -> str:
+    """The first specific phrase of a node topic: what an encyclopedia should look up.
+
+    MediaWiki matches single words, so a whole sentence plus a course code and format
+    words found "Đạo giáo" for "Đạo hàm và đạo hàm cấp hai." (#254). "" when the topic
+    names nothing specific (an introduction, a review or an exam).
+    """
+
+    for phrase in _PHRASE_BREAK.split(_clean(topic)):
+        phrase = phrase.strip(" :-–")
+        if len(phrase) > 1 and not _GENERIC.search(phrase):
+            return phrase
+    return ""
+
+
 _YOUTUBE = {"youtube.com", "www.youtube.com", "m.youtube.com",
             "youtube-nocookie.com", "www.youtube-nocookie.com"}
 
@@ -223,6 +247,9 @@ class SearchService:
         raw_queries = list(queries) if queries is not None else generate_queries(
             topic, course, clo=clo, count=count
         )
+        # Explicit queries are used as given; templates go to document search engines only.
+        concept = None if queries is not None else _clean(
+            filter_pii(concept_query(topic or course)))
         self.last_queries = []
         self.last_errors = {}
         self.last_runs = []
@@ -247,7 +274,10 @@ class SearchService:
 
         for provider in providers:
             provider_name = getattr(provider, "name", "") or type(provider).__name__
-            for search_query in self.last_queries:
+            provider_queries = self.last_queries
+            if concept is not None and getattr(provider, "concept_lookup", False):
+                provider_queries = [concept] if concept else []  # nothing specific to look up
+            for search_query in provider_queries:
                 if not self._spend(provider_name):
                     self.last_skipped.add(provider_name)
                     continue  # over quota: the catalog and database still answer
