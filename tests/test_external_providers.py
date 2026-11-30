@@ -15,6 +15,7 @@ from app.catalog.sources import load_sources
 from app.search import SearchService
 from app.search.openalex import OpenAlexSearch, abstract
 from app.search.openstax import OpenStaxSearch
+from app.search.service import concept_query
 from app.search.wikipedia import WikibooksSearch, WikipediaSearch
 
 
@@ -257,6 +258,38 @@ def test_service_logs_one_free_run_per_query_and_provider():
         ("openstax", "error", 0.0),
     ]
     assert service.last_errors == {"openstax": "network"}
+
+
+@pytest.mark.parametrize("topic,concept", [
+    # The #254 nodes that matched "Cơ học lượng tử", "Đạo giáo" and "Radar".
+    ("Hàm số lượng giác và phương trình lượng giác.", "Hàm số lượng giác"),
+    ("Đạo hàm và đạo hàm cấp hai.", "Đạo hàm"),
+    ("Quan hệ vuông góc trong không gian, góc và khoảng cách.", "Quan hệ vuông góc trong không gian"),
+    ("Định thức và ứng dụng.", "Định thức"),
+    ("Introduction, Bits and Bytes.", "Bits and Bytes"),  # English "and" joins a name
+    ("Review and Midterm Exam.", ""),  # nothing specific to look up
+])
+def test_concept_query_is_the_first_specific_phrase(topic, concept):
+    assert concept_query(topic) == concept
+
+
+def test_encyclopedias_get_one_concept_query_and_search_engines_the_templates():
+    wiki, openalex = Client(WIKI), Client(OPENALEX)
+    service = SearchService(
+        providers=[WikipediaSearch(client=wiki), OpenAlexSearch(client=openalex)], max_results=10)
+
+    service.search("Đạo hàm và đạo hàm cấp hai.", "TOAN11", lang="vi")
+
+    assert [params["srsearch"] for _, params, _ in wiki.calls] == ["Đạo hàm"]
+    assert len(openalex.calls) == len(service.last_queries) > 1  # templates are unchanged
+    assert service.last_queries[0] == "Đạo hàm và đạo hàm cấp hai. TOAN11 bài giảng"
+
+    wiki.calls.clear()
+    service.search("Review and Midterm Exam.", "TOAN11", lang="vi")
+    assert wiki.calls == []  # an exam is not an encyclopedia article
+
+    service.search(queries=["graph algorithms"], lang="en")
+    assert [params["srsearch"] for _, params, _ in wiki.calls] == ["graph algorithms"]
 
 
 def test_open_api_search_strips_web_filetype_operator_and_default_search_includes_open_providers(app):

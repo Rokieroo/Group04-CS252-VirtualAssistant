@@ -24,6 +24,7 @@ class MediaWikiSearch(OpenApiSearch):
     """One Wikimedia project; ``name`` is both its host name and its registry id."""
 
     publisher = "Wikimedia Foundation"
+    concept_lookup = True
 
     @property
     def kind(self) -> str:
