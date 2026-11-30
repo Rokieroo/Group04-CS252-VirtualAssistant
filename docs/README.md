@@ -54,6 +54,6 @@ Thư mục tài liệu của dự án: kế hoạch, đặc tả, tiến độ t
 
 ## Báo cáo sinh tự động
 
-Không commit. `pnpm run test:e2e` ghi vào `ui/playwright-report/` và `ui/test-results/`; CI tải hai thư mục này lên artifact `frontend-browser-results` (giữ 7 ngày). `.gitignore` cũng chặn `htmlcov/`, `.coverage` và `ui/coverage/` cho ai tự chạy công cụ coverage.
+Không commit. `pnpm run test:e2e` (chạy trong `ui/`) ghi vào `ui/playwright-report/` và `ui/test-results/`; CI tải hai thư mục này lên artifact `frontend-browser-results` (giữ 7 ngày). `.gitignore` cũng chặn `htmlcov/`, `.coverage` và `ui/coverage/` cho ai tự chạy công cụ coverage.
 
 Báo cáo được commit là bản đã chốt: `notes/qa/reports/week-N.md` (`python dev.py qa report --week N`), kết quả đo trong `progress/` và ghi chú phát hành trong `releases/`.
