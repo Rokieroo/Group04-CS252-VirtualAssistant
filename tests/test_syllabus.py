@@ -13,6 +13,7 @@ from app.syllabus import (
     validate_syllabus,
 )
 from app.syllabus import preview_syllabus as extract_syllabus
+from app.syllabus.extract import SyllabusDraft
 from app.syllabus.preview import find_anchors, parse_date
 
 PAGES = ["""Course: Computational Thinking
@@ -123,6 +124,158 @@ def test_empty_model_sections_and_invalid_numeric_types_fail_closed():
         data["assessments"][0]["weight"] = weight
         with pytest.raises(InvalidSyllabusResponse):
             extract_syllabus(PAGES, model(data))
+
+
+@pytest.mark.parametrize("source_page", [None, 99, 3])
+def test_edited_draft_removes_fields_without_a_verifiable_page(source_page):
+    data = answer()
+    data["course"]["code"]["source_page"] = source_page
+    data["outcomes"][0]["source_page"] = source_page
+    draft = validate_syllabus(data, [*PAGES, " "])
+
+    assert "code" not in draft.parsed["course"]
+    assert draft.parsed["outcomes"] == []
+    assert {
+        warning.path for warning in draft.warnings
+        if warning.code == "missing_source" and warning.blocking
+    } == {"course.code", "outcomes.0"}
+    assert not draft.can_confirm
+
+
+def test_edited_draft_drops_unsupported_values_but_preserves_cited_fields():
+    data = answer()
+    data["course"]["title"] = {"value": "Invented course", "source_page": 1}
+    data["outcomes"] += [
+        {"code": "CLO2", "text": "Frame a problem.", "source_page": 1},
+        {"code": "CLO1", "text": "Invented outcome", "source_page": 1},
+    ]
+    data["weeks"] += [{"week": 8, "topics": ["Framing"], "source_page": 2}]
+    data["weeks"][0]["readings"] = ["Read Framing", "Invented reading"]
+    data["assessments"][0].update(weight=55, due="week 8")
+    data["assessments"] += [{"title": "Invented exam", "source_page": 2}]
+    data["textbooks"] = [{"title": "Graph Algorithms", "authors": "Invented author", "source_page": 3}]
+    draft = validate_syllabus(data, [PAGES[0], PAGES[1] + "\nRead Framing", "Graph Algorithms by An"])
+
+    assert "title" not in draft.parsed["course"]
+    assert [row["code"] for row in draft.parsed["outcomes"]] == ["CLO1"]
+    assert [row["week"] for row in draft.parsed["weeks"]] == [1, 2]
+    assert draft.parsed["weeks"][0]["readings"] == ["Read Framing"]
+    assert [row["title"] for row in draft.parsed["assessments"]] == ["Midterm", "Final"]
+    assert "weight" not in draft.parsed["assessments"][0]
+    assert "due" not in draft.parsed["assessments"][0]
+    assert draft.parsed["textbooks"] == [{"title": "Graph Algorithms", "source_page": 3}]
+    assert {
+        warning.path for warning in draft.warnings
+        if warning.code == "ungrounded_field" and warning.blocking
+    } == {
+        "course.title", "outcomes.1", "outcomes.2", "weeks.2", "weeks.0.readings",
+        "assessments.0.weight", "assessments.0.due", "assessments.2", "textbooks.0.authors",
+    }
+
+
+def test_edited_draft_uses_safe_defaults_for_unknown_classifications():
+    data = answer()
+    data["outcomes"][0]["bloom_level"] = "invented"
+    data["assessments"][0]["kind"] = "invented"
+    draft = validate_syllabus(data, PAGES)
+
+    assert draft.parsed["outcomes"][0]["bloom_level"] == "understand"
+    assert draft.parsed["assessments"][0]["kind"] == "other"
+    assert draft.can_confirm
+
+
+def test_preview_returns_blocked_draft_when_grounding_removes_all_schedule_rows():
+    data = answer()
+    data.update(outcomes=[], assessments=[], weeks=[
+        {"week": 8, "topics": ["Framing"], "source_page": 2},
+        {"week": 9, "topics": ["Search"], "source_page": 2},
+    ])
+    draft = extract_syllabus(PAGES, model(data))
+
+    assert draft.method == "llm"
+    assert all(not draft.parsed[part] for part in ("weeks", "assessments", "outcomes"))
+    assert {warning.path for warning in draft.warnings if warning.blocking} == {"weeks.0", "weeks.1"}
+    assert not draft.can_confirm
+
+
+def test_preview_rejects_empty_extractor_draft_without_blocking_warnings(monkeypatch):
+    empty = {part: [] for part in ("weeks", "assessments", "outcomes", "textbooks")}
+    empty["course"] = {}
+    monkeypatch.setattr(
+        "app.syllabus.preview.extract_with_llm",
+        lambda *_: SyllabusDraft(empty, []),
+    )
+    with pytest.raises(InvalidSyllabusResponse, match="No syllabus fields were extracted"):
+        extract_syllabus(PAGES, model(answer()))
+
+
+def test_preview_propagates_model_classification_as_not_a_syllabus():
+    llm = FakeLLM({"<document_text>": json.dumps({
+        "document_kind": "lecture", "course": {}, "weeks": [], "assessments": [],
+        "outcomes": [], "textbooks": [],
+    })})
+    with pytest.raises(NotASyllabus, match="model classified"):
+        extract_syllabus(PAGES, llm)
+    assert llm.calls == 1
+
+
+def test_edited_draft_with_no_weeks_assessments_or_outcomes_is_not_a_syllabus():
+    with pytest.raises(NotASyllabus):
+        validate_syllabus({"course": answer()["course"]}, PAGES)
+
+
+def test_edited_draft_blocks_term_that_ends_before_it_starts():
+    data = answer()
+    start = data["course"]["term_start"]
+    end = data["course"]["term_end"]
+    data["course"].update(term_start=end, term_end=start)
+    draft = validate_syllabus(data, PAGES)
+
+    assert [(w.path, w.blocking) for w in draft.warnings if w.code == "term_order"] == [
+        ("course", True),
+    ]
+    assert not draft.can_confirm
+
+
+def test_edited_draft_allows_grounded_due_date_when_term_end_is_unknown():
+    data = answer()
+    del data["course"]["term_end"]
+    data["assessments"][1]["due"] = "2026-12-03"
+    draft = validate_syllabus(data, [PAGES[0], PAGES[1] + "\nFinal date: 03/12/2026"])
+
+    assert [(w.path, w.blocking) for w in draft.warnings if w.code == "unknown_term"] == [
+        ("assessments.1.due", False),
+    ]
+    assert draft.can_confirm
+
+
+def test_edited_draft_requires_due_week_to_fall_inside_the_schedule():
+    data = answer()
+    data["assessments"][1]["due"] = "week 3"
+    draft = validate_syllabus(data, [PAGES[0], PAGES[1] + "\nFinal deadline moved to week 3"])
+
+    assert [(w.path, w.blocking) for w in draft.warnings if w.code == "due_outside_weeks"] == [
+        ("assessments.1.due", True),
+    ]
+    assert not draft.can_confirm
+
+
+def test_invalid_edited_schema_does_not_echo_raw_text():
+    data = answer()
+    data["weeks"][0]["week"] = "private content from syllabus"
+    with pytest.raises(InvalidSyllabusResponse) as error:
+        validate_syllabus(data, PAGES)
+    assert str(error.value) == "Syllabus JSON does not match the schema"
+    assert error.value.__suppress_context__
+
+
+def test_non_object_provider_row_does_not_echo_raw_text():
+    raw = {"course": {}, "outcomes": ["private content from syllabus"], "weeks": [],
+           "assessments": [], "textbooks": []}
+    with pytest.raises(InvalidSyllabusResponse) as error:
+        extract_syllabus(PAGES, FakeLLM({"<document_text>": json.dumps(raw)}))
+    assert "private content from syllabus" not in str(error.value)
+    assert error.value.__suppress_context__
 
 
 @pytest.mark.parametrize("total,blocked", [(98.9, True), (99, False), (101, False), (101.1, True)])

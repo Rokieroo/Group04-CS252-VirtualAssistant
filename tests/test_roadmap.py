@@ -2,12 +2,14 @@
 
 import json
 import random
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
-from app.llm import FakeLLM
+from app.llm import FakeLLM, RetryableError
 from app.roadmap import (
     Edge,
     NodeSpec,
@@ -15,10 +17,15 @@ from app.roadmap import (
     build_roadmap,
     decode_covers,
     derive_nodes,
+    edge_pair,
+    estimate_durations,
     find_cycles,
     link,
     link_outcomes,
+    local_graph,
     node_spec,
+    parse_prerequisites,
+    propose_prerequisites,
     topological_sort,
     topological_sort_or_raise,
     weekly_minutes,
@@ -37,6 +44,129 @@ def test_syllabus_aliases_become_one_shape():
     assert parts.outcomes == [
         Outcome("CLO1", "Frame a problem"), Outcome("CLO2", "Choose a rung")]
     assert parts.assessments == [AssessmentItem("Midterm", 30.0, 8), AssessmentItem("Final")]
+
+
+def test_roadmap_resolves_milestone_covers_by_slug_and_normalized_title():
+    roadmap = build_roadmap(
+        [
+            {"title": "Tìm kiếm", "slug": "search-practice"},
+            {"title": "Đồ thị", "slug": "graph-practice"},
+        ],
+        milestones=[{"title": "Midterm", "covers": ["SEARCH PRACTICE", "do THI!", "unknown"]}],
+    )
+    assert roadmap.milestones[0].covers == ["search-practice", "graph-practice"]
+
+
+@pytest.mark.parametrize("reply", ["{broken", "null", '{"edges": {}}'])
+def test_parse_prerequisites_ignores_malformed_or_non_list_replies(reply):
+    assert parse_prerequisites(reply, ["a", "b"]) == []
+
+
+def test_parse_prerequisites_accepts_bare_list_and_keeps_best_known_edge():
+    reply = json.dumps([
+        "not a row",
+        {"parent": "A", "child": "b", "confidence": -1},
+        {"parent": "a", "child": "b", "confidence": 1.5, "reason": "  builds on A  "},
+        {"parent": "a", "child": "unknown", "confidence": 1},
+        {"parent": "a", "child": "a", "confidence": 1},
+    ])
+    assert parse_prerequisites(reply, ["a", "b"]) == [
+        Edge("a", "b", "strict", 1.0, "builds on A"),
+    ]
+
+
+def test_propose_prerequisites_skips_provider_when_there_are_no_topics():
+    llm = Mock()
+    assert propose_prerequisites(llm, iter(())) == []
+    llm.complete.assert_not_called()
+
+
+@pytest.mark.parametrize("error_type", [RetryableError, ValueError, TypeError])
+def test_roadmap_keeps_week_order_when_prerequisite_provider_fails(error_type):
+    llm = Mock()
+    llm.complete.side_effect = error_type("provider unavailable")
+    topics = [{"title": "A", "week": 1}, {"title": "B", "week": 2}]
+    roadmap = build_roadmap(topics, llm=llm)
+
+    llm.complete.assert_called_once()
+    assert roadmap.order == ["a", "b"]
+    assert [(edge.parent, edge.child, edge.kind) for edge in roadmap.edges] == [
+        ("a", "b", "soft"),
+    ]
+    assert roadmap.suggested_edges == []
+
+
+@pytest.mark.parametrize(
+    ("due_at", "expected"),
+    [
+        (date(2026, 11, 3), datetime(2026, 11, 3, tzinfo=UTC)),
+        ("2026-11-03T12:00:00+07:00", datetime(2026, 11, 3, 5, tzinfo=UTC)),
+        (datetime(2026, 11, 3, 12), datetime(2026, 11, 3, 12, tzinfo=UTC)),
+    ],
+)
+def test_roadmap_normalizes_supported_deadlines_to_utc(due_at, expected):
+    roadmap = build_roadmap(
+        [{"title": "Topic", "due_at": due_at}],
+        milestones=[{"title": "Exam", "due_at": "2026-11-10T00:00:00Z"}],
+    )
+    assert roadmap.topics[0].due_at == expected
+    assert roadmap.milestones[0].due_at == datetime(2026, 11, 10, tzinfo=UTC)
+
+
+def test_roadmap_reads_supported_edge_shapes_and_ignores_invalid_edges():
+    roadmap = build_roadmap(
+        [{"title": title} for title in "ABCD"],
+        prereq_edges=[
+            {"source": "a", "target": "b", "confidence": "0.8", "reason": "from syllabus"},
+            ("a", "c", 0.7),
+            ("b", "c", "strict", 0.9),
+            ["a", "d"],
+            SimpleNamespace(parent="c", child="d", confidence=0.65),
+            {"parent": "b", "child": "d", "confidence": "invalid"},
+            {"parent": "a"},
+            ("a",),
+            SimpleNamespace(parent="a"),
+            ("a", "a"),
+            ("unknown", "b"),
+        ],
+    )
+    assert set(roadmap.edges) == {
+        Edge("a", "b", "strict", 0.8, "from syllabus"),
+        Edge("a", "c", "strict", 0.7),
+        Edge("b", "c", "strict", 0.9),
+        Edge("a", "d"),
+        Edge("c", "d", "strict", 0.65),
+    }
+    assert roadmap.suggested_edges == [Edge("b", "d", "strict", 0.0)]
+
+
+def test_graph_reads_tuple_and_object_endpoints_and_keeps_an_isolated_node():
+    edges = [("a", "b", "strict"), SimpleNamespace(source="b", target="c")]
+    assert [edge_pair(edge) for edge in edges] == [("a", "b"), ("b", "c")]
+    assert local_graph(["a", "b", "c", "isolated"], edges, "isolated") == (["isolated"], [])
+
+
+def test_milestone_durations_do_not_take_from_the_weekly_topic_budget():
+    nodes = [
+        NodeSpec("topic", "Practice", week=1, id="practice"),
+        NodeSpec("milestone", "Exam", week=1, id="exam", duration_minutes=25),
+        NodeSpec("milestone", "Project", week=1, id="project"),
+    ]
+    assert allocate_durations(nodes, weekly_budget=90) == {
+        "practice": 90, "exam": 25, "project": 0,
+    }
+
+
+def test_estimate_durations_supports_dict_dataclass_and_plain_node_id():
+    mapping = {"id": "a", "title": "A", "week": 1}
+    node = NodeSpec("topic", "B", week=1, id="b")
+    assert estimate_durations([mapping, node, "c"], weekly_budget=90) == [
+        {**mapping, "duration_minutes": 30},
+        NodeSpec("topic", "B", week=1, id="b", duration_minutes=30),
+        30,
+    ]
+    assert "duration_minutes" not in mapping
+    assert node.duration_minutes is None
 
 
 def test_omitted_parts_are_left_alone_and_empty_lists_clear():
