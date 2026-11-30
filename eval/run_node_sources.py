@@ -468,6 +468,134 @@ def evaluate_all_syllabi(now: datetime | None = None) -> tuple[list[SyllabusRepo
     return reports, unlabelled
 
 
+def evaluate_unified_syllabi(
+    prefixes: list[str] | None = None,
+    now: datetime | None = None,
+) -> tuple[list[SyllabusReport], list[dict]]:
+    """Run Unified Recommender (catalog + #157 open-API search) across selected syllabi."""
+    from run_recommendations import ContentJudge
+
+    from app.curator import curate
+    from app.recommend import recommend
+    from app.vetting import Learner, Node, SafeFetcher, vet
+    from assistant.backend.resources import default_search
+
+    now = now or datetime.now(UTC)
+    label_rows = [json.loads(line) for line in LABELS.read_text(encoding="utf-8").splitlines() if line.strip()]
+    by_key = {
+        (row["node"]["course_code"], int(row["node"]["week"])): {
+            canonical_url(r["url"]): r["label"] for r in row["resources"]
+        }
+        for row in label_rows
+    }
+
+    gold_paths = sorted(SYLLABUS_DIR.glob("*.gold.json"))
+    if prefixes:
+        gold_paths = [p for p in gold_paths if any(p.name.startswith(pre) for pre in prefixes)]
+
+    database = _sample_catalog(now)
+    reports: list[SyllabusReport] = []
+    unlabelled: list[dict] = []
+    llm = ContentJudge()
+    try:
+        with database.sessions() as db, SafeFetcher() as fetcher:
+            _add_labelled_pages(db, now, label_rows)
+            owner = _owner(db)
+            search = default_search(db, quota={})
+            for gold_path in gold_paths:
+                stem = gold_path.name.removesuffix(".gold.json")
+                gold = json.loads(gold_path.read_text(encoding="utf-8"))
+                topics = [(s.title, s.week) for s in SyllabusDemand.from_gold(gold).nodes()
+                          if s.kind == "topic"]
+                outcomes = tuple(o["description"] for o in gold.get("learning_outcomes", []))
+                lang, level = _course_meta(stem)
+                course, roadmap, nodes = _course(db, owner, stem, topics, language=lang, level=level)
+                selected = refresh_node_sources(db, nodes, roadmap, course, now)
+                learner = Learner(langs=(lang, "en") if lang != "en" else ("en", "vi"),
+                                  level=level, k12=(level == "k12"))
+
+                covered = 0
+                failed: list[str] = []
+                strict_scores: list[float] = []
+                judged_scores: list[float] = []
+                unjudged = 0
+                for node in nodes:
+                    info = selected[node.id]
+                    db_sources = info["sources"]
+
+                    def _external_for(
+                        nd=node,
+                        db_srcs=db_sources,
+                        n_lang=lang,
+                        n_outcomes=outcomes,
+                        n_learner=learner,
+                    ):
+                        if len(db_srcs) >= ENOUGH_CATALOG:
+                            return []
+                        candidates = search.search(nd.title, lang=n_lang)
+                        if not candidates:
+                            return []
+                        vetted = vet(
+                            candidates[:8],
+                            Node(nd.title, n_outcomes, nd.duration_minutes or 60),
+                            n_learner,
+                            llm=llm,
+                            fetcher=fetcher,
+                        )
+                        return curate(vetted.resources, est_minutes=nd.duration_minutes or 60).resources
+
+                    chosen = recommend(
+                        Node(node.title, outcomes, node.duration_minutes or 60),
+                        learner,
+                        database=db_sources,
+                        external=_external_for,
+                        limit=5,
+                    )
+                    if len(chosen) >= ENOUGH_CATALOG:
+                        covered += 1
+                    else:
+                        failed.append(f"W{node.week}: {node.title} ({len(chosen)} unified sources)")
+
+                    if not chosen:
+                        continue
+                    node_labels = by_key.get((gold["course_code"], int(node.week)), {})
+                    marks = [node_labels.get(canonical_url(s.url)) for s in chosen]
+                    strict_scores.append(marks.count("good") / len(marks))
+                    seen = [m for m in marks if m is not None]
+                    unjudged += len(marks) - len(seen)
+                    if seen:
+                        judged_scores.append(seen.count("good") / len(seen))
+                    missing = [
+                        {"url": s.url, "title": s.title, "kind": s.kind, "score": round(s.score, 3),
+                         "rater_a": "", "rater_b": "", "label": "", "reason": ""}
+                        for s, m in zip(chosen, marks) if m is None
+                    ]
+                    if missing:
+                        unlabelled.append({
+                            "id": f"{gold['course_code']}-W{node.week}",
+                            "node": {"title": node.title, "course_code": gold["course_code"], "week": node.week},
+                            "resources": missing,
+                        })
+
+                reports.append(SyllabusReport(
+                    stem=stem,
+                    course_code=gold["course_code"],
+                    level=level,
+                    language=lang,
+                    nodes=len(nodes),
+                    covered=covered,
+                    covered_rate=round(covered / len(nodes), 3) if nodes else 0.0,
+                    shown_nodes=len(strict_scores),
+                    strict_p5=round(sum(strict_scores) / len(strict_scores), 3) if strict_scores else None,
+                    judged_p5=round(sum(judged_scores) / len(judged_scores), 3) if judged_scores else None,
+                    unjudged_shown=unjudged,
+                    failed_nodes=failed,
+                ))
+    finally:
+        database.engine.dispose()
+    return reports, unlabelled
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--json", action="store_true")
@@ -478,6 +606,10 @@ def main() -> int:
     parser.add_argument("--record", action="store_true")
     parser.add_argument("--all-syllabi", action="store_true",
                         help="evaluate coverage and top-5 sources across all eval/syllabus/*.gold.json")
+    parser.add_argument("--unified", action="store_true",
+                        help="use Unified Recommender (catalog + #157 open-API search; requires network)")
+    parser.add_argument("--syllabi",
+                        help="comma-separated filename prefixes for --unified (e.g. 11_,17_,19_)")
     parser.add_argument("--export-unlabelled", type=Path,
                         help="write unlabelled top-5 sources from --all-syllabi to JSONL for two-rater labelling")
     args = parser.parse_args()
@@ -486,8 +618,11 @@ def main() -> int:
     if args.base_url and not (args.token and args.roadmap):
         parser.error("--base-url needs --token and --roadmap")
 
-    if args.all_syllabi:
-        reports, unlabelled = evaluate_all_syllabi()
+    if args.all_syllabi or args.unified:
+        prefixes = [p.strip() for p in args.syllabi.split(",") if p.strip()] if args.syllabi else None
+        reports, unlabelled = (
+            evaluate_unified_syllabi(prefixes=prefixes) if args.unified else evaluate_all_syllabi()
+        )
         if args.export_unlabelled:
             args.export_unlabelled.parent.mkdir(parents=True, exist_ok=True)
             args.export_unlabelled.write_text(
