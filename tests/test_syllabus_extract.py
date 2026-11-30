@@ -2,6 +2,7 @@
 
 import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -80,10 +81,54 @@ def test_textbook_section_ends_at_the_first_blank_line():
 def test_slide_text_is_not_a_syllabus_without_an_llm_call():
     llm = FakeLLM()
     slides = ["Lecture 3: Binary search trees", "Insert and delete run in O(log n). 07/10/2026"]
-    assert not looks_like_syllabus(find_anchors(slides))
+    assert not looks_like_syllabus(find_anchors(slides), slides)
     with pytest.raises(NotASyllabus):
         extract_syllabus(llm, slides)
     assert llm.calls == 0
+
+
+# #258: real syllabi organised by unit write no week number, weight or CLO code.
+UNIT_SYLLABI = {
+    "k12": "TÀI LIỆU HƯỚNG DẪN DẠY HỌC LỚP 11\nKẾ HOẠCH GIÁO DỤC\nCHỦ ĐỀ 1: DAO ĐỘNG\nCHỦ ĐỀ 2: SÓNG",
+    "mit": "COURSE SYLLABUS\nCourse: Linear Algebra\nLecture 1: Introduction\nLecture 2: Elimination",
+    "apcs": "CS201 - Computer Systems\n❖ Course content\n− Bits and Bytes\n− Machine Programming",
+}
+
+
+@pytest.mark.parametrize("layout", UNIT_SYLLABI)
+def test_syllabus_organised_by_unit_reaches_the_model(layout):
+    llm = FakeLLM({"<document_text>": answer(document_kind="lecture_slides")})
+    with pytest.raises(NotASyllabus, match="lecture_slides"):  # the model decides, not regex
+        extract_syllabus(llm, [UNIT_SYLLABI[layout]])
+    assert llm.calls == 1
+
+
+def test_model_numbered_units_survive_review_as_estimated_weeks():
+    from app.syllabus import preview_syllabus
+
+    page = UNIT_SYLLABI["k12"]
+    units = [dict(week(n, topic, page=1), estimated=True)
+             for n, topic in ((1, "DAO ĐỘNG"), (2, "SÓNG"))]
+    data = answer(course=course(code=None, credits=None, term_start=None, term_end=None),
+                  outcomes=[], assessments=[], weeks=units)
+    draft = preview_syllabus([page], FakeLLM({"<document_text>": data}))
+    # Without "estimated" both rows were dropped: "Week 1" is written nowhere on the page.
+    assert [(w["week"], w["topics"], w["estimated"]) for w in draft.parsed["weeks"]] == [
+        (1, ["DAO ĐỘNG"], True), (2, ["SÓNG"], True)]
+
+
+REAL_SYLLABI = sorted(p for p in (Path(__file__).parents[1] / "eval/syllabus").glob("*.txt")
+                      if int(p.name.split("_", 1)[0]) > 10)  # the real ones #228 adds
+
+
+@pytest.mark.parametrize("path", REAL_SYLLABI, ids=[p.stem for p in REAL_SYLLABI])
+def test_every_real_syllabus_reaches_the_model(path):
+    from app.ingest import TextFormat
+
+    llm = FakeLLM()  # its "{}" holds no syllabus; what matters is that the model was asked
+    with pytest.raises(NotASyllabus, match="the model found"):
+        extract_syllabus(llm, TextFormat().read(path.read_bytes()))
+    assert llm.calls == 1
 
 
 @pytest.mark.parametrize("weeks", [[], [week(1, "Problem Framing for Real-World Systems")]])

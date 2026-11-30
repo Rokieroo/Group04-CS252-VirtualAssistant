@@ -80,7 +80,7 @@ def test_llm_gets_versioned_prompt_schema_low_temperature_and_safe_block():
     assert "course" in llm.kwargs["json_schema"]["properties"]
     assert llm.prompt.count("</document_text>") == 1
     assert "<page_text>" not in llm.prompt
-    assert draft.prompt_version == "syllabus_v1" and draft.can_confirm
+    assert draft.prompt_version == "syllabus_v2" and draft.can_confirm
 
 
 @pytest.mark.parametrize("response", ["invalid secret text", "[]", "{}", '{"course": null}'])

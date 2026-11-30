@@ -18,7 +18,11 @@ Return one JSON object with document_kind and five parts:
 2. outcomes: each learning outcome (CLO) with code (e.g. "CLO1"), text, bloom_level (one of
    remember, understand, apply, analyze, evaluate, create, judged from the verb), source_page.
 3. weeks: each scheduled week with week (number), topics (the topics of that week, split at
-   commas or semicolons, as written), readings (as written, or []), source_page.
+   commas or semicolons, as written), readings (as written, or []), estimated, source_page.
+   estimated is false when the week number is written. When the document writes no week
+   numbers but lists its units in teaching order (chapters, topics, lectures, sessions or
+   a course-content list), give each unit one week numbered 1, 2, 3... in that order and
+   set estimated to true.
 4. assessments: each graded item with title (as written), kind (quiz, midterm, final,
    project or other), weight (percent of the final grade, as a number), due_week (number),
    due_date (YYYY-MM-DD), source_page. The criteria of one assignment's rubric are not

@@ -17,11 +17,12 @@ from datetime import date, datetime
 from pydantic import ValidationError
 
 from app.llm import LLMClient
+from app.syllabus.anchors import SYLLABUS_HEADING
 from app.syllabus.extract import NotASyllabus
 from app.syllabus.extract import extract_syllabus as extract_with_llm
 from app.syllabus.schema import ParsedSyllabus
 
-PROMPT_VERSION = "syllabus_v1"
+PROMPT_VERSION = "syllabus_v2"
 _WEEK = re.compile(r"(?:week|tuần)\s*(\d{1,2})(?!\d)", re.IGNORECASE)
 _DATE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b")
 _PERCENT = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
@@ -42,10 +43,6 @@ _SECTION_MARK = re.compile(r"^\s*[❖■◆]")
 _TITLE_TAIL = re.compile(r"\s*(?:\.{3,}|…{2,}).*$|\s+(?:CLO|CK|CS|CR)\s*\d.*$", re.IGNORECASE)
 _TABLE_WEIGHT = re.compile(r"^\d{1,2}\s+(\D{2,60}?)\s+(\d+(?:[.,]\d+)?)\s*%")
 _LONE_WEIGHT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*%$")
-_SYLLABUS_HEADER = re.compile(
-    r"\bsyllabus\b|đề\s+cương|course\s+(?:content|goals|outline)|learning\s+outcomes"
-    r"|chuẩn\s+đầu\s+ra|kế\s+hoạch\s+(?:giáo\s+dục|dạy\s+học)|hướng\s+dẫn\s+dạy\s+học",
-    re.IGNORECASE)
 _BLOOM = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
 _KINDS = {"quiz", "midterm", "final", "project", "homework", "other"}
 _MAX_CHARS = 120_000
@@ -438,10 +435,10 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
     anchors = find_anchors(pages)
     fallback = _line_extract(pages)
     # A lecture mentioning a week number in prose is not a weekly syllabus table.
-    header = _SYLLABUS_HEADER.search("\n".join(pages))
+    header = SYLLABUS_HEADING.search("\n".join(pages))
     # A document whose title area says "syllabus" is one, even if nothing parses offline.
     title_area = [line for line in pages[0].splitlines() if line.strip()][:15]
-    declared = any(_SYLLABUS_HEADER.search(line) for line in title_area)
+    declared = any(SYLLABUS_HEADING.search(line) for line in title_area)
     signature = (any(a.kind == "clo" for a in anchors) or
                  len({a.value for a in anchors if a.kind == "week"}) >= 2 or
                  bool(fallback["assessments"]) or (bool(header) and bool(fallback["weeks"]))

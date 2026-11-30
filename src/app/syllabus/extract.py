@@ -26,7 +26,7 @@ from app.syllabus.parse import integer, text
 
 log = logging.getLogger("app.syllabus")
 
-PROMPT = Path(__file__).parent / "prompts" / "syllabus_v1.txt"
+PROMPT = Path(__file__).parent / "prompts" / "syllabus_v2.txt"
 ASSESSMENT_KINDS = ("quiz", "midterm", "final", "project", "other")
 DOCUMENT_KINDS = ("syllabus", "lecture_slides", "other")
 COURSE_FIELDS = ("code", "title", "credits", "term_start", "term_end", "language")
@@ -58,7 +58,7 @@ SYLLABUS_SCHEMA = {
                               "bloom_level": {"type": "string", "enum": list(BLOOM_LEVELS)},
                               "source_page": _PAGE}),
         "weeks": _list_of({"week": {"type": "integer"}, "topics": _TEXTS, "readings": _TEXTS,
-                           "source_page": _PAGE}),
+                           "estimated": {"type": "boolean"}, "source_page": _PAGE}),
         "assessments": _list_of({"title": {"type": "string"},
                                  "kind": {"type": "string", "enum": list(ASSESSMENT_KINDS)},
                                  "weight": _NUMBER, "due_week": {"type": ["integer", "null"]},
@@ -93,8 +93,8 @@ def extract_syllabus(llm: LLMClient, pages: list[str]) -> SyllabusDraft:
     RetryableError through when the LLM stays unavailable after its retries.
     """
     anchors = find_anchors(pages)
-    if not looks_like_syllabus(anchors):
-        raise NotASyllabus("no week, percentage or CLO code in the document")
+    if not looks_like_syllabus(anchors, pages):
+        raise NotASyllabus("no week, percentage, CLO code or course-plan section in the document")
     document = "\n".join(f"[Page {n}] {page}" for n, page in enumerate(pages, start=1))
     prompt = (BLOCKS.wrap("syllabus_anchors", "\n".join(a.describe() for a in anchors)) + "\n"
               + BLOCKS.wrap("document_text", document))
@@ -210,7 +210,9 @@ def _week(raw: dict) -> dict[str, Any] | None:
     week, topics = integer(raw.get("week")), _texts(raw.get("topics"))
     if week is None or week < 1 or not topics:
         return None
-    return {"week": week, "topics": topics, "readings": _texts(raw.get("readings"))}
+    # A unit numbered by teaching order, not by the page: the review screen asks to verify it.
+    return {"week": week, "topics": topics, "readings": _texts(raw.get("readings")),
+            "estimated": raw.get("estimated") is True}
 
 
 def _assessment(raw: dict) -> dict[str, Any] | None:
