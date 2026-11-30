@@ -30,23 +30,14 @@ Thumbs.db
 .env
 .env.*
 !.env.example
-local.db
-local.db-*
+*.db
+*.db-*
 *.sqlite
 *.sqlite3
-data/local.db
+# Throwaway load-test passwords (scripts/load_test.py --accounts)
+accounts.json
 
-# Local secrets (template: .env.example)
-.env
-.env.*
-!.env.example
-
-# Scheduling Workspace local files
-*.db
-.env.*
-!.env.example
-*.db-shm
-*.db-wal
+# Tool caches and local deploy links
 .uv-cache/
 .vercel
 
