@@ -17,11 +17,12 @@ from datetime import date, datetime
 from pydantic import ValidationError
 
 from app.llm import LLMClient
+from app.syllabus.anchors import SYLLABUS_HEADING
 from app.syllabus.extract import NotASyllabus
 from app.syllabus.extract import extract_syllabus as extract_with_llm
-from app.syllabus.schema import ParsedSyllabus
+from app.syllabus.schema import MAX_WEEK, ParsedSyllabus
 
-PROMPT_VERSION = "syllabus_v1"
+PROMPT_VERSION = "syllabus_v2"
 _WEEK = re.compile(r"(?:week|tuần)\s*(\d{1,2})(?!\d)", re.IGNORECASE)
 _DATE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b")
 _PERCENT = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
@@ -42,10 +43,6 @@ _SECTION_MARK = re.compile(r"^\s*[❖■◆]")
 _TITLE_TAIL = re.compile(r"\s*(?:\.{3,}|…{2,}).*$|\s+(?:CLO|CK|CS|CR)\s*\d.*$", re.IGNORECASE)
 _TABLE_WEIGHT = re.compile(r"^\d{1,2}\s+(\D{2,60}?)\s+(\d+(?:[.,]\d+)?)\s*%")
 _LONE_WEIGHT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*%$")
-_SYLLABUS_HEADER = re.compile(
-    r"\bsyllabus\b|đề\s+cương|course\s+(?:content|goals|outline)|learning\s+outcomes"
-    r"|chuẩn\s+đầu\s+ra|kế\s+hoạch\s+(?:giáo\s+dục|dạy\s+học)|hướng\s+dẫn\s+dạy\s+học",
-    re.IGNORECASE)
 _BLOOM = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
 _KINDS = {"quiz", "midterm", "final", "project", "homework", "other"}
 _MAX_CHARS = 120_000
@@ -178,7 +175,7 @@ def _estimated_weeks(pages: list[str]) -> list[dict]:
     plan = max(units.values(), key=len, default={})
     rows = list(plan.values()) if len(plan) >= 2 else bullets if len(bullets) >= 2 else []
     return [{"week": week, "topics": [title], "source_page": page, "estimated": True}
-            for week, (title, page) in enumerate(rows[:52], 1)]
+            for week, (title, page) in enumerate(rows[:MAX_WEEK], 1)]
 
 
 def _line_extract(pages: list[str]) -> dict:
@@ -356,7 +353,7 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                 warn("unknown_term", "Term dates are incomplete to validate the due date.", path, False)
         elif match := _WEEK.fullmatch(due):
             week = int(match.group(1))
-            if week < 1 or week > 52 or (numbers and week > max(numbers)):
+            if week < 1 or week > MAX_WEEK or (numbers and week > max(numbers)):
                 warn("due_outside_weeks", "Assessment week is outside the course schedule.", path)
     return parsed, warnings
 
@@ -438,14 +435,16 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
     anchors = find_anchors(pages)
     fallback = _line_extract(pages)
     # A lecture mentioning a week number in prose is not a weekly syllabus table.
-    header = _SYLLABUS_HEADER.search("\n".join(pages))
+    header = SYLLABUS_HEADING.search("\n".join(pages))
     # A document whose title area says "syllabus" is one, even if nothing parses offline.
     title_area = [line for line in pages[0].splitlines() if line.strip()][:15]
-    declared = any(_SYLLABUS_HEADER.search(line) for line in title_area)
+    declared = any(SYLLABUS_HEADING.search(line) for line in title_area)
+    # The model classifies the document itself, so a course-plan heading anywhere lets it read
+    # one that has no row the offline parser can find (#258).
     signature = (any(a.kind == "clo" for a in anchors) or
                  len({a.value for a in anchors if a.kind == "week"}) >= 2 or
-                 bool(fallback["assessments"]) or (bool(header) and bool(fallback["weeks"]))
-                 or declared)
+                 bool(fallback["assessments"]) or declared or
+                 (bool(header) and (bool(fallback["weeks"]) or client is not None)))
     if not signature:
         raise NotASyllabus("No weeks, assessments, or CLOs found; attach this document to a stage instead.")
     if client is None:
