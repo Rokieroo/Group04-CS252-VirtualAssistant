@@ -46,7 +46,7 @@ describe("WeeklySummary states (#165, UC-16)", () => {
   it("shows loading while the workspace and report load", () => {
     stubFetch(() => pending());
     render(<Workspace />);
-    expect(screen.getByText("Loading your workspace…")).toBeTruthy();
+    expect(screen.getByText("Loading weekly summary…")).toBeTruthy();
   });
 
   it("reports a failed weekly report and recovers on retry", async () => {
@@ -58,10 +58,10 @@ describe("WeeklySummary states (#165, UC-16)", () => {
       return json([]);
     });
     render(<Workspace />);
-    expect((await screen.findByRole("alert")).textContent).toBe("Report unavailable");
-    expect(screen.getByText("Your workspace could not be loaded.")).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toContain("Report unavailable");
+    expect(await screen.findByText("Mai's workspace")).toBeTruthy();
     down = false;
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry weekly summary" }));
     expect(await screen.findByRole("region", { name: "Weekly summary" })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
