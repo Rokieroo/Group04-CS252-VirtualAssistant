@@ -6,22 +6,25 @@ on:
   push:
     tags: ["v*"]
 
+env:
+  TAG: ${{ github.ref_name }}
+
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
 
-  release:
+  # Third-party build code runs here, so this job gets no write token.
+  build:
     needs: ci
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
-    env:
-      TAG: ${{ github.ref_name }}
-      GH_TOKEN: ${{ github.token }}
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       # A tag names the UI version it ships: v0.5 must sit on ui/package.json 0.5.0.
       - name: Tag matches ui/package.json
         run: |
@@ -39,9 +42,31 @@ jobs:
           cache-dependency-path: ui/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile && pnpm run build
         working-directory: ui
+      - run: (cd ui/dist && zip -qr "../../pathly-ui-$TAG.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pathly-ui
+          path: pathly-ui-${{ github.ref_name }}.zip
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/releases
+      - uses: actions/download-artifact@v4
+        with:
+          name: pathly-ui
       - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          (cd ui/dist && zip -qr "../../pathly-ui-$TAG.zip" .)
           notes=docs/releases/$TAG.md
           if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
           [[ $TAG == *-* ]] && set -- "$@" --prerelease
