@@ -14,7 +14,7 @@ from app.search.base import Candidate, SearchProvider
 from app.search.catalog import CatalogSearch
 from app.search.fake import FakeSearch
 from app.search.pii_filter import contains_pii, filter_pii
-from app.search.service import SearchService, generate_queries
+from app.search.service import SearchService, canonical_url, generate_queries
 from app.search.web import WebSearch
 from app.search.youtube import YouTubeSearch
 
@@ -324,3 +324,81 @@ def test_fake_search_is_offline_and_deterministic():
     assert first == second
     assert first
     assert provider.calls == 2
+
+
+def _resource(title: str, url: str, *, kind: str = "article", snippet: str = "",
+              tags: str = "[]") -> str:
+    return (f'  - {{title: "{title}", url: "{url}", kind: {kind}, lang: en, '
+            f'snippet: "{snippet}", tags: {tags}}}\n')
+
+
+def test_catalog_tag_match_outranks_snippet_match(tmp_path: Path):
+    # Before #236 both scored +1 and "Alpha" won on the title tiebreak.
+    (tmp_path / "resources.yaml").write_text(
+        "resources:\n"
+        + _resource("Alpha notes", "https://a.test/1", snippet="Covers recursion.")
+        + _resource("Beta notes", "https://b.test/1", tags="[recursion basics]"),
+        encoding="utf-8",
+    )
+    results = CatalogSearch(tmp_path).search("recursion", lang="en")
+    assert [r.title for r in results] == ["Beta notes", "Alpha notes"]
+
+
+def test_broken_yaml_file_is_skipped_and_reported(tmp_path: Path):
+    (tmp_path / "a_broken.yaml").write_text("resources: [unclosed\n", encoding="utf-8")
+    (tmp_path / "b_good.yaml").write_text(
+        "resources:\n" + _resource("Recursion", "https://good.test/r"), encoding="utf-8"
+    )
+    catalog = CatalogSearch(tmp_path)
+    assert [r.url for r in catalog.search("recursion", lang="en")] == ["https://good.test/r"]
+    assert catalog.last_error is not None
+    assert catalog.last_error.startswith("a_broken.yaml: ")
+
+
+def test_catalog_empty_query_filters_kind_dedupes_urls_and_caps_results(tmp_path: Path):
+    (tmp_path / "a.yaml").write_text(
+        "resources:\n"
+        + _resource("Video one", "https://v.test/1", kind="video")
+        + _resource("Video two", "https://v.test/2", kind="video")
+        + _resource("Reading", "https://r.test/1"),
+        encoding="utf-8",
+    )
+    (tmp_path / "b.yaml").write_text(
+        "resources:\n" + _resource("Video one again", "https://v.test/1", kind="video"),
+        encoding="utf-8",
+    )
+    every = CatalogSearch(tmp_path, max_results=10).search("", kind="video", lang="en")
+    assert sorted(r.url for r in every) == ["https://v.test/1", "https://v.test/2"]
+    assert len(CatalogSearch(tmp_path, max_results=1).search("", kind="video")) == 1
+
+
+def test_youtube_short_link_dedupes_with_its_watch_url():
+    assert canonical_url("https://youtu.be/abc123/") == "https://www.youtube.com/watch?v=abc123"
+    same = [
+        Candidate("https://youtu.be/abc123", "Short", "youtube", "video", "en"),
+        Candidate("https://www.youtube.com/watch?v=abc123", "Watch", "youtube", "video", "en"),
+    ]
+    service = SearchService([RecordingSearch(results=same, name="youtube")], max_results=10)
+    assert [c.title for c in service.search(queries=["recursion"])] == ["Short"]
+
+
+def test_provider_returning_non_list_is_an_error_not_a_crash(catalog_dir: Path):
+    class TupleSearch(RecordingSearch):
+        def search(self, query, **kwargs):  # type: ignore[override]
+            return tuple(super().search(query, **kwargs))
+
+    service = SearchService([CatalogSearch(catalog_dir), TupleSearch(name="odd")],
+                            max_results=10)
+    results = service.search(queries=["problem framing"])
+    assert results and {c.provider for c in results} == {"catalog"}
+    assert service.last_errors == {"odd": "TypeError"}
+
+
+def test_search_run_recording_failure_keeps_results(catalog_dir: Path):
+    def broken_recorder(run):
+        raise RuntimeError("database is down")
+
+    service = SearchService([CatalogSearch(catalog_dir)], max_results=10)
+    results = service.search(queries=["problem framing"], record_run=broken_recorder)
+    assert results
+    assert service.last_record_error == "RuntimeError"
