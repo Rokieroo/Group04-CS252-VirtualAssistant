@@ -24,9 +24,6 @@ export type Plan = {
 export type PlanRequest = {
   starts_at: string; ends_at: string; max_session_minutes: number; daily_limit_minutes: number;
 };
-export type Team = { id: string; name: string; owner_id: string };
-export type Member = { id: string; name: string };
-export type Invitation = { id: string; team_id: string; team_name: string; email: string; accepted: boolean };
 export type Notification = { id: string; message: string; read: boolean; entry_id: string | null };
 export type Report = {
   review_count?:number;completed_nodes?:number;overdue_nodes?:number;reminder_due?:boolean;reminder_enabled?:boolean;next_week_deadline?:string;
