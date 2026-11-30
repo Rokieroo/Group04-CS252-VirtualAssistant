@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from abc import abstractmethod
 from collections.abc import Iterable
@@ -71,11 +72,12 @@ class OpenApiSearch(SearchProvider):
         safe: bool = True,
     ) -> list[Candidate]:
         wanted = kind.casefold() if kind else None
-        if not query.strip() or (wanted and wanted not in self.kinds):
+        cleaned = " ".join(re.sub(r"\bfiletype:\S+", "", query, flags=re.IGNORECASE).split())
+        if not cleaned or (wanted and wanted not in self.kinds):
             return []
         self.last_error = None
         try:
-            found = list(self.candidates(self._get(*self.request(query.strip(), lang)), lang))
+            found = list(self.candidates(self._get(*self.request(cleaned, lang)), lang))
         except Exception as exc:  # noqa: BLE001 - network/quota/bad JSON never break search
             self.last_error = error_code(exc)
             log.warning("provider=%s failed error=%s", self.name, self.last_error)
@@ -87,6 +89,7 @@ class OpenApiSearch(SearchProvider):
                 not candidate.url.startswith("https://")
                 or not candidate.title
                 or candidate.license not in self.registry.licenses
+                or (wanted and candidate.kind.casefold() != wanted)
                 or candidate.url in seen
             ):
                 continue  # issue #157: no result without a URL or a registered license

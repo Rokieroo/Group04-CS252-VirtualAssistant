@@ -239,6 +239,9 @@ subjects:
   - time complexity
   - Dijkstra
   - shortest path
+  - divide and conquer
+  - greedy algorithms
+  - kĩ thuật lập trình
 - id: os
   parent_id: computing
   name: Operating systems
@@ -352,6 +355,7 @@ subjects:
   name_vi: Kiểm thử phần mềm
   depth: 3
   aliases:
+  - CS423
   - unit test
   - integration test
   - verification
@@ -359,6 +363,19 @@ subjects:
   - test driven development
   - test pyramid
   - testing
+  - test case
+  - test plan
+  - bug tracking
+  - test automation
+  - domain testing
+  - state transition testing
+  - code coverage
+  - document testing
+  - DB testing
+  - GUI testing
+  - performance testing
+  - API testing
+  - BDD
 - id: se.process
   parent_id: se
   name: Software process
@@ -395,6 +412,75 @@ subjects:
   aliases:
   - first order logic
   - inference
+- id: ai.nlp
+  parent_id: ai
+  name: Natural language processing
+  name_vi: Xử lý ngôn ngữ tự nhiên
+  depth: 3
+  aliases:
+  - CS418
+  - NLP
+  - language models
+  - morphological analysis
+  - corpus linguistics
+  - grammar and semantics
+  - linguistic
+  - tokenization
+- id: prog
+  parent_id: computing
+  name: Computer programming
+  name_vi: Lập trình máy tính
+  depth: 2
+  aliases:
+  - MAT2316
+  - MAT2505
+  - lập trình cơ bản
+  - introduction to programming
+  - computer systems programming
+- id: prog.basics
+  parent_id: prog
+  name: Programming fundamentals
+  name_vi: Lập trình cơ bản
+  depth: 3
+  aliases:
+  - ngôn ngữ lập trình
+  - biên dịch chương trình
+  - cấu trúc điều khiển
+  - kiểu mảng
+  - hàm và phân rã chương trình
+  - làm việc với tệp
+  - Java
+  - C programming
+  - control flow
+  - loops and arrays
+- id: prog.oop
+  parent_id: prog
+  name: Object-oriented programming
+  name_vi: Lập trình hướng đối tượng
+  depth: 3
+  aliases:
+  - lớp và đối tượng
+  - kiểm soát truy cập phạm vi biến
+  - phạm vi biến
+  - tổ chức theo gói
+  - kế thừa
+  - xử lý ngoại lệ
+  - inheritance
+  - polymorphism
+  - encapsulation
+- id: prog.systems
+  parent_id: prog
+  name: Systems programming
+  name_vi: Lập trình hệ thống
+  depth: 3
+  aliases:
+  - bits and bytes
+  - integers and floating points
+  - machine programming
+  - memory hierarchy
+  - cache memories
+  - assembly
+  - x86
 - id: ml
   parent_id: computing
   name: Machine learning
@@ -515,25 +601,279 @@ subjects:
   name_vi: Đại số tuyến tính
   depth: 3
   aliases:
+  - MAT2400
+  - 18.06SC
   - matrix
   - vector space
   - eigenvalue
+  - ma trận
+  - hệ phương trình tuyến tính
+  - không gian véctơ
+  - không gian vectơ
+  - ánh xạ tuyến tính
+  - định thức
+  - trị riêng
+  - véctơ riêng
+  - vectơ riêng
+  - không gian euclid
+  - dạng song tuyến tính
+  - dạng toàn phương
+  - row reduction
+  - matrix operations
+  - linear independence
+  - subspace
+  - linear transformation
+  - orthogonal
+  - Gram-Schmidt
+  - determinant
+  - Cramer
+  - diagonalization
+  - symmetric matrices
+  - positive definite
+  - matrices
+  - singular value decomposition
+  - SVD
+- id: math.discrete
+  parent_id: math.algebra
+  name: Discrete mathematics
+  name_vi: Toán rời rạc
+  depth: 3
+  aliases:
+  - CS250
+  - discrete structures
+  - propositional logic
+  - predicates and quantifiers
+  - mathematical induction
+  - strong induction
+  - permutations
+  - combinations
+  - recurrence relations
+  - equivalence relations
+  - partial orderings
+  - sets and functions
+  - graphs and trees
+  - mathematics for computer science
+  - lý thuyết đồ thị
 - id: math.analysis
   parent_id: math
-  name: Analysis
+  name: Mathematical analysis
   name_vi: Giải tích
   depth: 2
   aliases:
   - MSC 26
+  - real analysis
+  - complex analysis
+  - functional analysis
+  - giải tích 1
+  - giải tích 2
+  - giải tích I
+  - giải tích II
 - id: math.calculus
   parent_id: math.analysis
   name: Calculus
   name_vi: Vi tích phân
   depth: 3
   aliases:
+  - MI1122
   - derivative
   - integral
   - limit
+  - tích phân
+  - tích phân kép
+  - tích phân bội
+  - tích phân đường
+  - tích phân mặt
+  - đạo hàm riêng
+  - vi phân
+  - cực trị
+  - hàm số nhiều biến
+  - hàm nhiều biến
+  - trường vectơ
+  - công thức Green
+  - công thức Stokes
+  - Ostrogradsky
+  - multivariable calculus
+  - partial derivative
+  - multiple integral
+  - line integral
+  - surface integral
+  - vector calculus
+- id: math.numerical
+  parent_id: math.analysis
+  name: Numerical methods
+  name_vi: Phương pháp tính
+  depth: 3
+  aliases:
+  - MI2010
+  - numerical analysis
+  - số gần đúng
+  - phương trình phi tuyến
+  - chia đôi
+  - lặp đơn
+  - phương pháp dây cung
+  - khử Gauss
+  - Gauss-Jordan
+  - Jacobi
+  - Gauss-Seidel
+  - nội suy đa thức
+  - Horner
+  - Lagrange
+  - bình phương tối thiểu
+  - tính gần đúng đạo hàm và tích phân
+  - quy tắc hình thang
+  - Simpson
+  - phương trình vi phân thường
+  - Cauchy
+  - Runge-Kutta
+- id: math.optimization
+  parent_id: math.analysis
+  name: Mathematical optimization
+  name_vi: Tối ưu hóa
+  depth: 3
+  aliases:
+  - 6.7220J
+  - nonlinear optimization
+  - convex optimization
+  - tối ưu phi tuyến
+  - Weierstrass
+  - optimality conditions
+  - normal cones
+  - convex functions
+  - separation theorems
+  - Lagrange multipliers
+  - KKT
+  - Lagrangian duality
+  - gradient-based methods
+  - second-order optimization
+- id: math.probability
+  parent_id: math
+  name: Probability and statistics
+  name_vi: Xác suất thống kê
+  depth: 2
+  aliases:
+  - 15.075J
+  - statistical thinking
+  - data analysis
+- id: math.stats
+  parent_id: math.probability
+  name: Statistics and inference
+  name_vi: Thống kê và suy diễn
+  depth: 3
+  aliases:
+  - probability
+  - Bayes rule
+  - conditional probability
+  - sampling
+  - exploring data
+  - sampling distributions
+  - central limit theorem
+  - chi-square
+  - p-value
+  - hypothesis testing
+  - confidence interval
+  - ANOVA
+  - nonparametric statistics
+  - xác suất
+  - thống kê
+- id: physics
+  parent_id: null
+  name: Physics
+  name_vi: Vật lí
+  depth: 1
+  aliases:
+  - vật lý
+  - general physics
+- id: physics.mechanics
+  parent_id: physics
+  name: Classical mechanics
+  name_vi: Cơ học
+  depth: 2
+  aliases:
+  - kinematics
+- id: physics.classical
+  parent_id: physics.mechanics
+  name: Newtonian mechanics
+  name_vi: Cơ học cổ điển
+  depth: 3
+  aliases:
+  - rotational motion
+  - rigid body
+- id: physics.oscillations
+  parent_id: physics.mechanics
+  name: Oscillations and waves
+  name_vi: Dao động và sóng
+  depth: 3
+  aliases:
+  - simple harmonic motion
+  - pendulum
+  - resonance
+  - wave propagation
+  - standing waves
+  - interference
+- id: physics.thermodynamics
+  parent_id: physics
+  name: Thermodynamics
+  name_vi: Nhiệt động lực học
+  depth: 2
+  aliases:
+  - nhiệt học
+- id: physics.heat
+  parent_id: physics.thermodynamics
+  name: Heat and thermodynamics
+  name_vi: Nhiệt học và nhiệt động lực học
+  depth: 3
+  aliases:
+  - thermodynamic entropy
+  - laws of thermodynamics
+  - ideal gas
+  - heat transfer
+- id: physics.em
+  parent_id: physics
+  name: Electromagnetism
+  name_vi: Điện từ học
+  depth: 2
+  aliases:
+  - PH212
+  - General Physics II
+  - electricity and magnetism
+- id: physics.electrostatics
+  parent_id: physics.em
+  name: Electrostatics
+  name_vi: Tĩnh điện học
+  depth: 3
+  aliases:
+  - electric charge
+  - Coulomb
+  - electric field
+  - electric flux
+  - Gauss's law
+  - electric potential
+  - electric energy
+  - capacitance
+  - dipoles
+  - dielectrics
+  - tĩnh điện
+- id: physics.circuits
+  parent_id: physics.em
+  name: Circuits and magnetism
+  name_vi: Mạch điện và từ trường
+  depth: 3
+  aliases:
+  - Kirchhoff
+  - direct-current circuits
+  - alternating-current
+  - RLC circuits
+  - magnetic field
+  - magnetic force
+  - Biot-Savart
+  - Ampere's law
+  - Faraday's law
+  - Lenz's law
+  - inductance
+  - Maxwell's equations
+  - electromagnetic waves
+  - cảm ứng điện từ
+  - từ trường
 - id: k12
   parent_id: null
   name: General education
@@ -547,9 +887,17 @@ subjects:
   depth: 2
   aliases:
   - GDPT 2018
+  - TOAN11
   - toán lớp 10
   - toán lớp 11
   - toán lớp 12
+  - toán học lớp 10
+  - toán học lớp 11
+  - toán học lớp 12
+  - toán 10
+  - toán 11
+  - toán 12
+  - toán học THPT
 - id: k12.functions
   parent_id: k12.math
   name: Functions and equations
@@ -559,12 +907,106 @@ subjects:
   - quadratic
   - logarithm
   - trigonometry
+  - hàm số lượng giác
+  - phương trình lượng giác
+  - dãy số
+  - cấp số cộng
+  - cấp số nhân
+  - giới hạn
+  - hàm số liên tục
+  - hàm số mũ
+  - lôgarit
+  - đạo hàm cấp hai
 - id: k12.geometry
   parent_id: k12.math
   name: Geometry
-  name_vi: Hình học
+  name_vi: Hình học THPT
   depth: 3
   aliases:
   - triangle
   - circle
   - spatial geometry
+  - plane geometry
+  - high school geometry
+  - hình học phẳng
+  - hình học không gian
+  - đường thẳng và mặt phẳng
+  - quan hệ song song
+  - quan hệ vuông góc
+  - khối đa diện
+  - tam giác
+  - đường tròn
+  - phép biến hình
+- id: k12.probability
+  parent_id: k12.math
+  name: High school probability and statistics
+  name_vi: Xác suất thống kê THPT
+  depth: 3
+  aliases:
+  - mẫu số liệu ghép nhóm
+  - xác suất cổ điển
+  - quy tắc tính xác suất
+  - tổ hợp xác suất
+- id: k12.physics
+  parent_id: k12
+  name: High school physics
+  name_vi: Vật lí THPT
+  depth: 2
+  aliases:
+  - LY11
+  - vật lí lớp 10
+  - vật lí lớp 11
+  - vật lí lớp 12
+  - vật lý lớp 10
+  - vật lý lớp 11
+  - vật lý lớp 12
+  - vật lý THPT
+- id: k12.oscillations
+  parent_id: k12.physics
+  name: High school oscillations and waves
+  name_vi: Dao động và sóng THPT
+  depth: 3
+  aliases:
+  - dao động điều hòa
+  - con lắc
+  - dao động tắt dần
+  - dao động cưỡng bức
+  - hiện tượng cộng hưởng
+  - sự truyền sóng
+  - giao thoa sóng
+  - sóng dừng
+- id: k12.electricity
+  parent_id: k12.physics
+  name: High school electricity
+  name_vi: Điện học THPT
+  depth: 3
+  aliases:
+  - điện trường
+  - cường độ điện trường
+  - điện thế
+  - tụ điện
+  - dòng điện không đổi
+  - định luật Ohm
+  - công suất điện
+- id: k12.it
+  parent_id: k12
+  name: High school informatics
+  name_vi: Tin học THPT
+  depth: 2
+  aliases:
+  - TIN11
+  - tin học lớp 10
+  - tin học lớp 11
+  - tin học lớp 12
+- id: k12.digital
+  parent_id: k12.it
+  name: Digital literacy and media
+  name_vi: Tin học ứng dụng và an toàn số
+  depth: 3
+  aliases:
+  - tìm kiếm và trao đổi thông tin
+  - ứng xử văn hóa
+  - an toàn trên mạng
+  - chỉnh sửa ảnh
+  - làm video
+  - phần mềm ứng dụng

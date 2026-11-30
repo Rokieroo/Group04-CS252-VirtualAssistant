@@ -143,6 +143,66 @@ def test_own_text_names_topics_and_the_longest_phrase_wins():
     assert [(t.subject_id, t.needs_review) for t in tags] == [("ct.ladder", False)]
 
 
+def test_vietnamese_physics_and_math_taxonomy_without_false_matches():
+    # K-12 Vietnamese and university Physics/Math/Programming nodes tag accurately (#250).
+    cases = [
+        ("Hàm số lượng giác và phương trình lượng giác", "Toán học lớp 11", "k12.functions"),
+        ("Đường thẳng và mặt phẳng trong không gian, quan hệ song song", "Toán học lớp 11", "k12.geometry"),
+        ("Các quy tắc tính xác suất cổ điển", "Toán học lớp 11", "k12.probability"),
+        ("Dao động điều hòa và con lắc", "Vật lí lớp 11", "k12.oscillations"),
+        ("Dòng điện không đổi, nguồn điện và định luật Ohm", "Vật lí lớp 11", "k12.electricity"),
+        ("Tìm kiếm và trao đổi thông tin trên mạng", "Tin học lớp 11", "k12.digital"),
+        ("Tích phân bội ba và ứng dụng hình học", "Giải tích II", "math.calculus"),
+        ("Phương pháp bình phương tối thiểu", "Phương pháp tính", "math.numerical"),
+        ("Kiểm soát truy cập, phạm vi biến và tổ chức theo gói", "Lập trình cơ bản", "prog.oop"),
+        ("Không gian véctơ, cơ sở và số chiều", "Đại số tuyến tính", "math.linear"),
+        ("Electric field, Electric flux, Gauss's law", "General Physics II", "physics.electrostatics"),
+        ("Faraday's Law, Lenz's law, Inductance", "General Physics II", "physics.circuits"),
+        ("Morphological analysis techniques", "Natural Language Processing", "ai.nlp"),
+    ]
+    for title, course, expected in cases:
+        tags = tag_node({"title": title}, course=course)
+        assert expected in {t.subject_id for t in tags if not t.needs_review}, (title, tags)
+
+    # Guard against specific false positives reported in #250.
+    assert "k12.geometry" not in {
+        t.subject_id for t in tag_node({"title": "Tích phân bội ba và ứng dụng hình học"}, course="Giải tích II")
+    }
+    assert "sec.access" not in {
+        t.subject_id for t in tag_node({"title": "Kiểm soát truy cập, phạm vi biến và tổ chức theo gói"}, course="Lập trình cơ bản")
+    }
+    assert "math.analysis" not in {
+        t.subject_id for t in tag_node({"title": "Morphological analysis techniques"}, course="Introduction to Natural Language Processing")
+    }
+    assert "physics.oscillations" not in {
+        t.subject_id for t in tag_node({"title": "Arrays, Dynamic Vectors, and Singly/Doubly Linked Lists"}, course="CS201")
+    }
+    assert [t.subject_id for t in tag_node({"title": "Phép biến hình"}, course="Toán học lớp 11")] == [
+        "k12.geometry"
+    ]
+    assert "math.numerical" not in {
+        t.subject_id for t in tag_node({"title": "Hình thang và dây cung"}, course="Toán học lớp 11")
+    }
+    assert "math.numerical" in {
+        t.subject_id for t in tag_node({"title": "Quy tắc hình thang và phương pháp dây cung"}, course="Phương pháp tính")
+    }
+    assert "physics.oscillations" not in {
+        t.subject_id for t in tag_node({"title": "Thermodynamics"})
+    }
+    assert "physics.oscillations" not in {
+        t.subject_id for t in tag_node({"title": "Nhiệt động lực học"})
+    }
+    assert "physics.oscillations" not in {
+        t.subject_id for t in tag_node({"title": "Classical mechanics and kinematics"})
+    }
+
+    # Depth-3 course titles promote to their depth-2 subject in rule:course rather than dropping out.
+    course_only = tag_node({"title": "Giữa kỳ"}, course="MAT2400 Đại số tuyến tính")
+    assert [(t.subject_id, t.method, t.needs_review) for t in course_only] == [
+        ("math.algebra", "rule:course", False)
+    ]
+
+
 def test_llm_decides_only_unsure_resources_and_only_with_known_labels():
     answer = json.dumps({"subjects": ["ds.trees", "made.up", "ds.trees"], "confidence": 0.8})
     llm = FakeLLM({"zzzz": answer})
