@@ -32,6 +32,9 @@ from app.search import (
     canonical_url,
     node_signature,
 )
+from app.search.openalex import OpenAlexSearch
+from app.search.openstax import OpenStaxSearch
+from app.search.wikipedia import WikibooksSearch, WikipediaSearch
 from app.vetting import Learner, Node, SafeFetcher
 
 from .cache import cached_search, store_search
@@ -60,7 +63,19 @@ log = logging.getLogger(__name__)
 
 def default_search(db: Session, quota: Mapping[str, int]) -> SearchService:
     """The production providers, catalog first; ``quota`` caps the external ones."""
-    return SearchService([CatalogSearch(session=db), YouTubeSearch(), WebSearch()], quota=quota)
+    return SearchService(
+        [
+            CatalogSearch(session=db),
+            WikipediaSearch(),
+            WikibooksSearch(),
+            OpenStaxSearch(),
+            OpenAlexSearch(),
+            YouTubeSearch(),
+            WebSearch(),
+        ],
+        quota=quota,
+        max_results=20,
+    )
 
 
 # Seams for tests and vendor swaps; production uses the configured providers.

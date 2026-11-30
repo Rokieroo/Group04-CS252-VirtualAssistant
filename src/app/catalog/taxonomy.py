@@ -75,6 +75,11 @@ def subjects():
 
 
 @lru_cache(maxsize=1)
+def _by_id():
+    return {row["id"]: row for row in subjects()}
+
+
+@lru_cache(maxsize=1)
 def _topic_labels():
     """Depth-3 subject id -> the names and aliases its vector is built from."""
     return {
@@ -220,11 +225,23 @@ def _matched(title, context="", own="", *, encoder=encode, semantic=False):
                 if any(t.subject_id == r["id"] for t in matches)
             }
             return [t for t in matches if t.subject_id not in parents][:5]
+    mentioned = _mentioned(context)
     course = [
         Tag(r["id"], 0.65, "rule:course")
-        for r in _mentioned(context)
+        for r in mentioned
         if r.get("depth") == 2
     ]
+    if not course:
+        # Longest-phrase-wins can shadow a depth-2 subject behind a depth-3 course
+        # title (e.g. "Đại số tuyến tính" shadows "Đại số"); fall back to its depth-2 parent.
+        by_id = _by_id()
+        parents = []
+        for r in mentioned:
+            if r.get("depth") == 3:
+                parent = by_id.get(r.get("parent_id"))
+                if parent and parent.get("depth") == 2 and parent["id"] not in parents:
+                    parents.append(parent["id"])
+        course = [Tag(pid, 0.65, "rule:course") for pid in parents]
     if course:
         return course[:2]
     vector = encoder(f"{title} {context} {own}")
