@@ -103,6 +103,18 @@ def test_syllabus_organised_by_unit_reaches_the_model(layout):
     assert llm.calls == 1
 
 
+def test_a_decks_agenda_numbered_as_estimated_weeks_is_still_a_deck():
+    """Live on Gemini, the Week01 slides came back with their agenda as estimated weeks.
+    Slides name no course-plan section, so units the model numbered prove nothing."""
+    slides = ["Week 1: Problem framing. Agenda: Needs, Problems, Split, Options",
+              "Activity: frame a real-world problem. Exit ticket 5%"]
+    agenda = [dict(week(n, topic, page=1), estimated=True)
+              for n, topic in enumerate(("Needs", "Problems", "Split", "Options"), 1)]
+    deck = answer(weeks=agenda, outcomes=[], assessments=[])
+    with pytest.raises(NotASyllabus, match="the model found"):
+        extract_syllabus(FakeLLM({"<document_text>": deck}), slides)
+
+
 def test_model_numbered_units_survive_review_as_estimated_weeks():
     from app.syllabus import preview_syllabus
 

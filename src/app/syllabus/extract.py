@@ -20,7 +20,12 @@ from typing import Any
 from app.concepts import BLOOM_LEVELS
 from app.llm import LLMClient
 from app.llm.blocks import BLOCKS
-from app.syllabus.anchors import find_anchors, looks_like_syllabus, parse_date
+from app.syllabus.anchors import (
+    SYLLABUS_HEADING,
+    find_anchors,
+    looks_like_syllabus,
+    parse_date,
+)
 from app.syllabus.checks import SyllabusWarning, check_syllabus
 from app.syllabus.parse import integer, text
 
@@ -102,7 +107,7 @@ def extract_syllabus(llm: LLMClient, pages: list[str]) -> SyllabusDraft:
                           json_schema=SYLLABUS_SCHEMA, max_tokens=8192,
                           temperature=0.1).text  # thinking counts against max_tokens
     parsed, dropped = parse_answer(answer, pages)
-    if not _has_syllabus_evidence(parsed):
+    if not _has_syllabus_evidence(parsed, pages):
         raise NotASyllabus("the model found no schedule, weighted assessment or CLO code")
     warnings = check_syllabus(parsed)
     if dropped:
@@ -155,11 +160,14 @@ def _drop_unwritten(parsed: dict[str, Any], pages: list[str]) -> int:
     return count
 
 
-def _has_syllabus_evidence(parsed: dict[str, Any]) -> bool:
+def _has_syllabus_evidence(parsed: dict[str, Any], pages: list[str]) -> bool:
     """A schedule, a grading scheme or CLO codes (issue #59 step 4), each one checked
     against the page text above, so a lecture deck cannot pass on invented values.
-    A deck about its own week needs CLO codes: a rubric's weights are not enough."""
-    weeks = len(parsed["weeks"])
+    A deck about its own week needs CLO codes: a rubric's weights are not enough.
+    Units the model numbered itself count only in a document that names a course-plan
+    section: a deck's agenda numbered as estimated weeks is still a deck (#258)."""
+    planned = any(SYLLABUS_HEADING.search(page) for page in pages)
+    weeks = sum(not week["estimated"] or planned for week in parsed["weeks"])
     has_codes = any(o["code"] for o in parsed["outcomes"])
     if weeks == LECTURE_WEEKS:
         return has_codes
