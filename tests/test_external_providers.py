@@ -257,3 +257,28 @@ def test_service_logs_one_free_run_per_query_and_provider():
         ("openstax", "error", 0.0),
     ]
     assert service.last_errors == {"openstax": "network"}
+
+
+def test_open_api_search_strips_web_filetype_operator_and_default_search_includes_open_providers(app):
+    client = Client(WIKI)
+    results = WikipediaSearch(client=client).search("cây nhị phân FILETYPE:PDF", lang="vi")
+    assert results
+    assert client.calls[0][1]["srsearch"] == "cây nhị phân"
+
+    books = OpenAlexSearch(client=Client(OPENALEX)).search("graph algorithms", lang="en", kind="book")
+    assert [b.title for b in books] == ["Open Data Structures"]
+
+    from assistant.backend.resources import default_search
+
+    with app.state.database.sessions() as db:
+        service = default_search(db, {})
+        names = [getattr(p, "name", "") for p in service.providers]
+    assert names == [
+        "catalog",
+        "wikipedia",
+        "wikibooks",
+        "openstax",
+        "openalex_works",
+        "youtube",
+        "web",
+    ]
