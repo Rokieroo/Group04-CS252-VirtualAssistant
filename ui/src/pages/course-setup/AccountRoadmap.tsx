@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { call } from "../../api/backend";
+import { call, errorMessage } from "../../api/backend";
 import type { Edge, RoadmapDraft } from "../../api/core";
 import type { OwnedCourse } from "../CourseLibrary";
 import { RootRoadmap, type RootCourse } from "./RootRoadmap";
@@ -41,7 +41,7 @@ export function AccountRoadmap({
         if (!cancelled) setEntries(result);
       })
       .catch((e) => {
-        if (!cancelled) setError(String(e));
+        if (!cancelled) setError(errorMessage(e));
       });
     return () => {
       cancelled = true;

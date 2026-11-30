@@ -1,15 +1,16 @@
 import {WeeklySummary} from "./components/WeeklySummary";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ApiClient, type Auth, type BusyBlock, type ChatReply, type Entry, type Goal, type Invitation,
-  type Member, type Message, type Notification, type Plan, type PlanRequest, type Report,
-  type Task, type Team, type User, type Window as FreeWindow,
+  ApiClient, type Auth, type BusyBlock, type ChatReply, type Entry, type Goal,
+  type Message, type Notification, type Plan, type PlanRequest, type Report,
+  type Task, type User, type Window as FreeWindow,
 } from "./api";
+import { errorMessage } from "./api/backend";
 import "./workspace.css";
 
 type Snapshot = {
   user: User; tasks: Task[]; goals: Goal[]; windows: FreeWindow[]; blocks: BusyBlock[];
-  entries: Entry[]; teams: Team[]; invitations: Invitation[]; notifications: Notification[];
+  entries: Entry[]; notifications: Notification[];
   report: Report; messages: Message[];
 };
 const text = (form: FormData, key: string) => String(form.get(key) || "");
@@ -34,44 +35,34 @@ export default function Workspace() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
   const [preview, setPreview] = useState<{ request: PlanRequest; plan: Plan } | null>(null);
-  const [teamId, setTeamId] = useState("");
-  const selectedTeamId = useRef(teamId);
-  selectedTeamId.current = teamId;
-  const [members, setMembers] = useState<Member[]>([]);
-  const [common, setCommon] = useState<{ starts_at: string; ends_at: string }[] | null>(null);
   const [aiStatus, setAiStatus] = useState("");
   const chatEnd = useRef<HTMLDivElement>(null);
   const expire = useCallback(() => {
     activeToken.current = "";
-    setToken(""); setData(null); setPreview(null); setMembers([]); setTeamId("");
+    setToken(""); setData(null); setPreview(null);
     try { sessionStorage.removeItem("pathly.session"); } catch { /* memory-only session */ }
   }, []);
   const api = useMemo(() => new ApiClient(token, expire), [token, expire]);
   const refresh = useCallback(async () => {
     if (!token) return;
-    const [user, tasks, goals, windows, blocks, entries, teams, invitations, notifications, report, messages, loadedMembers] =
+    const [user, tasks, goals, windows, blocks, entries, notifications, report, messages] =
       await Promise.all([
         api.request<User>("/api/v1/me"), api.request<Task[]>("/api/v1/tasks?limit=500"),
         api.request<Goal[]>("/api/v1/goals"), api.request<FreeWindow[]>("/api/v1/availability"),
         api.request<BusyBlock[]>("/api/v1/busy-blocks"), api.request<Entry[]>("/api/v1/schedule"),
-        Promise.resolve([] as Team[]), Promise.resolve([] as Invitation[]),
         api.request<Notification[]>("/api/v1/notifications"), api.request<Report>("/api/v1/reports/weekly"),
         api.request<Message[]>("/api/v1/ai/messages"),
-        teamId ? api.request<Member[]>(`/api/v1/teams/${teamId}/members`) : Promise.resolve([] as Member[]),
       ]);
-    if (activeToken.current === token && selectedTeamId.current === teamId) {
-      setData({ user, tasks, goals, windows, blocks, entries, teams, invitations, notifications, report, messages });
-      setMembers(loadedMembers);
-    }
-  }, [api, token, teamId]);
+    if (activeToken.current === token)
+      setData({ user, tasks, goals, windows, blocks, entries, notifications, report, messages });
+  }, [api, token]);
 
   useEffect(() => {
     let active = true;
     if (token) {
       setPending(true);
-      refresh().catch(e => { if (active) setError(e.message); })
+      refresh().catch(e => { if (active) setError(errorMessage(e)); })
         .finally(() => { if (active) setPending(false); });
     }
     return () => { active = false; };
@@ -87,21 +78,16 @@ export default function Workspace() {
     return () => clearInterval(timer);
   }, [api, token]);
 
-  useEffect(() => {
-    setMembers([]); setCommon(null);
-  }, [teamId]);
-
   useEffect(() => { chatEnd.current?.scrollIntoView({ block: "nearest" }); }, [data?.messages.length]);
 
   const run = async (action: () => Promise<unknown>, message = "Saved.", keepPreview = false) => {
     setPending(true); setError(""); setStatus("");
     if (!keepPreview) setPreview(null);
-    setCommon(null);
     try {
       await action();
       if (token && activeToken.current === token) await refresh();
       setStatus(message);
-    } catch (e) { setError(e instanceof Error ? e.message : "The request failed."); }
+    } catch (e) { setError(errorMessage(e, "The request failed.")); }
     finally { setPending(false); }
   };
   const submit = (event: FormEvent<HTMLFormElement>, action: (values: FormData, form: HTMLFormElement) => Promise<unknown>, message?: string) => {
