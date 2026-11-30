@@ -427,6 +427,16 @@ def test_sources_are_private_first_and_never_pending_stale_or_rejected(
     assert "answer" not in exercises["exercises"][0]
 
 
+def test_database_catalog_drops_blocked_domains_even_when_verified(app, client, clock):
+    with app.state.database.sessions() as db:
+        add_resource(db, clock[0], number=0)
+        pirated = add_resource(db, clock[0], number=1)
+        pirated.url = pirated.canonical_url = "https://library.lol/main/solution-ladder"
+        db.commit()
+        found = CatalogSearch(session=db, now=clock[0]).search("Solution ladder", lang="en")
+    assert [c.url for c in found] == ["https://source0.edu/solution-ladder"]
+
+
 def test_personal_library_round_trip_and_isolation(app, client, headers, headers_a, roadmap, clock):
     node = roadmap["nodes"][0]["id"]
     with app.state.database.sessions() as db:
