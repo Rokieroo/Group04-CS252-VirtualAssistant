@@ -1,0 +1,78 @@
+name: Release
+
+# Pushing a tag v* (v0.5, v1.0.1, v1.1.0-rc.1) runs the full CI, builds the UI and
+# publishes a GitHub Release: notes from docs/releases/<tag>.md, ui/dist attached.
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  # Third-party build code runs here, so this job gets no write token.
+  build:
+    needs: ci
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # A final release ships what main shipped; a pre-release (v0.5.0-rc.1) may sit anywhere.
+      - name: Final release is tagged on main
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+      # A tag names the UI version it ships: v0.5 must sit on ui/package.json 0.5.0.
+      - name: Tag matches ui/package.json
+        run: |
+          version=${TAG#v}
+          [[ $version =~ ^[0-9]+\.[0-9]+$ ]] && version=$version.0
+          actual=$(jq -r .version ui/package.json)
+          [ "$actual" = "$version" ] || { echo "::error::$TAG needs ui/package.json version $version, found $actual"; exit 1; }
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: ui/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile && pnpm run build
+        working-directory: ui
+      - run: (cd ui/dist && zip -qr "../../pathly-ui-$TAG.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pathly-ui
+          path: pathly-ui-${{ github.ref_name }}.zip
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/releases
+      - uses: actions/download-artifact@v4
+        with:
+          name: pathly-ui
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          notes=docs/releases/$TAG.md
+          if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
+          [[ $TAG == *-* ]] && set -- "$@" --prerelease
+          gh release create "$TAG" "pathly-ui-$TAG.zip" --title "Pathly $TAG" --verify-tag "$@"
