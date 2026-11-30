@@ -3788,6 +3788,9 @@
               }
             }
           },
+          "304": {
+            "description": "The graph is unchanged since the ETag sent"
+          },
           "422": {
             "description": "Validation Error",
             "content": {

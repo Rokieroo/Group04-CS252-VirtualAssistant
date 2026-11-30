@@ -785,8 +785,15 @@ CREATE TABLE IF NOT EXISTS personal_sources (
     PRIMARY KEY (node_id, source_key)
 );
 
+-- Without its row (inserted by migration 0023 with its triggers), no worker caches
+-- the verified catalog of a database built from this file.
+CREATE TABLE IF NOT EXISTS catalog_state (
+    id      INTEGER PRIMARY KEY,
+    version TEXT NOT NULL
+);
+
 INSERT INTO alembic_version (version_num)
-SELECT '0022_exercise_pointers'
+SELECT '0023_catalog_version'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE INDEX IF NOT EXISTS ix_roadmap_edges_roadmap_id ON roadmap_edges (roadmap_id);

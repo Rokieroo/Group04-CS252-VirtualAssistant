@@ -286,15 +286,19 @@ def build_summary_load(client, headers: dict, sessions, now: datetime, *,
 
 
 def measure_latency(get: Callable[[], int], where: str, *, runs: int = 20,
-                    warmup: int = 3) -> Latency:
-    """Time ``get``: one ``sources:summary`` request that returns its status code."""
+                    warmup: int = 3, clock: Callable[[], float] = time.perf_counter) -> Latency:
+    """Time ``get``: one ``sources:summary`` request that returns its status code.
+
+    ``clock=time.process_time`` measures the in-process API's CPU instead, which other
+    load on the machine does not inflate (#232).
+    """
     for _ in range(warmup):
         assert get() == 200
     timings = []
     for _ in range(runs):
-        started = time.perf_counter()
+        started = clock()
         assert get() == 200
-        timings.append((time.perf_counter() - started) * 1000)
+        timings.append((clock() - started) * 1000)
     return Latency(where, runs, round(percentile(timings, 0.5), 1),
                    round(percentile(timings, 0.95), 1))
 

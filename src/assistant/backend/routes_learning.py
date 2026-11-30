@@ -1,12 +1,13 @@
 """Node learning sources, quoted exercises, exercise pointers and graph write contracts."""
 
+import hashlib
 import json
 import threading
 from collections import defaultdict
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
@@ -729,7 +730,28 @@ def _build_roadmap_graph(
     }
 
 
-@router.get("/roadmaps/{roadmap_id}/graph", response_model=RoadmapGraphOut)
+def _conditional_json(request: Request, model: type[BaseModel], payload) -> Response:
+    """``payload`` validated as ``model``, tagged so an unchanged copy costs a 304 (#232).
+
+    The tag hashes the bytes, so it changes exactly when the response does, mastery
+    included, which moves with time. ``no-cache`` makes the browser ask every time, and
+    it turns a 304 back into its stored 200 for ``fetch``.
+    """
+    body = model.model_validate(payload).model_dump_json().encode()
+    etag = f'"{hashlib.blake2b(body, digest_size=16).hexdigest()}"'
+    headers = {"ETag": etag, "Cache-Control": "private, no-cache"}
+    known = {tag.strip().removeprefix("W/") for tag in
+             request.headers.get("if-none-match", "").split(",")}
+    if etag in known or "*" in known:
+        return Response(status_code=304, headers=headers)
+    return Response(body, media_type="application/json", headers=headers)
+
+
+@router.get(
+    "/roadmaps/{roadmap_id}/graph",
+    response_model=RoadmapGraphOut,
+    responses={304: {"description": "The graph is unchanged since the ETag sent"}},
+)
 def get_roadmap_graph(
     roadmap_id: str,
     db: DB,
@@ -738,9 +760,10 @@ def get_roadmap_graph(
     reduce: bool = Query(False),
 ):
     """Retrieve full course roadmap graph (issue #103, spec 8, UC-03)."""
-    return _build_roadmap_graph(
+    graph = _build_roadmap_graph(
         db, roadmap_id, user.id, request.app.state.now(), reduce=reduce
     )
+    return _conditional_json(request, RoadmapGraphOut, graph)
 
 
 @router.get("/roadmap-nodes/{node_id}/graph", response_model=RoadmapGraphOut)

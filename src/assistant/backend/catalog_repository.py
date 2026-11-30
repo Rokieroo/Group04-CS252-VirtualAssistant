@@ -7,7 +7,9 @@ selects for them again once new sources are verified.
 import json
 import threading
 from collections import OrderedDict, defaultdict
+from datetime import datetime
 from functools import lru_cache
+from typing import NamedTuple
 
 import numpy as np
 from sqlalchemy import exists, func, select
@@ -16,7 +18,12 @@ from sqlalchemy.orm import aliased
 from app.catalog.institutions import domain_of, parent_domains
 from app.catalog.matching import CatalogIndex
 from app.catalog.taxonomy import tag_records
-from app.catalog.verification import LABEL_CONFIDENCE, is_current, latest_results
+from app.catalog.verification import (
+    FRESH_FOR,
+    LABEL_CONFIDENCE,
+    is_current,
+    latest_results,
+)
 from app.llm.embeddings import get_embedding_encoder
 from app.roadmap import decode_covers
 from app.search.service import canonical_url
@@ -26,6 +33,7 @@ from app.vetting.policy import default_policy
 from .catalog_models import (
     CatalogCourse,
     CatalogEmbedding,
+    CatalogState,
     Institution,
     NodeMaterial,
     NodeSourceStatus,
@@ -146,11 +154,42 @@ def verified_resource_map(db, now, resource_ids) -> dict[str, str]:
     }
 
 
+class VerifiedCatalog(NamedTuple):
+    """What learners may see and its match index; shared, so callers never mutate it."""
+
+    rows: list[dict]
+    index: CatalogIndex
+
+
+def verified_catalog(db, now) -> VerifiedCatalog:
+    """The verified catalog, built once per catalog version and worker (#232).
+
+    The version is read before the rows, so a write that commits in between at worst
+    costs one more rebuild on the next request; it never keeps stale rows.
+    """
+    cache = db.info.get("catalog_cache")
+    if cache is None:
+        return _build_catalog(db, now)[0]
+    version = db.scalar(select(CatalogState.version).where(CatalogState.id == 1))
+    return cache.get(version, now, lambda: _build_catalog(db, now))
+
+
 def verified_resources(db, now):
     """Bulk read of what learners may see (``verification.is_current``).
 
     Read paths do not mutate the catalog.
     """
+    return verified_catalog(db, now).rows
+
+
+def _valid_until(checks, now):
+    """The first moment from ``now`` when time alone changes ``is_current`` for a row."""
+    moments = (at if at > now else at + FRESH_FOR
+               for latest in checks.values() for _, at in latest.values())
+    return min((moment for moment in moments if moment >= now), default=None)
+
+
+def _build_catalog(db, now) -> tuple[VerifiedCatalog, datetime | None]:
     policy = default_policy()
     verified_filter = _verified_resource_filter()
     checks = _load_verified_checks(db)
@@ -210,14 +249,14 @@ def verified_resources(db, now):
                 "vector_model": vectors.get(resource.id, (None, None))[1],
             }
         )
-    return rows
+    return VerifiedCatalog(rows, CatalogIndex(rows)), _valid_until(checks, now)
 
 
 def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
     """One bulk context for a full roadmap, avoiding a query per node (#102).
 
-    ``catalog`` is ``verified_resources(db, now)``, passed by callers that match
-    several roadmaps so the catalog is read once.
+    ``catalog`` is ``verified_catalog(db, now)``, passed by callers that match
+    several roadmaps in one transaction so the catalog is read once.
     """
     if not nodes:
         return {}
@@ -304,8 +343,7 @@ def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
         )
     ):
         rejected[row.node_id].add(row.resource_id)
-    catalog = verified_resources(db, now) if catalog is None else catalog
-    index = CatalogIndex(catalog)
+    catalog = verified_catalog(db, now) if catalog is None else catalog
     result = {}
     for node in nodes:
         # The learner's own files come first (spec 12.1), one item per file.
@@ -321,13 +359,13 @@ def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
             "textbooks": textbooks,
         }
         taught = covered_subjects[node.id]  # by the learner's own pages
-        exclude = rejected[node.id] | {
-            r["id"] for r in catalog if taught and taught.issuperset(r["subjects"])
-        }
+        exclude = rejected[node.id] | ({
+            r["id"] for r in catalog.rows if taught.issuperset(r["subjects"])
+        } if taught else set())
         # A node with private material still gets up to 3 catalog sources for the
         # subjects that material does not cover, within ``limit`` items in all.
         room = min(3, limit - len(private)) if private else limit
-        ranked = index.match(context, limit=room, exclude=exclude)
+        ranked = catalog.index.match(context, limit=room, exclude=exclude)
         public = [
             {
                 k: r.get(k)
@@ -526,7 +564,7 @@ def rematch_insufficient(db, now) -> dict:
         if course_ids
         else {}
     )
-    catalog = verified_resources(db, now)
+    catalog = verified_catalog(db, now)
     for roadmap_id, group in by_roadmap.items():
         roadmap = roadmaps_by_id.get(roadmap_id)
         if roadmap is None:
