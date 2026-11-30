@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { call } from "../api/backend";
+import { call, errorMessage } from "../api/backend";
 type Preferences = { guide_enabled: boolean; weekly_reminder: boolean };
 
 export function LearningGuide({ step }: { step: number }) {
@@ -15,7 +15,7 @@ export function LearningGuide({ step }: { step: number }) {
         if (active) setEnabled(p.guide_enabled);
       })
       .catch((e) => {
-        if (active) setError(String(e));
+        if (active) setError(errorMessage(e));
       });
     return () => {
       active = false;
@@ -31,7 +31,7 @@ export function LearningGuide({ step }: { step: number }) {
       setEnabled(p.guide_enabled);
       setError("");
     } catch (e) {
-      setError(String(e));
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -45,11 +45,11 @@ export function LearningGuide({ step }: { step: number }) {
   ];
   return (
     <section aria-label="Getting started guide" className="core-panel card learning-guide">
-      {error ? (
-        <p role="status">
-          Could not load the guide.{" "}
+      {enabled === null && error ? (
+        <div role="alert">
+          <p>Could not load the guide. {error}</p>
           <button onClick={() => retry((v) => v + 1)}>Retry loading guide</button>
-        </p>
+        </div>
       ) : enabled === null ? (
         <p role="status">Loading guide…</p>
       ) : (
@@ -69,6 +69,7 @@ export function LearningGuide({ step }: { step: number }) {
           <button disabled={busy} onClick={toggle}>
             {enabled ? "Dismiss guide" : "Show guide"}
           </button>
+          {error && <p role="alert">{error}</p>}
         </>
       )}
     </section>

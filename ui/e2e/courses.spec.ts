@@ -60,6 +60,10 @@ async function backend(page: Page) {
       return route.fulfill({
         json: saved(path.endsWith("old") ? "old" : "new"),
       });
+    if (path.endsWith("/learning-preferences"))
+      return route.fulfill({
+        json: { guide_enabled: true, weekly_reminder: true },
+      });
     if (path.endsWith("/edges")) return route.fulfill({ json: [] });
     if (path.endsWith("/graph/layout"))
       return route.fulfill({ json: { positions: [] } });
