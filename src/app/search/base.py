@@ -33,6 +33,9 @@ class SearchProvider(ABC):
 
     name = "search"
     cost_per_call = 0.0  # USD per answered request, for the cost dashboard
+    # An encyclopedia matches words, not documents: it gets the node's main concept once,
+    # not the format-word query templates (#254).
+    concept_lookup = False
 
     @abstractmethod
     def search(
