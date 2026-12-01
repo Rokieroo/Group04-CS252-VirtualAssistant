@@ -1,6 +1,8 @@
 """PDF: one page of extracted text per PDF page (UC-01); a scanned page is OCR'd (#226)."""
 
+import re
 from io import BytesIO
+from statistics import median
 
 from pypdf import PdfReader
 
@@ -8,6 +10,10 @@ from app.ingest.base import DocumentFormat, InvalidDocument
 from app.ingest.ocr import ocr
 
 SCANNED_RATIO = 0.8
+# Median plain/layout line ratio above which plain mode split every text run onto
+# its own line: slide decks measure at most 1.6, the HUST syllabi 4 and up (#258).
+FRAGMENTED = 2.5
+_COLUMN_GAP = re.compile(r"(?<=\S) {3,}(?=\S)")
 
 
 class InvalidPdf(InvalidDocument):
@@ -25,7 +31,7 @@ class PdfFormat(DocumentFormat):
             reader = PdfReader(BytesIO(data))
             if reader.is_encrypted:
                 raise InvalidPdf("encrypted")
-            pages = [_page_text(page) for page in reader.pages]
+            pages = [_page_text(page, text) for page, text in zip(reader.pages, _layers(reader.pages))]
         except InvalidPdf:
             raise
         except Exception as exc:  # pypdf raises many types for malformed files
@@ -38,7 +44,26 @@ class PdfFormat(DocumentFormat):
         return data
 
 
-def _page_text(page) -> str:
+def _lines(text: str) -> int:
+    return sum(1 for line in text.splitlines() if line.strip())
+
+
+def _layers(pages) -> list[str]:
+    """Each page's text layer: pypdf's plain mode, or its layout mode for the whole file
+    when plain mode broke the lines apart (text scaled through the text matrix)."""
+    plain = [page.extract_text() or "" for page in pages]
+    try:
+        layout = [page.extract_text(extraction_mode="layout") or "" for page in pages]
+    except Exception:  # noqa: BLE001 - layout mode fails on fonts plain mode reads
+        return plain
+    ratios = [_lines(p) / _lines(lay) for p, lay in zip(plain, layout) if _lines(lay)]
+    if not ratios or median(ratios) < FRAGMENTED:
+        return plain
+    # Layout mode puts a table row on one line; mark its columns like DOCX cells.
+    return [_COLUMN_GAP.sub(" | ", text) for text in layout]
+
+
+def _page_text(page, layer: str) -> str:
     """The page's text layer, or OCR of its biggest picture when it has none (a scan).
 
     Many fonts map the hyphen they draw to U+00AD (soft hyphen); in a text layer it is a
@@ -46,7 +71,7 @@ def _page_text(page) -> str:
     """
     layer = "\n".join(
         " ".join(line.split())
-        for line in (page.extract_text() or "").replace("\xad", "-").splitlines()
+        for line in layer.replace("\xad", "-").splitlines()
         if line.strip()
     )
     return layer or _picture_text(page)
