@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from sqlalchemy import select, text
 
+from assistant.backend.catalog_models import NodeSourceStatus
 from assistant.backend.models import ReviewLog, RoadmapNode, ScheduleEntry, Task
 
 API = "/api/v1"
@@ -225,6 +226,34 @@ def test_undo_keeps_a_task_finished_since(app, client, headers):
     assert client.post(f"{base}:undo", headers=headers).status_code == 200
     with app.state.database.sessions() as db:
         assert db.scalar(select(Task.status).where(Task.roadmap_node_id == sorting)) == "completed"
+
+
+def test_nodes_matched_on_new_text_get_their_sources_selected_again(app, client, headers, clock):
+    # Sources are matched on a node's title and a milestone's covered topics (#92).
+    course, roadmap = scheduled_course(client, headers)
+    base = f"{API}/roadmaps/{roadmap['id']}/syllabus-changes"
+    by_title = {node["title"]: node["id"] for node in roadmap["nodes"]}
+
+    def selected_at():
+        with app.state.database.sessions() as db:
+            return dict(db.execute(select(NodeSourceStatus.node_id, NodeSourceStatus.updated_at)).all())
+
+    def reselected(action):
+        before = selected_at()
+        clock[0] += timedelta(days=1)
+        assert action().status_code == 200
+        return {node for node, at in selected_at().items() if before.get(node) != at}
+
+    client.put(f"{API}/courses/{course}/syllabus", headers=headers, json=UPDATED)
+    keys = [c["key"] for c in client.get(base, headers=headers).json()["changes"]]
+    applied = reselected(lambda: client.post(f"{base}:apply", headers=headers, json={"accept": keys}))
+    added = {n["id"] for n in client.get(f"{API}/roadmaps/{roadmap['id']}", headers=headers)
+             .json()["nodes"] if n["title"] == "Dynamic programming"}
+    # Renamed, added, and the exam whose covered topics changed; not untouched topics.
+    assert applied == {by_title["Recursion"], by_title["Midterm exam"], *added}
+
+    undone = reselected(lambda: client.post(f"{base}:undo", headers=headers))
+    assert undone == {by_title["Recursion"], by_title["Midterm exam"]}
 
 
 def test_partial_accept_and_no_changes(client, headers):
