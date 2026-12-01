@@ -25,6 +25,8 @@ type Props = {
   generate: () => void;
   onBack: () => void;
   sourceChip: (page?: number) => ReactNode;
+  /** Re-parse the same upload with the model; offered when the offline parser read nothing. */
+  onParseWithAi?: () => void;
 };
 export function SyllabusReview({
   draft,
@@ -37,6 +39,7 @@ export function SyllabusReview({
   generate,
   onBack,
   sourceChip,
+  onParseWithAi,
 }: Props) {
   const nextStep = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -92,6 +95,11 @@ export function SyllabusReview({
                     I have checked the source page and corrected any missing or
                     inaccurate content.
                   </label>
+                )}
+                {w.code === "offline_unreadable" && onParseWithAi && (
+                  <button className="primary-action" onClick={onParseWithAi}>
+                    Parse with AI
+                  </button>
                 )}
               </div>
             ))}

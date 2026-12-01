@@ -114,6 +114,32 @@ describe("#56 real syllabus adapter", () => {
       kind: "goals",
     });
   });
+  it("asks the backend for the model only when the learner chooses Parse with AI (#258)", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(preview));
+    vi.stubGlobal("fetch", fetch);
+    await uploadSyllabus("MIT 18.06 syllabus", { ai: true });
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      text: "MIT 18.06 syllabus",
+      use_llm: true,
+    });
+  });
+  it("re-parses a stored file with the model without uploading it again (#258)", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(preview));
+    vi.stubGlobal("fetch", fetch);
+    const actual = await uploadSyllabus(new File(["pdf"], "18.06.pdf"), {
+      ai: true,
+      storedAs: "18.06.pdf",
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch.mock.calls[0][0]).toEqual(
+      expect.stringContaining("/syllabus:parse"),
+    );
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      file_name: "18.06.pdf",
+      use_llm: true,
+    });
+    expect(actual.file_name).toBe("18.06.pdf");
+  });
   it("saves the corrected complete draft, including fields without database columns", async () => {
     const fetch = vi.fn().mockResolvedValue(reply({ id: "saved" }));
     vi.stubGlobal("fetch", fetch);
