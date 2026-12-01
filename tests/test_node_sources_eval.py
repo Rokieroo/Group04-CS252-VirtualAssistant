@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -14,9 +15,12 @@ if str(EVAL_DIR) not in sys.path:
 
 from run_node_sources import (
     COVERAGE_TARGET,
+    NODE_SOURCE_LABELS,
     P95_BUDGET_MS,
     PRECISION_TARGET,
     build_summary_load,
+    cohen_kappa,
+    evaluate_all_syllabi,
     evaluate_coverage,
     evaluate_precision,
     labelled_nodes,
@@ -24,6 +28,9 @@ from run_node_sources import (
     percentile,
     select_sources,
 )
+
+ALL_SYLLABI_STRICT_BASELINE = 0.585
+MAX_PRECISION_DROP = 0.05
 
 
 def test_csc10014_roadmap_is_covered_and_the_rest_says_insufficient():
@@ -90,3 +97,36 @@ def test_measure_latency_reports_every_run(runs):
     calls = []
     latency = measure_latency(lambda: calls.append(1) or 200, "stub", runs=runs, warmup=2)
     assert len(calls) == runs + 2 and latency.runs == runs
+
+
+def test_all_syllabi_benchmark_and_regression_guard():
+    """Issue #228: >= 20 syllabi, 0 unlabelled top-5 sources, and P@5 strict drop <= 0.05."""
+    reports, unlabelled = evaluate_all_syllabi()
+    assert len(reports) >= 20
+    assert sum(r.unjudged_shown for r in reports) == 0
+    assert not unlabelled
+
+    shown_nodes = sum(r.shown_nodes for r in reports)
+    assert shown_nodes > 0
+    weighted_strict = sum((r.strict_p5 or 0.0) * r.shown_nodes for r in reports) / shown_nodes
+    assert weighted_strict >= ALL_SYLLABI_STRICT_BASELINE - MAX_PRECISION_DROP
+
+
+def test_two_rater_labels_meet_kappa_threshold():
+    """Issue #228: two-rater adjudication dataset is complete and meets Cohen's kappa >= 0.6."""
+    assert NODE_SOURCE_LABELS.exists()
+    rows = [
+        json.loads(line)
+        for line in NODE_SOURCE_LABELS.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    rater_a, rater_b = [], []
+    for row in rows:
+        for res in row["resources"]:
+            assert res["label"] in {"good", "bad"}
+            assert res["rater_a"] in {"good", "bad"}
+            assert res["rater_b"] in {"good", "bad"}
+            rater_a.append(res["rater_a"])
+            rater_b.append(res["rater_b"])
+    assert len(rater_a) >= 300
+    assert cohen_kappa(rater_a, rater_b) >= 0.6

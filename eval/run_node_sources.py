@@ -72,6 +72,7 @@ from assistant.backend.models import (
 CSC10014 = "01_csc10014_problem_framing"
 SYLLABUS_DIR = ROOT / "eval" / "syllabus"
 LABELS = ROOT / "eval" / "resources.jsonl"
+NODE_SOURCE_LABELS = ROOT / "eval" / "node_sources_labels.jsonl"
 PAGES = ROOT / "eval" / "fixtures" / "node_sources" / "labelled_pages.json"
 COVERAGE_TARGET = 0.9
 PRECISION_TARGET = 0.8
@@ -393,16 +394,29 @@ def _course_meta(stem: str) -> tuple[str, str]:
     return lang, level
 
 
+def _load_label_index() -> tuple[list[dict], dict[tuple[str, int], dict[str, str]]]:
+    """Load base ``eval/resources.jsonl`` rows and merged ``(course_code, week) -> {url: label}`` index."""
+    base_rows = [json.loads(line) for line in LABELS.read_text(encoding="utf-8").splitlines() if line.strip()]
+    extra_rows = (
+        [json.loads(line) for line in NODE_SOURCE_LABELS.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if NODE_SOURCE_LABELS.exists()
+        else []
+    )
+    by_key: dict[tuple[str, int], dict[str, str]] = {}
+    for row in (*base_rows, *extra_rows):
+        key = (row["node"]["course_code"], int(row["node"]["week"]))
+        bucket = by_key.setdefault(key, {})
+        for res in row["resources"]:
+            label = (res.get("label") or "").strip().lower()
+            if label in {"good", "bad"}:
+                bucket[canonical_url(res["url"])] = label
+    return base_rows, by_key
+
+
 def evaluate_all_syllabi(now: datetime | None = None) -> tuple[list[SyllabusReport], list[dict]]:
     """Run coverage and top-5 source matching across every ``*.gold.json`` in ``eval/syllabus/``."""
     now = now or datetime.now(UTC)
-    label_rows = [json.loads(line) for line in LABELS.read_text(encoding="utf-8").splitlines() if line.strip()]
-    by_key = {
-        (row["node"]["course_code"], int(row["node"]["week"])): {
-            canonical_url(r["url"]): r["label"] for r in row["resources"]
-        }
-        for row in label_rows
-    }
+    label_rows, by_key = _load_label_index()
 
     database = _sample_catalog(now)
     reports: list[SyllabusReport] = []
@@ -485,13 +499,7 @@ def evaluate_unified_syllabi(
     from assistant.backend.resources import default_search
 
     now = now or datetime.now(UTC)
-    label_rows = [json.loads(line) for line in LABELS.read_text(encoding="utf-8").splitlines() if line.strip()]
-    by_key = {
-        (row["node"]["course_code"], int(row["node"]["week"])): {
-            canonical_url(r["url"]): r["label"] for r in row["resources"]
-        }
-        for row in label_rows
-    }
+    label_rows, by_key = _load_label_index()
 
     gold_paths = sorted(SYLLABUS_DIR.glob("*.gold.json"))
     if prefixes:
@@ -640,8 +648,22 @@ def main() -> int:
             total_nodes = sum(r.nodes for r in reports)
             total_cov = sum(r.covered for r in reports)
             total_unjudged = sum(r.unjudged_shown for r in reports)
+            total_shown_nodes = sum(r.shown_nodes for r in reports)
+            weighted_strict = (
+                sum((r.strict_p5 or 0.0) * r.shown_nodes for r in reports) / total_shown_nodes
+                if total_shown_nodes
+                else 0.0
+            )
+            weighted_judged = (
+                sum((r.judged_p5 or 0.0) * r.shown_nodes for r in reports if r.judged_p5 is not None)
+                / sum(r.shown_nodes for r in reports if r.judged_p5 is not None)
+                if any(r.judged_p5 is not None for r in reports)
+                else 0.0
+            )
             print(f"All-syllabi benchmark ({len(reports)} syllabi, {total_nodes} nodes): "
                   f"covered {total_cov}/{total_nodes} ({total_cov / total_nodes:.1%}), "
+                  f"P@5 strict={weighted_strict:.3f}, judged={weighted_judged:.3f} "
+                  f"({total_shown_nodes} shown nodes), "
                   f"unlabelled top-5 sources: {total_unjudged}")
             for r in reports:
                 p5 = f"{r.strict_p5:.3f}" if r.strict_p5 is not None else "n/a"
