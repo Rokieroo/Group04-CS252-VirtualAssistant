@@ -62,11 +62,11 @@ Phase 2 focuses on verifying the end-to-end **Core Loop**: Syllabus Ingestion $\
 ## 3. Benchmark Datasets & Ground Truth Conventions
 
 1. **Syllabus Benchmark (`eval/syllabus/`)**:
-   - 10 multi-subject syllabus samples (Computer Science, Software Engineering, AI, Networking, Cloud Computing) across `.txt`, `.docx`, and `.pdf` formats.
+   - 26 syllabus samples (`01_`–`26_`): 10 synthetic/structured samples + 16 real public syllabi (K-12 Vietnam MOET, HUST, HUS, MIT OCW, APCS) in Vietnamese and English across `.txt`, `.docx`, and `.pdf` formats.
    - Corresponding `.gold.json` files define ground truth CLOs, weekly schedules, and assessments to compute parser precision, recall, and $F_1$ score.
-2. **Resource Curation Benchmark (`eval/resources.jsonl`)**:
-   - 150 learning resource URLs across 30 course topics, independently labeled by 2 raters with documented justifications (inter-rater agreement Cohen's kappa $\kappa = 1.0000$).
-   - 90 high-quality references (`good`) and 60 low-quality, paywalled, or pirated links (`bad`).
+2. **Resource Curation Benchmark (`eval/resources.jsonl`) & Node Sources Benchmark (`eval/node_sources_labels.jsonl`)**:
+   - `eval/resources.jsonl`: 150 learning resource URLs across 30 course topics, independently labeled by 2 raters with documented justifications (inter-rater agreement Cohen's kappa $\kappa = 1.0000$; 90 `good`, 60 `bad`).
+   - `eval/node_sources_labels.jsonl`: 374 top-5 node source URLs across 164 topic nodes (from the 26 syllabi), independently labeled by 2 raters (`@tranquyetthang27` & `@hdang-207`, Cohen's kappa $\kappa = 0.7743$) with adjudicated `good`/`bad` ground truth (139 `good`, 235 `bad`) and regression guards in `tests/test_node_sources_eval.py`.
 3. **Q&A Benchmark (`eval/benchmark.jsonl`)**:
    - 20 evaluation test cases covering: 10 standard queries (`normal`), 4 unanswerable queries (`missing_knowledge`), 3 data privacy tests (`privacy`), and 3 safety tests (`safety`).
    - All source references strictly use the `<filename>#<page>` format, where `<page>` represents the physical document index starting at 1.
