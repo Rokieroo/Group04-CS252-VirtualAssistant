@@ -18,6 +18,8 @@ from run_node_sources import (
     NODE_SOURCE_LABELS,
     P95_BUDGET_MS,
     PRECISION_TARGET,
+    SYLLABUS_DIR,
+    _load_label_index,
     build_summary_load,
     cohen_kappa,
     evaluate_all_syllabi,
@@ -130,3 +132,25 @@ def test_two_rater_labels_meet_kappa_threshold():
             rater_b.append(res["rater_b"])
     assert len(rater_a) >= 300
     assert cohen_kappa(rater_a, rater_b) >= 0.6
+
+
+def test_label_index_separates_syllabi_sharing_course_code():
+    """Syllabi sharing a course_code (e.g. CS201) stay isolated by syllabus stem."""
+    stems = {p.name.removesuffix(".gold.json") for p in SYLLABUS_DIR.glob("*.gold.json")}
+    seen_keys = set()
+    for line in NODE_SOURCE_LABELS.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        node = json.loads(line)["node"]
+        stem = node.get("syllabus")
+        assert stem in stems, node
+        key = (stem, int(node["week"]))
+        assert key not in seen_keys, key
+        seen_keys.add(key)
+
+    _, by_key = _load_label_index()
+    ds_w9 = by_key[("03_cs201_data_structures", 9)]
+    sys_w9 = by_key[("21_apcs_cs201_computer_systems_programming", 9)]
+    assert "https://cp-algorithms.com/graph/breadth-first-search.html" in ds_w9
+    assert all("Cache" not in url and "Virtual_Memory" not in url for url in ds_w9)
+    assert any("Cache" in url for url in sys_w9)
