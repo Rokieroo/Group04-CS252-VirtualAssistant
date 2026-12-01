@@ -51,6 +51,7 @@ from .schemas import ChatOut, ChatRequest, PlanOut, PlanRequest, ReportOut
 
 REMINDER_LEAD = timedelta(minutes=15)
 ROADMAP_SESSION_MINUTES = (25, 50)  # spec 10.3.4
+REPLAN_DAILY_MINUTES = 120  # a replan's daily limit when the learner gives none
 MAX_PLAN_HORIZON = timedelta(days=90)  # PlanRequest's limit
 
 
@@ -223,21 +224,7 @@ def make_plan(db: Session, user: User, data: PlanRequest, now: datetime):
         ]
         db.add_all(rows)
         db.flush()
-        titles = {task.id: task.title for task in tasks}
-        zone = ZoneInfo(user.timezone)
-        # Reminders are written now and become visible (created_at) 15 minutes before
-        # the session, so reading notifications never writes. Deleting or replanning
-        # a session removes its reminder through the ON DELETE CASCADE foreign key.
-        db.add_all(
-            Notification(
-                user_id=user.id,
-                entry_id=row.id,
-                created_at=row.starts_at - REMINDER_LEAD,
-                message=f"{titles[row.task_id]} starts at "
-                f"{row.starts_at.astimezone(zone):%H:%M} ({user.timezone}).",
-            )
-            for row in rows
-        )
+        add_reminders(db, user, rows, {task.id: task.title for task in tasks})
         db.add(
             Notification(
                 user_id=user.id,
@@ -248,6 +235,28 @@ def make_plan(db: Session, user: User, data: PlanRequest, now: datetime):
         db.commit()
         plan.committed = True
     return plan
+
+
+def add_reminders(
+    db: Session, user: User, rows: list[ScheduleEntry], titles: dict[str, str]
+) -> None:
+    """One reminder per flushed session, titled from ``titles`` (task id -> title).
+
+    Reminders are written now and become visible (created_at) 15 minutes before
+    the session, so reading notifications never writes. Deleting or replanning
+    a session removes its reminder through the ON DELETE CASCADE foreign key.
+    """
+    zone = ZoneInfo(user.timezone)
+    db.add_all(
+        Notification(
+            user_id=user.id,
+            entry_id=row.id,
+            created_at=row.starts_at - REMINDER_LEAD,
+            message=f"{titles[row.task_id]} starts at "
+            f"{row.starts_at.astimezone(zone):%H:%M} ({user.timezone}).",
+        )
+        for row in rows
+    )
 
 
 def _to_study(user_id: str):
@@ -313,9 +322,16 @@ def schedule_roadmap(
     starts_at: datetime | None,
     now: datetime,
     weekly_minutes: int = 10080,
+    *,
+    commit: bool = True,
+    term_start: datetime | None = None,
 ) -> tuple[list[Task], list[ScheduleEntry], PlanOut]:
     """Give each node one task (reused on later calls), then plan through make_plan so
-    sessions fit availability minus busy blocks and existing sessions (spec 10.4)."""
+    sessions fit availability minus busy blocks and existing sessions (spec 10.4).
+
+    A new task is due at the end of its node's week counted from ``term_start``
+    (default ``now``). With ``commit`` False the plan is only proposed in
+    ``plan.entries``; nothing is saved."""
     existing = {
         task.roadmap_node_id: task
         for task in db.scalars(
@@ -336,7 +352,7 @@ def schedule_roadmap(
                 description=f"Roadmap: {roadmap.title}",
                 duration_minutes=max(1, node.duration_minutes or 60),
                 priority=2,
-                due_at=task_due_at(node.due_at, node.week, now),
+                due_at=task_due_at(node.due_at, node.week, term_start or now),
                 roadmap_node_id=node.id,
             )
             db.add(task)
@@ -357,7 +373,7 @@ def schedule_roadmap(
         max_session_minutes=longest,
         daily_limit_minutes=max_daily_minutes,
         weekly_limit_minutes=weekly_minutes,
-        commit=True,
+        commit=commit,
     )
     plan = make_plan(db, user, request, now)
     task_ids = {task.id for task in tasks}

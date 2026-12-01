@@ -266,9 +266,17 @@ CREATE TABLE IF NOT EXISTS roadmap_nodes (
 	covers TEXT,
 	concept_id TEXT,
 	known TEXT,
+	archived_at TIMESTAMP,
 	PRIMARY KEY (id),
 	FOREIGN KEY(roadmap_id) REFERENCES roadmaps (id) ON DELETE CASCADE,
 	FOREIGN KEY(concept_id) REFERENCES concepts (id) ON DELETE SET NULL
+);
+
+-- The roadmap, graph and schedule before the latest syllabus update, for its undo (#230).
+CREATE TABLE IF NOT EXISTS roadmap_undo (
+    roadmap_id  VARCHAR(36) PRIMARY KEY REFERENCES roadmaps(id) ON DELETE CASCADE,
+    created_at  TIMESTAMP NOT NULL,
+    snapshot    TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS resource_feedback (
@@ -793,7 +801,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0023_catalog_version'
+SELECT '0024_syllabus_updates'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE INDEX IF NOT EXISTS ix_roadmap_edges_roadmap_id ON roadmap_edges (roadmap_id);

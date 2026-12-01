@@ -1319,6 +1319,160 @@
         }
       }
     },
+    "/api/v1/roadmaps/{roadmap_id}/syllabus-changes": {
+      "get": {
+        "tags": [
+          "Syllabus and roadmap"
+        ],
+        "summary": "Get Syllabus Changes",
+        "description": "What the course's latest syllabus changes in this roadmap, matched by concept,\nand what accepting every change does to the schedule. Nothing is saved.",
+        "operationId": "get_syllabus_changes_api_v1_roadmaps__roadmap_id__syllabus_changes_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roadmap_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Roadmap Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyllabusChangesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roadmaps/{roadmap_id}/syllabus-changes:apply": {
+      "post": {
+        "tags": [
+          "Syllabus and roadmap"
+        ],
+        "summary": "Apply Syllabus Changes",
+        "description": "Apply the accepted changes (keys from the GET), map the course's material onto\nthe new topics and plan the rest of the term again; the latest one can be undone.\n409 when the syllabus or roadmap changed since the proposal was read.",
+        "operationId": "apply_syllabus_changes_api_v1_roadmaps__roadmap_id__syllabus_changes_apply_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roadmap_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Roadmap Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyllabusChangesApplyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roadmaps/{roadmap_id}/syllabus-changes:undo": {
+      "post": {
+        "tags": [
+          "Syllabus and roadmap"
+        ],
+        "summary": "Undo Syllabus Changes",
+        "description": "Put back the roadmap, graph and schedule from before the latest update.",
+        "operationId": "undo_syllabus_changes_api_v1_roadmaps__roadmap_id__syllabus_changes_undo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roadmap_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Roadmap Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roadmap-nodes/{node_id}/resources:search": {
       "post": {
         "tags": [
@@ -9819,6 +9973,34 @@
         ],
         "title": "RoadmapScheduleOut"
       },
+      "ScheduleImpactOut": {
+        "properties": {
+          "moved": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Moved"
+          },
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added"
+          },
+          "dropped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dropped"
+          }
+        },
+        "type": "object",
+        "title": "ScheduleImpactOut",
+        "description": "Titles of the roadmap's tasks whose future sessions move, appear or go."
+      },
       "SourceOut": {
         "properties": {
           "id": {
@@ -9899,6 +10081,129 @@
           "nodes"
         ],
         "title": "SubjectGap"
+      },
+      "SyllabusChangeOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "add",
+              "update",
+              "drop"
+            ],
+            "title": "Action"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "before_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Title"
+          },
+          "before_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Week"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "action",
+          "kind",
+          "title"
+        ],
+        "title": "SyllabusChangeOut",
+        "description": "One change; ``before_*`` are the stored node's title and week."
+      },
+      "SyllabusChangesApplyIn": {
+        "properties": {
+          "accept": {
+            "items": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Accept"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SyllabusChangesApplyIn",
+        "description": "The ``key`` of every change to accept; the others are left as they are."
+      },
+      "SyllabusChangesOut": {
+        "properties": {
+          "roadmap_id": {
+            "type": "string",
+            "title": "Roadmap Id"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/SyllabusChangeOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/ScheduleImpactOut"
+          },
+          "can_undo": {
+            "type": "boolean",
+            "title": "Can Undo",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "roadmap_id"
+        ],
+        "title": "SyllabusChangesOut"
       },
       "SyllabusIn": {
         "properties": {

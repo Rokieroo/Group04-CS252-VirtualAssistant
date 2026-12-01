@@ -47,8 +47,9 @@ from .models import (
 )
 from .pointer_repository import mastery_cards, pointers_for_node, review_pointer
 from .roadmap_repository import CycleError, add_roadmap_edge, owned_node, save_layouts
-from .routes_core import _latest_syllabus, _owned_roadmap
+from .routes_core import _owned_roadmap
 from .schemas import RoadmapGraphOut
+from .syllabus_repository import latest_syllabus
 
 router = APIRouter(tags=["Node learning and graph"])
 
@@ -636,7 +637,7 @@ def _build_roadmap_graph(
         else {}
     )
 
-    syllabus = _latest_syllabus(db, course.id)
+    syllabus = latest_syllabus(db, course.id)
     outcomes = (
         {
             o.id: o.description or o.code

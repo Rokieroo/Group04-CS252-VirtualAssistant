@@ -18,7 +18,7 @@ from sqlalchemy import delete, select
 from app.ingest import InvalidDocument, TextFormat
 from app.llm import RetryableError, get_client
 from app.planner import diff
-from app.roadmap import decode_covers, derive_nodes, link, node_spec
+from app.roadmap import decode_covers, link, node_spec
 from app.syllabus import (
     InvalidSyllabusResponse,
     NotASyllabus,
@@ -56,18 +56,31 @@ from .schemas import (
     RoadmapReplanOut,
     RoadmapScheduleIn,
     RoadmapScheduleOut,
+    SyllabusChangesApplyIn,
+    SyllabusChangesOut,
     SyllabusIn,
     SyllabusOut,
     SyllabusParseIn,
 )
 from .services import (
     MAX_PLAN_HORIZON,
+    REPLAN_DAILY_MINUTES,
     ROADMAP_SESSION_MINUTES,
     make_plan,
     serialize_schedule_changes,
     task_due_at,
 )
 from .services import schedule_roadmap as plan_roadmap
+from .syllabus_repository import (
+    apply_changes,
+    latest_syllabus,
+    preview,
+    proposed_changes,
+    replan,
+    syllabus_children,
+    syllabus_specs,
+    undo,
+)
 
 router = APIRouter(tags=["Syllabus and roadmap"])
 
@@ -135,33 +148,11 @@ def preview_syllabus(course_id: str, data: SyllabusParseIn, db: DB, user: Curren
     }
 
 
-def _latest_syllabus(db, course_id: str) -> Syllabus | None:
-    return db.scalars(
-        select(Syllabus)
-        .where(Syllabus.course_id == course_id)
-        .order_by(Syllabus.created_at.desc(), Syllabus.id.desc())
-    ).first()
-
-
 def _course_syllabus(db, course_id: str, syllabus_id: str) -> Syllabus:
     syllabus = db.get(Syllabus, syllabus_id)
     if syllabus is None or syllabus.course_id != course_id:
         raise HTTPException(404, "Syllabus not found")
     return syllabus
-
-
-def _syllabus_children(db, syllabus_id: str):
-    outcomes = db.scalars(
-        select(LearningOutcome)
-        .where(LearningOutcome.syllabus_id == syllabus_id)
-        .order_by(LearningOutcome.code, LearningOutcome.id)
-    ).all()
-    assessments = db.scalars(
-        select(Assessment)
-        .where(Assessment.syllabus_id == syllabus_id)
-        .order_by(Assessment.due_week, Assessment.name, Assessment.id)
-    ).all()
-    return outcomes, assessments
 
 
 def _save_syllabus(
@@ -195,7 +186,7 @@ def _save_syllabus(
 
 
 def _syllabus_payload(db, syllabus: Syllabus) -> dict:
-    outcomes, assessments = _syllabus_children(db, syllabus.id)
+    outcomes, assessments = syllabus_children(db, syllabus.id)
     return {
         "id": syllabus.id,
         "syllabus_id": syllabus.id,
@@ -210,7 +201,7 @@ def _syllabus_payload(db, syllabus: Syllabus) -> dict:
 @router.get("/courses/{course_id}/syllabus", response_model=SyllabusOut)
 def get_syllabus(course_id: str, db: DB, user: CurrentUser):
     owned_course(db, course_id, user.id)
-    syllabus = _latest_syllabus(db, course_id)
+    syllabus = latest_syllabus(db, course_id)
     if syllabus is None:
         raise HTTPException(404, "Syllabus not found")
     return _syllabus_payload(db, syllabus)
@@ -235,7 +226,7 @@ def update_syllabus(
     if data is not None and data.syllabus_id:
         syllabus = _course_syllabus(db, course_id, data.syllabus_id)
     else:
-        syllabus = _latest_syllabus(db, course_id)
+        syllabus = latest_syllabus(db, course_id)
     return _save_syllabus(db, course_id, data, syllabus)
 
 
@@ -323,17 +314,12 @@ def generate_roadmap(
     syllabus = (
         _course_syllabus(db, course_id, data.syllabus_id)
         if data.syllabus_id
-        else _latest_syllabus(db, course_id)
+        else latest_syllabus(db, course_id)
     )
     if data.nodes:
         specs = [node_spec(node.model_dump()) for node in data.nodes]
     elif syllabus is not None:
-        outcomes, assessments = _syllabus_children(db, syllabus.id)
-        specs = derive_nodes(
-            [row.description or row.code for row in outcomes],
-            [(row.name, row.due_week) for row in assessments],
-            syllabus.raw_text,
-        )
+        specs = syllabus_specs(db, syllabus)
     else:
         specs = []
 
@@ -523,7 +509,7 @@ def replan_roadmap(
         start = start.replace(second=0, microsecond=0) + timedelta(minutes=1)
     latest_due = max(task.due_at for task in tasks).replace(second=0, microsecond=0)
     shortest, longest = ROADMAP_SESSION_MINUTES
-    max_daily = data.max_daily_minutes if (data and data.max_daily_minutes) else 120
+    max_daily = data.max_daily_minutes if (data and data.max_daily_minutes) else REPLAN_DAILY_MINUTES
 
     plan_request = PlanRequest(
         starts_at=start,
@@ -580,3 +566,62 @@ def replan_roadmap(
         "committed": should_commit,
         "sessions": sessions,
     }
+
+
+# --- Mid-term syllabus updates (#230) ------------------------------------------
+
+
+@router.get(
+    "/roadmaps/{roadmap_id}/syllabus-changes", response_model=SyllabusChangesOut
+)
+@serialize_schedule_changes
+def get_syllabus_changes(roadmap_id: str, request: Request, db: DB, user: CurrentUser):
+    """What the course's latest syllabus changes in this roadmap, matched by concept,
+    and what accepting every change does to the schedule. Nothing is saved."""
+    roadmap = _owned_roadmap(db, roadmap_id, user.id)
+    roadmap_id = roadmap.id  # the preview rolls back, which expires ``roadmap``
+    return {"roadmap_id": roadmap_id, **preview(db, user, roadmap, request.app.state.now())}
+
+
+@router.post(
+    "/roadmaps/{roadmap_id}/syllabus-changes:apply", response_model=RoadmapOut
+)
+@serialize_schedule_changes
+def apply_syllabus_changes(
+    roadmap_id: str,
+    data: SyllabusChangesApplyIn,
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+):
+    """Apply the accepted changes (keys from the GET), map the course's material onto
+    the new topics and plan the rest of the term again; the latest one can be undone.
+    409 when the syllabus or roadmap changed since the proposal was read."""
+    roadmap = _owned_roadmap(db, roadmap_id, user.id)
+    changes = proposed_changes(db, roadmap)
+    accepted = set(data.accept)
+    if not accepted <= {change.key for change in changes}:
+        raise HTTPException(409, "proposal_stale")
+    chosen = [change for change in changes if change.key in accepted]
+    if chosen:
+        course = db.get(Course, roadmap.course_id)
+        now = request.app.state.now()
+        if added := apply_changes(db, user, roadmap, chosen, now):
+            refresh_node_sources(db, added, roadmap, course, now)
+        enqueue_mapping(db, course, now)
+        replan(db, user, roadmap, now, commit=True)
+        db.commit()
+    return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id))
+
+
+@router.post(
+    "/roadmaps/{roadmap_id}/syllabus-changes:undo", response_model=RoadmapOut
+)
+@serialize_schedule_changes
+def undo_syllabus_changes(roadmap_id: str, request: Request, db: DB, user: CurrentUser):
+    """Put back the roadmap, graph and schedule from before the latest update."""
+    roadmap = _owned_roadmap(db, roadmap_id, user.id)
+    if not undo(db, user, roadmap, request.app.state.now()):
+        raise HTTPException(404, "nothing_to_undo")
+    db.commit()
+    return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id))
