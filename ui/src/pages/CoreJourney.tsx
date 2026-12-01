@@ -546,13 +546,20 @@ export function CoreJourney({
       setStage("plan");
     });
   };
-  const showUpdatedRoadmap = (updated: Roadmap) =>
+  const loadUpdatedRoadmap = async (updated: Roadmap) => {
+    const edges = await call<Edge[]>(
+      `/roadmaps/${encodeURIComponent(updated.id)}/edges`,
+    );
+    setRoadmap({ ...updated, edges, overloaded_weeks: [] });
+    setRoadmapApproved(true);
+  };
+  // Loaded even when no change was applied, so the Roadmap page has it to show.
+  const openUpdatedRoadmap = (id: string) =>
     void run(async () => {
-      const edges = await call<Edge[]>(
-        `/roadmaps/${encodeURIComponent(updated.id)}/edges`,
+      await loadUpdatedRoadmap(
+        await call<Roadmap>(`/roadmaps/${encodeURIComponent(id)}`),
       );
-      setRoadmap({ ...updated, edges, overloaded_weeks: [] });
-      setRoadmapApproved(true);
+      go("Roadmap");
     });
   const editCourse = () => {
     if (busy) return;
@@ -990,9 +997,9 @@ export function CoreJourney({
           updateRoadmapId && (
             <SyllabusUpdate
               roadmapId={updateRoadmapId}
-              onRoadmap={showUpdatedRoadmap}
+              onRoadmap={(updated) => void run(() => loadUpdatedRoadmap(updated))}
               onBack={() => setStage("review")}
-              onDone={() => go("Roadmap")}
+              onDone={() => openUpdatedRoadmap(updateRoadmapId)}
             />
           )
         ) : stage === "complete" ? (

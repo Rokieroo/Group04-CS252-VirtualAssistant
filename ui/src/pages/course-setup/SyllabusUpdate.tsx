@@ -13,6 +13,8 @@ const MESSAGES: Record<string, string> = {
   proposal_stale:
     "Your syllabus or roadmap changed in the meantime. Here is the up-to-date list.",
   nothing_to_undo: "There is no update to undo.",
+  undo_stale:
+    "Your schedule was planned again after this update, so it can no longer be undone.",
 };
 
 const weekLabel = (week: number | null) =>
