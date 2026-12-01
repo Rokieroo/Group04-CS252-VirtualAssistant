@@ -86,7 +86,7 @@ export function CoreJourney({
   const errorRef = useRef<HTMLDivElement>(null);
   const service: CoreService = mock ? mockCoreService : liveCoreService;
   const [draft, setDraft] = useState<SyllabusDraft | null>(null);
-  // What the draft was parsed from, so "Parse with AI" re-sends the same upload.
+  // What the draft was parsed from, so "Parse with AI" re-parses the same upload.
   const [lastUpload, setLastUpload] = useState<{
     file: File | string;
     options?: UploadOptions;
@@ -466,11 +466,19 @@ export function CoreJourney({
   };
   const load = (file: File | string, options?: UploadOptions) => {
     if (busy) return;
-    setLastUpload({ file, options });
     void run(async () => {
       const result = await service.upload(file, {
         ...options,
         courseId: draft?.course_id || roadmap?.course_id || courseId,
+      });
+      // A retry parses the stored file: re-uploading would extract it again and
+      // replace its pages before the model is even asked.
+      setLastUpload({
+        file,
+        options:
+          typeof file === "string"
+            ? options
+            : { ...options, storedAs: result.file_name },
       });
       setDraft(result);
       setRoadmap(null);

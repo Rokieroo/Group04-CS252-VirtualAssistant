@@ -221,12 +221,13 @@ export async function uploadSyllabus(
     goals = false,
     courseId: selectedCourseId,
     ai = false,
+    storedAs,
   }: UploadOptions = {},
 ): Promise<SyllabusDraft> {
   checkSyllabusInput(input);
   const id = selectedCourseId || (await courseId(currentCourse.name));
-  let file_name = "Pasted content";
-  if (typeof input !== "string") {
+  let file_name = storedAs ?? "Pasted content";
+  if (typeof input !== "string" && !storedAs) {
     const body = new FormData();
     body.append("file", input);
     body.append("kind", "syllabus");
