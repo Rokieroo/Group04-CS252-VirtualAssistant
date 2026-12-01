@@ -641,7 +641,16 @@ def main() -> int:
         parser.error("--base-url needs --token and --roadmap")
 
     if args.all_syllabi or args.unified:
-        prefixes = [p.strip() for p in args.syllabi.split(",") if p.strip()] if args.syllabi else None
+        prefixes: list[str] | None = None
+        if args.syllabi is not None:
+            prefixes = [p.strip() for p in args.syllabi.split(",") if p.strip()]
+            if not prefixes:
+                parser.error("--syllabi must contain at least one prefix")
+            if args.unified and not [
+                p for p in SYLLABUS_DIR.glob("*.gold.json")
+                if any(p.name.startswith(pre) for pre in prefixes)
+            ]:
+                parser.error(f"no syllabi matched --syllabi={args.syllabi!r}")
         reports, unlabelled = (
             evaluate_unified_syllabi(prefixes=prefixes) if args.unified else evaluate_all_syllabi()
         )
@@ -671,8 +680,9 @@ def main() -> int:
                 if total_judged_nodes
                 else 0.0
             )
+            cov_rate = total_cov / total_nodes if total_nodes else 0.0
             print(f"All-syllabi benchmark ({len(reports)} syllabi, {total_nodes} nodes): "
-                  f"covered {total_cov}/{total_nodes} ({total_cov / total_nodes:.1%}), "
+                  f"covered {total_cov}/{total_nodes} ({cov_rate:.1%}), "
                   f"P@5 strict={weighted_strict:.3f}, judged={weighted_judged:.3f} "
                   f"({total_shown_nodes} shown nodes), "
                   f"unlabelled top-5 sources: {total_unjudged}")
