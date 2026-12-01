@@ -145,7 +145,7 @@ def test_update_keeps_progress_replans_the_rest_and_undoes(app, client, headers,
     assert client.get(f"{API}/roadmaps/{roadmap_id}", headers=headers).json() == roadmap_before
 
     stale = client.post(f"{API}/roadmaps/{roadmap_id}/syllabus-changes:apply", headers=headers,
-                        json={"accept": ["new:topic:9:Not proposed"]})
+                        json={"accept": ["add:new:topic:9:Not proposed"]})
     assert stale.status_code == 409
     applied = client.post(f"{API}/roadmaps/{roadmap_id}/syllabus-changes:apply", headers=headers,
                           json={"accept": [c["key"] for c in proposal["changes"]]})
@@ -189,6 +189,42 @@ def test_update_keeps_progress_replans_the_rest_and_undoes(app, client, headers,
         assert review_logs(db) == logs_before
     again = client.post(f"{API}/roadmaps/{roadmap_id}/syllabus-changes:undo", headers=headers)
     assert again.status_code == 404
+
+
+def test_undo_never_discards_a_later_plan(app, client, headers, clock):
+    course, roadmap = scheduled_course(client, headers)
+    base = f"{API}/roadmaps/{roadmap['id']}/syllabus-changes"
+    client.put(f"{API}/courses/{course}/syllabus", headers=headers, json=UPDATED)
+    keys = [c["key"] for c in client.get(base, headers=headers).json()["changes"]]
+    assert client.post(f"{base}:apply", headers=headers, json={"accept": keys}).is_success
+    assert client.get(base, headers=headers).json()["can_undo"] is True
+
+    replanned = client.post(f"{API}/roadmaps/{roadmap['id']}:replan", headers=headers,
+                            json={"commit": True, "max_daily_minutes": 60})
+    assert replanned.status_code == 200, replanned.text
+    with app.state.database.sessions() as db:
+        later_plan = sessions(db, clock[0], past=False)
+    assert client.get(base, headers=headers).json()["can_undo"] is False
+    stale = client.post(f"{base}:undo", headers=headers)
+    assert (stale.status_code, stale.json()["detail"]) == (409, "undo_stale")
+    with app.state.database.sessions() as db:
+        assert sessions(db, clock[0], past=False) == later_plan
+
+
+def test_undo_keeps_a_task_finished_since(app, client, headers):
+    course, roadmap = scheduled_course(client, headers)
+    base = f"{API}/roadmaps/{roadmap['id']}/syllabus-changes"
+    sorting = next(n["id"] for n in roadmap["nodes"] if n["title"] == "Sorting algorithms")
+    client.put(f"{API}/courses/{course}/syllabus", headers=headers, json=UPDATED)
+    keys = [c["key"] for c in client.get(base, headers=headers).json()["changes"]]
+    assert client.post(f"{base}:apply", headers=headers, json={"accept": keys}).is_success
+    with app.state.database.sessions() as db:
+        db.scalar(select(Task).where(Task.roadmap_node_id == sorting)).status = "completed"
+        db.commit()
+
+    assert client.post(f"{base}:undo", headers=headers).status_code == 200
+    with app.state.database.sessions() as db:
+        assert db.scalar(select(Task.status).where(Task.roadmap_node_id == sorting)) == "completed"
 
 
 def test_partial_accept_and_no_changes(client, headers):

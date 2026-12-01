@@ -7,7 +7,7 @@ No web or ORM types: callers pass stored nodes and NodeSpecs and apply the chang
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -48,8 +48,9 @@ class NodeChange:
 
     @property
     def key(self) -> str:
-        """The same for a preview and the apply that follows it."""
-        return self.node_id or f"new:{self.kind}:{self.week}:{self.title}"
+        """The same for a preview and the apply that follows it, and different once the
+        proposal changes, so an apply never writes a change the learner did not see."""
+        return f"{self.action}:{self.node_id or 'new'}:{self.kind}:{self.week}:{self.title}"
 
 
 def propose(
@@ -57,15 +58,19 @@ def propose(
 ) -> list[NodeChange]:
     """Changes that turn ``current`` into ``proposed``, in week order.
 
-    Titles with the same words (any order, case, accents or plural) are one concept;
-    failing that, the pair sharing the most words (at least RENAME_OVERLAP) is one
-    renamed. A proposed node with the words of an archived one restores that node.
+    Titles with the same words (any order, case, accents or plural) are one concept,
+    and a proposed node with the words of an archived one restores that node; failing
+    both, the pair sharing the most words (at least RENAME_OVERLAP) is one renamed.
     """
-    kept = _pair(current, proposed, RENAME_OVERLAP)
-    rest = [index for index in range(len(proposed)) if index not in kept]
-    restored = {
-        rest[j]: node for j, node in _pair(archived, [proposed[i] for i in rest], 1.0).items()
-    }
+    kept = _pair(current, proposed, 1.0)
+    restored = _pair(archived, proposed, 1.0, skip=kept.keys())
+    paired = {node.id for node in kept.values()}
+    kept |= _pair(
+        [node for node in current if node.id not in paired],
+        proposed,
+        RENAME_OVERLAP,
+        skip=kept.keys() | restored.keys(),
+    )
     changes = []
     for index, spec in enumerate(proposed):
         if node := kept.get(index):
@@ -108,13 +113,18 @@ def _words(title: str) -> frozenset[str]:
 
 
 def _pair(
-    nodes: Sequence[Node], specs: Sequence[NodeSpec], threshold: float
+    nodes: Sequence[Node],
+    specs: Sequence[NodeSpec],
+    threshold: float,
+    skip: Collection[int] = (),
 ) -> dict[int, Node]:
     """Spec index -> its node: one to one, same kind, most shared words first, then the
-    nearest week, then the original order."""
+    nearest week, then the original order. Spec indexes in ``skip`` are already paired."""
     words = [_words(node.title) for node in nodes]
     scored = []
     for j, spec in enumerate(specs):
+        if j in skip:
+            continue
         spec_words = _words(spec.title)
         for i, node in enumerate(nodes):
             union = words[i] | spec_words

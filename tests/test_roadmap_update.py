@@ -76,12 +76,28 @@ def test_a_returning_topic_restores_its_archived_node():
     archived = [Stored("old", "Graph search", 3)]
     changes = propose([], archived, [NodeSpec("topic", "graph Search", week=4)])
     assert summary(changes) == {("add", "old", "graph Search", 4)}
-    assert changes[0].key == "old"
+    assert changes[0].key == "add:old:topic:4:graph Search"
 
 
-def test_new_node_keys_are_stable_for_the_same_proposal():
+def test_an_archived_exact_match_wins_over_an_active_rename():
+    changes = propose(
+        [Stored("rb", "Recursion and backtracking", 2)],
+        [Stored("rec", "Recursion", 1)],
+        [NodeSpec("topic", "Recursion", week=1)],
+    )
+    assert summary(changes) == {
+        ("add", "rec", "Recursion", 1),
+        ("drop", "rb", "Recursion and backtracking", 2),
+    }
+
+
+def test_keys_are_stable_for_the_same_proposal_and_change_with_it():
+    def key(week):
+        return propose([Stored("n", "Hashing", 3)], [], [NodeSpec("topic", "Hashing", week=week)])[0].key
+
     proposed = [NodeSpec("topic", "Hashing", week=3)]
-    assert propose([], [], proposed)[0].key == propose([], [], proposed)[0].key == "new:topic:3:Hashing"
+    assert propose([], [], proposed)[0].key == propose([], [], proposed)[0].key == "add:new:topic:3:Hashing"
+    assert key(4) == key(4) != key(5)  # a newer syllabus moving it again is a new change
 
 
 def test_each_stored_node_matches_at_most_one_proposed_node():

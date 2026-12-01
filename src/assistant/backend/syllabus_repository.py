@@ -5,7 +5,8 @@ updated in place, so everything keyed by its id (FSRS cards and logs, mastery, n
 pinned sources, exercises, material) stays. A dropped node is archived and its task
 cancelled; an added node gets a task due in its week of the same term. Before writing,
 the roadmap's nodes, edges, tasks and the learner's future sessions are saved, so the
-latest update can be undone exactly.
+latest update can be undone exactly. Once anything else replans those sessions, undoing
+would wipe that work too, so the update can no longer be undone.
 """
 
 from __future__ import annotations
@@ -36,9 +37,16 @@ from .models import (
 )
 from .roadmap_repository import persist_generated_edges
 from .schemas import PlanOut
-from .services import REPLAN_DAILY_MINUTES, add_reminders, schedule_roadmap
+from .services import (
+    REPLAN_DAILY_MINUTES,
+    add_reminders,
+    invalidate_future,
+    schedule_roadmap,
+)
 
-_NODE_FIELDS = ("title", "week", "duration_minutes", "due_at", "covers", "archived_at")
+_NODE_FIELDS = (
+    "title", "week", "duration_minutes", "due_at", "covers", "archived_at", "concept_id",
+)
 _TASK_FIELDS = ("title", "due_at", "status")
 _EDGE_FIELDS = (
     "parent_id", "child_id", "kind", "origin", "confidence", "reason", "created_by",
@@ -46,6 +54,11 @@ _EDGE_FIELDS = (
 )
 _SESSION_FIELDS = ("task_id", "starts_at", "ends_at")
 _TIMES = frozenset({"due_at", "archived_at", "created_at", "starts_at", "ends_at"})
+
+
+class StaleUndo(Exception):
+    """The learner's sessions were planned again after the update; undoing it now would
+    throw that plan away."""
 
 
 # --- Syllabus ----------------------------------------------------------------
@@ -105,10 +118,11 @@ def preview(db, user: User, roadmap: Roadmap, now: datetime) -> dict:
     It applies them and plans, then rolls back: the preview is what apply would do.
     """
     changes = proposed_changes(db, roadmap)
+    saved = db.get(RoadmapUndo, roadmap.id)
     result = {
         "changes": changes,
         "schedule": {"moved": [], "added": [], "dropped": []},
-        "can_undo": db.get(RoadmapUndo, roadmap.id) is not None,
+        "can_undo": saved is not None and _unchanged_since(db, user, saved, now),
     }
     if not changes:
         return result
@@ -146,6 +160,7 @@ def apply_changes(
             node.archived_at = now
             if (task := tasks.get(node.id)) and task.status == "pending":
                 task.status = "cancelled"
+                invalidate_future(db, user.id, now, task.id)
             continue
         if node is None:
             node = RoadmapNode(
@@ -198,15 +213,30 @@ def replan(db, user: User, roadmap: Roadmap, now: datetime, *, commit: bool) -> 
     return plan
 
 
+def record_schedule(db, user: User, roadmap: Roadmap, now: datetime) -> None:
+    """Save the sessions an applied update planned, so undo can tell whether anything
+    has planned them again since. Call after ``replan``."""
+    saved = db.get(RoadmapUndo, roadmap.id)
+    snapshot = json.loads(saved.snapshot)
+    snapshot["after"] = [
+        _fields(session, _SESSION_FIELDS)
+        for session in db.scalars(select(ScheduleEntry).where(*_future(user, now)))
+    ]
+    saved.snapshot = _dumps(snapshot)
+
+
 def undo(db, user: User, roadmap: Roadmap, now: datetime) -> bool:
     """Put back the nodes, edges, tasks and future sessions the latest update replaced.
 
-    Nodes it added are archived, not deleted. Sessions that have started since stay.
-    False when there is nothing to undo.
+    Nodes it added are archived, not deleted. Sessions that have started since stay, and
+    so does a task finished since. False when there is nothing to undo; StaleUndo when
+    the learner's sessions were planned again since the update.
     """
     saved = db.get(RoadmapUndo, roadmap.id)
     if saved is None:
         return False
+    if not _unchanged_since(db, user, saved, now):
+        raise StaleUndo
     snapshot = json.loads(saved.snapshot)
     nodes = _all_nodes(db, roadmap.id)
     for node in nodes:
@@ -216,6 +246,8 @@ def undo(db, user: User, roadmap: Roadmap, now: datetime) -> bool:
             node.archived_at = now
     for task in _tasks(db, user, [node.id for node in nodes]).values():
         if before := snapshot["tasks"].get(task.id):
+            if task.status == "completed":  # finished since the update: that stays
+                before = before | {"status": "completed"}
             _restore(task, before)
         elif task.status == "pending":
             task.status = "cancelled"
@@ -279,39 +311,51 @@ def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     return starts.most_common(1)[0][0] if starts else None
 
 
+def _future(user: User, now: datetime) -> tuple:
+    """Where-clause: the learner's planned sessions from ``now`` on, in every course,
+    since a replan plans all of them."""
+    return (
+        ScheduleEntry.user_id == user.id,
+        ScheduleEntry.status == "planned",
+        ScheduleEntry.starts_at >= now,
+    )
+
+
+def _unchanged_since(db, user: User, saved: RoadmapUndo, now: datetime) -> bool:
+    """Whether the learner's future sessions are still the ones the update planned."""
+    after = json.loads(saved.snapshot).get("after")
+    if after is None:  # the update never recorded its plan
+        return False
+    planned = {_session(values) for values in map(_parsed, after) if values["starts_at"] >= now}
+    current = db.scalars(select(ScheduleEntry).where(*_future(user, now)))
+    return planned == {_session(_fields(row, _SESSION_FIELDS)) for row in current}
+
+
+def _session(values: dict) -> tuple:
+    return tuple(values[name] for name in _SESSION_FIELDS)
+
+
 def _save_undo(db, user, roadmap, nodes, tasks, now) -> None:
     edges = db.scalars(select(RoadmapEdge).where(RoadmapEdge.roadmap_id == roadmap.id))
-    sessions = db.scalars(
-        select(ScheduleEntry).where(
-            ScheduleEntry.user_id == user.id,
-            ScheduleEntry.status == "planned",
-            ScheduleEntry.starts_at >= now,
-        )
-    )
+    sessions = db.scalars(select(ScheduleEntry).where(*_future(user, now)))
     snapshot = {
         "nodes": {node_id: _fields(node, _NODE_FIELDS) for node_id, node in nodes.items()},
         "tasks": {task.id: _fields(task, _TASK_FIELDS) for task in tasks.values()},
         "edges": [_fields(edge, _EDGE_FIELDS) for edge in edges],
         "sessions": [_fields(session, _SESSION_FIELDS) for session in sessions],
     }
-    db.merge(
-        RoadmapUndo(
-            roadmap_id=roadmap.id,
-            created_at=now,
-            snapshot=json.dumps(snapshot, default=datetime.isoformat),
-        )
-    )
+    db.merge(RoadmapUndo(roadmap_id=roadmap.id, created_at=now, snapshot=_dumps(snapshot)))
 
 
 def _restore_sessions(db, user: User, sessions: list[dict], now: datetime) -> None:
-    """The saved future sessions replace the planned ones from ``now`` on."""
-    db.execute(
-        delete(ScheduleEntry).where(
-            ScheduleEntry.user_id == user.id,
-            ScheduleEntry.status == "planned",
-            ScheduleEntry.starts_at >= now,
+    """The saved future sessions replace the planned ones from ``now`` on, except any
+    that would overlap a session already under way."""
+    db.execute(delete(ScheduleEntry).where(*_future(user, now)))
+    under_way = db.execute(
+        select(ScheduleEntry.starts_at, ScheduleEntry.ends_at).where(
+            ScheduleEntry.user_id == user.id, ScheduleEntry.ends_at > now
         )
-    )
+    ).all()
     saved = [_parsed(session) for session in sessions]
     titles = dict(
         db.execute(
@@ -321,7 +365,11 @@ def _restore_sessions(db, user: User, sessions: list[dict], now: datetime) -> No
     rows = [
         ScheduleEntry(user_id=user.id, **session)
         for session in saved
-        if session["starts_at"] >= now and session["task_id"] in titles
+        if session["starts_at"] >= now
+        and session["task_id"] in titles
+        and not any(
+            start < session["ends_at"] and session["starts_at"] < end for start, end in under_way
+        )
     ]
     db.add_all(rows)
     db.flush()
@@ -330,6 +378,10 @@ def _restore_sessions(db, user: User, sessions: list[dict], now: datetime) -> No
 
 def _fields(row, names) -> dict:
     return {name: getattr(row, name) for name in names}
+
+
+def _dumps(snapshot: dict) -> str:
+    return json.dumps(snapshot, default=datetime.isoformat)
 
 
 def _parsed(values: dict) -> dict:

@@ -1431,7 +1431,7 @@
           "Syllabus and roadmap"
         ],
         "summary": "Undo Syllabus Changes",
-        "description": "Put back the roadmap, graph and schedule from before the latest update.",
+        "description": "Put back the roadmap, graph and schedule from before the latest update. 409 once\nthe learner's sessions have been planned again since, which undo would discard.",
         "operationId": "undo_syllabus_changes_api_v1_roadmaps__roadmap_id__syllabus_changes_undo_post",
         "security": [
           {

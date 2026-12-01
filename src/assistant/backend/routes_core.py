@@ -72,10 +72,12 @@ from .services import (
 )
 from .services import schedule_roadmap as plan_roadmap
 from .syllabus_repository import (
+    StaleUndo,
     apply_changes,
     latest_syllabus,
     preview,
     proposed_changes,
+    record_schedule,
     replan,
     syllabus_children,
     syllabus_specs,
@@ -610,6 +612,7 @@ def apply_syllabus_changes(
             refresh_node_sources(db, added, roadmap, course, now)
         enqueue_mapping(db, course, now)
         replan(db, user, roadmap, now, commit=True)
+        record_schedule(db, user, roadmap, now)
         db.commit()
     return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id))
 
@@ -619,9 +622,14 @@ def apply_syllabus_changes(
 )
 @serialize_schedule_changes
 def undo_syllabus_changes(roadmap_id: str, request: Request, db: DB, user: CurrentUser):
-    """Put back the roadmap, graph and schedule from before the latest update."""
+    """Put back the roadmap, graph and schedule from before the latest update. 409 once
+    the learner's sessions have been planned again since, which undo would discard."""
     roadmap = _owned_roadmap(db, roadmap_id, user.id)
-    if not undo(db, user, roadmap, request.app.state.now()):
+    try:
+        undone = undo(db, user, roadmap, request.app.state.now())
+    except StaleUndo:
+        raise HTTPException(409, "undo_stale") from None
+    if not undone:
         raise HTTPException(404, "nothing_to_undo")
     db.commit()
     return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id))
