@@ -19,7 +19,7 @@ from uuid import uuid4
 from sqlalchemy import delete, or_, select
 
 from app.planner import diff
-from app.roadmap import derive_nodes
+from app.roadmap import decode_covers, derive_nodes
 from app.roadmap.nodes import DEFAULT_MINUTES, WEEK, NodeSpec
 from app.roadmap.update import NodeChange, milestone_covers, propose
 
@@ -266,9 +266,13 @@ def undo(db, user: User, roadmap: Roadmap, now: datetime) -> list[RoadmapNode] |
 
 
 def _matched_on(nodes) -> dict[str, tuple]:
-    """Node id -> what its sources are matched on: its title and, for a milestone, the
-    topics it covers (``refresh_node_sources`` tags both)."""
-    return {node.id: (node.title, node.covers) for node in nodes}
+    """Node id -> what ``refresh_node_sources`` tags it with: its title and, for a
+    milestone, the titles of the topics it covers, so renaming one of those counts."""
+    titles = {node.id: node.title for node in nodes}
+    return {
+        node.id: (node.title, *(titles.get(i) for i in decode_covers(node.covers)))
+        for node in nodes
+    }
 
 
 def _rematch(nodes, before: dict[str, tuple]) -> list[RoadmapNode]:
