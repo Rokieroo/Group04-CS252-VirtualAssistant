@@ -59,8 +59,9 @@ def _layers(pages) -> list[str]:
     ratios = [_lines(p) / _lines(lay) for p, lay in zip(plain, layout) if _lines(lay)]
     if not ratios or median(ratios) < FRAGMENTED:
         return plain
-    # Layout mode puts a table row on one line; mark its columns like DOCX cells.
-    return [_COLUMN_GAP.sub(" | ", text) for text in layout]
+    # Layout mode puts a table row on one line; mark its columns like DOCX cells. It drops
+    # rotated text, so a page left blank keeps its plain text.
+    return [_COLUMN_GAP.sub(" | ", lay) if lay.strip() else p for p, lay in zip(plain, layout)]
 
 
 def _page_text(page, layer: str) -> str:
