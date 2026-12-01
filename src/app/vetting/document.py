@@ -11,7 +11,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import date
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 import trafilatura
 
@@ -31,7 +31,7 @@ _ADULT_VALUE = re.compile(r"\b(?:adult|mature|rta-5042)")
 # encyclopedia article on one carries no rating tag (#264).
 _ADULT_TOPIC = re.compile(
     r"\b(?:khieu dam|doi truy|phim sex|phim nguoi lon|porn\w*|nsfw|xxx|hentai|erotic\w*|"
-    r"nude|nudity|sex (?:videos?|tapes?)|adult (?:films?|videos?|content))\b|(?<!\d)18\+"
+    r"nude|nudity|sex (?:videos?|tapes?)|adult (?:films?|videos?|content))\b|(?<![\d+])18\+(?!\s*\d)"
 )
 # Letters only Vietnamese uses; shared accents such as "é" say nothing.
 _VIETNAMESE = frozenset(
@@ -76,12 +76,14 @@ def _is_adult(html: str) -> bool:
     )
 
 
-def _adult_topic(*values: str) -> bool:
+def _adult_topic(title: str, *urls: str) -> bool:
     """True when a title or URL names an adult topic, with or without accents.
 
     "Phim_khi%C3%AAu_d%C3%A2m" and "phim-khieu-dam" both fold to "phim khieu dam".
+    Only a URL's host and path count: a query string can echo any search term.
     """
-    folded = unicodedata.normalize("NFD", unquote(" ".join(values)).casefold().replace("đ", "d"))
+    pages = [urlsplit(url)._replace(query="", fragment="").geturl() for url in urls]
+    folded = unicodedata.normalize("NFD", unquote(" ".join([title, *pages])).casefold().replace("đ", "d"))
     words = re.sub(r"[^a-z0-9+]+", " ", folded.encode("ascii", "ignore").decode())
     return bool(_ADULT_TOPIC.search(words))
 
