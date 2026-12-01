@@ -92,6 +92,31 @@ def test_language_and_age_filters():
     }
 
 
+def test_k12_drops_adult_pages_without_a_rating_tag():
+    """#264: an encyclopedia article on an adult topic carries no RTA meta."""
+    leaked = "https://vi.wikipedia.org/wiki/Phim_khi%C3%AAu_d%C3%A2m"
+    paths = ("vi.wikipedia.org/wiki/Phim_khiêu_dâm", "news.example/phim-khieu-dam-la-gi",
+             "blog.example/a", "ok.example/sex-linked-genes")
+    # Distinct bodies, so the content-hash dedupe keeps every page.
+    routes = {path: LESSON.replace("</h1>", f" {i}</h1>") for i, path in enumerate(paths)}
+    found = [
+        candidate(leaked, title="Phim khiêu dâm"),
+        candidate("https://news.example/phim-khieu-dam-la-gi"),
+        candidate("https://blog.example/a", title="Top NSFW clips 18+"),
+        candidate("https://ok.example/sex-linked-genes", title="Sex-linked inheritance"),
+    ]
+    k12 = run(routes, found, Learner(langs=("en", "vi"), k12=True))
+    assert dict(k12.dropped) == {
+        leaked: "age",
+        "https://news.example/phim-khieu-dam-la-gi": "age",
+        "https://blog.example/a": "age",
+    }
+    assert [r.url for r in k12.resources] == ["https://ok.example/sex-linked-genes"]
+
+    adults = run(routes, found, Learner(langs=("en", "vi")))
+    assert not [reason for _, reason in adults.dropped if reason == "age"]
+
+
 def test_paid_pages_need_the_learner_opt_in_and_are_labelled():
     routes = {"www.scribd.com/lesson": LESSON}
     found = [candidate("https://www.scribd.com/lesson")]
