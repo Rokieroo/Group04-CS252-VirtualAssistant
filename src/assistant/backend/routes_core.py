@@ -608,8 +608,8 @@ def apply_syllabus_changes(
     if chosen:
         course = db.get(Course, roadmap.course_id)
         now = request.app.state.now()
-        if added := apply_changes(db, user, roadmap, chosen, now):
-            refresh_node_sources(db, added, roadmap, course, now)
+        if rematch := apply_changes(db, user, roadmap, chosen, now):
+            refresh_node_sources(db, rematch, roadmap, course, now)
         enqueue_mapping(db, course, now)
         replan(db, user, roadmap, now, commit=True)
         record_schedule(db, user, roadmap, now)
@@ -625,11 +625,14 @@ def undo_syllabus_changes(roadmap_id: str, request: Request, db: DB, user: Curre
     """Put back the roadmap, graph and schedule from before the latest update. 409 once
     the learner's sessions have been planned again since, which undo would discard."""
     roadmap = _owned_roadmap(db, roadmap_id, user.id)
+    now = request.app.state.now()
     try:
-        undone = undo(db, user, roadmap, request.app.state.now())
+        rematch = undo(db, user, roadmap, now)
     except StaleUndo:
         raise HTTPException(409, "undo_stale") from None
-    if not undone:
+    if rematch is None:
         raise HTTPException(404, "nothing_to_undo")
+    if rematch:
+        refresh_node_sources(db, rematch, roadmap, db.get(Course, roadmap.course_id), now)
     db.commit()
     return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id))

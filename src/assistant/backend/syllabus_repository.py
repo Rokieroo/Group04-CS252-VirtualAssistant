@@ -19,7 +19,7 @@ from uuid import uuid4
 from sqlalchemy import delete, or_, select
 
 from app.planner import diff
-from app.roadmap import derive_nodes
+from app.roadmap import decode_covers, derive_nodes
 from app.roadmap.nodes import DEFAULT_MINUTES, WEEK, NodeSpec
 from app.roadmap.update import NodeChange, milestone_covers, propose
 
@@ -145,15 +145,16 @@ def preview(db, user: User, roadmap: Roadmap, now: datetime) -> dict:
 def apply_changes(
     db, user: User, roadmap: Roadmap, changes: list[NodeChange], now: datetime
 ) -> list[RoadmapNode]:
-    """Write ``changes`` after saving the state they replace; returns the new nodes.
+    """Write ``changes`` after saving the state they replace; returns the nodes whose
+    sources must be selected again (``refresh_node_sources``).
 
     Planning and committing are the caller's: see ``replan``.
     """
     nodes = {node.id: node for node in _all_nodes(db, roadmap.id)}
+    before = _matched_on(nodes.values())
     tasks = _tasks(db, user, list(nodes))
     _save_undo(db, user, roadmap, nodes, tasks, now)
     term = _term_start(nodes.values(), tasks)
-    added = []
     for change in changes:
         node = nodes.get(change.node_id or "")
         if change.action == "drop":
@@ -171,7 +172,6 @@ def apply_changes(
             )
             db.add(node)
             nodes[node.id] = node
-            added.append(node)
         node.title, node.week, node.archived_at = change.title, change.week, None
         if task := tasks.get(node.id):
             task.title = node.title
@@ -196,7 +196,7 @@ def apply_changes(
         )
     )
     persist_generated_edges(db, roadmap, live)
-    return added
+    return _rematch(nodes.values(), before)
 
 
 def replan(db, user: User, roadmap: Roadmap, now: datetime, *, commit: bool) -> PlanOut | None:
@@ -225,20 +225,22 @@ def record_schedule(db, user: User, roadmap: Roadmap, now: datetime) -> None:
     saved.snapshot = _dumps(snapshot)
 
 
-def undo(db, user: User, roadmap: Roadmap, now: datetime) -> bool:
-    """Put back the nodes, edges, tasks and future sessions the latest update replaced.
+def undo(db, user: User, roadmap: Roadmap, now: datetime) -> list[RoadmapNode] | None:
+    """Put back the nodes, edges, tasks and future sessions the latest update replaced;
+    returns the nodes whose sources must be selected again, as ``apply_changes`` does.
 
     Nodes it added are archived, not deleted. Sessions that have started since stay, and
-    so does a task finished since. False when there is nothing to undo; StaleUndo when
+    so does a task finished since. None when there is nothing to undo; StaleUndo when
     the learner's sessions were planned again since the update.
     """
     saved = db.get(RoadmapUndo, roadmap.id)
     if saved is None:
-        return False
+        return None
     if not _unchanged_since(db, user, saved, now):
         raise StaleUndo
     snapshot = json.loads(saved.snapshot)
     nodes = _all_nodes(db, roadmap.id)
+    matched = _matched_on(nodes)
     for node in nodes:
         if before := snapshot["nodes"].get(node.id):
             _restore(node, before)
@@ -257,10 +259,28 @@ def undo(db, user: User, roadmap: Roadmap, now: datetime) -> bool:
     )
     _restore_sessions(db, user, snapshot["sessions"], now)
     db.delete(saved)
-    return True
+    return _rematch(nodes, matched)
 
 
 # --- Helpers -----------------------------------------------------------------
+
+
+def _matched_on(nodes) -> dict[str, tuple]:
+    """Node id -> what ``refresh_node_sources`` tags it with: its title and, for a
+    milestone, the titles of the topics it covers, so renaming one of those counts."""
+    titles = {node.id: node.title for node in nodes}
+    return {
+        node.id: (node.title, *(titles.get(i) for i in decode_covers(node.covers)))
+        for node in nodes
+    }
+
+
+def _rematch(nodes, before: dict[str, tuple]) -> list[RoadmapNode]:
+    """Live nodes that are new or whose title or covers changed since ``before``."""
+    after = _matched_on(nodes)
+    return [
+        node for node in nodes if node.archived_at is None and before.get(node.id) != after[node.id]
+    ]
 
 
 def _all_nodes(db, roadmap_id: str) -> list[RoadmapNode]:
