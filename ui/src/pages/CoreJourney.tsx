@@ -86,6 +86,11 @@ export function CoreJourney({
   const errorRef = useRef<HTMLDivElement>(null);
   const service: CoreService = mock ? mockCoreService : liveCoreService;
   const [draft, setDraft] = useState<SyllabusDraft | null>(null);
+  // What the draft was parsed from, so "Parse with AI" re-sends the same upload.
+  const [lastUpload, setLastUpload] = useState<{
+    file: File | string;
+    options?: UploadOptions;
+  } | null>(null);
   const [roadmap, setRoadmap] = useState<RoadmapDraft | null>(null);
   const [stage, setStage] = useState<"upload" | "review" | "plan" | "complete">(
     "upload",
@@ -461,6 +466,7 @@ export function CoreJourney({
   };
   const load = (file: File | string, options?: UploadOptions) => {
     if (busy) return;
+    setLastUpload({ file, options });
     void run(async () => {
       const result = await service.upload(file, {
         ...options,
@@ -943,6 +949,12 @@ export function CoreJourney({
               generate={generate}
               onBack={() => setStage("upload")}
               sourceChip={sourceChip}
+              onParseWithAi={
+                mock || !lastUpload
+                  ? undefined
+                  : () =>
+                      load(lastUpload.file, { ...lastUpload.options, ai: true })
+              }
             />
           )
         ) : stage === "complete" ? (

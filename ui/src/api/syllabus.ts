@@ -1,6 +1,6 @@
 import { BackendError, call } from "./backend";
 import { courseId, currentCourse } from "./courses";
-import type { SyllabusDraft, Warning } from "./core";
+import type { SyllabusDraft, UploadOptions, Warning } from "./core";
 import type { Syllabus } from "./types";
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -220,7 +220,8 @@ export async function uploadSyllabus(
   {
     goals = false,
     courseId: selectedCourseId,
-  }: { goals?: boolean; courseId?: string } = {},
+    ai = false,
+  }: UploadOptions = {},
 ): Promise<SyllabusDraft> {
   checkSyllabusInput(input);
   const id = selectedCourseId || (await courseId(currentCourse.name));
@@ -234,10 +235,12 @@ export async function uploadSyllabus(
       { method: "POST", body },
     ));
   }
-  const request =
-    typeof input === "string"
+  const request = {
+    ...(typeof input === "string"
       ? { text: input, ...(goals ? { kind: "goals" } : {}) }
-      : { file_name };
+      : { file_name }),
+    ...(ai ? { use_llm: true } : {}),
+  };
   const result = await call<Preview>(`/courses/${id}/syllabus:parse`, {
     method: "POST",
     body: JSON.stringify(request),

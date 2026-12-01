@@ -114,6 +114,15 @@ describe("#56 real syllabus adapter", () => {
       kind: "goals",
     });
   });
+  it("asks the backend for the model only when the learner chooses Parse with AI (#258)", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(preview));
+    vi.stubGlobal("fetch", fetch);
+    await uploadSyllabus("MIT 18.06 syllabus", { ai: true });
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      text: "MIT 18.06 syllabus",
+      use_llm: true,
+    });
+  });
   it("saves the corrected complete draft, including fields without database columns", async () => {
     const fetch = vi.fn().mockResolvedValue(reply({ id: "saved" }));
     vi.stubGlobal("fetch", fetch);

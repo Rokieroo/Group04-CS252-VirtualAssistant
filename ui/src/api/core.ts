@@ -71,7 +71,8 @@ export type RoadmapDraft = {
   edges: Edge[];
   overloaded_weeks: number[];
 };
-export type UploadOptions = { goals?: boolean; courseId?: string };
+/** ``ai``: parse with the model instead of the offline parser (costs a provider call). */
+export type UploadOptions = { goals?: boolean; courseId?: string; ai?: boolean };
 export type CoreService = {
   /** ``goals``: pasted goals or a table of contents, from a learner with no syllabus. */
   upload(file: File | string, options?: UploadOptions): Promise<SyllabusDraft>;
