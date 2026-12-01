@@ -1,10 +1,14 @@
 """Issue #64: safe fetcher (SSRF), domain policy, paywall rules, and strip_pii."""
 
+import socket
+import time
+
 import httpx
 import pytest
 
 from app.search import strip_pii
 from app.vetting import DomainPolicy, DomainTier, SafeFetcher, domain_tier
+from app.vetting.fetch import FetchError, public_address
 
 PUBLIC = "93.184.216.34"
 DNS = {
@@ -128,11 +132,80 @@ def test_six_megabyte_file_is_refused():
     assert streamed.fetch("https://example.org/big.pdf").error == "too_large"
 
 
-def test_timeout_is_reported():
-    def slow(request):
-        raise httpx.ReadTimeout("slow", request=request)
+def raises(error):
+    """A route whose connection fails before any response."""
 
-    assert fetcher({"example.org/slow": slow}).fetch("https://example.org/slow").error == "timeout"
+    def send(request):
+        raise error
+
+    return send
+
+
+def breaks_off(error):
+    """A route whose response starts, then fails mid-body."""
+
+    def send(request):
+        def body():
+            yield b"<p>Recursion explained"
+            raise error
+
+        return httpx.Response(200, content=body(), headers={"content-type": "text/html"})
+
+    return send
+
+
+@pytest.mark.parametrize(
+    ("route", "reason"),
+    [
+        (raises(httpx.ReadTimeout("slow")), "timeout"),
+        (raises(httpx.ConnectTimeout("slow handshake")), "timeout"),
+        (raises(httpx.ConnectError("connection refused")), "network"),
+        (breaks_off(httpx.ReadTimeout("stalled")), "timeout"),
+        (breaks_off(httpx.RemoteProtocolError("cut off")), "network"),
+    ],
+)
+def test_network_failures_are_reported_not_raised(route, reason):
+    assert fetcher({"example.org/page": route}).fetch("https://example.org/page").error == reason
+
+
+def test_the_time_budget_covers_the_whole_page():
+    contacted = []
+    spent = fetcher({"example.org/page": page()}, contacted, timeout=0, respect_robots=False)
+    assert spent.fetch("https://example.org/page").error == "timeout"
+    assert contacted == []  # out of time before the request, so it is never sent
+
+    def trickle(request):
+        def body():
+            yield b"<p>Recursion"
+            time.sleep(0.3)
+            yield b" explained</p>"
+
+        return httpx.Response(200, content=body())
+
+    slow = fetcher({"example.org/page": trickle}, timeout=0.2, respect_robots=False)
+    assert slow.fetch("https://example.org/page").error == "timeout"
+
+
+@pytest.mark.parametrize(
+    ("answers", "reason"),
+    [
+        (["10.0.0.7"], "private_address"),  # a public-looking name that resolves inside
+        ([PUBLIC, "127.0.0.1"], "private_address"),
+        (["224.0.0.1"], "private_address"),  # multicast
+        (["not-an-address"], "private_address"),
+        ([], "dns"),
+        (socket.gaierror("no such host"), "dns"),
+    ],
+)
+def test_public_address_refuses_private_and_unresolvable_hosts(answers, reason):
+    def lookup(host, port):
+        if isinstance(answers, Exception):
+            raise answers
+        return answers
+
+    with pytest.raises(FetchError) as refused:
+        public_address(httpx.URL("https://intranet.example/"), lookup)
+    assert refused.value.reason == reason
 
 
 # --- robots.txt -------------------------------------------------------------------------
@@ -154,6 +227,18 @@ def test_robots_disallow_is_respected_and_cached():
 def test_unreachable_robots_allows_nothing():
     routes = {"example.org/robots.txt": httpx.Response(503), "example.org/open": page()}
     assert fetcher(routes).fetch("https://example.org/open").error == "robots"
+
+
+def test_robots_lost_to_a_network_error_allows_nothing_and_is_asked_again():
+    contacted = []
+    routes = {
+        "example.org/robots.txt": raises(httpx.ConnectError("connection reset")),
+        "example.org/open": page(),
+    }
+    f = fetcher(routes, contacted)
+    assert [f.fetch("https://example.org/open").error for _ in range(2)] == ["robots", "robots"]
+    keys = [key for _url, key, _cookie in contacted]
+    assert keys == ["example.org/robots.txt"] * 2  # not cached, and the page is never asked
 
 
 def test_rules_for_other_bots_do_not_apply():
