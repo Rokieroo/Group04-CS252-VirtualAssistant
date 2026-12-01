@@ -7,9 +7,12 @@ import docx
 import pytest
 from docx.oxml import OxmlElement
 from PIL import Image
+from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from app.ingest import (
     PAGE_CHARS,
+    PDF,
     DocxFormat,
     InvalidDocument,
     PptxFormat,
@@ -163,3 +166,58 @@ def test_photo_is_one_empty_page_that_vision_reads_as_pdf():
         extract_pages(data[:20], "image/png")
     with pytest.raises(UnsupportedType):
         detect_media_type("board.jpg", data)  # a PNG renamed to .jpg
+
+
+def scaled_runs_pdf(lines: list[tuple[str | float, ...]], *more_pages: str) -> bytes:
+    """Text drawn like the HUST syllabi: a 12x text matrix, font size 1, one BT per run.
+
+    A float in a line moves the next run to that x, like a table's next column. Each of
+    ``more_pages`` is the raw content stream of one more page, drawn with the same font.
+    """
+    writer = PdfWriter()
+    font = DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"),
+        NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica"),
+    })
+    resources = DictionaryObject(
+        {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})}
+    )
+    runs = []
+    for row, parts in enumerate(lines):
+        x = 6.0
+        for part in parts:
+            if isinstance(part, float):
+                x = part
+                continue
+            runs.append(f"BT 12 0 0 12 0 0 Tm /F1 1 Tf {x:.2f} {58 - 1.5 * row:.2f} TD ({part}) Tj ET")
+            x += 0.4 * len(part)
+    for content in ("\n".join(runs), *more_pages):
+        page = writer.add_blank_page(612, 792)
+        page[NameObject("/Resources")] = resources
+        stream = DecodedStreamObject()
+        stream.set_data(content.encode())
+        page.replace_contents(stream)
+    buffer = BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
+def test_pdf_with_scaled_text_runs_keeps_whole_lines():
+    """#258: pypdf's plain mode breaks a line at every run when text is scaled by Tm."""
+    data = scaled_runs_pdf([
+        ("Giai", " tich", " II"),
+        ("Week", " 1:", " Limits", 30.0, "Lecturer:"),
+        ("Chuong", " 2:", " Series"),
+    ])
+    # The table's columns stay apart, as DOCX rows read "cell | cell".
+    assert extract_pages(data, PDF) == ["Giai tich II\nWeek 1: Limits | Lecturer:\nChuong 2: Series"]
+
+
+def test_layout_mode_keeps_a_rotated_page():
+    """Layout mode drops rotated text; that page falls back to its plain text."""
+    data = scaled_runs_pdf(
+        [("Giai", " tich", " II"), ("Chuong", " 2:", " Series")],
+        "BT /F1 12 Tf 0 1 -1 0 300 100 Tm (Rotated note) Tj ET",
+    )
+    assert extract_pages(data, PDF) == ["Giai tich II\nChuong 2: Series", "Rotated note"]
