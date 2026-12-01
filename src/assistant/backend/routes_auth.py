@@ -195,7 +195,10 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
     edges_by_roadmap: dict[str, list[RoadmapEdge]] = defaultdict(list)
     if roadmap_ids:
         for node in db.scalars(
-            select(RoadmapNode).where(RoadmapNode.roadmap_id.in_(roadmap_ids))
+            # Archived nodes are the learner's data too (#230).
+            select(RoadmapNode)
+            .where(RoadmapNode.roadmap_id.in_(roadmap_ids))
+            .execution_options(include_archived=True)
         ):
             nodes_by_roadmap[node.roadmap_id].append(node)
         for edge in db.scalars(
@@ -217,6 +220,7 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
                     "due_at": str(n.due_at) if n.due_at else None,
                     "duration_minutes": getattr(n, "duration_minutes", None),
                     "known": n.known,
+                    "archived_at": str(n.archived_at) if n.archived_at else None,
                 }
                 for n in nodes_by_roadmap[r.id]
             ],

@@ -18,14 +18,17 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
     func,
 )
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
+    Session,
     declared_attr,
     mapped_column,
     relationship,
+    with_loader_criteria,
 )
 from sqlalchemy.types import TypeDecorator
 
@@ -361,10 +364,40 @@ class RoadmapNode(Base):
     )
     # Already known, so the planner skips it (#166): "tested", "inferred" or "learner".
     known: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Dropped by a syllabus update (#230): hidden, but its reviews and notes stay.
+    archived_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
     @property
     def kind(self) -> str:
         return self.type
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _hide_archived_nodes(state):
+    """Every ORM read skips archived nodes, so no query has to remember to; a
+    syllabus update opts in with ``execution_options(include_archived=True)``."""
+    if (
+        state.is_select
+        and not state.is_column_load
+        and not state.is_relationship_load
+        and not state.execution_options.get("include_archived", False)
+    ):
+        state.statement = state.statement.options(
+            with_loader_criteria(
+                RoadmapNode, RoadmapNode.archived_at.is_(None), include_aliases=True
+            )
+        )
+
+
+class RoadmapUndo(Base):
+    """The roadmap, graph and schedule before its latest syllabus update (#230)."""
+
+    __tablename__ = "roadmap_undo"
+    roadmap_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("roadmaps.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    snapshot: Mapped[str] = mapped_column(Text)  # JSON, see syllabus_update_repository
 
 
 class Resource(Base):

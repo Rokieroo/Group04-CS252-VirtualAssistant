@@ -8,6 +8,10 @@
 .core-tabs button,.core-actions button,.core-panel button { min-height:44px; padding:10px 15px; border-radius:var(--radius-sm); }
 .core-tabs button[aria-selected=true] { background:var(--color-primary); color:var(--color-on-primary); }
 .core-row > label { flex:1 1 180px; }
+/* Checkboxes that each sit on the line of their own label (#230). */
+.core-choices ul { display:grid; gap:var(--space-2); margin:0; padding:0; list-style:none; }
+.core-choices label { grid-template-columns:auto 1fr; align-items:start; }
+.core-choices input[type=checkbox] { width:auto; margin-top:3px; }
 .core-goal { display:grid; gap:var(--space-2); padding:var(--space-4); background:var(--color-tint); border-radius:var(--radius-md); }
 .core-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:var(--space-3); }
 .core-node { display:grid; gap:var(--space-2); text-align:left; background:var(--color-surface-alt); color:var(--color-text); border:1px solid var(--color-line); }

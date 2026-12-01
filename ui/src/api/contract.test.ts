@@ -18,6 +18,7 @@ import type {
   Syllabus,
 } from "./types";
 import type { PlacementState } from "./placement";
+import type { SyllabusChange, SyllabusChanges } from "./syllabusUpdate";
 
 type Schemas = Record<string, { properties: Record<string, unknown> }>;
 const [contract] = Object.values(
@@ -161,6 +162,22 @@ const samples = {
     known_minutes: 0,
     last_attempt: null,
   } satisfies PlacementState,
+  SyllabusChangeOut: {
+    key: "",
+    action: "add",
+    kind: "topic",
+    title: "",
+    week: null,
+    node_id: null,
+    before_title: null,
+    before_week: null,
+  } satisfies SyllabusChange,
+  SyllabusChangesOut: {
+    roadmap_id: "",
+    changes: [],
+    schedule: { moved: [], added: [], dropped: [] },
+    can_undo: false,
+  } satisfies SyllabusChanges,
 };
 
 it.each(Object.entries(samples))("%s matches docs/openapi.json", (name, sample) => {

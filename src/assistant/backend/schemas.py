@@ -600,6 +600,44 @@ class RoadmapOut(Output):
     nodes: list[RoadmapNodeOut] = Field(default_factory=list)
 
 
+# --- Mid-term syllabus updates (issue #230) ----------------------------------
+class SyllabusChangeOut(Output):
+    """One change; ``before_*`` are the stored node's title and week."""
+
+    key: str
+    action: Literal["add", "update", "drop"]
+    kind: str
+    title: str
+    week: int | None = None
+    node_id: str | None = None
+    before_title: str | None = None
+    before_week: int | None = None
+
+
+class ScheduleImpactOut(BaseModel):
+    """Titles of the roadmap's tasks whose future sessions move, appear or go."""
+
+    moved: list[str] = Field(default_factory=list)
+    added: list[str] = Field(default_factory=list)
+    dropped: list[str] = Field(default_factory=list)
+
+
+class SyllabusChangesOut(BaseModel):
+    roadmap_id: str
+    changes: list[SyllabusChangeOut] = Field(default_factory=list)
+    schedule: ScheduleImpactOut = Field(default_factory=ScheduleImpactOut)
+    can_undo: bool = False
+
+
+class SyllabusChangesApplyIn(BaseModel):
+    """The ``key`` of every change to accept; the others are left as they are."""
+
+    model_config = ConfigDict(extra="forbid")
+    accept: list[Annotated[str, StringConstraints(max_length=1000)]] = Field(
+        default_factory=list, max_length=1000
+    )
+
+
 # --- Roadmap knowledge graph (issue #103, spec 8, UC-03) ---------------------
 class GraphNodeOut(BaseModel):
     id: str
