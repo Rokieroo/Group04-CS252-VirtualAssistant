@@ -37,7 +37,7 @@ def entities(parsed: dict, *, gold: bool = False) -> dict[str, set[tuple]]:
         if isinstance(due, str) and (match := re.fullmatch(r"(?:week|tuần)\s*(\d+)", due, re.IGNORECASE)):
             due = int(match.group(1))
         milestones.add((title, due))
-        if "weight" in row:
+        if row.get("weight") is not None:
             weights.add((title, float(row["weight"])))
     return {"weeks": weeks, "topics": topics, "milestones": milestones, "weights": weights}
 

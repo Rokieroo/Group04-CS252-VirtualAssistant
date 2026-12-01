@@ -57,17 +57,18 @@
     {
       "name": "Homework",
       "weight": 40.0,
-      "due_week": 7
+      "due_week": null
     },
     {
       "name": "Midterm",
       "weight": 30.0,
-      "due_week": 4
+      "due_week": null
     },
     {
       "name": "Final Exam",
       "weight": 30.0,
-      "due_week": 8
+      "due_week": null
     }
-  ]
+  ],
+  "weeks_inferred": true
 }

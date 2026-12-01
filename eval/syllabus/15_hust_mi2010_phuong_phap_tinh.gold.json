@@ -5,17 +5,17 @@
   "learning_outcomes": [
     {
       "code": "CLO1",
-      "description": "Xây dựng, chứng minh tính đúng đắn và phân tích phạm vi áp dụng của các thuật toán tính toán số.",
+      "description": "Phân tích và giải các bài toán cơ bản bằng cách sử dụng các phương pháp đã được xây dựng.",
       "bloom_level": "analyze"
     },
     {
       "code": "CLO2",
-      "description": "Thiết kế, cài đặt và điều chỉnh thuật toán giải bài toán thực tiễn.",
+      "description": "Xây dựng và thực hiện được thuật toán giải quyết vấn đề bằng tư duy, logic chặt chẽ.",
       "bloom_level": "create"
     },
     {
       "code": "CLO3",
-      "description": "Vận dụng tư duy phản biện và kỹ năng tự học trong giải quyết bài toán số.",
+      "description": "Thể hiện thái độ làm việc nghiêm túc, chủ động sáng tạo, thích nghi với môi trường làm việc có tính cạnh tranh cao.",
       "bloom_level": "evaluate"
     }
   ],
@@ -51,14 +51,24 @@
   ],
   "assessments": [
     {
-      "name": "Midterm Examination",
-      "weight": 30.0,
-      "due_week": 4
+      "name": "Chuyên cần và tích cực (Diligent and Active)",
+      "weight": 10.0,
+      "due_week": null
     },
     {
-      "name": "Final Examination",
-      "weight": 70.0,
-      "due_week": 7
+      "name": "Đánh giá liên tục (Online quiz)",
+      "weight": 10.0,
+      "due_week": null
+    },
+    {
+      "name": "Thi giữa kỳ (Midterm Examination)",
+      "weight": 30.0,
+      "due_week": 9
+    },
+    {
+      "name": "Thi cuối kỳ (Final Examination)",
+      "weight": 50.0,
+      "due_week": 17
     }
   ]
 }

@@ -381,6 +381,7 @@ class SyllabusReport:
     covered: int
     covered_rate: float
     shown_nodes: int
+    judged_nodes: int
     strict_p5: float | None
     judged_p5: float | None
     unjudged_shown: int
@@ -395,16 +396,21 @@ def _course_meta(stem: str) -> tuple[str, str]:
 
 
 def _load_label_index() -> tuple[list[dict], dict[tuple[str, int], dict[str, str]]]:
-    """Load base ``eval/resources.jsonl`` rows and merged ``(course_code, week) -> {url: label}`` index."""
+    """Load base ``eval/resources.jsonl`` rows and merged ``(syllabus_stem, week) -> {url: label}`` index."""
     base_rows = [json.loads(line) for line in LABELS.read_text(encoding="utf-8").splitlines() if line.strip()]
     extra_rows = (
         [json.loads(line) for line in NODE_SOURCE_LABELS.read_text(encoding="utf-8").splitlines() if line.strip()]
         if NODE_SOURCE_LABELS.exists()
         else []
     )
+    legacy_stems = {code: fn.removesuffix(".gold.json") for fn, code in BENCHMARK_SYLLABI}
+    legacy_stems["SE301"] = "06_se301_software_engineering"
+
     by_key: dict[tuple[str, int], dict[str, str]] = {}
     for row in (*base_rows, *extra_rows):
-        key = (row["node"]["course_code"], int(row["node"]["week"]))
+        node = row["node"]
+        stem = node.get("syllabus") or legacy_stems[node["course_code"]]
+        key = (stem, int(node["week"]))
         bucket = by_key.setdefault(key, {})
         for res in row["resources"]:
             label = (res.get("label") or "").strip().lower()
@@ -448,7 +454,7 @@ def evaluate_all_syllabi(now: datetime | None = None) -> tuple[list[SyllabusRepo
                     srcs = info["sources"][:5]
                     if not srcs:
                         continue
-                    node_labels = by_key.get((gold["course_code"], int(node.week)), {})
+                    node_labels = by_key.get((stem, int(node.week)), {})
                     marks = [node_labels.get(canonical_url(s["url"])) for s in srcs]
                     strict_scores.append(marks.count("good") / len(marks))
                     seen = [m for m in marks if m is not None]
@@ -462,8 +468,9 @@ def evaluate_all_syllabi(now: datetime | None = None) -> tuple[list[SyllabusRepo
                     ]
                     if missing:
                         unlabelled.append({
-                            "id": f"{gold['course_code']}-W{node.week}",
-                            "node": {"title": node.title, "course_code": gold["course_code"], "week": node.week},
+                            "id": f"{stem}-W{node.week}",
+                            "node": {"syllabus": stem, "title": node.title,
+                                     "course_code": gold["course_code"], "week": node.week},
                             "resources": missing,
                         })
 
@@ -476,6 +483,7 @@ def evaluate_all_syllabi(now: datetime | None = None) -> tuple[list[SyllabusRepo
                     covered=covered,
                     covered_rate=round(covered / len(nodes), 3) if nodes else 0.0,
                     shown_nodes=len(strict_scores),
+                    judged_nodes=len(judged_scores),
                     strict_p5=round(sum(strict_scores) / len(strict_scores), 3) if strict_scores else None,
                     judged_p5=round(sum(judged_scores) / len(judged_scores), 3) if judged_scores else None,
                     unjudged_shown=unjudged,
@@ -570,7 +578,7 @@ def evaluate_unified_syllabi(
 
                     if not chosen:
                         continue
-                    node_labels = by_key.get((gold["course_code"], int(node.week)), {})
+                    node_labels = by_key.get((stem, int(node.week)), {})
                     marks = [node_labels.get(canonical_url(s.url)) for s in chosen]
                     strict_scores.append(marks.count("good") / len(marks))
                     seen = [m for m in marks if m is not None]
@@ -584,8 +592,9 @@ def evaluate_unified_syllabi(
                     ]
                     if missing:
                         unlabelled.append({
-                            "id": f"{gold['course_code']}-W{node.week}",
-                            "node": {"title": node.title, "course_code": gold["course_code"], "week": node.week},
+                            "id": f"{stem}-W{node.week}",
+                            "node": {"syllabus": stem, "title": node.title,
+                                     "course_code": gold["course_code"], "week": node.week},
                             "resources": missing,
                         })
 
@@ -598,6 +607,7 @@ def evaluate_unified_syllabi(
                     covered=covered,
                     covered_rate=round(covered / len(nodes), 3) if nodes else 0.0,
                     shown_nodes=len(strict_scores),
+                    judged_nodes=len(judged_scores),
                     strict_p5=round(sum(strict_scores) / len(strict_scores), 3) if strict_scores else None,
                     judged_p5=round(sum(judged_scores) / len(judged_scores), 3) if judged_scores else None,
                     unjudged_shown=unjudged,
@@ -649,15 +659,16 @@ def main() -> int:
             total_cov = sum(r.covered for r in reports)
             total_unjudged = sum(r.unjudged_shown for r in reports)
             total_shown_nodes = sum(r.shown_nodes for r in reports)
+            total_judged_nodes = sum(r.judged_nodes for r in reports)
             weighted_strict = (
                 sum((r.strict_p5 or 0.0) * r.shown_nodes for r in reports) / total_shown_nodes
                 if total_shown_nodes
                 else 0.0
             )
             weighted_judged = (
-                sum((r.judged_p5 or 0.0) * r.shown_nodes for r in reports if r.judged_p5 is not None)
-                / sum(r.shown_nodes for r in reports if r.judged_p5 is not None)
-                if any(r.judged_p5 is not None for r in reports)
+                sum((r.judged_p5 or 0.0) * r.judged_nodes for r in reports if r.judged_p5 is not None)
+                / total_judged_nodes
+                if total_judged_nodes
                 else 0.0
             )
             print(f"All-syllabi benchmark ({len(reports)} syllabi, {total_nodes} nodes): "

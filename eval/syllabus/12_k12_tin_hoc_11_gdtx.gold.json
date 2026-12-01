@@ -61,18 +61,18 @@
   "assessments": [
     {
       "name": "Đánh giá thường xuyên",
-      "weight": 30.0,
-      "due_week": 6
+      "weight": null,
+      "due_week": null
     },
     {
       "name": "Kiểm tra giữa kỳ",
-      "weight": 20.0,
-      "due_week": 4
+      "weight": null,
+      "due_week": null
     },
     {
       "name": "Kiểm tra cuối kỳ",
-      "weight": 50.0,
-      "due_week": 8
+      "weight": null,
+      "due_week": null
     }
   ]
 }

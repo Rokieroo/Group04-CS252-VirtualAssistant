@@ -30,39 +30,41 @@
     },
     {
       "week": 3,
-      "topic": "Tích phân kép và cách tính trong tọa độ Đề-các, tọa độ cực."
+      "topic": "Ứng dụng của phép tính vi phân trong hình học phẳng và hình học không gian."
     },
     {
       "week": 4,
-      "topic": "Tích phân bội ba và ứng dụng hình học."
+      "topic": "Tích phân kép: định nghĩa, cách tính, đổi biến số và ứng dụng."
     },
     {
       "week": 5,
-      "topic": "Tích phân đường loại 1 và tích phân đường loại 2."
+      "topic": "Tích phân đường loại một (tích phân đường của trường vô hướng)."
     },
     {
       "week": 6,
-      "topic": "Công thức Green và điều kiện tích phân đường không phụ thuộc đường đi."
-    },
-    {
-      "week": 7,
-      "topic": "Tích phân mặt loại 1 và tích phân mặt loại 2."
-    },
-    {
-      "week": 8,
-      "topic": "Trường vectơ, công thức Stokes và công thức Ostrogradsky."
+      "topic": "Tích phân đường loại hai (tích phân đường của trường vectơ)."
     }
   ],
   "assessments": [
     {
-      "name": "Online Quiz & Midterm Examination",
-      "weight": 40.0,
-      "due_week": 4
+      "name": "Chuyên cần và tích cực (Diligent and Active)",
+      "weight": 10.0,
+      "due_week": null
     },
     {
-      "name": "Final Examination",
-      "weight": 60.0,
-      "due_week": 8
+      "name": "Đánh giá liên tục (Online quiz)",
+      "weight": 10.0,
+      "due_week": null
+    },
+    {
+      "name": "Thi giữa kỳ (Midterm Examination)",
+      "weight": 30.0,
+      "due_week": 9
+    },
+    {
+      "name": "Thi cuối kỳ (Final Examination)",
+      "weight": 50.0,
+      "due_week": 17
     }
   ]
 }

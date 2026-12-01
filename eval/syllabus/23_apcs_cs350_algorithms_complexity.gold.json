@@ -61,13 +61,8 @@
   "assessments": [
     {
       "name": "Midterm Examination",
-      "weight": 40.0,
-      "due_week": 4
-    },
-    {
-      "name": "Final Examination",
-      "weight": 60.0,
-      "due_week": 8
+      "weight": null,
+      "due_week": null
     }
   ]
 }

@@ -56,13 +56,14 @@
   "assessments": [
     {
       "name": "Problem Sets",
-      "weight": 30.0,
-      "due_week": 7
+      "weight": null,
+      "due_week": null
     },
     {
       "name": "Unit Exams & Final Exam",
-      "weight": 70.0,
-      "due_week": 8
+      "weight": null,
+      "due_week": null
     }
-  ]
+  ],
+  "weeks_inferred": true
 }
