@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import date
+from urllib.parse import unquote, urlsplit
 
 import trafilatura
 
@@ -25,6 +27,12 @@ _HTML_LANG = re.compile(r"<html\b[^>]*\blang\s*=\s*[\"']?([a-z]{2,3})", re.IGNOR
 _META = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
 _RATING_NAME = re.compile(r"\bname\s*=\s*[\"']?rating\b")
 _ADULT_VALUE = re.compile(r"\b(?:adult|mature|rta-5042)")
+# Title or URL words naming an adult topic, matched on folded ASCII text: an
+# encyclopedia article on one carries no rating tag (#264).
+_ADULT_TOPIC = re.compile(
+    r"\b(?:khieu dam|doi truy|phim sex|phim nguoi lon|porn\w*|nsfw|xxx|hentai|erotic\w*|"
+    r"nude|nudity|sex (?:videos?|tapes?)|adult (?:films?|videos?|content))\b|(?<![\d+])18\+(?!\s*\d)"
+)
 # Letters only Vietnamese uses; shared accents such as "é" say nothing.
 _VIETNAMESE = frozenset(
     "ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ"
@@ -38,7 +46,7 @@ class Document:
     published: date | None = None
     minutes: int | None = None
     transcript: bool = True  # readable text beyond a title and description
-    adult: bool = False  # the page labels itself adult (RTA / rating meta)
+    adult: bool = False  # rated adult (RTA / rating meta) or titled after an adult topic
 
 
 def collapse(value: str) -> str:
@@ -68,16 +76,29 @@ def _is_adult(html: str) -> bool:
     )
 
 
+def _adult_topic(title: str, *urls: str) -> bool:
+    """True when a title or URL names an adult topic, with or without accents.
+
+    "Phim_khi%C3%AAu_d%C3%A2m" and "phim-khieu-dam" both fold to "phim khieu dam".
+    Only a URL's host and path count: a query string can echo any search term.
+    """
+    pages = [urlsplit(url)._replace(query="", fragment="").geturl() for url in urls]
+    folded = unicodedata.normalize("NFD", unquote(" ".join([title, *pages])).casefold().replace("đ", "d"))
+    words = re.sub(r"[^a-z0-9+]+", " ", folded.encode("ascii", "ignore").decode())
+    return bool(_ADULT_TOPIC.search(words))
+
+
 def _minutes(text: str) -> int:
     return max(1, math.ceil(len(text.split()) / WORDS_PER_MINUTE))
 
 
 def read_document(candidate: Candidate, fetched: FetchResult) -> Document:
     """Readable text of a page that passed the fetch; empty text when there is none."""
+    adult = _adult_topic(candidate.title, candidate.url, fetched.final_url)
     if candidate.kind.casefold() == "video":
         # shortcut: title + description only; add captions once a captions API key exists.
         text = collapse(f"{candidate.title}. {candidate.snippet}")
-        return Document(text, detect_language(text), transcript=False)
+        return Document(text, detect_language(text), transcript=False, adult=adult)
 
     content_type = fetched.content_type.casefold()
     if content_type.startswith(PDF):
@@ -85,10 +106,10 @@ def read_document(candidate: Candidate, fetched: FetchResult) -> Document:
             text = collapse(" ".join(extract_pages(fetched.body, PDF)))
         except InvalidDocument:
             text = ""
-        return Document(text, detect_language(text), minutes=_minutes(text))
+        return Document(text, detect_language(text), minutes=_minutes(text), adult=adult)
     if content_type.startswith("text/plain"):
         text = collapse(fetched.text)
-        return Document(text, detect_language(text), minutes=_minutes(text))
+        return Document(text, detect_language(text), minutes=_minutes(text), adult=adult)
     if "html" not in content_type:
         return Document("", "other")
 
@@ -107,7 +128,7 @@ def read_document(candidate: Candidate, fetched: FetchResult) -> Document:
         declared.group(1).casefold() if declared else detect_language(text),
         published=_date(extracted.date if extracted else None),
         minutes=_minutes(text),
-        adult=_is_adult(html),
+        adult=adult or _is_adult(html),
     )
 
 
