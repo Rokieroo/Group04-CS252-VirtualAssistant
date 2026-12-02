@@ -61,6 +61,41 @@ import "./core-journey.css";
 
 const SELF_EDGE_ERROR = "A stage cannot be linked to itself.";
 
+const DRAFT_PREFIX = "pathly.syllabusDraft.";
+const draftKey = (courseId: string) => DRAFT_PREFIX + courseId;
+/** Sign-out forgets every kept draft, so the next account in this tab never sees one. */
+export function forgetSyllabusDrafts() {
+  try {
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith(DRAFT_PREFIX)) sessionStorage.removeItem(key);
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+}
+const confirmingKey = (courseId: string) => draftKey(courseId) + ":confirming";
+function store(key: string, value: string | null) {
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, value);
+  } catch {
+    // Storage blocked or full: the draft still lives in this view.
+  }
+}
+function confirmingNow(courseId: string) {
+  try {
+    return sessionStorage.getItem(confirmingKey(courseId)) !== null;
+  } catch {
+    return false;
+  }
+}
+function keptDraft(courseId: string): SyllabusDraft | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(draftKey(courseId)) || "null");
+  } catch {
+    return null;
+  }
+}
+
 const title = (node: RoadmapNode | undefined) =>
   node?.title || "Untitled stage";
 export function CoreJourney({
@@ -491,29 +526,47 @@ export function CoreJourney({
       setStage("review");
     });
   };
+  // The server keeps confirmed syllabi only, so an unconfirmed draft is kept per course
+  // in this tab: reopening the course or reloading brings it back (#290).
+  useEffect(() => {
+    if (mock || !courseId || !draft) return;
+    try {
+      if (draft.status === "confirmed") sessionStorage.removeItem(draftKey(courseId));
+      else sessionStorage.setItem(draftKey(courseId), JSON.stringify(draft));
+    } catch {
+      // Storage blocked or full: the draft still lives in this view.
+    }
+  }, [mock, courseId, draft]);
   useEffect(() => {
     if (
       mock ||
       !courseId ||
-      !resumeSyllabus ||
       new URLSearchParams(location.search).has("kg_roadmap")
     )
       return;
+    const kept = keptDraft(courseId);
+    const restore = (d: SyllabusDraft) => {
+      setDraft(d);
+      setStage("review");
+    };
+    // A kept draft is newer than the saved syllabus, even a replacement upload, unless
+    // its confirm was in flight: then the server's copy wins if it has one (#290).
+    if (kept && !confirmingNow(courseId)) return restore(kept);
+    if (!kept && !resumeSyllabus) return;
     let cancelled = false;
     setBusy(true);
     fetchSavedSyllabus(courseId)
       .then((saved) => {
-        if (!cancelled) {
-          setDraft(saved);
-          setStage("review");
-        }
+        if (!cancelled) restore(saved);
       })
       .catch((e) => {
+        if (cancelled) return;
+        if (kept) restore(kept);
         // A new course has no syllabus yet. Other errors must remain visible.
-        if (!cancelled && !(e instanceof BackendError && e.status === 404))
-          setError(syllabusError(e));
+        if (!(e instanceof BackendError && e.status === 404)) setError(syllabusError(e));
       })
       .finally(() => {
+        store(confirmingKey(courseId), null);
         if (!cancelled) setBusy(false);
       });
     return () => {
@@ -527,8 +580,18 @@ export function CoreJourney({
   const confirm = () => {
     if (!draft || blocked) return;
     void run(async () => {
-      const saved = await service.confirm(draft);
-      setDraft(saved);
+      // The kept draft stays until the save succeeds, marked as being confirmed: a reload
+      // mid-save then prefers the server's copy if the save landed, so it is never
+      // created twice and never lost (#290).
+      // shortcut: a replacement whose save failed during that reload reopens as the
+      // older saved syllabus; stamp drafts with a version if that ever matters.
+      const flag = !mock && courseId ? confirmingKey(courseId) : "";
+      if (flag) store(flag, "1");
+      try {
+        setDraft(await service.confirm(draft));
+      } finally {
+        if (flag) store(flag, null);
+      }
     });
   };
   const generate = () => {
@@ -971,7 +1034,7 @@ export function CoreJourney({
       )}
       {page === "Library" &&
         (stage === "upload" ? (
-          <SyllabusUpload busy={busy} mock={mock} onUpload={load} />
+          <SyllabusUpload busy={busy} mock={mock} courseName={courseTitle} onUpload={load} />
         ) : stage === "review" ? (
           draft && (
             <SyllabusReview
