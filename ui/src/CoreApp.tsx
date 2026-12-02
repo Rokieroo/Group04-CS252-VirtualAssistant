@@ -15,7 +15,7 @@ import { CatalogHealthPanel } from "./pages/CatalogHealthPanel";
 import { CostsPage } from "./pages/CostsPage";
 import { AdminCatalogPage } from "./pages/AdminCatalogPage";
 import { TodayPage } from "./pages/TodayPage";
-import { CoreJourney } from "./pages/CoreJourney";
+import { CoreJourney, forgetSyllabusDrafts } from "./pages/CoreJourney";
 import { MyMaterials } from "./pages/MyMaterials";
 import { CoursesPage } from "./pages/CoursesPage";
 import { WeeklyReminder } from "./components/WeeklyReminder";
@@ -127,6 +127,7 @@ export default function CoreApp({ mock = false }: { mock?: boolean }) {
 
   const signOut = useCallback(() => {
     session.clear();
+    forgetSyllabusDrafts();
     const url = new URL(location.href);
     url.search = "";
     history.replaceState(null, "", url);

@@ -686,7 +686,8 @@
       gap: 4px;
       padding: 4px;
       font-size: 11px;
-      overflow-wrap: anywhere;
+      /* `anywhere` split labels mid-word ("Course/s", #292); break only a word that cannot fit. */
+      overflow-wrap: break-word;
     }
     .study-companion .sidebar nav button span {
       width: auto;

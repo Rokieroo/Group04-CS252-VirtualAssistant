@@ -325,6 +325,15 @@
   display: grid;
   gap: 16px;
 }
+.core-week-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.core-week-detail-head h3 {
+  margin: 0;
+}
 .core-node-sources {
   display: grid;
   gap: 8px;
@@ -472,7 +481,8 @@
   gap: 8px;
 }
 
-.roadmap-status {font-weight:600;padding:6px 10px;border-radius:8px;background:#e5e7eb;color:#263244}.status-available{background:#dbeafe;color:#173e79}.status-in_progress{background:#ede9fe;color:#493195}.status-done{background:#d1fae5;color:#065f46}.status-needs_review{background:#fef3c7;color:#78350f}.status-locked{background:#e5e7eb;color:#374151}
+/* Compound selectors outrank `.study-companion p`, whose muted text was unreadable on these light badges in dark themes (#292). */
+.roadmap-status {font-weight:600;padding:6px 10px;border-radius:8px;background:#e5e7eb;color:#263244}.roadmap-status.status-available{background:#dbeafe;color:#173e79}.roadmap-status.status-in_progress{background:#ede9fe;color:#493195}.roadmap-status.status-done{background:#d1fae5;color:#065f46}.roadmap-status.status-needs_review{background:#fef3c7;color:#78350f}.roadmap-status.status-locked{background:#e5e7eb;color:#374151}
 
 /* S6 Stage Sources & 7-Criteria Quality styles (Issue #58) */
 .core-sources-heading { margin: 8px 0 4px; font-size: 14px; font-weight: 600; color: var(--color-ink); }

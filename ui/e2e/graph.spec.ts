@@ -962,7 +962,8 @@ test("upload syllabus -> open graph -> click node shows syllabus page; cycle edg
   const cycleAlert = page.locator(".graph-cycle-alert[role='alert']");
   await expect(cycleAlert).toBeVisible();
   await expect(cycleAlert).toContainText("Prerequisite cycle blocked");
-  await expect(cycleAlert).toContainText("b → a → b");
+  // Stage titles, never ids (#292).
+  await expect(cycleAlert).toContainText("A Retrieval → Z Foundations → A Retrieval");
 });
 
 for (const count of [30, 100] as const) {
@@ -1425,7 +1426,7 @@ test("milestone edges work in form across reload and reject cycles through miles
     await page.keyboard.up("Shift");
     const cycleAlert = page.locator(".graph-cycle-alert[role='alert']");
     await expect(cycleAlert).toBeVisible();
-    await expect(cycleAlert).toContainText("exam → b");
+    await expect(cycleAlert).toContainText("Midterm → A Retrieval");
   }
 });
 

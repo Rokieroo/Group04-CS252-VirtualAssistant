@@ -82,9 +82,14 @@ def _check_edge_rate_limit(user_id: str, now_ts: float):
         _edge_edits[user_id] = [*recent, now_ts]
 
 
-def _mark_replan_needed(db, user_id: str, roadmap_id: str) -> None:
-    """Edge edits change what can be studied when: one unread nudge to replan (#65)."""
-    message = f"Roadmap {roadmap_id} edges updated; schedule replan required."
+def _mark_replan_needed(db, user_id: str, roadmap: Roadmap) -> None:
+    """Edge edits change what can be studied when: one unread nudge to replan (#65).
+
+    The learner reads it, so it names the roadmap, never its id (#292).
+    """
+    # Titles are unbounded; Notification.message holds 500 characters.
+    title = roadmap.title if len(roadmap.title) <= 200 else roadmap.title[:199] + "…"
+    message = f"Prerequisites in “{title}” changed; replan your schedule."
     unread = db.scalar(
         select(Notification.id).where(
             Notification.user_id == user_id,
@@ -835,10 +840,10 @@ def add_edge(
 ):
     """Add a prerequisite edge; one that would close a cycle is a 409 with its path."""
     _check_edge_rate_limit(user.id, request.app.state.now().timestamp())
-    _owned_roadmap(db, roadmap_id, user.id)
+    roadmap = _owned_roadmap(db, roadmap_id, user.id)
     try:
         edge = add_roadmap_edge(db, roadmap_id, **data.model_dump(), created_by=user.id)
-        _mark_replan_needed(db, user.id, roadmap_id)
+        _mark_replan_needed(db, user.id, roadmap)
         db.commit()
         return {
             "parent_id": edge.parent_id,
@@ -875,7 +880,7 @@ def remove_edge(
     user: CurrentUser,
 ):
     _check_edge_rate_limit(user.id, request.app.state.now().timestamp())
-    _owned_roadmap(db, roadmap_id, user.id)
+    roadmap = _owned_roadmap(db, roadmap_id, user.id)
     # Same roadmap row lock as additions; deletion cannot race a cycle check.
     db.execute(
         update(Roadmap).where(Roadmap.id == roadmap_id).values(title=Roadmap.title)
@@ -887,7 +892,7 @@ def remove_edge(
             RoadmapEdge.child_id == child_id,
         )
     )
-    _mark_replan_needed(db, user.id, roadmap_id)
+    _mark_replan_needed(db, user.id, roadmap)
     db.commit()
 
 

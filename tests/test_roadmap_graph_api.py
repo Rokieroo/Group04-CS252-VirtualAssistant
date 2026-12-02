@@ -302,12 +302,12 @@ def test_edge_modifications_trigger_replan_notification(app, client, headers, co
 
     with app.state.database.sessions() as db:
         notif = db.scalar(
-            select(Notification).where(
-                Notification.message.like(f"Roadmap {roadmap_id} edges updated%")
-            )
+            select(Notification).where(Notification.message.like("Prerequisites in %"))
         )
         assert notif is not None
         assert "replan" in notif.message.lower()
+        # The learner reads it: the roadmap's title, never its id (#292).
+        assert roadmap["title"] in notif.message and roadmap_id not in notif.message
 
     # Delete edge
     del_res = client.delete(
@@ -688,3 +688,13 @@ def test_edge_rate_limit_evicts_stale_users_and_is_thread_safe(monkeypatch):
         assert len(routes_learning._edge_edits["concurrent-user"]) == 40
     finally:
         routes_learning._edge_edits.clear()
+
+
+def test_replan_notification_fits_its_column_for_a_long_roadmap_title(app, headers):
+    from assistant.backend.models import Roadmap
+    from assistant.backend.routes_learning import _mark_replan_needed
+
+    with app.state.database.sessions() as db:
+        _mark_replan_needed(db, "user-1", Roadmap(id="rm-long", title="T" * 5000))
+        message = next(n.message for n in db.new if isinstance(n, Notification))
+    assert len(message) <= 500 and "replan" in message
