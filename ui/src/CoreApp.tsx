@@ -1,10 +1,12 @@
 import "./pages/course-setup/study-companion.css";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiClient, type User } from "./api";
 import { authenticate } from "./api/account";
 import { session } from "./api/backend";
 import { courseServiceFor } from "./api/courses";
 import { CourseLibrary, type OwnedCourse } from "./pages/CourseLibrary";
 import { AuthScreen } from "./components/AuthScreen";
+import { Mina } from "./components/Mina";
 import { Modal } from "./components/Modal";
 import { Shell } from "./components/Shell";
 import { AppearancePicker } from "./features/appearance/AppearancePicker";
@@ -17,6 +19,7 @@ import { CoreJourney } from "./pages/CoreJourney";
 import { CoursesPage } from "./pages/CoursesPage";
 import { WeeklyReminder } from "./components/WeeklyReminder";
 import { LearningGuide } from "./components/LearningGuide";
+import { MinaChat } from "./pages/MinaChat";
 import { SourcesPage } from "./pages/SourcesPage";
 import Workspace from "./Workspace";
 
@@ -24,7 +27,7 @@ const schedule: [string, string] = [
   pageLabels.Schedule,
   "Tasks, free time and study sessions planned around your week.",
 ];
-// Pages the backend serves; Home, Mastery, Ask and Companion open Courses until they exist.
+// Pages served by the live app.
 const headings: Partial<Record<Page, [string, string]>> = {
   Home: [
     pageLabels.Home,
@@ -38,6 +41,7 @@ const headings: Partial<Record<Page, [string, string]>> = {
     "Learning sources you saved for your roadmap steps.",
   ],
   Workspace: schedule,
+  Companion: ["Mina", ""],
   // Admins only, opened at #costs; the backend refuses everyone else.
   Costs: [
     pageLabels.Costs,
@@ -54,6 +58,7 @@ const available = Object.keys(headings) as Page[];
 /** The app on the real backend (VITE_BACKEND_MODE=api). It never imports src/demo. */
 export default function CoreApp({ mock = false }: { mock?: boolean }) {
   const [token, setToken] = useState(() => session.get() || null);
+  const [minaToken, setMinaToken] = useState<string | null>(null);
   const [page, go] = useHashPage("Library", available);
   const [settings, setSettings] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<OwnedCourse | null>(
@@ -106,6 +111,32 @@ export default function CoreApp({ mock = false }: { mock?: boolean }) {
     return () => window.removeEventListener("popstate", restoreCourse);
   }, [mock]);
 
+  useEffect(() => {
+    if (mock || !token) return;
+    let active = true;
+    void new ApiClient(token).request<User>("/api/v1/me")
+      .then(({ girlfriend_access }) => {
+        if (active) setMinaToken(girlfriend_access && girlfriend_access !== "hidden" ? token : null);
+      })
+      .catch(() => {
+        if (active) setMinaToken(null);
+      });
+    return () => { active = false; };
+  }, [mock, token]);
+
+  const signOut = useCallback(() => {
+    session.clear();
+    const url = new URL(location.href);
+    url.search = "";
+    history.replaceState(null, "", url);
+    selectedId.current = null;
+    setSelectedCourse(null);
+    setShowCourses(true);
+    setJourneyVersion((v) => v + 1);
+    setSettings(false);
+    setMinaToken(null);
+    setToken(null);
+  }, []);
   if (!token && !mock)
     return <AuthScreen onAuth={setToken} authenticate={authenticate} />;
 
@@ -117,7 +148,7 @@ export default function CoreApp({ mock = false }: { mock?: boolean }) {
       go={go}
       title={title}
       subtitle={subtitle}
-      course={`StudyCompanion / ${pageLabels[page]}`}
+      course={`StudyCompanion / ${page === "Companion" ? "Mina" : pageLabels[page]}`}
       status={mock ? "UI preview" : "Live data"}
       onSettings={() => setSettings(true)}
       overlays={
@@ -128,18 +159,7 @@ export default function CoreApp({ mock = false }: { mock?: boolean }) {
             <button
               className="button"
               type="button"
-              onClick={() => {
-                session.clear();
-                const url = new URL(location.href);
-                url.search = "";
-                history.replaceState(null, "", url);
-                selectedId.current = null;
-                setSelectedCourse(null);
-                setShowCourses(true);
-                setJourneyVersion((v) => v + 1);
-                setSettings(false);
-                setToken(null);
-              }}
+              onClick={signOut}
             >
               Sign out
             </button>
@@ -147,7 +167,7 @@ export default function CoreApp({ mock = false }: { mock?: boolean }) {
         )
       }
     >
-      {!mock && page !== "Schedule" && page !== "Workspace" && <WeeklyReminder open={()=>go("Schedule")} />}
+      {!mock && page !== "Schedule" && page !== "Workspace" && page !== "Companion" && <WeeklyReminder open={()=>go("Schedule")} />}
       {!mock && page === "Library" && (
         <>
           {selectedCourse && (
@@ -199,6 +219,9 @@ export default function CoreApp({ mock = false }: { mock?: boolean }) {
             </div>
           )}
           {(page === "Schedule" || page === "Workspace") && <Workspace />}
+          {page === "Companion" && token && <MinaChat key={token} token={token} onUnauthorized={signOut} />}
+          {token && minaToken === token && !settings && page !== "Companion" && page !== "Workspace" &&
+            <Mina onOpen={() => go("Companion")} />}
         </>
       )}
       {page === "Sources" && <SourcesPage go={go} live={!mock} />}

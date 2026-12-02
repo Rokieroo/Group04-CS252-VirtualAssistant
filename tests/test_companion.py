@@ -108,3 +108,10 @@ def test_companion_truncates_oversized_user_message():
     assert len(last_msg["content"]) == 12_000
 
 
+
+
+@pytest.mark.parametrize("mode,require_live", [("girlfriend", False), ("buddy", True)])
+def test_live_conversations_require_a_provider(mode, require_live):
+    for provider in (None, StubProvider(error=ProviderUnavailable("timeout"))):
+        with pytest.raises(ProviderUnavailable):
+            Companion(provider).reply(context(mode=mode), "Hello", require_live=require_live)

@@ -1,0 +1,179 @@
+const artwork = new Image();
+artwork.src = new URL("./mina-sprites.png", import.meta.url).href;
+
+function findSprite(artwork, column, row) {
+  const width = Math.floor(artwork.naturalWidth / 2);
+  const height = Math.floor(artwork.naturalHeight / 2);
+  const tile = document.createElement("canvas");
+  tile.width = width;
+  tile.height = height;
+  const tilePen = tile.getContext("2d", { willReadFrequently: true });
+  tilePen.drawImage(artwork, column * width, row * height, width, height, 0, 0, width, height);
+  const { data } = tilePen.getImageData(0, 0, width, height);
+  let left = width;
+  let right = 0;
+  let top = height;
+  let bottom = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] < 95) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  if (left > right || top > bottom) throw new Error("Empty animation frame");
+  return {
+    image: tile,
+    left,
+    top,
+    width: right - left + 1,
+    height: bottom - top + 1,
+  };
+}
+
+const mix = (a, b, progress) => a + (b - a) * progress;
+const gait = [0, 1, 2, 1];
+export const frameDuration = 190;
+export const walkPeriod = 14_400;
+async function loadSprites(artwork) {
+  await artwork.decode();
+  return [[0, 0], [1, 0], [0, 1], [1, 1]]
+    .map(([column, row]) => findSprite(artwork, column, row));
+}
+
+const spritesReady = loadSprites(artwork);
+
+function drawSprite(pen, sprite, scale, bottom, direction) {
+  pen.save();
+  const width = sprite.width * scale;
+  const height = sprite.height * scale;
+  pen.translate(125, bottom);
+  pen.scale(direction, 1);
+  pen.drawImage(sprite.image, sprite.left, sprite.top, sprite.width, sprite.height,
+    -width / 2, -height, width, height);
+  pen.restore();
+}
+
+export async function loadMinaRenderer(canvas) {
+  const pen = canvas.getContext("2d");
+  if (!pen) throw new Error("Mina needs a canvas context");
+  const sprites = await spritesReady;
+  const walking = sprites.slice(0, 3);
+  const walkScale = Math.min(
+    203 / Math.max(...walking.map(sprite => sprite.width)),
+    245 / Math.max(...walking.map(sprite => sprite.height)),
+  );
+
+  function drawMina(time, gaitTime, rest, facing, stride) {
+    pen.setTransform(2, 0, 0, 2, 0, 0);
+    pen.clearRect(0, 0, 250, 320);
+    if (!sprites) return;
+
+    const frame = gaitTime / frameDuration;
+    const phase = Math.floor(frame) % gait.length;
+    const footfall = (1 - Math.cos(frame * Math.PI)) / 2;
+    if (rest < .5) {
+      const baseline = 287 - 2.8 * footfall * stride;
+      drawSprite(pen, sprites[gait[phase]], walkScale, baseline, facing < 0 ? -1 : 1);
+    } else {
+      const portrait = sprites[3];
+      const scale = Math.min(223 / portrait.width, 244 / portrait.height);
+      const breathing = Math.sin(time / 650) * .004 * rest;
+      drawSprite(pen, portrait, scale * (.98 + rest * .02 + breathing), mix(285, 277, rest), -1);
+    }
+  }
+
+  return drawMina;
+}
+
+function makeSeatedBlink(seated, eyesClosed) {
+  const image = document.createElement("canvas");
+  image.width = seated.image.width;
+  image.height = seated.image.height;
+  const context = image.getContext("2d");
+  context.drawImage(seated.image, 0, 0);
+
+  // Both drawings share this eye strip once their head outlines are aligned.
+  // Composite the eyelids onto the seated drawing so the boots never swap frames.
+  const eyeStrip = document.createElement("canvas");
+  const left = 231;
+  const top = 822 - image.height;
+  eyeStrip.width = 233;
+  eyeStrip.height = 114;
+  const eyes = eyeStrip.getContext("2d");
+  const dx = eyesClosed.left - seated.left;
+  const dy = eyesClosed.top - seated.top;
+  eyes.drawImage(eyesClosed.image, left + dx, top + dy, eyeStrip.width, eyeStrip.height,
+    0, 0, eyeStrip.width, eyeStrip.height);
+
+  eyes.globalCompositeOperation = "destination-in";
+  for (const horizontal of [true, false]) {
+    const edge = eyes.createLinearGradient(0, 0, horizontal ? eyeStrip.width : 0, horizontal ? 0 : eyeStrip.height);
+    edge.addColorStop(0, "transparent");
+    edge.addColorStop(.08, "#000");
+    edge.addColorStop(.92, "#000");
+    edge.addColorStop(1, "transparent");
+    eyes.fillStyle = edge;
+    eyes.fillRect(0, 0, eyeStrip.width, eyeStrip.height);
+  }
+  context.drawImage(eyeStrip, left, top);
+  return { ...seated, image };
+}
+
+export async function loadMinaIdleRenderer(canvas) {
+  const artwork = new Image();
+  artwork.src = new URL("./mina-idle-sprites.png", import.meta.url).href;
+  const frames = await loadSprites(artwork);
+  const pen = canvas.getContext("2d");
+  if (!pen) throw new Error("Mina needs a canvas context");
+  const standing = frames[0];
+  const seatedBlink = makeSeatedBlink(frames[2], frames[3]);
+  const scale = Math.min(194 / standing.width, 245 / standing.height);
+
+  return (state, elapsed, still) => {
+    const blink = !still && elapsed % 3700 > 3585;
+    const frame = state === "curious" ? 0 : state === "sitting-down" ? 1 : 2;
+    const resting = frame === 2;
+    const sprite = resting && blink ? seatedBlink : frames[frame];
+    pen.setTransform(2, 0, 0, 2, 0, 0);
+    pen.clearRect(0, 0, 250, 320);
+    drawSprite(pen, sprite, scale, 287, 1);
+  };
+}
+
+export const scruffAnchor = { x: 166, y: 158 };
+
+export async function loadMinaLiftRenderer(canvas) {
+  const artwork = new Image();
+  artwork.src = new URL("./mina-lift-sprites.png", import.meta.url).href;
+  const frames = await loadSprites(artwork);
+  const carry = frames[0];
+  // Position of the pinched collar inside the trimmed first frame.
+  const grip = { x: .75, y: .473 };
+  const pen = canvas.getContext("2d");
+  if (!pen) throw new Error("Mina needs a canvas context");
+  const scale = Math.min(
+    203 / Math.max(...frames.map(sprite => sprite.width)),
+    245 / Math.max(...frames.map(sprite => sprite.height)),
+  );
+
+  return (state, time, tilt, still) => {
+    pen.setTransform(2, 0, 0, 2, 0, 0);
+    pen.clearRect(0, 0, 250, 320);
+    if (state !== "dragging") {
+      drawSprite(pen, frames[state === "landing" ? 2 : 3], scale, 287, 1);
+      return;
+    }
+
+    pen.save();
+    pen.translate(scruffAnchor.x, scruffAnchor.y);
+    if (!still) pen.rotate(tilt + Math.sin(time / 300) * .016);
+    const width = carry.width * scale;
+    const height = carry.height * scale;
+    pen.drawImage(carry.image, carry.left, carry.top, carry.width, carry.height,
+      -grip.x * width, -grip.y * height, width, height);
+    pen.restore();
+  };
+}

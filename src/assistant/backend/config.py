@@ -33,6 +33,7 @@ class Settings:
     llm_api_key: str = field(default="", repr=False)
     llm_model: str = ""
     llm_timeout_seconds: float = 20
+    girlfriend_enabled: bool = False
     # Search providers for the resource finder (spec 11.2); empty disables them.
     youtube_api_key: str = field(default="", repr=False)
     search_api_key: str = field(default="", repr=False)
@@ -65,6 +66,8 @@ class Settings:
                 ).split(",")
                 if value.strip()
             ),
+            girlfriend_enabled=os.getenv("COMPANION_GIRLFRIEND_ENABLED", "").lower()
+            in {"1", "true", "yes"},
             session_minutes=int(os.getenv("SESSION_MINUTES", "60")),
             llm_base_url=os.getenv(
                 "COMPANION_LLM_BASE_URL", "https://api.openai.com/v1"

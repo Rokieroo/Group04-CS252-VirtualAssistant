@@ -128,7 +128,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserOut"
+                  "$ref": "#/components/schemas/CompanionProfile"
                 }
               }
             }
@@ -218,6 +218,25 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/me/confirm-adult": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Confirm Adult",
+        "operationId": "confirm_adult_api_v1_me_confirm_adult_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/me/export": {
@@ -2943,6 +2962,16 @@
         ],
         "parameters": [
           {
+            "name": "legacy",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Legacy"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -2993,9 +3022,43 @@
             "HTTPBearer": []
           }
         ],
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "buddy",
+                    "mentor",
+                    "girlfriend",
+                    "legacy"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mode"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -5811,6 +5874,11 @@
       },
       "ChatRequest": {
         "properties": {
+          "require_live": {
+            "type": "boolean",
+            "title": "Require Live",
+            "default": false
+          },
           "message": {
             "type": "string",
             "maxLength": 4000,
@@ -5866,6 +5934,108 @@
           "status"
         ],
         "title": "CheckIn"
+      },
+      "CompanionProfile": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "personality": {
+            "type": "string",
+            "enum": [
+              "warm",
+              "direct",
+              "playful"
+            ],
+            "title": "Personality"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "account_level": {
+            "type": "string",
+            "enum": [
+              "university",
+              "k12"
+            ],
+            "title": "Account Level"
+          },
+          "birth_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Year"
+          },
+          "companion_mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "buddy",
+              "mentor",
+              "girlfriend"
+            ],
+            "title": "Companion Mode"
+          },
+          "parental_consent": {
+            "type": "boolean",
+            "title": "Parental Consent",
+            "default": false
+          },
+          "parental_consent_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parental Consent At"
+          },
+          "girlfriend_access": {
+            "type": "string",
+            "enum": [
+              "hidden",
+              "locked",
+              "confirm",
+              "available"
+            ],
+            "title": "Girlfriend Access"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "name",
+          "timezone",
+          "personality",
+          "role",
+          "account_level",
+          "birth_year",
+          "companion_mode",
+          "girlfriend_access"
+        ],
+        "title": "CompanionProfile"
       },
       "ConceptGraphOut": {
         "properties": {

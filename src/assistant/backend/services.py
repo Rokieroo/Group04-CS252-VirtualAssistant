@@ -18,8 +18,8 @@ from app.companion import (
     CompanionContext,
     NextSession,
     PendingTask,
-    companion_mode,
 )
+from app.companion.chat import ProviderUnavailable
 from app.planner import WorkItem, build_plan, minutes
 from app.roadmap import (
     MILESTONE_BUFFER_DAYS,
@@ -448,6 +448,7 @@ def companion_reply(
     data: ChatRequest,
     companion: Companion,
     now: datetime,
+    mode: str,
 ) -> ChatOut:
     """One chat turn: gather read-only facts, ask the companion, store both messages."""
     if is_crisis_message(data.message):
@@ -455,6 +456,7 @@ def companion_reply(
         db.add(
             ChatMessage(
                 user_id=user.id,
+                mode=mode,
                 role="user",
                 content=SAFE_REDACTION_MESSAGE,
                 safety_flag=1,
@@ -464,6 +466,7 @@ def companion_reply(
         db.add(
             ChatMessage(
                 user_id=user.id,
+                mode=mode,
                 role="assistant",
                 content=crisis_text,
                 safety_flag=1,
@@ -497,7 +500,7 @@ def companion_reply(
     )
     history = db.scalars(
         select(ChatMessage)
-        .where(ChatMessage.user_id == user.id)
+        .where(ChatMessage.user_id == user.id, ChatMessage.mode == mode)
         .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
         .limit(10)
     ).all()
@@ -505,7 +508,7 @@ def companion_reply(
         name=user.name,
         timezone=user.timezone,
         mood=data.mood,
-        mode=companion_mode(user, now.date()),
+        mode=mode,
         personality=user.personality,
         weekly_progress=report.model_dump(mode="json"),
         pending_tasks=[
@@ -521,13 +524,17 @@ def companion_reply(
         else None,
         history=[(row.role, row.content) for row in reversed(history)],
     )
-    reply = companion.reply(context, data.message)
+    try:
+        reply = companion.reply(context, data.message, require_live=data.require_live)
+    except ProviderUnavailable as exc:
+        raise HTTPException(503, "Pathly could not reach the chat model. Your message was not sent. Please try again.") from exc
     db.add(
-        ChatMessage(user_id=user.id, role="user", content=data.message, created_at=now)
+        ChatMessage(user_id=user.id, mode=mode, role="user", content=data.message, created_at=now)
     )
     db.add(
         ChatMessage(
             user_id=user.id,
+            mode=mode,
             role="assistant",
             content=reply.text,
             created_at=now + timedelta(microseconds=1),

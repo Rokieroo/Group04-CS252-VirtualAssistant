@@ -278,6 +278,7 @@ class Notification(Entity, Base):
 
 class ChatMessage(Entity, Base):
     __tablename__ = "chat_messages"
+    mode: Mapped[str] = mapped_column(String(16), server_default="legacy")
     user_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )

@@ -1,0 +1,76 @@
+.mina-path {
+  position: fixed;
+  inset: auto clamp(58px, 8vw, 116px) max(18px, env(safe-area-inset-bottom)) max(260px, 21vw);
+  height: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.mina-launcher {
+  position: absolute;
+  left: var(--mina-position, 92%);
+  bottom: var(--mina-lift, 0px);
+  width: clamp(85px, 11vw, 130px);
+  translate: -50% 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  pointer-events: auto;
+}
+.mina-launcher canvas, .mina-portrait canvas { display: block; width: 100%; height: auto; }
+.mina-launcher[data-ready="false"] { width: max-content; max-width: 120px; }
+.mina-launcher[data-ready="false"] canvas { display: none; }
+.mina-launcher span {
+  display: block;
+  padding: 10px 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+.mina-launcher:active:not(:disabled) { transform: none; }
+.mina-path[data-pose="dragging"] .mina-launcher { cursor: grabbing; }
+.mina-launcher:focus-visible { outline: 3px solid var(--color-primary-ink); outline-offset: 2px; }
+.mina-portrait { max-width: 240px; margin: 0 auto; }
+.mina-portrait canvas { margin: -10% 0 -12%; }
+@media (max-width: 850px) {
+  .mina-path { inset-inline: 54px; }
+  .mina-portrait { max-width: 158px; }
+}
+
+.mina-menu {
+  position: absolute;
+  left: clamp(48px, var(--mina-position, 92%), calc(100% - 48px));
+  bottom: calc(var(--mina-lift, 0px) + clamp(108px, 14vw, 166px));
+  transform: translateX(-50%);
+  width: 184px;
+  padding: 5px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+}
+.mina-path[data-menu-below="true"] .mina-menu {
+  bottom: calc(var(--mina-lift, 0px) - 4px);
+  transform: translate(-50%, 100%);
+}
+.mina-menu button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.mina-menu button:is(:hover, :focus-visible) {
+  background: var(--color-tint);
+  color: var(--color-primary-ink);
+}

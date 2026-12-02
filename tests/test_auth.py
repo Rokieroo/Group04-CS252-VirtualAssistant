@@ -17,7 +17,10 @@ PASSWORD = "correct-horse-123"
 @pytest.fixture
 def app(clock, database_url):
     # Production defaults (60-minute sessions), unlike the scheduling fixture.
-    return create_app(Settings(database_url=database_url), now=lambda: clock[0])
+    return create_app(
+        Settings(database_url=database_url, girlfriend_enabled=True),
+        now=lambda: clock[0],
+    )
 
 
 @pytest.fixture
@@ -61,7 +64,9 @@ def test_register_stores_argon2_hash_and_age_gate_fields(client, app):
 
 def test_duplicate_email_is_409(client):
     assert client.post("/api/v1/auth/register", json=body()).status_code == 201
-    duplicate = client.post("/api/v1/auth/register", json=body(email="MINH@example.com"))
+    duplicate = client.post(
+        "/api/v1/auth/register", json=body(email="MINH@example.com")
+    )
     assert duplicate.status_code == 409
 
 
@@ -123,7 +128,9 @@ def test_user_cannot_read_another_users_course(client):
     course = client.post(
         "/api/v1/courses", headers=auth(owner), json={"title": "CSC10014"}
     ).json()
-    response = client.get(f"/api/v1/courses/{course['id']}/sources", headers=auth(other))
+    response = client.get(
+        f"/api/v1/courses/{course['id']}/sources", headers=auth(other)
+    )
     assert response.status_code == 404
 
 
@@ -139,24 +146,49 @@ def test_logs_never_contain_passwords_or_tokens(client, caplog):
 
 
 def test_girlfriend_mode_needs_a_verified_adult_university_account(client, app, clock):
-    account = register(client)
+    response = client.post(
+        "/api/v1/auth/register",
+        json=body(birth_year=clock[0].year - 17, parental_consent=True),
+    )
+    assert response.status_code == 201
+    account = response.json()
     headers = auth(account["access_token"])
     choose = {"companion_mode": "girlfriend"}
+    assert (
+        client.get("/api/v1/me", headers=headers).json()["girlfriend_access"]
+        == "locked"
+    )
+    assert client.post("/api/v1/me/confirm-adult", headers=headers).status_code == 403
     assert client.patch("/api/v1/me", headers=headers, json=choose).status_code == 403
     with app.state.database.sessions() as db:
         user = db.get(User, account["user"]["id"])
-        user.adult_verified = 1
         user.birth_year = clock[0].year - 18  # birthday may not have happened yet
         db.commit()
+    assert client.post("/api/v1/me/confirm-adult", headers=headers).status_code == 403
     assert client.patch("/api/v1/me", headers=headers, json=choose).status_code == 403
     with app.state.database.sessions() as db:
         db.get(User, account["user"]["id"]).birth_year = clock[0].year - 19
         db.commit()
+    assert (
+        client.get("/api/v1/me", headers=headers).json()["girlfriend_access"]
+        == "confirm"
+    )
+    assert client.patch("/api/v1/me", headers=headers, json=choose).status_code == 403
+    assert client.post("/api/v1/me/confirm-adult", headers=headers).status_code == 204
+    assert (
+        client.get("/api/v1/me", headers=headers).json()["girlfriend_access"]
+        == "available"
+    )
     accepted = client.patch("/api/v1/me", headers=headers, json=choose)
     assert accepted.json()["companion_mode"] == "girlfriend"
     with app.state.database.sessions() as db:
         db.get(User, account["user"]["id"]).account_level = "k12"
         db.commit()
+    assert (
+        client.get("/api/v1/me", headers=headers).json()["girlfriend_access"]
+        == "hidden"
+    )
+    assert client.post("/api/v1/me/confirm-adult", headers=headers).status_code == 403
     # A stored mode is re-checked at chat time, so the persona falls back to buddy.
     reply = client.post("/api/v1/ai/chat", headers=headers, json={"message": "hi"})
     assert reply.status_code == 200
@@ -171,7 +203,9 @@ def test_companion_off_and_chat_rate_limit(client, clock):
     assert limited.status_code == 429
     clock[0] += timedelta(minutes=1)
     assert (
-        client.post("/api/v1/ai/chat", headers=headers, json={"message": "hi"}).status_code
+        client.post(
+            "/api/v1/ai/chat", headers=headers, json={"message": "hi"}
+        ).status_code
         == 200
     )
     client.patch("/api/v1/me", headers=headers, json={"companion_mode": "off"})

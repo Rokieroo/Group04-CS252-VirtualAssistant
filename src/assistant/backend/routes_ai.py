@@ -1,6 +1,7 @@
 """Companion chat with private, persisted per-user history."""
 
 from datetime import timedelta
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy import delete, func, select
@@ -25,7 +26,10 @@ CHAT_PER_MINUTE = 10
 )
 def chat(data: ChatRequest, request: Request, db: DB, user: CurrentUser):
     now = request.app.state.now()
-    if companion_mode(user, now.date()) == "off":
+    mode = companion_mode(
+        user, now.date(), request.app.state.settings.girlfriend_enabled
+    )
+    if mode == "off":
         raise HTTPException(403, "The companion is turned off in your profile")
     # Counted from stored messages, so the limit holds across workers; each call may
     # hit the paid LLM. Concurrent bursts can overshoot by a few requests.
@@ -42,14 +46,29 @@ def chat(data: ChatRequest, request: Request, db: DB, user: CurrentUser):
         raise HTTPException(
             429, "You are sending messages too fast", headers={"Retry-After": "60"}
         )
-    return companion_reply(db, user, data, request.app.state.companion, now)
+    return companion_reply(db, user, data, request.app.state.companion, now, mode)
 
 
 @router.get("/messages", response_model=list[MessageOut])
-def history(db: DB, user: CurrentUser, limit: int = Query(default=50, ge=1, le=200)):
+def history(
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+    legacy: bool = False,
+    limit: int = Query(default=50, ge=1, le=200),
+):
+    mode = (
+        "legacy"
+        if legacy
+        else companion_mode(
+            user,
+            request.app.state.now().date(),
+            request.app.state.settings.girlfriend_enabled,
+        )
+    )
     rows = db.scalars(
         select(ChatMessage)
-        .where(ChatMessage.user_id == user.id)
+        .where(ChatMessage.user_id == user.id, ChatMessage.mode == mode)
         .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
         .limit(limit)
     ).all()
@@ -57,7 +76,14 @@ def history(db: DB, user: CurrentUser, limit: int = Query(default=50, ge=1, le=2
 
 
 @router.delete("/messages", status_code=204)
-def clear_history(db: DB, user: CurrentUser):
-    db.execute(delete(ChatMessage).where(ChatMessage.user_id == user.id))
+def clear_history(
+    db: DB,
+    user: CurrentUser,
+    mode: Literal["buddy", "mentor", "girlfriend", "legacy"] | None = None,
+):
+    statement = delete(ChatMessage).where(ChatMessage.user_id == user.id)
+    if mode:
+        statement = statement.where(ChatMessage.mode == mode)
+    db.execute(statement)
     db.commit()
     return Response(status_code=204)

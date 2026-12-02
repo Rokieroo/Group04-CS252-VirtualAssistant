@@ -128,6 +128,10 @@ class UserOut(Output):
     parental_consent_at: str | None = None
 
 
+class CompanionProfile(UserOut):
+    girlfriend_access: Literal["hidden", "locked", "confirm", "available"]
+
+
 class TokenOut(Output):
     access_token: str
     token_type: str = "bearer"
@@ -355,6 +359,7 @@ class NotificationOut(Output):
 
 
 class ChatRequest(Input):
+    require_live: bool = False
     message: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
     ]

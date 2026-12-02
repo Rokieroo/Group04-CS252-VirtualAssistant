@@ -4,6 +4,7 @@ import { API_ORIGIN, errorDetail } from "./api/backend";
 export type User = {
   id: string; name: string; email: string; timezone: string; personality: string;
   role: string; account_level: "university" | "k12"; birth_year: number | null;
+  girlfriend_access?: "hidden" | "locked" | "confirm" | "available";
   companion_mode: "off" | "buddy" | "mentor" | "girlfriend";
 };
 export type Auth = { access_token: string; expires_at: string; user: User };
@@ -32,7 +33,7 @@ export type Report = {
   missed_sessions: number; completion_percent: number; start_date: string; end_date: string;
 };
 export type Message = { id: string; role: "user" | "assistant"; content: string };
-export type ChatReply = { reply: string; provider: "llm" | "offline"; fallback_reason: string | null };
+export type ChatReply = { reply: string; provider: "llm" | "offline"; fallback_reason: string | null; safety_flag?: boolean };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -47,7 +48,7 @@ export class ApiClient {
 
   async request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30_000);
+    const timer = setTimeout(() => controller.abort(), path === "/api/v1/ai/chat" ? 70_000 : 30_000);
     try {
       const response = await fetch(this.baseUrl.replace(/\/$/, "") + path, {
         method, signal: controller.signal,

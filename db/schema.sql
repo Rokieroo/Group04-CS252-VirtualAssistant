@@ -143,6 +143,7 @@ CREATE TABLE IF NOT EXISTS busy_blocks (
 );
 
 CREATE TABLE IF NOT EXISTS chat_messages (
+    mode        VARCHAR(16) NOT NULL DEFAULT 'legacy',
     id          VARCHAR(36) PRIMARY KEY,
     created_at  TIMESTAMP NOT NULL,
     user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -801,7 +802,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0024_syllabus_updates'
+SELECT '0025_chat_mode'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE INDEX IF NOT EXISTS ix_roadmap_edges_roadmap_id ON roadmap_edges (roadmap_id);

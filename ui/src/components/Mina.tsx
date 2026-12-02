@@ -1,0 +1,270 @@
+import { useEffect, useEffectEvent, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import "./mina.css";
+
+type Pose = "walking" | "dragging" | "standing" | "seated";
+type Point = { x: number; y: number };
+type Press = {
+  id: number; start: Point; origin: { x: number; lift: number }; lastX: number;
+  pose: Pose; dragging: boolean;
+};
+type DrawMina = (time: number, gaitTime: number, rest: number, direction: number, stride: number) => void;
+type DrawIdle = (state: "curious" | "sitting-down" | "seated", elapsed: number, still: boolean) => void;
+type DrawLift = (state: "dragging" | "landing" | "standing", time: number, tilt: number, still: boolean) => void;
+type MinaRenderer = {
+  frameDuration: number;
+  walkPeriod: number;
+  scruffAnchor: Point;
+  loadMinaRenderer: (canvas: HTMLCanvasElement) => Promise<DrawMina>;
+  loadMinaIdleRenderer: (canvas: HTMLCanvasElement) => Promise<DrawIdle>;
+  loadMinaLiftRenderer: (canvas: HTMLCanvasElement) => Promise<DrawLift>;
+};
+
+const launcherSpeed = 0.65;
+const moduleUrl = new URL(
+  `${import.meta.env.BASE_URL}companion-motion/mina-renderer.js`, document.baseURI,
+).href;
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
+export function Mina({ onOpen }: { onOpen?: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const path = useRef<HTMLDivElement>(null);
+  const firstOption = useRef<HTMLButtonElement>(null);
+  const redraw = useRef<() => void>(null);
+  const anchor = useRef<Point>(null);
+  const press = useRef<Press>(null);
+  const ignoreClick = useRef(false);
+  const placement = useRef({ x: 50 - Math.cos(.4) * 45, lift: 0 });
+  const swing = useRef(0);
+  const optionsId = useId();
+  const [menu, setMenu] = useState(false);
+  const [pose, setPose] = useState<Pose>("walking");
+  const readPose = useEffectEvent(() => ({ menu, pose }));
+  const [ready, setReady] = useState(false);
+  const launcherMode = Boolean(onOpen);
+
+  useEffect(() => {
+    const surface = canvas.current;
+    if (!surface) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const controller = new AbortController();
+    let disposed = false;
+    let frame = 0;
+    let previous: number | undefined;
+    let time = 0;
+    let gaitTime = 0;
+    let poseTime = 0;
+    let lastPose: Pose = "walking";
+    let direction = 1;
+    let angle = .4;
+    let left = 5;
+    let right = 95;
+
+    async function start(surface: HTMLCanvasElement) {
+      const renderer: MinaRenderer = await import(/* @vite-ignore */ moduleUrl);
+      const [draw, drawIdle, drawLift] = await Promise.all([
+        renderer.loadMinaRenderer(surface),
+        launcherMode ? renderer.loadMinaIdleRenderer(surface) : undefined,
+        launcherMode ? renderer.loadMinaLiftRenderer(surface) : undefined,
+      ]);
+      if (disposed) return;
+      anchor.current = renderer.scruffAnchor;
+      if (reduced.matches) placement.current.x = 92;
+      gaitTime = renderer.frameDuration;
+      setReady(true);
+
+      function paint(now: number) {
+        const elapsed = Math.min(now - (previous ?? now), 60);
+        previous = now;
+        const { menu, pose } = readPose();
+        if (pose !== lastPose) {
+          poseTime = 0;
+          if (pose === "walking") {
+            const x = placement.current.x;
+            left = Math.min(5, x);
+            right = Math.max(95, x);
+            angle = Math.acos(clamp(1 - 2 * (x - left) / (right - left), -1, 1));
+            if (direction < 0) angle = 2 * Math.PI - angle;
+          }
+          lastPose = pose;
+        }
+        const stationary = reduced.matches || Boolean(menu) || Boolean(press.current);
+        if (!reduced.matches) {
+          time += elapsed;
+          if (!menu) poseTime += elapsed;
+        }
+        if (launcherMode && pose === "walking" && !stationary) {
+          const step = elapsed * launcherSpeed;
+          angle = (angle + step / renderer.walkPeriod * 2 * Math.PI) % (2 * Math.PI);
+          const velocity = Math.sin(angle);
+          direction = velocity < 0 ? -1 : 1;
+          gaitTime += step * Math.abs(velocity);
+          placement.current.x = left + (right - left) * (1 - Math.cos(angle)) / 2;
+        }
+        const rail = path.current;
+        if (rail) {
+          const buttonHeight = launcher.current?.offsetHeight ?? 0;
+          const floor = rail.getBoundingClientRect().top;
+          const maxLift = Math.max(0, floor - buttonHeight - 16);
+          placement.current.lift = Math.min(placement.current.lift, maxLift);
+          rail.style.setProperty("--mina-position", `${placement.current.x}%`);
+          rail.style.setProperty("--mina-lift", `${placement.current.lift}px`);
+          rail.dataset.menuBelow = String(floor - placement.current.lift - buttonHeight < 158);
+        }
+        if (drawLift && pose === "dragging") {
+          swing.current *= Math.exp(-elapsed / 180);
+          drawLift("dragging", time, swing.current, reduced.matches);
+        } else if (drawIdle && menu) {
+          drawIdle("curious", 0, true);
+        } else if (drawIdle && pose === "seated") {
+          drawIdle(!reduced.matches && poseTime < 160 ? "sitting-down" : "seated", poseTime, reduced.matches);
+        } else if (drawLift && pose === "standing") {
+          drawLift(!reduced.matches && poseTime < 140 ? "landing" : "standing", time, 0, reduced.matches);
+        } else {
+          draw(time, gaitTime, launcherMode ? 0 : 1, direction, stationary ? 0 : Math.abs(Math.sin(angle)));
+        }
+        if (!reduced.matches) frame = requestAnimationFrame(paint);
+      }
+
+      const updateMotion = () => {
+        cancelAnimationFrame(frame);
+        previous = undefined;
+        frame = requestAnimationFrame(paint);
+      };
+      redraw.current = updateMotion;
+      reduced.addEventListener("change", updateMotion, { signal: controller.signal });
+      window.addEventListener("resize", updateMotion, { signal: controller.signal });
+      updateMotion();
+    }
+
+    function endPress(event: PointerEvent | undefined, cancelled: boolean) {
+      const active = press.current;
+      if (!active || (event && active.id !== event.pointerId)) return;
+      press.current = null;
+      if (!active.dragging) {
+        // A touch drag can suppress the browser's next synthesized click.
+        if (!cancelled && event?.pointerType === "touch" &&
+            event.target instanceof Node && launcher.current?.contains(event.target)) {
+          ignoreClick.current = true;
+          setMenu(open => !open);
+        }
+        return;
+      }
+      if (cancelled) {
+        placement.current = active.origin;
+        setPose(active.pose);
+      } else {
+        setPose("standing");
+      }
+    }
+    if (launcherMode) {
+      const listeners = { signal: controller.signal };
+      window.addEventListener("pointerup", event => endPress(event, false), listeners);
+      window.addEventListener("pointercancel", event => endPress(event, true), listeners);
+      window.addEventListener("blur", () => endPress(undefined, true), listeners);
+    }
+    void start(surface).catch(() => { if (!disposed) setReady(false); });
+    return () => {
+      disposed = true;
+      redraw.current = null;
+      controller.abort();
+      cancelAnimationFrame(frame);
+    };
+  }, [launcherMode]);
+
+  useEffect(() => { redraw.current?.(); }, [menu, pose]);
+
+  useEffect(() => {
+    if (!menu) return;
+    firstOption.current?.focus({ preventScroll: true });
+    const dismiss = (event: PointerEvent) => {
+      if (event.target instanceof Node && !path.current?.contains(event.target)) setMenu(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenu(false);
+      launcher.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [menu]);
+
+  function startPress(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!event.isPrimary || event.button !== 0 || !anchor.current) return;
+    ignoreClick.current = false;
+    press.current = {
+      id: event.pointerId, start: { x: event.clientX, y: event.clientY },
+      origin: { ...placement.current }, lastX: event.clientX, pose, dragging: false,
+    };
+  }
+
+  function movePress(event: ReactPointerEvent<HTMLButtonElement>) {
+    const active = press.current;
+    const rail = path.current?.getBoundingClientRect();
+    const grip = anchor.current;
+    const button = event.currentTarget;
+    if (!active || active.id !== event.pointerId || !rail?.width || !grip) return;
+    if (!active.dragging) {
+      if (Math.hypot(event.clientX - active.start.x, event.clientY - active.start.y) < 7) return;
+      active.dragging = true;
+      ignoreClick.current = true;
+      swing.current = 0;
+      button.setPointerCapture(event.pointerId);
+      setMenu(false);
+      setPose("dragging");
+    }
+    const scale = button.offsetWidth / 250;
+    const center = event.clientX - (grip.x - 125) * scale;
+    const halfWidth = button.offsetWidth / 2;
+    const minX = Math.max(0, (halfWidth + 8 - rail.left) / rail.width * 100);
+    const maxX = Math.min(100, (window.innerWidth - halfWidth - 8 - rail.left) / rail.width * 100);
+    const maxLift = Math.max(0, rail.top - button.offsetHeight - 16);
+    placement.current = {
+      x: clamp((center - rail.left) / rail.width * 100, minX, maxX),
+      lift: clamp(rail.top - button.offsetHeight + grip.y * scale - event.clientY, 0, maxLift),
+    };
+    swing.current = clamp(swing.current + (event.clientX - active.lastX) * .004, -.065, .065);
+    active.lastX = event.clientX;
+    redraw.current?.();
+  }
+
+  function choose(next: "walking" | "seated") {
+    setMenu(false);
+    setPose(next);
+    launcher.current?.focus({ preventScroll: true });
+  }
+
+  const picture = <canvas ref={canvas} width={500} height={640} aria-hidden="true" />;
+  if (!onOpen) return <div className="mina-portrait" hidden={!ready} aria-hidden="true">{picture}</div>;
+  const canSit = pose === "standing";
+  const continuing = pose !== "walking";
+  return (
+    <div className="mina-path" ref={path} data-pose={pose} data-seated={pose === "seated"}>
+      <button ref={launcher} type="button" className="mina-launcher" data-ready={ready}
+        aria-label="Mina’s options" aria-expanded={Boolean(menu)} aria-controls={menu ? optionsId : undefined}
+        title="Click for options or drag Mina"
+        onPointerDown={startPress} onPointerMove={movePress}
+        onClick={event => {
+          if (ignoreClick.current && event.detail !== 0) {
+            ignoreClick.current = false;
+            return;
+          }
+          setMenu(open => !open);
+        }}>
+        {picture}
+        {!ready && <span>Mina’s options</span>}
+      </button>
+      {menu && <div className="mina-menu" id={optionsId} role="group" aria-label="Mina’s options">
+        {canSit && <button type="button" onClick={() => choose("seated")}>Sit down</button>}
+        <button ref={firstOption} type="button" onClick={onOpen}>Open chat</button>
+        <button type="button" onClick={() => choose(continuing ? "walking" : "seated")}>
+          {continuing ? "Resume walking" : "Stop walking"}
+        </button>
+      </div>}
+    </div>
+  );
+}

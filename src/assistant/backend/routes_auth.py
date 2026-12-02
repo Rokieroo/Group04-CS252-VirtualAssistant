@@ -10,7 +10,11 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
-from app.companion import girlfriend_mode_allowed
+from app.companion.persona import (
+    companion_mode,
+    girlfriend_age_eligible,
+    girlfriend_mode_allowed,
+)
 
 from .catalog_models import ExerciseAttempt, Placement, PointerReview, RoadmapEdge
 from .dependencies import DB, CurrentUser
@@ -38,7 +42,7 @@ from .models import (
     Team,
     User,
 )
-from .schemas import Login, ProfilePatch, Register, TokenOut, UserOut
+from .schemas import CompanionProfile, Login, ProfilePatch, Register, TokenOut, UserOut
 from .security import hash_password, token_hash, verify_password
 
 router = APIRouter(tags=["Accounts"])
@@ -120,9 +124,7 @@ def login(data: Login, request: Request, db: DB):
                 user.failed_login_attempts = 0
                 user.locked_until = (now + LOCKOUT).isoformat()
             db.commit()
-        logger.info(
-            "login user_id=%s result=invalid", user.id if user else "unknown"
-        )
+        logger.info("login user_id=%s result=invalid", user.id if user else "unknown")
         raise HTTPException(401, "Invalid email or password")
     user.failed_login_attempts, user.locked_until = 0, None
     logger.info("login user_id=%s result=ok", user.id)
@@ -137,16 +139,37 @@ def logout(request: Request, db: DB, user: CurrentUser):
     return Response(status_code=204)
 
 
-@router.get("/me", response_model=UserOut)
-def profile(user: CurrentUser):
-    return user
+@router.get("/me", response_model=CompanionProfile)
+def profile(request: Request, user: CurrentUser):
+    enabled = request.app.state.settings.girlfriend_enabled
+    today = request.app.state.now().date()
+    access = "hidden"
+    if enabled and user.account_level == "university":
+        access = "locked"
+        if girlfriend_age_eligible(user, today):
+            access = "available" if user.adult_verified else "confirm"
+    fields = UserOut.model_validate(user).model_dump()
+    fields["companion_mode"] = companion_mode(user, today, enabled)
+    return CompanionProfile(**fields, girlfriend_access=access)
+
+
+@router.post("/me/confirm-adult", status_code=204)
+def confirm_adult(request: Request, user: CurrentUser, db: DB):
+    if not request.app.state.settings.girlfriend_enabled or not girlfriend_age_eligible(
+        user, request.app.state.now().date()
+    ):
+        raise HTTPException(403, "This account is ineligible for adult confirmation")
+    user.adult_verified = 1
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.patch("/me", response_model=UserOut)
 def update_profile(data: ProfilePatch, request: Request, user: CurrentUser, db: DB):
     changes = data.model_dump(exclude_unset=True)
-    if changes.get("companion_mode") == "girlfriend" and not girlfriend_mode_allowed(
-        user, request.app.state.now().date()
+    if changes.get("companion_mode") == "girlfriend" and not (
+        request.app.state.settings.girlfriend_enabled
+        and girlfriend_mode_allowed(user, request.app.state.now().date())
     ):
         raise HTTPException(403, "This companion mode needs a verified adult account")
     for key, value in changes.items():

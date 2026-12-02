@@ -146,13 +146,18 @@ class Companion:
     def __init__(self, provider: ChatProvider | None = None):
         self.provider = provider
 
-    def reply(self, context: CompanionContext, message: str) -> CompanionReply:
+    def reply(self, context: CompanionContext, message: str, *, require_live: bool = False) -> CompanionReply:
+        require_live = require_live or context.mode == "girlfriend"
         if self.provider is None:
+            if require_live:
+                raise ProviderUnavailable("No chat model is configured.")
             return self._offline(context, "not_configured")
         try:
             text = self.provider.complete(self._messages(context, message))
         except ProviderUnavailable as exc:
             logger.warning("Companion provider unavailable (%s)", exc)
+            if require_live:
+                raise
             return self._offline(context, "provider_unavailable")
         return CompanionReply(text[:MAX_REPLY_CHARS], "llm")
 
