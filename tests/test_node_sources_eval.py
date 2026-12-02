@@ -33,7 +33,7 @@ from run_node_sources import (
     select_sources,
 )
 
-ALL_SYLLABI_STRICT_BASELINE = 0.585  # pooled P@5 strict when the 374 labels were agreed
+ALL_SYLLABI_STRICT_BASELINE = 0.647  # pooled P@5 strict once one-word aliases stopped colliding (#272)
 MAX_PRECISION_DROP = 0.05
 
 
