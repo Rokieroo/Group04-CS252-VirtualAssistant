@@ -216,8 +216,19 @@ def _outcome(raw: dict) -> dict[str, Any] | None:
             "bloom_level": bloom if bloom in BLOOM_LEVELS else "understand"}
 
 
+def _whole_topics(topics: list[str]) -> list[str]:
+    """Rejoin a topic the model split inside parentheses: "Sorts (Merge", "Quick)" -> one."""
+    whole: list[str] = []
+    for topic in topics:
+        if whole and whole[-1].count("(") > whole[-1].count(")"):
+            whole[-1] = f"{whole[-1]}, {topic}"
+        else:
+            whole.append(topic)
+    return whole
+
+
 def _week(raw: dict) -> dict[str, Any] | None:
-    week, topics = integer(raw.get("week")), _texts(raw.get("topics"))
+    week, topics = integer(raw.get("week")), _whole_topics(_texts(raw.get("topics")))
     if week is None or not 1 <= week <= MAX_WEEK or not topics:
         return None
     # A unit numbered by teaching order, not by the page: the review screen asks to verify it.
