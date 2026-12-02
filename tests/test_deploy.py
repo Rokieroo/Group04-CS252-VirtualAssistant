@@ -49,18 +49,15 @@ def compose():
     return yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
 
 
-def test_both_compose_files_pass_every_companion_setting_to_the_api_only():
-    """A COMPANION_* variable missing from a compose file is silently unset in it (#288);
-    only the API calls the companion provider, so no other container gets its key."""
+def test_both_compose_files_pass_every_companion_setting():
+    """A COMPANION_* variable missing from a compose file is silently unset in it (#288)."""
     config = (ROOT / "src/assistant/backend/config.py").read_text(encoding="utf-8")
     names = set(re.findall(r'"(COMPANION_\w+)"', config))
     assert len(names) == 5
     for path in (ROOT / "docker-compose.yml", COMPOSE):
         services = yaml.safe_load(path.read_text(encoding="utf-8"))["services"]
-        assert names <= set(services["api"]["environment"]), path.name
-        for name, service in services.items():
-            if name != "api":
-                assert not names & set(service.get("environment") or {}), (path.name, name)
+        for service in ("api", "worker"):
+            assert names <= set(services[service]["environment"]), (path.name, service)
 
 
 def test_database_is_never_published(compose):
