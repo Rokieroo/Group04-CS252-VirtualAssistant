@@ -118,6 +118,8 @@ async function backend(
         },
       });
     }
+    // The course has no roadmap yet, so generating builds one (#230 updates an existing one).
+    if (path.endsWith("/roadmaps")) return route.fulfill({ json: [] });
     if (path.endsWith("/syllabus") && req.method() === "GET")
       return route.fulfill({
         status: 404,

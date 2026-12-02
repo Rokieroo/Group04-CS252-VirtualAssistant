@@ -44,6 +44,7 @@ EXPECTED_TABLES = {
     "assessments",
     "roadmaps",
     "roadmap_nodes",
+    "roadmap_undo",
     "resources",
     "node_resources",
     "personal_sources",

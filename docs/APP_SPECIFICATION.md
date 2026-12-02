@@ -352,6 +352,8 @@ Gửi bản `parsed` đã sửa và `"confirm": true` → `status = confirmed`. 
 
 Request `{ "weekly_minutes": 300, "max_daily_minutes": 120, "use_availability": true }` → tạo `tasks` + `schedule_entries`, trả danh sách buổi học. `POST /roadmaps/{id}:replan` trả **đề xuất** thay đổi (`moved`, `added`, `dropped`) và chỉ áp dụng khi gọi lại với `"approve": true`.
 
+Cập nhật syllabus giữa kỳ (#230): `GET /roadmaps/{id}/syllabus-changes` so syllabus mới nhất với roadmap theo concept (không theo id) và trả danh sách thay đổi (`add`, `update`, `drop`, mỗi mục có `key`) cùng ảnh hưởng tới lịch nếu chấp nhận hết; không lưu gì. `POST /roadmaps/{id}/syllabus-changes:apply` với `{ "accept": ["<key>", ...] }` áp dụng các mục được chọn: node khớp giữ id nên giữ FSRS, mastery, ghi chú, nguồn ghim và bài tập; node bị bỏ chuyển sang lưu trữ (không xóa); phần lịch còn lại được lên lại, lịch đã qua giữ nguyên. Trả `409 proposal_stale` nếu syllabus hoặc roadmap đã đổi từ lúc đề xuất. `POST /roadmaps/{id}/syllabus-changes:undo` trả lại roadmap, graph và lịch trước lần cập nhật gần nhất (`404 nothing_to_undo`).
+
 ### 8.5. `POST /roadmap-nodes/{node_id}/resources:search`
 
 Chạy nền; trả `202 { "run_id": "sr_88" }`. Kết quả lấy bằng:

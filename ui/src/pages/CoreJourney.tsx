@@ -31,6 +31,8 @@ import { TutorialCourses } from "./TutorialCourses";
 import { RoadmapTimeline } from "./course-setup/RoadmapTimeline";
 import { SyllabusUpload } from "./course-setup/SyllabusUpload";
 import { SyllabusReview } from "./course-setup/SyllabusReview";
+import { SyllabusUpdate } from "./course-setup/SyllabusUpdate";
+import { latestRoadmapId } from "../api/syllabusUpdate";
 import { Modal } from "../components/Modal";
 import { GraphCanvas, findCyclePath } from "../components/GraphCanvas";
 import { GraphFilterBar, type FilterState } from "../components/GraphFilterBar";
@@ -45,7 +47,7 @@ import {
 } from "../api/graph";
 import { useEffect, useRef, useState } from "react";
 import type { Page } from "../navigation";
-import type { RoadmapNode } from "../api/types";
+import type { Roadmap, RoadmapNode } from "../api/types";
 
 import {
   liveCoreService,
@@ -86,10 +88,17 @@ export function CoreJourney({
   const errorRef = useRef<HTMLDivElement>(null);
   const service: CoreService = mock ? mockCoreService : liveCoreService;
   const [draft, setDraft] = useState<SyllabusDraft | null>(null);
+  // What the draft was parsed from, so "Parse with AI" re-parses the same upload.
+  const [lastUpload, setLastUpload] = useState<{
+    file: File | string;
+    options?: UploadOptions;
+  } | null>(null);
   const [roadmap, setRoadmap] = useState<RoadmapDraft | null>(null);
-  const [stage, setStage] = useState<"upload" | "review" | "plan" | "complete">(
-    "upload",
-  );
+  const [stage, setStage] = useState<
+    "upload" | "review" | "update" | "plan" | "complete"
+  >("upload");
+  // The course's roadmap a confirmed syllabus updates in place (#230).
+  const [updateRoadmapId, setUpdateRoadmapId] = useState<string | null>(null);
   const [roadmapApproved, setRoadmapApproved] = useState(false);
   const [tutorialEnrolled, setTutorialEnrolled] = useState(false);
   const [removeCourse, setRemoveCourse] = useState(false);
@@ -466,6 +475,15 @@ export function CoreJourney({
         ...options,
         courseId: draft?.course_id || roadmap?.course_id || courseId,
       });
+      // A retry parses the stored file: re-uploading would extract it again and
+      // replace its pages before the model is even asked.
+      setLastUpload({
+        file,
+        options:
+          typeof file === "string"
+            ? options
+            : { ...options, storedAs: result.file_name },
+      });
       setDraft(result);
       setRoadmap(null);
       setRoadmapApproved(false);
@@ -516,10 +534,33 @@ export function CoreJourney({
   const generate = () => {
     if (!draft || draft.status !== "confirmed") return;
     void run(async () => {
+      // A course that already has a roadmap is updated, so its progress is kept.
+      const existing =
+        mock || !draft.course_id ? null : await latestRoadmapId(draft.course_id);
+      if (existing) {
+        setUpdateRoadmapId(existing);
+        setStage("update");
+        return;
+      }
       setRoadmap(await service.generate(draft.id, draft.course_id));
       setStage("plan");
     });
   };
+  const loadUpdatedRoadmap = async (updated: Roadmap) => {
+    const edges = await call<Edge[]>(
+      `/roadmaps/${encodeURIComponent(updated.id)}/edges`,
+    );
+    setRoadmap({ ...updated, edges, overloaded_weeks: [] });
+    setRoadmapApproved(true);
+  };
+  // Loaded even when no change was applied, so the Roadmap page has it to show.
+  const openUpdatedRoadmap = (id: string) =>
+    void run(async () => {
+      await loadUpdatedRoadmap(
+        await call<Roadmap>(`/roadmaps/${encodeURIComponent(id)}`),
+      );
+      go("Roadmap");
+    });
   const editCourse = () => {
     if (busy) return;
     void run(async () => {
@@ -865,6 +906,7 @@ export function CoreJourney({
               {
                 upload: "Add a syllabus to your course",
                 review: "Review your syllabus",
+                update: "Update your roadmap",
                 plan: "Your learning roadmap",
                 complete: "Your roadmap is ready",
               }[stage]
@@ -943,6 +985,21 @@ export function CoreJourney({
               generate={generate}
               onBack={() => setStage("upload")}
               sourceChip={sourceChip}
+              onParseWithAi={
+                mock || !lastUpload
+                  ? undefined
+                  : () =>
+                      load(lastUpload.file, { ...lastUpload.options, ai: true })
+              }
+            />
+          )
+        ) : stage === "update" ? (
+          updateRoadmapId && (
+            <SyllabusUpdate
+              roadmapId={updateRoadmapId}
+              onRoadmap={(updated) => void run(() => loadUpdatedRoadmap(updated))}
+              onBack={() => setStage("review")}
+              onDone={() => openUpdatedRoadmap(updateRoadmapId)}
             />
           )
         ) : stage === "complete" ? (

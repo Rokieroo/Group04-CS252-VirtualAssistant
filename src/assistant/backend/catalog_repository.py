@@ -51,8 +51,8 @@ from .models import (
     Roadmap,
     RoadmapNode,
     Source,
-    Syllabus,
 )
+from .syllabus_repository import latest_syllabus
 
 COVERED = 0.9  # a page teaches a subject this surely, so no catalog source repeats it
 ENOUGH_CATALOG = 3  # verified sources a node needs without the learner's own material
@@ -335,12 +335,7 @@ def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
         .where(*attached, SourceSubject.confidence >= COVERED)
     ):
         covered_subjects[node_id].add(subject_id)
-    syllabus = db.scalars(
-        select(Syllabus)
-        .where(Syllabus.course_id == course.id)
-        .order_by(Syllabus.created_at.desc())
-        .limit(1)
-    ).first()
+    syllabus = latest_syllabus(db, course.id)
     outcomes = (
         list(
             db.scalars(
@@ -418,17 +413,12 @@ def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
 
 def refresh_node_sources(db, nodes, roadmap, course, now):
     """Write selections only from explicit generation/search jobs, never from GET."""
-    latest = db.scalar(
-        select(Syllabus.id)
-        .where(Syllabus.course_id == course.id)
-        .order_by(Syllabus.created_at.desc())
-        .limit(1)
-    )
+    latest = latest_syllabus(db, course.id)
     outcomes = (
         list(
             db.scalars(
                 select(LearningOutcome.description).where(
-                    LearningOutcome.syllabus_id == latest
+                    LearningOutcome.syllabus_id == latest.id
                 )
             )
         )
@@ -532,7 +522,7 @@ def current_nodes():
 
 
 def insufficient_nodes():
-    """Ids of current nodes whose last selection found fewer than two sources."""
+    """Ids of current nodes whose last selection left them ``insufficient``."""
     return select(NodeSourceStatus.node_id).where(
         NodeSourceStatus.status == "insufficient",
         NodeSourceStatus.node_id.in_(current_nodes()),

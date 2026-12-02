@@ -1,0 +1,416 @@
+"""Stored syllabi, and mid-term syllabus updates to a roadmap (#230).
+
+``app.roadmap.update`` decides what changed; this module writes it. A matched node is
+updated in place, so everything keyed by its id (FSRS cards and logs, mastery, notes,
+pinned sources, exercises, material) stays. A dropped node is archived and its task
+cancelled; an added node gets a task due in its week of the same term. Before writing,
+the roadmap's nodes, edges, tasks and the learner's future sessions are saved, so the
+latest update can be undone exactly. Once anything else replans those sessions, undoing
+would wipe that work too, so the update can no longer be undone.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from datetime import datetime
+from uuid import uuid4
+
+from sqlalchemy import delete, or_, select
+
+from app.planner import diff
+from app.roadmap import decode_covers, derive_nodes
+from app.roadmap.nodes import DEFAULT_MINUTES, WEEK, NodeSpec
+from app.roadmap.update import NodeChange, milestone_covers, propose
+
+from .catalog_models import RoadmapEdge
+from .models import (
+    Assessment,
+    LearningOutcome,
+    Roadmap,
+    RoadmapNode,
+    RoadmapUndo,
+    ScheduleEntry,
+    Syllabus,
+    Task,
+    User,
+)
+from .roadmap_repository import persist_generated_edges
+from .schemas import PlanOut
+from .services import (
+    REPLAN_DAILY_MINUTES,
+    add_reminders,
+    invalidate_future,
+    schedule_roadmap,
+)
+
+_NODE_FIELDS = (
+    "title", "week", "duration_minutes", "due_at", "covers", "archived_at", "concept_id",
+)
+_TASK_FIELDS = ("title", "due_at", "status")
+_EDGE_FIELDS = (
+    "parent_id", "child_id", "kind", "origin", "confidence", "reason", "created_by",
+    "created_at",
+)
+_SESSION_FIELDS = ("task_id", "starts_at", "ends_at")
+_TIMES = frozenset({"due_at", "archived_at", "created_at", "starts_at", "ends_at"})
+
+
+class StaleUndo(Exception):
+    """The learner's sessions were planned again after the update; undoing it now would
+    throw that plan away."""
+
+
+# --- Syllabus ----------------------------------------------------------------
+
+
+def latest_syllabus(db, course_id: str) -> Syllabus | None:
+    return db.scalars(
+        select(Syllabus)
+        .where(Syllabus.course_id == course_id)
+        .order_by(Syllabus.created_at.desc(), Syllabus.id.desc())
+    ).first()
+
+
+def syllabus_children(db, syllabus_id: str):
+    outcomes = db.scalars(
+        select(LearningOutcome)
+        .where(LearningOutcome.syllabus_id == syllabus_id)
+        .order_by(LearningOutcome.code, LearningOutcome.id)
+    ).all()
+    assessments = db.scalars(
+        select(Assessment)
+        .where(Assessment.syllabus_id == syllabus_id)
+        .order_by(Assessment.due_week, Assessment.name, Assessment.id)
+    ).all()
+    return outcomes, assessments
+
+
+def syllabus_specs(db, syllabus: Syllabus) -> list[NodeSpec]:
+    """The roadmap nodes a syllabus derives: its weekly topics and its assessments."""
+    outcomes, assessments = syllabus_children(db, syllabus.id)
+    return derive_nodes(
+        [row.description or row.code for row in outcomes],
+        [(row.name, row.due_week) for row in assessments],
+        syllabus.raw_text,
+    )
+
+
+# --- Updates -----------------------------------------------------------------
+
+
+def proposed_changes(db, roadmap: Roadmap) -> list[NodeChange]:
+    """What the course's latest syllabus changes in ``roadmap``; none without one."""
+    syllabus = latest_syllabus(db, roadmap.course_id)
+    if syllabus is None:
+        return []
+    nodes = _all_nodes(db, roadmap.id)
+    return propose(
+        [node for node in nodes if node.archived_at is None],
+        [node for node in nodes if node.archived_at is not None],
+        syllabus_specs(db, syllabus),
+    )
+
+
+def preview(db, user: User, roadmap: Roadmap, now: datetime) -> dict:
+    """The proposed changes and what accepting all of them does to the schedule.
+
+    It applies them and plans, then rolls back: the preview is what apply would do.
+    """
+    changes = proposed_changes(db, roadmap)
+    saved = db.get(RoadmapUndo, roadmap.id)
+    result = {
+        "changes": changes,
+        "schedule": {"moved": [], "added": [], "dropped": []},
+        "can_undo": saved is not None and _unchanged_since(db, user, saved, now),
+    }
+    if not changes:
+        return result
+    before = list(_roadmap_sessions(db, user, roadmap, now))
+    apply_changes(db, user, roadmap, changes, now)
+    plan = replan(db, user, roadmap, now, commit=False)
+    if plan is not None:
+        # Every node's task, archived and just-added ones too, for the titles.
+        tasks = _tasks(db, user, [node.id for node in _all_nodes(db, roadmap.id)])
+        titles = {task.id: task.title for task in tasks.values()}
+        changed = diff(before, [entry for entry in plan.entries if entry.task_id in titles])
+        result["schedule"] = {
+            name: sorted({titles[task_id] for task_id in getattr(changed, name)})
+            for name in ("moved", "added", "dropped")
+        }
+    db.rollback()
+    return result
+
+
+def apply_changes(
+    db, user: User, roadmap: Roadmap, changes: list[NodeChange], now: datetime
+) -> list[RoadmapNode]:
+    """Write ``changes`` after saving the state they replace; returns the nodes whose
+    sources must be selected again (``refresh_node_sources``).
+
+    Planning and committing are the caller's: see ``replan``.
+    """
+    nodes = {node.id: node for node in _all_nodes(db, roadmap.id)}
+    before = _matched_on(nodes.values())
+    tasks = _tasks(db, user, list(nodes))
+    _save_undo(db, user, roadmap, nodes, tasks, now)
+    term = _term_start(nodes.values(), tasks)
+    for change in changes:
+        node = nodes.get(change.node_id or "")
+        if change.action == "drop":
+            node.archived_at = now
+            if (task := tasks.get(node.id)) and task.status == "pending":
+                task.status = "cancelled"
+                invalidate_future(db, user.id, now, task.id)
+            continue
+        if node is None:
+            node = RoadmapNode(
+                id=str(uuid4()),
+                roadmap_id=roadmap.id,
+                type=change.kind,
+                duration_minutes=DEFAULT_MINUTES[change.kind],
+            )
+            db.add(node)
+            nodes[node.id] = node
+        node.title, node.week, node.archived_at = change.title, change.week, None
+        if task := tasks.get(node.id):
+            task.title = node.title
+            if task.status == "cancelled":  # archived with its node, now back
+                task.status = "pending"
+            if term is not None and node.due_at is None:
+                task.due_at = term + WEEK * max(1, node.week or 1)
+    db.flush()
+    live = [node for node in nodes.values() if node.archived_at is None]
+    for milestone_id, topic_ids in milestone_covers(live).items():
+        nodes[milestone_id].covers = json.dumps(topic_ids)
+    # Week order follows the new weeks; edges to archived nodes go with them.
+    live_ids = [node.id for node in live]
+    db.execute(
+        delete(RoadmapEdge).where(
+            RoadmapEdge.roadmap_id == roadmap.id,
+            or_(
+                RoadmapEdge.origin == "week_order",
+                RoadmapEdge.parent_id.not_in(live_ids),
+                RoadmapEdge.child_id.not_in(live_ids),
+            ),
+        )
+    )
+    persist_generated_edges(db, roadmap, live)
+    return _rematch(nodes.values(), before)
+
+
+def replan(db, user: User, roadmap: Roadmap, now: datetime, *, commit: bool) -> PlanOut | None:
+    """Plan the rest of the term again from ``now`` (past sessions are never touched);
+    None for a roadmap that was never scheduled. Committing commits the transaction."""
+    nodes = list(db.scalars(select(RoadmapNode).where(RoadmapNode.roadmap_id == roadmap.id)))
+    tasks = _tasks(db, user, [node.id for node in nodes])
+    if not tasks:
+        return None
+    _, _, plan = schedule_roadmap(
+        db, user, roadmap, nodes, REPLAN_DAILY_MINUTES, None, now,
+        commit=commit, term_start=_term_start(nodes, tasks),
+    )
+    return plan
+
+
+def record_schedule(db, user: User, roadmap: Roadmap, now: datetime) -> None:
+    """Save the sessions an applied update planned, so undo can tell whether anything
+    has planned them again since. Call after ``replan``."""
+    saved = db.get(RoadmapUndo, roadmap.id)
+    snapshot = json.loads(saved.snapshot)
+    snapshot["after"] = [
+        _fields(session, _SESSION_FIELDS)
+        for session in db.scalars(select(ScheduleEntry).where(*_future(user, now)))
+    ]
+    saved.snapshot = _dumps(snapshot)
+
+
+def undo(db, user: User, roadmap: Roadmap, now: datetime) -> list[RoadmapNode] | None:
+    """Put back the nodes, edges, tasks and future sessions the latest update replaced;
+    returns the nodes whose sources must be selected again, as ``apply_changes`` does.
+
+    Nodes it added are archived, not deleted. Sessions that have started since stay, and
+    so does a task finished since. None when there is nothing to undo; StaleUndo when
+    the learner's sessions were planned again since the update.
+    """
+    saved = db.get(RoadmapUndo, roadmap.id)
+    if saved is None:
+        return None
+    if not _unchanged_since(db, user, saved, now):
+        raise StaleUndo
+    snapshot = json.loads(saved.snapshot)
+    nodes = _all_nodes(db, roadmap.id)
+    matched = _matched_on(nodes)
+    for node in nodes:
+        if before := snapshot["nodes"].get(node.id):
+            _restore(node, before)
+        else:
+            node.archived_at = now
+    for task in _tasks(db, user, [node.id for node in nodes]).values():
+        if before := snapshot["tasks"].get(task.id):
+            if task.status == "completed":  # finished since the update: that stays
+                before = before | {"status": "completed"}
+            _restore(task, before)
+        elif task.status == "pending":
+            task.status = "cancelled"
+    db.execute(delete(RoadmapEdge).where(RoadmapEdge.roadmap_id == roadmap.id))
+    db.add_all(
+        RoadmapEdge(roadmap_id=roadmap.id, **_parsed(edge)) for edge in snapshot["edges"]
+    )
+    _restore_sessions(db, user, snapshot["sessions"], now)
+    db.delete(saved)
+    return _rematch(nodes, matched)
+
+
+# --- Helpers -----------------------------------------------------------------
+
+
+def _matched_on(nodes) -> dict[str, tuple]:
+    """Node id -> what ``refresh_node_sources`` tags it with: its title and, for a
+    milestone, the titles of the topics it covers, so renaming one of those counts."""
+    titles = {node.id: node.title for node in nodes}
+    return {
+        node.id: (node.title, *(titles.get(i) for i in decode_covers(node.covers)))
+        for node in nodes
+    }
+
+
+def _rematch(nodes, before: dict[str, tuple]) -> list[RoadmapNode]:
+    """Live nodes that are new or whose title or covers changed since ``before``."""
+    after = _matched_on(nodes)
+    return [
+        node for node in nodes if node.archived_at is None and before.get(node.id) != after[node.id]
+    ]
+
+
+def _all_nodes(db, roadmap_id: str) -> list[RoadmapNode]:
+    """Archived nodes included: only an update or its undo touches them."""
+    return list(
+        db.scalars(
+            select(RoadmapNode)
+            .where(RoadmapNode.roadmap_id == roadmap_id)
+            .order_by(RoadmapNode.week, RoadmapNode.id)
+            .execution_options(include_archived=True)
+        )
+    )
+
+
+def _tasks(db, user: User, node_ids: list[str]) -> dict[str, Task]:
+    """Node id -> the learner's task studying it."""
+    return {
+        task.roadmap_node_id: task
+        for task in db.scalars(
+            select(Task).where(Task.owner_id == user.id, Task.roadmap_node_id.in_(node_ids))
+        )
+    }
+
+
+def _roadmap_sessions(db, user: User, roadmap: Roadmap, now: datetime):
+    """The roadmap's planned sessions from ``now`` on."""
+    node_ids = [node.id for node in _all_nodes(db, roadmap.id)]
+    return db.scalars(
+        select(ScheduleEntry)
+        .join(Task, Task.id == ScheduleEntry.task_id)
+        .where(
+            ScheduleEntry.user_id == user.id,
+            ScheduleEntry.status == "planned",
+            ScheduleEntry.starts_at >= now,
+            Task.roadmap_node_id.in_(node_ids),
+        )
+    )
+
+
+def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
+    """The moment the roadmap's week deadlines count from, read back from its tasks
+    (``task_due_at``); the most common answer outvotes a deadline the learner moved."""
+    starts = Counter(
+        task.due_at - WEEK * max(1, node.week or 1)
+        for node in nodes
+        if node.due_at is None and (task := tasks.get(node.id))
+    )
+    return starts.most_common(1)[0][0] if starts else None
+
+
+def _future(user: User, now: datetime) -> tuple:
+    """Where-clause: the learner's planned sessions from ``now`` on, in every course,
+    since a replan plans all of them."""
+    return (
+        ScheduleEntry.user_id == user.id,
+        ScheduleEntry.status == "planned",
+        ScheduleEntry.starts_at >= now,
+    )
+
+
+def _unchanged_since(db, user: User, saved: RoadmapUndo, now: datetime) -> bool:
+    """Whether the learner's future sessions are still the ones the update planned."""
+    after = json.loads(saved.snapshot).get("after")
+    if after is None:  # the update never recorded its plan
+        return False
+    planned = {_session(values) for values in map(_parsed, after) if values["starts_at"] >= now}
+    current = db.scalars(select(ScheduleEntry).where(*_future(user, now)))
+    return planned == {_session(_fields(row, _SESSION_FIELDS)) for row in current}
+
+
+def _session(values: dict) -> tuple:
+    return tuple(values[name] for name in _SESSION_FIELDS)
+
+
+def _save_undo(db, user, roadmap, nodes, tasks, now) -> None:
+    edges = db.scalars(select(RoadmapEdge).where(RoadmapEdge.roadmap_id == roadmap.id))
+    sessions = db.scalars(select(ScheduleEntry).where(*_future(user, now)))
+    snapshot = {
+        "nodes": {node_id: _fields(node, _NODE_FIELDS) for node_id, node in nodes.items()},
+        "tasks": {task.id: _fields(task, _TASK_FIELDS) for task in tasks.values()},
+        "edges": [_fields(edge, _EDGE_FIELDS) for edge in edges],
+        "sessions": [_fields(session, _SESSION_FIELDS) for session in sessions],
+    }
+    db.merge(RoadmapUndo(roadmap_id=roadmap.id, created_at=now, snapshot=_dumps(snapshot)))
+
+
+def _restore_sessions(db, user: User, sessions: list[dict], now: datetime) -> None:
+    """The saved future sessions replace the planned ones from ``now`` on, except any
+    that would overlap a session already under way."""
+    db.execute(delete(ScheduleEntry).where(*_future(user, now)))
+    under_way = db.execute(
+        select(ScheduleEntry.starts_at, ScheduleEntry.ends_at).where(
+            ScheduleEntry.user_id == user.id, ScheduleEntry.ends_at > now
+        )
+    ).all()
+    saved = [_parsed(session) for session in sessions]
+    titles = dict(
+        db.execute(
+            select(Task.id, Task.title).where(Task.id.in_({s["task_id"] for s in saved}))
+        ).all()
+    )
+    rows = [
+        ScheduleEntry(user_id=user.id, **session)
+        for session in saved
+        if session["starts_at"] >= now
+        and session["task_id"] in titles
+        and not any(
+            start < session["ends_at"] and session["starts_at"] < end for start, end in under_way
+        )
+    ]
+    db.add_all(rows)
+    db.flush()
+    add_reminders(db, user, rows, titles)
+
+
+def _fields(row, names) -> dict:
+    return {name: getattr(row, name) for name in names}
+
+
+def _dumps(snapshot: dict) -> str:
+    return json.dumps(snapshot, default=datetime.isoformat)
+
+
+def _parsed(values: dict) -> dict:
+    return {
+        name: datetime.fromisoformat(value) if name in _TIMES and value else value
+        for name, value in values.items()
+    }
+
+
+def _restore(row, values: dict) -> None:
+    for name, value in _parsed(values).items():
+        setattr(row, name, value)

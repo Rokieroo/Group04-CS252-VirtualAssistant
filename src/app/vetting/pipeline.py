@@ -72,27 +72,6 @@ class ScoredResource:
     excerpt: str  # opening text, so the curator can compare resources without refetching
     pinned: bool = False
 
-    @classmethod
-    def pinned_by_teacher(cls, candidate: Candidate) -> ScoredResource:
-        """A teacher's pin is shown as is: never fetched for scoring, never re-ranked."""
-        return cls(
-            url=candidate.url,
-            title=candidate.title,
-            provider=candidate.provider,
-            format=resource_format(candidate),
-            lang=candidate.lang,
-            domain=_domain(candidate.url),
-            is_free=True,
-            minutes=None,
-            score=1.0,
-            breakdown={},
-            reason="Instructor pinned this source",
-            evidence_quote="",
-            content_hash="",
-            excerpt=candidate.snippet,
-            pinned=True,
-        )
-
 
 @dataclass(frozen=True)
 class Vetting:

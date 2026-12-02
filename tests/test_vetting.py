@@ -5,13 +5,15 @@ from datetime import date
 
 import httpx
 import pytest
+from conftest import make_pdf
 
-from app.llm import FakeLLM, LLMClient, LLMResult
+from app.llm import FakeLLM, LLMClient, LLMResult, RetryableError
 from app.search import Candidate
 from app.vetting import THRESHOLD, WEIGHTS, Learner, Node, SafeFetcher, vet
-from app.vetting.document import detect_language
+from app.vetting.document import detect_language, read_document, readable_pages
+from app.vetting.fetch import FetchResult
 from app.vetting.injection import strip_commands
-from app.vetting.judge import MIN_QUOTE_CHARS, parse_judgement
+from app.vetting.judge import FAILED, MIN_QUOTE_CHARS, judge, parse_judgement
 from app.vetting.score import accessibility, community, freshness, total
 
 TODAY = date(2026, 11, 3)
@@ -90,6 +92,40 @@ def test_language_and_age_filters():
         "https://vi.example/a": "language",
         "https://adult.example/a": "age",
     }
+
+
+def test_k12_drops_adult_pages_without_a_rating_tag():
+    """#264: an encyclopedia article on an adult topic carries no RTA meta."""
+    leaked = "https://vi.wikipedia.org/wiki/Phim_khi%C3%AAu_d%C3%A2m"
+    paths = ("vi.wikipedia.org/wiki/Phim_khiêu_dâm", "news.example/phim-khieu-dam-la-gi",
+             "blog.example/a", "club.example/b", "ok.example/sex-linked-genes",
+             "ok.example/addition", "ok.example/search")
+    # Distinct bodies, so the content-hash dedupe keeps every page.
+    routes = {path: LESSON.replace("</h1>", f" {i}</h1>") for i, path in enumerate(paths)}
+    found = [
+        candidate(leaked, title="Phim khiêu dâm"),
+        candidate("https://news.example/phim-khieu-dam-la-gi"),
+        candidate("https://blog.example/a", title="Top NSFW clips"),
+        candidate("https://club.example/b", title="Members only 18+"),
+        candidate("https://ok.example/sex-linked-genes", title="Sex-linked inheritance"),
+        candidate("https://ok.example/addition", title="What is 18+6?"),
+        # A query string echoes whatever was searched; only host and path count.
+        candidate("https://ok.example/search?q=porn"),
+    ]
+    k12 = run(routes, found, Learner(langs=("en", "vi"), k12=True))
+    assert dict(k12.dropped) == {
+        leaked: "age",
+        "https://news.example/phim-khieu-dam-la-gi": "age",
+        "https://blog.example/a": "age",
+        "https://club.example/b": "age",
+    }
+    assert [r.url for r in k12.resources] == [
+        "https://ok.example/sex-linked-genes", "https://ok.example/addition",
+        "https://ok.example/search?q=porn",
+    ]
+
+    adults = run(routes, found, Learner(langs=("en", "vi")))
+    assert not [reason for _, reason in adults.dropped if reason == "age"]
 
 
 def test_paid_pages_need_the_learner_opt_in_and_are_labelled():
@@ -278,6 +314,55 @@ def test_multiline_quote_is_grounded_after_collapse():
     verdict = parse_judgement(json.dumps(ANSWER), page_with_newlines)
     assert verdict.relevance == 1.0
     assert verdict.evidence_quote == QUOTE
+
+
+class FailingJudge(LLMClient):
+    """A judge whose call fails: quota, network, or an answer the provider rejects."""
+
+    def __init__(self, error):
+        self.error = error
+
+    def complete(self, prompt, **kwargs):
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    "error", [RetryableError("quota exhausted", retry_after=60), ValueError("schema rejected")]
+)
+def test_a_failed_judge_call_scores_zero_instead_of_raising(error):
+    assert judge(FailingJudge(error), LESSON, title=NODE.title, outcomes=NODE.outcomes) == FAILED
+
+
+# --- Reading fetched documents (PDF and plain text) -----------------------------------
+
+
+PDF_PAGES = ("Recursion needs a base case", "Exercise 1.1 trace fib of 4")
+
+
+def fetched(body, content_type):
+    return FetchResult(url="https://example.org/notes", status=200, content_type=content_type,
+                       body=body)
+
+
+def test_a_pdf_is_read_page_by_page():
+    pdf = fetched(make_pdf(*PDF_PAGES), "Application/PDF")
+    document = read_document(candidate(pdf.url), pdf)
+    assert (document.text, document.lang, document.minutes) == (" ".join(PDF_PAGES), "en", 1)
+    assert readable_pages(pdf) == list(PDF_PAGES)
+
+
+@pytest.mark.parametrize("body", [b"%PDF-1.4 truncated", b"not a pdf at all", b""])
+def test_a_broken_pdf_reads_as_no_text_instead_of_raising(body):
+    broken = fetched(body, "application/pdf")
+    assert read_document(candidate(broken.url), broken).text == ""
+    assert readable_pages(broken) == []
+
+
+def test_plain_text_is_collapsed_for_the_judge_but_keeps_its_lines_for_exercises():
+    body = "Recursion\n\nExercise 2.3  Trace fib(4).\n"
+    plain = fetched(body.encode(), "text/plain; charset=utf-8")
+    assert read_document(candidate(plain.url), plain).text == "Recursion Exercise 2.3 Trace fib(4)."
+    assert readable_pages(plain) == [body]
 
 
 def test_total_names_missing_criteria():
