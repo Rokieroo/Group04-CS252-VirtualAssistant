@@ -72,4 +72,16 @@ describe("SourcesPage personal library states (#165, UC-15)", () => {
     expect(screen.getByText("No matching sources.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Loop notes" })).toBeNull();
   });
+
+  it("preserves sample mode in saved-source stage links", async () => {
+    history.replaceState(null, "", "?sample=1#sources");
+    stubFetch((path) => (path === LIBRARY ? json([saved]) : undefined));
+    render(<SourcesPage go={() => {}} live />);
+    const link = await screen.findByRole("link", { name: "Loops" });
+    expect(link.getAttribute("href")).toContain("sample=1");
+    expect(link.getAttribute("href")).toContain("course=c1");
+    expect(link.getAttribute("href")).toContain("kg_roadmap=rm");
+    expect(link.getAttribute("href")).toContain("kg_node=n1");
+    history.replaceState(null, "", "/");
+  });
 });

@@ -4,22 +4,41 @@ name: UI demo on GitHub Pages
 on:
   push:
     branches: ["main"]
-    paths: ["ui/**", ".github/workflows/pages.yml"]
+    paths:
+      - "ui/**"
+      - "scripts/export_demo_course.py"
+      - "docs/openapi.json"
+      - "src/**"
+      - "data/**"
+      - "eval/syllabus/01_csc10014_problem_framing.txt"
+      - "requirements.txt"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 # Actions on Node 24 (Node 20 is deprecated on runners); a pinned image, not ubuntu-latest,
 # so the Ubuntu 26 migration cannot change the build unannounced.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify offline course responses
+        run: |
+          python -m pip install -r requirements.txt
+          python scripts/export_demo_course.py --check
+
   build:
+    needs: verify
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -40,6 +59,8 @@ jobs:
         env:
           VITE_CHECK_MODE: demo
           VITE_BACKEND_MODE: demo
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test -c playwright.pages.config.ts
       - uses: actions/upload-pages-artifact@v5
         with:
           path: ui/dist
@@ -47,6 +68,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

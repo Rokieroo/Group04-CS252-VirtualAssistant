@@ -18,7 +18,7 @@ const labels: Record<string, string> = {
   awaiting_roadmap: "Waiting for a roadmap",
 };
 
-export function MyMaterials({ courseId }: { courseId: string }) {
+export function MyMaterials({ courseId, readOnly = false }: { courseId: string; readOnly?: boolean }) {
   const path = "/courses/" + encodeURIComponent(courseId);
   const [inventory, setInventory] = useState<Inventory>();
   const [revision, refresh] = useState(0);
@@ -172,7 +172,7 @@ export function MyMaterials({ courseId }: { courseId: string }) {
         Upload or replace a course file{" "}
         <input
           type="file"
-          disabled={!inventory || busy || progress !== null}
+          disabled={readOnly || !inventory || busy || progress !== null}
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
@@ -209,7 +209,7 @@ export function MyMaterials({ courseId }: { courseId: string }) {
             Replace {file.name}{" "}
             <input
               type="file"
-              disabled={busy || progress !== null}
+              disabled={readOnly || busy || progress !== null}
               onChange={(event) => {
                 const next = event.target.files?.[0];
                 event.target.value = "";
@@ -258,14 +258,14 @@ export function MyMaterials({ courseId }: { courseId: string }) {
                     ))}
                   </select>
                 </label>
-                <button disabled={busy || !inventory.nodes.length}>
+                <button disabled={readOnly || busy || !inventory.nodes.length}>
                   Save page assignment
                 </button>
               </form>
             </div>
           ))}
           <button
-            disabled={busy || progress !== null}
+            disabled={readOnly || busy || progress !== null}
             onClick={() => {
               if (
                 window.confirm(

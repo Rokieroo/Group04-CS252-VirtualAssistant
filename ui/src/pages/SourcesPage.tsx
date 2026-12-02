@@ -29,7 +29,11 @@ function SavedItem({
       setBusy(false);
     }
   }
+  const currentSearch = new URLSearchParams(location.search);
   const query = new URLSearchParams({
+    ...(currentSearch.has("sample")
+      ? { sample: currentSearch.get("sample") || "1" }
+      : {}),
     course: item.course_id,
     kg_roadmap: item.roadmap_id,
     kg_node: item.node_id,
