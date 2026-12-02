@@ -43,6 +43,15 @@ _SECTION_MARK = re.compile(r"^\s*[❖■◆]")
 _TITLE_TAIL = re.compile(r"\s*(?:\.{3,}|…{2,}).*$|\s+(?:CLO|CK|CS|CR)\s*\d.*$", re.IGNORECASE)
 _TABLE_WEIGHT = re.compile(r"^\d{1,2}\s+(\D{2,60}?)\s+(\d+(?:[.,]\d+)?)\s*%")
 _LONE_WEIGHT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*%$")
+# Table-shaped syllabi (#291), as PDF text joins their cells with " | ":
+# "Mã học phần (Course code) | MI1122": a label, an optional gloss, then the value.
+_LABEL_END = r"(?:\s*\([^)]*\))?\s*[:：|]\s*"
+# A CLO row's other columns: linked PLOs and the I/R/M contribution level.
+_CLO_NOISE = re.compile(r"^(?:PLO\s*\d+[,;]?|[IRMTU])$", re.IGNORECASE)
+# A grading table names "Weight (%)" in its header and puts bare numbers in its rows.
+_WEIGHT_HEADER = re.compile(r"\|.*(?:weight|tỉ trọng|trọng số)", re.IGNORECASE)
+_WEIGHT_ROW = re.compile(r"^(\D[^|]{1,78}?)\s*\|\s*(\d{1,3}(?:[.,]\d+)?)\s*(?:\|(.*))?$")
+_NUMBERED_HEADING = re.compile(r"^\d+(?:\.\d+)*\.?\s+\D")
 _BLOOM = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
 _KINDS = {"quiz", "midterm", "final", "project", "homework", "other"}
 _MAX_CHARS = 120_000
@@ -117,7 +126,8 @@ def find_anchors(pages: list[str]) -> list[Anchor]:
 
 
 def _key(value: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+    # A table's cell boundary (" | " in extracted PDF text) is layout, not content (#291).
+    return " ".join(unicodedata.normalize("NFKC", value).replace("|", " ").casefold().split())
 
 
 def _contains(value: str, page: str) -> bool:
@@ -161,7 +171,9 @@ def _estimated_weeks(pages: list[str]) -> list[dict]:
         for line in content.splitlines():
             text = line.strip()
             if match := _UNIT_LINE.match(text):
-                title = _TITLE_TAIL.sub("", match.group(3)).strip()
+                # Only the first filled table cell: the next column holds teaching notes (#291).
+                cell = next((c for c in match.group(3).split("|") if c.strip()), "")
+                title = _TITLE_TAIL.sub("", cell).strip()
                 kind = " ".join(match.group(1).casefold().split())
                 if title:  # the first mention (often the table of contents) names the unit
                     units.setdefault(kind, {}).setdefault(match.group(2).upper(), (title, page))
@@ -171,7 +183,7 @@ def _estimated_weeks(pages: list[str]) -> list[dict]:
                 in_content = False
             elif in_content and (match := _BULLET.match(text)):
                 # A wrapped bullet's later lines are skipped; its first line names the topic.
-                bullets.append((match.group(1).strip(), page))
+                bullets.append((match.group(1).split("|")[0].strip(), page))
     plan = max(units.values(), key=len, default={})
     rows = list(plan.values()) if len(plan) >= 2 else bullets if len(bullets) >= 2 else []
     return [{"week": week, "topics": [title], "source_page": page, "estimated": True}
@@ -182,24 +194,41 @@ def _line_extract(pages: list[str]) -> dict:
     """Conservative offline fallback for explicitly labelled lines; no invented rows."""
     data = {"course": {}, "outcomes": [], "weeks": [], "assessments": [], "textbooks": []}
     labels = {
-        "code": r"(?:course code|mã (?:môn|học phần))\s*[:：]\s*(.+)",
-        "title": r"(?:course|tên (?:môn|học phần))\s*[:：]\s*(.+)",
-        "credits": r"(?:credits|tín chỉ|số tín chỉ)\s*[:：]\s*(\d+(?:[.,]\d+)?)",
-        "term_start": r"(?:term start|ngày bắt đầu)\s*[:：]\s*(.+)",
-        "term_end": r"(?:term end|ngày kết thúc)\s*[:：]\s*(.+)",
+        "code": r"(?:course code|course id|mã (?:môn|học phần))" + _LABEL_END + r"(.+)",
+        "title": r"(?:course title|course|tên (?:môn|học phần))" + _LABEL_END + r"(.+)",
+        "credits": r"(?:(?:(?:number of )?credits|tín chỉ|số tín chỉ)" + _LABEL_END
+        + r"(\d+(?:[.,]\d+)?)|(?:khối lượng|workload)" + _LABEL_END
+        + r"(\d+(?:[.,]\d+)?)\s*(?:tín chỉ|credits?))",
+        "term_start": r"(?:term start|ngày bắt đầu)" + _LABEL_END + r"(.+)",
+        "term_end": r"(?:term end|ngày kết thúc)" + _LABEL_END + r"(.+)",
     }
     for page, content in enumerate(pages, 1):
         label = None  # a grading table's row name, when its weight sits on a later line
+        in_weights = False  # inside a grading table whose header carries the "%"
         for line in content.splitlines():
             line = line.strip()
+            field_line = re.sub(r"^[-−–•*]\s*", "", line)  # "− Course ID : PH212"
             for field, pattern in labels.items():
-                match = re.fullmatch(pattern + (r".*" if field == "credits" else ""), line, re.IGNORECASE)
+                match = re.fullmatch(pattern + (r".*" if field == "credits" else ""), field_line,
+                                     re.IGNORECASE)
                 if match and field not in data["course"]:
-                    value = match.group(1).strip()
+                    value = next(group for group in match.groups() if group).strip()
                     data["course"][field] = {"value": value, "source_page": page}
+            if _WEIGHT_HEADER.search(line):
+                in_weights = True
+            elif _NUMBERED_HEADING.match(line):
+                in_weights = False
             if match := _CLO_LINE.match(line):
-                data["outcomes"].append({"code": match.group(1).replace(" ", "").upper(),
-                                         "text": match.group(2).strip(), "source_page": page})
+                code = match.group(1).replace(" ", "").upper()
+                cells = [cell.strip() for cell in match.group(2).split("|")]
+                text = " ".join(cell for cell in cells if cell and not _CLO_NOISE.match(cell))
+                # A CLO is defined once; later rows cite it in other tables (#291).
+                if text and all(o["code"] != code for o in data["outcomes"]):
+                    data["outcomes"].append({"code": code, "text": text, "source_page": page})
+            elif in_weights and (match := _WEIGHT_ROW.match(line)) and float(
+                    match.group(2).replace(",", ".")) <= 100:  # "Thi giữa kỳ | 30 | Tuần 9"
+                data["assessments"].append(
+                    _assessment(match.group(1), match.group(2), match.group(3) or "", page))
             elif match := _WEEK_LINE.match(line):
                 data["weeks"].append({"week": int(match.group(1)),
                                       "topics": [match.group(2).strip()], "source_page": page})
@@ -216,6 +245,13 @@ def _line_extract(pages: list[str]) -> dict:
                 label = line if len(line) <= 80 and not _LONE_WEIGHT.match(line) else None
     if not data["weeks"]:
         data["weeks"] = _estimated_weeks(pages)
+    code = data["course"].get("code", {}).get("value")
+    if code and "title" not in data["course"]:  # "PH212 – General Physics II"
+        titled = re.compile(rf"^\W*{re.escape(code)}\s*[–—-]\s*(.+?)\s*$")
+        for page, content in enumerate(pages, 1):
+            if match := next(filter(None, map(titled.match, content.splitlines())), None):
+                data["course"]["title"] = {"value": match.group(1), "source_page": page}
+                break
     return data
 
 
@@ -285,9 +321,12 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                 if row["estimated"]:
                     warn("estimated_week", "Week number was estimated; please verify.", path, False)
             elif section == "assessments":
+                # A grading table puts "%" in its header: "Thi giữa kỳ | 30 | …" (#291).
+                in_table = re.finditer(
+                    rf"{re.escape(row.get('title', ''))}\s*\|\s*(\d+(?:[.,]\d+)?)", page)
                 if "weight" in row and not any(
                     math.isclose(row["weight"], float(m.group(1).replace(",", ".")))
-                    for m in _PERCENT.finditer(page)
+                    for m in [*_PERCENT.finditer(page), *in_table]
                 ):
                     row.pop("weight")
                     warn("ungrounded_field", "Weight was not found on the source page.", f"{path}.weight")

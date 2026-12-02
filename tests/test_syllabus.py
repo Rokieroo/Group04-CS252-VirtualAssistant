@@ -487,3 +487,34 @@ def test_declared_syllabus_with_nothing_readable_offline_is_a_blocked_draft():
     assert "offline_unreadable" in {w.code for w in draft.warnings if w.blocking}
     with pytest.raises(NotASyllabus):  # an undeclared lecture is still not a syllabus
         extract_syllabus(["Linear algebra lecture\nGaussian elimination step by step."], None)
+
+
+SYLLABI = Path(__file__).resolve().parents[1] / "eval" / "syllabus"
+
+
+def test_offline_reads_hust_tables_without_cell_noise():
+    """#291: a HUST PDF's tables give course info, clean CLOs and topics, and its grading."""
+    from app.ingest import detect_media_type, extract_pages
+
+    data = (SYLLABI / "14_hust_mi1122_giai_tich_2.pdf").read_bytes()
+    draft = extract_syllabus(extract_pages(data, detect_media_type("mi1122.pdf", data)), None)
+    parsed = draft.parsed
+    assert {k: v["value"] for k, v in parsed["course"].items()} == {
+        "code": "MI1122", "title": "Giải tích II (Calculus II)", "credits": "03"}
+    codes = [o["code"] for o in parsed["outcomes"]]
+    assert codes == ["CLO1", "CLO2", "CLO3"]  # CLO1 is cited again in the content table
+    texts = [o["text"] for o in parsed["outcomes"]] + [t for w in parsed["weeks"] for t in w["topics"]]
+    assert texts and not any("|" in t or "PLO" in t or "Giảng viên" in t for t in texts)
+    assert [w["topics"][0] for w in parsed["weeks"]][:3] == [
+        "Hàm số nhiều biến số", "Ứng dụng của phép", "Tích phân kép"]
+    assert [(a["title"], a["weight"], a.get("due")) for a in parsed["assessments"]] == [
+        ("Chuyên cần và tích cực", 10.0, None), ("Đánh giá liên tục", 10.0, None),
+        ("Thi giữa kỳ", 30.0, "week 9"), ("Thi cuối kỳ", 50.0, "week 17")]
+
+
+def test_offline_reads_apcs_bulleted_course_information():
+    """#291: "− Course ID : PH212", "− Number of credits : 4" and a "PH212 – Title" line."""
+    text = (SYLLABI / "24_apcs_ph212_general_physics_2.txt").read_text(encoding="utf-8")
+    course = extract_syllabus([text], None).parsed["course"]
+    assert {k: v["value"] for k, v in course.items()} == {
+        "code": "PH212", "title": "General Physics II", "credits": "4"}
