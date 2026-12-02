@@ -46,7 +46,7 @@ subjects:
   name_vi: Kỹ nghệ yêu cầu
   depth: 3
   aliases:
-  - functional
+  - functional requirements
   - non functional requirements
   - MoSCoW
 - id: ct.decomposition
@@ -250,7 +250,12 @@ subjects:
   aliases:
   - CS202
   - operating system
-  - kernel
+  - OS kernel
+  - Linux kernel
+  - Windows kernel
+  - Unix kernel
+  - kernel mode
+  - kernel space
 - id: os.process
   parent_id: os
   name: Processes
@@ -258,10 +263,13 @@ subjects:
   depth: 3
   aliases:
   - thread
-  - scheduling
   - synchronization
   - process scheduling
   - CPU scheduling
+  - round robin scheduling
+  - priority scheduling
+  - shortest job first
+  - first come first served
   - CPU virtualization
   - context switch
   - fork
