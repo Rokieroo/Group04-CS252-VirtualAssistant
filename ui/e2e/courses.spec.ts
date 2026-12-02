@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { navigate } from "./helpers";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -421,7 +421,7 @@ test("My materials supports keyboard correction and reopening the cited page", a
 });
 
 /** Course-a sources whose upload answers only once `release` is called (#285). */
-async function heldUpload(page: Page, statuses: number[]) {
+async function heldUpload(page: Page, statuses: number[], away: (region: Locator) => Promise<void>) {
   await backend(page);
   const sources: object[] = [];
   let posts = 0;
@@ -452,18 +452,23 @@ async function heldUpload(page: Page, statuses: number[]) {
   await navigate(page, "Roadmap");
   await expect(region).toBeHidden();
   release();
+  // It must settle while My materials is hidden, not once the learner is back.
+  await away(page.getByRole("region", { name: "My materials", includeHidden: true }));
   await navigate(page, "Courses");
   return { region, posts: () => posts };
 }
 
 test("a My materials upload finishes across page switches without a second upload (#285)", async ({ page }) => {
-  const { region, posts } = await heldUpload(page, [201]);
-  await expect(region.locator("summary", { hasText: "Week1.txt · Ready" })).toHaveCount(1);
+  const ready = (region: Locator) => region.locator("summary", { hasText: "Week1.txt · Ready" });
+  const { region, posts } = await heldUpload(page, [201], (hidden) => expect(ready(hidden)).toHaveCount(1));
+  await expect(ready(region)).toBeVisible();
   expect(posts()).toBe(1);
 });
 
 test("a My materials upload that fails while away can be retried on return (#285)", async ({ page }) => {
-  const { region, posts } = await heldUpload(page, [500, 201]);
+  const { region, posts } = await heldUpload(page, [500, 201], (hidden) =>
+    expect(hidden.getByRole("alert", { includeHidden: true })).toContainText("Upload failed"),
+  );
   await expect(region.getByRole("alert")).toContainText("Upload failed");
   await region.getByRole("button", { name: "Retry Week1.txt" }).click();
   await expect(region.locator("summary", { hasText: "Week1.txt · Ready" })).toHaveCount(1);
