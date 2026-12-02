@@ -91,10 +91,15 @@ export async function fileInventory(path: string): Promise<Inventory> {
   await Promise.all(
     Object.entries(jobs(path)).map(async ([name, id]) => {
       const file = files.get(name);
-      if (file)
+      if (!file) return rememberJob(path, name);
+      try {
         file.status = (
           await call<{ status: string }>("/jobs/" + encodeURIComponent(id))
         ).status;
+      } catch {
+        // An expired or foreign job id must not hide the whole file list.
+        rememberJob(path, name);
+      }
     }),
   );
   return { nodes, files: [...files.values()], reservedNames };

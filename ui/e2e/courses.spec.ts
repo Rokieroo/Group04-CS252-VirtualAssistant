@@ -406,6 +406,9 @@ test("My materials supports keyboard correction and reopening the cited page", a
   await page.route("**/courses/course-a/sources",route=>route.fulfill({json:[
     {id:"p1",file_name:"Practice.txt",page:1,text:"Trace the source.",kind:"material"}
   ]}));
+  // A job id left from an earlier session that the server no longer knows must not hide the list.
+  await page.addInitScript(()=>sessionStorage.setItem("materials.jobs:/courses/course-a",JSON.stringify({"Practice.txt":"gone"})));
+  await page.route("**/jobs/gone",r=>r.fulfill({status:404,json:{detail:"Job not found"}}));
   await page.goto("/?course=course-a#library");
   const region=page.getByRole("region",{name:"My materials"});
   await region.locator("summary").press("Enter");

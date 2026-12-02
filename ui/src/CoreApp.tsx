@@ -193,7 +193,7 @@ export default function CoreApp({ mock = false }: { mock?: boolean }) {
           {/* Kept mounted so uploads and concept edits survive switching pages. */}
           {selectedCourse && (
             <div hidden={page !== "Library"} key={selectedCourse.id}>
-              {page === "Library" && <MyMaterials courseId={selectedCourse.id}/>}
+              <MyMaterials courseId={selectedCourse.id} />
               <CoursesPage
                 course={selectedCourse.title}
                 service={courseServiceFor(selectedCourse.id)}

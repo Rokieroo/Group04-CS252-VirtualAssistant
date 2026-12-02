@@ -18,13 +18,7 @@ const labels: Record<string, string> = {
   awaiting_roadmap: "Waiting for a roadmap",
 };
 
-export function MyMaterials({
-  courseId,
-  readOnly = false,
-}: {
-  courseId: string;
-  readOnly?: boolean;
-}) {
+export function MyMaterials({ courseId }: { courseId: string }) {
   const path = "/courses/" + encodeURIComponent(courseId);
   const [inventory, setInventory] = useState<Inventory>();
   const [revision, refresh] = useState(0);
@@ -68,8 +62,13 @@ export function MyMaterials({
       await action();
     } catch (e) {
       setError(errorMessage(e));
+    }
+    // Saves stay disabled until fresh links arrive, so a second save never sends stale ones.
+    try {
+      setInventory(await fileInventory(path));
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
-      refresh((n) => n + 1);
       setBusy(false);
     }
   }
@@ -163,7 +162,7 @@ export function MyMaterials({
         Upload or replace a course file{" "}
         <input
           type="file"
-          disabled={readOnly || !inventory || busy || progress !== null}
+          disabled={!inventory || busy || progress !== null}
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
@@ -193,23 +192,21 @@ export function MyMaterials({
       {inventory?.files.map((file) => (
         <details key={file.name}>
           <summary>
-            {file.name} · {labels[file.status]} · {file.pages.length} pages ·{" "}
-            {file.exercise_count} mapped exercises
+            {file.name} · {labels[file.status] ?? file.status} ·{" "}
+            {file.pages.length} pages · {file.exercise_count} mapped exercises
           </summary>
-          {!readOnly && (
-            <label>
-              Replace {file.name}{" "}
-              <input
-                type="file"
-                disabled={busy || progress !== null}
-                onChange={(event) => {
-                  const next = event.target.files?.[0];
-                  event.target.value = "";
-                  if (next) send(next, file.name);
-                }}
-              />
-            </label>
-          )}
+          <label>
+            Replace {file.name}{" "}
+            <input
+              type="file"
+              disabled={busy || progress !== null}
+              onChange={(event) => {
+                const next = event.target.files?.[0];
+                event.target.value = "";
+                if (next) send(next, file.name);
+              }}
+            />
+          </label>
           {file.pages.map((page) => (
             <div key={page.id}>
               <button onClick={() => setReading(page)}>
@@ -251,25 +248,27 @@ export function MyMaterials({
                     ))}
                   </select>
                 </label>
-                <button disabled={readOnly || busy || !inventory.nodes.length}>
+                <button disabled={busy || !inventory.nodes.length}>
                   Save page assignment
                 </button>
               </form>
             </div>
           ))}
           <button
-            disabled={readOnly || busy}
+            disabled={busy || progress !== null}
             onClick={() => {
               if (
                 window.confirm(
                   "Delete " + file.name + ", its pages and private exercises?",
                 )
               )
-                void mutate(() =>
-                  call(path + "/sources/" + encodeURIComponent(file.name), {
-                    method: "DELETE",
-                  }),
-                );
+                void mutate(async () => {
+                  await call(
+                    path + "/sources/" + encodeURIComponent(file.name),
+                    { method: "DELETE" },
+                  );
+                  rememberJob(path, file.name);
+                });
             }}
           >
             Delete file
