@@ -31,7 +31,7 @@ from .models import (
     Task,
     User,
 )
-from .recommendations_repository import get_or_generate_node_recommendations
+from .recommendations_repository import get_or_generate_nodes_recommendations
 from .schemas import TodayItemOut, TodayOut
 
 SOURCES_PER_ITEM = 2
@@ -39,38 +39,65 @@ MAX_REVIEWS = 24 * 60 // REVIEW_MINUTES  # more cards than a whole day can hold 
 
 
 def today_plan(db: Session, user: User, day: date, now: datetime) -> TodayOut:
-    learner, nodes = _learner_day(db, user, day, now)
+    learner, nodes, roadmaps = _learner_day(db, user, day, now)
     plan = today(learner, now)
+    study_nodes = [
+        nodes[item.node_id]
+        for item in plan.items
+        if item.kind == "study" and item.node_id in nodes
+    ]
+    sources_by_node = get_or_generate_nodes_recommendations(
+        db,
+        study_nodes,
+        user.id,
+        now,
+        limit=SOURCES_PER_ITEM,
+        roadmaps=roadmaps,
+        user=user,
+    )
     return TodayOut(
         day=day,
         timezone=user.timezone,
         free_minutes=plan.free_minutes,
         total_minutes=plan.total_minutes,
-        items=[_item_out(item, _sources(db, item, nodes, user.id, now)) for item in plan.items],
+        items=[
+            _item_out(
+                item,
+                sources_by_node.get(item.node_id, ()) if item.kind == "study" else (),
+            )
+            for item in plan.items
+        ],
         deferred=[_item_out(item) for item in plan.deferred],
     )
 
 
 def _learner_day(
     db: Session, user: User, day: date, now: datetime
-) -> tuple[LearnerDay, dict[str, RoadmapNode]]:
+) -> tuple[LearnerDay, dict[str, RoadmapNode], dict[str, Roadmap]]:
     """The learner's current roadmaps, due reviews and free time on ``day``."""
     zone = ZoneInfo(user.timezone)
     starts = datetime.combine(day, time.min, zone)
     ends = datetime.combine(day + timedelta(days=1), time.min, zone)
     roadmaps = _current_roadmaps(db, user.id)
-    nodes = list(
-        db.scalars(select(RoadmapNode).where(RoadmapNode.roadmap_id.in_(roadmaps)))
+    nodes = (
+        list(db.scalars(select(RoadmapNode).where(RoadmapNode.roadmap_id.in_(roadmaps))))
+        if roadmaps
+        else []
     )
-    tasks = {
-        task.roadmap_node_id: task
-        for task in db.scalars(
-            select(Task).where(
-                Task.assignee_id == user.id,
-                Task.roadmap_node_id.in_([node.id for node in nodes]),
+    node_ids = [node.id for node in nodes]
+    tasks = (
+        {
+            task.roadmap_node_id: task
+            for task in db.scalars(
+                select(Task).where(
+                    Task.assignee_id == user.id,
+                    Task.roadmap_node_id.in_(node_ids),
+                )
             )
-        )
-    }
+        }
+        if node_ids
+        else {}
+    )
     planned = list(
         db.scalars(
             select(ScheduleEntry).where(
@@ -111,7 +138,7 @@ def _learner_day(
             ],
         ),
     )
-    return learner, {node.id: node for node in nodes}
+    return learner, {node.id: node for node in nodes}, roadmaps
 
 
 def _current_roadmaps(db: Session, user_id: str) -> dict[str, Roadmap]:
@@ -158,14 +185,18 @@ def _prerequisite_edges(
     db: Session, roadmap_ids: list[str], nodes: list[RoadmapNode]
 ) -> list[Edge]:
     """Stored strict edges plus each milestone's covered topics, as the graph API shows them."""
-    edges = [
-        Edge(edge.parent_id, edge.child_id, edge.kind)
-        for edge in db.scalars(
-            select(RoadmapEdge).where(
-                RoadmapEdge.roadmap_id.in_(roadmap_ids), RoadmapEdge.kind == "strict"
+    edges = (
+        [
+            Edge(edge.parent_id, edge.child_id, edge.kind)
+            for edge in db.scalars(
+                select(RoadmapEdge).where(
+                    RoadmapEdge.roadmap_id.in_(roadmap_ids), RoadmapEdge.kind == "strict"
+                )
             )
-        )
-    ]
+        ]
+        if roadmap_ids
+        else []
+    )
     return edges + [
         Edge(topic_id, milestone_id, "covers")
         for milestone_id, topic_ids in prerequisites(nodes).items()
@@ -183,15 +214,6 @@ def _intervals(db: Session, model, user_id: str, starts: datetime, ends: datetim
             )
         )
     ]
-
-
-def _sources(db: Session, item: TodayItem, nodes: dict[str, RoadmapNode], user_id: str, now: datetime):
-    """The recommender's top sources for a study item (#155); reviews have none."""
-    if item.kind != "study":
-        return []
-    return get_or_generate_node_recommendations(
-        db, nodes[item.node_id], user_id, now, limit=SOURCES_PER_ITEM
-    )
 
 
 def _item_out(item: TodayItem, sources=()) -> TodayItemOut:

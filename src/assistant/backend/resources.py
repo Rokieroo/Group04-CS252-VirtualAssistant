@@ -12,12 +12,14 @@ past it the search answers from the catalog alone, and ``refresh_searches`` rene
 studied nodes' results each night before they expire.
 """
 
+import json
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.curator import Curation
@@ -268,6 +270,59 @@ def request_search(db: Session, node_id: str, user_id: str, now: datetime) -> Jo
         user_id=user_id,
         dedupe_key=f"search_resources:{node_id}:{now.date().isoformat()}",
     )
+
+
+def request_searches(
+    db: Session, node_ids: Sequence[str], user_id: str, now: datetime
+) -> list[Job]:
+    """Queue external searches for ``node_ids`` in O(1) queries within the hourly budget."""
+    unique_ids = list(dict.fromkeys(node_ids))
+    if not unique_ids:
+        return []
+    remaining = max(0, SEARCHES_PER_HOUR - recent_searches(db, user_id, now))
+    if remaining == 0:
+        return []
+    day = now.date().isoformat()
+    key_by_node = {nid: f"search_resources:{nid}:{day}" for nid in unique_ids}
+    existing = set(
+        db.scalars(
+            select(Job.dedupe_key).where(Job.dedupe_key.in_(key_by_node.values()))
+        )
+    )
+    to_queue = [nid for nid in unique_ids if key_by_node[nid] not in existing][:remaining]
+    if not to_queue:
+        return []
+    jobs = [
+        Job(
+            kind="search_resources",
+            payload=json.dumps({"node_id": nid}),
+            user_id=user_id,
+            dedupe_key=key_by_node[nid],
+            run_after=now,
+            created_at=now,
+            updated_at=now,
+        )
+        for nid in to_queue
+    ]
+    try:
+        with db.begin_nested():
+            db.add_all(jobs)
+    except IntegrityError:
+        # Concurrent request queued one of the same dedupe keys; insert the rest safely.
+        created: list[Job] = []
+        for nid in to_queue:
+            job = enqueue(
+                db,
+                "search_resources",
+                {"node_id": nid},
+                now=now,
+                user_id=user_id,
+                dedupe_key=key_by_node[nid],
+            )
+            if job is not None:
+                created.append(job)
+        return created
+    return jobs
 
 
 @handler("search_resources")

@@ -366,3 +366,121 @@ def _due_card(app, client, headers, node_id, due_at):
                    {"id": item_id, "c": concept_id, "s": source_id})
         db.add(ReviewCard(user_id=user_id, item_id=item_id, node_id=node_id, due_at=due_at))
         db.commit()
+
+
+def test_today_plan_batches_recommendation_queries_in_constant_sql(app, client, clock):
+    """#276: GET /today SQL count must stay O(1) as the number of study items grows."""
+    import sys
+    from pathlib import Path
+
+    from sqlalchemy import event
+
+    from app.catalog.taxonomy import tag_records
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "eval"))
+    from run_node_sources import add_verified
+
+    now = clock[0]
+    with app.state.database.sessions() as db:
+        rows = [
+            add_verified(db, now, f"https://bst{i}.mit.edu/notes", title)
+            for i, title in enumerate(
+                [
+                    "Binary Search Trees lecture notes",
+                    "Binary Search Trees worked examples",
+                ]
+            )
+        ]
+        tag_records(db, "resource", [{"id": r.id, "title": r.title} for r in rows])
+        db.commit()
+
+    def _measure(email: str, count: int) -> tuple[int, int, dict]:
+        headers = _learner(client, f"Learner {count}", email)
+        course = client.post(
+            "/api/v1/courses",
+            headers=headers,
+            json={"title": "Data Structures", "language": "en"},
+        ).json()["id"]
+        resp = client.post(
+            f"/api/v1/courses/{course}/roadmap:generate",
+            headers=headers,
+            json={
+                "nodes": [
+                    {
+                        "title": f"Binary Search Trees part {i}",
+                        "week": 1,
+                        "duration_minutes": 30,
+                    }
+                    for i in range(count)
+                ]
+            },
+        )
+        assert resp.status_code == 201, resp.text
+        _free(client, headers, now, (8, 20))  # 12h free so every study item fits
+
+        engine = app.state.database.engine
+        queries: list[str] = []
+
+        def _count_sql(conn, cursor, statement, parameters, context, executemany):
+            del conn, cursor, parameters, context, executemany
+            queries.append(statement)
+
+        event.listen(engine, "before_cursor_execute", _count_sql)
+        try:
+            cold_plan = _today(client, headers)
+            cold_count = len(queries)
+            queries.clear()
+            warm_plan = _today(client, headers)
+            warm_count = len(queries)
+        finally:
+            event.remove(engine, "before_cursor_execute", _count_sql)
+
+        assert len(_studied(cold_plan)) == count
+        assert len(_studied(warm_plan)) == count
+        assert all(len(item["sources"]) >= 1 for item in cold_plan["items"])
+        assert all(len(item["sources"]) >= 1 for item in warm_plan["items"])
+        return cold_count, warm_count, warm_plan
+
+    cold_small, warm_small, _ = _measure("batch-small@example.com", 2)
+    cold_large, warm_large, _ = _measure("batch-large@example.com", 10)
+
+    # Query count does not grow linearly with study items on either cold or warm reads.
+    assert cold_large <= cold_small + 2, (cold_small, cold_large)
+    assert warm_large == warm_small, (warm_small, warm_large)
+    assert warm_large <= 18, warm_large
+
+
+def test_today_plan_batches_external_search_jobs_for_multiple_courses(app, client, clock):
+    """#276: cold GET /today across multiple courses without catalog hits stays O(1) SQL."""
+    from sqlalchemy import event
+
+    now = clock[0]
+    headers = _learner(client, "Multi", "multi-course@example.com")
+    for idx in range(3):
+        _roadmap(
+            client,
+            headers,
+            [
+                {"title": f"Unmatched Topic {idx}-{j}", "week": 1, "duration_minutes": 30}
+                for j in range(3)
+            ],
+        )
+    _free(client, headers, now, (8, 20))
+
+    engine = app.state.database.engine
+    queries: list[str] = []
+
+    def _count_sql(conn, cursor, statement, parameters, context, executemany):
+        del conn, cursor, parameters, context, executemany
+        queries.append(statement)
+
+    event.listen(engine, "before_cursor_execute", _count_sql)
+    try:
+        plan = _today(client, headers)
+    finally:
+        event.remove(engine, "before_cursor_execute", _count_sql)
+
+    assert len(_studied(plan)) == 9
+    job_queries = [q for q in queries if "jobs" in q.lower()]
+    # 1 recent_searches COUNT + 1 existing dedupe_key IN + 1 batched INSERT (not 9 * 3)
+    assert len(job_queries) <= 4, job_queries

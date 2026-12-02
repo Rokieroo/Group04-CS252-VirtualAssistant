@@ -45,7 +45,7 @@ class Concept(Base):
     __tablename__ = "concepts"
     id: Mapped[str] = mapped_column(Text, primary_key=True, default=_uuid)
     course_id: Mapped[str] = mapped_column(
-        Text, ForeignKey("courses.id", ondelete="CASCADE")
+        Text, ForeignKey("courses.id", ondelete="CASCADE"), index=True
     )
     slug: Mapped[str] = mapped_column(Text)
     title: Mapped[str] = mapped_column(Text)
@@ -330,7 +330,10 @@ class PointerReview(Base):
     # 1, 2, ... per learner and pointer; unique, so two submits cannot both follow one card.
     number: Mapped[int] = mapped_column(Integer)
     node_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("roadmap_nodes.id", ondelete="SET NULL"), nullable=True
+        String(36),
+        ForeignKey("roadmap_nodes.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
     rating: Mapped[int] = mapped_column(Integer)  # 1 Again .. 4 Easy, the learner's own
     reviewed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
@@ -342,6 +345,7 @@ class PointerReview(Base):
     __table_args__ = (
         CheckConstraint("rating BETWEEN 1 AND 4", name="ck_pointer_review_rating"),
         UniqueConstraint("user_id", "pointer_id", "number", name="uq_pointer_review_number"),
+        Index("ix_pointer_reviews_user_reviewed_at", "user_id", "reviewed_at"),
     )
 
     @property
