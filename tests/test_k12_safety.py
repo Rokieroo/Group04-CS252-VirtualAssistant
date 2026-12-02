@@ -747,6 +747,9 @@ def test_export_batches_roadmaps_with_feedback_reviews_goals_and_delete_handles_
         assert db.query(ChatMessage).filter(ChatMessage.user_id == user_id).count() == 0
         assert db.query(AuthSession).filter(AuthSession.user_id == user_id).count() == 0
         assert db.query(PersonalSource).filter(PersonalSource.node_id == first_node_id).count() == 0
+        # Private exercises go with the account; the shared catalog pointer stays.
+        assert db.query(Exercise).filter(Exercise.owner_id == user_id).count() == 0
+        assert db.get(ExercisePointer, "ptr-del-1") is not None
 
 
 def test_delete_account_keeps_other_members_tasks_in_an_owned_team(app, client):
