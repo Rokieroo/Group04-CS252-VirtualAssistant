@@ -120,6 +120,57 @@ def test_backend_accepts_a_database_created_by_the_dev_cli(tmp_path):
     Database(f"sqlite:///{path.as_posix()}").create_schema()  # must be a no-op
 
 
+def test_query_indexes_exist_in_schema_sql_and_migrations(tmp_path):
+    """#276: new query indexes must match across schema.sql, Alembic upgrade, and downgrade."""
+    expected = {
+        "sources": {"ix_sources_course_id": ["course_id"]},
+        "concepts": {"ix_concepts_course_id": ["course_id"]},
+        "review_cards": {"ix_review_cards_user_due": ["user_id", "due_at"]},
+        "pointer_reviews": {
+            "ix_pointer_reviews_user_reviewed_at": ["user_id", "reviewed_at"],
+            "ix_pointer_reviews_node_id": ["node_id"],
+        },
+    }
+
+    sql_path = tmp_path / "indexes_sql.db"
+    init_db(database_url=sql_path, reset=True)
+    sql_engine = get_engine(sql_path)
+    alembic_url = f"sqlite:///{(tmp_path / 'indexes_alembic.db').as_posix()}"
+    alembic_engine = _migrated(alembic_url)
+
+    for label, engine in (("schema.sql", sql_engine), ("alembic", alembic_engine)):
+        insp = inspect(engine)
+        for table, required in expected.items():
+            actual = {idx["name"]: idx["column_names"] for idx in insp.get_indexes(table)}
+            for name, cols in required.items():
+                assert actual.get(name) == cols, (label, table, name, actual)
+
+    # Downgrade 0026 -> 0025 drops the 5 indexes, then upgrade restores them cleanly.
+    config = Config(str(ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(ROOT / "alembic"))
+    with alembic_engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.downgrade(config, "0025_chat_mode")
+    insp_down = inspect(alembic_engine)
+    for table, required in expected.items():
+        actual_names = {idx["name"] for idx in insp_down.get_indexes(table)}
+        for name in required:
+            assert name not in actual_names, (table, name)
+
+    # Pre-existing index at 0025 (e.g. interrupted SQLite run or schema.sql) upgrades cleanly.
+    with alembic_engine.begin() as connection:
+        connection.exec_driver_sql(
+            "CREATE INDEX ix_sources_course_id ON sources (course_id)"
+        )
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+    insp_up = inspect(alembic_engine)
+    for table, required in expected.items():
+        actual = {idx["name"]: idx["column_names"] for idx in insp_up.get_indexes(table)}
+        for name, cols in required.items():
+            assert actual.get(name) == cols, (table, name, actual)
+
+
 def _table_of(diff):
     if isinstance(
         diff, list

@@ -7,6 +7,7 @@ selects for them again once new sources are verified.
 import json
 import threading
 from collections import OrderedDict, defaultdict
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from functools import lru_cache
 from typing import NamedTuple
@@ -51,6 +52,7 @@ from .models import (
     Roadmap,
     RoadmapNode,
     Source,
+    Syllabus,
 )
 from .syllabus_repository import latest_syllabus
 
@@ -269,15 +271,71 @@ def _build_catalog(db, now) -> tuple[VerifiedCatalog, datetime | None]:
     return VerifiedCatalog(rows, CatalogIndex(rows)), _valid_until(checks, now)
 
 
-def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
-    """One bulk context for a full roadmap, avoiding a query per node (#102).
+def _syllabus_context_by_course(
+    db,
+    course_ids: set[str],
+    outcomes_by_course: Mapping[str, Sequence[str]] | None = None,
+) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """Latest syllabus outcomes and textbook lines per course in O(1) queries."""
+    if not course_ids:
+        return {}, {}
+    latest_id_by_course: dict[str, str] = {}
+    for course_id, syllabus_id in db.execute(
+        select(Syllabus.course_id, Syllabus.id)
+        .where(Syllabus.course_id.in_(course_ids))
+        .order_by(Syllabus.created_at.desc(), Syllabus.id.desc())
+    ):
+        latest_id_by_course.setdefault(course_id, syllabus_id)
+    if not latest_id_by_course:
+        return {cid: list((outcomes_by_course or {}).get(cid, ())) for cid in course_ids}, {
+            cid: [] for cid in course_ids
+        }
+    latest_ids = set(latest_id_by_course.values())
+    raw_by_id = dict(
+        db.execute(
+            select(Syllabus.id, Syllabus.raw_text).where(Syllabus.id.in_(latest_ids))
+        ).all()
+    )
+    textbooks = {
+        cid: textbook_lines(raw_by_id.get(latest_id_by_course[cid], ""))
+        if cid in latest_id_by_course
+        else []
+        for cid in course_ids
+    }
+    if outcomes_by_course is not None:
+        return {cid: list(outcomes_by_course.get(cid, ())) for cid in course_ids}, textbooks
+    by_syllabus: dict[str, list[str]] = defaultdict(list)
+    for syllabus_id, description in db.execute(
+        select(LearningOutcome.syllabus_id, LearningOutcome.description)
+        .where(LearningOutcome.syllabus_id.in_(latest_ids))
+        .order_by(LearningOutcome.code, LearningOutcome.id)
+    ):
+        by_syllabus[syllabus_id].append(description)
+    outcomes = {
+        cid: by_syllabus.get(latest_id_by_course[cid], [])
+        if cid in latest_id_by_course
+        else []
+        for cid in course_ids
+    }
+    return outcomes, textbooks
 
-    ``catalog`` is ``verified_catalog(db, now)``, passed by callers that match
-    several roadmaps in one transaction so the catalog is read once.
-    """
+
+def nodes_sources(
+    db,
+    nodes: Sequence[RoadmapNode],
+    courses_by_node: Mapping[str, Course],
+    now,
+    *,
+    limit: int = 5,
+    limits_by_node: Mapping[str, int] | None = None,
+    outcomes_by_course: Mapping[str, Sequence[str]] | None = None,
+    catalog=None,
+):
+    """Bulk node-source matching across one or many courses/roadmaps in O(1) SQL (#276)."""
     if not nodes:
         return {}
     identifiers = [n.id for n in nodes]
+    course_ids = {courses_by_node[n.id].id for n in nodes}
     node_vectors = {
         r.id: (_decode_vector(r), r.model)
         for r in db.scalars(
@@ -296,17 +354,25 @@ def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
         tags[row.node_id].add(row.subject_id)
     attached = (
         NodeMaterial.node_id.in_(identifiers),
-        Source.course_id == course.id,
+        Source.course_id.in_(course_ids),
         NodeMaterial.confidence >= 0.6,
     )
     materials = defaultdict(dict)  # node -> file name -> one item for all its pages
-    for node_id, source_id, file_name, page in db.execute(
+    for node_id, source_course_id, source_id, file_name, page in db.execute(
         # Page text stays in the database: only the citation is needed here.
-        select(NodeMaterial.node_id, Source.id, Source.file_name, Source.page)
+        select(
+            NodeMaterial.node_id,
+            Source.course_id,
+            Source.id,
+            Source.file_name,
+            Source.page,
+        )
         .join(Source, NodeMaterial.source_id == Source.id)
         .where(*attached)
         .order_by(Source.file_name, Source.page)
     ):
+        if source_course_id != courses_by_node[node_id].id:
+            continue
         item = materials[node_id].setdefault(
             file_name,
             {
@@ -328,26 +394,18 @@ def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
         )
         item["pages"].append(page)
     covered_subjects = defaultdict(set)  # what the learner's own pages already teach
-    for node_id, subject_id in db.execute(
-        select(NodeMaterial.node_id, SourceSubject.subject_id)
+    for node_id, source_course_id, subject_id in db.execute(
+        select(NodeMaterial.node_id, Source.course_id, SourceSubject.subject_id)
         .join(Source, NodeMaterial.source_id == Source.id)
         .join(SourceSubject, SourceSubject.source_id == Source.id)
         .where(*attached, SourceSubject.confidence >= COVERED)
     ):
+        if source_course_id != courses_by_node[node_id].id:
+            continue
         covered_subjects[node_id].add(subject_id)
-    syllabus = latest_syllabus(db, course.id)
-    outcomes = (
-        list(
-            db.scalars(
-                select(LearningOutcome.description).where(
-                    LearningOutcome.syllabus_id == syllabus.id
-                )
-            )
-        )
-        if syllabus
-        else []
+    outcomes_map, textbooks_map = _syllabus_context_by_course(
+        db, course_ids, outcomes_by_course=outcomes_by_course
     )
-    textbooks = textbook_lines(syllabus.raw_text) if syllabus else []
     rejected = defaultdict(set)
     for row in db.scalars(
         select(NodeResource).where(
@@ -358,8 +416,12 @@ def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
     catalog = verified_catalog(db, now) if catalog is None else catalog
     result = {}
     for node in nodes:
+        course = courses_by_node[node.id]
+        node_limit = (
+            limits_by_node.get(node.id, limit) if limits_by_node is not None else limit
+        )
         # The learner's own files come first (spec 12.1), one item per file.
-        private = list(materials[node.id].values())[:limit]
+        private = list(materials[node.id].values())[:node_limit]
         context = {
             "title": node.title,
             "vector": node_vectors.get(node.id, (None, None))[0],
@@ -367,16 +429,18 @@ def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
             "subjects": tags[node.id],
             "language": course.language,
             "level": "undergrad" if course.level == "university" else course.level,
-            "outcomes": outcomes,
-            "textbooks": textbooks,
+            "outcomes": outcomes_map.get(course.id, []),
+            "textbooks": textbooks_map.get(course.id, []),
         }
         taught = covered_subjects[node.id]  # by the learner's own pages
-        exclude = rejected[node.id] | ({
-            r["id"] for r in catalog.rows if taught.issuperset(r["subjects"])
-        } if taught else set())
+        exclude = rejected[node.id] | (
+            {r["id"] for r in catalog.rows if taught.issuperset(r["subjects"])}
+            if taught
+            else set()
+        )
         # A node with private material still gets up to 3 catalog sources for the
-        # subjects that material does not cover, within ``limit`` items in all.
-        room = min(3, limit - len(private)) if private else limit
+        # subjects that material does not cover, within ``node_limit`` items in all.
+        room = min(3, node_limit - len(private)) if private else node_limit
         ranked = catalog.index.match(context, limit=room, exclude=exclude)
         public = [
             {
@@ -409,6 +473,23 @@ def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
             "sources": sources,
         }
     return result
+
+
+def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
+    """One bulk context for a full roadmap, avoiding a query per node (#102).
+
+    ``catalog`` is ``verified_catalog(db, now)``, passed by callers that match
+    several roadmaps in one transaction so the catalog is read once.
+    """
+    del roadmap
+    return nodes_sources(
+        db,
+        nodes,
+        {n.id: course for n in nodes},
+        now,
+        limit=limit,
+        catalog=catalog,
+    )
 
 
 def refresh_node_sources(db, nodes, roadmap, course, now):

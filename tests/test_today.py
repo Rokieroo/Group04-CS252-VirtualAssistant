@@ -366,3 +366,262 @@ def _due_card(app, client, headers, node_id, due_at):
                    {"id": item_id, "c": concept_id, "s": source_id})
         db.add(ReviewCard(user_id=user_id, item_id=item_id, node_id=node_id, due_at=due_at))
         db.commit()
+
+
+def test_today_plan_batches_recommendation_queries_in_constant_sql(
+    app, client, clock, monkeypatch
+):
+    """#276: GET /today SQL count stays O(1) across both study items and roadmaps."""
+    from pathlib import Path
+
+    from sqlalchemy import event
+
+    from app.catalog.taxonomy import tag_records
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "eval"))
+    from run_node_sources import add_verified
+
+    now = clock[0]
+    with app.state.database.sessions() as db:
+        rows = [
+            add_verified(db, now, f"https://bst{i}.mit.edu/notes", title)
+            for i, title in enumerate(
+                [
+                    "Binary Search Trees lecture notes",
+                    "Binary Search Trees worked examples",
+                    "Binary Search Trees balanced rotations",
+                    "Binary Search Trees complexity analysis",
+                ]
+            )
+        ]
+        tag_records(db, "resource", [{"id": r.id, "title": r.title} for r in rows])
+        db.commit()
+
+    def _measure(email: str, num_roadmaps: int, nodes_per_roadmap: int) -> tuple[int, int]:
+        headers = _learner(client, f"Learner {email}", email)
+        for r_idx in range(num_roadmaps):
+            course = client.post(
+                "/api/v1/courses",
+                headers=headers,
+                json={"title": f"Data Structures {r_idx}", "language": "en"},
+            ).json()["id"]
+            resp = client.post(
+                f"/api/v1/courses/{course}/roadmap:generate",
+                headers=headers,
+                json={
+                    "nodes": [
+                        {
+                            "title": f"Binary Search Trees {r_idx}-{i}",
+                            "week": 1,
+                            "duration_minutes": 30,
+                        }
+                        for i in range(nodes_per_roadmap)
+                    ]
+                },
+            )
+            assert resp.status_code == 201, resp.text
+        _free(client, headers, now, (8, 20))  # 12h free so every study item fits
+
+        engine = app.state.database.engine
+        queries: list[str] = []
+
+        def _count_sql(conn, cursor, statement, parameters, context, executemany):
+            del conn, cursor, parameters, context, executemany
+            queries.append(statement)
+
+        event.listen(engine, "before_cursor_execute", _count_sql)
+        try:
+            cold_plan = _today(client, headers)
+            cold_count = len(queries)
+            queries.clear()
+            warm_plan = _today(client, headers)
+            warm_count = len(queries)
+        finally:
+            event.remove(engine, "before_cursor_execute", _count_sql)
+
+        total_expected = num_roadmaps * nodes_per_roadmap
+        assert len(_studied(cold_plan)) == total_expected
+        assert len(_studied(warm_plan)) == total_expected
+        assert all(len(item["sources"]) >= 1 for item in cold_plan["items"])
+        assert all(len(item["sources"]) >= 1 for item in warm_plan["items"])
+        return cold_count, warm_count
+
+    cold_single, warm_single = _measure("batch-small@example.com", 1, 2)
+    cold_many_nodes, warm_many_nodes = _measure("batch-nodes@example.com", 1, 10)
+    cold_many_roadmaps, warm_many_roadmaps = _measure("batch-roadmaps@example.com", 5, 2)
+
+    # Query count stays flat across both study items and multiple roadmaps/courses.
+    assert cold_many_nodes <= cold_single + 2, (cold_single, cold_many_nodes)
+    assert cold_many_roadmaps <= cold_single + 2, (cold_single, cold_many_roadmaps)
+    assert warm_many_nodes == warm_single, (warm_single, warm_many_nodes)
+    assert warm_many_roadmaps == warm_single, (warm_single, warm_many_roadmaps)
+    assert warm_many_roadmaps <= 18, warm_many_roadmaps
+
+
+def test_sibling_rejections_do_not_enlarge_other_nodes_candidate_pool(
+    app, client, clock, monkeypatch
+):
+    """#276: each stale node keeps its own limit + rejected count during batch matching."""
+    from datetime import timedelta
+
+    from assistant.backend import catalog_repository, recommendations_repository
+    from assistant.backend.models import Recommendation, RecommendationEvent
+
+    now = clock[0]
+    headers = _learner(client, "Isolated", "isolated-limits@example.com")
+    _, ids = _roadmap(
+        client,
+        headers,
+        [
+            {"title": "Graph Traversal", "week": 1, "duration_minutes": 30},
+            {"title": "Shortest Paths", "week": 1, "duration_minutes": 30},
+        ],
+    )
+    first_id, second_id = ids["Graph Traversal"], ids["Shortest Paths"]
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+
+    with app.state.database.sessions() as db:
+        for idx in range(3):
+            rec = Recommendation(
+                user_id=user_id,
+                node_id=first_id,
+                resource_ref=f"catalog:res-{idx}",
+                kind="catalog",
+                rank=idx + 1,
+                score=0.8,
+                reason="Prior",
+                created_at=now - timedelta(days=2),
+                dismissed_at=now - timedelta(hours=1),
+            )
+            db.add(rec)
+            db.flush()
+            db.add(
+                RecommendationEvent(
+                    recommendation_id=rec.id,
+                    event="not_helpful",
+                    created_at=now - timedelta(minutes=5),
+                )
+            )
+        db.commit()
+
+    seen_limits: dict[str, int] = {}
+    real_nodes_sources = catalog_repository.nodes_sources
+
+    def spy_nodes_sources(db, nodes, courses_by_node, at, **kwargs):
+        limits_by_node = kwargs.get("limits_by_node") or {}
+        default_limit = kwargs.get("limit", 5)
+        for node in nodes:
+            seen_limits[node.id] = limits_by_node.get(node.id, default_limit)
+        return real_nodes_sources(db, nodes, courses_by_node, at, **kwargs)
+
+    monkeypatch.setattr(recommendations_repository, "nodes_sources", spy_nodes_sources)
+    _free(client, headers, now, (9, 12))
+    plan = _today(client, headers)
+    assert len(_studied(plan)) == 2
+    assert seen_limits[first_id] == 2 + 3
+    assert seen_limits[second_id] == 2
+
+
+def test_today_plan_batches_external_search_jobs_for_multiple_courses(app, client, clock):
+    """#276: cold GET /today across multiple courses without catalog hits stays O(1) SQL."""
+    import json
+
+    from sqlalchemy import event, select
+
+    from assistant.backend.models import Job
+    from assistant.backend.resources import SEARCHES_PER_HOUR, recent_searches
+
+    now = clock[0]
+    headers = _learner(client, "Multi", "multi-course@example.com")
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+    for idx in range(3):
+        _roadmap(
+            client,
+            headers,
+            [
+                {"title": f"Unmatched Topic {idx}-{j}", "week": 1, "duration_minutes": 30}
+                for j in range(3)
+            ],
+        )
+    _free(client, headers, now, (8, 20))
+
+    with app.state.database.sessions() as db:
+        initial_jobs = set(
+            db.scalars(
+                select(Job.id).where(Job.user_id == user_id, Job.kind == "search_resources")
+            )
+        )
+        capacity = max(0, SEARCHES_PER_HOUR - recent_searches(db, user_id, now))
+
+    engine = app.state.database.engine
+    queries: list[str] = []
+
+    def _count_sql(conn, cursor, statement, parameters, context, executemany):
+        del conn, cursor, parameters, context, executemany
+        queries.append(statement)
+
+    event.listen(engine, "before_cursor_execute", _count_sql)
+    try:
+        plan = _today(client, headers)
+    finally:
+        event.remove(engine, "before_cursor_execute", _count_sql)
+
+    studied_ids = _studied(plan)
+    assert len(studied_ids) == 9
+    job_queries = [q for q in queries if "jobs" in q.lower()]
+    # 1 recent_searches COUNT + 1 existing dedupe_key IN + 1 batched INSERT (not 9 * 3)
+    assert len(job_queries) <= 4, job_queries
+
+    with app.state.database.sessions() as db:
+        created = list(
+            db.scalars(
+                select(Job).where(
+                    Job.user_id == user_id,
+                    Job.kind == "search_resources",
+                    Job.id.notin_(initial_jobs),
+                )
+            )
+        )
+    queued_node_ids = [json.loads(job.payload)["node_id"] for job in created]
+    assert len(created) == min(len(studied_ids), capacity) == 9
+    assert set(queued_node_ids) == set(studied_ids)
+
+
+def test_failed_enrichment_does_not_publish_search_jobs(app, client, clock, monkeypatch):
+    """#276: search jobs are queued only after recommendation persistence and enrichment succeed."""
+    import pytest
+    from sqlalchemy import select
+
+    from assistant.backend import recommendations_repository
+    from assistant.backend.models import Job, RoadmapNode
+
+    now = clock[0]
+    headers = _learner(client, "Rollback", "rollback-jobs@example.com")
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+    _, ids = _roadmap(
+        client,
+        headers,
+        [{"title": "Unmatched Rollback Topic", "week": 1, "duration_minutes": 30}],
+    )
+    node_id = ids["Unmatched Rollback Topic"]
+
+    def fail_enrich(db, recs):
+        del db, recs
+        raise RuntimeError("boom during enrichment")
+
+    monkeypatch.setattr(recommendations_repository, "enrich_recommendations", fail_enrich)
+    with app.state.database.sessions() as db:
+        node = db.get(RoadmapNode, node_id)
+        with pytest.raises(RuntimeError, match="boom during enrichment"):
+            recommendations_repository.get_or_generate_nodes_recommendations(
+                db, [node], user_id, now, limit=2
+            )
+        db.rollback()
+
+    with app.state.database.sessions() as db:
+        jobs = list(
+            db.scalars(
+                select(Job).where(Job.user_id == user_id, Job.kind == "search_resources")
+            )
+        )
+    assert jobs == []

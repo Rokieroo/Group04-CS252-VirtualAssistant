@@ -128,7 +128,7 @@ class Source(Base):
     __tablename__ = "sources"
     id: Mapped[str] = mapped_column(Text, primary_key=True, default=_uuid)
     course_id: Mapped[str] = mapped_column(
-        Text, ForeignKey("courses.id", ondelete="CASCADE")
+        Text, ForeignKey("courses.id", ondelete="CASCADE"), index=True
     )
     file_name: Mapped[str] = mapped_column(Text)
     page: Mapped[int] = mapped_column(Integer)
@@ -745,6 +745,7 @@ class ReviewCard(Base):
     state: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     step: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     last_review: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    __table_args__ = (Index("ix_review_cards_user_due", "user_id", "due_at"),)
 
 
 class ReviewLog(Base):

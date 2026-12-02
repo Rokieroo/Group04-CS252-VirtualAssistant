@@ -802,9 +802,19 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0025_chat_mode'
+SELECT '0026_today_and_query_indexes'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE INDEX IF NOT EXISTS ix_roadmap_edges_roadmap_id ON roadmap_edges (roadmap_id);
 
 CREATE INDEX IF NOT EXISTS ix_exercises_owner_id ON exercises (owner_id);
+
+CREATE INDEX IF NOT EXISTS ix_sources_course_id ON sources (course_id);
+
+CREATE INDEX IF NOT EXISTS ix_concepts_course_id ON concepts (course_id);
+
+CREATE INDEX IF NOT EXISTS ix_review_cards_user_due ON review_cards (user_id, due_at);
+
+CREATE INDEX IF NOT EXISTS ix_pointer_reviews_user_reviewed_at ON pointer_reviews (user_id, reviewed_at);
+
+CREATE INDEX IF NOT EXISTS ix_pointer_reviews_node_id ON pointer_reviews (node_id);

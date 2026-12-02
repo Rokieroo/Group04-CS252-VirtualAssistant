@@ -9,11 +9,13 @@ course data only (app.search.node_signature), so no user data is shared.
 
 import json
 from collections import OrderedDict
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from threading import Lock
 from time import monotonic
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -109,6 +111,23 @@ def cached_search_entry(
     if entry is None or entry.expires_at <= now:
         return None
     return json.loads(entry.payload), entry.expires_at - SEARCH_TTL
+
+
+def cached_search_entries(
+    db: Session, signatures: Collection[str], now: datetime
+) -> dict[str, tuple[Any, datetime]]:
+    """Non-expired search cache entries for ``signatures`` loaded in one query."""
+    keys = set(signatures)
+    if not keys:
+        return {}
+    entries = db.scalars(
+        select(SearchCacheEntry).where(SearchCacheEntry.signature.in_(keys))
+    ).all()
+    return {
+        entry.signature: (json.loads(entry.payload), entry.expires_at - SEARCH_TTL)
+        for entry in entries
+        if entry.expires_at > now
+    }
 
 
 def store_search(db: Session, signature: str, results: Any, now: datetime) -> None:
