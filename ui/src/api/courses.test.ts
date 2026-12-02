@@ -77,6 +77,17 @@ beforeEach(() => vi.unstubAllEnvs());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("concept extraction against the real backend", () => {
+  it("sends a minor's consent in the registration request", async () => {
+    const api = await live(happyBackend);
+    const form = { email: "learner@example.test", password: "pass-1234",
+      birthYear: String(new Date().getUTCFullYear() - 15), level: "k12" as const };
+    await expect(api.authenticate(form, "register")).rejects.toThrow();
+    expect(api.calls).toHaveLength(0);
+    await api.authenticate({ ...form, parentalConsent: true }, "register");
+    expect(api.calls[0]).toMatchObject({ path: "/api/v1/auth/register", method: "POST",
+      body: { birth_year: Number(form.birthYear), account_level: "k12", parental_consent: true } });
+  });
+
   it("registers, finds-or-creates the course once, uploads and proposes per file", async () => {
     const api = await live(happyBackend);
     const form = { email: " ana@uni.test ", password: "pass-1234", birthYear: "2005", level: "university" as const };
@@ -87,6 +98,7 @@ describe("concept extraction against the real backend", () => {
       name: "ana",
       birth_year: 2005,
       account_level: "university",
+      parental_consent: false,
     });
     expect(api.store.get("pathly.session")).toBe("tok-1");
 

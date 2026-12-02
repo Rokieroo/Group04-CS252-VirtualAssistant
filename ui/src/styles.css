@@ -1591,6 +1591,21 @@ legend {
 .auth-field input[aria-invalid="true"] {
   border-color: var(--color-danger);
 }
+.auth-consent {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-2);
+  align-items: start;
+  font-size: var(--text-sm);
+}
+.auth-consent input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.auth-consent .auth-error {
+  grid-column: 2;
+}
 .auth-error {
   color: var(--color-danger);
   font-size: var(--text-sm);

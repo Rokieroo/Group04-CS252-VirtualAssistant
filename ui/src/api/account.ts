@@ -1,4 +1,4 @@
-import { validateAuth, type AuthForm } from "../auth";
+import { isMinor, validateAuth, type AuthForm } from "../auth";
 import { call, session } from "./backend";
 
 /** Signs in or registers; the demo passes its own fake one to AuthScreen. */
@@ -26,6 +26,7 @@ export const authenticate: Authenticate = async (form, mode) => {
           name: email.split("@")[0],
           birth_year: Number(form.birthYear),
           account_level: form.level,
+          parental_consent: isMinor(form.birthYear) && !!form.parentalConsent,
         };
   const auth = await call<{ access_token: string }>(
     mode === "login" ? "/auth/login" : "/auth/register",

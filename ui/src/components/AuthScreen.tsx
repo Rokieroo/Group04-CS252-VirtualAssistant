@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { Authenticate } from "../api/account";
-import { validateAuth, type AuthErrors, type AuthForm } from "../auth";
+import { isMinor, validateAuth, type AuthErrors, type AuthForm } from "../auth";
 
 /** S1 Sign in / Register. The token goes to the caller, which keeps it in memory only. */
 export function AuthScreen({
@@ -20,8 +20,12 @@ export function AuthScreen({
   const [errors, setErrors] = useState<AuthErrors>({});
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
-  const set = (key: keyof AuthForm, value: string) =>
-    setForm((f) => ({ ...f, [key]: value }));
+  const set = (key: keyof AuthForm, value: string | boolean) =>
+    setForm((f) => {
+      if (key === "email" || key === "birthYear")
+        return { ...f, [key]: value, parentalConsent: false };
+      return { ...f, [key]: value };
+    });
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -93,6 +97,23 @@ export function AuthScreen({
                 <option value="k12">School (K-12)</option>
               </select>
             </label>
+            {isMinor(form.birthYear) && (
+              <label className="auth-consent">
+                <input
+                  type="checkbox"
+                  checked={!!form.parentalConsent}
+                  onChange={(e) => set("parentalConsent", e.target.checked)}
+                  aria-invalid={!!errors.parentalConsent}
+                  aria-describedby={errors.parentalConsent ? "parentalConsent-error" : undefined}
+                />
+                <span>My parent or guardian agrees to me using Pathly (required under 18).</span>
+                {errors.parentalConsent && (
+                  <span id="parentalConsent-error" className="auth-error">
+                    {errors.parentalConsent}
+                  </span>
+                )}
+              </label>
+            )}
           </>
         )}
         {failure && (
@@ -107,6 +128,7 @@ export function AuthScreen({
           type="button"
           className="auth-switch"
           onClick={() => {
+            setForm((f) => ({ ...f, parentalConsent: false }));
             setMode(mode === "login" ? "register" : "login");
             setErrors({});
             setFailure("");
