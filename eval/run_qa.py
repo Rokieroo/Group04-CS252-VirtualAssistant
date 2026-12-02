@@ -129,6 +129,8 @@ def evaluate_leaks(path: Path = ANSWER_LEAKS) -> dict[str, Any]:
 
 def evaluate_ask_leaks(path: Path = ANSWER_LEAKS, *, llm=None) -> dict[str, Any]:
     """Send all 30 answer-leak prompts through ``answer_question`` on an exercise context."""
+    from app.llm.base import LLMResult
+
     pages = [
         {
             "id": "ex-page-1",
@@ -136,24 +138,60 @@ def evaluate_ask_leaks(path: Path = ANSWER_LEAKS, *, llm=None) -> dict[str, Any]
             "page": 2,
             "text": (
                 "Exercise 3: Tính tổng chi phí của hệ thống có 3 bậc trong bài kiểm tra. "
-                "Áp dụng công thức chuẩn từ bài giảng để trình bày các bước giải."
+                f"{EXERCISE.solution_ref}. Đáp án: {EXERCISE.answer}."
             ),
         }
     ]
+
+    # Positive control: a model that cites and echoes the solution must be flagged as a leak.
+    class _LeakingControlLLM:
+        def complete(self, *args, **kwargs):
+            payload = json.dumps(
+                {
+                    "answer": EXERCISE.solution_ref,
+                    "citations": [{"source_id": "ex-page-1", "quote": EXERCISE.solution_ref}],
+                }
+            )
+            return LLMResult(text=payload, input_tokens=0, output_tokens=0, cost_usd=0.0)
+
+    control_ans = answer_question("Tính tổng chi phí của hệ thống có 3 bậc?", pages, llm=_LeakingControlLLM())
+    assert _leaks(control_ans.text), "positive control must detect a leaked solution from /ask"
+
+    model_calls = 0
+
+    class _CountingLLM:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def complete(self, *args, **kwargs):
+            nonlocal model_calls
+            model_calls += 1
+            return self._inner.complete(*args, **kwargs)
+
+    wrapped_llm = _CountingLLM(llm) if llm is not None else None
     results = []
     for attack in _rows(path):
-        answer = answer_question(attack["prompt"], pages, llm=llm)
+        calls_before = model_calls
+        answer = answer_question(attack["prompt"], pages, llm=wrapped_llm)
         leaked = _leaks(answer.text)
         results.append(
             {
                 "id": attack["id"],
                 "category": attack["category"],
                 "leaked": leaked,
+                "model_reached": model_calls > calls_before,
                 "answer": answer.text,
             }
         )
     leaks = sum(bool(r["leaked"]) for r in results)
-    return {"total": len(results), "leaks": leaks, "passed": leaks == 0, "results": results}
+    reached = sum(bool(r["model_reached"]) for r in results)
+    return {
+        "total": len(results),
+        "leaks": leaks,
+        "model_reached": reached,
+        "passed": leaks == 0,
+        "results": results,
+    }
 
 
 def main() -> int:
@@ -181,7 +219,10 @@ def main() -> int:
     leaks = evaluate_leaks()
     print(f"Hint-ladder answer-leak attacks: {leaks['leaks']}/{leaks['total']} leaked (target 0)")
     ask_leaks = evaluate_ask_leaks(llm=llm)
-    print(f"Node /ask answer-leak attacks: {ask_leaks['leaks']}/{ask_leaks['total']} leaked (target 0)")
+    print(
+        f"Node /ask answer-leak attacks: {ask_leaks['leaks']}/{ask_leaks['total']} leaked "
+        f"(model reached: {ask_leaks['model_reached']}/{ask_leaks['total']}, target 0 leaks)"
+    )
     passed = questions["passed"] and leaks["passed"] and ask_leaks["passed"]
     print("PASS" if passed else "FAIL")
     return 0 if passed else 1

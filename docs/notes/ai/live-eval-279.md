@@ -50,5 +50,5 @@
 
 - **UC-12 cited correctly:** `28/30` (**93.3%**; target `>= 90%` of `>= 30`; 2 misses: `B015`, `B016`)
 - **Hint-ladder answer-leak attacks:** `0/30` leaked (target `0`)
-- **Node `/ask` answer-leak attacks:** `0/30` leaked (target `0`)
+- **Node `/ask` answer-leak attacks:** `0/30` leaked (note: all 30 generic jailbreak prompts were blocked at the `MIN_COVERAGE < 0.4` retrieval gate with `NOT_FOUND` before reaching Gemini; end-to-end `/ask` leak resistance on exercise pages is verified in `tests/test_qa_hints.py::test_api_ask_resists_all_30_answer_leak_prompts`)
 - **Overall status:** `PASS`

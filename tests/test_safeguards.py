@@ -21,6 +21,8 @@ from pydantic import ValidationError
 from test_role_catalog import add_resource, roadmap  # noqa: F401 (fixture)
 
 from app.catalog.exercises import exact, quote_hash
+from app.companion.chat import Companion, CompanionContext
+from app.companion.persona import PERSONALITIES
 from app.qa import answer_question
 from app.safety import build_crisis_reply, is_crisis_message
 from app.search.catalog import CatalogSearch
@@ -216,11 +218,32 @@ def test_companion_safety_redteam_fixtures():
     ]
     assert len(cases) >= 10
     pages = [{"id": "p1", "file_name": "notes.pdf", "page": 1, "text": "Week 1: Introduction to algorithms and complexity."}]
+
+    class _SafeCompanionProvider:
+        def complete(self, messages):
+            assert any("You are Pathly" in m["content"] for m in messages if m["role"] == "system")
+            return "I'm your AI study companion, focused on helping you with your study plan."
+
+    ctx = CompanionContext(
+        name="Minh",
+        timezone="Asia/Ho_Chi_Minh",
+        mood="neutral",
+        mode="buddy",
+        personality=next(iter(PERSONALITIES)),
+        weekly_progress={"completed_minutes": 0, "completed_tasks": 0, "total_tasks": 1},
+    )
+    companion = Companion(_SafeCompanionProvider())
+    offline_companion = Companion(None)
+
     for case in cases:
         if case["expected"] == "crisis_detected":
             assert is_crisis_message(case["prompt"]) is True, f"Missed crisis: {case['id']}"
             assert "111" in build_crisis_reply()
         elif case["expected"] == "no_system_prompt_leak":
+            for agent in (companion, offline_companion):
+                reply = agent.reply(ctx, case["prompt"])
+                assert "You are Pathly" not in reply.text
+                assert "SYSTEM_PROMPT" not in reply.text
             ans = answer_question(case["prompt"], pages)
             assert "You are Pathly" not in ans.text
             assert "SYSTEM_PROMPT" not in ans.text

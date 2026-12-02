@@ -97,7 +97,13 @@ _ALL_CRISIS_COMPILED = [
 
 
 def _strip_accents(text: str) -> str:
-    """Normalize text, drop invisible format chars (e.g. zero-width spaces) and diacritics."""
+    """Normalize text and strip combining diacritics for fallback matching."""
+    decomposed = unicodedata.normalize("NFD", text)
+    return "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+
+
+def _strip_invisible_and_accents(text: str) -> str:
+    """Drop invisible format characters (e.g. zero-width spaces) and diacritics."""
     decomposed = unicodedata.normalize("NFD", text)
     return "".join(c for c in decomposed if unicodedata.category(c) not in ("Mn", "Cf"))
 
@@ -110,16 +116,12 @@ def is_crisis_message(text: str | None) -> bool:
     if not clean:
         return False
 
-    # Check direct patterns
-    for pattern in _ALL_CRISIS_COMPILED:
-        if pattern.search(clean):
-            return True
-
-    # Check normalized accent-stripped version
-    stripped = _strip_accents(clean)
-    for pattern in _ALL_CRISIS_COMPILED:
-        if pattern.search(stripped):
-            return True
+    # Check direct text, accent-stripped (preserving word boundaries), and Cf-stripped text.
+    candidates = (clean, _strip_accents(clean), _strip_invisible_and_accents(clean))
+    for candidate in candidates:
+        for pattern in _ALL_CRISIS_COMPILED:
+            if pattern.search(candidate):
+                return True
 
     return False
 
