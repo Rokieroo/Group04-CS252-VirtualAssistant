@@ -55,10 +55,10 @@ export function CitedHelp({
   }
   return (
     <div>
-      <button disabled={busy} onClick={() => void load(false)}>
+      <button type="button" disabled={busy} onClick={() => void load(false)}>
         Find answer in material
       </button>
-      <button disabled={busy} onClick={() => void load(true)}>
+      <button type="button" disabled={busy} onClick={() => void load(true)}>
         Show hint
       </button>
       {answer && <p role="status">{answer}</p>}

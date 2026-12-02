@@ -27,6 +27,7 @@ test("continuous offline journey from syllabus upload through weekly summary sta
 
   // 0. Syllabus preview Today screen stays isolated from recorded due reviews
   await page.goto("./#home");
+  await expect(page.getByText(/Loading today's study plan/)).toBeHidden();
   await expect(
     page.getByRole("region", { name: "Due FSRS reviews" }),
   ).not.toContainText("Identify the stakeholders");
@@ -95,11 +96,14 @@ test("continuous offline journey from syllabus upload through weekly summary sta
     stage.getByRole("status").filter({ hasText: "p. 1" }),
   ).toBeVisible();
   await page.goto("./?sample=1#home");
+  await expect(page.getByText(/Loading today's study plan/)).toBeHidden();
   const due = page.getByRole("region", { name: "Due FSRS reviews" });
   await expect(due).toContainText("Identify the stakeholders");
   await due.getByRole("button", { name: "Good", exact: true }).click();
+  await expect(page.getByText(/Loading today's study plan/)).toBeHidden();
   await expect(due).toContainText("completed all FSRS");
   await page.reload();
+  await expect(page.getByText(/Loading today's study plan/)).toBeHidden();
   await expect(due).toContainText("completed all FSRS");
   await page.goto("./?sample=1#schedule");
   await expect(

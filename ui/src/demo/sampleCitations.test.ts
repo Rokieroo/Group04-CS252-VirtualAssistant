@@ -142,4 +142,82 @@ describe("offline sample snapshot citations and server-only actions (#235)", () 
       }),
     ]);
   });
+
+  it("preserves parent/child on /graph and parent_id/child_id on /edges across edge edits", async () => {
+    sessionStorage.clear();
+    const roadKey = Object.keys(responses).find((k) =>
+      /^GET \/roadmaps\/[^/]+$/.test(k),
+    )!;
+    const root = roadKey.split(" ")[1];
+    const seededStrict = (
+      responses[`GET ${root}/edges`] as {
+        parent_id: string;
+        child_id: string;
+        kind: string;
+      }[]
+    ).find((e) => e.kind === "strict")!;
+
+    const delRes = await sampleRequest(
+      `/api/v1${root}/graph/edges/${seededStrict.parent_id}/${seededStrict.child_id}`,
+      { method: "DELETE" },
+    );
+    expect(delRes.status).toBe(200);
+
+    const edgesAfterDel = (await (
+      await sampleRequest(`/api/v1${root}/edges`)
+    ).json()) as { parent_id: string; child_id: string }[];
+    const graphAfterDel = (await (
+      await sampleRequest(`/api/v1${root}/graph`)
+    ).json()) as { edges: { parent: string; child: string }[] };
+    expect(
+      edgesAfterDel.some(
+        (e) =>
+          e.parent_id === seededStrict.parent_id &&
+          e.child_id === seededStrict.child_id,
+      ),
+    ).toBe(false);
+    expect(
+      graphAfterDel.edges.some(
+        (e) =>
+          e.parent === seededStrict.parent_id &&
+          e.child === seededStrict.child_id,
+      ),
+    ).toBe(false);
+
+    const addRes = await sampleRequest(`/api/v1${root}/graph/edges`, {
+      method: "POST",
+      body: JSON.stringify({
+        parent_id: seededStrict.parent_id,
+        child_id: seededStrict.child_id,
+        kind: "strict",
+      }),
+    });
+    expect(addRes.status).toBe(200);
+
+    const graphAfterAdd = (await (
+      await sampleRequest(`/api/v1${root}/graph`)
+    ).json()) as {
+      edges: {
+        parent?: string;
+        child?: string;
+        parent_id?: string;
+        kind: string;
+        origin: string;
+      }[];
+    };
+    const added = graphAfterAdd.edges.find(
+      (e) =>
+        e.parent === seededStrict.parent_id &&
+        e.child === seededStrict.child_id,
+    );
+    expect(added).toEqual(
+      expect.objectContaining({
+        parent: seededStrict.parent_id,
+        child: seededStrict.child_id,
+        kind: "strict",
+        origin: "user",
+      }),
+    );
+    expect(added?.parent_id).toBeUndefined();
+  });
 });
