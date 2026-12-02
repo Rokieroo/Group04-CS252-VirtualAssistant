@@ -153,7 +153,7 @@ describe("GraphCanvas Component", () => {
 
     expect(
       screen.getByText(
-        /Prerequisite cycle blocked: node-2 → node-1 → node-2/i,
+        /Prerequisite cycle blocked: Con trỏ và Bộ nhớ → Hàm và Đệ quy → Con trỏ và Bộ nhớ/i,
       ),
     ).toBeTruthy();
     expect(onEdgeCreate).not.toHaveBeenCalled();

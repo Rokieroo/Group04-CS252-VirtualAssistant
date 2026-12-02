@@ -302,12 +302,12 @@ def test_edge_modifications_trigger_replan_notification(app, client, headers, co
 
     with app.state.database.sessions() as db:
         notif = db.scalar(
-            select(Notification).where(
-                Notification.message.like(f"Roadmap {roadmap_id} edges updated%")
-            )
+            select(Notification).where(Notification.message.like("Prerequisites in %"))
         )
         assert notif is not None
         assert "replan" in notif.message.lower()
+        # The learner reads it: the roadmap's title, never its id (#292).
+        assert roadmap["title"] in notif.message and roadmap_id not in notif.message
 
     # Delete edge
     del_res = client.delete(
