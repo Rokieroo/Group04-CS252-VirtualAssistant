@@ -137,3 +137,48 @@ def test_gemini_prices_support_flash_lite(monkeypatch):
     # 1.0M in * 0.10 + 1.0M out * 0.40 = 0.50
     assert res.cost_usd == pytest.approx(0.50)
 
+
+def test_gemini_generate_handles_api_errors_transport_errors_and_usage(monkeypatch):
+    import httpx
+    from google.genai import errors
+
+    from app.llm.gemini import GeminiClient
+
+    calls = []
+
+    class FakeModels:
+        def __init__(self, outcome):
+            self.outcome = outcome
+
+        def generate_content(self, *, model, contents, config):
+            calls.append((model, contents, config))
+            if isinstance(self.outcome, Exception):
+                raise self.outcome
+            return self.outcome
+
+    client = GeminiClient(api_key="test-key", models=("gemini-2.5-flash",), thinking="LOW")
+
+    # Happy path with PDF + thinking tokens + prompt tokens
+    usage = SimpleNamespace(prompt_token_count=12, candidates_token_count=8, thoughts_token_count=5)
+    client._client = SimpleNamespace(models=FakeModels(SimpleNamespace(text="ok", usage_metadata=usage)))
+    text, inp, out = client._generate("gemini-2.5-flash", "read", "sys", {"type": "object"}, 100, 0.2, b"%PDF")
+    assert (text, inp, out) == ("ok", 12, 13)
+    assert isinstance(calls[-1][1], list) and len(calls[-1][1]) == 2
+
+    # 429 / 503 APIError becomes RetryableError; 400 APIError re-raises directly
+    err_429 = errors.APIError(429, {"error": {"message": "quota"}}, None)
+    client._client = SimpleNamespace(models=FakeModels(err_429))
+    with pytest.raises(RetryableError, match="Gemini HTTP 429"):
+        client._generate("gemini-2.5-flash", "p", "", None, 100, 0.0, None)
+
+    err_400 = errors.APIError(400, {"error": {"message": "bad"}}, None)
+    client._client = SimpleNamespace(models=FakeModels(err_400))
+    with pytest.raises(errors.APIError):
+        client._generate("gemini-2.5-flash", "p", "", None, 100, 0.0, None)
+
+    # TransportError becomes RetryableError
+    client._client = SimpleNamespace(models=FakeModels(httpx.ReadTimeout("timed out")))
+    with pytest.raises(RetryableError, match="Gemini network error"):
+        client._generate("gemini-2.5-flash", "p", "", None, 100, 0.0, None)
+
+

@@ -402,3 +402,146 @@ def test_search_run_recording_failure_keeps_results(catalog_dir: Path):
     results = service.search(queries=["problem framing"], record_run=broken_recorder)
     assert results
     assert service.last_record_error == "RuntimeError"
+
+
+def test_web_search_error_fallback_headers_and_payload_shapes(monkeypatch):
+    import httpx
+
+    from app.search.web import WebSearch
+
+    for name in ("WEB_SEARCH_API_KEY", "SERPER_API_KEY", "BRAVE_SEARCH_API_KEY", "TAVILY_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+    # Skips unsupported kind, blank query, and missing key
+    no_key = WebSearch(max_results=2)
+    assert no_key.search("graphs", kind="video") == []
+    assert no_key.search("   ") == []
+    assert no_key.search("graphs") == []
+    assert no_key.last_error == "missing_api_key"
+
+    # Env var fallback + endpoint-specific auth headers + nested web.results + cap
+    monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "env-brave-key")
+    seen_headers = []
+
+    class FakeResp:
+        def __init__(self, payload, status=200):
+            self._payload = payload
+            self._status = status
+
+        def raise_for_status(self):
+            if self._status >= 400:
+                req = httpx.Request("POST", "https://api.search.brave.com/res/v1/web/search")
+                raise httpx.HTTPStatusError("err", request=req, response=httpx.Response(self._status, request=req))
+
+        def json(self):
+            return self._payload
+
+    class FakeClient:
+        def __init__(self, resp):
+            self.resp = resp
+
+        def post(self, url, json, headers):
+            seen_headers.append((url, headers))
+            if isinstance(self.resp, Exception):
+                raise self.resp
+            return self.resp
+
+    brave = WebSearch(
+        endpoint="https://api.search.brave.com/res/v1/web/search",
+        client=FakeClient(
+            FakeResp(
+                {
+                    "web": {
+                        "results": [
+                            "ignore-non-dict",
+                            {"url": "https://a.edu/1", "title": "First"},
+                            {"url": "https://a.edu/1", "title": "Dup"},
+                            {"url": "", "title": "Missing URL"},
+                            {"url": "https://a.edu/2", "title": "Second"},
+                            {"url": "https://a.edu/3", "title": "Third"},
+                        ]
+                    }
+                }
+            )
+        ),
+        max_results=2,
+    )
+    res = brave.search("graphs", lang="en")
+    assert [c.url for c in res] == ["https://a.edu/1", "https://a.edu/2"]
+    assert seen_headers[-1][1]["X-Subscription-Token"] == "env-brave-key"
+
+    tavily = WebSearch(
+        api_key="tav-key",
+        endpoint="https://api.tavily.com/search",
+        client=FakeClient(FakeResp([{"href": "https://t.edu/1", "name": "Tavily Hit"}])),
+    )
+    assert [c.title for c in tavily.search("graphs")] == ["Tavily Hit"]
+    assert seen_headers[-1][1]["Authorization"] == "Bearer tav-key"
+
+    # Non-dict / non-list payload returns [] cleanly; network error sets last_error
+    odd = WebSearch(api_key="k", client=FakeClient(FakeResp("unexpected")))
+    assert odd.search("graphs") == []
+    broken = WebSearch(api_key="k", client=FakeClient(httpx.ReadTimeout("timeout")))
+    assert broken.search("graphs") == []
+    assert broken.last_error == "timeout"
+
+
+def test_youtube_search_error_fallback_and_payload_shapes(monkeypatch):
+    import httpx
+
+    from app.search.youtube import YouTubeSearch
+
+    for name in ("YOUTUBE_API_KEY", "YOUTUBE_DATA_API_KEY", "GOOGLE_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+    no_key = YouTubeSearch(max_results=2)
+    assert no_key.search("graphs", kind="article") == []
+    assert no_key.search("   ") == []
+    assert no_key.search("graphs") == []
+    assert no_key.last_error == "missing_api_key"
+
+    monkeypatch.setenv("YOUTUBE_DATA_API_KEY", "yt-env-key")
+
+    class FakeResp:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._payload
+
+    class FakeClient:
+        def __init__(self, resp):
+            self.resp = resp
+
+        def get(self, url, params):
+            if isinstance(self.resp, Exception):
+                raise self.resp
+            return self.resp
+
+    yt = YouTubeSearch(
+        client=FakeClient(
+            FakeResp(
+                {
+                    "items": [
+                        "bad",
+                        {"id": {"videoId": "v1"}, "snippet": {"title": "  ", "description": "no title"}},
+                        {"id": {"videoId": "v2"}, "snippet": {"title": "BFS Lecture", "description": "MIT"}},
+                        {"id": {"videoId": "v3"}, "snippet": {"title": "DFS Lecture", "description": "MIT"}},
+                    ]
+                }
+            )
+        ),
+        max_results=1,
+    )
+    res = yt.search("bfs", kind="video", lang="en")
+    assert [(c.url, c.title) for c in res] == [("https://www.youtube.com/watch?v=v2", "BFS Lecture")]
+
+    assert YouTubeSearch(api_key="k", client=FakeClient(FakeResp(["not-a-dict"]))).search("bfs") == []
+    assert YouTubeSearch(api_key="k", client=FakeClient(FakeResp({"items": "not-a-list"}))).search("bfs") == []
+    broken = YouTubeSearch(api_key="k", client=FakeClient(httpx.ConnectError("down")))
+    assert broken.search("bfs") == []
+    assert broken.last_error == "network"
+
