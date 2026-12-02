@@ -585,3 +585,43 @@ def test_today_plan_batches_external_search_jobs_for_multiple_courses(app, clien
     queued_node_ids = [json.loads(job.payload)["node_id"] for job in created]
     assert len(created) == min(len(studied_ids), capacity) == 9
     assert set(queued_node_ids) == set(studied_ids)
+
+
+def test_failed_enrichment_does_not_publish_search_jobs(app, client, clock, monkeypatch):
+    """#276: search jobs are queued only after recommendation persistence and enrichment succeed."""
+    import pytest
+    from sqlalchemy import select
+
+    from assistant.backend import recommendations_repository
+    from assistant.backend.models import Job, RoadmapNode
+
+    now = clock[0]
+    headers = _learner(client, "Rollback", "rollback-jobs@example.com")
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+    _, ids = _roadmap(
+        client,
+        headers,
+        [{"title": "Unmatched Rollback Topic", "week": 1, "duration_minutes": 30}],
+    )
+    node_id = ids["Unmatched Rollback Topic"]
+
+    def fail_enrich(db, recs):
+        del db, recs
+        raise RuntimeError("boom during enrichment")
+
+    monkeypatch.setattr(recommendations_repository, "enrich_recommendations", fail_enrich)
+    with app.state.database.sessions() as db:
+        node = db.get(RoadmapNode, node_id)
+        with pytest.raises(RuntimeError, match="boom during enrichment"):
+            recommendations_repository.get_or_generate_nodes_recommendations(
+                db, [node], user_id, now, limit=2
+            )
+        db.rollback()
+
+    with app.state.database.sessions() as db:
+        jobs = list(
+            db.scalars(
+                select(Job).where(Job.user_id == user_id, Job.kind == "search_resources")
+            )
+        )
+    assert jobs == []

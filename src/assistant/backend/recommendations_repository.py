@@ -321,6 +321,7 @@ def get_or_generate_nodes_recommendations(
 
     selected_by_node: dict[str, list[Recommendation]] = {}
     stale_nodes: list[RoadmapNode] = []
+    nodes_needing_search: list[str] = []
     for node in unique_nodes:
         active = active_by_node.get(node.id, [])
         _, answered_at = feedback_map[node.id]
@@ -371,7 +372,6 @@ def get_or_generate_nodes_recommendations(
         )
         sources_by_node = {node.id: matched[node.id]["sources"] for node in stale_nodes}
 
-        nodes_needing_search: list[str] = []
         external_payloads: dict[str, dict] = {}
         new_rows: list[Recommendation] = []
         for node in stale_nodes:
@@ -423,12 +423,11 @@ def get_or_generate_nodes_recommendations(
             selected_by_node[node.id] = node_rows
             new_rows.extend(node_rows)
 
-        if nodes_needing_search:
-            request_searches(db, nodes_needing_search, user_id, now)
-        if external_payloads:
-            _remember_externals(db, external_payloads, now)
         if new_rows:
             db.add_all(new_rows)
+            db.flush()
+        if external_payloads:
+            _remember_externals(db, external_payloads, now)
         db.flush()
 
     ordered_recs: list[Recommendation] = []
@@ -440,6 +439,8 @@ def get_or_generate_nodes_recommendations(
 
     enriched = enrich_recommendations(db, ordered_recs)
     if stale_nodes:
+        if nodes_needing_search:
+            request_searches(db, nodes_needing_search, user_id, now)
         db.commit()
 
     result: dict[str, list[RecommendationOut]] = {}
