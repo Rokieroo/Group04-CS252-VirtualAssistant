@@ -4,10 +4,15 @@ export type AuthForm = {
   password: string;
   birthYear: string;
   level: Level;
+  parentalConsent?: boolean;
 };
 export type AuthErrors = Partial<Record<keyof AuthForm, string>>;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Under 18 by the backend's rule (calendar years), so a parent must consent (#289). */
+export const isMinor = (birthYear: string, now = new Date()) =>
+  now.getFullYear() - Number(birthYear) < 18;
 
 /** Client-side checks for spec S1. Login only needs email + password. */
 export function validateAuth(
@@ -23,6 +28,8 @@ export function validateAuth(
     const year = Number(form.birthYear);
     if (!Number.isInteger(year) || year < 1900 || year > now.getFullYear())
       errors.birthYear = `Birth year must be between 1900 and ${now.getFullYear()}.`;
+    else if (isMinor(form.birthYear, now) && !form.parentalConsent)
+      errors.parentalConsent = "Under 18, a parent or guardian must agree before you register.";
   }
   return errors;
 }
