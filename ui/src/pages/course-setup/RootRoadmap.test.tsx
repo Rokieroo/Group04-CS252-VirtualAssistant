@@ -47,6 +47,9 @@ it("renders one path per actual course, keyboard details and hidden geometry by 
 });
 
 it("recalculates distinct radial bands and contains the entire glyph at every drag extreme", () => {
+  // ~260k checks: collected and asserted once, since one expect() per check runs past
+  // the 5 s timeout when the suite shares the CPU (#274).
+  const failures: string[] = [];
   for (const counts of [
     [0],
     [1],
@@ -63,28 +66,39 @@ it("recalculates distinct radial bands and contains the entire glyph at every dr
       const lane = l.geo.lane(i);
       let previousHigh = 0;
       l.courses[i].bands.forEach((band, j) => {
-        expect(band.low).toBeGreaterThan(previousHigh);
+        const where = `counts [${counts}] course ${i} band ${j}`;
+        if (!(band.low > previousHigh))
+          failures.push(`${where}: overlaps the band before`);
         previousHigh = band.high;
         for (const angle of [-Math.PI, 0, Math.PI])
           for (const radius of [0, 1e8]) {
             const p = l.project(i, j, { angle, radius });
-            expect(p.radius - extent).toBeGreaterThan(band.low);
-            expect(p.radius + extent).toBeLessThan(band.high);
+            const drag = `${where} drag (${angle.toFixed(2)}, ${radius})`;
+            if (!(
+              p.radius - extent > band.low && p.radius + extent < band.high
+            ))
+              failures.push(`${drag}: glyph leaves its band`);
             // Sample the full visible circle, not only its center.
             for (let a = 0; a < 360; a += 15) {
               const x = p.x - origin.x + extent * Math.cos((a * Math.PI) / 180);
               const y = p.y - origin.y + extent * Math.sin((a * Math.PI) / 180);
-              expect(Math.atan2(y, x)).toBeGreaterThan(lane.low);
-              expect(Math.atan2(y, x)).toBeLessThan(lane.high);
-              expect(y * y).toBeLessThanOrEqual(
-                (175 ** 2 * l.geo.scale * x) / 680 + 0.001,
-              );
-              expect(x).toBeLessThan(680 * l.geo.scale);
+              const theta = Math.atan2(y, x);
+              if (!(
+                theta > lane.low &&
+                theta < lane.high &&
+                y * y <= (175 ** 2 * l.geo.scale * x) / 680 + 0.001 &&
+                x < 680 * l.geo.scale
+              ))
+                failures.push(
+                  `${drag} at ${a}°: outside its lane or the parabola`,
+                );
             }
           }
       });
     });
   }
+  // The first few are enough to diagnose; printing all of them can stall the reporter.
+  expect(failures.length, failures.slice(0, 10).join("\n")).toBe(0);
   const short = rootLayout([3, 8]),
     long = rootLayout([30, 8]);
   expect(short.courses[0].bands).toHaveLength(3);
