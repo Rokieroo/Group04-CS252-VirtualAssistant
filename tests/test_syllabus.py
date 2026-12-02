@@ -525,6 +525,26 @@ def test_offline_grading_table_rows_across_a_page_break_and_plo_lists():
         ("Midterm", 30.0), ("Final", 70.0)]
 
 
+def test_offline_grading_table_reads_its_weight_column_and_ends_at_100_percent():
+    """#291: the header names the weight column; numbered rows count; a later table does not."""
+    page = ("Week 1: Vectors\nAssessment | Count | Weight (%)\n1. Quiz | 2 | 10\n"
+            "2. Midterm | 1 | 30\n3. Final | 1 | 60\nTopic | Hours | Week\nVectors | 2 | Week 1")
+    parsed = extract_syllabus([page], None).parsed
+    assert [(a["title"], a["weight"]) for a in parsed["assessments"]] == [
+        ("Quiz", 10.0), ("Midterm", 30.0), ("Final", 60.0)]
+
+
+def test_a_number_from_another_table_does_not_ground_a_weight():
+    """#291: "Midterm | 90" under "Duration (minutes)" is not a 90% weight."""
+    page = "Week 1: Vectors\nAssessment | Duration (minutes)\nMidterm | 90"
+    data = {"course": {}, "outcomes": [], "textbooks": [],
+            "weeks": [{"week": 1, "topics": ["Vectors"], "source_page": 1}],
+            "assessments": [{"title": "Midterm", "weight": 90.0, "kind": "midterm", "source_page": 1}]}
+    draft = validate_syllabus(data, [page])
+    assert "weight" not in draft.parsed["assessments"][0]
+    assert any(w.path == "assessments.0.weight" for w in draft.warnings)
+
+
 def test_offline_reads_apcs_bulleted_course_information():
     """#291: "− Course ID : PH212", "− Number of credits : 4" and a "PH212 – Title" line."""
     text = (SYLLABI / "24_apcs_ph212_general_physics_2.txt").read_text(encoding="utf-8")

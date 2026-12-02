@@ -48,9 +48,9 @@ _LONE_WEIGHT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*%$")
 _LABEL_END = r"(?:\s*\([^)]*\))?\s*[:：|]\s*"
 # A CLO row's other columns: linked PLOs and the I/R/M contribution level.
 _CLO_NOISE = re.compile(r"^(?:PLO\s*\d+(?:\s*[,;]\s*PLO\s*\d+)*[,;]?|[IRMTU])$", re.IGNORECASE)
-# A grading table names "Weight (%)" in its header and puts bare numbers in its rows.
-_WEIGHT_HEADER = re.compile(r"\|.*(?:weight|tỉ trọng|trọng số)", re.IGNORECASE)
-_WEIGHT_ROW = re.compile(r"^(\D[^|]{1,78}?)\s*\|\s*(\d{1,3}(?:[.,]\d+)?)\s*(?:\|(.*))?$")
+# A grading table names "Weight (%)" in a header cell and puts bare numbers in its rows.
+_WEIGHT_CELL = re.compile(r"weight|tỉ trọng|trọng số", re.IGNORECASE)
+_NUMBER = re.compile(r"\d{1,3}(?:[.,]\d+)?")
 _NUMBERED_HEADING = re.compile(r"^\d+(?:\.\d+)*\.?\s+\D")
 _BLOOM = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
 _KINDS = {"quiz", "midterm", "final", "project", "homework", "other"}
@@ -158,6 +158,32 @@ def _assessment(title: str, weight: str, tail: str, page: int) -> dict:
             "weight": float(weight.replace(",", ".")), "due": due, "source_page": page}
 
 
+def _grading_rows(pages: list[str]) -> list[tuple[int, str, str, str]]:
+    """(page, title, weight, rest) for each row of the grading tables in ``pages`` (#291).
+
+    A table starts at a header with a weight column ("Assessment | Weight (%)") and reads
+    that column in each row ("1. Midterm | 30 | Week 9"). It ends at a numbered heading
+    or once its weights reach 100%, and it may continue onto the next page.
+    """
+    rows, column, total = [], None, 0.0
+    for page, content in enumerate(pages, 1):
+        for line in content.splitlines():
+            cells = [cell.strip() for cell in line.split("|")]
+            header = next((i for i, cell in enumerate(cells) if _WEIGHT_CELL.search(cell)), 0)
+            if len(cells) > 1 and header:
+                column, total = header, 0.0
+            elif len(cells) == 1 and _NUMBERED_HEADING.match(line.strip()):
+                column = None
+            elif column is not None and len(cells) > column and _NUMBER.fullmatch(cells[column]):
+                title, weight = re.sub(r"^\d+[.)]\s*", "", cells[0]), cells[column]
+                if re.search(r"[^\W\d_]", title) and float(weight.replace(",", ".")) <= 100:
+                    rows.append((page, title, weight, " | ".join(cells[column + 1:])))
+                    total += float(weight.replace(",", "."))
+                    if total >= 99:  # a grading table adds up to 100%
+                        column = None
+    return rows
+
+
 def _estimated_weeks(pages: list[str]) -> list[dict]:
     """One estimated week per unit heading or course-content bullet, in teaching order.
 
@@ -202,7 +228,8 @@ def _line_extract(pages: list[str]) -> dict:
         "term_start": r"(?:term start|ngày bắt đầu)" + _LABEL_END + r"(.+)",
         "term_end": r"(?:term end|ngày kết thúc)" + _LABEL_END + r"(.+)",
     }
-    in_weights = False  # inside a grading table whose header carries the "%"; it may span pages
+    data["assessments"] = [_assessment(title, weight, rest, page)
+                           for page, title, weight, rest in _grading_rows(pages)]
     for page, content in enumerate(pages, 1):
         label = None  # a grading table's row name, when its weight sits on a later line
         for line in content.splitlines():
@@ -214,10 +241,6 @@ def _line_extract(pages: list[str]) -> dict:
                 if match and field not in data["course"]:
                     value = next(group for group in match.groups() if group).strip()
                     data["course"][field] = {"value": value, "source_page": page}
-            if _WEIGHT_HEADER.search(line):
-                in_weights = True
-            elif _NUMBERED_HEADING.match(line):
-                in_weights = False
             if match := _CLO_LINE.match(line):
                 code = match.group(1).replace(" ", "").upper()
                 cells = [cell.strip() for cell in match.group(2).split("|")]
@@ -225,10 +248,6 @@ def _line_extract(pages: list[str]) -> dict:
                 # A CLO is defined once; later rows cite it in other tables (#291).
                 if text and all(o["code"] != code for o in data["outcomes"]):
                     data["outcomes"].append({"code": code, "text": text, "source_page": page})
-            elif in_weights and (match := _WEIGHT_ROW.match(line)) and float(
-                    match.group(2).replace(",", ".")) <= 100:  # "Thi giữa kỳ | 30 | Tuần 9"
-                data["assessments"].append(
-                    _assessment(match.group(1), match.group(2), match.group(3) or "", page))
             elif match := _WEEK_LINE.match(line):
                 data["weeks"].append({"week": int(match.group(1)),
                                       "topics": [match.group(2).strip()], "source_page": page})
@@ -262,6 +281,7 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
         # Provider output can contain document text or secrets; never echo it.
         raise InvalidSyllabusResponse("Syllabus JSON does not match the schema") from None
     warnings: list[Warning] = []
+    graded = _grading_rows(pages)
 
     def warn(code, message, path, blocking=True):
         warnings.append(Warning(code, message, blocking, path))
@@ -321,12 +341,14 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                 if row["estimated"]:
                     warn("estimated_week", "Week number was estimated; please verify.", path, False)
             elif section == "assessments":
-                # A grading table puts "%" in its header: "Thi giữa kỳ | 30 | …" (#291).
-                in_table = re.finditer(
-                    rf"{re.escape(row.get('title', ''))}\s*\|\s*(\d+(?:[.,]\d+)?)", page)
+                # A grading table puts "%" in its header: "Thi giữa kỳ | 30 | …" (#291);
+                # only a number in its weight column grounds a weight, never another table's.
+                in_table = [float(weight.replace(",", ".")) for at, title, weight, _ in graded
+                            if at == row["source_page"] and _key(title) == _key(row.get("title", ""))]
                 if "weight" in row and not any(
-                    math.isclose(row["weight"], float(m.group(1).replace(",", ".")))
-                    for m in [*_PERCENT.finditer(page), *in_table]
+                    math.isclose(row["weight"], value)
+                    for value in [*(float(m.group(1).replace(",", ".")) for m in _PERCENT.finditer(page)),
+                                  *in_table]
                 ):
                     row.pop("weight")
                     warn("ungrounded_field", "Weight was not found on the source page.", f"{path}.weight")
