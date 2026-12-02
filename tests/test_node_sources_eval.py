@@ -1,4 +1,5 @@
-"""Issue #102 done-when: CSC10014 coverage, blind Precision@5 and ``sources:summary`` p95."""
+"""Issue #102 done-when: CSC10014 coverage, blind Precision@5 and ``sources:summary`` p95;
+issue #228: the 20+ syllabus benchmark, its two-rater labels and the regression guard."""
 
 from __future__ import annotations
 
@@ -14,16 +15,26 @@ if str(EVAL_DIR) not in sys.path:
 
 from run_node_sources import (
     COVERAGE_TARGET,
+    NODE_SOURCE_LABELS,
     P95_BUDGET_MS,
     PRECISION_TARGET,
+    benchmark_syllabi,
     build_summary_load,
+    cohen_kappa,
     evaluate_coverage,
     evaluate_precision,
+    evaluate_syllabi,
+    label_index,
     labelled_nodes,
+    main,
     measure_latency,
     percentile,
+    read_jsonl,
     select_sources,
 )
+
+ALL_SYLLABI_STRICT_BASELINE = 0.585  # pooled P@5 strict when the 374 labels were agreed
+MAX_PRECISION_DROP = 0.05
 
 
 def test_csc10014_roadmap_is_covered_and_the_rest_says_insufficient():
@@ -90,3 +101,54 @@ def test_measure_latency_reports_every_run(runs):
     calls = []
     latency = measure_latency(lambda: calls.append(1) or 200, "stub", runs=runs, warmup=2)
     assert len(calls) == runs + 2 and latency.runs == runs
+
+
+def test_all_syllabi_benchmark_and_regression_guard():
+    """Issue #228: >= 20 syllabi, every shown source labelled, P@5 strict drop <= 0.05."""
+    benchmark = evaluate_syllabi()
+    assert len(benchmark.syllabi) >= 20
+    assert benchmark.precision.unjudged_shown == 0 and not benchmark.unlabelled
+    assert benchmark.precision.shown_nodes > 0
+    assert benchmark.precision.strict >= ALL_SYLLABI_STRICT_BASELINE - MAX_PRECISION_DROP
+
+
+def test_two_rater_labels_meet_kappa_threshold():
+    """Issue #228: every row has both raters and an agreed label; kappa >= 0.6."""
+    resources = [res for row in read_jsonl(NODE_SOURCE_LABELS) for res in row["resources"]]
+    assert len(resources) >= 300
+    for res in resources:
+        assert {res["label"], res["rater_a"], res["rater_b"]} <= {"good", "bad"}, res["url"]
+    assert cohen_kappa([r["rater_a"] for r in resources],
+                       [r["rater_b"] for r in resources]) >= 0.6
+
+
+def test_cohen_kappa_matches_a_hand_count():
+    # agree 3/4; chance (2/4)(1/4) + (2/4)(3/4) = 1/2; (3/4 - 1/2) / (1 - 1/2)
+    assert cohen_kappa(["good", "good", "bad", "bad"], ["good", "bad", "bad", "bad"]) == 0.5
+    assert cohen_kappa(["bad", "bad"], ["bad", "bad"]) == 1.0
+    with pytest.raises(ValueError):
+        cohen_kappa(["good"], [])
+
+
+def test_label_index_separates_syllabi_sharing_course_code():
+    """Syllabi sharing a course_code (CS201 of 03 and 21) stay apart by syllabus stem."""
+    stems = {p.name.removesuffix(".gold.json") for p in benchmark_syllabi()}
+    keys = [(row["node"]["syllabus"], int(row["node"]["week"]))
+            for row in read_jsonl(NODE_SOURCE_LABELS)]
+    assert {stem for stem, _ in keys} <= stems
+    assert len(keys) == len(set(keys))
+
+    index = label_index()
+    data_structures = index[("03_cs201_data_structures", 9)]
+    systems = index[("21_apcs_cs201_computer_systems_programming", 9)]
+    assert "https://cp-algorithms.com/graph/breadth-first-search.html" in data_structures
+    assert not any("Cache" in url or "Virtual_Memory" in url for url in data_structures)
+    assert any("Cache" in url for url in systems)
+
+
+@pytest.mark.parametrize("argv", [["--syllabi", "11_"], ["--all-syllabi", "--syllabi", "99_"]])
+def test_benchmark_options_are_checked(monkeypatch, argv):
+    monkeypatch.setattr(sys, "argv", ["run_node_sources.py", *argv])
+    with pytest.raises(SystemExit) as exit_:
+        main()
+    assert exit_.value.code == 2

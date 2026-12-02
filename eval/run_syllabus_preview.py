@@ -1,6 +1,8 @@
-"""Measure syllabus extraction against #66's ten gold files, without feeding gold to the parser.
+"""Measure syllabus extraction against the gold files, without feeding gold to the parser.
 
-Default: deterministic extraction of the .txt samples through the real ingest layer.
+Default: deterministic extraction of the .txt samples through the real ingest layer, on
+the syllabi it is built for: gold marked ``"offline_parse": false`` (the real ones #228
+adds) waits for #247 and is measured with --llm only.
 --llm uses the configured provider (one call per syllabus; may consume quota).
 --formats additionally runs the PDF/DOCX copies, counting them separately.
 """
@@ -24,20 +26,24 @@ def _text(value: str) -> str:
     return " ".join(value.casefold().split()).rstrip(".")
 
 
-def entities(parsed: dict, *, gold: bool = False) -> dict[str, set[tuple]]:
+def entities(parsed: dict, *, gold: bool = False, dated: bool = True) -> dict[str, set[tuple]]:
+    """``dated=False``: the gold numbered an undated schedule, so week numbers are not kept."""
     weeks, topics, milestones, weights = set(), set(), set(), set()
     for row in parsed.get("weeks", []):
-        week = row["week"]
-        weeks.add((week,))
+        week = row["week"] if dated else None
+        if dated:
+            weeks.add((week,))
         for topic in ([row["topic"]] if gold else row["topics"]):
             topics.add((week, _text(topic)))
     for row in parsed.get("assessments", []):
         title = _text(row["name"] if gold else row["title"])
-        due = row.get("due_week") if gold else row.get("due", "")
+        due = row.get("due_week") if gold else row.get("due")
+        if due == "":
+            due = None
         if isinstance(due, str) and (match := re.fullmatch(r"(?:week|tuần)\s*(\d+)", due, re.IGNORECASE)):
             due = int(match.group(1))
         milestones.add((title, due))
-        if "weight" in row:
+        if row.get("weight") is not None:
             weights.add((title, float(row["weight"])))
     return {"weeks": weeks, "topics": topics, "milestones": milestones, "weights": weights}
 
@@ -52,7 +58,11 @@ def evaluate(directory: Path, *, client=None, formats: bool = False, limit=None)
     rows = []
     totals = {name: {"tp": 0, "fp": 0, "fn": 0} for name in
               ("weeks", "topics", "milestones", "weights")}
-    for gold_path in sorted(directory.glob("*.gold.json"))[:limit]:
+    gold_paths = sorted(directory.glob("*.gold.json"))
+    if client is None:  # the flag is metadata, not an answer: the parser never sees the gold
+        gold_paths = [p for p in gold_paths
+                      if json.loads(p.read_text(encoding="utf-8")).get("offline_parse", True)]
+    for gold_path in gold_paths[:limit]:
         stem = gold_path.name.removesuffix(".gold.json")
         files = [directory / f"{stem}.txt"]
         if formats:
@@ -62,8 +72,10 @@ def evaluate(directory: Path, *, client=None, formats: bool = False, limit=None)
             pages = extract_pages(data, detect_media_type(path.name, data))
             # Gold is deliberately read only after extraction.
             draft = extract_syllabus(pages, client)
-            expected = entities(json.loads(gold_path.read_text(encoding="utf-8")), gold=True)
-            actual = entities(draft.parsed)
+            gold = json.loads(gold_path.read_text(encoding="utf-8"))
+            dated = not gold.get("weeks_inferred")
+            expected = entities(gold, gold=True, dated=dated)
+            actual = entities(draft.parsed, dated=dated)
             metrics = {name: score(actual[name], expected[name]) for name in totals}
             for name, counts in totals.items():
                 for key in counts:

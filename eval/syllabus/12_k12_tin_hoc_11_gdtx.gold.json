@@ -1,0 +1,82 @@
+{
+  "id": "SYL-12",
+  "course_code": "TIN11",
+  "course_name": "Tin học lớp 11 (Chương trình GDTX cấp THPT)",
+  "language": "vi",
+  "level": "k12",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Hiểu mối quan hệ giữa phần cứng, hệ điều hành và phần mềm ứng dụng.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CLO2",
+      "description": "Tìm kiếm, trao đổi thông tin và ứng xử văn hóa, an toàn trong môi trường số.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO3",
+      "description": "Thiết kế, tạo và khai thác cơ sở dữ liệu quan hệ cơ bản.",
+      "bloom_level": "create"
+    },
+    {
+      "code": "CLO4",
+      "description": "Áp dụng kĩ thuật lập trình giải quyết bài toán với sự trợ giúp của máy tính.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Hệ điều hành và phần mềm ứng dụng."
+    },
+    {
+      "week": 2,
+      "topic": "Tìm kiếm và trao đổi thông tin trên mạng."
+    },
+    {
+      "week": 3,
+      "topic": "Ứng xử văn hóa và an toàn trên mạng."
+    },
+    {
+      "week": 4,
+      "topic": "Phần mềm chỉnh sửa ảnh và làm video."
+    },
+    {
+      "week": 5,
+      "topic": "Giới thiệu các hệ cơ sở dữ liệu."
+    },
+    {
+      "week": 6,
+      "topic": "Thực hành tạo và khai thác cơ sở dữ liệu."
+    },
+    {
+      "week": 7,
+      "topic": "Kĩ thuật lập trình và thuật toán."
+    },
+    {
+      "week": 8,
+      "topic": "Giới thiệu nghề quản trị cơ sở dữ liệu."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Đánh giá thường xuyên",
+      "weight": null,
+      "due_week": null
+    },
+    {
+      "name": "Kiểm tra giữa kỳ",
+      "weight": null,
+      "due_week": null
+    },
+    {
+      "name": "Kiểm tra cuối kỳ",
+      "weight": null,
+      "due_week": null
+    }
+  ]
+}

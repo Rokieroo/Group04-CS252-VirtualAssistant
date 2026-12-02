@@ -1,0 +1,70 @@
+{
+  "id": "SYL-26",
+  "course_code": "CS423",
+  "course_name": "Software Testing",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Apply fundamentals of software testing across the software life cycle.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO2",
+      "description": "Build test plans and design/evaluate test cases using black-box and white-box testing techniques.",
+      "bloom_level": "create"
+    },
+    {
+      "code": "CLO3",
+      "description": "Use CASE tools and automation frameworks for web, mobile, API, and performance testing.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Software Testing Concepts, Process, Classification, and Tools."
+    },
+    {
+      "week": 2,
+      "topic": "Test Case Template, Test Plan, Problem Report, and Bug Tracking."
+    },
+    {
+      "week": 3,
+      "topic": "Test Automation, Test Management, and Test Roles."
+    },
+    {
+      "week": 4,
+      "topic": "Domain Testing, State Transition Testing, Code Coverage, and Unit Testing."
+    },
+    {
+      "week": 5,
+      "topic": "Document Testing and Mid-Term Exam."
+    },
+    {
+      "week": 6,
+      "topic": "DB Testing and GUI Testing."
+    },
+    {
+      "week": 7,
+      "topic": "Automation Testing for Web, Mobile, and Desktop."
+    },
+    {
+      "week": 8,
+      "topic": "Performance Testing, Mock/API Testing, CI/CD, and BDD."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Mid-Term Exam",
+      "weight": 30.0,
+      "due_week": null
+    },
+    {
+      "name": "Seminars & Final Exam",
+      "weight": 70.0,
+      "due_week": null
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "id": "SYL-14",
+  "course_code": "MI1122",
+  "course_name": "Giải tích II (Calculus II)",
+  "language": "vi",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Phân tích và giải các bài toán cơ bản bằng công cụ của Giải tích II.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO2",
+      "description": "Giải quyết vấn đề bằng tư duy, logic chặt chẽ.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO3",
+      "description": "Thể hiện thái độ làm việc nghiêm túc, chủ động sáng tạo.",
+      "bloom_level": "evaluate"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Hàm số nhiều biến số: khái niệm cơ bản, đạo hàm riêng và vi phân."
+    },
+    {
+      "week": 2,
+      "topic": "Cực trị của hàm số nhiều biến số và ứng dụng."
+    },
+    {
+      "week": 3,
+      "topic": "Ứng dụng của phép tính vi phân trong hình học phẳng và hình học không gian."
+    },
+    {
+      "week": 4,
+      "topic": "Tích phân kép: định nghĩa, cách tính, đổi biến số và ứng dụng."
+    },
+    {
+      "week": 5,
+      "topic": "Tích phân đường loại một (tích phân đường của trường vô hướng)."
+    },
+    {
+      "week": 6,
+      "topic": "Tích phân đường loại hai (tích phân đường của trường vectơ)."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Chuyên cần và tích cực (Diligent and Active)",
+      "weight": 10.0,
+      "due_week": null
+    },
+    {
+      "name": "Đánh giá liên tục (Online quiz)",
+      "weight": 10.0,
+      "due_week": null
+    },
+    {
+      "name": "Thi giữa kỳ (Midterm Examination)",
+      "weight": 30.0,
+      "due_week": 9
+    },
+    {
+      "name": "Thi cuối kỳ (Final Examination)",
+      "weight": 50.0,
+      "due_week": 17
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "id": "SYL-24",
+  "course_code": "PH212",
+  "course_name": "General Physics II",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Describe in English how various concepts in electromagnetism come into play in particular situations.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CLO2",
+      "description": "Represent electromagnetic phenomena and fields mathematically.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO3",
+      "description": "Predict outcomes in electric, magnetic, and circuit situations.",
+      "bloom_level": "analyze"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Introduction, Electric charge and Coulomb's Law."
+    },
+    {
+      "week": 2,
+      "topic": "Electric field, Electric flux, Gauss's law."
+    },
+    {
+      "week": 3,
+      "topic": "Electric potential, Electric energy."
+    },
+    {
+      "week": 4,
+      "topic": "Capacitance, Dipoles, Dielectrics."
+    },
+    {
+      "week": 5,
+      "topic": "Current, Resistance, direct-current Circuits, Kirchhoff's Rules."
+    },
+    {
+      "week": 6,
+      "topic": "Magnetic field, magnetic force."
+    },
+    {
+      "week": 7,
+      "topic": "Source of magnetic field, Biot-Savart Law, Ampère's Law."
+    },
+    {
+      "week": 8,
+      "topic": "Faraday's Law, Lenz's law, Inductance."
+    },
+    {
+      "week": 9,
+      "topic": "LC and RLC circuits, Alternating-current circuits."
+    },
+    {
+      "week": 10,
+      "topic": "Maxwell's Equations, Electromagnetic waves."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Midterm Exam",
+      "weight": 40.0,
+      "due_week": null
+    },
+    {
+      "name": "Final Exam",
+      "weight": 60.0,
+      "due_week": null
+    }
+  ]
+}

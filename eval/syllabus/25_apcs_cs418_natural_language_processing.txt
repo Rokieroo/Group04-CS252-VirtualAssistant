@@ -1,0 +1,71 @@
+78 
+ 
+VIET NAM NATIONAL UNIVERSITY  
+HO CHI MINH CITY 
+UNIVERSITY OF SCIENCE 
+SOCIALIST REPUBLIC OF VIETNAM 
+Independence - Freedom - Happiness 
+_____o 0 o_____ 
+ 
+CS418 – Introduction to Natural Language Processing 
+ 
+❖ General information 
+− Course ID  : CS418 
+− Knowledge block : Elective – Computer Science 
+− Number of credits : 4 
+• Credit hours for theory : 40 
+• Credit hours for practice : 0 
+• Credit hours for self-study : 30 
+− Prior-course  :    
+❖ Course description 
+This is an in-depth course about the problems of reducing the ambiguities of natural language 
+problems. This course will focus on the corpus -based approach to address the problem of 
+reducing the ambiguities of natural language in terms of morphology (such as Vietnameses 
+word boundary), text -type, syntax and the semantics of the words. This module will also 
+introduce some advanced applications of natural language processing such as automatic 
+translation, text summary, ... 
+❖ Course goals 
+At the end of the course, students are able to 
+− Understanding and applying knowledge about the knowledge of natural language 
+processing according to the corpus-based approach in language problems such as: part-
+of-speech tagging and sentence p arsing by statistical method; word sense 
+disambiguation; information retrieval; text classification; statistical machine 
+translation. 
+− Understanding the aspects of natural language such as morphology, grammar, and 
+semantics 
+− Understanding and applying morpho logical, grammatical and semantic analysis 
+techniques for text, especially Vietnamese text 
+− Understanding and applying methods to evaluate performance of natural language 
+processing systems 
+− Capable of independent research, problem solving, analysis, lifelong learning 
+❖ Course content  
+− Introduction to natural language processing: the characteristics of natural language, 
+English characteristics, Vietnamese characteristics 
+− Linguistic-based approach: linguistic criteria, labeled linguistic material 
+− Language model in natural language processing 
+− Morphological analysis techniques in language
+
+79 
+− Analytical techniques of grammar studies in language 
+− Analytical techniques for semantics in language 
+− Corpus linguistics: collecting, constructing and labeling data 
+− Open source tools for natural language processing 
+− Components in a natural language processing system 
+− Evaluate the performance of a natural language processing system 
+− Characteristics of the Vietnamese language processing system 
+− Coursework report 
+❖ Resources 
+Textbooks 
+− Daniel Jurafsky, James H. Martin. “Speech and Language Processing: An Introduction 
+to Natural Language Processing, Computational Linguistics, and Speech Recognition”. 
+2009 
+− Đinh Điền. “Xử Lý Ngôn Ngữ Tự Nhiên”. NXB ĐHQG, 2006 
+Others  
+− Christopher D. Manning, Hinrich Schütze. “Foundation of Statistical Natural Language 
+Processing”. MIT Press, 2001 
+− Vaclav Brezina. “Statistics for Corpus Linguistics”. Cambridge University Press, 2018 
+− Adam Przepiórkowski, Maciej Piasecki, Krzysztof Jassem, and Piotr Fuglewicz. 
+“Computational Linguistics: Applications”. Springer, 2013 
+− Đinh Điền. “Ngôn ngữ học ngữ liệu”. NXB ĐHQG, 2019 
+Tools  
+− N/A

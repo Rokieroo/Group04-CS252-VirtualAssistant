@@ -1,0 +1,81 @@
+{
+  "id": "SYL-17",
+  "course_code": "MAT2400",
+  "course_name": "Đại số tuyến tính",
+  "language": "vi",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "learning_outcomes": [
+    {
+      "code": "CK1",
+      "description": "Nắm được các khái niệm cơ bản về số thực, số phức, đa thức.",
+      "bloom_level": "remember"
+    },
+    {
+      "code": "CK2",
+      "description": "Hiểu các khái niệm không gian véctơ, ánh xạ tuyến tính, ma trận và định thức.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CK3",
+      "description": "Giải thích được phép chứng minh các kết quả liên quan đến đại số tuyến tính.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CK4",
+      "description": "Vận dụng kết quả đại số tuyến tính vào nghiên cứu và phân loại đối tượng.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Kiến thức chuẩn bị: tập hợp, ánh xạ, số phức, đa thức."
+    },
+    {
+      "week": 2,
+      "topic": "Ma trận và hệ phương trình tuyến tính."
+    },
+    {
+      "week": 3,
+      "topic": "Không gian véctơ, cơ sở và số chiều."
+    },
+    {
+      "week": 4,
+      "topic": "Ánh xạ tuyến tính."
+    },
+    {
+      "week": 5,
+      "topic": "Định thức và ứng dụng."
+    },
+    {
+      "week": 6,
+      "topic": "Phép biến đổi tuyến tính, trị riêng và véctơ riêng."
+    },
+    {
+      "week": 7,
+      "topic": "Không gian véctơ Euclid."
+    },
+    {
+      "week": 8,
+      "topic": "Dạng song tuyến tính và dạng toàn phương."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Thường xuyên",
+      "weight": 20.0,
+      "due_week": null
+    },
+    {
+      "name": "Giữa kỳ",
+      "weight": 20.0,
+      "due_week": null
+    },
+    {
+      "name": "Cuối kỳ",
+      "weight": 60.0,
+      "due_week": null
+    }
+  ]
+}

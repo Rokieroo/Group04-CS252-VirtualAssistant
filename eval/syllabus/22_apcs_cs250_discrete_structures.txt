@@ -1,0 +1,71 @@
+14 
+ 
+VIET NAM NATIONAL UNIVERSITY  
+HO CHI MINH CITY 
+UNIVERSITY OF SCIENCE 
+SOCIALIST REPUBLIC OF VIETNAM 
+Independence - Freedom - Happiness 
+_____o 0 o_____ 
+ 
+CS250 – Discrete Structures I 
+ 
+❖ General information 
+− Course ID  : CS250 
+− Knowledge block : Compulsory – Computer Science 
+− Number of credits : 4 
+• Credit hours for theory : 40 
+• Credit hours for practice : 0 
+• Credit hours for self-study : 30 
+− Prior-course  :    
+❖ Course description 
+The course is designed to help students study fundamental mathematical structures and logical 
+principles that are essential to computer science. Discrete Structures is the study of 
+mathematical structures that are countable or otherwise distinct and separable. The topics 
+covered include logic, mathematical proofs, set theory, functions, counting, recursion, 
+relations, graphs, and trees. 
+❖ Course goals 
+At the end of the course, students are able to 
+− Explain propositional logic and mathematical proofs 
+− Perform operations on sets and functions 
+− Use mathematical induction to prove mathematical statements 
+− Apply methods of combinatorics and recursive relations to solve counting problems 
+− Identify and understand relations and their properties 
+− Explain basic concepts and algorithms of graphs and trees and apply them in real-world 
+problems 
+❖ Course content  
+− Propositional Logic 
+− Propositional Equivalences 
+− Predicates and Quantifiers 
+− Rules of Inference 
+− Introduction to Proofs 
+− Quiz 1 
+− Sets 
+− Functions 
+− Mathematical Induction 
+− Strong Induction 
+− Recursive Definitions
+
+15 
+− The Basics of Counting 
+− Permutations and Combinations 
+− Generalized Permutations and Combinations 
+− Recurrence Relations 
+− Midterm Exam 
+− Relations and Their Properties 
+− Representing Relations 
+− Equivalence Relations 
+− Partial Orderings 
+− Quiz 2 
+− Graphs: Definitions and Basic Properties 
+− Euler and Hamilton Paths 
+− Shortest-Path Problems 
+− Introduction to Trees 
+− Tree Traversal 
+− Spanning Trees 
+❖ Resources 
+Textbooks 
+− K. H. Rosen, Discrete Mathematics and Its Applications, 8th ed., McGraw Hill, 2019. 
+−  Stein, Drysdale and Bogart, Discrete Mathematics for Computer scientists, Addison -
+Wesley, 2010. 
+Tools  
+− Computation software: Maple

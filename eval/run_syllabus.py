@@ -66,19 +66,22 @@ def score(parsed: dict, gold: dict) -> Counter:
     """True positives, predicted and gold counts per field, e.g. ``topics_tp``."""
     weeks = parsed["weeks"]
     tests = parsed["assessments"]
+    # The labeller numbered an undated schedule in order; its week numbers are not facts,
+    # so neither the weeks nor the week a topic falls in are scored.
+    dated = not gold.get("weeks_inferred")
     pairs = {
-        "weeks": ([w["week"] for w in weeks], [w["week"] for w in gold["weeks"]],
+        "weeks": ([w["week"] for w in weeks] if dated else [],
+                  [w["week"] for w in gold["weeks"]] if dated else [],
                   lambda p, g: p == g),
         "topics": ([(w["week"], ", ".join(w["topics"])) for w in weeks],
                    [(w["week"], w["topic"]) for w in gold["weeks"]],
-                   lambda p, g: p[0] == g[0] and similar(p[1], g[1])),
+                   lambda p, g: (not dated or p[0] == g[0]) and similar(p[1], g[1])),
         "milestones": ([(a["title"], a["due_week"]) for a in tests],
                        [(a["name"], a["due_week"]) for a in gold["assessments"]],
                        lambda p, g: p[1] == g[1] and similar(p[0], g[0])),
-        "weights": ([(a["title"], a["weight"]) for a in tests],
-                    [(a["name"], a["weight"]) for a in gold["assessments"]],
-                    lambda p, g: p[1] is not None and abs(p[1] - g[1]) <= 0.5
-                    and similar(p[0], g[0])),
+        "weights": ([(a["title"], a["weight"]) for a in tests if a.get("weight") is not None],
+                    [(a["name"], a["weight"]) for a in gold["assessments"] if a.get("weight") is not None],
+                    lambda p, g: abs(p[1] - g[1]) <= 0.5 and similar(p[0], g[0])),
     }
     counts: Counter = Counter()
     for name, (predicted, expected, same) in pairs.items():

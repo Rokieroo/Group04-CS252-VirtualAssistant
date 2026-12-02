@@ -1,0 +1,242 @@
+1 
+ĐỀ CƯƠNG HỌC PHẦN 
+LẬP TRÌNH CƠ BẢN 
+(Introduction to Programming) 
+1. Mã học phần: MAT2316 
+2.  Số tín chỉ: 03 (22/46/82) 
+3. Học phần tiên quyết:  
+- HUS1011: Tin học cơ sở 
+4. Ngôn ngữ giảng dạy:  Tiếng Việt 
+5. Giảng viên: 
+STT Họ và tên Học hàm, 
+học vị 
+Đơn vị 
+công tác 
+Email 
+1. Nguyễn Thị Minh Huyền ThS Trường 
+ĐHKHTN [email-redacted] 
+2. Lê Hồng Phương PGS. TS Trường 
+ĐHKHTN [email-redacted] 
+3. Đỗ Thanh Hà TS Trường 
+ĐHKHTN [email-redacted] 
+4. Cao Văn Chung TS Trường 
+ĐHKHTN [email-redacted] 
+5. Nguyễn Thị Tâm TS Trường 
+ĐHKHTN [email-redacted] 
+6. Mục tiêu của học phần: 
+6.1. Mục tiêu chung: Sinh viên nắm được những kiến thức cơ bản nhất về lập trình 
+và có thể sử dụng được một ngôn ngữ lập trình để có thể viết chương trình cho 
+một tác vụ cụ thể. 
+6.2. Mục tiêu cụ thể 
+a) Kiến thức: Sinh viên nắm được các kiến thức cơ bản về lập trình và ngôn ngữ 
+lập trình cụ thể (ngôn ngữ lập trình b ậc cao) bao gồm: các kiểu dữ liệu cơ 
+bản, các kiểu dữ liệu có cấu trúc, xây dựng hàm, biến cục bộ, biến toàn cục, 
+các cấu trúc điều khiển, vào ra tệp, cách xây dựng và biên dịch chương trình; 
+môi trường phát triển tích h ợp.  Cùng v ới đó, sinh viên n ắm được phương 
+pháp lập trình cấu trúc, sử dụng thuần thục các cấu trúc điều khiển, cách tổ 
+chức chương trình thành các chương trình con, tổ chức thư viện… Ngoài ra, 
+sinh viên cũng sẽ có khái niệm cơ bản về lập trình hướng đối tượng và một 
+số kiến thức liên quan như thi ết kế lớp, phương thức, đóng gói, các quy ền 
+4
+
+2 
+truy cập …. 
+b) Kỹ năng: Sinh viên biết cách thiết kế, cài đặt và phát triển một chương trình 
+máy tính sử dụng ngôn ngữ lập trình đã học. 
+c) Mức tự chủ và trách nhiệm: Sinh viên thấy được vai trò của làm việc nhóm, 
+có ý th ức trong việc hoàn thành các nhi ệm vụ của mình trong nhóm. Sinh 
+viên tự giác trong việc đọc và tìm hiểu tài liệu liên quan đến môn học. Có ý 
+thức trong việc không sao chép mã ngu ồn của người khác khi không đư ợc 
+phép. 
+7. Tóm tắt nội dung học phần (mỗi học phần tóm tắt khoảng 120 từ): 
+Các nội dung chính của học phần gồm: 
+Học phần cung cấp cho sinh viên kiến thức cơ bản về lập trình máy tính trên một 
+ngôn ngữ lập trình; các phương pháp lập trình đặc biệt là phương ph áp hướng đối 
+tượng, các bước để xây dựng chương trình, cấu trúc chương trình, các cấu trúc điều 
+khiển, các kiểu dữ liệu, cấu trúc mảng, hàm, biến cục bộ, biến toàn cục, vào ra dữ 
+liệu tệp.  
+Ngoài ra, học phần cũng giúp sinh viên nắm được cách sử dụng đọc hiểu các gói 
+thư viện cơ bản trong hệ thống hỗ trợ của một ngôn ngữ lập trình cụ thể nào đó. 
+Học phần giúp sinh viên có cái nhìn tổng quan, sơ bộ về lập trình theo hướng đối 
+tượng bao gồm những khái niệm kiến thức liên quan như lớp, đối tượng, đóng gói, 
+kế thừa, đa hình, xử lý ngoại lệ và lập trình tổng quát. 
+Rèn luyện kỹ năng sử dụng thành thạo ngôn ngữ lập trình để viết chương trình giải 
+quyết một bài toán hoặc một vấn đề cụ thể. 
+8. Chuẩn đầu ra của học phần: 
+(Chuẩn đầu ra của học phần góp phần đạt chuẩn đầu ra của chương trình đào tạo) 
+8.1. Kiến thức (Course Knowledge – CK) 
+- CK1: Hiểu được kiến thức cơ bản về chương trình máy tính và cách xây d ựng 
+một chương trình máy tính. 
+- CK2: Hiểu các bước xây dựng chương trình: mã nguồn, biên dịch, liên kết, mã 
+thi hành. 
+- CK3: Hiểu được các kiến thức cơ bản và kĩ năng chính về lập trình trên một ngôn 
+ngữ lập trình bậc cao. 
+- CK4: Nắm được kiến thức về các phương pháp lập trình, đặc biệt là lập trình cấu 
+trúc. 
+5
+
+3 
+8.2. Kỹ năng (Course Skill – CS) 
+- CS1: Sử dụng được ít nhất một công cụ hỗ trợ lập trình để viết chương trình và 
+chạy được các chương trình mà sinh viên tạo ra,… 
+- CS2: Phân tích, xây d ựng cài đặt, biên dịch và gỡ lỗi nhằm giải quyết một bài 
+toán cụ thể sử dụng ngôn ngữ lập trình được học trong môn học này. 
+8.3. Kỹ năng tự chủ và trách nhiệm (Course Responsibility – CR) 
+- CR1: Sinh viên chủ động và tích cực trong việc tham gia thảo luận về các vấn đề 
+được giáo viên đưa ra. 
+- CR2: Người học cho thấy sự sẵn sàng trong việc áp dụng tư duy Toán học và Tư 
+duy lập trình vào các bài toán cụ thể trong thực tế. . 
+- CR3: Thể hiện sự tuân thủ các quy định về đạo đức khoa học trong việc làm bài 
+tập, thảo luận nhóm và các bài kiểm tra đánh giá. 
+ (Mức độ đóng góp đánh giá theo thang Bloom của học phần vào các chuẩn đầu ra của 
+CTĐT theo Kiến thức (Program Knowledge-PK), Kỹ năng (Program Skill-PS), Mức tự 
+chủ và trách nhiệm (Program Responsibility-PR)) 
+Chương trình đào tạo ngành Khoa học dữ liệu: 
+CĐR CTĐT PK1 PK2 PK3 PK4 PK5 PK6 PS1 PS2 PS3 
+Mức đóng góp 
+của học phần  3 3 3  2  2 3 
+CĐR CTĐT PS4 PS5 PS6 PR1 PR2 PR3 PR4 PR5 PR6 
+Mức đóng góp 
+của học phần 3 2  2  2  3 2 
+ 
+Chương trình đào tạo ngành Khoa học Máy tính và Thông tin: 
+CĐR CTĐT PK1 PK2 PK3 PK4 PK5 PK6 PS1 PS2 PS3 
+Mức đóng góp 
+của học phần  3 3 3  2  2 3 
+CĐR CTĐT PS4 PS5 PS6 PR1 PR2 PR3 PR4 PR5 PR6 
+Mức đóng góp 
+của học phần 3 2  2  2  3 2 
+ 
+6
+
+4 
+Chương trình đào tạo ngành Toán học: 
+CĐR CTĐT PK1 PK2 PK3 PK4 PK5 PK6 PR7 PS1 PS2 PS3 
+Mức đóng góp 
+của học phần 
+  2                 
+CĐR CTĐT PS4 PS5 PS6 PR1 PR2 PR3 PR4 PR5 PR6 
+Mức đóng góp 
+của học phần 
+  3         2  2   2
+   
+ 
+Chương trình đào tạo ngành CNKHTN Toán học: 
+CĐR CTĐT PK1 PK2 PK3 PK4 PK5 PK6 PR7 PS1 PS2 PS3 
+Mức đóng góp 
+của học phần 
+   2        2   
+CĐR CTĐT PS4 PS5 PS6 PR1 PR2 PR3 PR4 PR5 PR6 
+Mức đóng góp 
+của học phần 
+         2 2 2  
+ 
+Chương trình đào tạo ngành Toán Tin: 
+CĐR CTĐT PK1 PK2 PK3 PK4 PK5 PK6 PK7 PK8 PK9 PS1 PS2 
+Mức đóng 
+góp của học 
+phần 
+    3      2   3 
+CĐR CTĐT PS3 PS4 PS5 PS6 PS7 PR1 PR2 PR3 PR4 PR5 PR6 
+Mức đóng 
+góp của học 
+phần 
+    3      2   3 
+ 
+7
+
+5 
+9. Kiểm tra, đánh giá kết quả học tập (cần đo lường mức độ người học đạt chuẩn 
+đầu ra) 
+STT Tiêu chí đánh giá Trọng số Mô tả Chuẩn đầu ra cần đo được 
+1 Thường xuyên 20 % Bài kiểm tra trên giấy hoặc là bài tập lập trình trên máy tính  CK1, CK4 CS1, CS2 CR1-CR3 
+2 Giữa kỳ 20 % Bài lập trình trên máy tính CK1-CK3 CS1, CS2 
+3 Cuối kỳ 60 % Bài lập trình trên máy tính, kết hợp với vấn đáp trực tiếp CK1-CK4 CS1-CS2, CR1-CR3 
+ Tổng 100%   
+ 
+10. Học liệu 
+10.1. Học liệu bắt buộc (tác giả, tên giáo trình, nhà xuất bản, năm xuất bản):  
+− Tài liệu, bài giảng do giảng viên cung cấp. 
+− Gazihan Alankus,..., Java Fundamentals, Packt Publishing, 2019. 
+10.2. Học liệu tham khảo (tác giả, tên giáo trình, nhà xuất bản, năm xuất bản):  
+− The Java Tutorial, http://docs.oracle.com/javase/tutorial/, 2021. 
+− Robert Sedgewick, Kevin Wayne, Introduction to Programming in Java: An 
+Interdisciplinary Approach, 2nd Edition, 2017. 
+− Y. Liang, Y. Daniel Liang, Introduction to Java Programming and Data 
+Structures, 12th edition (Dec. 4, 2019) 
+ 
+11. Nội dung chi tiết học phần và liên kết nội dung với chuẩn đầu ra 
+(lưu ý: Nội dung chi tiết thể hiện chuẩn đầu ra của học phần, có thể chi tiết thông tin 
+về phân bổ giờ học tập, lịch trình giảng dạy) 
+Chương/ 
+mục 
+Tiêu đề/Nội dung  Chuẩn đầu ra 
+của học phần 
+Chương 1. Giới thiệu về chương trình máy tính và ngôn ngữ lập 
+trình 
+CK1, CK4 
+1.1 Giới thiệu.  
+1.2 Lịch sử phát triển của ngôn ngữ lập trình và các phương 
+pháp lập trình 
+ 
+1.3 Các nguyên tắc lập trình cơ bản  
+1.4 Ngôn ngữ lập trình Java  - Một số khái niệm trong ngôn 
+ngữ lập trình Java 
+ 
+8
+
+6 
+Chương 2. Ngôn ngữ lập trình java CK1-CK4 
+2.1 Các phép toán cơ bản  
+2.2 Biến, hằng số  
+2.3 Cấu trúc điều khiển  
+Chương 3. Thiết kế và cấu trúc chương trình CK1, CK3, CS1 
+3.1 Cấu trúc chương trình  
+3.2 Khai báo biến, hằng và cách sử dụng   
+Chương 4. Xây dựng và biên dịch chương trình CK1-CK4, CS2, 
+CS3 
+4.1 Xây dựng mã nguồn    
+4.2 Biên dịch và thực thi chương trình   
+4.3 Xuất/ nhập dữ liệu đơn giản từ đối dòng lệnh  
+Chương 5. Các cấu trúc điều khiển CK1, CK3, CS2 
+5.1 Cấu trúc tuần tự  
+5.2 Cấu trúc rẽ nhánh/ lựa chọn  
+5.3 Cấu trúc lặp  
+Chương 6. Dữ liệu kiểu mảng CK1-CK4, CS2 
+6.1 Cách khai báo và truy cập các phần từ trong mảng  
+6.2 Tổ chức vùng nhớ  
+6.3 Xâu ký tự  
+Chương 7. Hàm CK1-CK4, CS2 
+7.1 Khái niệm hàm, ưu điểm của hàm  
+7.2 Khai báo và định nghĩa hàm  
+7.3 Lời gọi hàm và truyền tham số, giá trị trả về của hàm  
+7.4 Biến và phạm vi của biến  
+7.5 Nâng cao về hàm  
+Chương 8. Lớp và đối tượng CK1-CK4, CS2 
+8.1 Các khái niệm cơ bản  
+8.2 Xây dựng lớp, khai báo  
+8.3 Tương tác giữa các lớp  
+Chương 9. Kiểm soát truy cập, phạm vi của biến, tổ chức theo gói CK1-CK4, CS2, 
+9.1 Kiểm soát truy cập  
+9.2 Phạm vi biến trong lớp  
+9
+
+7 
+9.3 Tổ chức theo gói  
+9.4 Java API  
+Chương 10. Kế thừa và xử lý ngoại lệ CK1-CK4, CS2 
+10.1 Kế thừa  
+10.2 Xử lý ngoại lệ  
+Chương 11. Làm việc với tệp CK1-CK4, CS2 
+11.1 Khái niệm kiểu tệp  
+11.2 Tệp văn bản, Tệp nhị phân  
+11.3 Các thao tác làm việc với tệp  
+Chương 12. Các thư viện thường được sử dụng CK1-CK4, CS2 
+12.1 Thư viện vào/ ra (Input/Output)  
+ 
+ 
+ 
+Trưởng Khoa Trưởng Bộ môn Giảng viên 
+ 
+ 
+10

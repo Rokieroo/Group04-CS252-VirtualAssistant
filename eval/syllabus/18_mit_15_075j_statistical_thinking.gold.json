@@ -1,0 +1,74 @@
+{
+  "id": "SYL-18",
+  "course_code": "15.075J",
+  "course_name": "Statistical Thinking and Data Analysis",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Apply probability distributions, sampling techniques, and exploratory data analysis.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO2",
+      "description": "Formulate and perform hypothesis tests and confidence intervals for single and two samples.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO3",
+      "description": "Build linear regression, ANOVA, and nonparametric inference models using R/MATLAB.",
+      "bloom_level": "create"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Review of Probability: conditional probability, Bayes rule, distributions."
+    },
+    {
+      "week": 2,
+      "topic": "Collecting Data: sampling terminology and techniques."
+    },
+    {
+      "week": 3,
+      "topic": "Summarizing and Exploring Data: univariate, bivariate, time series."
+    },
+    {
+      "week": 4,
+      "topic": "Sampling Distributions of Statistics: CLT, chi-square, t, F distributions."
+    },
+    {
+      "week": 5,
+      "topic": "Basic Concepts of Inference: bias, MSE, hypotheses, p-values, confidence intervals."
+    },
+    {
+      "week": 6,
+      "topic": "Inferences for Single Samples and Two Samples."
+    },
+    {
+      "week": 7,
+      "topic": "Inferences for Proportions and Count Data."
+    },
+    {
+      "week": 8,
+      "topic": "Simple and Multiple Linear Regression."
+    },
+    {
+      "week": 9,
+      "topic": "Analysis of Variance (ANOVA) and Nonparametric Statistics."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Computer exercises",
+      "weight": 20.0,
+      "due_week": null
+    },
+    {
+      "name": "Exams (4 exams, 20% each)",
+      "weight": 80.0,
+      "due_week": null
+    }
+  ]
+}

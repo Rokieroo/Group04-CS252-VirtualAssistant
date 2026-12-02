@@ -1,0 +1,77 @@
+{
+  "id": "SYL-15",
+  "course_code": "MI2010",
+  "course_name": "Phương pháp tính (Numerical Methods)",
+  "language": "vi",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Phân tích và giải các bài toán cơ bản bằng cách sử dụng các phương pháp đã được xây dựng.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO2",
+      "description": "Xây dựng và thực hiện được thuật toán giải quyết vấn đề bằng tư duy, logic chặt chẽ.",
+      "bloom_level": "create"
+    },
+    {
+      "code": "CLO3",
+      "description": "Thể hiện thái độ làm việc nghiêm túc, chủ động sáng tạo, thích nghi với môi trường làm việc có tính cạnh tranh cao.",
+      "bloom_level": "evaluate"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Sai số và biểu diễn số gần đúng."
+    },
+    {
+      "week": 2,
+      "topic": "Giải gần đúng phương trình phi tuyến: chia đôi, lặp đơn, Newton, dây cung."
+    },
+    {
+      "week": 3,
+      "topic": "Giải hệ phương trình tuyến tính: Gauss, Gauss-Jordan, lặp đơn, Jacobi, Gauss-Seidel."
+    },
+    {
+      "week": 4,
+      "topic": "Nội suy đa thức: sơ đồ Horner, Lagrange, Newton."
+    },
+    {
+      "week": 5,
+      "topic": "Phương pháp bình phương tối thiểu."
+    },
+    {
+      "week": 6,
+      "topic": "Tính gần đúng đạo hàm và tích phân: hình thang, Simpson."
+    },
+    {
+      "week": 7,
+      "topic": "Giải gần đúng phương trình vi phân thường: bài toán Cauchy, Euler và Runge-Kutta."
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Chuyên cần và tích cực (Diligent and Active)",
+      "weight": 10.0,
+      "due_week": null
+    },
+    {
+      "name": "Đánh giá liên tục (Online quiz)",
+      "weight": 10.0,
+      "due_week": null
+    },
+    {
+      "name": "Thi giữa kỳ (Midterm Examination)",
+      "weight": 30.0,
+      "due_week": 9
+    },
+    {
+      "name": "Thi cuối kỳ (Final Examination)",
+      "weight": 50.0,
+      "due_week": 17
+    }
+  ]
+}
