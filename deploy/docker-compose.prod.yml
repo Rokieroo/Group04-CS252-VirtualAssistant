@@ -23,16 +23,19 @@ x-backend-env: &backend-env
   LLM_API_KEY: ${LLM_API_KEY:-}
   LLM_MODEL: ${LLM_MODEL:-}
   EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
-  COMPANION_LLM_BASE_URL: ${COMPANION_LLM_BASE_URL:-https://api.openai.com/v1}
-  COMPANION_LLM_API_KEY: ${COMPANION_LLM_API_KEY:-}
-  COMPANION_LLM_MODEL: ${COMPANION_LLM_MODEL:-}
-  COMPANION_LLM_TIMEOUT_SECONDS: ${COMPANION_LLM_TIMEOUT_SECONDS:-20}
-  COMPANION_GIRLFRIEND_ENABLED: ${COMPANION_GIRLFRIEND_ENABLED:-false}
   YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
   SEARCH_API_KEY: ${SEARCH_API_KEY:-}
   WEB_SEARCH_API_KEY: ${WEB_SEARCH_API_KEY:-}
   PROVIDER_DAILY_QUOTA: ${PROVIDER_DAILY_QUOTA:-}
   PROVIDER_LEARNER_DAILY_QUOTA: ${PROVIDER_LEARNER_DAILY_QUOTA:-}
+
+# Only the API talks to the companion provider, so only it gets the key (#288).
+x-companion-env: &companion-env
+  COMPANION_LLM_BASE_URL: ${COMPANION_LLM_BASE_URL:-https://api.openai.com/v1}
+  COMPANION_LLM_API_KEY: ${COMPANION_LLM_API_KEY:-}
+  COMPANION_LLM_MODEL: ${COMPANION_LLM_MODEL:-}
+  COMPANION_LLM_TIMEOUT_SECONDS: ${COMPANION_LLM_TIMEOUT_SECONDS:-20}
+  COMPANION_GIRLFRIEND_ENABLED: ${COMPANION_GIRLFRIEND_ENABLED:-false}
 
 x-logging: &logging
   driver: json-file
@@ -82,7 +85,8 @@ services:
     pull_policy: never  # built by `migrate`
     restart: unless-stopped
     command: ["sh", "-c", "exec uvicorn assistant.backend.main:app --host 0.0.0.0 --port 8000 --workers ${API_WORKERS:-2} --proxy-headers --forwarded-allow-ips '*'"]
-    environment: *backend-env
+    environment:
+      <<: [*backend-env, *companion-env]
     # `public` gives egress for LLM, search and link checks; no host port is published.
     networks: [internal, public]
     depends_on:
