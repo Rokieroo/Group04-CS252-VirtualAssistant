@@ -1,5 +1,5 @@
 {
-  "schema": "3807ad1501535fa2e786cb820ad7853b4cc795e98579e8f9db178afab5665c70",
+  "schema": "ac5c8d8744efb990cff94017bd26a5faa931b4afe8f0910427c9ab05af202255",
   "responses": {
     "POST /roadmap-nodes/00000000-0000-0000-0000-000000000144/exercises/74d0400c-846f-5b40-be06-4375eacba0d6/hints": {
       "exercise_id": "74d0400c-846f-5b40-be06-4375eacba0d6",
@@ -31,10 +31,6 @@
       "sources": []
     },
     "GET /courses/00000000-0000-0000-0000-000000000156/sources": [],
-    "GET /courses/00000000-0000-0000-0000-000000000156/materials": {
-      "nodes": [],
-      "files": []
-    },
     "GET /courses/00000000-0000-0000-0000-000000000156/roadmaps": [],
     "GET /me": {
       "id": "00000000-0000-0000-0000-000000000001",
@@ -47,7 +43,8 @@
       "birth_year": 2001,
       "companion_mode": "buddy",
       "parental_consent": false,
-      "parental_consent_at": null
+      "parental_consent_at": null,
+      "girlfriend_access": "hidden"
     },
     "GET /courses": [
       {
@@ -70,71 +67,6 @@
         "kind": "material"
       }
     ],
-    "GET /courses/00000000-0000-0000-0000-00000000013a/materials": {
-      "nodes": [
-        {
-          "id": "00000000-0000-0000-0000-000000000144",
-          "title": "Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements."
-        },
-        {
-          "id": "00000000-0000-0000-0000-000000000145",
-          "title": "Task Decomposition, Anatomy of a Task, Use Case Diagram (include vs extend), MoSCoW Prioritisation."
-        },
-        {
-          "id": "00000000-0000-0000-0000-000000000146",
-          "title": "Pitfalls & Success Pipelines, Human-in-the-loop, Checkpoints, 4 Pipeline Patterns."
-        },
-        {
-          "id": "00000000-0000-0000-0000-000000000147",
-          "title": "System Architecture, API Design, Data Modeling, and Defensive Safeguards."
-        },
-        {
-          "id": "00000000-0000-0000-0000-000000000148",
-          "title": "Engineering Quality, Red-teaming, Benchmark Dataset Construction, and AI Evaluation."
-        },
-        {
-          "id": "00000000-0000-0000-0000-000000000149",
-          "title": "Midterm Milestone Report and Phase 1 Project Presentation."
-        },
-        {
-          "id": "00000000-0000-0000-0000-00000000014b",
-          "title": "Retrieval Integration, LLM Interface, and Cite-or-Refuse Citation Strategies."
-        },
-        {
-          "id": "00000000-0000-0000-0000-00000000014c",
-          "title": "Performance Optimization, Caching, Asynchronous Job Queues, and Background Workers."
-        },
-        {
-          "id": "00000000-0000-0000-0000-00000000014e",
-          "title": "Staging Deployment, CI/CD, Containerization with Docker Compose, and Runtime Monitoring."
-        },
-        {
-          "id": "00000000-0000-0000-0000-00000000014f",
-          "title": "Final Capstone Project Defense and Real-world Evaluation."
-        }
-      ],
-      "files": [
-        {
-          "name": "Practice.txt",
-          "pages": [
-            {
-              "id": "00000000-0000-0000-0000-000000000152",
-              "number": 1,
-              "links": [
-                {
-                  "node_id": "00000000-0000-0000-0000-000000000144",
-                  "confidence": 1.0,
-                  "needs_review": false,
-                  "method": "manual"
-                }
-              ]
-            }
-          ],
-          "exercise_count": 1,
-          "status": "done"
-        }
-      ]
-    },
     "GET /courses/00000000-0000-0000-0000-00000000013a/syllabus": {
       "id": "00000000-0000-0000-0000-00000000013b",
       "syllabus_id": "00000000-0000-0000-0000-00000000013b",

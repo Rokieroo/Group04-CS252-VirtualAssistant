@@ -102,8 +102,8 @@ def capture():
             topic = next(n for n in roadmap["nodes"] if n["type"] == "topic")
             call(
                 "PUT",
-                base + "/materials/" + source["id"] + "/assignment",
-                json={"node_id": topic["id"]},
+                "/roadmap-nodes/" + topic["id"] + "/materials/" + source["id"],
+                json={"attached": True},
             )
             while run_once(app.state.database.sessions, app.state.now()) is not None:
                 pass
@@ -159,13 +159,12 @@ def capture():
             for course_row in call("GET", "/courses"):
                 if course_row["id"] != course:
                     other = "/courses/" + course_row["id"]
-                    for suffix in ["/sources", "/materials", "/roadmaps"]:
+                    for suffix in ["/sources", "/roadmaps"]:
                         record(other + suffix)
             for path in [
                 "/me",
                 "/courses",
                 base + "/sources",
-                base + "/materials",
                 base + "/syllabus",
                 base + "/roadmaps",
                 road,
