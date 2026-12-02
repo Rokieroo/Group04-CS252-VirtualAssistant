@@ -65,4 +65,65 @@ describe("WeeklySummary states (#165, UC-16)", () => {
     expect(await screen.findByRole("region", { name: "Weekly summary" })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
+
+  it("renders activity stats, milestone/review links, goal selector, availability, and reminder toggle (#295)", () => {
+    const onGoal = vi.fn();
+    const onAvailability = vi.fn();
+    const onReminder = vi.fn();
+    const activeReport: Report = {
+      ...emptyWeek,
+      total_tasks: 4,
+      completed_tasks: 3,
+      planned_minutes: 240,
+      completed_minutes: 180,
+      completed_nodes: 3,
+      overdue_nodes: 1,
+      review_count: 5,
+      reminder_due: true,
+      reminder_enabled: false,
+      next_week_deadline: "2026-12-06T23:59:59Z",
+      upcoming_milestones: [{ id: "m1", title: "Midterm", roadmap_id: "rm-1" }],
+      review_nodes: [{ id: "n2", title: "Limits", roadmap_id: "rm-1" }],
+    };
+
+    render(
+      <WeeklySummary
+        report={activeReport}
+        goals={[
+          { id: "g-in", title: "Finish limits", description: "", due_at: "2026-12-03T12:00:00Z" },
+          { id: "g-late", title: "Too far out", description: "", due_at: "2026-12-20T12:00:00Z" },
+        ]}
+        onGoal={onGoal}
+        onAvailability={onAvailability}
+        onReminder={onReminder}
+      />,
+    );
+
+    expect(screen.getByRole("status").textContent).toContain("review your study week");
+    expect(screen.getByText(/3 stages completed · 1 stages overdue · 5 reviews\./)).toBeTruthy();
+    expect(screen.getByText(/180 \/ 240 planned minutes\./)).toBeTruthy();
+
+    const midtermLink = screen.getByRole("link", { name: "Midterm" });
+    expect(midtermLink.getAttribute("href")).toContain("kg_roadmap=rm-1");
+    expect(midtermLink.getAttribute("href")).toContain("kg_node=m1");
+    expect(screen.getByRole("link", { name: "Limits" }).getAttribute("href")).toContain("kg_node=n2");
+
+    // Out-of-window goal is filtered out; selecting an in-window goal pre-fills Goal name
+    expect(screen.queryByRole("option", { name: "Too far out" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Next week's goal"), { target: { value: "g-in" } });
+    const titleInput = screen.getByLabelText("Goal name") as HTMLInputElement;
+    expect(titleInput.value).toBe("Finish limits");
+
+    fireEvent.change(titleInput, { target: { value: "  Revised goal  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save goal" }));
+    expect(onGoal).toHaveBeenCalledWith("g-in", "Revised goal", expect.any(HTMLFormElement));
+
+    fireEvent.click(screen.getByRole("button", { name: "Adjust availability" }));
+    expect(onAvailability).toHaveBeenCalledOnce();
+
+    const reminderBtn = screen.getByRole("button", { name: /Sunday 7:00 PM summary reminder/ });
+    expect(reminderBtn.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(reminderBtn);
+    expect(onReminder).toHaveBeenCalledWith(true);
+  });
 });
