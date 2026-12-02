@@ -17,6 +17,10 @@ test("recorded course opens from the published subpath and stays offline", async
     }
     return route.continue();
   });
+  await page.goto("./#home");
+  await expect(
+    page.getByRole("region", { name: "Due FSRS reviews" }),
+  ).not.toContainText("Identify the stakeholders");
   await page.goto("./");
   await page
     .getByRole("button", { name: "Explore recorded sample course" })
@@ -37,17 +41,28 @@ test("recorded course opens from the published subpath and stays offline", async
     .getByRole("button", { name: /^Select stage / })
     .first()
     .click();
+  await page.getByRole("button", { name: /📌 Pin/ }).first().click();
   await page.getByRole("button", { name: /Stage page/ }).click();
   const stage = page.getByRole("dialog").last();
   await expect(stage).toContainText("Practice.txt");
   await stage.getByRole("button", { name: "Find answer in material" }).click();
   await expect(
-    stage.getByRole("status").filter({ hasText: "Practice.txt, p. 1" }),
+    stage
+      .getByRole("status")
+      .filter({ hasText: /end users.*Practice\.txt, p\. 1/i }),
   ).toBeVisible();
   await stage.getByRole("button", { name: "Show hint" }).click();
   await expect(
     stage.getByRole("status").filter({ hasText: "p. 1" }),
   ).toBeVisible();
+  await page.goto("./?sample=1#sources");
+  const savedLink = page
+    .getByRole("region", { name: "Personal library" })
+    .getByRole("link")
+    .first();
+  await savedLink.click();
+  await expect(page).toHaveURL(/sample=1/);
+  await expect(page).toHaveURL(/kg_roadmap=/);
   await page.goto("./?sample=1#home");
   const due = page.getByRole("region", { name: "Due FSRS reviews" });
   await expect(due).toContainText("Identify the stakeholders");

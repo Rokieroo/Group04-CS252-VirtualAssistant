@@ -11,8 +11,6 @@ on:
 # so the Ubuntu 26 migration cannot change the build unannounced.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -37,12 +35,11 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Generate offline course responses
+      - name: Verify offline course responses
         working-directory: .
         run: |
           python -m pip install -r requirements.txt
           python scripts/export_demo_course.py --check
-          python scripts/export_demo_course.py
       - run: pnpm install --frozen-lockfile
       # Relative asset paths serve from the /<repo>/ sub-path; hash routes need no server rewrites.
       - run: pnpm run build:pages
@@ -58,6 +55,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

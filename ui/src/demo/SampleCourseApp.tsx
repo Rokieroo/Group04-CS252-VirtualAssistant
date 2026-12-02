@@ -1,13 +1,21 @@
 import { useState } from "react";
 import CoreApp from "../CoreApp";
 import { installSampleTransport } from "../api/backend";
-import { sampleRequest } from "./sampleRequest";
+import {
+  isRecordedSampleSearch,
+  offlinePreviewRequest,
+  sampleRequest,
+} from "./sampleRequest";
 
 export default function SampleCourseApp() {
-  const [sample, setSample] = useState(() =>
-    new URLSearchParams(location.search).has("sample"),
+  const [sample, setSample] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    return params.has("sample") || isRecordedSampleSearch(location.search);
+  });
+  installSampleTransport(
+    sample ? sampleRequest : offlinePreviewRequest,
+    sample,
   );
-  installSampleTransport(sampleRequest);
   function switchView() {
     const url = new URL(location.href);
     url.search = sample ? "" : "?sample=1";

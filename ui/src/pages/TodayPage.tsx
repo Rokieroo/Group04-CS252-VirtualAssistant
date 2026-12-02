@@ -25,7 +25,7 @@ export function TodayPage({
   const requestVersion = useRef(0);
 
   const [ratingBusy, setRatingBusy] = useState(false);
-  const loadReviews = useCallback(async () => {
+  const loadReviews = useCallback(async (preserveOnError = false) => {
     const version = ++requestVersion.current;
     try {
       setLoading(true);
@@ -35,14 +35,36 @@ export function TodayPage({
       setReviews(dueCards);
     } catch {
       if (version !== requestVersion.current) return;
-      // Graceful fallback for mock or demo mode
-      setReviews([]);
+      if (preserveOnError) {
+        setError("Could not refresh due reviews. Try again.");
+      } else {
+        // Graceful fallback for mock or demo mode
+        setReviews([]);
+      }
     } finally {
       if (version === requestVersion.current) {
         setLoading(false);
       }
     }
   }, []);
+
+  const handleRateReview = async (rev: DueReviewCard, rating: number) => {
+    setRatingBusy(true);
+    setError("");
+    try {
+      await submitReview(rev.item_id, rating, rev.node_id ?? undefined);
+    } catch {
+      setError("Could not save your review. Try again.");
+      setRatingBusy(false);
+      return;
+    }
+    setReviews((prev) => prev.filter((card) => card.item_id !== rev.item_id));
+    try {
+      await loadReviews(true);
+    } finally {
+      setRatingBusy(false);
+    }
+  };
 
   useEffect(() => {
     void loadReviews();
@@ -127,7 +149,11 @@ export function TodayPage({
       {error && (
         <div className="row-error" role="alert">
           <p>{error}</p>
-          <button type="button" className="button" onClick={() => void loadReviews()}>
+          <button
+            type="button"
+            className="button"
+            onClick={() => void loadReviews(true)}
+          >
             Retry
           </button>
         </div>
@@ -186,8 +212,14 @@ export function TodayPage({
 
         {reviews.length === 0 ? (
           <div className="today-empty-card" role="status">
-            <span aria-hidden="true">✓</span>
-            <p>You have completed all FSRS review cards due today.</p>
+            {error ? (
+              <p>Refresh due reviews above to check remaining cards.</p>
+            ) : (
+              <>
+                <span aria-hidden="true">✓</span>
+                <p>You have completed all FSRS review cards due today.</p>
+              </>
+            )}
           </div>
         ) : (
           <div className="today-cards-list">
@@ -213,14 +245,17 @@ export function TodayPage({
                 >
                   Review stage →
                 </button>
-                <fieldset disabled={ratingBusy}><legend>Rate your recall</legend>
-                  {["Again", "Hard", "Good", "Easy"].map((label,index) =>
-                    <button key={label} onClick={async () => {
-                      setRatingBusy(true);
-                      try { await submitReview(rev.item_id,index+1,rev.node_id ?? undefined); await loadReviews(); }
-                      catch {setError("Could not save your review. Try again.");}
-                      finally {setRatingBusy(false);}
-                    }}>{label}</button>)}
+                <fieldset disabled={ratingBusy}>
+                  <legend>Rate your recall</legend>
+                  {["Again", "Hard", "Good", "Easy"].map((label, index) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => void handleRateReview(rev, index + 1)}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </fieldset>
               </article>
             ))}

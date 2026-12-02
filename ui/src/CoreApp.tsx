@@ -126,6 +126,11 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   }, [mock, token]);
 
   const signOut = useCallback(() => {
+    if (sample && switchSample) {
+      setSettings(false);
+      switchSample();
+      return;
+    }
     session.clear();
     forgetSyllabusDrafts();
     const url = new URL(location.href);
@@ -138,8 +143,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     setSettings(false);
     setMinaToken(null);
     setToken(null);
-  }, []);
-  if (!token && !mock)
+  }, [sample, switchSample]);
+  if (!token && !mock && !sample)
     return <AuthScreen onAuth={setToken} authenticate={authenticate} />;
 
   const [title, subtitle] = headings[page]!;
@@ -157,22 +162,34 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
         settings && (
           <Modal title="Settings" onClose={() => setSettings(false)}>
             <AppearancePicker />
-            <hr />
-            <button
-              className="button"
-              type="button"
-              onClick={signOut}
-            >
-              Sign out
-            </button>
+            {!mock && !sample && (
+              <>
+                <hr />
+                <button
+                  className="button"
+                  type="button"
+                  onClick={signOut}
+                >
+                  Sign out
+                </button>
+              </>
+            )}
           </Modal>
         )
       }
     >
-      {switchSample && <div className="core-actions">
-        <button onClick={switchSample}>{sample ? "Return to syllabus preview" : "Explore recorded sample course"}</button>
-        {sample && <button onClick={() => go("Home")}>Today's reviews</button>}
-      </div>}
+      {switchSample && (
+        <div className="core-actions">
+          <button onClick={switchSample}>
+            {sample
+              ? "Return to syllabus preview"
+              : "Explore recorded sample course"}
+          </button>
+          {sample && (
+            <button onClick={() => go("Home")}>Today's reviews</button>
+          )}
+        </div>
+      )}
       {!mock && page !== "Schedule" && page !== "Workspace" && page !== "Companion" && <WeeklyReminder open={()=>go("Schedule")} />}
       {!mock && page === "Library" && (
         <>

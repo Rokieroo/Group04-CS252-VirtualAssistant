@@ -5,6 +5,37 @@ import type { Roadmap } from "../api/types";
 
 const records: Record<string, unknown> = snapshot.responses;
 const storageKey = "pathly.sample." + snapshot.schema;
+const recordedCourseIds = new Set(
+  ((records["GET /courses"] as { id: string }[] | undefined) ?? []).map(
+    (course) => course.id,
+  ),
+);
+const recordedRoadmapIds = new Set(
+  Object.keys(records)
+    .map((key) => /^GET \/roadmaps\/([^/]+)$/.exec(key)?.[1])
+    .filter((id): id is string => Boolean(id)),
+);
+
+export function isRecordedSampleSearch(search: string): boolean {
+  const params = new URLSearchParams(search);
+  const courseId = params.get("course");
+  const roadmapId = params.get("kg_roadmap");
+  return Boolean(
+    (courseId && recordedCourseIds.has(courseId)) ||
+      (roadmapId && recordedRoadmapIds.has(roadmapId)),
+  );
+}
+
+export async function offlinePreviewRequest(): Promise<Response> {
+  return Response.json(
+    {
+      detail:
+        "This action requires the connected app. You are viewing the syllabus preview.",
+    },
+    { status: 503 },
+  );
+}
+
 function changes(): Record<string, unknown> {
   try {
     return JSON.parse(sessionStorage.getItem(storageKey) || "{}");

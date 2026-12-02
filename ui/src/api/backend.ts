@@ -10,13 +10,24 @@ const SESSION = "pathly.session"; // shared with Workspace, so one sign-in serve
 
 type Transport = (url: string, init?: RequestInit) => Promise<Response>;
 let sampleTransport: Transport | undefined;
-export function installSampleTransport(transport?: Transport) { sampleTransport = transport; }
-export function apiFetch(url: string, init?: RequestInit) {
-  return sampleTransport ? sampleTransport(url, init) : fetch(url,init);
+let sampleAuthenticated = false;
+
+export function installSampleTransport(
+  transport?: Transport,
+  authenticated = Boolean(transport),
+) {
+  sampleTransport = transport;
+  sampleAuthenticated = authenticated;
 }
+
+export function apiFetch(url: string, init?: RequestInit) {
+  return sampleTransport ? sampleTransport(url, init) : fetch(url, init);
+}
+
 export const session = {
   get(): string {
-    if (sampleTransport) return "sample-session";
+    if (sampleAuthenticated) return "sample-session";
+    if (sampleTransport) return "";
     try {
       return sessionStorage.getItem(SESSION) || "";
     } catch {

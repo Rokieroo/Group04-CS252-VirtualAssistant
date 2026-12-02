@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import random
 import sys
 from datetime import UTC, datetime
 from itertools import count
@@ -15,20 +16,21 @@ from uuid import UUID
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from assistant.backend.catalog_models import Concept, Exercise, Item
 from assistant.backend.catalog_snapshot import SAMPLE, load_snapshot, read_snapshot
 from assistant.backend.config import Settings
 from assistant.backend.jobs import run_once
 from assistant.backend.main import create_app
-from assistant.backend.models import ReviewCard, Roadmap, Syllabus
+from assistant.backend.models import ReviewCard, ReviewLog, Roadmap, Syllabus
 
 NOW = datetime(2026, 11, 23, 9, tzinfo=UTC)
 OUTPUT = ROOT / "ui/src/demo-data/course.json"
 
 
 def capture():
+    random.seed(0)
     records = {}
     with TemporaryDirectory() as folder:
         app = create_app(
@@ -83,18 +85,27 @@ def capture():
                 db.commit()
             road = "/roadmaps/" + roadmap["id"]
             topics = [node for node in roadmap["nodes"] if node["type"] == "topic"]
-            call("POST", road + "/graph/edges", json={"parent_id":topics[0]["id"],
-                 "child_id":topics[2]["id"], "kind":"strict"})
+            call(
+                "POST",
+                road + "/graph/edges",
+                json={
+                    "parent_id": topics[0]["id"],
+                    "child_id": topics[2]["id"],
+                    "kind": "strict",
+                },
+            )
+            practice_text = (
+                "Problem framing\n"
+                "To identify the stakeholders in a problem statement, list the "
+                "end users, operational staff, project sponsors, and regulators "
+                "affected by the system.\n"
+                "Exercise 1: Identify the stakeholders in a problem statement.\n"
+                "Answer: End users, operational staff, project sponsors, and regulators."
+            )
             call(
                 "POST",
                 base + "/sources",
-                files={
-                    "file": (
-                        "Practice.txt",
-                        "Problem framing\nExercise 1: Identify the stakeholders in a problem statement.",
-                        "text/plain",
-                    )
-                },
+                files={"file": ("Practice.txt", practice_text, "text/plain")},
             )
             source = next(
                 p for p in call("GET", base + "/sources") if p["kind"] == "material"
@@ -200,7 +211,30 @@ def capture():
                 ]:
                     record("/roadmap-nodes/" + key + "/" + suffix)
             record(road + "/placement", "POST")
+            card_fields = (
+                "due_at",
+                "stability",
+                "difficulty",
+                "state",
+                "step",
+                "last_review",
+                "node_id",
+            )
+            with app.state.database.sessions() as db:
+                card = db.get(ReviewCard, (user["id"], item_id))
+                baseline = {field: getattr(card, field) for field in card_fields}
             for rating in range(1, 5):
+                with app.state.database.sessions() as db:
+                    card = db.get(ReviewCard, (user["id"], item_id))
+                    for field, val in baseline.items():
+                        setattr(card, field, val)
+                    db.execute(
+                        delete(ReviewLog).where(
+                            ReviewLog.user_id == user["id"],
+                            ReviewLog.item_id == item_id,
+                        )
+                    )
+                    db.commit()
                 path = "/reviews/" + item_id
                 records["POST " + path + "?rating=" + str(rating)] = call(
                     "POST", path, json={"rating": rating, "node_id": topic["id"]}

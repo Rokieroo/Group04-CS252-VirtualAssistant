@@ -38,6 +38,7 @@ dependencies = [
 postgres = ["psycopg[binary]>=3.2,<4"]
 dev = [
     "jsonschema>=4.20,<5",
+    "rfc3339-validator>=0.1.4,<1",
     "pytest~=9.1",
     "ruff>=0.11,<1",
     "httpx2~=2.16",

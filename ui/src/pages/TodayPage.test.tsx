@@ -156,4 +156,79 @@ describe("TodayPage component (Issue #159, UC-11, Spec 8)", () => {
 
     expect(errorSpy).not.toHaveBeenCalled();
   });
+
+  it("retains remaining cards and retries GET without repeating POST when post-rating refresh fails", async () => {
+    const cards = [
+      {
+        item_id: "item-1",
+        user_id: "user-1",
+        node_id: "node-topic-1",
+        due_at: "2026-11-12T08:00:00Z",
+        stability: 2.5,
+        difficulty: 2.1,
+        state: 1,
+        step: 1,
+        last_review: "2026-11-11T08:00:00Z",
+        prompt: "Card A prompt",
+        choices: null,
+        type: "short",
+        source_id: "src-1",
+      },
+      {
+        item_id: "item-2",
+        user_id: "user-1",
+        node_id: "node-topic-1",
+        due_at: "2026-11-12T09:00:00Z",
+        stability: 3.0,
+        difficulty: 2.0,
+        state: 1,
+        step: 1,
+        last_review: "2026-11-11T09:00:00Z",
+        prompt: "Card B prompt",
+        choices: null,
+        type: "short",
+        source_id: "src-1",
+      },
+    ];
+    const fetchSpy = vi
+      .spyOn(reviewsApi, "fetchDueReviews")
+      .mockResolvedValueOnce(cards)
+      .mockRejectedValueOnce(new Error("Refresh failed"))
+      .mockResolvedValueOnce([cards[1]]);
+    const submitSpy = vi.spyOn(reviewsApi, "submitReview").mockResolvedValue({
+      item_id: "item-1",
+      user_id: "user-1",
+      node_id: "node-topic-1",
+      rating: 3,
+      due_at: "2026-11-15T08:00:00Z",
+      stability: 4.0,
+      difficulty: 2.0,
+      state: 2,
+      step: 0,
+      last_review: "2026-11-12T08:00:00Z",
+      elapsed_days: 1,
+      scheduled_days: 3,
+      retrievability: 0.9,
+    });
+
+    render(<TodayPage go={vi.fn()} roadmapId="rm-1" nodes={sampleNodes} />);
+    expect(await screen.findByText("Card A prompt")).toBeTruthy();
+    expect(screen.getByText("Card B prompt")).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Good" })[0]);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Could not refresh due reviews");
+    expect(screen.getByText("Card B prompt")).toBeTruthy();
+    expect(
+      screen.queryByText(/You have completed all FSRS review cards due today/),
+    ).toBeNull();
+    expect(submitSpy).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(screen.getByText("Card B prompt")).toBeTruthy();
+    expect(submitSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
 });

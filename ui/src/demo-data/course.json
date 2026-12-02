@@ -1,8 +1,8 @@
 {
   "schema": "ac5c8d8744efb990cff94017bd26a5faa931b4afe8f0910427c9ab05af202255",
   "responses": {
-    "POST /roadmap-nodes/00000000-0000-0000-0000-000000000144/exercises/74d0400c-846f-5b40-be06-4375eacba0d6/hints": {
-      "exercise_id": "74d0400c-846f-5b40-be06-4375eacba0d6",
+    "POST /roadmap-nodes/00000000-0000-0000-0000-000000000144/exercises/6f052b6f-5c91-56de-a793-c35ba8aa7c2e/hints": {
+      "exercise_id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",
       "level": 1,
       "content": "Hint level 1: this exercise uses the concept 'Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.'. Most relevant source for this stage: Practice.txt. Which detail in the prompt relates most closely to that concept?",
       "refused": false,
@@ -18,13 +18,13 @@
       }
     },
     "POST /roadmap-nodes/00000000-0000-0000-0000-000000000144/ask": {
-      "answer": "Exercise 1: Identify the stakeholders in a problem statement.",
+      "answer": "To identify the stakeholders in a problem statement, list the end users, operational staff, project sponsors, and regulators affected by the system.",
       "found": true,
       "citations": [
         {
           "source_id": "00000000-0000-0000-0000-000000000152",
           "page": 1,
-          "quote": "Exercise 1: Identify the stakeholders in a problem statement.",
+          "quote": "To identify the stakeholders in a problem statement, list the end users, operational staff, project sponsors, and regulators affected by the system.",
           "file_name": "Practice.txt"
         }
       ],
@@ -63,7 +63,7 @@
         "id": "00000000-0000-0000-0000-000000000152",
         "file_name": "Practice.txt",
         "page": 1,
-        "text": "Problem framing\nExercise 1: Identify the stakeholders in a problem statement.",
+        "text": "Problem framing\nTo identify the stakeholders in a problem statement, list the end users, operational staff, project sponsors, and regulators affected by the system.\nExercise 1: Identify the stakeholders in a problem statement.\nAnswer: End users, operational staff, project sponsors, and regulators.",
         "kind": "material"
       }
     ],
@@ -1329,7 +1329,7 @@
       "count": 1,
       "exercises": [
         {
-          "id": "74d0400c-846f-5b40-be06-4375eacba0d6",
+          "id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",
           "origin": "user_material",
           "type": "short",
           "prompt": "Identify the stakeholders in a problem statement.",
@@ -1355,7 +1355,7 @@
       "node_id": "00000000-0000-0000-0000-000000000144",
       "exercises": [
         {
-          "id": "74d0400c-846f-5b40-be06-4375eacba0d6",
+          "id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",
           "origin": "user_material",
           "type": "short",
           "prompt": "Identify the stakeholders in a problem statement.",
@@ -1373,7 +1373,7 @@
             "institution": null,
             "license": "private"
           },
-          "answer": null,
+          "answer": "End users, operational staff, project sponsors, and regulators.",
           "removed": false
         }
       ]
@@ -1610,7 +1610,7 @@
       "count": 1,
       "exercises": [
         {
-          "id": "74d0400c-846f-5b40-be06-4375eacba0d6",
+          "id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",
           "origin": "user_material",
           "type": "short",
           "prompt": "Identify the stakeholders in a problem statement.",
@@ -1742,7 +1742,7 @@
       "count": 1,
       "exercises": [
         {
-          "id": "74d0400c-846f-5b40-be06-4375eacba0d6",
+          "id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",
           "origin": "user_material",
           "type": "short",
           "prompt": "Identify the stakeholders in a problem statement.",
@@ -1874,7 +1874,7 @@
       "count": 1,
       "exercises": [
         {
-          "id": "74d0400c-846f-5b40-be06-4375eacba0d6",
+          "id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",
           "origin": "user_material",
           "type": "short",
           "prompt": "Identify the stakeholders in a problem statement.",
@@ -1959,8 +1959,8 @@
       "node_id": "00000000-0000-0000-0000-000000000144",
       "rating": 2,
       "due_at": "2026-11-23T09:05:30Z",
-      "stability": 0.212,
-      "difficulty": 7.604209769076838,
+      "stability": 1.2931,
+      "difficulty": 5.112170705601056,
       "state": 1,
       "step": 0,
       "last_review": "2026-11-23T09:00:00Z",
@@ -1974,8 +1974,8 @@
       "node_id": "00000000-0000-0000-0000-000000000144",
       "rating": 3,
       "due_at": "2026-11-23T09:10:00Z",
-      "stability": 0.24668918777567272,
-      "difficulty": 7.5918339286046,
+      "stability": 2.3065,
+      "difficulty": 2.118103970459016,
       "state": 1,
       "step": 1,
       "last_review": "2026-11-23T09:00:00Z",
@@ -1988,14 +1988,14 @@
       "user_id": "00000000-0000-0000-0000-000000000001",
       "node_id": "00000000-0000-0000-0000-000000000144",
       "rating": 4,
-      "due_at": "2026-11-24T09:00:00Z",
-      "stability": 0.48892083828453853,
-      "difficulty": 6.772365417380022,
+      "due_at": "2026-12-03T09:00:00Z",
+      "stability": 8.2956,
+      "difficulty": 1.0,
       "state": 2,
       "step": 0,
       "last_review": "2026-11-23T09:00:00Z",
       "elapsed_days": 0.0,
-      "scheduled_days": 1.0,
+      "scheduled_days": 10.0,
       "retrievability": 1.0
     }
   }
