@@ -47,15 +47,29 @@ def split_outside_parens(text: str, delimiters: tuple[str, ...] = (",", ";")) ->
 def topic_parts(topic: str) -> list[str]:
     """``"Stacks, Queues, and Parsing."`` -> the three listed parts.
 
-    A part joined only by "and" ("Divide and Conquer", "Tree Balancing and AVL
-    Rotations") is kept whole: without a list around it, "and" is often part of a name.
+    A bare "and" with a one-word side ("Divide and Conquer", "Data Structures and
+    Algorithms") is part of a name. It joins two topics after a closing parenthesis
+    ("Sorts (Merge) and Hashing") or between two phrases of two or more words
+    ("Relational Algebra and Tuple Relational Calculus").
     A heading before a colon is a concept of its own.
     """
     head, _, rest = topic.partition(":") if ":" in topic else ("", "", topic)
     parts = [head] if head.strip() else []
     for part in split_outside_parens(rest.strip().rstrip(".")):
-        parts.append(part[4:] if part.casefold().startswith("and ") else part)
+        pieces = split_outside_parens(part[4:] if part.casefold().startswith("and ") else part,
+                                      (" and ",))
+        parts.append(pieces[0])
+        for piece in pieces[1:]:
+            if parts[-1].endswith(")") or min(_word_count(parts[-1]), _word_count(piece)) >= 2:
+                parts.append(piece)
+            else:
+                parts[-1] += f" and {piece}"
     return [p.strip(" .") for p in parts if p.strip(" .")]
+
+
+def _word_count(text: str) -> int:
+    """Words outside parentheses: "Normalization Theory (1NF, 2NF)" has two."""
+    return sum(not word.startswith("(") for word in split_outside_parens(text, (" ",)))
 
 
 def enumerated(outcome: str) -> list[str]:
