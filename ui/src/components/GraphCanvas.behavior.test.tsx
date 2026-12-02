@@ -113,7 +113,8 @@ it("blocks a cycle using full graph even when those edges are hidden", async () 
   fireEvent.pointerDown(canvas, { clientX: 320, clientY: 140, shiftKey: true });
   fireEvent.pointerUp(canvas, { clientX: 140, clientY: 140 });
   await screen.findByRole("alert");
-  expect(screen.getByRole("alert").textContent).toContain("b → a → b");
+  // The alert names stages by title, not id (#292).
+  expect(screen.getByRole("alert").textContent).toContain("B → A → B");
   expect(create).not.toHaveBeenCalled();
   frame();
   expect(fillColors).toContain(GRAPH_FALLBACK.danger);
@@ -130,7 +131,7 @@ it("shows structured server cycle paths", async () => {
   const canvas = view.container.querySelector("canvas")!;
   fireEvent.pointerDown(canvas, { clientX: 140, clientY: 140, shiftKey: true });
   fireEvent.pointerUp(canvas, { clientX: 320, clientY: 140 });
-  expect((await screen.findByRole("alert")).textContent).toContain("a → b → a");
+  expect((await screen.findByRole("alert")).textContent).toContain("A → B → A");
 });
 
 it("debounces drag persistence without opening the node panel mid-drag", () => {
@@ -170,6 +171,13 @@ it("restores week positions for unpinned nodes after force layout", () => {
   expect(
     ctx.arc.mock.calls.some((c: number[]) => c[0] === 80 && c[1] === 80),
   ).toBe(true);
+});
+
+it("a wheel over the graph is cancelled, so the page does not zoom or scroll with it (#292)", () => {
+  const view = render(<GraphCanvas nodes={nodes} edges={[]} />);
+  const canvas = view.container.querySelector("canvas")!;
+  // fireEvent returns false only when a listener's preventDefault took effect.
+  expect(fireEvent.wheel(canvas, { deltaY: -100, cancelable: true })).toBe(false);
 });
 
 it("wheel zoom glides around the cursor and an idle graph schedules no requestAnimationFrame", () => {
@@ -778,4 +786,16 @@ it("fits wide 15-week mobile graphs below 30% without zoom snapping, re-frames d
   expect(
     ctx.fillText.mock.calls.some((args: unknown[]) => args[0] === "Week Topic 8"),
   ).toBe(true);
+});
+it("clears the full canvas after pan and reset at fractional display scale", () => {
+  vi.stubGlobal("devicePixelRatio", 0.8);
+  const { container } = render(<GraphCanvas nodes={nodes} edges={[]} />);
+  const canvas = container.querySelector("canvas")!;
+  frame();
+  for (const key of ["ArrowRight", "0"]) {
+    ctx.clearRect.mockClear();
+    fireEvent.keyDown(screen.getByRole("region"), { key });
+    frame();
+    expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, canvas.width / 0.8, canvas.height / 0.8);
+  }
 });

@@ -1,6 +1,7 @@
 import { GRADIENTS } from "../src/features/appearance/gradients";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { navigate } from "./helpers";
 const parsed = {
   course: {
     code: { value: "CSC10014", source_page: 1 },
@@ -230,6 +231,25 @@ test("PDF → four review tabs → citation → corrected confirmation payload",
     ),
   ).toBe(true);
 });
+test("an unconfirmed review survives a trip to another page (#290)", async ({ page }) => {
+  await backend(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add syllabus", exact: true }).click();
+  await paste(page);
+  const review = page.getByRole("heading", { name: "Review your syllabus", exact: true });
+  await expect(review).toBeVisible();
+  await page.getByRole("tab", { name: "Textbooks", exact: true }).click();
+  await page.getByLabel("Author", { exact: true }).fill("Kept author");
+  await navigate(page, "Roadmap");
+  await navigate(page, "Courses");
+  await expect(review).toBeVisible();
+  // Reopening the course from the list starts a fresh journey; the draft must come back.
+  await page.getByRole("button", { name: "Switch course", exact: true }).click();
+  await page.getByRole("button", { name: "Open syllabus", exact: true }).click();
+  await expect(review).toBeVisible();
+  await page.getByRole("tab", { name: "Textbooks", exact: true }).click();
+  await expect(page.getByLabel("Author", { exact: true })).toHaveValue("Kept author");
+});
 test("pasted text can be reviewed and confirmed using only keyboard", async ({
   page,
 }) => {
@@ -294,7 +314,7 @@ test("onboarding upload and review steps have no axe violations in either theme"
 for (const [status, message] of [
   [400, "The file is invalid or corrupted"],
   [413, "File exceeds 20 MB"],
-  [415, "Only PDF or DOCX files are supported"],
+  [415, "Only PDF, DOCX or TXT files are supported"],
   [422, "This does not look like a syllabus"],
 ] as const) {
   test(`HTTP ${status} shows English error and allows retry`, async ({

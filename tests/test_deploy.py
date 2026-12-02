@@ -1,5 +1,6 @@
 """Production server setup (issue #18): settings, compose file and SQL roles."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -46,6 +47,17 @@ def test_api_migrates_by_default(tmp_path):
 @pytest.fixture(scope="module")
 def compose():
     return yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+
+
+def test_both_compose_files_pass_every_companion_setting():
+    """A COMPANION_* variable missing from a compose file is silently unset in it (#288)."""
+    config = (ROOT / "src/assistant/backend/config.py").read_text(encoding="utf-8")
+    names = set(re.findall(r'"(COMPANION_\w+)"', config))
+    assert len(names) == 5
+    for path in (ROOT / "docker-compose.yml", COMPOSE):
+        services = yaml.safe_load(path.read_text(encoding="utf-8"))["services"]
+        for service in ("api", "worker"):
+            assert names <= set(services[service]["environment"]), (path.name, service)
 
 
 def test_database_is_never_published(compose):

@@ -151,6 +151,26 @@
   border-color: var(--color-primary);
 }
 
+/* The stage actions between header and body keep their own height and the panel's
+   gutter, so they never run edge to edge or crowd into the scrolling body (#292). */
+.node-panel-container > .np-path-btn,
+.node-panel-container > .np-known {
+  flex: none;
+  margin: 0.75rem 1.25rem 0;
+}
+.node-panel-container > .np-path-btn {
+  align-self: flex-start;
+}
+.node-panel-container > .np-known {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.np-header {
+  flex: none;
+}
+
 /* Body Content Scrollable */
 .np-body {
   flex: 1;

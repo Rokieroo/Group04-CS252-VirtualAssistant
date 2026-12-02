@@ -315,7 +315,9 @@ export async function readPages(input: File | string): Promise<string[]> {
   if (typeof input === "string") return input.split("\f");
   const pages = /\.pdf$/i.test(input.name)
     ? await pdfPages(input)
-    : (await docxText(input)).split("\f");
+    : /\.txt$/i.test(input.name)
+      ? (await input.text()).split("\f")
+      : (await docxText(input)).split("\f");
   // A scanned PDF has pages but no text layer; the full app refuses it the same way.
   if (!pages.some((p) => p.trim())) throw new BackendError(422, "scanned_pdf");
   return pages;
