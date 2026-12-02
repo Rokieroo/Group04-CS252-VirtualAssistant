@@ -39,7 +39,7 @@ it("does not ask an adult for parental consent", () => {
 });
 
 it.each(["email", "birth year", "sign-in mode"])(
-  "requires fresh consent after changing %s", (field) => {
+  "requires fresh consent after changing %s", async (field) => {
     const year = new Date().getUTCFullYear();
     const authenticate = register(String(year - 15));
     fireEvent.click(consent()!);
@@ -57,5 +57,30 @@ it.each(["email", "birth year", "sign-in mode"])(
     expect((consent() as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Register" }));
     expect(authenticate).not.toHaveBeenCalled();
+
+    fireEvent.click(consent()!);
+    fireEvent.click(screen.getByRole("button", { name: "Register" }));
+    await vi.waitFor(() => expect(authenticate).toHaveBeenCalledOnce());
+    expect(authenticate.mock.calls[0]).toEqual([
+      expect.objectContaining({ parentalConsent: true }),
+      "register",
+    ]);
   },
 );
+
+it("retains parental consent on an unchanged retry", async () => {
+  const year = new Date().getUTCFullYear();
+  const authenticate = register(String(year - 15));
+  authenticate.mockRejectedValueOnce(new Error("Temporary network error"));
+  fireEvent.click(consent()!);
+  fireEvent.click(screen.getByRole("button", { name: "Register" }));
+  expect(await screen.findByText("Temporary network error")).toBeTruthy();
+  expect((consent() as HTMLInputElement).checked).toBe(true);
+
+  fireEvent.click(screen.getByRole("button", { name: "Register" }));
+  await vi.waitFor(() => expect(authenticate).toHaveBeenCalledTimes(2));
+  expect(authenticate.mock.calls[1]).toEqual([
+    expect.objectContaining({ parentalConsent: true }),
+    "register",
+  ]);
+});
