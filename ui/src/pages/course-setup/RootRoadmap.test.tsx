@@ -97,7 +97,8 @@ it("recalculates distinct radial bands and contains the entire glyph at every dr
       });
     });
   }
-  expect(failures).toEqual([]);
+  // The first few are enough to diagnose; printing all of them can stall the reporter.
+  expect(failures.length, failures.slice(0, 10).join("\n")).toBe(0);
   const short = rootLayout([3, 8]),
     long = rootLayout([30, 8]);
   expect(short.courses[0].bands).toHaveLength(3);
