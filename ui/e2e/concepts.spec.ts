@@ -17,7 +17,9 @@ async function backend(page: Page, propose: (route: Route) => Promise<void>) {
       return route.fulfill({ status: 201, json: { access_token: "tok" } });
     if (path.endsWith("/courses") && request.method() === "GET") return route.fulfill({ json: [] });
     if (path.endsWith("/courses")) return route.fulfill({ status: 201, json: { id: "course-1" } });
-    if (path.endsWith("/sources"))
+    if (path.endsWith("/sources") && request.method() === "GET")
+      return route.fulfill({ json: [] });
+    if (path.endsWith("/sources") && request.method() === "POST")
       return route.fulfill({
         status: 201,
         json: { file_name: "week01.pdf", pages: 6, status: "processed", warning: null },
