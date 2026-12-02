@@ -72,6 +72,22 @@ export function forgetSyllabusDrafts() {
     // Storage blocked: nothing was kept.
   }
 }
+const confirmingKey = (courseId: string) => draftKey(courseId) + ":confirming";
+function store(key: string, value: string | null) {
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, value);
+  } catch {
+    // Storage blocked or full: the draft still lives in this view.
+  }
+}
+function confirmingNow(courseId: string) {
+  try {
+    return sessionStorage.getItem(confirmingKey(courseId)) !== null;
+  } catch {
+    return false;
+  }
+}
 function keptDraft(courseId: string): SyllabusDraft | null {
   try {
     return JSON.parse(sessionStorage.getItem(draftKey(courseId)) || "null");
@@ -533,10 +549,10 @@ export function CoreJourney({
       setDraft(d);
       setStage("review");
     };
-    // A kept draft is never one already confirmed (confirm forgets it first), so it is
-    // newer than the saved syllabus, including a replacement upload (#290).
-    if (kept) return restore(kept);
-    if (!resumeSyllabus) return;
+    // A kept draft is newer than the saved syllabus, even a replacement upload, unless
+    // its confirm was in flight: then the server's copy wins if it has one (#290).
+    if (kept && !confirmingNow(courseId)) return restore(kept);
+    if (!kept && !resumeSyllabus) return;
     let cancelled = false;
     setBusy(true);
     fetchSavedSyllabus(courseId)
@@ -544,11 +560,13 @@ export function CoreJourney({
         if (!cancelled) restore(saved);
       })
       .catch((e) => {
+        if (cancelled) return;
+        if (kept) restore(kept);
         // A new course has no syllabus yet. Other errors must remain visible.
-        if (!cancelled && !(e instanceof BackendError && e.status === 404))
-          setError(syllabusError(e));
+        if (!(e instanceof BackendError && e.status === 404)) setError(syllabusError(e));
       })
       .finally(() => {
+        store(confirmingKey(courseId), null);
         if (!cancelled) setBusy(false);
       });
     return () => {
@@ -562,25 +580,17 @@ export function CoreJourney({
   const confirm = () => {
     if (!draft || blocked) return;
     void run(async () => {
-      // Forget the kept draft before saving, so an interrupted save can never reopen it
-      // as unconfirmed and create the syllabus twice; put it back if the save fails.
-      // shortcut: a save whose reply is lost is kept and could be confirmed again;
-      // ask the server for the latest syllabus first if duplicates ever matter.
-      const key = !mock && courseId ? draftKey(courseId) : "";
-      try {
-        if (key) sessionStorage.removeItem(key);
-      } catch {
-        // Storage blocked: nothing was kept.
-      }
+      // The kept draft stays until the save succeeds, marked as being confirmed: a reload
+      // mid-save then prefers the server's copy if the save landed, so it is never
+      // created twice and never lost (#290).
+      // shortcut: a replacement whose save failed during that reload reopens as the
+      // older saved syllabus; stamp drafts with a version if that ever matters.
+      const flag = !mock && courseId ? confirmingKey(courseId) : "";
+      if (flag) store(flag, "1");
       try {
         setDraft(await service.confirm(draft));
-      } catch (e) {
-        try {
-          if (key) sessionStorage.setItem(key, JSON.stringify(draft));
-        } catch {
-          // Storage blocked or full: the draft still lives in this view.
-        }
-        throw e;
+      } finally {
+        if (flag) store(flag, null);
       }
     });
   };
