@@ -3,6 +3,7 @@
   "course_code": "15.075J",
   "course_name": "Statistical Thinking and Data Analysis",
   "offline_parse": false,
+  "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -62,12 +63,12 @@
     {
       "name": "Computer exercises",
       "weight": 20.0,
-      "due_week": 8
+      "due_week": null
     },
     {
       "name": "Exams (4 exams, 20% each)",
       "weight": 80.0,
-      "due_week": 9
+      "due_week": null
     }
   ]
 }

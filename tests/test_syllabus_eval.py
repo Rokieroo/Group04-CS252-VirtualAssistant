@@ -43,3 +43,16 @@ def test_similar_ignores_case_punctuation_and_a_dropped_word():
     assert similar("System Architecture, API Design, Data Modeling, and Defensive Safeguards.",
                    "System architecture, API design, data modeling, defensive safeguards")
     assert not similar("Final Exam", "Midterm Project Milestone")
+
+
+def test_an_undated_schedule_scores_topics_without_the_labellers_week_numbers():
+    gold = json.loads(next(DATASET.glob("19_*.gold.json")).read_text(encoding="utf-8"))
+    assert gold["weeks_inferred"]
+    parsed = as_parsed(gold)
+    for row in parsed["weeks"]:  # one unit more or less shifts every later number
+        row["week"] += 1
+    counts = score(parsed, gold)
+    assert f1(counts, "topics") == 1.0 and counts["weeks_gold"] == 0
+
+    gold["weeks_inferred"] = False  # a dated schedule still scores the week of a topic
+    assert f1(score(parsed, gold), "topics") == 0.0

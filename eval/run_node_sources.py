@@ -454,22 +454,19 @@ def unified_picker(db, stack: ExitStack) -> Picker:
     """What the recommender serves: the catalog, topped up by the #157 search (network)."""
     from run_recommendations import ContentJudge
 
-    from app.curator import curate
+    from app.finder import find_resources
     from app.recommend import recommend
-    from app.vetting import Learner, Node, SafeFetcher, vet
+    from app.vetting import Learner, Node, SafeFetcher
     from assistant.backend.resources import default_search
 
     fetcher = stack.enter_context(SafeFetcher())
     search, judge = default_search(db, quota={}), ContentJudge()
 
-    def found(catalog: list[dict], target: Node, learner: Learner) -> list:
-        if len(catalog) >= ENOUGH_CATALOG:  # as labelled: no search once the catalog fills the node
-            return []
-        candidates = search.search(target.title, lang=learner.langs[0])[:8]
-        if not candidates:
-            return []
-        vetted = vet(candidates, target, learner, llm=judge, fetcher=fetcher)
-        return curate(vetted.resources, est_minutes=target.est_minutes).resources
+    def found(target: Node, learner: Learner, course: str) -> list:
+        """The search job's result as ``vetted_pages`` reads it from the cache."""
+        curation = find_resources(target, learner, course=course, search=search, llm=judge,
+                                  fetcher=fetcher).curation
+        return curation.resources + curation.reserve
 
     def picks(nodes: list[RoadmapNode], selected: dict, gold: dict) -> list[Shown]:
         language, level = course_profile(gold)
@@ -478,10 +475,10 @@ def unified_picker(db, stack: ExitStack) -> Picker:
         outcomes = tuple(o["description"] for o in gold.get("learning_outcomes", []))
         shown = []
         for node in nodes:
-            catalog = selected[node.id]["sources"]
             target = Node(node.title, outcomes, node.duration_minutes or 60)
-            chosen = recommend(target, learner, database=catalog,
-                               external=partial(found, catalog, target, learner), limit=5)
+            chosen = recommend(target, learner, database=selected[node.id]["sources"],
+                               external=partial(found, target, learner, gold["course_name"]),
+                               limit=5)
             shown.append(Shown(
                 node,
                 [{"url": s.url, "title": s.title, "kind": s.kind, "score": round(s.score, 3)}

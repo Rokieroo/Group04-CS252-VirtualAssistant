@@ -5,6 +5,7 @@
   "language": "vi",
   "level": "k12",
   "offline_parse": false,
+  "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CLO1",

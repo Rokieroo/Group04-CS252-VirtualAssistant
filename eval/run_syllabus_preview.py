@@ -26,11 +26,13 @@ def _text(value: str) -> str:
     return " ".join(value.casefold().split()).rstrip(".")
 
 
-def entities(parsed: dict, *, gold: bool = False) -> dict[str, set[tuple]]:
+def entities(parsed: dict, *, gold: bool = False, dated: bool = True) -> dict[str, set[tuple]]:
+    """``dated=False``: the gold numbered an undated schedule, so week numbers are not kept."""
     weeks, topics, milestones, weights = set(), set(), set(), set()
     for row in parsed.get("weeks", []):
-        week = row["week"]
-        weeks.add((week,))
+        week = row["week"] if dated else None
+        if dated:
+            weeks.add((week,))
         for topic in ([row["topic"]] if gold else row["topics"]):
             topics.add((week, _text(topic)))
     for row in parsed.get("assessments", []):
@@ -70,8 +72,10 @@ def evaluate(directory: Path, *, client=None, formats: bool = False, limit=None)
             pages = extract_pages(data, detect_media_type(path.name, data))
             # Gold is deliberately read only after extraction.
             draft = extract_syllabus(pages, client)
-            expected = entities(json.loads(gold_path.read_text(encoding="utf-8")), gold=True)
-            actual = entities(draft.parsed)
+            gold = json.loads(gold_path.read_text(encoding="utf-8"))
+            dated = not gold.get("weeks_inferred")
+            expected = entities(gold, gold=True, dated=dated)
+            actual = entities(draft.parsed, dated=dated)
             metrics = {name: score(actual[name], expected[name]) for name in totals}
             for name, counts in totals.items():
                 for key in counts:

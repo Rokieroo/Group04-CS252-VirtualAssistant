@@ -3,6 +3,7 @@
   "course_code": "CS350",
   "course_name": "Algorithms and Complexity",
   "offline_parse": false,
+  "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CLO1",

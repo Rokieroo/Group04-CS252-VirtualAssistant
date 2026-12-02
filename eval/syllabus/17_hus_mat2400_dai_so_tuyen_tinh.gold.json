@@ -4,6 +4,7 @@
   "course_name": "Đại số tuyến tính",
   "language": "vi",
   "offline_parse": false,
+  "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CK1",
@@ -64,17 +65,17 @@
     {
       "name": "Thường xuyên",
       "weight": 20.0,
-      "due_week": 6
+      "due_week": null
     },
     {
       "name": "Giữa kỳ",
       "weight": 20.0,
-      "due_week": 4
+      "due_week": null
     },
     {
       "name": "Cuối kỳ",
       "weight": 60.0,
-      "due_week": 8
+      "due_week": null
     }
   ]
 }

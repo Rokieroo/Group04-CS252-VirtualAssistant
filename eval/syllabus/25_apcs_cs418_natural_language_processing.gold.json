@@ -3,6 +3,7 @@
   "course_code": "CS418",
   "course_name": "Introduction to Natural Language Processing",
   "offline_parse": false,
+  "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -58,12 +59,12 @@
     {
       "name": "Coursework report",
       "weight": 50.0,
-      "due_week": 8
+      "due_week": null
     },
     {
       "name": "Final Exam",
       "weight": 50.0,
-      "due_week": 8
+      "due_week": null
     }
   ]
 }

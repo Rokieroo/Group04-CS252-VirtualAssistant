@@ -4,6 +4,7 @@
   "course_name": "Giải tích II (Calculus II)",
   "language": "vi",
   "offline_parse": false,
+  "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CLO1",

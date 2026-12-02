@@ -3,6 +3,7 @@
   "course_code": "CS423",
   "course_name": "Software Testing",
   "offline_parse": false,
+  "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -58,12 +59,12 @@
     {
       "name": "Mid-Term Exam",
       "weight": 30.0,
-      "due_week": 5
+      "due_week": null
     },
     {
       "name": "Seminars & Final Exam",
       "weight": 70.0,
-      "due_week": 8
+      "due_week": null
     }
   ]
 }
