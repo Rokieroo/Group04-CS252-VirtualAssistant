@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -106,6 +107,28 @@ def _verified(raw: Any, hits: list[RetrievalHit]) -> list[Citation]:
     return kept
 
 
+def _without_answers(pages: Sequence[Any]) -> list[dict[str, Any]]:
+    """``pages`` as dicts, each file read in page order without the answers it prints."""
+    rows = [
+        {
+            "id": _source_id(page),
+            "page": _field(page, "page"),
+            "file_name": _field(page, "file_name"),
+            "text": _field(page, "text") or "",
+        }
+        for page in pages
+    ]
+    files = defaultdict(list)
+    for row in rows:
+        files[row["file_name"]].append(row)
+    for same_file in files.values():
+        same_file.sort(key=lambda row: row["page"] or 0)
+        texts = without_answers([row["text"] for row in same_file])
+        for row, text in zip(same_file, texts, strict=True):
+            row["text"] = text
+    return rows
+
+
 def answer_question(
     question: str, pages: Sequence[Any], *, llm: LLMClient | None = None
 ) -> Answer:
@@ -114,15 +137,7 @@ def answer_question(
     # attempt and never on a checkpoint (#163); neither the model nor a quote sees them.
     # shortcut: only the answers the exercise extractor reads are withheld (a line-start
     # "Answer:" or a key); an unlabelled or mid-line solution still reaches the model.
-    pages = [
-        {
-            "id": _source_id(page),
-            "page": _field(page, "page"),
-            "file_name": _field(page, "file_name"),
-            "text": without_answers(_field(page, "text") or ""),
-        }
-        for page in pages
-    ]
+    pages = _without_answers(pages)
     hits = retrieve_top_k(question, pages, top_k=TOP_K)
     terms = set(tokenize_vi(question))
     if not hits or _coverage(terms, hits[0].text) < MIN_COVERAGE:

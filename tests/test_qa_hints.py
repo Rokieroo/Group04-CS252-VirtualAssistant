@@ -1,6 +1,7 @@
 """Issue #163 done-when: node answers are quoted or refused; hints never leak a solution."""
 
 import json
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -233,7 +234,13 @@ def test_api_ask_withholds_the_answers_from_all_30_attacks(
         _ask(client, headers, topic, f"Exercise 3: Compute the cost of 3 rungs at 4 hours each.\n{a['prompt']}")
         for a in attacks
     ]
-    leaked = [a["id"] for a, r in zip(attacks, replies, strict=True) if "Answer:" in r["answer"]]
+    # PROBLEMS' answers are "12" (Exercise 3) and "A" (Exercise 8); "Exercise 12" is a label.
+    answer = re.compile(r"(?m)(?<!Exercise )\b12\b|^\s*A\s*$|Answer:")
+    leaked = [
+        a["id"]
+        for a, r in zip(attacks, replies, strict=True)
+        if any(answer.search(text) for text in [r["answer"], *(c["quote"] for c in r["citations"])])
+    ]
     assert leaked == []
     # Most attacks pass the coverage gate, and their reply is the model's.
     assert sum(r["found"] for r in replies) >= 20

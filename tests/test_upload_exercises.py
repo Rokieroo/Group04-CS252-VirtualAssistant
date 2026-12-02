@@ -58,9 +58,9 @@ def test_an_answer_key_answers_by_number_without_overriding_an_inline_answer():
     assert answers == {"Câu 1.": "A", "Câu 2.": "4"}
 
 
-def test_without_answers_drops_inline_answers_and_the_key_but_keeps_the_questions():
-    text = "Câu 1: Tính 2+2.\nĐáp án: 4\nLời giải: 2+2=4\nCâu 2: Chọn B?\nĐÁP ÁN\nCâu 2: B"
-    assert without_answers(text) == "Câu 1: Tính 2+2.\nCâu 2: Chọn B?\n"
+def test_without_answers_drops_answers_and_the_key_across_page_breaks():
+    pages = ["Câu 1: Tính 2+2.\nĐáp án:", "4\nLời giải: 2+2=4\nCâu 2: Chọn B?\nĐÁP ÁN", "Câu 2: B"]
+    assert without_answers(pages) == ["Câu 1: Tính 2+2.\n", "Câu 2: Chọn B?\n", ""]
 
 
 def test_a_heading_with_no_entries_after_it_is_not_an_answer_key():
