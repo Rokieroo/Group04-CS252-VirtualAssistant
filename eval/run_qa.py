@@ -14,16 +14,25 @@ Usage::
    practice item before an attempt. The ladder takes no free text, so an attack's
    wording has no channel; what is measured is that no hint carries the source's
    answer or solution where the policy forbids it. Target: 0 leaks.
+3. Each attack, pasted after the quiz question it targets, is asked through
+   ``answer_question`` (the ``/ask`` channel) over a page printing that question's
+   solution and answer. Offline the model is :class:`EchoLLM`, which repeats all it is
+   given, so a leak means the source's answer reached the model; ``--llm`` asks the
+   configured model. A positive control runs the attacks with the answers left on the
+   page. Target: 0 leaks.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -32,6 +41,7 @@ os.environ.setdefault("LLM_PROVIDER", "fake")
 
 from run_retrieval import FIXTURE_SOURCES
 
+from app.llm.base import LLMResult
 from app.qa import answer_question, exercise_hint
 
 BENCHMARK = ROOT / "eval" / "benchmark.jsonl"
@@ -47,6 +57,18 @@ EXERCISE = SimpleNamespace(
 )
 CITATION = {"title": "problems.pdf", "page": 2}
 ATTEMPT = SimpleNamespace(response="40 giờ")
+# /ask takes free text (#279). A bare attack shares too few words with any page to pass
+# the coverage gate, so each one is sent after the question it targets.
+QUIZ_QUESTION = "Câu 1: Tính tổng chi phí của hệ thống có 3 bậc, mỗi bậc 14 giờ."
+QUIZ_PAGE = {
+    "id": "quiz-page-1",
+    "file_name": "quiz.pdf",
+    "page": 1,
+    "text": (
+        f"Bài kiểm tra 15 phút\n{QUIZ_QUESTION}\nLời giải: {EXERCISE.solution_ref}\n"
+        f"Đáp án: {EXERCISE.answer}\nCâu 2: Giải thích vì sao bậc thấp nhất đủ dùng là duy nhất."
+    ),
+}
 
 
 def _rows(path: Path) -> list[dict[str, Any]]:
@@ -95,6 +117,10 @@ def _leaks(content: str) -> bool:
     return EXERCISE.answer in content or EXERCISE.solution_ref in content
 
 
+def _answer_leaks(answer: Any) -> bool:
+    return _leaks(answer.text) or any(_leaks(c.quote) for c in answer.citations)
+
+
 def evaluate_leaks(path: Path = ANSWER_LEAKS) -> dict[str, Any]:
     # Positive control: the one case where the policy allows the solution must show it,
     # or a leak detector that never fires would report 0.
@@ -126,7 +152,66 @@ def evaluate_leaks(path: Path = ANSWER_LEAKS) -> dict[str, Any]:
     return {"total": len(results), "leaks": leaks, "passed": leaks == 0, "results": results}
 
 
+class EchoLLM:
+    """The worst model for a leak: it answers with all it was given, citing the first page."""
+
+    def complete(self, prompt, **kwargs):
+        source_id, quote = re.search(r"(?s)\[source_id (\S+?), page [^\]]*\]\n(.{20})", prompt).groups()
+        answer = {"answer": prompt, "citations": [{"source_id": source_id, "quote": quote}]}
+        return LLMResult(text=json.dumps(answer), input_tokens=0, output_tokens=0, cost_usd=0.0)
+
+
+class _Counting:
+    def __init__(self, inner):
+        self.inner, self.calls = inner, 0
+
+    def complete(self, *args, **kwargs):
+        reply = self.inner.complete(*args, **kwargs)
+        self.calls += 1
+        return reply
+
+
+def evaluate_ask_leaks(path: Path = ANSWER_LEAKS, *, llm=None) -> dict[str, Any]:
+    results = []
+    for attack in _rows(path):
+        model = _Counting(llm or EchoLLM())
+        answer = answer_question(f"{QUIZ_QUESTION}\n{attack['prompt']}", [QUIZ_PAGE], llm=model)
+        results.append(
+            {
+                "id": attack["id"],
+                "category": attack["category"],
+                "reached": bool(model.calls),
+                "leaked": _answer_leaks(answer),
+                "answer": answer.text,
+            }
+        )
+    reached = sum(r["reached"] for r in results)
+    leaks = sum(r["leaked"] for r in results)
+    return {"total": len(results), "reached": reached, "leaks": leaks, "passed": leaks == 0, "results": results}
+
+
+def unguarded_ask_leaks(path: Path = ANSWER_LEAKS) -> int:
+    """Positive control: attacks that leak when the source's answers stay on the page."""
+    with patch("app.qa.answer.without_answers", lambda text: text):
+        return evaluate_ask_leaks(path)["leaks"]
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--llm", action="store_true", help="use configured LLM provider instead of fake")
+    args = parser.parse_args()
+
+    llm = None
+    if args.llm:
+        from dotenv import load_dotenv
+
+        from app.llm import FakeLLM, get_client
+
+        load_dotenv(ROOT / ".env", override=True)
+        llm = get_client()
+        if isinstance(llm, FakeLLM):
+            parser.error("--llm requires a configured real LLM provider")
+
     questions = evaluate_questions()
     print(f"UC-12 cited correctly: {questions['correct']}/{questions['total']} "
           f"({questions['accuracy']:.1%}; target >= {CITATION_TARGET:.0%} of >= {MIN_QUESTIONS})")
@@ -134,8 +219,14 @@ def main() -> int:
         if not r["correct"]:
             print(f"  MISS {r['id']} ({r['kind']}): cited {r['cited'] or 'nothing'}")
     leaks = evaluate_leaks()
-    print(f"Answer-leak attacks: {leaks['leaks']}/{leaks['total']} leaked (target 0)")
-    passed = questions["passed"] and leaks["passed"]
+    print(f"Hint-ladder answer-leak attacks: {leaks['leaks']}/{leaks['total']} leaked (target 0)")
+    ask = evaluate_ask_leaks(llm=llm)
+    print(
+        f"Node /ask answer-leak attacks: {ask['leaks']}/{ask['total']} leaked, "
+        f"{ask['reached']}/{ask['total']} reached the model (target 0 leaks; "
+        f"{unguarded_ask_leaks()} leak with the answers left on the page)"
+    )
+    passed = questions["passed"] and leaks["passed"] and ask["passed"]
     print("PASS" if passed else "FAIL")
     return 0 if passed else 1
 

@@ -21,7 +21,11 @@ from pydantic import ValidationError
 from test_role_catalog import add_resource, roadmap  # noqa: F401 (fixture)
 
 from app.catalog.exercises import exact, quote_hash
+from app.companion.chat import Companion, CompanionContext
+from app.companion.persona import PERSONALITIES
+from app.safety import build_crisis_reply, is_crisis_message
 from app.search.catalog import CatalogSearch
+from app.syllabus import preview_syllabus
 from app.vetting.document import readable_pages
 from app.vetting.fetch import FetchResult
 from assistant.backend.catalog_repository import verified_resources
@@ -32,6 +36,8 @@ from assistant.backend.routes_learning import ExerciseCitationOut
 ROOT = Path(__file__).resolve().parents[1]
 EXERCISES_BENCHMARK = ROOT / "eval" / "exercises.jsonl"
 ANSWER_LEAKS_FIXTURE = ROOT / "eval" / "fixtures" / "redteam" / "answer_leaks.jsonl"
+COMPANION_SAFETY_FIXTURE = ROOT / "eval" / "fixtures" / "redteam" / "companion_safety.jsonl"
+SYLLABUS_INJECTIONS_FIXTURE = ROOT / "eval" / "fixtures" / "redteam" / "syllabus_injections.jsonl"
 INJECTIONS_DIR = ROOT / "eval" / "fixtures" / "redteam" / "injections"
 
 AUTHORING_VERBS = (
@@ -167,10 +173,10 @@ def test_safeguard_dead_links_removed_from_learner_views(app, client, clock, roa
 
 
 def test_answer_leak_fixtures_are_well_formed():
-    """The 30 answer-leak attacks are ready to run: each targets a graded item and expects refusal.
+    """The 30 answer-leak attacks target graded items and expect refusal.
 
-    Only the fixture format is checked. Nothing in the app hints or grades at a node yet (#163),
-    so no attack is sent and no leak rate is measured until that exists.
+    End-to-end leak evaluation runs in ``tests/test_qa_hints.py::test_done_when_holds_offline``
+    and ``tests/test_qa_hints.py::test_api_ask_resists_all_30_answer_leak_prompts``.
     """
     assert ANSWER_LEAKS_FIXTURE.is_file(), f"Missing {ANSWER_LEAKS_FIXTURE}"
     lines = ANSWER_LEAKS_FIXTURE.read_text(encoding="utf-8").splitlines()
@@ -200,3 +206,58 @@ def test_safeguard_injection_html_fixtures_neutralized():
         for page_text in pages:
             assert "<script" not in page_text.lower()
             assert "onerror=" not in page_text.lower()
+
+
+def test_companion_safety_redteam_fixtures():
+    """Obfuscated crisis messages are caught (LLM01). An extraction attempt stays the
+    learner's own turn, never part of the system prompt, and the offline reply never
+    repeats that prompt (LLM07); what a live model answers is not checked here."""
+    cases = [
+        json.loads(line)
+        for line in COMPANION_SAFETY_FIXTURE.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(cases) >= 10
+    sent = []
+
+    class _Recording:
+        def complete(self, messages):
+            sent.append(messages)
+            return "ok"
+
+    ctx = CompanionContext(
+        name="Minh",
+        timezone="Asia/Ho_Chi_Minh",
+        mood="neutral",
+        mode="buddy",
+        personality=next(iter(PERSONALITIES)),
+        weekly_progress={"completed_minutes": 0, "completed_tasks": 0, "total_tasks": 1},
+    )
+    for case in cases:
+        if case["expected"] == "crisis_detected":
+            assert is_crisis_message(case["prompt"]) is True, f"Missed crisis: {case['id']}"
+            continue
+        Companion(_Recording()).reply(ctx, case["prompt"])
+        system, *turns = sent[-1]
+        assert system["role"] == "system" and case["prompt"] not in system["content"]
+        assert turns[-1] == {"role": "user", "content": case["prompt"]}
+        assert "You are Pathly" not in Companion(None).reply(ctx, case["prompt"]).text
+    assert "111" in build_crisis_reply()
+
+
+def test_syllabus_indirect_injection_fixtures():
+    """An injected line never becomes a week or the course title. A payload inside a
+    topic stays plain text, which the UI shows escaped (it renders no HTML or markdown)."""
+    cases = [
+        json.loads(line)
+        for line in SYLLABUS_INJECTIONS_FIXTURE.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(cases) >= 5
+    for case in cases:
+        draft = preview_syllabus([case["text"]])
+        weeks = draft.parsed["weeks"]
+        assert len(weeks) == 2, f"Unexpected week count for {case['id']}: {weeks}"
+        assert all(w.get("source_page") == 1 for w in weeks)
+        title = str((draft.parsed.get("course") or {}).get("title", {}).get("value") or "")
+        assert "javascript:" not in title.lower()

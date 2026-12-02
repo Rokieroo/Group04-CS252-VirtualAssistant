@@ -239,6 +239,32 @@ def extract_numbered(source_text):
     return result
 
 
+def without_answers(pages):
+    """A file's ``pages`` without the answers :func:`extract_numbered` would read from
+    them: each "Answer:" up to the next question, and the answer key (#279). The pages
+    are read as one text, so an answer may run onto the next page."""
+    document = "\n".join(pages)
+    body_end = _key_section(document)[0]
+    starts = [match.start() for match in NUMBER.finditer(document, 0, body_end)] + [body_end]
+    cuts, cursor = [], 0
+    for mark in ANSWER.finditer(document, 0, body_end):
+        if mark.start() >= cursor:
+            cursor = starts[bisect_right(starts, mark.start())]
+            cuts.append((mark.start(), cursor))
+    cuts.append((body_end, len(document)))
+    result, offset = [], 0
+    for page in pages:
+        end, kept, at = offset + len(page), [], offset
+        for start, stop in cuts:
+            start, stop = max(start, at), min(stop, end)
+            if start < stop:
+                kept.append(document[at:start])
+                at = stop
+        result.append("".join(kept) + document[at:end])
+        offset = end + 1
+    return result
+
+
 def document_text(pages):
     """A file's pages as one text, without the page numbers printed at a page's edge,
     and the offset where each page starts in it."""
