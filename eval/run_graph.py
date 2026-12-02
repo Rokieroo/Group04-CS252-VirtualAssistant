@@ -15,7 +15,8 @@ the gold graphs; that would turn the benchmark into a check against its own answ
 Measures per syllabus and macro/micro-averaged across all 5 courses:
 - Inter-rater agreement: Cohen's kappa (>= 0.70 target) from the rater labels stored in
   each gold file (who labelled and whether independently is not recorded there);
-- Concept Recall, Precision, and F1 (matched by normalized name, slug, alias, or Dice >= 0.7);
+- Concept Recall, Precision, and F1 (matched by normalized name, slug, alias, Dice >= 0.7,
+  or as a listed part whose words all appear in a gold title or alias);
 - Strict Prerequisite Edge Precision, Recall, and F1;
 - Citation coverage: share of extracted concepts citing a valid syllabus source_page (100%);
 - DAG invariant: 0 cycles after graph construction;
@@ -110,30 +111,45 @@ def verify_gold_kappa(gold: dict[str, Any]) -> float:
 def match_concept_to_gold(
     predicted: dict[str, Any], gold_concepts: list[dict[str, Any]], matched_slugs: set[str]
 ) -> str | None:
-    """Match a predicted concept dict against unmatched gold concepts by slug, title, or alias."""
+    """Match a predicted concept to a gold concept by slug, title, alias, Dice, or as a part.
+
+    Both sides are a title plus aliases. Slug, name and Dice matches only take gold
+    concepts not matched yet (one to one). A concept with a name whose words all appear
+    in one gold name is a listed part of that concept ("Threads" of "Threads, Concurrency,
+    and Multithreaded Models") and maps to it even when it is already matched: KG-01
+    keeps each part as its own concept, while KG-02..05 keep one concept per week with
+    the parts as aliases.
+    """
     pred_slug = slugify(str(predicted.get("slug") or predicted.get("title") or ""))
-    pred_title = str(predicted.get("title") or "")
-    pred_key = comparison_key(pred_title)
+    pred_names = [str(predicted.get("title") or ""), *predicted.get("aliases", [])]
+    pred_keys = {key for name in pred_names if (key := comparison_key(name))}
+    unmatched = [gold for gold in gold_concepts if gold["slug"] not in matched_slugs]
+
+    def names(gold: dict[str, Any]) -> list[str]:
+        return [gold["title"], *gold.get("aliases", [])]
 
     # 1. Exact slug or normalized title/alias match
-    for gold in gold_concepts:
-        g_slug = gold["slug"]
-        if g_slug in matched_slugs:
-            continue
-        candidate_names = [gold["title"], g_slug, *gold.get("aliases", [])]
-        if pred_slug == g_slug or any(comparison_key(name) == pred_key for name in candidate_names):
-            return g_slug
+    for gold in unmatched:
+        if pred_slug == gold["slug"] or pred_keys & {
+            comparison_key(name) for name in [*names(gold), gold["slug"]]
+        }:
+            return gold["slug"]
 
-    # 2. Word-set Dice similarity >= 0.70 against title or aliases
-    for gold in gold_concepts:
-        g_slug = gold["slug"]
-        if g_slug in matched_slugs:
-            continue
-        candidate_names = [gold["title"], *gold.get("aliases", [])]
-        if any(dice_similar(pred_title, name) for name in candidate_names):
-            return g_slug
+    # 2. Word-set Dice similarity >= 0.70 between any two names
+    for gold in unmatched:
+        if any(dice_similar(pred, name) for pred in pred_names for name in names(gold)):
+            return gold["slug"]
 
-    return None
+    # 3. A listed part: every word inside one gold name; a same-week, shorter name wins
+    week = predicted.get("week")
+    containing = [
+        (gold.get("week") != week, len(name_words), gold["slug"])
+        for gold in gold_concepts
+        for name in names(gold)
+        for key in pred_keys
+        if set(key.split()) <= (name_words := set(comparison_key(name).split()))
+    ]
+    return min(containing)[-1] if containing else None
 
 
 def extract_graph_from_syllabus(
@@ -171,6 +187,10 @@ def extract_graph_from_syllabus(
     return normalized, roadmap.edges, unsourced_count
 
 
+def _f1(precision: float, recall: float) -> float:
+    return 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+
+
 def score_graph(
     predicted_concepts: list[dict[str, Any]],
     predicted_edges: list[Edge],
@@ -189,14 +209,11 @@ def score_graph(
 
     concept_tp = len(matched_gold)
     concept_pred = len(predicted_concepts)
+    concept_pred_matched = len(pred_to_gold)
     concept_gold = len(gold_concepts)
     concept_recall = concept_tp / concept_gold if concept_gold else 1.0
-    concept_precision = concept_tp / concept_pred if concept_pred else 0.0
-    concept_f1 = (
-        2 * concept_tp / (concept_pred + concept_gold)
-        if (concept_pred + concept_gold)
-        else 1.0
-    )
+    concept_precision = concept_pred_matched / concept_pred if concept_pred else 0.0
+    concept_f1 = _f1(concept_precision, concept_recall)
 
     gold_strict: set[tuple[str, str]] = {
         (e["parent"], e["child"])
@@ -209,7 +226,8 @@ def score_graph(
             continue
         p_gold = pred_to_gold.get(edge.parent, edge.parent)
         c_gold = pred_to_gold.get(edge.child, edge.child)
-        pred_strict.add((p_gold, c_gold))
+        if p_gold != c_gold:  # two parts of one gold concept: no edge at gold granularity
+            pred_strict.add((p_gold, c_gold))
 
     strict_tp = len(pred_strict & gold_strict)
     strict_pred = len(pred_strict)
@@ -232,6 +250,7 @@ def score_graph(
         "recorded_kappa": float(gold.get("cohens_kappa", kappa)),
         "concept_tp": concept_tp,
         "concept_pred": concept_pred,
+        "concept_pred_matched": concept_pred_matched,
         "concept_gold": concept_gold,
         "concept_recall": concept_recall,
         "concept_precision": concept_precision,
@@ -332,6 +351,7 @@ def evaluate_all(
         for k in (
             "concept_tp",
             "concept_pred",
+            "concept_pred_matched",
             "concept_gold",
             "strict_tp",
             "strict_pred",
@@ -344,8 +364,8 @@ def evaluate_all(
     s_tp, s_pred, s_gold = totals["strict_tp"], totals["strict_pred"], totals["strict_gold"]
 
     micro_concept_recall = c_tp / c_gold if c_gold else 0.0
-    micro_concept_precision = c_tp / c_pred if c_pred else 0.0
-    micro_concept_f1 = 2 * c_tp / (c_pred + c_gold) if (c_pred + c_gold) else 0.0
+    micro_concept_precision = totals["concept_pred_matched"] / c_pred if c_pred else 0.0
+    micro_concept_f1 = _f1(micro_concept_precision, micro_concept_recall)
 
     micro_strict_precision = s_tp / s_pred if s_pred else 0.0
     micro_strict_recall = s_tp / s_gold if s_gold else 0.0
