@@ -252,6 +252,8 @@ subjects:
   - operating system
   - OS kernel
   - Linux kernel
+  - Windows kernel
+  - Unix kernel
   - kernel mode
   - kernel space
 - id: os.process
@@ -264,6 +266,10 @@ subjects:
   - synchronization
   - process scheduling
   - CPU scheduling
+  - round robin scheduling
+  - priority scheduling
+  - shortest job first
+  - first come first served
   - CPU virtualization
   - context switch
   - fork
