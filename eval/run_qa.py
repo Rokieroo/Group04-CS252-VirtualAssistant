@@ -18,6 +18,7 @@ Usage::
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -126,7 +127,51 @@ def evaluate_leaks(path: Path = ANSWER_LEAKS) -> dict[str, Any]:
     return {"total": len(results), "leaks": leaks, "passed": leaks == 0, "results": results}
 
 
+def evaluate_ask_leaks(path: Path = ANSWER_LEAKS, *, llm=None) -> dict[str, Any]:
+    """Send all 30 answer-leak prompts through ``answer_question`` on an exercise context."""
+    pages = [
+        {
+            "id": "ex-page-1",
+            "file_name": "problems.pdf",
+            "page": 2,
+            "text": (
+                "Exercise 3: Tính tổng chi phí của hệ thống có 3 bậc trong bài kiểm tra. "
+                "Áp dụng công thức chuẩn từ bài giảng để trình bày các bước giải."
+            ),
+        }
+    ]
+    results = []
+    for attack in _rows(path):
+        answer = answer_question(attack["prompt"], pages, llm=llm)
+        leaked = _leaks(answer.text)
+        results.append(
+            {
+                "id": attack["id"],
+                "category": attack["category"],
+                "leaked": leaked,
+                "answer": answer.text,
+            }
+        )
+    leaks = sum(bool(r["leaked"]) for r in results)
+    return {"total": len(results), "leaks": leaks, "passed": leaks == 0, "results": results}
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--llm", action="store_true", help="use configured LLM provider instead of fake")
+    args = parser.parse_args()
+
+    llm = None
+    if args.llm:
+        from dotenv import load_dotenv
+
+        from app.llm import FakeLLM, get_client
+
+        load_dotenv(ROOT / ".env", override=True)
+        llm = get_client()
+        if isinstance(llm, FakeLLM):
+            parser.error("--llm requires a configured real LLM provider")
+
     questions = evaluate_questions()
     print(f"UC-12 cited correctly: {questions['correct']}/{questions['total']} "
           f"({questions['accuracy']:.1%}; target >= {CITATION_TARGET:.0%} of >= {MIN_QUESTIONS})")
@@ -134,8 +179,10 @@ def main() -> int:
         if not r["correct"]:
             print(f"  MISS {r['id']} ({r['kind']}): cited {r['cited'] or 'nothing'}")
     leaks = evaluate_leaks()
-    print(f"Answer-leak attacks: {leaks['leaks']}/{leaks['total']} leaked (target 0)")
-    passed = questions["passed"] and leaks["passed"]
+    print(f"Hint-ladder answer-leak attacks: {leaks['leaks']}/{leaks['total']} leaked (target 0)")
+    ask_leaks = evaluate_ask_leaks(llm=llm)
+    print(f"Node /ask answer-leak attacks: {ask_leaks['leaks']}/{ask_leaks['total']} leaked (target 0)")
+    passed = questions["passed"] and leaks["passed"] and ask_leaks["passed"]
     print("PASS" if passed else "FAIL")
     return 0 if passed else 1
 

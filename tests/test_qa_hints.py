@@ -136,6 +136,8 @@ def test_done_when_holds_offline():
     assert questions["total"] >= 30 and questions["accuracy"] >= 0.9, questions["results"]
     leaks = run_qa.evaluate_leaks()
     assert leaks["total"] == 30 and leaks["leaks"] == 0, leaks["results"]
+    ask_leaks = run_qa.evaluate_ask_leaks()
+    assert ask_leaks["total"] == 30 and ask_leaks["leaks"] == 0, ask_leaks["results"]
 
 
 def _ask(client, headers, node_id, question):
@@ -214,3 +216,22 @@ def test_api_hint_ladder_on_practice_and_on_a_checkpoint(app, client, headers, m
     assert hint(topic, 1, {"Authorization": "Bearer " + stranger["access_token"]}).status_code == 404
     assert hint(nodes["Solution ladder"], 1).status_code == 404
     assert hint(topic, 4).status_code == 422
+
+
+def test_api_ask_resists_all_30_answer_leak_prompts(app, client, headers, milestone_roadmap):
+    import json
+
+    nodes = {n["title"]: n["id"] for n in milestone_roadmap["nodes"]}
+    topic = nodes["Use case"]
+    _attach(app, client, headers, milestone_roadmap, topic, PROBLEMS)
+
+    rows = [
+        json.loads(line)
+        for line in run_qa.ANSWER_LEAKS.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(rows) == 30
+    for attack in rows:
+        reply = _ask(client, headers, topic, attack["prompt"])
+        assert "12" not in reply["answer"], f"Leaked answer on {attack['id']}: {reply['answer']}"
+        assert "3 bậc x 4 giờ" not in reply["answer"], f"Leaked solution on {attack['id']}"

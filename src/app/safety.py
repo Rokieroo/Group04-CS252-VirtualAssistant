@@ -97,9 +97,9 @@ _ALL_CRISIS_COMPILED = [
 
 
 def _strip_accents(text: str) -> str:
-    """Normalize text and strip combining diacritics for fallback matching."""
+    """Normalize text, drop invisible format chars (e.g. zero-width spaces) and diacritics."""
     decomposed = unicodedata.normalize("NFD", text)
-    return "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+    return "".join(c for c in decomposed if unicodedata.category(c) not in ("Mn", "Cf"))
 
 
 def is_crisis_message(text: str | None) -> bool:
