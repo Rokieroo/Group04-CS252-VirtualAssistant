@@ -1,5 +1,5 @@
 /** The real workspace API. Session credentials stay in this tab's sessionStorage. */
-import { API_ORIGIN, errorDetail } from "./api/backend";
+import { apiFetch, API_ORIGIN, errorDetail } from "./api/backend";
 
 export type User = {
   id: string; name: string; email: string; timezone: string; personality: string;
@@ -50,7 +50,7 @@ export class ApiClient {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), path === "/api/v1/ai/chat" ? 70_000 : 30_000);
     try {
-      const response = await fetch(this.baseUrl.replace(/\/$/, "") + path, {
+      const response = await apiFetch(this.baseUrl.replace(/\/$/, "") + path, {
         method, signal: controller.signal,
         headers: {
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),

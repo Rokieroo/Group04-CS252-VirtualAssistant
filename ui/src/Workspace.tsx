@@ -5,7 +5,7 @@ import {
   type Message, type Notification, type Plan, type PlanRequest, type Report,
   type Task, type User, type Window as FreeWindow,
 } from "./api";
-import { errorMessage } from "./api/backend";
+import { errorMessage, session } from "./api/backend";
 import "./workspace.css";
 
 type Snapshot = {
@@ -22,7 +22,7 @@ const localAfter = (minutes: number) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 const storedToken = () => {
-  try { return sessionStorage.getItem("pathly.session") || ""; } catch { return ""; }
+  return session.get();
 };
 
 export default function Workspace() {

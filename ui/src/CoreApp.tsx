@@ -57,7 +57,7 @@ const headings: Partial<Record<Page, [string, string]>> = {
 const available = Object.keys(headings) as Page[];
 
 /** The app on the real backend (VITE_BACKEND_MODE=api). It never imports src/demo. */
-export default function CoreApp({ mock = false }: { mock?: boolean }) {
+export default function CoreApp({ mock = false, sample = false, switchSample }: { mock?: boolean; sample?: boolean; switchSample?: () => void }) {
   const [token, setToken] = useState(() => session.get() || null);
   const [minaToken, setMinaToken] = useState<string | null>(null);
   const [page, go] = useHashPage("Library", available);
@@ -150,7 +150,7 @@ export default function CoreApp({ mock = false }: { mock?: boolean }) {
       title={title}
       subtitle={subtitle}
       course={`StudyCompanion / ${page === "Companion" ? "Mina" : pageLabels[page]}`}
-      status={mock ? "UI preview" : "Live data"}
+      status={sample ? "Recorded sample data" : mock ? "UI preview" : "Live data"}
       onSettings={() => setSettings(true)}
       overlays={
         settings && (
@@ -168,6 +168,10 @@ export default function CoreApp({ mock = false }: { mock?: boolean }) {
         )
       }
     >
+      {switchSample && <div className="core-actions">
+        <button onClick={switchSample}>{sample ? "Return to syllabus preview" : "Explore recorded sample course"}</button>
+        {sample && <button onClick={() => go("Home")}>Today's reviews</button>}
+      </div>}
       {!mock && page !== "Schedule" && page !== "Workspace" && page !== "Companion" && <WeeklyReminder open={()=>go("Schedule")} />}
       {!mock && page === "Library" && (
         <>
@@ -213,11 +217,11 @@ export default function CoreApp({ mock = false }: { mock?: boolean }) {
           {/* Kept mounted so uploads and concept edits survive switching pages. */}
           {selectedCourse && (
             <div hidden={page !== "Library"} key={selectedCourse.id}>
-              <MyMaterials courseId={selectedCourse.id} />
-              <CoursesPage
+              <MyMaterials courseId={selectedCourse.id} readOnly={sample} />
+              {!sample && <CoursesPage
                 course={selectedCourse.title}
                 service={courseServiceFor(selectedCourse.id)}
-              />
+              />}
             </div>
           )}
           {(page === "Schedule" || page === "Workspace") && <Workspace />}

@@ -8,8 +8,15 @@ export const API_ORIGIN = String(
 const BASE = API_ORIGIN + "/api/v1";
 const SESSION = "pathly.session"; // shared with Workspace, so one sign-in serves both
 
+type Transport = (url: string, init?: RequestInit) => Promise<Response>;
+let sampleTransport: Transport | undefined;
+export function installSampleTransport(transport?: Transport) { sampleTransport = transport; }
+export function apiFetch(url: string, init?: RequestInit) {
+  return sampleTransport ? sampleTransport(url, init) : fetch(url,init);
+}
 export const session = {
   get(): string {
+    if (sampleTransport) return "sample-session";
     try {
       return sessionStorage.getItem(SESSION) || "";
     } catch {
@@ -17,6 +24,7 @@ export const session = {
     }
   },
   set(token: string) {
+    if (sampleTransport) return;
     try {
       sessionStorage.setItem(SESSION, token);
     } catch {
@@ -24,6 +32,7 @@ export const session = {
     }
   },
   clear() {
+    if (sampleTransport) return;
     try {
       sessionStorage.removeItem(SESSION);
     } catch {
@@ -76,7 +85,7 @@ export async function call<T>(
   const json = typeof init.body === "string";
   let response: Response;
   try {
-    response = await fetch(BASE + path, {
+    response = await apiFetch(BASE + path, {
       ...init,
       headers: {
         Accept: "application/json",

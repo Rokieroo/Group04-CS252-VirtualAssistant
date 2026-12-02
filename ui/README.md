@@ -6,7 +6,7 @@ React + TypeScript frontend for the CS252 study assistant. The Python CLI stays 
 
 Pathly is a responsive browser application built with React, TypeScript, and Vite. Development is supported on Windows, macOS, and Linux. The finished static build runs in current versions of Chrome, Edge, Firefox, and Safari, including mobile browsers. It is not currently a native Windows, Android, or iOS application.
 
-The UI defaults to the redesigned Courses → syllabus review → roadmap approval preview. It uses sample syllabus data and does not parse uploaded PDF/DOCX files. The previous Pathly demo is preserved under `VITE_BACKEND_MODE=legacy-demo`; use `VITE_BACKEND_MODE=api` for the connected backend.
+The UI defaults to the redesigned Courses → syllabus review → roadmap approval preview. The preview supports browser-side syllabus parsing and a recorded course with a graph, cited learning materials, reviews, and weekly summary. The previous Pathly demo is preserved under `VITE_BACKEND_MODE=legacy-demo`; use `VITE_BACKEND_MODE=api` for the connected backend.
 
 ## Requirements
 
@@ -93,7 +93,7 @@ $env:VITE_BACKEND_MODE="api"
 .\.venv\Scripts\python.exe dev.py ui dev
 ```
 
-Open the URL Vite prints, register/sign in, and open Courses. Upload a PDF/DOCX or paste text, review the four sections, correct blocking warnings, then confirm. The backend defaults to http://127.0.0.1:8000 (override with VITE_API_URL). Restart Vite after changing mode. Default preview uses sample data; it does not parse your file.
+Open the URL Vite prints, register/sign in, and open Courses. Upload a PDF/DOCX or paste text, review the four sections, correct blocking warnings, then confirm. The backend defaults to http://127.0.0.1:8000 (override with VITE_API_URL). Restart Vite after changing mode. The offline preview parses supported syllabus inputs in the browser. The recorded course offers a separate walkthrough using captured responses.
 
 The parser returns synchronously, so processing shows an indeterminate indicator rather than invented percentages. Source citations open extracted text for that page. Confirmation saves all reviewed sections; automatic restoration of the setup screen after reload is not implemented.
 
@@ -138,7 +138,7 @@ Graph browser tests use explicit intercepted API fixtures to check integration c
 
 ## Try the workflows
 
-The main navigation is the core loop only (spec 1.2): **Courses · Roadmap · Schedule · Library · Settings**. Supplementary pages keep their `#hash` routes (`#progress`, `#ai-reporter`, `#companion`) but open from a course or a step, not from the menu. Roadmap and Library (saved sources) are empty states until their screens land (#57, S8).
+The main navigation is the core loop only (spec 1.2): **Courses · Roadmap · Schedule · Library · Settings**. Supplementary pages keep their `#hash` routes (`#progress`, `#ai-reporter`, `#companion`) but open from a course or a step, not from the menu. Roadmap opens the course graph; Library shows saved sources, course search, and stage notes.
 
 - Home: start a lesson, mark it studied, and pass its knowledge check. Reading does not award progress; passing the same session twice awards credit only once.
 - Schedule: navigate weeks/months, return to Today, and select any session.
@@ -163,7 +163,7 @@ Two apps share one shell. `VITE_BACKEND_MODE=api` runs the real app; anything el
 - `src/CoreApp.tsx`: the real app — Courses, Roadmap, Schedule (the scheduling workspace) and Library, all from the backend.
 - `src/navigation.ts`: routes, labels, the main navigation and `useHashPage`; `#hash` ids never change, so bookmarks keep working.
 - `src/components/`: `Shell` (sidebar, topbar, page heading, phone bottom bar), `Navigation`, buttons, accessible modal, progress meter.
-- `src/pages/`: pages both apps use — Courses upload/concept editor (given a `CourseService`), Roadmap and Library empty states.
+- `src/pages/`: pages both apps use — Courses upload/concept editor (given a `CourseService`), the course roadmap, and the personal source library.
 - `src/api/`: backend calls (`account.ts` sign-in, `courses.ts` course materials behind the `CourseService` interface), core-loop types (`types.ts`, checked against `docs/openapi.json` by `contract.test.ts`), and the learning-check adapter.
 - `src/demo/`: everything demo-only — `DemoApp.tsx` (state and scripted coaching), its pages (Home, Schedule, Mastery, Ask, catalog), `model.ts`/`domain.ts` state and transitions, sample fixtures, fake sign-in, mock course service, lesson dialog and the local quiz adapter (not secure grading).
 - `src/concepts.ts`: concept graph operations shared by both course services.
@@ -215,3 +215,7 @@ The node panel now opens a full source-details dialog, private extracted pages a
 Source counts distinguish verified catalog sources from private materials. Insufficient-source results keep usable sources visible; load failures expose retry controls. The ranked-source adapter retains institution, license, duration, score and explicit verification status. Empty criterion scores no longer produce a misleading seven-criterion breakdown. Panel/source colors were checked with axe in light/dark mode and at a 360 px viewport.
 
 Remaining integration/product work: account-wide roadmap discovery (the current API has no course-to-roadmap listing endpoint), saved-source/notes APIs for Library, calendar move/diff contracts, node-scoped Ask/Practice sessions, and the tutorial's account-enrollment/product decision. This PR does not present these as complete.
+
+### Recorded course preview
+
+In the default offline preview, choose **Explore recorded sample course** and open CSC10014 under Saved roadmaps. The sample loads captured backend responses; pins and graph positions stay in the current browser session. Use **Return to syllabus preview** for browser-side file parsing. Regenerate the sample from the repo root with `python scripts/export_demo_course.py`.

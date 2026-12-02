@@ -4,7 +4,7 @@ name: UI demo on GitHub Pages
 on:
   push:
     branches: ["main"]
-    paths: ["ui/**", ".github/workflows/pages.yml"]
+    paths: ["ui/**", "scripts/export_demo_course.py", "docs/openapi.json", "src/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 # Actions on Node 24 (Node 20 is deprecated on runners); a pinned image, not ubuntu-latest,
@@ -34,12 +34,23 @@ jobs:
           node-version: "24.22.1"
           cache: pnpm
           cache-dependency-path: ui/pnpm-lock.yaml
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Generate offline course responses
+        working-directory: .
+        run: |
+          python -m pip install -r requirements.txt
+          python scripts/export_demo_course.py --check
+          python scripts/export_demo_course.py
       - run: pnpm install --frozen-lockfile
       # Relative asset paths serve from the /<repo>/ sub-path; hash routes need no server rewrites.
       - run: pnpm run build:pages
         env:
           VITE_CHECK_MODE: demo
           VITE_BACKEND_MODE: demo
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test -c playwright.pages.config.ts
       - uses: actions/upload-pages-artifact@v5
         with:
           path: ui/dist

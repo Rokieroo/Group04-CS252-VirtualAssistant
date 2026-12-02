@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CitedHelp } from "./CitedHelp";
 import { Button } from "../../components/Button";
 import {
   fetchExerciseReview,
@@ -80,6 +81,7 @@ export function ExerciseReview({
           const { source_id: sourceId, page, title } = item.citation;
           return (
             <li key={item.id} className={item.removed ? "removed" : undefined}>
+              {!item.removed && <CitedHelp nodeId={nodeId} item={item}/>}
               <p className="core-exercise-prompt">
                 <strong>{item.location}</strong> {item.prompt}
               </p>

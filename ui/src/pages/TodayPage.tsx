@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Page } from "../navigation";
 import type { RoadmapNode } from "../api/types";
-import { fetchDueReviews, type DueReviewCard } from "../api/reviews";
+import { submitReview, fetchDueReviews, type DueReviewCard } from "../api/reviews";
 import { writeGraphState, defaultGraphFilters } from "../api/graphState";
 import { today } from "../time";
 import "./TodayPage.css";
@@ -24,6 +24,7 @@ export function TodayPage({
   const [error, setError] = useState("");
   const requestVersion = useRef(0);
 
+  const [ratingBusy, setRatingBusy] = useState(false);
   const loadReviews = useCallback(async () => {
     const version = ++requestVersion.current;
     try {
@@ -212,6 +213,15 @@ export function TodayPage({
                 >
                   Review stage →
                 </button>
+                <fieldset disabled={ratingBusy}><legend>Rate your recall</legend>
+                  {["Again", "Hard", "Good", "Easy"].map((label,index) =>
+                    <button key={label} onClick={async () => {
+                      setRatingBusy(true);
+                      try { await submitReview(rev.item_id,index+1,rev.node_id ?? undefined); await loadReviews(); }
+                      catch {setError("Could not save your review. Try again.");}
+                      finally {setRatingBusy(false);}
+                    }}>{label}</button>)}
+                </fieldset>
               </article>
             ))}
           </div>
