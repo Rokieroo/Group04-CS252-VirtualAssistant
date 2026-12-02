@@ -392,3 +392,27 @@ test("creating a course preserves every path and switching graphs survives reloa
   ).toBeVisible();
   await expect(cards.first()).toHaveAttribute("aria-pressed", "true");
 });
+
+test("My materials supports keyboard correction and reopening the cited page", async ({page}) => {
+  await backend(page);
+  const nodes=[{id:"a",title:"Problem framing"},{id:"b",title:"Evaluation"}];
+  let selected="a";
+  await page.route("**/courses/course-a/roadmaps",r=>r.fulfill({json:[{id:"r",nodes:nodes.map(n=>({...n,type:"topic"}))}]}));
+  await page.route("**/roadmap-nodes/*/materials",r=>r.fulfill({json:{files:r.request().url().includes("/"+selected+"/")?[{file_name:"Practice.txt",status:"suggested",pages:[{source_id:"p1",page:1,confidence:0.41}]}]:[]}}));
+  await page.route("**/materials/p1",r=>{
+    if(r.request().postDataJSON().attached) selected=r.request().url().split("/").at(-3)!;
+    return r.fulfill({status:204});
+  });
+  await page.route("**/courses/course-a/sources",route=>route.fulfill({json:[
+    {id:"p1",file_name:"Practice.txt",page:1,text:"Trace the source.",kind:"material"}
+  ]}));
+  await page.goto("/?course=course-a#library");
+  const region=page.getByRole("region",{name:"My materials"});
+  await region.locator("summary").press("Enter");
+  await region.getByLabel("Stage for page 1").selectOption("b");
+  await region.getByRole("button",{name:"Save page assignment"}).press("Enter");
+  await expect.poll(()=>selected).toBe("b");
+  expect((await new AxeBuilder({page}).include('section[aria-label="My materials"]').analyze()).violations).toEqual([]);
+  await region.getByRole("button",{name:"Read page 1"}).press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("Trace the source.");
+});

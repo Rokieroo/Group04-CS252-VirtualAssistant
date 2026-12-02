@@ -14,6 +14,7 @@ import { CostsPage } from "./pages/CostsPage";
 import { AdminCatalogPage } from "./pages/AdminCatalogPage";
 import { TodayPage } from "./pages/TodayPage";
 import { CoreJourney } from "./pages/CoreJourney";
+import { MyMaterials } from "./pages/MyMaterials";
 import { CoursesPage } from "./pages/CoursesPage";
 import { WeeklyReminder } from "./components/WeeklyReminder";
 import { LearningGuide } from "./components/LearningGuide";
@@ -192,6 +193,7 @@ export default function CoreApp({ mock = false }: { mock?: boolean }) {
           {/* Kept mounted so uploads and concept edits survive switching pages. */}
           {selectedCourse && (
             <div hidden={page !== "Library"} key={selectedCourse.id}>
+              {page === "Library" && <MyMaterials courseId={selectedCourse.id}/>}
               <CoursesPage
                 course={selectedCourse.title}
                 service={courseServiceFor(selectedCourse.id)}
