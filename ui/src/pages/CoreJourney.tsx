@@ -61,7 +61,17 @@ import "./core-journey.css";
 
 const SELF_EDGE_ERROR = "A stage cannot be linked to itself.";
 
-const draftKey = (courseId: string) => `pathly.syllabusDraft.${courseId}`;
+const DRAFT_PREFIX = "pathly.syllabusDraft.";
+const draftKey = (courseId: string) => DRAFT_PREFIX + courseId;
+/** Sign-out forgets every kept draft, so the next account in this tab never sees one. */
+export function forgetSyllabusDrafts() {
+  try {
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith(DRAFT_PREFIX)) sessionStorage.removeItem(key);
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+}
 function keptDraft(courseId: string): SyllabusDraft | null {
   try {
     return JSON.parse(sessionStorage.getItem(draftKey(courseId)) || "null");
@@ -519,25 +529,25 @@ export function CoreJourney({
     )
       return;
     const kept = keptDraft(courseId);
-    if (kept) {
-      setDraft(kept);
+    const restore = (d: SyllabusDraft) => {
+      setDraft(d);
       setStage("review");
-      return;
-    }
-    if (!resumeSyllabus) return;
+    };
+    // A kept draft with an id edits the saved syllabus. One without may already have
+    // been saved (confirmed, cleanup interrupted), so the server's copy wins (#290).
+    if (kept?.id) return restore(kept);
+    if (!kept && !resumeSyllabus) return;
     let cancelled = false;
     setBusy(true);
     fetchSavedSyllabus(courseId)
       .then((saved) => {
-        if (!cancelled) {
-          setDraft(saved);
-          setStage("review");
-        }
+        if (!cancelled) restore(saved);
       })
       .catch((e) => {
+        if (cancelled) return;
+        if (kept) restore(kept);
         // A new course has no syllabus yet. Other errors must remain visible.
-        if (!cancelled && !(e instanceof BackendError && e.status === 404))
-          setError(syllabusError(e));
+        if (!(e instanceof BackendError && e.status === 404)) setError(syllabusError(e));
       })
       .finally(() => {
         if (!cancelled) setBusy(false);
