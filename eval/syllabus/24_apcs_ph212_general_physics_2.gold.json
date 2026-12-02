@@ -2,6 +2,7 @@
   "id": "SYL-24",
   "course_code": "PH212",
   "course_name": "General Physics II",
+  "offline_parse": false,
   "learning_outcomes": [
     {
       "code": "CLO1",

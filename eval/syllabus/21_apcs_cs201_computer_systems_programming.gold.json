@@ -2,6 +2,7 @@
   "id": "SYL-21",
   "course_code": "CS201",
   "course_name": "Computer Systems Programming",
+  "offline_parse": false,
   "learning_outcomes": [
     {
       "code": "CLO1",

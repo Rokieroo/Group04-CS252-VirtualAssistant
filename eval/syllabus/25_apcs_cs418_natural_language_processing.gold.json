@@ -2,6 +2,7 @@
   "id": "SYL-25",
   "course_code": "CS418",
   "course_name": "Introduction to Natural Language Processing",
+  "offline_parse": false,
   "learning_outcomes": [
     {
       "code": "CLO1",

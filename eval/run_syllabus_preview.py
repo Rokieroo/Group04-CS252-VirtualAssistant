@@ -1,6 +1,8 @@
-"""Measure syllabus extraction against #66's ten gold files, without feeding gold to the parser.
+"""Measure syllabus extraction against the gold files, without feeding gold to the parser.
 
-Default: deterministic extraction of the .txt samples through the real ingest layer.
+Default: deterministic extraction of the .txt samples through the real ingest layer, on
+the syllabi it is built for: gold marked ``"offline_parse": false`` (the real ones #228
+adds) waits for #247 and is measured with --llm only.
 --llm uses the configured provider (one call per syllabus; may consume quota).
 --formats additionally runs the PDF/DOCX copies, counting them separately.
 """
@@ -55,10 +57,9 @@ def evaluate(directory: Path, *, client=None, formats: bool = False, limit=None)
     totals = {name: {"tp": 0, "fp": 0, "fn": 0} for name in
               ("weeks", "topics", "milestones", "weights")}
     gold_paths = sorted(directory.glob("*.gold.json"))
-    if client is None and directory.resolve() == (ROOT / "eval" / "syllabus").resolve():
-        # Offline regex preview_syllabus targets #66's 10 formatted syllabi (01-10);
-        # real syllabi (11-26, #228) require LLM extraction or parser updates.
-        gold_paths = [p for p in gold_paths if p.name[:2].isdigit() and int(p.name[:2]) <= 10]
+    if client is None:  # the flag is metadata, not an answer: the parser never sees the gold
+        gold_paths = [p for p in gold_paths
+                      if json.loads(p.read_text(encoding="utf-8")).get("offline_parse", True)]
     for gold_path in gold_paths[:limit]:
         stem = gold_path.name.removesuffix(".gold.json")
         files = [directory / f"{stem}.txt"]

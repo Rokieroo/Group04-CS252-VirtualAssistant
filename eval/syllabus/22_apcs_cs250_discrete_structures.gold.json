@@ -2,6 +2,7 @@
   "id": "SYL-22",
   "course_code": "CS250",
   "course_name": "Discrete Structures I",
+  "offline_parse": false,
   "learning_outcomes": [
     {
       "code": "CLO1",

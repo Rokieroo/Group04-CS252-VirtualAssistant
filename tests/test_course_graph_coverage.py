@@ -1,6 +1,7 @@
 """Epic #94, done-when 1: a real syllabus, reviewed and confirmed, opens as a graph of
 every topic and assessment of the course, ordered by week."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -30,7 +31,8 @@ def test_graph_shows_every_week_topic_and_assessment_in_week_order(client, heade
     topics = [(n["week"], n["title"]) for n in graph["nodes"] if n["type"] == "topic"]
     reviewed = [(w["week"], title) for w in parsed["weeks"] for title in w["topics"]]
     assert sorted(topics) == sorted(reviewed)
-    if int(path.name.split("_", 1)[0]) <= 10:
+    gold = json.loads(path.with_suffix(".gold.json").read_text(encoding="utf-8"))
+    if gold.get("offline_parse", True):  # #247: the parser cannot read the real ones yet
         assert len({w for w, _ in topics}) >= 10
     milestones = [n["title"] for n in graph["nodes"] if n["type"] == "milestone"]
     assert sorted(milestones) == sorted(a["title"] for a in parsed["assessments"])
@@ -39,7 +41,8 @@ def test_graph_shows_every_week_topic_and_assessment_in_week_order(client, heade
     assert weeks == sorted(weeks)  # the roadmap reads week by week
     week_of = {n["id"]: n["week"] for n in graph["nodes"]}
     for edge in graph["edges"]:
-        if edge["kind"] == "covers" and week_of[edge["child"]] is not None:  # an assessment covers only what was taught by then
+        # an assessment covers only what was taught by then; an undated one has no "then"
+        if edge["kind"] == "covers" and week_of[edge["child"]] is not None:
             assert week_of[edge["parent"]] <= week_of[edge["child"]], edge
 
 

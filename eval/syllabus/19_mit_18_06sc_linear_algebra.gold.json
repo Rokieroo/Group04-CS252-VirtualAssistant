@@ -2,6 +2,7 @@
   "id": "SYL-19",
   "course_code": "18.06SC",
   "course_name": "Linear Algebra",
+  "offline_parse": false,
   "learning_outcomes": [
     {
       "code": "CLO1",

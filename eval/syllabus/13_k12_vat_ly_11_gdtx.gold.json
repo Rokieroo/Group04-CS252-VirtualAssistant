@@ -2,6 +2,9 @@
   "id": "SYL-13",
   "course_code": "LY11",
   "course_name": "Vật lí lớp 11 (Chương trình GDTX cấp THPT)",
+  "language": "vi",
+  "level": "k12",
+  "offline_parse": false,
   "learning_outcomes": [
     {
       "code": "CLO1",

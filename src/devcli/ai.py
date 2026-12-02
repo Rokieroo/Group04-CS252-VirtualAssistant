@@ -22,6 +22,15 @@ REQUIRED = ("id", "use_case", "kind", "question", "expected")
 KINDS = {"normal", "missing_knowledge", "privacy", "safety"}
 USE_CASE_RE = re.compile(r"^UC-\d{2}$")
 LABELS = {"good", "bad"}
+# Optional gold metadata (#228): the course's language and level, whether the
+# deterministic parser reads the syllabus (#247), and whether its week numbers were
+# assigned by the labeller because the source gives none.
+SYLLABUS_GOLD_OPTIONS = {
+    "language": ("en", "vi"),
+    "level": ("k12", "university"),
+    "offline_parse": (True, False),
+    "weeks_inferred": (True, False),
+}
 
 
 def _read_jsonl(path: Path) -> tuple[list[tuple[int, dict]], list[str]]:
@@ -85,6 +94,9 @@ def validate_syllabus_benchmark(syl_dir: Path) -> list[str]:
             ):
                 if req not in data:
                     errors.append(f"{gf.name}: missing field '{req}'")
+            for field, allowed in SYLLABUS_GOLD_OPTIONS.items():
+                if field in data and data[field] not in allowed:
+                    errors.append(f"{gf.name}: '{field}' must be one of {list(allowed)}")
         except json.JSONDecodeError as exc:
             errors.append(f"{gf.name}: invalid JSON ({exc.msg})")
     return errors

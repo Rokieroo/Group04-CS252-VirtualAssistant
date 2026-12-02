@@ -66,12 +66,12 @@ def score(parsed: dict, gold: dict) -> Counter:
     """True positives, predicted and gold counts per field, e.g. ``topics_tp``."""
     weeks = parsed["weeks"]
     tests = parsed["assessments"]
+    # The labeller numbered an undated schedule in order; there is no week number to score.
+    dated = not gold.get("weeks_inferred")
     pairs = {
-        "weeks": (
-            ([], [])
-            if gold.get("weeks_inferred")
-            else ([w["week"] for w in weeks], [w["week"] for w in gold["weeks"]])
-        ) + (lambda p, g: p == g,),
+        "weeks": ([w["week"] for w in weeks] if dated else [],
+                  [w["week"] for w in gold["weeks"]] if dated else [],
+                  lambda p, g: p == g),
         "topics": ([(w["week"], ", ".join(w["topics"])) for w in weeks],
                    [(w["week"], w["topic"]) for w in gold["weeks"]],
                    lambda p, g: p[0] == g[0] and similar(p[1], g[1])),

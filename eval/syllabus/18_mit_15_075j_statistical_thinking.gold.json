@@ -2,6 +2,7 @@
   "id": "SYL-18",
   "course_code": "15.075J",
   "course_name": "Statistical Thinking and Data Analysis",
+  "offline_parse": false,
   "learning_outcomes": [
     {
       "code": "CLO1",

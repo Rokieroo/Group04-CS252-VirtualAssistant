@@ -1,10 +1,26 @@
 import json
 
 from devcli.__main__ import build_parser
-from devcli.ai import BENCHMARK, RESOURCES, load_cases, load_resources
+from devcli.ai import (
+    BENCHMARK,
+    RESOURCES,
+    SYLLABUS_DIR,
+    load_cases,
+    load_resources,
+    validate_syllabus_benchmark,
+)
 from devcli.conventions import check_branch, check_commit
 from devcli.db import init_db, scan_text
 from devcli.qa import REPORT_TEMPLATE
+
+
+def test_syllabus_gold_metadata_is_checked(tmp_path):
+    assert validate_syllabus_benchmark(SYLLABUS_DIR) == []
+    gold = json.loads((SYLLABUS_DIR / "11_k12_toan_11_gdtx.gold.json").read_text(encoding="utf-8"))
+    (tmp_path / "x.gold.json").write_text(
+        json.dumps({**gold, "language": ["vi"], "offline_parse": "no"}), encoding="utf-8")
+    errors = validate_syllabus_benchmark(tmp_path)
+    assert len(errors) == 2 and all(e.startswith("x.gold.json: '") for e in errors), errors
 
 
 def test_parser_has_all_domains():

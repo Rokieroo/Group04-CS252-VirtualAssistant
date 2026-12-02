@@ -2,6 +2,8 @@
   "id": "SYL-16",
   "course_code": "MAT2316",
   "course_name": "Lập trình cơ bản (Introduction to Programming)",
+  "language": "vi",
+  "offline_parse": false,
   "learning_outcomes": [
     {
       "code": "CK1",

@@ -2,6 +2,7 @@
   "id": "SYL-26",
   "course_code": "CS423",
   "course_name": "Software Testing",
+  "offline_parse": false,
   "learning_outcomes": [
     {
       "code": "CLO1",
