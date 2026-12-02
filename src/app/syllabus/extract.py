@@ -217,14 +217,20 @@ def _outcome(raw: dict) -> dict[str, Any] | None:
 
 
 def _whole_topics(topics: list[str]) -> list[str]:
-    """Rejoin a topic the model split inside parentheses: "Sorts (Merge", "Quick)" -> one."""
+    """Rejoin a topic the model split inside parentheses: "Sorts (Merge", "Quick)" -> one.
+
+    Pieces are joined only when a later piece closes the parenthesis; an unclosed one
+    ("Introduction (optional", "Stacks") keeps its own entry and the rest are rechecked.
+    """
     whole: list[str] = []
+    pending: list[str] = []
     for topic in topics:
-        if whole and whole[-1].count("(") > whole[-1].count(")"):
-            whole[-1] = f"{whole[-1]}, {topic}"
-        else:
-            whole.append(topic)
-    return whole
+        pending.append(topic)
+        joined = ", ".join(pending)
+        if joined.count("(") <= joined.count(")"):
+            whole.append(joined)
+            pending = []
+    return whole + (pending[:1] + _whole_topics(pending[1:]) if pending else [])
 
 
 def _week(raw: dict) -> dict[str, Any] | None:
