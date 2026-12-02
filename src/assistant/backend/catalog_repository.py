@@ -279,34 +279,42 @@ def _syllabus_context_by_course(
     """Latest syllabus outcomes and textbook lines per course in O(1) queries."""
     if not course_ids:
         return {}, {}
-    latest_by_course: dict[str, tuple[str, str]] = {}
-    for course_id, syllabus_id, raw_text in db.execute(
-        select(Syllabus.course_id, Syllabus.id, Syllabus.raw_text)
+    latest_id_by_course: dict[str, str] = {}
+    for course_id, syllabus_id in db.execute(
+        select(Syllabus.course_id, Syllabus.id)
         .where(Syllabus.course_id.in_(course_ids))
         .order_by(Syllabus.created_at.desc(), Syllabus.id.desc())
     ):
-        latest_by_course.setdefault(course_id, (syllabus_id, raw_text))
+        latest_id_by_course.setdefault(course_id, syllabus_id)
+    if not latest_id_by_course:
+        return {cid: list((outcomes_by_course or {}).get(cid, ())) for cid in course_ids}, {
+            cid: [] for cid in course_ids
+        }
+    latest_ids = set(latest_id_by_course.values())
+    raw_by_id = dict(
+        db.execute(
+            select(Syllabus.id, Syllabus.raw_text).where(Syllabus.id.in_(latest_ids))
+        ).all()
+    )
     textbooks = {
-        cid: textbook_lines(latest_by_course[cid][1]) if cid in latest_by_course else []
+        cid: textbook_lines(raw_by_id.get(latest_id_by_course[cid], ""))
+        if cid in latest_id_by_course
+        else []
         for cid in course_ids
     }
     if outcomes_by_course is not None:
         return {cid: list(outcomes_by_course.get(cid, ())) for cid in course_ids}, textbooks
-    if not latest_by_course:
-        return {cid: [] for cid in course_ids}, textbooks
     by_syllabus: dict[str, list[str]] = defaultdict(list)
     for syllabus_id, description in db.execute(
         select(LearningOutcome.syllabus_id, LearningOutcome.description)
-        .where(
-            LearningOutcome.syllabus_id.in_(
-                {sid for sid, _ in latest_by_course.values()}
-            )
-        )
+        .where(LearningOutcome.syllabus_id.in_(latest_ids))
         .order_by(LearningOutcome.code, LearningOutcome.id)
     ):
         by_syllabus[syllabus_id].append(description)
     outcomes = {
-        cid: by_syllabus.get(latest_by_course[cid][0], []) if cid in latest_by_course else []
+        cid: by_syllabus.get(latest_id_by_course[cid], [])
+        if cid in latest_id_by_course
+        else []
         for cid in course_ids
     }
     return outcomes, textbooks

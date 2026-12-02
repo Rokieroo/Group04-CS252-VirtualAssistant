@@ -524,10 +524,16 @@ def test_sibling_rejections_do_not_enlarge_other_nodes_candidate_pool(
 
 def test_today_plan_batches_external_search_jobs_for_multiple_courses(app, client, clock):
     """#276: cold GET /today across multiple courses without catalog hits stays O(1) SQL."""
-    from sqlalchemy import event
+    import json
+
+    from sqlalchemy import event, select
+
+    from assistant.backend.models import Job
+    from assistant.backend.resources import SEARCHES_PER_HOUR, recent_searches
 
     now = clock[0]
     headers = _learner(client, "Multi", "multi-course@example.com")
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
     for idx in range(3):
         _roadmap(
             client,
@@ -538,6 +544,14 @@ def test_today_plan_batches_external_search_jobs_for_multiple_courses(app, clien
             ],
         )
     _free(client, headers, now, (8, 20))
+
+    with app.state.database.sessions() as db:
+        initial_jobs = set(
+            db.scalars(
+                select(Job.id).where(Job.user_id == user_id, Job.kind == "search_resources")
+            )
+        )
+        capacity = max(0, SEARCHES_PER_HOUR - recent_searches(db, user_id, now))
 
     engine = app.state.database.engine
     queries: list[str] = []
@@ -552,7 +566,22 @@ def test_today_plan_batches_external_search_jobs_for_multiple_courses(app, clien
     finally:
         event.remove(engine, "before_cursor_execute", _count_sql)
 
-    assert len(_studied(plan)) == 9
+    studied_ids = _studied(plan)
+    assert len(studied_ids) == 9
     job_queries = [q for q in queries if "jobs" in q.lower()]
     # 1 recent_searches COUNT + 1 existing dedupe_key IN + 1 batched INSERT (not 9 * 3)
     assert len(job_queries) <= 4, job_queries
+
+    with app.state.database.sessions() as db:
+        created = list(
+            db.scalars(
+                select(Job).where(
+                    Job.user_id == user_id,
+                    Job.kind == "search_resources",
+                    Job.id.notin_(initial_jobs),
+                )
+            )
+        )
+    queued_node_ids = [json.loads(job.payload)["node_id"] for job in created]
+    assert len(created) == min(len(studied_ids), capacity) == 9
+    assert set(queued_node_ids) == set(studied_ids)
