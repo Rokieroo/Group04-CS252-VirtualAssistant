@@ -23,7 +23,7 @@ from app.search import canonical_url
 from app.vetting import Node
 
 from .cache import cached_search_entries
-from .catalog_repository import node_sources, verified_catalog
+from .catalog_repository import nodes_sources, verified_catalog
 from .models import (
     Course,
     ExternalResult,
@@ -247,7 +247,7 @@ def _outcomes_by_course(
     for course_id, syllabus_id in db.execute(
         select(Syllabus.course_id, Syllabus.id)
         .where(Syllabus.course_id.in_(course_ids))
-        .order_by(Syllabus.created_at.desc())
+        .order_by(Syllabus.created_at.desc(), Syllabus.id.desc())
     ):
         latest_by_course.setdefault(course_id, syllabus_id)
     if not latest_by_course:
@@ -256,7 +256,7 @@ def _outcomes_by_course(
     for syllabus_id, description in db.execute(
         select(LearningOutcome.syllabus_id, LearningOutcome.description)
         .where(LearningOutcome.syllabus_id.in_(set(latest_by_course.values())))
-        .order_by(LearningOutcome.code)
+        .order_by(LearningOutcome.code, LearningOutcome.id)
     ):
         by_syllabus[syllabus_id].append(description)
     return {
@@ -348,22 +348,28 @@ def get_or_generate_nodes_recommendations(
                 owner_map[owner.id] = owner
 
         catalog = verified_catalog(db, now)
-        by_roadmap: dict[str, list[RoadmapNode]] = defaultdict(list)
-        for node in stale_nodes:
-            by_roadmap[node.roadmap_id].append(node)
-
-        sources_by_node: dict[str, list[dict]] = {}
-        for roadmap_id, group in by_roadmap.items():
-            roadmap = roadmap_map[roadmap_id]
-            course = course_map[roadmap.course_id]
-            # One more database candidate per rejected source, so a rejection is replaced
-            # from what the database already holds (spec 11.6: no new search).
-            wanted = max(limit + len(feedback_map[n.id][0].rejected) for n in group)
-            matched = node_sources(
-                db, group, roadmap, course, now, limit=wanted, catalog=catalog
-            )
-            for node in group:
-                sources_by_node[node.id] = matched[node.id]["sources"]
+        courses_by_node = {
+            node.id: course_map[roadmap_map[node.roadmap_id].course_id]
+            for node in stale_nodes
+        }
+        # One more database candidate per rejected source on that node, so a rejection is
+        # replaced from what the database already holds (spec 11.6: no new search) without
+        # enlarging sibling nodes' candidate pools.
+        wanted_by_node = {
+            node.id: limit + len(feedback_map[node.id][0].rejected)
+            for node in stale_nodes
+        }
+        matched = nodes_sources(
+            db,
+            stale_nodes,
+            courses_by_node,
+            now,
+            limit=limit,
+            limits_by_node=wanted_by_node,
+            outcomes_by_course=outcomes_map,
+            catalog=catalog,
+        )
+        sources_by_node = {node.id: matched[node.id]["sources"] for node in stale_nodes}
 
         nodes_needing_search: list[str] = []
         external_payloads: dict[str, dict] = {}

@@ -368,16 +368,17 @@ def _due_card(app, client, headers, node_id, due_at):
         db.commit()
 
 
-def test_today_plan_batches_recommendation_queries_in_constant_sql(app, client, clock):
-    """#276: GET /today SQL count must stay O(1) as the number of study items grows."""
-    import sys
+def test_today_plan_batches_recommendation_queries_in_constant_sql(
+    app, client, clock, monkeypatch
+):
+    """#276: GET /today SQL count stays O(1) across both study items and roadmaps."""
     from pathlib import Path
 
     from sqlalchemy import event
 
     from app.catalog.taxonomy import tag_records
 
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "eval"))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "eval"))
     from run_node_sources import add_verified
 
     now = clock[0]
@@ -388,34 +389,37 @@ def test_today_plan_batches_recommendation_queries_in_constant_sql(app, client, 
                 [
                     "Binary Search Trees lecture notes",
                     "Binary Search Trees worked examples",
+                    "Binary Search Trees balanced rotations",
+                    "Binary Search Trees complexity analysis",
                 ]
             )
         ]
         tag_records(db, "resource", [{"id": r.id, "title": r.title} for r in rows])
         db.commit()
 
-    def _measure(email: str, count: int) -> tuple[int, int, dict]:
-        headers = _learner(client, f"Learner {count}", email)
-        course = client.post(
-            "/api/v1/courses",
-            headers=headers,
-            json={"title": "Data Structures", "language": "en"},
-        ).json()["id"]
-        resp = client.post(
-            f"/api/v1/courses/{course}/roadmap:generate",
-            headers=headers,
-            json={
-                "nodes": [
-                    {
-                        "title": f"Binary Search Trees part {i}",
-                        "week": 1,
-                        "duration_minutes": 30,
-                    }
-                    for i in range(count)
-                ]
-            },
-        )
-        assert resp.status_code == 201, resp.text
+    def _measure(email: str, num_roadmaps: int, nodes_per_roadmap: int) -> tuple[int, int]:
+        headers = _learner(client, f"Learner {email}", email)
+        for r_idx in range(num_roadmaps):
+            course = client.post(
+                "/api/v1/courses",
+                headers=headers,
+                json={"title": f"Data Structures {r_idx}", "language": "en"},
+            ).json()["id"]
+            resp = client.post(
+                f"/api/v1/courses/{course}/roadmap:generate",
+                headers=headers,
+                json={
+                    "nodes": [
+                        {
+                            "title": f"Binary Search Trees {r_idx}-{i}",
+                            "week": 1,
+                            "duration_minutes": 30,
+                        }
+                        for i in range(nodes_per_roadmap)
+                    ]
+                },
+            )
+            assert resp.status_code == 201, resp.text
         _free(client, headers, now, (8, 20))  # 12h free so every study item fits
 
         engine = app.state.database.engine
@@ -435,19 +439,87 @@ def test_today_plan_batches_recommendation_queries_in_constant_sql(app, client, 
         finally:
             event.remove(engine, "before_cursor_execute", _count_sql)
 
-        assert len(_studied(cold_plan)) == count
-        assert len(_studied(warm_plan)) == count
+        total_expected = num_roadmaps * nodes_per_roadmap
+        assert len(_studied(cold_plan)) == total_expected
+        assert len(_studied(warm_plan)) == total_expected
         assert all(len(item["sources"]) >= 1 for item in cold_plan["items"])
         assert all(len(item["sources"]) >= 1 for item in warm_plan["items"])
-        return cold_count, warm_count, warm_plan
+        return cold_count, warm_count
 
-    cold_small, warm_small, _ = _measure("batch-small@example.com", 2)
-    cold_large, warm_large, _ = _measure("batch-large@example.com", 10)
+    cold_single, warm_single = _measure("batch-small@example.com", 1, 2)
+    cold_many_nodes, warm_many_nodes = _measure("batch-nodes@example.com", 1, 10)
+    cold_many_roadmaps, warm_many_roadmaps = _measure("batch-roadmaps@example.com", 5, 2)
 
-    # Query count does not grow linearly with study items on either cold or warm reads.
-    assert cold_large <= cold_small + 2, (cold_small, cold_large)
-    assert warm_large == warm_small, (warm_small, warm_large)
-    assert warm_large <= 18, warm_large
+    # Query count stays flat across both study items and multiple roadmaps/courses.
+    assert cold_many_nodes <= cold_single + 2, (cold_single, cold_many_nodes)
+    assert cold_many_roadmaps <= cold_single + 2, (cold_single, cold_many_roadmaps)
+    assert warm_many_nodes == warm_single, (warm_single, warm_many_nodes)
+    assert warm_many_roadmaps == warm_single, (warm_single, warm_many_roadmaps)
+    assert warm_many_roadmaps <= 18, warm_many_roadmaps
+
+
+def test_sibling_rejections_do_not_enlarge_other_nodes_candidate_pool(
+    app, client, clock, monkeypatch
+):
+    """#276: each stale node keeps its own limit + rejected count during batch matching."""
+    from datetime import timedelta
+
+    from assistant.backend import catalog_repository, recommendations_repository
+    from assistant.backend.models import Recommendation, RecommendationEvent
+
+    now = clock[0]
+    headers = _learner(client, "Isolated", "isolated-limits@example.com")
+    _, ids = _roadmap(
+        client,
+        headers,
+        [
+            {"title": "Graph Traversal", "week": 1, "duration_minutes": 30},
+            {"title": "Shortest Paths", "week": 1, "duration_minutes": 30},
+        ],
+    )
+    first_id, second_id = ids["Graph Traversal"], ids["Shortest Paths"]
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+
+    with app.state.database.sessions() as db:
+        for idx in range(3):
+            rec = Recommendation(
+                user_id=user_id,
+                node_id=first_id,
+                resource_ref=f"catalog:res-{idx}",
+                kind="catalog",
+                rank=idx + 1,
+                score=0.8,
+                reason="Prior",
+                created_at=now - timedelta(days=2),
+                dismissed_at=now - timedelta(hours=1),
+            )
+            db.add(rec)
+            db.flush()
+            db.add(
+                RecommendationEvent(
+                    recommendation_id=rec.id,
+                    event="not_helpful",
+                    created_at=now - timedelta(minutes=5),
+                )
+            )
+        db.commit()
+
+    seen_limits: dict[str, int] = {}
+    real_nodes_sources = catalog_repository.nodes_sources
+
+    def spy_nodes_sources(db, nodes, courses_by_node, at, **kwargs):
+        limits_by_node = kwargs.get("limits_by_node") or {}
+        default_limit = kwargs.get("limit", 5)
+        for node in nodes:
+            seen_limits[node.id] = limits_by_node.get(node.id, default_limit)
+        return real_nodes_sources(db, nodes, courses_by_node, at, **kwargs)
+
+    monkeypatch.setattr(recommendations_repository, "nodes_sources", spy_nodes_sources)
+    _free(client, headers, now, (9, 12))
+    plan = _today(client, headers)
+    assert len(_studied(plan)) == 2
+    assert seen_limits[first_id] == 2 + 3
+    assert seen_limits[second_id] == 2
 
 
 def test_today_plan_batches_external_search_jobs_for_multiple_courses(app, client, clock):

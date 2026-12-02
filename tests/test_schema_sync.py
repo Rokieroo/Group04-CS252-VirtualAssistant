@@ -157,7 +157,11 @@ def test_query_indexes_exist_in_schema_sql_and_migrations(tmp_path):
         for name in required:
             assert name not in actual_names, (table, name)
 
+    # Pre-existing index at 0025 (e.g. interrupted SQLite run or schema.sql) upgrades cleanly.
     with alembic_engine.begin() as connection:
+        connection.exec_driver_sql(
+            "CREATE INDEX ix_sources_course_id ON sources (course_id)"
+        )
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
     insp_up = inspect(alembic_engine)
