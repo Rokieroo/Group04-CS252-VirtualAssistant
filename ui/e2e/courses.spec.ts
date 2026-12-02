@@ -419,3 +419,53 @@ test("My materials supports keyboard correction and reopening the cited page", a
   await region.getByRole("button",{name:"Read page 1"}).press("Enter");
   await expect(page.getByRole("dialog")).toContainText("Trace the source.");
 });
+
+/** Course-a sources whose upload answers only once `release` is called (#285). */
+async function heldUpload(page: Page, statuses: number[]) {
+  await backend(page);
+  const sources: object[] = [];
+  let posts = 0;
+  let release = () => {};
+  await page.route("**/courses/course-a/sources", async (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: sources });
+    const status = statuses[posts++] ?? 201;
+    if (posts === 1) await new Promise<void>((r) => (release = r));
+    if (status < 300)
+      sources.push({ id: "w1", file_name: "Week1.txt", page: 1, text: "Week one", kind: "material" });
+    return route.fulfill({
+      status,
+      json: status < 300 ? { mapping_job_id: "j1" } : { detail: "server_error" },
+    });
+  });
+  // "Ready" needs the job id from the upload response, which an aborted upload never reads.
+  await page.route("**/jobs/j1", (route) => route.fulfill({ json: { status: "done" } }));
+  await page.goto("/?course=course-a#library");
+  const region = page.getByRole("region", { name: "My materials" });
+  await expect(region.getByText("No course materials yet.")).toBeVisible();
+  await region.getByLabel("Upload or replace a course file").setInputFiles({
+    name: "Week1.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Week one"),
+  });
+  await expect.poll(() => posts).toBe(1);
+  // Leave while the server still holds the upload, let it answer, then come back.
+  await navigate(page, "Roadmap");
+  await expect(region).toBeHidden();
+  release();
+  await navigate(page, "Courses");
+  return { region, posts: () => posts };
+}
+
+test("a My materials upload finishes across page switches without a second upload (#285)", async ({ page }) => {
+  const { region, posts } = await heldUpload(page, [201]);
+  await expect(region.locator("summary", { hasText: "Week1.txt · Ready" })).toHaveCount(1);
+  expect(posts()).toBe(1);
+});
+
+test("a My materials upload that fails while away can be retried on return (#285)", async ({ page }) => {
+  const { region, posts } = await heldUpload(page, [500, 201]);
+  await expect(region.getByRole("alert")).toContainText("Upload failed");
+  await region.getByRole("button", { name: "Retry Week1.txt" }).click();
+  await expect(region.locator("summary", { hasText: "Week1.txt · Ready" })).toHaveCount(1);
+  expect(posts()).toBe(2);
+});
