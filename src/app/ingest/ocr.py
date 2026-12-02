@@ -18,27 +18,23 @@ OCR_TIMEOUT_SECONDS = 20
 log = logging.getLogger(__name__)
 
 
+def _is_timeout(exc: BaseException) -> bool:
+    return isinstance(exc, TimeoutError) or "timeout" in str(exc).lower()
+
+
 def ocr(image: Image.Image, *, timeout: float = OCR_TIMEOUT_SECONDS) -> str:
     """The picture's text, whitespace normalized within lines like a PDF text layer."""
     try:
         raw = pytesseract.image_to_string(
             image.convert("L"), lang=LANGUAGES, timeout=timeout
         )
-    except TimeoutError:
-        log.warning(
-            "OCR timed out after %ss: picture is read as having no text", timeout
-        )
-        return ""
-    except RuntimeError as exc:
-        if "timeout" in str(exc).lower():
+    except (OSError, RuntimeError, TimeoutError) as exc:
+        if _is_timeout(exc):
             log.warning(
                 "OCR timed out after %ss: picture is read as having no text", timeout
             )
-            return ""
-        _warn(type(exc).__name__)
-        return ""
-    except OSError as exc:  # binary or language data missing, or it failed
-        _warn(type(exc).__name__)
+        else:
+            _warn(type(exc).__name__)
         return ""
     return "\n".join(" ".join(line.split()) for line in raw.splitlines() if line.strip())
 

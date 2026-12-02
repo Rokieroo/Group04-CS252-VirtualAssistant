@@ -288,6 +288,7 @@ def test_photo_upload_recovers_cleanly_when_ocr_times_out(
         "evil\x00.pdf",
         "bad\nname.pdf",
         "bad\rname.pdf",
+        "bad\x85name.pdf",
         "..",
         ".",
         "   ",
@@ -300,8 +301,11 @@ def test_rejects_path_traversal_null_byte_and_oversized_file_names(
     """#277: path traversal, null bytes, control chars, and >255-char names fail with 422."""
     from fastapi import HTTPException
 
+    from app.ingest import InvalidFileName, sanitize_file_name
     from assistant.backend.routes_courses import _sanitize_file_name
 
+    with pytest.raises(InvalidFileName):
+        sanitize_file_name(bad_name)
     with pytest.raises(HTTPException) as exc_info:
         _sanitize_file_name(bad_name)
     assert (exc_info.value.status_code, exc_info.value.detail) == (422, "invalid_file_name")
@@ -313,11 +317,17 @@ def test_rejects_path_traversal_null_byte_and_oversized_file_names(
         assert rows(app, course) == []
 
 
-def test_accepts_255_char_and_double_dot_in_file_name(client, headers, course, sample_pdf):
-    """#277: 255-char boundary and non-traversal double dots remain valid."""
+def test_accepts_255_char_windows_basename_and_double_dot_in_file_name(
+    client, headers, course, sample_pdf
+):
+    """#277: 255-char boundary, Windows client paths, and non-traversal double dots remain valid."""
     max_name = "a" * 251 + ".pdf"
     assert len(max_name) == 255
-    for valid_name in (max_name, "notes..v2.pdf"):
-        response = upload(client, headers, course, sample_pdf, valid_name)
+    for sent_name, expected_name in (
+        (max_name, max_name),
+        ("notes..v2.pdf", "notes..v2.pdf"),
+        (r"C:\Users\me\week01.pdf", "week01.pdf"),
+    ):
+        response = upload(client, headers, course, sample_pdf, sent_name)
         assert response.status_code == 201, response.text
-        assert response.json()["file_name"] == valid_name
+        assert response.json()["file_name"] == expected_name

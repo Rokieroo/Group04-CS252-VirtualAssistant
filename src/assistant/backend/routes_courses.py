@@ -21,11 +21,13 @@ from app.concepts.visual import read_visuals
 from app.ingest import (
     MAX_UPLOAD_BYTES,
     InvalidDocument,
+    InvalidFileName,
     UnsupportedType,
     as_pdf,
     detect_media_type,
     extract_pages,
     looks_scanned,
+    sanitize_file_name,
 )
 from app.items.find import find_items, save_items
 from app.llm import LLMClient, get_client, get_vision_client
@@ -79,18 +81,10 @@ def list_sources(course_id: str, db: DB, user: CurrentUser):
 
 
 def _sanitize_file_name(raw: str | None) -> str:
-    """Keep a safe base name for an uploaded source; reject traversal, control chars, or oversized names."""
-    text_name = raw or ""
-    if "\x00" in text_name or any(ord(ch) < 32 or ord(ch) == 127 for ch in text_name):
-        raise HTTPException(422, "invalid_file_name")
-    parts = text_name.replace("\\", "/").split("/")
-    if any(part.strip() == ".." for part in parts):
-        raise HTTPException(422, "invalid_file_name")
-    # Browsers may send a Windows path; keep only the base name.
-    name = parts[-1].strip()
-    if not 1 <= len(name) <= 255 or name in {".", ".."}:
-        raise HTTPException(422, "invalid_file_name")
-    return name
+    try:
+        return sanitize_file_name(raw)
+    except InvalidFileName as exc:
+        raise HTTPException(422, exc.code) from None
 
 
 @router.post("/courses/{course_id}/sources", response_model=UploadOut, status_code=201)
