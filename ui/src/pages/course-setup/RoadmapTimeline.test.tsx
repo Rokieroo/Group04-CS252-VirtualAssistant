@@ -39,9 +39,14 @@ it("closes a week's details from the week card or the Close button (#292)", asyn
   expect(screen.queryByRole("region", { name: "Week 1 details" })).toBeNull();
 });
 
-it("says a weekly study time above a whole week is not accepted (#292)", () => {
-  render(<RoadmapTimeline roadmap={roadmap} draft={null} weekly={99999} onWeeklyChange={() => {}} />);
+it.each([99999, 25.5, 24])("says a weekly study time of %s is not accepted (#292)", (weekly) => {
+  render(<RoadmapTimeline roadmap={roadmap} draft={null} weekly={weekly} onWeeklyChange={() => {}} />);
   const input = screen.getByLabelText("Weekly study time (minutes)");
   expect(input.getAttribute("aria-invalid")).toBe("true");
   expect(screen.getByText(/a week has 10,080/).id).toBe(input.getAttribute("aria-describedby"));
+});
+
+it.each([25, 10080])("accepts a weekly study time of %s minutes", (weekly) => {
+  render(<RoadmapTimeline roadmap={roadmap} draft={null} weekly={weekly} onWeeklyChange={() => {}} />);
+  expect(screen.getByLabelText("Weekly study time (minutes)").getAttribute("aria-invalid")).toBe("false");
 });

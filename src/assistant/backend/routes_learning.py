@@ -87,7 +87,9 @@ def _mark_replan_needed(db, user_id: str, roadmap: Roadmap) -> None:
 
     The learner reads it, so it names the roadmap, never its id (#292).
     """
-    message = f"Prerequisites in “{roadmap.title}” changed; replan your schedule."
+    # Titles are unbounded; Notification.message holds 500 characters.
+    title = roadmap.title if len(roadmap.title) <= 200 else roadmap.title[:199] + "…"
+    message = f"Prerequisites in “{title}” changed; replan your schedule."
     unread = db.scalar(
         select(Notification.id).where(
             Notification.user_id == user_id,

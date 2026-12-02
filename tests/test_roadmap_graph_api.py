@@ -688,3 +688,13 @@ def test_edge_rate_limit_evicts_stale_users_and_is_thread_safe(monkeypatch):
         assert len(routes_learning._edge_edits["concurrent-user"]) == 40
     finally:
         routes_learning._edge_edits.clear()
+
+
+def test_replan_notification_fits_its_column_for_a_long_roadmap_title(app, headers):
+    from assistant.backend.models import Roadmap
+    from assistant.backend.routes_learning import _mark_replan_needed
+
+    with app.state.database.sessions() as db:
+        _mark_replan_needed(db, "user-1", Roadmap(id="rm-long", title="T" * 5000))
+        message = next(n.message for n in db.new if isinstance(n, Notification))
+    assert len(message) <= 500 and "replan" in message

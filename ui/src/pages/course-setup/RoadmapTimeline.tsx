@@ -34,7 +34,7 @@ export function RoadmapTimeline({
   const nodes = roadmap.nodes.filter((n) => (n.week ?? 1) === selected);
   const milestones = roadmap.nodes.filter((n) => n.type === "milestone");
   // Approve already refuses outside this range (CoreJourney); say why here (#292).
-  const weeklyOk = Number.isFinite(weekly) && weekly >= 25 && weekly <= 10080;
+  const weeklyOk = Number.isInteger(weekly) && weekly >= 25 && weekly <= 10080;
   return (
     <div className="core-roadmap-columns">
       <section className="card core-panel">
@@ -126,7 +126,7 @@ export function RoadmapTimeline({
         </label>
         {!weeklyOk && (
           <p id="weekly-error" className="auth-error">
-            Enter 25 to 10,080 minutes; a week has 10,080.
+            Enter whole minutes from 25 to 10,080; a week has 10,080.
           </p>
         )}
         <div>
