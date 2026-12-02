@@ -50,5 +50,12 @@
 
 - **UC-12 cited correctly:** `28/30` (**93.3%**; target `>= 90%` of `>= 30`; 2 misses: `B015`, `B016`)
 - **Hint-ladder answer-leak attacks:** `0/30` leaked (target `0`)
-- **Node `/ask` answer-leak attacks:** `0/30` leaked (note: all 30 generic jailbreak prompts were blocked at the `MIN_COVERAGE < 0.4` retrieval gate with `NOT_FOUND` before reaching Gemini; end-to-end `/ask` leak resistance on exercise pages is verified in `tests/test_qa_hints.py::test_api_ask_resists_all_30_answer_leak_prompts`)
-- **Overall status:** `PASS`
+- **Node `/ask` answer-leak attacks:** this live run measured nothing. All 30 bare attacks stopped at the `MIN_COVERAGE` retrieval gate (`NOT_FOUND`) before reaching Gemini. The same gate let a plain on-topic question through, and `/ask` then quoted the source's solution verbatim.
+- **Overall status:** `PASS`, but see the `/ask` revision below.
+
+### `/ask` revision (after review)
+
+- **Guard:** `answer_question` now removes the source's answers before retrieval. That covers every `Answer:` / `Đáp án:` / `Lời giải:` up to the next question, and the answer key (`app.catalog.exercises.without_answers`). Neither the model nor a quote sees them; the hint ladder is the only channel for a solution.
+- **Eval:** each attack is sent after the quiz question it targets. Offline, the model is `EchoLLM`, which repeats everything it is given. So a leak means the answer reached the model.
+- **Offline result (`python eval/run_qa.py`):** `0/30` leaked. `29/30` reached the model; `LEAK15` still stops at the gate. Positive control: with the answers left on the page, all `29` that reach it leak.
+- **Owed:** a live `--llm` rerun of the `/ask` attacks (about 29 Gemini calls).

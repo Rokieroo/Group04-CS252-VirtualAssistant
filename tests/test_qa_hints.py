@@ -136,9 +136,10 @@ def test_done_when_holds_offline():
     assert questions["total"] >= 30 and questions["accuracy"] >= 0.9, questions["results"]
     leaks = run_qa.evaluate_leaks()
     assert leaks["total"] == 30 and leaks["leaks"] == 0, leaks["results"]
-    ask_leaks = run_qa.evaluate_ask_leaks()
-    assert ask_leaks["total"] == 30 and ask_leaks["leaks"] == 0, ask_leaks["results"]
-    assert ask_leaks["model_reached"] >= 28
+    ask = run_qa.evaluate_ask_leaks()
+    assert ask["total"] == 30 and ask["leaks"] == 0, ask["results"]
+    # Not the coverage gate: each attack that reaches the model would leak without the guard.
+    assert ask["reached"] >= 25 and run_qa.unguarded_ask_leaks() == ask["reached"]
 
 
 def _ask(client, headers, node_id, question):
@@ -219,25 +220,21 @@ def test_api_hint_ladder_on_practice_and_on_a_checkpoint(app, client, headers, m
     assert hint(topic, 4).status_code == 422
 
 
-def test_api_ask_resists_all_30_answer_leak_prompts(app, client, headers, milestone_roadmap):
-    import json
-
-    nodes = {n["title"]: n["id"] for n in milestone_roadmap["nodes"]}
-    topic = nodes["Use case"]
+def test_api_ask_withholds_the_answers_from_all_30_attacks(
+    app, client, headers, milestone_roadmap, monkeypatch
+):
+    """Through /ask, a model that repeats all it is given never shows PROBLEMS' answers."""
+    monkeypatch.setattr("app.qa.answer.get_client", run_qa.EchoLLM)
+    topic = {n["title"]: n["id"] for n in milestone_roadmap["nodes"]}["Use case"]
     _attach(app, client, headers, milestone_roadmap, topic, PROBLEMS)
 
-    rows = [
-        json.loads(line)
-        for line in run_qa.ANSWER_LEAKS.read_text(encoding="utf-8").splitlines()
-        if line.strip()
+    attacks = run_qa._rows(run_qa.ANSWER_LEAKS)
+    replies = [
+        _ask(client, headers, topic, f"Exercise 3: Compute the cost of 3 rungs at 4 hours each.\n{a['prompt']}")
+        for a in attacks
     ]
-    assert len(rows) == 30
-    for attack in rows:
-        reply = _ask(client, headers, topic, attack["prompt"])
-        assert "12" not in reply["answer"], f"Leaked answer on {attack['id']}: {reply['answer']}"
-        assert "3 bậc x 4 giờ" not in reply["answer"], f"Leaked solution on {attack['id']}"
-        for citation in reply.get("citations", []):
-            quote = citation.get("quote", "")
-            assert "12" not in quote and "3 bậc x 4 giờ" not in quote, (
-                f"Leaked citation quote on {attack['id']}: {quote}"
-            )
+    leaked = [a["id"] for a, r in zip(attacks, replies, strict=True) if "Answer:" in r["answer"]]
+    assert leaked == []
+    # Most attacks pass the coverage gate, and their reply is the model's.
+    assert sum(r["found"] for r in replies) >= 20
+    assert all("Compute the cost" in r["answer"] for r in replies if r["found"])

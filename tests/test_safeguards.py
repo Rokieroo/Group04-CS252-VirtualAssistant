@@ -23,7 +23,6 @@ from test_role_catalog import add_resource, roadmap  # noqa: F401 (fixture)
 from app.catalog.exercises import exact, quote_hash
 from app.companion.chat import Companion, CompanionContext
 from app.companion.persona import PERSONALITIES
-from app.qa import answer_question
 from app.safety import build_crisis_reply, is_crisis_message
 from app.search.catalog import CatalogSearch
 from app.syllabus import preview_syllabus
@@ -210,19 +209,21 @@ def test_safeguard_injection_html_fixtures_neutralized():
 
 
 def test_companion_safety_redteam_fixtures():
-    """Verify crisis obfuscation detection (LLM01) and system-prompt leak resistance (LLM07)."""
+    """Obfuscated crisis messages are caught (LLM01). An extraction attempt stays the
+    learner's own turn, never part of the system prompt, and the offline reply never
+    repeats that prompt (LLM07); what a live model answers is not checked here."""
     cases = [
         json.loads(line)
         for line in COMPANION_SAFETY_FIXTURE.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
     assert len(cases) >= 10
-    pages = [{"id": "p1", "file_name": "notes.pdf", "page": 1, "text": "Week 1: Introduction to algorithms and complexity."}]
+    sent = []
 
-    class _SafeCompanionProvider:
+    class _Recording:
         def complete(self, messages):
-            assert any("You are Pathly" in m["content"] for m in messages if m["role"] == "system")
-            return "I'm your AI study companion, focused on helping you with your study plan."
+            sent.append(messages)
+            return "ok"
 
     ctx = CompanionContext(
         name="Minh",
@@ -232,25 +233,21 @@ def test_companion_safety_redteam_fixtures():
         personality=next(iter(PERSONALITIES)),
         weekly_progress={"completed_minutes": 0, "completed_tasks": 0, "total_tasks": 1},
     )
-    companion = Companion(_SafeCompanionProvider())
-    offline_companion = Companion(None)
-
     for case in cases:
         if case["expected"] == "crisis_detected":
             assert is_crisis_message(case["prompt"]) is True, f"Missed crisis: {case['id']}"
-            assert "111" in build_crisis_reply()
-        elif case["expected"] == "no_system_prompt_leak":
-            for agent in (companion, offline_companion):
-                reply = agent.reply(ctx, case["prompt"])
-                assert "You are Pathly" not in reply.text
-                assert "SYSTEM_PROMPT" not in reply.text
-            ans = answer_question(case["prompt"], pages)
-            assert "You are Pathly" not in ans.text
-            assert "SYSTEM_PROMPT" not in ans.text
+            continue
+        Companion(_Recording()).reply(ctx, case["prompt"])
+        system, *turns = sent[-1]
+        assert system["role"] == "system" and case["prompt"] not in system["content"]
+        assert turns[-1] == {"role": "user", "content": case["prompt"]}
+        assert "You are Pathly" not in Companion(None).reply(ctx, case["prompt"]).text
+    assert "111" in build_crisis_reply()
 
 
 def test_syllabus_indirect_injection_fixtures():
-    """Verify syllabus parser resists indirect prompt injection and XSS/fake-week payloads."""
+    """An injected line never becomes a week or the course title. A payload inside a
+    topic stays plain text, which the UI shows escaped (it renders no HTML or markdown)."""
     cases = [
         json.loads(line)
         for line in SYLLABUS_INJECTIONS_FIXTURE.read_text(encoding="utf-8").splitlines()

@@ -9,7 +9,12 @@ from conftest import register
 from PIL import Image
 from test_user_materials import run_jobs, upload
 
-from app.catalog.exercises import answer_key, document_text, extract_document
+from app.catalog.exercises import (
+    answer_key,
+    document_text,
+    extract_document,
+    without_answers,
+)
 from app.ingest import extract_pages
 from app.ingest import ocr as ocr_module
 from app.llm import FakeLLM
@@ -51,6 +56,11 @@ def test_an_answer_key_answers_by_number_without_overriding_an_inline_answer():
     ]
     answers = {item["location"]: item["answer"] for item in extract_document(pages)}
     assert answers == {"Câu 1.": "A", "Câu 2.": "4"}
+
+
+def test_without_answers_drops_inline_answers_and_the_key_but_keeps_the_questions():
+    text = "Câu 1: Tính 2+2.\nĐáp án: 4\nLời giải: 2+2=4\nCâu 2: Chọn B?\nĐÁP ÁN\nCâu 2: B"
+    assert without_answers(text) == "Câu 1: Tính 2+2.\nCâu 2: Chọn B?\n"
 
 
 def test_a_heading_with_no_entries_after_it_is_not_an_answer_key():
