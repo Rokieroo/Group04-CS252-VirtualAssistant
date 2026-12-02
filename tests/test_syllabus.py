@@ -487,3 +487,76 @@ def test_declared_syllabus_with_nothing_readable_offline_is_a_blocked_draft():
     assert "offline_unreadable" in {w.code for w in draft.warnings if w.blocking}
     with pytest.raises(NotASyllabus):  # an undeclared lecture is still not a syllabus
         extract_syllabus(["Linear algebra lecture\nGaussian elimination step by step."], None)
+
+
+SYLLABI = Path(__file__).resolve().parents[1] / "eval" / "syllabus"
+
+
+def test_offline_reads_hust_tables_without_cell_noise():
+    """#291: a HUST PDF's tables give course info, clean CLOs and topics, and its grading."""
+    from app.ingest import detect_media_type, extract_pages
+
+    data = (SYLLABI / "14_hust_mi1122_giai_tich_2.pdf").read_bytes()
+    draft = extract_syllabus(extract_pages(data, detect_media_type("mi1122.pdf", data)), None)
+    parsed = draft.parsed
+    assert {k: v["value"] for k, v in parsed["course"].items()} == {
+        "code": "MI1122", "title": "Giải tích II (Calculus II)", "credits": "03"}
+    codes = [o["code"] for o in parsed["outcomes"]]
+    assert codes == ["CLO1", "CLO2", "CLO3"]  # CLO1 is cited again in the content table
+    texts = [o["text"] for o in parsed["outcomes"]] + [t for w in parsed["weeks"] for t in w["topics"]]
+    assert texts and not any("|" in t or "PLO" in t or "Giảng viên" in t for t in texts)
+    assert [w["topics"][0] for w in parsed["weeks"]][:3] == [
+        "Hàm số nhiều biến số", "Ứng dụng của phép", "Tích phân kép"]
+    assert [(a["title"], a["weight"], a.get("due")) for a in parsed["assessments"]] == [
+        ("Chuyên cần và tích cực", 10.0, None), ("Đánh giá liên tục", 10.0, None),
+        ("Thi giữa kỳ", 30.0, "week 9"), ("Thi cuối kỳ", 50.0, "week 17")]
+
+
+def test_offline_grading_table_rows_across_a_page_break_and_plo_lists():
+    """#291: a table continued on the next page keeps its rows; a "PLO1, PLO2" cell is noise."""
+    pages = [
+        ("Week 1: Vectors\nCLO1 | Apply vector algebra | PLO1, PLO2 | I\n"
+         "Assessment | Weight (%) | Date\nMidterm | 30 | Week 9"),
+        "Final | 70 | Week 17\n5. Textbooks",
+    ]
+    parsed = extract_syllabus(pages, None).parsed
+    assert [o["text"] for o in parsed["outcomes"]] == ["Apply vector algebra"]
+    assert [(a["title"], a["weight"]) for a in parsed["assessments"]] == [
+        ("Midterm", 30.0), ("Final", 70.0)]
+
+
+def test_offline_grading_table_reads_its_weight_column_and_ends_at_100_percent():
+    """#291: the header names the weight column; numbered rows count; a later table does not."""
+    page = ("Week 1: Vectors\nAssessment | Count | Weight (%)\n1. Quiz | 2 | 10\n"
+            "2. Midterm | 1 | 30\n3. Final | 1 | 60\nTopic | Hours | Week\nVectors | 2 | Week 1")
+    parsed = extract_syllabus([page], None).parsed
+    assert [(a["title"], a["weight"]) for a in parsed["assessments"]] == [
+        ("Quiz", 10.0), ("Midterm", 30.0), ("Final", 60.0)]
+
+
+def test_offline_grading_table_finds_its_title_and_due_columns_and_stops_at_100():
+    """#291: a "No." column, a due column before the weights, and 49 + 50 + 1 = 100."""
+    page = ("Week 9: Review\nWeek 17: Final\nNo. | Assessment | Due | Weight (%)\n"
+            "1 | Midterm | Week 9 | 49\n2 | Final | Week 17 | 50\n3 | Quiz | Week 9 | 1")
+    parsed = extract_syllabus([page], None).parsed
+    assert [(a["title"], a["weight"], a.get("due")) for a in parsed["assessments"]] == [
+        ("Midterm", 49.0, "week 9"), ("Final", 50.0, "week 17"), ("Quiz", 1.0, "week 9")]
+
+
+def test_a_number_from_another_table_does_not_ground_a_weight():
+    """#291: "Midterm | 90" under "Duration (minutes)" is not a 90% weight."""
+    page = "Week 1: Vectors\nAssessment | Duration (minutes)\nMidterm | 90"
+    data = {"course": {}, "outcomes": [], "textbooks": [],
+            "weeks": [{"week": 1, "topics": ["Vectors"], "source_page": 1}],
+            "assessments": [{"title": "Midterm", "weight": 90.0, "kind": "midterm", "source_page": 1}]}
+    draft = validate_syllabus(data, [page])
+    assert "weight" not in draft.parsed["assessments"][0]
+    assert any(w.path == "assessments.0.weight" for w in draft.warnings)
+
+
+def test_offline_reads_apcs_bulleted_course_information():
+    """#291: "− Course ID : PH212", "− Number of credits : 4" and a "PH212 – Title" line."""
+    text = (SYLLABI / "24_apcs_ph212_general_physics_2.txt").read_text(encoding="utf-8")
+    course = extract_syllabus([text], None).parsed["course"]
+    assert {k: v["value"] for k, v in course.items()} == {
+        "code": "PH212", "title": "General Physics II", "credits": "4"}
