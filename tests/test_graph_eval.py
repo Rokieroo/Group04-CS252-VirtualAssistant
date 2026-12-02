@@ -90,6 +90,27 @@ def test_score_graph_matches_aliases_and_strict_edges():
     assert metrics["cycles"] == 0
 
 
+def test_listed_parts_score_as_their_week_concept():
+    gold = {"id": "KG", "course_code": "C", "edges": [
+        {"parent": "processes", "child": "threads", "kind": "strict"}], "concepts": [
+        {"slug": "processes", "title": "Processes", "week": 1},
+        {"slug": "threads", "title": "Threads, Concurrency, and Multithreading", "week": 2,
+         "aliases": ["BFS and DFS"]},
+    ]}
+    predicted = [
+        {"slug": "processes", "title": "Processes", "week": 1},
+        {"slug": "threads", "title": "Threads", "week": 2},
+        {"slug": "concurrency", "title": "Concurrency", "week": 2},
+        {"slug": "bfs", "title": "Breadth-First Search (BFS)", "week": 2, "aliases": ["BFS"]},
+        {"slug": "sorting", "title": "Sorting", "week": 2},
+    ]
+    edges = [Edge("processes", "concurrency", "strict", 0.9),
+             Edge("threads", "concurrency", "strict", 0.9)]  # inside one gold concept
+    metrics = score_graph(predicted, edges, gold)
+    assert (metrics["concept_recall"], metrics["concept_precision"]) == (1.0, 0.8)
+    assert (metrics["strict_tp"], metrics["strict_pred"]) == (1, 1)
+
+
 def test_run_graph_offline_scores_the_shipped_pipeline_without_an_answer_key():
     """Offline runs the rule-based parser with no model; the targets are judged on --llm runs.
 

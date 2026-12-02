@@ -75,6 +75,19 @@ def test_parse_prerequisites_accepts_bare_list_and_keeps_best_known_edge():
     ]
 
 
+def test_proposed_prerequisite_from_a_later_week_is_dropped():
+    topics = [{"slug": "recursion", "title": "Recursion", "week": 1},
+              {"slug": "sorts", "title": "Sorts", "week": 4},
+              {"slug": "heaps", "title": "Heaps", "week": 4}]
+    reply = json.dumps({"prerequisites": [
+        {"parent_slug": "sorts", "child_slug": "recursion", "confidence": 0.9},
+        {"parent_slug": "recursion", "child_slug": "sorts", "confidence": 0.9},
+        {"parent_slug": "heaps", "child_slug": "sorts", "confidence": 0.9},
+    ]})
+    edges = propose_prerequisites(FakeLLM({"candidates": reply}), topics)
+    assert [(e.parent, e.child) for e in edges] == [("recursion", "sorts"), ("heaps", "sorts")]
+
+
 def test_propose_prerequisites_skips_provider_when_there_are_no_topics():
     llm = Mock()
     assert propose_prerequisites(llm, iter(())) == []

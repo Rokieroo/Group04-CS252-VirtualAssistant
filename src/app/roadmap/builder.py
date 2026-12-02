@@ -396,8 +396,14 @@ def propose_prerequisites(
     except (RetryableError, ValueError, TypeError) as exc:
         log.warning("roadmap: prerequisite prompt failed: %s", exc)
         return []
-    edges = parse_prerequisites(answer, [row["slug"] for row in rows])
-    return [edge for edge in edges if edge.confidence >= min_confidence]
+    weeks = {row["slug"]: row["week"] for row in rows}
+    edges = parse_prerequisites(answer, list(weeks))
+    # A prerequisite taught in a later week contradicts the syllabus order the roadmap follows.
+    return [
+        edge
+        for edge in edges
+        if edge.confidence >= min_confidence and weeks[edge.parent] <= weeks[edge.child]
+    ]
 
 
 def _soft_edges(topics: list[NodeSpec]) -> list[Edge]:

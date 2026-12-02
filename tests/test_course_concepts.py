@@ -53,6 +53,12 @@ def test_topic_lines_split_into_listed_parts_only():
     assert topic_parts("Stacks, Queues, and Applications in Parsing.") == [
         "Stacks", "Queues", "Applications in Parsing"]
     assert topic_parts("Divide and Conquer") == ["Divide and Conquer"]
+    assert topic_parts("Data Structures and Algorithms") == ["Data Structures and Algorithms"]
+    assert topic_parts("Sorts (MergeSort, QuickSort) and Search and Rescue") == [
+        "Sorts (MergeSort, QuickSort)", "Search and Rescue"]
+    assert topic_parts("Relational Algebra and Normal Forms (1NF, BCNF)") == [
+        "Relational Algebra", "Normal Forms (1NF, BCNF)"]
+    assert topic_parts("Trees (AVL (rotations) and B-trees)") == ["Trees (AVL (rotations) and B-trees)"]
     assert topic_parts("Sorting: MergeSort (stable, O(n log n)), QuickSort") == [
         "Sorting", "MergeSort (stable, O(n log n))", "QuickSort"]
     assert enumerated("Apply graph algorithms (BFS, DFS, and Dijkstra) over (TCP).") == [

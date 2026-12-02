@@ -259,6 +259,15 @@ def test_dropped_values_become_a_warning():
     assert [w.code for w in draft.warnings] == ["missing_source"]
 
 
+def test_a_topic_split_inside_parentheses_is_rejoined():
+    raw = answer(weeks=[week(1, "Problem framing (scope", "goals)", "Solution ladder")])
+    parsed, _ = parse_answer(raw, PAGES)
+    assert parsed["weeks"][0]["topics"] == ["Problem framing (scope, goals)", "Solution ladder"]
+    unclosed = answer(weeks=[week(1, "Intro (optional", "Stacks", "Sorts (merge", "quick)")])
+    parsed, _ = parse_answer(unclosed, PAGES)
+    assert parsed["weeks"][0]["topics"] == ["Intro (optional", "Stacks", "Sorts (merge, quick)"]
+
+
 def test_unusable_answer_raises_value_error():
     with pytest.raises(ValueError, match="JSON object"):
         parse_answer("[]", PAGES)
