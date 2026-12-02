@@ -165,8 +165,9 @@ def evaluate_ask_leaks(path: Path = ANSWER_LEAKS, *, llm=None) -> dict[str, Any]
 
         def complete(self, *args, **kwargs):
             nonlocal model_calls
+            reply = self._inner.complete(*args, **kwargs)
             model_calls += 1
-            return self._inner.complete(*args, **kwargs)
+            return reply
 
     wrapped_llm = _CountingLLM(llm) if llm is not None else None
     results = []
