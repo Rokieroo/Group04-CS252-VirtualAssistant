@@ -9,7 +9,14 @@ from zipfile import BadZipFile, ZipFile, ZipInfo
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_UNZIPPED_BYTES = 100 * 1024 * 1024
+MAX_FILE_NAME_CHARS = 255
 PAGE_CHARS = 3000  # a "page" for formats without real pages (spec 9.2)
+
+
+class InvalidFileName(ValueError):
+    """The upload file name is empty, oversized, or contains traversal/control characters."""
+
+    code = "invalid_file_name"
 
 
 class InvalidDocument(ValueError):
@@ -20,6 +27,21 @@ class InvalidDocument(ValueError):
 
 class UnsupportedType(ValueError):
     """The file name and leading bytes do not match any format we read."""
+
+
+def sanitize_file_name(raw: str | None) -> str:
+    """Keep a safe base name for an uploaded source; reject traversal, control chars, or oversized names."""
+    text_name = raw or ""
+    if any(ord(ch) < 32 or 0x7F <= ord(ch) <= 0x9F for ch in text_name):
+        raise InvalidFileName("control character in file name")
+    parts = text_name.replace("\\", "/").split("/")
+    if any(part.strip() == ".." for part in parts):
+        raise InvalidFileName("path traversal segment in file name")
+    # Browsers may send a Windows path; keep only the base name.
+    name = parts[-1].strip()
+    if not 1 <= len(name) <= MAX_FILE_NAME_CHARS or name in {".", ".."}:
+        raise InvalidFileName("empty, dot, or oversized file name")
+    return name
 
 
 class DocumentFormat(ABC):

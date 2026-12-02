@@ -21,11 +21,13 @@ from app.concepts.visual import read_visuals
 from app.ingest import (
     MAX_UPLOAD_BYTES,
     InvalidDocument,
+    InvalidFileName,
     UnsupportedType,
     as_pdf,
     detect_media_type,
     extract_pages,
     looks_scanned,
+    sanitize_file_name,
 )
 from app.items.find import find_items, save_items
 from app.llm import LLMClient, get_client, get_vision_client
@@ -78,6 +80,13 @@ def list_sources(course_id: str, db: DB, user: CurrentUser):
     ).all()
 
 
+def _sanitize_file_name(raw: str | None) -> str:
+    try:
+        return sanitize_file_name(raw)
+    except InvalidFileName as exc:
+        raise HTTPException(422, exc.code) from None
+
+
 @router.post("/courses/{course_id}/sources", response_model=UploadOut, status_code=201)
 def upload_source(
     course_id: str,
@@ -92,10 +101,7 @@ def upload_source(
     and content, not the client. Material is then mapped onto the roadmap, and its
     numbered exercises quoted, in a job."""
     course = owned_course(db, course_id, user.id)
-    # Browsers may send a Windows path; keep only the base name.
-    name = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
-    if not 1 <= len(name) <= 255:
-        raise HTTPException(422, "invalid_file_name")
+    name = _sanitize_file_name(file.filename)
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "file_too_large")

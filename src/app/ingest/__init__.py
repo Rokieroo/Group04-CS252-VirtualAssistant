@@ -1,11 +1,14 @@
 """Ingest: reads uploaded PDF, DOCX, PPTX, photos or plain text into per-page text (spec 6.1, 9.2)."""
 
 from app.ingest.base import (
+    MAX_FILE_NAME_CHARS,
     MAX_UPLOAD_BYTES,
     PAGE_CHARS,
     DocumentFormat,
     InvalidDocument,
+    InvalidFileName,
     UnsupportedType,
+    sanitize_file_name,
 )
 from app.ingest.image import JpegFormat, PngFormat
 from app.ingest.pdf import InvalidPdf, PdfFormat, looks_scanned
@@ -21,12 +24,14 @@ PDF = PdfFormat.media_type
 
 __all__ = [
     "FORMATS",
+    "MAX_FILE_NAME_CHARS",
     "MAX_UPLOAD_BYTES",
     "PAGE_CHARS",
     "PDF",
     "DocumentFormat",
     "DocxFormat",
     "InvalidDocument",
+    "InvalidFileName",
     "InvalidPdf",
     "PdfFormat",
     "PptxFormat",
@@ -36,6 +41,7 @@ __all__ = [
     "detect_media_type",
     "extract_pages",
     "looks_scanned",
+    "sanitize_file_name",
 ]
 
 

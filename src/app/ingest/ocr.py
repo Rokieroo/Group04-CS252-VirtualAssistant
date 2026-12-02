@@ -14,15 +14,27 @@ from PIL import Image
 # The Vietnamese model alone: it reads the Latin letters of English words and code too,
 # while adding "eng" makes Tesseract read Vietnamese words as unaccented English.
 LANGUAGES = "vie"
+OCR_TIMEOUT_SECONDS = 20
 log = logging.getLogger(__name__)
 
 
-def ocr(image: Image.Image) -> str:
+def _is_timeout(exc: BaseException) -> bool:
+    return isinstance(exc, TimeoutError) or "timeout" in str(exc).lower()
+
+
+def ocr(image: Image.Image, *, timeout: float = OCR_TIMEOUT_SECONDS) -> str:
     """The picture's text, whitespace normalized within lines like a PDF text layer."""
     try:
-        raw = pytesseract.image_to_string(image.convert("L"), lang=LANGUAGES)
-    except (OSError, RuntimeError) as exc:  # binary or language data missing, or it failed
-        _warn(type(exc).__name__)
+        raw = pytesseract.image_to_string(
+            image.convert("L"), lang=LANGUAGES, timeout=timeout
+        )
+    except (OSError, RuntimeError, TimeoutError) as exc:
+        if _is_timeout(exc):
+            log.warning(
+                "OCR timed out after %ss: picture is read as having no text", timeout
+            )
+        else:
+            _warn(type(exc).__name__)
         return ""
     return "\n".join(" ".join(line.split()) for line in raw.splitlines() if line.strip())
 
