@@ -18,7 +18,7 @@ function register(birthYear: string) {
 const consent = () => screen.queryByRole("checkbox", { name: /parent or guardian agrees/ });
 
 it("asks a learner under 18 for parental consent and registers once it is given (#289)", async () => {
-  const thisYear = new Date().getFullYear();
+  const thisYear = new Date().getUTCFullYear();
   const authenticate = register(String(thisYear - 15));
   fireEvent.click(screen.getByRole("button", { name: "Register" }));
   expect(await screen.findByText(/a parent or guardian must agree/)).toBeTruthy();
@@ -34,6 +34,28 @@ it("asks a learner under 18 for parental consent and registers once it is given 
 });
 
 it("does not ask an adult for parental consent", () => {
-  register(String(new Date().getFullYear() - 20));
+  register(String(new Date().getUTCFullYear() - 20));
   expect(consent()).toBeNull();
 });
+
+it.each(["email", "birth year", "sign-in mode"])(
+  "requires fresh consent after changing %s", (field) => {
+    const year = new Date().getUTCFullYear();
+    const authenticate = register(String(year - 15));
+    fireEvent.click(consent()!);
+    if (field === "email") {
+      fireEvent.change(screen.getByLabelText("Email"), { target: { value: "other@school.test" } });
+    } else if (field === "birth year") {
+      const input = screen.getByLabelText("Birth year");
+      fireEvent.change(input, { target: { value: String(year - 20) } });
+      expect(consent()).toBeNull();
+      fireEvent.change(input, { target: { value: String(year - 16) } });
+    } else {
+      fireEvent.click(screen.getByRole("button", { name: "Already have an account? Sign in" }));
+      fireEvent.click(screen.getByRole("button", { name: "No account yet? Register" }));
+    }
+    expect((consent() as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Register" }));
+    expect(authenticate).not.toHaveBeenCalled();
+  },
+);

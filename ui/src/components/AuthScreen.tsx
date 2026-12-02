@@ -21,7 +21,11 @@ export function AuthScreen({
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (key: keyof AuthForm, value: string | boolean) =>
-    setForm((f) => ({ ...f, [key]: value }));
+    setForm((f) => {
+      if (key === "email" || key === "birthYear")
+        return { ...f, [key]: value, parentalConsent: false };
+      return { ...f, [key]: value };
+    });
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -124,6 +128,7 @@ export function AuthScreen({
           type="button"
           className="auth-switch"
           onClick={() => {
+            setForm((f) => ({ ...f, parentalConsent: false }));
             setMode(mode === "login" ? "register" : "login");
             setErrors({});
             setFailure("");

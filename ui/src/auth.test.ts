@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateAuth, type AuthForm } from "./auth";
+import { isMinor, validateAuth, type AuthForm } from "./auth";
 
 const ok: AuthForm = {
   email: "lan@student.hcmus.edu.vn",
@@ -33,4 +33,12 @@ describe("validateAuth", () => {
   it("does not require a birth year to log in", () => {
     expect(validateAuth({ ...ok, birthYear: "" }, "login", now)).toEqual({});
   });
+});
+
+it("uses the UTC year at New Year and hides consent for invalid years", () => {
+  const beforeUtcMidnight = new Date("2027-01-01T00:15:00+07:00");
+  expect(isMinor("2009", beforeUtcMidnight)).toBe(true);
+  expect(isMinor("2009", new Date("2027-01-01T00:00:00Z"))).toBe(false);
+  for (const year of ["2027", "2009.5", "1899", ""])
+    expect(isMinor(year, beforeUtcMidnight)).toBe(false);
 });
