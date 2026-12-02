@@ -314,7 +314,7 @@ test("onboarding upload and review steps have no axe violations in either theme"
 for (const [status, message] of [
   [400, "The file is invalid or corrupted"],
   [413, "File exceeds 20 MB"],
-  [415, "Only PDF or DOCX files are supported"],
+  [415, "Only PDF, DOCX or TXT files are supported"],
   [422, "This does not look like a syllabus"],
 ] as const) {
   test(`HTTP ${status} shows English error and allows retry`, async ({
