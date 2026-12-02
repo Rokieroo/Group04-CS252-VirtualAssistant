@@ -231,6 +231,7 @@ export async function sampleRequest(url: string, init: RequestInit = {}) {
   const direct = overrides[method + " " + path] ?? records[method + " " + path];
   if (
     direct !== undefined &&
+    (!path.endsWith("/hints") || body.level === 1) &&
     (!path.endsWith("/ask") || body.question === SAMPLE_QUESTION)
   ) {
     return Response.json(direct);

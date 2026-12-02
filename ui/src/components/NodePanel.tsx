@@ -19,6 +19,7 @@ import {
   VerifiedSourceCard,
   type VerifiedSource,
 } from "./VerifiedSourceCard";
+import { CitedHelp } from "../pages/course-setup/CitedHelp";
 import "./NodePanel.css";
 
 export type ExtendedNode = RoadmapNode & {
@@ -772,6 +773,13 @@ export function NodePanel({
                         {ex.citation.page ? ` · Page ${ex.citation.page}` : ""}
                       </strong>
                     </span>
+                    {onAskQuestion && (
+                      <CitedHelp
+                        key={`${node.id}:${ex.id}`}
+                        nodeId={node.id}
+                        item={ex}
+                      />
+                    )}
                   </div>
                 ))
               ) : (
@@ -789,7 +797,8 @@ export function NodePanel({
         <footer className="np-footer">
           {(!onAskQuestion || !onOpenPractice) && (
             <p className="sm">
-              Stage Q&amp;A and practice are not available yet.
+              {onAskQuestion ? "Practice is unavailable for this stage." :
+                onOpenPractice ? "Stage Q&A is unavailable." : "Stage Q&A and practice are not available yet."}
             </p>
           )}
           <div className="np-footer-buttons">
