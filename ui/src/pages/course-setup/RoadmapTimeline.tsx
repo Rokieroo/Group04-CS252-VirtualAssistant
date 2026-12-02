@@ -33,6 +33,8 @@ export function RoadmapTimeline({
   );
   const nodes = roadmap.nodes.filter((n) => (n.week ?? 1) === selected);
   const milestones = roadmap.nodes.filter((n) => n.type === "milestone");
+  // Approve already refuses outside this range (CoreJourney); say why here (#292).
+  const weeklyOk = Number.isInteger(weekly) && weekly >= 25 && weekly <= 10080;
   return (
     <div className="core-roadmap-columns">
       <section className="card core-panel">
@@ -48,7 +50,7 @@ export function RoadmapTimeline({
                 key={week}
                 className={`core-week ${selected === week ? "selected" : ""}`}
                 aria-pressed={selected === week}
-                onClick={() => setSelected(week)}
+                onClick={() => setSelected(selected === week ? null : week)}
               >
                 <span className="core-week-number">
                   {String(week).padStart(2, "0")}
@@ -79,7 +81,10 @@ export function RoadmapTimeline({
             className="core-week-detail"
             aria-label={`Week ${selected} details`}
           >
-            <h3>Week {selected} · Details</h3>
+            <div className="core-week-detail-head">
+              <h3>Week {selected} · Details</h3>
+              <button onClick={() => setSelected(null)}>Close</button>
+            </div>
             {nodes.map((node) => (
               <div key={node.id}>
                 <strong>{node.title}</strong>
@@ -114,9 +119,16 @@ export function RoadmapTimeline({
             min="25"
             max="10080"
             value={weekly}
+            aria-invalid={!weeklyOk}
+            aria-describedby={weeklyOk ? undefined : "weekly-error"}
             onChange={(e) => onWeeklyChange(Number(e.target.value))}
           />
         </label>
+        {!weeklyOk && (
+          <p id="weekly-error" className="auth-error">
+            Enter whole minutes from 25 to 10,080; a week has 10,080.
+          </p>
+        )}
         <div>
           <span className="core-field-label">Planned duration</span>
           <strong>{Math.max(...weeks, 0)} weeks</strong>

@@ -150,7 +150,7 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
     )
       add(
         "unverified_estimate",
-        "Term dates are incomplete to verify estimated weeks.",
+        "Enter the course start and end dates under Course information, or untick Estimated week.",
         "weeks." + i,
       );
   });
@@ -212,7 +212,7 @@ export function checkSyllabusInput(input: File | string): void {
   if (typeof input === "string") return;
   if (input.size > MAX_FILE_BYTES)
     throw new BackendError(413, "file_too_large");
-  if (!/\.(pdf|docx)$/i.test(input.name))
+  if (!/\.(pdf|docx|txt)$/i.test(input.name))
     throw new BackendError(415, "unsupported_type");
 }
 export async function uploadSyllabus(
@@ -344,7 +344,7 @@ export function syllabusError(error: unknown): string {
         404: "Course or source page not found. Please reload.",
         409: "The file is currently being processed. Wait a moment and try again.",
         413: "File exceeds 20 MB. Compress or split the file first.",
-        415: "Only PDF or DOCX files are supported.",
+        415: "Only PDF, DOCX or TXT files are supported.",
         422: "Invalid content. Check your syllabus and try again.",
         502: "The parsing result was invalid. Please try again.",
         503: "The service is temporarily busy. Please try again.",

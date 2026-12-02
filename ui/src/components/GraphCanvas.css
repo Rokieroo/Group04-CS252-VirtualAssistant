@@ -148,6 +148,13 @@
 }
 .graph-zoom button {
   padding: 0 7px;
+  /* A narrow canvas cut "Reset" in half (#292): buttons keep their width, the bar wraps. */
+  flex: none;
+  white-space: nowrap;
+}
+.graph-zoom {
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 .graph-zoom button.graph-zoom-text {
   padding: 0 9px;
