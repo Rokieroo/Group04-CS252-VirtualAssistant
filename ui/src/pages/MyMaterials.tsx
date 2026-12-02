@@ -31,6 +31,8 @@ export function MyMaterials({ courseId }: { courseId: string }) {
     replace?: string;
   }>();
   const upload = useRef<XMLHttpRequest | null>(null);
+  // Only the newest inventory load may apply, so a slow poll cannot undo a save.
+  const loads = useRef(0);
   useEffect(
     () => () => {
       upload.current?.abort();
@@ -40,9 +42,10 @@ export function MyMaterials({ courseId }: { courseId: string }) {
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
+    const load = ++loads.current;
     fileInventory(path)
       .then((data) => {
-        if (!active) return;
+        if (!active || load !== loads.current) return;
         setInventory(data);
         if (data.files.some((f) => ["running", "queued"].includes(f.status)))
           timer = setTimeout(() => refresh((n) => n + 1), 3000);
@@ -64,8 +67,15 @@ export function MyMaterials({ courseId }: { courseId: string }) {
       setError(errorMessage(e));
     }
     // Saves stay disabled until fresh links arrive, so a second save never sends stale ones.
+    const load = ++loads.current;
     try {
-      setInventory(await fileInventory(path));
+      const data = await fileInventory(path);
+      if (load === loads.current) {
+        setInventory(data);
+        // This load may have superseded a poll; resume polling while jobs run.
+        if (data.files.some((f) => ["running", "queued"].includes(f.status)))
+          refresh((n) => n + 1);
+      }
     } catch (e) {
       setError(errorMessage(e));
     } finally {

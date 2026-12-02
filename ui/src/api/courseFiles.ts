@@ -1,4 +1,4 @@
-import { call } from "./backend";
+import { BackendError, call } from "./backend";
 import { fetchExerciseReview } from "./exercises";
 import { nodeMaterials } from "./materials";
 import type { Roadmap } from "./types";
@@ -96,9 +96,10 @@ export async function fileInventory(path: string): Promise<Inventory> {
         file.status = (
           await call<{ status: string }>("/jobs/" + encodeURIComponent(id))
         ).status;
-      } catch {
+      } catch (e) {
         // An expired or foreign job id must not hide the whole file list.
-        rememberJob(path, name);
+        // Other failures keep the id so Refresh files can still find the job.
+        if (e instanceof BackendError && e.status === 404) rememberJob(path, name);
       }
     }),
   );
