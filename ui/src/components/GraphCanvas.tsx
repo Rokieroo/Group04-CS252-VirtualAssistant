@@ -473,11 +473,17 @@ export function GraphCanvas({
     };
   }, []);
 
+  // A cycle names its stages, never their ids (#292).
+  const cycleText = (path: string[]) =>
+    path.map((id) => nodes.find((n) => n.id === id)?.title || id).join(" → ");
+  const cycleTextRef = useRef(cycleText);
+  cycleTextRef.current = cycleText;
+
   // Update activeCycle and cycleAlert when prop changes
   useEffect(() => {
     setActiveCycle(cyclePath);
     if (cyclePath && cyclePath.length > 1) {
-      setCycleAlert(`Prerequisite cycle blocked: ${cyclePath.join(" → ")}`);
+      setCycleAlert(`Prerequisite cycle blocked: ${cycleTextRef.current(cyclePath)}`);
     } else {
       setCycleAlert(null);
     }
@@ -1703,7 +1709,7 @@ export function GraphCanvas({
         if (detectedCycle) {
           setActiveCycle(detectedCycle);
           setCycleAlert(
-            `Prerequisite cycle blocked: ${detectedCycle.join(" → ")}`,
+            `Prerequisite cycle blocked: ${cycleText(detectedCycle)}`,
           );
         } else {
           setActiveCycle(null);
@@ -1716,7 +1722,7 @@ export function GraphCanvas({
             if (errorObj?.detail?.path) {
               setActiveCycle(errorObj.detail.path);
               setCycleAlert(
-                `API rejected cycle: ${errorObj.detail.path.join(" → ")}`,
+                `Prerequisite cycle blocked: ${cycleText(errorObj.detail.path)}`,
               );
             } else {
               setCycleAlert(
@@ -1753,7 +1759,7 @@ export function GraphCanvas({
   };
 
   // Zoom with Wheel
-  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+  const handleWheel = (e: WheelEvent) => {
     e.preventDefault();
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1855,6 +1861,18 @@ export function GraphCanvas({
       observer?.disconnect();
       window.removeEventListener("resize", handleResize);
     };
+  }, []);
+
+  // React registers onWheel as passive, so its preventDefault is ignored and the page
+  // zooms or scrolls with the graph (#292). A native non-passive listener can stop it.
+  const wheelRef = useRef(handleWheel);
+  wheelRef.current = handleWheel;
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => wheelRef.current(e);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", onWheel);
   }, []);
 
   return (
@@ -2018,7 +2036,6 @@ export function GraphCanvas({
         onLostPointerCapture={(e) => {
           releasePointerGesture(e.pointerId ?? 0, e.currentTarget, "lost");
         }}
-        onWheel={handleWheel}
       />
       {nodes.length >= MINIMAP_THRESHOLD && (
         <GraphMinimap
