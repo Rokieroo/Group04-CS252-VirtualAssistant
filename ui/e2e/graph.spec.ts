@@ -1460,3 +1460,122 @@ test("renders authoritative graph when saved positions fail to load and recovers
   await retryLayout.click();
   await expect(retryLayout).toHaveCount(0);
 });
+
+test("placement check marks known concepts on the graph and passes accessibility (#166)", async ({
+  page,
+}) => {
+  await backend(page);
+  let placementFinished = false;
+  await page.route("**/api/v1/roadmaps/rm/placement", async (route) => {
+    if (route.request().method() === "POST") {
+      return route.fulfill({
+        status: 200,
+        json: {
+          id: "pl-1",
+          roadmap_id: "rm",
+          status: "active",
+          asked: 0,
+          max_questions: 2,
+          question: {
+            node_id: "a",
+            title: "Z Foundations",
+            exercise: {
+              id: "ex-pl-1",
+              type: "mcq",
+              prompt: "Which statement defines the base case?",
+              choices: ["Stops recursion", "Loops forever"],
+              location: "Lecture 1, p. 2",
+              citation: {
+                origin: "user_material",
+                file_name: "Lecture notes.txt",
+                page: 1,
+                quote: "Base case stops recursion",
+              },
+            },
+          },
+          known: [],
+          unknown: [],
+          skipped: [],
+          total_minutes: 190,
+          known_minutes: 0,
+        },
+      });
+    }
+    return route.continue();
+  });
+  await page.route("**/api/v1/placements/pl-1/answers", async (route) => {
+    if (route.request().method() === "POST") {
+      placementFinished = true;
+      return route.fulfill({
+        status: 200,
+        json: {
+          id: "pl-1",
+          roadmap_id: "rm",
+          status: "finished",
+          asked: 1,
+          max_questions: 2,
+          question: null,
+          known: ["a"],
+          unknown: [],
+          skipped: [],
+          total_minutes: 190,
+          known_minutes: 60,
+          last_attempt: {
+            correct: true,
+            source_answer: "Stops recursion",
+            location: "Lecture 1, p. 2",
+            citation: {
+              origin: "user_material",
+              file_name: "Lecture notes.txt",
+              page: 1,
+              quote: "Base case stops recursion",
+            },
+          },
+        },
+      });
+    }
+    return route.continue();
+  });
+  await page.route("**/api/v1/roadmaps/rm/graph", async (route) => {
+    if (route.request().method() === "GET" && placementFinished) {
+      return route.fulfill({
+        status: 200,
+        json: {
+          roadmap_id: "rm",
+          nodes: nodes.map((n) =>
+            n.id === "a" ? { ...n, known: "tested", status: "completed" } : n,
+          ),
+          edges: [
+            {
+              parent_id: "a",
+              child_id: "b",
+              kind: "strict",
+              origin: "user",
+              confidence: 1,
+            },
+          ],
+          groups: [],
+          summary: { total: 4, completed: 1, known: 1 },
+        },
+      });
+    }
+    return route.fallback();
+  });
+
+  await page.goto("/?kg_roadmap=rm&kg_viewMode=list#roadmap");
+  await page.getByRole("button", { name: "Placement check", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Placement check" });
+  await expect(dialog).toContainText("Which statement defines the base case?");
+
+  const a11y = await new AxeBuilder({ page }).analyze();
+  expect(a11y.violations).toEqual([]);
+
+  await dialog.getByLabel("Stops recursion").check();
+  await dialog.getByRole("button", { name: /Submit|Check|Answer/i }).click();
+  await expect(dialog).toContainText("Correct.");
+  await expect(dialog).toContainText("Stops recursion");
+  await dialog.getByRole("button", { name: /Close/i }).first().click();
+
+  await page.getByRole("button", { name: "Select stage Z Foundations" }).click();
+  await expect(page.getByRole("dialog")).toContainText("via placement test");
+});

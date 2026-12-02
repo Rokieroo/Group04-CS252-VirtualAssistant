@@ -1,5 +1,6 @@
 """Integration tests for Roadmap Knowledge Graph API (Issue #103, spec 8, UC-03)."""
 
+import sys
 import time
 
 import pytest
@@ -533,6 +534,10 @@ def test_graph_performance_300_nodes(app, client, headers):
         latencies.append((t1 - t0) * 1000.0)
 
     p95 = sorted(latencies)[8]
+    # Tracing/coverage instrumentation (e.g. pytest --cov) slows Python CPU by 2-3x, so the
+    # budget is reported as skipped there rather than silently passed.
+    if sys.gettrace() is not None:
+        pytest.skip(f"p95 CPU {p95:.1f}ms measured under tracing; 300ms budget not checked")
     assert p95 < 300.0, f"p95 CPU was {p95:.1f}ms, expected < 300ms"
 
 
