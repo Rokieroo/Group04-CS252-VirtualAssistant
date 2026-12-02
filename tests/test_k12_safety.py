@@ -28,7 +28,14 @@ from app.safety import (
     redact_crisis_content,
 )
 from app.vetting.filters import Learner, content_failure
-from assistant.backend.catalog_models import RoadmapEdge
+from assistant.backend.catalog_models import (
+    Exercise,
+    ExerciseAttempt,
+    ExercisePointer,
+    Placement,
+    PointerReview,
+    RoadmapEdge,
+)
 from assistant.backend.models import (
     AuthSession,
     Availability,
@@ -37,6 +44,8 @@ from assistant.backend.models import (
     Course,
     Goal,
     Job,
+    PersonalSource,
+    Recommendation,
     Resource,
     ResourceFeedback,
     ReviewCard,
@@ -597,6 +606,93 @@ def test_export_batches_roadmaps_with_feedback_reviews_goals_and_delete_handles_
                 difficulty=4.0,
             )
         )
+        db.add(
+            ExercisePointer(
+                id="ptr-del-1",
+                provider="openstax",
+                title="Ch 1",
+                url="https://openstax.org/ch1",
+                section="1.1",
+                exercises="1-3",
+                license="CC-BY",
+            )
+        )
+        db.add(
+            Exercise(
+                id="ex-del-1",
+                origin="user_material",
+                source_id=source_id,
+                page=1,
+                owner_id=user_id,
+                type="mcq",
+                prompt="Q?",
+                choices='["A"]',
+                answer="A",
+                location="p. 1",
+                quote_hash="qh-del-1",
+                source_hash="sh-del-1",
+                license="user",
+            )
+        )
+        db.flush()
+        db.add(
+            PointerReview(
+                id="pr-del-1",
+                user_id=user_id,
+                pointer_id="ptr-del-1",
+                number="1",
+                node_id=first_node_id,
+                rating=3,
+                due_at=now_utc,
+                stability=1.0,
+                difficulty=5.0,
+                state=1,
+                step=0,
+            )
+        )
+        db.add(
+            Placement(
+                id="pl-del-1",
+                user_id=user_id,
+                roadmap_id="rm-batch-0",
+                node_id=first_node_id,
+            )
+        )
+        db.add(
+            ExerciseAttempt(
+                id="ea-del-1",
+                user_id=user_id,
+                exercise_id="ex-del-1",
+                node_id=first_node_id,
+                response="A",
+                correct=True,
+            )
+        )
+        db.add(
+            Recommendation(
+                id="rec-del-1",
+                user_id=user_id,
+                node_id=first_node_id,
+                resource_ref=resource_id,
+                kind="catalog",
+            )
+        )
+        db.add(
+            ChatMessage(
+                id="chat-del-1",
+                user_id=user_id,
+                role="user",
+                content="How does this work?",
+            )
+        )
+        db.add(
+            PersonalSource(
+                node_id=first_node_id,
+                source_key=f"res:{resource_id}",
+                title="Pinned Guide",
+                state="pinned",
+            )
+        )
         db.commit()
 
     executed_sql: list[str] = []
@@ -633,6 +729,7 @@ def test_export_batches_roadmaps_with_feedback_reviews_goals_and_delete_handles_
 
     del_resp = client.delete("/api/v1/me?confirm=true", headers=_auth(token))
     assert del_resp.status_code == 204
+    assert client.get("/api/v1/me", headers=_auth(token)).status_code == 401
     with app.state.database.sessions() as db:
         assert db.get(User, user_id) is None
         assert db.query(Team).filter(Team.owner_id == user_id).count() == 0
@@ -643,6 +740,13 @@ def test_export_batches_roadmaps_with_feedback_reviews_goals_and_delete_handles_
         assert db.query(Job).filter(Job.user_id == user_id).count() == 0
         assert db.query(Availability).filter(Availability.user_id == user_id).count() == 0
         assert db.query(BusyBlock).filter(BusyBlock.user_id == user_id).count() == 0
+        assert db.query(PointerReview).filter(PointerReview.user_id == user_id).count() == 0
+        assert db.query(Placement).filter(Placement.user_id == user_id).count() == 0
+        assert db.query(ExerciseAttempt).filter(ExerciseAttempt.user_id == user_id).count() == 0
+        assert db.query(Recommendation).filter(Recommendation.user_id == user_id).count() == 0
+        assert db.query(ChatMessage).filter(ChatMessage.user_id == user_id).count() == 0
+        assert db.query(AuthSession).filter(AuthSession.user_id == user_id).count() == 0
+        assert db.query(PersonalSource).filter(PersonalSource.node_id == first_node_id).count() == 0
 
 
 def test_delete_account_keeps_other_members_tasks_in_an_owned_team(app, client):
