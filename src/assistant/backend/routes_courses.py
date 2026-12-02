@@ -78,6 +78,21 @@ def list_sources(course_id: str, db: DB, user: CurrentUser):
     ).all()
 
 
+def _sanitize_file_name(raw: str | None) -> str:
+    """Keep a safe base name for an uploaded source; reject traversal, control chars, or oversized names."""
+    text_name = raw or ""
+    if "\x00" in text_name or any(ord(ch) < 32 or ord(ch) == 127 for ch in text_name):
+        raise HTTPException(422, "invalid_file_name")
+    parts = text_name.replace("\\", "/").split("/")
+    if any(part.strip() == ".." for part in parts):
+        raise HTTPException(422, "invalid_file_name")
+    # Browsers may send a Windows path; keep only the base name.
+    name = parts[-1].strip()
+    if not 1 <= len(name) <= 255 or name in {".", ".."}:
+        raise HTTPException(422, "invalid_file_name")
+    return name
+
+
 @router.post("/courses/{course_id}/sources", response_model=UploadOut, status_code=201)
 def upload_source(
     course_id: str,
@@ -92,10 +107,7 @@ def upload_source(
     and content, not the client. Material is then mapped onto the roadmap, and its
     numbered exercises quoted, in a job."""
     course = owned_course(db, course_id, user.id)
-    # Browsers may send a Windows path; keep only the base name.
-    name = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
-    if not 1 <= len(name) <= 255:
-        raise HTTPException(422, "invalid_file_name")
+    name = _sanitize_file_name(file.filename)
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "file_too_large")

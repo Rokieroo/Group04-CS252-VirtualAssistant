@@ -223,3 +223,101 @@ def test_pasted_syllabus_preview_returns_exact_page_evidence(client, headers, co
     assert len(draft["source_pages"]) == draft["pages"]
     for row in draft["parsed"]["weeks"]:
         assert row["topics"][0] in draft["source_pages"][str(row["source_page"])]
+
+
+def test_ocr_passes_timeout_and_falls_back_on_timeout(monkeypatch, caplog):
+    """#277: OCR must bound Tesseract execution with a timeout and fall back safely."""
+    import logging
+
+    from PIL import Image
+
+    from app.ingest import ocr as ocr_module
+
+    assert 15 <= ocr_module.OCR_TIMEOUT_SECONDS <= 30
+    image = Image.new("RGB", (32, 32), "white")
+    seen_timeouts: list[float | None] = []
+
+    def fake_ok(img, *, lang=None, timeout=0):
+        seen_timeouts.append(timeout)
+        return "  Line   one  \n\n  Line two "
+
+    monkeypatch.setattr(ocr_module.pytesseract, "image_to_string", fake_ok)
+    assert ocr_module.ocr(image) == "Line one\nLine two"
+    assert seen_timeouts == [ocr_module.OCR_TIMEOUT_SECONDS]
+
+    for exc in (RuntimeError("Tesseract process timeout"), TimeoutError("timed out")):
+        def fake_timeout(img, *, lang=None, timeout=0, _exc=exc):
+            seen_timeouts.append(timeout)
+            raise _exc
+
+        monkeypatch.setattr(ocr_module.pytesseract, "image_to_string", fake_timeout)
+        with caplog.at_level(logging.WARNING, logger=ocr_module.__name__):
+            caplog.clear()
+            assert ocr_module.ocr(image, timeout=15) == ""
+        assert seen_timeouts[-1] == 15
+        assert any("timed out" in rec.message.lower() for rec in caplog.records)
+
+
+def test_photo_upload_recovers_cleanly_when_ocr_times_out(
+    client, app, headers, course, monkeypatch
+):
+    """#277: an OCR timeout during image upload stores an empty page instead of crashing."""
+    from PIL import Image
+
+    from app.ingest import ocr as ocr_module
+
+    def fake_timeout(img, *, lang=None, timeout=0):
+        raise RuntimeError("Tesseract process timeout")
+
+    monkeypatch.setattr(ocr_module.pytesseract, "image_to_string", fake_timeout)
+    photo = BytesIO()
+    Image.new("RGB", (40, 30), "white").save(photo, "PNG")
+    response = upload(client, headers, course, photo.getvalue(), "worksheet.png")
+    assert response.status_code == 201, response.text
+    assert response.json()["pages"] == 1
+    assert response.json()["warning"] == "scanned_pdf"
+    assert [row.text for row in rows(app, course)] == [""]
+
+
+@pytest.mark.parametrize(
+    "bad_name",
+    [
+        "../../evil.pdf",
+        r"..\..\evil.pdf",
+        "subdir/../evil.pdf",
+        "evil\x00.pdf",
+        "bad\nname.pdf",
+        "bad\rname.pdf",
+        "..",
+        ".",
+        "   ",
+        "a" * 252 + ".pdf",
+    ],
+)
+def test_rejects_path_traversal_null_byte_and_oversized_file_names(
+    client, app, headers, course, sample_pdf, bad_name
+):
+    """#277: path traversal, null bytes, control chars, and >255-char names fail with 422."""
+    from fastapi import HTTPException
+
+    from assistant.backend.routes_courses import _sanitize_file_name
+
+    with pytest.raises(HTTPException) as exc_info:
+        _sanitize_file_name(bad_name)
+    assert (exc_info.value.status_code, exc_info.value.detail) == (422, "invalid_file_name")
+
+    # Multipart headers cannot always carry raw CR/LF/NUL verbatim; test HTTP for valid header strings.
+    if not any(ch in bad_name for ch in ("\x00", "\r", "\n")):
+        response = upload(client, headers, course, sample_pdf, bad_name)
+        assert (response.status_code, response.json()["detail"]) == (422, "invalid_file_name")
+        assert rows(app, course) == []
+
+
+def test_accepts_255_char_and_double_dot_in_file_name(client, headers, course, sample_pdf):
+    """#277: 255-char boundary and non-traversal double dots remain valid."""
+    max_name = "a" * 251 + ".pdf"
+    assert len(max_name) == 255
+    for valid_name in (max_name, "notes..v2.pdf"):
+        response = upload(client, headers, course, sample_pdf, valid_name)
+        assert response.status_code == 201, response.text
+        assert response.json()["file_name"] == valid_name

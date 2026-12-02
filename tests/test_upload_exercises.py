@@ -73,15 +73,15 @@ def test_a_photo_is_read_by_ocr_and_without_tesseract_has_no_text(monkeypatch):
     Image.new("RGB", (40, 20), "white").save(photo, "PNG")
     calls = []
 
-    def read(image, lang):
-        calls.append(lang)
+    def read(image, lang, timeout=0):
+        calls.append((lang, timeout))
         return "Bài 1.   Tính  tổng?\n\n"
 
     monkeypatch.setattr(ocr_module.pytesseract, "image_to_string", read)
     assert extract_pages(photo.getvalue(), "image/png") == ["Bài 1. Tính tổng?"]
-    assert calls == ["vie"]
+    assert calls == [("vie", ocr_module.OCR_TIMEOUT_SECONDS)]
 
-    def missing(image, lang):
+    def missing(image, lang, timeout=0):
         raise ocr_module.pytesseract.TesseractNotFoundError()
 
     monkeypatch.setattr(ocr_module.pytesseract, "image_to_string", missing)
