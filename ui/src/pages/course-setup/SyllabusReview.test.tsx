@@ -4,8 +4,100 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import type { SyllabusDraft, Warning } from "../../api/core";
 import { SyllabusReview } from "./SyllabusReview";
+import { useState } from "react";
+import { validateDraft } from "../../api/syllabus";
 
 afterEach(cleanup);
+
+// What the offline parser returns for 24_apcs_ph212_general_physics_2.txt (#290).
+const estimated: SyllabusDraft = {
+  id: "",
+  course_id: "course",
+  file_name: "Pasted content",
+  pages: 1,
+  raw_text: "PH212",
+  status: "draft",
+  course: {},
+  outcomes: [],
+  weeks: Array.from({ length: 10 }, (_, i) => ({
+    week: i + 1,
+    topics: [`Chapter ${i + 1}`],
+    estimated: true,
+    source_page: 1,
+  })),
+  assessments: [],
+  textbooks: [],
+  warnings: Array.from({ length: 10 }, (_, i) => ({
+    code: "estimated_week",
+    message: "Week number was estimated; please verify.",
+    blocking: false,
+    path: `weeks.${i}`,
+  })),
+  source_pages: { 1: "PH212" },
+};
+
+function Live({ initial }: { initial: SyllabusDraft }) {
+  const [current, setCurrent] = useState(initial);
+  const warnings = validateDraft(current);
+  return (
+    <SyllabusReview
+      draft={current}
+      update={(change) => setCurrent((d) => ({ ...d, ...change, status: "draft" }))}
+      warnings={warnings}
+      blocked={warnings.some((w) => w.blocking)}
+      busy={false}
+      mock={false}
+      confirm={() => {}}
+      generate={() => {}}
+      onBack={() => {}}
+      sourceChip={() => null}
+    />
+  );
+}
+
+it("says why Confirm is disabled and how to fix it, then enables it (#290)", async () => {
+  render(<Live initial={estimated} />);
+  const confirm = screen.getByRole("button", { name: "Confirm syllabus" });
+  expect(confirm).toHaveProperty("disabled", true);
+  expect(confirm.getAttribute("aria-describedby")).toBeTruthy();
+  const reason = document.getElementById(confirm.getAttribute("aria-describedby")!)!;
+  expect(reason.textContent).toMatch(/start and end dates/);
+  await userEvent.type(screen.getByLabelText("Start date"), "2026-09-07");
+  await userEvent.type(screen.getByLabelText("End date"), "2026-11-30");
+  expect(confirm).toHaveProperty("disabled", false);
+});
+
+it("adds assessment and textbook rows to a draft that has none (#290)", async () => {
+  render(<Live initial={estimated} />);
+  await userEvent.click(screen.getByRole("tab", { name: "Assessments" }));
+  await userEvent.click(screen.getByRole("button", { name: "+ Add assessment" }));
+  expect(screen.getAllByLabelText("Assessment name")).toHaveLength(1);
+  await userEvent.click(screen.getByRole("tab", { name: "Textbooks" }));
+  await userEvent.click(screen.getByRole("button", { name: "+ Add textbook" }));
+  expect(screen.getAllByLabelText("Textbook title")).toHaveLength(1);
+});
+
+it("shows a repeated warning once with the weeks it covers (#290)", () => {
+  render(<Live initial={estimated} />);
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent!.match(/Week number was estimated/g)).toHaveLength(1);
+  expect(alert.textContent).toMatch(/weeks 1–10/);
+});
+
+it("labels Bloom levels and assessment types with a capital letter (#290)", async () => {
+  render(
+    <Live
+      initial={{
+        ...estimated,
+        outcomes: [{ code: "CLO1", description: "Explain", bloom_level: "apply" }],
+      }}
+    />,
+  );
+  expect(screen.getByRole("option", { name: "Apply" })).toBeTruthy();
+  await userEvent.click(screen.getByRole("tab", { name: "Assessments" }));
+  await userEvent.click(screen.getByRole("button", { name: "+ Add assessment" }));
+  expect(screen.getByRole("option", { name: "Midterm" })).toBeTruthy();
+});
 
 const unreadable: Warning = {
   code: "offline_unreadable",

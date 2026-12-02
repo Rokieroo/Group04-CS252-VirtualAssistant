@@ -7,11 +7,13 @@ import { currentCourse } from "../../api/courses";
 type Props = {
   busy: boolean;
   mock: boolean;
+  /** The opened course; the preview's sample course when there is none. */
+  courseName?: string;
   onUpload: (input: File | string, options?: UploadOptions) => void;
 };
 
 /** S3: selecting input and submitting it are separate, deliberate actions. */
-export function SyllabusUpload({ busy, mock, onUpload }: Props) {
+export function SyllabusUpload({ busy, mock, courseName, onUpload }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
@@ -27,7 +29,7 @@ export function SyllabusUpload({ busy, mock, onUpload }: Props) {
           <h2 id="s3-title">Course details</h2>
           <TextInput
             label="Course name"
-            value={currentCourse.name}
+            value={courseName || currentCourse.name}
             isReadOnly
             onChange={() => {}}
             size="lg"
@@ -53,12 +55,12 @@ export function SyllabusUpload({ busy, mock, onUpload }: Props) {
               <strong>
                 {file ? file.name : "Drop your syllabus file here"}
               </strong>
-              <p>Supported formats: PDF and DOCX (up to 20 MB)</p>
+              <p>Supported formats: PDF, DOCX and TXT (up to 20 MB)</p>
               <input
                 ref={input}
                 type="file"
                 hidden
-                accept=".pdf,.docx"
+                accept=".pdf,.docx,.txt"
                 aria-label="Syllabus file"
                 onChange={(e) => {
                   setFile(e.target.files?.[0] ?? null);
@@ -134,7 +136,7 @@ export function SyllabusUpload({ busy, mock, onUpload }: Props) {
               <span>01</span>
               <div>
                 <strong>Upload</strong>
-                <p>Choose PDF, DOCX or paste text.</p>
+                <p>Choose PDF, DOCX, TXT or paste text.</p>
               </div>
             </li>
             <li>

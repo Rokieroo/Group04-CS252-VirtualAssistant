@@ -150,7 +150,7 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
     )
       add(
         "unverified_estimate",
-        "Term dates are incomplete to verify estimated weeks.",
+        "Enter the course start and end dates under Course information, or untick Estimated week.",
         "weeks." + i,
       );
   });

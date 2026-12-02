@@ -61,6 +61,15 @@ import "./core-journey.css";
 
 const SELF_EDGE_ERROR = "A stage cannot be linked to itself.";
 
+const draftKey = (courseId: string) => `pathly.syllabusDraft.${courseId}`;
+function keptDraft(courseId: string): SyllabusDraft | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(draftKey(courseId)) || "null");
+  } catch {
+    return null;
+  }
+}
+
 const title = (node: RoadmapNode | undefined) =>
   node?.title || "Untitled stage";
 export function CoreJourney({
@@ -491,14 +500,31 @@ export function CoreJourney({
       setStage("review");
     });
   };
+  // The server keeps confirmed syllabi only, so an unconfirmed draft is kept per course
+  // in this tab: reopening the course or reloading brings it back (#290).
+  useEffect(() => {
+    if (mock || !courseId || !draft) return;
+    try {
+      if (draft.status === "confirmed") sessionStorage.removeItem(draftKey(courseId));
+      else sessionStorage.setItem(draftKey(courseId), JSON.stringify(draft));
+    } catch {
+      // Storage blocked or full: the draft still lives in this view.
+    }
+  }, [mock, courseId, draft]);
   useEffect(() => {
     if (
       mock ||
       !courseId ||
-      !resumeSyllabus ||
       new URLSearchParams(location.search).has("kg_roadmap")
     )
       return;
+    const kept = keptDraft(courseId);
+    if (kept) {
+      setDraft(kept);
+      setStage("review");
+      return;
+    }
+    if (!resumeSyllabus) return;
     let cancelled = false;
     setBusy(true);
     fetchSavedSyllabus(courseId)
@@ -971,7 +997,7 @@ export function CoreJourney({
       )}
       {page === "Library" &&
         (stage === "upload" ? (
-          <SyllabusUpload busy={busy} mock={mock} onUpload={load} />
+          <SyllabusUpload busy={busy} mock={mock} courseName={courseTitle} onUpload={load} />
         ) : stage === "review" ? (
           draft && (
             <SyllabusReview

@@ -14,6 +14,33 @@ const tabs: { id: ReviewTab; label: string }[] = [
   { id: "textbooks", label: "Textbooks" },
 ];
 
+const capital = (word: string) => word[0].toUpperCase() + word.slice(1);
+
+/** A repeated warning once, with every row it covers (#290); reviewable ones stay apart. */
+function grouped(warnings: Warning[]) {
+  const groups = new Map<string, { warning: Warning; paths: string[] }>();
+  for (const w of warnings) {
+    const key =
+      manuallyReviewable.has(w.code) || w.code === "offline_unreadable"
+        ? warningKey(w)
+        : `${w.code}:${w.message}`;
+    const group = groups.get(key) ?? { warning: w, paths: [] };
+    if (w.path) group.paths.push(w.path);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+/** "weeks 1–10" for consecutive week rows, else the paths as they are. */
+function where(paths: string[]) {
+  const rows = paths.map((p) => /^weeks\.(\d+)$/.exec(p)?.[1]);
+  if (paths.length < 2 || !rows.every(Boolean)) return paths.join(", ");
+  const weeks = rows.map((row) => Number(row) + 1);
+  return weeks.every((w, i) => !i || w === weeks[i - 1] + 1)
+    ? `weeks ${weeks[0]}–${weeks[weeks.length - 1]}`
+    : `weeks ${weeks.join(", ")}`;
+}
+
 type Props = {
   draft: SyllabusDraft;
   update: (change: Partial<SyllabusDraft>) => void;
@@ -73,10 +100,10 @@ export function SyllabusReview({
         </div>
         {warnings.length > 0 && (
           <div className="core-warning" role="alert">
-            {warnings.map((w, i) => (
+            {grouped(warnings).map(({ warning: w, paths }, i) => (
               <div key={warningKey(w) + i}>
                 <p>
-                  {w.path && <strong>{w.path}: </strong>}
+                  {paths.length > 0 && <strong>{where(paths)}: </strong>}
                   {w.message}
                 </p>
                 {manuallyReviewable.has(w.code) && (
@@ -216,7 +243,9 @@ export function SyllabusReview({
                           "evaluate",
                           "create",
                         ].map((level) => (
-                          <option key={level}>{level}</option>
+                          <option key={level} value={level}>
+                            {capital(level)}
+                          </option>
                         ))}
                       </select>
                     </label>
@@ -261,7 +290,9 @@ export function SyllabusReview({
                     </label>
                     <label>
                       Topics (comma-separated)
-                      <input
+                      <textarea
+                        className="core-topics"
+                        rows={1}
                         value={w.topics.join(", ")}
                         onChange={(e) =>
                           editRow("weeks", i, {
@@ -382,7 +413,9 @@ export function SyllabusReview({
                           "homework",
                           "other",
                         ].map((kind) => (
-                          <option key={kind}>{kind}</option>
+                          <option key={kind} value={kind}>
+                            {capital(kind)}
+                          </option>
                         ))}
                       </select>
                     </label>
@@ -503,10 +536,17 @@ export function SyllabusReview({
             Syllabus review saved. You can now generate your roadmap.
           </p>
         )}
+        {blocked && draft.status !== "confirmed" && (
+          <p id="confirm-blocked" className="hint">
+            To confirm, first:{" "}
+            {[...new Set(warnings.filter((w) => w.blocking).map((w) => w.message))].join(" ")}
+          </p>
+        )}
         <div className="core-actions">
           <button onClick={() => onBack()}>Re-upload</button>
           <button
             className="primary-action"
+            aria-describedby={blocked ? "confirm-blocked" : undefined}
             disabled={blocked || busy || draft?.status === "confirmed"}
             onClick={confirm}
           >
