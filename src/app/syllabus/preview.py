@@ -51,6 +51,7 @@ _CLO_NOISE = re.compile(r"^(?:PLO\s*\d+(?:\s*[,;]\s*PLO\s*\d+)*[,;]?|[IRMTU])$",
 # A grading table names "Weight (%)" in a header cell and puts bare numbers in its rows.
 _WEIGHT_CELL = re.compile(r"weight|tỉ trọng|trọng số", re.IGNORECASE)
 _NUMBER = re.compile(r"\d{1,3}(?:[.,]\d+)?")
+_ROW_NUMBER = re.compile(r"^(?:no\.?|stt|tt|số\s*tt|#)$", re.IGNORECASE)
 _NUMBERED_HEADING = re.compile(r"^\d+(?:\.\d+)*\.?\s+\D")
 _BLOOM = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
 _KINDS = {"quiz", "midterm", "final", "project", "homework", "other"}
@@ -161,25 +162,30 @@ def _assessment(title: str, weight: str, tail: str, page: int) -> dict:
 def _grading_rows(pages: list[str]) -> list[tuple[int, str, str, str]]:
     """(page, title, weight, rest) for each row of the grading tables in ``pages`` (#291).
 
-    A table starts at a header with a weight column ("Assessment | Weight (%)") and reads
-    that column in each row ("1. Midterm | 30 | Week 9"). It ends at a numbered heading
-    or once its weights reach 100%, and it may continue onto the next page.
+    A table starts at a header with a weight column ("No. | Assessment | Weight (%)") and
+    reads that column, and the title column the header names, in each row ("1. Midterm |
+    Week 9 | 30"). It ends at a numbered heading or once its weights reach 100%, and it
+    may continue onto the next page.
     """
-    rows, column, total = [], None, 0.0
+    rows, column, title_at, total = [], None, 0, 0.0
     for page, content in enumerate(pages, 1):
         for line in content.splitlines():
             cells = [cell.strip() for cell in line.split("|")]
             header = next((i for i, cell in enumerate(cells) if _WEIGHT_CELL.search(cell)), 0)
             if len(cells) > 1 and header:
                 column, total = header, 0.0
+                # The first named column before the weights, past any "No." / "STT" one.
+                title_at = next((i for i, cell in enumerate(cells[:header])
+                                 if re.search(r"[^\W\d_]{3,}", cell) and not _ROW_NUMBER.match(cell)), 0)
             elif len(cells) == 1 and _NUMBERED_HEADING.match(line.strip()):
                 column = None
             elif column is not None and len(cells) > column and _NUMBER.fullmatch(cells[column]):
-                title, weight = re.sub(r"^\d+[.)]\s*", "", cells[0]), cells[column]
+                title, weight = re.sub(r"^\d+[.)]\s*", "", cells[title_at]), cells[column]
                 if re.search(r"[^\W\d_]", title) and float(weight.replace(",", ".")) <= 100:
-                    rows.append((page, title, weight, " | ".join(cells[column + 1:])))
+                    rest = " | ".join(c for i, c in enumerate(cells) if i not in {title_at, column})
+                    rows.append((page, title, weight, rest))
                     total += float(weight.replace(",", "."))
-                    if total >= 99:  # a grading table adds up to 100%
+                    if total >= 100 - 1e-6:  # a grading table adds up to 100%
                         column = None
     return rows
 

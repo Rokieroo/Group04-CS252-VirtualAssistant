@@ -534,6 +534,15 @@ def test_offline_grading_table_reads_its_weight_column_and_ends_at_100_percent()
         ("Quiz", 10.0), ("Midterm", 30.0), ("Final", 60.0)]
 
 
+def test_offline_grading_table_finds_its_title_and_due_columns_and_stops_at_100():
+    """#291: a "No." column, a due column before the weights, and 49 + 50 + 1 = 100."""
+    page = ("Week 9: Review\nWeek 17: Final\nNo. | Assessment | Due | Weight (%)\n"
+            "1 | Midterm | Week 9 | 49\n2 | Final | Week 17 | 50\n3 | Quiz | Week 9 | 1")
+    parsed = extract_syllabus([page], None).parsed
+    assert [(a["title"], a["weight"], a.get("due")) for a in parsed["assessments"]] == [
+        ("Midterm", 49.0, "week 9"), ("Final", 50.0, "week 17"), ("Quiz", 1.0, "week 9")]
+
+
 def test_a_number_from_another_table_does_not_ground_a_weight():
     """#291: "Midterm | 90" under "Duration (minutes)" is not a 90% weight."""
     page = "Week 1: Vectors\nAssessment | Duration (minutes)\nMidterm | 90"
