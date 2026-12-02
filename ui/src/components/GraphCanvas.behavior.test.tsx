@@ -787,3 +787,15 @@ it("fits wide 15-week mobile graphs below 30% without zoom snapping, re-frames d
     ctx.fillText.mock.calls.some((args: unknown[]) => args[0] === "Week Topic 8"),
   ).toBe(true);
 });
+it("clears the full canvas after pan and reset at fractional display scale", () => {
+  vi.stubGlobal("devicePixelRatio", 0.8);
+  const { container } = render(<GraphCanvas nodes={nodes} edges={[]} />);
+  const canvas = container.querySelector("canvas")!;
+  frame();
+  for (const key of ["ArrowRight", "0"]) {
+    ctx.clearRect.mockClear();
+    fireEvent.keyDown(screen.getByRole("region"), { key });
+    frame();
+    expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, canvas.width / 0.8, canvas.height / 0.8);
+  }
+});

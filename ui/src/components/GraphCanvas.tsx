@@ -732,7 +732,8 @@ export function GraphCanvas({
       typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
     const viewW = width / dpr;
     const viewH = height / dpr;
-    ctx.clearRect(0, 0, width, height);
+    // The resize handler scales this context into CSS pixels.
+    ctx.clearRect(0, 0, viewW, viewH);
 
     const nodeMap = internalNodesRef.current;
     const activeHover = highlightedIds.length
