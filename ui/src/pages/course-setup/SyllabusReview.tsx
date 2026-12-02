@@ -31,11 +31,11 @@ function grouped(warnings: Warning[]) {
   return [...groups.values()];
 }
 
-/** "weeks 1–10" for consecutive week rows, else the paths as they are. */
-function where(paths: string[]) {
+/** "weeks 1–10" by the week numbers shown, consecutive ones as a range; else the paths. */
+function where(paths: string[], shown: SyllabusDraft["weeks"]) {
   const rows = paths.map((p) => /^weeks\.(\d+)$/.exec(p)?.[1]);
   if (paths.length < 2 || !rows.every(Boolean)) return paths.join(", ");
-  const weeks = rows.map((row) => Number(row) + 1);
+  const weeks = rows.map((row) => shown[Number(row)]?.week ?? Number(row) + 1);
   return weeks.every((w, i) => !i || w === weeks[i - 1] + 1)
     ? `weeks ${weeks[0]}–${weeks[weeks.length - 1]}`
     : `weeks ${weeks.join(", ")}`;
@@ -103,7 +103,7 @@ export function SyllabusReview({
             {grouped(warnings).map(({ warning: w, paths }, i) => (
               <div key={warningKey(w) + i}>
                 <p>
-                  {paths.length > 0 && <strong>{where(paths)}: </strong>}
+                  {paths.length > 0 && <strong>{where(paths, draft.weeks)}: </strong>}
                   {w.message}
                 </p>
                 {manuallyReviewable.has(w.code) && (

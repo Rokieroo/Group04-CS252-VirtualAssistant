@@ -6,6 +6,7 @@ import {
   type SyllabusDraft,
 } from "./core";
 import { checkSyllabusInput, syllabusError, validateDraft } from "./syllabus";
+import { mockCoreService } from "./mockCore";
 
 const draft: SyllabusDraft = {
   id: "sy_1",
@@ -53,6 +54,13 @@ describe("core syllabus and roadmap", () => {
     expect(message(big)).toMatch(/20 MB/);
     expect(message(" ")).toMatch(/120,000/);
     expect(message(new File(["x"], "syllabus.docx"))).toBeNull();
+    expect(message(new File(["x"], "syllabus.txt"))).toBeNull();
+  });
+  it("parses a chosen .txt syllabus in the preview (#290)", async () => {
+    const file = new File(["Week 1: Problem framing\nWeek 2: Retrieval\n"], "syllabus.txt");
+    const draft = await mockCoreService.upload(file);
+    expect(draft.file_name).toBe("syllabus.txt");
+    expect(draft.weeks.map((w) => w.week)).toEqual([1, 2]);
   });
   it("rejects a prerequisite cycle", () => {
     const edges = [

@@ -125,7 +125,7 @@ export function SyllabusUpload({ busy, mock, courseName, onUpload }: Props) {
             </p>
           ) : (
             <p className="hint">
-              PDF/DOCX and pasted text are parsed for your review before saving.
+              PDF/DOCX/TXT files and pasted text are parsed for your review before saving.
             </p>
           )}
         </section>

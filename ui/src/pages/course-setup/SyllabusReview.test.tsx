@@ -84,6 +84,12 @@ it("shows a repeated warning once with the weeks it covers (#290)", () => {
   expect(alert.textContent).toMatch(/weeks 1–10/);
 });
 
+it("names a grouped warning's rows by their week numbers, not their positions (#290)", () => {
+  const weeks = [1, 2, 8, 15].map((week) => ({ week, topics: week > 2 ? [""] : ["Topic"] }));
+  render(<Live initial={{ ...estimated, weeks, warnings: [] }} />);
+  expect(screen.getByRole("alert").textContent).toMatch(/weeks 8, 15: Each week needs at least one topic/);
+});
+
 it("labels Bloom levels and assessment types with a capital letter (#290)", async () => {
   render(
     <Live
