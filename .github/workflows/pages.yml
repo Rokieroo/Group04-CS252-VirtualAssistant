@@ -4,7 +4,15 @@ name: UI demo on GitHub Pages
 on:
   push:
     branches: ["main"]
-    paths: ["ui/**", "scripts/export_demo_course.py", "docs/openapi.json", "src/**", ".github/workflows/pages.yml"]
+    paths:
+      - "ui/**"
+      - "scripts/export_demo_course.py"
+      - "docs/openapi.json"
+      - "src/**"
+      - "data/**"
+      - "eval/syllabus/01_csc10014_problem_framing.txt"
+      - "requirements.txt"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 # Actions on Node 24 (Node 20 is deprecated on runners); a pinned image, not ubuntu-latest,
