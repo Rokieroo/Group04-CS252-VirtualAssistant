@@ -47,7 +47,7 @@ _LONE_WEIGHT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*%$")
 # "Mã học phần (Course code) | MI1122": a label, an optional gloss, then the value.
 _LABEL_END = r"(?:\s*\([^)]*\))?\s*[:：|]\s*"
 # A CLO row's other columns: linked PLOs and the I/R/M contribution level.
-_CLO_NOISE = re.compile(r"^(?:PLO\s*\d+[,;]?|[IRMTU])$", re.IGNORECASE)
+_CLO_NOISE = re.compile(r"^(?:PLO\s*\d+(?:\s*[,;]\s*PLO\s*\d+)*[,;]?|[IRMTU])$", re.IGNORECASE)
 # A grading table names "Weight (%)" in its header and puts bare numbers in its rows.
 _WEIGHT_HEADER = re.compile(r"\|.*(?:weight|tỉ trọng|trọng số)", re.IGNORECASE)
 _WEIGHT_ROW = re.compile(r"^(\D[^|]{1,78}?)\s*\|\s*(\d{1,3}(?:[.,]\d+)?)\s*(?:\|(.*))?$")
@@ -202,9 +202,9 @@ def _line_extract(pages: list[str]) -> dict:
         "term_start": r"(?:term start|ngày bắt đầu)" + _LABEL_END + r"(.+)",
         "term_end": r"(?:term end|ngày kết thúc)" + _LABEL_END + r"(.+)",
     }
+    in_weights = False  # inside a grading table whose header carries the "%"; it may span pages
     for page, content in enumerate(pages, 1):
         label = None  # a grading table's row name, when its weight sits on a later line
-        in_weights = False  # inside a grading table whose header carries the "%"
         for line in content.splitlines():
             line = line.strip()
             field_line = re.sub(r"^[-−–•*]\s*", "", line)  # "− Course ID : PH212"

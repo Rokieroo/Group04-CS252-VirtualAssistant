@@ -512,6 +512,19 @@ def test_offline_reads_hust_tables_without_cell_noise():
         ("Thi giữa kỳ", 30.0, "week 9"), ("Thi cuối kỳ", 50.0, "week 17")]
 
 
+def test_offline_grading_table_rows_across_a_page_break_and_plo_lists():
+    """#291: a table continued on the next page keeps its rows; a "PLO1, PLO2" cell is noise."""
+    pages = [
+        ("Week 1: Vectors\nCLO1 | Apply vector algebra | PLO1, PLO2 | I\n"
+         "Assessment | Weight (%) | Date\nMidterm | 30 | Week 9"),
+        "Final | 70 | Week 17\n5. Textbooks",
+    ]
+    parsed = extract_syllabus(pages, None).parsed
+    assert [o["text"] for o in parsed["outcomes"]] == ["Apply vector algebra"]
+    assert [(a["title"], a["weight"]) for a in parsed["assessments"]] == [
+        ("Midterm", 30.0), ("Final", 70.0)]
+
+
 def test_offline_reads_apcs_bulleted_course_information():
     """#291: "− Course ID : PH212", "− Number of credits : 4" and a "PH212 – Title" line."""
     text = (SYLLABI / "24_apcs_ph212_general_physics_2.txt").read_text(encoding="utf-8")
