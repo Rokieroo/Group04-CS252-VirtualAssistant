@@ -87,6 +87,7 @@ Both `university` (IT/CS) and `k12` (THPT Việt Nam) share the exact same layou
 ```
 
 ### `POST /api/v1/onboarding/diagnostic/{diagnostic_id}:submit`
+
 - Backend persists diagnostic answers + generated `ProgramMap` into the learner's DB state (linking `PTH-08` AI scoring with `PTH-10-BE` persistence).
 - `account_level` (`university | k12`) and `birth_year` already exist on `users` (`db/schema.sql`) and are collected at sign-up (`AuthScreen`), driving `track` defaults and K-12 `girlfriend` mode gating.
 
