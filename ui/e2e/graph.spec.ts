@@ -1720,10 +1720,19 @@ test("stage exercises request cited hints in order and respect a refused solutio
     }),
   );
   const requested: number[] = [];
+  const answers: string[] = [];
+  await page.route("**/roadmap-nodes/b/exercises/practice/attempts", (route) => {
+    answers.push(route.request().postDataJSON().response);
+    return route.fulfill({
+      status: 201,
+      json: { correct: null, source_answer: null },
+    });
+  });
   await page.route("**/roadmap-nodes/b/exercises/practice/hints", (route) => {
     const { level } = route.request().postDataJSON();
     requested.push(level);
-    const refused = level === 3 && requested.length === 3;
+    // Like the API: no source solution before the learner has tried.
+    const refused = level === 3 && !answers.length;
     return route.fulfill({
       json: {
         exercise_id: "practice",
@@ -1761,6 +1770,12 @@ test("stage exercises request cited hints in order and respect a refused solutio
     exercise.getByRole("status", { name: "Exercise help" }),
   ).toHaveText("Try the exercise first.");
   await expect(exercise).not.toContainText("Recorded solution");
+  await exercise.getByLabel("Your answer").fill("Ranked lookup");
+  await exercise.getByRole("button", { name: "Submit answer" }).click();
+  await expect(
+    exercise.getByRole("status", { name: "Exercise help" }),
+  ).toHaveText("Answer saved. This exercise has no automatic key.");
+  expect(answers).toEqual(["Ranked lookup"]);
   await last.click();
   await expect(
     exercise.getByRole("status", { name: "Exercise help" }),

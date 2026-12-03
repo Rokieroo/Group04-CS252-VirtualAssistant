@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NodeQuestionDialog } from "./NodeQuestionDialog";
 import { json, stubFetch } from "../../test/fetchStub";
@@ -149,17 +149,16 @@ describe("NodeQuestionDialog (#163, #280)", () => {
       />,
     );
 
-    resolveSlow(
-      json({
-        found: true,
-        answer: "Late stale Node A answer",
-        citations: [],
-        sources: [],
-      }),
-    );
-
-    await Promise.resolve();
-    await Promise.resolve();
+    const stale = json({
+      found: true,
+      answer: "Late stale Node A answer",
+      citations: [],
+      sources: [],
+    });
+    resolveSlow(stale);
+    // Wait until the stale body is read and every continuation has run.
+    await vi.waitFor(() => expect(stale.bodyUsed).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(screen.queryByText("Late stale Node A answer")).toBeNull();
     expect(screen.getByRole("heading", { name: "Ask about Node B" })).toBeTruthy();
   });

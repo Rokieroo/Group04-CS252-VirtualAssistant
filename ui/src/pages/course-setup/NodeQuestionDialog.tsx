@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { call, errorMessage } from "../../api/backend";
 import type { RankedSource } from "../../api/materials";
 import { Modal } from "../../components/Modal";
@@ -28,38 +28,29 @@ export function NodeQuestionDialog({
   const [result, setResult] = useState<Answer | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const mountedRef = useRef(true);
-  const requestRef = useRef(0);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      ++requestRef.current;
-    };
-  }, []);
-
+  // The caller keys this per node and the form is locked while busy, so a late
+  // reply can only reach an unmounted instance, where React drops it.
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !question.trim()) return;
-    const reqId = ++requestRef.current;
     setBusy(true);
     setError("");
     setResult(null);
     try {
-      const answer = await call<Answer>(
-        "/roadmap-nodes/" + encodeURIComponent(node.id) + "/ask",
-        {
-          method: "POST",
-          body: JSON.stringify({ question: question.trim() }),
-        },
+      setResult(
+        await call<Answer>(
+          "/roadmap-nodes/" + encodeURIComponent(node.id) + "/ask",
+          {
+            method: "POST",
+            body: JSON.stringify({ question: question.trim() }),
+          },
+        ),
       );
-      if (mountedRef.current && reqId === requestRef.current) setResult(answer);
     } catch (err) {
-      if (mountedRef.current && reqId === requestRef.current)
-        setError(errorMessage(err));
+      setError(errorMessage(err));
     } finally {
-      if (mountedRef.current && reqId === requestRef.current) setBusy(false);
+      setBusy(false);
     }
   }
   return (
