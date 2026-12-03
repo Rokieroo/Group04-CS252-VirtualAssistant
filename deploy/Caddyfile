@@ -1,8 +1,6 @@
-{
-	# Let's Encrypt account e-mail; optional.
-	email {$ACME_EMAIL}
-}
-
+# Let's Encrypt account e-mail is optional: deploy/caddy-entrypoint.sh prepends
+# `{ email {$ACME_EMAIL} }` only when ACME_EMAIL is non-empty (#233), so empty
+# ACME_EMAIL starts cleanly without a bare `email` directive error.
 {$DOMAIN} {
 	encode zstd gzip
 

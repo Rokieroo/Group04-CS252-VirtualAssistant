@@ -1,14 +1,21 @@
-"""The authenticated-request and login hot paths (#168)."""
+"""The authenticated-request and login hot paths (#168, #233)."""
 
 from __future__ import annotations
 
+import asyncio
+import threading
 from datetime import timedelta
 
+import httpx
+from argon2 import PasswordHasher
 from conftest import register
+from fastapi.testclient import TestClient
 from sqlalchemy import event, select
 
-from assistant.backend import maintenance
-from assistant.backend.models import AuthSession
+from assistant.backend import maintenance, security
+from assistant.backend.config import Settings
+from assistant.backend.main import create_app
+from assistant.backend.models import AuthSession, User
 
 
 def _statements(app, action):
@@ -50,18 +57,29 @@ def test_an_authenticated_request_reads_session_and_user_in_one_query(app, clien
     assert client.get("/api/v1/me", headers=headers).status_code == 401
 
 
-def test_login_clears_only_its_own_expired_sessions(app, client, clock):
-    a = register(client, name="A", email="a@example.com")["user"]["id"]
+def test_login_does_not_delete_expired_sessions_on_hot_path(app, client, clock):
+    reg_a = register(client, name="A", email="a@example.com")
+    a = reg_a["user"]["id"]
     b = register(client, name="B", email="b@example.com")["user"]["id"]
+    expired_a_token = reg_a["access_token"]
     expired_b = _sessions_of(app, b)
     clock[0] += timedelta(minutes=app.state.settings.session_minutes + 1)
 
-    _, executed = _statements(app, lambda: _login(client, "a@example.com"))
+    fresh_a, executed = _statements(app, lambda: _login(client, "a@example.com"))
 
     deletes = [s for s in executed if s.startswith("delete from auth_sessions")]
-    assert len(deletes) == 1 and "user_id" in deletes[0]
-    assert len(_sessions_of(app, a)) == 1  # the expired one went, the new one stayed
-    assert _sessions_of(app, b) == expired_b  # left for the daily prune job
+    assert deletes == []
+    # Expired sessions remain rejected at auth time until swept by the background job.
+    assert client.get("/api/v1/me", headers={"Authorization": "Bearer " + expired_a_token}).status_code == 401
+    assert client.get("/api/v1/me", headers={"Authorization": "Bearer " + fresh_a["access_token"]}).status_code == 200
+    assert len(_sessions_of(app, a)) == 2
+    assert _sessions_of(app, b) == expired_b
+
+    with app.state.database.sessions() as db:
+        assert maintenance.prune_sessions(db, {}, clock[0]) == {"auth_sessions": 2}
+        db.commit()
+        assert len(_sessions_of(app, a)) == 1
+        assert _sessions_of(app, b) == set()
 
 
 def test_the_daily_prune_job_sweeps_every_expired_session(app, client, clock):
@@ -71,8 +89,104 @@ def test_the_daily_prune_job_sweeps_every_expired_session(app, client, clock):
     fresh = _login(client, "b@example.com")
 
     with app.state.database.sessions() as db:
-        assert maintenance.prune(db, {}, clock[0])["auth_sessions"] == 1  # A's
+        # Both A's and B's expired sessions are swept by the periodic prune job (#233).
+        assert maintenance.prune(db, {}, clock[0])["auth_sessions"] == 2
         db.commit()
         assert db.scalars(select(AuthSession.user_id)).all() == [b]
     me = client.get("/api/v1/me", headers={"Authorization": "Bearer " + fresh["access_token"]})
     assert me.status_code == 200
+
+
+def test_login_releases_db_connection_and_runs_argon2_off_event_loop(tmp_path, clock, monkeypatch):
+    url = f"sqlite:///{(tmp_path / 'pool.db').as_posix()}"
+    local_app = create_app(Settings(database_url=url), now=lambda: clock[0])
+
+    active_checkouts = 0
+    observed: list[tuple[int, int]] = []
+    real_verify = security.verify_password
+
+    def on_checkout(*_):
+        nonlocal active_checkouts
+        active_checkouts += 1
+
+    def on_checkin(*_):
+        nonlocal active_checkouts
+        active_checkouts -= 1
+
+    def spy_verify(password: str, stored: str) -> bool:
+        observed.append((active_checkouts, threading.get_ident()))
+        return real_verify(password, stored)
+
+    event.listen(local_app.state.database.engine, "checkout", on_checkout)
+    event.listen(local_app.state.database.engine, "checkin", on_checkin)
+    monkeypatch.setattr(security, "verify_password", spy_verify)
+
+    caller_thread = threading.get_ident()
+    try:
+        with TestClient(local_app) as local_client:
+            register(local_client, name="Pool", email="pool@example.com")
+            _login(local_client, "pool@example.com")
+    finally:
+        event.remove(local_app.state.database.engine, "checkout", on_checkout)
+        event.remove(local_app.state.database.engine, "checkin", on_checkin)
+
+    assert len(observed) == 1
+    checkouts_during_verify, verify_thread = observed[0]
+    assert checkouts_during_verify == 0
+    assert verify_thread != caller_thread
+
+
+def test_argon2_uses_owasp_parameters_and_upgrades_legacy_hashes(app, client):
+    assert security.ARGON2_MEMORY_COST >= 19456
+    assert security.ARGON2_TIME_COST >= 2
+    assert security.ARGON2_PARALLELISM == 1
+
+    reg = register(client, name="Legacy", email="legacy@example.com")
+    user_id = reg["user"]["id"]
+    legacy_hash = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4).hash(
+        "correct-horse-123"
+    )
+    with app.state.database.sessions() as db:
+        db.get(User, user_id).password_hash = legacy_hash
+        db.commit()
+
+    _login(client, "legacy@example.com")
+
+    with app.state.database.sessions() as db:
+        updated = db.get(User, user_id).password_hash
+    assert updated != legacy_hash
+    assert f"m={security.ARGON2_MEMORY_COST},t={security.ARGON2_TIME_COST},p={security.ARGON2_PARALLELISM}" in updated
+    assert security.verify_password("correct-horse-123", updated)
+
+
+def test_concurrent_logins_do_not_starve_event_loop_reads(tmp_path, clock):
+    url = f"sqlite:///{(tmp_path / 'concurrent.db').as_posix()}"
+    local_app = create_app(Settings(database_url=url), now=lambda: clock[0])
+    with TestClient(local_app) as seed_client:
+        tokens = []
+        for idx in range(10):
+            reg = register(
+                seed_client,
+                name=f"Learner {idx}",
+                email=f"learner{idx}@example.com",
+            )
+            tokens.append(reg["access_token"])
+
+    async def burst():
+        transport = httpx.ASGITransport(app=local_app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
+            logins = [
+                ac.post(
+                    "/api/v1/auth/login",
+                    json={"email": f"learner{idx}@example.com", "password": "correct-horse-123"},
+                )
+                for idx in range(10)
+            ]
+            reads = [
+                ac.get("/api/v1/me", headers={"Authorization": f"Bearer {tokens[idx]}"})
+                for idx in range(10)
+            ]
+            return await asyncio.gather(*logins, *reads)
+
+    responses = asyncio.run(burst())
+    assert all(r.status_code == 200 for r in responses)

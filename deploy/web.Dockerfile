@@ -14,4 +14,7 @@ RUN test -n "$PUBLIC_URL" && pnpm exec vite build
 
 FROM caddy:2-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY deploy/caddy-entrypoint.sh /usr/local/bin/caddy-entrypoint.sh
+RUN chmod +x /usr/local/bin/caddy-entrypoint.sh
 COPY --from=build /ui/dist /srv
+ENTRYPOINT ["/bin/sh", "/usr/local/bin/caddy-entrypoint.sh"]

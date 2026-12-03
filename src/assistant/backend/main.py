@@ -36,7 +36,13 @@ _UPLOAD_OVERHEAD = 64 * 1024
 
 def create_app(settings: Settings | None = None, *, now=utcnow, ai_transport=None):
     settings = settings or Settings.from_env()
-    database = Database(settings.database_url)
+    database = Database(
+        settings.database_url,
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_timeout=settings.db_pool_timeout,
+        pool_recycle=settings.db_pool_recycle,
+    )
 
     @asynccontextmanager
     async def lifespan(app):

@@ -15,12 +15,26 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class Database:
-    def __init__(self, url: str):
-        options = {"pool_pre_ping": True}
+    def __init__(
+        self,
+        url: str,
+        *,
+        pool_size: int = 5,
+        max_overflow: int = 5,
+        pool_timeout: float = 30.0,
+        pool_recycle: int = 1800,
+    ):
+        options: dict = {"pool_pre_ping": True}
         if url.startswith("sqlite"):
             options["connect_args"] = {"check_same_thread": False, "timeout": 15}
             if url in {"sqlite://", "sqlite:///:memory:"}:
                 options["poolclass"] = StaticPool
+        else:
+            options["pool_size"] = pool_size
+            options["max_overflow"] = max_overflow
+            options["pool_timeout"] = pool_timeout
+            if pool_recycle > 0:
+                options["pool_recycle"] = pool_recycle
         self.engine = create_engine(url, **options)
         if self.engine.dialect.name == "sqlite":
 

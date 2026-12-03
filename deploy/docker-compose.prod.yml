@@ -17,6 +17,10 @@ name: pathly
 x-backend-env: &backend-env
   DATABASE_URL: postgresql+psycopg://pathly_app:${PATHLY_APP_PASSWORD:?set PATHLY_APP_PASSWORD}@db:5432/${PATHLY_DB:-pathly}
   RUN_MIGRATIONS: "0"
+  DB_POOL_SIZE: ${DB_POOL_SIZE:-6}
+  DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-4}
+  DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-30}
+  DB_POOL_RECYCLE: ${DB_POOL_RECYCLE:-1800}
   CORS_ORIGINS: https://${DOMAIN:?set DOMAIN}
   SESSION_MINUTES: ${SESSION_MINUTES:-720}
   LLM_PROVIDER: ${LLM_PROVIDER:-fake}
@@ -41,7 +45,12 @@ x-logging: &logging
 services:
   db:
     image: postgres:16-alpine
-    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - max_connections=${POSTGRES_MAX_CONNECTIONS:-100}
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
@@ -81,7 +90,7 @@ services:
     image: pathly-api:latest
     pull_policy: never  # built by `migrate`
     restart: unless-stopped
-    command: ["sh", "-c", "exec uvicorn assistant.backend.main:app --host 0.0.0.0 --port 8000 --workers ${API_WORKERS:-2} --proxy-headers --forwarded-allow-ips '*'"]
+    command: ["sh", "-c", "exec uvicorn assistant.backend.main:app --host 0.0.0.0 --port 8000 --workers ${API_WORKERS:-4} --proxy-headers --forwarded-allow-ips '*'"]
     environment: *backend-env
     # `public` gives egress for LLM, search and link checks; no host port is published.
     networks: [internal, public]
@@ -99,7 +108,10 @@ services:
     pull_policy: never  # built by `migrate`
     restart: unless-stopped
     command: ["python", "-m", "assistant.backend.worker"]
-    environment: *backend-env
+    environment:
+      <<: *backend-env
+      DB_POOL_SIZE: ${WORKER_DB_POOL_SIZE:-2}
+      DB_MAX_OVERFLOW: ${WORKER_DB_MAX_OVERFLOW:-2}
     # `public` gives egress for LLM, search and link checks; no host port is published.
     networks: [internal, public]
     depends_on:
