@@ -13,7 +13,7 @@ export type ExerciseCitation = {
 export type ExerciseItem = {
   id: string;
   type: "mcq" | "numeric" | "short" | "proof" | "code";
-  prompt: string;
+  prompt: string | null; // null for a catalog exercise that only links to its source
   choices: string[];
   citation: ExerciseCitation;
 };

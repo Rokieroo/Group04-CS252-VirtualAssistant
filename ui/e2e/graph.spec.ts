@@ -752,7 +752,7 @@ test("node gateways open real source details, a private page, and course schedul
   await backend(page);
   await page.goto("/?kg_roadmap=rm&kg_viewMode=list#roadmap");
   await page.getByRole("button", { name: "Select stage A Retrieval" }).click();
-  await expect(page.getByRole("button", { name: /Ask AI/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Ask AI/ })).toBeEnabled();
   await page.getByRole("button", { name: "Page 2 ↗", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText(
     "Private lecture page two",
@@ -1579,4 +1579,265 @@ test("placement check marks known concepts on the graph and passes accessibility
 
   await page.getByRole("button", { name: "Select stage Z Foundations" }).click();
   await expect(page.getByRole("dialog")).toContainText("via placement test");
+});
+test("node Q&A shows evidence, opens its page and recovers from missing evidence and errors (#163)", async ({
+  page,
+}) => {
+  await backend(page);
+  const question = "Which page explains retrieval?";
+  let attempts = 0;
+  let releaseSlow: (() => void) | null = null;
+  await page.route("**/roadmap-nodes/b/ask", async (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({ question });
+    attempts++;
+    if (attempts === 1)
+      return route.fulfill({
+        status: 503,
+        json: { detail: "Temporarily unavailable" },
+      });
+    if (attempts === 2)
+      return route.fulfill({
+        json: {
+          found: false,
+          answer: "No evidence found.",
+          citations: [],
+          sources: [
+            {
+              id: "ref",
+              title: "Further reading",
+              url: "https://example.org/reading",
+            },
+          ],
+        },
+      });
+    if (attempts === 3)
+      return route.fulfill({
+        json: {
+          found: true,
+          answer: "Read page two.",
+          sources: [],
+          citations: [
+            {
+              source_id: "s2",
+              file_name: "Lecture notes.txt",
+              page: 2,
+              quote: "Private lecture page two",
+            },
+          ],
+        },
+      });
+    await new Promise<void>((resolve) => {
+      releaseSlow = resolve;
+    });
+    return route.fulfill({
+      json: {
+        found: true,
+        answer: "Stale retrieval answer",
+        sources: [],
+        citations: [],
+      },
+    });
+  });
+  await page.goto("/?kg_roadmap=rm&kg_viewMode=list#roadmap");
+  await page.getByRole("button", { name: "Select stage A Retrieval" }).click();
+  await page.getByRole("button", { name: /Ask AI/ }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Ask about A Retrieval" });
+  const submit = dialog.getByRole("button", { name: "Ask question" });
+  await expect(submit).toBeDisabled();
+  await dialog.getByLabel("Your question").fill(question);
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await submit.click();
+  await expect(
+    dialog.getByRole("link", { name: "Further reading" }),
+  ).toBeVisible();
+  await submit.click();
+  await expect(dialog.locator("blockquote")).toContainText(
+    "Private lecture page two",
+  );
+  expect(
+    (await new AxeBuilder({ page }).include("dialog[open]").analyze())
+      .violations,
+  ).toEqual([]);
+  await dialog
+    .getByRole("button", { name: "Lecture notes.txt · p. 2" })
+    .click();
+  await expect(page.getByRole("dialog").last()).toContainText(
+    "Private lecture page two",
+  );
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Ask AI/ }).click();
+  await expect(dialog.getByLabel("Your question")).toHaveValue("");
+  await expect(dialog.locator("blockquote")).toHaveCount(0);
+
+  // Switching to another node while node B's /ask is in flight drops stale responses.
+  await dialog.getByLabel("Your question").fill(question);
+  await submit.click();
+  await expect.poll(() => releaseSlow !== null).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Close stage details panel (Esc)" }).click();
+  await page.getByRole("button", { name: "Select stage Z Foundations" }).click();
+  await page.getByRole("button", { name: /Ask AI/ }).click();
+  const zDialog = page.getByRole("dialog", { name: "Ask about Z Foundations" });
+  await expect(zDialog).toBeVisible();
+  releaseSlow!();
+  await expect(page.getByText("Stale retrieval answer")).toHaveCount(0);
+  await expect(zDialog.locator("blockquote")).toHaveCount(0);
+});
+
+test("stage exercises request cited hints in order and respect a refused solution (#163)", async ({
+  page,
+}) => {
+  await backend(page);
+  const citation = {
+    title: "Lecture notes.txt",
+    page: 2,
+    source_id: "s2",
+    resource_id: null,
+    url: null,
+    institution: null,
+    license: "private",
+  };
+  await page.route("**/roadmap-nodes/b/exercises:review", (route) =>
+    route.fulfill({
+      json: {
+        node_id: "b",
+        exercises: [
+          {
+            id: "practice",
+            location: "Exercise 1",
+            type: "short",
+            prompt: "Explain retrieval.",
+            choices: [],
+            answer: null,
+            removed: false,
+            citation,
+          },
+        ],
+      },
+    }),
+  );
+  const requested: number[] = [];
+  const answers: string[] = [];
+  await page.route("**/roadmap-nodes/b/exercises/practice/attempts", (route) => {
+    answers.push(route.request().postDataJSON().response);
+    return route.fulfill({
+      status: 201,
+      json: { correct: null, source_answer: null },
+    });
+  });
+  await page.route("**/roadmap-nodes/b/exercises/practice/hints", (route) => {
+    const { level } = route.request().postDataJSON();
+    requested.push(level);
+    // Like the API: no source solution before the learner has tried.
+    const refused = level === 3 && !answers.length;
+    return route.fulfill({
+      json: {
+        exercise_id: "practice",
+        level,
+        refused,
+        reason: refused ? "attempt_first" : null,
+        citation,
+        content: refused
+          ? "Try the exercise first."
+          : ["Related concept", "Read the source page", "Recorded solution"][
+              level - 1
+            ],
+      },
+    });
+  });
+  await page.goto("/?kg_roadmap=rm&kg_viewMode=list#roadmap");
+  await page.getByRole("button", { name: "Select stage A Retrieval" }).click();
+  await page.getByRole("button", { name: /Stage page/ }).click();
+  const exercise = page.getByRole("region", {
+    name: "Exercises from your material",
+  });
+  await exercise
+    .getByRole("button", { name: "Show hint", exact: true })
+    .click();
+  await expect(
+    exercise.getByRole("status", { name: "Exercise help" }),
+  ).toContainText("Related concept · Lecture notes.txt, p. 2");
+  await exercise.getByRole("button", { name: "Show hint level 2" }).click();
+  await expect(
+    exercise.getByRole("status", { name: "Exercise help" }),
+  ).toContainText("Read the source page");
+  const last = exercise.getByRole("button", { name: "Show hint level 3" });
+  await last.click();
+  await expect(
+    exercise.getByRole("status", { name: "Exercise help" }),
+  ).toHaveText("Try the exercise first.");
+  await expect(exercise).not.toContainText("Recorded solution");
+  await exercise.getByLabel("Your answer").fill("Ranked lookup");
+  await exercise.getByRole("button", { name: "Submit answer" }).click();
+  await expect(
+    exercise.getByRole("status", { name: "Exercise help" }),
+  ).toHaveText("Answer saved. This exercise has no automatic key.");
+  expect(answers).toEqual(["Ranked lookup"]);
+  await last.click();
+  await expect(
+    exercise.getByRole("status", { name: "Exercise help" }),
+  ).toContainText("Recorded solution");
+  await expect(last).toBeDisabled();
+  expect(requested).toEqual([1, 2, 3, 3]);
+});
+test("milestone exercise stops at a refused source solution (#163)", async ({
+  page,
+}) => {
+  await backend(page);
+  const citation = {
+    title: "Checkpoint notes",
+    page: 1,
+    source_id: "s1",
+    resource_id: null,
+    url: null,
+    institution: null,
+    license: "private",
+  };
+  await page.route("**/roadmap-nodes/exam/exercises?*", (route) =>
+    route.fulfill({
+      json: {
+        count: 1,
+        exercises: [
+          {
+            id: "graded",
+            type: "short",
+            prompt: "Checkpoint exercise",
+            choices: [],
+            citation,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/roadmap-nodes/exam/exercises/graded/hints", (route) => {
+    const { level } = route.request().postDataJSON();
+    return route.fulfill({
+      json: {
+        exercise_id: "graded",
+        level,
+        citation,
+        refused: level === 3,
+        reason: level === 3 ? "graded" : null,
+        content:
+          level === 3
+            ? "Solutions are withheld for checkpoints."
+            : "Use the cited notes.",
+      },
+    });
+  });
+  await page.goto("/?kg_roadmap=rm&kg_viewMode=list#roadmap");
+  await page.getByRole("button", { name: "Select stage Midterm" }).click();
+  const panel = page.getByRole("region", { name: "Cited practice exercises" });
+  await panel.getByRole("button", { name: "Show hint", exact: true }).click();
+  await panel.getByRole("button", { name: "Show hint level 2" }).click();
+  await panel.getByRole("button", { name: "Show hint level 3" }).click();
+  await expect(panel.getByRole("status", { name: "Exercise help" })).toHaveText(
+    "Solutions are withheld for checkpoints.",
+  );
+  await expect(
+    panel.getByRole("button", { name: "Show hint level 3" }),
+  ).toBeDisabled();
 });

@@ -19,6 +19,7 @@ import { AccountRoadmap } from "./course-setup/AccountRoadmap";
 import type { OwnedCourse } from "./CourseLibrary";
 import { tutorial } from "./TutorialCourses";
 import { StageDetails } from "./course-setup/StageDetails";
+import { NodeQuestionDialog } from "./course-setup/NodeQuestionDialog";
 import { SourcePageDialog } from "./course-setup/SourcePageDialog";
 import {
   fetchSavedSyllabus,
@@ -156,6 +157,7 @@ export function CoreJourney({
     () => readGraphState().selected,
   );
   const [highlightedIds, setHighlightedIds] = useState<string[]>([]);
+  const [questionNode, setQuestionNode] = useState<string | null>(null);
   const [stageNodeId, setStageNodeId] = useState<string | null>(null);
   const [materialPage, setMaterialPage] = useState<{
     sourceId: string;
@@ -164,6 +166,7 @@ export function CoreJourney({
   const [schedulingNode, setSchedulingNode] = useState<string | null>(null);
   const [nodePanelOpen, setNodePanelOpen] = useState(true);
   const selectGraphNode = (id: string | null) => {
+    setQuestionNode(null);
     setHighlightedIds([]);
     setSelectedGraphNodeId(id);
     setNodePanelOpen(Boolean(id));
@@ -849,6 +852,11 @@ export function CoreJourney({
           }
         />
       )}
+      {showingRoadmap && questionNode && selectedNodeObj?.id === questionNode && (
+        <NodeQuestionDialog key={questionNode} node={selectedNodeObj}
+          onOpenPage={roadmap?.course_id || draft?.course_id ? (sourceId, page) => setMaterialPage({ sourceId, page }) : undefined}
+          onClose={() => { setQuestionNode(null); setNodePanelOpen(true); }} />
+      )}
       {materialPage && (roadmap?.course_id || draft?.course_id) && (
         <SourcePageDialog
           courseId={(roadmap?.course_id || draft?.course_id)!}
@@ -1319,6 +1327,10 @@ export function CoreJourney({
                       persistLibrary={!mock}
                       manageUrl={false}
                       scheduleScope="course"
+                      onAskQuestion={!mock && roadmapApproved ? (id) => {
+                        setNodePanelOpen(false);
+                        setQuestionNode(id);
+                      } : undefined}
                       onOpenFullStage={(id) => {
                         setNodePanelOpen(false);
                         setStageNodeId(id);
