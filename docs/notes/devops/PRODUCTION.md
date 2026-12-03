@@ -6,7 +6,7 @@ Runbook cho một server thật phục vụ người học (issue #18). Staging 
 | --- | --- | --- |
 | `db` | PostgreSQL 16, volume `pgdata` | Không mở cổng ra ngoài; chỉ mạng `internal` |
 | `migrate` | chạy một lần mỗi lần `up` | `alembic upgrade head` bằng role `pathly_owner` |
-| `api` | FastAPI, 2 worker uvicorn | Đăng nhập DB bằng `pathly_app` (chỉ đọc/ghi dòng), `RUN_MIGRATIONS=0` |
+| `api` | FastAPI, 4 worker uvicorn (`API_WORKERS`) | Đăng nhập DB bằng `pathly_app` (chỉ đọc/ghi dòng), `RUN_MIGRATIONS=0`, pool giới hạn (`DB_POOL_SIZE=6`, `DB_MAX_OVERFLOW=4`) |
 | `worker` | job nền (tìm nguồn, kiểm tra link) | Cùng role `pathly_app` |
 | `web` | Caddy, cổng 80/443 | UI đã build + proxy `/api`, HTTPS tự động (Let's Encrypt) |
 | `backup` | `pg_dump` mỗi 24 giờ | Giữ 7 bản trong `deploy/backups/` |

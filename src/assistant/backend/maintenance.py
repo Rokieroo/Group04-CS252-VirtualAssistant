@@ -23,6 +23,7 @@ BATCH = 25  # links per job: worst case 25 x 2 requests x 5 s stays inside the l
 JOB_RETENTION = timedelta(days=30)
 HEAD_REFUSED = {405, 501}  # Method Not Allowed / Not Implemented: no verdict on the page
 DAILY = ("check_links", "check_pointer_links", "prune", catalog_verification.KIND)
+HOURLY = ("prune_sessions",)
 
 
 def schedule_daily(db: Session, now: datetime) -> None:
@@ -32,6 +33,13 @@ def schedule_daily(db: Session, now: datetime) -> None:
         enqueue(db, kind, now=now, dedupe_key=f"{kind}:{today}")
     resources.schedule_nightly(db, now)
     catalog_jobs.schedule_nightly(db, now)
+
+
+def schedule_hourly(db: Session, now: datetime) -> None:
+    """Enqueue hourly upkeep once per UTC hour across all workers (#233)."""
+    hour = now.strftime("%Y-%m-%dT%H")
+    for kind in HOURLY:
+        enqueue(db, kind, now=now, dedupe_key=f"{kind}:{hour}")
 
 
 @handler("check_links")
@@ -118,6 +126,13 @@ def _remove_everywhere(db: Session, resource_id: str) -> int:
     ).rowcount
 
 
+@handler("prune_sessions")
+def prune_sessions(db: Session, payload: dict, now: datetime) -> dict:
+    """Sweep expired auth sessions off the login hot path (#233)."""
+    sessions = db.execute(delete(AuthSession).where(AuthSession.expires_at <= now)).rowcount
+    return {"auth_sessions": sessions}
+
+
 @handler("prune")
 def prune(db: Session, payload: dict, now: datetime) -> dict:
     """Keep the cache, the job table and expired logins from growing without bound."""
@@ -130,7 +145,7 @@ def prune(db: Session, payload: dict, now: datetime) -> dict:
             Job.updated_at <= now - JOB_RETENTION,
         )
     ).rowcount
-    # Login only clears its own user's expired sessions (#168); everyone else's go here.
+    # Sweeps any expired sessions remaining since the last hourly prune_sessions run (#233).
     sessions = db.execute(delete(AuthSession).where(AuthSession.expires_at <= now)).rowcount
     return {"cache_entries": cache, "jobs": jobs, "auth_sessions": sessions}
 

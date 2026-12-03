@@ -22,15 +22,21 @@ ERROR_PAUSE_SECONDS = 10.0
 
 def serve(database: Database, stop: threading.Event) -> None:
     """Run due jobs until ``stop`` is set; sleep only when the queue is empty."""
-    scheduled_for = None
+    scheduled_day = None
+    scheduled_hour = None
     while not stop.is_set():
         try:
             now = utcnow()
-            if scheduled_for != now.date():
+            hour_bucket = (now.date(), now.hour)
+            if scheduled_day != now.date() or scheduled_hour != hour_bucket:
                 with database.sessions() as db:
-                    maintenance.schedule_daily(db, now)
+                    if scheduled_day != now.date():
+                        maintenance.schedule_daily(db, now)
+                    if scheduled_hour != hour_bucket:
+                        maintenance.schedule_hourly(db, now)
                     db.commit()
-                scheduled_for = now.date()
+                scheduled_day = now.date()
+                scheduled_hour = hour_bucket
             if run_once(database.sessions, now) is None:
                 stop.wait(POLL_SECONDS)
         except Exception:  # e.g. the database restarted; keep the worker alive
@@ -42,7 +48,14 @@ def main() -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
     )
-    database = Database(Settings.from_env().database_url)
+    settings = Settings.from_env()
+    database = Database(
+        settings.database_url,
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_timeout=settings.db_pool_timeout,
+        pool_recycle=settings.db_pool_recycle,
+    )
     stop = threading.Event()
     for signum in (signal.SIGINT, signal.SIGTERM):
         # Finish the current job, then exit.

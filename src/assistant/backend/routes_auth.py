@@ -1,5 +1,6 @@
 """Account, profile and session lifecycle."""
 
+import asyncio
 import json
 import logging
 import secrets
@@ -43,7 +44,13 @@ from .models import (
     User,
 )
 from .schemas import CompanionProfile, Login, ProfilePatch, Register, TokenOut, UserOut
-from .security import hash_password, token_hash, verify_password
+from .security import (
+    hash_password,
+    hash_password_async,
+    needs_rehash,
+    token_hash,
+    verify_password_async,
+)
 
 router = APIRouter(tags=["Accounts"])
 logger = logging.getLogger(__name__)
@@ -56,13 +63,8 @@ def issue_session(db, user, request):
     raw = secrets.token_urlsafe(32)
     now = request.app.state.now()
     expires = now + timedelta(minutes=request.app.state.settings.session_minutes)
-    # Only this user's rows, through ix_auth_sessions_user_id; the daily prune job
-    # sweeps everyone else's (#168: a table-wide DELETE per login topped pg_stat).
-    db.execute(
-        delete(AuthSession).where(
-            AuthSession.user_id == user.id, AuthSession.expires_at <= now
-        )
-    )
+    # Expired sessions are swept by the periodic background prune jobs (#233),
+    # keeping /auth/login free of DELETE traffic.
     db.add(AuthSession(token_hash=token_hash(raw), user_id=user.id, expires_at=expires))
     db.commit()
     return TokenOut(
@@ -71,29 +73,38 @@ def issue_session(db, user, request):
 
 
 @router.post("/auth/register", response_model=TokenOut, status_code=201)
-def register(data: Register, request: Request, db: DB):
+async def register(data: Register, request: Request):
     now = request.app.state.now()
-    is_under_18 = (now.year - data.birth_year < 18)
+    is_under_18 = now.year - data.birth_year < 18
     if is_under_18 and not data.parental_consent:
         raise HTTPException(422, "Parental consent is required for learners under 18")
 
-    user = User(
-        email=data.email,
-        name=data.name,
-        timezone=data.timezone,
-        birth_year=data.birth_year,
-        account_level=data.account_level,
-        password_hash=hash_password(data.password),
-        parental_consent=1 if data.parental_consent else 0,
-        parental_consent_at=now.isoformat() if data.parental_consent else None,
-    )
-    db.add(user)
-    try:
-        db.flush()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(409, "An account with this email already exists") from None
-    return issue_session(db, user, request)
+    # Run Argon2id off the event loop and before checking out a DB connection (#233).
+    password_hash = await hash_password_async(data.password)
+
+    def _create_user() -> TokenOut:
+        with request.app.state.database.sessions() as db:
+            user = User(
+                email=data.email,
+                name=data.name,
+                timezone=data.timezone,
+                birth_year=data.birth_year,
+                account_level=data.account_level,
+                password_hash=password_hash,
+                parental_consent=1 if data.parental_consent else 0,
+                parental_consent_at=now.isoformat() if data.parental_consent else None,
+            )
+            db.add(user)
+            try:
+                db.flush()
+            except IntegrityError:
+                db.rollback()
+                raise HTTPException(
+                    409, "An account with this email already exists"
+                ) from None
+            return issue_session(db, user, request)
+
+    return await asyncio.to_thread(_create_user)
 
 
 @router.post(
@@ -101,34 +112,82 @@ def register(data: Register, request: Request, db: DB):
     response_model=TokenOut,
     responses={429: {"description": "Too many failed attempts; retry later"}},
 )
-def login(data: Login, request: Request, db: DB):
+async def login(data: Login, request: Request):
     now = request.app.state.now()
-    # Row lock: concurrent wrong guesses cannot all slip under the limit.
-    user = db.scalar(select(User).where(User.email == data.email).with_for_update())
-    if user is not None and user.locked_until:
-        locked_until = datetime.fromisoformat(user.locked_until)
+
+    # 1. Read user credentials in a short session and release the pooled DB connection
+    #    before running Argon2id so connections are never held idle-in-transaction (#233).
+    def _load_candidate() -> tuple[str | None, str | None, str | None]:
+        with request.app.state.database.sessions() as db:
+            row = db.execute(
+                select(User.id, User.password_hash, User.locked_until).where(
+                    User.email == data.email
+                )
+            ).first()
+            if row is None:
+                return None, None, None
+            return row[0], row[1], row[2]
+
+    user_id, stored_hash, locked_until_raw = await asyncio.to_thread(_load_candidate)
+
+    if user_id is not None and locked_until_raw:
+        locked_until = datetime.fromisoformat(locked_until_raw)
         if locked_until > now:
-            logger.info("login user_id=%s result=locked", user.id)
+            logger.info("login user_id=%s result=locked", user_id)
             raise HTTPException(
                 429,
                 "Too many failed attempts. Try again later.",
                 headers={"Retry-After": str(int((locked_until - now).total_seconds()))},
             )
-    valid = verify_password(data.password, user.password_hash if user else _dummy_hash)
-    if user is None or not valid:
-        if user is not None:
-            # shortcut: counts consecutive failures since the last success, not a
-            # sliding 15-minute window; add a failure timestamp column if that matters.
-            user.failed_login_attempts += 1
-            if user.failed_login_attempts >= MAX_FAILED_LOGINS:
-                user.failed_login_attempts = 0
-                user.locked_until = (now + LOCKOUT).isoformat()
-            db.commit()
-        logger.info("login user_id=%s result=invalid", user.id if user else "unknown")
+
+    # 2. Verify password off the event loop with no DB session or row lock held.
+    valid = await verify_password_async(
+        data.password, stored_hash if stored_hash is not None else _dummy_hash
+    )
+    if user_id is None:
+        logger.info("login user_id=unknown result=invalid")
         raise HTTPException(401, "Invalid email or password")
-    user.failed_login_attempts, user.locked_until = 0, None
-    logger.info("login user_id=%s result=ok", user.id)
-    return issue_session(db, user, request)
+
+    rehashed: str | None = None
+    if valid and stored_hash is not None and needs_rehash(stored_hash):
+        rehashed = await hash_password_async(data.password)
+
+    # 3. Acquire a brief row lock only for the sub-millisecond lockout/session update.
+    def _finalize_login() -> TokenOut:
+        with request.app.state.database.sessions() as db:
+            # Row lock: concurrent wrong guesses cannot all slip under the limit.
+            user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+            if user is None:
+                logger.info("login user_id=unknown result=invalid")
+                raise HTTPException(401, "Invalid email or password")
+            if user.locked_until:
+                locked_until = datetime.fromisoformat(user.locked_until)
+                if locked_until > now:
+                    logger.info("login user_id=%s result=locked", user.id)
+                    raise HTTPException(
+                        429,
+                        "Too many failed attempts. Try again later.",
+                        headers={
+                            "Retry-After": str(int((locked_until - now).total_seconds()))
+                        },
+                    )
+            if not valid:
+                # shortcut: counts consecutive failures since the last success, not a
+                # sliding 15-minute window; add a failure timestamp column if that matters.
+                user.failed_login_attempts += 1
+                if user.failed_login_attempts >= MAX_FAILED_LOGINS:
+                    user.failed_login_attempts = 0
+                    user.locked_until = (now + LOCKOUT).isoformat()
+                db.commit()
+                logger.info("login user_id=%s result=invalid", user.id)
+                raise HTTPException(401, "Invalid email or password")
+            user.failed_login_attempts, user.locked_until = 0, None
+            if rehashed is not None:
+                user.password_hash = rehashed
+            logger.info("login user_id=%s result=ok", user.id)
+            return issue_session(db, user, request)
+
+    return await asyncio.to_thread(_finalize_login)
 
 
 @router.post("/auth/logout", status_code=204)

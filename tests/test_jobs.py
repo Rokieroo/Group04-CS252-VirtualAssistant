@@ -307,6 +307,19 @@ def test_only_the_owner_can_poll_a_job(
         assert client.get(f"/api/v1/jobs/{job_id}", headers=who).status_code == 404
 
 
+def test_schedule_hourly_enqueues_session_prune_once_per_hour(sessions):
+    for now in (NOW, NOW + timedelta(minutes=30), NOW + timedelta(hours=1)):
+        with sessions() as db:
+            maintenance.schedule_hourly(db, now)
+            db.commit()
+    with sessions() as db:
+        keys = sorted(db.scalars(select(Job.dedupe_key)))
+    assert keys == [
+        "prune_sessions:2030-01-07T00",
+        "prune_sessions:2030-01-07T01",
+    ]
+
+
 def test_worker_schedules_upkeep_and_runs_jobs_until_stopped(app, client, monkeypatch):
     monkeypatch.setattr(vetting, "check_url", lambda url: 200)
     # The nightly catalog jobs read providers over the network; test_catalog_jobs.py.
@@ -316,10 +329,11 @@ def test_worker_schedules_upkeep_and_runs_jobs_until_stopped(app, client, monkey
     stop = threading.Event()
     ran = []
     real_run_once = jobs.run_once
+    expected_count = len(maintenance.DAILY) + len(maintenance.HOURLY)
 
     def run_and_stop(sessions, now):
         ran.append(real_run_once(sessions, now))
-        if len(ran) == len(maintenance.DAILY):
+        if len(ran) == expected_count:
             stop.set()
         return ran[-1]
 
@@ -331,6 +345,7 @@ def test_worker_schedules_upkeep_and_runs_jobs_until_stopped(app, client, monkey
         "check_links": "done",
         "check_pointer_links": "done",
         "prune": "done",
+        "prune_sessions": "done",
         "verify_catalog": "done",
     }
 

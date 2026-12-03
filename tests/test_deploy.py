@@ -8,6 +8,7 @@ import yaml
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect
 
+from assistant.backend import database as backend_database
 from assistant.backend.config import Settings
 from assistant.backend.main import create_app
 
@@ -104,3 +105,116 @@ def test_roles_sql_keeps_the_app_role_off_the_schema():
     assert "SUPERUSER" in sql and "NOSUPERUSER" in sql
     # Passwords come from psql variables, never from the file.
     assert "PASSWORD '" not in sql
+
+
+def _compose_default_int(value: str) -> int:
+    match = re.search(r":-(\d+)\}", str(value))
+    assert match, f"Expected default integer in {value!r}"
+    return int(match.group(1))
+
+
+def test_db_pool_settings_parse_validate_and_pass_to_engine(monkeypatch):
+    monkeypatch.setenv("DB_POOL_SIZE", "6")
+    monkeypatch.setenv("DB_MAX_OVERFLOW", "4")
+    monkeypatch.setenv("DB_POOL_TIMEOUT", "15")
+    monkeypatch.setenv("DB_POOL_RECYCLE", "900")
+    settings = Settings.from_env()
+    assert (
+        settings.db_pool_size,
+        settings.db_max_overflow,
+        settings.db_pool_timeout,
+        settings.db_pool_recycle,
+    ) == (6, 4, 15.0, 900)
+
+    captured: dict = {}
+    real_create_engine = backend_database.create_engine
+
+    def fake_create_engine(url, **kwargs):
+        captured["url"] = url
+        captured["kwargs"] = kwargs
+        return real_create_engine("sqlite:///:memory:")
+
+    monkeypatch.setattr(backend_database, "create_engine", fake_create_engine)
+    backend_database.Database(
+        "postgresql+psycopg://user:pass@localhost:5432/pathly",
+        pool_size=6,
+        max_overflow=4,
+        pool_timeout=15.0,
+        pool_recycle=900,
+    )
+    assert captured["kwargs"] == {
+        "pool_pre_ping": True,
+        "pool_size": 6,
+        "max_overflow": 4,
+        "pool_timeout": 15.0,
+        "pool_recycle": 900,
+    }
+
+
+@pytest.mark.parametrize(
+    ("env_name", "bad_value"),
+    [
+        ("DB_POOL_SIZE", "0"),
+        ("DB_MAX_OVERFLOW", "-1"),
+        ("DB_POOL_TIMEOUT", "0"),
+        ("DB_POOL_RECYCLE", "-1"),
+    ],
+)
+def test_db_pool_settings_reject_invalid_values(monkeypatch, env_name, bad_value):
+    monkeypatch.setenv(env_name, bad_value)
+    with pytest.raises(ValueError, match=env_name):
+        Settings.from_env()
+
+
+def test_prod_compose_db_pool_fits_under_max_connections(compose):
+    services = compose["services"]
+    db_cmd = " ".join(services["db"]["command"])
+    max_conns = _compose_default_int(
+        re.search(r"max_connections=(\$\{[^}]+\})", db_cmd).group(1)
+    )
+    api_cmd = " ".join(services["api"]["command"])
+    api_workers = _compose_default_int(
+        re.search(r"--workers\s+(\$\{[^}]+\})", api_cmd).group(1)
+    )
+    api_env = services["api"]["environment"]
+    worker_env = services["worker"]["environment"]
+    api_pool = _compose_default_int(api_env["DB_POOL_SIZE"])
+    api_overflow = _compose_default_int(api_env["DB_MAX_OVERFLOW"])
+    worker_pool = _compose_default_int(worker_env["DB_POOL_SIZE"])
+    worker_overflow = _compose_default_int(worker_env["DB_MAX_OVERFLOW"])
+
+    # Leave headroom for backup, migrations, and PostgreSQL superuser_reserved_connections (3).
+    total_default = api_workers * (api_pool + api_overflow) + (worker_pool + worker_overflow)
+    assert total_default + 10 < max_conns
+    # Even scaling to 8 workers with default pool bounds stays below max_connections.
+    assert 8 * (api_pool + api_overflow) + (worker_pool + worker_overflow) + 5 < max_conns
+
+    # Dev compose also passes pool bounds to api and worker.
+    dev_services = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))[
+        "services"
+    ]
+    pool_vars = {"DB_POOL_SIZE", "DB_MAX_OVERFLOW", "DB_POOL_TIMEOUT", "DB_POOL_RECYCLE"}
+    for name in ("api", "worker"):
+        assert pool_vars <= set(dev_services[name]["environment"]), name
+
+
+def test_caddyfile_and_entrypoint_support_empty_acme_email():
+    caddyfile = (ROOT / "deploy/Caddyfile").read_text(encoding="utf-8")
+    active_lines = [
+        line.strip()
+        for line in caddyfile.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert not any(line.startswith("email ") for line in active_lines)
+    assert active_lines[0] == "{$DOMAIN} {"
+
+    entrypoint_bytes = (ROOT / "deploy/caddy-entrypoint.sh").read_bytes()
+    assert b"\r\n" not in entrypoint_bytes
+    entrypoint = entrypoint_bytes.decode("utf-8")
+    assert "ACME_EMAIL" in entrypoint
+    assert "email {$ACME_EMAIL}" in entrypoint
+    assert "exec caddy run" in entrypoint
+
+    web_dockerfile = (ROOT / "deploy/web.Dockerfile").read_text(encoding="utf-8")
+    assert "caddy-entrypoint.sh" in web_dockerfile
+    assert "ENTRYPOINT" in web_dockerfile
