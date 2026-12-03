@@ -338,11 +338,32 @@ Both `university` (IT/CS) and `k12` (THPT Việt Nam) share the exact same layou
 { "status": "self_marked" }
 ```
 
-### 5.2. Stage Assessment (`POST /api/v1/roadmap-nodes/{node_id}/assessment:submit`)
+### 5.2. Stage Assessment (`GET` & `POST .../assessment:submit`)
 
-Every served question in `GET /api/v1/roadmap-nodes/{node_id}/assessment` MUST include `{ id, prompt, choices, origin, source_ref, source_page, quote }`.
+**`GET /api/v1/roadmap-nodes/{node_id}/assessment` (`200 OK`):**
+Every served question MUST include `{ id, prompt, choices, origin, source_ref, source_page, quote }`.
 
-**Submit Request:**
+```json
+{
+  "node_id": "nd_cs163_w6",
+  "title": "Hash Tables & Collision Resolution",
+  "threshold_pct": 70,
+  "time_limit_seconds": 600,
+  "questions": [
+    {
+      "id": "sq_1",
+      "prompt": "In separate chaining, what is the expected lookup time under uniform hashing with load factor alpha = n / m?",
+      "choices": ["O(1)", "Theta(1 + alpha)", "Theta(log n)", "Theta(n)"],
+      "origin": "ai_formative",
+      "source_ref": "CLRS §11.2 · Lecture 6 slides",
+      "source_page": 259,
+      "quote": "In a hash table in which collisions are resolved by chaining, an unsuccessful search takes expected time Theta(1 + alpha)."
+    }
+  ]
+}
+```
+
+**`POST /api/v1/roadmap-nodes/{node_id}/assessment:submit` Request:**
 
 ```json
 {

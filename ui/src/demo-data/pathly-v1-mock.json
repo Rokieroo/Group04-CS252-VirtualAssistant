@@ -385,6 +385,34 @@
       }
     ]
   },
+  "stage_assessment_sample": {
+    "node_id": "nd_cs163_w6",
+    "title": "Hash Tables & Collision Resolution",
+    "threshold_pct": 70,
+    "time_limit_seconds": 600,
+    "questions": [
+      {
+        "id": "sq_1",
+        "prompt": "In separate chaining, what is the expected lookup time under uniform hashing with load factor alpha = n / m?",
+        "choices": ["O(1)", "Theta(1 + alpha)", "Theta(log n)", "Theta(n)"],
+        "correct_index": 1,
+        "origin": "ai_formative",
+        "source_ref": "CLRS §11.2 · Lecture 6 slides",
+        "source_page": 259,
+        "quote": "In a hash table in which collisions are resolved by chaining, an unsuccessful search takes expected time Theta(1 + alpha)."
+      },
+      {
+        "id": "sq_2",
+        "prompt": "Which probe sequence avoids primary clustering while still probing linearly through offsets?",
+        "choices": ["Linear probing", "Double hashing", "Direct addressing", "Bubble sort"],
+        "correct_index": 1,
+        "origin": "catalog",
+        "source_ref": "CLRS §11.4",
+        "source_page": 272,
+        "quote": "Double hashing uses a hash function of the form h(k, i) = (h1(k) + i * h2(k)) mod m."
+      }
+    ]
+  },
   "companion_sample": {
     "girlfriend_mode_allowed": true,
     "companion_mode": "girlfriend",

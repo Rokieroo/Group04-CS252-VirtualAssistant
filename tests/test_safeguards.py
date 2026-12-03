@@ -57,22 +57,39 @@ def _docstrings(tree: ast.AST) -> set[int]:
     }
 
 
+FORMATIVE_ALLOWED_PARTS = ("assessments", "formative")
+
+
+def _is_formative_lane(path: Path) -> bool:
+    rel = path.relative_to(ROOT).parts
+    return len(rel) >= 3 and rel[0] == "src" and rel[1] == "app" and rel[2] in FORMATIVE_ALLOWED_PARTS
+
+
 def test_safeguard_no_llm_prompt_asks_a_model_to_author_questions():
-    """Safeguard 1A: Static AST scan across src/ ensuring no prompt instructs a model to write test questions."""
+    """Safeguard 1A: Static AST scan across src/ ensuring no ungrounded prompt authors questions.
+
+    Per ADR 004 Option B (#315/#332), only the dedicated formative lane
+    (``src/app/assessments/`` or ``src/app/formative/``) may author questions, and any
+    such prompt string must explicitly require ``source_page`` and ``quote``.
+    """
     offenders: list[str] = []
     for path in (ROOT / "src").rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         docstrings = _docstrings(tree)
+        in_formative = _is_formative_lane(path)
         for node in ast.walk(tree):
             if (
                 isinstance(node, ast.Constant)
                 and isinstance(node.value, str)
                 and id(node) not in docstrings
             ):
-                words = node.value.casefold().split()
+                lower = node.value.casefold()
+                words = lower.split()
                 if any(a in words for a in AUTHORING_VERBS) and any(q in words for q in QUESTION_NOUNS):
+                    if in_formative and "source_page" in lower and "quote" in lower:
+                        continue
                     offenders.append(f"{path.relative_to(ROOT)}:{node.lineno}")
-    assert offenders == [], f"Found LLM prompts attempting to author questions: {offenders}"
+    assert offenders == [], f"Found ungrounded LLM prompts attempting to author questions: {offenders}"
 
 
 def test_exercise_benchmark_fixture_is_internally_consistent():
