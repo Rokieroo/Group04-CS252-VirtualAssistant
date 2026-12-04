@@ -95,10 +95,13 @@ describe("MinaChat", () => {
 
     render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
     expect(await screen.findByLabelText("Message")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Girlfriend/i })).toBeNull();
+    expect(screen.getByText("Friendly study companion · Warm")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Mentor" }));
-    expect(await screen.findByText("Calm study habits mentor")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+    expect(screen.queryByRole("menuitemradio", { name: /Girlfriend/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Mentor" }));
+    expect(await screen.findByText("Calm study habits mentor · Warm")).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "How should I start?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
@@ -190,8 +193,7 @@ describe("MinaChat", () => {
     render(<MinaChat token="tok" onUnauthorized={vi.fn()} onNavigate={onNavigate} />);
     expect(await screen.findByText("Welcome back!")).toBeTruthy();
     expect(screen.getByText("Gentle check-in")).toBeTruthy();
-    expect(screen.getByText("2/5 unlocked")).toBeTruthy();
-    expect(screen.getByText("3.5 / 15 min today")).toBeTruthy();
+    expect(screen.getByText(/Scenes · 2\/5 unlocked/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Open Schedule" }));
     expect(onNavigate).toHaveBeenCalledWith("Schedule");
@@ -230,10 +232,12 @@ describe("MinaChat", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Service busy");
     expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe("Keep this draft");
 
-    // Clear chat deletes mode-scoped history and updates to daily limit when triggered
+    // Clear chat via options menu deletes mode-scoped history and updates to daily limit when triggered
     failNext = false;
     dailyReached = true;
-    fireEvent.click(screen.getByRole("button", { name: "Clear chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+    expect(screen.getByText("3.5 / 15 min today")).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Clear chat" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm clear" }));
     expect(await screen.findByText(/15-minute chat limit/)).toBeTruthy();
     expect(screen.queryByLabelText("Message")).toBeNull();

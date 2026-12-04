@@ -74,7 +74,7 @@ export function Mina({
   const optionsId = useId();
   const [menu, setMenu] = useState(false);
   const [pose, setPose] = useState<Pose>(initialLauncher.current.pose);
-  const readPose = useEffectEvent(() => ({ menu, pose, typing }));
+  const readPose = useEffectEvent(() => ({ menu, pose }));
   const [ready, setReady] = useState(false);
   const launcherMode = Boolean(onOpen);
 
@@ -99,7 +99,7 @@ export function Mina({
       const renderer: MinaRenderer = await import(/* @vite-ignore */ moduleUrl);
       const [draw, drawIdle, drawLift] = await Promise.all([
         renderer.loadMinaRenderer(surface),
-        renderer.loadMinaIdleRenderer(surface),
+        launcherMode ? renderer.loadMinaIdleRenderer(surface) : undefined,
         launcherMode ? renderer.loadMinaLiftRenderer(surface) : undefined,
       ]);
       if (disposed) return;
@@ -111,7 +111,7 @@ export function Mina({
       function paint(now: number) {
         const elapsed = Math.min(now - (previous ?? now), 60);
         previous = now;
-        const { menu, pose, typing } = readPose();
+        const { menu, pose } = readPose();
         if (pose !== lastPose) {
           poseTime = 0;
           if (pose === "walking") {
@@ -149,8 +149,6 @@ export function Mina({
         if (drawLift && pose === "dragging") {
           swing.current *= Math.exp(-elapsed / 180);
           drawLift("dragging", time, swing.current, reduced.matches);
-        } else if (!launcherMode && drawIdle && typing) {
-          drawIdle("curious", poseTime, reduced.matches);
         } else if (drawIdle && menu) {
           drawIdle("curious", 0, true);
         } else if (drawIdle && pose === "seated") {

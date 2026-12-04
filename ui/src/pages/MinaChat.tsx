@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiClient,
   type ChatReply,
@@ -30,17 +30,14 @@ const STARTER_PROMPTS: Record<Exclude<CompanionMode, "off">, string[]> = {
   buddy: [
     "How is my study week looking?",
     "Hôm nay mình học xong một phần rồi!",
-    "I’m feeling a bit tired before studying.",
   ],
   mentor: [
     "Help me pace my study sessions today.",
     "Mình nên ưu tiên chặng nào tuần này?",
-    "I missed a couple of sessions—how do I reset?",
   ],
   girlfriend: [
     "Hey Mina, how’s your day going?",
     "Chào Mina, hôm nay mình hơi mệt chút.",
-    "I finished my study session today!",
   ],
 };
 
@@ -85,9 +82,11 @@ export function MinaChat({
   const [outgoing, setOutgoing] = useState<Message | null>(null);
   const [mood, setMood] = useState("neutral");
   const [pending, setPending] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [dismissedKinds, setDismissedKinds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState("");
+  const menuWrapRef = useRef<HTMLDivElement>(null);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -128,6 +127,28 @@ export function MinaChat({
     void run(refresh);
   }, [refresh, run]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menuWrapRef.current?.contains(event.target)) {
+        setMenuOpen(false);
+        setConfirmClear(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setConfirmClear(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
   const access = user?.girlfriend_access;
   const activeMode = user?.companion_mode ?? "off";
   const isOff = activeMode === "off";
@@ -145,6 +166,7 @@ export function MinaChat({
   }, [dismissedKinds, status]);
 
   async function switchMode(next: CompanionMode) {
+    setMenuOpen(false);
     setConfirmClear(false);
     await run(async () => {
       if (next === "girlfriend" && access === "confirm") {
@@ -161,99 +183,130 @@ export function MinaChat({
       await api.request(`/api/v1/ai/messages?mode=${activeMode}`, "DELETE");
       setMessages([]);
       setConfirmClear(false);
+      setMenuOpen(false);
       await loadStatus();
     });
   }
 
   const modeMeta = isOff ? null : MODE_LABELS[activeMode];
+  const subtitle = user
+    ? modeMeta
+      ? `${modeMeta.description} · ${PERSONALITY_LABELS[user.personality]}`
+      : "Companion paused"
+    : "";
 
   const headerActions = user ? (
-    <div className="companion-header-controls">
-      {!isOff && (
-        <span className="companion-badge" title="Active personality">
-          {PERSONALITY_LABELS[user.personality]}
-        </span>
-      )}
-      {status && !isOff && (
-        <span
-          className={dailyLimitReached ? "companion-badge warning" : "companion-badge"}
-          aria-label="Daily chat time"
-        >
-          {status.daily_minutes_used} / {status.daily_limit_minutes} min today
-        </span>
-      )}
-      {onOpenSettings && (
-        <button type="button" className="button" onClick={onOpenSettings}>
-          Preferences
-        </button>
-      )}
-      {!isOff && messages.length > 0 && (
-        confirmClear ? (
-          <span className="companion-clear-confirm">
-            <button
-              type="button"
-              className="button"
-              onClick={() => void clearConversation()}
-            >
-              Confirm clear
-            </button>
-            <button
-              type="button"
-              className="button"
-              onClick={() => setConfirmClear(false)}
-            >
-              Cancel
-            </button>
-          </span>
-        ) : (
-          <button
-            type="button"
-            className="button"
-            onClick={() => setConfirmClear(true)}
-          >
-            Clear chat
-          </button>
-        )
+    <div className="companion-menu-wrap" ref={menuWrapRef}>
+      <button
+        type="button"
+        className="button companion-menu-btn"
+        aria-label="Chat options"
+        aria-expanded={menuOpen}
+        aria-haspopup="menu"
+        onClick={() => {
+          setMenuOpen((open) => !open);
+          setConfirmClear(false);
+        }}
+      >
+        ⋯
+      </button>
+      {menuOpen && (
+        <div className="companion-menu-popover" role="menu" aria-label="Chat options">
+          {status && !isOff && (
+            <p className={dailyLimitReached ? "companion-menu-meta warning" : "companion-menu-meta"}>
+              {status.daily_minutes_used} / {status.daily_limit_minutes} min today
+            </p>
+          )}
+          <div className="companion-menu-section" role="group" aria-label="Mina mode">
+            {(["buddy", "mentor"] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="menuitemradio"
+                aria-checked={activeMode === key}
+                className={activeMode === key ? "companion-menu-item active" : "companion-menu-item"}
+                onClick={() => void switchMode(key)}
+              >
+                <span>{MODE_LABELS[key].label}</span>
+                {activeMode === key && <span aria-hidden="true">✓</span>}
+              </button>
+            ))}
+            {canSeeGirlfriend && (
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={activeMode === "girlfriend"}
+                className={activeMode === "girlfriend" ? "companion-menu-item active" : "companion-menu-item"}
+                onClick={() => void switchMode("girlfriend")}
+              >
+                <span>{access === "confirm" ? "Girlfriend (18+)" : "Girlfriend"}</span>
+                {activeMode === "girlfriend" && <span aria-hidden="true">✓</span>}
+              </button>
+            )}
+          </div>
+          {(onOpenSettings || (!isOff && messages.length > 0) || !isOff) && (
+            <div className="companion-menu-section">
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="companion-menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenSettings();
+                  }}
+                >
+                  Preferences
+                </button>
+              )}
+              {!isOff && messages.length > 0 && (
+                confirmClear ? (
+                  <div className="companion-clear-confirm">
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={() => void clearConversation()}
+                    >
+                      Confirm clear
+                    </button>
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={() => setConfirmClear(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="companion-menu-item"
+                    onClick={() => setConfirmClear(true)}
+                  >
+                    Clear chat
+                  </button>
+                )
+              )}
+              {!isOff && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="companion-menu-item"
+                  onClick={() => void switchMode("off")}
+                >
+                  Turn off Mina
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       )}
     </div>
   ) : null;
 
   const banner = (
     <>
-      {user && (
-        <div className="companion-mode-bar" role="group" aria-label="Mina mode">
-          {(["buddy", "mentor"] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              className={activeMode === key ? "button active" : "button"}
-              aria-pressed={activeMode === key}
-              onClick={() => void switchMode(key)}
-            >
-              {MODE_LABELS[key].label}
-            </button>
-          ))}
-          {canSeeGirlfriend && (
-            <button
-              type="button"
-              className={activeMode === "girlfriend" ? "button active" : "button"}
-              aria-pressed={activeMode === "girlfriend"}
-              onClick={() => void switchMode("girlfriend")}
-            >
-              {access === "confirm" ? "Girlfriend (18+)" : "Girlfriend"}
-            </button>
-          )}
-          {!isOff && (
-            <button
-              type="button"
-              className="button"
-              onClick={() => void switchMode("off")}
-            >
-              Turn off
-            </button>
-          )}
-        </div>
-      )}
       {visibleTrigger && !isOff && (
         <div className="companion-trigger-banner" role="status">
           <div>
@@ -334,7 +387,7 @@ export function MinaChat({
           <div className="companion-layout">
             <CompanionThread
               name="Mina"
-              description={modeMeta ? modeMeta.description : "Companion paused"}
+              description={subtitle}
               messages={outgoing ? [...messages, outgoing] : messages}
               typing={Boolean(outgoing)}
               canSend={canSend}
@@ -376,31 +429,30 @@ export function MinaChat({
             />
             <aside className="companion-sidebar">
               <Mina typing={Boolean(outgoing)} mood={mood} />
-              {status?.unlocks && (
-                <section className="card companion-unlocks" aria-label="Study scene unlocks">
-                  <div className="companion-unlocks-head">
-                    <h4>Scenes</h4>
-                    <span>
-                      {status.unlocks.unlocked_count}/{status.unlocks.total_scenes} unlocked
-                    </span>
+              {status?.unlocks && !isOff && (
+                <details className="companion-scenes-drawer">
+                  <summary>
+                    Scenes · {status.unlocks.unlocked_count}/{status.unlocks.total_scenes} unlocked
+                  </summary>
+                  <div className="companion-scenes-body">
+                    <p className="companion-unlocks-hint">
+                      {status.unlocks.next_unlock_nodes_remaining > 0
+                        ? `Complete ${status.unlocks.next_unlock_nodes_remaining} more topic(s) or 1 milestone to unlock the next scene.`
+                        : "All study scenes unlocked!"}
+                    </p>
+                    <ul className="companion-scenes-list">
+                      {status.unlocks.scenes.map((scene) => (
+                        <li
+                          key={scene.id}
+                          className={scene.unlocked ? "unlocked" : "locked"}
+                        >
+                          <strong>{scene.unlocked ? "✓ " : "🔒 "}{scene.title}</strong>
+                          <span>{scene.description}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <p className="companion-unlocks-hint">
-                    {status.unlocks.next_unlock_nodes_remaining > 0
-                      ? `Complete ${status.unlocks.next_unlock_nodes_remaining} more topic(s) or 1 milestone to unlock the next scene.`
-                      : "All study scenes unlocked!"}
-                  </p>
-                  <ul className="companion-scenes-list">
-                    {status.unlocks.scenes.map((scene) => (
-                      <li
-                        key={scene.id}
-                        className={scene.unlocked ? "unlocked" : "locked"}
-                      >
-                        <strong>{scene.unlocked ? "✓ " : "🔒 "}{scene.title}</strong>
-                        <span>{scene.description}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
+                </details>
               )}
             </aside>
           </div>
