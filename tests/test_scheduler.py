@@ -178,6 +178,17 @@ def test_unknown_dependencies_count_as_done():
     assert sessions_of(result, "a")[0].starts_at == at(0)
 
 
+def test_dependency_with_fixed_sessions_delays_child_until_parent_finishes():
+    tasks = [
+        WorkItem("parent", 0, 2, at(180), scheduled_until=at(90)),
+        WorkItem("child", 30, 2, at(140), depends_on=("parent",)),
+    ]
+    fixed = [(at(60), at(90))]
+    result = build_plan(tasks, [(at(0), at(180))], fixed, fixed, request(), "UTC")
+    assert sessions_of(result, "child")[0].starts_at == at(90)
+    assert result.unscheduled == []
+
+
 def test_work_never_starts_before_its_release():
     tasks = [WorkItem("later", 60, 1, at(180), release_at=at(90)),
              WorkItem("now", 30, 2, at(180))]
