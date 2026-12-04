@@ -5,7 +5,7 @@
 - **Companion Mock File:** `ui/src/demo-data/pathly-v1-mock.json`
 - **Key Decisions Locked:**
   - **ADR-004 Option B:** AI-authored formative questions (`origin = "ai_formative"`) are permitted in diagnostic & stage tests **only** when every question carries verifiable `source_page` + `quote`.
-  - **Anti-"Final Exam in Week 1" Rule:** Assessments with `due_week: null` MUST appear at their `resolved_week` — derived from `due_date` when set, or `max(topic_week) + 1` when no `due_date` is set — consistently across the API, Timeline, and Graph. Neither backend nor frontend may default an unweeked assessment to Week `1`.
+  - **Anti-"Final Exam in Week 1" Rule:** Assessments with `due_week: null` MUST appear at their `resolved_week` — derived from `due_date` when set, or `max(topic_week) + 1` when no `due_date` is set; if the syllabus also has no topic weeks, `resolved_week` MUST be `null` (placed in an unscheduled/undated bucket) — consistently across the API, Timeline, and Graph. Neither backend nor frontend may default an unweeked assessment to Week `1`.
   - **Gating Threshold:** `gating_pass_threshold = 70` (percentage).
   - **Opaque IDs:** All entity IDs (`course_id`, `node_id`, `syllabus_id`, `proposal_id`) are opaque strings (UUIDs in PostgreSQL/SQLite, prefixed strings in mock JSON). Frontend MUST NOT parse prefixes like `crs_` or `nd_`.
   - **Gating & Progress Edge-Case Rules (`PTH-12`):**

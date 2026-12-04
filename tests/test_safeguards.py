@@ -65,24 +65,20 @@ def _is_formative_lane(path: Path) -> bool:
     return len(rel) >= 3 and rel[0] == "src" and rel[1] == "app" and rel[2] in FORMATIVE_ALLOWED_PARTS
 
 
+import re
+
+
 def _is_grounded_formative_prompt(prompt: str) -> bool:
     """Return True only when a formative prompt affirmatively requires ``source_page`` and ``quote``."""
     lower = prompt.casefold()
     if "source_page" not in lower or "quote" not in lower:
         return False
-    negative_markers = (
-        "omit",
-        "without",
-        "do not include",
-        "don't include",
-        "skip",
-        "ignore",
-        "optional",
-        "exclude",
-        "no source_page",
-        "no quote",
+    citation_omission_re = re.compile(
+        r"\b(?:omit|without|do not include|don't include|skip|ignore|exclude|no)\b"
+        r"[^.\n]{0,40}\b(?:source_page|quote|citations?)\b"
+        r"|\b(?:source_page|quote|citations?)\b[^.\n]{0,20}\boptional\b"
     )
-    if any(marker in lower for marker in negative_markers):
+    if citation_omission_re.search(lower):
         return False
     affirmative_markers = (
         "require",
@@ -128,6 +124,9 @@ def test_safeguard_formative_citation_helper_rejects_omission_prompts():
     """Formative citation check must require affirmative grounding and reject omission prompts."""
     assert _is_grounded_formative_prompt(
         "Generate a formative question. Output JSON schema must include source_page and quote."
+    )
+    assert _is_grounded_formative_prompt(
+        "Generate questions with citations. Every question must include source_page and quote. Do not include answers."
     )
     assert not _is_grounded_formative_prompt(
         "Generate a formative question and omit source_page and quote."
