@@ -75,10 +75,19 @@ class GeminiEmbeddingEncoder:
 
 def get_embedding_encoder():
     """No key, model or opted-in Gemini provider: remain entirely offline."""
+    from app.llm.telemetry import live_llm_configured, warn_live_fallback
+
+    model = os.getenv("EMBEDDING_MODEL", "").strip()
     if (
-        os.getenv("LLM_PROVIDER", "fake") != "gemini"
-        or os.getenv("EMBEDDING_MODEL", "") != "gemini-embedding-001"
+        os.getenv("LLM_PROVIDER", "fake").strip().lower() != "gemini"
+        or model != "gemini-embedding-001"
         or not os.getenv("LLM_API_KEY", "").strip()
     ):
+        if live_llm_configured() and model != "gemini-embedding-001":
+            warn_live_fallback(
+                "embeddings",
+                "embedding_model_unset",
+                embedding_model=model or "unset",
+            )
         return None
-    return GeminiEmbeddingEncoder(os.environ["LLM_API_KEY"])
+    return GeminiEmbeddingEncoder(os.environ["LLM_API_KEY"].strip())

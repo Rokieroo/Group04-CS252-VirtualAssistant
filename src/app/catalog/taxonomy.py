@@ -157,8 +157,10 @@ def _fields(kind, row):
 
 def _tags(title, context="", own="", *, encoder=encode, semantic=False, llm=None):
     """Rules first, vectors next, the LLM only when every tag still needs review."""
+    from app.llm.telemetry import can_invoke_llm
+
     tags = _matched(title, context, own, encoder=encoder, semantic=semantic)
-    if llm is None or not all(t.needs_review for t in tags):
+    if not can_invoke_llm(llm) or not all(t.needs_review for t in tags):
         return tags
     return _asked(llm, title, context, own) or tags
 
@@ -175,6 +177,7 @@ def _asked(llm, title, context, own):
     """Known labels the LLM picks, or [] when it fails or names nothing it may."""
     from app.llm import RetryableError
     from app.llm.blocks import BLOCKS
+    from app.llm.telemetry import classify_llm_error, warn_live_fallback
 
     known = {r["id"]: r for r in subjects()}
     candidates = "\n".join(
@@ -206,6 +209,7 @@ def _asked(llm, title, context, own):
         confidence = min(0.85, max(0.0, float(score)))
     except (RetryableError, ValueError, TypeError, KeyError) as exc:
         logging.getLogger(__name__).warning("llm_tag_failed error=%s", type(exc).__name__)
+        warn_live_fallback("taxonomy", classify_llm_error(exc), error=type(exc).__name__)
         return []
     return [Tag(s, confidence, "llm") for s in picked]
 
@@ -263,12 +267,12 @@ def _matched(title, context="", own="", *, encoder=encode, semantic=False):
 
 
 def tag_node(
-    node, *, course="", outcomes=(), covers=(), encoder=encode, semantic=False
+    node, *, course="", outcomes=(), covers=(), encoder=encode, semantic=False, llm=None
 ):
     """``covers``: titles of the nodes an assessment node examines."""
     title = node.get("title", "") if isinstance(node, Mapping) else node.title
     row = {"title": title, "course": course, "outcomes": outcomes, "covers": covers}
-    return _tags(*_fields("node", row), encoder=encoder, semantic=semantic)
+    return _tags(*_fields("node", row), encoder=encoder, semantic=semantic, llm=llm)
 
 
 def tag_resource(resource, *, encoder=encode, semantic=False, llm=None):
@@ -403,9 +407,12 @@ def tag_records(db, kind, records, *, embedding=None, llm=None):
         try:
             embedding.prepare([*vocabulary.values(), *contents])
         except (ValueError, RuntimeError, ImportError) as exc:
+            from app.llm.telemetry import warn_live_fallback
+
             logging.getLogger(__name__).warning(
                 "embedding_unavailable error=%s", type(exc).__name__
             )
+            warn_live_fallback("embeddings", "provider_unavailable", error=type(exc).__name__)
             embedding = None
     if embedding is not None:
         db.execute(

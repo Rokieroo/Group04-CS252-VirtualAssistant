@@ -394,7 +394,10 @@ def propose_prerequisites(
             temperature=0.0,
         ).text
     except (RetryableError, ValueError, TypeError) as exc:
+        from app.llm.telemetry import classify_llm_error, warn_live_fallback
+
         log.warning("roadmap: prerequisite prompt failed: %s", exc)
+        warn_live_fallback("roadmap_edges", classify_llm_error(exc), error=type(exc).__name__)
         return []
     weeks = {row["slug"]: row["week"] for row in rows}
     edges = parse_prerequisites(answer, list(weeks))

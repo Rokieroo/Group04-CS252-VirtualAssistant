@@ -86,6 +86,8 @@ class SyllabusPreview:
     method: str
     prompt_version: str | None = None
     status: str = "draft"
+    provider: str = "offline"
+    fallback_reason: str | None = None
 
     @property
     def can_confirm(self) -> bool:
@@ -539,5 +541,19 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
         elif not any(w.blocking for w in warnings):
             raise InvalidSyllabusResponse("No syllabus fields were extracted")
         # Otherwise the model answered but grounded nothing; its warnings say why.
-    return SyllabusPreview(parsed, warnings, len(pages), "llm" if client else "deterministic",
-                         PROMPT_VERSION if client else None)
+    from app.llm.telemetry import is_live_client
+
+    live = is_live_client(client)
+    provider = "llm" if live else "offline"
+    fallback_reason = (
+        None if live else ("not_configured" if client is None else "fake_provider")
+    )
+    return SyllabusPreview(
+        parsed,
+        warnings,
+        len(pages),
+        "llm" if client else "deterministic",
+        PROMPT_VERSION if client else None,
+        provider=provider,
+        fallback_reason=fallback_reason,
+    )

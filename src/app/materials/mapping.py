@@ -85,7 +85,9 @@ def map_pages(pages, nodes, *, embedding=None, llm=None) -> list[PageMatch]:
             best = max(range(len(nodes)), key=posterior.__getitem__)
             confidence = round(min(DETERMINISTIC_CAP, posterior[best]), 3)
             matches[number] = PageMatch(number, nodes[best].id, confidence, method)
-    if llm is not None and any(m.confidence < REVIEW for m in matches.values()):
+    from app.llm.telemetry import can_invoke_llm
+
+    if can_invoke_llm(llm) and any(m.confidence < REVIEW for m in matches.values()):
         from app.materials.segmenter import segment
 
         for number, decision in segment(llm, pages, nodes).items():
@@ -107,7 +109,10 @@ def _vectors(embedding, pages, nodes):
             [embedding.encode(n.title) for n in nodes],
         )
     except (ValueError, RuntimeError, ImportError, KeyError) as exc:
+        from app.llm.telemetry import warn_live_fallback
+
         log.warning("material_embedding_unavailable error=%s", type(exc).__name__)
+        warn_live_fallback("embeddings", "provider_unavailable", error=type(exc).__name__)
         return None
 
 
