@@ -44,7 +44,12 @@ def parse_syllabus(payload: dict[str, Any], fields: set[str]) -> SyllabusParts:
     parsed = payload.get("parsed") if isinstance(payload.get("parsed"), dict) else {}
 
     raw: str | None = None
-    if "raw_text" in fields:
+    if "parsed" in fields and isinstance(parsed.get("weeks"), list):
+        original = text(payload.get("raw_text") if "raw_text" in fields else payload.get("text"))
+        if original is not None:
+            parsed = {**parsed, "original_text": original}
+        raw = json.dumps(parsed, ensure_ascii=False)
+    elif "raw_text" in fields:
         raw = text(payload.get("raw_text")) or ""
     elif "text" in fields:
         raw = text(payload.get("text")) or ""

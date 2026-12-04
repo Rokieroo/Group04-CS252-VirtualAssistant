@@ -240,7 +240,7 @@ export async function uploadSyllabus(
     ...(typeof input === "string"
       ? { text: input, ...(goals ? { kind: "goals" } : {}) }
       : { file_name }),
-    ...(ai ? { use_llm: true } : {}),
+    ...((ai || import.meta.env.VITE_SYLLABUS_USE_LLM === "true") ? { use_llm: true } : {}),
   };
   const result = await call<Preview>(`/courses/${id}/syllabus:parse`, {
     method: "POST",
