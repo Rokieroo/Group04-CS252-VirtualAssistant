@@ -1,5 +1,5 @@
 {
-  "schema": "ac5c8d8744efb990cff94017bd26a5faa931b4afe8f0910427c9ab05af202255",
+  "schema": "50573958a61c71d4c461773d4d2e8cdbed658c99061ae37848f0e4bf8a48e6a3",
   "responses": {
     "POST /roadmap-nodes/00000000-0000-0000-0000-000000000144/exercises/6f052b6f-5c91-56de-a793-c35ba8aa7c2e/hints": {
       "exercise_id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",
@@ -49,7 +49,7 @@
     "GET /courses": [
       {
         "id": "00000000-0000-0000-0000-00000000013a",
-        "title": "CSC10014 · Problem framing",
+        "title": "CSC10014 \u00b7 Problem framing",
         "level": "university"
       },
       {
@@ -133,7 +133,7 @@
         "roadmap_id": "00000000-0000-0000-0000-000000000143",
         "course_id": "00000000-0000-0000-0000-00000000013a",
         "user_id": "00000000-0000-0000-0000-000000000001",
-        "title": "CSC10014 · Problem framing roadmap",
+        "title": "CSC10014 \u00b7 Problem framing roadmap",
         "created_at": "2026-11-23T09:00:00Z",
         "nodes": [
           {
@@ -327,7 +327,7 @@
       "roadmap_id": "00000000-0000-0000-0000-000000000143",
       "course_id": "00000000-0000-0000-0000-00000000013a",
       "user_id": "00000000-0000-0000-0000-000000000001",
-      "title": "CSC10014 · Problem framing roadmap",
+      "title": "CSC10014 \u00b7 Problem framing roadmap",
       "created_at": "2026-11-23T09:00:00Z",
       "nodes": [
         {
@@ -1220,7 +1220,7 @@
           "kind": "study",
           "title": "Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.",
           "minutes": 60,
-          "reason": "This stage's study week has started · due in 7 days",
+          "reason": "This stage's study week has started \u00b7 due in 7 days",
           "node_id": "00000000-0000-0000-0000-000000000144",
           "review_item_ids": [],
           "sources": []
@@ -1393,7 +1393,7 @@
           "verification_status": "private",
           "rank": 1,
           "score": 1.0,
-          "reason": "Your material · page 1",
+          "reason": "Your material \u00b7 page 1",
           "title": "Practice.txt",
           "url": null,
           "created_at": "2026-11-23T09:00:00Z",
