@@ -118,9 +118,14 @@ Vì sao không dùng thuần h-index cho Việt Nam: trên OpenAlex ngày 2026-1
 
 **Hiển thị**: thẻ nguồn luôn ghi đủ tiêu đề, tác giả/trường, link gốc và tên giấy phép có link (yêu cầu ghi công của mọi giấy phép CC), theo mẫu `attribution` của provider. Video YouTube phát bằng player chính thức, giữ nguyên link và ghi công của YouTube.
 
-### 6. Bài tập nguyên văn (#115)
+### 6. Bài tập nguyên văn (#115) & Làn đánh giá chặng (`ai_formative`, #315 / #332)
 
-Giữ quy tắc spec 12.2: đề bài chỉ được lưu nguyên văn khi giấy phép có `verbatim: true` (CC0, CC BY, CC BY-SA, văn bản quy phạm pháp luật). Với CC BY-NC-SA (MIT OCW, Open Yale, OpenLearn, phần lớn OpenStax) và nguồn giữ mọi quyền, catalog chỉ lưu link + vị trí (trang, số bài).
+Giữ quy tắc spec 12.2 cho ngân hàng bài tập chính: đề bài chỉ được lưu nguyên văn khi giấy phép có `verbatim: true` (CC0, CC BY, CC BY-SA, văn bản quy phạm pháp luật). Với CC BY-NC-SA (MIT OCW, Open Yale, OpenLearn, phần lớn OpenStax) và nguồn giữ mọi quyền, catalog chỉ lưu link + vị trí (trang, số bài).
+
+**Bổ sung Phương án B (2026-12-03, `#315` / `#332`):** Để phục vụ bài test đầu vào (`diagnostic`) và bài kiểm tra mở khóa chặng (`stage assessment`, ngưỡng `>= 70%`) khi tài liệu của người học chưa có sẵn đề thi trắc nghiệm, hệ thống cho phép AI sinh câu hỏi ở **làn riêng `ai_formative`** (`src/app/assessments/` hoặc `src/app/formative/`) với 3 ràng buộc bắt buộc:
+1. Không trộn lẫn vào bảng `exercises` nguyên văn (`catalog` / `user_material` vẫn giữ nguyên `quote_hash` & `verbatim`).
+2. Mọi câu hỏi `ai_formative` **bắt buộc** phải kèm `source_page` và đoạn trích `quote` kiểm chứng được từ tài liệu của người học hoặc nguồn catalog đã xác minh.
+3. Gắn nhãn `origin = "ai_formative"` rõ ràng trên API và giao diện để người học phân biệt với bài tập nguyên văn của giáo trình.
 
 **Chỉ dẫn bài tập (#227).** Link + vị trí được lưu thành `exercise_pointers` (`src/app/catalog/pointers.py`): URL, chương/mục, số bài, giấy phép và cờ `no_ai_ingest`. Bảng không có cột đề, lựa chọn hay đáp án; API từ chối mọi trường thừa và link ngoài domain của provider. Chỉ dẫn được nhập tay (trang quản lý catalog, hoặc `data/catalog/exercise_pointers.yaml` qua PR) và gắn vào node qua subject. Không code path nào tải trang của chỉ dẫn: job `check_pointer_links` chỉ gửi `HEAD` mỗi ngày; nguồn có `no_ai_ingest` (OpenStax cấm đưa sách vào mô hình ngôn ngữ khi chưa xin phép) không bao giờ vào prompt. Người học làm bài ở trang gốc rồi tự chấm mức tự tin 1–4; lần tự chấm đó được lập lịch FSRS (`pointer_reviews`) và tính vào mastery của node.
 

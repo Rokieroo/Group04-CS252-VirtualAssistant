@@ -1,0 +1,506 @@
+{
+  "contract_version": "pathly-v1",
+  "gating_pass_threshold": 70,
+  "label_maps": {
+    "university": {
+      "course_info": "Course info",
+      "outcomes": "Outcomes (CLO)",
+      "content": "Content",
+      "assessment": "Assessment",
+      "textbook": "Textbook",
+      "tab_roadmap": "Roadmap",
+      "tab_library": "Library",
+      "tab_schedule": "Schedule"
+    },
+    "k12": {
+      "course_info": "Thông tin môn học",
+      "outcomes": "Mục tiêu bài học",
+      "content": "Nội dung theo tuần / chương",
+      "assessment": "Kiểm tra & Đánh giá",
+      "textbook": "Sách giáo khoa & Tài liệu",
+      "tab_roadmap": "Lộ trình",
+      "tab_library": "Thư viện",
+      "tab_schedule": "Lịch học"
+    }
+  },
+  "diagnostic": {
+    "diagnostic_id": "diag_mock_itcs",
+    "track": "it_cs",
+    "provider": "offline",
+    "fallback_reason": "mock_fixture",
+    "questions": [
+      {
+        "id": "dq_1",
+        "course_code": "CS161",
+        "topic": "Algorithm Analysis",
+        "prompt": "What is the worst-case time complexity of binary search on a sorted array of n elements?",
+        "choices": ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
+        "origin": "ai_formative",
+        "source_ref": "Cormen et al., Introduction to Algorithms (CLRS) §2.3",
+        "source_page": 27,
+        "quote": "Binary search halves the remaining subarray on each comparison, taking Theta(lg n) worst-case time."
+      },
+      {
+        "id": "dq_2",
+        "course_code": "CS163",
+        "topic": "Hash Tables",
+        "prompt": "Which collision resolution strategy stores all elements directly inside the hash table array?",
+        "choices": ["Separate chaining", "Open addressing", "Adjacency lists", "Topological sort"],
+        "origin": "ai_formative",
+        "source_ref": "Cormen et al., Introduction to Algorithms (CLRS) §11.4",
+        "source_page": 270,
+        "quote": "In open addressing, all elements occupy the hash table itself."
+      }
+    ]
+  },
+  "mock_answer_key": {
+    "dq_1": 1,
+    "dq_2": 1,
+    "sq_1": 1,
+    "sq_2": 1
+  },
+  "syllabus_parse_sample": {
+    "syllabus_id": "syl_cs163_mock",
+    "input_type": "detailed_weekly",
+    "confidence": 0.95,
+    "guidance_message": "Detected a weekly course syllabus. Canonical topics are preserved from the source document.",
+    "provider": "offline",
+    "fallback_reason": "mock_fixture",
+    "warnings": [],
+    "course_info": {
+      "code": "CS163",
+      "title": "Data Structures and Algorithms",
+      "credits": 4,
+      "language": "vi",
+      "term_start": "2026-09-01",
+      "term_end": "2026-12-20",
+      "description": "Core data structures, trees, graphs, hashing, and algorithm analysis.",
+      "source_page": 1
+    },
+    "outcomes": [
+      {
+        "code": "CLO1",
+        "text": "Analyze time and space complexity of iterative and recursive algorithms",
+        "bloom_level": "analyze",
+        "source_page": 1
+      },
+      {
+        "code": "CLO4",
+        "text": "Design and evaluate hash tables and collision handling trade-offs",
+        "bloom_level": "evaluate",
+        "source_page": 1
+      }
+    ],
+    "weeks": [
+      {
+        "week": 1,
+        "estimated": false,
+        "source_page": 2,
+        "topics": [
+          { "title": "Algorithm Analysis & Big-O", "origin": "syllabus", "source_page": 2 }
+        ]
+      },
+      {
+        "week": 6,
+        "estimated": false,
+        "source_page": 2,
+        "topics": [
+          { "title": "Hash Tables & Collision Resolution", "origin": "syllabus", "source_page": 2 }
+        ]
+      }
+    ],
+    "assessments": [
+      {
+        "title": "Midterm Exam",
+        "kind": "midterm",
+        "weight": 30,
+        "due_week": 8,
+        "due_date": null,
+        "resolved_week": 8,
+        "source_page": 3
+      },
+      {
+        "title": "Final Exam",
+        "kind": "final",
+        "weight": 50,
+        "due_week": null,
+        "due_date": "2026-12-18",
+        "resolved_week": 13,
+        "source_page": 3
+      }
+    ],
+    "textbooks": [
+      {
+        "title": "Introduction to Algorithms (CLRS)",
+        "authors": "Cormen, Leiserson, Rivest, Stein",
+        "required": true,
+        "url": null,
+        "source_page": 4
+      }
+    ],
+    "program_courses": [],
+    "program_edges": []
+  },
+  "program_map": {
+    "track": "it_cs",
+    "up_next": {
+      "course_id": "crs_cs163",
+      "roadmap_id": "rm_cs163",
+      "course_title": "Data Structures and Algorithms",
+      "node_id": "nd_cs163_w6",
+      "week": 6,
+      "title": "Hash Tables & Collision Resolution",
+      "reason": "Next unlocked stage in your active Core course."
+    },
+    "term_progress_pct": 52,
+    "tiers": [
+      { "tier": 1, "label": "Foundation" },
+      { "tier": 2, "label": "Core" },
+      { "tier": 3, "label": "Advanced" }
+    ],
+    "courses": [
+      {
+        "id": "crs_cs161",
+        "roadmap_id": "rm_cs161",
+        "code": "CS161",
+        "title": "Introduction to Programming",
+        "tier": 1,
+        "status": "verified_passed",
+        "progress_pct": 100,
+        "origin": "curriculum_seed"
+      },
+      {
+        "id": "crs_cs162",
+        "roadmap_id": "rm_cs162",
+        "code": "CS162",
+        "title": "Object-Oriented Programming",
+        "tier": 2,
+        "status": "self_marked",
+        "progress_pct": 75,
+        "origin": "syllabus_import"
+      },
+      {
+        "id": "crs_cs163",
+        "roadmap_id": "rm_cs163",
+        "code": "CS163",
+        "title": "Data Structures and Algorithms",
+        "tier": 2,
+        "status": "in_progress",
+        "progress_pct": 33,
+        "origin": "syllabus_import"
+      },
+      {
+        "id": "crs_cs205",
+        "roadmap_id": "rm_cs205",
+        "code": "CS205",
+        "title": "Database Systems",
+        "tier": 3,
+        "status": "locked",
+        "progress_pct": 0,
+        "origin": "curriculum_seed"
+      }
+    ],
+    "edges": [
+      {
+        "parent_course_id": "crs_cs161",
+        "child_course_id": "crs_cs162",
+        "origin": "curriculum_seed",
+        "reason": "Core syntax and control flow precede object-oriented design."
+      },
+      {
+        "parent_course_id": "crs_cs161",
+        "child_course_id": "crs_cs163",
+        "origin": "llm_inferred",
+        "reason": "Pointers, arrays, and recursion are required for core data structures."
+      },
+      {
+        "parent_course_id": "crs_cs163",
+        "child_course_id": "crs_cs205",
+        "origin": "curriculum_seed",
+        "reason": "Indexing and B-trees build directly on tree and hashing concepts."
+      }
+    ]
+  },
+  "course_workspaces": {
+    "crs_cs163": {
+      "roadmap_id": "rm_cs163",
+      "course_info": {
+        "id": "crs_cs163",
+        "code": "CS163",
+        "title": "Data Structures and Algorithms",
+        "credits": 4,
+        "term_start": "2026-09-01",
+        "term_end": "2026-12-20",
+        "description": "Core data structures, trees, graphs, hashing, and algorithm analysis.",
+        "source_page": 1
+      },
+      "outcomes": [
+        { "code": "CLO1", "text": "Analyze time and space complexity", "bloom_level": "analyze", "source_page": 1 },
+        { "code": "CLO4", "text": "Design and evaluate hash tables", "bloom_level": "evaluate", "source_page": 1 }
+      ],
+      "textbooks": [
+        { "id": "tb_clrs", "title": "Introduction to Algorithms (CLRS)", "authors": "Cormen et al.", "required": true, "source_page": 4 }
+      ],
+      "assessments": [
+        { "id": "as_mid", "title": "Midterm Exam", "kind": "midterm", "weight": 30, "due_week": 8, "due_date": null, "resolved_week": 8, "source_page": 3 },
+        { "id": "as_fin", "title": "Final Exam", "kind": "final", "weight": 50, "due_week": null, "due_date": "2026-12-18", "resolved_week": 13, "source_page": 3 }
+      ],
+      "stages": [
+        {
+          "node_id": "nd_cs163_w1",
+          "week": 1,
+          "title": "Algorithm Analysis & Big-O",
+          "type": "topic",
+          "origin": "syllabus",
+          "source_page": 2,
+          "status": "verified_passed",
+          "gate_locked": false,
+          "mastery": 0.9,
+          "best_test_score": 90,
+          "est_minutes": 90,
+          "outcome_codes": ["CLO1"]
+        },
+        {
+          "node_id": "nd_cs163_w6",
+          "week": 6,
+          "title": "Hash Tables & Collision Resolution",
+          "type": "topic",
+          "origin": "syllabus",
+          "source_page": 2,
+          "status": "in_progress",
+          "gate_locked": false,
+          "mastery": 0.4,
+          "best_test_score": 50,
+          "est_minutes": 120,
+          "outcome_codes": ["CLO4"]
+        },
+        {
+          "node_id": "nd_cs163_custom_1",
+          "week": 6,
+          "title": "Pointer & Memory Review (Personal)",
+          "type": "topic",
+          "origin": "user_custom",
+          "source_page": null,
+          "status": "self_marked",
+          "gate_locked": false,
+          "mastery": 0.0,
+          "best_test_score": null,
+          "est_minutes": 45,
+          "outcome_codes": []
+        },
+        {
+          "node_id": "nd_cs163_w7",
+          "week": 7,
+          "title": "Binary Search Trees & AVL",
+          "type": "topic",
+          "origin": "syllabus",
+          "source_page": 2,
+          "status": "locked",
+          "gate_locked": true,
+          "mastery": 0.0,
+          "best_test_score": null,
+          "est_minutes": 120,
+          "outcome_codes": ["CLO1"]
+        }
+      ],
+      "edges": [
+        {
+          "parent_node_id": "nd_cs163_w1",
+          "child_node_id": "nd_cs163_w6",
+          "kind": "strict",
+          "origin": "llm",
+          "reason": "Asymptotic complexity analysis is required before analyzing hash table lookup bounds."
+        },
+        {
+          "parent_node_id": "nd_cs163_w6",
+          "child_node_id": "nd_cs163_w7",
+          "kind": "strict",
+          "origin": "week_order",
+          "reason": "Hash tables precede balanced search tree lookup comparisons."
+        }
+      ]
+    },
+    "crs_toan11_k12": {
+      "roadmap_id": "rm_toan11_k12",
+      "course_info": {
+        "id": "crs_toan11_k12",
+        "code": "TOAN11",
+        "title": "Toán 11 (GDPT 2018)",
+        "credits": null,
+        "term_start": "2026-09-05",
+        "term_end": "2027-01-15",
+        "description": "Hàm số lượng giác, dãy số, giới hạn và hình học không gian.",
+        "source_page": 1
+      },
+      "outcomes": [
+        { "code": "MT1", "text": "Nhận biết định nghĩa và tính tuần hoàn của hàm số lượng giác", "bloom_level": "understand", "source_page": 1 }
+      ],
+      "textbooks": [
+        { "id": "tb_sgk11", "title": "Toán 11 · Tập 1 (Kết nối tri thức)", "authors": "NXB Giáo dục Việt Nam", "required": true, "source_page": 1 }
+      ],
+      "assessments": [
+        { "id": "as_gk1", "title": "Kiểm tra Giữa kỳ I", "kind": "midterm", "weight": 30, "due_week": 9, "due_date": null, "resolved_week": 9, "source_page": 2 },
+        { "id": "as_ck1", "title": "Kiểm tra Cuối kỳ I", "kind": "final", "weight": 50, "due_week": null, "due_date": "2027-01-10", "resolved_week": 18, "source_page": 2 }
+      ],
+      "stages": [
+        {
+          "node_id": "nd_t11_w1",
+          "week": 1,
+          "title": "Góc lượng giác và giá trị lượng giác",
+          "type": "topic",
+          "origin": "syllabus",
+          "source_page": 2,
+          "status": "verified_passed",
+          "gate_locked": false,
+          "mastery": 0.85,
+          "best_test_score": 85,
+          "est_minutes": 60,
+          "outcome_codes": ["MT1"]
+        }
+      ],
+      "edges": []
+    }
+  },
+  "library": {
+    "items": [
+      {
+        "id": "tb_clrs",
+        "course_id": "crs_cs163",
+        "kind": "textbook",
+        "title": "Introduction to Algorithms (CLRS)",
+        "proficiency_level": "intermediate",
+        "verified": true,
+        "url": null,
+        "source_page": 4
+      },
+      {
+        "id": "mat_w6",
+        "course_id": "crs_cs163",
+        "kind": "user_material",
+        "title": "Week06_HashTables_Slides.pdf",
+        "proficiency_level": null,
+        "verified": true,
+        "pages": 28
+      },
+      {
+        "id": "res_hash_basic",
+        "course_id": "crs_cs163",
+        "kind": "external",
+        "title": "Hash Tables Visualized (Beginner Guide)",
+        "proficiency_level": "basic",
+        "verified": true,
+        "url": "https://visualgo.net/en/hashtable"
+      }
+    ]
+  },
+  "insights": {
+    "crs_cs163": {
+      "course_id": "crs_cs163",
+      "current_week": 6,
+      "total_stages": 12,
+      "verified_passed_count": 3,
+      "self_marked_count": 2,
+      "remaining_to_pass_stage": 1,
+      "avg_study_to_test_hours": 46.0,
+      "last_test_score_pct": 50,
+      "tone": "nudge",
+      "provider": "offline",
+      "fallback_reason": null,
+      "message_vi": "Bạn đã mở học Tuần 6 cách đây gần 2 ngày và đạt 50% ở bài test gần nhất. Ôn nhanh 25 phút tài liệu cơ bản về Hash Tables rồi làm lại để đạt 70% mở khóa Tuần 7 nhé!"
+    }
+  },
+  "roadmap_proposal_sample": {
+    "proposal_id": "prop_mock_01",
+    "provider": "offline",
+    "fallback_reason": "mock_fixture",
+    "summary": "Giảm tải Tuần 6 xuống 90 phút và thêm 45 phút ôn tập trước Giữa kỳ Tuần 8.",
+    "changes": [
+      {
+        "node_id": "nd_cs163_w6",
+        "action": "adjust_minutes",
+        "from_value": 120,
+        "to_value": 90,
+        "reason": "Khớp quỹ 5 giờ/tuần mà không làm trễ mốc Giữa kỳ Tuần 8."
+      }
+    ]
+  },
+  "stage_assessment_sample": {
+    "node_id": "nd_cs163_w6",
+    "title": "Hash Tables & Collision Resolution",
+    "threshold_pct": 70,
+    "time_limit_seconds": 600,
+    "provider": "offline",
+    "fallback_reason": "mock_fixture",
+    "questions": [
+      {
+        "id": "sq_1",
+        "prompt": "In separate chaining, what is the expected lookup time under uniform hashing with load factor alpha = n / m?",
+        "choices": ["O(1)", "Theta(1 + alpha)", "Theta(log n)", "Theta(n)"],
+        "origin": "ai_formative",
+        "source_ref": "CLRS §11.2 · Lecture 6 slides",
+        "source_page": 259,
+        "quote": "In a hash table in which collisions are resolved by chaining, an unsuccessful search takes expected time Theta(1 + alpha)."
+      },
+      {
+        "id": "sq_2",
+        "prompt": "Which probe sequence avoids primary clustering while still probing linearly through offsets?",
+        "choices": ["Linear probing", "Double hashing", "Direct addressing", "Bubble sort"],
+        "origin": "catalog",
+        "source_ref": "CLRS §11.4",
+        "source_page": 272,
+        "quote": "Double hashing uses a hash function of the form h(k, i) = (h1(k) + i * h2(k)) mod m."
+      }
+    ]
+  },
+  "stage_assessment_submit_sample": {
+    "score_pct": 50,
+    "best_test_score": 50,
+    "passed": false,
+    "threshold_pct": 70,
+    "new_status": "needs_review",
+    "unlocked_next_node_ids": [],
+    "weak_topics": ["Collision resolution (chaining vs open addressing)"],
+    "recommended_level": "basic",
+    "question_results": [
+      {
+        "question_id": "sq_1",
+        "correct": false,
+        "selected_index": 2,
+        "correct_index": 1,
+        "explanation": "Under uniform hashing, each chain has expected length alpha = n/m, so lookup takes Theta(1 + alpha).",
+        "source_ref": "CLRS §11.2 · Lecture 6 slides",
+        "source_page": 259,
+        "quote": "In a hash table in which collisions are resolved by chaining, an unsuccessful search takes expected time Theta(1 + alpha)."
+      },
+      {
+        "question_id": "sq_2",
+        "correct": true,
+        "selected_index": 1,
+        "correct_index": 1,
+        "explanation": "Double hashing uses a second hash function for the probe offset, eliminating primary clustering.",
+        "source_ref": "CLRS §11.4",
+        "source_page": 272,
+        "quote": "Double hashing uses a hash function of the form h(k, i) = (h1(k) + i * h2(k)) mod m."
+      }
+    ],
+    "recommended_resources": [
+      {
+        "id": "res_hash_basic",
+        "title": "Hash Tables Visualized (Beginner Guide)",
+        "url": "https://visualgo.net/en/hashtable",
+        "format": "article",
+        "proficiency_level": "basic",
+        "verified": true,
+        "reason": "Step-by-step visual explanation matching your current review focus."
+      }
+    ]
+  },
+  "companion_sample": {
+    "mode": "girlfriend",
+    "girlfriend_access": "available",
+    "reply": "Đừng buồn vì 50% ở bài Hash Tables nha, mình thấy bạn mới mở học gần 2 ngày thôi. Xem lại phần xử lý đụng độ cơ bản khoảng 25 phút rồi làm lại cho qua 70% nhé!",
+    "provider": "offline",
+    "fallback_reason": "mock_fixture",
+    "safety_flag": false
+  }
+}
