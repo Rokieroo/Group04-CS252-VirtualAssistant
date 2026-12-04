@@ -4,8 +4,10 @@ Each function loads rows, hands plain values to the pure parts in app/ and write
 the result back; the decisions themselves live in app/ (ADR 003).
 """
 
-from datetime import datetime, time, timedelta
+from collections import defaultdict
+from datetime import UTC, datetime, time, timedelta
 from functools import wraps
+from graphlib import CycleError as ScheduleCycleError
 from inspect import signature
 from zoneinfo import ZoneInfo
 
@@ -14,12 +16,18 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.companion import (
+    DAILY_CHAT_LIMIT_MINUTES,
     Companion,
     CompanionContext,
     NextSession,
     PendingTask,
+    companion_mode,
+    compute_daily_chat_minutes,
+    compute_triggers,
+    compute_unlocks,
+    girlfriend_access_state,
 )
-from app.companion.chat import ProviderUnavailable
+from app.companion.chat import ProviderTimeout, ProviderUnavailable
 from app.planner import WorkItem, build_plan, minutes
 from app.roadmap import (
     MILESTONE_BUFFER_DAYS,
@@ -27,12 +35,9 @@ from app.roadmap import (
     task_due_at,
     task_release_at,
 )
-from app.safety import (
-    SAFE_REDACTION_MESSAGE,
-    build_crisis_reply,
-    is_crisis_message,
-)
+from app.safety import SAFE_REDACTION_MESSAGE, build_crisis_reply
 
+from .catalog_models import RoadmapEdge
 from .models import (
     Availability,
     BusyBlock,
@@ -47,7 +52,14 @@ from .models import (
     Team,
     User,
 )
-from .schemas import ChatOut, ChatRequest, PlanOut, PlanRequest, ReportOut
+from .schemas import (
+    ChatOut,
+    ChatRequest,
+    CompanionStatusOut,
+    PlanOut,
+    PlanRequest,
+    ReportOut,
+)
 
 REMINDER_LEAD = timedelta(minutes=15)
 ROADMAP_SESSION_MINUTES = (25, 50)  # spec 10.3.4
@@ -162,36 +174,48 @@ def make_plan(db: Session, user: User, data: PlanRequest, now: datetime):
         if entry.id not in replaceable_ids | expired_ids and entry.status != "missed"
     ]
     planned_elsewhere: dict[str, int] = {}
+    fixed_end: dict[str, datetime] = {}
     for entry in fixed:
         if entry.status == "planned":
             planned_elsewhere[entry.task_id] = planned_elsewhere.get(
                 entry.task_id, 0
             ) + minutes(entry.starts_at, entry.ends_at)
+            fixed_end[entry.task_id] = max(
+                fixed_end.get(entry.task_id, entry.ends_at), entry.ends_at
+            )
     tasks = db.scalars(_to_study(user.id)).all()
     rules = _roadmap_rules(db, tasks)
-    proposal = build_plan(
-        [
-            WorkItem(
-                task.id,
-                max(
-                    0,
-                    task.duration_minutes
-                    - task.completed_minutes
-                    - planned_elsewhere.get(task.id, 0),
-                ),
-                task.priority,
-                task.due_at,
-                **rules.get(task.id, {}),
-            )
-            for task in tasks
-        ],
-        [(window.starts_at, window.ends_at) for window in windows],
-        [(block.starts_at, block.ends_at) for block in busy]
-        + [(entry.starts_at, entry.ends_at) for entry in fixed],
-        [(entry.starts_at, entry.ends_at) for entry in fixed],
-        data,
-        user.timezone,
-    )
+    work = [
+        WorkItem(
+            task.id,
+            max(
+                0,
+                task.duration_minutes
+                - task.completed_minutes
+                - planned_elsewhere.get(task.id, 0),
+            ),
+            task.priority,
+            task.due_at,
+            scheduled_until=fixed_end.get(task.id),
+            **rules.get(task.id, {}),
+        )
+        for task in tasks
+    ]
+    fixed_intervals = [(entry.starts_at, entry.ends_at) for entry in fixed]
+    try:
+        proposal = build_plan(
+            work,
+            [(window.starts_at, window.ends_at) for window in windows],
+            [(block.starts_at, block.ends_at) for block in busy] + fixed_intervals,
+            fixed_intervals,
+            data,
+            user.timezone,
+        )
+    except ScheduleCycleError as exc:
+        node_of = {task.id: task.roadmap_node_id for task in tasks}
+        raise HTTPException(
+            409, {"code": "dependency_cycle", "path": [node_of[t] for t in exc.args[1]]}
+        ) from None
     plan = PlanOut.model_validate(
         {
             "committed": False,
@@ -273,9 +297,7 @@ def _to_study(user_id: str):
 
 
 def _roadmap_rules(db: Session, tasks: list[Task]) -> dict[str, dict]:
-    """WorkItem constraints for tasks that study a roadmap node (spec 10.3): a node
-    waits for its week, and a milestone waits for the pending topics it covers, which
-    must finish MILESTONE_BUFFER_DAYS before it."""
+    """Apply release dates, strict prerequisites, and milestone review buffers."""
     task_of = {task.roadmap_node_id: task.id for task in tasks if task.roadmap_node_id}
     if not task_of:
         return {}
@@ -285,30 +307,27 @@ def _roadmap_rules(db: Session, tasks: list[Task]) -> dict[str, dict]:
         select(RoadmapNode).where(RoadmapNode.roadmap_id.in_(roadmap_ids))
     ).all()
     weeks = {node.id: node.week for node in nodes}
-    needs = prerequisites(nodes)
-    from .catalog_models import RoadmapEdge
-
-    for edge in db.scalars(
-        select(RoadmapEdge).where(
-            RoadmapEdge.roadmap_id.in_({n.roadmap_id for n in nodes}),
-            RoadmapEdge.kind == "strict",
+    coverage = prerequisites(nodes)
+    strict = defaultdict(list)
+    for parent, child in db.execute(
+        select(RoadmapEdge.parent_id, RoadmapEdge.child_id).where(
+            RoadmapEdge.roadmap_id.in_(roadmap_ids), RoadmapEdge.kind == "strict"
         )
     ):
-        needs.setdefault(edge.child_id, []).append(edge.parent_id)
+        if parent in task_of and child in task_of:
+            strict[child].append(task_of[parent])
     rules = {}
     for task in tasks:
         node_id = task.roadmap_node_id
         if node_id not in weeks:
             continue
         # Topics already done have no pending task, so they never block.
-        depends_on = tuple(task_of[t] for t in needs.get(node_id, []) if t in task_of)
+        covered_tasks = tuple(task_of[t] for t in coverage.get(node_id, []) if t in task_of)
         rules[task.id] = {
             "release_at": task_release_at(weeks[node_id], task.due_at),
-            "depends_on": depends_on,
-            "buffer_days": MILESTONE_BUFFER_DAYS
-            if depends_on
-            and next(n for n in nodes if n.id == node_id).type == "milestone"
-            else 0,
+            "depends_on": tuple(dict.fromkeys((*covered_tasks, *strict[node_id]))),
+            "buffer_days": MILESTONE_BUFFER_DAYS if covered_tasks else 0,
+            "buffered_dependencies": covered_tasks,
         }
     return rules
 
@@ -442,6 +461,40 @@ def progress_report(db: Session, user: User, start_date):
     return report
 
 
+def crisis_chat_reply(
+    db: Session, user: User, now: datetime, mode: str, *, vietnamese: bool
+) -> ChatOut:
+    """Store and return a local crisis response using only redacted input."""
+    crisis_text = build_crisis_reply(vietnamese=vietnamese)
+    db.add(
+        ChatMessage(
+            user_id=user.id,
+            mode=mode,
+            role="user",
+            content=SAFE_REDACTION_MESSAGE,
+            safety_flag=1,
+            created_at=now,
+        )
+    )
+    db.add(
+        ChatMessage(
+            user_id=user.id,
+            mode=mode,
+            role="assistant",
+            content=crisis_text,
+            safety_flag=1,
+            created_at=now + timedelta(microseconds=1),
+        )
+    )
+    db.commit()
+    return ChatOut(
+        reply=crisis_text,
+        provider="offline",
+        fallback_reason="crisis_intervention",
+        safety_flag=True,
+    )
+
+
 def companion_reply(
     db: Session,
     user: User,
@@ -451,36 +504,6 @@ def companion_reply(
     mode: str,
 ) -> ChatOut:
     """One chat turn: gather read-only facts, ask the companion, store both messages."""
-    if is_crisis_message(data.message):
-        crisis_text = build_crisis_reply()
-        db.add(
-            ChatMessage(
-                user_id=user.id,
-                mode=mode,
-                role="user",
-                content=SAFE_REDACTION_MESSAGE,
-                safety_flag=1,
-                created_at=now,
-            )
-        )
-        db.add(
-            ChatMessage(
-                user_id=user.id,
-                mode=mode,
-                role="assistant",
-                content=crisis_text,
-                safety_flag=1,
-                created_at=now + timedelta(microseconds=1),
-            )
-        )
-        db.commit()
-        return ChatOut(
-            reply=crisis_text,
-            provider="offline",
-            fallback_reason="crisis_intervention",
-            safety_flag=True,
-        )
-
     local_date = now.astimezone(ZoneInfo(user.timezone)).date()
     report = progress_report(
         db, user, local_date - timedelta(days=local_date.weekday())
@@ -526,6 +549,8 @@ def companion_reply(
     )
     try:
         reply = companion.reply(context, data.message, require_live=data.require_live)
+    except ProviderTimeout as exc:
+        raise HTTPException(504, "The chat model took too long. Please try sending your message again.") from exc
     except ProviderUnavailable as exc:
         raise HTTPException(503, "Pathly could not reach the chat model. Your message was not sent. Please try again.") from exc
     db.add(
@@ -545,4 +570,167 @@ def companion_reply(
         reply=reply.text,
         provider=reply.provider,
         fallback_reason=reply.fallback_reason,
+    )
+
+
+def companion_daily_minutes(db: Session, user: User, now: datetime) -> float:
+    """Compute active companion chat minutes for the user's current local day."""
+    zone = ZoneInfo(user.timezone)
+    local_date = now.astimezone(zone).date()
+    day_start_utc = datetime.combine(local_date, time.min, zone).astimezone(UTC)
+    day_end_utc = day_start_utc + timedelta(days=1)
+    timestamps = list(
+        db.scalars(
+            select(ChatMessage.created_at)
+            .where(
+                ChatMessage.user_id == user.id,
+                ChatMessage.role == "user",
+                ChatMessage.safety_flag == 0,
+                ChatMessage.created_at >= day_start_utc,
+                ChatMessage.created_at < day_end_utc,
+            )
+            .order_by(ChatMessage.created_at.asc())
+        ).all()
+    )
+    return compute_daily_chat_minutes(timestamps)
+
+
+def companion_status(
+    db: Session, user: User, now: datetime, girlfriend_enabled: bool
+) -> CompanionStatusOut:
+    """Return Mina's current mode, daily wellbeing cap, study triggers, and scene unlocks."""
+    zone = ZoneInfo(user.timezone)
+    local_date = now.astimezone(zone).date()
+    day_start_utc = datetime.combine(local_date, time.min, zone).astimezone(UTC)
+    day_end_utc = day_start_utc + timedelta(days=1)
+
+    mode = companion_mode(user, local_date, girlfriend_enabled)
+    access = girlfriend_access_state(user, local_date, girlfriend_enabled)
+    daily_minutes_used = companion_daily_minutes(db, user, now)
+
+    today_entries = list(
+        db.scalars(
+            select(ScheduleEntry).where(
+                ScheduleEntry.user_id == user.id,
+                ScheduleEntry.starts_at >= day_start_utc,
+                ScheduleEntry.starts_at < day_end_utc,
+            )
+        ).all()
+    )
+    planned_today = sum(
+        minutes(entry.starts_at, entry.ends_at)
+        for entry in today_entries
+        if entry.status != "missed"
+    )
+    completed_today = sum(
+        entry.actual_minutes
+        for entry in today_entries
+        if entry.status == "completed"
+    )
+    daily_goal_met = (
+        planned_today > 0 and completed_today >= planned_today
+    ) or completed_today >= 60
+
+    lookback_start = day_start_utc - timedelta(days=60)
+    completed_starts = list(
+        db.scalars(
+            select(ScheduleEntry.starts_at).where(
+                ScheduleEntry.user_id == user.id,
+                ScheduleEntry.status == "completed",
+                ScheduleEntry.starts_at >= lookback_start,
+                ScheduleEntry.starts_at < day_end_utc,
+            )
+        ).all()
+    )
+    completed_dates = {ts.astimezone(zone).date() for ts in completed_starts}
+    streak_days = 0
+    cursor = (
+        local_date
+        if local_date in completed_dates
+        else (local_date - timedelta(days=1))
+        if (local_date - timedelta(days=1)) in completed_dates
+        else None
+    )
+    while cursor is not None and cursor in completed_dates:
+        streak_days += 1
+        cursor -= timedelta(days=1)
+
+    missed_sessions_7d = len(
+        list(
+            db.scalars(
+                select(ScheduleEntry.id).where(
+                    ScheduleEntry.user_id == user.id,
+                    ScheduleEntry.status == "missed",
+                    ScheduleEntry.starts_at >= day_start_utc - timedelta(days=7),
+                    ScheduleEntry.starts_at < day_end_utc,
+                )
+            ).all()
+        )
+    )
+
+    latest_roadmaps: dict[str, str] = {}
+    for roadmap in db.scalars(
+        select(Roadmap)
+        .where(Roadmap.user_id == user.id)
+        .order_by(Roadmap.created_at.desc())
+    ):
+        latest_roadmaps.setdefault(roadmap.course_id, roadmap.id)
+    roadmap_ids = list(latest_roadmaps.values())
+
+    done_nodes = 0
+    done_milestones = 0
+    recent_milestone_title: str | None = None
+    if roadmap_ids:
+        nodes = list(
+            db.scalars(
+                select(RoadmapNode)
+                .where(RoadmapNode.roadmap_id.in_(roadmap_ids))
+                .order_by(RoadmapNode.week.asc(), RoadmapNode.id.asc())
+            ).all()
+        )
+        node_ids = [node.id for node in nodes]
+        tasks_by_node = (
+            {
+                task.roadmap_node_id: task
+                for task in db.scalars(
+                    select(Task).where(
+                        Task.assignee_id == user.id,
+                        Task.roadmap_node_id.in_(node_ids),
+                    )
+                )
+                if task.roadmap_node_id
+            }
+            if node_ids
+            else {}
+        )
+        for node in nodes:
+            task = tasks_by_node.get(node.id)
+            is_done = node.known is not None or (
+                task is not None and task.status == "completed"
+            )
+            if is_done:
+                done_nodes += 1
+                if node.type == "milestone":
+                    done_milestones += 1
+                    recent_milestone_title = node.title
+
+    triggers = compute_triggers(
+        done_nodes_recent=done_nodes,
+        recent_milestone_title=recent_milestone_title,
+        streak_days=streak_days,
+        missed_sessions_7d=missed_sessions_7d,
+        daily_goal_met=daily_goal_met,
+    )
+    unlocks = compute_unlocks(done_nodes, done_milestones, mode)
+    return CompanionStatusOut(
+        mode=mode,
+        personality=user.personality,
+        girlfriend_access=access,
+        daily_minutes_used=daily_minutes_used,
+        daily_limit_minutes=DAILY_CHAT_LIMIT_MINUTES,
+        daily_limit_reached=daily_minutes_used >= DAILY_CHAT_LIMIT_MINUTES,
+        daily_goal_met=daily_goal_met,
+        streak_days=streak_days,
+        triggers=triggers,
+        unlocks=unlocks,
     )

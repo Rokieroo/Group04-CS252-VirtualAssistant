@@ -6,18 +6,32 @@ and persist the CompanionReply themselves.
 
 import json
 import logging
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime
+from time import monotonic
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 
-from app.companion.persona import MODES, PERSONALITIES, SYSTEM_PROMPT
+from app.companion.mina import (
+    GUARD_REPLIES,
+    LANGUAGE_REPLY,
+    SCOPE_REPLY,
+    MinaLanguage,
+    matches_mina_language,
+    mina_greeting,
+    mina_language,
+    mina_reply_violation,
+    outside_mina_scope,
+)
+from app.companion.persona import COMMON_PROMPT, MODES, PERSONALITIES, SYSTEM_PROMPT
 
 logger = logging.getLogger(__name__)
 
 MAX_REPLY_CHARS = 12000
+_RETRYABLE_CHAT_STATUS = {502, 503, 504}
 # Offline mood lines; their keys are the moods a context may carry.
 MOOD_NOTES = {
     "neutral": "",
@@ -101,7 +115,11 @@ class CompanionReply:
 
 
 class ProviderUnavailable(Exception):
-    """The chat provider failed; the message is the underlying error type."""
+    """The chat provider failed; the message contains a safe diagnostic."""
+
+
+class ProviderTimeout(ProviderUnavailable):
+    """The chat provider did not respond within its configured timeout."""
 
 
 class ChatProvider:
@@ -120,19 +138,46 @@ class ChatProvider:
         self.model = model
         self.timeout_seconds = timeout_seconds
         self.transport = transport
+        self._client: httpx.Client | None = None
+
+    def _new_client(self) -> httpx.Client:
+        return httpx.Client(timeout=self._timeout(self.timeout_seconds), transport=self.transport)
+
+    @staticmethod
+    def _timeout(seconds: float) -> httpx.Timeout:
+        return httpx.Timeout(seconds, connect=min(3, seconds))
+
+    @contextmanager
+    def connection_pool(self):
+        with self._new_client() as client:
+            self._client = client
+            try:
+                yield
+            finally:
+                self._client = None
 
     def complete(self, messages: list[dict]) -> str:
+        headers = {"Authorization": "Bearer " + self.api_key}
+        body = {"model": self.model, "messages": messages}
         try:
-            with httpx.Client(
-                timeout=self.timeout_seconds, transport=self.transport
-            ) as client:
-                response = client.post(
-                    self.url,
-                    headers={"Authorization": "Bearer " + self.api_key},
-                    json={"model": self.model, "messages": messages},
-                )
+            with nullcontext(self._client) if self._client is not None else self._new_client() as client:
+                deadline = monotonic() + self.timeout_seconds
+                response = client.post(self.url, headers=headers, json=body)
+                remaining = deadline - monotonic()
+                if (
+                    response.status_code in _RETRYABLE_CHAT_STATUS
+                    and "Retry-After" not in response.headers
+                    and remaining >= 1
+                ):
+                    response = client.post(
+                        self.url, headers=headers, json=body, timeout=self._timeout(remaining)
+                    )
                 response.raise_for_status()
                 content = response.json()["choices"][0]["message"]["content"]
+        except httpx.TimeoutException as exc:
+            raise ProviderTimeout(type(exc).__name__) from exc
+        except httpx.HTTPStatusError as exc:
+            raise ProviderUnavailable(f"HTTP {exc.response.status_code}") from exc
         except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError) as exc:
             raise ProviderUnavailable(type(exc).__name__) from exc
         if not isinstance(content, str) or not content.strip():
@@ -147,23 +192,46 @@ class Companion:
         self.provider = provider
 
     def reply(self, context: CompanionContext, message: str, *, require_live: bool = False) -> CompanionReply:
-        require_live = require_live or context.mode == "girlfriend"
+        language = mina_language(message) if context.mode == "girlfriend" else None
+        if language is not None:
+            if outside_mina_scope(message, context.history):
+                return CompanionReply(SCOPE_REPLY[language], "offline", "mina_scope")
+            greeting = mina_greeting(message, language)
+            if greeting is not None:
+                return CompanionReply(greeting, "offline", "mina_greeting")
+        require_live = require_live or language is not None
         if self.provider is None:
             if require_live:
                 raise ProviderUnavailable("No chat model is configured.")
             return self._offline(context, "not_configured")
         try:
-            text = self.provider.complete(self._messages(context, message))
+            text = self.provider.complete(self._messages(context, message, language))
         except ProviderUnavailable as exc:
             logger.warning("Companion provider unavailable (%s)", exc)
             if require_live:
                 raise
             return self._offline(context, "provider_unavailable")
+        if language is not None:
+            violation = mina_reply_violation(text)
+            if violation is not None:
+                return CompanionReply(GUARD_REPLIES[violation][language], "offline", violation)
+            if not matches_mina_language(text, language):
+                return CompanionReply(LANGUAGE_REPLY[language], "offline", "mina_language")
         return CompanionReply(text[:MAX_REPLY_CHARS], "llm")
 
     @staticmethod
-    def _messages(context: CompanionContext, message: str) -> list[dict]:
-        system = (SYSTEM_PROMPT, MODES[context.mode], PERSONALITIES[context.personality])
+    def _messages(context: CompanionContext, message: str, language: MinaLanguage | None) -> list[dict]:
+        system = [MODES[context.mode], PERSONALITIES[context.personality]]
+        if language is None:
+            system.insert(0, SYSTEM_PROMPT)
+        else:
+            reply_language = "Vietnamese" if language == "vi" else "English"
+            language_prompt = (
+                f"Reply entirely in {reply_language} for this turn. Use that language even "
+                "if the conversation history or context uses another language. "
+                "Use Vietnamese pronouns only in Vietnamese replies."
+            )
+            system.extend((COMMON_PROMPT, language_prompt))
         safe_message = (message or "")[:MAX_REPLY_CHARS]
         return [
             {"role": "system", "content": "\n".join(system)},

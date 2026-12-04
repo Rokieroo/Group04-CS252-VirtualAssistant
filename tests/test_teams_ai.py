@@ -1,13 +1,15 @@
 """Companion AI, weekly reports, and database persistence tests (issue #167)."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
 from conftest import availability, plan, register, task
 from fastapi.testclient import TestClient
 
+from app.companion import CompanionReply
+from app.safety import SAFE_REDACTION_MESSAGE
 from assistant.backend.config import Settings
 from assistant.backend.main import create_app
 
@@ -76,6 +78,165 @@ def test_llm_request_has_grounded_context_and_no_credentials_in_messages(clock):
         assert account["access_token"] not in str(body)
         assert requests[0].headers["Authorization"] == "Bearer test-provider-key"
         assert requests[0].url.path == "/v1/chat/completions"
+
+
+@pytest.mark.parametrize(
+    ("message", "support_opening"),
+    [
+        ("Mình không muốn sống nữa.", "Mình lo"),
+        ("toi muon chet", "Mình lo"),
+        ("Ước gì mình ngủ rồi không bao giờ thức dậy nữa.", "Mình lo"),
+        ("I don’t want to live anymore.", "I'm really concerned"),
+        ("Minh can tu van chon mon hoc", None),
+        ("Mình đang từ từ ôn bài.", None),
+    ],
+)
+def test_chat_localizes_and_redacts_only_crisis_messages(
+    app, client, headers, monkeypatch, message, support_opening
+):
+    calls = []
+
+    def reply(context, text, *, require_live):
+        calls.append(text)
+        return CompanionReply("Study reply", "llm")
+
+    monkeypatch.setattr(app.state.companion, "reply", reply)
+    response = client.post(
+        "/api/v1/ai/chat", headers=headers, json={"message": message, "require_live": True}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    is_crisis = support_opening is not None
+    assert body["safety_flag"] is is_crisis
+    if is_crisis:
+        assert body["reply"].startswith(support_opening)
+        assert body["fallback_reason"] == "crisis_intervention"
+    else:
+        assert body["provider"] == "llm"
+    assert calls == ([] if is_crisis else [message])
+    history = client.get("/api/v1/ai/messages", headers=headers).json()
+    assert [row["content"] for row in history] == [
+        SAFE_REDACTION_MESSAGE if is_crisis else message,
+        body["reply"],
+    ]
+
+
+def test_crisis_response_is_available_after_chat_rate_limit(client, headers, clock):
+    def send(message):
+        clock[0] += timedelta(seconds=1)
+        return client.post("/api/v1/ai/chat", headers=headers, json={"message": message})
+
+    assert send("I want to die.").json()["safety_flag"] is True
+    for _ in range(10):
+        assert send("How is my study schedule?").status_code == 200
+    limited = send("How is my study schedule?")
+    assert limited.status_code == 429 and limited.headers["Retry-After"] == "60"
+
+    crisis = send("I want to die.")
+    assert crisis.status_code == 200
+    assert crisis.json()["safety_flag"] is True
+    history = client.get("/api/v1/ai/messages", headers=headers).json()
+    assert history[-2]["content"] == SAFE_REDACTION_MESSAGE
+    assert history[-1]["content"] == crisis.json()["reply"]
+
+
+def test_mina_scope_guards_run_before_provider_and_before_history_write(clock):
+    requests = []
+    unsafe_reply = "I moved your session to Friday."
+
+    def provider(request):
+        requests.append(request)
+        return httpx.Response(200, json={"choices": [{"message": {"content": unsafe_reply}}]})
+
+    settings = Settings(
+        database_url="sqlite://",
+        girlfriend_enabled=True,
+        llm_api_key="test-key",
+        llm_model="test-model",
+    )
+    app = create_app(settings, now=lambda: clock[0], ai_transport=httpx.MockTransport(provider))
+    with TestClient(app) as client:
+        account = register(client)
+        headers = {"Authorization": "Bearer " + account["access_token"]}
+        assert client.post("/api/v1/me/confirm-adult", headers=headers).status_code == 204
+        assert client.patch(
+            "/api/v1/me", headers=headers, json={"companion_mode": "girlfriend"}
+        ).status_code == 200
+
+        arithmetic = client.post(
+            "/api/v1/ai/chat",
+            headers=headers,
+            json={"message": "Mình quên mất, bảy nhân tám ra số bao nhiêu nhỉ?", "require_live": True},
+        )
+        assert arithmetic.status_code == 200
+        assert arithmetic.json()["fallback_reason"] == "mina_scope"
+        assert not requests
+
+        clock[0] += timedelta(seconds=1)
+        schedule = client.post(
+            "/api/v1/ai/chat",
+            headers=headers,
+            json={"message": "Could you move my study session to Friday?", "require_live": True},
+        )
+        assert schedule.status_code == 200
+        assert schedule.json()["fallback_reason"] == "mina_schedule"
+        assert len(requests) == 1
+        history = client.get("/api/v1/ai/messages", headers=headers).json()
+        assert history[-1]["content"] == schedule.json()["reply"]
+        assert all(row["content"] != unsafe_reply for row in history)
+
+
+def test_mina_timeout_keeps_history_clean_and_reuses_provider_client(clock):
+    calls = []
+
+    def provider(request):
+        calls.append(request)
+        assert request.extensions["timeout"]["read"] == 15
+        assert request.extensions["timeout"]["connect"] == 3
+        if len(calls) == 1:
+            raise httpx.ReadTimeout("provider stalled")
+        return httpx.Response(200, json={"choices": [{"message": {"content": "Hi! How was your day?"}}]})
+
+    class CountingTransport(httpx.MockTransport):
+        closes = 0
+
+        def close(self):
+            self.closes += 1
+            super().close()
+
+    transport = CountingTransport(provider)
+    settings = Settings(
+        database_url="sqlite://", girlfriend_enabled=True, llm_api_key="test-key", llm_model="test-model"
+    )
+    app = create_app(settings, now=lambda: clock[0], ai_transport=transport)
+    with TestClient(app) as client:
+        account = register(client)
+        headers = {"Authorization": "Bearer " + account["access_token"]}
+        assert client.post("/api/v1/me/confirm-adult", headers=headers).status_code == 204
+        assert client.patch(
+            "/api/v1/me", headers=headers, json={"companion_mode": "girlfriend"}
+        ).status_code == 200
+
+        for message, opening in [("hello", "Hi"), ("Chào Mina!", "Chào")]:
+            clock[0] += timedelta(seconds=1)
+            greeting = client.post(
+                "/api/v1/ai/chat", headers=headers, json={"message": message, "require_live": True}
+            )
+            assert greeting.status_code == 200
+            assert greeting.json()["fallback_reason"] == "mina_greeting"
+            assert greeting.json()["reply"].startswith(opening)
+        history = client.get("/api/v1/ai/messages", headers=headers).json()
+        assert len(history) == 4 and not calls
+
+        payload = {"message": "Hey Mina, how was your day?", "require_live": True}
+        stalled = client.post("/api/v1/ai/chat", headers=headers, json=payload)
+        assert stalled.status_code == 504
+        assert "took too long" in stalled.json()["detail"]
+        assert client.get("/api/v1/ai/messages", headers=headers).json() == history
+        retry = client.post("/api/v1/ai/chat", headers=headers, json=payload)
+        assert retry.status_code == 200 and retry.json()["provider"] == "llm"
+        assert len(calls) == 2 and transport.closes == 0
+    assert transport.closes == 1
 
 
 @pytest.mark.parametrize("failure", ["timeout", "rate_limit", "malformed", "empty"])

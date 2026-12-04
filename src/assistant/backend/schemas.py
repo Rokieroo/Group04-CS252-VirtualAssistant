@@ -380,6 +380,42 @@ class MessageOut(Output):
     created_at: datetime
 
 
+class CompanionSceneOut(Output):
+    id: str
+    title: str
+    description: str
+    unlocked: bool
+
+
+class CompanionUnlocksOut(Output):
+    unlocked_count: int
+    total_scenes: int
+    done_nodes: int
+    done_milestones: int
+    next_unlock_nodes_remaining: int
+    scenes: list[CompanionSceneOut]
+
+
+class CompanionTriggerOut(Output):
+    kind: Literal["milestone", "streak", "node_done", "checkin", "daily_goal"]
+    title: str
+    message: str
+    cta_page: str | None = None
+
+
+class CompanionStatusOut(Output):
+    mode: CompanionMode
+    personality: Personality
+    girlfriend_access: Literal["hidden", "locked", "confirm", "available"]
+    daily_minutes_used: float
+    daily_limit_minutes: int
+    daily_limit_reached: bool
+    daily_goal_met: bool
+    streak_days: int
+    triggers: list[CompanionTriggerOut]
+    unlocks: CompanionUnlocksOut
+
+
 class WeeklyNode(Output):
     id: str
     title: str
