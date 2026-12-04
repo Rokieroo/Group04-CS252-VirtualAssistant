@@ -27,6 +27,10 @@ PRICES = {
 __all__ = ["GeminiClient", "RetryableError"]
 
 
+class _ModelNotFound(RetryableError):
+    """The next configured model may work, but retrying this one will not."""
+
+
 def _retry_after(error) -> float | None:
     """Seconds from the RetryInfo detail Gemini attaches to a 429, e.g. "42s"."""
     details = error.details.get("error", {}).get("details", []) if isinstance(error.details, dict) else []
@@ -87,6 +91,8 @@ class GeminiClient(LLMClient):
         for delay in ((*RETRY_DELAYS, None) if retry else (None,)):
             try:
                 return self._generate(model, *args)
+            except _ModelNotFound:
+                raise
             except RetryableError as e:
                 wait = max(delay or 0, e.retry_after or 0)
                 if delay is None or wait > MAX_WAIT:
@@ -124,6 +130,8 @@ class GeminiClient(LLMClient):
         try:
             resp = self._client.models.generate_content(model=model, contents=contents, config=config)
         except errors.APIError as e:
+            if e.code == 404:
+                raise _ModelNotFound("Gemini model unavailable (HTTP 404)") from e
             if e.code == 429 or e.code >= 500:
                 raise RetryableError(f"Gemini HTTP {e.code}", _retry_after(e)) from e
             raise

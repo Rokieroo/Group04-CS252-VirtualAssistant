@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
+from google.genai.errors import ClientError
 
 from app.llm import FakeLLM, get_client, get_vision_client
 from app.llm.gemini import GeminiClient, RetryableError, _retry_after
@@ -119,6 +120,27 @@ def test_gemini_hands_over_at_once_but_retries_the_last_model(monkeypatch):
     with pytest.raises(RetryableError):
         client.complete("p")
     assert client.called == ["first"] + ["second"] * 3
+
+
+@pytest.mark.parametrize("fallback_available", [True, False])
+def test_gemini_skips_missing_models_without_retrying(monkeypatch, fallback_available):
+    called = []
+
+    def generate_content(*, model, **kwargs):
+        called.append(model)
+        if model == "first" or not fallback_available:
+            raise ClientError(404, {"error": {"message": "Model not found"}})
+        return SimpleNamespace(text="{}", usage_metadata=None)
+
+    client = GeminiClient("test-key", ["first", "second"])
+    client._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    monkeypatch.setattr("app.llm.gemini.time.sleep", lambda _: pytest.fail("unexpected retry"))
+    if fallback_available:
+        assert client.complete("p", json_schema={"type": "object"}).text == "{}"
+    else:
+        with pytest.raises(RetryableError, match="HTTP 404"):
+            client.complete("p")
+    assert called == ["first", "second"]
 
 
 def test_vision_and_text_roles_use_their_own_models(monkeypatch):
