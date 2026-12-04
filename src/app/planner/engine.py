@@ -37,7 +37,9 @@ class WorkItem:
 
     ``depends_on`` ids outside the plan count as done. ``buffer_days`` is the gap
     between this item's deadline and the deadline of everything it depends on
-    (a milestone's review buffer, spec 10.3.2).
+    (a milestone's review buffer, spec 10.3.2). When supplied,
+    ``buffered_dependencies`` limits the buffer to those ids. A fixed session
+    can also delay dependents until ``scheduled_until``.
     """
 
     id: str
@@ -47,6 +49,8 @@ class WorkItem:
     release_at: datetime | None = None
     depends_on: tuple[str, ...] = ()
     buffer_days: int = 0
+    buffered_dependencies: tuple[str, ...] | None = None
+    scheduled_until: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -109,6 +113,8 @@ class Planner:
             order.done(task_id)
             task = by_id[task_id]
             if task.remaining <= 0:
+                if task.scheduled_until is not None:
+                    finished[task_id] = task.scheduled_until
                 continue
             if any(dep in failed for dep in graph[task_id]):
                 reason, left = "blocked_by_dependency", task.remaining
@@ -128,7 +134,8 @@ class Planner:
                     overloaded.add(self._week(min(deadline, self.limits.ends_at)))
             else:
                 # Free slots are walked in time order: the last session is the latest.
-                finished[task_id] = plan.entries[-1].ends_at
+                last_session = plan.entries[-1].ends_at
+                finished[task_id] = max(last_session, task.scheduled_until or last_session)
         plan.entries.sort(key=lambda entry: (entry.starts_at, entry.task_id))
         plan.overloaded_weeks = sorted(overloaded)
         return plan
@@ -138,9 +145,13 @@ class Planner:
         earliest-deadline-first never strands a dependency."""
         deadlines = {task_id: task.due_at for task_id, task in by_id.items()}
         for task_id in reversed(list(TopologicalSorter(graph).static_order())):
-            buffer = timedelta(days=by_id[task_id].buffer_days)
+            task = by_id[task_id]
+            buffer = timedelta(days=task.buffer_days)
             for dep in graph[task_id]:
-                deadlines[dep] = min(deadlines[dep], deadlines[task_id] - buffer)
+                deadline = deadlines[task_id]
+                if task.buffered_dependencies is None or dep in task.buffered_dependencies:
+                    deadline -= buffer
+                deadlines[dep] = min(deadlines[dep], deadline)
         return deadlines
 
     def _day(self, moment: datetime) -> date:

@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlsplit
 import trafilatura
 
 from app.ingest import PDF, InvalidDocument, extract_pages
+from app.language import detect_language
 from app.search import Candidate
 from app.vetting.fetch import FetchResult
 
@@ -33,10 +34,6 @@ _ADULT_TOPIC = re.compile(
     r"\b(?:khieu dam|doi truy|phim sex|phim nguoi lon|porn\w*|nsfw|xxx|hentai|erotic\w*|"
     r"nude|nudity|sex (?:videos?|tapes?)|adult (?:films?|videos?|content))\b|(?<![\d+])18\+(?!\s*\d)"
 )
-# Letters only Vietnamese uses; shared accents such as "é" say nothing.
-_VIETNAMESE = frozenset(
-    "ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ"
-)
 
 
 @dataclass(frozen=True)
@@ -51,22 +48,6 @@ class Document:
 
 def collapse(value: str) -> str:
     return _SPACE.sub(" ", value).strip()
-
-
-def detect_language(text: str) -> str:
-    """``vi``, ``en`` or ``other`` from the letters alone.
-
-    shortcut: any mostly-ASCII Latin text reads as "en"; add a language-ID
-    model if users allow languages beyond vi/en.
-    """
-    letters = [char for char in text.casefold() if char.isalpha()]
-    if not letters:
-        return "other"
-    if sum(char in _VIETNAMESE for char in letters) >= 0.01 * len(letters):
-        return "vi"
-    if sum(char.isascii() for char in letters) >= 0.9 * len(letters):
-        return "en"
-    return "other"
 
 
 def _is_adult(html: str) -> bool:

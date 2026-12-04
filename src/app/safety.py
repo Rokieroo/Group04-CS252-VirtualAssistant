@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from typing import Literal
 
 __all__ = [
     "HOTLINES",
     "SAFE_REDACTION_MESSAGE",
     "build_crisis_reply",
+    "crisis_language",
     "is_crisis_message",
     "redact_crisis_content",
 ]
@@ -39,39 +41,27 @@ HOTLINES = (
     },
 )
 
-# Vietnamese crisis regex patterns (accented and unaccented)
+# Folding these spellings would also match "từ từ" and "tư vấn".
+_VI_EXACT_CRISIS = re.compile(r"\b(?:t[ựu]\s*t[ửu]|t[ựu]\s*vẫn|tự\s*van)\b")
+
 _VI_CRISIS_REGEXES = [
-    r"\btự\s*tử\b",
-    r"\btu\s*tu\b",
-    r"\btự\s*sát\b",
     r"\btu\s*sat\b",
-    r"\btự\s*vẫn\b",
-    r"\btu\s*van\b",
-    r"\bmuốn\s*chết\b",
     r"\bmuon\s*chet\b",
-    r"\bchán\s*sống\b",
     r"\bchan\s*song\b",
-    r"\bkhông\s*muốn\s*sống\b",
     r"\bkhong\s*muon\s*song\b",
-    r"\bhết\s*muốn\s*sống\b",
     r"\bhet\s*muon\s*song\b",
-    r"\bkết\s*liễu\s*(cuộc\s*đời|bản\s*thân)?\b",
     r"\bket\s*lieu\b",
-    r"\bkết\s*thúc\s*(cuộc\s*sống|cuộc\s*đời|tất\s*cả)\b",
     r"\bket\s*thuc\s*(cuoc\s*song|cuoc\s*doi|tat\s*ca)\b",
-    r"\bchấm\s*dứt\s*(cuộc\s*sống|cuộc\s*đời)\b",
     r"\bcham\s*dut\s*(cuoc\s*song|cuoc\s*doi)\b",
-    r"\btự\s*hại\b",
     r"\btu\s*hai\b",
-    r"\brạch\s*tay\b",
     r"\brach\s*tay\b",
-    r"\bcắt\s*cổ\s*tay\b",
     r"\bcat\s*co\s*tay\b",
-    r"\buống\s*thuốc\s*ngủ\s*tự\s*tử\b",
-    r"\bnhảy\s*(cầu|lầu)\b",
     r"\bnhay\s*(cau|lau)\b",
-    r"\btreo\s*cổ\b",
     r"\btreo\s*co\b",
+    (
+        r"\buoc\s+gi\s+(?:(?:minh|toi|em|con|anh)\s+)?ngu\s+(?:(?:roi|va)\s+)?"
+        r"khong\s+(?:bao\s+gio\s+)?(?:tinh|thuc)\s+day\b"
+    ),
 ]
 
 # English crisis regex patterns
@@ -86,48 +76,71 @@ _EN_CRISIS_REGEXES = [
     r"\bcut(ting)?\s+my\s+wrist(s)?\b",
     r"\bslit(ting)?\s+my\s+wrist(s)?\b",
     r"\bhang(ing)?\s+myself\b",
-    r"\bdon'?t\s+want\s+to\s+live\b",
+    r"\b(?:don['’]?t|do\s+not)\s+want\s+to\s+live\b",
     r"\bno\s+reason\s+to\s+live\b",
     r"\bbetter\s+off\s+dead\b",
 ]
 
-_ALL_CRISIS_COMPILED = [
-    re.compile(p, re.IGNORECASE) for p in (*_VI_CRISIS_REGEXES, *_EN_CRISIS_REGEXES)
-]
+_VI_CRISIS = re.compile("|".join(_VI_CRISIS_REGEXES), re.IGNORECASE)
+_EN_CRISIS = re.compile("|".join(_EN_CRISIS_REGEXES), re.IGNORECASE)
 
 
 def _strip_accents(text: str) -> str:
-    """Normalize text and strip combining diacritics for fallback matching."""
+    """Fold Vietnamese letters to their unaccented forms for matching."""
     decomposed = unicodedata.normalize("NFD", text)
-    return "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+    return "".join(c for c in decomposed if unicodedata.category(c) != "Mn").replace("đ", "d")
+
+
+def _strip_invisible(text: str) -> str:
+    """Drop invisible format characters (e.g. zero-width spaces)."""
+    return "".join(c for c in text if unicodedata.category(c) != "Cf")
+
+
+def crisis_language(text: str | None) -> Literal["vi", "en"] | None:
+    """Return the language of a matched crisis signal."""
+    if not isinstance(text, str):
+        return None
+    normalized = unicodedata.normalize("NFKC", text).casefold()
+    visible = _strip_invisible(normalized)
+    if (
+        _VI_EXACT_CRISIS.search(normalized)
+        or _VI_EXACT_CRISIS.search(visible)
+        or _VI_CRISIS.search(_strip_accents(normalized))
+        or _VI_CRISIS.search(_strip_accents(visible))
+    ):
+        return "vi"
+    if _EN_CRISIS.search(normalized) or _EN_CRISIS.search(visible):
+        return "en"
+    return None
 
 
 def _strip_invisible_and_accents(text: str) -> str:
     """Drop invisible format characters (e.g. zero-width spaces) and diacritics."""
-    decomposed = unicodedata.normalize("NFD", text)
-    return "".join(c for c in decomposed if unicodedata.category(c) not in ("Mn", "Cf"))
+    return _strip_accents(_strip_invisible(text))
 
 
 def is_crisis_message(text: str | None) -> bool:
     """True when the message contains indications of self-harm or suicidal ideation."""
-    if not text or not isinstance(text, str):
-        return False
-    clean = text.strip()
-    if not clean:
-        return False
-
-    # Check direct text, accent-stripped (preserving word boundaries), and Cf-stripped text.
-    candidates = (clean, _strip_accents(clean), _strip_invisible_and_accents(clean))
-    for candidate in candidates:
-        for pattern in _ALL_CRISIS_COMPILED:
-            if pattern.search(candidate):
-                return True
-
-    return False
+    return crisis_language(text) is not None
 
 
-def build_crisis_reply() -> str:
+def build_crisis_reply(*, vietnamese: bool = False) -> str:
     """Return a supportive, empathetic safety reply with verified Vietnamese crisis hotlines."""
+    if vietnamese:
+        names = (
+            "Tổng đài Quốc gia Bảo vệ Trẻ em",
+            "Đường dây hỗ trợ tinh thần Ngày Mai",
+            "Cấp cứu y tế",
+        )
+        contacts = "\n".join(
+            f"- {name}: {contact['number']}"
+            for name, contact in zip(names, HOTLINES, strict=True)
+        )
+        return (
+            "Mình lo cho sự an toàn của bạn. Bạn không cần phải chịu đựng chuyện này một mình. "
+            "Hãy liên hệ ngay với người bạn tin tưởng hoặc gọi một trong các số hỗ trợ sau:\n\n"
+            f"{contacts}\n\nNếu bạn đang gặp nguy hiểm ngay lúc này, hãy gọi cấp cứu."
+        )
     return (
         "I'm really concerned about you and want you to be safe. "
         "You don't have to carry this alone. Please pause and reach out immediately "

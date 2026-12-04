@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Message } from "../api";
 
 type Props = {
@@ -10,22 +10,80 @@ type Props = {
   typing?: boolean;
   onSend: (message: string, mood: string, reset: () => void, restore: () => void) => void | Promise<void>;
   emptyState?: ReactNode;
+  headerActions?: ReactNode;
+  banner?: ReactNode;
+  footerNote?: ReactNode;
+  starterPrompts?: string[];
+  onMoodChange?: (mood: string) => void;
 };
 
-export function CompanionThread({ name, description, messages, canSend, pending, typing = false, onSend, emptyState }: Props) {
+export function CompanionThread({
+  name,
+  description,
+  messages,
+  canSend,
+  pending,
+  typing = false,
+  onSend,
+  emptyState,
+  headerActions,
+  banner,
+  footerNote,
+  starterPrompts,
+  onMoodChange,
+}: Props) {
   const chatEnd = useRef<HTMLDivElement>(null);
-  useEffect(() => { chatEnd.current?.scrollIntoView({ block: "nearest" }); }, [messages.length, typing]);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [mood, setMood] = useState("neutral");
+
+  useEffect(() => {
+    chatEnd.current?.scrollIntoView({ block: "nearest" });
+  }, [messages.length, typing]);
 
   return (
     <section className="card companion-thread">
       <header className="companion-heading">
         <span aria-hidden="true" className="companion-monogram">{name[0]}</span>
-        <div><h3>{name}</h3><p>{description}</p></div>
+        <div className="companion-heading-title">
+          <h3>{name}</h3>
+          <p>{description}</p>
+        </div>
+        {headerActions && <div className="companion-header-actions">{headerActions}</div>}
       </header>
+      {banner}
       <div className="workspace-chat" role="log" aria-label={`Conversation with ${name}`} aria-live="polite">
-        {!messages.length && (emptyState ?? <div className="companion-empty"><h4>{!canSend ? "Chat is paused" : "What's on your mind?"}</h4>
-          <p>{!canSend ? "Choose a companion role to start a conversation." : "Tell me about your day, or share a small win."}</p></div>)}
-        {messages.map(message => <div key={message.id} className={`workspace-message ${message.role}`}><b>{message.role === "user" ? "You" : name}</b><p>{message.content}</p></div>)}
+        {!messages.length && (
+          emptyState ?? (
+            <div className="companion-empty">
+              <h4>{!canSend ? "Chat is paused" : "What's on your mind?"}</h4>
+              <p>{!canSend ? "Choose a companion role to start a conversation." : "Tell me about your day, or share a small win."}</p>
+              {canSend && starterPrompts && starterPrompts.length > 0 && (
+                <div className="companion-starters" aria-label="Conversation starters">
+                  {starterPrompts.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      className="button companion-starter-chip"
+                      disabled={pending}
+                      onClick={() => {
+                        if (pending) return;
+                        void onSend(prompt, mood, () => formRef.current?.reset(), () => {});
+                      }}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        )}
+        {messages.map((message) => (
+          <div key={message.id} className={`workspace-message ${message.role}`}>
+            <b>{message.role === "user" ? "You" : name}</b>
+            <p>{message.content}</p>
+          </div>
+        ))}
         {typing && (
           <div className="workspace-message assistant companion-typing" role="status" aria-label={`${name} is typing`}>
             <b aria-hidden="true">{name}</b>
@@ -34,40 +92,67 @@ export function CompanionThread({ name, description, messages, canSend, pending,
         )}
         <div ref={chatEnd} />
       </div>
-      {canSend && <form className="companion-compose" onSubmit={event => {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const fields = new FormData(form);
-        const draft = String(fields.get("message") ?? "");
-        const message = draft.trim();
-        const mood = String(fields.get("mood"));
-        const restore = () => {
-          const input = form.elements.namedItem("message");
-          const choice = form.elements.namedItem("mood");
-          if (input instanceof HTMLTextAreaElement) input.value = draft;
-          if (choice instanceof HTMLSelectElement) choice.value = mood;
-        };
-        if (!pending && message) void onSend(message, mood, () => form.reset(), restore);
-      }}>
-        <textarea
-          aria-label="Message"
-          placeholder={`Write to ${name}…`}
-          name="message"
-          required
-          readOnly={pending}
-          maxLength={4000}
-          rows={2}
-          onKeyDown={event => {
-            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+      {canSend && (
+        <form
+          ref={formRef}
+          className="companion-compose"
+          onSubmit={(event) => {
             event.preventDefault();
-            if (!pending && !event.repeat && event.currentTarget.value.trim()) {
-              event.currentTarget.form?.requestSubmit();
-            }
+            const form = event.currentTarget;
+            const fields = new FormData(form);
+            const draft = String(fields.get("message") ?? "");
+            const message = draft.trim();
+            const selectedMood = String(fields.get("mood") ?? mood);
+            const restore = () => {
+              const input = form.elements.namedItem("message");
+              const choice = form.elements.namedItem("mood");
+              if (input instanceof HTMLTextAreaElement) input.value = draft;
+              if (choice instanceof HTMLSelectElement) choice.value = selectedMood;
+            };
+            if (!pending && message) void onSend(message, selectedMood, () => form.reset(), restore);
           }}
-        />
-        <div className="companion-compose-actions"><label>Mood<select aria-label="Mood" name="mood" disabled={pending}><option value="neutral">Neutral</option><option value="happy">Happy</option><option value="stressed">Stressed</option><option value="tired">Tired</option></select></label>
-        <button className="companion-send" disabled={pending}>Send message</button></div>
-      </form>}
+        >
+          <textarea
+            aria-label="Message"
+            placeholder={`Write to ${name}…`}
+            name="message"
+            required
+            readOnly={pending}
+            maxLength={4000}
+            rows={2}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (!pending && !event.repeat && event.currentTarget.value.trim()) {
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
+          <div className="companion-compose-actions">
+            <label>
+              Mood
+              <select
+                aria-label="Mood"
+                name="mood"
+                value={mood}
+                disabled={pending}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setMood(next);
+                  onMoodChange?.(next);
+                }}
+              >
+                <option value="neutral">Neutral</option>
+                <option value="happy">Happy</option>
+                <option value="stressed">Stressed</option>
+                <option value="tired">Tired</option>
+              </select>
+            </label>
+            <button className="companion-send" disabled={pending}>Send message</button>
+          </div>
+          {footerNote}
+        </form>
+      )}
     </section>
   );
 }

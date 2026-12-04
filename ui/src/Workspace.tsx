@@ -1,8 +1,8 @@
 import {WeeklySummary} from "./components/WeeklySummary";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ApiClient, type Auth, type BusyBlock, type ChatReply, type Entry, type Goal,
-  type Message, type Notification, type Plan, type PlanRequest, type Report,
+  ApiClient, type Auth, type BusyBlock, type Entry, type Goal,
+  type Notification, type Plan, type PlanRequest, type Report,
   type Task, type User, type Window as FreeWindow,
 } from "./api";
 import { errorMessage, session } from "./api/backend";
@@ -11,7 +11,6 @@ import "./workspace.css";
 type Snapshot = {
   user: User; tasks: Task[]; goals: Goal[]; windows: FreeWindow[]; blocks: BusyBlock[];
   entries: Entry[]; notifications: Notification[];
-  messages: Message[];
 };
 const text = (form: FormData, key: string) => String(form.get(key) || "");
 const number = (form: FormData, key: string) => Number(form.get(key));
@@ -35,13 +34,10 @@ export default function Workspace() {
   const [weeklySaving, setWeeklySaving] = useState(false);
   const weeklyRequest = useRef(0);
   const [registering, setRegistering] = useState(false);
-  const [tab, setTab] = useState("Planner");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [preview, setPreview] = useState<{ request: PlanRequest; plan: Plan } | null>(null);
-  const [aiStatus, setAiStatus] = useState("");
-  const chatEnd = useRef<HTMLDivElement>(null);
   const expire = useCallback(() => {
     activeToken.current = "";
     weeklyRequest.current++;
@@ -75,16 +71,15 @@ export default function Workspace() {
 
   const refresh = useCallback(async () => {
     if (!token) return;
-    const [user, tasks, goals, windows, blocks, entries, notifications, messages] =
+    const [user, tasks, goals, windows, blocks, entries, notifications] =
       await Promise.all([
         api.request<User>("/api/v1/me"), api.request<Task[]>("/api/v1/tasks?limit=500"),
         api.request<Goal[]>("/api/v1/goals"), api.request<FreeWindow[]>("/api/v1/availability"),
         api.request<BusyBlock[]>("/api/v1/busy-blocks"), api.request<Entry[]>("/api/v1/schedule"),
         api.request<Notification[]>("/api/v1/notifications"),
-        api.request<Message[]>("/api/v1/ai/messages"),
       ]);
     if (activeToken.current === token)
-      setData({ user, tasks, goals, windows, blocks, entries, notifications, messages });
+      setData({ user, tasks, goals, windows, blocks, entries, notifications });
   }, [api, token]);
 
   useEffect(() => {
@@ -107,7 +102,6 @@ export default function Workspace() {
     return () => clearInterval(timer);
   }, [api, token]);
 
-  useEffect(() => { chatEnd.current?.scrollIntoView({ block: "nearest" }); }, [data?.messages.length]);
 
   const run = async (action: () => Promise<unknown>, message = "Saved.", keepPreview = false) => {
     setPending(true); setError(""); setStatus("");
@@ -159,7 +153,7 @@ export default function Workspace() {
             form.reset();
           },"Next week's goal saved.")}
           onReminder={enabled=>void saveWeekly(()=>api.request("/api/v1/me/learning-preferences","PATCH",{weekly_reminder:enabled}),"Reminder setting saved.")}
-          onAvailability={data ? ()=>{setTab("Planner");requestAnimationFrame(()=>document.getElementById("available-from")?.focus())} : undefined} />
+          onAvailability={data ? ()=>document.getElementById("available-from")?.focus() : undefined} />
         <div className="workspace-stats" aria-label="This week's progress">
           <div className="card"><b>{weekly.report.completed_tasks}/{weekly.report.total_tasks}</b><p>Tasks due this week completed</p></div>
           <div className="card"><b>{weekly.report.completed_minutes} min</b><p>Study time checked in this week</p></div>
@@ -169,8 +163,8 @@ export default function Workspace() {
     </>}
     <fieldset disabled={pending}>
       {!token ? <section className="card workspace-auth">
-        <h2>{registering ? "Create your workspace" : "Sign in to your workspace"}</h2>
-        <p>Save tasks, plan around your availability, and check in with your study companion.</p>
+        <h2>{registering ? "Create your account" : "Sign in to view Schedule"}</h2>
+        <p>Save tasks and plan around your availability.</p>
         <form onSubmit={event => submit(event, async values => {
           const auth = await api.request<Auth>(registering ? "/api/v1/auth/register" : "/api/v1/auth/login", "POST", {
             email: text(values, "email"), password: text(values, "password"),
@@ -199,203 +193,167 @@ export default function Workspace() {
           {registering ? "Already have an account? Sign in" : "New here? Create an account"}
         </button>
       </section> : !data ? <section className="card workspace-auth">
-        <p>{pending ? "Loading your workspace…" : "Your workspace could not be loaded."}</p>
-        <button className="button primary" onClick={() => void run(refresh, "Workspace refreshed.")}>Retry</button>
+        <p>{pending ? "Loading Schedule…" : "Schedule could not be loaded."}</p>
+        <button className="button primary" onClick={() => void run(refresh, "Schedule refreshed.")}>Retry</button>
         <button className="button" onClick={expire}>Return to sign in</button>
       </section> : <>
         <div className="workspace-toolbar">
-          <div><h2>{data.user.name}'s workspace</h2><p>Calendar: {data.user.timezone} · Form times: {deviceZone}</p></div>
           <div className="workspace-actions">
-            <button className="button" onClick={() => void run(refresh, "Workspace refreshed.", true)}>Refresh</button>
+            <button className="button" onClick={() => void run(refresh, "Schedule refreshed.", true)}>Refresh</button>
             <button className="button" onClick={() => void run(async () => {
               await api.request("/api/v1/auth/logout", "POST"); expire();
             }, "Signed out.")}>Sign out</button>
           </div>
         </div>
-        <nav className="workspace-tabs" aria-label="Workspace sections">
-          {["Planner", "Companion"].map(value => <button key={value} className={`button ${tab === value ? "primary" : ""}`}
-            aria-current={tab === value ? "page" : undefined} onClick={() => setTab(value)}>{value}</button>)}
-        </nav>
-        {tab === "Planner" && <>
-          <div className="workspace-grid">
-            <section className="card">
-              <h3>Add a goal</h3>
-              <form onSubmit={event => submit(event, async (values, form) => {
-                await api.request("/api/v1/goals", "POST", { title: text(values, "title") }); form.reset();
-              }, "Goal added.")}>
-                <label>Goal title<input name="title" required maxLength={200} /></label>
-                <button className="button">Add goal</button>
-              </form>
-              <ul className="workspace-list">{data.goals.map(goal => <li key={goal.id}>{goal.title}</li>)}</ul>
-            </section>
-            <section className="card">
-              <h3>Add a task</h3>
-              <form onSubmit={event => submit(event, async (values, form) => {
-                await api.request("/api/v1/tasks", "POST", {
-                  title: text(values, "title"), duration_minutes: number(values, "minutes"),
-                  priority: number(values, "priority"), due_at: iso(values, "due"), goal_id: text(values, "goal") || null,
-                }); form.reset();
-              }, "Task added. Preview a plan to schedule it.")}>
-                <label>Task title<input name="title" required maxLength={200} /></label>
-                <div className="workspace-row"><label>Minutes<input name="minutes" type="number" min={1} max={10080} defaultValue={45} required /></label>
-                  <label>Priority<select name="priority" defaultValue="2"><option value="1">High</option><option value="2">Normal</option><option value="3">Low</option></select></label></div>
-                <label>Deadline<input name="due" type="datetime-local" defaultValue={localAfter(1440)} required /></label>
-                <label>Goal<select name="goal"><option value="">No goal</option>{data.goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
-                <button className="button primary">Add task</button>
-              </form>
-            </section>
-            <section className="card">
-              <h3>Your availability</h3>
-              <p>Adding or removing availability clears future unchecked sessions. Preview a new plan afterwards.</p>
-              <form onSubmit={event => submit(event, values => api.request("/api/v1/availability", "PUT", {
-                windows: [...data.windows.map(({ starts_at, ends_at }) => ({ starts_at, ends_at })),
-                  { starts_at: iso(values, "start"), ends_at: iso(values, "end") }],
-              }), "Availability saved. Preview a new plan.")}>
-                <label>Available from<input id="available-from" type="datetime-local" name="start" defaultValue={localAfter(15)} required /></label>
-                <label>Available until<input type="datetime-local" name="end" defaultValue={localAfter(180)} required /></label>
-                <button className="button">Add availability</button>
-              </form>
-              <ul className="workspace-list">{data.windows.map(window => <li key={window.id}>
-                <span>{format(window.starts_at)} – {format(window.ends_at)}</span>
-                <button className="button" aria-label={`Remove availability ${format(window.starts_at)}`} onClick={() => void run(() => api.request("/api/v1/availability", "PUT", {
-                  windows: data.windows.filter(item => item.id !== window.id).map(({ starts_at, ends_at }) => ({ starts_at, ends_at })),
-                }), "Availability removed. Preview a new plan.")}>Remove</button>
-              </li>)}</ul>
-            </section>
-            <section className="card">
-              <h3>Block busy time</h3><p>Conflicting future sessions will be cleared so you can replan them.</p>
-              <form onSubmit={event => submit(event, values => api.request("/api/v1/busy-blocks", "POST", {
-                title: text(values, "title"), starts_at: iso(values, "start"), ends_at: iso(values, "end"),
-              }), "Busy time saved. Preview a new plan.")}>
-                <label>Busy time title<input name="title" defaultValue="Class" required maxLength={200} /></label>
-                <label>Busy from<input type="datetime-local" name="start" defaultValue={localAfter(60)} required /></label>
-                <label>Busy until<input type="datetime-local" name="end" defaultValue={localAfter(90)} required /></label>
-                <button className="button">Block time</button>
-              </form>
-              <ul className="workspace-list">{data.blocks.map(block => <li key={block.id}>
-                <span>{block.title} · {format(block.starts_at)} – {format(block.ends_at)}</span>
-                <button className="button" onClick={() => void run(() => api.request(`/api/v1/busy-blocks/${block.id}`, "DELETE"), "Busy time removed.")}>Remove</button>
-              </li>)}</ul>
-            </section>
-          </div>
+        <div className="workspace-grid">
           <section className="card">
-            <h3>Preview or replan your schedule</h3><p>Checked-in sessions are preserved. Past start times begin from the current minute. Review the proposal, then save it to your calendar.</p>
-            <form onChange={() => setPreview(null)} onSubmit={event => submit(event, async values => {
-              const starts_at = new Date(Math.max(Date.parse(iso(values, "start")), Math.floor(Date.now() / 60000) * 60000)).toISOString();
-              const request = { starts_at, ends_at: iso(values, "end"),
-                max_session_minutes: number(values, "session"), daily_limit_minutes: number(values, "daily") };
-              const plan = await api.request<Plan>("/api/v1/schedule/replan", "POST", request);
-              setPreview({ request, plan });
-            }, "Preview ready. Review it before saving.")}>
-              <div className="workspace-row"><label>Plan from<input name="start" type="datetime-local" defaultValue={localAfter(1)} required /></label>
-                <label>Plan until<input name="end" type="datetime-local" defaultValue={localAfter(7 * 1440)} required /></label></div>
-              <div className="workspace-row"><label>Maximum session (minutes)<input name="session" type="number" defaultValue={60} min={15} max={240} required /></label>
-                <label>Daily study limit (minutes)<input name="daily" type="number" defaultValue={180} min={1} max={1440} required /></label></div>
-              <button className="button">Preview plan</button>
-            </form>
-            {preview && <div className="workspace-proposal">
-              <h4>Proposed changes</h4>
-              {preview.plan.expired_sessions > 0 && <p className="workspace-warning">
-                Saving marks {preview.plan.expired_sessions} past unchecked session(s) as missed.
-                If you studied them, record your check-in before replanning.
-              </p>}
-              {!preview.plan.entries.length && <p>No new sessions fit. Add availability or review your task deadlines.</p>}
-              <div>
-                <h5>{preview.plan.entries.length} new session(s)</h5>
-                <ul className="workspace-list">{preview.plan.entries.map((entry, index) => <li key={index}><strong>+ {taskName(entry.task_id)}</strong> · {format(entry.starts_at)} – {format(entry.ends_at)}</li>)}</ul>
-              </div>
-              {preview.plan.unscheduled.map(item => <p className="workspace-warning" key={item.task_id}>
-                {taskName(item.task_id)}: {item.minutes} min unscheduled ({item.reason.replaceAll("_", " ")}).
-              </p>)}
-              <div className="workspace-row">
-                <button className="button primary" onClick={() => {
-                  const currentMinute = Math.floor(Date.now() / 60000) * 60000;
-                  const needsRefresh = Date.parse(preview.request.starts_at) < currentMinute;
-                  void run(async () => {
-                    if (needsRefresh) {
-                      if (Date.parse(preview.request.ends_at) <= currentMinute)
-                        throw new Error("The planning window has ended. Choose a later end and preview again.");
-                      const request = { ...preview.request, starts_at: new Date(currentMinute).toISOString() };
-                      const plan = await api.request<Plan>("/api/v1/schedule/replan", "POST", request);
-                      setPreview({ request, plan });
-                    } else {
-                      await api.request("/api/v1/schedule/replan", "POST", { ...preview.request, commit: true });
-                      setPreview(null);
-                    }
-                  }, needsRefresh ? "Time has advanced. Review the refreshed plan before saving."
-                    : "Plan saved to your calendar.", true);
-                }}>Save this plan</button>
-                <button type="button" className="button" onClick={() => setPreview(null)}>Discard</button>
-              </div>
-            </div>}
-          </section>
-          <section className="card"><h3>Your tasks</h3>
-            {!data.tasks.length && <p>No tasks yet. Add one above to begin.</p>}
-            <ul className="workspace-list">{data.tasks.map(task => <li key={task.id}>
-              <div><strong>{task.title}</strong><p>{task.status} · {task.completed_minutes}/{task.duration_minutes} min · Due {format(task.due_at)}{task.team_id ? " · Team task" : ""}</p></div>
-              {task.status !== "completed" && <details><summary>Edit</summary>
-                <form onSubmit={event => submit(event, values => api.request(`/api/v1/tasks/${task.id}`, "PATCH", {
-                  title: text(values, "title"), priority: number(values, "priority"),
-                  duration_minutes: number(values, "minutes"),
-                }), "Task updated. Preview a new plan.")}>
-                  <label>Title<input name="title" defaultValue={task.title} required maxLength={200} /></label>
-                  <label>Minutes<input name="minutes" type="number" defaultValue={task.duration_minutes} min={Math.max(1, task.completed_minutes)} max={10080} required /></label>
-                  <label>Priority<select name="priority" defaultValue={task.priority}><option value={1}>High</option><option value={2}>Normal</option><option value={3}>Low</option></select></label>
-                  <button className="button">Save task</button>
-                </form>
-                <button className="button" onClick={() => void run(() => api.request(`/api/v1/tasks/${task.id}`, "PATCH", {
-                  status: task.status === "cancelled" ? "pending" : "cancelled",
-                }), "Task status updated.")}>{task.status === "cancelled" ? "Restore task" : "Cancel task"}</button>
-              </details>}
-            </li>)}</ul>
-          </section>
-          <section className="card"><h3>Calendar &amp; check-in</h3>
-            {!data.entries.length && <p>Save a plan to add sessions to your calendar.</p>}
-            <ul className="workspace-list">{data.entries.map(entry => <li key={entry.id}>
-              <div><strong>{taskName(entry.task_id)}</strong><p>{format(entry.starts_at)} – {format(entry.ends_at)} · {entry.status}
-                {entry.status === "completed" ? ` · ${entry.actual_minutes} min recorded` : ""}</p></div>
-              {entry.status === "planned" && <form className="workspace-checkin" onSubmit={event => submit(event, values => api.request(`/api/v1/schedule/${entry.id}/check-in`, "POST", {
-                status: "completed", actual_minutes: number(values, "minutes"),
-              }), "Progress recorded.")}>
-                <label>Minutes studied<input name="minutes" type="number" min={1} required
-                  max={(Date.parse(entry.ends_at) - Date.parse(entry.starts_at)) / 60000}
-                  defaultValue={(Date.parse(entry.ends_at) - Date.parse(entry.starts_at)) / 60000} /></label>
-                <button className="button" disabled={Date.now() < Date.parse(entry.starts_at)}>Complete</button>
-                <button className="button" type="button" disabled={Date.now() < Date.parse(entry.starts_at)} onClick={() => void run(() => api.request(`/api/v1/schedule/${entry.id}/check-in`, "POST", { status: "missed" }), "Marked missed. Preview a plan to reschedule.")}>Missed</button>
-              </form>}
-            </li>)}</ul>
-          </section>
-        </>}
-        {tab === "Companion" && <div className="workspace-grid">
-          <section className="card"><h3>Your study companion</h3><p>Talk through your progress or mood. Schedule changes are reviewed in Planner.</p>
-            <div className="workspace-chat" role="log" aria-label="Companion conversation" aria-live="polite">
-              {!data.messages.length && <p>Tell your companion how studying is going today.</p>}
-              {data.messages.map(message => <div key={message.id} className={`workspace-message ${message.role}`}><b>{message.role === "user" ? "You" : "Pathly"}</b><p>{message.content}</p></div>)}
-              <div ref={chatEnd} />
-            </div>
-            {aiStatus && <p role="status">{aiStatus}</p>}
+            <h3>Add a goal</h3>
             <form onSubmit={event => submit(event, async (values, form) => {
-              const reply = await api.request<ChatReply>("/api/v1/ai/chat", "POST", { message: text(values, "message"), mood: text(values, "mood") });
-              setAiStatus(reply.provider === "llm" ? "AI response received." : reply.fallback_reason === "provider_unavailable"
-                ? "The AI service is unavailable. Your companion replied in offline mode." : "Offline companion · AI service is not configured."); form.reset();
-            }, "Reply received.")}>
-              <label>How are you feeling?<select name="mood"><option value="neutral">Okay</option><option value="happy">Happy</option><option value="stressed">Stressed</option><option value="tired">Tired</option></select></label>
-              <label>Message<textarea name="message" required maxLength={4000} rows={3} /></label>
-              <button className="button primary">Send message</button>
+              await api.request("/api/v1/goals", "POST", { title: text(values, "title") }); form.reset();
+            }, "Goal added.")}>
+              <label>Goal title<input name="title" required maxLength={200} /></label>
+              <button className="button">Add goal</button>
+            </form>
+            <ul className="workspace-list">{data.goals.map(goal => <li key={goal.id}>{goal.title}</li>)}</ul>
+          </section>
+          <section className="card">
+            <h3>Add a task</h3>
+            <form onSubmit={event => submit(event, async (values, form) => {
+              await api.request("/api/v1/tasks", "POST", {
+                title: text(values, "title"), duration_minutes: number(values, "minutes"),
+                priority: number(values, "priority"), due_at: iso(values, "due"), goal_id: text(values, "goal") || null,
+              }); form.reset();
+            }, "Task added. Preview a plan to schedule it.")}>
+              <label>Task title<input name="title" required maxLength={200} /></label>
+              <div className="workspace-row"><label>Minutes<input name="minutes" type="number" min={1} max={10080} defaultValue={45} required /></label>
+                <label>Priority<select name="priority" defaultValue="2"><option value="1">High</option><option value="2">Normal</option><option value="3">Low</option></select></label></div>
+              <label>Deadline<input name="due" type="datetime-local" defaultValue={localAfter(1440)} required /></label>
+              <label>Goal<select name="goal"><option value="">No goal</option>{data.goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}</select></label>
+              <button className="button primary">Add task</button>
             </form>
           </section>
-          <section className="card"><h3>Companion preferences</h3>
-            <form onSubmit={event => submit(event, values => api.request("/api/v1/me", "PATCH", {
-              name: text(values, "name"), timezone: text(values, "timezone"), personality: text(values, "personality"),
-            }), "Preferences saved.")}>
-              <label>Display name<input name="name" defaultValue={data.user.name} required maxLength={80} /></label>
-              <label>Calendar timezone<input name="timezone" defaultValue={data.user.timezone} required /></label>
-              <label>Companion style<select name="personality" defaultValue={data.user.personality}><option value="warm">Warm</option><option value="direct">Direct</option><option value="playful">Playful</option></select></label>
-              <button className="button">Save preferences</button>
+          <section className="card">
+            <h3>Your availability</h3>
+            <p>Adding or removing availability clears future unchecked sessions. Preview a new plan afterwards.</p>
+            <form onSubmit={event => submit(event, values => api.request("/api/v1/availability", "PUT", {
+              windows: [...data.windows.map(({ starts_at, ends_at }) => ({ starts_at, ends_at })),
+                { starts_at: iso(values, "start"), ends_at: iso(values, "end") }],
+            }), "Availability saved. Preview a new plan.")}>
+              <label>Available from<input id="available-from" type="datetime-local" name="start" defaultValue={localAfter(15)} required /></label>
+              <label>Available until<input type="datetime-local" name="end" defaultValue={localAfter(180)} required /></label>
+              <button className="button">Add availability</button>
             </form>
+            <ul className="workspace-list">{data.windows.map(window => <li key={window.id}>
+              <span>{format(window.starts_at)} – {format(window.ends_at)}</span>
+              <button className="button" aria-label={`Remove availability ${format(window.starts_at)}`} onClick={() => void run(() => api.request("/api/v1/availability", "PUT", {
+                windows: data.windows.filter(item => item.id !== window.id).map(({ starts_at, ends_at }) => ({ starts_at, ends_at })),
+              }), "Availability removed. Preview a new plan.")}>Remove</button>
+            </li>)}</ul>
           </section>
-        </div>}
-        <section className="card"><h3>Notifications</h3><p>Session reminders appear here up to 15 minutes before the start, while the workspace is open.</p>
+          <section className="card">
+            <h3>Block busy time</h3><p>Conflicting future sessions will be cleared so you can replan them.</p>
+            <form onSubmit={event => submit(event, values => api.request("/api/v1/busy-blocks", "POST", {
+              title: text(values, "title"), starts_at: iso(values, "start"), ends_at: iso(values, "end"),
+            }), "Busy time saved. Preview a new plan.")}>
+              <label>Busy time title<input name="title" defaultValue="Class" required maxLength={200} /></label>
+              <label>Busy from<input type="datetime-local" name="start" defaultValue={localAfter(60)} required /></label>
+              <label>Busy until<input type="datetime-local" name="end" defaultValue={localAfter(90)} required /></label>
+              <button className="button">Block time</button>
+            </form>
+            <ul className="workspace-list">{data.blocks.map(block => <li key={block.id}>
+              <span>{block.title} · {format(block.starts_at)} – {format(block.ends_at)}</span>
+              <button className="button" onClick={() => void run(() => api.request(`/api/v1/busy-blocks/${block.id}`, "DELETE"), "Busy time removed.")}>Remove</button>
+            </li>)}</ul>
+          </section>
+        </div>
+        <section className="card">
+          <h3>Preview or replan your schedule</h3><p>Checked-in sessions are preserved. Past start times begin from the current minute. Review the proposal, then save it to your calendar.</p>
+          <form onChange={() => setPreview(null)} onSubmit={event => submit(event, async values => {
+            const starts_at = new Date(Math.max(Date.parse(iso(values, "start")), Math.floor(Date.now() / 60000) * 60000)).toISOString();
+            const request = { starts_at, ends_at: iso(values, "end"),
+              max_session_minutes: number(values, "session"), daily_limit_minutes: number(values, "daily") };
+            const plan = await api.request<Plan>("/api/v1/schedule/replan", "POST", request);
+            setPreview({ request, plan });
+          }, "Preview ready. Review it before saving.")}>
+            <div className="workspace-row"><label>Plan from<input name="start" type="datetime-local" defaultValue={localAfter(1)} required /></label>
+              <label>Plan until<input name="end" type="datetime-local" defaultValue={localAfter(7 * 1440)} required /></label></div>
+            <div className="workspace-row"><label>Maximum session (minutes)<input name="session" type="number" defaultValue={60} min={15} max={240} required /></label>
+              <label>Daily study limit (minutes)<input name="daily" type="number" defaultValue={180} min={1} max={1440} required /></label></div>
+            <button className="button">Preview plan</button>
+          </form>
+          {preview && <div className="workspace-proposal">
+            <h4>Proposed changes</h4>
+            {preview.plan.expired_sessions > 0 && <p className="workspace-warning">
+              Saving marks {preview.plan.expired_sessions} past unchecked session(s) as missed.
+              If you studied them, record your check-in before replanning.
+            </p>}
+            {!preview.plan.entries.length && <p>No new sessions fit. Add availability or review your task deadlines.</p>}
+            <div>
+              <h5>{preview.plan.entries.length} new session(s)</h5>
+              <ul className="workspace-list">{preview.plan.entries.map((entry, index) => <li key={index}><strong>+ {taskName(entry.task_id)}</strong> · {format(entry.starts_at)} – {format(entry.ends_at)}</li>)}</ul>
+            </div>
+            {preview.plan.unscheduled.map(item => <p className="workspace-warning" key={item.task_id}>
+              {taskName(item.task_id)}: {item.minutes} min unscheduled ({item.reason.replaceAll("_", " ")}).
+            </p>)}
+            <div className="workspace-row">
+              <button className="button primary" onClick={() => {
+                const currentMinute = Math.floor(Date.now() / 60000) * 60000;
+                const needsRefresh = Date.parse(preview.request.starts_at) < currentMinute;
+                void run(async () => {
+                  if (needsRefresh) {
+                    if (Date.parse(preview.request.ends_at) <= currentMinute)
+                      throw new Error("The planning window has ended. Choose a later end and preview again.");
+                    const request = { ...preview.request, starts_at: new Date(currentMinute).toISOString() };
+                    const plan = await api.request<Plan>("/api/v1/schedule/replan", "POST", request);
+                    setPreview({ request, plan });
+                  } else {
+                    await api.request("/api/v1/schedule/replan", "POST", { ...preview.request, commit: true });
+                    setPreview(null);
+                  }
+                }, needsRefresh ? "Time has advanced. Review the refreshed plan before saving."
+                  : "Plan saved to your calendar.", true);
+              }}>Save this plan</button>
+              <button type="button" className="button" onClick={() => setPreview(null)}>Discard</button>
+            </div>
+          </div>}
+        </section>
+        <section className="card"><h3>Your tasks</h3>
+          {!data.tasks.length && <p>No tasks yet. Add one above to begin.</p>}
+          <ul className="workspace-list">{data.tasks.map(task => <li key={task.id}>
+            <div><strong>{task.title}</strong><p>{task.status} · {task.completed_minutes}/{task.duration_minutes} min · Due {format(task.due_at)}{task.team_id ? " · Team task" : ""}</p></div>
+            {task.status !== "completed" && <details><summary>Edit</summary>
+              <form onSubmit={event => submit(event, values => api.request(`/api/v1/tasks/${task.id}`, "PATCH", {
+                title: text(values, "title"), priority: number(values, "priority"),
+                duration_minutes: number(values, "minutes"),
+              }), "Task updated. Preview a new plan.")}>
+                <label>Title<input name="title" defaultValue={task.title} required maxLength={200} /></label>
+                <label>Minutes<input name="minutes" type="number" defaultValue={task.duration_minutes} min={Math.max(1, task.completed_minutes)} max={10080} required /></label>
+                <label>Priority<select name="priority" defaultValue={task.priority}><option value={1}>High</option><option value={2}>Normal</option><option value={3}>Low</option></select></label>
+                <button className="button">Save task</button>
+              </form>
+              <button className="button" onClick={() => void run(() => api.request(`/api/v1/tasks/${task.id}`, "PATCH", {
+                status: task.status === "cancelled" ? "pending" : "cancelled",
+              }), "Task status updated.")}>{task.status === "cancelled" ? "Restore task" : "Cancel task"}</button>
+            </details>}
+          </li>)}</ul>
+        </section>
+        <section className="card"><h3>Calendar &amp; check-in</h3>
+          {!data.entries.length && <p>Save a plan to add sessions to your calendar.</p>}
+          <ul className="workspace-list">{data.entries.map(entry => <li key={entry.id}>
+            <div><strong>{taskName(entry.task_id)}</strong><p>{format(entry.starts_at)} – {format(entry.ends_at)} · {entry.status}
+              {entry.status === "completed" ? ` · ${entry.actual_minutes} min recorded` : ""}</p></div>
+            {entry.status === "planned" && <form className="workspace-checkin" onSubmit={event => submit(event, values => api.request(`/api/v1/schedule/${entry.id}/check-in`, "POST", {
+              status: "completed", actual_minutes: number(values, "minutes"),
+            }), "Progress recorded.")}>
+              <label>Minutes studied<input name="minutes" type="number" min={1} required
+                max={(Date.parse(entry.ends_at) - Date.parse(entry.starts_at)) / 60000}
+                defaultValue={(Date.parse(entry.ends_at) - Date.parse(entry.starts_at)) / 60000} /></label>
+              <button className="button" disabled={Date.now() < Date.parse(entry.starts_at)}>Complete</button>
+              <button className="button" type="button" disabled={Date.now() < Date.parse(entry.starts_at)} onClick={() => void run(() => api.request(`/api/v1/schedule/${entry.id}/check-in`, "POST", { status: "missed" }), "Marked missed. Preview a plan to reschedule.")}>Missed</button>
+            </form>}
+          </li>)}</ul>
+        </section>
+        <section className="card"><h3>Notifications</h3><p>Session reminders appear here up to 15 minutes before the start, while Schedule is open.</p>
           {!data.notifications.filter(item => !item.read).length && <p>No unread notifications.</p>}
           <ul className="workspace-list">{data.notifications.filter(item => !item.read).map(item => <li key={item.id}><span>{item.message}</span>
             <button className="button" onClick={() => void run(() => api.request(`/api/v1/notifications/${item.id}/read`, "POST"), "Notification marked read.", true)}>Mark read</button>

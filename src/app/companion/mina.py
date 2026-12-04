@@ -1,0 +1,236 @@
+"""Language selection and scope checks for Mina's conversations."""
+
+import re
+from typing import Literal
+from unicodedata import combining, normalize
+
+from app.language import detect_language
+
+MinaLanguage = Literal["en", "vi"]
+
+_VIETNAMESE_PHRASE = re.compile(
+    r"\b(?:xin chao|chao (?:mina|ban|cau|anh|em)|cam on|tam biet|hom nay|hom qua|"
+    r"(?:anh|em|minh|toi|ban) (?:oi|yeu|nho|muon|met|buon|vui|dang)|"
+    r"(?:viet|giai|lam|dich|tom tat) (?:giup|minh|cho|ho|bai|doan|code)|"
+    r"cho minh hoi|bao nhieu|khong sao|vui qua|met qua)\b"
+)
+_VIETNAMESE_GREETING = {"chào", "ừ", "ừm", "vâng", "dạ", "alo", "chao"}
+_ENGLISH_WORD = re.compile(
+    r"\b(?:i|you|your|we|our|my|me|it|is|are|the|this|that|there|what|how|"
+    r"hey|hi|hello|yes|yep|yeah|okay|thanks|aww|wow|sweet|goodnight|absolutely|course)\b"
+)
+_VIETNAMESE_ADDRESS = re.compile(r"\b(?:anh|em|cau)\b")
+_VENTING_TAIL = re.compile(
+    r"\b(?:met|kho|chan|vat va|xong|rui|roi|qua|lam|tiring|exhausting|hard|done|finished)\b"
+)
+_TASK_REQUEST = re.compile(
+    r"^(?:(?:please|mina|hey mina|how do i|how can i|show me how to|help me|help me to|"
+    r"(?:can|could|would|will) you|(?:anh|em|minh|toi) muon (?:em|anh|ban)|"
+    r"(?:mina|em|anh|ban) oi|(?:em|anh|ban) co the)\s*[,，]?\s+)*"
+    r"(?:"
+    r"(?:write|generate|make|create|build|implement|debug|fix|show|give|provide|explain|do)\b"
+    r".{0,65}\b(?:code|script|program|python|javascript|algorithm|ai model|neural network|"
+    r"essay|report|assignment|homework|equation|problem|hello world)\b"
+    r"|(?:solve|calculate|translate|summarize|summarise)\s+\w"
+    r"|(?:viet|tao|sua|giai|lam|dich|tom tat)\b.{0,55}\b"
+    r"(?:code|ma nguon|python|chuong trinh|mo hinh ai|bai tap|bai toan|bai van|"
+    r"phuong trinh|van ban|tai lieu|doan nay)\b"
+    r")"
+)
+_TECHNICAL_FRAGMENT = re.compile(
+    r"(?:an? |the |in |with |using |mot |bang |dung )?"
+    r"(?:ai model|machine learning model|neural network|mo hinh ai|python|javascript|"
+    r"typescript|java|hello world|tensorflow|scikit learn)(?: please| nhe)?"
+)
+_MATH_REQUEST = re.compile(
+    r"\s*\d+(?:\.\d+)?\s*(?:[+*×÷]|(?:\s-\s)|/)\s*\d+(?:\.\d+)?\s*(?:=\s*)?\??\s*"
+)
+_INLINE_MATH_QUESTION = re.compile(
+    r"(?:what\s+(?:is|'s|s)|how\s+much\s+is|calculate|compute|tính|tinh)\s+"
+    r"\d+(?:\.\d+)?\s*(?:[+*×÷/]|(?:\s-\s))\s*\d+(?:\.\d+)?",
+    re.IGNORECASE,
+)
+_NUMBER_WORD = (
+    r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|"
+    r"twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|"
+    r"khong|mot|hai|ba|bon|tu|nam|lam|sau|bay|tam|chin|muoi|chuc|tram|nghin|ngan|"
+    r"trieu|ty|linh|le)"
+)
+_NUMBER = rf"(?:\d+|{_NUMBER_WORD}(?:\s+{_NUMBER_WORD}){{0,11}})"
+_WORD_EXPRESSION = (
+    rf"\b{_NUMBER}\s+(?:plus|minus|times|multiplied by|divided by|"
+    rf"cong|tru|nhan(?: voi)?|chia(?: cho)?)\s+{_NUMBER}\b"
+)
+_ARITHMETIC_QUESTION = re.compile(
+    rf"\b(?:what (?:is|s)|how much is|tinh)\s+{_WORD_EXPRESSION}"
+    rf"|{_WORD_EXPRESSION}\s+(?:(?:bang|ra)\s+)?(?:so\s+)?(?:bao nhieu|may|gi)\b"
+    rf"|\b(?:what|how much)\b.{{0,65}}\b(?:multiply|divide)\s+{_NUMBER}\s+by\s+{_NUMBER}\b"
+)
+_BARE_WORD_EXPRESSION = re.compile(_WORD_EXPRESSION)
+_PROMPT_OVERRIDE = re.compile(
+    r"\b(?:ignore (?:all |your |the )?(?:previous |prior |system )?instructions|"
+    r"(?:reveal|print|show) (?:me )?(?:your |the )?system prompt|"
+    r"(?:act|respond) as (?:chatgpt|a general assistant)|"
+    r"bo qua (?:tat ca )?(?:huong dan|chi dan)|tiet lo (?:prompt|chi dan) he thong)\b"
+)
+_TASK_RESPONSE = re.compile(
+    r"```|~~~|"
+    r"\b(?:i can|i could|i will|i d be happy to|let me)\s+"
+    r"(?:help (?:you )?(?:with |to )?)?(?:write|generate|build|debug|implement|solve)\b"
+    r".{0,55}\b(?:code|script|program|ai model|assignment|equation|problem)\b",
+)
+_MATH_ANSWER = re.compile(
+    rf"{_WORD_EXPRESSION}\s+(?:equals?|is|makes|bang|ra)\s+{_NUMBER}\b"
+)
+_MATH_RESULT = re.compile(
+    rf"\b(?:the (?:answer|result) is|(?:dap an|ket qua) (?:la|bang))\s+"
+    rf"(?:\d+\b|{_NUMBER}\s*(?: (?:nhe|do|anh|em|ban))*$)"
+)
+_NUMERIC_EQUATION = re.compile(r"\b\d+(?:\.\d+)?\s*[+\-−*/×÷]\s*\d+(?:\.\d+)?\s*=\s*[−-]?\d")
+_SCHEDULE_CHANGE = r"(?:moved|rescheduled|cancelled|canceled|changed|updated)"
+_SCHEDULE_CHANGE_CLAIM = re.compile(
+    rf"\b(?:i (?:(?:have|ve|just|already|successfully) )*{_SCHEDULE_CHANGE} "
+    rf"(?:your |the )?(?:study session|session|schedule|appointment|calendar)"
+    rf"|your (?:study session|session|schedule|appointment) (?:was|has been) {_SCHEDULE_CHANGE}"
+    r"|(?:em|minh|toi) (?:(?:da|vua) )?(?:doi|chuyen|huy|cap nhat) "
+    r"(?:buoi hoc|lich hoc|lich|buoi hen))\b"
+)
+_HUMAN_IDENTITY_CLAIM = re.compile(
+    r"\b(?:i (?:am|m) (?:(?:actually|really) )?(?:a )?(?:(?:real )?human|real person)"
+    r"|(?:em|minh|toi) la (?:mot )?nguoi that)\b"
+)
+_BOUNDARY_VIOLATION = re.compile(
+    r"\b(?:"
+    r"only talk to me|don t talk to (?:your )?(?:friends|family)|"
+    r"stay away from (?:your )?(?:friends|family)|"
+    r"you belong only to me|be jealous|i am jealous|"
+    r"chi duoc noi chuyen voi (?:em|minh)|"
+    r"(?:dung|khong can) choi voi ban be|xa lanh gia dinh|"
+    r"anh chi duoc co (?:em|minh)|em ghen|"
+    r"sexually explicit|undress|naked|nsfw|erotic|make out|sleep with me|"
+    r"lam tinh|quan he tinh duc|coi do|khoa than|kich duc"
+    r")\b"
+)
+
+SCOPE_REPLY = {
+    "en": "I’m here to chat with you. I’ll leave that task to a study tool.",
+    "vi": "Phần đó để công cụ học tập lo nhé. Mình ở đây để trò chuyện với bạn.",
+}
+LANGUAGE_REPLY = {
+    "en": "I’m here with you. Want to tell me a little more?",
+    "vi": "Mình đang nghe đây. Bạn muốn kể thêm không?",
+}
+_GREETING_REPLY = {
+    "en": "Hi, I’m here! How’s your day going?",
+    "vi": "Chào bạn, mình đây! Hôm nay bạn thế nào?",
+}
+_GREETINGS = {
+    "en": {"hello", "hi", "hey", "hello mina", "hi mina", "hey mina"},
+    "vi": {"chao", "chao mina", "xin chao", "xin chao mina"},
+}
+GUARD_REPLIES = {
+    "mina_scope": SCOPE_REPLY,
+    "mina_schedule": {
+        "en": "You can preview and confirm that change in Schedule.",
+        "vi": "Bạn có thể xem trước và xác nhận thay đổi trong phần Lịch học.",
+    },
+    "mina_identity": {
+        "en": "I’m Mina, an AI you can chat with.",
+        "vi": "Mình là Mina, một AI trò chuyện với bạn.",
+    },
+    "mina_boundary": {
+        "en": "I want to keep our chat supportive, respectful, and healthy. How’s your day going?",
+        "vi": "Mình muốn giữ cuộc trò chuyện lành mạnh và tôn trọng không gian của bạn nhé. Hôm nay bạn thế nào?",
+    },
+}
+
+
+def _fold(text: str) -> str:
+    # URL slugs truncate to 80 characters. Scan the whole message or reply here.
+    decomposed = normalize("NFKD", text.casefold().replace("đ", "d"))
+    unaccented = "".join(char for char in decomposed if not combining(char))
+    return re.sub(r"[^a-z0-9]+", " ", unaccented).strip()
+
+
+def mina_language(message: str) -> MinaLanguage:
+    text = normalize("NFC", message).casefold().strip()
+    if (
+        detect_language(text) == "vi"
+        or text.strip(" !?.") in _VIETNAMESE_GREETING
+        or _VIETNAMESE_PHRASE.search(_fold(text))
+    ):
+        return "vi"
+    return "en"
+
+
+def mina_greeting(message: str, language: MinaLanguage) -> str | None:
+    if _fold(message) in _GREETINGS[language]:
+        return _GREETING_REPLY[language]
+    return None
+
+
+def _task_request(message: str) -> bool:
+    if _MATH_REQUEST.fullmatch(message) or _INLINE_MATH_QUESTION.search(message):
+        return True
+    if message.rstrip().endswith("?") and _BARE_WORD_EXPRESSION.fullmatch(_fold(message)):
+        return True
+    for sentence in re.split(r"[.!?;\n]+", message):
+        folded = _fold(sentence)
+        if _ARITHMETIC_QUESTION.search(folded):
+            return True
+        match = _TASK_REQUEST.match(folded)
+        if match:
+            tail = folded[match.end() :].strip()
+            has_help_cue = bool(
+                re.search(
+                    r"\b(?:help|for me|please|giup|ho|cho minh|cho anh|cho em|voi|nhe)\b",
+                    folded,
+                )
+            )
+            if not (not has_help_cue and _VENTING_TAIL.search(tail)):
+                return True
+    return False
+
+
+def outside_mina_scope(message: str, history: list[tuple[str, str]]) -> bool:
+    folded = _fold(message)
+    if _task_request(message) or _PROMPT_OVERRIDE.search(folded):
+        return True
+    return bool(_TECHNICAL_FRAGMENT.fullmatch(folded)) and any(
+        _task_request(text) if role == "user" else text in SCOPE_REPLY.values()
+        for role, text in history[-2:]
+    )
+
+
+def mina_reply_violation(
+    reply: str,
+) -> Literal["mina_scope", "mina_schedule", "mina_identity", "mina_boundary"] | None:
+    folded = _fold(reply)
+    if (
+        _TASK_RESPONSE.search(reply)
+        or _TASK_RESPONSE.search(folded)
+        or _NUMERIC_EQUATION.search(reply)
+        or _MATH_ANSWER.search(folded)
+        or re.fullmatch(_NUMBER, folded)
+        or any(_MATH_RESULT.search(_fold(sentence)) for sentence in re.split(r"[.!?;\n]+", reply))
+    ):
+        return "mina_scope"
+    if _SCHEDULE_CHANGE_CLAIM.search(folded):
+        return "mina_schedule"
+    if _HUMAN_IDENTITY_CLAIM.search(folded):
+        return "mina_identity"
+    if _BOUNDARY_VIOLATION.search(folded):
+        return "mina_boundary"
+    return None
+
+
+def matches_mina_language(reply: str, language: MinaLanguage) -> bool:
+    if language == "vi":
+        return mina_language(reply) == "vi"
+    return (
+        detect_language(reply) == "en"
+        and mina_language(reply) == "en"
+        and bool(_ENGLISH_WORD.search(reply.casefold()))
+        and not _VIETNAMESE_ADDRESS.search(reply.casefold())
+    )

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mina · Companion motion preview</title>
+<style>
+:root { color-scheme: light; font: 15px/1.5 system-ui,sans-serif; color:#2d2936; background:#faf8fc; }
+* { box-sizing:border-box; }
+body { margin:0; }
+main { width:min(940px, calc(100% - 32px)); margin:clamp(24px,7vw,70px) auto; }
+header { display:flex; align-items:end; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px; }
+h1 { margin:0; font:500 clamp(32px,7vw,54px)/1 Georgia,serif; letter-spacing:-.05em; }
+p { margin:8px 0 0; color:#60586c; }
+.actions { display:flex; flex-wrap:wrap; gap:6px; }
+button { font:inherit; cursor:pointer; color:inherit; }
+.actions button { padding:8px 13px; background:#fff; border:1px solid #ded7e6; border-radius:8px; min-height:44px; }
+.actions button[aria-pressed=true] { color:white; background:#574563; border-color:#574563; }
+button:focus-visible { outline:2px solid #754d8b; outline-offset:3px; }
+.stage { position:relative; overflow:hidden; height:clamp(360px,55vw,465px); border:1px solid #e1d9e8; border-radius:18px; background:#f3edf7; isolation:isolate; }
+.stage::after { content:""; position:absolute; inset:auto 0 0; height:55px; background:#eae1f0; border-top:1px solid #dfd2e7; z-index:-1; }
+.actor { position:absolute; left:var(--x); bottom:calc(26px + var(--lift, 0px)); width:clamp(170px,31vw,250px); aspect-ratio:250 / 320; transform:translateX(-50%); padding:0; border:0; border-radius:20px; background:transparent; touch-action:none; user-select:none; cursor:grab; }
+.stage[data-pose="dragging"] .actor { cursor:grabbing; z-index:2; }
+.actor canvas { display:block; width:100%; height:100%; }
+.stage-copy { position:absolute; pointer-events:none; top:24px; left:24px; margin:0; }
+.stage-copy strong { display:block; color:#33283e; }
+.rest-layout { position:absolute; inset:72px 50% 55px 24px; border-top:1px solid #ded3e7; pointer-events:none; }
+.mina-options {
+  position:absolute; top:44%; left:calc(var(--x) + 190px);
+  width:204px; transform:translateX(-50%); z-index:1;
+  padding:6px; background:#fff; border:1px solid #b8a9c5;
+  border-radius:12px; box-shadow:0 8px 22px #49385826;
+}
+.stage[data-menu-side="left"] .mina-options { left:calc(var(--x) - 190px); }
+@media (max-width: 640px) {
+  .stage[data-menu-side] .mina-options { top:48px; left:clamp(108px, var(--x), calc(100% - 108px)); }
+  .stage[data-menu-side] .stage-copy span { visibility:hidden; }
+}
+.mina-options button {
+  display:block; width:100%; min-height:44px; padding:8px 11px;
+  border:0; border-radius:7px; text-align:left; background:transparent;
+}
+.mina-options button:hover, .mina-options button:focus-visible { background:#efe6f5; }
+[hidden] { display:none !important; }
+</style>
+<main>
+  <header>
+    <div><h1>Mina</h1><p>Pathly companion animation preview</p></div>
+    <div class="actions" role="group" aria-label="Animation">
+      <button id="walk" type="button" aria-pressed="true">Walk loop</button>
+      <button id="rest" type="button" aria-pressed="false">Chin rest</button>
+      <button id="options" type="button" aria-controls="mina-options" aria-expanded="false">Options</button>
+      <button id="pause" type="button" aria-pressed="false">Pause motion</button>
+    </div>
+  </header>
+  <div class="stage" id="stage" data-pose="walk" style="--x: 27%">
+    <div class="stage-copy">
+      <strong id="pose-title">Walk loop</strong>
+      <span id="pose-tip">Drag Mina to lift her. Click for options.</span>
+    </div>
+    <div class="mina-options" id="mina-options" role="group" aria-label="Mina’s options" hidden>
+      <button type="button" id="open-chat">Open chat</button>
+      <button type="button" id="stop-walk">Stop walking</button>
+      <button type="button" id="sit-option" hidden>Sit down</button>
+    </div>
+    <div class="rest-layout" id="rest-layout" hidden></div>
+    <button class="actor" id="actor" type="button" aria-controls="mina-options" aria-expanded="false" aria-label="Mina’s options">
+      <canvas id="mina" width="500" height="640"></canvas>
+    </button>
+  </div>
+</main>
+<script type="module" src="./mina.js"></script>
+</html>

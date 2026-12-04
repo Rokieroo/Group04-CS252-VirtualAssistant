@@ -71,7 +71,10 @@ const reply = (body: unknown, status = 200) => ({
   status,
   json: async () => body,
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 describe("#56 real syllabus adapter", () => {
   it("uploads a syllabus and keeps the page evidence the parse returns", async () => {
     const fetch = vi
@@ -139,6 +142,17 @@ describe("#56 real syllabus adapter", () => {
       use_llm: true,
     });
     expect(actual.file_name).toBe("18.06.pdf");
+  });
+
+  it("requests Gemini parsing when enabled", async () => {
+    vi.stubEnv("VITE_SYLLABUS_USE_LLM", "true");
+    const fetch = vi.fn().mockResolvedValue(reply(preview));
+    vi.stubGlobal("fetch", fetch);
+    await uploadSyllabus("CSC10014 syllabus");
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      text: "CSC10014 syllabus",
+      use_llm: true,
+    });
   });
   it("saves the corrected complete draft, including fields without database columns", async () => {
     const fetch = vi.fn().mockResolvedValue(reply({ id: "saved" }));

@@ -1,12 +1,13 @@
 import "./pages/course-setup/study-companion.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiClient, type User } from "./api";
+import { ApiClient, type CompanionMode, type User } from "./api";
 import { authenticate } from "./api/account";
 import { session } from "./api/backend";
 import { courseServiceFor } from "./api/courses";
 import { CourseLibrary, type OwnedCourse } from "./pages/CourseLibrary";
 import { AuthScreen } from "./components/AuthScreen";
 import { Mina } from "./components/Mina";
+import { MinaPreferences } from "./components/MinaPreferences";
 import { Modal } from "./components/Modal";
 import { Shell } from "./components/Shell";
 import { AppearancePicker } from "./features/appearance/AppearancePicker";
@@ -59,7 +60,7 @@ const available = Object.keys(headings) as Page[];
 /** The app on the real backend (VITE_BACKEND_MODE=api). It never imports src/demo. */
 export default function CoreApp({ mock = false, sample = false, switchSample }: { mock?: boolean; sample?: boolean; switchSample?: () => void }) {
   const [token, setToken] = useState(() => session.get() || null);
-  const [minaToken, setMinaToken] = useState<string | null>(null);
+  const [companionMode, setCompanionMode] = useState<CompanionMode | null>(null);
   const [page, go] = useHashPage("Library", available);
   const [settings, setSettings] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<OwnedCourse | null>(
@@ -116,11 +117,11 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     if (mock || !token) return;
     let active = true;
     void new ApiClient(token).request<User>("/api/v1/me")
-      .then(({ girlfriend_access }) => {
-        if (active) setMinaToken(girlfriend_access && girlfriend_access !== "hidden" ? token : null);
+      .then(({ companion_mode }) => {
+        if (active) setCompanionMode(companion_mode ?? "buddy");
       })
       .catch(() => {
-        if (active) setMinaToken(null);
+        if (active) setCompanionMode(null);
       });
     return () => { active = false; };
   }, [mock, token]);
@@ -141,7 +142,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     setShowCourses(true);
     setJourneyVersion((v) => v + 1);
     setSettings(false);
-    setMinaToken(null);
+    setCompanionMode(null);
     setToken(null);
   }, [sample, switchSample]);
   if (!token && !mock && !sample)
@@ -161,6 +162,14 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
       overlays={
         settings && (
           <Modal title="Settings" onClose={() => setSettings(false)}>
+            {token && !mock && !sample && (
+              <MinaPreferences
+                key={token}
+                token={token}
+                onUnauthorized={signOut}
+                onProfileChange={(profile) => setCompanionMode(profile.companion_mode)}
+              />
+            )}
             <AppearancePicker />
             {!mock && !sample && (
               <>
@@ -243,8 +252,17 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
             </div>
           )}
           {(page === "Schedule" || page === "Workspace") && <Workspace />}
-          {page === "Companion" && token && <MinaChat key={token} token={token} onUnauthorized={signOut} />}
-          {token && minaToken === token && !settings && page !== "Companion" && page !== "Workspace" &&
+          {page === "Companion" && token && (
+            <MinaChat
+              key={token}
+              token={token}
+              onUnauthorized={signOut}
+              onProfileChange={(profile) => setCompanionMode(profile.companion_mode)}
+              onNavigate={go}
+              onOpenSettings={() => setSettings(true)}
+            />
+          )}
+          {token && companionMode && companionMode !== "off" && !settings && page !== "Companion" && page !== "Workspace" &&
             <Mina onOpen={() => go("Companion")} />}
         </>
       )}
