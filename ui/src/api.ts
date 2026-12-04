@@ -1,11 +1,14 @@
 /** The real workspace API. Session credentials stay in this tab's sessionStorage. */
 import { apiFetch, API_ORIGIN, errorDetail } from "./api/backend";
 
+export type Personality = "warm" | "direct" | "playful";
+export type CompanionMode = "off" | "buddy" | "mentor" | "girlfriend";
+
 export type User = {
-  id: string; name: string; email: string; timezone: string; personality: string;
+  id: string; name: string; email: string; timezone: string; personality: Personality;
   role: string; account_level: "university" | "k12"; birth_year: number | null;
   girlfriend_access?: "hidden" | "locked" | "confirm" | "available";
-  companion_mode: "off" | "buddy" | "mentor" | "girlfriend";
+  companion_mode: CompanionMode;
 };
 export type Auth = { access_token: string; expires_at: string; user: User };
 export type Goal = { id: string; title: string; description: string; due_at: string | null };
@@ -34,6 +37,33 @@ export type Report = {
 };
 export type Message = { id: string; role: "user" | "assistant"; content: string };
 export type ChatReply = { reply: string; provider: "llm" | "offline"; fallback_reason: string | null; safety_flag?: boolean };
+export type CompanionScene = { id: string; title: string; description: string; unlocked: boolean };
+export type CompanionUnlocks = {
+  unlocked_count: number;
+  total_scenes: number;
+  done_nodes: number;
+  done_milestones: number;
+  next_unlock_nodes_remaining: number;
+  scenes: CompanionScene[];
+};
+export type CompanionTrigger = {
+  kind: "milestone" | "streak" | "node_done" | "checkin" | "daily_goal";
+  title: string;
+  message: string;
+  cta_page: string | null;
+};
+export type CompanionStatus = {
+  mode: CompanionMode;
+  personality: Personality;
+  girlfriend_access: "hidden" | "locked" | "confirm" | "available";
+  daily_minutes_used: number;
+  daily_limit_minutes: number;
+  daily_limit_reached: boolean;
+  daily_goal_met: boolean;
+  streak_days: number;
+  triggers: CompanionTrigger[];
+  unlocks: CompanionUnlocks;
+};
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }

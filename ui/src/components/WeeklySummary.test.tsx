@@ -59,7 +59,7 @@ describe("WeeklySummary states (#165, UC-16)", () => {
     });
     render(<Workspace />);
     expect((await screen.findByRole("alert")).textContent).toContain("Report unavailable");
-    expect(await screen.findByText("Mai's workspace")).toBeTruthy();
+    expect(await screen.findByText("Your tasks")).toBeTruthy();
     down = false;
     fireEvent.click(screen.getByRole("button", { name: "Retry weekly summary" }));
     expect(await screen.findByRole("region", { name: "Weekly summary" })).toBeTruthy();

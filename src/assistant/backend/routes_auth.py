@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.companion.persona import (
     companion_mode,
+    girlfriend_access_state,
     girlfriend_age_eligible,
     girlfriend_mode_allowed,
 )
@@ -202,11 +203,7 @@ def logout(request: Request, db: DB, user: CurrentUser):
 def profile(request: Request, user: CurrentUser):
     enabled = request.app.state.settings.girlfriend_enabled
     today = request.app.state.now().date()
-    access = "hidden"
-    if enabled and user.account_level == "university":
-        access = "locked"
-        if girlfriend_age_eligible(user, today):
-            access = "available" if user.adult_verified else "confirm"
+    access = girlfriend_access_state(user, today, enabled)
     fields = UserOut.model_validate(user).model_dump()
     fields["companion_mode"] = companion_mode(user, today, enabled)
     return CompanionProfile(**fields, girlfriend_access=access)

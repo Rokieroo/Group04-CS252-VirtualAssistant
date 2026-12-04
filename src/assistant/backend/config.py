@@ -32,7 +32,7 @@ class Settings:
     llm_base_url: str = "https://api.openai.com/v1"
     llm_api_key: str = field(default="", repr=False)
     llm_model: str = ""
-    llm_timeout_seconds: float = 20
+    llm_timeout_seconds: float = 15
     girlfriend_enabled: bool = False
     # Search providers for the resource finder (spec 11.2); empty disables them.
     youtube_api_key: str = field(default="", repr=False)
@@ -88,7 +88,7 @@ class Settings:
             ).rstrip("/"),
             llm_api_key=os.getenv("COMPANION_LLM_API_KEY", ""),
             llm_model=os.getenv("COMPANION_LLM_MODEL", ""),
-            llm_timeout_seconds=float(os.getenv("COMPANION_LLM_TIMEOUT_SECONDS", "20")),
+            llm_timeout_seconds=float(os.getenv("COMPANION_LLM_TIMEOUT_SECONDS", "15")),
             youtube_api_key=os.getenv("YOUTUBE_API_KEY", ""),
             search_api_key=os.getenv("SEARCH_API_KEY", ""),
             run_migrations=_flag(os.getenv("RUN_MIGRATIONS", "1")),

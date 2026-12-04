@@ -6,12 +6,19 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy import delete, func, select
 
-from app.companion import companion_mode
+from app.companion import DAILY_CHAT_LIMIT_MINUTES, companion_mode, daily_limit_reply
+from app.companion.mina import mina_language
+from app.safety import crisis_language
 
 from .dependencies import DB, CurrentUser
 from .models import ChatMessage
-from .schemas import ChatOut, ChatRequest, MessageOut
-from .services import companion_reply
+from .schemas import ChatOut, ChatRequest, CompanionStatusOut, MessageOut
+from .services import (
+    companion_daily_minutes,
+    companion_reply,
+    companion_status,
+    crisis_chat_reply,
+)
 
 router = APIRouter(prefix="/ai", tags=["AI companion"])
 
@@ -31,14 +38,25 @@ def chat(data: ChatRequest, request: Request, db: DB, user: CurrentUser):
     )
     if mode == "off":
         raise HTTPException(403, "The companion is turned off in your profile")
-    # Counted from stored messages, so the limit holds across workers; each call may
-    # hit the paid LLM. Concurrent bursts can overshoot by a few requests.
+    language = crisis_language(data.message)
+    if language is not None:
+        return crisis_chat_reply(db, user, now, mode, vietnamese=language == "vi")
+    if companion_daily_minutes(db, user, now) >= DAILY_CHAT_LIMIT_MINUTES:
+        return ChatOut(
+            reply=daily_limit_reply(mina_language(data.message)),
+            provider="offline",
+            fallback_reason="daily_limit_reached",
+            safety_flag=False,
+        )
+    # Count ordinary turns across workers because they may hit the paid LLM.
+    # Concurrent bursts can overshoot by a few requests.
     recent = db.scalar(
         select(func.count())
         .select_from(ChatMessage)
         .where(
             ChatMessage.user_id == user.id,
             ChatMessage.role == "user",
+            ChatMessage.safety_flag == 0,
             ChatMessage.created_at > now - timedelta(minutes=1),
         )
     )
@@ -47,6 +65,16 @@ def chat(data: ChatRequest, request: Request, db: DB, user: CurrentUser):
             429, "You are sending messages too fast", headers={"Retry-After": "60"}
         )
     return companion_reply(db, user, data, request.app.state.companion, now, mode)
+
+
+@router.get("/status", response_model=CompanionStatusOut)
+def status(request: Request, db: DB, user: CurrentUser):
+    return companion_status(
+        db,
+        user,
+        request.app.state.now(),
+        request.app.state.settings.girlfriend_enabled,
+    )
 
 
 @router.get("/messages", response_model=list[MessageOut])

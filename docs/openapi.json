@@ -2948,6 +2948,32 @@
         ]
       }
     },
+    "/api/v1/ai/status": {
+      "get": {
+        "tags": [
+          "AI companion"
+        ],
+        "summary": "Status",
+        "operationId": "status_api_v1_ai_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanionStatusOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/ai/messages": {
       "get": {
         "tags": [
@@ -5694,6 +5720,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           },
@@ -6036,6 +6063,193 @@
           "girlfriend_access"
         ],
         "title": "CompanionProfile"
+      },
+      "CompanionSceneOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "unlocked": {
+            "type": "boolean",
+            "title": "Unlocked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "unlocked"
+        ],
+        "title": "CompanionSceneOut"
+      },
+      "CompanionStatusOut": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "buddy",
+              "mentor",
+              "girlfriend"
+            ],
+            "title": "Mode"
+          },
+          "personality": {
+            "type": "string",
+            "enum": [
+              "warm",
+              "direct",
+              "playful"
+            ],
+            "title": "Personality"
+          },
+          "girlfriend_access": {
+            "type": "string",
+            "enum": [
+              "hidden",
+              "locked",
+              "confirm",
+              "available"
+            ],
+            "title": "Girlfriend Access"
+          },
+          "daily_minutes_used": {
+            "type": "number",
+            "title": "Daily Minutes Used"
+          },
+          "daily_limit_minutes": {
+            "type": "integer",
+            "title": "Daily Limit Minutes"
+          },
+          "daily_limit_reached": {
+            "type": "boolean",
+            "title": "Daily Limit Reached"
+          },
+          "daily_goal_met": {
+            "type": "boolean",
+            "title": "Daily Goal Met"
+          },
+          "streak_days": {
+            "type": "integer",
+            "title": "Streak Days"
+          },
+          "triggers": {
+            "items": {
+              "$ref": "#/components/schemas/CompanionTriggerOut"
+            },
+            "type": "array",
+            "title": "Triggers"
+          },
+          "unlocks": {
+            "$ref": "#/components/schemas/CompanionUnlocksOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "personality",
+          "girlfriend_access",
+          "daily_minutes_used",
+          "daily_limit_minutes",
+          "daily_limit_reached",
+          "daily_goal_met",
+          "streak_days",
+          "triggers",
+          "unlocks"
+        ],
+        "title": "CompanionStatusOut"
+      },
+      "CompanionTriggerOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "milestone",
+              "streak",
+              "node_done",
+              "checkin",
+              "daily_goal"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "cta_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "title",
+          "message"
+        ],
+        "title": "CompanionTriggerOut"
+      },
+      "CompanionUnlocksOut": {
+        "properties": {
+          "unlocked_count": {
+            "type": "integer",
+            "title": "Unlocked Count"
+          },
+          "total_scenes": {
+            "type": "integer",
+            "title": "Total Scenes"
+          },
+          "done_nodes": {
+            "type": "integer",
+            "title": "Done Nodes"
+          },
+          "done_milestones": {
+            "type": "integer",
+            "title": "Done Milestones"
+          },
+          "next_unlock_nodes_remaining": {
+            "type": "integer",
+            "title": "Next Unlock Nodes Remaining"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/CompanionSceneOut"
+            },
+            "type": "array",
+            "title": "Scenes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unlocked_count",
+          "total_scenes",
+          "done_nodes",
+          "done_milestones",
+          "next_unlock_nodes_remaining",
+          "scenes"
+        ],
+        "title": "CompanionUnlocksOut"
       },
       "ConceptGraphOut": {
         "properties": {

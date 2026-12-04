@@ -9,15 +9,24 @@ from app.companion.chat import (
     PendingTask,
     ProviderUnavailable,
 )
+from app.companion.engagement import (
+    DAILY_CHAT_LIMIT_MINUTES,
+    compute_daily_chat_minutes,
+    compute_triggers,
+    compute_unlocks,
+    daily_limit_reply,
+)
 from app.companion.persona import (
     MODES,
     PERSONALITIES,
     SYSTEM_PROMPT,
     companion_mode,
+    girlfriend_access_state,
     girlfriend_mode_allowed,
 )
 
 __all__ = [
+    "DAILY_CHAT_LIMIT_MINUTES",
     "MODES",
     "PERSONALITIES",
     "SYSTEM_PROMPT",
@@ -29,5 +38,10 @@ __all__ = [
     "PendingTask",
     "ProviderUnavailable",
     "companion_mode",
+    "compute_daily_chat_minutes",
+    "compute_triggers",
+    "compute_unlocks",
+    "daily_limit_reply",
+    "girlfriend_access_state",
     "girlfriend_mode_allowed",
 ]

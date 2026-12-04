@@ -34,8 +34,10 @@
 .mina-launcher:active:not(:disabled) { transform: none; }
 .mina-path[data-pose="dragging"] .mina-launcher { cursor: grabbing; }
 .mina-launcher:focus-visible { outline: 3px solid var(--color-primary-ink); outline-offset: 2px; }
-.mina-portrait { max-width: 240px; margin: 0 auto; }
+.mina-portrait { max-width: 240px; margin: 0 auto; transition: filter 220ms ease; }
 .mina-portrait canvas { margin: -10% 0 -12%; }
+.mina-portrait[data-mood="happy"] { filter: saturate(1.06); }
+.mina-portrait[data-mood="tired"] { filter: saturate(0.92); }
 @media (max-width: 850px) {
   .mina-path { inset-inline: 54px; }
   .mina-portrait { max-width: 158px; }

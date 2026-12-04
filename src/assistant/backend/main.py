@@ -43,13 +43,27 @@ def create_app(settings: Settings | None = None, *, now=utcnow, ai_transport=Non
         pool_timeout=settings.db_pool_timeout,
         pool_recycle=settings.db_pool_recycle,
     )
+    provider = (
+        ChatProvider(
+            settings.llm_base_url,
+            settings.llm_api_key,
+            settings.llm_model,
+            settings.llm_timeout_seconds,
+            ai_transport,
+        )
+        if settings.llm_api_key and settings.llm_model
+        else None
+    )
 
     @asynccontextmanager
     async def lifespan(app):
-        if settings.run_migrations:
-            database.create_schema()
-        yield
-        database.engine.dispose()
+        try:
+            if settings.run_migrations:
+                database.create_schema()
+            with provider.connection_pool() if provider is not None else nullcontext():
+                yield
+        finally:
+            database.engine.dispose()
 
     application = FastAPI(
         title="Pathly Study Companion API",
@@ -62,17 +76,7 @@ def create_app(settings: Settings | None = None, *, now=utcnow, ai_transport=Non
     application.state.database = database
     application.state.settings = settings
     application.state.now = now
-    application.state.companion = Companion(
-        ChatProvider(
-            settings.llm_base_url,
-            settings.llm_api_key,
-            settings.llm_model,
-            settings.llm_timeout_seconds,
-            ai_transport,
-        )
-        if settings.llm_api_key and settings.llm_model
-        else None
-    )
+    application.state.companion = Companion(provider)
     # SQLite has no row locks, so one process-wide lock serializes schedule writes.
     # PostgreSQL already serializes them per user with SELECT ... FOR UPDATE.
     application.state.schedule_lock = (

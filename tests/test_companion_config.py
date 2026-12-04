@@ -1,4 +1,11 @@
+import pytest
+
 from assistant.backend.config import Settings
+
+
+@pytest.fixture(autouse=True)
+def disable_local_dotenv(monkeypatch):
+    monkeypatch.setattr("assistant.backend.config.load_dotenv", lambda: None)
 
 
 def test_backend_shares_database_url_but_not_course_llm_settings(monkeypatch):
