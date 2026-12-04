@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Pathly Study Companion API",
-    "description": "CS252 Group 04 — courses and PDF ingest, accounts, scheduling workspace and AI companion. Register or log in, then use Authorize with the returned access_token.",
+    "description": "CS252 Group 04 \u2014 courses and PDF ingest, accounts, scheduling workspace and AI companion. Register or log in, then use Authorize with the returned access_token.",
     "version": "0.3.0"
   },
   "paths": {
