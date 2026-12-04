@@ -799,3 +799,18 @@ it("clears the full canvas after pan and reset at fractional display scale", () 
     expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, canvas.width / 0.8, canvas.height / 0.8);
   }
 });
+
+it.each([false, true])("draws the live exam in its resolved column unless pinned (pinned=%s)", pinned => {
+  const fallback = {
+    id: "exam", title: "Final", type: "milestone" as const, week: 1,
+    ...(pinned ? { pinned, x: 150, y: 90 } : {}),
+  };
+  const view = render(<GraphCanvas nodes={[fallback]} edges={[]} layout="week" />);
+  frame();
+  expect(ctx.fillText).toHaveBeenCalledWith("Final", pinned ? 150 : 80, expect.any(Number));
+  ctx.fillText.mockClear();
+  view.rerender(<GraphCanvas nodes={[{ ...fallback, week: 13 }]} edges={[]} layout="week" />);
+  for (let i = 0; i < 90; i++) frame();
+  const labels = ctx.fillText.mock.calls.filter((call: unknown[]) => call[0] === "Final");
+  expect(labels[labels.length - 1]?.[1]).toBe(pinned ? 150 : 80 + 12 * 180);
+});

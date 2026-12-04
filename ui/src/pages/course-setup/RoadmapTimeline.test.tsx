@@ -55,8 +55,9 @@ it.each([
   { due_at: null, week: null, expected: 13 },
   { due_at: "2026-12-18", week: null, resolved_week: 13, expected: 13 },
   { due_at: null, week: 8, expected: 8 },
+  { due_at: null, week: null, expected: 53 },
 ])("places an assessment in week $expected in both roadmap views", async timing => {
-  const topic = { ...roadmap.nodes[0], week: 12 };
+  const topic = { ...roadmap.nodes[0], week: timing.expected === 53 ? 52 : 12 };
   const milestone = { ...topic, ...timing, id: "assessment", title: "Exam", type: "milestone" as const };
   const nodes = [topic, milestone];
   const { normalizeGraph } = await import("../../api/graph");

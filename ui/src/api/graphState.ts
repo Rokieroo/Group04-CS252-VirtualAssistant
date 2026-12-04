@@ -4,7 +4,7 @@ import type { Edge } from "./core";
 export const defaultGraphFilters: FilterState = {
   search: "",
   weekMin: 1,
-  weekMax: 52,
+  weekMax: Infinity,
   status: "all",
   clo: "",
   verifiedOnly: false,
@@ -37,9 +37,9 @@ export function readGraphState(search = window.location.search) {
   for (const key of ["weekMin", "weekMax", "localDepth"] as const) {
     const value = Number(q.get(prefix + key));
     if (
-      Number.isInteger(value) &&
+      Number.isSafeInteger(value) &&
       value >= 1 &&
-      value <= (key === "localDepth" ? 3 : 52)
+      (key !== "localDepth" || value <= 3)
     )
       f[key] = value;
   }

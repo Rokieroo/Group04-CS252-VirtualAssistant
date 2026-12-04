@@ -120,9 +120,10 @@ export function previewRoadmap(draft: SyllabusDraft): RoadmapDraft {
         week: index + 1,
         type: "topic" as const,
       }));
+  const syllabusTopicWeeks = draft.weeks.filter(w => w.topics.some(Boolean)).map(w => w.week);
   const milestones = draft.assessments.map((a) => ({
     title: a.name,
-    week: assessmentWeek(a, topics.map(t => t.week), String(draft.course?.term_start?.value ?? "")),
+    week: assessmentWeek(a, syllabusTopicWeeks, String(draft.course?.term_start?.value ?? "")),
     type: "milestone" as const,
   }));
   const nodes: RoadmapNode[] = [...topics, ...milestones].map(
