@@ -516,10 +516,11 @@ export function GraphCanvas({
     const colWidth = COLUMN_WIDTH;
     const rowHeight = ROW_HEIGHT;
 
+    const undatedColumn = 1 + Math.max(0, ...nodes.map(n => n.week ?? 0));
     // Group nodes by week
     const weekGroups = new Map<number, GraphNode[]>();
     for (const node of nodes) {
-      const w = node.week ?? node.layer ?? 1;
+      const w = node.week ?? undatedColumn;
       if (!weekGroups.has(w)) weekGroups.set(w, []);
       weekGroups.get(w)!.push(node);
     }
@@ -545,9 +546,9 @@ export function GraphCanvas({
             ? undefined
             : (prev?.displayY ?? node.y);
 
-      if (initX === undefined || initY === undefined) {
+      if ((layout === "week" && !pinned) || initX === undefined || initY === undefined) {
         if (layout === "week") {
-          const w = node.week ?? node.layer ?? 1;
+          const w = node.week ?? undatedColumn;
           const list = weekGroups.get(w) || [node];
           const indexInWeek = list.findIndex((n) => n.id === node.id);
           // Short weeks sit centred against the busiest one instead of hugging the top.
@@ -569,7 +570,7 @@ export function GraphCanvas({
       }
 
       // A node already on screen glides to its week column instead of jumping.
-      const glide = changedLayout && prev && !pinned && layout === "week";
+      const glide = prev && !pinned && layout === "week" && (changedLayout || prev.displayX !== initX || prev.displayY !== initY);
       newMap.set(node.id, {
         ...node,
         vx: 0,
@@ -773,10 +774,9 @@ export function GraphCanvas({
     ctx.scale(activeZoom, activeZoom);
 
     // 1. Background: alternate week bands, then a quiet dot grid.
-    const maxWeek = Math.max(
-      ...Array.from(nodeMap.values()).map((n) => n.week ?? n.layer ?? 1),
-      1,
-    );
+    const visibleNodes = Array.from(nodeMap.values());
+    const hasUndated = visibleNodes.some(n => n.week == null);
+    const maxWeek = Math.max(0, ...visibleNodes.map(n => n.week ?? 0)) + Number(hasUndated);
     if (layout === "week") {
       ctx.fillStyle = c.band;
       for (let w = 2; w <= maxWeek; w += 2) {
@@ -1130,7 +1130,7 @@ export function GraphCanvas({
       for (let w = 1; w <= maxWeek; w++) {
         const sx = activePan.x + ((w - 1) * COLUMN_WIDTH + 80) * activeZoom;
         if (sx < -40 || sx > viewW + 40) continue;
-        ctx.fillText(`WEEK ${w}`, sx, 17);
+        ctx.fillText(hasUndated && w === maxWeek ? "UNSCHEDULED" : `WEEK ${w}`, sx, 17);
       }
       ctx.restore();
     }
