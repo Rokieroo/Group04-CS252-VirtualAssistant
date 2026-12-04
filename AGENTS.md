@@ -31,7 +31,7 @@
 
 - **UI/UX (Đạt & Mân):** `ui/src/` (use `ui/src/demo-data/pathly-v1-mock.json` for parallel dev)
 - **Backend & DB (Thắng):** `src/assistant/backend/`, `db/`, `alembic/`, `docs/openapi.json`
-- **AI Pipeline (Minh & Thịnh):** `src/app/` (`syllabus/`, `concepts/`, `roadmap/`, `recommend/`, `catalog/`, `companion/`)
+- **AI Pipeline (Thịnh & Vĩnh):** `src/app/` (`syllabus/`, `concepts/`, `roadmap/`, `recommend/`, `catalog/`, `companion/`, `assessments/`, `formative/`, `qa/`, `llm/`, `materials/`, `vetting/`)
 - **QA & Data (Đăng):** `tests/`, `eval/`, `ui/e2e/`, `data/`, `docs/contracts/`, `docs/sprints/`
 - **Git Rules (`docs/guidelines/GIT_WORKFLOW.md`):** Never push directly to `main`. Branch as `<role>-<name>/<issue>-<short-task>` (e.g. `uiux-man/336-ia-three-tabs`) and write English Conventional Commits (`feat(ui): ...`). Verify with `.\.venv\Scripts\python.exe dev.py devops branch` and `dev.py devops commit-msg`.
 

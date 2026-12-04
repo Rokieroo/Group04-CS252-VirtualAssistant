@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -65,18 +66,16 @@ def _is_formative_lane(path: Path) -> bool:
     return len(rel) >= 3 and rel[0] == "src" and rel[1] == "app" and rel[2] in FORMATIVE_ALLOWED_PARTS
 
 
-import re
-
-
 def _is_grounded_formative_prompt(prompt: str) -> bool:
     """Return True only when a formative prompt affirmatively requires ``source_page`` and ``quote``."""
     lower = prompt.casefold()
     if "source_page" not in lower or "quote" not in lower:
         return False
     citation_omission_re = re.compile(
-        r"\b(?:omit|without|do not include|don't include|skip|ignore|exclude|no)\b"
-        r"[^.\n]{0,40}\b(?:source_page|quote|citations?)\b"
-        r"|\b(?:source_page|quote|citations?)\b[^.\n]{0,20}\boptional\b"
+        r"\b(?:omit|without|do not include|don't include|never include|do not cite|don't cite|"
+        r"skip|ignore|exclude|no)\b[^.\n]{0,40}\b(?:source_page|quote|citations?)\b"
+        r"|\b(?:source_page|quote|citations?)\b[^.\n]{0,25}\b(?:optional|if available|when possible)\b"
+        r"|\boptional\b[^.\n]{0,20}\b(?:source_page|quote|citations?)\b"
     )
     if citation_omission_re.search(lower):
         return False
@@ -93,6 +92,32 @@ def _is_grounded_formative_prompt(prompt: str) -> bool:
     return any(marker in lower for marker in affirmative_markers)
 
 
+def _prompt_strings(tree: ast.AST, docstrings: set[int]):
+    """Yield (lineno, text) for string constants and f-string literals outside docstrings."""
+    joined_children: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            for part in node.values:
+                if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                    joined_children.add(id(part))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            text = " ".join(
+                part.value
+                for part in node.values
+                if isinstance(part, ast.Constant) and isinstance(part.value, str)
+            )
+            if text:
+                yield node.lineno, text
+        elif (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and id(node) not in docstrings
+            and id(node) not in joined_children
+        ):
+            yield node.lineno, node.value
+
+
 def test_safeguard_no_llm_prompt_asks_a_model_to_author_questions():
     """Safeguard 1A: Static AST scan across src/ ensuring no ungrounded prompt authors questions.
 
@@ -105,18 +130,12 @@ def test_safeguard_no_llm_prompt_asks_a_model_to_author_questions():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         docstrings = _docstrings(tree)
         in_formative = _is_formative_lane(path)
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Constant)
-                and isinstance(node.value, str)
-                and id(node) not in docstrings
-            ):
-                lower = node.value.casefold()
-                words = lower.split()
-                if any(a in words for a in AUTHORING_VERBS) and any(q in words for q in QUESTION_NOUNS):
-                    if in_formative and _is_grounded_formative_prompt(node.value):
-                        continue
-                    offenders.append(f"{path.relative_to(ROOT)}:{node.lineno}")
+        for lineno, text in _prompt_strings(tree, docstrings):
+            words = text.casefold().split()
+            if any(a in words for a in AUTHORING_VERBS) and any(q in words for q in QUESTION_NOUNS):
+                if in_formative and _is_grounded_formative_prompt(text):
+                    continue
+                offenders.append(f"{path.relative_to(ROOT)}:{lineno}")
     assert offenders == [], f"Found ungrounded LLM prompts attempting to author questions: {offenders}"
 
 
@@ -133,6 +152,15 @@ def test_safeguard_formative_citation_helper_rejects_omission_prompts():
     )
     assert not _is_grounded_formative_prompt(
         "Generate a formative question without source_page or quote."
+    )
+    assert not _is_grounded_formative_prompt(
+        "Generate a formative question. Optional source_page and quote may be included."
+    )
+    assert not _is_grounded_formative_prompt(
+        "Generate a formative question. Include source_page and quote if available."
+    )
+    assert not _is_grounded_formative_prompt(
+        "Generate a formative question. Never include source_page or quote in the JSON."
     )
 
 

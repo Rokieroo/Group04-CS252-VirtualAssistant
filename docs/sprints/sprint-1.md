@@ -13,7 +13,7 @@
 - **Backend/DB (Thắng):**
   - `PTH-05` (`#321` — **Ưu tiên merge PR schema trong 2 ngày đầu 6/12–7/12**): Migration 5 khối (`course_info`, `course_textbooks`), `syllabi.input_type`, `roadmap_nodes.origin`, `resources.proficiency_level`, bảng `course_prereqs`; chặn `concepts:propose` ghi đè từ slide ngoài. Sync `db/schema.sql` & `docs/openapi.json`. *(Lưu ý: `users.account_level` và `users.birth_year` đã có sẵn trong `db/schema.sql`, không cần tạo mới).*
   - `PTH-10-BE` (`#322`): API `GET /api/v1/program-map`, `GET /api/v1/courses/{id}/workspace`, và **endpoint lưu kết quả Cổng vào 1 (`POST /api/v1/onboarding/diagnostic:start` & `:submit`)** nối với engine `PTH-08` của AI để ghi `ProgramMap` vào DB *(ưu tiên làm xong luồng lưu & trả `ProgramMap` từ DB/seed trước để UI không bị chờ nếu `PTH-08` chưa xong kịp)*.
-- **AI Pipeline (Minh & Thịnh):**
+- **AI Pipeline (Thịnh & Vĩnh):**
   - `PTH-06` (`#328`): Syllabus Classifier 3 dạng + hỗ trợ GDPT THPT + gỡ blocking `unverified_estimate` + fix PDF lỗi (`01_csc10014.pdf`).
   - `PTH-07` (`#329`): Strict extraction giữ nguyên topic gốc, nối `builder.py` + `syllabus_concepts.py` vào API thật, và tự liên kết liên môn (`course_prereqs`).
   - `PTH-08` (`#330`): Engine Cổng vào 1 (Goal → Trình độ → Diagnostic Test → Sơ đồ các môn IT/CS & THPT).

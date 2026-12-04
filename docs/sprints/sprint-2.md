@@ -1,7 +1,7 @@
 # Sprint 2 (11/12 – 15/12) · Vòng Lặp Gia Sư, Gating, Library, Insight & Mina
 
 > Đọc cùng `AGENTS.md` và `docs/contracts/pathly-v1.md`.
-> **Lưu ý:** Văn bản `docs/adr/004-verified-catalog.md` đã chốt từ S0; ở S2 chỉ cập nhật scope code test `tests/test_safeguards.py` khớp với `PTH-13 (#332)` (và chạy QA thủ công đợt 1 từ **11/12** ngay sau khi S1 merge xong, **kiểm tra kỹ cô lập dữ liệu `user_id` giữa User A và User B**).
+> **Lưu ý:** Văn bản `docs/adr/004-verified-catalog.md` và phạm vi `tests/test_safeguards.py` (làn `src/app/assessments/` hoặc `src/app/formative/`) đã khóa từ S0 (`#315`); ở S2 chỉ kiểm chứng và mở rộng thêm test khớp với `PTH-13 (#332)` (và chạy QA thủ công đợt 1 từ **11/12** ngay sau khi S1 merge xong, **kiểm tra kỹ cô lập dữ liệu `user_id` giữa User A và User B**).
 
 ## Mục tiêu Sprint
 
@@ -13,8 +13,8 @@
 - **Backend/DB (Thắng):**
   - `PTH-12` (`#323`): API tiến độ 2 chế độ (`self_marked` / `verified_passed`) & Gating Engine `>= 70%`; trả `status` & `mastery` thật; nối `attempts` cập nhật FSRS.
   - `PTH-15` (`#324`): Hợp nhất API nguồn học & dựng `GET /api/v1/library` (lọc theo môn/kind/level) + ghi nhận `material_opened_at`.
-  - `PTH-16` (`#325`): Insight API (`GET /api/v1/courses/{id}/insights`) tính độ trễ học–test & điểm số; mở tiếng Việt ở `persona.py`, nạp `context_snapshot` realtime cho `Mina` (**fail-closed:** nếu `birth_year` là `null` hoặc `account_level = k12` thì mặc định ẩn `girlfriend` mode).
-- **AI Pipeline (Minh & Thịnh):**
+  - `PTH-16` (`#325`): Insight API (`GET /api/v1/courses/{id}/insights`) tính độ trễ học–test & điểm số; nối `context_snapshot` realtime và dữ liệu Insight vào `Mina` (tiếng Việt qua `src/app/companion/mina.py` và cổng 4 trạng thái `girlfriend_access_state()` trong `persona.py` đã có trên `main`; giữ **fail-closed:** nếu `birth_year` là `null`, `account_level = k12`, hoặc chưa `adult_verified` thì ẩn/chặn `girlfriend` mode).
+- **AI Pipeline (Thịnh & Vĩnh):**
   - `PTH-13` (`#332`): Engine test chặng theo ADR-004 Phương án B (`ai_formative` bắt buộc có `source_page` + `quote` kiểm chứng được), chấm tự động, vượt qua `test_safeguards.py`.
   - `PTH-14` (`#333`): Adaptive Recommend theo trình độ (`basic | intermediate | advanced`) & tiến độ; bỏ hardcode `level_fit = 1.0`, bảo toàn bộ lọc K-12.
 - **UI/UX (Đạt & Mân):**
