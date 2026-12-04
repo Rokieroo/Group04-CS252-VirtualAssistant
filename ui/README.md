@@ -97,6 +97,8 @@ Open the URL Vite prints, register/sign in, and open Courses. Upload a PDF/DOCX 
 
 The parser returns synchronously, so processing shows an indeterminate indicator rather than invented percentages. Source citations open extracted text for that page. Confirmation saves all reviewed sections; automatic restoration of the setup screen after reload is not implemented.
 
+To use Gemini for syllabus parsing, set `LLM_PROVIDER=gemini` and `LLM_API_KEY` in the backend environment and `VITE_SYLLABUS_USE_LLM=true` in the frontend environment. Restart both services after changing these settings.
+
 See [issue #56 verification](../docs/notes/uiux/ISSUE_56.md) for acceptance checks and the isolated real-backend smoke test. The concept-extraction browser test (`e2e/concepts.spec.ts`) still runs in the `backend-ui` project.
 
 ## Knowledge Graph Rendering & Architecture (#108)

@@ -9,7 +9,7 @@ const baseUser = {
   name: "An",
   email: "an@example.test",
   timezone: "Asia/Ho_Chi_Minh",
-  personality: "warm",
+  personality: "warm" as const,
   role: "student",
   account_level: "university" as const,
   birth_year: 2004,
@@ -17,7 +17,39 @@ const baseUser = {
   girlfriend_access: "available" as const,
 };
 
+const baseStatus = {
+  mode: "buddy" as const,
+  personality: "warm" as const,
+  girlfriend_access: "available" as const,
+  daily_minutes_used: 3.5,
+  daily_limit_minutes: 15,
+  daily_limit_reached: false,
+  daily_goal_met: false,
+  streak_days: 3,
+  triggers: [
+    {
+      kind: "checkin" as const,
+      title: "Gentle check-in",
+      message: "Looks like a couple of sessions slipped this week—want to replan?",
+      cta_page: "Schedule",
+    },
+  ],
+  unlocks: {
+    unlocked_count: 2,
+    total_scenes: 5,
+    done_nodes: 5,
+    done_milestones: 0,
+    next_unlock_nodes_remaining: 5,
+    scenes: [
+      { id: "desk", title: "Study Desk", description: "Starting spot.", unlocked: true },
+      { id: "cafe", title: "Campus Café Hangout", description: "5 topics done.", unlocked: true },
+      { id: "picnic", title: "Park Picnic", description: "Next unlock.", unlocked: false },
+    ],
+  },
+};
+
 beforeEach(() => {
+  localStorage.clear();
   Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
@@ -32,48 +64,73 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("MinaChat (#295)", () => {
-  it("blocks K-12 / underage users when girlfriend_access is locked", async () => {
-    stubFetch((path) => {
-      if (path === "/api/v1/me")
+describe("MinaChat", () => {
+  it("lets K-12 / underage users chat in Study Buddy or Mentor while hiding Girlfriend mode", async () => {
+    let mode: "buddy" | "mentor" = "buddy";
+    const fetchMock = stubFetch((path, init) => {
+      if (path === "/api/v1/me" && (!init.method || init.method === "GET"))
         return json({
           ...baseUser,
           account_level: "k12",
           birth_year: 2010,
+          companion_mode: mode,
           girlfriend_access: "locked",
         });
+      if (path === "/api/v1/me" && init.method === "PATCH") {
+        mode = JSON.parse(String(init.body)).companion_mode;
+        return json({
+          ...baseUser,
+          account_level: "k12",
+          birth_year: 2010,
+          companion_mode: mode,
+          girlfriend_access: "locked",
+        });
+      }
+      if (path === "/api/v1/ai/messages") return json([]);
+      if (path === "/api/v1/ai/status") return json({ ...baseStatus, mode, girlfriend_access: "locked" });
+      if (path === "/api/v1/ai/chat" && init.method === "POST") {
+        return json({ reply: "Let’s break it into one small session.", provider: "offline", fallback_reason: "not_configured" });
+      }
     });
 
     render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
-    expect(await screen.findByText("Mina’s chat is unavailable")).toBeTruthy();
-    expect(
-      screen.getByText(/available to eligible adult university accounts/),
-    ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Start chat/ })).toBeNull();
-    expect(screen.queryByLabelText("Message")).toBeNull();
+    expect(await screen.findByLabelText("Message")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Girlfriend/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mentor" }));
+    expect(await screen.findByText("Calm study habits mentor")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "How should I start?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByText("Let’s break it into one small session.")).toBeTruthy();
+
+    const chatCall = fetchMock.mock.calls.find(([u]) => String(u).endsWith("/api/v1/ai/chat"));
+    expect(JSON.parse(String(chatCall?.[1]?.body))).toEqual({
+      message: "How should I start?",
+      mood: "neutral",
+      require_live: false,
+    });
   });
 
-  it("requires 18+ confirmation when girlfriend_access is confirm, then enables chat", async () => {
+  it("requires 18+ confirmation when girlfriend_access is confirm, then enables Girlfriend mode", async () => {
     let profile = { ...baseUser, girlfriend_access: "confirm" as const, companion_mode: "off" as const };
     const fetchMock = stubFetch((path, init) => {
       if (path === "/api/v1/me" && (!init.method || init.method === "GET"))
         return json(profile);
       if (path === "/api/v1/me/confirm-adult" && init.method === "POST") {
-        profile = { ...profile, girlfriend_access: "confirm" as const };
+        profile = { ...profile, girlfriend_access: "available" as any };
         return json({ ok: true });
       }
       if (path === "/api/v1/me" && init.method === "PATCH") {
-        profile = { ...profile, girlfriend_access: "confirm" as const, companion_mode: "girlfriend" as any };
+        profile = { ...profile, companion_mode: "girlfriend" as any };
         return json(profile);
       }
       if (path === "/api/v1/ai/messages") return json([]);
+      if (path === "/api/v1/ai/status") return json({ ...baseStatus, mode: "girlfriend" });
     });
 
     render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
-    expect(
-      await screen.findByText("Confirm that you’re 18 or older to start chatting."),
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "I’m 18 or older · Start chat" }));
+    fireEvent.click(await screen.findByRole("button", { name: "I’m 18 or older · Girlfriend mode" }));
 
     expect(await screen.findByLabelText("Message")).toBeTruthy();
     expect(fetchMock.mock.calls.map(([u, i]) => `${i?.method ?? "GET"} ${new URL(String(u)).pathname}`)).toEqual([
@@ -82,10 +139,11 @@ describe("MinaChat (#295)", () => {
       "PATCH /api/v1/me",
       "GET /api/v1/me",
       "GET /api/v1/ai/messages",
+      "GET /api/v1/ai/status",
     ]);
   });
 
-  it("enables chat directly when girlfriend_access is available", async () => {
+  it("enables Girlfriend chat directly when girlfriend_access is available", async () => {
     let companionMode: "off" | "girlfriend" = "off";
     const fetchMock = stubFetch((path, init) => {
       if (path === "/api/v1/me" && (!init.method || init.method === "GET"))
@@ -95,33 +153,50 @@ describe("MinaChat (#295)", () => {
         return json({ ...baseUser, girlfriend_access: "available", companion_mode: "girlfriend" });
       }
       if (path === "/api/v1/ai/messages") return json([]);
+      if (path === "/api/v1/ai/status") return json({ ...baseStatus, mode: "girlfriend" });
     });
 
     render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start chat" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start Girlfriend chat" }));
     expect(await screen.findByLabelText("Message")).toBeTruthy();
     expect(
       fetchMock.mock.calls.some(([u]) => String(u).includes("/confirm-adult")),
     ).toBe(false);
   });
 
-  it("loads history, sends chat messages, handles safety_flag refresh, and restores draft on error", async () => {
+  it("renders triggers, unlocks, clear chat, daily limit cap, safety redaction, and draft restore", async () => {
     let safety = false;
     let failNext = false;
-    const history = [{ id: "m1", role: "assistant" as const, content: "Welcome back!" }];
+    let dailyReached = false;
+    const onNavigate = vi.fn();
+    let history = [{ id: "m1", role: "assistant" as const, content: "Welcome back!" }];
     const fetchMock = stubFetch((path, init) => {
       if (path === "/api/v1/me")
         return json({ ...baseUser, companion_mode: "girlfriend" });
+      if (path === "/api/v1/ai/messages" && init.method === "DELETE") {
+        history = [];
+        return new Response(null, { status: 204 });
+      }
       if (path === "/api/v1/ai/messages") return json(history);
+      if (path === "/api/v1/ai/status")
+        return json({ ...baseStatus, mode: "girlfriend", daily_limit_reached: dailyReached });
       if (path === "/api/v1/ai/chat" && init.method === "POST") {
         if (failNext) return json({ detail: "Service busy" }, 503);
-        if (safety) return json({ reply: "", provider: "offline", fallback_reason: null, safety_flag: true });
+        if (safety) return json({ reply: "Crisis support reply", provider: "offline", fallback_reason: null, safety_flag: true });
         return json({ reply: "Proud of you!", provider: "llm", fallback_reason: null });
       }
     });
 
-    render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
+    render(<MinaChat token="tok" onUnauthorized={vi.fn()} onNavigate={onNavigate} />);
     expect(await screen.findByText("Welcome back!")).toBeTruthy();
+    expect(screen.getByText("Gentle check-in")).toBeTruthy();
+    expect(screen.getByText("2/5 unlocked")).toBeTruthy();
+    expect(screen.getByText("3.5 / 15 min today")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open Schedule" }));
+    expect(onNavigate).toHaveBeenCalledWith("Schedule");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText("Gentle check-in")).toBeNull();
 
     const input = screen.getByLabelText("Message") as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: "Finished graph work" } });
@@ -136,15 +211,17 @@ describe("MinaChat (#295)", () => {
       require_live: true,
     });
 
-    // Safety flag refreshes history instead of appending reply
+    // Safety flag redacts the user turn without re-fetching history
     const beforeRefreshCount = fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/api/v1/ai/messages")).length;
     safety = true;
-    fireEvent.change(input, { target: { value: "Check safety" } });
+    fireEvent.change(input, { target: { value: "Synthetic crisis message" } });
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-    await vi.waitFor(() => {
-      const after = fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/api/v1/ai/messages")).length;
-      expect(after).toBe(beforeRefreshCount + 1);
-    });
+    expect(await screen.findByText("Crisis support reply")).toBeTruthy();
+    expect(screen.getByText("[Content filtered for safety]")).toBeTruthy();
+    expect(screen.queryByText("Synthetic crisis message")).toBeNull();
+    expect(
+      fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/api/v1/ai/messages")).length,
+    ).toBe(beforeRefreshCount);
 
     // Failure restores draft and surfaces alert
     failNext = true;
@@ -152,6 +229,14 @@ describe("MinaChat (#295)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Service busy");
     expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe("Keep this draft");
+
+    // Clear chat deletes mode-scoped history and updates to daily limit when triggered
+    failNext = false;
+    dailyReached = true;
+    fireEvent.click(screen.getByRole("button", { name: "Clear chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm clear" }));
+    expect(await screen.findByText(/15-minute chat limit/)).toBeTruthy();
+    expect(screen.queryByLabelText("Message")).toBeNull();
   });
 
   it("shows Retry when initial profile load fails and recovers", async () => {
@@ -160,6 +245,7 @@ describe("MinaChat (#295)", () => {
       if (path === "/api/v1/me")
         return down ? json({ detail: "Unavailable" }, 503) : json({ ...baseUser, companion_mode: "girlfriend" });
       if (path === "/api/v1/ai/messages") return json([]);
+      if (path === "/api/v1/ai/status") return json({ ...baseStatus, mode: "girlfriend" });
     });
 
     render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);

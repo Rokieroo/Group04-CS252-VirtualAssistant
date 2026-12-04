@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Mina } from "./Mina";
 
 beforeEach(() => {
+  localStorage.clear();
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
     addEventListener: vi.fn(),
@@ -17,44 +18,52 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Mina (#295)", () => {
-  it("renders portrait mode without a launcher button when onOpen is omitted", () => {
-    const { container } = render(<Mina />);
-    expect(container.querySelector(".mina-portrait")).toBeTruthy();
+describe("Mina", () => {
+  it("renders portrait mode with mood and typing attributes when onOpen is omitted", () => {
+    const { container } = render(<Mina typing={true} mood="happy" />);
+    const portrait = container.querySelector(".mina-portrait");
+    expect(portrait).toBeTruthy();
+    expect(portrait?.getAttribute("data-typing")).toBe("true");
+    expect(portrait?.getAttribute("data-mood")).toBe("happy");
     expect(screen.queryByRole("button", { name: "Mina’s options" })).toBeNull();
   });
 
-  it("opens launcher options, invokes onOpen, toggles pose, and dismisses on Escape or outside click", () => {
+  it("opens launcher options, persists pose in localStorage, invokes onOpen, and dismisses cleanly", () => {
     const onOpen = vi.fn();
-    const { container } = render(<Mina onOpen={onOpen} />);
+    const { container, unmount } = render(<Mina onOpen={onOpen} />);
     const launcher = screen.getByRole("button", { name: "Mina’s options" });
     const rail = container.querySelector(".mina-path")!;
 
     expect(rail.getAttribute("data-pose")).toBe("walking");
 
-    // Open menu
+    // Open menu -> Stop walking -> switches pose to seated and persists it
     fireEvent.click(launcher);
     expect(screen.getByRole("group", { name: "Mina’s options" })).toBeTruthy();
-
-    // Stop walking -> switches pose to seated
     fireEvent.click(screen.getByRole("button", { name: "Stop walking" }));
     expect(rail.getAttribute("data-pose")).toBe("seated");
     expect(screen.queryByRole("group", { name: "Mina’s options" })).toBeNull();
 
-    // Re-open -> Resume walking -> Escape dismissal -> outside pointerdown dismissal -> Open chat
-    fireEvent.click(launcher);
-    fireEvent.click(screen.getByRole("button", { name: "Resume walking" }));
-    expect(rail.getAttribute("data-pose")).toBe("walking");
+    // Remounting restores seated pose from localStorage
+    unmount();
+    const remounted = render(<Mina onOpen={onOpen} />);
+    const restoredRail = remounted.container.querySelector(".mina-path")!;
+    expect(restoredRail.getAttribute("data-pose")).toBe("seated");
 
-    fireEvent.click(launcher);
+    // Resume walking -> Escape dismissal -> outside pointerdown dismissal -> Open chat
+    const restoredLauncher = screen.getByRole("button", { name: "Mina’s options" });
+    fireEvent.click(restoredLauncher);
+    fireEvent.click(screen.getByRole("button", { name: "Resume walking" }));
+    expect(restoredRail.getAttribute("data-pose")).toBe("walking");
+
+    fireEvent.click(restoredLauncher);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("group", { name: "Mina’s options" })).toBeNull();
 
-    fireEvent.click(launcher);
+    fireEvent.click(restoredLauncher);
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("group", { name: "Mina’s options" })).toBeNull();
 
-    fireEvent.click(launcher);
+    fireEvent.click(restoredLauncher);
     fireEvent.click(screen.getByRole("button", { name: "Open chat" }));
     expect(onOpen).toHaveBeenCalledOnce();
   });

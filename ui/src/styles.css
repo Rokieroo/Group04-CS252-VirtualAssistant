@@ -1193,6 +1193,32 @@ dialog p {
 dialog h3 {
   margin: 22px 0 12px;
 }
+.mina-preferences {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+}
+.mina-preferences h3 {
+  margin-top: 0;
+}
+.mina-preferences label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.mina-preferences select {
+  width: min(100%, 240px);
+}
+.mina-preferences p {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+}
+.mina-preferences [role="alert"] {
+  color: var(--color-danger);
+}
+.mina-preferences [role="status"]:empty {
+  margin: 0;
+}
 fieldset {
   border: 1px solid var(--line);
   border-radius: 12px;

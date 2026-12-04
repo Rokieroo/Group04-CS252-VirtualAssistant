@@ -20,12 +20,47 @@ type MinaRenderer = {
 };
 
 const launcherSpeed = 0.65;
+const STORAGE_KEY = "pathly.mina.launcher";
 const moduleUrl = new URL(
   `${import.meta.env.BASE_URL}companion-motion/mina-renderer.js`, document.baseURI,
 ).href;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-export function Mina({ onOpen }: { onOpen?: () => void }) {
+function readStoredLauncher(): { pose: "walking" | "seated"; x: number } {
+  const fallback = { pose: "walking" as const, x: 50 - Math.cos(.4) * 45 };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as { pose?: unknown; x?: unknown };
+    const pose = parsed.pose === "seated" ? "seated" : "walking";
+    const x = typeof parsed.x === "number" && Number.isFinite(parsed.x)
+      ? clamp(parsed.x, 5, 95)
+      : fallback.x;
+    return { pose, x };
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStoredLauncher(pose: Pose, x: number) {
+  try {
+    const savedPose = pose === "seated" || pose === "standing" ? "seated" : "walking";
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ pose: savedPose, x }));
+  } catch {
+    // Ignore storage quota or private browsing errors.
+  }
+}
+
+export function Mina({
+  onOpen,
+  typing = false,
+  mood = "neutral",
+}: {
+  onOpen?: () => void;
+  typing?: boolean;
+  mood?: string;
+}) {
+  const initialLauncher = useRef(onOpen ? readStoredLauncher() : { pose: "walking" as const, x: 50 - Math.cos(.4) * 45 });
   const canvas = useRef<HTMLCanvasElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const path = useRef<HTMLDivElement>(null);
@@ -34,12 +69,12 @@ export function Mina({ onOpen }: { onOpen?: () => void }) {
   const anchor = useRef<Point>(null);
   const press = useRef<Press>(null);
   const ignoreClick = useRef(false);
-  const placement = useRef({ x: 50 - Math.cos(.4) * 45, lift: 0 });
+  const placement = useRef({ x: initialLauncher.current.x, lift: 0 });
   const swing = useRef(0);
   const optionsId = useId();
   const [menu, setMenu] = useState(false);
-  const [pose, setPose] = useState<Pose>("walking");
-  const readPose = useEffectEvent(() => ({ menu, pose }));
+  const [pose, setPose] = useState<Pose>(initialLauncher.current.pose);
+  const readPose = useEffectEvent(() => ({ menu, pose, typing }));
   const [ready, setReady] = useState(false);
   const launcherMode = Boolean(onOpen);
 
@@ -56,7 +91,7 @@ export function Mina({ onOpen }: { onOpen?: () => void }) {
     let poseTime = 0;
     let lastPose: Pose = "walking";
     let direction = 1;
-    let angle = .4;
+    let angle = Math.acos(clamp(1 - 2 * (placement.current.x - 5) / 90, -1, 1));
     let left = 5;
     let right = 95;
 
@@ -64,19 +99,19 @@ export function Mina({ onOpen }: { onOpen?: () => void }) {
       const renderer: MinaRenderer = await import(/* @vite-ignore */ moduleUrl);
       const [draw, drawIdle, drawLift] = await Promise.all([
         renderer.loadMinaRenderer(surface),
-        launcherMode ? renderer.loadMinaIdleRenderer(surface) : undefined,
+        renderer.loadMinaIdleRenderer(surface),
         launcherMode ? renderer.loadMinaLiftRenderer(surface) : undefined,
       ]);
       if (disposed) return;
       anchor.current = renderer.scruffAnchor;
-      if (reduced.matches) placement.current.x = 92;
+      if (reduced.matches && !localStorage.getItem(STORAGE_KEY)) placement.current.x = 92;
       gaitTime = renderer.frameDuration;
       setReady(true);
 
       function paint(now: number) {
         const elapsed = Math.min(now - (previous ?? now), 60);
         previous = now;
-        const { menu, pose } = readPose();
+        const { menu, pose, typing } = readPose();
         if (pose !== lastPose) {
           poseTime = 0;
           if (pose === "walking") {
@@ -114,6 +149,8 @@ export function Mina({ onOpen }: { onOpen?: () => void }) {
         if (drawLift && pose === "dragging") {
           swing.current *= Math.exp(-elapsed / 180);
           drawLift("dragging", time, swing.current, reduced.matches);
+        } else if (!launcherMode && drawIdle && typing) {
+          drawIdle("curious", poseTime, reduced.matches);
         } else if (drawIdle && menu) {
           drawIdle("curious", 0, true);
         } else if (drawIdle && pose === "seated") {
@@ -155,6 +192,7 @@ export function Mina({ onOpen }: { onOpen?: () => void }) {
         setPose(active.pose);
       } else {
         setPose("standing");
+        writeStoredLauncher("standing", placement.current.x);
       }
     }
     if (launcherMode) {
@@ -172,7 +210,7 @@ export function Mina({ onOpen }: { onOpen?: () => void }) {
     };
   }, [launcherMode]);
 
-  useEffect(() => { redraw.current?.(); }, [menu, pose]);
+  useEffect(() => { redraw.current?.(); }, [menu, pose, typing, mood]);
 
   useEffect(() => {
     if (!menu) return;
@@ -235,11 +273,24 @@ export function Mina({ onOpen }: { onOpen?: () => void }) {
   function choose(next: "walking" | "seated") {
     setMenu(false);
     setPose(next);
+    writeStoredLauncher(next, placement.current.x);
     launcher.current?.focus({ preventScroll: true });
   }
 
   const picture = <canvas ref={canvas} width={500} height={640} aria-hidden="true" />;
-  if (!onOpen) return <div className="mina-portrait" hidden={!ready} aria-hidden="true">{picture}</div>;
+  if (!onOpen) {
+    return (
+      <div
+        className="mina-portrait"
+        hidden={!ready}
+        aria-hidden="true"
+        data-mood={mood}
+        data-typing={String(typing)}
+      >
+        {picture}
+      </div>
+    );
+  }
   const canSit = pose === "standing";
   const continuing = pose !== "walking";
   return (
