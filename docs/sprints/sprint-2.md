@@ -5,7 +5,7 @@
 
 ## Mục tiêu Sprint
 
-1. Hoàn thiện vòng lặp **Học → Tự tick tay / Làm Test chặng (`>= 70%`) → Mở khóa chặng sau / Gợi ý nguồn `Basic`**.
+1. Hoàn thiện vòng lặp **Học → Tự tick tay (không mở khóa chặng có gating) / Làm Test chặng (`>= 70%`) → Mở khóa chặng sau (chỉ qua `verified_passed` hoặc `placement known`) / Gợi ý nguồn `Basic`**.
 2. Hoàn thiện **Tab `Library`**, **Tab `Schedule` (Progress + Insight học–test + To-do)** và **Companion `Mina`** tiếng Việt gọn nhẹ.
 
 ## Danh sách Ticket
@@ -24,6 +24,6 @@
 
 ## Tiêu chí Done của Sprint 2 (Feature Freeze cuối 15/12)
 
-- Làm rớt test chặng (`< 70%`) → khóa chặng sau & gợi ý nguồn `Basic`; pass (`>= 70%`) → mở khóa chặng sau & sáng node trên đồ thị.
+- Làm rớt test chặng (`< 70%`) → giữ khóa chặng sau (nếu chưa từng mở khóa; thi lại rớt vẫn giữ nguyên `verified_passed` và trạng thái đã mở khóa) & gợi ý nguồn `Basic`; pass (`>= 70%`) → mở khóa chặng sau & sáng node trên đồ thị.
 - Cập nhật kịp `pathly-v1-mock.json` / `mockCore.ts` nếu có chỉnh sửa nhỏ ở API thật để không lệch field khi chạy E2E ở S3.
 - `test_k12_safety.py`, `test_safeguards.py`, `dev.py qa test` và `cd ui && pnpm test && pnpm run build` đều xanh.

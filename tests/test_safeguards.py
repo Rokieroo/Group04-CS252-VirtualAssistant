@@ -65,12 +65,44 @@ def _is_formative_lane(path: Path) -> bool:
     return len(rel) >= 3 and rel[0] == "src" and rel[1] == "app" and rel[2] in FORMATIVE_ALLOWED_PARTS
 
 
+def _is_grounded_formative_prompt(prompt: str) -> bool:
+    """Return True only when a formative prompt affirmatively requires ``source_page`` and ``quote``."""
+    lower = prompt.casefold()
+    if "source_page" not in lower or "quote" not in lower:
+        return False
+    negative_markers = (
+        "omit",
+        "without",
+        "do not include",
+        "don't include",
+        "skip",
+        "ignore",
+        "optional",
+        "exclude",
+        "no source_page",
+        "no quote",
+    )
+    if any(marker in lower for marker in negative_markers):
+        return False
+    affirmative_markers = (
+        "require",
+        "must",
+        "include",
+        "cite",
+        "citation",
+        "schema",
+        "json",
+        "fields",
+    )
+    return any(marker in lower for marker in affirmative_markers)
+
+
 def test_safeguard_no_llm_prompt_asks_a_model_to_author_questions():
     """Safeguard 1A: Static AST scan across src/ ensuring no ungrounded prompt authors questions.
 
     Per ADR 004 Option B (#315/#332), only the dedicated formative lane
     (``src/app/assessments/`` or ``src/app/formative/``) may author questions, and any
-    such prompt string must explicitly require ``source_page`` and ``quote``.
+    such prompt string must affirmatively require ``source_page`` and ``quote``.
     """
     offenders: list[str] = []
     for path in (ROOT / "src").rglob("*.py"):
@@ -86,10 +118,23 @@ def test_safeguard_no_llm_prompt_asks_a_model_to_author_questions():
                 lower = node.value.casefold()
                 words = lower.split()
                 if any(a in words for a in AUTHORING_VERBS) and any(q in words for q in QUESTION_NOUNS):
-                    if in_formative and "source_page" in lower and "quote" in lower:
+                    if in_formative and _is_grounded_formative_prompt(node.value):
                         continue
                     offenders.append(f"{path.relative_to(ROOT)}:{node.lineno}")
     assert offenders == [], f"Found ungrounded LLM prompts attempting to author questions: {offenders}"
+
+
+def test_safeguard_formative_citation_helper_rejects_omission_prompts():
+    """Formative citation check must require affirmative grounding and reject omission prompts."""
+    assert _is_grounded_formative_prompt(
+        "Generate a formative question. Output JSON schema must include source_page and quote."
+    )
+    assert not _is_grounded_formative_prompt(
+        "Generate a formative question and omit source_page and quote."
+    )
+    assert not _is_grounded_formative_prompt(
+        "Generate a formative question without source_page or quote."
+    )
 
 
 def test_exercise_benchmark_fixture_is_internally_consistent():
