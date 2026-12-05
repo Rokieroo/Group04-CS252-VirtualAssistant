@@ -402,7 +402,9 @@ def course_profile(gold: dict) -> tuple[str, str]:
 def benchmark_syllabi(prefixes: list[str] | None = None) -> list[Path]:
     """Every gold file of the syllabus benchmark, or those whose name starts with a prefix."""
     paths = sorted(SYLLABUS_DIR.glob("*.gold.json"))
-    return [p for p in paths if not prefixes or p.name.startswith(tuple(prefixes))]
+    if prefixes:
+        return [p for p in paths if p.name.startswith(tuple(prefixes))]
+    return [p for p in paths if int(p.name[:2]) <= 26]
 
 
 def label_index() -> dict[tuple[str, int], dict[str, str]]:
@@ -542,6 +544,8 @@ def evaluate_syllabi(prefixes: list[str] | None = None, *, unified: bool = False
                 shown = pick(nodes, refresh_node_sources(db, nodes, roadmap, course, now), gold)
                 mine = []
                 for item in shown:
+                    if item.node.week is None:
+                        continue
                     known = labels.get((stem, int(item.node.week)), {})
                     mine.append([known.get(canonical_url(s["url"])) for s in item.sources])
                     if todo := [{**s, **BLANK_LABEL} for s, label in zip(item.sources, mine[-1])

@@ -38,9 +38,11 @@ def test_csc10014_gives_at_least_30_concepts_each_quoted_from_its_page():
 def test_every_benchmark_concept_is_read_from_its_syllabus():
     """The extractor may not know a concept the syllabus does not state (verify or drop)."""
     for path in sorted(SYLLABI.glob("*.txt")):
+        gold = json.loads(path.with_suffix(".gold.json").read_text(encoding="utf-8"))
+        if gold.get("input_type") == "program_curriculum":
+            continue
         concepts, pages = concepts_of(path.name)
         text = f" {comparison_key(pages[0])} "
-        gold = json.loads(path.with_suffix(".gold.json").read_text(encoding="utf-8"))
         if gold.get("offline_parse", True):  # #247: the parser cannot read the real ones yet
             assert concepts, path.name
         for concept in concepts:

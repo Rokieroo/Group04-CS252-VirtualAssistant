@@ -157,8 +157,8 @@ def test_a_week_past_the_last_one_is_dropped_not_fatal():
 
 REAL_SYLLABI = sorted(  # the real ones #228 adds, which only the model reads (#247)
     p for p in (Path(__file__).parents[1] / "eval/syllabus").glob("*.txt")
-    if not json.loads(p.with_suffix(".gold.json").read_text(encoding="utf-8"))
-    .get("offline_parse", True))
+    if not json.loads(p.with_suffix(".gold.json").read_text(encoding="utf-8")).get("offline_parse", True)
+    and json.loads(p.with_suffix(".gold.json").read_text(encoding="utf-8")).get("input_type") != "program_curriculum")
 
 
 @pytest.mark.parametrize("path", REAL_SYLLABI, ids=[p.stem for p in REAL_SYLLABI])

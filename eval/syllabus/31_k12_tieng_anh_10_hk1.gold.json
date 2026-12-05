@@ -65,7 +65,7 @@
   "assessments": [
     {
       "name": "Đề kiểm tra đánh giá cuối học kỳ 1",
-      "weight": null,
+      "weight": 100,
       "due_week": 10
     }
   ],
