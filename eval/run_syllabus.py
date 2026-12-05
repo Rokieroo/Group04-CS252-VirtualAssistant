@@ -8,7 +8,9 @@ Usage::
 
 Each gold file (built in issue #66) sits next to its document under the same stem; the
 PDF or DOCX is read when there is one, else the .txt, so every ingest format is used.
-Four fields are scored, per syllabus and micro-averaged over all of them:
+Four fields are scored, per syllabus and micro-averaged over all of them and by
+``input_type``. ``program_curriculum`` records are reported as not evaluated because
+this parser scores single-course syllabi, not multi-course program maps.
 
 - weeks: the week numbers;
 - topics: a week's topics joined, against the gold topic of the same week;
@@ -129,20 +131,31 @@ def main() -> int:
     load_dotenv(ROOT / ".env")  # LLM_PROVIDER / LLM_API_KEY; real env vars win
     llm = get_client()
     total: Counter = Counter()
+    by_type: dict[str, Counter] = {}
+    not_evaluated: Counter = Counter()
     no_page = 0
     print("| syllabus | file | " + " | ".join(FIELDS) + " | no page | warnings |")
     print("| --- | --- |" + " ---: |" * (len(FIELDS) + 2))
     for gold_file in sorted(args.dir.glob("*.gold.json"))[: args.limit]:
         gold = json.loads(gold_file.read_text(encoding="utf-8"))
+        input_type = gold["input_type"]
+        if input_type == "program_curriculum":
+            not_evaluated[input_type] += 1
+            print(f"| {gold['id']} | {gold_file.suffix} | not evaluated (multi-course curriculum) |")
+            continue
+        group = by_type.setdefault(input_type, Counter())
         path = document_for(gold_file)
         try:
             draft = extract_syllabus(llm, read_pages(path))
         except (ValueError, RetryableError) as exc:  # NotASyllabus included: all a miss
             print(f"| {gold['id']} | {path.suffix} | error: {exc} |")
-            total += score({"weeks": [], "assessments": []}, gold)
+            missed = score({"weeks": [], "assessments": []}, gold)
+            total += missed
+            group.update(missed)
             continue
         counts = score(draft.parsed, gold)
         total += counts
+        group.update(counts)
         no_page += unsourced(draft.parsed)
         cells = " | ".join(f"{f1(counts, name):.2f}" for name in FIELDS)
         codes = ", ".join(w.code for w in draft.warnings) or "-"
@@ -150,6 +163,11 @@ def main() -> int:
 
     scores = {name: f1(total, name) for name in FIELDS}
     print("\n" + ", ".join(f"F1 {name} = {value:.3f}" for name, value in scores.items()))
+    for input_type, counts in sorted(by_type.items()):
+        print(f"{input_type}: " + ", ".join(
+            f"F1 {name} = {f1(counts, name):.3f}" for name in FIELDS))
+    for input_type, count in sorted(not_evaluated.items()):
+        print(f"{input_type}: not evaluated ({count} multi-course record(s))")
     print(f"Values without a source page: {no_page}")
     refused = []
     for path in args.refuse:
