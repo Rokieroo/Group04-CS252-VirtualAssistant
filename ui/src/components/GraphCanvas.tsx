@@ -389,6 +389,7 @@ export function GraphCanvas({
   const userInteractedRef = useRef(false);
   const framedGraphKeyRef = useRef<string | null>(null);
   const framedNodeIdsRef = useRef<Set<string>>(new Set());
+  const fittedWeekBounds = useRef("");
   const framedPinnedSigRef = useRef<string>("");
   const wheelBurstRef = useRef({ windowStart: 0, usedDelta: 0 });
   const pinchEndedRef = useRef(false);
@@ -578,8 +579,8 @@ export function GraphCanvas({
         radius,
         displayX: glide ? prev.displayX : initX,
         displayY: glide ? prev.displayY : initY,
-        targetX: glide ? initX : layout === "week" ? prev?.targetX : undefined,
-        targetY: glide ? initY : layout === "week" ? prev?.targetY : undefined,
+        targetX: glide ? initX : layout === "week" && !pinned ? prev?.targetX : undefined,
+        targetY: glide ? initY : layout === "week" && !pinned ? prev?.targetY : undefined,
         pinned,
       });
     });
@@ -1321,7 +1322,7 @@ export function GraphCanvas({
   }, [selectedId, nodes]);
 
   /** Frame every node glyph with a margin; needs a measured canvas, so it skips when unmeasured. */
-  const fitView = (animate = true) => {
+  const fitView = (animate = true, skipUnchangedBounds = false) => {
     const canvas = canvasRef.current;
     const list = [...internalNodesRef.current.values()];
     if (!canvas || !list.length) return false;
@@ -1342,6 +1343,12 @@ export function GraphCanvas({
       x1 = Math.max(x1, wx + padSide);
       y0 = Math.min(y0, wy - padSide);
       y1 = Math.max(y1, wy + padBottom);
+    }
+
+    if (!animate && layout === "week") {
+      const bounds = [x0, x1, y0, y1, rect.width, rect.height].join(",");
+      if (skipUnchangedBounds && bounds === fittedWeekBounds.current) return false;
+      fittedWeekBounds.current = bounds;
     }
 
     // Screen margins: keep full desktop padding while allowing narrow mobile canvases room to breathe.
@@ -1411,8 +1418,8 @@ export function GraphCanvas({
       Boolean(pinnedSig) && framedPinnedSigRef.current !== pinnedSig;
     const alreadyFramed =
       framedGraphKeyRef.current === autoFrameKey && !initialPinnedArrived;
-    if (alreadyFramed) return;
-    if (fitView(false)) {
+    if (alreadyFramed && layout !== "week") return;
+    if (fitView(false, alreadyFramed)) {
       framedGraphKeyRef.current = autoFrameKey;
       framedNodeIdsRef.current = new Set(nodes.map((n) => n.id));
       framedPinnedSigRef.current = pinnedSig;
@@ -1631,6 +1638,7 @@ export function GraphCanvas({
         node.displayX = x;
         node.displayY = y;
         node.pinned = true;
+        node.targetX = node.targetY = undefined;
 
         // Debounce onLayoutChange callback
         if (layoutDebounceTimer.current) {
