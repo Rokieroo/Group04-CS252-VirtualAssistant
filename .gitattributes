@@ -4,3 +4,5 @@ data/catalog/institutions.csv text eol=lf
 *.sh text eol=lf
 deploy/** text eol=lf
 db/postgres/** text eol=lf
+*.pdf binary
+*.docx binary

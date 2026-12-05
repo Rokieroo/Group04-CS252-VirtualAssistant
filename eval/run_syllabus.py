@@ -1,23 +1,17 @@
-"""Measure the syllabus parser on the labelled syllabi: F1 per field (issue #59, spec 9).
+"""Measure the syllabus parser and 3-type classifier on the labelled syllabi (#59, #328).
 
 Usage::
 
     python eval/run_syllabus.py                     # every *.gold.json in eval/syllabus/
+    python eval/run_syllabus.py --offline           # deterministic preview_syllabus baseline
     python eval/run_syllabus.py --limit 3           # the free Gemini tier allows ~20 calls/day
     python eval/run_syllabus.py --refuse slides.pdf # also check a file is not_a_syllabus
 
-Each gold file (built in issue #66) sits next to its document under the same stem; the
+Each gold file (built in issue #66 / #316) sits next to its document under the same stem; the
 PDF or DOCX is read when there is one, else the .txt, so every ingest format is used.
-Four fields are scored, per syllabus and micro-averaged over all of them:
-
-- weeks: the week numbers;
-- topics: a week's topics joined, against the gold topic of the same week;
-- milestones: an assessment title with its due week;
-- weights: an assessment title with its weight (± 0.5).
-
-Titles and topics match when their word sets overlap by at least 0.7 (Dice), so splitting
-a week's topics at commas or dropping an "and" is not a miss. ``LLM_PROVIDER`` from
-``.env`` is used: one call per syllabus.
+Four single-course fields are scored (micro-averaged): ``weeks``, ``topics``, ``milestones``,
+``weights``. When ``input_type`` labels are present in gold files (#316), overall and per-type
+classification accuracy are also reported against the >= 90% #328 target.
 """
 
 from __future__ import annotations
@@ -25,7 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,7 +30,7 @@ from dotenv import load_dotenv
 from app.concepts import comparison_key
 from app.ingest import detect_media_type, extract_pages
 from app.llm import RetryableError, get_client
-from app.syllabus import NotASyllabus, extract_syllabus
+from app.syllabus import INPUT_TYPES, NotASyllabus, extract_syllabus, preview_syllabus
 
 DATASET = ROOT / "eval" / "syllabus"
 FIELDS = ("weeks", "topics", "milestones", "weights")
@@ -62,10 +56,34 @@ def _matched(predicted: list, gold: list, same) -> int:
     return hits
 
 
+def _offline_topics_view(parsed: dict) -> list[dict]:
+    """Normalize ``preview_syllabus`` parsed payload into ``score()`` shape."""
+    return [
+        {"week": w["week"], "topics": list(w["topics"])}
+        for w in parsed.get("weeks", [])
+    ]
+
+
+def _offline_assessments_view(parsed: dict) -> list[dict]:
+    out = []
+    for a in parsed.get("assessments", []):
+        due = a.get("due_week")
+        if due is None and isinstance(a.get("due"), str):
+            text = a["due"].strip().casefold()
+            if text.startswith("week "):
+                tail = text.removeprefix("week ").strip()
+                if tail.isdigit():
+                    due = int(tail)
+        out.append({"title": a["title"], "weight": a.get("weight"), "due_week": due})
+    return out
+
+
 def score(parsed: dict, gold: dict) -> Counter:
     """True positives, predicted and gold counts per field, e.g. ``topics_tp``."""
-    weeks = parsed["weeks"]
-    tests = parsed["assessments"]
+    if gold.get("input_type") == "program_curriculum":
+        return Counter()
+    weeks = _offline_topics_view(parsed)
+    tests = _offline_assessments_view(parsed)
     # The labeller numbered an undated schedule in order; its week numbers are not facts,
     # so neither the weeks nor the week a topic falls in are scored.
     dated = not gold.get("weeks_inferred")
@@ -96,13 +114,18 @@ def f1(counts: Counter, name: str) -> float:
     return 2 * counts[f"{name}_tp"] / total if total else 1.0
 
 
-def unsourced(parsed: dict) -> int:
+def unsourced(parsed: dict, program_courses: list[dict] | None = None) -> int:
     """Values without a page; cite-or-refuse means this is always 0."""
     items = [item for part in ("outcomes", "weeks", "assessments", "textbooks")
              for item in parsed[part]]
-    course_set = any(parsed["course"][k] for k in parsed["course"] if k != "source_page")
-    return (sum(not item.get("source_page") for item in items)
-            + int(course_set and not parsed["course"]["source_page"]))
+    items.extend(program_courses or ())
+    course = parsed.get("course") or {}
+    if course and all(isinstance(v, dict) for v in course.values()):
+        course_unsourced = sum(not row.get("source_page") for row in course.values())
+    else:
+        course_set = any(course[k] for k in course if k != "source_page")
+        course_unsourced = int(course_set and not course.get("source_page"))
+    return sum(not item.get("source_page") for item in items) + course_unsourced
 
 
 def document_for(gold_file: Path) -> Path:
@@ -118,43 +141,108 @@ def read_pages(path: Path) -> list[str]:
     return extract_pages(data, detect_media_type(path.name, data))
 
 
+def classification_summary(records: list[tuple[str, str]]) -> dict:
+    """Compute overall and per-type accuracy from ``(expected_input_type, predicted_input_type)``."""
+    per_type: dict[str, dict[str, int]] = {
+        kind: {"correct": 0, "total": 0} for kind in INPUT_TYPES
+    }
+    correct = 0
+    for expected, predicted in records:
+        bucket = per_type.setdefault(expected, {"correct": 0, "total": 0})
+        bucket["total"] += 1
+        if expected == predicted:
+            bucket["correct"] += 1
+            correct += 1
+    total = len(records)
+    return {
+        "correct": correct,
+        "total": total,
+        "accuracy": (correct / total) if total else None,
+        "per_type": {
+            kind: {
+                **stats,
+                "accuracy": (stats["correct"] / stats["total"]) if stats["total"] else None,
+            }
+            for kind, stats in per_type.items()
+            if stats["total"] > 0
+        },
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dir", type=Path, default=DATASET)
     parser.add_argument("--limit", type=int, default=None, help="evaluate the first N syllabi")
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="run deterministic preview_syllabus(..., None) instead of live LLM extraction",
+    )
     parser.add_argument("--refuse", type=Path, action="append", default=[],
                         help="a file that must be refused as not_a_syllabus (repeatable)")
     args = parser.parse_args()
 
-    load_dotenv(ROOT / ".env")  # LLM_PROVIDER / LLM_API_KEY; real env vars win
-    llm = get_client()
+    llm = None
+    if not args.offline:
+        load_dotenv(ROOT / ".env")  # LLM_PROVIDER / LLM_API_KEY; real env vars win
+        llm = get_client()
     total: Counter = Counter()
     no_page = 0
-    print("| syllabus | file | " + " | ".join(FIELDS) + " | no page | warnings |")
-    print("| --- | --- |" + " ---: |" * (len(FIELDS) + 2))
+    cls_pairs: list[tuple[str, str]] = []
+    type_counts: dict[str, int] = defaultdict(int)
+
+    print("| syllabus | file | input_type | " + " | ".join(FIELDS) + " | no page | warnings |")
+    print("| --- | --- | --- |" + " ---: |" * (len(FIELDS) + 2))
     for gold_file in sorted(args.dir.glob("*.gold.json"))[: args.limit]:
         gold = json.loads(gold_file.read_text(encoding="utf-8"))
         path = document_for(gold_file)
         try:
-            draft = extract_syllabus(llm, read_pages(path))
+            pages = read_pages(path)
+            draft = preview_syllabus(pages, None) if args.offline else extract_syllabus(llm, pages)
         except (ValueError, RetryableError) as exc:  # NotASyllabus included: all a miss
-            print(f"| {gold['id']} | {path.suffix} | error: {exc} |")
+            print(f"| {gold['id']} | {path.suffix} | error | error: {exc} |")
             total += score({"weeks": [], "assessments": []}, gold)
+            if gold.get("input_type") in INPUT_TYPES:
+                cls_pairs.append((gold["input_type"], "error"))
             continue
+        predicted_type = draft.input_type
+        type_counts[predicted_type] += 1
+        if gold.get("input_type") in INPUT_TYPES:
+            cls_pairs.append((gold["input_type"], predicted_type))
         counts = score(draft.parsed, gold)
         total += counts
-        no_page += unsourced(draft.parsed)
+        missing = unsourced(draft.parsed, getattr(draft, "program_courses", []))
+        no_page += missing
         cells = " | ".join(f"{f1(counts, name):.2f}" for name in FIELDS)
-        codes = ", ".join(w.code for w in draft.warnings) or "-"
-        print(f"| {gold['id']} | {path.suffix} | {cells} | {unsourced(draft.parsed)} | {codes} |")
+        codes = ", ".join(dict.fromkeys(w.code for w in draft.warnings)) or "-"
+        print(f"| {gold['id']} | {path.suffix} | {predicted_type} | {cells} | {missing} | {codes} |")
 
     scores = {name: f1(total, name) for name in FIELDS}
     print("\n" + ", ".join(f"F1 {name} = {value:.3f}" for name, value in scores.items()))
     print(f"Values without a source page: {no_page}")
+    print("Predicted input_type counts:", dict(type_counts))
+    summary = classification_summary(cls_pairs)
+    cls_ok = True
+    if summary["total"] > 0:
+        acc = summary["accuracy"]
+        cls_ok = acc >= TARGET
+        parts = [
+            f"{k}={v['correct']}/{v['total']} ({v['accuracy']:.1%})"
+            for k, v in summary["per_type"].items()
+        ]
+        print(
+            f"Classification accuracy: {summary['correct']}/{summary['total']} ({acc:.1%}) "
+            f"[{', '.join(parts)}]"
+        )
+
     refused = []
     for path in args.refuse:
         try:
-            extract_syllabus(llm, read_pages(path))
+            pages = read_pages(path)
+            if args.offline:
+                preview_syllabus(pages, None)
+            else:
+                extract_syllabus(llm, pages)
             refused.append(False)
             print(f"{path.name}: parsed as a syllabus (expected not_a_syllabus)")
         except NotASyllabus:
@@ -163,8 +251,11 @@ def main() -> int:
         except (ValueError, RetryableError) as exc:  # not checked, so not counted as refused
             refused.append(False)
             print(f"{path.name}: error: {exc}")
-    ok = min(scores.values()) >= TARGET and no_page == 0 and all(refused)
-    print(f"Target F1 >= {TARGET} on every field: {'met' if ok else 'not met'}")
+    if args.offline:
+        ok = cls_ok and no_page == 0 and all(refused)
+    else:
+        ok = min(scores.values()) >= TARGET and cls_ok and no_page == 0 and all(refused)
+        print(f"Target F1 >= {TARGET} on every field: {'met' if ok else 'not met'}")
     return 0 if ok else 1
 
 

@@ -1,0 +1,266 @@
+"""Unit & integration tests for Issue #328 (PTH-06): 3-type classifier, GDPT THPT, and PDF fix."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import logging
+import sys
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from pypdf import PdfReader
+
+from app.ingest import PdfFormat, detect_media_type, extract_pages
+from app.llm import FakeLLM
+from app.syllabus import (
+    INPUT_TYPES,
+    NotASyllabus,
+    classify_syllabus_pages,
+    extract_program_courses,
+    extract_syllabus,
+    preview_syllabus,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+SYLLABI = ROOT / "eval" / "syllabus"
+
+GDPT_2018_PACING = """BẢNG PHÂN PHỐI CHƯƠNG TRÌNH MÔN HỌC (GDPT 2018)
+Môn: Tiếng Anh — Lớp: 10 — Học kỳ 1 (Tuần 1 - Tuần 10)
+Chương 1: Family Life
+- Bài 1: Getting Started & Household Chores (2 tiết)
+- Bài 2: Language - Pronunciation /br/ and /kr/ (2 tiết)
+Chương 2: Humans and the Environment
+- Bài 1: Getting Started - Go Green Club (2 tiết)
+Chương 3: Music and Culture
+- Bài 1: Getting Started - Traditional and Modern Music (2 tiết)
+"""
+
+PROGRAM_CURRICULUM_TEXT = """CHƯƠNG TRÌNH ĐÀO TẠO NGÀNH CÔNG NGHỆ THÔNG TIN - KHÓA TUYỂN 2024
+Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM (Mã ngành: 7480201, 4 năm)
+Kiến thức cơ sở ngành:
+- CSC10012: Cơ sở lập trình (4 TC, BB)
+- CSC10003: Phương pháp lập trình hướng đối tượng (4 TC, BB)
+Prior-course: CSC10012
+- CSC10004: Cấu trúc dữ liệu và giải thuật (4 TC, BB)
+Prior-course: CSC10003
+- CSC10006: Cơ sở dữ liệu (4 TC, BB)
+- CSC10007: Hệ điều hành (4 TC, BB)
+"""
+
+GDPT_CURRICULUM_PAGES = [
+    (
+        "CHƯƠNG TRÌNH GIÁO DỤC PHỔ THÔNG MÔN TOÁN\n"
+        "(Ban hành kèm theo Thông tư số 32/2018/TT-BGDĐT)\n"
+        "Chương trình thực hiện từ lớp 1 đến lớp 12 theo ba cấp học."
+    ),
+    (
+        "Cấp THPT gồm:\nToán lớp 10: Mệnh đề, Tập hợp, Hàm số.\n"
+        "Toán lớp 11: Lượng giác, Dãy số, Đạo hàm.\n"
+        "Toán lớp 12: Ứng dụng đạo hàm, Nguyên hàm - Tích phân."
+    ),
+]
+
+
+def test_01_csc10014_pdf_strict_valid_and_readable(caplog):
+    pdf_path = SYLLABI / "01_csc10014_problem_framing.pdf"
+    raw = pdf_path.read_bytes()
+    with caplog.at_level(logging.WARNING):
+        reader = PdfReader(BytesIO(raw), strict=True)
+    assert len(reader.pages) == 1
+    assert not any("startxref" in r.message.lower() for r in caplog.records)
+
+    pages = PdfFormat().read(raw)
+    assert len(pages) == 1
+    assert "CSC10014" in pages[0]
+    assert "Week 1" in pages[0]
+
+
+def test_all_16_real_syllabi_pass_gate_and_parse_offline():
+    real_files = sorted(
+        p
+        for p in SYLLABI.glob("*.gold.json")
+        if p.name[:2].isdigit() and 11 <= int(p.name[:2]) <= 26
+    )
+    assert len(real_files) == 16
+    for gold_path in real_files:
+        stem = gold_path.name.removesuffix(".gold.json")
+        doc = next(
+            gold_path.with_name(stem + ext)
+            for ext in (".pdf", ".docx", ".txt")
+            if gold_path.with_name(stem + ext).is_file()
+        )
+        data = doc.read_bytes()
+        pages = extract_pages(data, detect_media_type(doc.name, data))
+
+        # 1. With an LLM client, every real syllabus passes the gate into the model.
+        llm = FakeLLM()
+        with pytest.raises(NotASyllabus, match="the model found"):
+            extract_syllabus(llm, pages)
+        assert llm.calls == 1, f"{doc.name} blocked before LLM"
+
+        # 2. Offline fallback also parses weeks or assessments without offline_unreadable.
+        preview = preview_syllabus(pages, None)
+        assert preview.input_type == "outcomes_or_topics", doc.name
+        assert preview.guidance_message
+        assert "offline_unreadable" not in {w.code for w in preview.warnings}, doc.name
+        assert preview.parsed["weeks"] or preview.parsed["assessments"], doc.name
+
+
+def test_lecture_slides_still_rejected():
+    llm = FakeLLM()
+    for slides in (
+        ["Lecture 3: Binary search trees", "Insert and delete take O(log n)."],
+        ["Week 1: Framing Systems\nAgenda: group formation and tools"],
+        ["Binary trees are connected acyclic graphs."],
+    ):
+        with pytest.raises(NotASyllabus):
+            preview_syllabus(slides, llm)
+    assert llm.calls == 0
+
+
+def test_three_type_classifier_accuracy_and_guidance():
+    samples: list[tuple[list[str], str]] = []
+    for gold_path in sorted(SYLLABI.glob("*.gold.json")):
+        stem = gold_path.name.removesuffix(".gold.json")
+        if not stem[:2].isdigit():
+            continue
+        num = int(stem[:2])
+        doc = next(
+            gold_path.with_name(stem + ext)
+            for ext in (".pdf", ".docx", ".txt")
+            if gold_path.with_name(stem + ext).is_file()
+        )
+        data = doc.read_bytes()
+        pages = extract_pages(data, detect_media_type(doc.name, data))
+        expected = "detailed_weekly" if num <= 10 else "outcomes_or_topics"
+        samples.append((pages, expected))
+
+    samples.append(([GDPT_2018_PACING], "outcomes_or_topics"))
+    samples.append(([PROGRAM_CURRICULUM_TEXT], "program_curriculum"))
+    samples.append((GDPT_CURRICULUM_PAGES, "program_curriculum"))
+
+    correct = 0
+    for pages, expected in samples:
+        res = classify_syllabus_pages(pages)
+        assert res.input_type in INPUT_TYPES
+        assert 0.0 < res.confidence <= 1.0
+        assert res.guidance_message.strip()
+        if res.input_type == expected:
+            correct += 1
+    assert correct / len(samples) >= 0.9
+
+
+def test_program_curriculum_extracts_cited_courses_and_edges():
+    courses, edges = extract_program_courses([PROGRAM_CURRICULUM_TEXT])
+    assert [c["code"] for c in courses] == [
+        "CSC10012",
+        "CSC10003",
+        "CSC10004",
+        "CSC10006",
+        "CSC10007",
+    ]
+    assert all(c["source_page"] == 1 for c in courses)
+    assert any(
+        e["parent_course_code"] == "CSC10012" and e["child_course_code"] == "CSC10003"
+        for e in edges
+    )
+
+    preview = preview_syllabus([PROGRAM_CURRICULUM_TEXT], None)
+    assert preview.input_type == "program_curriculum"
+    assert len(preview.program_courses) == 5
+    assert "offline_unreadable" not in {w.code for w in preview.warnings}
+    assert preview.can_confirm
+
+    # Scripted LLM extraction for program_curriculum preserves cited courses & edges.
+    llm_payload = json.dumps(
+        {
+            "document_kind": "program_curriculum",
+            "input_type": "program_curriculum",
+            "confidence": 0.96,
+            "classification_reason": "Multi-course degree curriculum.",
+            "guidance_message": "Đã nhận diện khung chương trình đào tạo nhiều môn học.",
+            "course": {"title": "CNTT 2024", "source_page": 1},
+            "outcomes": [],
+            "weeks": [],
+            "assessments": [],
+            "textbooks": [],
+            "program_courses": [
+                {"code": "CSC10012", "title": "Cơ sở lập trình", "credits": 4, "tier": 1, "source_page": 1},
+                {"code": "CSC10004", "title": "Cấu trúc dữ liệu", "credits": 4, "tier": 2, "source_page": 1},
+            ],
+            "program_edges": [
+                {
+                    "parent_course_code": "CSC10012",
+                    "child_course_code": "CSC10004",
+                    "origin": "llm_inferred",
+                    "reason": "Programming fundamentals precede data structures.",
+                }
+            ],
+        },
+        ensure_ascii=False,
+    )
+    draft = extract_syllabus(FakeLLM({"<document_text>": llm_payload}), [PROGRAM_CURRICULUM_TEXT])
+    assert draft.input_type == "program_curriculum"
+    assert len(draft.program_courses) == 2
+    assert len(draft.program_edges) == 1
+    assert not draft.blocking
+
+
+def test_gdpt_2018_thpt_lesson_pacing_offline():
+    preview = preview_syllabus([GDPT_2018_PACING], None)
+    assert preview.input_type == "outcomes_or_topics"
+    assert preview.parsed["course"]["title"]["value"].startswith("Tiếng Anh")
+    assert len(preview.parsed["weeks"]) == 3
+    assert all(w["estimated"] is True for w in preview.parsed["weeks"])
+    assert not any(w.code == "unverified_estimate" and w.blocking for w in preview.warnings)
+    assert preview.can_confirm
+
+
+def test_api_syllabus_parse_returns_classifier_fields(client, headers):
+    course = client.post("/api/v1/courses", headers=headers, json={"title": "Tiếng Anh 10"}).json()["id"]
+    resp = client.post(
+        f"/api/v1/courses/{course}/syllabus:parse",
+        headers=headers,
+        json={"text": GDPT_2018_PACING},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["input_type"] == "outcomes_or_topics"
+    assert 0.0 < body["confidence"] <= 1.0
+    assert body["guidance_message"]
+    assert body["can_confirm"] is True
+    assert body["program_courses"] == []
+
+    cur_resp = client.post(
+        f"/api/v1/courses/{course}/syllabus:parse",
+        headers=headers,
+        json={"text": PROGRAM_CURRICULUM_TEXT},
+    )
+    assert cur_resp.status_code == 200, cur_resp.text
+    cur_body = cur_resp.json()
+    assert cur_body["input_type"] == "program_curriculum"
+    assert len(cur_body["program_courses"]) == 5
+    assert cur_body["can_confirm"] is True
+
+
+def test_eval_run_syllabus_classification_summary():
+    spec = importlib.util.spec_from_file_location("run_syllabus_mod", ROOT / "eval" / "run_syllabus.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+
+    summary = mod.classification_summary(
+        [
+            ("detailed_weekly", "detailed_weekly"),
+            ("outcomes_or_topics", "outcomes_or_topics"),
+            ("program_curriculum", "program_curriculum"),
+            ("outcomes_or_topics", "detailed_weekly"),
+        ]
+    )
+    assert summary["correct"] == 3
+    assert summary["total"] == 4
+    assert summary["accuracy"] == 0.75
+    assert summary["per_type"]["program_curriculum"]["accuracy"] == 1.0
