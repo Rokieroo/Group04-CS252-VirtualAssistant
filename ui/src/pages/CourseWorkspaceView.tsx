@@ -17,7 +17,7 @@ type Props = {
   courseId: string;
   preview: boolean;
   k12: boolean;
-  onMissing?: () => void;
+  onMissing?: (roadmapId?: string) => void;
   back: () => void;
   library: () => void;
   mina?: (prompt: string) => void;
@@ -49,10 +49,17 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
       if (!workspace) throw new Error("Course workspace unavailable.");
       if (active) setData(workspace);
     };
-    void load().catch((e) => {
+    void load().catch(async (e) => {
       if (!active) return;
-      if (e instanceof BackendError && e.status === 404 && missing.current) missing.current();
-      else setError(e.message);
+      if (e instanceof BackendError && e.status === 404 && missing.current) {
+        try {
+          const saved = new URLSearchParams(location.search).get("kg_roadmap") ??
+            (await call<{ id: string }[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`))[0]?.id;
+          if (active) missing.current?.(saved);
+        } catch (fallbackError) {
+          if (active) setError(fallbackError instanceof Error ? fallbackError.message : "Could not load saved roadmaps.");
+        }
+      } else setError(e.message);
     });
     return () => {
       active = false;

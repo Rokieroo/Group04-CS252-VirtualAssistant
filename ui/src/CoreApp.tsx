@@ -66,7 +66,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   const [settings, setSettings] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<OwnedCourse | null>(
     () => {
-      const id = new URLSearchParams(location.search).get("course");
+      const query = new URLSearchParams(location.search);
+      const id = query.get("course_detail") ?? query.get("course");
       return id ? { id, title: "Selected course", level: "" } : null;
     },
   );
@@ -75,16 +76,21 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
       !new URLSearchParams(location.search).has("kg_roadmap"),
   );
   const [detailId, setDetailId] = useState(() => new URLSearchParams(location.search).get("course_detail"));
-  const legacyCourse = useRef<{ course: OwnedCourse; roadmapId: string } | null>(null);
   const [minaPrompt, setMinaPrompt] = useState("");
   useEffect(() => { if (page !== "Companion") setMinaPrompt(""); }, [page]);
   const [accountLevel, setAccountLevel] = useState<User["account_level"]>("university");
-  function selectDetail(id: string | null) {
-    if (legacyCourse.current?.course.id !== id) legacyCourse.current = null;
+  function selectDetail(id: string | null, course?: OwnedCourse, roadmapId?: string) {
     const url = new URL(location.href);
-    if (id) url.searchParams.set("course_detail", id);
+    if (id) {
+      url.searchParams.set("course_detail", id);
+      url.searchParams.set("course", id);
+      selectedId.current = id;
+      setSelectedCourse(course ?? { id, title: workspaceSamples.find(c => c.id === id)?.title ?? "Selected course", level: "" });
+      setShowCourses(false);
+    }
     else url.searchParams.delete("course_detail");
     for (const key of [...url.searchParams.keys()]) if (key.startsWith("kg_")) url.searchParams.delete(key);
+    if (roadmapId) url.searchParams.set("kg_roadmap", roadmapId);
     url.hash = "roadmap";
     history.pushState(null, "", url);
     setDetailId(id);
@@ -123,7 +129,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     if (mock) return;
     const restoreCourse = () => {
       const query = new URLSearchParams(location.search);
-      const id = query.get("course");
+      const id = query.get("course_detail") ?? query.get("course");
       if (id === selectedId.current) return;
       selectedId.current = id;
       setSelectedCourse(
@@ -252,14 +258,13 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
       {page === "Roadmap" && !detailId && (mock || sample) && <section className="card core-panel"><h2>Sample course workspaces</h2>
         {workspaceSamples.map(c => <button key={c.id} onClick={() => selectDetail(c.id)}>{c.title}</button>)}</section>}
       {page === "Roadmap" && !detailId && selectedCourse && !mock && !sample &&
-        <button onClick={() => selectDetail(selectedCourse.id)}>Open weekly course workspace</button>}
+        <button onClick={() => selectDetail(selectedCourse.id, selectedCourse, new URLSearchParams(location.search).get("kg_roadmap") ?? undefined)}>Open weekly course workspace</button>}
       {page === "Roadmap" && detailId && <CourseWorkspaceView courseId={detailId} preview={mock || sample}
         k12={(mock || sample) ? detailId === "crs_toan11_k12" : accountLevel === "k12"}
-        onMissing={legacyCourse.current?.course.id === detailId ? () => {
-          const previous = legacyCourse.current;
-          legacyCourse.current = null;
-          if (previous) openCourse(previous.course, previous.roadmapId);
-        } : undefined}
+        onMissing={mock || sample ? undefined : roadmapId => openCourse(
+          selectedCourse?.id === detailId ? selectedCourse : { id: detailId, title: "Selected course", level: "" },
+          roadmapId, !roadmapId,
+        )}
         back={() => selectDetail(null)} library={() => go("Sources")}
         mina={token && companionMode && companionMode !== "off" ? prompt => { setMinaPrompt(prompt); go("Companion"); } : undefined} />}
       {!(page === "Roadmap" && detailId) && (mock ||
@@ -275,8 +280,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           courseTitle={selectedCourse?.title}
           onOpenCourse={(course, roadmapId, resume) => {
             if (roadmapId && !mock && !sample) {
-              legacyCourse.current = { course, roadmapId };
-              selectDetail(course.id);
+              selectDetail(course.id, course, roadmapId);
             } else openCourse(course, roadmapId, resume);
           }}
           resumeSyllabus={resumeSyllabus}

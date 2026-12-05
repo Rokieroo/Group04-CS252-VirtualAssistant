@@ -1,3 +1,4 @@
+import { previewRoadmap } from "./core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "./backend";
 import {
@@ -331,4 +332,14 @@ it("keeps a legacy plain-text syllabus editable without inventing review fields"
   expect(result.weeks).toEqual([]);
   expect(result.source_pages).toEqual({});
   expect(validateDraft(result).some((w) => w.blocking)).toBe(true);
+});
+
+it("keeps a structured hidden topic out of the preview", async () => {
+  const topic = { title: "Hidden topic", origin: "syllabus", hidden: true, source_page: 2 };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply({ ...preview, parsed: {
+    ...preview.parsed, weeks: [{ week: 1, topics: [topic, "Visible topic"] }],
+  }})));
+  const draft = await uploadSyllabus("Parsed text");
+  expect(draft.weeks[0].topic_details?.[0]).toMatchObject({ hidden: true, source_page: 2 });
+  expect(previewRoadmap(draft).nodes.map(n => n.title)).not.toContain(topic.title);
 });

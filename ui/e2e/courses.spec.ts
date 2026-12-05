@@ -509,6 +509,17 @@ test("weekly workspace switches courses, reloads and opens the course textbooks"
   await page.getByRole("button", { name: "Back to roadmap overview" }).click();
   const math = workspaces.crs_toan11_k12.course_info.title;
   await page.getByRole("button", { name: new RegExp(math.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }).first().click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("course")).toBe("crs_toan11_k12");
   await page.reload();
   await expect(page.getByRole("heading", { name: math })).toBeVisible();
+});
+
+test("reload a workspace without a workspace endpoint or roadmap hint", async ({ page }) => {
+  await backend(page);
+  await page.goto("/?course_detail=course-a#roadmap");
+  await expect(page).toHaveURL(/kg_roadmap=new/);
+  await expect(page.getByRole("button", { name: "Edit course syllabus", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Open weekly course workspace" }).click();
+  await expect(page.getByRole("button", { name: "Edit course syllabus", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/course=course-a/);
 });
