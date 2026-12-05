@@ -19,7 +19,7 @@ from uuid import uuid4
 from sqlalchemy import delete, or_, select
 
 from app.planner import diff
-from app.roadmap import decode_covers, derive_nodes
+from app.roadmap import decode_covers, derive_nodes, task_due_at
 from app.roadmap.nodes import DEFAULT_MINUTES, WEEK, NodeSpec
 from app.roadmap.update import NodeChange, milestone_covers, propose
 
@@ -81,7 +81,7 @@ def syllabus_children(db, syllabus_id: str):
     assessments = db.scalars(
         select(Assessment)
         .where(Assessment.syllabus_id == syllabus_id)
-        .order_by(Assessment.due_week, Assessment.name, Assessment.id)
+        .order_by(Assessment.due_week.asc().nulls_last(), Assessment.name, Assessment.id)
     ).all()
     return outcomes, assessments
 
@@ -155,6 +155,7 @@ def apply_changes(
     tasks = _tasks(db, user, list(nodes))
     _save_undo(db, user, roadmap, nodes, tasks, now)
     term = _term_start(nodes.values(), tasks)
+    retimed: list[RoadmapNode] = []
     for change in changes:
         node = nodes.get(change.node_id or "")
         if change.action == "drop":
@@ -178,9 +179,37 @@ def apply_changes(
             if task.status == "cancelled":  # archived with its node, now back
                 task.status = "pending"
             if term is not None and node.due_at is None:
-                task.due_at = term + WEEK * max(1, node.week or 1)
+                retimed.append(node)
     db.flush()
     live = [node for node in nodes.values() if node.archived_at is None]
+    if term is not None:
+        from .roadmap_repository import fallback_task_week, node_resolved_weeks
+
+        seen_retimed = {node.id for node in retimed}
+        for node in live:
+            if (
+                node.id not in seen_retimed
+                and node.type == "milestone"
+                and node.week is None
+                and node.due_at is None
+                and node.id in tasks
+            ):
+                retimed.append(node)
+        if retimed:
+            topic_weeks = [n.week for n in live if n.type != "milestone" and n.week is not None]
+            resolved = node_resolved_weeks(live, term_start=term)
+            for node in retimed:
+                task = tasks.get(node.id)
+                if task is not None:
+                    due = task_due_at(
+                        node.due_at,
+                        node.week,
+                        term,
+                        resolved_week=resolved.get(node.id),
+                        fallback_week=fallback_task_week(node, topic_weeks),
+                    )
+                    if due is not None:
+                        task.due_at = due
     for milestone_id, topic_ids in milestone_covers(live).items():
         nodes[milestone_id].covers = json.dumps(topic_ids)
     # Week order follows the new weeks; edges to archived nodes go with them.
@@ -289,7 +318,7 @@ def _all_nodes(db, roadmap_id: str) -> list[RoadmapNode]:
         db.scalars(
             select(RoadmapNode)
             .where(RoadmapNode.roadmap_id == roadmap_id)
-            .order_by(RoadmapNode.week, RoadmapNode.id)
+            .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id)
             .execution_options(include_archived=True)
         )
     )
@@ -323,10 +352,13 @@ def _roadmap_sessions(db, user: User, roadmap: Roadmap, now: datetime):
 def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     """The moment the roadmap's week deadlines count from, read back from its tasks
     (``task_due_at``); the most common answer outvotes a deadline the learner moved."""
+    weeked = [
+        node for node in nodes if node.due_at is None and node.week is not None and node.id in tasks
+    ]
+    sample = weeked or [node for node in nodes if node.due_at is None and node.id in tasks]
     starts = Counter(
-        task.due_at - WEEK * max(1, node.week or 1)
-        for node in nodes
-        if node.due_at is None and (task := tasks.get(node.id))
+        tasks[node.id].due_at - WEEK * max(1, node.week or 1)
+        for node in sample
     )
     return starts.most_common(1)[0][0] if starts else None
 

@@ -24,7 +24,7 @@ from app.llm import (
     warn_live_fallback,
 )
 from app.planner import diff
-from app.roadmap import decode_covers, link, node_spec
+from app.roadmap import decode_covers, link, node_spec, resolve_week, week_topics
 from app.syllabus import (
     InvalidSyllabusResponse,
     NotASyllabus,
@@ -51,7 +51,12 @@ from .models import (
     Syllabus,
     Task,
 )
-from .roadmap_repository import persist_generated_edges
+from .roadmap_repository import (
+    fallback_task_week,
+    node_resolved_weeks,
+    ordered_nodes,
+    persist_generated_edges,
+)
 from .routes_courses import owned_course
 from .schemas import (
     PlanRequest,
@@ -211,6 +216,47 @@ def _save_syllabus(
 
 def _syllabus_payload(db, syllabus: Syllabus) -> dict:
     outcomes, assessments = syllabus_children(db, syllabus.id)
+    topic_weeks = [node.week for node in week_topics(syllabus.raw_text) if node.week is not None]
+    if not topic_weeks:
+        latest_rm_id = db.scalar(
+            select(Roadmap.id)
+            .where(Roadmap.course_id == syllabus.course_id)
+            .order_by(Roadmap.created_at.desc(), Roadmap.id)
+            .limit(1)
+        )
+        if latest_rm_id is not None:
+            topic_weeks = list(
+                db.scalars(
+                    select(RoadmapNode.week).where(
+                        RoadmapNode.roadmap_id == latest_rm_id,
+                        RoadmapNode.type != "milestone",
+                        RoadmapNode.week.is_not(None),
+                    )
+                )
+            )
+    resolved_assessments = [
+        {
+            "id": row.id,
+            "syllabus_id": row.syllabus_id,
+            "name": row.name,
+            "weight": row.weight,
+            "due_week": row.due_week,
+            "resolved_week": resolve_week(
+                row.due_week,
+                topic_weeks=topic_weeks,
+                is_milestone=True,
+            ),
+        }
+        for row in assessments
+    ]
+    resolved_assessments.sort(
+        key=lambda item: (
+            item["resolved_week"] is None,
+            item["resolved_week"] or 0,
+            item["name"],
+            item["id"],
+        )
+    )
     return {
         "id": syllabus.id,
         "syllabus_id": syllabus.id,
@@ -218,7 +264,7 @@ def _syllabus_payload(db, syllabus: Syllabus) -> dict:
         "raw_text": syllabus.raw_text,
         "created_at": syllabus.created_at,
         "learning_outcomes": outcomes,
-        "assessments": assessments,
+        "assessments": resolved_assessments,
     }
 
 
@@ -289,7 +335,7 @@ def _roadmap_nodes(db, roadmap_id: str) -> list[RoadmapNode]:
         db.scalars(
             select(RoadmapNode)
             .where(RoadmapNode.roadmap_id == roadmap_id)
-            .order_by(RoadmapNode.week, RoadmapNode.id)
+            .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id)
         )
     )
 
@@ -301,6 +347,8 @@ def _roadmap_payload(
     provider: str = "offline",
     fallback_reason: str | None = None,
 ) -> dict:
+    resolved = node_resolved_weeks(nodes, term_start=roadmap.created_at)
+    sorted_nodes = ordered_nodes(nodes, resolved)
     return {
         "id": roadmap.id,
         "roadmap_id": roadmap.id,
@@ -318,12 +366,13 @@ def _roadmap_payload(
                 "kind": node.type,
                 "title": node.title,
                 "week": node.week,
+                "resolved_week": resolved.get(node.id),
                 "duration_minutes": node.duration_minutes,
                 "est_minutes": node.duration_minutes,
                 "due_at": node.due_at,
                 "covers": decode_covers(node.covers),
             }
-            for node in nodes
+            for node in sorted_nodes
         ],
     }
 
@@ -350,15 +399,38 @@ def generate_roadmap(
     )
     if data.nodes:
         specs = [node_spec(node.model_dump()) for node in data.nodes]
+        if any(s.kind != "milestone" and s.week is not None for s in specs):
+            specs = [
+                *[
+                    s
+                    for s in specs
+                    if not (
+                        s.kind == "milestone"
+                        and s.week is None
+                        and s.due_at is None
+                        and s.covers is None
+                    )
+                ],
+                *[
+                    s
+                    for s in specs
+                    if s.kind == "milestone"
+                    and s.week is None
+                    and s.due_at is None
+                    and s.covers is None
+                ],
+            ]
     elif syllabus is not None:
         specs = syllabus_specs(db, syllabus)
     else:
         specs = []
 
+    now = request.app.state.now()
     roadmap = Roadmap(
         course_id=course_id,
         user_id=user.id,
         title=data.title or f"{course.title} roadmap",
+        created_at=now,
     )
     db.add(roadmap)
     db.flush()
@@ -378,9 +450,9 @@ def generate_roadmap(
     db.add_all(nodes)
     db.flush()
     persist_generated_edges(db, roadmap, nodes)
-    refresh_node_sources(db, nodes, roadmap, course, request.app.state.now())
+    refresh_node_sources(db, nodes, roadmap, course, now)
     # Material uploaded before this roadmap existed is mapped onto it in the background.
-    enqueue_mapping(db, course, request.app.state.now())
+    enqueue_mapping(db, course, now)
     db.commit()
     # app.roadmap.builder LLM prerequisite extraction is not yet wired here (#327, #329).
     reason = "builder_not_wired" if live_llm_configured() else "not_configured"
@@ -403,7 +475,7 @@ def list_course_roadmaps(course_id: str, db: DB, user: CurrentUser):
     for node in db.scalars(
         select(RoadmapNode)
         .where(RoadmapNode.roadmap_id.in_([r.id for r in roadmaps]))
-        .order_by(RoadmapNode.week, RoadmapNode.id)
+        .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id)
     ):
         nodes[node.roadmap_id].append(node)
     return [_roadmap_payload(roadmap, nodes[roadmap.id]) for roadmap in roadmaps]
@@ -507,6 +579,8 @@ def replan_roadmap(
             )
         )
     }
+    topic_weeks = [n.week for n in nodes if n.type != "milestone" and n.week is not None]
+    resolved = node_resolved_weeks(nodes, term_start=now)
     tasks = []
     for node in nodes:
         task = existing.get(node.id)
@@ -518,7 +592,13 @@ def replan_roadmap(
                 description=f"Roadmap: {roadmap.title}",
                 duration_minutes=max(1, node.duration_minutes or 60),
                 priority=2,
-                due_at=task_due_at(node.due_at, node.week, now),
+                due_at=task_due_at(
+                    node.due_at,
+                    node.week,
+                    now,
+                    resolved_week=resolved.get(node.id),
+                    fallback_week=fallback_task_week(node, topic_weeks),
+                ),
                 roadmap_node_id=node.id,
             )
             db.add(task)
