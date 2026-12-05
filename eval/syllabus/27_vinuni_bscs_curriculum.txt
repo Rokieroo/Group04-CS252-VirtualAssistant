@@ -1,0 +1,2107 @@
+1 
+ 
+ 
+ 
+CURRICULUM FRAMEWORK  
+BACHELOR OF SCIENCE IN COMPUTER SCIENCE 
+PROGRAM CODE: 7480101 
+Applicable for Cohort 2024-2028 from Academic Year 2026-2027 
+ 
+(Released along with No. 983/2026/QĐ-VUNI dated August 21, 2026, by Provost of 
+VinUniversity) 
+ 
+ 
+ 
+This curriculum framework has been reviewed and validated 
+by Cornell University 
+ 
+ 
+
+2 
+Records of changes 
+Version 
+Published 
+date 
+Effective 
+Date 
+Approved by 
+Description of 
+changes 
+1 
+05/9/2024 
+05/9/2024 
+Developed by Curriculum Review Taskforce 
+Reviewed by: College Academic Committee; 
+Scientific and Educational Committee  
+Approved by: Provost  
+First release for 
+Cohort 2024-2028 
+2 
+21/8/2026 
+21/8/2026 
+Developed by: Vincore Program Director 
+Reviewed by: Vincore Committee & 
+Educational Affairs Committee 
+Approved by: Provost (Decision No. 
+983/2026/QĐ-VUNI dated 21/8/2026) 
+Updated Vincore 3.0 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+3 
+Table of Contents 
+ 
+1. 
+VINUNI GENERIC GRADUATE ATTRIBUTES ............................................................. 4 
+2. 
+PROGRAM OVERVIEW ..................................................................................................... 4 
+2.1 
+Program Profile ........................................................................................................ 4 
+2.2 
+Program Purpose ..................................................................................................... 4 
+2.3 
+Program Learning Goals and Program Learning Objectives ..................... 5 
+3. 
+CURRICULUM STRUCTURE ............................................................................................ 6 
+3.1 
+Curriculum Composition ....................................................................................... 6 
+3.2 
+Courses and Credit Distribution by Courses ................................................... 7 
+3.3 
+Curriculum Planner ............................................................................................... 11 
+3.4 
+Course Descriptions .............................................................................................. 14 
+ 
+ 
+ 
+ 
+
+4 
+1. VINUNI GENERIC GRADUATE ATTRIBUTES 
+Generic graduate attributes are a set of skills, attributes, and values that all 
+learners should achieve regardless of discipline or field of study; should be 
+measurable and broad. The five Generic Graduate Attributes for VinUni, framed 
+around the EXCEL Model, are listed as below: 
+ 
+ 
+ 
+2. PROGRAM OVERVIEW 
+2.1 Program Profile 
+Name of the program degree 
+Bachelor of Science in Computer Science 
+Program duration 
+to be completed in  4 years on a full-time basis 
+Total credits 
+Option 1 Single major:  120 credits  
+Option 2  Major + minor in Robotics or 
+Product Design or Technopreneur or another 
+minor: 135 credits 
+ 
+2.2 Program Purpose 
+The purpose of the program is to develop computer scientists with a deep understanding 
+of underlying computer science theoretical principles, software engineering practices 
+and significant exposure to problem-solving, project-based, authentic and hands-on 
+learning experience which will prepare them for work and allow them to contribute to 
+society as creative, innovative and personally well-rounded, proactively leading and 
+advancing it. 
+ 
+ 
+
+5 
+2.3 Program Learning Goals and Program Learning Objectives  
+2.3.1 Program Educational Objectives 
+The educational objectives of the Bachelor of Science in Computer Science program 
+are that within a few years of graduation, the majority of our graduates will 
+demonstrate excellence in (i) top graduate programs; or (ii) technical and managerial 
+leadership tracks in technology-based industries or sectors; or (iii) pursuing 
+entrepreneurial ventures. In these roles they will: 
+1 Apply basic knowledge of computer science principles and in-depth knowledge of 
+specific computing topics (such as artificial intelligence, machine learning, or 
+software engineering practice) to address the full range of technical and societal 
+problems; 
+2 Conceive, design, and realize useful products, systems, and services, while 
+properly respecting economic, environmental, cultural, life safety, and ethical 
+standards or constraints; 
+3 Discover and apply new knowledge, and develop new tools for the practice of 
+computer science or software development; 
+4 Be sensitive to professional and societal contexts, committed to ethical action, 
+engaged in life-long learning and be prepared for future academic career, should 
+they want one; 
+5 Be leaders with an entrepreneurial mindset, and effective communicators as 
+members of multidisciplinary teams, both in the profession and in the community; 
+6 Engage with their communities, profession, the nation and the world. 
+2.3.2 Student Outcomes 
+Students should be able to: 
+1 analyze a complex computing problem and to apply principles of computing and 
+other relevant disciplines to identify solutions; 
+2 design, implement, and evaluate a computing-based solution to meet a given set of 
+computing requirements in the context of the program’s discipline; 
+3 apply computer science theory and software development fundamentals to 
+produce computing-based solutions; 
+4 communicate effectively in a variety of professional contexts; 
+5 recognize professional responsibilities and make informed judgments in 
+computing practice based on legal and ethical principles; 
+6 function effectively as a member or leader of a team engaged in activities 
+appropriate to the program’s discipline. 
+ 
+In addition, they should have: 
+7 an entrepreneurial mindset and an ability to lead themselves and others; 
+8 a recognition of the importance of traditional values and national pride as well as 
+global awareness 
+
+6 
+3. CURRICULUM STRUCTURE 
+3.1 Curriculum Composition 
+No. 
+Curriculum Components 
+Number of 
+Credits 
+Credit Distribution 
+(%/Total Credits) 
+I 
+VINCORE  
+31 
+25.8% 
+I.1 
+Enterprise and Innovation 
+4 
+3.3% 
+I.2 
+Leadership Mindset 
+2 
+1.7% 
+I.3 
+Civic Responsibility 
+2 
+1.7% 
+I.4 
+Ethics 
+2 
+1.7% 
+I.5 
+Community Service Learning 
+45 hours 
+ 
+I.6 
+Working with the Brain 
+2 
+1.7% 
+I.7 
+Working with Technology 
+ 
+ 
+I.8 
+Working with Others 
+4 
+3.3% 
+I.9 
+Working with the Self 
+90 hours 
+ 
+I.10 
+Ideology Education 
+11 
+9.2% 
+I.11 
+Global Citizenship and Sustainability  
+2 
+1.7% 
+I.12 
+Creative Arts 
+2 
+1.7% 
+II 
+NATIONAL DEFENSE EDUCATION 
+ 
+ 
+III 
+PROFESSIONAL EDUCATION 
+89 
+74.2% 
+III.1 
+College Core Requirement 
+28 
+23.3% 
+III.2 
+Major (Discipline) Requirement 
+32 
+26.7% 
+III.3 
+Area of Concentration (Elective) 
+12 
+10.0% 
+III.4 
+Free Electives 
+7  
+5.8% 
+III.5 
+Minor 
+15 
+ 
+III.6 
+Science Courses 
+2 
+1.7 % 
+III.7 
+Course-related Projects 
+2 
+1.7 % 
+III.8 
+Practice/Internship 
+Non-credit 
+ 
+III.9 
+Graduation Thesis/Capstone 
+6 
+5.0% 
+ 
+TOTAL (Without minor) 
+120  
+100 % 
+ 
+TOTAL (With minor) 
+135 
+ 
+Important Note: 
+- The Vincore Program has been isssued along with the Decision No. 983/2026/QĐ-VUNI dated August 
+21, 2026. 
+- Students have the option to obtain a minor in a different area of study. A minor needs to have at least 
+15 credits on top of credits counted towards the major program. Information about the available 
+minors is provided here: LINK. 
+- International students are exempted from National Defense Education. However, they are still required 
+to take ideology courses, including: History of the Communist Party, Ho Chi Minh Ideology, Scientific 
+Socialism, Marxism-Leninism Political Economy, Marxism-Leninism Philosophy (In line with Decision 
+No. 494/QĐ-TTg, issued on June 24, 2002, by the Prime Minister). International students will receive 
+appropriate language support to facilitate their learning and successful completion of the course 
+requirements. 
+
+7 
+3.2 Courses and Credit Distribution by Courses  
+No 
+Course 
+code 
+Name of Courses 
+Total 
+Credit Allocation 
+Theory 
+Practice 
+I 
+VINCORE 
+31 
+ 
+ 
+I.1 
+ Enterprise and Innovation 
+4 
+ 
+ 
+1 
+ENTR1022 
+Agile Innovation and 
+Entrepreneurship  
+2 
+2 
+ 
+2 
+IDEA1010/
+11/12/X 
+Big Ideas: X 
+(The IDEA1010/11/12 series, titled 
+'Big Ideas (X)' will have its course code 
+and title defined each semester, 
+allowing the course content to align 
+with the key themes and innovative 
+design concepts) 
+2 
+2 
+ 
+I.2 
+Leadership Mindset 
+2 
+ 
+ 
+ 
+LEAD1031 
+Leadership and Teambuilding 
+Bootcamp 
+2 
+ 
+2 
+I.3  Civic Responsibility  
+2 
+ 
+ 
+1 
+VCOR1030 
+National Defense Education 
+165 hrs 
+ 
+ 
+2 
+LAW1010 
+Introduction to Law 
+2 
+2 
+ 
+I.4 
+Ethics 
+2 
+ 
+ 
+ 
+TECH1010 
+Technology Ethics 
+2 
+2 
+ 
+I.5 
+Community Service Learning 
+ 
+ 
+ 
+ 
+COSL1010 
+Community Service Learning 
+45 hrs 
+ 
+ 
+I.6 
+Working with the Brain 
+2 
+ 
+ 
+ 
+THINK1010 
+Critical and Creative Thinking  
+2 
+2 
+ 
+I.7 
+Working with Technology (Student will take 
+COMP1010 Introduction to Programming and 
+MATH2010 Probability and Statistics in the College 
+Core Requirement to fulfil this component) 
+ 
+ 
+ 
+I.8 
+Working with Others [1] 
+4 
+ 
+ 
+1 
+ENGL1030 
+Academic and Professional Writing 
+2 
+2 
+ 
+2 
+Student will select 1 in 2 below courses 
+ 
+ 
+ 
+2.1 
+ENGL1040 
+Interpersonal and Multimedia 
+Communication 
+2 
+2 
+ 
+2.2 
+MANA1011 
+Introduction to Managing Skills 
+2 
+2 
+ 
+I.9 
+Working with the Self 
+ 
+ 
+ 
+1 
+VCOR1012A
+/B 
+OASIS (Orientation, Advising, Skills, 
+Identity & Diversity and Spirit of Pay-
+it-Forward) 
+45 hrs 
+ 
+ 
+2 
+VCOR1021 
+Healthy Lifestyle 1 
+45 hrs 
+ 
+ 
+VCOR1022 
+Healthy Lifestyle 2 
+I.10 Ideology Education 
+11 
+ 
+ 
+
+8 
+No 
+Course 
+code 
+Name of Courses 
+Total 
+Credit Allocation 
+Theory 
+Practice 
+1 
+HASS1010 
+Marxism-Leninism Philosophy 
+3 
+3 
+ 
+2 
+HASS1020 
+Marxism-Leninism Political Economy   
+2 
+2 
+ 
+3 
+HASS1030 
+Scientific Socialism  
+2 
+2 
+ 
+4 
+HASS1041 
+Ho Chi Minh Ideology  
+2 
+2 
+ 
+5 
+HASS1050 
+History of the Communist Party  
+2 
+2 
+ 
+I.11 Global Citizenship and Sustainability (students 
+may select 1 course from the list below) 
+2 
+ 
+ 
+1 
+HASS1070 
+Cross-Cultural Navigation 
+2 
+2 
+ 
+2 
+HASS1100 
+Introduction to International 
+Relations 
+2 
+2 
+ 
+3 
+SUST1010 
+Humans and Environmental 
+Intelligence 
+2 
+2 
+ 
+4 
+SUST1020 
+Social Science and Sustainability 
+2 
+2 
+ 
+5 
+GLOB 
+1010/11/1
+2... 
+Global Studies (X)  
+(The GLOB 1010/11/12 series, titled 
+'Global Studies (X)' will have its course 
+code and title defined each semester, 
+allowing the course content to align 
+with the key themes and changing 
+global priorities) 
+2 
+2 
+ 
+6 
+UROP1010+
+1020 
+UROP (Undergraduate Research 
+Opportunity Program)  
+2 
+ 
+2 
+I.12 Creative Arts [2] (students may select 1 course from 
+the list below) 
+2 
+ 
+ 
+1 
+ARTS1030 
+Arts Appreciation and Application 
+2 
+2 
+ 
+2 
+PERF1010 
+Artistic Performance and Application 
+2 
+2 
+ 
+II 
+PROFESSIONAL EDUCATION 
+ 
+ 
+ 
+II.1  College Core Requirement 
+28 
+ 
+ 
+1 
+MATH1010 
+Calculus I 
+4 
+3 
+1 
+2 
+MATH1020 
+Calculus II 
+4 
+3 
+1 
+3 
+MATH2050 
+Linear Algebra 
+4 
+3 
+1 
+4 
+MATH2010 
+Probability and Statistics  
+4 
+3 
+1 
+5 
+PHYS1010 
+Physics I 
+4 
+3 
+1 
+6 
+CECS1010 
+Introduction to Engineering and 
+Computer Science 
+4 
+2 
+2 
+7 
+COMP1010 
+Introduction to Programming 
+4 
+2 
+2 
+II.2 
+Major (Discipline) Requirement 
+32 
+ 
+ 
+1 
+COMP1020 
+Object-oriented Programming and 
+Data Structures 
+4 
+3 
+1 
+2 
+MATH2020 
+Discrete Mathematics 
+4 
+3 
+1 
+3 
+COMP3020 
+Machine Learning 
+4 
+3 
+1 
+4 
+COMP2020 
+Computer Organization 
+4 
+3 
+1 
+
+9 
+No 
+Course 
+code 
+Name of Courses 
+Total 
+Credit Allocation 
+Theory 
+Practice 
+5 
+COMP3010 
+Algorithm Design 
+4 
+3 
+1 
+6 
+COMP2030 
+Software Construction 
+4 
+2 
+2 
+7 
+COMP2040 
+Operating Systems 
+4 
+3 
+1 
+8 
+COMP2050 
+Artificial Intelligence 
+4 
+3 
+1 
+II.3 
+Area of Concentration (Elective) 
+(Students may select one concentration below or 
+design own concentration) 
+ 
+ 
+ 
+ 
+Artificial Intelligence 
+12 
+ 
+ 
+1 
+MATH4010 
+Advanced Probability and Statistics 
+3 
+2 
+1 
+2 
+COMP3040 
+Computer Vision 
+3 
+2 
+1 
+3 
+COMP4020 
+Natural Language Processing 
+3 
+2 
+1 
+4 
+COMP4040 
+Data Mining and Big Data Analytics 
+3 
+2 
+1 
+ 
+Data Analytics 
+12 
+ 
+ 
+1 
+MATH4010 
+Advanced Probability and Statistics 
+3 
+2 
+1 
+2 
+COMP3030 
+Databases and Database Systems 
+3 
+2 
+1 
+3 
+COMP4040 
+Data Mining and Big Data Analytics 
+3 
+2 
+1 
+4 
+COMP4010 
+Data Visualization 
+3 
+2 
+1 
+ 
+Cybersecurity 
+12 
+ 
+ 
+1 
+MATH4010 
+Advanced Probability and Statistics 
+3 
+2 
+1 
+2 
+COMP4030 
+Cybersecurity 
+3 
+2 
+1 
+3 
+COMP4050 
+Cryptography 
+3 
+2 
+1 
+4 
+COMP3050 
+Networks 
+3 
+2 
+1 
+II.4 
+Free Electives (if student chooses a 3-credit course 
+for science courses, the total credit of free electives is 
+6) 
+7 
+ 
+ 
+1 
+CECS2020 
+Seminar on Advanced Topics in 
+Engineering and Computer Science 
+1 
+ 
+1 
+2 
+UROP1010/ 
+UROP2010/ 
+UROP3010/ 
+UROP4010 
+Undergraduate Research 
+Opportunities Program 1/2/3/4 
+1 
+ 
+1 
+3 
+UROP1011/
+UROP2011/
+UROP3011/
+UROP4011 
+Undergraduate Research 
+Opportunities Program 1/2/3/4 
+0 
+ 
+ 
+II.5 
+Minor 
+(students may take minor in Robotics or Product 
+Design or Technopreneur or another minor offered by 
+other colleges) 
+15 
+ 
+ 
+II.5 
+Science Courses (required min. 2 credits of 
+Physical Science courses) 
+2 
+ 
+ 
+1 
+CHEM2010 
+Chemistry (Physical Science) 
+3 
+2 
+1 
+
+10 
+No 
+Course 
+code 
+Name of Courses 
+Total 
+Credit Allocation 
+Theory 
+Practice 
+2 
+BIOL1010 
+Biology (Physical Science) 
+3 
+2 
+1 
+3 
+PHYS2020 
+Physics II (Physical Science) 
+3 
+2 
+1 
+4 
+ECON1010 
+Microeconomics (Social Science) 
+3 
+3 
+ 
+5 
+PSYC1010 
+Introduction to Psychology (Social 
+Science) 
+2 
+2 
+ 
+II.6 
+Course-related Projects 
+2 
+ 
+ 
+1 
+COMP3080 
+Course-related Project 1 
+1 
+ 
+1 
+2 
+COMP3090 
+Course-related Project 2 
+1 
+ 
+1 
+II.7 
+Practice/Internship 
+ 
+ 
+ 
+1 
+COMP4870 
+Internship  
+640 hrs 
+ 
+ 
+2 
+CECS1090 
+Experiential Learning – Company 
+Field Trips (student must participate 
+at least 3 trips) 
+Non-
+credit 
+ 
+ 
+II.8 
+Graduation Thesis/Capstone 
+6 
+ 
+ 
+ 
+COMP4890 
+Capstone Design 
+6 
+ 
+6 
+ 
+3.3 Equivalent Courses 
+ 
+ Equivalent Courses in the Vincore 3.0 Curriculum Framework 
+ Course names in the GenEd and 
+the previous Vincore  
+Curriculum Frameworks 
+Course 
+Code 
+ 
+Course Name 
+Total 
+credits 
+Pre 
+-requisite 
+Grading 
+System 
+ Course Name 
+HASS1010 
+Marxism Leninism 
+Philosophy  
+3 
+NA 
+L 
+Marxism Leninism Philosophy 
+(Philosophy, Science and Society) 
+HASS1020 
+Marxism-Leninism 
+Political Economy 
+2 
+NA 
+L 
+Marxism-Leninism Political 
+Economy (Global Political Economy)   
+HASS1030 
+Scientific Socialism 
+2 
+NA 
+L 
+Scientific Socialism (Politics and 
+Social Change) 
+HASS1041 
+Ho Chi Minh Ideology  
+2 
+NA 
+L 
+Ho Chi Minh Ideology 
+(Vietnam History and Culture II) 
+HASS1050 
+History of the 
+Communist Party 
+2 
+NA 
+L 
+History of the Communist Party 
+(Vietnam History and Culture I) 
+ 
+Note: for academic year 2024-2025 only, the following are also permitted as options for fulfilling 
+some blocks in Vincore: 
++ Student can take ENGL1011 Fundamentals of Academic Writing to fulfill “Working with others” 
++ Students can take ARTS1010 Art Appreciation and MUSI1010 Music Appreciation to fulfill 
+“Creative Arts”. 
+ 
+ 
+
+11 
+3.4 Curriculum Planner 
+There are two tracks: Main track and Pathway English track (for students who need 
+to improve English requirement). 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+12 
+Main track: 
+ 
+VinCore
+College
+Core
+Discipline
+Requirement Concentration
+Free
+Elective
+Science
+Courses
+Course-
+related
+Project
+s
+Practice/
+Intership
+Graduation 
+Thesis/
+Capstone
+Year 1 Fall
+Calculus I
+4
+Introduction to Engineering and CS
+4
+Introduction to Programming 
+4
+Agile Innovation & Entrepreneurship
+2
+Big Ideas 
+2
+OASIS
+Non-Credit
+Healthy Lifestyle 1
+Non-Credit
+Total Semester Credits 
+16
+Year 1 Spring Calculus II
+4
+Physics I
+4
+Object-Oriented Programming and 
+Data Structures
+4
+Leadership &Team Building
+2
+Critical & Creative Thinking
+2
+Academic and Professional Writing 
+2
+Healthy Lifestyle 2
+Non-Credit
+Total Semester Credits 
+18
+Summer 1
+HASS course 1
+3
+HASS course 2
+2
+HASS course 3
+2
+Total Semester Credits 
+7
+Year 2 Fall
+Probability and Statistics 
+4
+Science Course
+2
+Discrete Mathematics
+4
+Computer Organization
+4
+Community Service Learning
+Non-credit
+Creative Arts 
+2
+Sustainability and Global Citizenship 
+course group
+2
+Total Semester Credits 
+18
+Year 2 Spring Algorithm Desgin
+4
+Artificial Intelligence
+4
+Advance Probability and Statistics
+3
+Linear Algebra 
+4
+Course-related Project
+1
+Working with others course group
+2
+Total Semester Credits 
+18
+Year 3 Fall
+Operating Systems 
+4
+Software Contruction
+4
+Machine Learning 
+4
+Introduction to Law 
+2
+HASS course 4 
+2
+Course-related Project
+1
+Total Semester Credits 
+17
+Year 3 Spring
+Intership (No credit)
+Total Semester Credits 
+0
+Year 4 Fall
+HASS course 5
+2
+Technology Ethics
+2
+Concentration 
+3
+Free Elective 
+3
+Graduation Thesis/Capstone 
+3
+Total Semester Credits 
+13
+Year 4 Spring Concentration 
+3
+Concentration 
+3
+Free Elective 2
+4
+Graduation Thesis/Capstone 
+3
+Total Semester Credits 
+13
+Total Program Credit Hours
+120
+Credit Hour Distribution
+31
+28
+32
+12
+7
+2
+2
+0
+6
+VinCore
+College
+Core
+Discipline
+Requirement Concentration
+Free
+Elective
+Science
+Courses
+Course-
+related
+Project
+s
+Practice/
+Intership
+Graduation 
+Thesis/
+Capstone
+Undergraduate Computer Science Curriculum
+
+13 
+Pathway track: 
+ 
+ 
+ 
+VinCore
+College
+Core
+Discipline
+Requirement Concentration
+Free
+Elective
+Science
+Courses
+Course-
+related
+Projects
+Practice/
+Intership
+Graduation 
+Thesis/
+Capstone
+Year 1 Fall
+Calculus I
+4
+Introduction to Engineering and CS
+4
+Introduction to Programming 
+4
+Big Ideas  
+2
+Pathway English Advanced 
+Non-Credit
+OASIS
+Non-Credit
+Healthy Lifestyle 1
+Non-Credit
+Total Semester Credits 
+14
+Year 1 Spring Calculus II
+4
+Physics I
+4
+Object-Oriented Programming and 
+Data Structures
+4
+Leadership &Team Building
+2
+Critical & Creative Thinking
+2
+Academic and Professional Writing 
+2
+Healthy Lifestyle 2
+Non-Credit
+Total Semester Credits 
+18
+Summer 1
+HASS course 1
+3
+HASS course 2
+2
+HASS course 3
+2
+Total Semester Credits 
+7
+Year 2 Fall
+Probability and Statistics 
+4
+Science Course
+2
+Discrete Mathematics
+4
+Computer Organization
+4
+Agile Innovation & Entrepreneurship
+2
+Working with others course group
+2
+Total Semester Credits 
+18
+Year 2 Spring Algorithm Desgin
+4
+Artificial Intelligence
+4
+Advance Probability and Statistics
+3
+Linear Algebra 
+4
+Course-related Project
+1
+Sustainability and Global Citizenship 
+course group
+2
+Total Semester Credits 
+18
+Year 3 Fall
+Operating Systems 
+4
+Software Contruction
+4
+Machine Learning 
+4
+Introduction to Law 
+2
+Creative Arts
+2
+Community Service Learning
+Non-credit
+Course-related Project
+1
+Total Semester Credits 
+17
+Year 3 Spring
+Intership (No credit)
+Total Semester Credits 
+0
+Year 4 Fall
+HASS course 4
+2
+HASS course 5
+2
+Technology Ethics
+2
+Concentration 
+3
+Free Elective 1
+3
+Graduation Thesis/Capstone 
+3
+Total Semester Credits 
+15
+Year 4 Spring Concentration 
+3
+Concentration 
+3
+Free Elective 2
+4
+Graduation Thesis/Capstone 
+3
+Total Semester Credits 
+13
+Total Program Credit Hours
+120
+Credit Hour Distribution
+31
+28
+32
+12
+7
+2
+2
+0
+6
+VinCore
+College
+Core
+Discipline
+Requirement Concentration
+Free
+Elective
+Science
+Courses
+Course-
+related
+Projects
+Practice/
+Intership
+Graduation 
+Thesis/
+Capstone
+Undergraduate Computer Science Curriculum
+
+14 
+3.5 Course Descriptions 
+ENTR1022 Agile Innovation and Entrepreneurship 
+2 credits 
+Pre-requisite: None   
+On successful completion of this course, students will be able to: 
+1. Explain how an entrepreneurial mindset supports and accelerates innovation and 
+growth in the contexts of businesses, industries, and countries. 
+2. Evaluate the multifaceted nature of entrepreneurship in Vietnam and 
+internationally, and how it impacts the economy, society, and environment. Have 
+access to insights on VinGroup's governance principles (the 6 Hóa). 
+3. Recommend strategies to evaluate the entrepreneurial mindset, values, and 
+behaviors, and to further develop the entrepreneurial mindset, both individually and 
+organizationally. 
+4. Grow your own entrepreneurial mindset and innovation-related skills, including 
+identifying and evaluating opportunities, taking calculated risks, solving problems 
+creatively, communicating effectively, and influencing stakeholder groups. 
+5. Demonstrate the ability to work productively in teams to collaboratively explore 
+opportunities, generate ideas, and find and communicate solutions to a predefined 
+challenge during the course hackathon. 
+ 
+IDEA1010/11/12 Series: Big Ideas (X) 
+2 credits 
+Pre-requisite: N/A 
+On successful completion of this course, students will be able to: 
+1. Describe and explain a “big idea”, which may be a new solution to a problem, a 
+disrupting technology, or an innovative method or way of doings things 
+2. Identify the implications of a big idea for everyday life or a professional setting 
+3. Develop a strategy for using a big idea to improve an existing approach or create a 
+new application 
+4. Evaluate the application of a big idea, including an assessment of its positive 
+impacts, negative impacts, and mitigating strategies for the theme of the year 
+ 
+LEAD1031 Leadership and Teambuilding Bootcamp 
+Credit: 2 
+Prerequisite: NA 
+On successful completion of this course, students will be able to: 
+1. Define foundational concepts of leadership traits, leadership styles, values, and 
+trends, and their applications to real-life situations, especially in a turbulent world. 
+2. Describe and evaluate the differences and similarities between management and 
+leadership, and their application in an organizational setting. 
+
+15 
+3. Evaluate the multifaceted nature of leadership in Vietnam and internationally, and 
+their impact on work environments, particularly in a VUCA context. Have access to 
+insights on Vingroup's mission, vision, and core values. 
+4. Develop your own leadership mindset by setting a vision, developing self-
+awareness, understanding others' perspectives, understanding situational contexts, 
+communicating effectively, and making informed decisions. setting a vision, accepting 
+accountability, understanding self and others' limits, inspiring and motivating others, 
+and creating the collaborative conditions for success 
+5. Apply basic leadership values and skills through action-based learning, building 
+self, interpersonal, and team leadership during the leadership bootcamp. 
+ 
+VCOR1030 National Defense Education 
+Hours: 165 
+On successful completion of this course, students will be able to: 
+1. Understand and articulate knowledge of the National Defense and Security policies 
+of the Communist Party of Vietnam. 
+2. Understand basic concepts of national defense and security work. 
+3. Understand and practice the fundamental rules and disciplinary regulations in 
+military organization. 
+4. Practice the fundamental techniques and tactics of infantry combat 
+ 
+LAW1010 Introduction to Law 
+Credit: 2 
+Prerequisite: NA 
+On successful completion of this course, students will be able to: 
+1. Explain the history, contemporary nature, and purpose of the Vietnamese legal 
+system, including its key institutions, doctrines, and principles. 
+2. Describe and evaluate key differences and similarities between legal system 
+management in Vietnam and internationally. 
+3. Understand the mechanisms of legal duty, justification of punishment, and the roles 
+of courts and juries. 
+4. Apply fundamental legal rules and principles in a wide range of selected areas of 
+the law, demonstrating critical thinking and ethical considerations. 
+5. Develop a mindset of compliance and appreciate the importance of adhering to legal 
+standards in professional and personal context 
+ 
+TECH1010 Technology Ethics 
+2 credits 
+Pre-requisite: N/A 
+On successful completion of this course, students will be able to: 
+
+16 
+1. Understand and explain the principles and values applied to technology, including 
+privacy and data protection, algorithmic fairness and bias, digital inclusion, 
+accountability and transparency, sustainability, and ethical AI and machine learning) 
+2. Identify uses of technology that produce unethical behavior or harm to users, 
+society, or the environment 
+3. Apply relevant ethical theories to moral dilemmas involving technology 
+4. Evaluate different responses to ethical practice in technologies and justify an 
+opinion based on ethical theory 
+ 
+COSL1010 Community Service Learning 
+Hours: 45 
+Prerequisite: NA 
+On successful completion of this course, students will be able to: 
+1. Define and understand the essential components of service learning, including 
+benefits, impact, and key attributes. 
+2. Critically reflect on social issues and the UN Sustainable Development Goals (SDGs) 
+with reference to a planned service project 
+3. Plan and implement a service project in accordance with local laws and regulations  
+4. Reflect on the outcomes of that service project and how it could have been 
+improved 
+5. Develop sensitivity and empathy to local community members 
+ 
+THINK1010 Critical and Creative Thinking 
+Credit: 2 
+Prerequisite: NA 
+On successful completion of this course, students will be able to:  
+1. Appreciate the purpose and importance of creative and critical thinking. 
+2. Identify, develop, and criticize claims and arguments in accordance with principles 
+of logical reasoning and scientific evidence 
+3. Apply creative and critical thinking with supporting tools and techniques for 
+problem-solving. 
+4. Embed creative and critical thinking in workplace idea generation. 
+5. Build foundations for enhancing individual and team effectiveness. 
+ 
+CECS1031 Computational Thinking 
+2 credits 
+Pre-requisite: N/A 
+This course is designed for students with no prior background in computing, offering 
+them foundational skills to analyze problems, design computational solutions, and 
+implement basic programs. Through hands-on labs and interdisciplinary case studies, 
+
+17 
+students will learn to approach challenges in areas such as business, economics, 
+engineering, and healthcare. By emphasizing core concepts such as abstraction, 
+algorithms, efficiency, and correctness, this course fosters critical thinking and 
+practical problem-solving abilities. It also introduces students to emerging topics like 
+artificial intelligence, data science, and ethical computing, helping them become 
+informed and adaptable digital citizens. 
+ 
+CECS1050 Introduction to Data Literacy 
+2 credits 
+Pre-requisite: N/A 
+This course provides a foundational understanding of data collection, analysis, and 
+interpretation. The course equips students with practical skills in data visualisation 
+and problem-solving using tools such as Excel and Python. Students will gain insights 
+into the entire data lifecycle, from data collection and cleaning to analysis and 
+presentation within data-centric projects. The course will also introduce basic 
+probabilistic ideas and ethical considerations in data. Learning will occur through 
+lectures, recitations, and projects, with assessment based on quizzes, take-away 
+activities, and in-class project presentations. Upon completion, students will be able 
+to interpret data sets, articulate data analysis workflows, apply data visualisation 
+techniques, and function effectively within data-centric projects. 
+ 
+CECS1040 Introduction to AI Literacy 
+2 credits 
+Pre-requisite: N/A 
+This course provides a foundational understanding of the fundamental concepts, 
+principles, and key technologies underlying Artificial Intelligence. The course equips 
+students with the competence to use contemporary AI tools, such as ChatGPT for work 
+and study tasks. Students will cultivate the ability to discuss the significant ethical 
+considerations and societal impacts associated with AI systems, including data 
+privacy and algorithmic bias. Furthermore, the course will explore how AI together 
+with appropriate user interfaces can be strategically applied to improve efficiency and 
+foster innovation in academic and professional settings. Learning will occur through 
+lectures, and assessment will be based on individual assessments and a group 
+assignment. Upon completion, students will be able to understand basic AI principles, 
+use AI tools effectively, recognise ethical implications, apply AI to improve efficiency 
+and innovation, and contrast user interfaces for better human-AI interaction. 
+ 
+ENGL1030 Academic and Professional Writing 
+Credit: 2 
+Prerequisite: NA 
+On successful completion of this unit, students will be able to: 
+
+18 
+1. Identify and explain core attitudes, values, and practices of academic culture and 
+how academic writing reflects these. 
+2. Reflect critically on the differences between academic and opinion writing and 
+apply this understanding in the composition of academic essays, including 
+referencing, quoting, and paraphrasing. 
+3. Evaluate the differences between academic and professional writing in terms of 
+style, purpose, target audience, and techniques. 
+4. Develop your clear, concise, and well-structured writing skills, focusing on the most 
+critical documents and situations in academic and professional work such as 
+academic essays, newspaper articles, business reports, proposals, speeches... 
+5. Use AI to develop, enhance, and revise writing in both academic and professional 
+contexts. 
+ 
+ENGL1040 Interpersonal and Multimedia Communication 
+2 credits 
+Pre-requisite: N/A 
+On successful completion of this course, students will be able to: 
+1. Identify and explain the fundamental concepts, scope, and diversity of oral and 
+visual communication. 
+2. Identify communication expectations based on an understanding of different 
+professional audiences and contexts and apply this knowledge in delivering 
+communication. 
+3. Demonstrate responsible, ethical, and respectful attitudes as the field undergoes 
+disruptive changes fueled by rapid technological advancements. 
+4. Develop your own oral communication skills in key situations, from speeches to 
+conversation, discussion, giving feedback. 
+5. Grow your skills in developing digital content for multimedia, including 
+presentations, pitches, blog posts, viral videos, podcasts, and basic media 
+management. 
+ 
+MANA1011 Introduction to Managing Skills 
+2 credits 
+Pre-requisite: N/A 
+On successful completion of the course, students will be able to: 
+1. Apply the SMART technique to define specific, measurable, achievable, relevant, 
+and time-bound goals, ensuring clarity and focus on their objectives. 
+2. Develop skills to effectively organize tasks and prioritize them based on importance 
+and urgency, facilitating efficient and systematic progress towards achieving 
+objectives. 
+
+19 
+3. Understand how to assign tasks based on team members' individual strengths, 
+skills, and expertise, ensuring optimal use of resources, and enhancing team 
+performance. 
+4. Learn to create and manage project schedules, monitor progress, and employ 
+motivational techniques to keep team members engaged and productive, overcoming 
+challenges and maintaining momentum. 
+5. Acquire the ability to give professional, accurate, and timely feedback, fostering a 
+positive energy and environment within the team. 
+ 
+OASIS 
+Hours: 45 
+Prerequisite: NA 
+On successful completion of this course, students will be able to: 
+1. 
+Cultivate 
+self-leadership, 
+enhancing 
+self-confidence, 
+self-esteem, 
+self-
+determination, and self-control. 
+2. Self-acquire and apply college readiness skills, life-long learning, effectively 
+adapting to academic, social, and personal challenges of university life 
+3. Self-develop essential career skills, preparing for personal and professional 
+success. 
+4. Embrace community involvement by actively participating in community service, 
+demonstrating a commitment to positive societal impact and a pay-it-forward spirit. 
+5. Regularly reflect on personal growth and practice self-leadership throughout your 
+university life, from the initial enrollment CV to the Individual Development Plan 
+(IDP) and the pre-graduation CV, ensuring ongoing development and readiness for 
+life after graduation. 
+ 
+VCOR1021/22 Healthy Lifestyle 
+Hours: 45 
+Prerequisite: NA 
+On successful completion of this course, students will be able to: 
+1. Understand the important principles of a healthy lifestyle, including balanced 
+nutrition, regular physical activity, and mental well-being. 
+2. Understand your own health, develop your own personal health strategies, 
+including techniques for managing stress effectively and maintaining a balanced life. 
+3. Engage in self-discipline for nutrition, exercise, and rest, and actively participate in 
+various physical and mental well-being clubs at the university. 
+4. Recognize the impact of lifestyle choices on long-term health and well-being, and 
+make informed decisions to enhance your quality of life. 
+5. Be motivated to promote well-being within communities through various means 
+such as research, awareness campaigns, and participation in health clubs. 
+
+20 
+HASS1010 Marxism-Leninism Philosophy  
+3 credits 
+Pre-requisite: NA 
+This course introduces the fundamental concepts and principles of Marxist-Leninist 
+philosophy as a system of scientific and revolutionary thought developed by Karl 
+Marx and Friedrich Engels and later advanced by V.I. Lenin. It provides students with 
+a dialectical materialist worldview and methodological framework for understanding 
+nature, society, and human cognition. 
+The course is organized into three main parts. Part 1 introduces philosophy, the 
+foundations of Marxist-Leninist philosophy, and its role in social life. Part 2 examines 
+the core principles of dialectical materialism, including the relationship between 
+matter and consciousness, the laws and categories of dialectics, and the theory of 
+cognition. Part 3 explores key concepts of historical materialism, including socio-
+economic formations, class and nation, the state and social revolution, social 
+consciousness, and the philosophical conception of human beings. 
+ 
+HASS1020 Marxism-Leninism Political Economy  
+2 credits 
+Pre-requisite: NA 
+This course provides students with foundational knowledge and a systematic 
+understanding of Marxist-Leninist political economy. It examines key economic 
+principles and their application in Vietnam’s development policies, particularly 
+during the Renovation (Đổi Mới) period and the process of international integration. 
+Students explore the operation of the market economy, the nature of economic 
+relations in modern society, and the characteristics of Vietnam’s socialist-oriented 
+market economy. The course also addresses contemporary socio-economic 
+challenges arising from globalization and digital transformation. 
+Through analysis and discussion, students develop economic reasoning, critical 
+thinking, and the ability to evaluate socio-economic issues, while strengthening their 
+awareness of civic responsibility and sustainable national development. 
+ 
+HASS1030 Scientific Socialism  
+2 credits 
+Pre-requisite: NA 
+This course introduces the foundations, development, research scope, methods, and 
+significance of Scientific Socialism. It then examines its major theoretical themes, 
+including the historical mission of the working class; socialism and the transition to 
+socialism; socialist democracy and the socialist state; social-class structure and class 
+alliances; ethnicity and religion; and family issues during the transitional period to 
+socialism. 
+
+21 
+For each major topic, students also explore its contemporary relevance in Vietnam, 
+including current conditions and the orientations and viewpoints of the Communist 
+Party of Vietnam. 
+In addition, the course provides an overview of politics and social change in Vietnam, 
+major political developments in the world, and key issues in international relations 
+from the twentieth century to the present. 
+ 
+HASS1041 Ho Chi Minh Ideology  
+2 credits 
+Pre-requisite: NA 
+The course equips students with foundational knowledge of Ho Chi Minh Thought, 
+including the basis of its formation, the process of its development, the system of 
+fundamental viewpoints, and the theoretical and practical values of Ho Chi Minh 
+Thought in the Vietnamese revolutionary cause. 
+Through the course, students clearly understand the role of Ho Chi Minh Thought in 
+the cause of the struggle for national independence, the building and defense of the 
+Fatherland, while developing the capacity to apply the core values of Ho Chi Minh 
+Thought to learning, research, professional activities, and the resolution of practical 
+problems in the context of international integration and sustainable development. 
+ 
+HASS1050 History of the Communist Party  
+2 credits 
+Pre-requisite: NA 
+The course provides students with an understanding of the object of study, objectives, 
+tasks, research methods, and learning methods of the subject History of the 
+Communist Party of Vietnam. 
+The course equips students with basic, core, and systematic knowledge of: 
+• The founding of the Party (1920–1930); 
+• The process of the Party leading the struggle for power (1930–1945); 
+• The leadership of the Party in the two wars of resistance against French colonialism 
+and American imperialism, leading to national liberation and the reunification of the 
+country (1945–1975); 
+• The leadership of the Party in the process of the entire country advancing toward 
+socialism and implementing the Đổi Mới (Renovation) process (1975–2018). 
+Through this, the course clarifies the achievements of the Party, points out limitations, 
+and summarizes the lessons of experience drawn from the Party’s leadership of the 
+revolution. The course aims to help learners consolidate their awareness and 
+confidence in the Party, develop the ability to apply the knowledge acquired to 
+practice, and contribute to the cause of building and defending the Socialist Republic 
+of Vietnam. 
+ 
+
+22 
+ENGL1030 Academic and Professional Writing 
+Credit: 2 
+Pre-requisite: NA 
+On successful completion of this unit, students will be able to: 
+1. Identify and explain core attitudes, values, and practices of academic culture and 
+how academic writing reflects these. 
+2. Reflect critically on the differences between academic and opinion writing and 
+apply this understanding in the composition of academic essays, including 
+referencing, quoting, and paraphrasing. 
+3. Evaluate the differences between academic and professional writing in terms of 
+style, purpose, target audience, and techniques. 
+4. Develop your clear, concise, and well-structured writing skills, focusing on the most 
+critical documents and situations in academic and professional work such as 
+academic essays, newspaper articles, business reports, proposals, speeches... 
+5. Use AI to develop, enhance, and revise writing in both academic and professional 
+contexts. 
+ 
+HASS1070 Cross Cultural Navigation 
+2 credits 
+Pre-requisite: None 
+On successful completion of this course, students will be able to: 
+1. Understand the ways in which individual identities, values, and perceptions and 
+biases are shaped by cultures and different forms of life 
+2. Know the theories and practice related to the impact of culture in our daily 
+ecologies in local and global contexts 
+3. Identify and understand the intersection of one’s own and others’ cultural identities 
+4. Apply knowledge of practice, theory, and personal reflection of different cultures to 
+a particular issue that requires collaboration or cooperation between individuals or 
+groups from different cultural backgrounds 
+ 
+HASS1100 Introduction to International Relations 
+2 credits 
+Pre-requisite: N/A 
+On successful completion of this course, students will be able to: 
+1. Know the main actors, structures, and processes of international relations 
+2. Understand the basic theoretical principles of international relations and compare 
+the competing underlying frameworks on human and social nature 
+3. Identify the respective objectives of international organizations in international 
+politics, collaboration, and cooperation 
+
+23 
+4. Explore a case study, problem-solving scenario or dilemma involving international 
+relations and devise a strategy/solution supported by theory and solid argumentation 
+5. Critically assess alternative strategies and points of view on complex scenarios 
+requiring international relations 
+ 
+ARTS1030 Art Appreciation and Application 
+2 credits 
+Pre-requisite: N/A 
+On successful completion of this course, students will be able to: 
+1. Demonstrate an understanding and appreciation of arts and visual arts in general, 
+including their function, and historical, religious, cultural, social, and environmental 
+contexts and relevance;  
+2. Understand and define the basic principles of arts, visual arts, and design; explain 
+and analyze a work of art from an informed and objective viewpoint, its physical 
+attributes and formal construction;  
+3. Identify how art works are created and processed;  
+4. Make a reference to the significance and application of the arts in students’ own 
+field of studies and interests;  
+5. Analyze Vietnam arts and situate Vietnam arts in the global context. 
+ 
+PERF1010 Artistic Performance and Application 
+2 credits 
+Pre-requisite: N/A 
+On successful completion of this course, students will be able to: 
+1. Show improved skill in their chosen artistic field (e.g., music, dance, theatre, visual 
+arts) and express their creativity and individuality through performance(s). 
+2. Evaluate and discuss different forms of artistic performance, identifying key 
+elements and techniques, and write reflective assessments on their personal artistic 
+development. 
+3. Work well with peers to create and perform artistic pieces, and effectively give and 
+receive constructive feedback. 
+4. Clearly communicate the artistic vision and choices behind their performances both 
+verbally and in writing (if required) and develop their skills in presenting artistic 
+work to an audience, including stage presence and audience engagement. 
+5. Explore and appreciate a variety of artistic traditions from around the world, with 
+a special focus on Vietnamese culture, and place their own artistic work in a wider 
+cultural and historical context. 
+6. Plan, organize, and complete an artistic performance project from start to finish, 
+demonstrating good time management and organizational skills. 
+
+24 
+7. Understand and apply ethical considerations in artistic performance, including 
+respecting intellectual property and cultural sensitivities, and behave professionally 
+during rehearsals, performances, and collaborative projects 
+ 
+GLOB 1010/11/12/… Series: Global Studies (X)    
+Credit: 2 
+Prerequisite: NA 
+On successful completion of a course within the Global Studies block, students will be 
+able to: 
+1. Describe and explain a significant global or regional issue, system, or tradition and 
+the contexts that shape it. 
+2. Analyze how issues connect at local, regional, and global scales. 
+3. Compare multiple perspectives on local and global issues, including those of 
+different societies, communities, or stakeholders, and account for the differences 
+between them. 
+4. Evaluate the implications of local and global issues for the long-term sustainability 
+of societies, economies, or environments, including possible responses and their 
+trade-offs. 
+The specific course learning outcomes will be updated in each Global Studies course 
+syllabus. 
+ 
+MATH1010 Calculus I 
+ 4 credits 
+Pre-requisites: None 
+This course teaches techniques of integration, finding areas and volumes by 
+integration, exponential growth, partial fractions, infinite sequences and series, tests 
+of convergence, and power series. 
+ 
+MATH1020 Calculus II 
+ 4 credits 
+Pre-requisites: Calculus I 
+This course gives an introduction to multivariable calculus as well as to ordinary and 
+partial differential equations. Topics include partial derivatives, double and triple 
+integrals, line and surface integrals, vector fields, Green’s theorem, Stokes’ theorem, 
+and the divergence theorem. 
+ 
+MATH2050 Linear Algebra 
+ 4 credits 
+Pre-requisites: None 
+
+25 
+This course teaches linear algebra and its applications. Topics include matrices, 
+determinants, vector spaces, eigenvalues and eigenvectors, orthogonality and inner 
+product spaces; applications include brief introductions to difference equations, 
+Markov chains, and systems of linear ordinary differential equations. This course also 
+includes using software to solve linear algebra problems. 
+ 
+MATH2010 Probability and Statistics 
+4 credits 
+Pre-requisites: Calculus I 
+This course teaches random variables, probability distributions, expectation, 
+estimation, testing, experimental design, quality control, and regression.  Other topics 
+include density functions, expectation and variance, multidimensional random 
+variables, and important distributions including normal, Poisson, exponential, 
+hypothesis testing, confidence intervals, and point estimation using maximum 
+likelihood, the method of moments, conditional probability and Bayesian reasoning. 
+ 
+MATH4010 Advanced Probability and Statistics 
+3 credits 
+Pre-requisites: Probability and Statistics 
+This course teaches advanced topics in probability and statistics.  Topics include 
+random processes, convergence of random processes, Markov Chains, Bayesian 
+statistics, nonlinear regression. 
+ 
+CECS1010 Introduction to Engineering and Computer Science 
+4 credits 
+Pre-requisites: None  
+This course provides a general introduction to the engineering design process – 
+spanning core topics from problem definition through prototyping and testing, as well 
+as other important considerations such as sustainability, failure analysis, and 
+engineering economics. This course also emphasizes multidisciplinary design via a 
+design project (e.g., design a line following robot) which involves students from 
+different majors of college of engineering.  
+ 
+PHYS1010 Physics I  
+ 4 credits 
+Pre-requisites: Calculus I (integration, finding areas and volumes by integration, 
+exponential growth, partial fractions, infinite sequences and series, tests of 
+convergence, and power series). 
+This course covers the mechanics of particles with focus on kinematics, dynamics, 
+conservation laws, central force fields, periodic motion. Mechanics of many-particle 
+
+26 
+systems: center of mass, rotational mechanics of a rigid body, rotational equilibrium, 
+and fluid mechanics.  Temperature, heat, the laws of thermodynamics. 
+ 
+PHYS2020 Physics II  
+ 3 credits 
+Pre-requisites: Physics I 
+This course covers electrostatics, behavior of matter in electric fields, DC circuits, 
+magnetic fields, Faraday’s law, AC circuits, and electromagnetic waves. 
+ 
+ CHEM2010 Chemistry 
+ 3 credits 
+Pre-requisites:  None 
+This course covers basic chemical concepts, such as reactivity and bonding of 
+molecules, introductory quantum mechanics, and intermolecular forces in liquids and 
+solids and gases. Attention will be given to aspects and applications of chemistry most 
+pertinent to engineering. 
+ 
+BIOL1010 Biology 
+ 3 credits 
+Pre-requisites: None 
+This course covers current topics in biology including the basics of molecular and cell 
+biology, immunology, neurobiology, human genetics, biochemistry, biotechnology, 
+personal genetics and genomics, metabolism, neuroscience, tissue repair and 
+engineering, stem cells and evolution. Includes the topics of population growth, 
+community structure, competition, mutualism and predation. Discusses social and 
+ethical issues in modern biology. 
+ 
+ECON1010 Introduction to Microeconomics 
+ 3 credits 
+Pre-requisites: None 
+This course covers the fundamentals of microeconomics. Topics include consumer 
+theory, producer theory, the behavior of firms, market equilibrium, monopoly, the 
+role of the government in the economy, game theory, tragedy of commons and market 
+failures. 
+ 
+PSYC1010 Introduction to Psychology 
+ 2 credits 
+Pre-requisites: None 
+
+27 
+This course covers provides a comprehensive overview of the scientific study of 
+thought and behavior. It explores topics such as perception, communication, learning, 
+memory, decision-making and the and the basics of neuroscience. 
+ 
+COMP1010 Introduction to Programming 
+ 4 credits 
+Pre-requisites: None 
+This course covers programming and problem-solving using Python. Emphasizes 
+principles of software development, style, and testing. Topics include procedures and 
+functions, iteration, recursion, arrays and vectors, strings, an operational model of 
+procedure and function calls, algorithms, exceptions, the basics of object-oriented 
+programming (classes, objects, types, sub-typing), and GUIs (graphical user 
+interfaces). 
+ 
+COMP1020 Object-oriented Programming and Data Structures 
+ 4 credits 
+Pre-requisites: Introduction to Programming 
+This course covers program structure and organization, modular programming, 
+advanced topics in object-oriented programming (abstract data types, polymorphism, 
+interfaces, iterators), collections, basics of graphical user interfaces, recursion, data 
+structures (lists, trees, stacks, queues, heaps, search trees, balanced trees, hash tables, 
+graphs), and basic graph algorithms. Java is the principal programming language. 
+ 
+MATH2020 Discrete Mathematics 
+ 4 credits 
+Pre-requisites: None 
+This course covers notions, techniques and algorithms of discrete mathematics with 
+the special emphasis on sets and proof techniques, functions and relations, number 
+theory, combinatorics, probability, logic, the basics of graph theory and the basics of 
+cryptography.  
+ 
+COMP2020 Computer Organization 
+ 4 credits 
+Pre-requisites: Object-oriented Programming and Data Structures 
+This course provides an introduction to computer organization, systems 
+programming and the hardware/software interface. Topics include instruction sets, 
+computer arithmetic, datapath design, data formats, addressing modes, memory 
+hierarchies including caches and virtual memory, I/O devices, bus-based I/O systems, 
+and multicore architectures. Students learn assembly language programming and 
+design a pipelined RISC processor. 
+ 
+
+28 
+COMP3010 Algorithm Design 
+ 4 credits 
+Pre-requisites: Object-oriented Programming and Data Structures, Discrete 
+Mathematics 
+This course covers four major algorithm design techniques (greedy algorithms, divide 
+and conquer, dynamic programming, and network flow), and algorithmic techniques 
+for intractable problems, including identification of structured special cases, 
+approximation algorithms, and local search heuristics. Applications are drawn from 
+systems and networks, artificial intelligence, computer vision, data mining, and 
+computational biology. 
+ 
+COMP2030 Software Construction 
+ 4 credits 
+Pre-requisites: Object-oriented Programming and Data Structures 
+This course covers the topics of abstract data types, abstractions functions, interfaces, 
+revisits recursion and regular expressions and grammars. It deals with parser 
+generators, concurrency, thread safety, programming for sockets and networking, 
+queues and message passing, multithreading, locks and synchronization, map and 
+filter, streams and laziness. The course introduces the area of information and data 
+management and how software can be designed to improve data management. It 
+covers testing, code review, version control, designing specifications, debugging and 
+developing complex graphical user interfaces. 
+ 
+COMP2040 Operating Systems 
+ 4 credits 
+Pre-requisites: Computer Organization 
+This course covers systems programming and introductory operating system design 
+and implementation. The basics of operating systems, namely structure, concurrency, 
+scheduling, synchronization, memory management, filesystems, security and 
+networking are covered. The course introduces parallel and distributed computing. 
+ 
+COMP2050 Artificial Intelligence 
+ 4 credits 
+Pre-requisites: Introduction to Programming; Probability and Statistics 
+This course covers the main areas of artificial intelligence, including symbolic and 
+connectivist approaches to artificial intelligence, state search algorithms and 
+biologically inspired optimization algorithms, Bayesian networks, the use of logic 
+programming and inference algorithms for logical problems. As part of the course, 
+students will learn about various approaches to representing uncertainty, get an 
+introduction to the decision theory, planning and decision making under uncertainty, 
+
+29 
+and learn how to apply various artificial intelligence methods to different problems.  
+The course will consider ethical and societal issues related to artificial intelligence. 
+ 
+COMP3020 Machine Learning 
+ 4 credits 
+Pre-requisites: Linear Algebra, Probability and Statistics, Object-oriented 
+Programming & Data Structures 
+This course covers the principles and algorithms for turning training data into 
+effective automated predictions. It covers the topics such as representation, over-
+fitting, regularization, and generalization, clustering, classification, recommender 
+problems, probabilistic modeling, reinforcement learning; and methods such as 
+support vector machines and neural networks/deep learning. 
+ 
+COMP3030 Databases and Database Systems 
+ 3 credits 
+Pre-requisites: Object-oriented Programming and Data Structures 
+This course gives an introduction to relational and noSQL database systems. The 
+topics covered include the relational model, relational algebra, entity-relationship 
+model, schema design, normal forms, SQL, indexing, sorting, relational operators, 
+query optimization, transactions, concurrency control, recovery, database design, and 
+concepts and algorithms for building database management systems. 
+ 
+COMP3040 Computer Vision 
+3 credits 
+Pre-requisites: Machine Learning, Linear Algebra, Object-oriented Programming 
+and Data Structures 
+This course teaches introduction to computer vision. The goal of computer vision is 
+to compute properties of our world-the 3D shape of an environment, the motion of 
+objects, the names of people or things-through analysis of digital images or 
+videos.  The course covers a range of topics, including 3D reconstruction, image 
+segmentaion, object recognition, and vision algorithms fro the Internet, as well as key 
+algorithmic, optimization, and machine learning techniques, such as graph cuts, non-
+linear least squares, and deep learning.  This course emphasizes hands-on experience 
+with computer vision, and several large programming projects. 
+ 
+COMP3050 Networks 
+ 3 credits 
+Pre-requisites: Computer Organization 
+This course teaches basic networking with an emphasis on the Internet. Examples of 
+topics include: the World Wide Web, Email and Peer to Peer networks, data 
+transmission and data encoding, circuit vs. packet switching, local area network 
+
+30 
+technology, routing and switching, congestion control, network security, wireless 
+networks and multimedia. Though the emphasis will be on the Internet, application 
+modules on 4G/5G cellular, WiFi (802.11), and Bluetooth will be presented. 
+ 
+COMP4010 Data Visualization 
+3 credits 
+Pre-requisites: Introduction to programming, Probability and Statistics 
+This course teaches techniques and algorithms for creating effective visualizations of 
+large datasets and their analytics, based on principles from graphic design, visual art, 
+perceptual psychology and cognitive science. In addition to participating in class 
+discussions, students will have to complete several short data analysis and 
+visualization design assignments as well as a final project. Data visualisation tools 
+such as Tableau are considered as lab exercises.  
+ 
+COMP4020 Natural Language Processing 
+ 3 credits 
+Pre-requisites: Machine Learning, Object-oriented Programming & Data Structures 
+This course covers the introduction to natural language processing (NLP), the goal of 
+which is to enable computers to use human languages as input, output, or both. It 
+examines NLP in context of including machine translation, automatic conversational 
+assistants and Internet search. Possible topics include summarization, machine 
+translation, sentiment analysis and information extraction as well as methods for 
+handling the underlying phenomena (e.g., syntactic analysis, word sense 
+disambiguation, discourse analysis, their shortcomings and solutions). 
+ 
+COMP4030 Cybersecurity 
+ 3 credits 
+Pre-requisites: Object-oriented Programming and Data Structures, Discrete 
+Mathematics 
+This course covers the topics of technical and social understanding of how and why 
+security and privacy matter, how to think adversarially, how (and how not) to design 
+systems and products. Topics include user authentication, cryptography, malware, 
+behavioral economics in security, human factors in security, privacy and anonymity, 
+side channels, decoys and deception, and adversarial modeling. Real-world systems 
+and attacks, including Bitcoin, Stuxnet, retailer breaches, implantable medical 
+devices, and health apps are covered. The course discusses societal and ethical issues 
+in cybersecurity. 
+ 
+COMP4040 Data Mining and Big Data Analytics 
+ 3 credits 
+
+31 
+Pre-requisites: Linear Algebra, Object-oriented Programming and Data Structures, 
+Machine Learning 
+This course covers the statistical aspects of data mining, the effective analysis of large 
+datasets. It covers the process of building and interpreting various statistical models 
+appropriate to such problems arising in scientific and business applications. Topics 
+include preparing data for data mining and interpreting and representing knowledge 
+from big data analysis. Assignments are done using one or more data mining. 
+ 
+COMP4050 Cryptography 
+3 credits 
+Pre-requisites: Algorithm Design   
+This is an introductory course in Cryptography. Topics include one-way functions, 
+encryption, digital signatures, pseudo-random number generation, zero-knowledge 
+and basic protocols. The emphasis will be on fundamental notions and constructions 
+with proofs of security based on precise definitions and assumptions. 
+ 
+COMP3080, COMP3090 Course-related project I and II 
+ Min 1 credit 
+Pre-requisites: Determined by the course lecturers 
+Courses for the project: Computer Organization, Algorithm Design, Operating 
+Systems, Artificial Intelligence, Machine Learning, Human-Computer Interaction, 
+Robotics, Cybersecurity and Data Mining and Big Data. 
+Students work in multidisciplinary teams on a course-related problem guided by the 
+course instructor. 
+ 
+COMP4870 Practice/Internship 
+ Non-credit course 
+Pre-requisites: Students must have completed sophomore year. 
+Course Description: 
+The professional structured internship offers students opportunities to apply 
+theoretical knowledge to a real-world work environment and know more about 
+companies that students may be interested in joining after graduation. During the 
+internship, students will have the opportunity to discover and/or confirm their career 
+interests, develop their major knowledge and gain valuable professional skills and 
+connections with industry professionals. Students will complete the program under 
+the guidance and support of a company advisor or Principal Investigator (PI), an 
+industry mentor/ project researcher, and a faculty advisor, who will jointly help 
+students to create SMART learning outcomes (specific, measurable, achievable, 
+relevant and time-bound). 
+ 
+ 
+
+32 
+COMP4890 Graduation Thesis/Capstone 
+ 6 credits 
+Pre-requisites: Determined by the advisor 
+This Capstone course is developed for students in the College of Engineering and 
+Computer Science (CECS) to apply technical knowledge and skills acquired in earlier 
+coursework to a project involving actual computing design and implementation. 
+Students are strongly encouraged to work on multidiscipline-major topics to produce 
+an end-to-end solution to a complex real-world problem from industry or academia. 
+The assessment methods are formulated from discussions and agreements between 
+industry/academia and VinUni in accordance with ABET requirements. More 
+specifically, the project involves the development of computing or information 
+systems. The project should focus on advanced technologies, new applications, and 
+their usefulness and benefit to the development of the economy and society. In this 
+course, students work in teams of 3 to 5, where some students may be in other 
+programs. They will work under the supervision of VinUni faculty instructors. 
+Students are enrolled in Capstone I in the first semester to develop or tailor a project 
+proposal and secure instructor approval. In the following semester, they must take 
+Capstone II to complete the project. Students are expected to be present in person for 
+every formal group meeting and for required classes. They should be able to deliver 
+their work and contribution to the project and engage in professional dialogue about 
+their project during formal presentations. 
+ 

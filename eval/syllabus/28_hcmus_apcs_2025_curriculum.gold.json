@@ -1,0 +1,112 @@
+{
+  "id": "SYL-28",
+  "course_code": "7480101-APCS",
+  "course_name": "Cử nhân Khoa học máy tính - Chương trình Tiên tiến (Khóa 2025)",
+  "input_type": "program_curriculum",
+  "domain": "it_cs",
+  "language": "vi",
+  "level": "university",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "learning_outcomes": [
+    {
+      "code": "LO1",
+      "description": "Nắm vững kiến thức nền tảng và chuyên sâu trong lĩnh vực máy tính và công nghệ thông tin, chuyên ngành Khoa học máy tính.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "LO3",
+      "description": "Nghiên cứu, phân tích, đề xuất các phương pháp, thuật toán để giải quyết hiệu quả các vấn đề trong lĩnh vực máy tính và CNTT.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "LO4",
+      "description": "Nghiên cứu, thiết kế, phát triển, thử nghiệm, triển khai các giải pháp, sản phẩm CNTT.",
+      "bloom_level": "create"
+    }
+  ],
+  "weeks": [],
+  "assessments": [],
+  "courses": [
+    {
+      "code": "CS160",
+      "title": "Introduction to Computer Science",
+      "credits": 4,
+      "tier": 1,
+      "source_page": 5
+    },
+    {
+      "code": "CS163",
+      "title": "Data Structures",
+      "credits": 4,
+      "tier": 1,
+      "source_page": 5
+    },
+    {
+      "code": "CS201",
+      "title": "Computer Systems Programming",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 5
+    },
+    {
+      "code": "CS202",
+      "title": "Programming Systems",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 5
+    },
+    {
+      "code": "CS250",
+      "title": "Discrete Structures I",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 5
+    },
+    {
+      "code": "CS300",
+      "title": "Elements of Software Engineering",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 6
+    },
+    {
+      "code": "CS333",
+      "title": "Introduction to Operating Systems",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 6
+    },
+    {
+      "code": "CS486",
+      "title": "Introduction to Database Systems",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 6
+    },
+    {
+      "code": "ECE341",
+      "title": "Computer Hardware",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 6
+    },
+    {
+      "code": "CS350",
+      "title": "Algorithms and Complexity",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 6
+    },
+    {
+      "code": "CS420",
+      "title": "Artificial Intelligence",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 6
+    }
+  ],
+  "meta": {
+    "source": "HCMUS APCS Curriculum 2025 (Decision 2848/QD-KHTN)"
+  }
+}

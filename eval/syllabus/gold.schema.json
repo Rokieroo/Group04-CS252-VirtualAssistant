@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pathly syllabus gold file",
+  "type": "object",
+  "required": ["id", "course_code", "course_name", "input_type", "domain", "learning_outcomes", "weeks", "assessments"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^SYL-\\d{2,}$" },
+    "course_code": { "type": "string", "minLength": 1 },
+    "course_name": { "type": "string", "minLength": 1 },
+    "input_type": { "enum": ["detailed_weekly", "outcomes_or_topics", "program_curriculum"] },
+    "domain": { "enum": ["it_cs", "k12", "other"] },
+    "offline_parse": { "type": "boolean" },
+    "weeks_inferred": { "type": "boolean" },
+    "language": { "type": "string" },
+    "level": { "type": "string" },
+    "learning_outcomes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "description", "bloom_level"],
+        "properties": {
+          "code": { "type": "string" },
+          "description": { "type": "string" },
+          "bloom_level": { "enum": ["remember", "understand", "apply", "analyze", "evaluate", "create"] }
+        }
+      }
+    },
+    "weeks": {
+      "type": "array",
+      "description": "May be empty for outcomes_or_topics.",
+      "items": {
+        "type": "object",
+        "required": ["week", "topic"],
+        "properties": { "week": { "type": "integer", "minimum": 1 }, "topic": { "type": "string" } }
+      }
+    },
+    "assessments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "weight", "due_week"],
+        "properties": {
+          "name": { "type": "string" },
+          "weight": { "type": ["number", "null"], "description": "null when the source does not state a weight" },
+          "due_week": { "type": ["integer", "null"], "description": "null => resolved_week rule; never default to week 1" }
+        }
+      }
+    },
+    "textbooks": { "type": "array" },
+    "courses": {
+      "type": "array",
+      "description": "Used when input_type is program_curriculum.",
+      "items": {
+        "type": "object",
+        "required": ["code", "title", "credits", "tier", "source_page"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "credits": { "type": ["number", "null"] },
+          "tier": { "type": "integer", "minimum": 1, "maximum": 3 },
+          "source_page": { "type": ["integer", "null"], "minimum": 1 }
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "offline_parse": { "type": "boolean" },
+        "weeks_inferred": { "type": "boolean" },
+        "source": { "type": "string" },
+        "demo": { "type": "boolean" }
+      }
+    }
+  }
+}

@@ -2,6 +2,8 @@
   "id": "SYL-07",
   "course_code": "AI101",
   "course_name": "Introduction to Artificial Intelligence",
+  "input_type": "detailed_weekly",
+  "domain": "it_cs",
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -20,21 +22,62 @@
     }
   ],
   "weeks": [
-    { "week": 1, "topic": "Intelligent Agents, Environments, and Uninformed State Space Search (BFS, DFS, UCS)." },
-    { "week": 2, "topic": "Heuristic Search, Greedy Search, A* Optimality, and Admissible Heuristics." },
-    { "week": 3, "topic": "Adversarial Search, Minimax Algorithm, Alpha-Beta Pruning, and Evaluation Functions." },
-    { "week": 4, "topic": "Constraint Satisfaction Problems (CSP), Backtracking, and Forward Checking." },
-    { "week": 5, "topic": "Knowledge Representation and Propositional Logic Inference." },
-    { "week": 6, "topic": "Midterm Exam (State Search & Game Playing)." },
-    { "week": 7, "topic": "Uncertainty, Probability Axioms, and Conditional Independence." },
-    { "week": 8, "topic": "Bayesian Networks, Exact Inference by Enumeration, and Variable Elimination." },
-    { "week": 9, "topic": "Supervised Learning Foundations, Decision Trees, and Overfitting." },
-    { "week": 10, "topic": "Linear Classification, Perceptron, and Introduction to Deep Learning." }
+    {
+      "week": 1,
+      "topic": "Intelligent Agents, Environments, and Uninformed State Space Search (BFS, DFS, UCS)."
+    },
+    {
+      "week": 2,
+      "topic": "Heuristic Search, Greedy Search, A* Optimality, and Admissible Heuristics."
+    },
+    {
+      "week": 3,
+      "topic": "Adversarial Search, Minimax Algorithm, Alpha-Beta Pruning, and Evaluation Functions."
+    },
+    {
+      "week": 4,
+      "topic": "Constraint Satisfaction Problems (CSP), Backtracking, and Forward Checking."
+    },
+    {
+      "week": 5,
+      "topic": "Knowledge Representation and Propositional Logic Inference."
+    },
+    {
+      "week": 6,
+      "topic": "Midterm Exam (State Search & Game Playing)."
+    },
+    {
+      "week": 7,
+      "topic": "Uncertainty, Probability Axioms, and Conditional Independence."
+    },
+    {
+      "week": 8,
+      "topic": "Bayesian Networks, Exact Inference by Enumeration, and Variable Elimination."
+    },
+    {
+      "week": 9,
+      "topic": "Supervised Learning Foundations, Decision Trees, and Overfitting."
+    },
+    {
+      "week": 10,
+      "topic": "Linear Classification, Perceptron, and Introduction to Deep Learning."
+    }
   ],
   "assessments": [
-    { "name": "Programming Labs", "weight": 25.0, "due_week": 8 },
-    { "name": "Midterm In-class Exam", "weight": 25.0, "due_week": 6 },
-    { "name": "Final Exam", "weight": 50.0, "due_week": 10 }
+    {
+      "name": "Programming Labs",
+      "weight": 25.0,
+      "due_week": 8
+    },
+    {
+      "name": "Midterm In-class Exam",
+      "weight": 25.0,
+      "due_week": 6
+    },
+    {
+      "name": "Final Exam",
+      "weight": 50.0,
+      "due_week": 10
+    }
   ]
 }
-

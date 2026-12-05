@@ -2,7 +2,10 @@
   "id": "SYL-21",
   "course_code": "CS201",
   "course_name": "Computer Systems Programming",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
   "offline_parse": false,
+  "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -78,6 +81,5 @@
       "weight": null,
       "due_week": null
     }
-  ],
-  "weeks_inferred": true
+  ]
 }

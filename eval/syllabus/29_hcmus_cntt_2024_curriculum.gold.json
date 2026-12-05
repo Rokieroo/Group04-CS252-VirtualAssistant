@@ -1,0 +1,105 @@
+{
+  "id": "SYL-29",
+  "course_code": "7480201-CNTT",
+  "course_name": "Cử nhân Công nghệ thông tin (Khóa 2024)",
+  "input_type": "program_curriculum",
+  "domain": "it_cs",
+  "language": "vi",
+  "level": "university",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "learning_outcomes": [
+    {
+      "code": "PO1",
+      "description": "Nhận biết được trách nhiệm, đạo đức nghề nghiệp, và hiện trạng kinh tế, môi trường và xã hội.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "PO3",
+      "description": "Có khả năng học và tự học suốt đời; kế thừa và phát triển kiến thức, kỹ năng chuyên môn.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "PO4",
+      "description": "Có khả năng áp dụng các kiến thức và kỹ năng để phân tích, thiết kế, giải quyết vấn đề và vận hành hệ thống CNTT.",
+      "bloom_level": "create"
+    }
+  ],
+  "weeks": [],
+  "assessments": [],
+  "courses": [
+    {
+      "code": "CSC10012",
+      "title": "Cơ sở lập trình",
+      "credits": 4,
+      "tier": 1,
+      "source_page": 11
+    },
+    {
+      "code": "CSC10014",
+      "title": "Tư duy tính toán",
+      "credits": 4,
+      "tier": 1,
+      "source_page": 11
+    },
+    {
+      "code": "CSC10003",
+      "title": "Phương pháp lập trình hướng đối tượng",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 11
+    },
+    {
+      "code": "CSC10004",
+      "title": "Cấu trúc dữ liệu và giải thuật",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 11
+    },
+    {
+      "code": "CSC10006",
+      "title": "Cơ sở dữ liệu",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 11
+    },
+    {
+      "code": "CSC10007",
+      "title": "Hệ điều hành",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 11
+    },
+    {
+      "code": "CSC10008",
+      "title": "Mạng máy tính",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 11
+    },
+    {
+      "code": "CSC11006",
+      "title": "Nhập môn điện toán đám mây",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 12
+    },
+    {
+      "code": "CSC11007",
+      "title": "Nhập môn DevOps",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 12
+    },
+    {
+      "code": "CSC15001",
+      "title": "An ninh máy tính",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 12
+    }
+  ],
+  "meta": {
+    "source": "HCMUS IT Curriculum Cohort 2024 (7480201)"
+  }
+}

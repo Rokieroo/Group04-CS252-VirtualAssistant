@@ -1,0 +1,21 @@
+{
+  "id": "fw_it_cs_fit",
+  "title": "IT/CS core framework for FIT students",
+  "domain": "it_cs",
+  "nodes": [
+    { "id": "nmlt", "name": "Introduction to Programming (NMLT)", "tier": 1, "syllabus_id": null },
+    { "id": "ktlt", "name": "Programming Techniques (KTLT)", "tier": 1, "syllabus_id": null },
+    { "id": "dsa", "name": "Data Structures and Algorithms", "tier": 2, "syllabus_id": "SYL-03" },
+    { "id": "oop", "name": "Object-Oriented Programming", "tier": 2, "syllabus_id": null },
+    { "id": "db", "name": "Database Systems", "tier": 3, "syllabus_id": "SYL-02" },
+    { "id": "os", "name": "Operating Systems", "tier": 3, "syllabus_id": "SYL-04" }
+  ],
+  "edges": [
+    { "from": "nmlt", "to": "ktlt" },
+    { "from": "ktlt", "to": "dsa" },
+    { "from": "ktlt", "to": "oop" },
+    { "from": "dsa", "to": "db" },
+    { "from": "dsa", "to": "os" },
+    { "from": "oop", "to": "db" }
+  ]
+}

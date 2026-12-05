@@ -1,0 +1,56 @@
+{
+  "id": "SYL-30",
+  "course_code": "GDPT2018-TOAN",
+  "course_name": "Chương trình giáo dục phổ thông môn Toán (GDPT 2018)",
+  "input_type": "program_curriculum",
+  "domain": "k12",
+  "language": "vi",
+  "level": "k12",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Hình thành và phát triển năng lực tư duy và lập luận toán học.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO2",
+      "description": "Hình thành và phát triển năng lực mô hình hóa toán học và giải quyết vấn đề toán học.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO3",
+      "description": "Sử dụng công cụ, phương tiện học toán và giao tiếp toán học hiệu quả.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [],
+  "assessments": [],
+  "courses": [
+    {
+      "code": "TOAN-10",
+      "title": "Toán lớp 10 (Mệnh đề, Tập hợp, Hàm số bậc hai, Vectơ, Thống kê & Xác suất)",
+      "credits": null,
+      "tier": 1,
+      "source_page": 79
+    },
+    {
+      "code": "TOAN-11",
+      "title": "Toán lớp 11 (Lượng giác, Dãy số, Giới hạn, Đạo hàm, Mũ-Lôgarit, Hình học không gian)",
+      "credits": null,
+      "tier": 2,
+      "source_page": 89
+    },
+    {
+      "code": "TOAN-12",
+      "title": "Toán lớp 12 (Ứng dụng đạo hàm, Nguyên hàm-Tích phân, Tọa độ Oxyz, Xác suất có điều kiện)",
+      "credits": null,
+      "tier": 3,
+      "source_page": 105
+    }
+  ],
+  "meta": {
+    "source": "Bộ GD&ĐT - Thông tư 32/2018/TT-BGDĐT (Môn Toán)"
+  }
+}

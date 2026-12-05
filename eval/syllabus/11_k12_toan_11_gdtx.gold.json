@@ -2,10 +2,12 @@
   "id": "SYL-11",
   "course_code": "TOAN11",
   "course_name": "Toán học lớp 11 (Chương trình GDTX cấp THPT)",
-  "language": "vi",
-  "level": "k12",
+  "input_type": "outcomes_or_topics",
+  "domain": "k12",
   "offline_parse": false,
   "weeks_inferred": true,
+  "language": "vi",
+  "level": "k12",
   "learning_outcomes": [
     {
       "code": "CLO1",

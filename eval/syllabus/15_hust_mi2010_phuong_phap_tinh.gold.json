@@ -2,9 +2,11 @@
   "id": "SYL-15",
   "course_code": "MI2010",
   "course_name": "Phương pháp tính (Numerical Methods)",
-  "language": "vi",
+  "input_type": "detailed_weekly",
+  "domain": "other",
   "offline_parse": false,
   "weeks_inferred": true,
+  "language": "vi",
   "learning_outcomes": [
     {
       "code": "CLO1",
