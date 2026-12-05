@@ -1,0 +1,133 @@
+{
+  "id": "SYL-27",
+  "course_code": "7480101-VINUNI",
+  "course_name": "Bachelor of Science in Computer Science",
+  "input_type": "program_curriculum",
+  "domain": "it_cs",
+  "language": "en",
+  "level": "university",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "learning_outcomes": [
+    {
+      "code": "SO1",
+      "description": "Analyze a complex computing problem and apply principles of computing to identify solutions.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "SO2",
+      "description": "Design, implement, and evaluate a computing-based solution to meet a given set of computing requirements.",
+      "bloom_level": "create"
+    },
+    {
+      "code": "SO3",
+      "description": "Apply computer science theory and software development fundamentals to produce computing-based solutions.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [],
+  "assessments": [],
+  "courses": [
+    {
+      "code": "MATH1010",
+      "title": "Calculus I",
+      "credits": 4,
+      "tier": 1,
+      "source_page": 8
+    },
+    {
+      "code": "COMP1010",
+      "title": "Introduction to Programming",
+      "credits": 4,
+      "tier": 1,
+      "source_page": 8
+    },
+    {
+      "code": "CECS1010",
+      "title": "Introduction to Engineering and Computer Science",
+      "credits": 4,
+      "tier": 1,
+      "source_page": 8
+    },
+    {
+      "code": "MATH1020",
+      "title": "Calculus II",
+      "credits": 4,
+      "tier": 1,
+      "source_page": 8
+    },
+    {
+      "code": "COMP1020",
+      "title": "Object-oriented Programming and Data Structures",
+      "credits": 4,
+      "tier": 1,
+      "source_page": 8
+    },
+    {
+      "code": "MATH2020",
+      "title": "Discrete Mathematics",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 8
+    },
+    {
+      "code": "COMP2020",
+      "title": "Computer Organization",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 8
+    },
+    {
+      "code": "COMP3010",
+      "title": "Algorithm Design",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 9
+    },
+    {
+      "code": "COMP2030",
+      "title": "Software Construction",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 9
+    },
+    {
+      "code": "COMP2040",
+      "title": "Operating Systems",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 9
+    },
+    {
+      "code": "COMP2050",
+      "title": "Artificial Intelligence",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 9
+    },
+    {
+      "code": "COMP3020",
+      "title": "Machine Learning",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 8
+    },
+    {
+      "code": "COMP3030",
+      "title": "Databases and Database Systems",
+      "credits": 3,
+      "tier": 3,
+      "source_page": 9
+    },
+    {
+      "code": "COMP4890",
+      "title": "Capstone Design",
+      "credits": 6,
+      "tier": 3,
+      "source_page": 10
+    }
+  ],
+  "meta": {
+    "source": "VinUniversity BSCS Curriculum Framework (Cohort 2024-2028)"
+  }
+}

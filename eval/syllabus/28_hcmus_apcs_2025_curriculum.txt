@@ -1,0 +1,1738 @@
+--- page 1 ---
+DAI HOC QUOC GIA TP. HCM
+CONG HOA XA HOI CHU NGHIA VIET NAM
+TRUONG DAI HOC KHOA HQC TU NHIEN
+Doc lap - Tur do - Hanh phic
+CHUONG TRiNH DAO TAO
+NGANH KHOA HOC MAY TiNH
+Khoa tuyén 2025
+(Ban hanh kem theo Quyet dinh so 2848/QD-KHTN ngay 19/9/2025
+cua Hieu trutong Truong Dai hoc Khoa hoc tut nhien, DHQG-HCM)
+1. THONG TIN CHUNG VE CHUONG TRiNH DAO TAO
+1.1. Ten nganh dao tao:
+Tiéng Viet
+: Khoa hoc may tinh
+Tiéng Anh
+: Computer Science
+1.2. Ma nganh dao tao
+：7480101
+1.3. Trinh do dao tao
+: Dai hoc
+1.4. Ten chuong trinh
+ : Cir nhan nganh Khoa hoc may tinh - Chuong trinh Tien tien
+1.5. Loai hinh dao tao: Chinh quy
+1.6. Thoi gian dao tao: 4 nam
+1.7. Ten van bang sau khi tot nghiep:
+Tiéng Viet
+ : Cir nhan Khoa hoc may tinh - Churong trinh Tien tién
+Tiéng Anh
+: Bachelor of Science - Advanced Program in Computer Science
+1.8. Ngon ngt giang day: Tieng Anh
+1.9. Noi dao tao:
+Co so 1: 227 durong Nguyen Van Ciu, Phurong Chg Quan, Thanh pho Ho Chi Minh
+2. MUC TIEU DAO TAO
+2.1. MUC TIEU CHUNG
+Dao tao va boi durong sinh vien co pham chat va nang lurc tot tro thanh cac chuyen gia co trinh do chuyen
+mon cao voi tam nhin rong trong linh vurc may tinh va cong nghe thong tin; co the tro thanh nha khoa hoc,
+chuyen gia cong nghe, nha lanh dao va khoi nghiep thanh cong trong linh vurc may tinh va cong nghe
+thong tin, nganh Khoa hoc may tinh.
+Qua trinh dao tao dai hoc giup sinh vien:
+. Nam ving cac kien thtrc nen tang va chuyen sau trong linh vurc may tinh va cong nghe thong tin;
+co kha nang két hop va van dung linh hoat, sang tao cac kien thurc khoa hoc - cong nghe va ky
+nang thuoc nganh khoa hoc may tinh va cac nganh gan, voi nhieu huong nghien curu khac nhau
+trong linh vurc may tinh va cong nghe thong tin de giai quyet hieu qua cac van de thurc te trong cac
+linh vuc khac nhau cua doi song - xa hoi.
+Chuong trinh dao tao - Chuong trinh Tien tien nganh Khoa hoc may tinh - Khoa tuyen 2025
+Trang 1/16
+--- page 2 ---
+Co kha nang quan sat, nhan xet va phat hien cac van de co y nghia khoa hoc, y nghia thuc tien co
+thé durc cai tién, giai quyét dua tren cac thanh turu khoa hoc - cong nghe trong linh vurc may tinh
+va cong nghe thong tin.
+Co pham chat dao durc tot, co y thtrc trach nhiem trong xa hoi; co y thurc va ky nang thich nghi, tur
+dieu chinh, tu phat trien; co kha nang giao tiép va lam viec hieu qua trong cong dong.
+2.2. N
+MUC TIEU CU THE
+Ky
+STT
+Noi dung
+hieu
+Tro thanh chuyen gia co trinh do chuyen mon cao voi tam nhin rong trong linh vurc
+G1
+khoa hoc may tinh va cong nghe thong tin.
+Tro thanh nha khoa hoc, chuyen gia cong nghe, nha lanh dao va khoi nghiep thanh
+cong trong linh vrc khoa hoc may tinh va cong nghe thong tin.
+Nam ving cac kien thurc nen tang va chuyen sau trong linh vurc khoa hoc may tinh va
+G3
+cong nghe thong tin.
+C6 kha nang ket hop va van dung linh hoat, sang tao cac kien thurc khoa hoc - cong
+nghe va ky nang thuoc nhieu chuyen nganh va huong nghien curu khac nhau trong linh
+vurc khoa hoc may tinh va cong nghe thong tin de giai quyet hieu qua cac van de thurc
+te trong cac linh vrc khac nhau cia doi song - xa hoi.
+Co kha nang quan sat, nhan xet va phat hien cac van de co y nghia khoa hoc, y nghia
+G5
+thurc tien co the durgc cai tien, giai quyet dura tren cac thanh turu khoa hoc - cong nghe
+trong linh vurc khoa hoc may tinh va cong nghe thong tin.
+Co pham chat dao durc tot, co y thurc trach nhiem trong xa hoi; co y thirc va ky nang
+G6
+thich nghi, tur dieu chinh, tu phat trien; co kha nang giao tiép va lam viec hieu qua trong
+cong dong.
+2.3.
+CHUAN DAU RA (CDR) CUA CHUONG TRiNH DAO TAO
+Lien ket gitra
+Ky
+STT
+Noi dung
+CDR va muc
+hieu
+tieu CTDT
+Kién thtrc chuyen mon
+Nam ving kien thurc nen tang va chuyen sau trong linh vuc may
+LO1
+G1, G2, G3
+tinh va cong nghe thong tin, chuyen nganh Khoa hoc may tinh.
+Nhan thurc dugc kha nang ung dung linh hoat, sang tao cac phurong
+phap, kién thurc khoa hoc - cong nghe va ky nang trong linh vurc
+L02
+G1, G2, G3, G5
+may tinh va cong nghe thong tin vao cac linh vurc khac nhau trong
+doi song - xa hoi.
+Nghien curu, phan tich, de xuat cac phuong phap, thuat toan de giai
+L03
+quyét hieu qua cac van de trong linh vurc may tinh va cong nghe
+G1, G2, G3, G4
+thong tin, huong den phuc vu cac linh vurc trong doi song xa hoi.
+Churong trinh dao tao - Churong trinh Tien tien nganh Khoa hoc mdy tinh - Khoa tuyen 2025
+Trang 2/16
+--- page 3 ---
+Lien ket giura
+Ky
+STT
+Noi dung
+CDR va muc
+hieu
+tieu CTDT
+Nghien curu, thiet ke, phat trien, thir nghiem, trien khai cac giai
+L04
+phap, san pham cong nghe thong tin phuc vu cac linh vurc trong
+G1, G2, G3, G4
+doi song xa hoi.
+Van dung két hop va linh hoat cac kién thurc, thanh tru khoa hoc
+L05
+- cong nghe trong nhieu chuyen nganh va dinh huong khac nhau
+G1, G3, G4
+trong linh vuc may tinh va cong nghe thong tin.
+Ky nang
+toan dien va co he thong, van dung linh hoat cac kién thuc, ky
+L06
+G1, G3, G4, G5
+nang va kinh nghiem dé giai quyét cac tinh huong nghe nghiep
+khac nhau.
+Co kha nang quan sat, nhan xet va phat hien cac van de co y nghia
+khoa hoc, y nghia thurc tien co the durgc cai tien, giai quyét dua
+L07
+G1, G3, G5
+tren cac thanh turu khoa hoc - cong nghe trong linh vurc may tinh
+va cong nghe thong tin, dinh huong sang tao -- cach tan.
+KH
+Co kha nang thiét lap cac muc tieu kha thi, lap ke hoach phu hop
+L08
+voi dieu kien thurc te de hoan thanh cong viec, huong den kha nang
+G3, G4, G5
+khoi nghiep.
+Co kha nang giao tiep xa hoi, hop tac va phoi hop tot trong lam
+L09
+viec nhom, lam viec trong mot to churc, co kha nang to churc cong
+G6
+viec va lanh dao.
+Co kha nang doc hiéu, viet tai lieu, bao cao bang tieng Anh. Co
+10
+LO10
+G6
+the giao tiép tot bang tiéng Anh trong cong tac chuyen mon.
+Thai do
+Y thtrc durgc vai tro, trach nhiem, dao durc nghe nghiep cua nha
+11
+LO11
+khoa hoc, chuyen gia cong nghe thong tin trong co quan, doanh
+G6
+nghiep, truong, Vien nghien curu cing nhu trong xa hoi.
+Thuong xuyen trau doi kien thuc va ky nang chuyen mon de nang
+12
+LO12
+G6
+cao trinh do va kinh nghiem thuc te.
+2.4.
+CO HQI NGHE NGHIEP
+Sinh vien sau khi tot nghiep co thé co cac co hoi nghe nghiep sau:
+Cac vi tri thuoc nhom Phat trién he thong phan mem: phan tich phan mem, thiét ke
+phan mem, lap trinh phan mem, kiém thu phan mem, trien khai va van hanh he thong, quan
+Churong trinh dao tao - Churong trinh Tien tien nganh Khoa hoc may tinh - Khoa tuyen 2025
+Trang 3/16
+--- page 4 ---
+ly dur an, tur van giai phap...
+Cac vi tri thuoc nhom He thong thong tin: thiét ké va quan tri co so dtu lieu, quan tri he
+thong CNTT cho doanh nghiep, tur van he thong CNTT, quan tri thong tin, quan tri an
+ninh/bao mat,..
+Cac vi tri thuoc nhom Mang may tinh va vien thong: quan tri mang, quan tri he thong
+CNTT, an ninh va bao mat he thong mang...
+Cac vi tri thuoc nhom Nghien ctru va trién khai giai phap tai cac vien, trurong dai hoc,
+phong thi nghiem, cac cong ty phan mem: tri tue nhan tao, may hoc, khai thac du lieu,
+xir ly ngon ngir,...
+Cac vi tri thuoc nhom Giang day: trg giang, giao vien, giang vien cac cap pho thong
+trung tam dao tao, cao dang, dai hoc...
+Cac vi tri khac: tur van, huan luyen ve cac he thong, giai phap CNTT...
+3. KHOI LUONG KIEN THUC: 163 tin chi (khong ké mon GDQP-AN, GDTC)
+4. DOI TUONG TUYEN SINH
+Theo Quy ché tuyén sinh cia Bo Giao duc va dao tao va Dai hoc Quoc gia Thanh pho Ho Chi
+Minh.
+5. QUY TRiNH DAO TAO - DIEU KIEN TOT NGHIEP
+5.1. QUY TRiNH DAO TAO
+Can ct Quy chée dao tao trinh do dai hoc ban hanh kem theo Quyet dinh so 1175/QD-KHTN ngay
+24 thang 9 nam 2021 cia Hieu trurong Trurong Dai hoc Khoa hoc tur nhien, DHQG-HCM.
+5.2. DIEU KIEN TOT NGHIEP
+Sinh vien phai dong thoi thoa cac dieu kien sau day:
+Tich luy du so tin chi cua khoi kién thuc giao duc dai cuong va giao duc chuyen nghiep
+nhu da mo ta  muc 6. CAU TRUC CHUONG TRiNH DAO TAO va muc 7. NQI
+DUNG CHUONG TRiNH DAO TAO cia Chuong trinh dao tao nay;
+ Thoa cac dieu kien tai Diéu 17 cua Quy ché dao tao trinh do dai hoc ban hanh kem theo
+Quyet dinh so 1175/QD-KHTN ngay 24 thang 9 nam 2021 cia Hieu truong Trurong Dai
+hoc Khoa hoc tur nhien, DHQG-HCM.
+Churong trinh dao tao - Churong trinh Tien tien nganh Khoa hoc mdy tinh - Khoa tuyen 2025
+Trang 4/16
+--- page 5 ---
+6. CAU TRUC CHUONG TRiNH DAO TAO
+Cau truc chung cua noi dung chuong trinh dao tao durgc trinh bay trong bang duroi day:
+KHOI KIEN THUC
+SO TiN CHi
+GHI CHU
+Kién thtrc bat buoc
+110
+Sinh vien co the dung so tin chi dur
+Computer Science (A)
+56
+thuoc (A) cho (C)
+Non Computer Science
+Khong ke cac hoc phan The duc va
+26
+Giao duc quoc phong - An ninh
+Math
+16
+4 hoc phan
+Physics
+12
+3 hoc phan
+Kién thirc tur chon
+Sinh vien chi can bao dam tong cac
+≥ 43
+phan (B) + (C) it nhat 43 tin chi
+Math (B)
+≥8
+≥2 hoc phan
+Computer Science (C)
+～35
+Kien thtirc tot nghiep
+Khoa luan tot nghiep hoac do an tot
+10
+nghiep
+Tong cong
+≥163
+7. NOI DUNG CHUONG TRiNH
+Qui uoc loai hoc phan:
+-Bat buoc: BB
+- Tu chon: TC
+7.1. KIEN THUC BAT BUOC
+7.1.1. Kién thtrc Computer Science (A)
+Sinh vien can tich luy toi thiéu 56 tin chi thuoc khoi kien thuc Computer Science (A). Sinh vien
+co thé dung so tin chi dur thuoc (A) cho (C).
+SO TIET
+LOAI
+MA HOC
+TEN HOC PHAN
+STT
+Thuc
+HQC
+PHAN
+Ly
+Thuc
+TC
+Bai
+hien
+tap
+thuyet
+hanh
+PHAN
+de tai
+CS160
+Nhap mon Tin hoc
+30
+40
+BB
+CS163
+Cau truc du lieu
+30
+40
+BB
+Lap trinh he thong
+CS201
+30
+40
+BB
+CS202
+Cac he thong lap trinh
+40
+30
+BB
+CS250
+Cau truc roi rac I
+40
+30
+BB
+Churong trinh dao tao - Churong trinh Tien tien nganh Khoa hoc miy tinh - Khoa tuyen 2025
+Trang 5/16
+--- page 6 ---
+SO TIET
+LOAI
+MA HOC
+TEN HQC PHAN
+STT
+Thue
+PHAN
+HOC
+Ly
+Thre
+TC
+Bai
+hien
+thuyét
+tap
+hanh
+PHAN
+de tai
+CS300
+Nhap mon Cong nghe phan mem
+40
+30
+BB
+CS323
+Dao dirc khoa hoc
+40
+30
+BB
+CS333
+Nhap mon He dieu hanh
+30
+40
+BB
+CS486
+Nhap mon cac he co so dir lieu
+40
+30
+BB
+10
+ECE341
+Phan cirng may tinh
+40
+30
+BB
+Sinh vien chon hoc 16 tin chi trong cac hoc phan sau:
+11
+CS251
+Cau truc logic
+40
+30
+TC
+12.
+CS252
+Tur duy tinh toan
+40
+30
+TC
+13
+CS311
+Cau truc tinh toan
+40
+30
+TC
+14
+CS320
+Nguyen ly cac ngon ngitr lap trinh
+40
+30
+TC
+15
+CS350
+Thuat toan va do phurc tap
+40
+30
+TC
+16
+CS420
+Tri tue nhan tao
+40
+30
+TC
+TONG CONG
+56
+7.1.2. Kién thirc Non Computer Science
+SO TIET
+MA HOC
+LOAI
+TEN HOC PHAN
+STT
+Thuc
+Thurc
+Ly
+Bai
+PHAN
+HQC
+TC
+hien
+thuyét
+hanh
+tap
+PHAN
+de tai
+CM102
+Tu duy phan bien
+40
+30
+BB
+SC203
+Phurong phap khoa hoc
+40
+30
+BB
+WR227
+Ky nang viet tai lieu khoa hoc
+40
+30
+BB
+BAA00101
+Triét hoc Mac - Lenin
+45
+BB
+BAA00102
+Kinh te chinh tri Mac - Lenin
+30
+BB
+BAA00103
+Chi nghia xa hoi khoa hoc
+30
+BB
+BAA00104
+Lich sir Dang Cong san Viet Nam
+30
+BB
+BAA00003
+Tur tuong Ho Chi Minh
+30
+BB
+BAA00004
+Phap luat dai cuong
+45
+BB
+10
+BAA00021
+Thé duc 1
+15
+30
+BB
+BAA00022
+The duc 2
+15
+30
+BB
+12
+BAA00030
+Giao duc quoc phong - An ninh
+BB
+TONG CONG
+26
+Ghi chu: Cac hoc phan BAA00021, BAA00022, BAA00030 bat buoc phai dat nhung khong tinh
+vao 163 tin chi cua churong trinh dao tao va khong tinh diém vao diem trung binh.
+Chuong trinh dao tao - Chuong trinh Tien tien nganh Khoa hoc mdy tinh - Khoa tuyen 2025
+Trang 6/16
+--- page 7 ---
+7.1.3. Kién thirc Math
+SO TIET
+MA HOC
+LOAI
+TEN HOC PHAN
+STT
+Thuc
+Thuc
+Ly
+Bai
+HQC
+PHAN
+TC
+hien
+thuyét
+hanh
+tap
+PHAN
+de tai
+MTH251
+Vi tich phan I
+40
+30
+BB
+MTH252
+Vi tich phan II
+40
+30
+BB
+MTH261
+Dai so tuyen tinh
+40
+30
+BB
+STAT451
+Xac suat thong ke cho CNTT I
+40
+30
+BB
+TONG CONG
+16
+7.1.4. Kién thtrc Physics
+SO TIET
+LOAI
+MA HOC
+STT
+TEN HOC PHAN
+Thuc
+Ly
+Thuc
+Bai
+HOC
+PHAN
+TC
+hien
+thuyet
+hanh
+tap
+PHAN
+de tai
+PH211
+Vat ly dai cuong I
+40
+BB
+PH212
+Vat ly dai cuong II
+40
+BB
+Vat ly dai cuong III
+PH213
+40
+30
+BB
+TONG CONG
+12
+7.2. KIEN THU'C TU CHON
+7.2.1. Tur chon Math (B)
+Sinh vien can tich liy it nhat 8 tin chi tu chon Math (B) (tuong duong voi 02 hoc phan) tur cac
+hoc phan sau day:
+SO TIET
+MA HOC
+LOAI
+STT
+TEN HOC PHAN
+Thue
+Ly
+Bai
+Thuc
+PHAN
+HOC
+TC
+hien
+thuyet
+tap
+hanh
+PHAN
+de tai
+MTH253
+Vi tich phan III
+40
+30
+TC
+MTH344
+Ly thuyet nhom
+40
+30
+TC
+MTH346
+Ly thuyet so
+40
+30
+TC
+STAT452
+Xac suat thong ke cho CNTT I
+40
+30
+TC
+TONG CONG
+Churong trinh dao tao - Churong trinh Tien tien nganh Khoa hoc may tinh - Khoa tuyven 2025
+Trang 7/16
+--- page 8 ---
+7.2.2. Tur chon Computer Science (C)
+Sinh vien can tich luy tin chi tur chon Computer Science (C) tur cac hoc phan sau de tong so tin chi
+thuoc (B) va (C) dat toi thiéu 43 tin chi:
+MA
+SO TIET
+LOAI
+STT
+HOC
+TEN HOC PHAN
+Ly
+Thue
+Thue
+Bai
+HQC
+TC
+PHAN
+hien
+thuyet
+hanh
+tap
+PHAN
+de tai
+CS404
+Thurc tap thurc te
+30
+60
+TC
+CS405
+Kinh te mo, khoi nghiep va giao duc
+40
+30
+TC
+CS407
+Ky nang sang tao va lanh dao
+40
+30
+TC
+CS408
+Tinh toan tai chinh
+40
+30
+TC
+Khoi nghiep trong linh vurc cong
+CS409
+30
+40
+TC
+nghe
+CS411
+Do hoa may tinh
+40
+30
+TC
+CS412
+Thi giac may tinh
+40
+30
+TC
+CS414
+May hoc
+40
+30
+TC
+CS415
+Phuong phap toi uru hoa
+40
+30
+TC
+10
+CS416
+Tich hop va mo hinh hoa du lieu
+40
+30
+TC
+Ly thuyet game, he thong da tac
+CS417
+40
+30
+nhan va thuat toan xa hoi
+TC
+12
+CS418
+Nhap mon xir ly ngon ngur tur nhien
+40
+30
+TC
+13
+CS419
+Nhap mon truy xuat thong tin
+40
+30
+TC
+Phan tich va quan ly yeu cau phan
+14
+CS421
+40
+30
+mem
+TC
+15
+CS422
+Phan tich va thiet ke phan mem
+40
+30
+TC
+16
+CS423
+Kiem chung phan mem
+40
+30
+TC
+17
+CS424
+Phat trien irng dung web
+40
+30
+TC
+Phat trien ung dung tren thiet bi di
+18
+CS426
+40
+30
+dong
+TC
+Trurc quan hoa 3D va phat trien
+19
+CS427
+40
+30
+TC
+game
+20
+CS428
+Thuong mai dien tir
+40
+30
+TC
+21
+CS430
+Turong tac nguoi - may
+40
+30
+TC
+22
+CS431
+Mang khong day
+40
+30
+TC
+23
+CS432
+Ma hoa
+40
+30
+TC
+24
+CS433
+An ninh mang
+40
+30
+TC
+25
+CS434
+An ninh may tinh
+40
+30
+TC
+26
+CS435
+Nhap mon phan tich dur lieu lon
+40
+30
+TC
+Churong trinh dao tao - Churong trinh Tien tien nganh Khoa hoc mdy tinh - Khoa tuyen 2025
+Trang 8/16
+--- page 9 ---
+SO TIET
+LOAI
+TEN HOC PHAN
+HOC
+STT
+Thue
+Ly
+Thue
+Bai
+HOC
+TC
+PHAN
+hien
+thuyét
+hanh
+tap
+PHAN
+de tai
+27
+CS436
+Nhap mon hoc sau
+40
+30
+TC
+28
+CS437
+Mo hinh ngon ngir lon
+40
+30
+TC
+29
+CS494
+Cac giao thtrc lien mang
+40
+30
+TC
+7.3. KIEN THUC TOT NGHIEP
+Kién thuc tot nghiep chiém 10 tin chi. Sinh vien co thé hoan tat kién thurc tot nghiep theo mot
+trong hai hinh thurc Khoa luan tot nghiep hoac Do an tot nghiep thurc te.
+SO TIET
+MA HOC
+LOAI
+PHAN
+TEN HOC PHAN
+STT
+Ly
+Thue
+Thue
+Bai
+HQC
+TC
+hien
+PHAN
+thuyét
+hanh
+tap
+de tai
+Khoa luan tot nghiep
+CS468
+Khoa luan tot nghiep
+10
+300
+TC
+Do an tot nghiep thuc te
+CS469
+Do an tot nghiep thuc té I
+60
+TC
+CS470
+Do an tot nghiep thurc té II
+40
+60
+TC
+TONG CONG
+10
+Ghi chi: Néu thuc hien Do an tot nghiep thuc té, sinh vien phai dam bao cac yeu cau sau day:
+(i). Sinh vien phai dam bao thuc hien ca hai hoc phan CS469 va CS470 (ii). Trong trurong hop da
+CHI
+thuc hien CS469 va khong tiép tuc thuc hien CS470, s6 tin chi cua hoc phan CS469 khong dugc
+cong nhan (ii). Néu sinh vien khong hoan thanh CS469 se khong dugc tiép tuc thuc hien CS470.
+Churong trinh dao tao - Churong trinh Tien tien nganh Khoa hoc mdy tinh - Khoa tuyen 2025
+Trang 9/16
+--- page 10 ---
+8. KE HOACH GIANG DAY (DU KIEN)
+LOAI
+SO TIET
+MA HP
+STT
+TEN HP
+LIENKET GIUA HOC PHAN VA CDR
+GHI
+HP
+TC
+LT
+TH
+BT
+THDT
+CTDT
+CHU
+HOCKY1
+CS160
+Nhap mon Tin hoc
+BB
+40
+30
+ELO1, ELO3, ELO6, ELO9, ELO10
+CM102
+Tur duy phan bien
+BB
+40
+30
+ELO6, ELO7, ELO8, ELO9, ELO10
+MTH251
+Vi tich phan I
+BB
+40
+30
+ELO1, ELO2, ELO4, ELO10,ELO11
+PH211
+Vat ly dai cuong I
+BB
+40
+30
+ELO1, ELO2, ELO10, ELO11
+BAA00030
+Giao duc quoc phong
+BB
+TONG CONG HOC KY 1 (khong ke GDQP)
+HOC
+KY2
+CS163
+Cau truc du lieu
+BB
+40
+30
+ELO1, EL03, ELO6, ELO9, ELO10
+MTH252
+Vi tich phan II
+BB
+40
+30
+ELO1, ELO2
+PH212
+Vat ly dai cuong II
+BB
+40
+30
+ELO1,ELO2, ELO10
+BAA00004
+Phap luat dai cuong
+BB
+45
+EL02, ELO9, ELO11
+TONG CONG HOC KY 2
+15
+HOCKY3
+CS202
+Cac he thong lap trinh
+BB
+40
+30
+ELO1, ELO3, ELO4, ELO6, ELO9, ELO10
+MTH261
+Dai so tuyéen tinh
+BB
+40
+30
+ELO1, ELO2
+PH213
+Vat ly dai cuong III
+BB
+40
+30
+EL02,ELO5, ELO6, EL07,ELO9, ELO10
+BAA00101
+Triét hoc Mac - Lénin
+BB
+45
+EL02, ELO6
+TONG CONG HQC KY 3
+15
+HOC KY 4
+Lap trinh he thong
+CS201
+ELO1, EL02, ELO3, ELO4, ELO6, EL07,
+40
+BB
+30
+ELO8, ELO9,ELO10
+CS252
+Tu duy tinh toan
+TC
+40
+30
+ELO1, ELO3, ELO4, ELO6, ELO9, ELO10
+CS250
+Cau truc roi rac I
+BB
+40
+30
+ELO1, EL02
+Churong trinh dao tao - Chuong trinh Tien tien nganh Khoa hoc mdy tinh - Khoa tuyen 2025
+Trang 10/16
+--- page 11 ---
+LOAI
+SO TIET
+LIENKET GIUA HOC PHAN VA CDR
+TEN HP
+MA HP
+STT
+GHI
+HP
+TC
+LT
+TH
+BT
+THDT
+CTDT
+CHU
+SC203
+Phurong phap khoa hoc
+EL01, EL03, ELO4, ELO5, ELO6, EL07,
+BB
+40
+30
+ELO8,ELO9,ELO10
+Thé duc 1
+BAA00021
+BB
+15
+30
+TONG CONG HOC KY 4 (khong ké Thé duc)
+16
+HOC H
+KY5
+CS251
+Cau truc logic
+TC
+40
+30
+ELO1, ELO5
+ECE341
+Phan ctrng may tinh
+40
+BB
+30
+ELO1, EL03, ELO4, ELO6
+ELO1, ELO2, ELO3, ELO6, ELO7, ELO9,
+WR227
+Ky nang viét tai lieu khoa hoc
+40
+BB
+30
+ELO10, ELO11, ELO12
+ELO1, EL02, ELO3, ELO4, ELO5, ELO6,
+STAT451
+Xac suat thong ke cho CNTT I
+BB
+40
+30
+ELO9, ELO10, ELO11, ELO12
+BAA00022
+Thée duc 2
+BB
+15
+30
+TONG CONG HOC KY 5 (khong ké Thé duc)
+16
+HOCI
+KY6
+CS323
+Dao dirc khoa hoc
+40
+30
+BB
+ELO2, ELO9, ELO10,ELO11
+Nhap mon cac he co so dur lieu
+CS486
+BB
+40
+30
+ELO1,ELO2,ELO4,ELO6
+TC
+MTH253
+40
+30
+Vi tich phan III
+ELO1, ELO2
+Phat trien urng dung tren thiét bi di
+CS426
+40
+30
+ELO1,ELO2,ELO3,ELO4,ELO5,ELO6,
+TC
+dong
+ELO7, ELO9, ELO10, ELO11, ELO12
+30
+TC
+ELO1,ELO2,ELO3, ELO4, ELO5, ELO6,
+STAT452
+40
+Xac suat thong ke cho CNTT II
+ELO9,ELO10,ELO12
+TONG CONG HOC KY 6
+16
+HOCKY7
+CS300
+40
+Nhap mon Cong nghe phan mem
+BB
+30
+ELO1, ELO3, ELO4, ELO5, ELO8, ELO9
+Cau truc tinh toan
+TC
+40
+CS311
+30
+ELO1,ELO3,ELO4,ELO6,ELO7,ELO10
+30
+Tri tue nhan tao
+TC
+CS420
+40
+ELO1, ELO2, ELO6, ELO7, ELO9, ELO10
+Chutong trinh dao tao - Chuong trinh Tien tien nganh Khoa hoc mdy tinh - Khoa tuyen 2025
+Trang 11/16
+--- page 12 ---
+LOAI
+SO TIET
+TEN HP
+LIEN KET GIUA HOC PHAN VA CDR
+MA HP
+STT
+GHI
+HP
+TC
+LT
+TH
+BT
+THDT
+CTDT
+CHU
+CS320
+Nguyen ly cac ngon ngur lap trinh
+TC
+40
+30
+EL01
+May hoc
+CS414
+TC
+40
+30
+ELO1,ELO2,ELO3,ELO4,ELO6,ELO9,
+ELO10
+MTH346
+Ly thuyét so
+TC
+40
+30
+ELO1, ELO10
+Phat trién urng dung web
+CS424
+TC
+ELO1, EL02, EL03, ELO4, ELO5, ELO6,
+40
+30
+ELO7, ELO9, ELO10, ELO11, ELO12
+BAA00102
+Kinh té chinh tri Mac - Lenin
+BB
+30
+EL02
+TONG CONG HOC KY 7
+14
+HOC KY 8
+CS333
+Nhap mon He diéu hanh
+BB
+40
+30
+ELO1, ELO5, ELO9, ELO12
+CS350
+Thuat toan va do phurc tap
+TC
+40
+30
+ELO1,ELO2, ELO3, ELO9, ELO10
+CS411
+Do hoa may tinh
+TC
+40
+30
+ELO1, ELO2, ELO3, ELO5, ELO9, ELO10
+CS430
+Turong tac nguoi - may
+TC
+ELO1,ELO2, ELO3, ELO4, ELO5, ELO6,
+40
+30
+ELO9, ELO10, ELO12
+Phan tich va thiét ké phan mém
+ELO2, ELO4, ELO7, ELO9, ELO10,
+CS422
+TC
+40
+30
+ELO11, ELO12
+CS436
+Nhap mon hoc sau
+TC
+40
+30
+ELO1, ELO2, ELO6, ELO7, ELO9, ELO10
+Nhap mon xu ly ngon ngu tur
+CS418
+ELO1, ELO2, ELO6, ELO7, ELO9,
+TC
+40
+30
+nhien
+ELO10,ELO12
+BAA00103
+Chu nghia xa hoi khoa hoc
+BB
+30
+ELO2, ELO9, ELO12
+TONG CONG HOC KY 8
+14
+HOC KY9
+Trurc quan hoa 3D va phat triém
+CS427
+ELO1, ELO2, ELO3, ELO4, ELO5, ELO9,
+40
+TC
+30
+game
+ELO10,ELO11,ELO12
+Chuong trinh dao tao - Churong trinh Tien tien nganh Khoa hoc mdy tinh - Khoa tuyen 2025
+Trang 12/16
+--- page 13 ---
+LOAI
+SO TIET
+MA HP
+TEN HP
+LIEN KET GIUA HOC PHAN VA CDR
+STT
+GHI
+HP
+TC
+LT
+BT
+LGHL
+CTDT
+CHU
+Cac giao thtrc lien mang
+CS494
+ELO1, ELO2, ELO4, ELO6, ELO7, EL09,
+TC
+40
+30
+ELO10,ELO11, ELO12
+CS404
+Thurc tap thurc té
+ELO1, ELO3, ELO4, ELO5, ELO9,
+TC
+30
+60
+ELO10,ELO11
+CS428
+ELO1, ELO4, ELO5, ELO6, EL07, ELO9,
+Thuong mai dien tur
+TC
+40
+30
+ELO10
+CS434
+ELO1, ELO2, ELO3, ELO4, ELO5, ELO6,
+TC
+40
+An ninh may tinh
+30
+ELO9, ELO10, ELO11, ELO12
+Kinh té mo, khoi nghiep va giao
+ELO2, ELO5, ELO8, ELO9, ELO10,
+CS405
+40
+30
+TC
+duc
+ELO11
+Tich hop va mo hinh hoa du lieu
+TC
+CS416
+40
+30
+ELO1, ELO2, ELO3, ELO5, ELO10
+Ly thuyet game, he thong da tac
+CS417
+TC
+30
+40
+ELO1, ELO2, ELO6, ELO9, ELO10
+nhan va thuat toan xa hoi
+TONG CONG HOC KY 9
+12
+HOCKY 10
+ELO1, ELO3, ELO4, ELO5, ELO9,
+CS412
+40
+Thi giac may tinh
+TC
+30
+ELO10,ELO12
+ELO1, EL2, EL03, ELO4, ELO5, ELO6,
+TC
+40
+30
+CS419
+Nhap mon truy xuat thong tin
+ELO10
+40
+ELO1, ELO2, ELO3, ELO5, ELO6, ELO7,
+CS435
+30
+Nhap mon phan tich du lieu lon
+TC
+ELO12
+CS415
+TC
+40
+30
+Phuong phap toi uu hoa
+ELO1, ELO2, ELO6, ELO10
+Kiém churng phan mem
+40
+TC
+ELO3,ELO4,ELO6,ELO8,ELO9
+CS423
+30
+ELO10,ELO11
+Ly thuyet nhom
+MTH344
+40
+TC
+30
+ELO1, ELO10
+TC
+CS437
+40
+30
+Mo hinh ngon ngt lon
+ELO1, ELO2, ELO6, ELO7, ELO9, ELO10
+Chutong trinh dao tao - Chuong trinh Tien tien nganh Khoa hoc mdy tinh - Khoa tuyen 2025
+Trang 13/16
+--- page 14 ---
+LOAI
+SO TIET
+TEN HP
+MA HP
+STT
+LIEN KET GIUA HOC PHAN VA CDR
+GHI
+HP
+TC
+TH
+BT
+LT
+THDT
+CTDT
+CHU
+BAA00003
+Tu tuong Ho Chi Minh
+BB
+30
+ELO2, ELO9, ELO12
+TONG CONG HOC KY 10
+10
+HOC KY 11
+Khoa luan tot nghiep
+CS468
+TC
+ELO1, ELO2, EL03, ELO4, ELO5, ELO6,
+10
+300
+ELO7, ELO8, ELO9, ELO11
+Chon 1
+hinh
+ELO1,ELO2,ELO3,ELO4,ELO5,ELO6,
+Do an tot nghiep thuc té I
+CS469
+thirc tot
+TC
+40
+60
+ELO7, ELO8, ELO9, ELO10, ELO11,
+nghiep
+ELO12
+Phan tich va quan ly yeu cau phan
+CS421
+TC
+ELO2, ELO3, ELO4, ELO6, EL07, ELO8,
+40
+30
+mem
+ELO9, ELO10, ELO11, ELO12
+CS407
+Ky nang sang tao va lanh dao
+TC
+40
+30
+ELO2, ELO6, ELO7, ELO11
+Khoi nghiep trong linh vuc cong
+CS409
+ELO2, ELO6, EL07, ELO8, ELO9,
+TC
+40
+30
+nghe
+ELO10, ELO12
+CS408
+Tinh toan tai chinh
+TC
+40
+30
+ELO1, ELO2, ELO10
+BAA00104
+Lich sir Dang Cong san Viet Nam
+BB
+30
+EL02
+TONG CONG HOC KY 11
+10
+HOC KY 12
+ELO1, ELO2, ELO3, ELO4, ELO5, ELO6,
+Khoa luan tot nghiep
+CS468
+TC
+10
+Chon 1
+300
+ELO7, ELO8, ELO9, ELO11
+hinh
+thic tot
+Do an tot nghiep thurc te II
+CS470
+EL03, ELO4, EL05, EL07, ELO8, ELO9,
+TC
+40
+60
+ nghiep
+ELO11, ELO12
+CS431
+Mang khong day
+TC
+40
+30
+ELO1, ELO5
+Ma hoa
+CS432
+TC
+ELO1, ELO2, ELO3, ELO4, ELO5, ELO6,
+40
+30
+ELO7, EL09, ELO10, ELO11, ELO12
+CS433
+An ninh mang
+TC
+40
+30
+EL01, EL02, EL04, ELO5, ELO6
+TONG CONG HOC KY 12
+10
+Churong trinh dao tao - Chuong trinh Tien tien nganh Khoa hoc mdy tinh - Khoa tuyen 2025
+Trang 14/16
+--- page 15 ---
+9.
+PHU LUC TEN HOC PHAN TIENG VIET VA TIENG ANH TUONG UNG
+MA HP
+STT
+TEN HP (TIENG VIET)
+TEN HP (TIENG ANH)
+Tu turong Ho Chi Minh
+BAA00003
+Ho Chi Minh's Ideology
+BAA00004
+Phap luat dai curong
+General Law
+BAA00021
+Thé duc 1
+Gymnastic 1
+BAA00022
+Thé duc 2
+Gymnastic 2
+BAA00030
+Giao duc quoc phong - An ninh
+National Defence Education
+BAA00101
+Triét hoc Mac - Lenin
+Marxist-Leninist Philosophy
+BAA00102
+Kinh te chinh tri Mac - Lenin
+Marxist-LeninistPoliticalEconomics
+BAA00103
+Chu nghia xa hoi khoa hoc
+Scientific Socialism
+BAA00104
+Lich sur Dang Cong san Viet Nam
+History of Vietnamese Communist Party
+10
+Tu duy phan bien
+CM102
+Critical Thinking
+11
+CS160
+Nhap mon Tin hoc
+Introduction to Computer Science
+12
+CS163
+Cau truc du lieu
+Data Structures
+13
+CS201
+Lap trinh he thong
+Computer Systems Programming
+14
+CS202
+Cac he thong lap trinh
+Programming Systems
+15
+CS250
+Cau truc roi rac I
+Discrete Structures I
+16
+CS251
+Cau truc logic
+Logical Structures
+17
+CS252
+Tu duy tinh toan
+Computational Thinking
+18
+CS300
+Nhap mon Cong nghe phan mem
+Elements of Software Engineering
+19
+CS311
+Cau tric tinh toan
+Computational Structures
+20
+CS320
+Nguyen ly cac ngon ngtr lap trinh
+Principles of Programming Languages
+21
+CS323
+Dao durc khoa hoc
+Social, Ethical, and Legal Issues
+22
+CS333
+Nhap mon He dieu hanh
+Introduction to Operating Systems
+23
+CS350
+Thuat toan va do phtrc tap
+Algorithms and Complexity
+24
+CS404
+Thurc tap thurc te
+Internship
+Kinh te mo, khoi nghiep va giao
+25
+CS405
+Open Economy, Entrepreneurship and
+duc
+Education
+26
+CS407
+Ky nang sang tao va lanh dao
+Technology Innovation and Leadership
+27
+CS408
+Tinh toan tai chinh
+Computational Finance
+Khoi nghiep trong linh vurc cong
+28
+CS409
+Entrepreneurship
+nghe
+29
+CS411
+Do hoa may tinh
+Computer Graphics
+30
+CS412
+Thi giac may tinh
+Computer Vision
+31
+CS414
+May hoc
+Machine Learning
+32
+CS415
+Phuong phap toi uu hoa
+Optimization Methods
+33
+CS416
+Tich hop va mo hinh hoa du lieu
+Data Modeling and Integration
+Ly thuyét game, he thong da tac
+34
+Game Theory, Multi-Agent and Social
+CS417
+nhan va thuat toan xa hoi
+Algorithms
+Introduction to Naturai Language
+35
+CS418
+Nhap mon xir ly ngon ngur tu nhien
+Processing
+36
+CS419
+Nhap mon truy xuat thong tin
+Introduction to Information Retrieval
+37
+CS420
+Tri tue nhan tao
+Artificial Intelligence
+Phan tich va quan ly yeu cau phan
+38
+CS421
+Software Requirements Engineering
+mem
+39
+CS422
+Phan tich va thiét ké phan mém
+Software Analysis and Design
+CS423
+Kiem chung phan mem
+Software Testing
+Chutong trinh dao tao - Chirong trinh Tien tien nganh Khoa hoc mdy tinh - Khoa tuyen 2025
+Trang 15/16
+--- page 16 ---
+MA HP
+STT
+TEN HP (TIENG VIET)
+TEN HP (TIENG ANH)
+41
+CS424
+Phat trien ing dung web
+Web Application Development
+Phat trien ung dung tren thiet bi di
+42
+CS426
+Mobile Application Development
+dong
+CS427
+43
+Trrc quan hoa 3D va phat trien
+3D Visualization and Game Development
+game
+44
+CS428
+Thuong mai dien tur
+E-commerce
+45
+CS430
+Turong tac nguoi - may
+Human - Computer Interaction
+46
+CS431
+ Mang khong day
+Wireless Network
+47
+CS432
+Ma hoa
+Cryptography
+48
+CS433
+An ninh mang
+Network Security
+49
+CS434
+An ninh may tinh
+Computer Security
+50
+CS435
+Nhap mon phan tich du lieu lon
+Introduction to Big Data Analytics
+51
+CS436
+Nhap mon hoc sau
+Deep Learning
+52
+CS437
+Mo hinh ngon ngu 1on
+Large Language Model
+53
+CS468
+Khoa luan tot nghiep
+Thesis
+54
+CS469
+Do an tot nghiep thurc te I
+Capstone Project I
+55
+CS470
+Do an tot nghiep thurc te II
+Capstone Project II
+56
+CS486
+Nhap mon cac he co so dir lieu
+Introduction to Database Systems
+57
+CS494
+Cac giao thurc lien mang
+Internetworking Protocols
+58
+ECE341
+Phan cung may tinh
+Computer Hardware
+59
+MTH251
+Vi tich phan I
+Calculus I
+60
+MTH252
+Vi tich phan II
+Calculus HI
+61
+MTH253
+Vi tich phan III
+Calculus III
+62
+MTH261
+Dai so tuyén tinh
+Introduction to Linear Algebra
+63
+MTH344
+Ly thuyet nhom
+Group Theory
+64
+MTH346
+Ly thuyét so
+Number Theory
+65
+PH211
+Vat ly dai cuong I
+General Physics I
+66
+PH212
+Vat ly dai cuong II
+General Physics II
+67
+PH213
+Vat ly dai cuong III
+General Physics IHI
+68
+SC203
+Phurong phap khoa hoc
+Scientific Method
+69
+STAT451
+Xac suat thong ke cho CNTT I
+Applied Statistics for Engineers and
+Scientists I
+70
+Xac suat thong ke cho CNTT II
+STAT452
+Applied Statistics for Engineers and
+Scientists H
+71
+WR227
+Ky nang viét tai lieu khoa hoc
+Technical Writing
+TRUONG KHOA
+TRUONG PHONG DAO TAO 
+KT HIEU TRUONG
+TRUONG
+DALHOC
+KHOA HOO
+TU NHIEN
+Dinh Ba Tién
+Tran Thai Son
+Nguyen Trung Nhan
+Chuong trinh dao tao - Churong trinh Tien tien nganh Khoa hoc mdy tinh - Khoa tuven 2025
+Trang 16/16

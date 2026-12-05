@@ -2,6 +2,8 @@
   "id": "SYL-24",
   "course_code": "PH212",
   "course_name": "General Physics II",
+  "input_type": "outcomes_or_topics",
+  "domain": "other",
   "offline_parse": false,
   "weeks_inferred": true,
   "learning_outcomes": [

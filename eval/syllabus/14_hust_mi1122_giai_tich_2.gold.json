@@ -2,9 +2,11 @@
   "id": "SYL-14",
   "course_code": "MI1122",
   "course_name": "Giải tích II (Calculus II)",
-  "language": "vi",
+  "input_type": "detailed_weekly",
+  "domain": "other",
   "offline_parse": false,
   "weeks_inferred": true,
+  "language": "vi",
   "learning_outcomes": [
     {
       "code": "CLO1",

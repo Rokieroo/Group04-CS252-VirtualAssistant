@@ -2,7 +2,10 @@
   "id": "SYL-19",
   "course_code": "18.06SC",
   "course_name": "Linear Algebra",
+  "input_type": "outcomes_or_topics",
+  "domain": "other",
   "offline_parse": false,
+  "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -65,6 +68,5 @@
       "weight": null,
       "due_week": null
     }
-  ],
-  "weeks_inferred": true
+  ]
 }

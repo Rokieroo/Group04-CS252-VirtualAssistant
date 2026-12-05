@@ -2,9 +2,11 @@
   "id": "SYL-17",
   "course_code": "MAT2400",
   "course_name": "Đại số tuyến tính",
-  "language": "vi",
+  "input_type": "outcomes_or_topics",
+  "domain": "other",
   "offline_parse": false,
   "weeks_inferred": true,
+  "language": "vi",
   "learning_outcomes": [
     {
       "code": "CK1",

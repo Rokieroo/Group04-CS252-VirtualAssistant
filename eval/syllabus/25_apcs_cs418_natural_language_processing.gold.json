@@ -2,6 +2,8 @@
   "id": "SYL-25",
   "course_code": "CS418",
   "course_name": "Introduction to Natural Language Processing",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
   "offline_parse": false,
   "weeks_inferred": true,
   "learning_outcomes": [

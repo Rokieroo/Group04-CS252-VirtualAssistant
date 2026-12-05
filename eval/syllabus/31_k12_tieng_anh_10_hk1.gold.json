@@ -1,0 +1,75 @@
+{
+  "id": "SYL-31",
+  "course_code": "ENG10-HK1",
+  "course_name": "Tiếng Anh 10 - Học kỳ 1 (GDPT 2018)",
+  "input_type": "detailed_weekly",
+  "domain": "k12",
+  "language": "vi",
+  "level": "k12",
+  "offline_parse": false,
+  "weeks_inferred": false,
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Sử dụng từ vựng và cấu trúc ngữ pháp về chủ đề Family Life, Environment, Music.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO2",
+      "description": "Đọc hiểu, nghe nói và viết đoạn văn/thông báo ngắn theo các chủ đề Học kỳ 1.",
+      "bloom_level": "create"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Unit 1: Family Life - Getting Started & Household Chores; Language /br/ and /kr/"
+    },
+    {
+      "week": 2,
+      "topic": "Unit 1: Reading - Family Values and Responsibilities; Speaking & Listening"
+    },
+    {
+      "week": 3,
+      "topic": "Unit 1: Writing & Looking Back - Family Routines"
+    },
+    {
+      "week": 4,
+      "topic": "Unit 2: Humans and the Environment - Go Green Club; Compound Sentences"
+    },
+    {
+      "week": 5,
+      "topic": "Unit 2: Reading - Environmental Protection; Speaking - Green Lifestyle"
+    },
+    {
+      "week": 6,
+      "topic": "Unit 2: Project & Review Unit 2"
+    },
+    {
+      "week": 7,
+      "topic": "Unit 3: Music and Culture - Traditional and Modern Music; Infinitives"
+    },
+    {
+      "week": 8,
+      "topic": "Unit 3: Reading - International Music Festivals; Writing - Musical Event Announcement"
+    },
+    {
+      "week": 9,
+      "topic": "Ôn tập tổng hợp kiến thức Học kỳ 1"
+    },
+    {
+      "week": 10,
+      "topic": "Kiểm tra đánh giá cuối học kỳ 1"
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Đề kiểm tra đánh giá cuối học kỳ 1",
+      "weight": 100,
+      "due_week": 10
+    }
+  ],
+  "meta": {
+    "source": "GDPT 2018 Tiếng Anh 10 HK1"
+  }
+}

@@ -2,7 +2,10 @@
   "id": "SYL-20",
   "course_code": "6.7220J",
   "course_name": "Nonlinear Optimization",
+  "input_type": "outcomes_or_topics",
+  "domain": "other",
   "offline_parse": false,
+  "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -70,6 +73,5 @@
       "weight": 30.0,
       "due_week": null
     }
-  ],
-  "weeks_inferred": true
+  ]
 }

@@ -1,0 +1,18 @@
+CHƯƠNG TRÌNH ĐÀO TẠO NGÀNH CÔNG NGHỆ THÔNG TIN - KHÓA TUYỂN 2024
+Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM (Mã ngành: 7480201, 4 năm)
+7.2.1. Kiến thức cơ sở ngành:
+- CSC10012: Cơ sở lập trình (4 TC, BB)
+- CSC10003: Phương pháp lập trình hướng đối tượng (4 TC, BB)
+- CSC10004: Cấu trúc dữ liệu và giải thuật (4 TC, BB)
+- CSC10014: Tư duy tính toán (4 TC, BB)
+- CSC10006: Cơ sở dữ liệu (4 TC, BB)
+- CSC10007: Hệ điều hành (4 TC, BB)
+- CSC10008: Mạng máy tính (4 TC, BB)
+- CSC10009: Hệ thống máy tính (4 TC, BB)
+7.2.2.1. Kiến thức tự chọn chuyên ngành (Mạng máy tính & Viễn thông):
+- CSC11002: Hệ thống viễn thông (4 TC, TC)
+- CSC11003: Lập trình mạng (4 TC, TC)
+- CSC11004: Mạng máy tính nâng cao (4 TC, TC)
+- CSC11006: Nhập môn điện toán đám mây (4 TC, TC)
+- CSC11007: Nhập môn DevOps (4 TC, TC)
+- CSC15001: An ninh máy tính (4 TC, TC)
