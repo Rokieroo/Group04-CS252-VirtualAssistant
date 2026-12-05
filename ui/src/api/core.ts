@@ -4,7 +4,9 @@ import { courseId, currentCourse } from "./courses";
 import { call } from "./backend";
 import type { Roadmap, RoadmapNode } from "./types";
 
+export type TopicDetail = { origin?: "syllabus" | "user_custom"; hidden?: boolean; source_page?: number };
 export type Week = {
+  topic_details?: TopicDetail[];
   week: number;
   topics: string[];
   readings?: string[];
@@ -110,7 +112,7 @@ export function previewRoadmap(draft: SyllabusDraft): RoadmapDraft {
   const topics = draft.weeks.length
     ? draft.weeks.flatMap((w) =>
         w.topics
-          .filter(Boolean)
+          .filter((title, i) => title && !w.topic_details?.[i]?.hidden)
           .map((title) => ({ title, week: w.week, type: "topic" as const })),
       )
     : draft.outcomes.map((o, index) => ({

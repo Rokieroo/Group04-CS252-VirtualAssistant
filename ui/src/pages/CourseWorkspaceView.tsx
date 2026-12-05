@@ -1,0 +1,400 @@
+import { setNodeKnown } from "../api/placement";
+import { BackendError, call } from "../api/backend";
+import { useEffect, useRef, useState } from "react";
+import {
+  acceptChanges,
+  fetchCourseWorkspace,
+  proposeChanges,
+  type CourseWorkspace,
+  type Proposal,
+} from "../api/courseWorkspace";
+import fixture from "../demo-data/pathly-v1-mock.json";
+
+export const workspaceSamples = Object.values(fixture.course_workspaces).map(
+  (w) => w.course_info,
+);
+type Props = {
+  courseId: string;
+  preview: boolean;
+  k12: boolean;
+  onMissing?: (roadmapId?: string) => void;
+  back: () => void;
+  library: () => void;
+  mina?: (prompt: string) => void;
+};
+
+export function CourseWorkspaceView(props: Props) {
+  return <CourseDetail key={props.courseId} {...props} />;
+}
+
+function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }: Props) {
+  const [data, setData] = useState<CourseWorkspace>();
+  const [error, setError] = useState("");
+  const [version, reload] = useState(0);
+  const [marking, setMarking] = useState(false);
+  const [stageError, setStageError] = useState("");
+  const missing = useRef(onMissing);
+  missing.current = onMissing;
+  const labels = fixture.label_maps[k12 ? "k12" : "university"];
+  useEffect(() => {
+    let active = true;
+    setError("");
+    setData(undefined);
+    const load = async () => {
+      const workspace = preview
+        ? Object.values(fixture.course_workspaces).find(
+            (w) => w.course_info.id === courseId,
+          )
+        : await fetchCourseWorkspace(courseId);
+      if (!workspace) throw new Error("Course workspace unavailable.");
+      if (active) setData(workspace);
+    };
+    void load().catch(async (e) => {
+      if (!active) return;
+      if (e instanceof BackendError && e.status === 404 && missing.current) {
+        try {
+          const saved = new URLSearchParams(location.search).get("kg_roadmap") ??
+            (await call<{ id: string }[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`))[0]?.id;
+          if (active) missing.current?.(saved);
+        } catch (fallbackError) {
+          if (active) setError(fallbackError instanceof Error ? fallbackError.message : "Could not load saved roadmaps.");
+        }
+      } else setError(e.message);
+    });
+    return () => {
+      active = false;
+    };
+  }, [courseId, preview, version]);
+  const stages = data?.stages.filter((s) => !s.hidden) ?? [];
+  const weeks = [
+    ...stages.map((s) => s.week),
+    ...(data?.assessments.map((a) => a.resolved_week) ?? []),
+  ];
+  const numbered = Array.from(
+    { length: Math.max(0, ...weeks.map((w) => w ?? 0)) },
+    (_, i) => i + 1,
+  );
+  const groups: (number | null)[] = weeks.includes(null)
+    ? [...numbered, null]
+    : numbered;
+  return (
+    <section className="card core-panel course-workspace" aria-label="Course workspace">
+      <button onClick={back}>Back to roadmap overview</button>
+      {error ? (
+        <div role="alert">
+          {error} <button onClick={() => reload((v) => v + 1)}>Retry</button>
+        </div>
+      ) : !data ? (
+        <p role="status">Loading course…</p>
+      ) : (
+        <>
+          <h2>{data.course_info.title}</h2>
+          {preview && <small>Recorded course preview</small>}
+          <details open>
+            <summary>{labels.course_info}</summary>
+            <p>
+              {data.course_info.code} · {data.course_info.description}
+            </p>
+            <p>
+              {data.course_info.term_start} – {data.course_info.term_end}
+            </p>
+          </details>
+          <details>
+            <summary>{labels.outcomes}</summary>
+            {data.outcomes.length ? (
+              data.outcomes.map((o) => (
+                <p key={o.code}>
+                  {o.code} · {o.text}
+                </p>
+              ))
+            ) : (
+              <p>No outcomes supplied.</p>
+            )}
+          </details>
+          {stageError && <p role="alert">{stageError}</p>}
+          <details open>
+            <summary>{labels.content}</summary>
+            {!groups.length && <p>No stages scheduled.</p>}
+            {groups.map((w) => (
+              <details className="workspace-week" key={w ?? "undated"}>
+                <summary>
+                  {w === null ? "Unscheduled" : (k12 ? "Tuần " : "Week ") + w}
+                </summary>
+                {stages
+                  .filter((s) => s.week === w)
+                  .map((s) => (
+                    <p key={s.node_id}>
+                      {s.title} ·{" "}
+                      {s.origin === "user_custom" ? "Tự thêm" : "Syllabus gốc"}{" "}
+                      · {s.status.replaceAll("_", " ")}
+                      {s.gate_locked && " · Locked"}
+                      {!preview && s.origin === "syllabus" && (
+                        <button
+                          disabled={marking}
+                          onClick={async () => {
+                            setMarking(true);
+                            setStageError("");
+                            try {
+                              await setNodeKnown(s.node_id, !s.known);
+                              reload((v) => v + 1);
+                            } catch (e) {
+                              setStageError(
+                                e instanceof Error
+                                  ? e.message
+                                  : "Could not update stage.",
+                              );
+                            } finally {
+                              setMarking(false);
+                            }
+                          }}
+                        >
+                          {s.known ? "Unmark known" : "Mark as known"}
+                        </button>
+                      )}
+                    </p>
+                  ))}
+                {data.assessments
+                  .filter((a) => a.resolved_week === w)
+                  .map((a) => (
+                    <p key={a.id}>{a.title}</p>
+                  ))}
+              </details>
+            ))}
+          </details>
+          <details>
+            <summary>{labels.assessment}</summary>
+            {data.assessments.length ? (
+              data.assessments.map((a) => (
+                <p key={a.id}>
+                  {a.title} ·{" "}
+                  {a.resolved_week == null
+                    ? "Unscheduled"
+                    : "W" + a.resolved_week}{" "}
+                  · {a.weight}%
+                </p>
+              ))
+            ) : (
+              <p>No assessments supplied.</p>
+            )}
+          </details>
+          <details>
+            <summary>{labels.textbook}</summary>
+            {data.textbooks.length ? (
+              data.textbooks.map((b) => (
+                <p key={b.id}>
+                  {b.title} · {b.authors}{" "}
+                  <button onClick={library}>Open course Library</button>
+                </p>
+              ))
+            ) : (
+              <p>No textbooks supplied.</p>
+            )}
+          </details>
+          <ProposalReview
+            course={data}
+            preview={preview}
+            refresh={() => reload((v) => v + 1)}
+            mina={mina}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+function ProposalReview({
+  course,
+  preview,
+  refresh,
+  mina,
+}: {
+  course: CourseWorkspace;
+  preview: boolean;
+  refresh: () => void;
+  mina?: Props["mina"];
+}) {
+  const [goal, setGoal] = useState("");
+  const [hours, setHours] = useState(5);
+  const [level, setLevel] = useState("basic");
+  const [proposal, setProposal] = useState<Proposal>();
+  const [chosen, setChosen] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const id = course.course_info.id;
+  async function run(apply: boolean) {
+    setBusy(true);
+    setError("");
+    try {
+      if (apply && proposal) {
+        await acceptChanges(id, proposal.proposal_id, chosen);
+        refresh();
+      } else {
+        const result = preview
+          ? fixture.roadmap_proposal_sample
+          : await proposeChanges(id, hours, goal, level);
+        setProposal(result);
+        setChosen([]);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Request failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <details>
+      <summary>Personalize roadmap</summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(false);
+        }}
+      >
+        <label>
+          Weekly hours
+          <input
+            required
+            type="number"
+            min="1"
+            max="168"
+            value={hours}
+            onChange={(e) => setHours(Number(e.target.value))}
+          />
+        </label>
+        <label>
+          Learning goal
+          <input
+            required
+            value={goal}
+            onChange={(e) => setGoal(e.target.value)}
+          />
+        </label>
+        <label>
+          Level
+          <select value={level} onChange={(e) => setLevel(e.target.value)}>
+            {["basic", "intermediate", "advanced"].map((l) => (
+              <option key={l}>{l}</option>
+            ))}
+          </select>
+        </label>
+        <button disabled={busy || (preview && id !== "crs_cs163")}>
+          Request suggestions
+        </button>
+      </form>
+      {proposal && (
+        <>
+          <p>{proposal.summary}</p>
+          {proposal.changes.map((c, i) => (
+            <fieldset key={i}>
+              <legend>
+                {course.stages.find((s) => s.node_id === c.node_id)?.title ??
+                  c.node_id}
+              </legend>
+              <p>
+                {c.action.replaceAll("_", " ")} · {JSON.stringify(c.to_value)}
+              </p>
+              <p>{c.reason}</p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(i)}
+                  onChange={(e) =>
+                    setChosen(
+                      e.target.checked
+                        ? [...chosen, i]
+                        : chosen.filter((x) => x !== i),
+                    )
+                  }
+                />
+                Accept change (leave unchecked to skip)
+              </label>
+              <button
+                onClick={() => {
+                  setGoal(`Revise ${c.action} for ${c.node_id}: `);
+                  setProposal(undefined);
+                }}
+              >
+                Edit request
+              </button>
+            </fieldset>
+          ))}
+          <button
+            disabled={preview || busy || !chosen.length}
+            onClick={() => void run(true)}
+          >
+            Apply selected changes
+          </button>
+          <button disabled={busy} onClick={() => { setProposal(undefined); setChosen([]); }}>Dismiss suggestions</button>
+          {preview && <small>Preview changes are not saved.</small>}
+        </>
+      )}
+      {mina && (
+        <button
+          onClick={() =>
+            mina(
+              `Nhờ Mina sửa lộ trình môn ${course.course_info.title} (${id}). ${goal}`,
+            )
+          }
+        >
+          Nhờ chatbot sửa
+        </button>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </details>
+  );
+}
+
+export function WorkspaceBooks({
+  id,
+  preview,
+  back,
+}: {
+  id: string;
+  preview: boolean;
+  back: () => void;
+}) {
+  const [books, setBooks] = useState<{ id: string; title: string }[]>();
+  const [error, setError] = useState("");
+  const [revision, retry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setError("");
+    const load = async () => {
+      const result = preview
+        ? fixture.library.items.filter(
+            (i) => i.course_id === id && i.kind === "textbook",
+          )
+        : (
+            await call<{ items: { id: string; title: string }[] }>(
+              `/library?course_id=${encodeURIComponent(id)}&kind=textbook`,
+            )
+          ).items;
+      if (active) setBooks(result);
+    };
+    void load().catch((e) => {
+      if (active) setError(e.message);
+    });
+    return () => {
+      active = false;
+    };
+  }, [id, preview, revision]);
+  return (
+    <section className="card core-panel">
+      <button onClick={back}>Back to course</button>
+      <h2>Course textbooks</h2>
+      {error ? (
+        <p role="alert">
+          {error} <button onClick={() => retry((v) => v + 1)}>Retry</button>
+        </p>
+      ) : books ? (
+        books.length ? (
+          books.map((b) => <p key={b.id}>{b.title}</p>)
+        ) : (
+          <p>No textbooks in Library.</p>
+        )
+      ) : (
+        <p role="status">Loading…</p>
+      )}
+    </section>
+  );
+}
