@@ -1,4 +1,4 @@
-"""Structural checks for data/frameworks/*.json (offline, stdlib only)."""
+"""Structural checks for data/domains/*.json (offline, stdlib only)."""
 
 import json
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-FRAMEWORKS = sorted((ROOT / "data" / "frameworks").glob("*.json"))
+FRAMEWORKS = sorted((ROOT / "data" / "domains").glob("*.json"))
 SYLLABUS_IDS = {
     json.loads(p.read_text(encoding="utf-8"))["id"]
     for p in (ROOT / "eval" / "syllabus").glob("*.gold.json")
