@@ -1,3 +1,4 @@
+import { resolveRoadmapWeeks, weekLabel } from "../../api/assessmentWeek";
 import { useState } from "react";
 import type { NodeStatus, RoadmapDraft, SyllabusDraft } from "../../api/core";
 import { NodeMaterials } from "./NodeMaterials";
@@ -27,12 +28,13 @@ export function RoadmapTimeline({
   onWeeklyChange,
   live = false,
 }: Props) {
-  const [selected, setSelected] = useState<number | null>(null);
-  const weeks = [...new Set(roadmap.nodes.map((n) => n.week ?? 1))].sort(
-    (a, b) => a - b,
+  const [selected, setSelected] = useState<number | null>();
+  const scheduled = resolveRoadmapWeeks(roadmap.nodes);
+  const weeks = [...new Set(scheduled.map((n) => n.week))].sort(
+    (a, b) => (a ?? Infinity) - (b ?? Infinity),
   );
-  const nodes = roadmap.nodes.filter((n) => (n.week ?? 1) === selected);
-  const milestones = roadmap.nodes.filter((n) => n.type === "milestone");
+  const nodes = scheduled.filter((n) => n.week === selected);
+  const milestones = scheduled.filter((n) => n.type === "milestone");
   // Approve already refuses outside this range (CoreJourney); say why here (#292).
   const weeklyOk = Number.isInteger(weekly) && weekly >= 25 && weekly <= 10080;
   return (
@@ -44,20 +46,20 @@ export function RoadmapTimeline({
         </div>
         <div className="core-week-grid">
           {weeks.map((week) => {
-            const items = roadmap.nodes.filter((n) => (n.week ?? 1) === week);
+            const items = scheduled.filter((n) => n.week === week);
             return (
               <button
-                key={week}
+                key={week ?? "unscheduled"}
                 className={`core-week ${selected === week ? "selected" : ""}`}
                 aria-pressed={selected === week}
-                onClick={() => setSelected(selected === week ? null : week)}
+                onClick={() => setSelected(selected === week ? undefined : week)}
               >
                 <span className="core-week-number">
-                  {String(week).padStart(2, "0")}
+                  {week === null ? "—" : String(week).padStart(2, "0")}
                 </span>
                 <span>
                   <strong>
-                    Week {week}
+                    {weekLabel(week)}
                     {items.some((n) => n.type === "milestone")
                       ? " · Milestone"
                       : ""}
@@ -75,15 +77,15 @@ export function RoadmapTimeline({
             );
           })}
         </div>
-        {selected !== null && (
+        {selected !== undefined && (
           <section
             key={selected}
             className="core-week-detail"
-            aria-label={`Week ${selected} details`}
+            aria-label={`${weekLabel(selected)} details`}
           >
             <div className="core-week-detail-head">
-              <h3>Week {selected} · Details</h3>
-              <button onClick={() => setSelected(null)}>Close</button>
+              <h3>{weekLabel(selected)} · Details</h3>
+              <button onClick={() => setSelected(undefined)}>Close</button>
             </div>
             {nodes.map((node) => (
               <div key={node.id}>
@@ -131,14 +133,14 @@ export function RoadmapTimeline({
         )}
         <div>
           <span className="core-field-label">Planned duration</span>
-          <strong>{Math.max(...weeks, 0)} weeks</strong>
+          <strong>{Math.max(...weeks.map(w => w ?? 0), 0)} weeks</strong>
         </div>
         <hr />
         <div>
           <span className="core-field-label">Milestones</span>
           {milestones.map((n) => (
             <p className="core-milestone" key={n.id}>
-              {n.title} · Week {n.week}
+              {n.title} · {weekLabel(n.week)}
             </p>
           ))}
         </div>
