@@ -4,6 +4,7 @@ import { ApiClient, type CompanionMode, type User } from "./api";
 import { authenticate } from "./api/account";
 import { session } from "./api/backend";
 import { courseServiceFor } from "./api/courses";
+import { CourseWorkspaceView, workspaceSamples, WorkspaceBooks } from "./pages/CourseWorkspaceView";
 import { CourseLibrary, type OwnedCourse } from "./pages/CourseLibrary";
 import { AuthScreen } from "./components/AuthScreen";
 import { Mina } from "./components/Mina";
@@ -73,6 +74,27 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     !new URLSearchParams(location.search).has("course") &&
       !new URLSearchParams(location.search).has("kg_roadmap"),
   );
+  const [detailId, setDetailId] = useState(() => new URLSearchParams(location.search).get("course_detail"));
+  const legacyCourse = useRef<{ course: OwnedCourse; roadmapId: string } | null>(null);
+  const [minaPrompt, setMinaPrompt] = useState("");
+  useEffect(() => { if (page !== "Companion") setMinaPrompt(""); }, [page]);
+  const [accountLevel, setAccountLevel] = useState<User["account_level"]>("university");
+  function selectDetail(id: string | null) {
+    if (legacyCourse.current?.course.id !== id) legacyCourse.current = null;
+    const url = new URL(location.href);
+    if (id) url.searchParams.set("course_detail", id);
+    else url.searchParams.delete("course_detail");
+    for (const key of [...url.searchParams.keys()]) if (key.startsWith("kg_")) url.searchParams.delete(key);
+    url.hash = "roadmap";
+    history.pushState(null, "", url);
+    setDetailId(id);
+    go("Roadmap");
+  }
+  useEffect(() => {
+    const restore = () => setDetailId(new URLSearchParams(location.search).get("course_detail"));
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
   const selectedId = useRef(selectedCourse?.id || null);
   const [journeyVersion, setJourneyVersion] = useState(0);
   const [resumeSyllabus, setResumeSyllabus] = useState(true);
@@ -84,6 +106,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     const url = new URL(location.href);
     for (const key of [...url.searchParams.keys()])
       if (key.startsWith("kg_")) url.searchParams.delete(key);
+    url.searchParams.delete("course_detail");
+    setDetailId(null);
     url.searchParams.set("course", course.id);
     if (roadmapId) url.searchParams.set("kg_roadmap", roadmapId);
     history.replaceState(null, "", url);
@@ -117,7 +141,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     if (mock || !token) return;
     let active = true;
     void new ApiClient(token).request<User>("/api/v1/me")
-      .then(({ companion_mode }) => {
+      .then(({ companion_mode, account_level }) => {
+        if (active) setAccountLevel(account_level);
         if (active) setCompanionMode(companion_mode ?? "buddy");
       })
       .catch(() => {
@@ -137,6 +162,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     const url = new URL(location.href);
     url.search = "";
     history.replaceState(null, "", url);
+    setDetailId(null);
+    setMinaPrompt("");
     selectedId.current = null;
     setSelectedCourse(null);
     setShowCourses(true);
@@ -222,7 +249,20 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           {showCourses && <CourseLibrary onOpen={openCourse} />}
         </>
       )}
-      {(mock ||
+      {page === "Roadmap" && !detailId && (mock || sample) && <section className="card core-panel"><h2>Sample course workspaces</h2>
+        {workspaceSamples.map(c => <button key={c.id} onClick={() => selectDetail(c.id)}>{c.title}</button>)}</section>}
+      {page === "Roadmap" && !detailId && selectedCourse && !mock && !sample &&
+        <button onClick={() => selectDetail(selectedCourse.id)}>Open weekly course workspace</button>}
+      {page === "Roadmap" && detailId && <CourseWorkspaceView courseId={detailId} preview={mock || sample}
+        k12={(mock || sample) ? detailId === "crs_toan11_k12" : accountLevel === "k12"}
+        onMissing={legacyCourse.current?.course.id === detailId ? () => {
+          const previous = legacyCourse.current;
+          legacyCourse.current = null;
+          if (previous) openCourse(previous.course, previous.roadmapId);
+        } : undefined}
+        back={() => selectDetail(null)} library={() => go("Sources")}
+        mina={token && companionMode && companionMode !== "off" ? prompt => { setMinaPrompt(prompt); go("Companion"); } : undefined} />}
+      {!(page === "Roadmap" && detailId) && (mock ||
         page === "Roadmap" ||
         selectedCourse ||
         new URLSearchParams(location.search).has("kg_roadmap")) && (
@@ -233,7 +273,12 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           mock={mock}
           courseId={selectedCourse?.id}
           courseTitle={selectedCourse?.title}
-          onOpenCourse={openCourse}
+          onOpenCourse={(course, roadmapId, resume) => {
+            if (roadmapId && !mock && !sample) {
+              legacyCourse.current = { course, roadmapId };
+              selectDetail(course.id);
+            } else openCourse(course, roadmapId, resume);
+          }}
           resumeSyllabus={resumeSyllabus}
         />
       )}
@@ -255,6 +300,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           {page === "Companion" && token && (
             <MinaChat
               key={token}
+              initialMessage={minaPrompt}
               token={token}
               onUnauthorized={signOut}
               onProfileChange={(profile) => setCompanionMode(profile.companion_mode)}
@@ -266,7 +312,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
             <Mina onOpen={() => go("Companion")} />}
         </>
       )}
-      {page === "Sources" && <SourcesPage go={go} live={!mock} />}
+      {page === "Sources" && detailId && <WorkspaceBooks key={detailId} id={detailId} preview={mock || sample} back={() => go("Roadmap")} />}
+      {page === "Sources" && !detailId && <SourcesPage go={go} live={!mock} />}
       {page === "Costs" && (
         <>
           <CostsPage />

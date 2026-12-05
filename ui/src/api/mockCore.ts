@@ -53,7 +53,10 @@ export const mockCoreService: CoreService = {
     checkSyllabusInput(file);
     const fileName = typeof file === "string" ? "Pasted content" : file.name;
     if (options?.goals && typeof file === "string") return goalsDraft(file);
-    return parseSyllabusText(await readPages(file), fileName);
+    const parsed = parseSyllabusText(await readPages(file), fileName);
+    return { ...parsed, weeks: parsed.weeks.map(w => ({
+      ...w, topic_details: w.topics.map(() => ({ origin: "syllabus" as const })),
+    })) };
   },
   async confirm(draft) {
     const warnings = validateDraft(draft);
@@ -110,7 +113,7 @@ export function roadmapFrom(syllabus: SyllabusDraft): RoadmapDraft {
   const id = "rm_preview";
   const lastWeek = Math.max(1, ...syllabus.weeks.map((w) => w.week));
   const topics = syllabus.weeks.flatMap((w) =>
-    w.topics.map((title) => ({ title, week: w.week })),
+    w.topics.filter((_, i) => !w.topic_details?.[i]?.hidden).map((title) => ({ title, week: w.week })),
   );
   const nodes: (RoadmapNode & { status?: NodeStatus })[] = topics.map((t, i) => ({
     id: `n_${i + 1}`,
