@@ -612,6 +612,7 @@ class AssessmentOut(Output):
     name: str
     weight: float
     due_week: int | None
+    resolved_week: int | None = None
 
 
 class SyllabusOut(Output):
@@ -631,6 +632,7 @@ class RoadmapNodeOut(Output):
     kind: str | None = None
     title: str
     week: int | None = None
+    resolved_week: int | None = None
     duration_minutes: int | None = None
     est_minutes: int | None = None
     due_at: datetime | None = None
@@ -693,6 +695,7 @@ class GraphNodeOut(BaseModel):
     type: Literal["topic", "milestone"]
     title: str
     week: int | None = None
+    resolved_week: int | None = None
     est_minutes: int | None = None
     due_at: datetime | None = None
     outcome_ids: list[str] = Field(default_factory=list)

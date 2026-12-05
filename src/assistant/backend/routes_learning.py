@@ -46,7 +46,14 @@ from .models import (
     Task,
 )
 from .pointer_repository import mastery_cards, pointers_for_node, review_pointer
-from .roadmap_repository import CycleError, add_roadmap_edge, owned_node, save_layouts
+from .roadmap_repository import (
+    CycleError,
+    add_roadmap_edge,
+    node_resolved_weeks,
+    ordered_nodes,
+    owned_node,
+    save_layouts,
+)
 from .routes_core import _owned_roadmap
 from .schemas import RoadmapGraphOut
 from .syllabus_repository import latest_syllabus
@@ -619,12 +626,14 @@ def _build_roadmap_graph(
         db.scalars(
             select(RoadmapNode)
             .where(RoadmapNode.roadmap_id == roadmap_id)
-            .order_by(RoadmapNode.week, RoadmapNode.id)
+            .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id)
         )
     )
     if not nodes:
         return {"nodes": [], "edges": []}
 
+    resolved = node_resolved_weeks(nodes, term_start=roadmap.created_at)
+    nodes = ordered_nodes(nodes, resolved)
     node_ids = [n.id for n in nodes]
     task_status = dict(
         db.execute(
@@ -690,7 +699,18 @@ def _build_roadmap_graph(
         for milestone_id, topic_ids in prerequisites(nodes).items()
         for topic_id in topic_ids
     ]
-    layer_of = layers(nodes, edges)
+    layer_of = layers(
+        [
+            {
+                "id": node.id,
+                "type": node.type,
+                "week": node.week,
+                "resolved_week": resolved.get(node.id),
+            }
+            for node in nodes
+        ],
+        edges,
+    )
 
     # Calculate mastery per node for the current user (issue #162, UC-11)
     cards = list(
@@ -721,6 +741,7 @@ def _build_roadmap_graph(
                 "type": node.type,
                 "title": node.title,
                 "week": node.week,
+                "resolved_week": resolved.get(node.id),
                 "est_minutes": node.duration_minutes,
                 "due_at": node.due_at,
                 "outcome_ids": outcomes_of.get(node.title, []),

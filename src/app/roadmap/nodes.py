@@ -9,7 +9,7 @@ import json
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -72,8 +72,8 @@ def derive_nodes(outcomes: list[str], assessments: list[tuple[str, int | None]],
     Scheduled nodes are ordered by week, so a milestone covers the topics taught by its
     week (``link``); a milestone without a week comes last and covers every topic.
     """
-    milestones = [NodeSpec("milestone", name, week=week) for name, week in assessments]
     scheduled = week_topics(raw_text)
+    milestones = [NodeSpec("milestone", name, week=week) for name, week in assessments]
     if not scheduled:
         return [NodeSpec("topic", title) for title in outcomes] + milestones
     return sorted(
@@ -186,15 +186,86 @@ def decode_covers(value: str | None) -> list[str]:
     return [str(item) for item in parsed] if isinstance(parsed, list) else [str(parsed)]
 
 
-def task_due_at(due_at: datetime | None, week: int | None, now: datetime) -> datetime:
-    """A node's own deadline, else the end of its week counted from ``now``."""
-    return due_at or now + WEEK * max(1, week or 1)
+def _to_date(value: datetime | date | str | None) -> date | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.astimezone(UTC).date() if value.tzinfo else value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            if len(text) == 10 and text[4] == "-" and text[7] == "-":
+                return date.fromisoformat(text)
+            dt = datetime.fromisoformat(text)
+            return dt.astimezone(UTC).date() if dt.tzinfo else dt.date()
+        except ValueError:
+            return None
+    return None
 
 
-def task_release_at(week: int | None, due_at: datetime) -> datetime | None:
+def resolve_week(
+    week: int | None,
+    *,
+    due_date: datetime | date | str | None = None,
+    term_start: datetime | date | str | None = None,
+    topic_weeks: Iterable[int | None] = (),
+    is_milestone: bool = True,
+) -> int | None:
+    """Resolve an effective study week without ever defaulting unweeked nodes to Week 1."""
+    if week is not None and week >= 1:
+        return int(week)
+    due = _to_date(due_date)
+    start = _to_date(term_start)
+    if due is not None and start is not None and due >= start:
+        return ((due - start).days // 7) + 1
+    if is_milestone:
+        last_topic = max((int(w) for w in topic_weeks if w is not None and w >= 1), default=None)
+        if last_topic is not None:
+            return last_topic + 1
+    return None
+
+
+def task_due_at(
+    due_at: datetime | None,
+    week: int | None,
+    now: datetime,
+    *,
+    resolved_week: int | None = None,
+    fallback_week: int | None = None,
+) -> datetime | None:
+    """A node's own deadline, else the end of its week (or resolved_week) counted from ``now``."""
+    if due_at is not None:
+        return due_at
+    effective_week = (
+        week
+        if week is not None and week >= 1
+        else (
+            resolved_week
+            if resolved_week is not None and resolved_week >= 1
+            else fallback_week
+        )
+    )
+    if effective_week is None or effective_week < 1:
+        return None
+    return now + WEEK * effective_week
+
+
+def task_release_at(
+    week: int | None,
+    due_at: datetime | None,
+    *,
+    resolved_week: int | None = None,
+) -> datetime | None:
     """A node with a week opens at the start of that week, one week before its
     deadline (spec 10.3.1); a node without a week can start at once."""
-    return due_at - WEEK if week else None
+    if due_at is None:
+        return None
+    effective_week = week if week is not None and week >= 1 else resolved_week
+    return due_at - WEEK if effective_week else None
 
 
 def prerequisites(nodes: list[Any]) -> dict[str, list[str]]:

@@ -24,7 +24,7 @@ from app.llm import LLMClient, RetryableError
 from app.llm.blocks import BLOCKS
 from app.roadmap.duration import allocate_durations, weekly_minutes
 from app.roadmap.graph import Edge, find_cycles, node_key, topological_sort
-from app.roadmap.nodes import NodeSpec, decode_covers
+from app.roadmap.nodes import NodeSpec, decode_covers, resolve_week
 from app.syllabus import AssessmentItem
 from app.syllabus.parse import integer, text
 
@@ -123,7 +123,7 @@ def _topic_rows(topics: Iterable[Any]) -> list[dict[str, Any]]:
                 or _topic_value(topic, "description")
                 or _topic_value(topic, "name")
             ) or "Untitled"
-            week = integer(_topic_value(topic, "week")) or 1
+            week = integer(_topic_value(topic, "week"))
             source_page = _topic_value(topic, "source_page")
             summary = text(_topic_value(topic, "summary")) or ""
             slug = text(_topic_value(topic, "slug")) or ""
@@ -144,7 +144,10 @@ def _topic_rows(topics: Iterable[Any]) -> list[dict[str, Any]]:
         key = comparison_key(item.title)
         current = title_extras.get(key)
         # Normalization keeps the earliest duplicate, so keep its metadata too.
-        if current is None or int(extra["week"]) < int(current["week"]):
+        if current is None or (
+            extra["week"] is not None
+            and (current["week"] is None or int(extra["week"]) < int(current["week"]))
+        ):
             title_extras[key] = extra
 
     used: set[str] = set()
@@ -237,10 +240,20 @@ def _assign_covers(
     ids = list(by_id)
     covered: dict[str, list[str]] = {}
     previous_week = 0
+
+    def _effective_week(item: dict[str, Any]) -> int | None:
+        return item.get("week") if item.get("week") is not None else item.get("resolved_week")
+
     for milestone in sorted(
-        milestones, key=lambda item: (item["week"] or 0, item["index"])
+        milestones,
+        key=lambda item: (
+            _effective_week(item) is None,
+            _effective_week(item) or 0,
+            item["index"],
+        ),
     ):
         explicit = milestone["covers"]
+        eff_week = _effective_week(milestone)
         if explicit:
             found: list[str] = []
             for value in explicit:
@@ -248,18 +261,23 @@ def _assign_covers(
                     if topic_id not in found:
                         found.append(topic_id)
             covered[milestone["id"]] = found
-        elif milestone["week"] is None:
-            covered[milestone["id"]] = ids[:]
+        elif eff_week is None:
+            if previous_week > 0:
+                covered[milestone["id"]] = [
+                    topic.id for topic in topics
+                    if topic.week is None or topic.week > previous_week
+                ]
+            else:
+                covered[milestone["id"]] = ids[:]
         else:
-            week = milestone["week"]
             found = [
                 topic.id for topic in topics
-                if previous_week < (topic.week or 1) <= week
+                if previous_week < (topic.week or 1) <= eff_week
             ]
             covered[milestone["id"]] = found
-            previous_week = max(previous_week, week)
-        if milestone["week"] is not None:
-            previous_week = max(previous_week, milestone["week"])
+            previous_week = max(previous_week, eff_week)
+        if eff_week is not None:
+            previous_week = max(previous_week, eff_week)
     return covered
 
 
@@ -411,7 +429,7 @@ def propose_prerequisites(
 
 def _soft_edges(topics: list[NodeSpec]) -> list[Edge]:
     """Connect the last topic of a week to the first topic of the next week."""
-    weeks = sorted({topic.week or 1 for topic in topics})
+    weeks = sorted({topic.week for topic in topics if topic.week is not None})
     result = []
     for earlier, later in pairwise(weeks):
         left = [topic for topic in topics if (topic.week or 1) == earlier]
@@ -472,8 +490,13 @@ def _repair_cycles(
     return remaining, cycles, removed, errors
 
 
-def _due_at_for(week: int | None, now: datetime) -> datetime:
-    return now + WEEK * max(1, week or 1)
+def _due_at_for(
+    week: int | None, now: datetime, *, resolved_week: int | None = None
+) -> datetime | None:
+    effective_week = week if week is not None and week >= 1 else resolved_week
+    if effective_week is None or effective_week < 1:
+        return None
+    return now + WEEK * effective_week
 
 
 def build_roadmap(
@@ -519,27 +542,45 @@ def build_roadmap(
         )
     by_id = {topic.id: topic for topic in topic_nodes}
 
+    topic_weeks = [topic.week for topic in topic_nodes if topic.week is not None]
     milestone_rows = []
     for index, milestone in enumerate(milestones or []):
         item = _coerce_milestone(milestone)
         item["index"] = index
+        item["resolved_week"] = resolve_week(
+            item["week"],
+            due_date=item["due_at"],
+            term_start=moment,
+            topic_weeks=topic_weeks,
+            is_milestone=True,
+        )
         item["id"] = _unique_id(_milestone_id(item["title"], item["week"]), used_ids)
         milestone_rows.append(item)
 
     covers = _assign_covers(topic_nodes, milestone_rows)
     milestone_nodes: list[NodeSpec] = []
-    for item in sorted(milestone_rows, key=lambda row: (row["week"] or 0, row["index"])):
-        due_at = item["due_at"] or _due_at_for(item["week"], moment)
+
+    def _m_week(row: dict[str, Any]) -> int | None:
+        return row["week"] if row["week"] is not None else row["resolved_week"]
+
+    for item in sorted(
+        milestone_rows,
+        key=lambda row: (_m_week(row) is None, _m_week(row) or 0, row["index"]),
+    ):
+        due_at = item["due_at"] or _due_at_for(
+            item["week"], moment, resolved_week=item["resolved_week"]
+        )
         covered = covers.get(item["id"], [])
-        for topic_id in covered:
-            topic = by_id.get(topic_id)
-            if topic is None or topic.due_at is None:
-                continue
-            latest = due_at - timedelta(days=max(0, milestone_buffer_days))
-            if topic.due_at > latest:
-                topic = replace(topic, due_at=latest)
-                by_id[topic_id] = topic
-                topic_nodes = [topic if node.id == topic_id else node for node in topic_nodes]
+        if due_at is not None:
+            for topic_id in covered:
+                topic = by_id.get(topic_id)
+                if topic is None or topic.due_at is None:
+                    continue
+                latest = due_at - timedelta(days=max(0, milestone_buffer_days))
+                if topic.due_at > latest:
+                    topic = replace(topic, due_at=latest)
+                    by_id[topic_id] = topic
+                    topic_nodes = [topic if node.id == topic_id else node for node in topic_nodes]
         milestone_nodes.append(
             NodeSpec(
                 kind="milestone",

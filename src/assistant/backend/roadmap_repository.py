@@ -7,13 +7,14 @@ The caller must commit or roll back before handing the connection back.
 
 import math
 from dataclasses import dataclass
+from datetime import datetime
 from itertools import pairwise
 
 from sqlalchemy import select, text, update
 
 from app.concepts import comparison_key
 from app.roadmap.graph import would_create_cycle_adjacency
-from app.roadmap.nodes import prerequisites
+from app.roadmap.nodes import prerequisites, resolve_week
 
 from .catalog_models import Concept, GraphLayout, RoadmapEdge
 from .models import Course, Roadmap, RoadmapNode, utcnow
@@ -220,7 +221,7 @@ def persist_generated_edges(db, roadmap, nodes):
                 )
 
     weeks: dict[int, list[str]] = {}
-    for node in sorted(nodes, key=lambda n: (n.week or 0, n.id)):
+    for node in sorted(nodes, key=lambda n: (n.week is None, n.week or 0, n.id)):
         if node.type == "topic" and node.week:
             weeks.setdefault(node.week, []).append(node.id)
     for before, after in pairwise(sorted(weeks)):
@@ -295,3 +296,44 @@ def save_layouts(db, user_id, roadmap_id, positions):
             row = GraphLayout(user_id=user_id, node_id=node_id)
             db.add(row)
         row.x, row.y, row.pinned, row.updated_at = p["x"], p["y"], p["pinned"], now
+
+
+def node_resolved_weeks(
+    nodes: list[RoadmapNode], *, term_start: datetime | None = None
+) -> dict[str, int | None]:
+    """Compute effective week for every node without defaulting unweeked items to Week 1."""
+    topic_weeks = [
+        node.week for node in nodes if node.type != "milestone" and node.week is not None
+    ]
+    return {
+        node.id: resolve_week(
+            node.week,
+            due_date=node.due_at,
+            term_start=term_start,
+            topic_weeks=topic_weeks,
+            is_milestone=(node.type == "milestone"),
+        )
+        for node in nodes
+    }
+
+
+def ordered_nodes(
+    nodes: list[RoadmapNode], resolved_weeks: dict[str, int | None] | None = None
+) -> list[RoadmapNode]:
+    """Sort nodes stably by resolved week (nulls last, milestones after topics in same week)."""
+    resolved = resolved_weeks if resolved_weeks is not None else node_resolved_weeks(nodes)
+    return sorted(
+        nodes,
+        key=lambda node: (
+            resolved.get(node.id) is None,
+            resolved.get(node.id) or 0,
+            node.type == "milestone",
+        ),
+    )
+
+
+def fallback_task_week(node: RoadmapNode, topic_weeks: list[int]) -> int:
+    """Task.due_at requires a non-null deadline; undated milestones fall after undated topics."""
+    if node.type == "milestone":
+        return max(topic_weeks) + 1 if topic_weeks else 2
+    return 1
