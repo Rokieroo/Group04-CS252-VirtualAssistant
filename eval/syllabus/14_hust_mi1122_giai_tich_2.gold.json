@@ -2,7 +2,7 @@
   "id": "SYL-14",
   "course_code": "MI1122",
   "course_name": "Giải tích II (Calculus II)",
-  "input_type": "detailed_weekly",
+  "input_type": "outcomes_or_topics",
   "domain": "other",
   "offline_parse": false,
   "weeks_inferred": true,
@@ -27,49 +27,194 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Hàm số nhiều biến số: khái niệm cơ bản, đạo hàm riêng và vi phân."
+      "topic": "Hàm số nhiều biến số: khái niệm cơ bản; đạo hàm riêng và vi phân; cực trị của hàm số nhiều biến số.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Hàm số nhiều biến số: khái niệm cơ bản; đạo hàm riêng và vi phân; cực trị của hàm số nhiều biến số.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Cực trị của hàm số nhiều biến số và ứng dụng."
+      "topic": "Ứng dụng của phép tính vi phân trong hình học phẳng và hình học không gian.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Ứng dụng của phép tính vi phân trong hình học phẳng và hình học không gian.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Ứng dụng của phép tính vi phân trong hình học phẳng và hình học không gian."
+      "topic": "Tích phân kép: định nghĩa và cách tính; đổi biến số; ứng dụng.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Tích phân kép: định nghĩa và cách tính; đổi biến số; ứng dụng.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Tích phân kép: định nghĩa, cách tính, đổi biến số và ứng dụng."
-    },
-    {
-      "week": 5,
-      "topic": "Tích phân đường loại một (tích phân đường của trường vô hướng)."
-    },
-    {
-      "week": 6,
-      "topic": "Tích phân đường loại hai (tích phân đường của trường vectơ)."
+      "topic": "Tích phân đường: tích phân đường loại một của trường vô hướng và tích phân đường loại hai của trường vectơ.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Tích phân đường: tích phân đường loại một của trường vô hướng và tích phân đường loại hai của trường vectơ.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Chuyên cần và tích cực (Diligent and Active)",
       "weight": 10.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Chuyên cần và tích cực (Diligent and Active)",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 5,
+      "source_page": null
     },
     {
       "name": "Đánh giá liên tục (Online quiz)",
       "weight": 10.0,
-      "due_week": null
+      "due_week": 10,
+      "title": "Đánh giá liên tục (Online quiz)",
+      "kind": "quiz",
+      "due_date": null,
+      "resolved_week": 10,
+      "source_page": null
     },
     {
       "name": "Thi giữa kỳ (Midterm Examination)",
       "weight": 30.0,
-      "due_week": 9
+      "due_week": 9,
+      "title": "Thi giữa kỳ (Midterm Examination)",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     },
     {
       "name": "Thi cuối kỳ (Final Examination)",
       "weight": 50.0,
-      "due_week": 17
+      "due_week": 17,
+      "title": "Thi cuối kỳ (Final Examination)",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 17,
+      "source_page": null
+    }
+  ],
+  "level": "university",
+  "course_info": {
+    "code": "MI1122",
+    "title": "Giải tích II (Calculus II)",
+    "credits": null,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": "Học phần trang bị kiến thức cơ bản về hàm số nhiều biến số, ứng dụng của phép tính vi phân trong hình học phẳng và không gian, tích phân kép và tích phân đường của trường vô hướng, trường vectơ.",
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Phân tích và giải các bài toán cơ bản bằng công cụ của Giải tích II.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Giải quyết vấn đề bằng tư duy, logic chặt chẽ.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Thể hiện thái độ làm việc nghiêm túc, chủ động sáng tạo.",
+      "bloom_level": "evaluate",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Toán học cao cấp, tập 2: Giải tích",
+      "authors": "Nguyễn Đình Trí (chủ biên), Trần Việt Dũng, Trần Xuân Hiển, Nguyễn Xuân Thảo (2015)",
+      "required": true,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Toán học cao cấp, tập 3",
+      "authors": "Nguyễn Đình Trí (chủ biên), Tạ Văn Đĩnh, Nguyễn Hồ Quỳnh (2021)",
+      "required": true,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Giải tích II: Hàm số nhiều biến số (bài giảng dành cho sinh viên các trường kĩ thuật)",
+      "authors": "Trần Thị Kim Oanh, Phan Xuân Thành, Lê Chí Ngọc, Nguyễn Thị Thu Hương (2022)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Giải tích II và III",
+      "authors": "Trần Bình (2005)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Bài tập giải sẵn giải tích II",
+      "authors": "Trần Bình (2001)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Calculus: Early Transcendentals, 9th ed.",
+      "authors": "James Stewart (2019)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Slides bài giảng Giải tích 2 (tài liệu lưu hành nội bộ)",
+      "authors": "Khoa Toán – Tin (2023)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Bài tập Toán học cao cấp, tập 2: Giải tích",
+      "authors": "Nguyễn Đình Trí (chủ biên), Trần Việt Dũng, Trần Xuân Hiển, Nguyễn Xuân Thảo (2017)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Bài tập Toán học cao cấp, tập 3",
+      "authors": "Nguyễn Đình Trí (chủ biên), Tạ Văn Đĩnh, Nguyễn Hồ Quỳnh (2023)",
+      "required": false,
+      "url": null,
+      "source_page": null
     }
   ]
 }

@@ -31,57 +31,212 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Introduction to Algorithms, Analysis, and Asymptotic Complexity."
+      "topic": "Introduction to Algorithms, Analysis, and Asymptotic Complexity.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Introduction to Algorithms, Analysis, and Asymptotic Complexity.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Divide-and-conquer Design Paradigm."
+      "topic": "Divide-and-conquer Design Paradigm.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Divide-and-conquer Design Paradigm.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Sorting and Order Statistics: Quick Sort, Heap Sort, Linear Time Sorting."
+      "topic": "Sorting and Order Statistics: Quick Sort, Heap Sort, Linear Time Sorting.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Sorting and Order Statistics: Quick Sort, Heap Sort, Linear Time Sorting.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Midterm Examination."
+      "topic": "Midterm Examination.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Midterm Examination.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Searching and Data Structures: Linear Search, Binary Search Tree, Hashing."
+      "topic": "Searching and Data Structures: Linear Search, Binary Search Tree, Hashing.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Searching and Data Structures: Linear Search, Binary Search Tree, Hashing.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Optimization Algorithms: Dynamic Programming."
+      "topic": "Optimization Algorithms: Dynamic Programming.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Optimization Algorithms: Dynamic Programming.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Optimization Algorithms: Greedy Algorithms."
+      "topic": "Optimization Algorithms: Greedy Algorithms.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Optimization Algorithms: Greedy Algorithms.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Graph Algorithms: BFS, DFS, Bellman-Ford, DAG shortest paths, Dijkstra."
+      "topic": "Graph Algorithms: BFS, DFS, Bellman-Ford, DAG shortest paths, Dijkstra.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Graph Algorithms: BFS, DFS, Bellman-Ford, DAG shortest paths, Dijkstra.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Midterm Examination",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Midterm Examination",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     }
   ],
   "textbooks": [
     {
-      "title": "Introduction to Algorithms (2nd ed.)",
-      "authors": "Cormen, Leiserson, Rivest, Stein",
-      "required": true
+      "title": "Introduction to Algorithms, 2nd ed.",
+      "authors": "Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, Clifford Stein",
+      "required": null,
+      "url": null,
+      "source_page": null
     },
     {
-      "title": "Competitive Programming 3",
+      "title": "The Art of Computer Programming, Volume 1: Fundamental Algorithms",
+      "authors": "Donald E. Knuth",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "The Art of Computer Programming, Volume 3: Sorting and Searching",
+      "authors": "Donald E. Knuth",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Algorithms Unplugged",
+      "authors": "Berthold V?cking, Helmut Alt, Martin Dietzfelbinger, R?diger Reischuk, Christian Scheideler, Heribert Vollmer, Dorothea Wagner",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "How to Solve It: A New Aspect of Mathematical Method",
+      "authors": "George P?lya",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Competitive Programming 3: The New Lower Bound of Programming Contests",
       "authors": "Steven Halim, Felix Halim",
-      "required": false
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Handbook of Applied Algorithms: Solving Scientific, Engineering, and Practical Problems",
+      "authors": "Amiya Nayak",
+      "required": null,
+      "url": null,
+      "source_page": null
     }
   ],
   "meta": {
     "demo": true
-  }
+  },
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "CS350",
+    "title": "Algorithms and Complexity",
+    "credits": null,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Prove correctness of algorithms using inductive proofs and analyze asymptotic worst-case and average-case complexity.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Synthesize divide-and-conquer, dynamic programming, and greedy algorithms.",
+      "bloom_level": "create",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Explain and analyze major sorting algorithms and comparison lower bounds.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO4",
+      "text": "Explain and synthesize graph algorithms (BFS, DFS, Bellman-Ford, Dijkstra) to model engineering problems.",
+      "bloom_level": "create",
+      "source_page": null
+    }
+  ],
+  "program_courses": []
 }

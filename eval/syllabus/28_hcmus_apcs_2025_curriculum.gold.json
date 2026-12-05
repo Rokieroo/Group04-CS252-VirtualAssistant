@@ -1,7 +1,7 @@
 {
   "id": "SYL-28",
   "course_code": "7480101-APCS",
-  "course_name": "Cử nhân Khoa học máy tính - Chương trình Tiên tiến (Khóa 2025)",
+  "course_name": "Cử nhân ngành Khoa học máy tính - Chương trình Tiên tiến (Khóa tuyển 2025)",
   "input_type": "program_curriculum",
   "domain": "it_cs",
   "language": "vi",
@@ -15,14 +15,59 @@
       "bloom_level": "understand"
     },
     {
+      "code": "LO2",
+      "description": "Nhận thức được khả năng ứng dụng linh hoạt, sáng tạo các phương pháp, kiến thức khoa học – công nghệ và kỹ năng trong lĩnh vực máy tính và công nghệ thông tin vào các lĩnh vực khác nhau trong đời sống – xã hội.",
+      "bloom_level": "understand"
+    },
+    {
       "code": "LO3",
-      "description": "Nghiên cứu, phân tích, đề xuất các phương pháp, thuật toán để giải quyết hiệu quả các vấn đề trong lĩnh vực máy tính và CNTT.",
+      "description": "Nghiên cứu, phân tích, đề xuất các phương pháp, thuật toán để giải quyết hiệu quả các vấn đề trong lĩnh vực máy tính và công nghệ thông tin, hướng đến phục vụ các lĩnh vực trong đời sống xã hội.",
       "bloom_level": "analyze"
     },
     {
       "code": "LO4",
-      "description": "Nghiên cứu, thiết kế, phát triển, thử nghiệm, triển khai các giải pháp, sản phẩm CNTT.",
+      "description": "Nghiên cứu, thiết kế, phát triển, thử nghiệm, triển khai các giải pháp, sản phẩm công nghệ thông tin phục vụ các lĩnh vực trong đời sống xã hội.",
       "bloom_level": "create"
+    },
+    {
+      "code": "LO5",
+      "description": "Vận dụng kết hợp và linh hoạt các kiến thức, thành tựu khoa học – công nghệ trong nhiều chuyên ngành và định hướng khác nhau trong lĩnh vực máy tính và công nghệ thông tin.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "LO6",
+      "description": "Có khả năng nhìn nhận và giải quyết vấn đề một cách khoa học, toàn diện và có hệ thống, vận dụng linh hoạt các kiến thức, kỹ năng và kinh nghiệm để giải quyết các tình huống nghề nghiệp khác nhau.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "LO7",
+      "description": "Có khả năng quan sát, nhận xét và phát hiện các vấn đề có ý nghĩa khoa học, ý nghĩa thực tiễn có thể được cải tiến, giải quyết dựa trên các thành tựu khoa học – công nghệ trong lĩnh vực máy tính và công nghệ thông tin, định hướng sáng tạo – cách tân.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "LO8",
+      "description": "Có khả năng thiết lập các mục tiêu khả thi, lập kế hoạch phù hợp với điều kiện thực tế để hoàn thành công việc, hướng đến khả năng khởi nghiệp.",
+      "bloom_level": "create"
+    },
+    {
+      "code": "LO9",
+      "description": "Có khả năng giao tiếp xã hội, hợp tác và phối hợp tốt trong làm việc nhóm, làm việc trong một tổ chức, có khả năng tổ chức công việc và lãnh đạo.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "LO10",
+      "description": "Có khả năng đọc hiểu, viết tài liệu, báo cáo bằng tiếng Anh. Có thể giao tiếp tốt bằng tiếng Anh trong công tác chuyên môn.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "LO11",
+      "description": "Ý thức được vai trò, trách nhiệm, đạo đức nghề nghiệp của nhà khoa học, chuyên gia công nghệ thông tin trong cơ quan, doanh nghiệp, trường, Viện nghiên cứu cũng như trong xã hội.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "LO12",
+      "description": "Thường xuyên trau dồi kiến thức và kỹ năng chuyên môn để nâng cao trình độ và kinh nghiệm thực tế.",
+      "bloom_level": "apply"
     }
   ],
   "weeks": [],
@@ -33,80 +78,287 @@
       "title": "Introduction to Computer Science",
       "credits": 4,
       "tier": 1,
-      "source_page": 5
+      "source_page": 5,
+      "title_vi": "Nhập môn Tin học"
     },
     {
       "code": "CS163",
       "title": "Data Structures",
       "credits": 4,
       "tier": 1,
-      "source_page": 5
+      "source_page": 5,
+      "title_vi": "Cấu trúc dữ liệu"
     },
     {
       "code": "CS201",
       "title": "Computer Systems Programming",
       "credits": 4,
       "tier": 2,
-      "source_page": 5
+      "source_page": 5,
+      "title_vi": "Lập trình hệ thống"
     },
     {
       "code": "CS202",
       "title": "Programming Systems",
       "credits": 4,
       "tier": 2,
-      "source_page": 5
+      "source_page": 5,
+      "title_vi": "Các hệ thống lập trình"
     },
     {
       "code": "CS250",
       "title": "Discrete Structures I",
       "credits": 4,
       "tier": 2,
-      "source_page": 5
+      "source_page": 5,
+      "title_vi": "Cấu trúc rời rạc I"
     },
     {
       "code": "CS300",
       "title": "Elements of Software Engineering",
       "credits": 4,
       "tier": 2,
-      "source_page": 6
+      "source_page": 6,
+      "title_vi": "Nhập môn Công nghệ phần mềm"
+    },
+    {
+      "code": "CS323",
+      "title": "Scientific Ethics",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 6,
+      "title_vi": "Đạo đức khoa học"
     },
     {
       "code": "CS333",
       "title": "Introduction to Operating Systems",
       "credits": 4,
       "tier": 3,
-      "source_page": 6
+      "source_page": 6,
+      "title_vi": "Nhập môn Hệ điều hành"
     },
     {
       "code": "CS486",
       "title": "Introduction to Database Systems",
       "credits": 4,
       "tier": 3,
-      "source_page": 6
+      "source_page": 6,
+      "title_vi": "Nhập môn các hệ cơ sở dữ liệu"
     },
     {
       "code": "ECE341",
       "title": "Computer Hardware",
       "credits": 4,
       "tier": 2,
-      "source_page": 6
+      "source_page": 6,
+      "title_vi": "Phần cứng máy tính"
     },
     {
       "code": "CS350",
       "title": "Algorithms and Complexity",
       "credits": 4,
       "tier": 3,
-      "source_page": 6
+      "source_page": 6,
+      "title_vi": "Thuật toán và độ phức tạp"
     },
     {
       "code": "CS420",
       "title": "Artificial Intelligence",
       "credits": 4,
       "tier": 3,
-      "source_page": 6
+      "source_page": 6,
+      "title_vi": "Trí tuệ nhân tạo"
     }
   ],
   "meta": {
-    "source": "HCMUS APCS Curriculum 2025 (Decision 2848/QD-KHTN)"
-  }
+    "source": "HCMUS APCS Curriculum 2025 / Chương trình Tiên tiến ngành Khoa học máy tính, khóa tuyển 2025 (Quyết định 2848/QĐ-KHTN ngày 19/9/2025)",
+    "source_text_quality": "The adjacent .txt is an accentless OCR transcription manually corrected against the supplied scan for clear spelling errors. Remaining extraction uncertainty should be checked against the PDF and cited page.",
+    "pathway_target": "foundational_to_advanced",
+    "pathway_note": "Independent program-curriculum sample: CS163 appears in Tier 1 and Algorithms and Complexity (CS350) in Tier 3; not a week-by-week equivalent of the DSA course samples.",
+    "source_file": "28_hcmus_apcs_2025_curriculum.pdf",
+    "outcome_bloom_level_note": "Bloom levels are editorial labels mapped from outcome wording; the source document does not assign Bloom levels."
+  },
+  "course_info": {
+    "code": "7480101-APCS",
+    "title": "Cử nhân ngành Khoa học máy tính - Chương trình Tiên tiến (Khóa tuyển 2025)",
+    "credits": null,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": 1
+  },
+  "outcomes": [
+    {
+      "code": "LO1",
+      "text": "Nắm vững kiến thức nền tảng và chuyên sâu trong lĩnh vực máy tính và công nghệ thông tin, chuyên ngành Khoa học máy tính.",
+      "bloom_level": "understand",
+      "source_page": 2
+    },
+    {
+      "code": "LO2",
+      "text": "Nhận thức được khả năng ứng dụng linh hoạt, sáng tạo các phương pháp, kiến thức khoa học – công nghệ và kỹ năng trong lĩnh vực máy tính và công nghệ thông tin vào các lĩnh vực khác nhau trong đời sống – xã hội.",
+      "bloom_level": "understand",
+      "source_page": 2
+    },
+    {
+      "code": "LO3",
+      "text": "Nghiên cứu, phân tích, đề xuất các phương pháp, thuật toán để giải quyết hiệu quả các vấn đề trong lĩnh vực máy tính và công nghệ thông tin, hướng đến phục vụ các lĩnh vực trong đời sống xã hội.",
+      "bloom_level": "analyze",
+      "source_page": 2
+    },
+    {
+      "code": "LO4",
+      "text": "Nghiên cứu, thiết kế, phát triển, thử nghiệm, triển khai các giải pháp, sản phẩm công nghệ thông tin phục vụ các lĩnh vực trong đời sống xã hội.",
+      "bloom_level": "create",
+      "source_page": 3
+    },
+    {
+      "code": "LO5",
+      "text": "Vận dụng kết hợp và linh hoạt các kiến thức, thành tựu khoa học – công nghệ trong nhiều chuyên ngành và định hướng khác nhau trong lĩnh vực máy tính và công nghệ thông tin.",
+      "bloom_level": "apply",
+      "source_page": 3
+    },
+    {
+      "code": "LO6",
+      "text": "Có khả năng nhìn nhận và giải quyết vấn đề một cách khoa học, toàn diện và có hệ thống, vận dụng linh hoạt các kiến thức, kỹ năng và kinh nghiệm để giải quyết các tình huống nghề nghiệp khác nhau.",
+      "bloom_level": "analyze",
+      "source_page": 3
+    },
+    {
+      "code": "LO7",
+      "text": "Có khả năng quan sát, nhận xét và phát hiện các vấn đề có ý nghĩa khoa học, ý nghĩa thực tiễn có thể được cải tiến, giải quyết dựa trên các thành tựu khoa học – công nghệ trong lĩnh vực máy tính và công nghệ thông tin, định hướng sáng tạo – cách tân.",
+      "bloom_level": "analyze",
+      "source_page": 3
+    },
+    {
+      "code": "LO8",
+      "text": "Có khả năng thiết lập các mục tiêu khả thi, lập kế hoạch phù hợp với điều kiện thực tế để hoàn thành công việc, hướng đến khả năng khởi nghiệp.",
+      "bloom_level": "create",
+      "source_page": 3
+    },
+    {
+      "code": "LO9",
+      "text": "Có khả năng giao tiếp xã hội, hợp tác và phối hợp tốt trong làm việc nhóm, làm việc trong một tổ chức, có khả năng tổ chức công việc và lãnh đạo.",
+      "bloom_level": "apply",
+      "source_page": 3
+    },
+    {
+      "code": "LO10",
+      "text": "Có khả năng đọc hiểu, viết tài liệu, báo cáo bằng tiếng Anh. Có thể giao tiếp tốt bằng tiếng Anh trong công tác chuyên môn.",
+      "bloom_level": "apply",
+      "source_page": 3
+    },
+    {
+      "code": "LO11",
+      "text": "Ý thức được vai trò, trách nhiệm, đạo đức nghề nghiệp của nhà khoa học, chuyên gia công nghệ thông tin trong cơ quan, doanh nghiệp, trường, Viện nghiên cứu cũng như trong xã hội.",
+      "bloom_level": "understand",
+      "source_page": 3
+    },
+    {
+      "code": "LO12",
+      "text": "Thường xuyên trau dồi kiến thức và kỹ năng chuyên môn để nâng cao trình độ và kinh nghiệm thực tế.",
+      "bloom_level": "apply",
+      "source_page": 3
+    }
+  ],
+  "program_courses": [
+    {
+      "code": "CS160",
+      "title": "Introduction to Computer Science",
+      "credits": 4,
+      "tier": 1,
+      "source_page": 5,
+      "title_vi": "Nhập môn Tin học"
+    },
+    {
+      "code": "CS163",
+      "title": "Data Structures",
+      "credits": 4,
+      "tier": 1,
+      "source_page": 5,
+      "title_vi": "Cấu trúc dữ liệu"
+    },
+    {
+      "code": "CS201",
+      "title": "Computer Systems Programming",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 5,
+      "title_vi": "Lập trình hệ thống"
+    },
+    {
+      "code": "CS202",
+      "title": "Programming Systems",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 5,
+      "title_vi": "Các hệ thống lập trình"
+    },
+    {
+      "code": "CS250",
+      "title": "Discrete Structures I",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 5,
+      "title_vi": "Cấu trúc rời rạc I"
+    },
+    {
+      "code": "CS300",
+      "title": "Elements of Software Engineering",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 6,
+      "title_vi": "Nhập môn Công nghệ phần mềm"
+    },
+    {
+      "code": "CS323",
+      "title": "Scientific Ethics",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 6,
+      "title_vi": "Đạo đức khoa học"
+    },
+    {
+      "code": "CS333",
+      "title": "Introduction to Operating Systems",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 6,
+      "title_vi": "Nhập môn Hệ điều hành"
+    },
+    {
+      "code": "CS486",
+      "title": "Introduction to Database Systems",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 6,
+      "title_vi": "Nhập môn các hệ cơ sở dữ liệu"
+    },
+    {
+      "code": "ECE341",
+      "title": "Computer Hardware",
+      "credits": 4,
+      "tier": 2,
+      "source_page": 6,
+      "title_vi": "Phần cứng máy tính"
+    },
+    {
+      "code": "CS350",
+      "title": "Algorithms and Complexity",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 6,
+      "title_vi": "Thuật toán và độ phức tạp"
+    },
+    {
+      "code": "CS420",
+      "title": "Artificial Intelligence",
+      "credits": 4,
+      "tier": 3,
+      "source_page": 6,
+      "title_vi": "Trí tuệ nhân tạo"
+    }
+  ],
+  "textbooks": []
 }

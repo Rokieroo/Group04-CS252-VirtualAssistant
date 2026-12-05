@@ -24,60 +24,199 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Introduction to Security Concepts: Confidentiality, Integrity, Availability (CIA Triad)."
+      "topic": "Introduction to Security Concepts: Confidentiality, Integrity, Availability (CIA Triad).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Introduction to Security Concepts: Confidentiality, Integrity, Availability (CIA Triad).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Classical Ciphers, Block Ciphers, and Data Encryption Standard (DES/AES)."
+      "topic": "Classical Ciphers, Block Ciphers, and Data Encryption Standard (DES/AES).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Classical Ciphers, Block Ciphers, and Data Encryption Standard (DES/AES).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Asymmetric Cryptography: Number Theory Foundations, RSA, and Elliptic Curves."
+      "topic": "Asymmetric Cryptography: Number Theory Foundations, RSA, and Elliptic Curves.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Asymmetric Cryptography: Number Theory Foundations, RSA, and Elliptic Curves.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Hash Functions (SHA-256), HMAC, and Digital Signature Schemes."
+      "topic": "Hash Functions (SHA-256), HMAC, and Digital Signature Schemes.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Hash Functions (SHA-256), HMAC, and Digital Signature Schemes.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Public Key Infrastructure (PKI), Certificates, and TLS Handshake Architecture."
+      "topic": "Public Key Infrastructure (PKI), Certificates, and TLS Handshake Architecture.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Public Key Infrastructure (PKI), Certificates, and TLS Handshake Architecture.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Midterm Exam (Cryptographic Foundations)."
+      "topic": "Midterm Exam (Cryptographic Foundations).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Midterm Exam (Cryptographic Foundations).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Web Application Security: OWASP Top 10, Injection Attacks, and Cross-Site Scripting."
+      "topic": "Web Application Security: OWASP Top 10, Injection Attacks, and Cross-Site Scripting.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Web Application Security: OWASP Top 10, Injection Attacks, and Cross-Site Scripting.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Authentication Mechanisms: Passwords, Password Hashing (Argon2), and OAuth 2.0."
+      "topic": "Authentication Mechanisms: Passwords, Password Hashing (Argon2), and OAuth 2.0.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Authentication Mechanisms: Passwords, Password Hashing (Argon2), and OAuth 2.0.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 9,
-      "topic": "Network Security: Firewalls, Intrusion Detection Systems (IDS), and VPN Protocols."
+      "topic": "Network Security: Firewalls, Intrusion Detection Systems (IDS), and VPN Protocols.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Network Security: Firewalls, Intrusion Detection Systems (IDS), and VPN Protocols.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 10,
-      "topic": "Threat Modeling, Incident Response, and Secure Software Development Lifecycle."
+      "topic": "Threat Modeling, Incident Response, and Secure Software Development Lifecycle.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Threat Modeling, Incident Response, and Secure Software Development Lifecycle.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Hands-on Security Labs",
       "weight": 20.0,
-      "due_week": 8
+      "due_week": 8,
+      "title": "Hands-on Security Labs",
+      "kind": "lab",
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": null
     },
     {
       "name": "Midterm Written Exam",
       "weight": 30.0,
-      "due_week": 6
+      "due_week": 6,
+      "title": "Midterm Written Exam",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": null
     },
     {
       "name": "Final Security Assessment",
       "weight": 50.0,
-      "due_week": 10
+      "due_week": 10,
+      "title": "Final Security Assessment",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 10,
+      "source_page": null
     }
-  ]
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "SEC204",
+    "title": "Principles of Information Security and Cryptography",
+    "credits": null,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Explain symmetric and asymmetric encryption principles, key exchange protocols (Diffie-Hellman), and cryptographic hashing.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Identify and mitigate common application vulnerabilities including SQL injection, XSS, CSRF, and SSRF.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Assess authentication security mechanisms, multi-factor authentication (MFA), and public-key infrastructure (PKI).",
+      "bloom_level": "evaluate",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }

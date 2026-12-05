@@ -28,63 +28,221 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Introduction to CS163; Table Abstractions & Hashing"
+      "topic": "Introduction to CS163",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Introduction to CS163",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Introduction to Trees, Binary Trees"
+      "topic": "Table Abstractions & Hashing",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Table Abstractions & Hashing",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Binary Search Trees, 2-3 Tree, B-Tree"
+      "topic": "Introduction to Trees, Binary Trees",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Introduction to Trees, Binary Trees",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "2-3-4, AVL, and Red-Black tree"
+      "topic": "Binary Search Trees, 2-3 Tree, B-Tree",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Binary Search Trees, 2-3 Tree, B-Tree",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Heap structure; Review & Midterm"
+      "topic": "2-3-4, AVL, and Red-Black tree",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "2-3-4, AVL, and Red-Black tree",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Graph: Breadth-First Search, Depth-First Search, Adjacency Matrix/List"
+      "topic": "Heap structure",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Heap structure",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Graph: Minimum Spanning Tree, Shortest Path (Dijkstra), Eulerian & Hamiltonian cycles"
+      "topic": "Review & Midterm",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Review & Midterm",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Sorting: Insertion, Selection, Bubble, Radix Sort, MergeSort, QuickSort; Final Review"
+      "topic": "Graph: Breadth-First Search, Depth-First Search, Adjacency Matrix/List",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Graph: Breadth-First Search, Depth-First Search, Adjacency Matrix/List",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "topic": "Graph (cont.): Minimum Spanning Tree, Shortest Path (Dijkstra), Eulerian cycle, Hamiltonian cycle",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Graph (cont.): Minimum Spanning Tree, Shortest Path (Dijkstra), Eulerian cycle, Hamiltonian cycle",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Sorting: Insertion, Selection, Bubble, Radix Sort, MergeSort, QuickSort",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Sorting: Insertion, Selection, Bubble, Radix Sort, MergeSort, QuickSort",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 11,
+      "topic": "Review for the final exam",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Review for the final exam",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Midterm",
-      "weight": 40,
-      "due_week": 5
+      "weight": null,
+      "due_week": null,
+      "title": "Midterm",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     },
     {
       "name": "Final Exam",
-      "weight": 60,
-      "due_week": 9
+      "weight": null,
+      "due_week": null,
+      "title": "Final Exam",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     }
   ],
   "textbooks": [
     {
       "title": "Data Structures and Program Design in C++",
       "authors": "Robert L. Kruse, Alexander J. Ryba",
-      "required": true
+      "required": true,
+      "url": null,
+      "source_page": null
     },
     {
       "title": "Data Structures and Algorithm Analysis in C++",
       "authors": "Mark Allen Weiss",
-      "required": false
+      "required": false,
+      "url": null,
+      "source_page": null
     }
   ],
   "meta": {
     "demo": true,
-    "source": "HCMUS APCS Course Descriptions pp. 8-9"
-  }
+    "source": "HCMUS APCS Course Descriptions pp. 8-9",
+    "pathway_target": "advanced",
+    "pathway_note": "Independent representative for an advanced DSA pathway; its week mapping is inferred, not source-confirmed."
+  },
+  "course_info": {
+    "code": "CS163",
+    "title": "Data Structures",
+    "credits": null,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Demonstrate understanding of characteristics and implementation of each data structure.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Apply data structures to solve programming problems.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Apply different data structures together to solve a complex project with a holistic view.",
+      "bloom_level": "create",
+      "source_page": null
+    }
+  ],
+  "program_courses": []
 }

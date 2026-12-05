@@ -24,60 +24,199 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Introduction to Data Models and Relational Databases."
+      "topic": "Introduction to Data Models and Relational Databases.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Introduction to Data Models and Relational Databases.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Relational Algebra and Tuple Relational Calculus."
+      "topic": "Relational Algebra and Tuple Relational Calculus.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Relational Algebra and Tuple Relational Calculus.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Basic SQL: Data Definition Language (DDL) and Queries (DML)."
+      "topic": "Basic SQL: Data Definition Language (DDL) and Queries (DML).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Basic SQL: Data Definition Language (DDL) and Queries (DML).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Advanced SQL: Grouping, Aggregations, and Correlated Subqueries."
+      "topic": "Advanced SQL: Grouping, Aggregations, and Correlated Subqueries.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Advanced SQL: Grouping, Aggregations, and Correlated Subqueries.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Functional Dependencies and Normalization Theory (1NF, 2NF, 3NF, BCNF)."
+      "topic": "Functional Dependencies and Normalization Theory (1NF, 2NF, 3NF, BCNF).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Functional Dependencies and Normalization Theory (1NF, 2NF, 3NF, BCNF).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Midterm Exam (Relational Design & SQL Proficiency)."
+      "topic": "Midterm Exam (Relational Design & SQL Proficiency).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Midterm Exam (Relational Design & SQL Proficiency).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Storage Architecture and B+ Tree Indexing Structures."
+      "topic": "Storage Architecture and B+ Tree Indexing Structures.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Storage Architecture and B+ Tree Indexing Structures.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Query Execution, Cost Estimation, and Relational Optimization."
+      "topic": "Query Execution, Cost Estimation, and Relational Optimization.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Query Execution, Cost Estimation, and Relational Optimization.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 9,
-      "topic": "Transactions, Concurrency Control, and Isolation Levels."
+      "topic": "Transactions, Concurrency Control, and Isolation Levels.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Transactions, Concurrency Control, and Isolation Levels.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 10,
-      "topic": "Database Recovery Mechanisms and Distributed Datastores."
+      "topic": "Database Recovery Mechanisms and Distributed Datastores.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Database Recovery Mechanisms and Distributed Datastores.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Practical Lab Exercises",
       "weight": 25.0,
-      "due_week": 8
+      "due_week": 8,
+      "title": "Practical Lab Exercises",
+      "kind": "lab",
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": null
     },
     {
       "name": "Midterm Written Exam",
       "weight": 25.0,
-      "due_week": 6
+      "due_week": 6,
+      "title": "Midterm Written Exam",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": null
     },
     {
       "name": "Final Exam",
       "weight": 50.0,
-      "due_week": 10
+      "due_week": 10,
+      "title": "Final Exam",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 10,
+      "source_page": null
     }
-  ]
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "CS102",
+    "title": "Database Systems and Architecture",
+    "credits": null,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Design entity-relationship (ER) models and map them to normalized relational schemas.",
+      "bloom_level": "create",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Formulate complex SQL queries including joins, nested subqueries, and window functions.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Explain transaction management, serializability, two-phase locking (2PL), and crash recovery (ARIES).",
+      "bloom_level": "understand",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }

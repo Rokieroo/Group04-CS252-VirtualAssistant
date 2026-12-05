@@ -1,0 +1,650 @@
+{
+  "id": "SYL-33",
+  "course_code": "TOAN11-QS-2024",
+  "course_name": "Toán 11",
+  "input_type": "detailed_weekly",
+  "domain": "k12",
+  "language": "vi",
+  "level": "k12",
+  "offline_parse": false,
+  "weeks_inferred": false,
+  "course_info": {
+    "code": "TOAN11-QS-2024",
+    "title": "Toán 11",
+    "credits": null,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": "Trích lược kế hoạch dạy học Toán lớp 11 theo tuần.",
+    "source_page": 2
+  },
+  "learning_outcomes": [],
+  "outcomes": [],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Bài 1. Giá trị lượng giác của góc lượng giác",
+      "estimated": false,
+      "source_page": 2,
+      "topics": [
+        {
+          "title": "Bài 1. Giá trị lượng giác của góc lượng giác",
+          "origin": "syllabus",
+          "source_page": 2
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Bài 2. Công thức lượng giác",
+      "estimated": false,
+      "source_page": 2,
+      "topics": [
+        {
+          "title": "Bài 2. Công thức lượng giác",
+          "origin": "syllabus",
+          "source_page": 2
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Bài 3. Hàm số lượng giác; Bài 4. Phương trình lượng giác cơ bản",
+      "estimated": false,
+      "source_page": 2,
+      "topics": [
+        {
+          "title": "Bài 3. Hàm số lượng giác",
+          "origin": "syllabus",
+          "source_page": 2
+        },
+        {
+          "title": "Bài 4. Phương trình lượng giác cơ bản",
+          "origin": "syllabus",
+          "source_page": 2
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Bài tập cuối chương I; Bài 5. Dãy số",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài tập cuối chương I",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài 5. Dãy số",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Bài 6. Cấp số cộng",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 6. Cấp số cộng",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Bài 7. Cấp số nhân; Bài tập cuối chương II; Bài 8. Mẫu số liệu ghép nhóm",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 7. Cấp số nhân",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài tập cuối chương II",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài 8. Mẫu số liệu ghép nhóm",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "topic": "Bài 9. Các số đặc trưng đo xu thế trung tâm",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 9. Các số đặc trưng đo xu thế trung tâm",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "topic": "Bài tập cuối chương III; Ôn tập giữa kì I; Kiểm tra giữa kì I",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài tập cuối chương III",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Ôn tập giữa kì I",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Kiểm tra giữa kì I",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "topic": "Bài 10. Đường thẳng và mặt phẳng trong không gian",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 10. Đường thẳng và mặt phẳng trong không gian",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Bài 11. Hai đường thẳng song song",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 11. Hai đường thẳng song song",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 11,
+      "topic": "Bài 12. Đường thẳng song song với mặt phẳng",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 12. Đường thẳng song song với mặt phẳng",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 12,
+      "topic": "Bài 13. Hai mặt phẳng song song",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 13. Hai mặt phẳng song song",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 13,
+      "topic": "Bài 14. Phép chiếu song song; Bài tập cuối chương IV",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 14. Phép chiếu song song",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài tập cuối chương IV",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 14,
+      "topic": "Bài 15. Giới hạn của dãy số",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 15. Giới hạn của dãy số",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 15,
+      "topic": "Bài 16. Giới hạn của hàm số",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 16. Giới hạn của hàm số",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 16,
+      "topic": "Bài 17. Hàm số liên tục; Bài tập cuối chương V; DS-GT: Một vài áp dụng của toán học trong tài chính",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 17. Hàm số liên tục",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài tập cuối chương V",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "DS-GT: Một vài áp dụng của toán học trong tài chính",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 17,
+      "topic": "TK-XS: Lực căng mặt ngoài của nước",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "TK-XS: Lực căng mặt ngoài của nước",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 18,
+      "topic": "Ôn tập cuối kì I; Kiểm tra cuối kì I",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Ôn tập cuối kì I",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Kiểm tra cuối kì I",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 19,
+      "topic": "Bài 18. Lũy thừa với số mũ thực",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 18. Lũy thừa với số mũ thực",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 20,
+      "topic": "Bài 19. Lôgarit; Bài 20. Hàm số mũ và hàm số lôgarit; Bài 21. Phương trình, bất phương trình mũ và lôgarit",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 19. Lôgarit",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài 20. Hàm số mũ và hàm số lôgarit",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài 21. Phương trình, bất phương trình mũ và lôgarit",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 21,
+      "topic": "Bài tập cuối chương VI",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài tập cuối chương VI",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 22,
+      "topic": "Bài 22. Hai đường thẳng vuông góc; Bài 23. Đường thẳng vuông góc với mặt phẳng",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 22. Hai đường thẳng vuông góc",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài 23. Đường thẳng vuông góc với mặt phẳng",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 23,
+      "topic": "Bài 23. Đường thẳng vuông góc với mặt phẳng; Bài 24. Phép chiếu vuông góc",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 23. Đường thẳng vuông góc với mặt phẳng",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài 24. Phép chiếu vuông góc",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 24,
+      "topic": "Bài 25. Hai mặt phẳng vuông góc",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 25. Hai mặt phẳng vuông góc",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 25,
+      "topic": "Bài 25. Hai mặt phẳng vuông góc; Bài 26. Khoảng cách",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 25. Hai mặt phẳng vuông góc",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài 26. Khoảng cách",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 26,
+      "topic": "Bài 26. Khoảng cách; Bài 27. Thể tích",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 26. Khoảng cách",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài 27. Thể tích",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 27,
+      "topic": "Bài tập cuối chương VII; Ôn tập giữa kì II; Kiểm tra giữa kì II",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài tập cuối chương VII",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Ôn tập giữa kì II",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Kiểm tra giữa kì II",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 28,
+      "topic": "Bài 28. Biến cố hợp, biến cố giao, biến cố độc lập",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 28. Biến cố hợp, biến cố giao, biến cố độc lập",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 29,
+      "topic": "Bài 28. Biến cố hợp, biến cố giao, biến cố độc lập; Bài 29. Công thức cộng xác suất",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 28. Biến cố hợp, biến cố giao, biến cố độc lập",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài 29. Công thức cộng xác suất",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 30,
+      "topic": "Bài 29. Công thức cộng xác suất; Bài 30. Công thức nhân cho hai biến cố",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 29. Công thức cộng xác suất",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài 30. Công thức nhân cho hai biến cố",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 31,
+      "topic": "Bài tập cuối chương VIII; Bài 31. Định nghĩa và ý nghĩa của đạo hàm",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài tập cuối chương VIII",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài 31. Định nghĩa và ý nghĩa của đạo hàm",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 32,
+      "topic": "Bài 32. Các quy tắc tính đạo hàm",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 32. Các quy tắc tính đạo hàm",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 33,
+      "topic": "Bài 33. Đạo hàm cấp hai; Bài tập cuối chương IX",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bài 33. Đạo hàm cấp hai",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Bài tập cuối chương IX",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 34,
+      "topic": "Một số mô hình toán học sử dụng hàm số mũ và hàm số lôgarit; Hoạt động thực hành trải nghiệm hình học",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Một số mô hình toán học sử dụng hàm số mũ và hàm số lôgarit",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Hoạt động thực hành trải nghiệm hình học",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 35,
+      "topic": "Ôn tập cuối năm; Kiểm tra cuối năm (CK2)",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Ôn tập cuối năm",
+          "origin": "syllabus",
+          "source_page": null
+        },
+        {
+          "title": "Kiểm tra cuối năm (CK2)",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Kiểm tra giữa kì I",
+      "weight": null,
+      "due_week": 8,
+      "title": "Kiểm tra giữa kì I",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": null
+    },
+    {
+      "name": "Kiểm tra cuối kì I",
+      "weight": null,
+      "due_week": 18,
+      "title": "Kiểm tra cuối kì I",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 18,
+      "source_page": null
+    },
+    {
+      "name": "Kiểm tra giữa kì II",
+      "weight": null,
+      "due_week": 27,
+      "title": "Kiểm tra giữa kì II",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 27,
+      "source_page": null
+    },
+    {
+      "name": "Kiểm tra cuối năm (CK2)",
+      "weight": null,
+      "due_week": 35,
+      "title": "Kiểm tra cuối năm (CK2)",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 35,
+      "source_page": null
+    }
+  ],
+  "textbooks": [],
+  "courses": [],
+  "program_courses": [],
+  "meta": {
+    "source": "THPT Que Son teacher educational plan for Grade 11 Mathematics, school year 2024-2025; core schedule transcribed from user-provided source images.",
+    "elective_topics_note": "The source also contains 35 elective-topic periods; these remain separate from the 35-week core schedule.",
+    "source_url": "https://thptquesonqn.edu.vn/wp-content/uploads/2024/09/4.Co-Trang_KHCN-2024-2025.pdf"
+  }
+}

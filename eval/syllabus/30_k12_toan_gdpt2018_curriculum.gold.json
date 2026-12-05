@@ -1,7 +1,7 @@
 {
   "id": "SYL-30",
   "course_code": "GDPT2018-TOAN",
-  "course_name": "Chương trình giáo dục phổ thông môn Toán (GDPT 2018)",
+  "course_name": "Chương trình giáo dục phổ thông môn Toán cấp THPT (lớp 10–12, GDPT 2018)",
   "input_type": "program_curriculum",
   "domain": "k12",
   "language": "vi",
@@ -30,27 +30,82 @@
   "courses": [
     {
       "code": "TOAN-10",
-      "title": "Toán lớp 10 (Mệnh đề, Tập hợp, Hàm số bậc hai, Vectơ, Thống kê & Xác suất)",
+      "title": "Toán lớp 10 (Mệnh đề và tập hợp; bất phương trình bậc nhất hai ẩn; hàm số bậc hai; đại số tổ hợp; hệ thức lượng tam giác, vectơ và tọa độ phẳng; đường thẳng, đường tròn, conic; thống kê và xác suất)",
       "credits": null,
       "tier": 1,
       "source_page": 79
     },
     {
       "code": "TOAN-11",
-      "title": "Toán lớp 11 (Lượng giác, Dãy số, Giới hạn, Đạo hàm, Mũ-Lôgarit, Hình học không gian)",
+      "title": "Toán lớp 11 (Hàm số và phương trình lượng giác; dãy số, cấp số cộng, cấp số nhân, giới hạn và tính liên tục; lũy thừa, mũ và lôgarit; đạo hàm; hình học không gian về quan hệ song song, vuông góc, góc, khoảng cách và thể tích; thống kê dữ liệu ghép nhóm và xác suất; chuyên đề lựa chọn về phép biến hình, vẽ kĩ thuật và lí thuyết đồ thị)",
       "credits": null,
       "tier": 2,
       "source_page": 89
     },
     {
       "code": "TOAN-12",
-      "title": "Toán lớp 12 (Ứng dụng đạo hàm, Nguyên hàm-Tích phân, Tọa độ Oxyz, Xác suất có điều kiện)",
+      "title": "Toán lớp 12 (Ứng dụng đạo hàm và khảo sát hàm số; nguyên hàm và tích phân; vectơ và phương pháp tọa độ Oxyz, gồm mặt phẳng, đường thẳng và mặt cầu; thống kê dữ liệu ghép nhóm; xác suất có điều kiện và các quy tắc tính xác suất; chuyên đề lựa chọn về biến ngẫu nhiên rời rạc, phân bố nhị thức, tối ưu và tài chính)",
       "credits": null,
       "tier": 3,
       "source_page": 105
     }
   ],
   "meta": {
-    "source": "Bộ GD&ĐT - Thông tư 32/2018/TT-BGDĐT (Môn Toán)"
-  }
+    "source": "Bộ GD&ĐT - Chương trình GDPT môn Toán, trích cấp THPT lớp 10–12 (Thông tư 32/2018/TT-BGDĐT)",
+    "source_page_note": "Trang 79, 89 và 105 được giữ theo số trang của văn bản GDPT 2018 đầy đủ; tệp TXT hiện tại là bản trích riêng cấp THPT."
+  },
+  "course_info": {
+    "code": "GDPT2018-TOAN",
+    "title": "Chương trình giáo dục phổ thông môn Toán cấp THPT (lớp 10–12, GDPT 2018)",
+    "credits": null,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Hình thành và phát triển năng lực tư duy và lập luận toán học.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Hình thành và phát triển năng lực mô hình hóa toán học và giải quyết vấn đề toán học.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Sử dụng công cụ, phương tiện học toán và giao tiếp toán học hiệu quả.",
+      "bloom_level": "apply",
+      "source_page": null
+    }
+  ],
+  "program_courses": [
+    {
+      "code": "TOAN-10",
+      "title": "Toán lớp 10 (Mệnh đề và tập hợp; bất phương trình bậc nhất hai ẩn; hàm số bậc hai; đại số tổ hợp; hệ thức lượng tam giác, vectơ và tọa độ phẳng; đường thẳng, đường tròn, conic; thống kê và xác suất)",
+      "credits": null,
+      "tier": 1,
+      "source_page": 79
+    },
+    {
+      "code": "TOAN-11",
+      "title": "Toán lớp 11 (Hàm số và phương trình lượng giác; dãy số, cấp số cộng, cấp số nhân, giới hạn và tính liên tục; lũy thừa, mũ và lôgarit; đạo hàm; hình học không gian về quan hệ song song, vuông góc, góc, khoảng cách và thể tích; thống kê dữ liệu ghép nhóm và xác suất; chuyên đề lựa chọn về phép biến hình, vẽ kĩ thuật và lí thuyết đồ thị)",
+      "credits": null,
+      "tier": 2,
+      "source_page": 89
+    },
+    {
+      "code": "TOAN-12",
+      "title": "Toán lớp 12 (Ứng dụng đạo hàm và khảo sát hàm số; nguyên hàm và tích phân; vectơ và phương pháp tọa độ Oxyz, gồm mặt phẳng, đường thẳng và mặt cầu; thống kê dữ liệu ghép nhóm; xác suất có điều kiện và các quy tắc tính xác suất; chuyên đề lựa chọn về biến ngẫu nhiên rời rạc, phân bố nhị thức, tối ưu và tài chính)",
+      "credits": null,
+      "tier": 3,
+      "source_page": 105
+    }
+  ],
+  "textbooks": []
 }

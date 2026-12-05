@@ -24,60 +24,199 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Introduction to Operating System Architectures and System Calls."
+      "topic": "Introduction to Operating System Architectures and System Calls.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Introduction to Operating System Architectures and System Calls.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Process Management, Process Control Blocks (PCB), and IPC."
+      "topic": "Process Management, Process Control Blocks (PCB), and IPC.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Process Management, Process Control Blocks (PCB), and IPC.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Threads, Concurrency, and Multithreaded Programming Models."
+      "topic": "Threads, Concurrency, and Multithreaded Programming Models.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Threads, Concurrency, and Multithreaded Programming Models.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "CPU Scheduling Algorithms (FCFS, SJF, Round Robin, Multi-level Queues)."
+      "topic": "CPU Scheduling Algorithms (FCFS, SJF, Round Robin, Multi-level Queues).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "CPU Scheduling Algorithms (FCFS, SJF, Round Robin, Multi-level Queues).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Synchronization Primitives, Critical Section Problem, and Deadlocks."
+      "topic": "Synchronization Primitives, Critical Section Problem, and Deadlocks.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Synchronization Primitives, Critical Section Problem, and Deadlocks.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Midterm Exam (Process Scheduling & Concurrency)."
+      "topic": "Midterm Exam (Process Scheduling & Concurrency).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Midterm Exam (Process Scheduling & Concurrency).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Main Memory Organization, Address Translation, and Segmentation."
+      "topic": "Main Memory Organization, Address Translation, and Segmentation.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Main Memory Organization, Address Translation, and Segmentation.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Virtual Memory, Demand Paging, and Page Replacement Algorithms."
+      "topic": "Virtual Memory, Demand Paging, and Page Replacement Algorithms.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Virtual Memory, Demand Paging, and Page Replacement Algorithms.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 9,
-      "topic": "Mass Storage Systems, RAID Levels, and Disk Scheduling."
+      "topic": "Mass Storage Systems, RAID Levels, and Disk Scheduling.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Mass Storage Systems, RAID Levels, and Disk Scheduling.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 10,
-      "topic": "File System Interface, Directory Implementation, and File Allocation."
+      "topic": "File System Interface, Directory Implementation, and File Allocation.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "File System Interface, Directory Implementation, and File Allocation.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Lab Assignments",
       "weight": 20.0,
-      "due_week": 8
+      "due_week": 8,
+      "title": "Lab Assignments",
+      "kind": "lab",
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": null
     },
     {
       "name": "Midterm Assessment",
       "weight": 30.0,
-      "due_week": 6
+      "due_week": 6,
+      "title": "Midterm Assessment",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": null
     },
     {
       "name": "Final Exam",
       "weight": 50.0,
-      "due_week": 10
+      "due_week": 10,
+      "title": "Final Exam",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 10,
+      "source_page": null
     }
-  ]
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "CS202",
+    "title": "Operating Systems Concepts",
+    "credits": null,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Explain process life cycles, context switching, and multithreading models.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Solve concurrency and synchronization challenges using semaphores, mutexes, and condition variables.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Evaluate virtual memory architectures, page replacement policies (LRU, FIFO, Clock), and disk scheduling.",
+      "bloom_level": "evaluate",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }

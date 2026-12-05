@@ -24,60 +24,199 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Machine Learning Foundations, Data Preprocessing, and Train/Val/Test Splits."
+      "topic": "Machine Learning Foundations, Data Preprocessing, and Train/Val/Test Splits.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Machine Learning Foundations, Data Preprocessing, and Train/Val/Test Splits.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Linear Regression, Cost Functions, Gradient Descent, and Regularization (L1/L2)."
+      "topic": "Linear Regression, Cost Functions, Gradient Descent, and Regularization (L1/L2).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Linear Regression, Cost Functions, Gradient Descent, and Regularization (L1/L2).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Logistic Regression, Binary/Multiclass Classification, and Metric Selection."
+      "topic": "Logistic Regression, Binary/Multiclass Classification, and Metric Selection.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Logistic Regression, Binary/Multiclass Classification, and Metric Selection.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Support Vector Machines (SVM) and Kernel Methods."
+      "topic": "Support Vector Machines (SVM) and Kernel Methods.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Support Vector Machines (SVM) and Kernel Methods.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Decision Trees, Bagging, and Random Forest Ensembles."
+      "topic": "Decision Trees, Bagging, and Random Forest Ensembles.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Decision Trees, Bagging, and Random Forest Ensembles.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Midterm Benchmark Evaluation and Model Checkpoint."
+      "topic": "Midterm Benchmark Evaluation and Model Checkpoint.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Midterm Benchmark Evaluation and Model Checkpoint.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Gradient Boosting Machines (XGBoost, LightGBM) and Hyperparameter Tuning."
+      "topic": "Gradient Boosting Machines (XGBoost, LightGBM) and Hyperparameter Tuning.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Gradient Boosting Machines (XGBoost, LightGBM) and Hyperparameter Tuning.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Unsupervised Learning: K-Means Clustering, PCA, and Dimensionality Reduction."
+      "topic": "Unsupervised Learning: K-Means Clustering, PCA, and Dimensionality Reduction.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Unsupervised Learning: K-Means Clustering, PCA, and Dimensionality Reduction.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 9,
-      "topic": "Recommender Systems and Matrix Factorization Techniques."
+      "topic": "Recommender Systems and Matrix Factorization Techniques.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Recommender Systems and Matrix Factorization Techniques.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 10,
-      "topic": "Final Model Deployment, Serving, and Production Monitoring."
+      "topic": "Final Model Deployment, Serving, and Production Monitoring.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Final Model Deployment, Serving, and Production Monitoring.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Homework & Kaggle Mini-competitions",
       "weight": 25.0,
-      "due_week": 8
+      "due_week": 8,
+      "title": "Homework & Kaggle Mini-competitions",
+      "kind": "homework",
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": null
     },
     {
       "name": "Midterm Benchmark Evaluation",
       "weight": 25.0,
-      "due_week": 6
+      "due_week": 6,
+      "title": "Midterm Benchmark Evaluation",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": null
     },
     {
       "name": "Final Capstone ML Project",
       "weight": 50.0,
-      "due_week": 10
+      "due_week": 10,
+      "title": "Final Capstone ML Project",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 10,
+      "source_page": null
     }
-  ]
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "CS315",
+    "title": "Applied Machine Learning and Data Mining",
+    "credits": null,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Preprocess raw feature matrices, handle class imbalance, and design cross-validation protocols.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Train and fine-tune classical supervised and unsupervised ML algorithms using Scikit-Learn.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Evaluate models using ROC-AUC, precision-recall curves, and feature importance interpretations (SHAP).",
+      "bloom_level": "evaluate",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }

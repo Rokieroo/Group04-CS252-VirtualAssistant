@@ -9,64 +9,130 @@
   "learning_outcomes": [
     {
       "code": "CLO1",
-      "description": "Solve systems of linear equations using row reduction, echelon forms, and matrix inverses.",
+      "description": "Solve systems of linear equations using row reduction and echelon forms; perform matrix operations, use inverses, and work with block matrices.",
       "bloom_level": "apply"
     },
     {
       "code": "CLO2",
-      "description": "Analyze vector spaces, four fundamental subspaces, orthogonality, and least-squares.",
+      "description": "Analyze linear dependence, subspaces, bases, dimensions, the four fundamental subspaces, orthogonal bases and projections, Gram–Schmidt, and least-squares problems.",
       "bloom_level": "analyze"
     },
     {
       "code": "CLO3",
-      "description": "Compute determinants, eigenvalues, eigenvectors, diagonalization, and SVD.",
+      "description": "Compute and interpret determinants and Cramer’s Rule, eigenvalues and eigenvectors, diagonalization, symmetric and positive-definite matrices, similar matrices, linear transformations, and singular value decomposition.",
       "bloom_level": "apply"
     }
   ],
   "weeks": [
     {
       "week": 1,
-      "topic": "Systems of linear equations, row reduction, and matrix operations."
+      "topic": "Unit 1 – Ax = b and the four subspaces: linear systems; row reduction and echelon forms; matrix operations, inverses, and block matrices; linear dependence and independence; subspaces, bases, and dimensions.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Unit 1 – Ax = b and the four subspaces: linear systems; row reduction and echelon forms; matrix operations, inverses, and block matrices; linear dependence and independence; subspaces, bases, and dimensions.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Vector spaces, linear independence, basis, and dimension."
+      "topic": "Unit 2 – Least squares, determinants, and eigenvalues: orthogonal bases and projections; Gram–Schmidt; linear models and least-squares problems; determinants and Cramer’s Rule; eigenvalues, eigenvectors, diagonalization, similar matrices, and linear transformations.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Unit 2 – Least squares, determinants, and eigenvalues: orthogonal bases and projections; Gram–Schmidt; linear models and least-squares problems; determinants and Cramer’s Rule; eigenvalues, eigenvectors, diagonalization, similar matrices, and linear transformations.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "The four fundamental subspaces and linear transformations."
-    },
-    {
-      "week": 4,
-      "topic": "Orthogonal bases, projections, Gram-Schmidt, and least-squares."
-    },
-    {
-      "week": 5,
-      "topic": "Determinants and Cramer's Rule."
-    },
-    {
-      "week": 6,
-      "topic": "Eigenvalues, eigenvectors, and diagonalization."
-    },
-    {
-      "week": 7,
-      "topic": "Symmetric and positive definite matrices."
-    },
-    {
-      "week": 8,
-      "topic": "Singular Value Decomposition (SVD) and applications."
+      "topic": "Unit 3 – Positive-definite matrices and applications: symmetric and positive-definite matrices; singular value decomposition and applications.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Unit 3 – Positive-definite matrices and applications: symmetric and positive-definite matrices; singular value decomposition and applications.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
-      "name": "Problem Sets",
+      "name": "Problem sets (self-study; solutions provided)",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Problem sets (self-study; solutions provided)",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 4,
+      "source_page": null
     },
     {
-      "name": "Unit Exams & Final Exam",
+      "name": "Exams (self-study materials; solutions provided)",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Exams (self-study materials; solutions provided)",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 4,
+      "source_page": null
+    }
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "18.06SC",
+    "title": "Linear Algebra",
+    "credits": null,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": "Independent-study course on matrix theory and linear algebra, connecting theory and applications in physics, economics, social sciences, natural sciences, and engineering. The course provides lecture videos and notes, problem-solving videos, problem sets with solutions, Java demonstrations, and exams with solutions.",
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Solve systems of linear equations using row reduction and echelon forms; perform matrix operations, use inverses, and work with block matrices.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Analyze linear dependence, subspaces, bases, dimensions, the four fundamental subspaces, orthogonal bases and projections, Gram–Schmidt, and least-squares problems.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Compute and interpret determinants and Cramer’s Rule, eigenvalues and eigenvectors, diagonalization, symmetric and positive-definite matrices, similar matrices, linear transformations, and singular value decomposition.",
+      "bloom_level": "apply",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Introduction to Linear Algebra, 4th edition",
+      "authors": "Gilbert Strang (2009)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Introduction to Linear Algebra, 5th edition",
+      "authors": "Gilbert Strang (2016)",
+      "required": false,
+      "url": null,
+      "source_page": null
     }
   ]
 }

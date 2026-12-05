@@ -31,55 +31,195 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Introduction, Bits and Bytes."
+      "topic": "Introduction, Bits and Bytes.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Introduction, Bits and Bytes.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Integers and Floating points."
+      "topic": "Integers and Floating points.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Integers and Floating points.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Machine Programming: Basics and Control."
+      "topic": "Machine Programming: Basics and Control.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Machine Programming: Basics and Control.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Machine Programming: Procedures."
+      "topic": "Machine Programming: Procedures.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Machine Programming: Procedures.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Review and Midterm Exam."
+      "topic": "Review and Midterm Exam.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Review and Midterm Exam.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Machine Programming: Array and data."
+      "topic": "Machine Programming: Array and data.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Machine Programming: Array and data.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Machine Programming: Advanced topics."
+      "topic": "Machine Programming: Advanced topics.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Machine Programming: Advanced topics.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Memory Hierarchy."
+      "topic": "Memory Hierarchy.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Memory Hierarchy.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 9,
-      "topic": "Cache Memories and Virtual Memory."
+      "topic": "Cache Memories and Virtual Memory.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Cache Memories and Virtual Memory.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 10,
-      "topic": "Final Review."
+      "topic": "Final Review.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Final Review.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Midterm Exam",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Midterm Exam",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 11,
+      "source_page": null
     },
     {
       "name": "Final Exam",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Final Exam",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 11,
+      "source_page": null
     }
-  ]
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "CS201",
+    "title": "Computer Systems Programming",
+    "credits": null,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Explain common bit-level representations of numeric values (unsigned, two's complement, floating point) and bit-level operations.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Recognize the relation between C programs and assembly code (expressions, control, procedures, data structures).",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Understand basic intention of a program through its binary representation and apply these skills to debugging.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO4",
+      "text": "Explain computer memory hierarchy and apply cache/memory concepts to write faster programs.",
+      "bloom_level": "apply",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }

@@ -26,55 +26,189 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Introduction, Electric charge and Coulomb's Law."
+      "topic": "Introduction, Electric charge and Coulomb's Law.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Introduction, Electric charge and Coulomb's Law.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Electric field, Electric flux, Gauss's law."
+      "topic": "Electric field, Electric flux, Gauss's law.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Electric field, Electric flux, Gauss's law.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Electric potential, Electric energy."
+      "topic": "Electric potential, Electric energy.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Electric potential, Electric energy.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Capacitance, Dipoles, Dielectrics."
+      "topic": "Capacitance, Dipoles, Dielectrics.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Capacitance, Dipoles, Dielectrics.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Current, Resistance, direct-current Circuits, Kirchhoff's Rules."
+      "topic": "Current, Resistance, direct-current Circuits, Kirchhoff's Rules.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Current, Resistance, direct-current Circuits, Kirchhoff's Rules.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Magnetic field, magnetic force."
+      "topic": "Magnetic field, magnetic force.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Magnetic field, magnetic force.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Source of magnetic field, Biot-Savart Law, Ampère's Law."
+      "topic": "Source of magnetic field, Biot-Savart Law, Ampère's Law.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Source of magnetic field, Biot-Savart Law, Ampère's Law.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Faraday's Law, Lenz's law, Inductance."
+      "topic": "Faraday's Law, Lenz's law, Inductance.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Faraday's Law, Lenz's law, Inductance.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 9,
-      "topic": "LC and RLC circuits, Alternating-current circuits."
+      "topic": "LC and RLC circuits, Alternating-current circuits.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "LC and RLC circuits, Alternating-current circuits.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 10,
-      "topic": "Maxwell's Equations, Electromagnetic waves."
+      "topic": "Maxwell's Equations, Electromagnetic waves.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Maxwell's Equations, Electromagnetic waves.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Midterm Exam",
       "weight": 40.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Midterm Exam",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 11,
+      "source_page": null
     },
     {
       "name": "Final Exam",
       "weight": 60.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Final Exam",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 11,
+      "source_page": null
     }
-  ]
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "PH212",
+    "title": "General Physics II",
+    "credits": null,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Describe in English how various concepts in electromagnetism come into play in particular situations.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Represent electromagnetic phenomena and fields mathematically.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Predict outcomes in electric, magnetic, and circuit situations.",
+      "bloom_level": "analyze",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }

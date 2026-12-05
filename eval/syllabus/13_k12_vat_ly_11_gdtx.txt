@@ -1,568 +1,185 @@
-BỘ GIÁO DỤC VÀ ĐÀO TẠO 
- 
- 
- 
- 
- 
- 
- 
-TÀI LIỆU HƯỚNG DẪN DẠY HỌC LỚP 11 
-THỰC HIỆN CHƯƠNG TRÌNH 
-GIÁO DỤC THƯỜNG XUYÊN CẤP THPT 
-Môn: VẬT LÍ 
-( Ban hành kèm theo Quyết định số 2370/QĐ-BGDĐT ngày 29 
-tháng 8 năm 2024 của Bộ trưởng Bộ Giáo dục và Đào tạo) 
- 
- 
- 
- 
- 
- 
- 
+BỘ GIÁO DỤC VÀ ĐÀO TẠO
+
+TÀI LIỆU HƯỚNG DẪN DẠY HỌC LỚP 11
+THỰC HIỆN CHƯƠNG TRÌNH GIÁO DỤC THƯỜNG XUYÊN CẤP THPT
+Môn: VẬT LÍ
+(Ban hành kèm theo Quyết định số 2370/QĐ-BGDĐT ngày 29 tháng 8 năm 2024 của Bộ trưởng Bộ Giáo dục và Đào tạo)
+
 HÀ NỘI, THÁNG 8 NĂM 2024
 
-3 
- 
-MỤC LỤC 
- 
-LỜI NÓI ĐẦU ............................................................................................................................................ 1 
-DANH MỤC KÝ HIỆU CHỮ VIẾT TẮT ............................................................................................ 2 
-MỤC LỤC ................................................................................................................................................... 3 
-Phần thứ nhất ............................................................................................................................................... 5 
-NHỮNG VẤN ĐỀ CHUNG VỀ CHƯƠNG TRÌNH GDTX CẤP THPT ....................................... 5 
-I.  MỤC TIÊU .....................................................................................................................5 
-II.  YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC .....................................5 
-1. Yêu cầu về phẩm chất ......................................................................................................5 
-2. Yêu cầu về năng lực .........................................................................................................5 
-3. Yêu cầu cần đạt về phẩm chất chủ yếu và năng lực chung ..............................................5 
-4. Yêu cầu cần đạt về năng lực đặc thù môn học ...............................................................10 
-III. KẾ HOẠCH GIÁO DỤC ..........................................................................................11 
-1. Nội dung giáo dục ..........................................................................................................11 
-2. Thời lượng giáo dục .......................................................................................................13 
-IV. ĐỊNH HƯỚNG VỀ PHƯƠNG PHÁP GIÁO DỤC, HÌNH THỨC TỔ CHỨC DẠY 
-HỌC VÀ ĐÁNH GIÁ KẾT QUẢ GIÁO DỤC .................................................................15 
-1. Định hướng về phương pháp giáo dục ...........................................................................15 
-2. Hình thức tổ chức dạy học .............................................................................................15 
-3. Định hướng về đánh giá kết quả giáo dục ......................................................................15 
-Phần thứ hai .............................................................................................................................................. 17 
-GIỚI THIỆU CHƯƠNG TRÌNH GDTX CẤP THPT MÔN VẬT LÍ ............................................ 17 
-I. MỤC TIÊU CỦA CHƯƠNG TRÌNH ............................................................................17 
-1. Mục tiêu chung ...............................................................................................................17 
-2. Mục tiêu cụ thể ...............................................................................................................17 
-II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC .......................................19 
-1. Yêu cầu cần đạt về phẩm chất ........................................................................................19 
-2. Yêu cầu cần đạt về năng lực ..........................................................................................19 
-III. NỘI DUNG GIÁO DỤC TRONG CHƯƠNG TRÌNH MÔN VẬT LÍ LỚP 11 .........21 
-IV. HƯỚNG DẪN VỀ THỰC HIỆN CHƯƠNG TRÌNH LỚP 11 ...................................22 
-1. Thời lượng dạy học môn Vật lí ......................................................................................22 
-2. Định hướng đổi mới PPDH với môn Vật lí 11 ..............................................................22 
-3. Định hướng đổi mới kiểm tra, đánh giá .........................................................................26 
-4. Hướng dẫn về thiết bị dạy học .......................................................................................27 
-Phần thứ ba ............................................................................................................................................... 29 
-HƯỚNG DẪN TỔ CHỨC DẠY HỌC LỚP 11 MÔN VẬT LÍ ...................................................... 29 
-A. HƯỚNG DẪN TỔ CHỨC DẠY HỌC CÁC CHỦ ĐỀ ............................................................... 29 
-CHỦ ĐỀ 1. DAO ĐỘNG ...................................................................................................29 
-I. MỤC TIÊU .....................................................................................................................29 
-II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU .........................................................................30
+---
 
-4 
- 
-III. NHỮNG ĐIỀU CẦN LƯU Ý ......................................................................................30 
-IV. GỢI Ý TỔ CHỨC DẠY HỌC .....................................................................................34 
-V. MỘT SỐ BÀI TẬP THEO CÁC MỨC ĐỘ .................................................................37 
-CHỦ ĐỀ 2: SÓNG ............................................................................................................39 
-1.  MỤC TIÊU ....................................................................................................................39 
-II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU .........................................................................40 
-III. NHỮNG ĐIỀU CẦN LƯU Ý ......................................................................................40 
-IV. GỢI Ý TỔ CHỨC DẠY HỌC .....................................................................................44 
-V. GỢI Ý MỘT SỐ DẠNG BÀI TẬP ...............................................................................51 
-CHỦ ĐỀ 3: ĐIỆN TRƯỜNG ............................................................................................53 
-1.  MỤC TIÊU ....................................................................................................................53 
-II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU .........................................................................54 
-III. NHỮNG ĐIỀU CẦN LƯU Ý ......................................................................................54 
-IV. GỢI Ý TỔ CHỨC DẠY HỌC .....................................................................................62 
-V. GỢI Ý MỘT SỐ DẠNG BÀI TẬP ...............................................................................70 
-CHỦ ĐỀ 4: DÒNG ĐIỆN VÀ MẠCH ĐIỆN ...................................................................74 
-I.  MỤC TIÊU ....................................................................................................................74 
-II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU .........................................................................75 
-III. NHỮNG ĐIỀU CẦN LƯU Ý ......................................................................................75 
-IV. GỢI Ý TỔ CHỨC DẠY HỌC .....................................................................................80 
-V. GỢI Ý MỘT SỐ DẠNG BÀI TẬP ...............................................................................83 
-B. HƯỚNG DẪN DẠY HỌC CÁC CHUYÊN ĐỀ ..........................................................86 
-I. ĐỊNH HƯỚNG CHUNG CHO DẠY HỌC CÁC CHUYÊN ĐỀ ..................................86 
-II. MỘT SỐ ĐỊNH HƯỚNG TRIỂN KHAI DẠY HỌC TỪNG CHUYÊN ĐỀ ..............90 
-CHUYÊN ĐỀ 1. TRƯỜNG HẤP DẪN ............................................................................91 
-CHUYÊN ĐỀ 2. TRUYỀN THÔNG TIN BẰNG SÓNG VÔ TUYẾN ...........................98 
-CHUYÊN ĐỀ 3. MỞ ĐẦU VỀ ĐIỆN TỬ HỌC ............................................................ 102 
-Phụ lục 1. ................................................................................................................................................. 106 
-PHÂN PHỐI CHƯƠNG TRÌNH MÔN VẬT LÍ (SÁCH KẾT NỐI) .................................... 106 
-Phụ lục 2. ................................................................................................................................................. 117 
-MỘT SỐ KẾ HOẠCH BÀI DẠY STEM CHO CHỦ ĐỀ VÀ CHUYÊN ĐỀ ............................ 117 
-Phụ lục 3. ................................................................................................................................................. 134 
-BẢN ĐẶC TẢ YÊU CẦU CẦN ĐẠT THEO CÁC CẤP ĐỘ TƯ DUY .................................... 134 
-LỚP 11 MÔN VẬT LÍ – CẤP TRUNG HỌC PHỔ THÔNG CT GDTX ................................... 134 
-Phụ lục 4. MA TRẬN VÀ ĐỀ KIỂM TRA .................................................................................... 139 
-Phụ lục 5. ................................................................................................................................................. 146 
-MỘT SỐ PHƯƠNG ÁN THÍ NGHIỆM TỰ TẠO .......................................................................... 146 
-TÀI LIỆU THAM KHẢO ................................................................................................................... 153
+MỤC LỤC
 
-20 
- 
-b) Tìm hiểu thế giới tự nhiên dưới góc độ vật lí 
-Tìm hiểu được một số hiện tượng, quá trình vật lí đơn giản, gần gũi trong đời 
-sống và trong thế giới tự nhiên theo tiến trình; sử dụng được các chứng cứ khoa học 
-để kiểm tra các dự đoán, lí giải các chứng cứ, rút ra các kết luận; biểu hiện cụ thể là: 
-- Đề xuất vấn đề liên quan đến vật lí: Nhận ra, mô tả và đặt được câu hỏi liên 
-quan đến sự kiện vật lí; phân tích được bối cảnh để đề xuất được vấn đề nhờ kết nối 
-tri thức, kinh nghiệm đã có và dùng ngôn ng ữ của mình đ ể biểu đạt vấn đề đã đề 
-xuất. 
-- Đưa ra phán đoán và xây dựng giả thuyết trong một số tình huống đơn giản: 
-Phân tích vấn đề để nêu được phán đoán; xây dựng và phát biểu được giả thuyết cho 
-sự kiện, quá trình cần tìm hiểu. 
-- Lập kế hoạch thực hiện: Xây dựng được khung logic nội dung tìm hiểu; lựa 
-chọn được phương pháp thích hợp (quan sát, thực nghiệm, điều tra, phỏng vấn, tra 
-cứu tư liệu); lập được kế hoạch triển khai tìm hiểu. 
-- Thực hiện kế hoạch: Thu th ập, lưu gi ữ được dữ liệu từ kết quả tổng quan, 
-thực nghiệm, điều tra; đánh giá đư ợc kết quả dựa trên phân tích, x ử lí các d ữ liệu 
-bằng các tham số thống kê đơn giản; so sánh được kết quả với giả thuyết; giải thích, 
-rút ra được kết luận và điều chỉnh khi cần thiết. 
-- Viết, trình bày báo cáo và thảo luận: Sử dụng ngôn ngữ vật lí, hình vẽ, sơ đồ, 
-biểu bảng để biểu đạt được quá trình và kết quả tìm hiểu; viết được báo cáo sau quá 
-trình tìm hiểu; hợp tác được với đối tác bằng thái độ tích cực và tôn trọng quan điểm, 
-ý kiến đánh giá do ngư ời khác đưa ra đ ể tiếp thu tích c ực và giải trình, phản biện, 
-bảo vệ được kết quả tìm hiểu một cách thuyết phục. 
-- Ra quyết định và đề xuất ý kiến, giải pháp: Đưa ra được quyết định xử lí cho 
-vấn đề đã tìm hi ểu; đề xuất được ý ki ến khuyến nghị vận dụng kết quả tìm hiểu, 
-nghiên cứu, hoặc vấn đề nghiên cứu tiếp. 
-c) Vận dụng kiến thức, kĩ năng đã học 
-Vận dụng được kiến thức, kĩ năng đã h ọc để giải quyết được một số vấn đề 
-thực tiễn dựa trên kiến thức, kĩ năng và phương pháp vật lí; biểu hiện cụ thể là: 
-- Giải thích, chứng minh được một vấn đề thực tiễn. 
-- Đánh giá, phản biện được ảnh hưởng của một vấn đề thực tiễn. 
-- Thiết kế được mô hình, lập được kế hoạch, đề xuất và thực hiện được một số 
-cách thức hay biện pháp mới. 
-- Nêu được giải pháp và th ực hiện được một số giải pháp để đề ra cách thức 
-hoạt động phù hợp, góp phần bảo vệ thiên nhiên, thích ứng với biến đổi khí hậu; có 
-hành vi, thái độ hợp lí phù hợp với phát triển bền vững. 
-Trong Chương trình môn Vật lí, mỗi thành tố của các năng lực chung cũng như
+LỜI NÓI ĐẦU (Trang 1)
+DANH MỤC KÝ HIỆU CHỮ VIẾT TẮT (Trang 2)
+MỤC LỤC (Trang 3)
 
-21 
- 
-năng lực đặc thù nói trên đư ợc đưa vào từng chủ đề, từng mạch nội dung dạy học, 
-dưới dạng các yêu cầu cần đạt, với các mức độ khác nhau. 
-III. NỘI DUNG GIÁO DỤC TRONG CHƯƠNG TRÌNH MÔN V ẬT LÍ 
-LỚP 11 
-Nội dung giáo dục môn Vật lí lớp 11 bao gồm: 
-- Các chủ đề học tập được xây dựng từ những nội dung vật lí tương đ ối trọn 
-vẹn, ở mức độ phù hợp với HV bậc THPT, bao gồm:  
-+ Xem xét các Dao động trong thực tiễn để mô tả sự thay đổi  của các đại lượng 
-theo thời gian, cùng với mô tả sự chuyển hóa năng lượng trong quá trình dao động;  
-+ Xem xét và mô t ả sóng cơ để xác định các quy luật của Sự truyền sóng, từ 
-đó khái quát cho các loại sóng khác;  
-+ Tìm hiểu Trường điện dựa trên sự tương tác của các hệ điện tích về mặt động 
-lực và năng lượng theo quan điểm trường lực;  
-+ Tìm hiểu về Dòng điện và mạch điện, bao gồm các khái niệm, định luật cơ 
-bản của dòng điện không đổi theo cơ chế vi mô và sự chuyển hóa năng lượng. Các 
-kiến thức được trình bày ở mức độ phù hợp, tạo điều kiện cho việc tổ chức dạy học 
-trong thời gian một số tiết học và chủ yếu thực hiện trong phạm vi trường học, ở lớp 
-học và ở phòng thí nghiệm. 
-- Các chuyên đề học tập được xây dựng hướng đến trang bị cho HV một số nội 
-dung khái quát về Trường hấp dẫn, Thông tin liên lạc bằng sóng vô tuyến, Mở đàu 
-về điện tử học. Đây là các nội dung mở rộng, tạo điều kiện để HV tìm hiểu kiến thức 
-sâu sắc hơn, đặc biệt là các nội dung này gắn với các ngành nghề kĩ thuật quan trọng, 
-góp phần định hướng nghề. 
-Các nội dung giáo dục môn Vật lí 11 được mô tả ở bảng 1. 
-Bảng 1. Các nội dung giáo dục môn Vật lí 11 và thời lượng thực hiện tương ứng 
- Tên của chủ đề Nội dung cụ thể Thời lượng 
-Chủ đề 
- 
-Dao động 
-- Dao động điều hòa 
-- Dao động tắt dần, dao động cưỡng bức 
-và sự cộng hưởng 
-14 tiết 
-Sóng 
-- Mô tả sóng 
-- Sóng dọc, sóng ngang 
-- Sóng điện tử 
-- Giao thoa sóng kết hợp 
-- Sóng dừng 
-- Đo tốc độ truyền âm 
-16 tiết 
-Trường điện - Sự tương tác giữa các điện tích - Điện trư ờng, cư ờng đ ộ điện trư ờng, 18 tiết
+Phần thứ nhất: NHỮNG VẤN ĐỀ CHUNG VỀ CHƯƠNG TRÌNH GDTX CẤP THPT (Trang 5)
+I. MỤC TIÊU (Trang 5)
+II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC (Trang 5)
+1. Yêu cầu về phẩm chất (Trang 5)
+2. Yêu cầu về năng lực (Trang 5)
+3. Yêu cầu cần đạt về phẩm chất chủ yếu và năng lực chung (Trang 5)
+4. Yêu cầu cần đạt về năng lực đặc thù môn học (Trang 10)
+III. KẾ HOẠCH GIÁO DỤC (Trang 11)
+1. Nội dung giáo dục (Trang 11)
+2. Thời lượng giáo dục (Trang 13)
+IV. ĐỊNH HƯỚNG VỀ PHƯƠNG PHÁP GIÁO DỤC, HÌNH THỨC TỔ CHỨC DẠY HỌC VÀ ĐÁNH GIÁ KẾT QUẢ GIÁO DỤC (Trang 15)
+1. Định hướng về phương pháp giáo dục (Trang 15)
+2. Hình thức tổ chức dạy học (Trang 15)
+3. Định hướng về đánh giá kết quả giáo dục (Trang 15)
 
-22 
- 
-điện thế và hiệu điện thế 
-- Tụ điện, năng lượng điện trường 
-Dòng điện, 
-mạch điện 
-- Cường độ dòng điện 
-- Mạch điện và điện trở 
-- Năng lượng điện và công suất điện 
-14 tiết 
-Chuyên 
-đề Chuyên đề 11.1 Trường hấp 
-dẫn 
-- Khái niệm trường hấp dẫn 
-- Lực hấp dẫn 
-- Cường độ trường hấp dẫn 
-- Thế hấp dẫn và thế năng hấp dẫn.  
-15 tiết 
-Chuyên đề 11.2. 
-Truyền thông 
-tin bằng sóng vô 
-tuyến 
-- Biến điệu 
-- Tín hiệu tương tự và tín hiệu số 
-- Suy giảm tín hiệu. 10 tiết 
-Chuyên đề 11.3. 
-Mở đầu về điện 
-tử học 
-- Khuếch đại thuật toán 
-- Thiết bị đầu ra  
-- Thiết bị cảm biến. 
-10 tiết 
-IV. HƯỚNG DẪN VỀ THỰC HIỆN CHƯƠNG TRÌNH LỚP 11 
-1. Thời lượng dạy học môn Vật lí 
-Thời lượng dành cho triển khai dạy học môn Vật lí ở mỗi lớp là 105 tiết, thực 
-hiện trong 35 tuần của năm học. Trong đó có 70 tiết dành cho việc dạy học và kiểm 
-tra các chủ đề học tập, 35 tiết dành cho tổ chức dạy học và kiểm tra các chuyên đề 
-học tập.  
-Dựa vào đặc điểm trình đ ộ, điều kiện học tập của HV, đ ặc điểm thực hiện 
-chương trình của các trung tâm….các tổ chuyên môn sẽ xây dựng Kế hoạch dạy học, 
-kế hoạch giáo dục của tổ chuyên môn cho phù hợp (gợi ý ở Phụ lục 1) 
-Theo phân b ổ số tiết trên, trong m ỗi học kì, HV s ẽ được bố trí ôn t ập và thi 
-giữa kì, ôn tập và thi cuối kì với tổng cộng 8 tiết. 
-Khi thực hiện chuyên đề, GV chủ động thực hiện đánh giá theo các hình thức 
-khác nhau. Phù hợp với điều kiện triển khai tại các Trung tâm GDNN-GDTX và các 
-trường. 
-2. Định hướng đổi mới PPDH với môn Vật lí 11 
-Tổ chức các hoạt động học theo các phương pháp và kĩ thuật dạy học tích cực, 
-lấy hoạt động học của HV làm trung tâm của quá trình nhận thức và kết quả học tập 
-của HV là một phần biểu hiện của kết quả hoạt động.  
-Với dạy học bộ môn Vật lí, ki ểu dạy học (còn gọi là quan đi ểm hay phương 
-pháp dạy học) hiệu quả được khuyến khích thực hiện là kiểu dạy học Phát hiện và 
-giải quyết vấn đề. Theo kiểu dạy học này, HV được tổ chức thực hiện các hành động 
-giải quyết vấn đề phỏng theo con đường xây dựng kiến thức vật lí. Từ đó, HV được 
-hình thành và phát triển phẩm chất, năng lực thông qua các bước của quá trình nhận 
-thức Vật lí, các bước khái quát là: Phát hiện/ xác định vấn đề học tập → Giải quyết
+Phần thứ hai: GIỚI THIỆU CHƯƠNG TRÌNH GDTX CẤP THPT MÔN VẬT LÍ (Trang 17)
+I. MỤC TIÊU CỦA CHƯƠNG TRÌNH (Trang 17)
+1. Mục tiêu chung (Trang 17)
+2. Mục tiêu cụ thể (Trang 17)
+II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC (Trang 19)
+1. Yêu cầu cần đạt về phẩm chất (Trang 19)
+2. Yêu cầu cần đạt về năng lực (Trang 19)
+III. NỘI DUNG GIÁO DỤC TRONG CHƯƠNG TRÌNH MÔN VẬT LÍ LỚP 11 (Trang 21)
+IV. HƯỚNG DẪN VỀ THỰC HIỆN CHƯƠNG TRÌNH LỚP 11 (Trang 22)
+1. Thời lượng dạy học môn Vật lí (Trang 22)
+2. Định hướng đổi mới PPDH với môn Vật lí 11 (Trang 22)
+3. Định hướng đổi mới kiểm tra, đánh giá (Trang 26)
+4. Hướng dẫn về thiết bị dạy học (Trang 27)
 
-23 
- 
-vấn đề phỏng theo các quy trình khoa học đặc trưng của Vật lí học → Kết luận vấn 
-đề, xác nh ận kiến thức → V ận dụng kiến thức vào th ực hiện nhiệm vụ/giải quyết 
-vấn đề thực tiễn [6].  
-Mạch tổ chức dạy học theo hướng này còn được thể hiện rõ trong hướng dẫn 
-xây dựng kế hoạch tổ chức dạy học ở công văn 5512 - Bộ Giáo dục và đào tạo [1] 
-với 4 hoạt động: Xác định vấn đề → Hình thành kiến thức (qua giải quyết vấn đề)→ 
-Luyện tập (giúp củng cố, sắp xếp logic kiến thức vừa chiếm lĩnh) → vận dụng vào 
-thực tiễn. 
-Sự tương ứng của các giai đoạn tổ chức dạy học với các bước cơ bản của dạy 
-học giải quyết vấn đề trong môn Vật lí được thể hiện trong so sánh dưới đây:  
-1. Xác đ ịnh vấn đề/ nhiệm vụ 
-học tập: HV tham gia vào tình 
-huống bài h ọc, nêu ý ki ến, hiểu 
-biết về sự kiện vật lí; nêu ra các 
-câu hỏi tìm hiểu về sự kiện, hiện 
-tượng hay xác định các nhiệm vụ 
-cần giải quyết. 
- 
-2. Hình thành ki ến th ức m ới 
-thông qua các ho ạt đ ộng h ọc 
-tập: 
-- Thực hiện các ho ạt động theo 
-quy trình nghiên c ứu th ực 
-nghiệm hay suy luận lí thuyết. 
-- Thực hiện hoạt động tự đọc, tự 
-khám phá t ừ các nguồn tài liệu: 
-SGK, sách tham khảo, Internet. 
-- Thực hi ện ho ạt đ ộng tr ải 
-nghiệm, tìm ki ếm ki ến th ức t ừ 
-thực tiễn, từ người lớn (STEM, 
-Trải nghiệm thực tiễn) 
-3. Luyện tập áp dụng kiến thức 
-vào các tình hu ống c ụ thể, đơn 
-giản 
-4. Vận dụng kiến thức vào gi ải 
-quyết các vấn đề thực tiễn. 
- 
-Mối liên hệ được thể hiện cụ thể như sau: 
-- Ở hoạt động 1, “Xác định vấn đề/ nhiệm vụ học tập”, dựa trên các hiểu biết 
-từ kiến thức cũ; từ kinh nghiệm, thí nghiệm; từ bài tập; từ truyện kể lịch sử… HV 
-đặt ra các câu hỏi. từ đó xác định được vấn đề nghiên cứu. 
-1. Làm nảy sinh VĐ cần giải quyết từ 
-tình huống (điều kiện) xuất phát: từ 
-kiến thức cũ, kinh nghiệm, TN, bài 
-tập, truyện kể lịch sử… 
- 
-2. Phát biểu VĐ cần giải quyết (phát 
-biểu là câu hỏi hoặc bài toán) 
-3. Giải quyết VĐ 
-- Suy đoán giải pháp GQVĐ: nhờ 
-suy luận lí thuyết và/hoặc khảo sát 
-thực nghiệm 
-4. Rút ra kết luận (kiến thức mới). 
-5. Vận dụng kiến thức mới để giải quyết 
-những nhiệm vụ đặt ra tiếp theo
+Phần thứ ba: HƯỚNG DẪN TỔ CHỨC DẠY HỌC LỚP 11 MÔN VẬT LÍ (Trang 29)
+A. HƯỚNG DẪN TỔ CHỨC DẠY HỌC CÁC CHỦ ĐỀ (Trang 29)
+- CHỦ ĐỀ 1. DAO ĐỘNG (Trang 29)
+- CHỦ ĐỀ 2. SÓNG (Trang 39)
+- CHỦ ĐỀ 3. ĐIỆN TRƯỜNG (Trang 53)
+- CHỦ ĐỀ 4. DÒNG ĐIỆN VÀ MẠCH ĐIỆN (Trang 74)
+B. HƯỚNG DẪN DẠY HỌC CÁC CHUYÊN ĐỀ (Trang 86)
+I. ĐỊNH HƯỚNG CHUNG CHO DẠY HỌC CÁC CHUYÊN ĐỀ (Trang 86)
+II. MỘT SỐ ĐỊNH HƯỚNG TRIỂN KHAI DẠY HỌC TỪNG CHUYÊN ĐỀ (Trang 90)
+- CHUYÊN ĐỀ 1. TRƯỜNG HẤP DẪN (Trang 91)
+- CHUYÊN ĐỀ 2. TRUYỀN THÔNG TIN BẰNG SÓNG VÔ TUYẾN (Trang 98)
+- CHUYÊN ĐỀ 3. MỞ ĐẦU VỀ ĐIỆN TỬ HỌC (Trang 102)
+Phụ lục 1: PHÂN PHỐI CHƯƠNG TRÌNH MÔN VẬT LÍ (SÁCH KẾT NỐI) (Trang 106)
+Phụ lục 2: MỘT SỐ KẾ HOẠCH BÀI DẠY STEM CHO CHỦ ĐỀ VÀ CHUYÊN ĐỀ (Trang 117)
+Phụ lục 3: BẢN ĐẶC TẢ YÊU CẦU CẦN ĐẠT THEO CÁC CẤP ĐỘ TƯ DUY LỚP 11 MÔN VẬT LÍ – CẤP THPT CT GDTX (Trang 134)
+Phụ lục 4: MA TRẬN VÀ ĐỀ KIỂM TRA (Trang 139)
+Phụ lục 5: MỘT SỐ PHƯƠNG ÁN THÍ NGHIỆM TỰ TẠO (Trang 146)
+TÀI LIỆU THAM KHẢO (Trang 153)
 
-24 
- 
-- Ở hoạt động 2, “ Hình thành kiến thức”, HV được tham gia hoạt động phỏng 
-theo quá trình xây dựng kiến thức của nhà khoa học để tìm kiếm thông tin, khái quát 
-hoá các sự kiện thực nghiệm…từ đó rút ra kết luận (xác định được kiến thức mới). 
-- Ở hoạt động 3, “ Luyện tập”, HV được vận dụng kiến thức vừa học để giải 
-quyết các v ấn đề trong các tình hu ống tương t ự với kiến thức, giúp khắc sâu kiến 
-thức trong trí não, rèn luyện tư duy của HV. 
-- Ở hoạt động 4, “Vận dụng”, HV tiếp tục được vận dụng kiến thức vừa học, 
-kết hợp với các kiến thức đã có trước đó (có thể là từ các môn học hoặc từ các trải 
-nghiệm của bản thân) để giải quyết các vấn đề đặt ra từ thực tiễn. HV được vận dụng 
-vào thực tiễn đa dạng sẽ chiếm lĩnh kiến thức với chất lượng cao, ở mức vận dụng 
-được.  
-Cũng theo quy trình này, khi tổ chức dạy học, ở từng giai đoạn hoạt động, HV 
-sẽ trải qua các giai đoạn cơ bản: Nhận nhiệm vụ học tập – cá nhân tự thực hiện nhiệm 
-vụ hay qua trao đổi với bạn học – báo cáo, thảo luận – kết luận, nhận định.  
-Cần lưu ý, khi tổ chức để HV giải quyết vấn đề, hình thành kiến thức, cần trú 
-trọng vào việc tổ chức để HV trải qua một số giai đoạn của các phương pháp nghiên 
-cứu vật lí điển hình [4]. Các phương pháp đó bao gồm:  
-Phương pháp thực nghiệm: Từ sự kiện thực tiễn → Đề xuất giả thuyết → Suy 
-luận ra hệ quả có thể kiểm tra bằng thí nghiệm → Tiến hành thí nghiệm kiểm tra (có 
-thể bao gồm cả thiết kế phương án) → Rút ra kết luận. 
-Phương pháp lí thuyết: Từ lí thuyết (định luật, quy tắc) tổng quát → Kết quả 
-suy luận → Hệ quả logic có thể kiểm chứng → Thí nghiệm kiểm chứng → Rút ra 
-kết luận. 
-Đặc biệt, với chương trình vật lí lớp 11, ở một số nội dung có sử dụng phương 
-pháp suy lu ận tương t ự (trong chủ đề Dao động, Sóng….). Nội dung c ủa phương 
-pháp này là, dựa trên so sánh giữa hai hệ thống/ đối tượng vật lí có chung nhau một 
-số dấu hiệu, biểu hiện, các mô tả, các tính chất (về hình thức, về nội dung hay các 
-ứng dụng) để suy ra các biểu hiện, các mô tả, các tính chất hay các quy luật của hệ 
-cần nghiên cứu với hệ đã biết. Việc áp dụng suy luận tương tự có thể thực hiện theo 
-bảng dưới đây. 
-Hệ vật lí/đối tượng A Hệ vật lí/đối tượng B 
-Biểu hiện 1 ở hệ A Biểu hiện tương tự 1 ở hệ B 
-Biểu hiện 2 ở hệ A Biểu hiện tương tự 2 ở hệ B 
-Biểu hiện 3 ở hệ A Có thể có biểu hiện 3 ở hệ B 
-Biểu hiện 4 ở hệ A Có thể có biểu hiện 4 ở hệ B 
-… … 
-Có thể thấy, suy luận tương tự có vai trò l ớn trong việc khám phá ki ến thức. 
-Nhờ suy luận tương tự, thường cho ra các giả thuyết hợp lí, để từ đó có cơ sở thực
+---
 
-25 
- 
-hiện các thí nghiệm kiểm tra. Suy luận tương tự thường cho ra kết quả phù hợp. Việc 
-phát triển các năng lực khoa học cho HV như năng lực đề xuất giả thuyết, năng lực 
-xây dựng mô hình cũng chính là một trong các thành tố năng lực quan trọng để tồn 
-tại và phát triển trong xã hội. 
-Ngoài các mô hình/quan đi ểm dạy học trong khuôn kh ổ nhà trường, từ năm 
-2020, Bộ Giáo dục và đào tạo hướng dẫn triển khai Giáo dục STEM trong dạy học 
-ở trường trung học qua công văn 3089 [2]. V ới hệ GDTX, trong dạy học môn Vật 
-lí, có thể  triển khai theo các hướng dẫn của Bộ GDĐT dựa trên một số cơ sở dưới 
-đây.  
-a) Về mục tiêu môn Vât lí 
-Giáo dục vật lí ở cấp THPT, hệ GDTX nói chung và ở lớp 11 nói riêng, ti ếp 
-tục phát triển, ở mức cao hơn, các năng l ực vật lí mà HV đã tích l ũy được sau khi 
-kết thúc trung học cơ sở và lớp 10, tạo cơ hội phát triển ý thức, trách nhiệm sống và 
-cách thức ứng xử khoa học. Đồng thời, qua học tập môn Vật lí có nhiều cơ hội rèn 
-luyện ý th ức lao đ ộng, an toàn lao đ ộng, tác phong khoa h ọc cẩn thận, chu đáo, 
-nghiêm túc cho HV. Kết thúc THPT, HV có hiểu biết đại cương và định hướng nghề 
-liên quan đ ến môn v ật lí như Đi ện kĩ thu ật, Cơ đi ện tử, Tự động hoá, V ật lí môi 
-trường, Vật lí địa cầu, Công nghệ bán dẫn… 
-b) Về nội dung giáo dục môn Vâṭ lí 
-Nội dung v ật lí trong chương trình GDTX cũng v ận hành xoay qua nh các 
-nguyên lí, khái ni ệm chung về thế giới tự nhiên: sự đa dạng, tính cấu trúc, tính h ệ 
-thống, sự vận động và biến đổi, sự tương tác theo các quy luật của thế giới tự nhiên 
-và một số thuộc tính, tư tưởng riêng như tính tương đối, sự tương tự, tính bảo toàn 
-trong sự vận động và phát triển của thế giới vật chất. Ở cấp THPT, môn Vật lí 11 có 
-các nội dung được thiết kế chi tiết theo các m ạch lôgic với những hệ vật lí từ đơn 
-giản đến phức tạp. Trong dạy học vật lí 11 cũng có những nội dung cơ bản, cốt lõi, 
-phổ thông đòi hỏi mọi HV đều phải học. Bên cạnh đó, cũng có những nội dung có 
-tính đặc thù, chuyên biệt nhằm đáp ứng nguyện vọng, sở thích của HV, có thể triển 
-khai theo hình th ức bài h ọc STEM, k ết hợp với hình th ức hoạt động trải nghiệm 
-STEM, phù hợp với yêu cầu của từng địa phương, vùng miền và phù hợp với điều 
-kiện của các Trung tâm GDNN-GDTX. 
- Các chuyên đề học tập trong môn Vật lí lớp 11 gồm: Trường hấp dẫn; Truyền 
-thông tin bằng sóng vô tuy ến; Mở đầu về điện tử học cũng phù h ợp với triển khai 
-theo phương thức Giáo dục STEM, qua hình thức hoạt động trải nghiệm STEM. 
-c) Về định hướng triển khai giáo dục STEM trong môn Vật lí 
-Thúc đẩy và tri ển khai giáo d ục STEM là m ột trong nh ững ưu th ế của môn 
-Vật lí trong Chương trình giáo dục phổ thông 2018 bao gồm:  
-- Giáo dục vật lí qua giáo dục STEM giúp HV thấy được ý nghĩa và tầm quan
+PHẦN THỨ HAI
+GIỚI THIỆU CHƯƠNG TRÌNH GDTX CẤP THPT MÔN VẬT LÍ
 
-26 
- 
-trọng của môn học với thực tiễn. Cách làm này tăng cường hứng thú, sự quan tâm, 
-thôi thúc HV chủ động học tập và làm việc hiệu quả. 
-- Giáo dục vật lí qua giáo d ục STEM có ưu th ế hình thành và phát tri ển các 
-năng lực giải quyết vấn đề và sáng tạo, năng lực thiết kế một cách tự nhiên, hợp lí, 
-tránh sự gượng ép;  
-- Giáo dục vật lí qua giáo dục STEM góp phần vào giáo dục hướng nghiệp, tạo 
-cơ hội để HV tìm hiểu và xem xét các lĩnh vực nghề nghiệp theo nhiều góc độ, từ đó 
-giúp HV có thêm các căn c ứ để lựa ch ọn ngh ề nghiệp phù h ợp v ới b ản thân  
-thay vì lựa chọn cảm tính; 
-- Giáo dục vật lí qua giáo dục STEM góp phần phát triển năng lực nghiên cứu 
-theo chu trình khoa học và chu trình kĩ thuật một cách trọn vẹn. Sản phẩm, quá trình 
-công nghệ được tạo ra sau khi giáo dục môn Vật lí thông qua giáo dục STEM luôn 
-mang tính tích hợp, có ý nghĩa th ực tiễn, liên hệ chặt chẽ với toán học và các môn 
-khoa học khác (Xem thêm phụ lục 2).  
-3. Định hướng đổi mới kiểm tra, đánh giá  
-Đảm bảo việc đánh giá k ết quả học tập của HV theo đúng quy đ ịnh của Bộ 
-GDĐT, được hướng dẫn ở Thông tư 43 [3] quy định về đánh giá HV theo học chương 
-trình GDTX cấp THCS và cấp THPT. Tuân thủ quy trình ra đề kiểm tra giữa kỳ và 
-cuối kỳ: có ma trận, bản đặc tả đề kiểm tra.  
-Ma trận đề kiểm tra: thống nhất 3 mức độ: Nhận biết, Thông hiểu và vận dụng 
-(Chương trình GDTX không có mức độ Vận dụng cao). Tỉ lệ giữa các mức độ phù 
-hợp với trình độ hiện có của HV. Ví dụ có thể chọn tỉ lệ  4:3:3 (Nhận biết: 4; Thông 
-hiểu: 3; Vận dụng: 3). Tỉ lệ này có thể thay đổi sao cho phù h ợp với trình độ HV 
-theo chỉ đạo và hướng dẫn của cơ quan quản lý chuyên môn cấp trên. 
-Thống nhất cân đối tỉ lệ câu hỏi trắc nghiệm và tự luận trong một đề kiểm tra 
-sao cho phù hợp. Về cơ bản, để hướng tới kì thi tốt nghiệp THPT hay các kì thi đánh 
-giá năng lực của các trường đại học, nên sử dụng câu hỏi trắc nghiệm khách quan 
-cho các câu h ỏi mức độ nhận biết và thông hiểu; câu hỏi tự luận cho mức độ Vận 
-dụng. Tỉ lệ này cũng có có thể thay đổi sao cho phù hợp với trình độ HV, điều kiện 
-cơ sở vật chất của Trung tâm theo chỉ đạo và hướng dẫn của cơ quan quản lý chuyên 
-môn cấp trên. 
-Từ năm 2025, để khắc phục các hạn chế của các loại đề thi chỉ có câu hỏi trắc 
-nghiệm khách quan nhiều lựa chọn, các Trung tâm có thể xây dựng các đề kiểm tra 
-theo phương án thi mới, theo quyết định số 4068/QĐ-BGDĐT ngày 28/11/2023 của 
-Bộ GDĐT ; Quyết định số 764/QĐ-BGDĐT ngày 08 /3/2024 của Bộ GDĐT Quy 
-định về cấu trúc đ ịnh dạng đề thi Kì thi t ốt nghiệp THPT từ năm 2025. Theo đó, 
-phương án tổ chức kỳ thi và xét công nhận tốt nghiệp THPT từ năm 2025, môn Vật 
-lí là môn thi trắc nghiệm, có tối đa 3 dạng thức câu hỏi thi trắc nghiệm được sử dụng
+II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC (Tiếp theo)
+2. Yêu cầu cần đạt về năng lực đặc thù Vật lí
+b) Tìm hiểu thế giới tự nhiên dưới góc độ vật lí:
+Tìm hiểu được một số hiện tượng, quá trình vật lí đơn giản, gần gũi trong đời sống và trong thế giới tự nhiên theo tiến trình; sử dụng được các chứng cứ khoa học để kiểm tra các dự đoán, lí giải các chứng cứ, rút ra các kết luận; biểu hiện cụ thể là:
+- Đề xuất vấn đề liên quan đến vật lí: Nhận ra, mô tả và đặt được câu hỏi liên quan đến sự kiện vật lí; phân tích được bối cảnh để đề xuất được vấn đề nhờ kết nối tri thức, kinh nghiệm đã có và dùng ngôn ngữ của mình để biểu đạt vấn đề đã đề xuất.
+- Đưa ra phán đoán và xây dựng giả thuyết trong một số tình huống đơn giản: Phân tích vấn đề để nêu được phán đoán; xây dựng và phát biểu được giả thuyết cho sự kiện, quá trình cần tìm hiểu.
+- Lập kế hoạch thực hiện: Xây dựng được khung logic nội dung tìm hiểu; lựa chọn được phương pháp thích hợp (quan sát, thực nghiệm, điều tra, phỏng vấn, tra cứu tư liệu); lập được kế hoạch triển khai tìm hiểu.
+- Thực hiện kế hoạch: Thu thập, lưu giữ được dữ liệu từ kết quả tổng quan, thực nghiệm, điều tra; đánh giá được kết quả dựa trên phân tích, xử lí các dữ liệu bằng các tham số thống kê đơn giản; so sánh được kết quả với giả thuyết; giải thích, rút ra được kết luận và điều chỉnh khi cần thiết.
+- Viết, trình bày báo cáo và thảo luận: Sử dụng ngôn ngữ vật lí, hình vẽ, sơ đồ, biểu bảng để biểu đạt được quá trình và kết quả tìm hiểu; viết được báo cáo sau quá trình tìm hiểu; hợp tác được với đối tác bằng thái độ tích cực và tôn trọng quan điểm, ý kiến đánh giá do người khác đưa ra để tiếp thu tích cực và giải trình, phản biện, bảo vệ được kết quả tìm hiểu một cách thuyết phục.
+- Ra quyết định và đề xuất ý kiến, giải pháp: Đưa ra được quyết định xử lí cho vấn đề đã tìm hiểu; đề xuất được ý kiến khuyến nghị vận dụng kết quả tìm hiểu, nghiên cứu, hoặc vấn đề nghiên cứu tiếp.
 
-27 
- 
-trong đề thi, đó là: 
-Dạng thức 1: Câu hỏi trắc nghiệm nhiều lựa chọn (dạng thức này đã được áp 
-dụng trong nhiều năm tại Việt Nam), theo định dạng đề thi từ năm 2025,  
-Dạng thức 2: Câu hỏi trắc nghiệm dạng Đúng/Sai, mỗi câu hỏi có 4 ý, thí sinh 
-phải trả lời Đúng/Sai đối với từng ý của câu hỏi. Dạng thức này đòi hỏi thí sinh phải 
-có năng lực, kiến thức kỹ năng toàn diện mới đạt được điểm tối đa, hạn chế được 
-việc dùng “mẹo mực” chọn đáp án từ các phương án nhiễu như của dạng trắc nghiệm 
-nhiều lựa chọn. Xác suất đánh ngẫu nhiên đạt điểm tối đa là 1/16, nhỏ hơn 4 lần so 
-với dạng thức trắc nghiệm nhiều lựa chọn hiện nay. 
-Với dạng thức 2, c ần có m ột tính hu ống (khoa h ọc, thực nghiệm, hoặc thực 
-tiễn) và số liệu là số liệu khoa học, số liệu thí nghiệm hoặc số liệu trong thực tiễn; 4 
-ý hỏi là các m ức độ tư duy khác nhau (ít nh ất là 2 trong 3 m ức độ Biết-Hiểu-Vận 
-dụng) và thuộc các biểu hiện khác nhau của năng lực vật lí (Nhận biết- Tìm hiểu tự 
-nhiên- Vận dụng kiến thức kĩ năng, trong đó không dùng cùng 1 biểu hiện vật lí cho 
-cả 4 ý). 
-Dạng thức 3: Câu hỏi trắc nghiệm dạng trả lời ngắn. Dạng thức này gần với 
-dạng câu hỏi tự luận, được đánh giá thông qua kết quả cuối cùng mà thí sinh phải tự 
-điền vào phiếu trả lời. Dạng thức này đòi hỏi thí sinh phải có năng lực, kiến thức kỹ 
-năng chắc chắn, hạn chế được việc dùng “mẹo mực” chọn đáp án từ các phương án 
-nhiễu như của dạng trắc nghiệm nhiều lựa chọn. 
-Với dạng thức 3 đáp s ố có không quá 4 kí t ự, có thể là chữ, số, kí hiệu cộng 
-hoặc trừ. Nên đây không ph ải là dạng tự luận thông thường mà dạng trả lời ngắn, 
-nên sẽ không có yêu cầu vẽ hoặc giải…(Xem thêm phụ lục 3 và phụ lục 4). 
- Việc KTĐG các chuyên đề học tập, thực hiện theo hướng dẫn của thông tư 43 
-[3]: Sau khi kết thúc 1 chuyên đề học tập, GV đều tổ chức KTĐG cho điểm và ghi 
-vào sổ điểm cá nhân c ủa GV; sau khi k ết thúc c ụm chuyên đ ề học tập (3 chuyên 
-đề/lớp/môn học) chỉ lấy 1 điểm để tính vào điểm thường xuyên của môn học), điểm 
-thường xuyên nà y ngoài s ố điểm đã quy đ ịnh tại điều 6 c ủa Thông tư 43. Đi ểm 
-thường xuyên này có thể là điểm cao nhất của 1 trong 3 điểm chuyên đề hoặc là điểm 
-trung bình cộng của 3 điểm chuyên đề).  
-- Đa dạng hóa các hình th ức đánh giá: đánh giá thông qua bài vi ết; đánh giá 
-thông qua vấn đáp, thuyết trình; đánh giá thông qua quan sát… 
-- Tạo điều kiện để HV tham gia vào vi ệc đánh giá kết quả học tập (HV đánh 
-giá kết quả học tập của bạn, tự đánh giá kết quả học tập của mình). 
-4. Hướng dẫn về thiết bị dạy học 
-Trong dạy học vật lí, thiết bị dạy học và học liệu cần được chuẩn bị và sử dụng 
-gắn bó hữu cơ với quá trình tổ chức dạy học.  
-Các thiết bị dạy học và học liệu được xác định bao gồm:
+c) Vận dụng kiến thức, kĩ năng đã học:
+Vận dụng được kiến thức, kĩ năng đã học để giải quyết được một số vấn đề thực tiễn dựa trên kiến thức, kĩ năng và phương pháp vật lí; biểu hiện cụ thể là:
+- Giải thích, chứng minh được một vấn đề thực tiễn.
+- Đánh giá, phản biện được ảnh hưởng của một vấn đề thực tiễn.
+- Thiết kế được mô hình, lập được kế hoạch, đề xuất và thực hiện được một số cách thức hay biện pháp mới.
+- Nêu được giải pháp và thực hiện được một số giải pháp để đề ra cách thức hoạt động phù hợp, góp phần bảo vệ thiên nhiên, thích ứng với biến đổi khí hậu; có hành vi, thái độ hợp lí phù hợp với phát triển bền vững.
 
-28 
- 
-- Sách giáo khoa. 
-- Phiếu học tập, phiếu câu hỏi, sơ đồ, chuyện kể các loại… do GV thiết kế. 
-- Các tài liệu in khác, báo, t ạp chí, tờ rơi, hình ảnh, bản vẽ, sơ đồ, bản đồ, kế 
-hoạch…  
-- Các học liệu kĩ thuật số (video & audio, video trên you -tube, DVDs, MP4s, 
-các nguồn trên website. Trên youtube…). 
-- Các thiết bị thí nghiệm, mô hình, vật tư, vật liệu được cung c ấp theo danh 
-mục của thông tư 39 v ề danh mục thiết bị dạy học của Bộ Giáo dục và đào tạo [4] 
-và/ hoặc được GV tự xây dựng. 
-Đặc biệt, khi tổ chức dạy học, các thiết bị thí nghiệm cần được sử dụng ở dạng 
-thí nghiệm do HV thực hiện, với vai trò là công c ụ, phương tiện để giải quyết vấn 
-đề, tìm hiểu được kiến thức. Qua thực hiện thí nghiệm, HV tiếp nhận được những 
-nội dung kiến thức từ các diễn biến của thí nghi ệm, đồng thời hình thành và phát 
-triển được các kĩ năng rất cần thiết. Các thiết bị có thể được các Trung tâm trang bị 
-để sử dụng theo danh mục thiết bị tối thiểu hoặc các thiết bị được GV và HV tự tạo 
-sao cho đáp ứng yêu c ầu cần đạt quy đinh trong Chương trình môn V ật lí. Trong 
-phần phụ lục của tài liệu có giới thiệu về một số giải pháp xây dựng thiết bị và cách 
-tổ chức dạy học với thiết bị thí nghiệm thí nghiệm tự tạo đó.
+III. NỘI DUNG GIÁO DỤC TRONG CHƯƠNG TRÌNH MÔN VẬT LÍ LỚP 11
+Nội dung giáo dục môn Vật lí lớp 11 bao gồm:
+- Các chủ đề học tập được xây dựng từ những nội dung vật lí tương đối trọn vẹn, ở mức độ phù hợp với học viên (HV) bậc THPT, bao gồm:
+  + Xem xét các Dao động trong thực tiễn để mô tả sự thay đổi của các đại lượng theo thời gian, cùng với mô tả sự chuyển hóa năng lượng trong quá trình dao động;
+  + Xem xét và mô tả sóng cơ để xác định các quy luật của Sự truyền sóng, từ đó khái quát cho các loại sóng khác;
+  + Tìm hiểu Trường điện dựa trên sự tương tác của các hệ điện tích về mặt động lực và năng lượng theo quan điểm trường lực;
+  + Tìm hiểu về Dòng điện và mạch điện, bao gồm các khái niệm, định luật cơ bản của dòng điện không đổi theo cơ chế vi mô và sự chuyển hóa năng lượng. Các kiến thức được trình bày ở mức độ phù hợp, tạo điều kiện cho việc tổ chức dạy học trong thời gian một số tiết học và chủ yếu thực hiện trong phạm vi trường học, ở lớp học và ở phòng thí nghiệm.
+- Các chuyên đề học tập được xây dựng hướng đến trang bị cho HV một số nội dung khái quát về Trường hấp dẫn, Thông tin liên lạc bằng sóng vô tuyến, Mở đầu về điện tử học. Đây là các nội dung mở rộng, tạo điều kiện để HV tìm hiểu kiến thức sâu sắc hơn, đặc biệt là các nội dung này gắn với các ngành nghề kĩ thuật quan trọng, góp phần định hướng nghề.
 
-29 
- 
-Phần thứ ba 
-HƯỚNG DẪN TỔ CHỨC DẠY HỌC LỚP 11 MÔN VẬT LÍ 
-A. HƯỚNG DẪN TỔ CHỨC DẠY HỌC CÁC CHỦ ĐỀ 
- 
-CHỦ ĐỀ 1. DAO ĐỘNG  
-Thời gian thực hiện: 14 tiết 
- 
-I. MỤC TIÊU 
-1. Năng lực 
- a, Năng lực vật lí (cần hình thành từ YCCĐ) 
-- Thực hiện thí nghiệm đơn giản tạo ra được dao động và mô tả được một số ví 
-dụ đơn giản về dao động tự do. 
-- Nêu được định nghĩa: biên độ, chu kì, tần số, tần số góc, độ lệch pha dựa vào 
-đồ thị li độ – thời gian có d ạng hình sin (t ạo ra bằng thí nghiệm, hoặc hình vẽ cho 
-trước),  
-- Mô tả dao động điều hoà dựa vào các khái niệm: biên độ, chu kì, tần số, tần số 
-góc, độ lệch pha. 
-- Xác định được: độ dịch chuyển, vận tốc và gia t ốc trong dao đ ộng điều hoà 
-nhờ sử dụng đồ thị, phân tích và thực hiện phép tính cần thiết.  
-- Giải các bài tập về dao động điều hoà dựa vào vận dụng các phương trình về li 
-độ và vận tốc, gia tốc của dao động điều hoà. 
-- Giải các bài tập nhờ sử dụng phương trình a = – ω2x của dao động điều hòa. 
-- Mô tả được sự chuyển hoá đ ộng năng và th ế năng trong dao đ ộng điều hoà 
-bằng cách sử dụng đồ thị, phân tích và thực hiện phép tính cần thiết.  
-- Nêu được ví dụ thực tế về dao động tắt dần, dao động cưỡng bức và hiện tượng 
-cộng hưởng. 
-- Thảo luận, đánh giá được sự có lợi hay có h ại của cộng hưởng trong một số 
-trường hợp cụ thể. 
-b, Năng lực chung (có thể hình thành) 
-- Năng lực tự chủ, tự học: Tự đọc tài liệu, tìm kiếm và sắp xếp thông tin về dao 
-động; tự lên kế hoạch tìm tòi, mở rộng kiến thức về dao động 
-- Năng lực giao tiếp và hợp tác: Trao đ ổi ý kiến, đóng góp cho vi ệc thực hiện 
-các nhiệm vụ; giúp đỡ, động viên các bạn thực hiện và triển khai các nhiệm vụ theo 
-kế hoạch.
+Bảng 1. Các nội dung giáo dục môn Vật lí 11 và thời lượng thực hiện tương ứng:
+1. Các Chủ đề học tập (70 tiết):
+- Chủ đề 1. Dao động (14 tiết): Dao động điều hòa; Dao động tắt dần, dao động cưỡng bức và sự cộng hưởng.
+- Chủ đề 2. Sóng (16 tiết): Mô tả sóng; Sóng dọc, sóng ngang; Sóng điện từ; Giao thoa sóng kết hợp; Sóng dừng; Đo tốc độ truyền âm.
+- Chủ đề 3. Trường điện (18 tiết): Sự tương tác giữa các điện tích; Điện trường, cường độ điện trường, điện thế và hiệu điện thế; Tụ điện, năng lượng điện trường.
+- Chủ đề 4. Dòng điện, mạch điện (14 tiết): Cường độ dòng điện; Mạch điện và điện trở; Năng lượng điện và công suất điện.
+(Lưu ý: 8 tiết còn lại trong 70 tiết dành cho ôn tập và kiểm tra giữa kì, cuối kì).
 
-30 
- 
-- Năng lực giải quyết vấn đề và sáng tạo: 
-+ Đặt các câu hỏi trao đổi, thảo luận, xác định vấn đề. 
-+ Thực hiện chế tạo/ thiết kế phương án và tiến hành thí nghi ệm để rút ra kết 
-luận. 
-2. Phẩm chất 
-- Tích cực trao đổi, tìm hiểu về dao động. 
-- Cẩn thận chu đáo khi tìm hiểu thông tin và khi làm thí nghiệm về dao động. 
-II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU 
-1. Chuẩn bị của giáo viên 
-- Các con l ắc: con l ắc lò xo, con l ắc đơn, h ệ dao đ ộng cư ỡng b ức và c ộng 
-hưởng...(theo danh mục TBDH tối thiểu - thông tư 39 của Bộ Giáo dục và Đào tạo) 
-và các thiết bị tự chế tạo thêm. 
-- Hình ảnh đồ thị li độ dao động theo thời gian của một số con lắc. 
-- Thí nghiệm ảo mô tả dao động của con lắc lò xo, con lắc đơn. 
-2. Chuẩn bị của học viên 
-Một số vật tư, thiết bị đơn giản được GV giao chuẩn bị để chế tạo các con lắc: 
-Dây nhẹ, lò xo, vật nặng, lá thép, thanh cứng... 
-III. NHỮNG ĐIỀU CẦN LƯU Ý 
-1. Cấu trúc nội dung 
- Chủ đề dao động trong Chương trình môn Vật lí có những nội dung cơ bản được 
-trình bày theo logic được mô tả ở sơ đồ dưới. 
- 
-Các nội dung chính được trình bày gồm: 
-- Trình bày các kiến thức động học về dao động điều hòa, trong đó nhấn mạnh 
-đến việc dùng đồ thị khi giải quyết vấn đề về dao động. 
-- Trình bày các kiến thức cơ bản về dao động tắt dần, bao gồm đặc điểm, nguyên 
-nhân của sự tắt dần... Từ đó tìm hiểu cách làm cho dao động không tắt dần như duy 
-Dao động 
-Dao động điều hoà 
-Mô tả 
-dao động 
-Dao động tắt dần 
-Dao động cưỡng bức, 
-Sự cộng hưởng 
-Năng lượng  
-của dao động
+2. Các Chuyên đề học tập (35 tiết):
+- Chuyên đề 11.1. Trường hấp dẫn (15 tiết): Khái niệm trường hấp dẫn; Lực hấp dẫn; Cường độ trường hấp dẫn; Thế hấp dẫn và thế năng hấp dẫn.
+- Chuyên đề 11.2. Truyền thông tin bằng sóng vô tuyến (10 tiết): Biến điệu; Tín hiệu tương tự và tín hiệu số; Suy giảm tín hiệu.
+- Chuyên đề 11.3. Mở đầu về điện tử học (10 tiết): Khuếch đại thuật toán; Thiết bị đầu ra; Thiết bị cảm biến.
+
+IV. HƯỚNG DẪN VỀ THỰC HIỆN CHƯƠNG TRÌNH LỚP 11
+1. Thời lượng dạy học môn Vật lí
+Thời lượng dành cho triển khai dạy học môn Vật lí ở mỗi lớp là 105 tiết, thực hiện trong 35 tuần của năm học. Trong đó có 70 tiết dành cho việc dạy học và kiểm tra các chủ đề học tập (bao gồm 8 tiết ôn tập và thi giữa kì, cuối kì), 35 tiết dành cho tổ chức dạy học và kiểm tra các chuyên đề học tập.
+
+2. Định hướng đổi mới PPDH với môn Vật lí 11
+- Tổ chức các hoạt động học theo các phương pháp và kĩ thuật dạy học tích cực, lấy hoạt động học của HV làm trung tâm của quá trình nhận thức.
+- Khuyến khích thực hiện kiểu dạy học Phát hiện và giải quyết vấn đề với các bước: Phát hiện/xác định vấn đề học tập -> Giải quyết vấn đề phỏng theo các quy trình khoa học đặc trưng của Vật lí học -> Kết luận vấn đề, xác nhận kiến thức -> Vận dụng kiến thức vào thực hiện nhiệm vụ/giải quyết vấn đề thực tiễn (tương ứng với 4 hoạt động theo Công văn 5512: Xác định vấn đề -> Hình thành kiến thức -> Luyện tập -> Vận dụng).
+- Chú trọng tổ chức để HV trải qua các giai đoạn của các phương pháp nghiên cứu vật lí điển hình:
+  + Phương pháp thực nghiệm: Từ sự kiện thực tiễn -> Đề xuất giả thuyết -> Suy luận ra hệ quả có thể kiểm tra bằng thí nghiệm -> Tiến hành thí nghiệm kiểm tra -> Rút ra kết luận.
+  + Phương pháp lí thuyết: Từ lí thuyết (định luật, quy tắc) tổng quát -> Kết quả suy luận -> Hệ quả logic có thể kiểm chứng -> Thí nghiệm kiểm chứng -> Rút ra kết luận.
+  + Phương pháp suy luận tương tự (sử dụng trong chủ đề Dao động, Sóng...): Dựa trên so sánh giữa hai hệ thống/đối tượng vật lí có chung một số dấu hiệu, tính chất để suy ra các biểu hiện, quy luật của hệ cần nghiên cứu với hệ đã biết.
+- Triển khai Giáo dục STEM trong môn Vật lí (theo Công văn 3089): Có thể triển khai theo hình thức bài học STEM kết hợp với hoạt động trải nghiệm STEM, đặc biệt phù hợp với các chuyên đề học tập lớp 11.
+
+3. Định hướng đổi mới kiểm tra, đánh giá
+- Thực hiện theo Thông tư 43 quy định về đánh giá HV theo học chương trình GDTX cấp THCS và cấp THPT.
+- Ma trận đề kiểm tra: thống nhất 3 mức độ: Nhận biết, Thông hiểu và Vận dụng (Chương trình GDTX không có mức độ Vận dụng cao). Tỉ lệ gợi ý: 4:3:3 (Nhận biết: 4; Thông hiểu: 3; Vận dụng: 3).
+- Cấu trúc định dạng đề thi từ năm 2025 (theo Quyết định số 764/QĐ-BGDĐT ngày 08/3/2024): Môn Vật lí là môn thi trắc nghiệm, có tối đa 3 dạng thức câu hỏi:
+  + Dạng thức 1: Câu hỏi trắc nghiệm nhiều lựa chọn.
+  + Dạng thức 2: Câu hỏi trắc nghiệm dạng Đúng/Sai (mỗi câu hỏi có 4 ý, thí sinh phải trả lời Đúng/Sai đối với từng ý; xác suất đánh ngẫu nhiên đạt điểm tối đa là $1/16$).
+  + Dạng thức 3: Câu hỏi trắc nghiệm dạng trả lời ngắn (đáp số có không quá 4 kí tự, có thể là chữ, số, kí hiệu cộng hoặc trừ).
+- Đánh giá chuyên đề học tập (theo Thông tư 43): Sau khi kết thúc 1 chuyên đề, GV tổ chức KTĐG cho điểm và ghi vào sổ điểm cá nhân; sau khi kết thúc cụm 3 chuyên đề chỉ lấy 1 điểm để tính vào điểm thường xuyên của môn học (có thể là điểm cao nhất trong 3 điểm hoặc điểm trung bình cộng của 3 điểm chuyên đề).
+
+4. Hướng dẫn về thiết bị dạy học
+- Bao gồm: Sách giáo khoa; Phiếu học tập, sơ đồ do GV thiết kế; Tài liệu in, hình ảnh, bản vẽ; Học liệu kĩ thuật số (video, audio, mô phỏng...); Các thiết bị thí nghiệm, mô hình theo danh mục của Thông tư 39 của Bộ GDĐT hoặc do GV, HV tự tạo.
+
+---
+
+PHẦN THỨ BA
+HƯỚNG DẪN TỔ CHỨC DẠY HỌC LỚP 11 MÔN VẬT LÍ
+
+A. HƯỚNG DẪN TỔ CHỨC DẠY HỌC CÁC CHỦ ĐỀ
+CHỦ ĐỀ 1. DAO ĐỘNG
+Thời gian thực hiện: 14 tiết
+
+I. MỤC TIÊU
+1. Năng lực
+a) Năng lực vật lí (cần hình thành từ YCCĐ):
+- Thực hiện thí nghiệm đơn giản tạo ra được dao động và mô tả được một số ví dụ đơn giản về dao động tự do.
+- Nêu được định nghĩa: biên độ, chu kì, tần số, tần số góc, độ lệch pha dựa vào đồ thị li độ – thời gian có dạng hình sin (tạo ra bằng thí nghiệm, hoặc hình vẽ cho trước).
+- Mô tả dao động điều hoà dựa vào các khái niệm: biên độ, chu kì, tần số, tần số góc, độ lệch pha.
+- Xác định được: độ dịch chuyển, vận tốc và gia tốc trong dao động điều hoà nhờ sử dụng đồ thị, phân tích và thực hiện phép tính cần thiết.
+- Giải các bài tập về dao động điều hoà dựa vào vận dụng các phương trình về li độ và vận tốc, gia tốc của dao động điều hoà.
+- Giải các bài tập nhờ sử dụng phương trình $a = -\omega^2 x$ của dao động điều hòa.
+- Mô tả được sự chuyển hoá động năng và thế năng trong dao động điều hoà bằng cách sử dụng đồ thị, phân tích và thực hiện phép tính cần thiết.
+- Nêu được ví dụ thực tế về dao động tắt dần, dao động cưỡng bức và hiện tượng cộng hưởng.
+- Thảo luận, đánh giá được sự có lợi hay có hại của cộng hưởng trong một số trường hợp cụ thể.
+
+b) Năng lực chung (có thể hình thành):
+- Năng lực tự chủ, tự học: Tự đọc tài liệu, tìm kiếm và sắp xếp thông tin về dao động; tự lên kế hoạch tìm tòi, mở rộng kiến thức về dao động.
+- Năng lực giao tiếp và hợp tác: Trao đổi ý kiến, đóng góp cho việc thực hiện các nhiệm vụ; giúp đỡ, động viên các bạn thực hiện và triển khai các nhiệm vụ theo kế hoạch.
+- Năng lực giải quyết vấn đề và sáng tạo: Đặt các câu hỏi trao đổi, thảo luận, xác định vấn đề; Thực hiện chế tạo/thiết kế phương án và tiến hành thí nghiệm để rút ra kết luận.
+
+2. Phẩm chất
+- Tích cực trao đổi, tìm hiểu về dao động.
+- Cẩn thận chu đáo khi tìm hiểu thông tin và khi làm thí nghiệm về dao động.
+
+II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU
+1. Chuẩn bị của giáo viên:
+- Các con lắc: con lắc lò xo, con lắc đơn, hệ dao động cưỡng bức và cộng hưởng... (theo danh mục TBDH tối thiểu - Thông tư 39 của Bộ Giáo dục và Đào tạo) và các thiết bị tự chế tạo thêm.
+- Hình ảnh đồ thị li độ dao động theo thời gian của một số con lắc.
+- Thí nghiệm ảo mô tả dao động của con lắc lò xo, con lắc đơn.
+
+2. Chuẩn bị của học viên:
+- Một số vật tư, thiết bị đơn giản được GV giao chuẩn bị để chế tạo các con lắc: Dây nhẹ, lò xo, vật nặng, lá thép, thanh cứng...
+
+III. NHỮNG ĐIỀU CẦN LƯU Ý
+1. Cấu trúc nội dung:
+Chủ đề Dao động bao gồm các nhánh kiến thức chính:
+- Dao động điều hoà (Mô tả dao động; Năng lượng của dao động).
+- Dao động tắt dần.
+- Dao động cưỡng bức, Sự cộng hưởng.
+
+Các nội dung chính được trình bày gồm:
+- Trình bày các kiến thức động học về dao động điều hòa, trong đó nhấn mạnh đến việc dùng đồ thị khi giải quyết vấn đề về dao động.
+- Trình bày các kiến thức cơ bản về dao động tắt dần, bao gồm đặc điểm, nguyên nhân của sự tắt dần... Từ đó tìm hiểu cách làm cho dao động không tắt dần...

@@ -10,74 +10,316 @@
   "learning_outcomes": [
     {
       "code": "CK1",
-      "description": "Nắm được các khái niệm cơ bản về số thực, số phức, đa thức.",
+      "description": "Nắm các khái niệm số thực, số phức, đa thức và phương pháp cơ bản giải hệ phương trình tuyến tính, đặc biệt là khử Gauss–Jordan.",
       "bloom_level": "remember"
     },
     {
       "code": "CK2",
-      "description": "Hiểu các khái niệm không gian véctơ, ánh xạ tuyến tính, ma trận và định thức.",
+      "description": "Hiểu không gian véctơ, ánh xạ tuyến tính, ma trận, định thức, giá trị riêng và véctơ riêng, tích vô hướng, dạng toàn phương; nêu ví dụ minh họa.",
       "bloom_level": "understand"
     },
     {
       "code": "CK3",
-      "description": "Giải thích được phép chứng minh các kết quả liên quan đến đại số tuyến tính.",
+      "description": "Giải thích chứng minh các kết quả về số chiều, hạng của ma trận và ánh xạ tuyến tính, định lý đồng cấu.",
       "bloom_level": "analyze"
     },
     {
       "code": "CK4",
-      "description": "Vận dụng kết quả đại số tuyến tính vào nghiên cứu và phân loại đối tượng.",
+      "description": "Vận dụng đại số tuyến tính để nghiên cứu, phân loại đường cong bậc hai, mặt bậc hai và khái quát tới siêu mặt bậc hai.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CS1",
+      "description": "Khai thác thông tin và tài liệu phục vụ nghiên cứu, giải quyết bài toán khó.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CS2",
+      "description": "Sử dụng phần mềm toán học để giải bài toán đại số tuyến tính kích thước lớn, gồm hệ phương trình, định thức, hạng, giá trị riêng và véctơ riêng.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CS3",
+      "description": "Thuyết trình bài toán, trình bày giải pháp và cách tiếp cận, điều phối thảo luận về bài toán.",
+      "bloom_level": "create"
+    },
+    {
+      "code": "CR1",
+      "description": "Cởi mở trong thảo luận để giải quyết các bài toán đại số tuyến tính.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CR2",
+      "description": "Sẵn sàng vận dụng kết quả đại số tuyến tính vào các bài toán thực tế đơn giản.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CR3",
+      "description": "Tuân thủ đạo đức khoa học khi giải bài toán, thảo luận nhóm và thực hiện kiểm tra đánh giá.",
       "bloom_level": "apply"
     }
   ],
   "weeks": [
     {
       "week": 1,
-      "topic": "Kiến thức chuẩn bị: tập hợp, ánh xạ, số phức, đa thức."
+      "topic": "Chương 0 – Kiến thức chuẩn bị: cấu trúc đại số cơ bản (nhóm, vành, trường), trường số phức và đa thức.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 0 – Kiến thức chuẩn bị: cấu trúc đại số cơ bản (nhóm, vành, trường), trường số phức và đa thức.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Ma trận và hệ phương trình tuyến tính."
+      "topic": "Chương 1 – Ma trận và hệ phương trình tuyến tính: ma trận, phép toán ma trận và giải hệ bằng khử Gauss.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 1 – Ma trận và hệ phương trình tuyến tính: ma trận, phép toán ma trận và giải hệ bằng khử Gauss.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Không gian véctơ, cơ sở và số chiều."
+      "topic": "Chương 2 – Không gian véctơ: không gian con, độc lập/phụ thuộc tuyến tính, cơ sở, số chiều, tổng, tích và không gian thương.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 2 – Không gian véctơ: không gian con, độc lập/phụ thuộc tuyến tính, cơ sở, số chiều, tổng, tích và không gian thương.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Ánh xạ tuyến tính."
+      "topic": "Chương 3 – Ánh xạ tuyến tính và ma trận của ánh xạ tuyến tính.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 3 – Ánh xạ tuyến tính và ma trận của ánh xạ tuyến tính.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Định thức và ứng dụng."
+      "topic": "Chương 4 – Định thức: tính chất, phương pháp tính và ứng dụng.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 4 – Định thức: tính chất, phương pháp tính và ứng dụng.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Phép biến đổi tuyến tính, trị riêng và véctơ riêng."
+      "topic": "Chương 5 – Phép biến đổi tuyến tính: chuyển cơ sở, giá trị riêng, véctơ riêng và chéo hóa ma trận.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 5 – Phép biến đổi tuyến tính: chuyển cơ sở, giá trị riêng, véctơ riêng và chéo hóa ma trận.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Không gian véctơ Euclid."
+      "topic": "Chương 6 – Không gian véctơ Euclid: ứng dụng; phép biến đổi và ma trận trực giao; phép biến đổi đối xứng và chéo hóa ma trận đối xứng.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 6 – Không gian véctơ Euclid: ứng dụng; phép biến đổi và ma trận trực giao; phép biến đổi đối xứng và chéo hóa ma trận đối xứng.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Dạng song tuyến tính và dạng toàn phương."
+      "topic": "Chương 7 – Dạng song tuyến tính và dạng toàn phương: dạng chính tắc và ứng dụng phân loại đường, mặt bậc hai trong hình học giải tích.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 7 – Dạng song tuyến tính và dạng toàn phương: dạng chính tắc và ứng dụng phân loại đường, mặt bậc hai trong hình học giải tích.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Thường xuyên",
       "weight": 20.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Thường xuyên",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     },
     {
       "name": "Giữa kỳ",
       "weight": 20.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Giữa kỳ",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     },
     {
       "name": "Cuối kỳ",
       "weight": 60.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Cuối kỳ",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
+    }
+  ],
+  "level": "university",
+  "course_info": {
+    "code": "MAT2400",
+    "title": "Đại số tuyến tính",
+    "credits": null,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": "Học phần trình bày đại số tuyến tính: cấu trúc đại số và kiến thức chuẩn bị; ma trận và hệ phương trình tuyến tính; không gian véctơ; ánh xạ và phép biến đổi tuyến tính; định thức; giá trị riêng, véctơ riêng; không gian Euclid; dạng song tuyến tính và dạng toàn phương cùng ứng dụng hình học giải tích.",
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CK1",
+      "text": "Nắm các khái niệm số thực, số phức, đa thức và phương pháp cơ bản giải hệ phương trình tuyến tính, đặc biệt là khử Gauss–Jordan.",
+      "bloom_level": "remember",
+      "source_page": null
+    },
+    {
+      "code": "CK2",
+      "text": "Hiểu không gian véctơ, ánh xạ tuyến tính, ma trận, định thức, giá trị riêng và véctơ riêng, tích vô hướng, dạng toàn phương; nêu ví dụ minh họa.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CK3",
+      "text": "Giải thích chứng minh các kết quả về số chiều, hạng của ma trận và ánh xạ tuyến tính, định lý đồng cấu.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CK4",
+      "text": "Vận dụng đại số tuyến tính để nghiên cứu, phân loại đường cong bậc hai, mặt bậc hai và khái quát tới siêu mặt bậc hai.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CS1",
+      "text": "Khai thác thông tin và tài liệu phục vụ nghiên cứu, giải quyết bài toán khó.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CS2",
+      "text": "Sử dụng phần mềm toán học để giải bài toán đại số tuyến tính kích thước lớn, gồm hệ phương trình, định thức, hạng, giá trị riêng và véctơ riêng.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CS3",
+      "text": "Thuyết trình bài toán, trình bày giải pháp và cách tiếp cận, điều phối thảo luận về bài toán.",
+      "bloom_level": "create",
+      "source_page": null
+    },
+    {
+      "code": "CR1",
+      "text": "Cởi mở trong thảo luận để giải quyết các bài toán đại số tuyến tính.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CR2",
+      "text": "Sẵn sàng vận dụng kết quả đại số tuyến tính vào các bài toán thực tế đơn giản.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CR3",
+      "text": "Tuân thủ đạo đức khoa học khi giải bài toán, thảo luận nhóm và thực hiện kiểm tra đánh giá.",
+      "bloom_level": "apply",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Đại số tuyến tính và Hình học giải tích",
+      "authors": "Trần Trọng Huệ (2009)",
+      "required": true,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Đại số và Hình học giải tích 1–2, Giáo trình Đại học đại cương ngành Toán – Tin học",
+      "authors": "Tạ Lê Lợi (2005)",
+      "required": true,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Elementary Linear Algebra, 9th edition",
+      "authors": "H. Anton (2005)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Linear Algebra (sách lý thuyết và lời giải bài tập)",
+      "authors": "J. Hefferon (2012)",
+      "required": false,
+      "url": "http://joshua.smcvt.edu/linearalgebra/",
+      "source_page": null
+    },
+    {
+      "title": "Đại số tuyến tính qua các ví dụ và bài tập",
+      "authors": "Lê Tuấn Hoa (2005)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Problem in Linear Algebra",
+      "authors": "V. Proskuryakov (1978)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Linear Algebra and its Applications, 3rd edition",
+      "authors": "G. Strang (1988)",
+      "required": false,
+      "url": null,
+      "source_page": null
     }
   ]
 }
