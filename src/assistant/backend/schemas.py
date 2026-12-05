@@ -470,6 +470,8 @@ class UploadOut(Output):
     # The job that maps this material onto the roadmap (GET /jobs/{id}); None when
     # there is no roadmap yet: generating one maps every uploaded file.
     mapping_job_id: str | None = None
+    provider: Literal["llm", "offline"] = "offline"
+    fallback_reason: str | None = None
 
 
 class ConceptOut(Output):
@@ -507,6 +509,8 @@ class ItemOut(Output):
 class ConceptGraphOut(Output):
     concepts: list[ConceptOut]
     prereqs: list[PrereqOut]
+    provider: Literal["llm", "offline"] = "offline"
+    fallback_reason: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -556,7 +560,9 @@ class SyllabusParseIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str | None = Field(default=None, min_length=1, max_length=120000)
     file_name: str | None = Field(default=None, min_length=1, max_length=255)
-    use_llm: bool = False
+    # None auto-enables the LLM when a live provider/key is configured (#327);
+    # explicit False keeps deterministic parsing, explicit True requires the client.
+    use_llm: bool | None = None
     # "goals": pasted goals or a table of contents from a learner with no syllabus.
     kind: Literal["syllabus", "goals"] = "syllabus"
 
@@ -639,6 +645,8 @@ class RoadmapOut(Output):
     title: str
     created_at: datetime
     nodes: list[RoadmapNodeOut] = Field(default_factory=list)
+    provider: Literal["llm", "offline"] = "offline"
+    fallback_reason: str | None = None
 
 
 # --- Mid-term syllabus updates (issue #230) ----------------------------------

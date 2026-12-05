@@ -82,6 +82,8 @@ export type Roadmap = {
   title: string;
   created_at: string;
   nodes: RoadmapNode[];
+  provider?: "llm" | "offline";
+  fallback_reason?: string | null;
 };
 /** A web source chosen for a node (spec 8.6); the backend does not serve it yet. */
 export type Resource = {

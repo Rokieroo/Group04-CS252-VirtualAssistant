@@ -455,6 +455,8 @@ class AnswerOut(BaseModel):
     citations: list[AnswerCitationOut]
     # Only when nothing was found: the node's verified reading instead (issue #163).
     sources: list[RankedSourceOut] = Field(default_factory=list)
+    provider: Literal["llm", "offline"] = "offline"
+    fallback_reason: str | None = None
 
 
 class HintIn(BaseModel):
@@ -491,6 +493,8 @@ def ask(node_id: str, body: AskIn, db: DB, user: CurrentUser, request: Request):
         "found": answer.found,
         "citations": [vars(citation) for citation in answer.citations],
         "sources": reading,
+        "provider": answer.provider,
+        "fallback_reason": answer.fallback_reason,
     }
 
 

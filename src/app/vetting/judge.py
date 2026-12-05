@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.llm import LLMClient, RetryableError
+from app.llm import LLMClient, RetryableError, classify_llm_error, warn_live_fallback
 from app.llm.blocks import BLOCKS
 from app.vetting.document import collapse
 from app.vetting.injection import strip_commands
@@ -115,5 +115,6 @@ def judge(
         ).text
     except (RetryableError, ValueError) as exc:
         log.warning("vetting: judge failed: %s", exc)
+        warn_live_fallback("vetting_judge", classify_llm_error(exc), error=type(exc).__name__)
         return FAILED
     return parse_judgement(answer, page_text)
