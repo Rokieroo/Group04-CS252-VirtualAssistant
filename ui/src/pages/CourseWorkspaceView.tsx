@@ -18,7 +18,8 @@ type Props = {
   courseId: string;
   preview: boolean;
   k12: boolean;
-  onMissing?: (roadmapId?: string) => void;
+  /** `notice` carries an unresolved Apply warning into the fallback view. */
+  onMissing?: (roadmapId?: string, notice?: string) => void;
   back: () => void;
   library: () => void;
   mina?: (prompt: string) => void;
@@ -38,6 +39,8 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
   const [notice, setNotice] = useState("");
   const missing = useRef(onMissing);
   missing.current = onMissing;
+  const shown = useRef(notice);
+  shown.current = notice;
   const labels = fixture.label_maps[k12 ? "k12" : "university"];
   useEffect(() => {
     let active = true;
@@ -60,7 +63,7 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
           const hinted = new URLSearchParams(location.search).get("kg_roadmap");
           const roadmaps = await call<{ id: string }[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`);
           const saved = roadmaps.find((r) => r.id === hinted)?.id ?? roadmaps[0]?.id;
-          if (active) missing.current?.(saved);
+          if (active) missing.current?.(saved, shown.current || undefined);
         } catch (fallbackError) {
           if (active) setError(fallbackError instanceof Error ? fallbackError.message : "Could not load saved roadmaps.");
         }

@@ -119,6 +119,23 @@ it.each([
   expect(load).toHaveBeenCalledTimes(reloads);
 });
 
+it("hands an unconfirmed Apply warning to the fallback when the reload finds no workspace", async () => {
+  vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValueOnce(fixture.course_workspaces.crs_cs163)
+    .mockRejectedValueOnce(new BackendError(404, "Not Found"));
+  vi.spyOn(api, "proposeChanges").mockResolvedValue(fixture.roadmap_proposal_sample);
+  vi.spyOn(api, "acceptChanges").mockRejectedValue(new BackendError(0, "network"));
+  vi.spyOn(backend, "call").mockResolvedValue([{ id: "rm_saved" }]);
+  const onMissing = vi.fn();
+  render(<CourseWorkspaceView {...props} preview={false} onMissing={onMissing} />);
+  await userEvent.click(await screen.findByText("Personalize roadmap"));
+  await userEvent.type(screen.getByLabelText("Learning goal"), "Review trees");
+  await userEvent.click(screen.getByRole("button", { name: "Request suggestions" }));
+  await userEvent.click((await screen.findAllByRole("checkbox"))[0]);
+  await userEvent.click(screen.getByText("Apply selected changes"));
+  await vi.waitFor(() => expect(onMissing).toHaveBeenCalled());
+  expect(onMissing).toHaveBeenCalledWith("rm_saved", expect.stringMatching(/Could not confirm whether the changes were saved/));
+});
+
 it("says the course Library is not on this server when its route is missing", async () => {
   vi.spyOn(backend, "call").mockRejectedValue(new BackendError(404, "Not Found"));
   render(<WorkspaceBooks id="crs_cs163" preview={false} back={vi.fn()} />);

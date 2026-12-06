@@ -81,6 +81,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   // Course textbooks only after the workspace handoff; the Library tab itself stays the full Library.
   const [booksFor, setBooksFor] = useState<string | null>(null);
   useEffect(() => { if (page !== "Sources") setBooksFor(null); }, [page]);
+  // An Apply whose outcome is unknown stays flagged after a fallback until the learner dismisses it.
+  const [carried, setCarried] = useState("");
   const [accountLevel, setAccountLevel] = useState<User["account_level"]>("university");
   function selectDetail(id: string | null, course?: OwnedCourse, roadmapId?: string) {
     const url = new URL(location.href);
@@ -174,6 +176,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     setDetailId(null);
     setMinaPrompt("");
     setBooksFor(null);
+    setCarried("");
     selectedId.current = null;
     setSelectedCourse(null);
     setShowCourses(true);
@@ -266,12 +269,17 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
         <button onClick={() => selectDetail(selectedCourse.id, selectedCourse, new URLSearchParams(location.search).get("kg_roadmap") ?? undefined)}>Open weekly course workspace</button>}
       {page === "Roadmap" && detailId && <CourseWorkspaceView courseId={detailId} preview={mock || sample}
         k12={(mock || sample) ? detailId === "crs_toan11_k12" : accountLevel === "k12"}
-        onMissing={mock || sample ? undefined : roadmapId => openCourse(
-          selectedCourse?.id === detailId ? selectedCourse : { id: detailId, title: "Selected course", level: "" },
-          roadmapId, !roadmapId,
-        )}
-        back={() => selectDetail(null)} library={() => { setBooksFor(detailId); go("Sources"); }}
+        onMissing={mock || sample ? undefined : (roadmapId, notice) => {
+          if (notice) setCarried(notice);
+          openCourse(
+            selectedCourse?.id === detailId ? selectedCourse : { id: detailId, title: "Selected course", level: "" },
+            roadmapId, !roadmapId,
+          );
+        }}
+        // Back keeps the saved graph that opened this workspace, so the overview can still show it.
+        back={() => selectDetail(null, undefined, new URLSearchParams(location.search).get("kg_roadmap") ?? undefined)} library={() => { setBooksFor(detailId); go("Sources"); }}
         mina={token && companionMode && companionMode !== "off" ? prompt => { setMinaPrompt(prompt); go("Companion"); } : undefined} />}
+      {carried && <p role="status">{carried} <button onClick={() => setCarried("")}>Dismiss</button></p>}
       {!(page === "Roadmap" && detailId) && (mock ||
         page === "Roadmap" ||
         selectedCourse ||
