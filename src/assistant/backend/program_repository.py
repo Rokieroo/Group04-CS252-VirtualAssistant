@@ -17,6 +17,7 @@ from app.roadmap import (
 )
 
 from .catalog_models import RoadmapEdge
+from .gating_repository import compute_roadmap_stage_states
 from .models import (
     Assessment,
     Course,
@@ -60,19 +61,9 @@ def _batched_node_mastery(
     }
 
 
-def _stage_status_from_signals(
-    node: RoadmapNode,
-    task_status: str | None,
-    mastery: float,
-) -> str:
-    """Derive a stage's workspace status without N+1 queries."""
-    if node.known == "tested" or mastery >= 0.7:
-        return "verified_passed"
-    if node.known is not None or task_status == "completed":
-        return "self_marked"
-    if task_status == "in_progress" or mastery > 0.0:
-        return "in_progress"
-    return "available"
+def _stage_mastery(fsrs_mastery: float, best_test_score: float | None) -> float:
+    test_mastery = round((best_test_score or 0.0) / 100.0, 4)
+    return max(fsrs_mastery, test_mastery)
 
 
 def _course_progress_and_status(
@@ -88,15 +79,19 @@ def _course_progress_and_status(
     done = 0
     started = False
     for node in nodes:
-        mastery = mastery_by_node.get(node.id, 0.0)
-        if node.known == "tested" or mastery >= 0.7:
+        mastery = _stage_mastery(mastery_by_node.get(node.id, 0.0), node.best_test_score)
+        if node.status == "verified_passed" or node.known == "tested" or mastery >= 0.7:
             verified += 1
             done += 1
             started = True
-        elif node.known is not None or node.id in completed_tasks:
+        elif node.status == "self_marked" or node.known is not None or node.id in completed_tasks:
             done += 1
             started = True
-        elif node.id in in_progress_tasks or mastery > 0.0:
+        elif (
+            node.status in {"in_progress", "needs_review"}
+            or node.id in in_progress_tasks
+            or mastery > 0.0
+        ):
             started = True
     progress_pct = round(100.0 * done / len(nodes), 1)
     if done == len(nodes):
@@ -112,9 +107,10 @@ def _is_node_done(
     mastery_by_node: dict[str, float],
 ) -> bool:
     return (
-        node.known is not None
+        node.status in {"verified_passed", "self_marked"}
+        or node.known is not None
         or node.id in completed_tasks
-        or mastery_by_node.get(node.id, 0.0) >= 0.7
+        or _stage_mastery(mastery_by_node.get(node.id, 0.0), node.best_test_score) >= 0.7
     )
 
 
@@ -461,6 +457,18 @@ def build_course_workspace(
         else []
     )
 
+    strict_edges = [
+        (edge["parent_node_id"], edge["child_node_id"])
+        for edge in edges
+        if edge["kind"] == "strict"
+    ]
+    _, gate_locks, effective_statuses = compute_roadmap_stage_states(
+        sorted_nodes,
+        strict_edges,
+        task_statuses=task_status,
+        gating_mode=course.gating_mode,
+    )
+
     stages = [
         {
             "node_id": node.id,
@@ -470,12 +478,12 @@ def build_course_workspace(
             "type": node.type,
             "origin": node.origin,
             "source_page": node.source_page,
-            "status": _stage_status_from_signals(
-                node, task_status.get(node.id), mastery_by_node.get(node.id, 0.0)
+            "status": effective_statuses.get(node.id, node.status),
+            "gate_locked": gate_locks.get(node.id, False),
+            "mastery": _stage_mastery(
+                mastery_by_node.get(node.id, 0.0), node.best_test_score
             ),
-            "gate_locked": False,
-            "mastery": mastery_by_node.get(node.id, 0.0),
-            "best_test_score": None,
+            "best_test_score": node.best_test_score,
             "est_minutes": (
                 node.duration_minutes if node.duration_minutes is not None else 60
             ),

@@ -1,16 +1,29 @@
-"""Program Map, Course Workspace, and Stage Assessment API routes (#322, #332)."""
+"""Program Map, Course Workspace, Stage Gating, and Assessment API routes (#322, #323, #332)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import select
 
 from .dependencies import DB, CurrentUser
 from .formative_repository import get_or_create_stage_assessment
+from .gating_repository import (
+    open_stage_material,
+    submit_stage_assessment,
+    update_stage_progress,
+)
 from .models import Course, Roadmap, RoadmapNode
 from .program_repository import build_course_workspace, build_program_map
 from .routes_courses import owned_course
-from .schemas import CourseWorkspaceOut, ProgramMapOut, StageAssessmentOut
+from .schemas import (
+    AssessmentSubmitIn,
+    AssessmentSubmitOut,
+    CourseWorkspaceOut,
+    ProgramMapOut,
+    StageAssessmentOut,
+    StageProgressIn,
+    StageProgressOut,
+)
 
 router = APIRouter(tags=["Program Map"])
 
@@ -51,4 +64,44 @@ def get_stage_assessment(node_id: str, db: DB, user: CurrentUser):
     """Return 3-5 citation-grounded formative questions for a stage (never leaks answers)."""
     node, roadmap, course = _owned_node_context(db, node_id, user.id)
     return get_or_create_stage_assessment(db, node, roadmap, course, user)
+
+
+@router.post("/roadmap-nodes/{node_id}/open", status_code=204)
+def post_stage_open(node_id: str, request: Request, db: DB, user: CurrentUser):
+    """Record first study-material open timestamp for study-to-test analytics."""
+    node, _, _ = _owned_node_context(db, node_id, user.id)
+    open_stage_material(db, node, request.app.state.now())
+    return Response(status_code=204)
+
+
+@router.patch("/roadmap-nodes/{node_id}/progress", response_model=StageProgressOut)
+def patch_stage_progress(
+    node_id: str, data: StageProgressIn, request: Request, db: DB, user: CurrentUser
+):
+    """Update manual stage progress while enforcing prerequisite gates and anti-downgrade."""
+    node, roadmap, course = _owned_node_context(db, node_id, user.id)
+    return update_stage_progress(
+        db, node, roadmap, course, user, data.status, request.app.state.now()
+    )
+
+
+@router.post(
+    "/roadmap-nodes/{node_id}/assessment:submit",
+    response_model=AssessmentSubmitOut,
+)
+def post_stage_assessment_submit(
+    node_id: str, data: AssessmentSubmitIn, request: Request, db: DB, user: CurrentUser
+):
+    """Grade stage quiz (>= 70%), update FSRS & gating states, unlock dependents."""
+    node, roadmap, course = _owned_node_context(db, node_id, user.id)
+    return submit_stage_assessment(
+        db,
+        node,
+        roadmap,
+        course,
+        user,
+        [item.model_dump() for item in data.answers],
+        request.app.state.now(),
+    )
+
 
