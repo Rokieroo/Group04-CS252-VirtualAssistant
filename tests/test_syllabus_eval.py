@@ -67,8 +67,39 @@ def test_resolved_week_matches_gold_schema_rules():
             assert resolved is None or (isinstance(resolved, int) and resolved >= 1), gold_file.name
             if item.get("due_week") is not None:
                 assert resolved == item["due_week"], gold_file.name
-            elif max_topic_week is None and not item.get("due_date"):
-                assert resolved is None, gold_file.name
+            elif not item.get("due_date"):
+                expected = None if max_topic_week is None else max_topic_week + 1
+                assert resolved == expected, gold_file.name
+
+
+def test_resolved_week_fallback_and_date_derived_cases():
+    def _validate(gold: dict) -> None:
+        max_topic_week = max((w["week"] for w in gold["weeks"]), default=None)
+        for item in gold["assessments"]:
+            resolved = item.get("resolved_week")
+            if item.get("due_week") is not None:
+                assert resolved == item["due_week"]
+            elif not item.get("due_date"):
+                expected = None if max_topic_week is None else max_topic_week + 1
+                assert resolved == expected
+            else:
+                assert isinstance(resolved, int) and resolved >= 1
+
+    # Date-derived week when due_week is null but due_date is present
+    _validate({
+        "weeks": [{"week": 10}],
+        "assessments": [{"due_week": None, "due_date": "2025-10-15", "resolved_week": 7}],
+    })
+    # Fallback to max_topic_week + 1 when both due fields are null
+    _validate({
+        "weeks": [{"week": 15}],
+        "assessments": [{"due_week": None, "due_date": None, "resolved_week": 16}],
+    })
+    # No topic weeks and both due fields null -> resolved_week must be null
+    _validate({
+        "weeks": [],
+        "assessments": [{"due_week": None, "due_date": None, "resolved_week": None}],
+    })
 
 
 def test_main_fails_when_no_single_course_items_are_scored(tmp_path, monkeypatch):
