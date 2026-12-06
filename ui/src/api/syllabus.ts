@@ -267,7 +267,12 @@ export async function uploadSyllabus(
       topics: w.topics.map(t => typeof t === "string" ? t : t.title),
       topic_details: w.topics.map((t, i) => typeof t === "string"
         ? w.topic_details?.[i] ?? { origin: "syllabus" }
-        : { origin: t.origin, source_page: t.source_page, hidden: t.hidden }),
+        // Inline fields win over the parallel topic_details[i]; either one can hide the topic.
+        : {
+          origin: t.origin ?? w.topic_details?.[i]?.origin,
+          source_page: t.source_page ?? w.topic_details?.[i]?.source_page,
+          hidden: t.hidden || w.topic_details?.[i]?.hidden,
+        }),
     })),
     assessments: p.assessments.map((a) => ({
       name: a.title,

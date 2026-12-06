@@ -343,3 +343,12 @@ it("keeps a structured hidden topic out of the preview", async () => {
   expect(draft.weeks[0].topic_details?.[0]).toMatchObject({ hidden: true, source_page: 2 });
   expect(previewRoadmap(draft).nodes.map(n => n.title)).not.toContain(topic.title);
 });
+
+it("keeps a parallel topic_details hidden flag for an object topic", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply({ ...preview, parsed: {
+    ...preview.parsed,
+    weeks: [{ week: 1, topics: [{ title: "Trees", origin: "syllabus" }], topic_details: [{ hidden: true, source_page: 3 }] }],
+  }})));
+  const draft = await uploadSyllabus("Parsed text");
+  expect(draft.weeks[0].topic_details?.[0]).toMatchObject({ origin: "syllabus", hidden: true, source_page: 3 });
+});

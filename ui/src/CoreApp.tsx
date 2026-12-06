@@ -173,6 +173,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     history.replaceState(null, "", url);
     setDetailId(null);
     setMinaPrompt("");
+    setBooksFor(null);
     selectedId.current = null;
     setSelectedCourse(null);
     setShowCourses(true);
@@ -189,7 +190,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     <Shell
       page={page}
       home="Library"
-      go={go}
+      // The nav's Library tab is the full Library, even when the course textbooks are open.
+      go={(next) => { setBooksFor(null); go(next); }}
       title={title}
       subtitle={subtitle}
       course={`StudyCompanion / ${page === "Companion" ? "Mina" : pageLabels[page]}`}

@@ -55,8 +55,10 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
       if (!active) return;
       if (e instanceof BackendError && e.status === 404 && missing.current) {
         try {
-          const saved = new URLSearchParams(location.search).get("kg_roadmap") ??
-            (await call<{ id: string }[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`))[0]?.id;
+          // A roadmap id from the URL counts only if it is one of this course's roadmaps.
+          const hinted = new URLSearchParams(location.search).get("kg_roadmap");
+          const roadmaps = await call<{ id: string }[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`);
+          const saved = roadmaps.find((r) => r.id === hinted)?.id ?? roadmaps[0]?.id;
           if (active) missing.current?.(saved);
         } catch (fallbackError) {
           if (active) setError(fallbackError instanceof Error ? fallbackError.message : "Could not load saved roadmaps.");
@@ -319,6 +321,7 @@ function ProposalReview({
                 Accept change (leave unchecked to skip)
               </label>
               <button
+                disabled={busy}
                 onClick={() => {
                   setGoal(`Revise ${c.action} for ${c.node_id}: `);
                   setProposal(undefined);

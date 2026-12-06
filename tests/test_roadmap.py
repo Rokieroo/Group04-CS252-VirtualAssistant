@@ -232,6 +232,13 @@ def test_a_topic_hidden_in_review_gets_no_study_node():
     assert [n.title for n in derive_nodes([], [], confirmed)] == ["Heaps", "Graphs"]
 
 
+def test_hiding_every_reviewed_topic_does_not_bring_back_outcome_topics():
+    confirmed = json.dumps({"weeks": [{
+        "week": 1, "topics": ["Trees"], "topic_details": [{"hidden": True}]}]})
+    nodes = derive_nodes(["Master trees"], [("Final", None)], confirmed)
+    assert [(n.kind, n.title) for n in nodes] == [("milestone", "Final")]
+
+
 @pytest.mark.parametrize("raw", [
     "{not json", "[1, 2]", json.dumps({"weeks": "1-10"}),
     json.dumps({"weeks": [{"week": 0, "topics": ["Zero"]}, {"week": "x", "topics": ["Bad"]},
