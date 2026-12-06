@@ -377,7 +377,7 @@ def test_nfd_vietnamese_topics_dedup_and_blank_pages_citation():
     assert [w.code for w in draft.warnings] == ["missing_source"]
 
 
-def test_program_curriculum_classified_as_non_syllabus_raises_not_a_syllabus():
+def test_program_curriculum_is_accepted_and_tagged_as_program_curriculum():
     curriculum = answer(document_kind="program_curriculum")
-    with pytest.raises(NotASyllabus, match="program_curriculum"):
-        extract_syllabus(FakeLLM({"<document_text>": curriculum}), PAGES)
+    draft = extract_syllabus(FakeLLM({"<document_text>": curriculum}), PAGES)
+    assert draft.input_type == "program_curriculum"
