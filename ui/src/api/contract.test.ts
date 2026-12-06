@@ -59,6 +59,8 @@ const samples = {
     title: "",
     created_at: "",
     nodes: [],
+    provider: "offline",
+    fallback_reason: null,
   } satisfies Roadmap,
   RoadmapNodeOut: {
     id: "",

@@ -1,5 +1,5 @@
 {
-  "schema": "5347fa04d983432917d998326b41594a12eaaa6bfb6224ab3e8472256e08d890",
+  "schema": "674fa972ad1505fca48c09e5eaf6facb2fac187f2c3450dd119e648ac39db1da",
   "responses": {
     "POST /roadmap-nodes/00000000-0000-0000-0000-000000000144/exercises/6f052b6f-5c91-56de-a793-c35ba8aa7c2e/hints": {
       "exercise_id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",
@@ -28,7 +28,9 @@
           "file_name": "Practice.txt"
         }
       ],
-      "sources": []
+      "sources": [],
+      "provider": "offline",
+      "fallback_reason": "not_configured"
     },
     "GET /courses/00000000-0000-0000-0000-000000000156/sources": [],
     "GET /courses/00000000-0000-0000-0000-000000000156/roadmaps": [],
@@ -319,7 +321,9 @@
               "00000000-0000-0000-0000-00000000014f"
             ]
           }
-        ]
+        ],
+        "provider": "offline",
+        "fallback_reason": null
       }
     ],
     "GET /roadmaps/00000000-0000-0000-0000-000000000143": {
@@ -513,7 +517,9 @@
             "00000000-0000-0000-0000-00000000014f"
           ]
         }
-      ]
+      ],
+      "provider": "offline",
+      "fallback_reason": null
     },
     "GET /roadmaps/00000000-0000-0000-0000-000000000143/edges": [
       {
@@ -1386,7 +1392,7 @@
       "node_id": "00000000-0000-0000-0000-000000000144",
       "recommendations": [
         {
-          "id": "00000000-0000-0000-0000-000000000158",
+          "id": "00000000-0000-0000-0000-000000000157",
           "node_id": "00000000-0000-0000-0000-000000000144",
           "resource_ref": "material:00000000-0000-0000-0000-000000000152",
           "kind": "user_material",

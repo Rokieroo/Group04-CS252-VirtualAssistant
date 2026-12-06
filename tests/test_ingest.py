@@ -67,6 +67,8 @@ def test_three_page_pdf_stores_three_numbered_pages(client, app, headers, course
         "status": "processed",
         "warning": None,
         "mapping_job_id": None,  # no roadmap yet: nothing to map onto
+        "provider": "offline",
+        "fallback_reason": "not_configured",
     }
     stored = rows(app, course)
     assert [(row.page, row.text) for row in stored] == [

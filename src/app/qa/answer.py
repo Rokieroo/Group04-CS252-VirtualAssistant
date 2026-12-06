@@ -19,7 +19,15 @@ from pathlib import Path
 from typing import Any
 
 from app.catalog.exercises import without_answers
-from app.llm import LLMClient, get_client
+from app.llm import (
+    LLMClient,
+    ProviderKind,
+    can_invoke_llm,
+    classify_llm_error,
+    get_client,
+    is_live_client,
+    warn_live_fallback,
+)
 from app.llm.blocks import BLOCKS
 from app.retrieval import NOT_FOUND_MESSAGE, RetrievalHit, retrieve_top_k, tokenize_vi
 from app.retrieval.bm25 import _field, _source_id
@@ -64,13 +72,15 @@ class Citation:
 class Answer:
     text: str
     citations: list[Citation]
+    provider: ProviderKind = "offline"
+    fallback_reason: str | None = None
 
     @property
     def found(self) -> bool:
         return bool(self.citations)
 
 
-NOT_FOUND = Answer(NOT_FOUND_MESSAGE, [])
+NOT_FOUND = Answer(NOT_FOUND_MESSAGE, [], "offline", "not_found")
 
 
 def _coverage(terms: set[str], text: str) -> float:
@@ -85,11 +95,13 @@ def _cite(hit: RetrievalHit, quote: str) -> Citation:
     return Citation(hit.source_id, hit.page, quote, hit.file_name)
 
 
-def _extract(terms: set[str], hit: RetrievalHit) -> Answer:
+def _extract(
+    terms: set[str], hit: RetrievalHit, *, fallback_reason: str | None = None
+) -> Answer:
     """The top page's sentence sharing most words with the question; the first wins ties."""
     sentences = [s.strip() for s in _SENTENCE_END.split(hit.text) if s.strip()]
     sentence = max(sentences, key=lambda s: len(terms & set(tokenize_vi(s))))
-    return Answer(sentence, [_cite(hit, sentence)])
+    return Answer(sentence, [_cite(hit, sentence)], "offline", fallback_reason)
 
 
 def _verified(raw: Any, hits: list[RetrievalHit]) -> list[Citation]:
@@ -142,12 +154,15 @@ def answer_question(
     terms = set(tokenize_vi(question))
     if not hits or _coverage(terms, hits[0].text) < MIN_COVERAGE:
         return NOT_FOUND
+    client = llm if llm is not None else get_client()
+    if not can_invoke_llm(client):
+        return _extract(terms, hits[0], fallback_reason="not_configured")
     context = "\n\n".join(
         f"[source_id {hit.source_id}, page {hit.page}, file {hit.file_name}]\n{hit.text}"
         for hit in hits
     )
     try:
-        reply = (llm or get_client()).complete(
+        reply = client.complete(
             f"{BLOCKS.wrap('document_text', context)}\n\nQuestion: {question.strip()}",
             system=SYSTEM,
             json_schema=SCHEMA,
@@ -156,9 +171,16 @@ def answer_question(
         )
         data = json.loads(reply.text)
     except Exception as exc:  # noqa: BLE001 - the quoted answer below needs no model
+        reason = classify_llm_error(exc)
         log.warning("qa: model answer unavailable: %s", exc)
-        data = {}
+        warn_live_fallback("qa", reason, error=type(exc).__name__)
+        return _extract(terms, hits[0], fallback_reason=reason)
     data = data if isinstance(data, dict) else {}
     citations = _verified(data.get("citations"), hits)
     text = str(data.get("answer") or "").strip()
-    return Answer(text, citations) if text and citations else _extract(terms, hits[0])
+    if text and citations:
+        live = is_live_client(client)
+        return Answer(text, citations, "llm" if live else "offline", None if live else "fake_provider")
+    reason = "ungrounded_citation" if text else "invalid_json"
+    warn_live_fallback("qa", reason)
+    return _extract(terms, hits[0], fallback_reason=reason)

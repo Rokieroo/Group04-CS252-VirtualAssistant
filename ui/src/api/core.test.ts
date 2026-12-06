@@ -116,3 +116,11 @@ describe("core syllabus and roadmap", () => {
     }
   });
 });
+
+it("keeps an undated final unscheduled when only learning outcomes create preview cards", () => {
+  const preview = previewRoadmap({
+    ...draft, weeks: [], assessments: [{ name: "Final", weight: 100, due_week: null }],
+  });
+  expect(preview.nodes.map(n => n.week)).toEqual([1, null]);
+  expect(preview.nodes[1].resolved_week).toBeNull();
+});

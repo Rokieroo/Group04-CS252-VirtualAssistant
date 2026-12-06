@@ -18,6 +18,9 @@ type Parsed = {
     title: string;
     weight?: number;
     due?: string;
+    due_week?: number | null;
+    due_date?: string;
+    resolved_week?: number | null;
     kind?: string;
     source_page?: number;
   }[];
@@ -158,7 +161,7 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
     const path = `assessments.${i}`;
     if (!a.name.trim()) add("assessment_empty", "Enter the assessment name.", path);
     if (!a.due_week && !a.due_date)
-      add("missing_due", "Milestones need a due week or due date.", path);
+      add("missing_due", "No assessment week or date specified.", path, false);
     if (
       a.due_week !== null &&
       (!Number.isInteger(a.due_week) ||
@@ -269,13 +272,14 @@ export async function uploadSyllabus(
     assessments: p.assessments.map((a) => ({
       name: a.title,
       weight: a.weight ?? 0,
-      due_week: a.due?.match(/^(?:week|tuần)\s*(\d+)$/i)
+      resolved_week: a.resolved_week,
+      due_week: a.due_week ?? (a.due?.match(/^(?:week|tuần)\s*(\d+)$/i)
         ? Number(a.due.match(/\d+/)![0])
-        : null,
-      due_date:
+        : null),
+      due_date: a.due_date ?? (
         a.due && !/^(week|tuần)/i.test(a.due)
           ? normalizeDate(a.due) || a.due
-          : "",
+          : ""),
       kind: a.kind,
       source_page: a.source_page,
     })),
