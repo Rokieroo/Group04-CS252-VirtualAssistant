@@ -124,3 +124,32 @@ it("says the course Library is not on this server when its route is missing", as
   render(<WorkspaceBooks id="crs_cs163" preview={false} back={vi.fn()} />);
   expect(await screen.findByText(/does not offer the course Library yet/)).toBeTruthy();
 });
+
+it("uses the selected workspace reading list when the Library route is missing", async () => {
+  const request = vi.spyOn(backend, "call").mockRejectedValueOnce(new BackendError(404, "Not Found"))
+    .mockResolvedValueOnce(fixture.course_workspaces.crs_cs163);
+  render(<WorkspaceBooks id="crs_cs163" preview={false} back={vi.fn()} />);
+  expect(await screen.findByText("Introduction to Algorithms (CLRS)")).toBeTruthy();
+  expect(request.mock.calls.map(([path]) => path)).toEqual([
+    "/library?course_id=crs_cs163&kind=textbook", "/courses/crs_cs163/workspace",
+  ]);
+});
+
+it("can restore books from a saved syllabus on older servers", async () => {
+  const missing = new BackendError(404, "Not Found");
+  const request = vi.spyOn(backend, "call").mockRejectedValueOnce(missing)
+    .mockRejectedValueOnce(missing).mockResolvedValueOnce({
+      id: "s", course_id: "abc", learning_outcomes: [], assessments: [],
+      raw_text: JSON.stringify({ textbooks: [{ title: "Algorithms" }] }),
+    });
+  render(<WorkspaceBooks id="abc" preview={false} back={vi.fn()} />);
+  expect(await screen.findByText("Algorithms")).toBeTruthy();
+  expect(request).toHaveBeenLastCalledWith("/courses/abc/syllabus");
+});
+
+it("keeps access errors visible without requesting fallback sources", async () => {
+  const request = vi.spyOn(backend, "call").mockRejectedValue(new BackendError(403, "Access denied"));
+  render(<WorkspaceBooks id="abc" preview={false} back={vi.fn()} />);
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(1);
+});

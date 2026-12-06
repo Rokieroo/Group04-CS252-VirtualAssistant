@@ -1,3 +1,4 @@
+import { fetchSavedSyllabus } from "../api/syllabus";
 import { setNodeKnown } from "../api/placement";
 import { BackendError, call } from "../api/backend";
 import { useEffect, useRef, useState } from "react";
@@ -357,6 +358,30 @@ function ProposalReview({
   );
 }
 
+type BookList = { id: string; title: string }[];
+
+async function loadCourseBooks(id: string) {
+  const course = encodeURIComponent(id);
+  try {
+    const result = await call<{ items: BookList }>(`/library?course_id=${course}&kind=textbook`);
+    return { books: result.items, fromSyllabus: false };
+  } catch (error) {
+    if (!(error instanceof BackendError && error.status === 404)) throw error;
+  }
+  // Earlier servers expose the reading list on the workspace or saved syllabus.
+  try {
+    const workspace = await fetchCourseWorkspace(id);
+    return { books: workspace.textbooks, fromSyllabus: true };
+  } catch (error) {
+    if (!(error instanceof BackendError && error.status === 404)) throw error;
+  }
+  const syllabus = await fetchSavedSyllabus(id);
+  return {
+    books: syllabus.textbooks.map((book, index) => ({ id: `${id}-${index}`, title: book.title })),
+    fromSyllabus: true,
+  };
+}
+
 export function WorkspaceBooks({
   id,
   preview,
@@ -366,26 +391,22 @@ export function WorkspaceBooks({
   preview: boolean;
   back: () => void;
 }) {
-  const [books, setBooks] = useState<{ id: string; title: string }[]>();
+  const [readingList, setReadingList] = useState<{ books: BookList; fromSyllabus: boolean }>();
   const [error, setError] = useState("");
   const [revision, retry] = useState(0);
   useEffect(() => {
     let active = true;
     setError("");
-    const load = async () => {
-      const result = preview
-        ? fixture.library.items.filter(
-            (i) => i.course_id === id && i.kind === "textbook",
-          )
-        : (
-            await call<{ items: { id: string; title: string }[] }>(
-              `/library?course_id=${encodeURIComponent(id)}&kind=textbook`,
-            )
-          ).items;
-      if (active) setBooks(result);
-    };
-    void load().catch((e) => {
-      // shortcut: GET /library (contract §5.4) is not on the backend yet; say so instead of a bare 404.
+    setReadingList(undefined);
+    const request = preview
+      ? Promise.resolve({
+          books: fixture.library.items.filter(item => item.course_id === id && item.kind === "textbook"),
+          fromSyllabus: false,
+        })
+      : loadCourseBooks(id);
+    void request.then(result => {
+      if (active) setReadingList(result);
+    }).catch((e) => {
       if (active) setError(e instanceof BackendError && e.status === 404
         ? "This server does not offer the course Library yet." : e.message);
     });
@@ -401,12 +422,13 @@ export function WorkspaceBooks({
         <p role="alert">
           {error} <button onClick={() => retry((v) => v + 1)}>Retry</button>
         </p>
-      ) : books ? (
-        books.length ? (
-          books.map((b) => <p key={b.id}>{b.title}</p>)
-        ) : (
-          <p>No textbooks in Library.</p>
-        )
+      ) : readingList ? (
+        <>
+          {readingList.fromSyllabus && <p role="status">Showing textbooks from the course syllabus.</p>}
+          {readingList.books.length
+            ? readingList.books.map(book => <p key={book.id}>{book.title}</p>)
+            : <p>No textbooks listed for this course.</p>}
+        </>
       ) : (
         <p role="status">Loading…</p>
       )}
