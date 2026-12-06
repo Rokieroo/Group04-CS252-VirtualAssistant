@@ -58,19 +58,6 @@ def test_an_undated_schedule_scores_topics_without_the_labellers_week_numbers():
     assert f1(score(parsed, gold), "topics") == 0.0
 
 
-def test_resolved_week_matches_gold_schema_rules():
-    for gold_file in sorted(DATASET.glob("*.gold.json")):
-        gold = json.loads(gold_file.read_text(encoding="utf-8"))
-        max_topic_week = max((w["week"] for w in gold["weeks"]), default=None)
-        for item in gold["assessments"]:
-            resolved = item.get("resolved_week")
-            assert resolved is None or (isinstance(resolved, int) and resolved >= 1), gold_file.name
-            if item.get("due_week") is not None:
-                assert resolved == item["due_week"], gold_file.name
-            elif max_topic_week is None and not item.get("due_date"):
-                assert resolved is None, gold_file.name
-
-
 def test_main_fails_when_no_single_course_items_are_scored(tmp_path, monkeypatch):
     import run_syllabus
 
@@ -102,3 +89,18 @@ def test_main_fails_when_no_single_course_items_are_scored(tmp_path, monkeypatch
     (tmp_path / "02_empty.gold.json").write_text(json.dumps(empty_course), encoding="utf-8")
     (tmp_path / "02_empty.txt").write_text("Not a syllabus", encoding="utf-8")
     assert run_syllabus.main() == 1
+
+
+def test_an_unmigrated_corpus_stops_before_any_provider_call(tmp_path, monkeypatch, capsys):
+    import run_syllabus
+
+    (tmp_path / "a.gold.json").write_text(json.dumps({"id": "a", "input_type": "course_syllabus"}), encoding="utf-8")
+    (tmp_path / "b.gold.json").write_text(json.dumps({"id": "b"}), encoding="utf-8")
+
+    def no_provider():
+        raise AssertionError("provider requested before the corpus was validated")
+
+    monkeypatch.setattr(run_syllabus, "get_client", no_provider)
+    monkeypatch.setattr(sys, "argv", ["run_syllabus.py", "--dir", str(tmp_path)])
+    assert run_syllabus.main() == 1
+    assert "b.gold.json" in capsys.readouterr().out

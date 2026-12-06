@@ -86,7 +86,7 @@ export function AccountRoadmap({
           activeId={current?.course_id}
           onOpen={(id) => {
             const entry = available.get(id);
-            if (entry && (!current || current.id !== entry.saved?.id))
+            if (entry)
               onOpen?.(entry.course, entry.saved?.id, !entry.saved);
           }}
         />

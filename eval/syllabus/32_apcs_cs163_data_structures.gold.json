@@ -11,16 +11,26 @@
   "learning_outcomes": [
     {
       "code": "CLO1",
-      "description": "Demonstrate understanding of characteristics and implementation of each data structure.",
-      "bloom_level": "understand"
-    },
-    {
-      "code": "CLO2",
-      "description": "Apply data structures to solve programming problems.",
+      "description": "Work independently or cooperate with other members in a group to solve programming problems.",
       "bloom_level": "apply"
     },
     {
+      "code": "CLO2",
+      "description": "Distinguish the terminologies and understand the description of the data structures in English.",
+      "bloom_level": "understand"
+    },
+    {
       "code": "CLO3",
+      "description": "Demonstrate the understanding of the characteristics and the implementation of each data structure.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CLO4",
+      "description": "Apply the data structures to solve programming problems.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO5",
       "description": "Apply different data structures together to solve a complex project with a holistic view.",
       "bloom_level": "create"
     }
@@ -196,14 +206,21 @@
     {
       "title": "Data Structures and Program Design in C++",
       "authors": "Robert L. Kruse, Alexander J. Ryba",
-      "required": true,
+      "required": null,
       "url": null,
       "source_page": null
     },
     {
       "title": "Data Structures and Algorithm Analysis in C++",
       "authors": "Mark Allen Weiss",
-      "required": false,
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "C++ plus Data Structures 3rd Ed",
+      "authors": "Nell Dale",
+      "required": null,
       "url": null,
       "source_page": null
     }
@@ -227,18 +244,30 @@
   "outcomes": [
     {
       "code": "CLO1",
-      "text": "Demonstrate understanding of characteristics and implementation of each data structure.",
-      "bloom_level": "understand",
-      "source_page": null
-    },
-    {
-      "code": "CLO2",
-      "text": "Apply data structures to solve programming problems.",
+      "text": "Work independently or cooperate with other members in a group to solve programming problems.",
       "bloom_level": "apply",
       "source_page": null
     },
     {
+      "code": "CLO2",
+      "text": "Distinguish the terminologies and understand the description of the data structures in English.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
       "code": "CLO3",
+      "text": "Demonstrate the understanding of the characteristics and the implementation of each data structure.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CLO4",
+      "text": "Apply the data structures to solve programming problems.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO5",
       "text": "Apply different data structures together to solve a complex project with a holistic view.",
       "bloom_level": "create",
       "source_page": null
