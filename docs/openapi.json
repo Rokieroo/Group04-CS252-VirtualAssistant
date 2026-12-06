@@ -4778,6 +4778,81 @@
         }
       }
     },
+    "/api/v1/program-map": {
+      "get": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Get Program Map",
+        "description": "Return the learner's tiered program map, up-next focus, and course edges.",
+        "operationId": "get_program_map_api_v1_program_map_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramMapOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}/workspace": {
+      "get": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Get Course Workspace",
+        "description": "Return the 5-block syllabus view, ordered stages, and intra-course edges.",
+        "operationId": "get_course_workspace_api_v1_courses__course_id__workspace_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseWorkspaceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reviews/due": {
       "get": {
         "tags": [
@@ -7240,6 +7315,64 @@
         ],
         "title": "CourseTextbookOut"
       },
+      "CourseWorkspaceOut": {
+        "properties": {
+          "roadmap_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roadmap Id"
+          },
+          "course_info": {
+            "$ref": "#/components/schemas/CourseInfoOut"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceOutcomeOut"
+            },
+            "type": "array",
+            "title": "Outcomes"
+          },
+          "textbooks": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceTextbookOut"
+            },
+            "type": "array",
+            "title": "Textbooks"
+          },
+          "assessments": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceAssessmentOut"
+            },
+            "type": "array",
+            "title": "Assessments"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceStageOut"
+            },
+            "type": "array",
+            "title": "Stages"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceEdgeOut"
+            },
+            "type": "array",
+            "title": "Edges"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course_info"
+        ],
+        "title": "CourseWorkspaceOut"
+      },
       "CustomTopicIn": {
         "properties": {
           "title": {
@@ -9560,6 +9693,200 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ProfilePatch"
+      },
+      "ProgramMapCourseOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "roadmap_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roadmap Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "tier": {
+            "type": "integer",
+            "title": "Tier",
+            "default": 1
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "available"
+          },
+          "progress_pct": {
+            "type": "number",
+            "title": "Progress Pct",
+            "default": 0.0
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "default": "syllabus_import"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "ProgramMapCourseOut"
+      },
+      "ProgramMapEdgeOut": {
+        "properties": {
+          "parent_course_id": {
+            "type": "string",
+            "title": "Parent Course Id"
+          },
+          "child_course_id": {
+            "type": "string",
+            "title": "Child Course Id"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "default": "user"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "parent_course_id",
+          "child_course_id"
+        ],
+        "title": "ProgramMapEdgeOut"
+      },
+      "ProgramMapOut": {
+        "properties": {
+          "track": {
+            "type": "string",
+            "enum": [
+              "it_cs",
+              "k12_vn"
+            ],
+            "title": "Track",
+            "default": "it_cs"
+          },
+          "up_next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgramMapUpNextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "term_progress_pct": {
+            "type": "number",
+            "title": "Term Progress Pct",
+            "default": 0.0
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramMapTierOut"
+            },
+            "type": "array",
+            "title": "Tiers"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramMapCourseOut"
+            },
+            "type": "array",
+            "title": "Courses"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramMapEdgeOut"
+            },
+            "type": "array",
+            "title": "Edges"
+          }
+        },
+        "type": "object",
+        "title": "ProgramMapOut"
+      },
+      "ProgramMapTierOut": {
+        "properties": {
+          "tier": {
+            "type": "integer",
+            "title": "Tier"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tier",
+          "label"
+        ],
+        "title": "ProgramMapTierOut"
+      },
+      "ProgramMapUpNextOut": {
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "title": "Course Id"
+          },
+          "roadmap_id": {
+            "type": "string",
+            "title": "Roadmap Id"
+          },
+          "course_title": {
+            "type": "string",
+            "title": "Course Title"
+          },
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "week": {
+            "type": "integer",
+            "title": "Week"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course_id",
+          "roadmap_id",
+          "course_title",
+          "node_id",
+          "week",
+          "title",
+          "reason"
+        ],
+        "title": "ProgramMapUpNextOut"
       },
       "ProposedEntry": {
         "properties": {
@@ -12498,6 +12825,145 @@
         ],
         "title": "WindowOut"
       },
+      "WorkspaceAssessmentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "default": "other"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight",
+            "default": 0.0
+          },
+          "due_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Week"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "resolved_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Week"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "WorkspaceAssessmentOut"
+      },
+      "WorkspaceEdgeOut": {
+        "properties": {
+          "parent_node_id": {
+            "type": "string",
+            "title": "Parent Node Id"
+          },
+          "child_node_id": {
+            "type": "string",
+            "title": "Child Node Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "default": "strict"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "default": "week_order"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "parent_node_id",
+          "child_node_id"
+        ],
+        "title": "WorkspaceEdgeOut"
+      },
+      "WorkspaceOutcomeOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "bloom_level": {
+            "type": "string",
+            "title": "Bloom Level",
+            "default": "understand"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "WorkspaceOutcomeOut"
+      },
       "WorkspaceStageOut": {
         "properties": {
           "node_id": {
@@ -12604,6 +13070,56 @@
           "title"
         ],
         "title": "WorkspaceStageOut"
+      },
+      "WorkspaceTextbookOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "authors": {
+            "type": "string",
+            "title": "Authors",
+            "default": ""
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": true
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "WorkspaceTextbookOut"
       }
     },
     "securitySchemes": {
