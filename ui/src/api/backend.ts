@@ -11,7 +11,10 @@ const SESSION = "pathly.session"; // shared with Workspace, so one sign-in serve
 type Transport = (url: string, init?: RequestInit) => Promise<Response>;
 let sampleTransport: Transport | undefined;
 let sampleAuthenticated = false;
-let memoryToken = "";
+// Overrides storage until a storage write or removal succeeds (storage may be blocked or full).
+let memoryToken: string | undefined;
+/** Fired when a 401 ends the current session, so the app shell can sign out. */
+export const SESSION_ENDED = "pathly:session-ended";
 
 export function installSampleTransport(
   transport?: Transport,
@@ -29,10 +32,11 @@ export const session = {
   get(): string {
     if (sampleAuthenticated) return "sample-session";
     if (sampleTransport) return "";
+    if (memoryToken !== undefined) return memoryToken;
     try {
       return sessionStorage.getItem(SESSION) || "";
     } catch {
-      return memoryToken;
+      return "";
     }
   },
   set(token: string) {
@@ -40,6 +44,7 @@ export const session = {
     memoryToken = token;
     try {
       sessionStorage.setItem(SESSION, token);
+      memoryToken = undefined;
     } catch {
       /* memory-only session */
     }
@@ -49,6 +54,7 @@ export const session = {
     memoryToken = "";
     try {
       sessionStorage.removeItem(SESSION);
+      memoryToken = undefined;
     } catch {
       /* memory-only session */
     }
@@ -113,7 +119,11 @@ export async function call<T>(
   if (!response.ok) {
     const code = await errorDetail(response.clone());
     const body = await response.json().catch(() => ({}));
-    if (response.status === 401) session.clear();
+    // A late 401 for an older token must not end the session that replaced it.
+    if (response.status === 401 && token && !sampleTransport && session.get() === token) {
+      session.clear();
+      globalThis.dispatchEvent?.(new Event(SESSION_ENDED));
+    }
     throw new BackendError(
       response.status,
       code,

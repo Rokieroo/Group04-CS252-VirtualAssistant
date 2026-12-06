@@ -2,7 +2,7 @@ import "./pages/course-setup/study-companion.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiClient, type CompanionMode, type User } from "./api";
 import { authenticate } from "./api/account";
-import { session } from "./api/backend";
+import { session, SESSION_ENDED } from "./api/backend";
 import { courseServiceFor } from "./api/courses";
 import { CourseWorkspaceView, workspaceSamples, WorkspaceBooks } from "./pages/CourseWorkspaceView";
 import { CourseLibrary, type OwnedCourse } from "./pages/CourseLibrary";
@@ -177,6 +177,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
       switchSample();
       return;
     }
+    // Revoke the bearer server-side too; clearing only this tab would leave copies of it valid.
+    if (!mock && token) void new ApiClient(token).request("/api/v1/auth/logout", "POST").catch(() => {});
     session.clear();
     forgetSyllabusDrafts();
     const url = new URL(location.href);
@@ -195,7 +197,12 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     setCompanionMode(null);
     setAccountLevel("university");
     setToken(null);
-  }, [sample, switchSample]);
+  }, [sample, switchSample, mock, token]);
+  // Panels on the shared client (Today, course progress) report an ended session here.
+  useEffect(() => {
+    window.addEventListener(SESSION_ENDED, signOut);
+    return () => window.removeEventListener(SESSION_ENDED, signOut);
+  }, [signOut]);
   if (!token && !mock && !sample)
     return <AuthScreen onAuth={setToken} authenticate={authenticate} />;
 
