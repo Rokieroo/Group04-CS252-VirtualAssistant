@@ -56,3 +56,49 @@ def test_an_undated_schedule_scores_topics_without_the_labellers_week_numbers():
 
     gold["weeks_inferred"] = False  # a dated schedule still scores the week of a topic
     assert f1(score(parsed, gold), "topics") == 0.0
+
+
+def test_resolved_week_matches_gold_schema_rules():
+    for gold_file in sorted(DATASET.glob("*.gold.json")):
+        gold = json.loads(gold_file.read_text(encoding="utf-8"))
+        max_topic_week = max((w["week"] for w in gold["weeks"]), default=None)
+        for item in gold["assessments"]:
+            resolved = item.get("resolved_week")
+            assert resolved is None or (isinstance(resolved, int) and resolved >= 1), gold_file.name
+            if item.get("due_week") is not None:
+                assert resolved == item["due_week"], gold_file.name
+            elif max_topic_week is None and not item.get("due_date"):
+                assert resolved is None, gold_file.name
+
+
+def test_main_fails_when_no_single_course_items_are_scored(tmp_path, monkeypatch):
+    import run_syllabus
+
+    from app.llm import FakeLLM
+
+    monkeypatch.setattr(run_syllabus, "get_client", lambda: FakeLLM())
+
+    # 1) Empty dataset directory must not pass with F1 = 1.0
+    monkeypatch.setattr(sys, "argv", ["run_syllabus.py", "--dir", str(tmp_path)])
+    assert run_syllabus.main() == 1
+
+    # 2) Directory with only program_curriculum must not pass either
+    curriculum = {
+        "id": "curriculum_only",
+        "input_type": "program_curriculum",
+        "weeks": [],
+        "assessments": [],
+    }
+    (tmp_path / "01_curriculum.gold.json").write_text(json.dumps(curriculum), encoding="utf-8")
+    assert run_syllabus.main() == 1
+
+    # 3) Single-course syllabus with empty weeks and assessments (scored == 0) must fail
+    empty_course = {
+        "id": "empty_course",
+        "input_type": "course_syllabus",
+        "weeks": [],
+        "assessments": [],
+    }
+    (tmp_path / "02_empty.gold.json").write_text(json.dumps(empty_course), encoding="utf-8")
+    (tmp_path / "02_empty.txt").write_text("Not a syllabus", encoding="utf-8")
+    assert run_syllabus.main() == 1
