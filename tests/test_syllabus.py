@@ -80,7 +80,7 @@ def test_llm_gets_versioned_prompt_schema_low_temperature_and_safe_block():
     assert "course" in llm.kwargs["json_schema"]["properties"]
     assert llm.prompt.count("</document_text>") == 1
     assert "<page_text>" not in llm.prompt
-    assert draft.prompt_version == "syllabus_v2" and draft.can_confirm
+    assert draft.prompt_version == "syllabus_v3" and draft.can_confirm
 
 
 @pytest.mark.parametrize("response", ["invalid secret text", "[]", "{}", '{"course": null}'])
@@ -340,7 +340,9 @@ def test_explicit_one_week_syllabus_and_estimated_week_validation():
     data["course"].pop("term_start")
     draft = validate_syllabus(data, PAGES)
     assert "unverified_estimate" in {w.code for w in draft.warnings}
-    assert not draft.can_confirm
+    # #328: unverified_estimate is a non-blocking warning so learners can confirm estimated drafts.
+    assert not any(w.code == "unverified_estimate" and w.blocking for w in draft.warnings)
+    assert draft.can_confirm
 
 
 def test_ten_independent_gold_samples_pass_offline_acceptance():
@@ -443,8 +445,10 @@ def test_unit_headings_become_estimated_weeks_with_outcomes_and_table_weights():
     assert [(a["title"], a["kind"], a["weight"]) for a in parsed["assessments"]] == [
         ("Thường xuyên", "other", 20.0), ("Giữa kỳ", "midterm", 20.0), ("Cuối kỳ", "final", 60.0)]
     assert "weights_sum" not in codes
-    # Estimated weeks are a draft: the learner verifies them before confirming.
-    assert {"estimated_week", "unverified_estimate"} <= codes and not draft.can_confirm
+    # #328: unverified_estimate is non-blocking; here only missing_due on undated exams blocks.
+    assert {"estimated_week", "unverified_estimate"} <= codes
+    assert not any(w.code == "unverified_estimate" and w.blocking for w in draft.warnings)
+    assert {w.code for w in draft.warnings if w.blocking} == {"missing_due"}
 
 
 def test_table_of_contents_and_grading_lines_on_separate_rows():
