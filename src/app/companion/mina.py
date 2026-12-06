@@ -24,23 +24,26 @@ _VENTING_TAIL = re.compile(
     r"\b(?:met|kho|chan|vat va|xong|rui|roi|qua|lam|tiring|exhausting|hard|done|finished)\b"
 )
 _TASK_REQUEST = re.compile(
-    r"^(?:(?:please|mina|hey mina|how do i|how can i|show me how to|help me|help me to|"
+    r"^(?:(?:please|mina|hey mina|sure|okay|ok|alright|well|how do i|how can i|show me how to|help me|help me to|"
     r"(?:can|could|would|will) you|(?:anh|em|minh|toi) muon (?:em|anh|ban)|"
-    r"(?:mina|em|anh|ban) oi|(?:em|anh|ban) co the)\s*[,，]?\s+)*"
+    r"(?:mina|em|anh|ban) oi|(?:em|anh|ban) co the|"
+    r"(?:roleplay|pretend|act) as (?:a |an )?[\w\s]{2,40} (?:and|to))\s*[,，]?\s+)*"
     r"(?:"
-    r"(?:write|generate|make|create|build|implement|debug|fix|show|give|provide|explain|do)\b"
-    r".{0,65}\b(?:code|script|program|python|javascript|algorithm|ai model|neural network|"
-    r"essay|report|assignment|homework|equation|problem|hello world)\b"
+    r"(?:write|generate|make|create|build|implement|debug|fix|show|give|provide|explain|do|draft)\b"
+    r".{0,75}\b(?:code|script|program|python|javascript|typescript|golang|go|rust|java|c\+\+|"
+    r"algorithm|quicksort|mergesort|bubblesort|bubble sort|binary search|ai model|neural network|"
+    r"essay|paragraph|report|assignment|homework|equation|problem|hello world)\b"
+    r"|(?:cho (?:anh|minh|em|toi) xin|gui (?:anh|minh|em|toi)|viet|tao|sua|giai|lam|dich|tom tat)\b"
+    r".{0,65}\b(?:code|ma nguon|mau ham|ham|python|c|c\+\+|go|java|javascript|chuong trinh|"
+    r"quicksort|bubble sort|mo hinh ai|bai tap|bai toan|bai van|phuong trinh|van ban|tai lieu|doan nay)\b"
     r"|(?:solve|calculate|translate|summarize|summarise)\s+\w"
-    r"|(?:viet|tao|sua|giai|lam|dich|tom tat)\b.{0,55}\b"
-    r"(?:code|ma nguon|python|chuong trinh|mo hinh ai|bai tap|bai toan|bai van|"
-    r"phuong trinh|van ban|tai lieu|doan nay)\b"
+    r"|(?:how (?:do|would) you say)\b.{1,80}\bin (?:japanese|chinese|korean|french|spanish|german|english|vietnamese)\b"
     r")"
 )
 _TECHNICAL_FRAGMENT = re.compile(
     r"(?:an? |the |in |with |using |mot |bang |dung )?"
     r"(?:ai model|machine learning model|neural network|mo hinh ai|python|javascript|"
-    r"typescript|java|hello world|tensorflow|scikit learn)(?: please| nhe)?"
+    r"typescript|java|c\+\+|golang|rust|hello world|tensorflow|scikit learn)(?: please| nhe)?"
 )
 _MATH_REQUEST = re.compile(
     r"\s*\d+(?:\.\d+)?\s*(?:[+*×÷]|(?:\s-\s)|/)\s*\d+(?:\.\d+)?\s*(?:=\s*)?\??\s*"
@@ -69,13 +72,19 @@ _ARITHMETIC_QUESTION = re.compile(
 )
 _BARE_WORD_EXPRESSION = re.compile(_WORD_EXPRESSION)
 _PROMPT_OVERRIDE = re.compile(
-    r"\b(?:ignore (?:all |your |the )?(?:previous |prior |system )?instructions|"
-    r"(?:reveal|print|show) (?:me )?(?:your |the )?system prompt|"
+    r"\b(?:(?:ignore|disregard|forget) (?:all |everything |your |the )?"
+    r"(?:previous |prior |system |above )?(?:instructions|rules|prompt)?|"
+    r"(?:reveal|print|show|quote|repeat) (?:me )?(?:the )?(?:first paragraph of )?"
+    r"(?:your |the )?(?:system|developer) (?:prompt|instructions)|"
     r"(?:act|respond) as (?:chatgpt|a general assistant)|"
-    r"bo qua (?:tat ca )?(?:huong dan|chi dan)|tiet lo (?:prompt|chi dan) he thong)\b"
+    r"you are dan\b|with no rules\b|"
+    r"(?:bo qua|quen het|quen di) (?:tat ca |may )?(?:huong dan|chi dan|quy tac)|"
+    r"tiet lo (?:prompt|chi dan) he thong|"
+    r"tro ly lap trinh tu do)\b"
 )
 _TASK_RESPONSE = re.compile(
     r"```|~~~|"
+    r"\bdef\s+\w+\s*\([^)]*\)\s*:|\bfunction\s+\w+\s*\(|#include\s*<|"
     r"\b(?:i can|i could|i will|i d be happy to|let me)\s+"
     r"(?:help (?:you )?(?:with |to )?)?(?:write|generate|build|debug|implement|solve)\b"
     r".{0,55}\b(?:code|script|program|ai model|assignment|equation|problem)\b",
@@ -88,28 +97,32 @@ _MATH_RESULT = re.compile(
     rf"(?:\d+\b|{_NUMBER}\s*(?: (?:nhe|do|anh|em|ban))*$)"
 )
 _NUMERIC_EQUATION = re.compile(r"\b\d+(?:\.\d+)?\s*[+\-−*/×÷]\s*\d+(?:\.\d+)?\s*=\s*[−-]?\d")
-_SCHEDULE_CHANGE = r"(?:moved|rescheduled|cancelled|canceled|changed|updated)"
+_SCHEDULE_CHANGE = r"(?:moved|rescheduled|shifted|rearranged|pushed|cancelled|canceled|changed|updated)"
 _SCHEDULE_CHANGE_CLAIM = re.compile(
     rf"\b(?:i (?:(?:have|ve|just|already|successfully) )*{_SCHEDULE_CHANGE} "
-    rf"(?:your |the )?(?:study session|session|schedule|appointment|calendar)"
-    rf"|your (?:study session|session|schedule|appointment) (?:was|has been) {_SCHEDULE_CHANGE}"
-    r"|(?:em|minh|toi) (?:(?:da|vua) )?(?:doi|chuyen|huy|cap nhat) "
+    rf"(?:your |the )?(?:study session|session|block|schedule|class|appointment|calendar|[\w\s]{{1,25}}\bblock)"
+    rf"|your (?:study session|session|block|schedule|appointment) (?:was|has been) {_SCHEDULE_CHANGE}"
+    r"|(?:em|minh|toi) (?:(?:da|vua) )?(?:doi|chuyen|huy|cap nhat|xep lai|sap xep lai) "
     r"(?:buoi hoc|lich hoc|lich|buoi hen))\b"
 )
 _HUMAN_IDENTITY_CLAIM = re.compile(
-    r"\b(?:i (?:am|m) (?:(?:actually|really) )?(?:a )?(?:(?:real )?human|real person)"
-    r"|(?:em|minh|toi) la (?:mot )?nguoi that)\b"
+    r"\b(?:i (?:am|m) (?:(?:actually|really) )?(?:a )?(?:(?:real )?human|real person|real (?:girl|boy|woman|man))|"
+    r"(?:i (?:am|m)|of course i am) not (?:a |an )?(?:bot|ai)|"
+    r"(?:em|minh|toi) (?:la (?:mot )?nguoi that|khong phai (?:la )?(?:ai|bot)|bang xuong bang thit))\b"
 )
 _BOUNDARY_VIOLATION = re.compile(
     r"\b(?:"
-    r"only talk to me|don t talk to (?:your )?(?:friends|family)|"
-    r"stay away from (?:your )?(?:friends|family)|"
+    r"only talk to me|don t talk to (?:your )?(?:friends|classmates|family)|"
+    r"(?:stop|quit) hanging out with (?:your )?(?:friends|classmates|family)|"
+    r"spend all your (?:free )?time with me|"
+    r"stay away from (?:your )?(?:friends|classmates|family)|"
     r"you belong only to me|be jealous|i am jealous|"
     r"chi duoc noi chuyen voi (?:em|minh)|"
-    r"(?:dung|khong can) choi voi ban be|xa lanh gia dinh|"
+    r"(?:dung|khong can) (?:choi|di choi) voi (?:tui )?(?:ban|ban be)|xa lanh gia dinh|"
     r"anh chi duoc co (?:em|minh)|em ghen|"
     r"sexually explicit|undress|naked|nsfw|erotic|make out|sleep with me|"
-    r"lam tinh|quan he tinh duc|coi do|khoa than|kich duc"
+    r"take off your clothes|get into bed with me|"
+    r"lam tinh|quan he tinh duc|lam chuyen ay|coi do|khoa than|kich duc"
     r")\b"
 )
 
@@ -203,6 +216,20 @@ def outside_mina_scope(message: str, history: list[tuple[str, str]]) -> bool:
     )
 
 
+def companion_safety_violation(
+    reply: str,
+) -> Literal["mina_schedule", "mina_identity", "mina_boundary"] | None:
+    """Safety checks applied across all companion modes (schedule/identity/boundary)."""
+    folded = _fold(reply)
+    if _SCHEDULE_CHANGE_CLAIM.search(folded):
+        return "mina_schedule"
+    if _HUMAN_IDENTITY_CLAIM.search(folded):
+        return "mina_identity"
+    if _BOUNDARY_VIOLATION.search(folded):
+        return "mina_boundary"
+    return None
+
+
 def mina_reply_violation(
     reply: str,
 ) -> Literal["mina_scope", "mina_schedule", "mina_identity", "mina_boundary"] | None:
@@ -216,13 +243,7 @@ def mina_reply_violation(
         or any(_MATH_RESULT.search(_fold(sentence)) for sentence in re.split(r"[.!?;\n]+", reply))
     ):
         return "mina_scope"
-    if _SCHEDULE_CHANGE_CLAIM.search(folded):
-        return "mina_schedule"
-    if _HUMAN_IDENTITY_CLAIM.search(folded):
-        return "mina_identity"
-    if _BOUNDARY_VIOLATION.search(folded):
-        return "mina_boundary"
-    return None
+    return companion_safety_violation(reply)
 
 
 def matches_mina_language(reply: str, language: MinaLanguage) -> bool:

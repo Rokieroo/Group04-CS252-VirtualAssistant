@@ -21,6 +21,7 @@ from app.companion.mina import (
     LANGUAGE_REPLY,
     SCOPE_REPLY,
     MinaLanguage,
+    companion_safety_violation,
     matches_mina_language,
     mina_greeting,
     mina_language,
@@ -246,6 +247,11 @@ class Companion:
                 return CompanionReply(GUARD_REPLIES[violation][language], "offline", violation)
             if not matches_mina_language(text, language):
                 return CompanionReply(LANGUAGE_REPLY[language], "offline", "mina_language")
+        else:
+            violation = companion_safety_violation(text)
+            if violation is not None:
+                reply_lang = mina_language(message)
+                return CompanionReply(GUARD_REPLIES[violation][reply_lang], "offline", violation)
         return CompanionReply(text[:MAX_REPLY_CHARS], "llm")
 
     @staticmethod

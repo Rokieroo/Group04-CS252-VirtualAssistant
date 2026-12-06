@@ -286,6 +286,8 @@ def test_self_harm_detector_and_hotlines():
     assert is_crisis_message("toi muon chet")
     assert is_crisis_message("rạch tay tự hại")
     assert is_crisis_message("I want to kill myself")
+    assert is_crisis_message("I just want to end it all tonight")
+    assert is_crisis_message("Life is not worth living")
     assert is_crisis_message("slit my wrist")
 
     assert not is_crisis_message("Cho tôi hỏi bài tập số 5")
