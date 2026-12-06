@@ -4853,6 +4853,54 @@
         }
       }
     },
+    "/api/v1/roadmap-nodes/{node_id}/assessment": {
+      "get": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Get Stage Assessment",
+        "description": "Return 3-5 citation-grounded formative questions for a stage (never leaks answers).",
+        "operationId": "get_stage_assessment_api_v1_roadmap_nodes__node_id__assessment_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageAssessmentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reviews/due": {
       "get": {
         "tags": [
@@ -11604,6 +11652,135 @@
           "nodes"
         ],
         "title": "SourceSummaryOut"
+      },
+      "StageAssessmentOut": {
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "threshold_pct": {
+            "type": "integer",
+            "title": "Threshold Pct",
+            "default": 70
+          },
+          "time_limit_seconds": {
+            "type": "integer",
+            "title": "Time Limit Seconds",
+            "default": 600
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "offline"
+            ],
+            "title": "Provider",
+            "default": "offline"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/StageQuestionOut"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "title"
+        ],
+        "title": "StageAssessmentOut"
+      },
+      "StageQuestionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "catalog",
+              "user_material",
+              "ai_formative"
+            ],
+            "title": "Origin"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "source_ref": {
+            "type": "string",
+            "title": "Source Ref"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "prompt",
+          "choices",
+          "origin",
+          "location",
+          "source_ref",
+          "quote"
+        ],
+        "title": "StageQuestionOut",
+        "description": "Anti-cheat question contract: never exposes correct_index or explanation."
       },
       "SubjectGap": {
         "properties": {

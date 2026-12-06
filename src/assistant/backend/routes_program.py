@@ -1,15 +1,36 @@
-"""Program Map and Course Workspace API routes (issue #322)."""
+"""Program Map, Course Workspace, and Stage Assessment API routes (#322, #332)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
+from sqlalchemy import select
 
 from .dependencies import DB, CurrentUser
+from .formative_repository import get_or_create_stage_assessment
+from .models import Course, Roadmap, RoadmapNode
 from .program_repository import build_course_workspace, build_program_map
 from .routes_courses import owned_course
-from .schemas import CourseWorkspaceOut, ProgramMapOut
+from .schemas import CourseWorkspaceOut, ProgramMapOut, StageAssessmentOut
 
 router = APIRouter(tags=["Program Map"])
+
+
+def _owned_node_context(
+    db, node_id: str, user_id: str
+) -> tuple[RoadmapNode, Roadmap, Course]:
+    row = db.execute(
+        select(RoadmapNode, Roadmap, Course)
+        .join(Roadmap, RoadmapNode.roadmap_id == Roadmap.id)
+        .join(Course, Roadmap.course_id == Course.id)
+        .where(
+            RoadmapNode.id == node_id,
+            Roadmap.user_id == user_id,
+            Course.owner_id == user_id,
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(404, "Roadmap node not found")
+    return row[0], row[1], row[2]
 
 
 @router.get("/program-map", response_model=ProgramMapOut)
@@ -23,3 +44,11 @@ def get_course_workspace(course_id: str, request: Request, db: DB, user: Current
     """Return the 5-block syllabus view, ordered stages, and intra-course edges."""
     course = owned_course(db, course_id, user.id)
     return build_course_workspace(db, course, user, request.app.state.now())
+
+
+@router.get("/roadmap-nodes/{node_id}/assessment", response_model=StageAssessmentOut)
+def get_stage_assessment(node_id: str, db: DB, user: CurrentUser):
+    """Return 3-5 citation-grounded formative questions for a stage (never leaks answers)."""
+    node, roadmap, course = _owned_node_context(db, node_id, user.id)
+    return get_or_create_stage_assessment(db, node, roadmap, course, user)
+

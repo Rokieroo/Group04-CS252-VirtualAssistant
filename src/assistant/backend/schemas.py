@@ -1217,3 +1217,29 @@ class CourseWorkspaceOut(Output):
     edges: list[WorkspaceEdgeOut] = Field(default_factory=list)
 
 
+# --- Grounded Stage Assessment Fetch (issue #332, ADR-004 Option B) ----------
+class StageQuestionOut(Output):
+    """Anti-cheat question contract: never exposes correct_index or explanation."""
+
+    id: str
+    prompt: str
+    choices: list[str]
+    origin: Literal["catalog", "user_material", "ai_formative"]
+    source_id: str | None = None
+    location: str
+    source_ref: str
+    source_page: int | None = None
+    quote: str
+
+
+class StageAssessmentOut(Output):
+    node_id: str
+    title: str
+    threshold_pct: int = 70
+    time_limit_seconds: int = 600
+    provider: Literal["llm", "offline"] = "offline"
+    fallback_reason: str | None = None
+    questions: list[StageQuestionOut] = Field(default_factory=list)
+
+
+
