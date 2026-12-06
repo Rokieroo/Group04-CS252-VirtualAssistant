@@ -128,6 +128,14 @@ def main() -> int:
                         help="a file that must be refused as not_a_syllabus (repeatable)")
     args = parser.parse_args()
 
+    # Read the whole corpus first: an unmigrated record must stop the run before any provider call.
+    golds = [(f, json.loads(f.read_text(encoding="utf-8")))
+             for f in sorted(args.dir.glob("*.gold.json"))[: args.limit]]
+    unmigrated = [f.name for f, gold in golds if "input_type" not in gold]
+    if unmigrated:
+        print("Gold records without input_type (migrate them per SCHEMA.md): " + ", ".join(unmigrated))
+        return 1
+
     load_dotenv(ROOT / ".env")  # LLM_PROVIDER / LLM_API_KEY; real env vars win
     llm = get_client()
     total: Counter = Counter()
@@ -136,8 +144,7 @@ def main() -> int:
     no_page = 0
     print("| syllabus | file | " + " | ".join(FIELDS) + " | no page | warnings |")
     print("| --- | --- |" + " ---: |" * (len(FIELDS) + 2))
-    for gold_file in sorted(args.dir.glob("*.gold.json"))[: args.limit]:
-        gold = json.loads(gold_file.read_text(encoding="utf-8"))
+    for gold_file, gold in golds:
         input_type = gold["input_type"]
         if input_type == "program_curriculum":
             not_evaluated[input_type] += 1
