@@ -1,0 +1,139 @@
+{
+  "id": "it_cs",
+  "title": "IT/CS core framework for FIT students",
+  "domain": "it_cs",
+  "nodes": [
+    {
+      "id": "nmlt",
+      "name": "Introduction to Programming (NMLT)",
+      "tier": 1,
+      "syllabus_id": null,
+      "clos": [
+        "Viết chương trình nhỏ với biến, kiểu dữ liệu, biểu thức và nhập/xuất.",
+        "Dùng cấu trúc rẽ nhánh, vòng lặp và hàm để giải bài toán đơn giản."
+      ],
+      "topics": [
+        "Biến và kiểu dữ liệu",
+        "Rẽ nhánh và vòng lặp",
+        "Hàm",
+        "Mảng một chiều"
+      ]
+    },
+    {
+      "id": "ktlt",
+      "name": "Programming Techniques (KTLT)",
+      "tier": 1,
+      "syllabus_id": null,
+      "clos": [
+        "Tổ chức chương trình thành hàm và module; dùng con trỏ và cấp phát động.",
+        "Cài đặt đệ quy và xử lý tệp, chuỗi, cấu trúc."
+      ],
+      "topics": [
+        "Con trỏ và cấp phát động",
+        "Đệ quy",
+        "Chuỗi và cấu trúc",
+        "Xử lý tệp"
+      ]
+    },
+    {
+      "id": "dsa",
+      "name": "Data Structures and Algorithms",
+      "tier": 2,
+      "syllabus_id": "SYL-03",
+      "clos": [
+        "Phân tích độ phức tạp thời gian và bộ nhớ của thuật toán.",
+        "Cài đặt cấu trúc dữ liệu tuyến tính, cây, bảng băm và thuật toán đồ thị."
+      ],
+      "topics": [
+        "Phân tích độ phức tạp",
+        "Danh sách, ngăn xếp, hàng đợi",
+        "Sắp xếp và tìm kiếm",
+        "Cây nhị phân tìm kiếm và heap",
+        "Bảng băm",
+        "Đồ thị: BFS, DFS, đường đi ngắn nhất"
+      ]
+    },
+    {
+      "id": "oop",
+      "name": "Object-Oriented Programming",
+      "tier": 2,
+      "syllabus_id": null,
+      "clos": [
+        "Mô hình hoá bài toán bằng lớp, đối tượng và quan hệ giữa các lớp.",
+        "Dùng đóng gói, kế thừa và đa hình để thiết kế chương trình dễ mở rộng."
+      ],
+      "topics": [
+        "Lớp và đối tượng",
+        "Đóng gói",
+        "Kế thừa",
+        "Đa hình và lớp trừu tượng"
+      ]
+    },
+    {
+      "id": "db",
+      "name": "Database Systems",
+      "tier": 3,
+      "syllabus_id": "SYL-02",
+      "clos": [
+        "Thiết kế mô hình ER và lược đồ quan hệ chuẩn hoá.",
+        "Viết truy vấn SQL và giải thích giao tác, điều khiển đồng thời."
+      ],
+      "topics": [
+        "Mô hình dữ liệu quan hệ",
+        "SQL",
+        "Phụ thuộc hàm và chuẩn hoá",
+        "Chỉ mục B+ tree",
+        "Giao tác và điều khiển đồng thời"
+      ]
+    },
+    {
+      "id": "os",
+      "name": "Operating Systems",
+      "tier": 3,
+      "syllabus_id": "SYL-04",
+      "clos": [
+        "Giải thích tiến trình, luồng và lập lịch CPU.",
+        "Giải quyết đồng bộ hoá và đánh giá quản lý bộ nhớ ảo, hệ thống tệp."
+      ],
+      "topics": [
+        "Tiến trình và luồng",
+        "Lập lịch CPU",
+        "Đồng bộ hoá",
+        "Bộ nhớ ảo",
+        "Hệ thống tệp"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "nmlt",
+      "to": "ktlt",
+      "reason": "Kỹ thuật lập trình dựa trên biến, hàm và vòng lặp đã học ở Nhập môn lập trình."
+    },
+    {
+      "from": "ktlt",
+      "to": "dsa",
+      "reason": "Cài đặt danh sách liên kết và cây cần con trỏ, cấp phát động và đệ quy."
+    },
+    {
+      "from": "ktlt",
+      "to": "oop",
+      "reason": "Lập trình hướng đối tượng tổ chức lại hàm, cấu trúc và module thành lớp."
+    },
+    {
+      "from": "dsa",
+      "to": "db",
+      "reason": "Chỉ mục và xử lý truy vấn dùng cây B+ và bảng băm."
+    },
+    {
+      "from": "dsa",
+      "to": "os",
+      "reason": "Lập lịch và quản lý bộ nhớ dùng hàng đợi, heap và bảng băm."
+    },
+    {
+      "from": "oop",
+      "to": "db",
+      "reason": "Thiết kế ER và ánh xạ dữ liệu vận dụng mô hình hoá thực thể bằng lớp."
+    }
+  ]
+}

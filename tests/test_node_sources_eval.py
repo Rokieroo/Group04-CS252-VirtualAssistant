@@ -106,6 +106,8 @@ def test_measure_latency_reports_every_run(runs):
 def test_all_syllabi_benchmark_and_regression_guard():
     """Issue #228: >= 20 syllabi, every shown source labelled, P@5 strict drop <= 0.05."""
     benchmark = evaluate_syllabi()
+    # The regression set is exactly the labelled records; new gold files must not join it silently.
+    assert [p.name[:2] for p in benchmark_syllabi()] == [f"{i:02d}" for i in range(1, 27)]
     assert len(benchmark.syllabi) >= 20
     assert benchmark.precision.unjudged_shown == 0 and not benchmark.unlabelled
     assert benchmark.precision.shown_nodes > 0

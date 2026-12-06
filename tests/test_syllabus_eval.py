@@ -56,3 +56,18 @@ def test_an_undated_schedule_scores_topics_without_the_labellers_week_numbers():
 
     gold["weeks_inferred"] = False  # a dated schedule still scores the week of a topic
     assert f1(score(parsed, gold), "topics") == 0.0
+
+
+def test_an_unmigrated_corpus_stops_before_any_provider_call(tmp_path, monkeypatch, capsys):
+    import run_syllabus
+
+    (tmp_path / "a.gold.json").write_text(json.dumps({"id": "a", "input_type": "course_syllabus"}), encoding="utf-8")
+    (tmp_path / "b.gold.json").write_text(json.dumps({"id": "b"}), encoding="utf-8")
+
+    def no_provider():
+        raise AssertionError("provider requested before the corpus was validated")
+
+    monkeypatch.setattr(run_syllabus, "get_client", no_provider)
+    monkeypatch.setattr(sys, "argv", ["run_syllabus.py", "--dir", str(tmp_path)])
+    assert run_syllabus.main() == 1
+    assert "b.gold.json" in capsys.readouterr().out

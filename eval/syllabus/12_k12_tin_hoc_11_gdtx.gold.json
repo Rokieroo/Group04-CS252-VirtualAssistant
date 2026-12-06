@@ -2,81 +2,219 @@
   "id": "SYL-12",
   "course_code": "TIN11",
   "course_name": "Tin học lớp 11 (Chương trình GDTX cấp THPT)",
-  "language": "vi",
-  "level": "k12",
+  "input_type": "outcomes_or_topics",
+  "domain": "k12",
   "offline_parse": false,
   "weeks_inferred": true,
+  "language": "vi",
+  "level": "k12",
   "learning_outcomes": [
     {
       "code": "CLO1",
-      "description": "Hiểu mối quan hệ giữa phần cứng, hệ điều hành và phần mềm ứng dụng.",
+      "description": "Giải thích mối quan hệ giữa máy tính, hệ điều hành, phần mềm ứng dụng và các thành phần của hệ thống máy tính.",
       "bloom_level": "understand"
     },
     {
       "code": "CLO2",
-      "description": "Tìm kiếm, trao đổi thông tin và ứng xử văn hóa, an toàn trong môi trường số.",
+      "description": "Tìm kiếm, đánh giá và trao đổi thông tin trên mạng; thực hiện ứng xử có văn hóa, an toàn và tôn trọng quyền thông tin trong môi trường số.",
       "bloom_level": "apply"
     },
     {
       "code": "CLO3",
-      "description": "Thiết kế, tạo và khai thác cơ sở dữ liệu quan hệ cơ bản.",
-      "bloom_level": "create"
+      "description": "Sử dụng phần mềm ứng dụng phù hợp; với định hướng ICT, thực hành chỉnh sửa ảnh, làm video và tạo, khai thác cơ sở dữ liệu.",
+      "bloom_level": "apply"
     },
     {
       "code": "CLO4",
-      "description": "Áp dụng kĩ thuật lập trình giải quyết bài toán với sự trợ giúp của máy tính.",
+      "description": "Với định hướng CS, vận dụng mảng, mô đun, thuật toán tìm kiếm và sắp xếp; đánh giá, kiểm thử và sửa lỗi chương trình.",
       "bloom_level": "apply"
+    },
+    {
+      "code": "CLO5",
+      "description": "Nhận biết đặc điểm một số nghề trong lĩnh vực công nghệ thông tin, bao gồm nghề quản trị cơ sở dữ liệu.",
+      "bloom_level": "understand"
     }
   ],
   "weeks": [
     {
       "week": 1,
-      "topic": "Hệ điều hành và phần mềm ứng dụng."
+      "topic": "Chủ đề 11A: Hệ điều hành và phần mềm ứng dụng.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chủ đề 11A: Hệ điều hành và phần mềm ứng dụng.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Tìm kiếm và trao đổi thông tin trên mạng."
+      "topic": "Chủ đề 11C: Tìm kiếm và trao đổi thông tin trên mạng.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chủ đề 11C: Tìm kiếm và trao đổi thông tin trên mạng.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Ứng xử văn hóa và an toàn trên mạng."
+      "topic": "Chủ đề 11D: Ứng xử văn hóa và an toàn trên mạng.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chủ đề 11D: Ứng xử văn hóa và an toàn trên mạng.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Phần mềm chỉnh sửa ảnh và làm video."
+      "topic": "Chủ đề 11E-ICT: Phần mềm chỉnh sửa ảnh và làm video (định hướng Tin học ứng dụng).",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chủ đề 11E-ICT: Phần mềm chỉnh sửa ảnh và làm video (định hướng Tin học ứng dụng).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Giới thiệu các hệ cơ sở dữ liệu."
+      "topic": "Chủ đề 11F: Giới thiệu các hệ cơ sở dữ liệu.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chủ đề 11F: Giới thiệu các hệ cơ sở dữ liệu.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Thực hành tạo và khai thác cơ sở dữ liệu."
+      "topic": "Chủ đề 11F-ICT: Thực hành tạo và khai thác cơ sở dữ liệu (định hướng Tin học ứng dụng).",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chủ đề 11F-ICT: Thực hành tạo và khai thác cơ sở dữ liệu (định hướng Tin học ứng dụng).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Kĩ thuật lập trình và thuật toán."
+      "topic": "Chủ đề 11F-CS: Kĩ thuật lập trình (định hướng Khoa học máy tính).",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chủ đề 11F-CS: Kĩ thuật lập trình (định hướng Khoa học máy tính).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Giới thiệu nghề quản trị cơ sở dữ liệu."
+      "topic": "Chủ đề 11G: Giới thiệu nghề quản trị cơ sở dữ liệu.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chủ đề 11G: Giới thiệu nghề quản trị cơ sở dữ liệu.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Đánh giá thường xuyên",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Đánh giá thường xuyên",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     },
     {
       "name": "Kiểm tra giữa kỳ",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Kiểm tra giữa kỳ",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     },
     {
       "name": "Kiểm tra cuối kỳ",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Kiểm tra cuối kỳ",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     }
-  ]
+  ],
+  "course_info": {
+    "code": "TIN11",
+    "title": "Tin học lớp 11 (Chương trình GDTX cấp THPT)",
+    "credits": null,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": "Chương trình Tin học lớp 11 GDTX cấp THPT gồm nội dung chung về máy tính, mạng và Internet, tìm kiếm và trao đổi thông tin, đạo đức và an toàn số, ứng dụng tin học, giải quyết vấn đề với máy tính và hướng nghiệp. Các chủ đề chuyên sâu được phân theo định hướng Tin học ứng dụng (ICT) hoặc Khoa học máy tính (CS).",
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Giải thích mối quan hệ giữa máy tính, hệ điều hành, phần mềm ứng dụng và các thành phần của hệ thống máy tính.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Tìm kiếm, đánh giá và trao đổi thông tin trên mạng; thực hiện ứng xử có văn hóa, an toàn và tôn trọng quyền thông tin trong môi trường số.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Sử dụng phần mềm ứng dụng phù hợp; với định hướng ICT, thực hành chỉnh sửa ảnh, làm video và tạo, khai thác cơ sở dữ liệu.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO4",
+      "text": "Với định hướng CS, vận dụng mảng, mô đun, thuật toán tìm kiếm và sắp xếp; đánh giá, kiểm thử và sửa lỗi chương trình.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO5",
+      "text": "Nhận biết đặc điểm một số nghề trong lĩnh vực công nghệ thông tin, bao gồm nghề quản trị cơ sở dữ liệu.",
+      "bloom_level": "understand",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }

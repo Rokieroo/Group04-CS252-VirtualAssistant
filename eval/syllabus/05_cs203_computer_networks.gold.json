@@ -2,6 +2,8 @@
   "id": "SYL-05",
   "course_code": "CS203",
   "course_name": "Computer Networks and Distributed Systems",
+  "input_type": "detailed_weekly",
+  "domain": "it_cs",
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -20,21 +22,201 @@
     }
   ],
   "weeks": [
-    { "week": 1, "topic": "Computer Networks Overview, Physical Media, and Packet Switching." },
-    { "week": 2, "topic": "Application Layer Architecture, HTTP/1.1 vs HTTP/2, and DNS Resolution." },
-    { "week": 3, "topic": "Transport Layer Fundamentals, Multiplexing, and UDP Datagrams." },
-    { "week": 4, "topic": "Reliable Data Transfer, TCP Segment Structure, and Flow Control." },
-    { "week": 5, "topic": "TCP Congestion Control and Congestion Avoidance Algorithms." },
-    { "week": 6, "topic": "Midterm Milestone Exam (Application & Transport Layers)." },
-    { "week": 7, "topic": "Network Layer Data Plane: IPv4, IPv6, Subnetting, and NAT." },
-    { "week": 8, "topic": "Network Layer Control Plane: Routing Algorithms (Link-State, Distance-Vector)." },
-    { "week": 9, "topic": "Link Layer, Error Detection (CRC), Ethernet, and Wireless Networks." },
-    { "week": 10, "topic": "Network Security: TLS/SSL Handshake, Firewalls, and Cryptographic Protocols." }
+    {
+      "week": 1,
+      "topic": "Computer Networks Overview, Physical Media, and Packet Switching.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Computer Networks Overview, Physical Media, and Packet Switching.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Application Layer Architecture, HTTP/1.1 vs HTTP/2, and DNS Resolution.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Application Layer Architecture, HTTP/1.1 vs HTTP/2, and DNS Resolution.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Transport Layer Fundamentals, Multiplexing, and UDP Datagrams.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Transport Layer Fundamentals, Multiplexing, and UDP Datagrams.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Reliable Data Transfer, TCP Segment Structure, and Flow Control.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Reliable Data Transfer, TCP Segment Structure, and Flow Control.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "TCP Congestion Control and Congestion Avoidance Algorithms.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "TCP Congestion Control and Congestion Avoidance Algorithms.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Midterm Milestone Exam (Application & Transport Layers).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Midterm Milestone Exam (Application & Transport Layers).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "topic": "Network Layer Data Plane: IPv4, IPv6, Subnetting, and NAT.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Network Layer Data Plane: IPv4, IPv6, Subnetting, and NAT.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "topic": "Network Layer Control Plane: Routing Algorithms (Link-State, Distance-Vector).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Network Layer Control Plane: Routing Algorithms (Link-State, Distance-Vector).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "topic": "Link Layer, Error Detection (CRC), Ethernet, and Wireless Networks.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Link Layer, Error Detection (CRC), Ethernet, and Wireless Networks.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Network Security: TLS/SSL Handshake, Firewalls, and Cryptographic Protocols.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Network Security: TLS/SSL Handshake, Firewalls, and Cryptographic Protocols.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    }
   ],
   "assessments": [
-    { "name": "Homework & Wireshark Labs", "weight": 20.0, "due_week": 7 },
-    { "name": "Midterm Milestone Exam", "weight": 30.0, "due_week": 6 },
-    { "name": "Final Written Exam", "weight": 50.0, "due_week": 10 }
-  ]
+    {
+      "name": "Homework & Wireshark Labs",
+      "weight": 20.0,
+      "due_week": 7,
+      "title": "Homework & Wireshark Labs",
+      "kind": "lab",
+      "due_date": null,
+      "resolved_week": 7,
+      "source_page": null
+    },
+    {
+      "name": "Midterm Milestone Exam",
+      "weight": 30.0,
+      "due_week": 6,
+      "title": "Midterm Milestone Exam",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": null
+    },
+    {
+      "name": "Final Written Exam",
+      "weight": 50.0,
+      "due_week": 10,
+      "title": "Final Written Exam",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 10,
+      "source_page": null
+    }
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "CS203",
+    "title": "Computer Networks and Distributed Systems",
+    "credits": 3,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Describe protocol encapsulation across the 5-layer TCP/IP stack.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Implement client-server network applications using standard socket APIs in Python or C.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Analyze congestion control, flow control, subnetting, and inter-domain routing mechanisms.",
+      "bloom_level": "analyze",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }
-

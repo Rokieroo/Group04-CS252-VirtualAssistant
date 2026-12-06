@@ -27,11 +27,13 @@ def confirmed_graph(client, headers, text):
 
 @pytest.mark.parametrize("path", SYLLABI, ids=[p.stem for p in SYLLABI])
 def test_graph_shows_every_week_topic_and_assessment_in_week_order(client, headers, path):
+    gold = json.loads(path.with_suffix(".gold.json").read_text(encoding="utf-8"))
+    if gold.get("input_type") == "program_curriculum":
+        pytest.skip("program_curriculum is multi-course, not single-course weekly graph")
     parsed, roadmap, graph = confirmed_graph(client, headers, path.read_text(encoding="utf-8"))
     topics = [(n["week"], n["title"]) for n in graph["nodes"] if n["type"] == "topic"]
     reviewed = [(w["week"], title) for w in parsed["weeks"] for title in w["topics"]]
     assert sorted(topics) == sorted(reviewed)
-    gold = json.loads(path.with_suffix(".gold.json").read_text(encoding="utf-8"))
     if gold.get("offline_parse", True):  # #247: the parser cannot read the real ones yet
         assert len({w for w, _ in topics}) >= 10
     milestones = [n["title"] for n in graph["nodes"] if n["type"] == "milestone"]

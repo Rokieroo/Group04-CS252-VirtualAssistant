@@ -1,0 +1,352 @@
+{
+  "id": "SYL-16",
+  "course_code": "MAT2316",
+  "course_name": "Lập trình cơ bản (Introduction to Programming)",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "language": "vi",
+  "learning_outcomes": [
+    {
+      "code": "CK1",
+      "description": "Hiểu kiến thức cơ bản về chương trình máy tính và cách xây dựng chương trình.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CK2",
+      "description": "Hiểu các bước xây dựng chương trình: mã nguồn, biên dịch, liên kết và tạo mã thi hành.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CK3",
+      "description": "Nắm kiến thức cơ bản và kĩ năng chính về lập trình bằng một ngôn ngữ lập trình bậc cao.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CK4",
+      "description": "Nắm các phương pháp lập trình, đặc biệt là lập trình cấu trúc.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CS1",
+      "description": "Sử dụng ít nhất một công cụ hỗ trợ lập trình để viết và chạy chương trình.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CS2",
+      "description": "Phân tích, xây dựng, cài đặt, biên dịch và gỡ lỗi chương trình để giải quyết bài toán cụ thể.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CR1",
+      "description": "Chủ động, tích cực tham gia thảo luận về các vấn đề học tập.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CR2",
+      "description": "Vận dụng tư duy toán học và tư duy lập trình vào bài toán thực tế.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CR3",
+      "description": "Tuân thủ đạo đức khoa học khi làm bài tập, thảo luận nhóm và thực hiện kiểm tra đánh giá.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Chương 1 – Giới thiệu chương trình máy tính và ngôn ngữ lập trình: lịch sử, phương pháp và nguyên tắc lập trình cơ bản; khái niệm Java.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 1 – Giới thiệu chương trình máy tính và ngôn ngữ lập trình: lịch sử, phương pháp và nguyên tắc lập trình cơ bản; khái niệm Java.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Chương 2 – Ngôn ngữ lập trình Java: phép toán cơ bản, biến, hằng số và cấu trúc điều khiển.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 2 – Ngôn ngữ lập trình Java: phép toán cơ bản, biến, hằng số và cấu trúc điều khiển.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Chương 3 – Thiết kế và cấu trúc chương trình: cấu trúc chương trình; khai báo và sử dụng biến, hằng.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 3 – Thiết kế và cấu trúc chương trình: cấu trúc chương trình; khai báo và sử dụng biến, hằng.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Chương 4 – Xây dựng và biên dịch chương trình: mã nguồn, biên dịch, thực thi và nhập/xuất dữ liệu qua dòng lệnh.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 4 – Xây dựng và biên dịch chương trình: mã nguồn, biên dịch, thực thi và nhập/xuất dữ liệu qua dòng lệnh.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Chương 5 – Cấu trúc điều khiển: tuần tự, rẽ nhánh/lựa chọn và lặp.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 5 – Cấu trúc điều khiển: tuần tự, rẽ nhánh/lựa chọn và lặp.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Chương 6 – Dữ liệu kiểu mảng: khai báo, truy cập phần tử, tổ chức vùng nhớ và xâu kí tự.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 6 – Dữ liệu kiểu mảng: khai báo, truy cập phần tử, tổ chức vùng nhớ và xâu kí tự.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "topic": "Chương 7 – Hàm: khai báo, định nghĩa, gọi hàm, truyền tham số, giá trị trả về, phạm vi biến và nội dung nâng cao.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 7 – Hàm: khai báo, định nghĩa, gọi hàm, truyền tham số, giá trị trả về, phạm vi biến và nội dung nâng cao.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "topic": "Chương 8 – Lớp và đối tượng: khái niệm, xây dựng lớp và tương tác giữa các lớp.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 8 – Lớp và đối tượng: khái niệm, xây dựng lớp và tương tác giữa các lớp.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "topic": "Chương 9 – Kiểm soát truy cập, phạm vi biến, tổ chức theo gói và Java API.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 9 – Kiểm soát truy cập, phạm vi biến, tổ chức theo gói và Java API.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Chương 10 – Kế thừa và xử lý ngoại lệ.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 10 – Kế thừa và xử lý ngoại lệ.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 11,
+      "topic": "Chương 11 – Làm việc với tệp: kiểu tệp, tệp văn bản, tệp nhị phân và các thao tác với tệp.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 11 – Làm việc với tệp: kiểu tệp, tệp văn bản, tệp nhị phân và các thao tác với tệp.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 12,
+      "topic": "Chương 12 – Các thư viện thường dùng: thư viện vào/ra (Input/Output).",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chương 12 – Các thư viện thường dùng: thư viện vào/ra (Input/Output).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Thường xuyên",
+      "weight": 20.0,
+      "due_week": null,
+      "title": "Thường xuyên",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 13,
+      "source_page": null
+    },
+    {
+      "name": "Giữa kỳ",
+      "weight": 20.0,
+      "due_week": null,
+      "title": "Giữa kỳ",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 13,
+      "source_page": null
+    },
+    {
+      "name": "Cuối kỳ",
+      "weight": 60.0,
+      "due_week": null,
+      "title": "Cuối kỳ",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 13,
+      "source_page": null
+    }
+  ],
+  "level": "university",
+  "course_info": {
+    "code": "MAT2316",
+    "title": "Lập trình cơ bản (Introduction to Programming)",
+    "credits": 3,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": "Học phần giới thiệu lập trình máy tính bằng Java: nguyên lí lập trình, thiết kế và biên dịch chương trình, kiểu dữ liệu, cấu trúc điều khiển, mảng, hàm, lập trình hướng đối tượng, làm việc với tệp và các thư viện thường dùng.",
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CK1",
+      "text": "Hiểu kiến thức cơ bản về chương trình máy tính và cách xây dựng chương trình.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CK2",
+      "text": "Hiểu các bước xây dựng chương trình: mã nguồn, biên dịch, liên kết và tạo mã thi hành.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CK3",
+      "text": "Nắm kiến thức cơ bản và kĩ năng chính về lập trình bằng một ngôn ngữ lập trình bậc cao.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CK4",
+      "text": "Nắm các phương pháp lập trình, đặc biệt là lập trình cấu trúc.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CS1",
+      "text": "Sử dụng ít nhất một công cụ hỗ trợ lập trình để viết và chạy chương trình.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CS2",
+      "text": "Phân tích, xây dựng, cài đặt, biên dịch và gỡ lỗi chương trình để giải quyết bài toán cụ thể.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CR1",
+      "text": "Chủ động, tích cực tham gia thảo luận về các vấn đề học tập.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CR2",
+      "text": "Vận dụng tư duy toán học và tư duy lập trình vào bài toán thực tế.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CR3",
+      "text": "Tuân thủ đạo đức khoa học khi làm bài tập, thảo luận nhóm và thực hiện kiểm tra đánh giá.",
+      "bloom_level": "apply",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Tài liệu, bài giảng do giảng viên cung cấp",
+      "authors": null,
+      "required": true,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Java Fundamentals",
+      "authors": "Gazihan Alankus, et al. (2019)",
+      "required": true,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "The Java Tutorial",
+      "authors": null,
+      "required": false,
+      "url": "http://docs.oracle.com/javase/tutorial/",
+      "source_page": null
+    },
+    {
+      "title": "Introduction to Programming in Java: An Interdisciplinary Approach, 2nd Edition",
+      "authors": "Robert Sedgewick, Kevin Wayne (2017)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Introduction to Java Programming and Data Structures, 12th edition",
+      "authors": "Y. Liang, Y. Daniel Liang (2019)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    }
+  ]
+}

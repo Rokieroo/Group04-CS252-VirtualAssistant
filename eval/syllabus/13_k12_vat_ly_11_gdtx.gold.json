@@ -2,76 +2,206 @@
   "id": "SYL-13",
   "course_code": "LY11",
   "course_name": "Vật lí lớp 11 (Chương trình GDTX cấp THPT)",
-  "language": "vi",
-  "level": "k12",
+  "input_type": "outcomes_or_topics",
+  "domain": "k12",
   "offline_parse": false,
   "weeks_inferred": true,
+  "language": "vi",
+  "level": "k12",
   "learning_outcomes": [
     {
       "code": "CLO1",
-      "description": "Mô tả và phân tích các đại lượng đặc trưng của dao động điều hòa và sóng cơ.",
+      "description": "Mô tả và phân tích dao động điều hòa, dao động tắt dần, dao động cưỡng bức và hiện tượng cộng hưởng.",
       "bloom_level": "analyze"
     },
     {
       "code": "CLO2",
-      "description": "Vận dụng kiến thức về điện trường, tụ điện và định luật Coulomb.",
+      "description": "Mô tả sự truyền sóng, phân biệt sóng dọc và sóng ngang, giải thích giao thoa và sóng dừng; thực hiện đo tốc độ truyền âm.",
       "bloom_level": "apply"
     },
     {
       "code": "CLO3",
-      "description": "Tính toán các đại lượng trong mạch điện một chiều, suất điện động và điện trở trong.",
+      "description": "Vận dụng kiến thức về tương tác điện tích, điện trường, cường độ điện trường, điện thế, hiệu điện thế và tụ điện.",
       "bloom_level": "apply"
+    },
+    {
+      "code": "CLO4",
+      "description": "Phân tích mạch điện một chiều, cường độ dòng điện, điện trở, nguồn điện và sự chuyển hóa, truyền tải năng lượng điện.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO5",
+      "description": "Tìm hiểu các nội dung chuyên đề lựa chọn về trường hấp dẫn, truyền thông tin bằng sóng vô tuyến và điện tử học.",
+      "bloom_level": "understand"
     }
   ],
   "weeks": [
     {
       "week": 1,
-      "topic": "Dao động điều hòa và con lắc."
+      "topic": "Chủ đề 1 – Dao động: dao động điều hòa; dao động tắt dần, dao động cưỡng bức và cộng hưởng.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chủ đề 1 – Dao động: dao động điều hòa; dao động tắt dần, dao động cưỡng bức và cộng hưởng.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Dao động tắt dần, cưỡng bức và hiện tượng cộng hưởng."
+      "topic": "Chủ đề 2 – Sóng: mô tả sóng; sóng dọc, sóng ngang, sóng điện từ; giao thoa, sóng dừng và đo tốc độ truyền âm.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chủ đề 2 – Sóng: mô tả sóng; sóng dọc, sóng ngang, sóng điện từ; giao thoa, sóng dừng và đo tốc độ truyền âm.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Sóng và sự truyền sóng."
+      "topic": "Chủ đề 3 – Điện trường: tương tác giữa các điện tích; điện trường, cường độ điện trường, điện thế, hiệu điện thế; tụ điện và năng lượng điện trường.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chủ đề 3 – Điện trường: tương tác giữa các điện tích; điện trường, cường độ điện trường, điện thế, hiệu điện thế; tụ điện và năng lượng điện trường.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Giao thoa sóng và sóng dừng."
+      "topic": "Chủ đề 4 – Dòng điện và mạch điện: cường độ dòng điện, mạch điện và điện trở, năng lượng và công suất điện.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chủ đề 4 – Dòng điện và mạch điện: cường độ dòng điện, mạch điện và điện trở, năng lượng và công suất điện.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Điện trường, cường độ điện trường và điện thế."
+      "topic": "Chuyên đề 11.1 – Trường hấp dẫn: khái niệm, lực hấp dẫn, cường độ trường hấp dẫn, thế hấp dẫn và thế năng hấp dẫn.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chuyên đề 11.1 – Trường hấp dẫn: khái niệm, lực hấp dẫn, cường độ trường hấp dẫn, thế hấp dẫn và thế năng hấp dẫn.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Tụ điện và năng lượng tụ điện."
+      "topic": "Chuyên đề 11.2 – Truyền thông tin bằng sóng vô tuyến: biến điệu, tín hiệu tương tự và tín hiệu số, suy giảm tín hiệu.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chuyên đề 11.2 – Truyền thông tin bằng sóng vô tuyến: biến điệu, tín hiệu tương tự và tín hiệu số, suy giảm tín hiệu.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Dòng điện không đổi, nguồn điện và định luật Ohm."
-    },
-    {
-      "week": 8,
-      "topic": "Năng lượng và công suất điện."
+      "topic": "Chuyên đề 11.3 – Mở đầu về điện tử học: khuếch đại thuật toán, thiết bị đầu ra và thiết bị cảm biến.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chuyên đề 11.3 – Mở đầu về điện tử học: khuếch đại thuật toán, thiết bị đầu ra và thiết bị cảm biến.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Đánh giá thường xuyên",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Đánh giá thường xuyên",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": null
     },
     {
       "name": "Kiểm tra giữa kỳ",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Kiểm tra giữa kỳ",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": null
     },
     {
       "name": "Kiểm tra cuối kỳ",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Kiểm tra cuối kỳ",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": null
     }
-  ]
+  ],
+  "course_info": {
+    "code": "LY11",
+    "title": "Vật lí lớp 11 (Chương trình GDTX cấp THPT)",
+    "credits": null,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": "Chương trình Vật lí lớp 11 GDTX cấp THPT có 70 tiết cho các chủ đề học tập cốt lõi và 35 tiết cho các chuyên đề học tập. Nội dung cốt lõi gồm dao động, sóng, điện trường, dòng điện và mạch điện; chuyên đề gồm trường hấp dẫn, truyền thông tin bằng sóng vô tuyến và mở đầu về điện tử học.",
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Mô tả và phân tích dao động điều hòa, dao động tắt dần, dao động cưỡng bức và hiện tượng cộng hưởng.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Mô tả sự truyền sóng, phân biệt sóng dọc và sóng ngang, giải thích giao thoa và sóng dừng; thực hiện đo tốc độ truyền âm.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Vận dụng kiến thức về tương tác điện tích, điện trường, cường độ điện trường, điện thế, hiệu điện thế và tụ điện.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO4",
+      "text": "Phân tích mạch điện một chiều, cường độ dòng điện, điện trở, nguồn điện và sự chuyển hóa, truyền tải năng lượng điện.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO5",
+      "text": "Tìm hiểu các nội dung chuyên đề lựa chọn về trường hấp dẫn, truyền thông tin bằng sóng vô tuyến và điện tử học.",
+      "bloom_level": "understand",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }
