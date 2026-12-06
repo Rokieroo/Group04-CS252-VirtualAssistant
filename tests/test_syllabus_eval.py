@@ -58,6 +58,39 @@ def test_an_undated_schedule_scores_topics_without_the_labellers_week_numbers():
     assert f1(score(parsed, gold), "topics") == 0.0
 
 
+def test_main_fails_when_no_single_course_items_are_scored(tmp_path, monkeypatch):
+    import run_syllabus
+
+    from app.llm import FakeLLM
+
+    monkeypatch.setattr(run_syllabus, "get_client", lambda: FakeLLM())
+
+    # 1) Empty dataset directory must not pass with F1 = 1.0
+    monkeypatch.setattr(sys, "argv", ["run_syllabus.py", "--dir", str(tmp_path)])
+    assert run_syllabus.main() == 1
+
+    # 2) Directory with only program_curriculum must not pass either
+    curriculum = {
+        "id": "curriculum_only",
+        "input_type": "program_curriculum",
+        "weeks": [],
+        "assessments": [],
+    }
+    (tmp_path / "01_curriculum.gold.json").write_text(json.dumps(curriculum), encoding="utf-8")
+    assert run_syllabus.main() == 1
+
+    # 3) Single-course syllabus with empty weeks and assessments (scored == 0) must fail
+    empty_course = {
+        "id": "empty_course",
+        "input_type": "course_syllabus",
+        "weeks": [],
+        "assessments": [],
+    }
+    (tmp_path / "02_empty.gold.json").write_text(json.dumps(empty_course), encoding="utf-8")
+    (tmp_path / "02_empty.txt").write_text("Not a syllabus", encoding="utf-8")
+    assert run_syllabus.main() == 1
+
+
 def test_an_unmigrated_corpus_stops_before_any_provider_call(tmp_path, monkeypatch, capsys):
     import run_syllabus
 
