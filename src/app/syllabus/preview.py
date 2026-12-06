@@ -176,6 +176,13 @@ def _check_pages(pages: list[str]) -> None:
         raise ValueError("Syllabus exceeds the 120000-character parsing limit")
 
 
+_ASSESSMENT_HINT = re.compile(
+    r"midterm|final|quiz|exam|homework|assignment|project|lab|test|rubric|attendance"
+    r"|giữa\s*k[ỳì]|cuối\s*k[ỳì]|kiểm\s*tra|bài\s*tập|đồ\s*án|thực\s*hành|chuyên\s*cần",
+    re.IGNORECASE,
+)
+
+
 def _kind(title: str) -> str:
     for words, kind in ((r"midterm|giữa kỳ", "midterm"), (r"final|cuối kỳ", "final"),
                         (r"project|đồ án", "project"), (r"quiz", "quiz"),
@@ -382,15 +389,18 @@ def _line_extract(pages: list[str]) -> dict:
                 if text and all(o["code"] != code for o in data["outcomes"]):
                     data["outcomes"].append({"code": code, "text": text, "source_page": page})
             else:
-                if match := _WEEK_LINE.match(line):
-                    data["weeks"].append({"week": int(match.group(1)),
-                                          "topics": [match.group(2).strip()], "source_page": page})
-                if match := re.match(r"^[-•*]?\s*(.+?)\s*[:|]\s*(\d+(?:[.,]\d+)?)\s*%(.*)$", line):
-                    data["assessments"].append(_assessment(*match.groups(), page))
-                elif match := _TABLE_WEIGHT.match(line):  # "2 Giữa kỳ 20 % ..."
+                week_match = _WEEK_LINE.match(line)
+                if week_match:
+                    data["weeks"].append({"week": int(week_match.group(1)),
+                                          "topics": [week_match.group(2).strip()], "source_page": page})
+                assess_line = week_match.group(2).strip() if week_match else line
+                if match := re.match(r"^[-•*]?\s*(.+?)\s*[:|]\s*(\d+(?:[.,]\d+)?)\s*%(.*)$", assess_line):
+                    if not week_match or _ASSESSMENT_HINT.search(match.group(1)):
+                        data["assessments"].append(_assessment(*match.groups(), page))
+                elif not week_match and (match := _TABLE_WEIGHT.match(line)):  # "2 Giữa kỳ 20 % ..."
                     data["assessments"].append(
                         _assessment(match.group(1), match.group(2), line[match.end():], page))
-                elif (match := _LONE_WEIGHT.match(line)) and label:  # "Midterm" ... "30%"
+                elif not week_match and (match := _LONE_WEIGHT.match(line)) and label:  # "Midterm" ... "30%"
                     data["assessments"].append(_assessment(label, match.group(1), "", page))
                     label = None
                     continue

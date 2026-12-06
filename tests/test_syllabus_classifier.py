@@ -510,3 +510,15 @@ def test_bullet_prefixed_weekly_rows_preserve_assessments():
     assert preview.can_confirm
 
 
+def test_weekly_topic_percentage_is_not_treated_as_assessment():
+    text = (
+        "# Course Schedule\n"
+        "Week 1: 95% confidence intervals\n"
+        "Week 2: Hypothesis tests\n"
+    )
+    preview = preview_syllabus([text], None)
+    assert [w["week"] for w in preview.parsed["weeks"]] == [1, 2]
+    assert preview.parsed["assessments"] == []
+    assert preview.can_confirm
+
+
