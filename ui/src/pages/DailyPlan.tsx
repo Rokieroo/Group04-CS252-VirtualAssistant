@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { call, errorMessage } from "../api/backend";
+import { call, errorMessage, session } from "../api/backend";
 import type { Roadmap } from "../api/types";
 import "./study-tabs.css";
 
@@ -22,6 +22,7 @@ type Day = {
 // /today supplies a node ID, but no parent course or roadmap ID.
 export async function openScheduledStage(nodeId: string) {
   const origin = location.href;
+  const signedIn = session.get();
   const courses = await call<{ id: string }[]>("/courses");
   const results = await Promise.allSettled(
     courses.map(async (course) => {
@@ -34,7 +35,8 @@ export async function openScheduledStage(nodeId: string) {
       return match && { course: course.id, roadmap: match.id };
     }),
   );
-  if (location.href !== origin) return;
+  // Moved on, or signed out: a late answer must not put this learner's ids in the tab.
+  if (location.href !== origin || session.get() !== signedIn) return;
   for (const result of results) {
     if (result.status !== "fulfilled" || !result.value) continue;
     const url = new URL(origin);

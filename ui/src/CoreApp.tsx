@@ -177,8 +177,6 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
       switchSample();
       return;
     }
-    // Revoke the bearer server-side too; clearing only this tab would leave copies of it valid.
-    if (!mock && token) void new ApiClient(token).request("/api/v1/auth/logout", "POST").catch(() => {});
     session.clear();
     forgetSyllabusDrafts();
     const url = new URL(location.href);
@@ -197,7 +195,12 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     setCompanionMode(null);
     setAccountLevel("university");
     setToken(null);
-  }, [sample, switchSample, mock, token]);
+  }, [sample, switchSample]);
+  // Only the learner's own Sign out revokes the bearer; a failed load or a 401 just leaves.
+  const logOut = () => {
+    if (token) void new ApiClient(token).request("/api/v1/auth/logout", "POST").catch(() => {});
+    signOut();
+  };
   // Panels on the shared client (Today, course progress) report an ended session here.
   useEffect(() => {
     window.addEventListener(SESSION_ENDED, signOut);
@@ -240,7 +243,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
                 <button
                   className="button"
                   type="button"
-                  onClick={signOut}
+                  onClick={logOut}
                 >
                   Sign out
                 </button>
@@ -321,7 +324,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           resumeSyllabus={resumeSyllabus}
         />
       )}
-      {page === "Home" && <TodayPage go={go} livePlan={!mock} />}
+      {page === "Home" && <TodayPage go={go} livePlan={!mock} k12={k12} />}
       {page === "Sources" && !booksFor && <ResourceLibrary key={token ?? "preview"} initialCourse={selectedCourse?.id}
         preview={mock} sample={sample} k12={k12} revision={libraryRevision} uploadOpen={uploadVisible} go={go} showUpload={course => {
           if (course && course.id !== selectedCourse?.id) selectCourse(course, undefined, true);

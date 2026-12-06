@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { authenticate } from "../api/account";
 import { session } from "../api/backend";
 import { json, stubFetch } from "../test/fetchStub";
 import { CourseProgress } from "./CourseProgress";
-import { DailyPlan } from "./DailyPlan";
+import { DailyPlan, openScheduledStage } from "./DailyPlan";
 import { ResourceLibrary } from "./ResourceLibrary";
 
 afterEach(() => {
@@ -214,20 +214,22 @@ it("drops stale ResourceLibrary responses when switching courses quickly", async
   fireEvent.change(select, { target: { value: "b" } });
   expect(await screen.findByText("Fresh Networks Resource")).toBeTruthy();
 
-  resolveSlow(
-    json({
-      items: [
-        {
-          id: "alg1",
-          title: "Stale Algorithms Resource",
-          course_id: "a",
-          kind: "external",
-          proficiency_level: "basic",
-        },
-      ],
-    }),
-  );
-  await Promise.resolve();
+  await act(async () => {
+    resolveSlow(
+      json({
+        items: [
+          {
+            id: "alg1",
+            title: "Stale Algorithms Resource",
+            course_id: "a",
+            kind: "external",
+            proficiency_level: "basic",
+          },
+        ],
+      }),
+    );
+    await new Promise((settle) => setTimeout(settle, 0));
+  });
   expect(screen.queryByText("Stale Algorithms Resource")).toBeNull();
   expect(screen.getByText("Fresh Networks Resource")).toBeTruthy();
 });
@@ -384,4 +386,24 @@ it("ends only the session whose token was rejected", async () => {
   expect(session.get()).toBe("");
   expect(ended).toHaveBeenCalledTimes(1);
   window.removeEventListener(SESSION_ENDED, ended);
+});
+
+
+it("drops a stage lookup that answers after the learner signed out", async () => {
+  mapStorage(false);
+  let answer: () => void = () => {};
+  stubFetch((path) => path === "/api/v1/courses"
+    ? new Promise<Response>((resolve) => { answer = () => resolve(json([])); })
+    : undefined);
+  session.set("learner-tok");
+  const found = openScheduledStage("node-1");
+  await Promise.resolve();
+  answer();
+  await expect(found).rejects.toThrow("Could not locate"); // still signed in: the miss is reported
+
+  const late = openScheduledStage("node-1");
+  await Promise.resolve();
+  session.clear();
+  answer();
+  await expect(late).resolves.toBeUndefined();
 });
