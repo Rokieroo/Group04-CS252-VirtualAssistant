@@ -183,7 +183,8 @@ def main() -> int:
             print(f"{path.name}: error: {exc}")
     if not by_type:  # empty counters score a perfect F1; nothing scored is not a pass
         print("No single-course syllabus was evaluated.")
-    ok = bool(by_type) and min(scores.values()) >= TARGET and no_page == 0 and all(refused)
+    scored = sum(total[f"{name}_gold"] + total[f"{name}_pred"] for name in FIELDS)
+    ok = scored > 0 and min(scores.values()) >= TARGET and no_page == 0 and all(refused)
     print(f"Target F1 >= {TARGET} on every field: {'met' if ok else 'not met'}")
     return 0 if ok else 1
 

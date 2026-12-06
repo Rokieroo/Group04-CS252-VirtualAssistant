@@ -22,7 +22,7 @@
     {
       "code": "PO4",
       "description": "Có khả năng áp dụng các kiến thức và kỹ năng chuyên môn trong quá trình giải quyết các vấn đề thực tế.",
-      "bloom_level": "create"
+      "bloom_level": "apply"
     }
   ],
   "weeks": [],
@@ -149,7 +149,7 @@
     {
       "code": "PO4",
       "text": "Có khả năng áp dụng các kiến thức và kỹ năng chuyên môn trong quá trình giải quyết các vấn đề thực tế.",
-      "bloom_level": "create",
+      "bloom_level": "apply",
       "source_page": null
     }
   ],

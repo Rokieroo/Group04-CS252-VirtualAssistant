@@ -198,6 +198,34 @@
       "required": null,
       "url": null,
       "source_page": null
+    },
+    {
+      "title": "Foundation of Statistical Natural Language Processing",
+      "authors": "Christopher D. Manning, Hinrich Schütze",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Statistics for Corpus Linguistics",
+      "authors": "Vaclav Brezina",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Computational Linguistics: Applications",
+      "authors": "Adam Przepiórkowski, Maciej Piasecki, Krzysztof Jassem, Piotr Fuglewicz",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Ngôn ngữ học ngữ liệu",
+      "authors": "Đinh Điền",
+      "required": null,
+      "url": null,
+      "source_page": null
     }
   ]
 }
