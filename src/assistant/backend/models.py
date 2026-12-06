@@ -124,6 +124,9 @@ class Course(Base):
     origin: Mapped[str] = mapped_column(
         Text, default="syllabus_import", server_default="syllabus_import"
     )
+    gating_mode: Mapped[str] = mapped_column(
+        Text, default="strict", server_default="strict"
+    )
 
 
 class Source(Base):
@@ -383,6 +386,13 @@ class RoadmapNode(Base):
         Text, default="syllabus", server_default="syllabus"
     )
     source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(
+        Text, default="available", server_default="available"
+    )
+    best_test_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    material_opened_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime(), nullable=True
+    )
 
     @property
     def kind(self) -> str:
@@ -984,6 +994,27 @@ class FormativeAssessment(Base):
         ),
         CheckConstraint("quote <> '' AND source_ref <> ''", name="ck_formative_citation"),
         Index("ix_formative_assessments_node_user", "node_id", "user_id"),
+    )
+
+
+class NodeStatusEvent(Base):
+    """Immutable transition log for stage progress, gating unlocks, and quizzes (#323)."""
+
+    __tablename__ = "node_status_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    node_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("roadmap_nodes.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    from_status: Mapped[str | None] = mapped_column(Text, nullable=True)
+    to_status: Mapped[str] = mapped_column(Text)
+    score_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    passed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    reason: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, server_default=func.current_timestamp()
     )
 
 

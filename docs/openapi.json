@@ -4901,6 +4901,163 @@
         }
       }
     },
+    "/api/v1/roadmap-nodes/{node_id}/open": {
+      "post": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Post Stage Open",
+        "description": "Record first study-material open timestamp for study-to-test analytics.",
+        "operationId": "post_stage_open_api_v1_roadmap_nodes__node_id__open_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roadmap-nodes/{node_id}/progress": {
+      "patch": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Patch Stage Progress",
+        "description": "Update manual stage progress while enforcing prerequisite gates and anti-downgrade.",
+        "operationId": "patch_stage_progress_api_v1_roadmap_nodes__node_id__progress_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageProgressIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageProgressOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roadmap-nodes/{node_id}/assessment:submit": {
+      "post": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Post Stage Assessment Submit",
+        "description": "Grade stage quiz (>= 70%), update FSRS & gating states, unlock dependents.",
+        "operationId": "post_stage_assessment_submit_api_v1_roadmap_nodes__node_id__assessment_submit_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentSubmitIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentSubmitOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reviews/due": {
       "get": {
         "tags": [
@@ -5830,6 +5987,29 @@
         ],
         "title": "AnswerOut"
       },
+      "AnswerSubmitIn": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Question Id"
+          },
+          "selected_index": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Selected Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_id",
+          "selected_index"
+        ],
+        "title": "AnswerSubmitIn"
+      },
       "AskIn": {
         "properties": {
           "question": {
@@ -6009,6 +6189,91 @@
           "due_week"
         ],
         "title": "AssessmentOut"
+      },
+      "AssessmentSubmitIn": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerSubmitIn"
+            },
+            "type": "array",
+            "title": "Answers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AssessmentSubmitIn"
+      },
+      "AssessmentSubmitOut": {
+        "properties": {
+          "score_pct": {
+            "type": "number",
+            "title": "Score Pct"
+          },
+          "best_test_score": {
+            "type": "number",
+            "title": "Best Test Score"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "threshold_pct": {
+            "type": "integer",
+            "title": "Threshold Pct",
+            "default": 70
+          },
+          "new_status": {
+            "type": "string",
+            "title": "New Status"
+          },
+          "unlocked_next_node_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unlocked Next Node Ids"
+          },
+          "weak_topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Weak Topics"
+          },
+          "recommended_level": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Recommended Level"
+          },
+          "question_results": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionResultOut"
+            },
+            "type": "array",
+            "title": "Question Results"
+          },
+          "recommended_resources": {
+            "items": {
+              "$ref": "#/components/schemas/RecommendedResourceBriefOut"
+            },
+            "type": "array",
+            "title": "Recommended Resources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score_pct",
+          "best_test_score",
+          "passed",
+          "new_status",
+          "recommended_level"
+        ],
+        "title": "AssessmentSubmitOut"
       },
       "AttemptIn": {
         "properties": {
@@ -6934,6 +7199,15 @@
             ],
             "title": "Language",
             "default": "vi"
+          },
+          "gating_mode": {
+            "type": "string",
+            "enum": [
+              "strict",
+              "soft"
+            ],
+            "title": "Gating Mode",
+            "default": "strict"
           }
         },
         "additionalProperties": false,
@@ -7156,6 +7430,11 @@
           "level": {
             "type": "string",
             "title": "Level"
+          },
+          "gating_mode": {
+            "type": "string",
+            "title": "Gating Mode",
+            "default": "strict"
           }
         },
         "type": "object",
@@ -8328,6 +8607,27 @@
               }
             ],
             "title": "Known"
+          },
+          "stage_status": {
+            "type": "string",
+            "title": "Stage Status",
+            "default": "available"
+          },
+          "gate_locked": {
+            "type": "boolean",
+            "title": "Gate Locked",
+            "default": false
+          },
+          "best_test_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Test Score"
           }
         },
         "type": "object",
@@ -10043,6 +10343,60 @@
         ],
         "title": "ProviderUsage"
       },
+      "QuestionResultOut": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "correct": {
+            "type": "boolean",
+            "title": "Correct"
+          },
+          "selected_index": {
+            "type": "integer",
+            "title": "Selected Index"
+          },
+          "correct_index": {
+            "type": "integer",
+            "title": "Correct Index"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "source_ref": {
+            "type": "string",
+            "title": "Source Ref"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "correct",
+          "selected_index",
+          "correct_index",
+          "explanation",
+          "source_ref",
+          "quote"
+        ],
+        "title": "QuestionResultOut"
+      },
       "RankedSourceOut": {
         "properties": {
           "kind": {
@@ -10304,6 +10658,49 @@
           "created_at"
         ],
         "title": "RecommendationOut"
+      },
+      "RecommendedResourceBriefOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "proficiency_level": {
+            "type": "string",
+            "title": "Proficiency Level"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified",
+            "default": true
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "url",
+          "format",
+          "proficiency_level",
+          "reason"
+        ],
+        "title": "RecommendedResourceBriefOut"
       },
       "Register": {
         "properties": {
@@ -11297,6 +11694,27 @@
             },
             "type": "array",
             "title": "Covers"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "available"
+          },
+          "gate_locked": {
+            "type": "boolean",
+            "title": "Gate Locked",
+            "default": false
+          },
+          "best_test_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Test Score"
           }
         },
         "type": "object",
@@ -11707,6 +12125,47 @@
           "title"
         ],
         "title": "StageAssessmentOut"
+      },
+      "StageProgressIn": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "self_marked"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StageProgressIn"
+      },
+      "StageProgressOut": {
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "course_progress_pct": {
+            "type": "number",
+            "title": "Course Progress Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "status",
+          "course_progress_pct"
+        ],
+        "title": "StageProgressOut"
       },
       "StageQuestionOut": {
         "properties": {
