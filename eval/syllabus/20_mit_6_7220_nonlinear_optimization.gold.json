@@ -2,74 +2,260 @@
   "id": "SYL-20",
   "course_code": "6.7220J",
   "course_name": "Nonlinear Optimization",
+  "input_type": "outcomes_or_topics",
+  "domain": "other",
   "offline_parse": false,
+  "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CLO1",
-      "description": "Characterize optimal points in convex and nonconvex optimization using KKT conditions and normal cones.",
+      "description": "Characterize and certify optimal points in convex and nonconvex problems using first-order conditions, normal cones, convexity, Lagrange multipliers, and KKT conditions.",
       "bloom_level": "analyze"
     },
     {
       "code": "CLO2",
-      "description": "Apply Lagrangian duality, separation theorems, and conic constraints.",
-      "bloom_level": "apply"
+      "description": "Formulate and analyze Lagrangian dual problems, separation relationships, conic programs, and polynomial optimization problems.",
+      "bloom_level": "analyze"
     },
     {
       "code": "CLO3",
-      "description": "Design and analyze gradient-based, subgradient, and second-order optimization algorithms.",
-      "bloom_level": "create"
+      "description": "Apply and analyze gradient descent, accelerated and projected methods, mirror descent, stochastic gradient descent, and distributed optimization methods.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO4",
+      "description": "Apply preconditioning and second-order methods, including Newton, AdaGrad, Adam, self-concordant analysis, and interior-point methods.",
+      "bloom_level": "apply"
     }
   ],
   "weeks": [
     {
       "week": 1,
-      "topic": "Introduction to nonlinear optimization and Weierstrass's theorem."
+      "topic": "Week 1 (estimated) – Introduction and first-order optimality: course goals and applications, optimization problem formulation, Weierstrass’ theorem, computational considerations, unconstrained optimality, and halfspace constraints.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Week 1 (estimated) – Introduction and first-order optimality: course goals and applications, optimization problem formulation, Weierstrass’ theorem, computational considerations, unconstrained optimality, and halfspace constraints.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "First-order optimality conditions and normal cones."
+      "topic": "Week 2 (estimated) – Normal cones, linear-programming duality, convex functions, and sufficiency of first-order optimality conditions.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Week 2 (estimated) – Normal cones, linear-programming duality, convex functions, and sufficiency of first-order optimality conditions.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Convex functions and sufficiency of normal cones."
+      "topic": "Week 3 (estimated) – Separation, feasibility, computational complexity, NP and coNP, certificates of infeasibility, and Farkas’ lemma.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Week 3 (estimated) – Separation, feasibility, computational complexity, NP and coNP, certificates of infeasibility, and Farkas’ lemma.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Separation theorems as a proof system and driver of duality."
+      "topic": "Week 4 (estimated) – Functional constraints, Lagrangians, constraint qualifications, Lagrange multipliers, KKT conditions, and Lagrangian duality.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Week 4 (estimated) – Functional constraints, Lagrangians, constraint qualifications, Lagrange multipliers, KKT conditions, and Lagrangian duality.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Functional constraints, Lagrange multipliers, and KKT conditions."
+      "topic": "Week 5 (estimated) – Conic programs and applications; polynomial optimization, semidefinite programming, sum-of-squares decomposition, polarity, and oracle equivalence.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Week 5 (estimated) – Conic programs and applications; polynomial optimization, semidefinite programming, sum-of-squares decomposition, polarity, and oracle equivalence.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Lagrangian duality and conic constraints."
+      "topic": "Week 6 (estimated) – Midterm review and in-class midterm; then gradient descent, smoothness, and descent lemmas.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Week 6 (estimated) – Midterm review and in-class midterm; then gradient descent, smoothness, and descent lemmas.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Polynomial optimization and gradient-based methods."
+      "topic": "Week 7 (estimated) – Acceleration and momentum; projected gradient descent, proximal steps, Bregman divergences, and mirror descent.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Week 7 (estimated) – Acceleration and momentum; projected gradient descent, proximal steps, Bregman divergences, and mirror descent.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Preconditioned and second-order optimization algorithms."
+      "topic": "Week 8 (estimated) – Stochastic gradient descent, empirical risk minimization, minibatches, variance, and optional distributed optimization with ADMM.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Week 8 (estimated) – Stochastic gradient descent, empirical risk minimization, minibatches, variance, and optional distributed optimization with ADMM.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "topic": "Week 9 (estimated) – Hessians, preconditioning, Newton’s method, AdaGrad, and Adam.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Week 9 (estimated) – Hessians, preconditioning, Newton’s method, AdaGrad, and Adam.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Week 10 (estimated) – Self-concordant functions and analysis of Newton’s method.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Week 10 (estimated) – Self-concordant functions and analysis of Newton’s method.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 11,
+      "topic": "Week 11 (estimated) – Central paths, barrier functions, and interior-point methods.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Week 11 (estimated) – Central paths, barrier functions, and interior-point methods.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 12,
+      "topic": "Week 12 (estimated) – Final-exam review and in-class final exam.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Week 12 (estimated) – Final-exam review and in-class final exam.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Homework",
       "weight": 40.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Homework",
+      "kind": "homework",
+      "due_date": null,
+      "resolved_week": 13,
+      "source_page": null
     },
     {
       "name": "Midterm",
       "weight": 30.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Midterm",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 13,
+      "source_page": null
     },
     {
       "name": "Final Exam",
       "weight": 30.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Final Exam",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 13,
+      "source_page": null
     }
   ],
-  "weeks_inferred": true
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "6.7220J",
+    "title": "Nonlinear Optimization",
+    "credits": null,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": "Graduate course on nonlinear optimization theory and algorithms, including optimality conditions, convex analysis, separation and duality, constrained and unconstrained problems, first-order and preconditioned or higher-order methods, and applications in control, communications, machine learning, and resource allocation.",
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Characterize and certify optimal points in convex and nonconvex problems using first-order conditions, normal cones, convexity, Lagrange multipliers, and KKT conditions.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Formulate and analyze Lagrangian dual problems, separation relationships, conic programs, and polynomial optimization problems.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Apply and analyze gradient descent, accelerated and projected methods, mirror descent, stochastic gradient descent, and distributed optimization methods.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO4",
+      "text": "Apply preconditioning and second-order methods, including Newton, AdaGrad, Adam, self-concordant analysis, and interior-point methods.",
+      "bloom_level": "apply",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }

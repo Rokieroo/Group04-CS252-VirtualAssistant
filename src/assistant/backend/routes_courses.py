@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import (
     APIRouter,
     Depends,
+    File,
     Form,
     HTTPException,
     Request,
@@ -96,7 +97,9 @@ def _sanitize_file_name(raw: str | None) -> str:
 @router.post("/courses/{course_id}/sources", response_model=UploadOut, status_code=201)
 def upload_source(
     course_id: str,
-    file: UploadFile,
+    # Older FastAPI (<0.163) omits "format": "binary" on bare UploadFile (#352); keep
+    # local OpenAPI generation identical to docs/openapi.json and CI FastAPI.
+    file: Annotated[UploadFile, File(json_schema_extra={"format": "binary"})],
     request: Request,
     db: DB,
     user: CurrentUser,

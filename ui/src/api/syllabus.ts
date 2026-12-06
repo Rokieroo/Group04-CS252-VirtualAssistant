@@ -13,11 +13,14 @@ type Parsed = {
     bloom_level?: string;
     source_page?: number;
   }[];
-  weeks: SyllabusDraft["weeks"];
+  weeks: (Omit<SyllabusDraft["weeks"][number], "topics"> & { topics: (string | ({ title: string } & import("./core").TopicDetail))[] })[];
   assessments: {
     title: string;
     weight?: number;
     due?: string;
+    due_week?: number | null;
+    due_date?: string;
+    resolved_week?: number | null;
     kind?: string;
     source_page?: number;
   }[];
@@ -158,7 +161,7 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
     const path = `assessments.${i}`;
     if (!a.name.trim()) add("assessment_empty", "Enter the assessment name.", path);
     if (!a.due_week && !a.due_date)
-      add("missing_due", "Milestones need a due week or due date.", path);
+      add("missing_due", "No assessment week or date specified.", path, false);
     if (
       a.due_week !== null &&
       (!Number.isInteger(a.due_week) ||
@@ -259,17 +262,29 @@ export async function uploadSyllabus(
     warnings: result.warnings,
     source_pages,
     outcomes: p.outcomes.map((o) => ({ ...o, description: o.text })),
-    weeks: p.weeks,
+    weeks: p.weeks.map(w => ({
+      ...w,
+      topics: w.topics.map(t => typeof t === "string" ? t : t.title),
+      topic_details: w.topics.map((t, i) => typeof t === "string"
+        ? w.topic_details?.[i] ?? { origin: "syllabus" }
+        // Inline fields win over the parallel topic_details[i]; either one can hide the topic.
+        : {
+          origin: t.origin ?? w.topic_details?.[i]?.origin,
+          source_page: t.source_page ?? w.topic_details?.[i]?.source_page,
+          hidden: t.hidden || w.topic_details?.[i]?.hidden,
+        }),
+    })),
     assessments: p.assessments.map((a) => ({
       name: a.title,
       weight: a.weight ?? 0,
-      due_week: a.due?.match(/^(?:week|tuần)\s*(\d+)$/i)
+      resolved_week: a.resolved_week,
+      due_week: a.due_week ?? (a.due?.match(/^(?:week|tuần)\s*(\d+)$/i)
         ? Number(a.due.match(/\d+/)![0])
-        : null,
-      due_date:
+        : null),
+      due_date: a.due_date ?? (
         a.due && !/^(week|tuần)/i.test(a.due)
           ? normalizeDate(a.due) || a.due
-          : "",
+          : ""),
       kind: a.kind,
       source_page: a.source_page,
     })),

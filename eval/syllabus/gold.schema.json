@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pathly syllabus gold record",
+  "type": "object",
+  "required": ["id", "course_code", "course_name", "input_type", "domain", "language", "level", "course_info", "outcomes", "weeks", "assessments", "textbooks"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^SYL-\\d{2,}$"},
+    "course_code": {"type": "string", "minLength": 1},
+    "course_name": {"type": "string", "minLength": 1},
+    "input_type": {"enum": ["detailed_weekly", "outcomes_or_topics", "program_curriculum"]},
+    "domain": {"enum": ["it_cs", "k12", "other"]},
+    "language": {"type": "string", "minLength": 2},
+    "level": {"type": "string", "minLength": 1},
+    "offline_parse": {"type": "boolean"},
+    "weeks_inferred": {"type": "boolean"},
+    "course_info": {
+      "type": "object", "required": ["code", "title", "credits", "language", "source_page"],
+      "properties": {
+        "code": {"type": "string", "minLength": 1}, "title": {"type": "string", "minLength": 1},
+        "credits": {"type": ["number", "null"]}, "language": {"type": "string"},
+        "term_start": {"type": ["string", "null"]}, "term_end": {"type": ["string", "null"]},
+        "description": {"type": ["string", "null"]}, "source_page": {"$ref": "#/$defs/page"}
+      }, "additionalProperties": true
+    },
+    "outcomes": {"type": "array", "items": {"type": "object", "required": ["code", "text", "bloom_level", "source_page"], "properties": {
+      "code": {"type": "string"}, "text": {"type": "string", "minLength": 1},
+      "bloom_level": {"enum": ["remember", "understand", "apply", "analyze", "evaluate", "create"]}, "source_page": {"$ref": "#/$defs/page"}
+    }, "additionalProperties": true}},
+    "weeks": {"type": "array", "items": {"type": "object", "required": ["week", "topic", "topics", "estimated", "source_page"], "properties": {
+      "week": {"type": "integer", "minimum": 1}, "topic": {"type": "string", "minLength": 1},
+      "estimated": {"type": "boolean"}, "source_page": {"$ref": "#/$defs/page"},
+      "topics": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["title", "origin", "source_page"], "properties": {
+        "title": {"type": "string", "minLength": 1}, "origin": {"enum": ["syllabus", "user_custom"]}, "source_page": {"$ref": "#/$defs/page"}
+      }, "additionalProperties": true}}
+    }, "additionalProperties": true}},
+    "assessments": {"type": "array", "items": {"type": "object", "required": ["name", "title", "kind", "weight", "due_week", "due_date", "resolved_week", "source_page"], "properties": {
+      "name": {"type": "string", "minLength": 1}, "title": {"type": "string", "minLength": 1},
+      "kind": {"enum": ["homework", "quiz", "lab", "project", "midterm", "final", "other"]},
+      "weight": {"type": ["number", "null"], "minimum": 0, "maximum": 100}, "due_week": {"type": ["integer", "null"], "minimum": 1},
+      "due_date": {"type": ["string", "null"], "format": "date"}, "resolved_week": {"type": ["integer", "null"], "minimum": 1}, "source_page": {"$ref": "#/$defs/page"}
+    }, "additionalProperties": true}},
+    "textbooks": {"type": "array", "items": {"type": "object", "required": ["title", "authors", "required", "url", "source_page"], "properties": {
+      "title": {"type": "string", "minLength": 1}, "authors": {"type": ["string", "null"]},
+      "required": {"type": ["boolean", "null"]}, "url": {"type": ["string", "null"]}, "source_page": {"$ref": "#/$defs/page"}
+    }, "additionalProperties": true}},
+    "program_courses": {"type": "array", "items": {"type": "object", "required": ["code", "title", "credits", "tier", "source_page"], "properties": {
+      "code": {"type": "string", "minLength": 1}, "title": {"type": "string", "minLength": 1},
+      "credits": {"type": ["number", "null"]}, "tier": {"type": "integer", "minimum": 1, "maximum": 3}, "source_page": {"$ref": "#/$defs/page"}
+    }, "additionalProperties": true}},
+    "courses": {"type": "array"},
+    "meta": {"type": "object"}
+  },
+  "allOf": [{"if": {"properties": {"input_type": {"const": "program_curriculum"}}}, "then": {"required": ["program_courses", "courses"]}}],
+  "$defs": {"page": {"type": ["integer", "null"], "minimum": 1}}
+}

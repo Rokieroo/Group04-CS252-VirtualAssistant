@@ -2,6 +2,8 @@
   "id": "SYL-06",
   "course_code": "SE301",
   "course_name": "Software Engineering Methodologies",
+  "input_type": "detailed_weekly",
+  "domain": "it_cs",
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -20,21 +22,201 @@
     }
   ],
   "weeks": [
-    { "week": 1, "topic": "Software Lifecycles, Waterfall vs Agile, and Scrum Framework." },
-    { "week": 2, "topic": "Requirements Elicitation, User Stories, and Acceptance Criteria." },
-    { "week": 3, "topic": "Version Control Workflows (Git Flow, Trunk-based) and Code Reviews." },
-    { "week": 4, "topic": "Object-Oriented Design Principles (SOLID) and Design Patterns." },
-    { "week": 5, "topic": "Test-Driven Development (TDD), Mocking, and Test Automation." },
-    { "week": 6, "topic": "Midterm Sprint Review and Architecture Defense." },
-    { "week": 7, "topic": "Clean Architecture, Layer Separation, and Domain-Driven Design Basics." },
-    { "week": 8, "topic": "Refactoring Code Smells and Technical Debt Management." },
-    { "week": 9, "topic": "Continuous Integration, Continuous Delivery (CI/CD), and Automated Deployment." },
-    { "week": 10, "topic": "Final Sprint Retrospective and Production Release." }
+    {
+      "week": 1,
+      "topic": "Software Lifecycles, Waterfall vs Agile, and Scrum Framework.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Software Lifecycles, Waterfall vs Agile, and Scrum Framework.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Requirements Elicitation, User Stories, and Acceptance Criteria.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Requirements Elicitation, User Stories, and Acceptance Criteria.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Version Control Workflows (Git Flow, Trunk-based) and Code Reviews.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Version Control Workflows (Git Flow, Trunk-based) and Code Reviews.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Object-Oriented Design Principles (SOLID) and Design Patterns.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Object-Oriented Design Principles (SOLID) and Design Patterns.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Test-Driven Development (TDD), Mocking, and Test Automation.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Test-Driven Development (TDD), Mocking, and Test Automation.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Midterm Sprint Review and Architecture Defense.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Midterm Sprint Review and Architecture Defense.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "topic": "Clean Architecture, Layer Separation, and Domain-Driven Design Basics.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Clean Architecture, Layer Separation, and Domain-Driven Design Basics.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "topic": "Refactoring Code Smells and Technical Debt Management.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Refactoring Code Smells and Technical Debt Management.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "topic": "Continuous Integration, Continuous Delivery (CI/CD), and Automated Deployment.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Continuous Integration, Continuous Delivery (CI/CD), and Automated Deployment.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Final Sprint Retrospective and Production Release.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Final Sprint Retrospective and Production Release.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    }
   ],
   "assessments": [
-    { "name": "Sprint Deliverables", "weight": 30.0, "due_week": 8 },
-    { "name": "Midterm Sprint Review", "weight": 20.0, "due_week": 6 },
-    { "name": "Final Project Demo", "weight": 50.0, "due_week": 10 }
-  ]
+    {
+      "name": "Sprint Deliverables",
+      "weight": 30.0,
+      "due_week": 8,
+      "title": "Sprint Deliverables",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": null
+    },
+    {
+      "name": "Midterm Sprint Review",
+      "weight": 20.0,
+      "due_week": 6,
+      "title": "Midterm Sprint Review",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": null
+    },
+    {
+      "name": "Final Project Demo",
+      "weight": 50.0,
+      "due_week": 10,
+      "title": "Final Project Demo",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 10,
+      "source_page": null
+    }
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "SE301",
+    "title": "Software Engineering Methodologies",
+    "credits": 3,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Apply agile principles and Scrum ceremonies in a multi-developer team setting.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Formulate test cases and execute Test-Driven Development (TDD) using unit and integration test runners.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Refactor legacy systems using SOLID design principles and clean code design patterns.",
+      "bloom_level": "analyze",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }
-

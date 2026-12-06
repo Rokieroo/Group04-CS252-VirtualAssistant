@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { SyllabusDraft, Warning } from "../../api/core";
 import { SyllabusReview } from "./SyllabusReview";
 import { useState } from "react";
-import { validateDraft } from "../../api/syllabus";
+import { confirmationPayload, restoreSavedSyllabus, validateDraft } from "../../api/syllabus";
 
 afterEach(cleanup);
 
@@ -158,4 +158,28 @@ it("does not offer Parse with AI for other warnings or without a handler", () =>
   cleanup();
   review([unreadable]);
   expect(screen.queryByRole("button", { name: "Parse with AI" })).toBeNull();
+});
+
+it("keeps punctuation in one topic and protects the containing week", async () => {
+  render(<Live initial={{ ...estimated, weeks: [{ week: 1, topics: ["Trees"], topic_details: [{ origin: "syllabus" }] }] }} />);
+  await userEvent.click(screen.getByRole("tab", { name: "Weeks & topics" }));
+  const title = screen.getByLabelText("Topic 1");
+  await userEvent.type(title, ", heaps, and priority queues");
+  expect(title).toHaveProperty("value", "Trees, heaps, and priority queues");
+  expect(screen.queryByLabelText("Topic 2")).toBeNull();
+  expect(screen.getByRole("button", { name: "Delete" })).toHaveProperty("disabled", true);
+  await userEvent.click(screen.getByRole("button", { name: "Add topic" }));
+  await userEvent.type(screen.getByLabelText("Topic 2"), "Trees");
+  await userEvent.click(screen.getByRole("button", { name: "Remove topic 2" }));
+  expect(title).toHaveProperty("value", "Trees, heaps, and priority queues");
+});
+
+it("round-trips topic names, origins and hidden flags in confirmed syllabus metadata", () => {
+  const week = { week: 1, topics: ["Trees, heaps", "Trees, heaps"], topic_details: [
+    { origin: "syllabus" as const, source_page: 3, hidden: true }, { origin: "user_custom" as const },
+  ] };
+  const { parsed } = confirmationPayload({ ...estimated, weeks: [week] });
+  const saved = restoreSavedSyllabus({ id: "s", syllabus_id: "s", course_id: "c", created_at: "",
+    raw_text: JSON.stringify(parsed), learning_outcomes: [], assessments: [] });
+  expect(saved.weeks).toEqual([week]);
 });

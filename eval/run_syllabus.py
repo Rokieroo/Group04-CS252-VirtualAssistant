@@ -9,9 +9,11 @@ Usage::
 
 Each gold file (built in issue #66 / #316) sits next to its document under the same stem; the
 PDF or DOCX is read when there is one, else the .txt, so every ingest format is used.
-Four single-course fields are scored (micro-averaged): ``weeks``, ``topics``, ``milestones``,
-``weights``. When ``input_type`` labels are present in gold files (#316), overall and per-type
-classification accuracy are also reported against the >= 90% #328 target.
+Four single-course fields are scored, micro-averaged over all of them and by ``input_type``:
+``weeks``, ``topics``, ``milestones``, ``weights``. ``program_curriculum`` records are
+classified but not F1-scored, because those fields describe one course. When ``input_type``
+labels are present (#316), overall and per-type classification accuracy are reported
+against the >= 90% #328 target.
 """
 
 from __future__ import annotations
@@ -182,43 +184,72 @@ def main() -> int:
                         help="a file that must be refused as not_a_syllabus (repeatable)")
     args = parser.parse_args()
 
+    # Read the whole corpus first: an unmigrated record must stop the run before any provider call.
+    golds = [(f, json.loads(f.read_text(encoding="utf-8")))
+             for f in sorted(args.dir.glob("*.gold.json"))[: args.limit]]
+    unmigrated = [f.name for f, gold in golds if "input_type" not in gold]
+    if unmigrated:
+        print("Gold records without input_type (migrate them per SCHEMA.md): " + ", ".join(unmigrated))
+        return 1
+
     llm = None
     if not args.offline:
         load_dotenv(ROOT / ".env")  # LLM_PROVIDER / LLM_API_KEY; real env vars win
         llm = get_client()
     total: Counter = Counter()
+    by_type: dict[str, Counter] = {}
+    not_evaluated: Counter = Counter()
     no_page = 0
     cls_pairs: list[tuple[str, str]] = []
     type_counts: dict[str, int] = defaultdict(int)
 
     print("| syllabus | file | input_type | " + " | ".join(FIELDS) + " | no page | warnings |")
     print("| --- | --- | --- |" + " ---: |" * (len(FIELDS) + 2))
-    for gold_file in sorted(args.dir.glob("*.gold.json"))[: args.limit]:
-        gold = json.loads(gold_file.read_text(encoding="utf-8"))
+    for gold_file, gold in golds:
+        input_type = gold["input_type"]
+        # A curriculum is classified, but the four F1 fields describe a single course.
+        scored_type = input_type != "program_curriculum"
+        if scored_type:
+            group = by_type.setdefault(input_type, Counter())
+        else:
+            not_evaluated[input_type] += 1
         path = document_for(gold_file)
         try:
             pages = read_pages(path)
             draft = preview_syllabus(pages, None) if args.offline else extract_syllabus(llm, pages)
         except (ValueError, RetryableError) as exc:  # NotASyllabus included: all a miss
             print(f"| {gold['id']} | {path.suffix} | error | error: {exc} |")
-            total += score({"weeks": [], "assessments": []}, gold)
-            if gold.get("input_type") in INPUT_TYPES:
-                cls_pairs.append((gold["input_type"], "error"))
+            if scored_type:
+                missed = score({"weeks": [], "assessments": []}, gold)
+                total += missed
+                group.update(missed)
+            if input_type in INPUT_TYPES:
+                cls_pairs.append((input_type, "error"))
             continue
         predicted_type = draft.input_type
         type_counts[predicted_type] += 1
-        if gold.get("input_type") in INPUT_TYPES:
-            cls_pairs.append((gold["input_type"], predicted_type))
-        counts = score(draft.parsed, gold)
-        total += counts
+        if input_type in INPUT_TYPES:
+            cls_pairs.append((input_type, predicted_type))
         missing = unsourced(draft.parsed, getattr(draft, "program_courses", []))
         no_page += missing
-        cells = " | ".join(f"{f1(counts, name):.2f}" for name in FIELDS)
         codes = ", ".join(dict.fromkeys(w.code for w in draft.warnings)) or "-"
+        if not scored_type:
+            print(f"| {gold['id']} | {path.suffix} | {predicted_type} | not scored (multi-course curriculum) "
+                  f"| {missing} | {codes} |")
+            continue
+        counts = score(draft.parsed, gold)
+        total += counts
+        group.update(counts)
+        cells = " | ".join(f"{f1(counts, name):.2f}" for name in FIELDS)
         print(f"| {gold['id']} | {path.suffix} | {predicted_type} | {cells} | {missing} | {codes} |")
 
     scores = {name: f1(total, name) for name in FIELDS}
     print("\n" + ", ".join(f"F1 {name} = {value:.3f}" for name, value in scores.items()))
+    for input_type, counts in sorted(by_type.items()):
+        print(f"{input_type}: " + ", ".join(
+            f"F1 {name} = {f1(counts, name):.3f}" for name in FIELDS))
+    for input_type, count in sorted(not_evaluated.items()):
+        print(f"{input_type}: F1 not scored ({count} multi-course record(s))")
     print(f"Values without a source page: {no_page}")
     print("Predicted input_type counts:", dict(type_counts))
     summary = classification_summary(cls_pairs)
@@ -255,7 +286,10 @@ def main() -> int:
         # A run where no document produced a draft has proven nothing.
         ok = sum(type_counts.values()) > 0 and cls_ok and no_page == 0 and all(refused)
     else:
-        ok = min(scores.values()) >= TARGET and cls_ok and no_page == 0 and all(refused)
+        if not by_type:  # empty counters score a perfect F1; nothing scored is not a pass
+            print("No single-course syllabus was evaluated.")
+        scored = sum(total[f"{name}_gold"] + total[f"{name}_pred"] for name in FIELDS)
+        ok = scored > 0 and min(scores.values()) >= TARGET and cls_ok and no_page == 0 and all(refused)
         print(f"Target F1 >= {TARGET} on every field: {'met' if ok else 'not met'}")
     return 0 if ok else 1
 

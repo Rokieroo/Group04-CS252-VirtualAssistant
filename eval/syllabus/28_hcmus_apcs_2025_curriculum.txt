@@ -1,0 +1,431 @@
+--- page 1 ---
+ĐẠI HỌC QUỐC GIA TP. HCM
+CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
+TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN
+Độc lập - Tự do - Hạnh phúc
+
+CHƯƠNG TRÌNH ĐÀO TẠO
+NGÀNH KHOA HỌC MÁY TÍNH
+Khóa tuyển 2025
+(Ban hành kèm theo Quyết định số 2848/QĐ-KHTN ngày 19/9/2025 của Hiệu trưởng Trường Đại học Khoa học tự nhiên, ĐHQG-HCM)
+
+1. THÔNG TIN CHUNG VỀ CHƯƠNG TRÌNH ĐÀO TẠO
+1.1. Tên ngành đào tạo:
+Tiếng Việt: Khoa học máy tính
+Tiếng Anh: Computer Science
+1.2. Mã ngành đào tạo: 7480101
+1.3. Trình độ đào tạo: Đại học
+1.4. Tên chương trình: Cử nhân ngành Khoa học máy tính - Chương trình Tiên tiến
+1.5. Loại hình đào tạo: Chính quy
+1.6. Thời gian đào tạo: 4 năm
+1.7. Tên văn bằng sau khi tốt nghiệp:
+Tiếng Việt: Cử nhân Khoa học máy tính - Chương trình Tiên tiến
+Tiếng Anh: Bachelor of Science - Advanced Program in Computer Science
+1.8. Ngôn ngữ giảng dạy: Tiếng Anh
+1.9. Nơi đào tạo:
+Cơ sở 1: 227 đường Nguyễn Văn Cừ, Phường Chợ Quán, Thành phố Hồ Chí Minh
+
+2. MỤC TIÊU ĐÀO TẠO
+2.1. MỤC TIÊU CHUNG
+Đào tạo và bồi dưỡng sinh viên có phẩm chất và năng lực tốt trở thành các chuyên gia có trình độ chuyên môn cao với tầm nhìn rộng trong lĩnh vực máy tính và công nghệ thông tin; có thể trở thành nhà khoa học, chuyên gia công nghệ, nhà lãnh đạo và khởi nghiệp thành công trong lĩnh vực máy tính và công nghệ thông tin, ngành Khoa học máy tính.
+Quá trình đào tạo đại học giúp sinh viên:
+- Nắm vững các kiến thức nền tảng và chuyên sâu trong lĩnh vực máy tính và công nghệ thông tin; có khả năng kết hợp và vận dụng linh hoạt, sáng tạo các kiến thức khoa học - công nghệ và kỹ năng thuộc ngành khoa học máy tính và các ngành gần, với nhiều hướng nghiên cứu khác nhau trong lĩnh vực máy tính và công nghệ thông tin để giải quyết hiệu quả các vấn đề thực tế trong các lĩnh vực khác nhau của đời sống - xã hội.
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 1/16
+
+--- page 2 ---
+- Có khả năng quan sát, nhận xét và phát hiện các vấn đề có ý nghĩa khoa học, ý nghĩa thực tiễn có thể được cải tiến, giải quyết dựa trên các thành tựu khoa học - công nghệ trong lĩnh vực máy tính và công nghệ thông tin.
+- Có phẩm chất đạo đức tốt, có ý thức trách nhiệm trong xã hội; có ý thức và kỹ năng thích nghi, tự điều chỉnh, tự phát triển; có khả năng giao tiếp và làm việc hiệu quả trong cộng đồng.
+
+2.2. MỤC TIÊU CỤ THỂ
+- G1: Trở thành chuyên gia có trình độ chuyên môn cao với tầm nhìn rộng trong lĩnh vực khoa học máy tính và công nghệ thông tin.
+- G2: Trở thành nhà khoa học, chuyên gia công nghệ, nhà lãnh đạo và khởi nghiệp thành công trong lĩnh vực khoa học máy tính và công nghệ thông tin.
+- G3: Nắm vững các kiến thức nền tảng và chuyên sâu trong lĩnh vực khoa học máy tính và công nghệ thông tin.
+- G4: Có khả năng kết hợp và vận dụng linh hoạt, sáng tạo các kiến thức khoa học - công nghệ và kỹ năng thuộc nhiều chuyên ngành và hướng nghiên cứu khác nhau trong lĩnh vực khoa học máy tính và công nghệ thông tin để giải quyết hiệu quả các vấn đề thực tế trong các lĩnh vực khác nhau của đời sống - xã hội.
+- G5: Có khả năng quan sát, nhận xét và phát hiện các vấn đề có ý nghĩa khoa học, ý nghĩa thực tiễn có thể được cải tiến, giải quyết dựa trên các thành tựu khoa học - công nghệ trong lĩnh vực khoa học máy tính và công nghệ thông tin.
+- G6: Có phẩm chất đạo đức tốt, có ý thức trách nhiệm trong xã hội; có ý thức và kỹ năng thích nghi, tự điều chỉnh, tự phát triển; có khả năng giao tiếp và làm việc hiệu quả trong cộng đồng.
+
+2.3. CHUẨN ĐẦU RA (CĐR) CỦA CHƯƠNG TRÌNH ĐÀO TẠO
+Kiến thức chuyên môn:
+- LO1 (Liên kết: G1, G2, G3): Nắm vững kiến thức nền tảng và chuyên sâu trong lĩnh vực máy tính và công nghệ thông tin, chuyên ngành Khoa học máy tính.
+- LO2 (Liên kết: G1, G2, G3, G5): Nhận thức được khả năng ứng dụng linh hoạt, sáng tạo các phương pháp, kiến thức khoa học - công nghệ và kỹ năng trong lĩnh vực máy tính và công nghệ thông tin vào các lĩnh vực khác nhau trong đời sống - xã hội.
+- LO3 (Liên kết: G1, G2, G3, G4): Nghiên cứu, phân tích, đề xuất các phương pháp, thuật toán để giải quyết hiệu quả các vấn đề trong lĩnh vực máy tính và công nghệ thông tin, hướng đến phục vụ các lĩnh vực trong đời sống xã hội.
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 2/16
+
+--- page 3 ---
+- LO4 (Liên kết: G1, G2, G3, G4): Nghiên cứu, thiết kế, phát triển, thử nghiệm, triển khai các giải pháp, sản phẩm công nghệ thông tin phục vụ các lĩnh vực trong đời sống xã hội.
+- LO5 (Liên kết: G1, G3, G4): Vận dụng kết hợp và linh hoạt các kiến thức, thành tựu khoa học - công nghệ trong nhiều chuyên ngành và định hướng khác nhau trong lĩnh vực máy tính và công nghệ thông tin.
+
+Kỹ năng:
+- LO6 (Liên kết: G1, G3, G4, G5): Có khả năng nhìn nhận và giải quyết vấn đề một cách khoa học, toàn diện và có hệ thống, vận dụng linh hoạt các kiến thức, kỹ năng và kinh nghiệm để giải quyết các tình huống nghề nghiệp khác nhau.
+- LO7 (Liên kết: G1, G3, G5): Có khả năng quan sát, nhận xét và phát hiện các vấn đề có ý nghĩa khoa học, ý nghĩa thực tiễn có thể được cải tiến, giải quyết dựa trên các thành tựu khoa học - công nghệ trong lĩnh vực máy tính và công nghệ thông tin, định hướng sáng tạo - cách tân.
+- LO8 (Liên kết: G3, G4, G5): Có khả năng thiết lập các mục tiêu khả thi, lập kế hoạch phù hợp với điều kiện thực tế để hoàn thành công việc, hướng đến khả năng khởi nghiệp.
+- LO9 (Liên kết: G6): Có khả năng giao tiếp xã hội, hợp tác và phối hợp tốt trong làm việc nhóm, làm việc trong một tổ chức, có khả năng tổ chức công việc và lãnh đạo.
+- LO10 (Liên kết: G6): Có khả năng đọc hiểu, viết tài liệu, báo cáo bằng tiếng Anh. Có thể giao tiếp tốt bằng tiếng Anh trong công tác chuyên môn.
+
+Thái độ:
+- LO11 (Liên kết: G6): Ý thức được vai trò, trách nhiệm, đạo đức nghề nghiệp của nhà khoa học, chuyên gia công nghệ thông tin trong cơ quan, doanh nghiệp, trường, Viện nghiên cứu cũng như trong xã hội.
+- LO12 (Liên kết: G6): Thường xuyên trau dồi kiến thức và kỹ năng chuyên môn để nâng cao trình độ và kinh nghiệm thực tế.
+
+2.4. CƠ HỘI NGHỀ NGHIỆP
+Sinh viên sau khi tốt nghiệp có thể có các cơ hội nghề nghiệp sau:
+- Các vị trí thuộc nhóm Phát triển hệ thống phần mềm: phân tích phần mềm, thiết kế phần mềm, lập trình phần mềm, kiểm thử phần mềm, triển khai và vận hành hệ thống, quản lý dự án, tư vấn giải pháp...
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 3/16
+
+--- page 4 ---
+- Các vị trí thuộc nhóm Hệ thống thông tin: thiết kế và quản trị cơ sở dữ liệu, quản trị hệ thống CNTT cho doanh nghiệp, tư vấn hệ thống CNTT, quản trị thông tin, quản trị an ninh/bảo mật...
+- Các vị trí thuộc nhóm Mạng máy tính và viễn thông: quản trị mạng, quản trị hệ thống CNTT, an ninh và bảo mật hệ thống mạng...
+- Các vị trí thuộc nhóm Nghiên cứu và triển khai giải pháp tại các viện, trường đại học, phòng thí nghiệm, các công ty phần mềm: trí tuệ nhân tạo, máy học, khai thác dữ liệu, xử lý ngôn ngữ...
+- Các vị trí thuộc nhóm Giảng dạy: trợ giảng, giáo viên, giảng viên các cấp phổ thông, trung tâm đào tạo, cao đẳng, đại học...
+- Các vị trí khác: tư vấn, huấn luyện về các hệ thống, giải pháp CNTT...
+
+3. KHỐI LƯỢNG KIẾN THỨC: 163 tín chỉ (không kể môn GDQP-AN, GDTC)
+
+4. ĐỐI TƯỢNG TUYỂN SINH
+Theo Quy chế tuyển sinh của Bộ Giáo dục và Đào tạo và Đại học Quốc gia Thành phố Hồ Chí Minh.
+
+5. QUY TRÌNH ĐÀO TẠO - ĐIỀU KIỆN TỐT NGHIỆP
+5.1. QUY TRÌNH ĐÀO TẠO
+Căn cứ Quy chế đào tạo trình độ đại học ban hành kèm theo Quyết định số 1175/QĐ-KHTN ngày 24 tháng 9 năm 2021 của Hiệu trưởng Trường Đại học Khoa học tự nhiên, ĐHQG-HCM.
+5.2. ĐIỀU KIỆN TỐT NGHIỆP
+Sinh viên phải đồng thời thỏa các điều kiện sau đây:
+- Tích lũy đủ số tín chỉ của khối kiến thức giáo dục đại cương và giáo dục chuyên nghiệp như đã mô tả ở mục 6. CẤU TRÚC CHƯƠNG TRÌNH ĐÀO TẠO và mục 7. NỘI DUNG CHƯƠNG TRÌNH ĐÀO TẠO của Chương trình đào tạo này;
+- Thỏa các điều kiện tại Điều 17 của Quy chế đào tạo trình độ đại học ban hành kèm theo Quyết định số 1175/QĐ-KHTN ngày 24 tháng 9 năm 2021 của Hiệu trưởng Trường Đại học Khoa học tự nhiên, ĐHQG-HCM.
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 4/16
+
+--- page 5 ---
+6. CẤU TRÚC CHƯƠNG TRÌNH ĐÀO TẠO
+Cấu trúc chung của nội dung chương trình đào tạo được trình bày trong bảng dưới đây:
+- Kiến thức bắt buộc: 110 tín chỉ
+  + Computer Science (A): 56 tín chỉ | Sinh viên có thể dùng số tín chỉ dư thuộc (A) cho (C)
+  + Non Computer Science: 26 tín chỉ | Không kể các học phần Thể dục và Giáo dục quốc phòng - An ninh
+  + Math: 16 tín chỉ | 4 học phần
+  + Physics: 12 tín chỉ | 3 học phần
+- Kiến thức tự chọn: >= 43 tín chỉ | Sinh viên chỉ cần bảo đảm tổng các phần (B) + (C) ít nhất 43 tín chỉ
+  + Math (B): >= 8 tín chỉ | >= 2 học phần
+  + Computer Science (C): ~ 35 tín chỉ
+- Kiến thức tốt nghiệp: 10 tín chỉ | Khóa luận tốt nghiệp hoặc đồ án tốt nghiệp
+- Tổng cộng: >= 163 tín chỉ
+
+7. NỘI DUNG CHƯƠNG TRÌNH
+Qui ước loại học phần:
+- Bắt buộc: BB
+- Tự chọn: TC
+
+7.1. KIẾN THỨC BẮT BUỘC
+7.1.1. Kiến thức Computer Science (A)
+Sinh viên cần tích lũy tối thiểu 56 tín chỉ thuộc khối kiến thức Computer Science (A). Sinh viên có thể dùng số tín chỉ dư thuộc (A) cho (C).
+1. CS160 | Nhập môn Tin học | 4 TC | LT: 40, TH: 30 | BB
+2. CS163 | Cấu trúc dữ liệu | 4 TC | LT: 40, TH: 30 | BB
+3. CS201 | Lập trình hệ thống | 4 TC | LT: 40, TH: 30 | BB
+4. CS202 | Các hệ thống lập trình | 4 TC | LT: 40, TH: 30 | BB
+5. CS250 | Cấu trúc rời rạc I | 4 TC | LT: 40, TH: 30 | BB
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 5/16
+
+--- page 6 ---
+6. CS300 | Nhập môn Công nghệ phần mềm | 4 TC | LT: 40, TH: 30 | BB
+7. CS323 | Đạo đức khoa học | 4 TC | LT: 40, TH: 30 | BB
+8. CS333 | Nhập môn Hệ điều hành | 4 TC | LT: 40, TH: 30 | BB
+9. CS486 | Nhập môn các hệ cơ sở dữ liệu | 4 TC | LT: 40, TH: 30 | BB
+10. ECE341 | Phần cứng máy tính | 4 TC | LT: 40, TH: 30 | BB
+
+Sinh viên chọn học 16 tín chỉ trong các học phần sau:
+11. CS251 | Cấu trúc logic | 4 TC | LT: 40, TH: 30 | TC
+12. CS252 | Tư duy tính toán | 4 TC | LT: 40, TH: 30 | TC
+13. CS311 | Cấu trúc tính toán | 4 TC | LT: 40, TH: 30 | TC
+14. CS320 | Nguyên lý các ngôn ngữ lập trình | 4 TC | LT: 40, TH: 30 | TC
+15. CS350 | Thuật toán và độ phức tạp | 4 TC | LT: 40, TH: 30 | TC
+16. CS420 | Trí tuệ nhân tạo | 4 TC | LT: 40, TH: 30 | TC
+TỔNG CỘNG: 56 tín chỉ
+
+7.1.2. Kiến thức Non Computer Science
+1. CM102 | Tư duy phản biện | 4 TC | LT: 40, TH: 30 | BB
+2. SC203 | Phương pháp khoa học | 4 TC | LT: 40, TH: 30 | BB
+3. WR227 | Kỹ năng viết tài liệu khoa học | 4 TC | LT: 40, TH: 30 | BB
+4. BAA00101 | Triết học Mác - Lênin | 3 TC | LT: 45 | BB
+5. BAA00102 | Kinh tế chính trị Mác - Lênin | 2 TC | LT: 30 | BB
+6. BAA00103 | Chủ nghĩa xã hội khoa học | 2 TC | LT: 30 | BB
+7. BAA00104 | Lịch sử Đảng Cộng sản Việt Nam | 2 TC | LT: 30 | BB
+8. BAA00003 | Tư tưởng Hồ Chí Minh | 2 TC | LT: 30 | BB
+9. BAA00004 | Pháp luật đại cương | 3 TC | LT: 45 | BB
+10. BAA00021 | Thể dục 1 | 2 TC | LT: 15, TH: 30 | BB
+11. BAA00022 | Thể dục 2 | 2 TC | LT: 15, TH: 30 | BB
+12. BAA00030 | Giáo dục quốc phòng - An ninh | 4 TC | BB
+TỔNG CỘNG: 26 tín chỉ
+Ghi chú: Các học phần BAA00021, BAA00022, BAA00030 bắt buộc phải đạt nhưng không tính vào 163 tín chỉ của chương trình đào tạo và không tính điểm vào điểm trung bình.
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 6/16
+
+--- page 7 ---
+7.1.3. Kiến thức Math
+1. MTH251 | Vi tích phân I | 4 TC | LT: 40, BT: 30 | BB
+2. MTH252 | Vi tích phân II | 4 TC | LT: 40, BT: 30 | BB
+3. MTH261 | Đại số tuyến tính | 4 TC | LT: 40, BT: 30 | BB
+4. STAT451 | Xác suất thống kê cho CNTT I | 4 TC | LT: 40, BT: 30 | BB
+TỔNG CỘNG: 16 tín chỉ
+
+7.1.4. Kiến thức Physics
+1. PH211 | Vật lý đại cương I | 4 TC | LT: 40, BT: 30 | BB
+2. PH212 | Vật lý đại cương II | 4 TC | LT: 40, BT: 30 | BB
+3. PH213 | Vật lý đại cương III | 4 TC | LT: 40, BT: 30 | BB
+TỔNG CỘNG: 12 tín chỉ
+
+7.2. KIẾN THỨC TỰ CHON
+7.2.1. Tự chọn Math (B)
+Sinh viên cần tích lũy ít nhất 8 tín chỉ tự chọn Math (B) (tương đương với 02 học phần) từ các học phần sau đây:
+1. MTH253 | Vi tích phân III | 4 TC | LT: 40, BT: 30 | TC
+2. MTH344 | Lý thuyết nhóm | 4 TC | LT: 40, BT: 30 | TC
+3. MTH346 | Lý thuyết số | 4 TC | LT: 40, BT: 30 | TC
+4. STAT452 | Xác suất thống kê cho CNTT II | 4 TC | LT: 40, BT: 30 | TC
+TỔNG CỘNG: 8 tín chỉ
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 7/16
+
+--- page 8 ---
+7.2.2. Tự chọn Computer Science (C)
+Sinh viên cần tích lũy tín chỉ tự chọn Computer Science (C) từ các học phần sau để tổng số tín chỉ thuộc (B) và (C) đạt tối thiểu 43 tín chỉ:
+1. CS404 | Thực tập thực tế | 4 TC | LT: 30, TH: 60 | TC
+2. CS405 | Kinh tế mở, khởi nghiệp và giáo dục | 4 TC | LT: 40, BT: 30 | TC
+3. CS407 | Kỹ năng sáng tạo và lãnh đạo | 4 TC | LT: 40, BT: 30 | TC
+4. CS408 | Tính toán tài chính | 4 TC | LT: 40, BT: 30 | TC
+5. CS409 | Khởi nghiệp trong lĩnh vực công nghệ | 4 TC | LT: 30, TH: 40 | TC
+6. CS411 | Đồ họa máy tính | 4 TC | LT: 40, TH: 30 | TC
+7. CS412 | Thị giác máy tính | 4 TC | LT: 40, TH: 30 | TC
+8. CS414 | Máy học | 4 TC | LT: 40, TH: 30 | TC
+9. CS415 | Phương pháp tối ưu hóa | 4 TC | LT: 40, TH: 30 | TC
+10. CS416 | Tích hợp và mô hình hóa dữ liệu | 4 TC | LT: 40, TH: 30 | TC
+11. CS417 | Lý thuyết game, hệ thống đa tác nhân và thuật toán xã hội | 4 TC | LT: 40, TH: 30 | TC
+12. CS418 | Nhập môn xử lý ngôn ngữ tự nhiên | 4 TC | LT: 40, TH: 30 | TC
+13. CS419 | Nhập môn truy xuất thông tin | 4 TC | LT: 40, TH: 30 | TC
+14. CS421 | Phân tích và quản lý yêu cầu phần mềm | 4 TC | LT: 40, TH: 30 | TC
+15. CS422 | Phân tích và thiết kế phần mềm | 4 TC | LT: 40, TH: 30 | TC
+16. CS423 | Kiểm chứng phần mềm | 4 TC | LT: 40, TH: 30 | TC
+17. CS424 | Phát triển ứng dụng web | 4 TC | LT: 40, TH: 30 | TC
+18. CS426 | Phát triển ứng dụng trên thiết bị di động | 4 TC | LT: 40, TH: 30 | TC
+19. CS427 | Trực quan hóa 3D và phát triển game | 4 TC | LT: 40, TH: 30 | TC
+20. CS428 | Thương mại điện tử | 4 TC | LT: 40, TH: 30 | TC
+21. CS430 | Tương tác người - máy | 4 TC | LT: 40, TH: 30 | TC
+22. CS431 | Mạng không dây | 4 TC | LT: 40, TH: 30 | TC
+23. CS432 | Mã hóa | 4 TC | LT: 40, TH: 30 | TC
+24. CS433 | An ninh mạng | 4 TC | LT: 40, TH: 30 | TC
+25. CS434 | An ninh máy tính | 4 TC | LT: 40, TH: 30 | TC
+26. CS435 | Nhập môn phân tích dữ liệu lớn | 4 TC | LT: 40, TH: 30 | TC
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 8/16
+
+--- page 9 ---
+27. CS436 | Nhập môn học sâu | 4 TC | LT: 40, TH: 30 | TC
+28. CS437 | Mô hình ngôn ngữ lớn | 4 TC | LT: 40, TH: 30 | TC
+29. CS494 | Các giao thức liên mạng | 4 TC | LT: 40, TH: 30 | TC
+
+7.3. KIẾN THỨC TỐT NGHIỆP
+Kiến thức tốt nghiệp chiếm 10 tín chỉ. Sinh viên có thể hoàn tất kiến thức tốt nghiệp theo một trong hai hình thức Khóa luận tốt nghiệp hoặc Đồ án tốt nghiệp thực tế.
+- Khóa luận tốt nghiệp:
+  1. CS468 | Khóa luận tốt nghiệp | 10 TC | THĐT: 300 | TC
+- Đồ án tốt nghiệp thực tế:
+  1. CS469 | Đồ án tốt nghiệp thực tế I | 5 TC | LT: 40, THĐT: 60 | TC
+  2. CS470 | Đồ án tốt nghiệp thực tế II | 5 TC | LT: 40, THĐT: 60 | TC
+TỔNG CỘNG: 10 tín chỉ
+Ghi chú: Nếu thực hiện Đồ án tốt nghiệp thực tế, sinh viên phải đảm bảo các yêu cầu sau đây: (i). Sinh viên phải đảm bảo thực hiện cả hai học phần CS469 và CS470 (ii). Trong trường hợp đã thực hiện CS469 và không tiếp tục thực hiện CS470, số tín chỉ của học phần CS469 không được công nhận (iii). Nếu sinh viên không hoàn thành CS469 sẽ không được tiếp tục thực hiện CS470.
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 9/16
+
+--- page 10 ---
+8. KẾ HOẠCH GIẢNG DẠY (DỰ KIẾN)
+HỌC KỲ 1:
+1. CS160 | Nhập môn Tin học | BB | 4 TC | LT: 40, TH: 30 | ELO1, ELO3, ELO6, ELO9, ELO10
+2. CM102 | Tư duy phản biện | BB | 4 TC | LT: 40, TH: 30 | ELO6, ELO7, ELO8, ELO9, ELO10
+3. MTH251 | Vi tích phân I | BB | 4 TC | LT: 40, BT: 30 | ELO1, ELO2, ELO4, ELO10, ELO11
+4. PH211 | Vật lý đại cương I | BB | 4 TC | LT: 40, BT: 30 | ELO1, ELO2, ELO10, ELO11
+5. BAA00030 | Giáo dục quốc phòng | BB | 4 TC
+TỔNG CỘNG HỌC KỲ 1 (không kể GDQP): 16 tín chỉ
+
+HỌC KỲ 2:
+1. CS163 | Cấu trúc dữ liệu | BB | 4 TC | LT: 40, TH: 30 | ELO1, ELO3, ELO6, ELO9, ELO10
+2. MTH252 | Vi tích phân II | BB | 4 TC | LT: 40, BT: 30 | ELO1, ELO2
+3. PH212 | Vật lý đại cương II | BB | 4 TC | LT: 40, BT: 30 | ELO1, ELO2, ELO10
+4. BAA00004 | Pháp luật đại cương | BB | 3 TC | LT: 45 | ELO2, ELO9, ELO11
+TỔNG CỘNG HỌC KỲ 2: 15 tín chỉ
+
+HỌC KỲ 3:
+1. CS202 | Các hệ thống lập trình | BB | 4 TC | LT: 40, TH: 30 | ELO1, ELO3, ELO4, ELO6, ELO9, ELO10
+2. MTH261 | Đại số tuyến tính | BB | 4 TC | LT: 40, BT: 30 | ELO1, ELO2
+3. PH213 | Vật lý đại cương III | BB | 4 TC | LT: 40, BT: 30 | ELO2, ELO5, ELO6, ELO7, ELO9, ELO10
+4. BAA00101 | Triết học Mác - Lênin | BB | 3 TC | LT: 45 | ELO2, ELO6
+TỔNG CỘNG HỌC KỲ 3: 15 tín chỉ
+
+HỌC KỲ 4:
+1. CS201 | Lập trình hệ thống | BB | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO4, ELO6, ELO7, ELO8, ELO9, ELO10
+2. CS252 | Tư duy tính toán | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO3, ELO4, ELO6, ELO9, ELO10
+3. CS250 | Cấu trúc rời rạc I | BB | 4 TC | LT: 40, TH: 30 | ELO1, ELO2
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 10/16
+
+--- page 11 ---
+4. SC203 | Phương pháp khoa học | BB | 4 TC | LT: 40, TH: 30 | ELO1, ELO3, ELO4, ELO5, ELO6, ELO7, ELO8, ELO9, ELO10
+5. BAA00021 | Thể dục 1 | BB | 2 TC | LT: 15, TH: 30
+TỔNG CỘNG HỌC KỲ 4 (không kể Thể dục): 16 tín chỉ
+
+HỌC KỲ 5:
+1. CS251 | Cấu trúc logic | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO5
+2. ECE341 | Phần cứng máy tính | BB | 4 TC | LT: 40, TH: 30 | ELO1, ELO3, ELO4, ELO6
+3. WR227 | Kỹ năng viết tài liệu khoa học | BB | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO6, ELO7, ELO9, ELO10, ELO11, ELO12
+4. STAT451 | Xác suất thống kê cho CNTT I | BB | 4 TC | LT: 40, BT: 30 | ELO1, ELO2, ELO3, ELO4, ELO5, ELO6, ELO9, ELO10, ELO11, ELO12
+5. BAA00022 | Thể dục 2 | BB | 2 TC | LT: 15, TH: 30
+TỔNG CỘNG HỌC KỲ 5 (không kể Thể dục): 16 tín chỉ
+
+HỌC KỲ 6:
+1. CS323 | Đạo đức khoa học | BB | 4 TC | LT: 40, TH: 30 | ELO2, ELO9, ELO10, ELO11
+2. CS486 | Nhập môn các hệ cơ sở dữ liệu | BB | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO4, ELO6
+3. MTH253 | Vi tích phân III | TC | 4 TC | LT: 40, BT: 30 | ELO1, ELO2
+4. CS426 | Phát triển ứng dụng trên thiết bị di động | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO4, ELO5, ELO6, ELO7, ELO9, ELO10, ELO11, ELO12
+5. STAT452 | Xác suất thống kê cho CNTT II | TC | 4 TC | LT: 40, BT: 30 | ELO1, ELO2, ELO3, ELO4, ELO5, ELO6, ELO9, ELO10, ELO12
+TỔNG CỘNG HỌC KỲ 6: 16 tín chỉ
+
+HỌC KỲ 7:
+1. CS300 | Nhập môn Công nghệ phần mềm | BB | 4 TC | LT: 40, TH: 30 | ELO1, ELO3, ELO4, ELO5, ELO8, ELO9
+2. CS311 | Cấu trúc tính toán | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO3, ELO4, ELO6, ELO7, ELO10
+3. CS420 | Trí tuệ nhân tạo | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO6, ELO7, ELO9, ELO10
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 11/16
+
+--- page 12 ---
+4. CS320 | Nguyên lý các ngôn ngữ lập trình | TC | 4 TC | LT: 40, TH: 30 | ELO1
+5. CS414 | Máy học | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO4, ELO6, ELO9, ELO10
+6. MTH346 | Lý thuyết số | TC | 4 TC | LT: 40, BT: 30 | ELO1, ELO10
+7. CS424 | Phát triển ứng dụng web | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO4, ELO5, ELO6, ELO7, ELO9, ELO10, ELO11, ELO12
+8. BAA00102 | Kinh tế chính trị Mác - Lênin | BB | 2 TC | LT: 30 | ELO2
+TỔNG CỘNG HỌC KỲ 7: 14 tín chỉ
+
+HỌC KỲ 8:
+1. CS333 | Nhập môn Hệ điều hành | BB | 4 TC | LT: 40, TH: 30 | ELO1, ELO5, ELO9, ELO12
+2. CS350 | Thuật toán và độ phức tạp | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO9, ELO10
+3. CS411 | Đồ họa máy tính | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO5, ELO9, ELO10
+4. CS430 | Tương tác người - máy | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO4, ELO5, ELO6, ELO9, ELO10, ELO12
+5. CS422 | Phân tích và thiết kế phần mềm | TC | 4 TC | LT: 40, TH: 30 | ELO2, ELO4, ELO7, ELO9, ELO10, ELO11, ELO12
+6. CS436 | Nhập môn học sâu | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO6, ELO7, ELO9, ELO10
+7. CS418 | Nhập môn xử lý ngôn ngữ tự nhiên | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO6, ELO7, ELO9, ELO10, ELO12
+8. BAA00103 | Chủ nghĩa xã hội khoa học | BB | 2 TC | LT: 30 | ELO2, ELO9, ELO12
+TỔNG CỘNG HỌC KỲ 8: 14 tín chỉ
+
+HỌC KỲ 9:
+1. CS427 | Trực quan hóa 3D và phát triển game | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO4, ELO5, ELO9, ELO10, ELO11, ELO12
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 12/16
+
+--- page 13 ---
+2. CS494 | Các giao thức liên mạng | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO4, ELO6, ELO7, ELO9, ELO10, ELO11, ELO12
+3. CS404 | Thực tập thực tế | TC | 4 TC | LT: 30, TH: 60 | ELO1, ELO3, ELO4, ELO5, ELO9, ELO10, ELO11
+4. CS428 | Thương mại điện tử | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO4, ELO5, ELO6, ELO7, ELO9, ELO10
+5. CS434 | An ninh máy tính | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO4, ELO5, ELO6, ELO9, ELO10, ELO11, ELO12
+6. CS405 | Kinh tế mở, khởi nghiệp và giáo dục | TC | 4 TC | LT: 40, BT: 30 | ELO2, ELO5, ELO8, ELO9, ELO10, ELO11
+7. CS416 | Tích hợp và mô hình hóa dữ liệu | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO5, ELO10
+8. CS417 | Lý thuyết game, hệ thống đa tác nhân và thuật toán xã hội | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO6, ELO9, ELO10
+TỔNG CỘNG HỌC KỲ 9: 12 tín chỉ
+
+HỌC KỲ 10:
+1. CS412 | Thị giác máy tính | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO3, ELO4, ELO5, ELO9, ELO10, ELO12
+2. CS419 | Nhập môn truy xuất thông tin | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO4, ELO5, ELO6, ELO10
+3. CS435 | Nhập môn phân tích dữ liệu lớn | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO5, ELO6, ELO7, ELO12
+4. CS415 | Phương pháp tối ưu hóa | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO6, ELO10
+5. CS423 | Kiểm chứng phần mềm | TC | 4 TC | LT: 40, TH: 30 | ELO3, ELO4, ELO6, ELO8, ELO9, ELO10, ELO11
+6. MTH344 | Lý thuyết nhóm | TC | 4 TC | LT: 40, BT: 30 | ELO1, ELO10
+7. CS437 | Mô hình ngôn ngữ lớn | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO6, ELO7, ELO9, ELO10
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 13/16
+
+--- page 14 ---
+8. BAA00003 | Tư tưởng Hồ Chí Minh | BB | 2 TC | LT: 30 | ELO2, ELO9, ELO12
+TỔNG CỘNG HỌC KỲ 10: 10 tín chỉ
+
+HỌC KỲ 11:
+1. CS468 | Khóa luận tốt nghiệp | TC | 10 TC | THĐT: 300 | ELO1, ELO2, ELO3, ELO4, ELO5, ELO6, ELO7, ELO8, ELO9, ELO11 | Ghi chú: Chọn 1 hình thức tốt nghiệp
+2. CS469 | Đồ án tốt nghiệp thực tế I | TC | 5 TC | LT: 40, THĐT: 60 | ELO1, ELO2, ELO3, ELO4, ELO5, ELO6, ELO7, ELO8, ELO9, ELO10, ELO11, ELO12 | Ghi chú: Chọn 1 hình thức tốt nghiệp
+3. CS421 | Phân tích và quản lý yêu cầu phần mềm | TC | 4 TC | LT: 40, TH: 30 | ELO2, ELO3, ELO4, ELO6, ELO7, ELO8, ELO9, ELO10, ELO11, ELO12
+4. CS407 | Kỹ năng sáng tạo và lãnh đạo | TC | 4 TC | LT: 40, BT: 30 | ELO2, ELO6, ELO7, ELO11
+5. CS409 | Khởi nghiệp trong lĩnh vực công nghệ | TC | 4 TC | LT: 30, TH: 40 | ELO2, ELO6, ELO7, ELO8, ELO9, ELO10, ELO12
+6. CS408 | Tính toán tài chính | TC | 4 TC | LT: 40, BT: 30 | ELO1, ELO2, ELO10
+7. BAA00104 | Lịch sử Đảng Cộng sản Việt Nam | BB | 2 TC | LT: 30 | ELO2
+TỔNG CỘNG HỌC KỲ 11: 10 tín chỉ
+
+HỌC KỲ 12:
+1. CS468 | Khóa luận tốt nghiệp | TC | 10 TC | THĐT: 300 | ELO1, ELO2, ELO3, ELO4, ELO5, ELO6, ELO7, ELO8, ELO9, ELO11 | Ghi chú: Chọn 1 hình thức tốt nghiệp
+2. CS470 | Đồ án tốt nghiệp thực tế II | TC | 5 TC | LT: 40, THĐT: 60 | ELO3, ELO4, ELO5, ELO7, ELO8, ELO9, ELO11, ELO12 | Ghi chú: Chọn 1 hình thức tốt nghiệp
+3. CS431 | Mạng không dây | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO5
+4. CS432 | Mã hóa | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO3, ELO4, ELO5, ELO6, ELO7, ELO9, ELO10, ELO11, ELO12
+5. CS433 | An ninh mạng | TC | 4 TC | LT: 40, TH: 30 | ELO1, ELO2, ELO4, ELO5, ELO6
+TỔNG CỘNG HỌC KỲ 12: 10 tín chỉ
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 14/16
+
+--- page 15 ---
+9. PHỤ LỤC TÊN HỌC PHẦN TIẾNG VIỆT VÀ TIẾNG ANH TƯƠNG ỨNG
+1. BAA00003 | Tư tưởng Hồ Chí Minh | Ho Chi Minh's Ideology
+2. BAA00004 | Pháp luật đại cương | General Law
+3. BAA00021 | Thể dục 1 | Gymnastic 1
+4. BAA00022 | Thể dục 2 | Gymnastic 2
+5. BAA00030 | Giáo dục quốc phòng - An ninh | National Defence Education
+6. BAA00101 | Triết học Mác - Lênin | Marxist-Leninist Philosophy
+7. BAA00102 | Kinh tế chính trị Mác - Lênin | Marxist-Leninist Political Economics
+8. BAA00103 | Chủ nghĩa xã hội khoa học | Scientific Socialism
+9. BAA00104 | Lịch sử Đảng Cộng sản Việt Nam | History of Vietnamese Communist Party
+10. CM102 | Tư duy phản biện | Critical Thinking
+11. CS160 | Nhập môn Tin học | Introduction to Computer Science
+12. CS163 | Cấu trúc dữ liệu | Data Structures
+13. CS201 | Lập trình hệ thống | Computer Systems Programming
+14. CS202 | Các hệ thống lập trình | Programming Systems
+15. CS250 | Cấu trúc rời rạc I | Discrete Structures I
+16. CS251 | Cấu trúc logic | Logical Structures
+17. CS252 | Tư duy tính toán | Computational Thinking
+18. CS300 | Nhập môn Công nghệ phần mềm | Elements of Software Engineering
+19. CS311 | Cấu trúc tính toán | Computational Structures
+20. CS320 | Nguyên lý các ngôn ngữ lập trình | Principles of Programming Languages
+21. CS323 | Đạo đức khoa học | Social, Ethical, and Legal Issues
+22. CS333 | Nhập môn Hệ điều hành | Introduction to Operating Systems
+23. CS350 | Thuật toán và độ phức tạp | Algorithms and Complexity
+24. CS404 | Thực tập thực tế | Internship
+25. CS405 | Kinh tế mở, khởi nghiệp và giáo dục | Open Economy, Entrepreneurship and Education
+26. CS407 | Kỹ năng sáng tạo và lãnh đạo | Technology Innovation and Leadership
+27. CS408 | Tính toán tài chính | Computational Finance
+28. CS409 | Khởi nghiệp trong lĩnh vực công nghệ | Entrepreneurship
+29. CS411 | Đồ họa máy tính | Computer Graphics
+30. CS412 | Thị giác máy tính | Computer Vision
+31. CS414 | Máy học | Machine Learning
+32. CS415 | Phương pháp tối ưu hóa | Optimization Methods
+33. CS416 | Tích hợp và mô hình hóa dữ liệu | Data Modeling and Integration
+34. CS417 | Lý thuyết game, hệ thống đa tác nhân và thuật toán xã hội | Game Theory, Multi-Agent and Social Algorithms
+35. CS418 | Nhập môn xử lý ngôn ngữ tự nhiên | Introduction to Natural Language Processing
+36. CS419 | Nhập môn truy xuất thông tin | Introduction to Information Retrieval
+37. CS420 | Trí tuệ nhân tạo | Artificial Intelligence
+38. CS421 | Phân tích và quản lý yêu cầu phần mềm | Software Requirements Engineering
+39. CS422 | Phân tích và thiết kế phần mềm | Software Analysis and Design
+40. CS423 | Kiểm chứng phần mềm | Software Testing
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 15/16
+
+--- page 16 ---
+41. CS424 | Phát triển ứng dụng web | Web Application Development
+42. CS426 | Phát triển ứng dụng trên thiết bị di động | Mobile Application Development
+43. CS427 | Trực quan hóa 3D và phát triển game | 3D Visualization and Game Development
+44. CS428 | Thương mại điện tử | E-commerce
+45. CS430 | Tương tác người - máy | Human - Computer Interaction
+46. CS431 | Mạng không dây | Wireless Network
+47. CS432 | Mã hóa | Cryptography
+48. CS433 | An ninh mạng | Network Security
+49. CS434 | An ninh máy tính | Computer Security
+50. CS435 | Nhập môn phân tích dữ liệu lớn | Introduction to Big Data Analytics
+51. CS436 | Nhập môn học sâu | Deep Learning
+52. CS437 | Mô hình ngôn ngữ lớn | Large Language Model
+53. CS468 | Khóa luận tốt nghiệp | Thesis
+54. CS469 | Đồ án tốt nghiệp thực tế I | Capstone Project I
+55. CS470 | Đồ án tốt nghiệp thực tế II | Capstone Project II
+56. CS486 | Nhập môn các hệ cơ sở dữ liệu | Introduction to Database Systems
+57. CS494 | Các giao thức liên mạng | Internetworking Protocols
+58. ECE341 | Phần cứng máy tính | Computer Hardware
+59. MTH251 | Vi tích phân I | Calculus I
+60. MTH252 | Vi tích phân II | Calculus II
+61. MTH253 | Vi tích phân III | Calculus III
+62. MTH261 | Đại số tuyến tính | Introduction to Linear Algebra
+63. MTH344 | Lý thuyết nhóm | Group Theory
+64. MTH346 | Lý thuyết số | Number Theory
+65. PH211 | Vật lý đại cương I | General Physics I
+66. PH212 | Vật lý đại cương II | General Physics II
+67. PH213 | Vật lý đại cương III | General Physics III
+68. SC203 | Phương pháp khoa học | Scientific Method
+69. STAT451 | Xác suất thống kê cho CNTT I | Applied Statistics for Engineers and Scientists I
+70. STAT452 | Xác suất thống kê cho CNTT II | Applied Statistics for Engineers and Scientists II
+71. WR227 | Kỹ năng viết tài liệu khoa học | Technical Writing
+
+TRƯỞNG KHOA: Đinh Bá Tiến
+TRƯỞNG PHÒNG ĐÀO TẠO: Trần Thái Sơn
+KT. HIỆU TRƯỞNG / PHÓ HIỆU TRƯỞNG: Nguyễn Trung Nhân
+Chương trình đào tạo - Chương trình Tiên tiến ngành Khoa học máy tính - Khóa tuyển 2025 | Trang 16/16

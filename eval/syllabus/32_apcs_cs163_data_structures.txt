@@ -1,0 +1,25 @@
+CS163 – Data Structures
+Course ID: CS163 | Knowledge block: Compulsory – Computer Science | Credits: 4
+Prior-course: Introduction to Computer Science II
+Course goals:
+- Work independently or cooperate with other members in a group to solve programming problems
+- Distinguish the terminologies and understand the description of the data structures in English
+- Demonstrate the understanding of the characteristics and the implementation of each data structure
+- Apply the data structures to solve programming problems
+- Apply different data structures together to solve a complex project with a holistic view
+Course content:
+- Introduction to CS163
+- Table Abstractions & Hashing
+- Introduction to Trees, Binary Trees
+- Binary Search Trees, 2-3 Tree, B-Tree
+- 2-3-4, AVL, and Red-Black tree
+- Heap structure
+- Review & Midterm
+- Graph: Breadth-First Search, Depth-First Search, Adjacency Matrix/List
+- Graph (cont.): Minimum Spanning Tree, Shortest Path (Dijkstra), Eulerian cycle, Hamiltonian cycle
+- Sorting: Insertion, Selection, Bubble, Radix Sort, MergeSort, QuickSort
+- Review for the final exam
+Textbooks:
+- Data Structures and Program Design in C++, Robert L. Kruse and Alexander J. Ryba, Prentice Hall
+- Data Structures and Algorithm Analysis in C++, Mark Allen Weiss
+- C++ plus Data Structures 3rd Ed, Nell Dale

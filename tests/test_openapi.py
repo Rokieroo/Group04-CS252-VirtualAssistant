@@ -14,6 +14,11 @@ def test_committed_openapi_matches_the_app():
     assert json.loads(CONTRACT.read_text(encoding="utf-8")) == current, (
         "API changed: run `python scripts/export_openapi.py` and commit docs/openapi.json"
     )
+    upload_file_schema = current["components"]["schemas"][
+        "Body_upload_source_api_v1_courses__course_id__sources_post"
+    ]["properties"]["file"]
+    assert upload_file_schema.get("format") == "binary"
+    assert upload_file_schema.get("contentMediaType") == "application/octet-stream"
 
 
 def _response_validator(spec: dict, key: str):

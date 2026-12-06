@@ -2,9 +2,11 @@
   "id": "SYL-15",
   "course_code": "MI2010",
   "course_name": "Phương pháp tính (Numerical Methods)",
-  "language": "vi",
+  "input_type": "outcomes_or_topics",
+  "domain": "other",
   "offline_parse": false,
   "weeks_inferred": true,
+  "language": "vi",
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -25,53 +27,192 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Sai số và biểu diễn số gần đúng."
+      "topic": "Sai số: các loại sai số; quy ước viết số gần đúng; sai số trong tính toán.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Sai số: các loại sai số; quy ước viết số gần đúng; sai số trong tính toán.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Giải gần đúng phương trình phi tuyến: chia đôi, lặp đơn, Newton, dây cung."
+      "topic": "Giải phương trình phi tuyến một chiều: bài toán và khoảng cách li nghiệm; phương pháp chia đôi, dây cung, tiếp tuyến (Newton) và lặp đơn.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Giải phương trình phi tuyến một chiều: bài toán và khoảng cách li nghiệm; phương pháp chia đôi, dây cung, tiếp tuyến (Newton) và lặp đơn.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Giải hệ phương trình tuyến tính: Gauss, Gauss-Jordan, lặp đơn, Jacobi, Gauss-Seidel."
+      "topic": "Giải hệ đại số tuyến tính: phương pháp Gauss và Gauss–Jordan; chuẩn trong không gian nhiều chiều và hội tụ của dãy vectơ; lặp đơn, Jacobi, Seidel và Gauss–Seidel.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Giải hệ đại số tuyến tính: phương pháp Gauss và Gauss–Jordan; chuẩn trong không gian nhiều chiều và hội tụ của dãy vectơ; lặp đơn, Jacobi, Seidel và Gauss–Seidel.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Nội suy đa thức: sơ đồ Horner, Lagrange, Newton."
+      "topic": "Nội suy và bình phương tối thiểu: xấp xỉ hàm bằng đa thức nội suy; tính duy nhất; sơ đồ Horner; đa thức Lagrange và Newton (tỷ sai phân, sai phân); phương pháp bình phương tối thiểu.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Nội suy và bình phương tối thiểu: xấp xỉ hàm bằng đa thức nội suy; tính duy nhất; sơ đồ Horner; đa thức Lagrange và Newton (tỷ sai phân, sai phân); phương pháp bình phương tối thiểu.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Phương pháp bình phương tối thiểu."
+      "topic": "Tính gần đúng đạo hàm và tích phân: các công thức sai phân; công thức hình thang và Simpson.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Tính gần đúng đạo hàm và tích phân: các công thức sai phân; công thức hình thang và Simpson.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Tính gần đúng đạo hàm và tích phân: hình thang, Simpson."
-    },
-    {
-      "week": 7,
-      "topic": "Giải gần đúng phương trình vi phân thường: bài toán Cauchy, Euler và Runge-Kutta."
+      "topic": "Giải gần đúng phương trình vi phân thường: bài toán Cauchy; nghiệm chính xác và nghiệm gần đúng; phương pháp Euler hiện, Euler ẩn, Euler cải tiến và Runge–Kutta.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Giải gần đúng phương trình vi phân thường: bài toán Cauchy; nghiệm chính xác và nghiệm gần đúng; phương pháp Euler hiện, Euler ẩn, Euler cải tiến và Runge–Kutta.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Chuyên cần và tích cực (Diligent and Active)",
       "weight": 10.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Chuyên cần và tích cực (Diligent and Active)",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 7,
+      "source_page": null
     },
     {
       "name": "Đánh giá liên tục (Online quiz)",
       "weight": 10.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Đánh giá liên tục (Online quiz)",
+      "kind": "quiz",
+      "due_date": null,
+      "resolved_week": 7,
+      "source_page": null
     },
     {
       "name": "Thi giữa kỳ (Midterm Examination)",
       "weight": 30.0,
-      "due_week": 9
+      "due_week": 9,
+      "title": "Thi giữa kỳ (Midterm Examination)",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     },
     {
       "name": "Thi cuối kỳ (Final Examination)",
       "weight": 50.0,
-      "due_week": 17
+      "due_week": 17,
+      "title": "Thi cuối kỳ (Final Examination)",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 17,
+      "source_page": null
+    }
+  ],
+  "level": "university",
+  "course_info": {
+    "code": "MI2010",
+    "title": "Phương pháp tính (Numerical Methods)",
+    "credits": 2,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": "Học phần giới thiệu phương pháp xây dựng, chứng minh và phân tích thuật toán số cho các bài toán trong không gian hữu hạn chiều; nội dung gồm sai số, giải phương trình và hệ tuyến tính, nội suy và bình phương tối thiểu, tính gần đúng đạo hàm và tích phân, giải phương trình vi phân thường.",
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Phân tích và giải các bài toán cơ bản bằng cách sử dụng các phương pháp đã được xây dựng.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Xây dựng và thực hiện được thuật toán giải quyết vấn đề bằng tư duy, logic chặt chẽ.",
+      "bloom_level": "create",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Thể hiện thái độ làm việc nghiêm túc, chủ động sáng tạo, thích nghi với môi trường làm việc có tính cạnh tranh cao.",
+      "bloom_level": "evaluate",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Phương pháp tính",
+      "authors": "Tạ Văn Đĩnh (2008)",
+      "required": true,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Giáo trình Phương pháp tính",
+      "authors": "Dương Thủy Vỹ (2006)",
+      "required": true,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Giáo trình Phương pháp tính",
+      "authors": "Hà Thị Ngọc Yến, Nguyễn Phương Thùy, Vương Mai Phương (2022)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Giáo trình Phương pháp tính và Matlab",
+      "authors": "Lê Trọng Vinh, Trần Minh Toàn (2013)",
+      "required": false,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Numerical Methods in Engineering with MATLAB",
+      "authors": "Jaan Kiusalaas (2005)",
+      "required": false,
+      "url": null,
+      "source_page": null
     }
   ]
 }
