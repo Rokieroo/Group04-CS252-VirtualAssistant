@@ -378,6 +378,7 @@ export function SyllabusReview({
                         value={a.due_week ?? ""}
                         onChange={(e) =>
                           editRow("assessments", i, {
+                            resolved_week: undefined,
                             due_week: Number(e.target.value) || null,
                             due_date: "",
                           })
@@ -392,6 +393,7 @@ export function SyllabusReview({
                         onChange={(e) =>
                           editRow("assessments", i, {
                             due_date: e.target.value,
+                            resolved_week: undefined,
                             due_week: e.target.value ? null : a.due_week,
                           })
                         }

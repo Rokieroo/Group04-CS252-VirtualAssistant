@@ -61,6 +61,8 @@ export function GraphFilterBar({
   const [activeSuggestion, setActiveSuggestion] = useState(0);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const lastWeek = Math.max(52, ...nodes.map(n => n.week ?? 0), Number.isFinite(filters.weekMax) ? filters.weekMax : filters.weekMin);
+  const endWeek = Math.min(filters.weekMax, lastWeek);
   // Count hidden dimensions, not visible search, milestone or view choices.
   const activeFilters = [
     filters.status !== "all" &&
@@ -73,8 +75,8 @@ export function GraphFilterBar({
         available: "Available",
       }[filters.status],
     filters.clo,
-    (filters.weekMin !== 1 || filters.weekMax !== 52) &&
-      `Weeks ${filters.weekMin}–${filters.weekMax}`,
+    (filters.weekMin !== 1 || Number.isFinite(filters.weekMax)) &&
+      `Weeks ${filters.weekMin}–${endWeek}`,
     filters.verifiedOnly && "Verified sources",
     filters.hideSoftEdges && "Hide soft week edges",
     filters.transitiveReduction && "Transitive reduction",
@@ -412,7 +414,7 @@ export function GraphFilterBar({
             id="kg-week-min"
             type="number"
             min={1}
-            max={filters.weekMax}
+            max={endWeek}
             value={filters.weekMin}
             onChange={(e) =>
               handleUpdate({
@@ -420,7 +422,7 @@ export function GraphFilterBar({
                   filters.weekMax,
                   Math.max(
                     1,
-                    Math.min(52, Math.trunc(Number(e.target.value) || 1)),
+                    Math.min(endWeek, Math.trunc(Number(e.target.value) || 1)),
                   ),
                 ),
               })
@@ -432,12 +434,12 @@ export function GraphFilterBar({
             id="kg-week-max"
             type="number"
             min={filters.weekMin}
-            max={52}
-            value={filters.weekMax}
+            max={lastWeek}
+            value={endWeek}
             onChange={(e) =>
               handleUpdate({
                 weekMax: Math.min(
-                  52,
+                  lastWeek,
                   Math.max(
                     filters.weekMin,
                     Math.trunc(Number(e.target.value) || 1),

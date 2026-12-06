@@ -37,7 +37,7 @@ it("restores all URL filters, selection and layout without corrupting page hash"
 });
 it("validates malformed URL values", () => {
   const state = readGraphState(
-    "?kg_weekMin=NaN&kg_weekMax=999&kg_localDepth=9&kg_status=madeup",
+    "?kg_weekMin=NaN&kg_weekMax=-999&kg_localDepth=9&kg_status=madeup",
   );
   expect(state.filters).toEqual(defaultGraphFilters);
 });
@@ -149,4 +149,16 @@ it("does not count personal uploads as verified catalog sources", () => {
       verifiedOnly: true,
     }),
   ).toEqual([]);
+});
+
+it("includes a final after week 52 by default and respects an explicit range on reload", () => {
+  const { nodes } = normalizeGraph({ nodes: [
+    { id: "topic", title: "Last topic", type: "topic", week: 52 },
+    { id: "final", title: "Final", type: "milestone", week: null },
+  ], edges: [] });
+  expect(filterGraphNodes(nodes, defaultGraphFilters).map(n => n.week)).toEqual([52, 53]);
+  for (const weekMax of [52, 53]) {
+    writeGraphState({ ...defaultGraphFilters, weekMax }, null, "week");
+    expect(filterGraphNodes(nodes, readGraphState().filters)).toHaveLength(weekMax === 52 ? 1 : 2);
+  }
 });

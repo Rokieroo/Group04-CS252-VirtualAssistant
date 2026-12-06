@@ -4,7 +4,7 @@ import type { Edge } from "./core";
 export const defaultGraphFilters: FilterState = {
   search: "",
   weekMin: 1,
-  weekMax: 52,
+  weekMax: Infinity,
   status: "all",
   clo: "",
   verifiedOnly: false,
@@ -37,9 +37,9 @@ export function readGraphState(search = window.location.search) {
   for (const key of ["weekMin", "weekMax", "localDepth"] as const) {
     const value = Number(q.get(prefix + key));
     if (
-      Number.isInteger(value) &&
+      Number.isSafeInteger(value) &&
       value >= 1 &&
-      value <= (key === "localDepth" ? 3 : 52)
+      (key !== "localDepth" || value <= 3)
     )
       f[key] = value;
   }
@@ -93,7 +93,7 @@ export function topologicalNodes<
     next.set(e.parent_id, [...(next.get(e.parent_id) || []), e.child_id]);
   }
   const compare = (a: T, b: T) =>
-      (a.week ?? 1) - (b.week ?? 1) ||
+      (a.week ?? Infinity) - (b.week ?? Infinity) ||
       a.title.localeCompare(b.title) ||
       a.id.localeCompare(b.id),
     queue = nodes.filter((n) => degree.get(n.id) === 0).sort(compare),
@@ -121,8 +121,9 @@ export function filterGraphNodes(nodes: RoadmapGraphNode[], f: FilterState) {
         n.title
           .toLocaleLowerCase()
           .includes(f.search.trim().toLocaleLowerCase())) &&
-      (n.week ?? 1) >= f.weekMin &&
-      (n.week ?? 1) <= f.weekMax &&
+      (n.week == null
+        ? f.weekMin === defaultGraphFilters.weekMin && f.weekMax === defaultGraphFilters.weekMax
+        : n.week >= f.weekMin && n.week <= f.weekMax) &&
       (f.status === "all" || n.status === f.status) &&
       (!f.clo || n.clo?.includes(f.clo)) &&
       (!f.verifiedOnly ||
