@@ -337,14 +337,13 @@ def _roadmap_sessions(db, user: User, roadmap: Roadmap, now: datetime):
 def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     """The moment the roadmap's week deadlines count from, read back from its tasks
     (``task_due_at``); the most common answer outvotes a deadline the learner moved."""
-    weeked = [
-        node for node in nodes if node.due_at is None and node.week is not None and node.id in tasks
-    ]
-    sample = weeked or [node for node in nodes if node.due_at is None and node.id in tasks]
-    # Subtract the week each task was given, so an undated milestone's fallback week
-    # does not read back as a later term start.
+    # Every scheduled task votes, less the week it was given, so an undated milestone's
+    # fallback week does not read back as a later term start.
     topic_weeks = _topic_weeks(nodes)
-    starts = Counter(tasks[node.id].due_at - WEEK * task_week(node, topic_weeks) for node in sample)
+    starts = Counter(
+        tasks[node.id].due_at - WEEK * task_week(node, topic_weeks)
+        for node in nodes if node.due_at is None and node.id in tasks
+    )
     return starts.most_common(1)[0][0] if starts else None
 
 

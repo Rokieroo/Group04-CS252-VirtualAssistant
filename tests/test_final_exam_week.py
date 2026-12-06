@@ -388,3 +388,41 @@ def test_accepting_a_change_keeps_a_final_deadline_the_learner_set(client, clock
     assert applied.status_code == 200, applied.text
     after = next(t for t in client.get("/api/v1/tasks", headers=headers).json() if t["title"] == "Final Exam")
     assert datetime.fromisoformat(after["due_at"]) == moved
+
+
+def test_unedited_undated_tasks_outvote_one_moved_deadline():
+    from assistant.backend.models import RoadmapNode, Task
+    from assistant.backend.syllabus_repository import _term_start
+
+    term = datetime(2030, 1, 7, 8, 0, tzinfo=UTC)
+    nodes = [
+        RoadmapNode(id="w1", type="topic", title="Moved", week=1, due_at=None),
+        RoadmapNode(id="u1", type="topic", title="Undated A", week=None, due_at=None),
+        RoadmapNode(id="u2", type="topic", title="Undated B", week=None, due_at=None),
+    ]
+    tasks = {"w1": Task(due_at=term + WEEK * 10), "u1": Task(due_at=term + WEEK),
+             "u2": Task(due_at=term + WEEK)}
+    assert _term_start(nodes, tasks) == term
+
+
+def test_invalid_topic_weeks_do_not_place_the_final_in_week_zero():
+    from assistant.backend.models import RoadmapNode
+    from assistant.backend.roadmap_repository import fallback_task_week
+
+    final = RoadmapNode(id="f", type="milestone", title="Final", week=None, due_at=None)
+    assert fallback_task_week(final, [-1]) == 2
+    assert fallback_task_week(final, [-1, 4]) == 5
+
+
+def test_an_undated_syllabus_does_not_borrow_weeks_from_an_older_roadmap(client):
+    headers = _auth(client, "undated-syllabus@example.com")
+    course_id = client.post("/api/v1/courses", headers=headers, json={"title": "Algorithms"}).json()["id"]
+    final = [{"name": "Final Exam", "weight": 100, "due_week": None}]
+    client.post(f"/api/v1/courses/{course_id}/syllabus", headers=headers,
+                json={"raw_text": "Week 1: Arrays\nWeek 4: Graphs\n", "assessments": final})
+    assert client.post(f"/api/v1/courses/{course_id}/roadmap:generate", headers=headers).status_code == 201
+    put = client.put(f"/api/v1/courses/{course_id}/syllabus", headers=headers,
+                     json={"raw_text": "Arrays and graphs, in no set order.", "assessments": final})
+    assert put.status_code == 200, put.text
+    assessments = client.get(f"/api/v1/courses/{course_id}/syllabus", headers=headers).json()["assessments"]
+    assert [a["resolved_week"] for a in assessments] == [None]

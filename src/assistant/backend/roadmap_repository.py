@@ -343,7 +343,7 @@ def ordered_nodes(
 def fallback_task_week(node: RoadmapNode, topic_weeks: list[int]) -> int:
     """Task.due_at requires a non-null deadline; undated milestones fall after undated topics."""
     if node.type == "milestone":
-        return max(topic_weeks) + 1 if topic_weeks else 2
+        return max((w for w in topic_weeks if w >= 1), default=1) + 1
     return 1
 
 

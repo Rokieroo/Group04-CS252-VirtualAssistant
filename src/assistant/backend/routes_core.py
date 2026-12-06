@@ -216,24 +216,8 @@ def _save_syllabus(
 
 def _syllabus_payload(db, syllabus: Syllabus) -> dict:
     outcomes, assessments = syllabus_children(db, syllabus.id)
+    # The syllabus's own weeks only: an undated syllabus stays unresolved (pathly-v1).
     topic_weeks = [node.week for node in week_topics(syllabus.raw_text) if node.week is not None]
-    if not topic_weeks:
-        latest_rm_id = db.scalar(
-            select(Roadmap.id)
-            .where(Roadmap.course_id == syllabus.course_id)
-            .order_by(Roadmap.created_at.desc(), Roadmap.id)
-            .limit(1)
-        )
-        if latest_rm_id is not None:
-            topic_weeks = list(
-                db.scalars(
-                    select(RoadmapNode.week).where(
-                        RoadmapNode.roadmap_id == latest_rm_id,
-                        RoadmapNode.type != "milestone",
-                        RoadmapNode.week.is_not(None),
-                    )
-                )
-            )
     resolved_assessments = [
         {
             "id": row.id,
