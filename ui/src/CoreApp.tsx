@@ -2,7 +2,7 @@ import "./pages/course-setup/study-companion.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiClient, type CompanionMode, type User } from "./api";
 import { authenticate } from "./api/account";
-import { session } from "./api/backend";
+import { session, SESSION_ENDED } from "./api/backend";
 import { courseServiceFor } from "./api/courses";
 import { CourseWorkspaceView, workspaceSamples, WorkspaceBooks } from "./pages/CourseWorkspaceView";
 import { CourseLibrary, type OwnedCourse } from "./pages/CourseLibrary";
@@ -23,7 +23,8 @@ import { CoursesPage } from "./pages/CoursesPage";
 import { WeeklyReminder } from "./components/WeeklyReminder";
 import { LearningGuide } from "./components/LearningGuide";
 import { MinaChat } from "./pages/MinaChat";
-import { SourcesPage } from "./pages/SourcesPage";
+import { ResourceLibrary } from "./pages/ResourceLibrary";
+import { CourseProgress } from "./pages/CourseProgress";
 import Workspace from "./Workspace";
 
 const schedule: [string, string] = [
@@ -41,7 +42,7 @@ const headings: Partial<Record<Page, [string, string]>> = {
   Schedule: schedule,
   Sources: [
     pageLabels.Sources,
-    "Learning sources you saved for your roadmap steps.",
+    "Course files, textbooks and saved learning resources.",
   ],
   Workspace: schedule,
   Companion: ["Mina", ""],
@@ -75,6 +76,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     !new URLSearchParams(location.search).has("course") &&
       !new URLSearchParams(location.search).has("kg_roadmap"),
   );
+  const [uploadVisible, setUploadVisible] = useState(false);
+  const [libraryRevision, refreshLibrary] = useState(0);
   const [detailId, setDetailId] = useState(() => new URLSearchParams(location.search).get("course_detail"));
   const [minaPrompt, setMinaPrompt] = useState("");
   useEffect(() => { if (page !== "Companion") setMinaPrompt(""); }, [page]);
@@ -84,6 +87,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   // An Apply whose outcome is unknown stays flagged after a fallback until the learner dismisses it.
   const [carried, setCarried] = useState("");
   const [accountLevel, setAccountLevel] = useState<User["account_level"]>("university");
+  const k12 = accountLevel === "k12";
   function selectDetail(id: string | null, course?: OwnedCourse, roadmapId?: string) {
     const url = new URL(location.href);
     if (id) {
@@ -109,7 +113,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   const selectedId = useRef(selectedCourse?.id || null);
   const [journeyVersion, setJourneyVersion] = useState(0);
   const [resumeSyllabus, setResumeSyllabus] = useState(true);
-  const openCourse = (
+  const selectCourse = (
     course: OwnedCourse,
     roadmapId?: string,
     resume = false,
@@ -123,10 +127,14 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     if (roadmapId) url.searchParams.set("kg_roadmap", roadmapId);
     history.replaceState(null, "", url);
     selectedId.current = course.id;
+    setUploadVisible(false);
     setSelectedCourse(course);
     setShowCourses(false);
     setResumeSyllabus(resume);
     setJourneyVersion((v) => v + 1);
+  };
+  function openCourse(course: OwnedCourse, roadmapId?: string, resume = false) {
+    selectCourse(course, roadmapId, resume);
     go(roadmapId ? "Roadmap" : "Library");
   };
 
@@ -137,6 +145,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
       const id = query.get("course_detail") ?? query.get("course");
       if (id === selectedId.current) return;
       selectedId.current = id;
+      setUploadVisible(false);
       setSelectedCourse(
         id ? { id, title: "Selected course", level: "" } : null,
       );
@@ -178,17 +187,33 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     setBooksFor(null);
     setCarried("");
     selectedId.current = null;
+    setUploadVisible(false);
     setSelectedCourse(null);
     setShowCourses(true);
     setJourneyVersion((v) => v + 1);
     setSettings(false);
     setCompanionMode(null);
+    setAccountLevel("university");
     setToken(null);
   }, [sample, switchSample]);
+  // Only the learner's own Sign out revokes the bearer; a failed load or a 401 just leaves.
+  const logOut = () => {
+    if (token) void new ApiClient(token).request("/api/v1/auth/logout", "POST").catch(() => {});
+    signOut();
+  };
+  // Panels on the shared client (Today, course progress) report an ended session here.
+  useEffect(() => {
+    window.addEventListener(SESSION_ENDED, signOut);
+    return () => window.removeEventListener(SESSION_ENDED, signOut);
+  }, [signOut]);
   if (!token && !mock && !sample)
     return <AuthScreen onAuth={setToken} authenticate={authenticate} />;
 
-  const [title, subtitle] = headings[page]!;
+  const [title, subtitle] = k12 && page === "Sources"
+    ? ["Thư viện", "Tài liệu môn học, sách giáo khoa và nguồn đã lưu."]
+    : k12 && page === "Schedule"
+      ? ["Lịch học", "Tiến độ, việc hôm nay và lịch học trong tuần."]
+      : headings[page]!;
   return (
     <Shell
       page={page}
@@ -218,7 +243,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
                 <button
                   className="button"
                   type="button"
-                  onClick={signOut}
+                  onClick={logOut}
                 >
                   Sign out
                 </button>
@@ -268,7 +293,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
       {page === "Roadmap" && !detailId && selectedCourse && !mock && !sample &&
         <button onClick={() => selectDetail(selectedCourse.id, selectedCourse, new URLSearchParams(location.search).get("kg_roadmap") ?? undefined)}>Open weekly course workspace</button>}
       {page === "Roadmap" && detailId && <CourseWorkspaceView courseId={detailId} preview={mock || sample}
-        k12={(mock || sample) ? detailId === "crs_toan11_k12" : accountLevel === "k12"}
+        k12={(mock || sample) ? detailId === "crs_toan11_k12" : k12}
         onMissing={mock || sample ? undefined : (roadmapId, notice) => {
           if (notice) setCarried(notice);
           openCourse(
@@ -299,21 +324,33 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           resumeSyllabus={resumeSyllabus}
         />
       )}
-      {page === "Home" && <TodayPage go={go} />}
+      {page === "Home" && <TodayPage go={go} livePlan={!mock} k12={k12} />}
+      {page === "Sources" && !booksFor && <ResourceLibrary key={token ?? "preview"} initialCourse={selectedCourse?.id}
+        preview={mock} sample={sample} k12={k12} revision={libraryRevision} uploadOpen={uploadVisible} go={go} showUpload={course => {
+          if (course && course.id !== selectedCourse?.id) selectCourse(course, undefined, true);
+          setUploadVisible(Boolean(course));
+        }} />}
+      {mock && page === "Schedule" && <CourseProgress preview k12={k12} />}
       {/* The sample preview has no backend for slides or the calendar. */}
       {!mock && (
         <>
           {/* Kept mounted so uploads and concept edits survive switching pages. */}
           {selectedCourse && (
-            <div hidden={page !== "Library"} key={selectedCourse.id}>
-              <MyMaterials courseId={selectedCourse.id} readOnly={sample} />
+            <div hidden={page !== "Library" && !(page === "Sources" && uploadVisible)} key={selectedCourse.id}>
+              {page === "Sources" && <h3>{selectedCourse.title}</h3>}
+              <MyMaterials courseId={selectedCourse.id} readOnly={sample} onUploaded={() => refreshLibrary(n => n + 1)} />
+            </div>
+          )}
+          {selectedCourse && (
+            <div hidden={page !== "Library"} key={"concepts-" + selectedCourse.id}>
               {!sample && <CoursesPage
                 course={selectedCourse.title}
                 service={courseServiceFor(selectedCourse.id)}
               />}
             </div>
           )}
-          {(page === "Schedule" || page === "Workspace") && <Workspace />}
+          {(page === "Schedule" || page === "Workspace") && token && <Workspace token={token} onUnauthorized={signOut} go={go} sample={sample} k12={k12}
+            openMina={companionMode && companionMode !== "off" ? () => go("Companion") : undefined} />}
           {page === "Companion" && token && (
             <MinaChat
               key={token}
@@ -330,7 +367,6 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
         </>
       )}
       {page === "Sources" && booksFor && <WorkspaceBooks key={booksFor} id={booksFor} preview={mock || sample} back={() => go("Roadmap")} />}
-      {page === "Sources" && !booksFor && <SourcesPage go={go} live={!mock} />}
       {page === "Costs" && (
         <>
           <CostsPage />

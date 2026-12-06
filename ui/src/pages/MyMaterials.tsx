@@ -18,7 +18,7 @@ const labels: Record<string, string> = {
   awaiting_roadmap: "Waiting for a roadmap",
 };
 
-export function MyMaterials({ courseId, readOnly = false }: { courseId: string; readOnly?: boolean }) {
+export function MyMaterials({ courseId, readOnly = false, onUploaded }: { courseId: string; readOnly?: boolean; onUploaded?: () => void }) {
   const path = "/courses/" + encodeURIComponent(courseId);
   const [inventory, setInventory] = useState<Inventory>();
   const [revision, refresh] = useState(0);
@@ -117,6 +117,7 @@ export function MyMaterials({ courseId, readOnly = false }: { courseId: string; 
     request.onload = () => {
       if (request.status >= 200 && request.status < 300) {
         rememberJob(path, name, request.response?.mapping_job_id);
+        onUploaded?.();
         refresh((n) => n + 1);
         if (request.response?.warning === "scanned_pdf")
           setError(
@@ -278,6 +279,7 @@ export function MyMaterials({ courseId, readOnly = false }: { courseId: string; 
                     { method: "DELETE" },
                   );
                   rememberJob(path, file.name);
+                  onUploaded?.();
                 });
             }}
           >
