@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -77,7 +78,9 @@ def check_resolved_weeks(data: dict) -> None:
         if item["due_week"] is not None:
             assert item["resolved_week"] == item["due_week"]
         elif item["due_date"] is not None and term_start is not None:
-            assert item["resolved_week"] is not None
+            # Week 1 starts on term_start, as app.roadmap.resolve_week counts it.
+            days = (date.fromisoformat(item["due_date"]) - date.fromisoformat(term_start)).days
+            assert item["resolved_week"] == days // 7 + 1
         else:
             expected = (max_week + 1) if max_week is not None else None
             assert item["resolved_week"] == expected
@@ -98,12 +101,13 @@ def _record(weeks, term_start, due_date, resolved):
 
 @pytest.mark.parametrize(("record", "valid"), [
     (_record([10], "2025-09-01", "2025-10-15", 7), True),  # date-derived: term start known
+    (_record([10], "2025-09-01", "2025-10-15", 1), False),
     (_record([10], None, "2025-10-15", 7), False),  # no term start: the date cannot place it
     (_record([10], None, "2025-10-15", 11), True),
     (_record([15], None, None, 16), True),  # no due fields: after the last topic week
     (_record([], None, None, None), True),  # no topic weeks either: null
     (_record([], None, None, 1), False),
-], ids=["date", "date-no-term", "date-no-term-fallback", "fallback", "no-weeks-null", "no-weeks-week1"])
+], ids=["date", "date-wrong-week", "date-no-term", "date-no-term-fallback", "fallback", "no-weeks-null", "no-weeks-week1"])
 def test_resolved_week_rule_on_edge_records(record, valid):
     if valid:
         check_resolved_weeks(record)
