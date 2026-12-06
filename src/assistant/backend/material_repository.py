@@ -63,7 +63,7 @@ def map_materials(db, payload: dict, now: datetime) -> dict:
         for node in db.scalars(
             select(RoadmapNode)
             .where(RoadmapNode.roadmap_id == roadmap.id, RoadmapNode.type == "topic")
-            .order_by(RoadmapNode.week, RoadmapNode.title)
+            .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.title)
         )
     ]
     query = select(Source).where(Source.course_id == course.id, Source.kind == "material")

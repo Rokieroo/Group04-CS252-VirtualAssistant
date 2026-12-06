@@ -388,14 +388,30 @@ def layers(
     """
     ids: list[str] = []
     layer_map: dict[str, int] = {}
+    unweeked_milestones: set[str] = set()
+    topic_ids: list[str] = []
+
+    def _get(item: Any, field: str, default: Any = None) -> Any:
+        if isinstance(item, dict):
+            return item.get(field, default)
+        return getattr(item, field, default)
+
     for item in nodes:
         nid = node_key(item)
         if nid not in layer_map:
             ids.append(nid)
-            w = getattr(item, "week", None)
-            if w is None and isinstance(item, dict):
-                w = item.get("week")
-            layer_map[nid] = max(1, w) if w is not None else 1
+            kind = _get(item, "kind") or _get(item, "type") or "topic"
+            w = _get(item, "week")
+            if w is None:
+                w = _get(item, "resolved_week")
+            if kind != "milestone":
+                topic_ids.append(nid)
+                layer_map[nid] = max(1, int(w)) if w is not None else 1
+            elif w is not None:
+                layer_map[nid] = max(1, int(w))
+            else:
+                layer_map[nid] = 1
+                unweeked_milestones.add(nid)
 
     adjacency: dict[str, list[str]] = {nid: [] for nid in ids}
     indegree: dict[str, int] = {nid: 0 for nid in ids}
@@ -408,9 +424,19 @@ def layers(
             if p != c and edge_kind(edge) in PREREQUISITE_KINDS:
                 strict_parents[c].append(p)
 
-    for nid in _kahn(ids, adjacency, indegree):
-        for p in strict_parents[nid]:
-            layer_map[nid] = max(layer_map[nid], layer_map[p] + 1)
+    order = _kahn(ids, adjacency, indegree)
+
+    def propagate() -> None:
+        for nid in order:
+            for p in strict_parents[nid]:
+                layer_map[nid] = max(layer_map[nid], layer_map[p] + 1)
+
+    propagate()
+    if unweeked_milestones and topic_ids:
+        last_topic_layer = max(layer_map[tid] for tid in topic_ids)
+        for nid in unweeked_milestones:
+            layer_map[nid] = max(layer_map[nid], last_topic_layer + 1)
+        propagate()  # moving milestones back must keep each child behind its prerequisite
 
     return layer_map
 

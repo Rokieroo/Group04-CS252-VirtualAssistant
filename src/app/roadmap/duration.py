@@ -40,12 +40,19 @@ def _kind(node: Any) -> str:
     return str(_value(node, "kind", None) or _value(node, "type", "topic") or "topic")
 
 
-def _week(node: Any) -> int:
+def _week(node: Any) -> int | None:
+    val = (
+        _value(node, "week", None)
+        or _value(node, "resolved_week", None)
+        or _value(node, "due_week", None)
+    )
+    if val is None or isinstance(val, bool):
+        return None
     try:
-        val = _value(node, "week", None) or _value(node, "due_week", None) or 1
-        return max(1, int(val))
+        parsed = int(val)
     except (TypeError, ValueError):
-        return 1
+        return None
+    return parsed if parsed >= 1 else None
 
 
 def _difficulty(node: Any) -> int:
@@ -75,7 +82,7 @@ def review_weeks(milestones: Iterable[Any]) -> set[int]:
     weeks = set()
     for milestone in milestones:
         week = _week(milestone)
-        if week > 1:
+        if week is not None and week > 1:
             weeks.add(week - 1)
     return weeks
 
@@ -130,7 +137,8 @@ def allocate_durations(
         if _kind(node) == "milestone":
             result[key] = max(0, int(_value(node, "duration_minutes", 0) or 0))
         else:
-            topics.setdefault(_week(node), []).append(node)
+            week = _week(node)
+            topics.setdefault(week if week is not None else 1, []).append(node)
 
     for week in sorted(topics):
         group = topics[week]
