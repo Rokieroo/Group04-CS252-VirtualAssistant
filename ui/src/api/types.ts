@@ -70,7 +70,6 @@ export type RoadmapNode = {
   title: string;
   resolved_week?: number | null;
   week: number | null;
-  resolved_week?: number | null;
   duration_minutes: number | null;
   est_minutes: number | null;
   due_at: string | null;
