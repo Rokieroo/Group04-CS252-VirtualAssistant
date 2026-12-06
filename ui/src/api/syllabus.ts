@@ -13,7 +13,7 @@ type Parsed = {
     bloom_level?: string;
     source_page?: number;
   }[];
-  weeks: SyllabusDraft["weeks"];
+  weeks: (Omit<SyllabusDraft["weeks"][number], "topics"> & { topics: (string | ({ title: string } & import("./core").TopicDetail))[] })[];
   assessments: {
     title: string;
     weight?: number;
@@ -262,7 +262,18 @@ export async function uploadSyllabus(
     warnings: result.warnings,
     source_pages,
     outcomes: p.outcomes.map((o) => ({ ...o, description: o.text })),
-    weeks: p.weeks,
+    weeks: p.weeks.map(w => ({
+      ...w,
+      topics: w.topics.map(t => typeof t === "string" ? t : t.title),
+      topic_details: w.topics.map((t, i) => typeof t === "string"
+        ? w.topic_details?.[i] ?? { origin: "syllabus" }
+        // Inline fields win over the parallel topic_details[i]; either one can hide the topic.
+        : {
+          origin: t.origin ?? w.topic_details?.[i]?.origin,
+          source_page: t.source_page ?? w.topic_details?.[i]?.source_page,
+          hidden: t.hidden || w.topic_details?.[i]?.hidden,
+        }),
+    })),
     assessments: p.assessments.map((a) => ({
       name: a.title,
       weight: a.weight ?? 0,

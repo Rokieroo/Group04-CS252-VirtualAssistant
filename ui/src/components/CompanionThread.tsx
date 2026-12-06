@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Message } from "../api";
 
 type Props = {
+  initialMessage?: string;
   name: string;
   description: string;
   messages: Message[];
@@ -18,6 +19,7 @@ type Props = {
 };
 
 export function CompanionThread({
+  initialMessage,
   name,
   description,
   messages,
@@ -35,6 +37,11 @@ export function CompanionThread({
   const chatEnd = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [mood, setMood] = useState("neutral");
+
+  useEffect(() => {
+    const message = formRef.current?.elements.namedItem("message");
+    if (initialMessage && message instanceof HTMLTextAreaElement) message.value = initialMessage;
+  }, [initialMessage, canSend]);
 
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ block: "nearest" });

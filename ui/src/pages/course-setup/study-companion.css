@@ -526,3 +526,22 @@
 
 
 }
+
+.course-workspace > details {
+  border-block-start: 1px solid var(--color-line);
+  padding-block: .75rem;
+  min-width: 0;
+}
+.course-workspace summary {
+  cursor: pointer;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.course-workspace .workspace-week {
+  margin-inline-start: .5rem;
+  padding: .5rem .85rem;
+  border-inline-start: 2px solid var(--color-primary);
+}
+.course-workspace p, .course-workspace legend {
+  overflow-wrap: anywhere;
+}

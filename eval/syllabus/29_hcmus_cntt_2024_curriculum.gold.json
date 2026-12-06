@@ -7,7 +7,7 @@
   "language": "vi",
   "level": "university",
   "offline_parse": false,
-  "weeks_inferred": true,
+  "weeks_inferred": false,
   "learning_outcomes": [
     {
       "code": "PO1",

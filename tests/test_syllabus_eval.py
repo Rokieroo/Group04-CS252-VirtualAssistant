@@ -133,3 +133,18 @@ def test_main_fails_when_no_single_course_items_are_scored(tmp_path, monkeypatch
     (tmp_path / "02_empty.gold.json").write_text(json.dumps(empty_course), encoding="utf-8")
     (tmp_path / "02_empty.txt").write_text("Not a syllabus", encoding="utf-8")
     assert run_syllabus.main() == 1
+
+
+def test_an_unmigrated_corpus_stops_before_any_provider_call(tmp_path, monkeypatch, capsys):
+    import run_syllabus
+
+    (tmp_path / "a.gold.json").write_text(json.dumps({"id": "a", "input_type": "course_syllabus"}), encoding="utf-8")
+    (tmp_path / "b.gold.json").write_text(json.dumps({"id": "b"}), encoding="utf-8")
+
+    def no_provider():
+        raise AssertionError("provider requested before the corpus was validated")
+
+    monkeypatch.setattr(run_syllabus, "get_client", no_provider)
+    monkeypatch.setattr(sys, "argv", ["run_syllabus.py", "--dir", str(tmp_path)])
+    assert run_syllabus.main() == 1
+    assert "b.gold.json" in capsys.readouterr().out
