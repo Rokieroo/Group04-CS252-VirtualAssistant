@@ -305,3 +305,86 @@ def test_midterm_update_reschedules_unweeked_final_past_new_topics(client, clock
         for t in client.get("/api/v1/tasks", headers=headers).json()
     }
     assert tasks_after["Final Exam"] >= now + WEEK * 7
+
+
+def test_review_time_and_prerequisite_layers_follow_the_resolved_final():
+    now = datetime(2030, 1, 7, 8, 0, tzinfo=UTC)
+    topics = [{"title": f"Topic {w}", "week": w} for w in range(1, 5)]
+
+    def minutes(final_week):
+        built = build_roadmap(
+            topics, milestones=[{"title": "Final Exam", "week": final_week}], now=now,
+            weekly_budget=120,
+        )
+        return {node.id: node.duration_minutes for node in built.topics}
+
+    # An unweeked Final resolves to week 5, so week 4 earns the same review time.
+    assert minutes(None) == minutes(5)
+
+    layer_map = layers(
+        [
+            {"id": "t3", "type": "topic", "week": 3},
+            {"id": "a", "type": "milestone", "week": None},
+            {"id": "b", "type": "milestone", "week": None},
+        ],
+        [("a", "b")],
+    )
+    assert layer_map["a"] == 4
+    assert layer_map["b"] > layer_map["a"]
+
+
+def test_undated_final_sorts_after_undated_topics():
+    from assistant.backend.models import RoadmapNode
+    from assistant.backend.roadmap_repository import node_resolved_weeks, ordered_nodes
+
+    nodes = [
+        RoadmapNode(id="final", type="milestone", title="Final", week=None, due_at=None),
+        RoadmapNode(id="b", type="topic", title="Topic B", week=None, due_at=None),
+        RoadmapNode(id="a", type="topic", title="Topic A", week=1, due_at=None),
+    ]
+    assert [n.id for n in ordered_nodes(nodes, node_resolved_weeks(nodes))] == ["a", "b", "final"]
+
+
+def test_term_start_subtracts_each_task_s_own_week():
+    from assistant.backend.models import RoadmapNode, Task
+    from assistant.backend.syllabus_repository import _term_start
+
+    term = datetime(2030, 1, 7, 8, 0, tzinfo=UTC)
+    nodes = [
+        RoadmapNode(id="t", type="topic", title="Topic", week=None, due_at=None),
+        RoadmapNode(id="m1", type="milestone", title="Quiz", week=None, due_at=None),
+        RoadmapNode(id="m2", type="milestone", title="Final", week=None, due_at=None),
+    ]
+    # As scheduling sets them: an undated topic in week 1, undated milestones in week 2.
+    tasks = {"t": Task(due_at=term + WEEK), "m1": Task(due_at=term + WEEK * 2),
+             "m2": Task(due_at=term + WEEK * 2)}
+    assert _term_start(nodes, tasks) == term
+
+
+def test_accepting_a_change_keeps_a_final_deadline_the_learner_set(client, clock):
+    headers = _auth(client, "learner-deadline@example.com")
+    now = clock[0]
+    course_id = client.post("/api/v1/courses", headers=headers, json={"title": "Algorithms"}).json()["id"]
+    syllabus = {"raw_text": "Week 1: Arrays\nWeek 2: Trees\n",
+                "assessments": [{"name": "Final Exam", "weight": 70, "due_week": None}]}
+    client.post(f"/api/v1/courses/{course_id}/syllabus", headers=headers, json=syllabus)
+    rm = client.post(f"/api/v1/courses/{course_id}/roadmap:generate", headers=headers).json()
+    client.put("/api/v1/availability", headers=headers, json={"windows": [
+        {"starts_at": (now + timedelta(days=d, hours=10)).isoformat(),
+         "ends_at": (now + timedelta(days=d, hours=12)).isoformat()} for d in range(10)]})
+    assert client.post(f"/api/v1/roadmaps/{rm['id']}:schedule", headers=headers,
+                       json={"max_daily_minutes": 120, "starts_at": now.isoformat()}).status_code == 200
+    final = next(t for t in client.get("/api/v1/tasks", headers=headers).json() if t["title"] == "Final Exam")
+    moved = now + WEEK * 10
+    assert client.patch(f"/api/v1/tasks/{final['id']}", headers=headers,
+                        json={"due_at": moved.isoformat()}).status_code == 200
+
+    syllabus["raw_text"] = "Week 1: Arrays and Lists\nWeek 2: Trees\n"
+    assert client.put(f"/api/v1/courses/{course_id}/syllabus", headers=headers, json=syllabus).status_code == 200
+    changes = client.get(f"/api/v1/roadmaps/{rm['id']}/syllabus-changes", headers=headers).json()["changes"]
+    assert changes
+    applied = client.post(f"/api/v1/roadmaps/{rm['id']}/syllabus-changes:apply", headers=headers,
+                          json={"accept": [c["key"] for c in changes]})
+    assert applied.status_code == 200, applied.text
+    after = next(t for t in client.get("/api/v1/tasks", headers=headers).json() if t["title"] == "Final Exam")
+    assert datetime.fromisoformat(after["due_at"]) == moved

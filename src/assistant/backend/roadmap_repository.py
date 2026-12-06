@@ -317,14 +317,22 @@ def node_resolved_weeks(
     }
 
 
+def undated_milestone(node: RoadmapNode) -> bool:
+    """A milestone with neither a week nor a deadline: its week is only the after-the-topics
+    fallback, so it must stay behind every topic, undated ones included."""
+    return node.type == "milestone" and node.week is None and node.due_at is None
+
+
 def ordered_nodes(
     nodes: list[RoadmapNode], resolved_weeks: dict[str, int | None] | None = None
 ) -> list[RoadmapNode]:
-    """Sort nodes stably by resolved week (nulls last, milestones after topics in same week)."""
+    """Sort nodes stably by resolved week (nulls last, milestones after topics in same week);
+    undated milestones come after everything else."""
     resolved = resolved_weeks if resolved_weeks is not None else node_resolved_weeks(nodes)
     return sorted(
         nodes,
         key=lambda node: (
+            undated_milestone(node),
             resolved.get(node.id) is None,
             resolved.get(node.id) or 0,
             node.type == "milestone",
@@ -337,3 +345,10 @@ def fallback_task_week(node: RoadmapNode, topic_weeks: list[int]) -> int:
     if node.type == "milestone":
         return max(topic_weeks) + 1 if topic_weeks else 2
     return 1
+
+
+def task_week(node: RoadmapNode, topic_weeks: list[int]) -> int:
+    """The week an undated node's task deadline counts from the term start, as scheduling
+    sets it (``task_due_at`` with the resolved and fallback weeks)."""
+    resolved = resolve_week(node.week, topic_weeks=topic_weeks, is_milestone=node.type == "milestone")
+    return resolved or fallback_task_week(node, topic_weeks)

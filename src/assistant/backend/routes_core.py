@@ -434,8 +434,6 @@ def generate_roadmap(
     )
     created_at = now
     if latest_created is not None:
-        from datetime import timedelta
-
         comparable_latest = (
             latest_created.replace(tzinfo=now.tzinfo)
             if latest_created.tzinfo is None and now.tzinfo is not None
