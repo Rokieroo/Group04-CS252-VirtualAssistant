@@ -68,10 +68,8 @@ def _iter_source_pages(value: object):
             yield from _iter_source_pages(child)
 
 
-@pytest.mark.parametrize("path", GOLD_FILES, ids=lambda p: p.name)
-def test_gold_resolved_week_matches_schema_rule(path):
-    """Ensure ``resolved_week`` follows the SCHEMA.md derivation order."""
-    data = json.loads(path.read_text(encoding="utf-8"))
+def check_resolved_weeks(data: dict) -> None:
+    """``resolved_week`` follows the SCHEMA.md derivation order."""
     week_numbers = [w["week"] for w in data["weeks"]]
     max_week = max(week_numbers) if week_numbers else None
     term_start = data["course_info"].get("term_start")
@@ -83,6 +81,35 @@ def test_gold_resolved_week_matches_schema_rule(path):
         else:
             expected = (max_week + 1) if max_week is not None else None
             assert item["resolved_week"] == expected
+
+
+@pytest.mark.parametrize("path", GOLD_FILES, ids=lambda p: p.name)
+def test_gold_resolved_week_matches_schema_rule(path):
+    check_resolved_weeks(json.loads(path.read_text(encoding="utf-8")))
+
+
+def _record(weeks, term_start, due_date, resolved):
+    return {
+        "weeks": [{"week": w} for w in weeks],
+        "course_info": {"term_start": term_start},
+        "assessments": [{"due_week": None, "due_date": due_date, "resolved_week": resolved}],
+    }
+
+
+@pytest.mark.parametrize(("record", "valid"), [
+    (_record([10], "2025-09-01", "2025-10-15", 7), True),  # date-derived: term start known
+    (_record([10], None, "2025-10-15", 7), False),  # no term start: the date cannot place it
+    (_record([10], None, "2025-10-15", 11), True),
+    (_record([15], None, None, 16), True),  # no due fields: after the last topic week
+    (_record([], None, None, None), True),  # no topic weeks either: null
+    (_record([], None, None, 1), False),
+], ids=["date", "date-no-term", "date-no-term-fallback", "fallback", "no-weeks-null", "no-weeks-week1"])
+def test_resolved_week_rule_on_edge_records(record, valid):
+    if valid:
+        check_resolved_weeks(record)
+    else:
+        with pytest.raises(AssertionError):
+            check_resolved_weeks(record)
 
 
 @pytest.mark.parametrize("path", GOLD_FILES, ids=lambda p: p.name)
