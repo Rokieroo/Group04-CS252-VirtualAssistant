@@ -150,20 +150,44 @@ def _infer_tier(code: str, active_tier: int | None) -> int:
     return 2
 
 
-_SUBJECTS = (("toán", "TOAN"), ("tin học", "TIN"), ("vật lý", "LY"), ("hóa học", "HOA"),
-             ("tiếng anh", "ANH"), ("ngữ văn", "VAN"))
+_SUBJECTS = (
+    ("toán", "TOAN"),
+    ("tin học", "TIN"),
+    ("vật lý", "LY"),
+    ("vật lí", "LY"),
+    ("hóa học", "HOA"),
+    ("hoá học", "HOA"),
+    ("tiếng anh", "ANH"),
+    ("ngữ văn", "VAN"),
+)
 
 
-def _subject_prefix(pages: list[str]) -> str:
-    full_norm = _normalize("\n".join(pages[:2]))
-    return next((prefix for keyword, prefix in _SUBJECTS if keyword in full_norm), "K12")
+def _subject_prefix_from_text(text: str) -> str | None:
+    norm = _normalize(text)
+    return next((prefix for keyword, prefix in _SUBJECTS if keyword in norm), None)
+
+
+def _subject_prefix(pages: list[str], title: str = "") -> str:
+    if title and (prefix := _subject_prefix_from_text(title)):
+        return prefix
+    return _subject_prefix_from_text("\n".join(pages[:2])) or "K12"
 
 
 def grade_course_code(title: str, pages: list[str]) -> str | None:
     """The id a grade unit without a printed code gets ("Toán lớp 10" -> "TOAN-10"), the same
     one the offline extractor gives it; None when the title names no grade 10-12."""
     match = _GRADE_COURSE.search(title)
-    return f"{_subject_prefix(pages)}-{match.group(1)}" if match else None
+    return f"{_subject_prefix(pages, title)}-{match.group(1)}" if match else None
+
+
+def fallback_course_code(title: str, pages: list[str]) -> str | None:
+    """Deterministic course identifier when the source prints no course code."""
+    if code := grade_course_code(title, pages):
+        return code
+    folded = unicodedata.normalize("NFKD", title.replace("đ", "d").replace("Đ", "D"))
+    ascii_text = "".join(ch for ch in folded if unicodedata.category(ch) != "Mn")
+    slug = re.sub(r"[^A-Z0-9]+", "-", ascii_text.upper()).strip("-")
+    return slug[:32].rstrip("-") or None
 
 
 def extract_program_courses(pages: list[str]) -> tuple[list[dict], list[dict]]:
@@ -172,10 +196,11 @@ def extract_program_courses(pages: list[str]) -> tuple[list[dict], list[dict]]:
     Every extracted course cites a real ``source_page`` in ``1..len(pages)``.
     """
     courses_by_code: dict[str, dict] = {}
-    grade_hits: dict[int, tuple[str, int]] = {}
+    grade_hits: dict[tuple[str, int], tuple[str, int]] = {}
     prereq_mentions: list[tuple[str, str]] = []  # (parent_code, raw_context_or_child)
     active_tier: int | None = None
     last_code: str | None = None
+    doc_prefix = _subject_prefix(pages)
 
     for page_no, content in enumerate(pages, start=1):
         lines = content.splitlines()
@@ -253,7 +278,12 @@ def extract_program_courses(pages: list[str]) -> tuple[list[dict], list[dict]]:
             # GDPT high-school multi-grade curriculum mentions (Lớp 10 / 11 / 12)
             for gm in _GRADE_COURSE.finditer(raw):
                 grade = int(gm.group(1))
-                grade_hits.setdefault(grade, (raw[:120], page_no))
+                prefix = (
+                    _subject_prefix_from_text(gm.group(0))
+                    or _subject_prefix_from_text(raw)
+                    or doc_prefix
+                )
+                grade_hits.setdefault((prefix, grade), (raw[:120], page_no))
 
             if last_code and (pm := _PREREQ_LINE.search(raw)):
                 for token in _CODE_TOKEN.findall(pm.group(1)):
@@ -266,12 +296,11 @@ def extract_program_courses(pages: list[str]) -> tuple[list[dict], list[dict]]:
     has_curriculum = bool(CURRICULUM_HEADING.search("\n".join(pages[:2])))
     if not courses and has_curriculum and len(grade_hits) >= 2:
         # Build grade-level courses when extracting K-12 multi-grade curricula without codes.
-        subj_prefix = _subject_prefix(pages)
         tier_map = {10: 1, 11: 2, 12: 3}
-        for grade in sorted(grade_hits):
-            title, pg = grade_hits[grade]
+        for prefix, grade in sorted(grade_hits):
+            title, pg = grade_hits[(prefix, grade)]
             courses.append({
-                "code": f"{subj_prefix}-{grade}",
+                "code": f"{prefix}-{grade}",
                 "title": title,
                 "credits": None,
                 "tier": tier_map[grade],
@@ -291,8 +320,10 @@ def extract_program_courses(pages: list[str]) -> tuple[list[dict], list[dict]]:
                 "reason": f"Curriculum specifies {parent} before {child}.",
             })
     if not courses_by_code and len(courses) >= 2:
-        # Sequential grade progression for K-12 Grade 10 -> 11 -> 12
+        # Sequential grade progression for K-12 Grade 10 -> 11 -> 12 within each subject.
         for left, right in pairwise(courses):
+            if left["code"].rsplit("-", 1)[0] != right["code"].rsplit("-", 1)[0]:
+                continue
             key = (left["code"], right["code"])
             if key not in seen_edges:
                 seen_edges.add(key)

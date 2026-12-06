@@ -31,7 +31,7 @@ from app.syllabus.classifier import (
     InputType,
     classify_syllabus_pages,
     default_guidance_message,
-    grade_course_code,
+    fallback_course_code,
 )
 from app.syllabus.parse import integer, text
 from app.syllabus.schema import MAX_WEEK
@@ -222,17 +222,36 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
 
     raw_courses = data.get("program_courses") if isinstance(data.get("program_courses"), list) else []
     kept_courses = []
+    seen_codes: set[str] = set()
+    seen_titles: set[str] = set()
     for raw in raw_courses:
         item = _cited(raw, _program_course, numbers)
-        page = pages[item["source_page"] - 1] if item else ""
-        # A printed code and the title must both be written on the cited page.
-        if item and item["code"] and not _written(item["code"], page):
+        if not item:
             continue
-        if item and _written(item["title"], page):
-            # A grade unit prints no code; it gets the id the offline extractor gives it.
-            item["code"] = item["code"] or grade_course_code(item["title"], pages)
-            if item["code"]:
-                kept_courses.append(item)
+        page = pages[item["source_page"] - 1]
+        # A printed code and the title must both be written on the cited page.
+        if item["code"] and not _written(item["code"], page):
+            continue
+        if not _written(item["title"], page):
+            continue
+        norm_title = re.sub(r"\s+", " ", item["title"]).casefold()
+        if item["code"] is None:
+            if norm_title in seen_titles:
+                continue
+            base_code = fallback_course_code(item["title"], pages)
+            if not base_code:
+                continue
+            code = base_code
+            suffix = 2
+            while code in seen_codes:
+                code = f"{base_code[:29].rstrip('-')}-{suffix}"
+                suffix += 1
+            item["code"] = code
+        elif item["code"] in seen_codes:
+            continue
+        seen_codes.add(item["code"])
+        seen_titles.add(norm_title)
+        kept_courses.append(item)
     dropped += len(raw_courses) - len(kept_courses)
     parsed["program_courses"] = kept_courses
 

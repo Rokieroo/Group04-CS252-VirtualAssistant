@@ -39,7 +39,9 @@ _DATE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b")
 _PERCENT = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
 # CK ("chuẩn kiến thức") is how VNU-HUS syllabi number their course outcomes.
 _CLO = re.compile(r"\b(?:CLO|CK)\s*\d+\b", re.IGNORECASE)
-_WEEK_LINE = re.compile(r"^\s*(?:week|tuần)\s*(\d{1,2})\s*[:|.\-–]\s*(.+)$", re.IGNORECASE)
+_WEEK_LINE = re.compile(
+    r"^\s*(?:[-•*]\s*)?(?:week|tuần)\s*(\d{1,2})\s*[:|.\-–]\s*(.+)$", re.IGNORECASE
+)
 # Any leading symbol is a bullet: PDF text keeps Wingdings glyphs such as U+F02D.
 _CLO_LINE = re.compile(r"^[^\w]*((?:CLO|CK)\s*\d+)\s*[:|.\-–]\s*(.+)$", re.IGNORECASE)
 # Real syllabi without week numbers still list their units in teaching order.
@@ -280,13 +282,11 @@ def _goals_topics(pages: list[str]) -> list[tuple[str, int]]:
     return rows
 
 
-def _estimated_weeks(pages: list[str]) -> list[dict]:
-    """One estimated week per unit heading, chapter table row, or bullet, in teaching order.
-
-    The week numbers are not on the page, so every row is marked estimated for review.
-    Units win over bullets; of several unit kinds, the one with most units is the plan.
-    """
-    units: dict[str, dict[str, tuple[str, int]]] = {}
+def _extract_unit_entries(
+    pages: list[str],
+) -> tuple[dict[str, dict[str, tuple[str, int, str]]], list[tuple[str, int]]]:
+    """Scan unit headings and bulleted topics, tagging lessons with their active chapter."""
+    units: dict[str, dict[str, tuple[str, int, str]]] = {}
     bullets: list[tuple[str, int]] = []
     in_content = False
     chapter = ""
@@ -304,7 +304,7 @@ def _estimated_weeks(pages: list[str]) -> list[dict]:
                 # Lessons restart in each chapter ("Bài 1" again in Chương 2): key them by chapter.
                 key = f"{chapter}.{number}" if kind == "bài" else number
                 if title:  # the first mention (often the table of contents) names the unit
-                    units.setdefault(kind, {}).setdefault(key, (title, page))
+                    units.setdefault(kind, {}).setdefault(key, (title, page, chapter))
             if _CONTENT_HEADING.match(text):
                 in_content = True
             elif _SECTION_MARK.match(text):
@@ -312,9 +312,32 @@ def _estimated_weeks(pages: list[str]) -> list[dict]:
             elif in_content and (match := _BULLET.match(text)):
                 # A wrapped bullet's later lines are skipped; its first line names the topic.
                 bullets.append((match.group(1).split("|")[0].strip(), page))
+    return units, bullets
+
+
+def _chapter_lesson_scopes(pages: list[str]) -> dict[tuple[int, str], list[str]]:
+    """Map ``(source_page, normalized_title)`` to distinct chapter IDs containing that lesson."""
+    units, _ = _extract_unit_entries(pages)
+    scopes: dict[tuple[int, str], list[str]] = {}
+    for title, page, chapter in units.get("bài", {}).values():
+        if not chapter:
+            continue
+        chapters = scopes.setdefault((page, _key(title)), [])
+        if chapter not in chapters:
+            chapters.append(chapter)
+    return scopes
+
+
+def _estimated_weeks(pages: list[str]) -> list[dict]:
+    """One estimated week per unit heading, chapter table row, or bullet, in teaching order.
+
+    The week numbers are not on the page, so every row is marked estimated for review.
+    Units win over bullets; of several unit kinds, the one with most units is the plan.
+    """
+    units, bullets = _extract_unit_entries(pages)
     plan = max(units.values(), key=len, default={})
     if len(plan) >= 2:
-        rows = list(plan.values())
+        rows = [(title, page) for title, page, _ in plan.values()]
     elif len(bullets) >= 2:
         rows = bullets
     else:
@@ -492,15 +515,26 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
         warn("week_order", "Weeks must increase without duplicates.", "weeks")
     if numbers and set(range(1, max(numbers) + 1)) - set(numbers):
         warn("missing_weeks", "There are missing weeks in the schedule.", "weeks", False)
-    seen_topics: dict[str, int] = {}
+    available_scopes = {k: list(v) for k, v in _chapter_lesson_scopes(pages).items()}
+    last_scope: dict[tuple[int, str], str] = {}
+    seen_topics: dict[str | tuple[str, str, str], int] = {}
     for index, week in enumerate(weeks):
         if not week["topics"]:
             warn("empty_week", "Week has no topics yet.", f"weeks.{index}", False)
         for topic in week["topics"]:
             key = _key(topic)
-            if key in seen_topics and seen_topics[key] != week["week"]:
+            lookup = (week["source_page"], key)
+            if available_scopes.get(lookup):
+                chapter = available_scopes[lookup].pop(0)
+                last_scope[lookup] = chapter
+                dedup_key: str | tuple[str, str, str] = ("ch", chapter, key)
+            elif lookup in last_scope:
+                dedup_key = ("ch", last_scope[lookup], key)
+            else:
+                dedup_key = key
+            if dedup_key in seen_topics and seen_topics[dedup_key] != week["week"]:
                 warn("duplicate_topic", "A topic appears in multiple weeks.", f"weeks.{index}")
-            seen_topics[key] = week["week"]
+            seen_topics[dedup_key] = week["week"]
     course = parsed["course"]
     start = parse_date(str(course.get("term_start", {}).get("value", "")))
     end = parse_date(str(course.get("term_end", {}).get("value", "")))

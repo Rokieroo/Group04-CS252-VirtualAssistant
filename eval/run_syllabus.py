@@ -143,6 +143,22 @@ def read_pages(path: Path) -> list[str]:
     return extract_pages(data, detect_media_type(path.name, data))
 
 
+def _read_document_pages(gold_file: Path) -> tuple[Path, list[str]]:
+    path = document_for(gold_file)
+    pages = read_pages(path)
+    if path.suffix == ".pdf" and not any(page.strip() for page in pages):
+        stem = gold_file.name.removesuffix(".gold.json")
+        if (txt_path := gold_file.with_name(f"{stem}.txt")).is_file():
+            return txt_path, read_pages(txt_path)
+    return path, pages
+
+
+def _has_extracted_content(draft) -> bool:
+    return any(
+        draft.parsed.get(section) for section in ("weeks", "assessments", "outcomes")
+    ) or bool(getattr(draft, "program_courses", None))
+
+
 def classification_summary(records: list[tuple[str, str]]) -> dict:
     """Compute overall and per-type accuracy from ``(expected_input_type, predicted_input_type)``."""
     per_type: dict[str, dict[str, int]] = {
@@ -200,6 +216,7 @@ def main() -> int:
     by_type: dict[str, Counter] = {}
     not_evaluated: Counter = Counter()
     no_page = 0
+    extracted_docs = 0
     cls_pairs: list[tuple[str, str]] = []
     type_counts: dict[str, int] = defaultdict(int)
 
@@ -215,7 +232,7 @@ def main() -> int:
             not_evaluated[input_type] += 1
         path = document_for(gold_file)
         try:
-            pages = read_pages(path)
+            path, pages = _read_document_pages(gold_file)
             draft = preview_syllabus(pages, None) if args.offline else extract_syllabus(llm, pages)
         except (ValueError, RetryableError) as exc:  # NotASyllabus included: all a miss
             print(f"| {gold['id']} | {path.suffix} | error | error: {exc} |")
@@ -228,6 +245,8 @@ def main() -> int:
             continue
         predicted_type = draft.input_type
         type_counts[predicted_type] += 1
+        if _has_extracted_content(draft):
+            extracted_docs += 1
         if input_type in INPUT_TYPES:
             cls_pairs.append((input_type, predicted_type))
         missing = unsourced(draft.parsed, getattr(draft, "program_courses", []))
@@ -283,8 +302,8 @@ def main() -> int:
             refused.append(False)
             print(f"{path.name}: error: {exc}")
     if args.offline:
-        # A run where no document produced a draft has proven nothing.
-        ok = sum(type_counts.values()) > 0 and cls_ok and no_page == 0 and all(refused)
+        # A run where no document extracted any content has proven nothing.
+        ok = extracted_docs > 0 and cls_ok and no_page == 0 and all(refused)
     else:
         if not by_type:  # empty counters score a perfect F1; nothing scored is not a pass
             print("No single-course syllabus was evaluated.")

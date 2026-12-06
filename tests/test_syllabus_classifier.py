@@ -345,3 +345,124 @@ def test_eval_run_syllabus_classification_summary():
     assert summary["total"] == 4
     assert summary["accuracy"] == 0.75
     assert summary["per_type"]["program_curriculum"]["accuracy"] == 1.0
+
+
+def test_offline_eval_fails_when_only_unreadable_drafts_are_returned(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("run_syllabus_mod", ROOT / "eval" / "run_syllabus.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+
+    (tmp_path / "sample.txt").write_text("Syllabus\nOverview of this seminar\n", encoding="utf-8")
+    (tmp_path / "sample.gold.json").write_text(
+        json.dumps({"id": "SYL-99", "input_type": "outcomes_or_topics", "weeks": [], "assessments": []}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(sys, "argv", ["run_syllabus.py", "--offline", "--dir", str(tmp_path)])
+    assert mod.main() == 1
+
+
+def test_grade_course_codes_use_each_units_own_subject():
+    from app.syllabus.classifier import grade_course_code
+
+    pages = [
+        (
+            "CHƯƠNG TRÌNH GIÁO DỤC PHỔ THÔNG\n"
+            "Toán lớp 10: Đại số và hình học\n"
+            "Toán lớp 11: Lượng giác và đạo hàm\n"
+            "Vật lý lớp 10: Cơ học\n"
+            "Vật lý lớp 11: Dao động và sóng\n"
+        )
+    ]
+    assert grade_course_code("Toán lớp 10", pages) == "TOAN-10"
+    assert grade_course_code("Vật lý lớp 10", pages) == "LY-10"
+
+    courses, edges = extract_program_courses(pages)
+    assert [c["code"] for c in courses] == ["LY-10", "LY-11", "TOAN-10", "TOAN-11"]
+    assert [(e["parent_course_code"], e["child_course_code"]) for e in edges] == [
+        ("LY-10", "LY-11"),
+        ("TOAN-10", "TOAN-11"),
+    ]
+
+
+def test_uncoded_non_grade_model_courses_get_stable_ids():
+    pages = ["PROGRAM CURRICULUM\n- Introduction to Programming\n- Data Structures"]
+    answer = json.dumps({
+        "document_kind": "program_curriculum",
+        "input_type": "program_curriculum",
+        "confidence": 0.9,
+        "guidance_message": "x",
+        "course": {},
+        "outcomes": [],
+        "weeks": [],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [
+            {"code": None, "title": "Introduction to Programming", "tier": 1, "source_page": 1},
+            {"code": None, "title": "Data Structures", "tier": 2, "source_page": 1},
+        ],
+        "program_edges": [],
+    })
+    draft = extract_syllabus(FakeLLM({"<document_text>": answer}), pages)
+    assert [c["code"] for c in draft.program_courses] == [
+        "INTRODUCTION-TO-PROGRAMMING",
+        "DATA-STRUCTURES",
+    ]
+
+
+def test_repeated_lesson_titles_across_chapters_do_not_block_confirmation():
+    from app.syllabus.preview import validate_syllabus
+
+    text = (
+        "Môn: Tiếng Anh 10\n"
+        "Chương 1: Unit 1\n"
+        "- Bài 1: Getting Started (2 tiết)\n"
+        "- Bài 2: Language (2 tiết)\n"
+        "Chương 2: Unit 2\n"
+        "- Bài 1: Getting Started (2 tiết)\n"
+        "- Bài 2: Language (2 tiết)\n"
+    )
+    preview = preview_syllabus([text], None)
+    assert len(preview.parsed["weeks"]) == 4
+    assert not any(w.code == "duplicate_topic" for w in preview.warnings)
+    assert preview.can_confirm
+
+    # Adding another duplicate still raises duplicate_topic.
+    edited = json.loads(json.dumps(preview.parsed))
+    edited["weeks"].append(
+        {
+            "week": 5,
+            "topics": list(preview.parsed["weeks"][0]["topics"]),
+            "source_page": 1,
+            "estimated": True,
+        }
+    )
+    revalidated = validate_syllabus(edited, [text])
+    assert any(w.code == "duplicate_topic" for w in revalidated.warnings)
+    assert not revalidated.can_confirm
+
+    # Repeating the same topic within a single chapter still blocks confirmation.
+    same_chapter = (
+        "Môn: Tiếng Anh 10\n"
+        "Chương 1: Unit 1\n"
+        "- Bài 1: Getting Started (2 tiết)\n"
+        "- Bài 2: Getting Started (2 tiết)\n"
+    )
+    bad_preview = preview_syllabus([same_chapter], None)
+    assert any(w.code == "duplicate_topic" for w in bad_preview.warnings)
+    assert not bad_preview.can_confirm
+
+
+def test_bullet_prefixed_weekly_lines_parse_offline():
+    text = (
+        "# Kế hoạch môn Toán 11\n"
+        "- Tuần 1: Bài 1. Giá trị lượng giác của góc lượng giác.\n"
+        "- Tuần 2: Bài 2. Công thức lượng giác.\n"
+    )
+    preview = preview_syllabus([text], None)
+    assert preview.input_type == "detailed_weekly"
+    assert [w["week"] for w in preview.parsed["weeks"]] == [1, 2]
+    assert all(not w["estimated"] for w in preview.parsed["weeks"])
+    assert not any(w.code == "offline_unreadable" for w in preview.warnings)
+
