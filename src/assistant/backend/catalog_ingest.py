@@ -23,6 +23,7 @@ from app.catalog.connectors import (
 )
 from app.catalog.demand import SyllabusDemand, node_subjects
 from app.catalog.institutions import domain_of
+from app.catalog.proficiency import classify_proficiency_heuristic
 from app.catalog.sources import Sources, load_sources
 from app.catalog.taxonomy import Tag, save_tags, tag_records
 from app.search.service import canonical_url
@@ -99,6 +100,12 @@ class _Upsert:
             "is_free": record.is_free,
             "domain": domain_of(url),
             "catalog_course_id": course.id,
+            "proficiency_level": classify_proficiency_heuristic(
+                title,
+                description=getattr(record, "description", "") or "",
+                url=url,
+                fmt=fmt,
+            ),
         }
         row = self.db.scalar(select(Resource).where(Resource.canonical_url == canonical_url(url)))
         retag = False

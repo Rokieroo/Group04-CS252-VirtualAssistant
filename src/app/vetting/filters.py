@@ -28,6 +28,7 @@ class Learner:
     level: str = ""
     k12: bool = False
     allow_paid: bool = False
+    proficiency_level: str | None = None
 
 
 def fetch_failure(fetched: FetchResult, learner: Learner) -> str | None:
