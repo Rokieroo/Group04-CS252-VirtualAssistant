@@ -120,6 +120,10 @@ class Course(Base):
     created_at: Mapped[str] = mapped_column(
         Text, server_default=func.current_timestamp()
     )
+    code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    origin: Mapped[str] = mapped_column(
+        Text, default="syllabus_import", server_default="syllabus_import"
+    )
 
 
 class Source(Base):
@@ -299,6 +303,9 @@ class Syllabus(Base):
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, server_default=func.current_timestamp()
     )
+    input_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    guidance_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     @property
     def syllabus_id(self) -> str:
@@ -316,6 +323,7 @@ class LearningOutcome(Base):
     bloom_level: Mapped[str] = mapped_column(
         Text, default="understand", server_default="understand"
     )
+    source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class Assessment(Base):
@@ -327,6 +335,10 @@ class Assessment(Base):
     name: Mapped[str] = mapped_column(Text)
     weight: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
     due_week: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    kind: Mapped[str | None] = mapped_column(Text, nullable=True)
+    due_date: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resolved_week: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class Roadmap(Base):
@@ -367,6 +379,10 @@ class RoadmapNode(Base):
     known: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Dropped by a syllabus update (#230): hidden, but its reviews and notes stay.
     archived_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    origin: Mapped[str] = mapped_column(
+        Text, default="syllabus", server_default="syllabus"
+    )
+    source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     @property
     def kind(self) -> str:
@@ -439,6 +455,7 @@ class Resource(Base):
         server_default="pending",
         index=True,
     )
+    proficiency_level: Mapped[str | None] = mapped_column(Text, nullable=True)
     __table_args__ = (
         Index("ux_resources_canonical_url", "canonical_url", unique=True),
         Index("ix_resources_domain", "domain"),
@@ -855,6 +872,73 @@ class ExternalResult(Base):
     )
     __table_args__ = (
         Index("ix_external_results_fetched_at", "fetched_at"),
+    )
+
+
+class CourseInfo(Base):
+    """Block 1 of a 5-block syllabus: structured course metadata (#321)."""
+
+    __tablename__ = "course_info"
+    course_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("courses.id", ondelete="CASCADE"), primary_key=True
+    )
+    syllabus_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("syllabi.id", ondelete="SET NULL"), nullable=True
+    )
+    code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    title: Mapped[str] = mapped_column(Text, default="", server_default="")
+    credits: Mapped[float | None] = mapped_column(Float, nullable=True)
+    language: Mapped[str] = mapped_column(Text, default="vi", server_default="vi")
+    term_start: Mapped[str | None] = mapped_column(Text, nullable=True)
+    term_end: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class CourseTextbook(Base):
+    """Block 5 of a 5-block syllabus: required and reference textbooks (#321)."""
+
+    __tablename__ = "course_textbooks"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    course_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("courses.id", ondelete="CASCADE"), index=True
+    )
+    syllabus_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("syllabi.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    title: Mapped[str] = mapped_column(Text)
+    authors: Mapped[str] = mapped_column(Text, default="", server_default="")
+    required: Mapped[bool] = mapped_column(Boolean, default=True)
+    url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class CoursePrereq(Base):
+    """Directed course-to-course prerequisite edge for the program map (#321)."""
+
+    __tablename__ = "course_prereqs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    parent_course_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("courses.id", ondelete="CASCADE"), index=True
+    )
+    child_course_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("courses.id", ondelete="CASCADE"), index=True
+    )
+    reason: Mapped[str] = mapped_column(Text, default="", server_default="")
+    origin: Mapped[str] = mapped_column(Text, default="user", server_default="user")
+    confidence: Mapped[float] = mapped_column(Float, default=1.0, server_default="1.0")
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, server_default=func.current_timestamp()
+    )
+    __table_args__ = (
+        UniqueConstraint("parent_course_id", "child_course_id", name="uq_course_prereqs_pair"),
+        CheckConstraint(
+            "parent_course_id <> child_course_id", name="ck_course_prereqs_no_self_loop"
+        ),
+        CheckConstraint(
+            "origin IN ('curriculum_seed', 'llm_inferred', 'user', 'llm', 'curriculum')",
+            name="ck_course_prereqs_origin",
+        ),
     )
 
 

@@ -1,0 +1,357 @@
+"""Tests for #321: 5-block syllabus storage, origin split, custom-topics, and course_prereqs."""
+
+import json
+from pathlib import Path
+
+from alembic.config import Config
+from sqlalchemy import inspect, select
+
+from alembic import command
+from app.llm import FakeLLM, get_client
+from assistant.backend.database import ROOT, Database
+from assistant.backend.models import RoadmapNode
+
+
+def _auth(client, email: str = "fiveblocks@example.com") -> dict[str, str]:
+    res = client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Thang",
+            "email": email,
+            "password": "correct-horse-123",
+            "birth_year": 2004,
+        },
+    )
+    assert res.status_code == 201, res.text
+    return {"Authorization": "Bearer " + res.json()["access_token"]}
+
+
+def test_parse_and_read_back_five_blocks(client):
+    headers = _auth(client)
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Data Structures", "code": "CS163", "language": "en"},
+    )
+    assert course.status_code == 201, course.text
+    course_id = course.json()["id"]
+    assert course.json()["code"] == "CS163"
+
+    payload = {
+        "input_type": "detailed_weekly",
+        "confidence": 0.94,
+        "guidance_message": "Detected weekly syllabus.",
+        "parsed": {
+            "course": {
+                "code": {"value": "CS163", "source_page": 1},
+                "title": {"value": "Data Structures & Algorithms", "source_page": 1},
+                "credits": {"value": 4, "source_page": 1},
+                "language": "en",
+                "term_start": {"value": "2026-09-07", "source_page": 1},
+                "term_end": {"value": "2026-12-28", "source_page": 1},
+                "description": "Core trees, heaps, and graphs.",
+            },
+            "outcomes": [
+                {
+                    "code": "CLO1",
+                    "text": "Analyze asymptotic time complexity",
+                    "bloom_level": "analyze",
+                    "source_page": 2,
+                }
+            ],
+            "weeks": [
+                {
+                    "week": 1,
+                    "topics": ["Asymptotic Notation"],
+                    "source_page": 2,
+                },
+                {
+                    "week": 6,
+                    "topics": ["Balanced Search Trees"],
+                    "source_page": 2,
+                },
+            ],
+            "assessments": [
+                {
+                    "title": "Midterm Exam",
+                    "kind": "midterm",
+                    "weight": 40,
+                    "due_week": 4,
+                    "source_page": 3,
+                },
+                {
+                    "title": "Final Exam",
+                    "kind": "final",
+                    "weight": 60,
+                    "due": "18/12/2026",
+                    "source_page": 3,
+                },
+            ],
+            "textbooks": [
+                {
+                    "title": "Introduction to Algorithms (CLRS)",
+                    "authors": "Cormen et al.",
+                    "required": True,
+                    "url": "https://mitpress.mit.edu/clrs",
+                    "source_page": 4,
+                },
+                {
+                    "title": "Open Data Structures",
+                    "authors": "Pat Morin",
+                    "required": False,
+                    "source_page": 4,
+                },
+            ],
+        },
+    }
+    saved = client.post(f"/api/v1/courses/{course_id}/syllabus", headers=headers, json=payload)
+    assert saved.status_code == 201, saved.text
+
+    fetched = client.get(f"/api/v1/courses/{course_id}/syllabus", headers=headers)
+    assert fetched.status_code == 200, fetched.text
+    body = fetched.json()
+    assert body["input_type"] == "detailed_weekly"
+    assert body["confidence"] == 0.94
+    assert body["course_info"]["code"] == "CS163"
+    assert body["course_info"]["credits"] == 4.0
+    assert body["course_info"]["term_start"] == "2026-09-07"
+    assert body["course_info"]["source_page"] == 1
+    assert body["learning_outcomes"][0]["source_page"] == 2
+    assert len(body["assessments"]) == 2
+    fin = next(a for a in body["assessments"] if a["name"] == "Final Exam")
+    assert fin["kind"] == "final"
+    assert fin["due_date"] == "2026-12-18"
+    assert fin["resolved_week"] == 15
+    assert fin["source_page"] == 3
+    assert len(body["textbooks"]) == 2
+    assert body["textbooks"][0]["title"] == "Introduction to Algorithms (CLRS)"
+    assert body["textbooks"][0]["required"] is True
+    assert body["textbooks"][0]["url"] == "https://mitpress.mit.edu/clrs"
+    assert body["textbooks"][0]["source_page"] == 4
+
+    # Partial PUT updating outcomes leaves course_info and textbooks intact
+    updated = client.put(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={
+            "outcomes": [
+                {
+                    "code": "CLO1",
+                    "description": "Analyze asymptotic and graph bounds",
+                    "bloom_level": "evaluate",
+                    "source_page": 2,
+                }
+            ]
+        },
+    )
+    assert updated.status_code == 200, updated.text
+    ub = updated.json()
+    assert ub["course_info"]["code"] == "CS163"
+    assert len(ub["textbooks"]) == 2
+    assert ub["learning_outcomes"][0]["description"] == "Analyze asymptotic and graph bounds"
+
+
+def test_origin_split_custom_topics_and_concepts_propose_immutability(app, client, headers):
+    course_id = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Algorithms", "code": "CS201", "language": "en"},
+    ).json()["id"]
+
+    client.post(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={
+            "parsed": {
+                "weeks": [
+                    {"week": 1, "topics": ["Asymptotic Notation"], "source_page": 2},
+                    {"week": 2, "topics": ["Dynamic Programming"], "source_page": 3},
+                ],
+                "assessments": [
+                    {"title": "Final Exam", "kind": "final", "weight": 100, "source_page": 4}
+                ],
+            }
+        },
+    )
+
+    gen = client.post(f"/api/v1/courses/{course_id}/roadmap:generate", headers=headers)
+    assert gen.status_code == 201, gen.text
+    rm = gen.json()
+    assert all(n["origin"] == "syllabus" for n in rm["nodes"])
+    pages_by_title = {n["title"]: n["source_page"] for n in rm["nodes"]}
+    assert pages_by_title["Asymptotic Notation"] == 2
+    assert pages_by_title["Final Exam"] == 4
+
+    custom = client.post(
+        f"/api/v1/roadmaps/{rm['id']}/custom-topics",
+        headers=headers,
+        json={"week": 2, "title": "Personal Bitmask DP Practice", "est_minutes": 45},
+    )
+    assert custom.status_code == 201, custom.text
+    cnode = custom.json()
+    assert cnode["origin"] == "user_custom"
+    assert cnode["source_page"] is None
+    assert cnode["gate_locked"] is False
+    assert cnode["status"] == "available"
+    assert cnode["est_minutes"] == 45
+
+    graph = client.get(f"/api/v1/roadmaps/{rm['id']}/graph", headers=headers).json()
+    origins = {n["title"]: n["origin"] for n in graph["nodes"]}
+    assert origins["Asymptotic Notation"] == "syllabus"
+    assert origins["Personal Bitmask DP Practice"] == "user_custom"
+
+    # Upload external slide material and invoke concepts:propose; syllabus nodes must not change
+    up = client.post(
+        f"/api/v1/courses/{course_id}/sources",
+        headers=headers,
+        files={
+            "file": (
+                "slides.txt",
+                b"Asymptotic Notation renamed by slide\nBonus Heuristic Search slide notes",
+                "text/plain",
+            )
+        },
+    )
+    assert up.status_code == 201
+    fake = FakeLLM(
+        {
+            "[Page 1]": json.dumps(
+                {
+                    "concepts": [
+                        {
+                            "slug": "asymptotic-notation",
+                            "title": "Asymptotic Notation renamed by slide",
+                            "summary": "Slide summary",
+                            "bloom_level": "understand",
+                            "source_pages": [1],
+                        },
+                        {
+                            "slug": "bonus-heuristic-search",
+                            "title": "Bonus Heuristic Search",
+                            "summary": "Extra slide topic",
+                            "bloom_level": "apply",
+                            "source_pages": [1],
+                        },
+                    ]
+                }
+            )
+        }
+    )
+    app.dependency_overrides[get_client] = lambda: fake
+    try:
+        propose = client.post(f"/api/v1/courses/{course_id}/concepts:propose", headers=headers)
+    finally:
+        app.dependency_overrides.clear()
+    assert propose.status_code == 200, propose.text
+
+    with app.state.database.sessions() as db:
+        syllabus_nodes = list(
+            db.scalars(
+                select(RoadmapNode)
+                .where(RoadmapNode.roadmap_id == rm["id"], RoadmapNode.origin == "syllabus")
+                .order_by(RoadmapNode.id)
+            )
+        )
+        assert {n.title for n in syllabus_nodes} == {
+            "Asymptotic Notation",
+            "Dynamic Programming",
+            "Final Exam",
+        }
+
+
+def test_course_prereqs_crud_cycle_detection_and_isolation(client, headers_a, headers_b):
+    cs1 = client.post(
+        "/api/v1/courses", headers=headers_a, json={"title": "NMLT", "code": "CS101"}
+    ).json()["id"]
+    cs2 = client.post(
+        "/api/v1/courses", headers=headers_a, json={"title": "DSA", "code": "CS201"}
+    ).json()["id"]
+    cs3 = client.post(
+        "/api/v1/courses", headers=headers_a, json={"title": "AI", "code": "CS301"}
+    ).json()["id"]
+
+    # Self-loop -> 409
+    self_loop = client.post(
+        f"/api/v1/courses/{cs1}/prereqs",
+        headers=headers_a,
+        json={"parent_course_id": cs1, "reason": "self"},
+    )
+    assert self_loop.status_code == 409
+
+    # Valid chain CS101 -> CS201 -> CS301
+    r1 = client.post(
+        f"/api/v1/courses/{cs2}/prereqs",
+        headers=headers_a,
+        json={
+            "parent_course_id": cs1,
+            "reason": "Recursion required",
+            "origin": "llm_inferred",
+            "confidence": 0.9,
+        },
+    )
+    assert r1.status_code == 201, r1.text
+    assert client.post(
+        f"/api/v1/courses/{cs3}/prereqs",
+        headers=headers_a,
+        json={"parent_course_id": cs2, "reason": "Graphs required"},
+    ).status_code == 201
+
+    # Closing cycle CS301 -> CS101 -> 409 dependency_cycle
+    cyc = client.post(
+        f"/api/v1/courses/{cs1}/prereqs",
+        headers=headers_a,
+        json={"parent_course_id": cs3, "reason": "cycle"},
+    )
+    assert cyc.status_code == 409
+    assert cyc.json()["detail"]["error"] == "dependency_cycle"
+
+    # Idempotent upsert on duplicate edge
+    dup = client.post(
+        f"/api/v1/courses/{cs2}/prereqs",
+        headers=headers_a,
+        json={"parent_course_id": cs1, "reason": "Updated reason"},
+    )
+    assert dup.status_code == 201
+    listed = client.get(f"/api/v1/courses/{cs2}/prereqs", headers=headers_a).json()
+    assert len([e for e in listed if e["child_course_id"] == cs2]) == 1
+
+    # Account isolation
+    assert client.get(f"/api/v1/courses/{cs2}/prereqs", headers=headers_b).status_code == 404
+    assert (
+        client.delete(f"/api/v1/courses/{cs2}/prereqs/{cs1}", headers=headers_b).status_code
+        == 404
+    )
+
+    # Delete edge then verify reverse direction is now allowed
+    assert (
+        client.delete(f"/api/v1/courses/{cs3}/prereqs/{cs2}", headers=headers_a).status_code
+        == 204
+    )
+    assert (
+        client.post(
+            f"/api/v1/courses/{cs1}/prereqs",
+            headers=headers_a,
+            json={"parent_course_id": cs3, "reason": "Acyclic now"},
+        ).status_code
+        == 201
+    )
+
+
+def test_migration_0027_downgrade_and_upgrade_roundtrip(tmp_path: Path):
+    db_file = tmp_path / "m0027.db"
+    db = Database(f"sqlite:///{db_file.as_posix()}")
+    db.create_schema()
+
+    cfg = Config(str(ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(ROOT / "alembic"))
+    with db.engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.downgrade(cfg, "0026_today_and_query_indexes")
+        tables_after_down = set(inspect(conn).get_table_names())
+        assert "course_info" not in tables_after_down
+        assert "course_textbooks" not in tables_after_down
+        assert "course_prereqs" not in tables_after_down
+        command.upgrade(cfg, "head")
+        tables_after_up = set(inspect(conn).get_table_names())
+        assert {"course_info", "course_textbooks", "course_prereqs"} <= tables_after_up
+    db.engine.dispose()

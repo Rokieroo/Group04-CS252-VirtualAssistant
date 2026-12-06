@@ -8,9 +8,12 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 _WEEK = re.compile(r"(?:week|tuần)\s*(\d+)", re.IGNORECASE)
+_ISO_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+_DMY_DATE = re.compile(r"^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$")
 
 
 @dataclass(frozen=True)
@@ -152,3 +155,210 @@ def _assessments(items: list) -> list[AssessmentItem]:
         )
         for index, row in _rows(items, "name")
     ]
+
+
+@dataclass(frozen=True)
+class CourseInfoBlock:
+    code: str | None = None
+    title: str = ""
+    credits: float | None = None
+    language: str = "vi"
+    term_start: str | None = None
+    term_end: str | None = None
+    description: str = ""
+    source_page: int | None = None
+
+
+@dataclass(frozen=True)
+class TextbookBlock:
+    title: str
+    authors: str = ""
+    required: bool = True
+    url: str | None = None
+    source_page: int | None = None
+
+
+@dataclass(frozen=True)
+class AssessmentMeta:
+    kind: str | None = None
+    due_date: str | None = None
+    source_page: int | None = None
+
+
+@dataclass(frozen=True)
+class SyllabusBlocks:
+    course_info: CourseInfoBlock | None = None
+    outcome_pages: list[int | None] | None = None
+    assessment_meta: list[AssessmentMeta] | None = None
+    textbooks: list[TextbookBlock] | None = None
+    input_type: str | None = None
+    confidence: float | None = None
+    guidance_message: str | None = None
+
+
+def _page(value: Any) -> int | None:
+    n = integer(value)
+    return n if n is not None and n >= 1 else None
+
+
+def _unwrap(raw: Any) -> tuple[Any, int | None]:
+    if isinstance(raw, dict):
+        return raw.get("value"), _page(raw.get("source_page"))
+    return raw, None
+
+
+def _iso_due_date(value: Any) -> str | None:
+    raw = text(value)
+    if not raw or _WEEK.search(raw):
+        return None
+    if _ISO_DATE.fullmatch(raw):
+        try:
+            date.fromisoformat(raw)
+        except ValueError:
+            return None
+        return raw
+    if match := _DMY_DATE.fullmatch(raw):
+        day, month, year = (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+        try:
+            return date(year, month, day).isoformat()
+        except ValueError:
+            return None
+    return None
+
+
+def _parse_course_info(raw: dict[str, Any]) -> CourseInfoBlock:
+    pages: list[int] = []
+    explicit_page = _page(raw.get("source_page"))
+    if explicit_page is not None:
+        pages.append(explicit_page)
+
+    def _val(key: str) -> Any:
+        val, pg = _unwrap(raw.get(key))
+        if pg is not None:
+            pages.append(pg)
+        return val
+
+    credits_val = _val("credits")
+    credits: float | None = None
+    if credits_val is not None and str(credits_val).strip():
+        parsed_num = _number(credits_val)
+        credits = parsed_num if parsed_num > 0 or str(credits_val).strip() == "0" else None
+
+    lang = (text(_val("language")) or "vi").lower()
+    if lang not in {"vi", "en"}:
+        lang = "vi"
+    return CourseInfoBlock(
+        code=text(_val("code")),
+        title=text(_val("title")) or "",
+        credits=credits,
+        language=lang,
+        term_start=_iso_due_date(_val("term_start")) or text(_val("term_start")),
+        term_end=_iso_due_date(_val("term_end")) or text(_val("term_end")),
+        description=text(_val("description")) or "",
+        source_page=pages[0] if pages else None,
+    )
+
+
+def parse_five_blocks(payload: dict[str, Any], fields: set[str]) -> SyllabusBlocks:
+    """Extract 5-block metadata (course_info, page citations, assessments, textbooks, input_type)."""
+    parsed = payload.get("parsed") if isinstance(payload.get("parsed"), dict) else {}
+
+    course_info: CourseInfoBlock | None = None
+    if "course_info" in fields and isinstance(payload.get("course_info"), dict):
+        course_info = _parse_course_info(payload["course_info"])
+    elif "parsed" in fields:
+        course_raw = parsed.get("course_info") or parsed.get("course")
+        if isinstance(course_raw, dict) and course_raw:
+            course_info = _parse_course_info(course_raw)
+
+    outcome_rows = _first_list(payload, fields, parsed, ("learning_outcomes", "outcomes"))
+    outcome_pages: list[int | None] | None = None
+    if outcome_rows is not None:
+        outcome_pages = [
+            _page(row.get("source_page"))
+            for _, row in _rows(outcome_rows, "description")
+            if text(row.get("code")) or text(row.get("description") or row.get("text") or row.get("title"))
+        ]
+
+    assessment_rows = _first_list(payload, fields, parsed, ("assessments",))
+    assessment_meta: list[AssessmentMeta] | None = None
+    if assessment_rows is not None:
+        assessment_meta = [
+            AssessmentMeta(
+                kind=text(row.get("kind")),
+                due_date=_iso_due_date(row.get("due_date") or row.get("due")),
+                source_page=_page(row.get("source_page")),
+            )
+            for _, row in _rows(assessment_rows, "name")
+        ]
+
+    textbook_rows = _first_list(payload, fields, parsed, ("textbooks",))
+    textbooks: list[TextbookBlock] | None = None
+    if textbook_rows is not None:
+        textbooks = []
+        for _, row in _rows(textbook_rows, "title"):
+            title = text(row.get("title"))
+            if not title:
+                continue
+            req = row.get("required")
+            textbooks.append(
+                TextbookBlock(
+                    title=title,
+                    authors=text(row.get("authors") or row.get("author")) or "",
+                    required=True if req is None else bool(req),
+                    url=text(row.get("url")),
+                    source_page=_page(row.get("source_page")),
+                )
+            )
+
+    input_type = text(payload.get("input_type") if "input_type" in fields else parsed.get("input_type"))
+    if input_type not in {"detailed_weekly", "outcomes_or_topics", "program_curriculum"}:
+        input_type = None
+    raw_conf = payload.get("confidence") if "confidence" in fields else parsed.get("confidence")
+    confidence = float(raw_conf) if isinstance(raw_conf, int | float) and not isinstance(raw_conf, bool) else None
+    guidance = text(
+        payload.get("guidance_message") if "guidance_message" in fields else parsed.get("guidance_message")
+    )
+
+    return SyllabusBlocks(
+        course_info=course_info,
+        outcome_pages=outcome_pages,
+        assessment_meta=assessment_meta,
+        textbooks=textbooks,
+        input_type=input_type,
+        confidence=confidence,
+        guidance_message=guidance,
+    )
+
+
+def extract_topic_pages(raw_text: str | None) -> dict[str, int | None]:
+    """Map lowercased topic titles in parsed syllabus JSON to their ``source_page``."""
+    raw = (raw_text or "").strip()
+    if not raw.startswith("{"):
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    mapping: dict[str, int | None] = {}
+    for row in parsed.get("weeks") or []:
+        if not isinstance(row, dict):
+            continue
+        week_page = _page(row.get("source_page"))
+        for topic in row.get("topics") or []:
+            if isinstance(topic, dict):
+                t = text(topic.get("title"))
+                if t:
+                    mapping[t.casefold()] = _page(topic.get("source_page")) or week_page
+            else:
+                t = text(topic)
+                if t:
+                    mapping[t.casefold()] = week_page
+    for outcome in parsed.get("outcomes") or []:
+        if isinstance(outcome, dict):
+            desc = text(outcome.get("description") or outcome.get("text"))
+            if desc and desc.casefold() not in mapping:
+                mapping[desc.casefold()] = _page(outcome.get("source_page"))
+    return mapping

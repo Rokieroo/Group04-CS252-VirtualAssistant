@@ -100,6 +100,9 @@ _TABLES = (
     "external_results",
     "recommendations",
     "recommendation_events",
+    "course_info",
+    "course_textbooks",
+    "course_prereqs",
 )
 
 
