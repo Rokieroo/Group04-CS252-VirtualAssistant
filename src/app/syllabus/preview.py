@@ -235,6 +235,10 @@ def _chapter_table_topics(pages: list[str]) -> list[tuple[str, int]]:
                 in_table = True
                 i += 1
                 continue
+            # The table ends at the next section ("Resources", "Grading"), so that section's
+            # numbered rows are not read as chapters; it may still continue across pages.
+            if in_table and (_GOALS_STOP.match(cur) or _SECTION_MARK.match(cur)):
+                in_table = False
             if in_table and re.fullmatch(r"\d{1,2}", cur):
                 j = i + 1
                 while j < len(lines) and (not lines[j] or lines[j] == "|"):
@@ -285,6 +289,7 @@ def _estimated_weeks(pages: list[str]) -> list[dict]:
     units: dict[str, dict[str, tuple[str, int]]] = {}
     bullets: list[tuple[str, int]] = []
     in_content = False
+    chapter = ""
     for page, content in enumerate(pages, 1):
         for line in content.splitlines():
             text = line.strip()
@@ -293,8 +298,13 @@ def _estimated_weeks(pages: list[str]) -> list[dict]:
                 cell = next((c for c in match.group(3).split("|") if c.strip()), "")
                 title = _TITLE_TAIL.sub("", cell).strip()
                 kind = " ".join(match.group(1).casefold().split())
+                number = match.group(2).upper()
+                if kind in ("chương", "chapter", "chủ đề"):
+                    chapter = number
+                # Lessons restart in each chapter ("Bài 1" again in Chương 2): key them by chapter.
+                key = f"{chapter}.{number}" if kind == "bài" else number
                 if title:  # the first mention (often the table of contents) names the unit
-                    units.setdefault(kind, {}).setdefault(match.group(2).upper(), (title, page))
+                    units.setdefault(kind, {}).setdefault(key, (title, page))
             if _CONTENT_HEADING.match(text):
                 in_content = True
             elif _SECTION_MARK.match(text):
@@ -521,13 +531,25 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
     return parsed, warnings
 
 
+def _program_warnings(program_courses: list[dict]) -> list[Warning]:
+    """Confirming stores one course's syllabus; a curriculum's courses and links would be
+    dropped silently, so a draft that has them cannot be confirmed until #329 saves them."""
+    if not program_courses:
+        return []
+    return [Warning("program_not_saved", "Program courses and prerequisite links cannot be saved "
+                    "yet; confirm each course's own syllabus instead.", True, "program_courses")]
+
+
 def validate_syllabus(data: dict, pages: list[str]) -> SyllabusPreview:
     """Revalidate an edited draft against its original pages before confirmation."""
     _check_pages(pages)
     parsed, warnings = _validate(data, pages)
-    if not any(parsed[name] for name in ("weeks", "assessments", "outcomes")):
+    program_courses = [c for c in data.get("program_courses") or [] if isinstance(c, dict)]
+    if not any(parsed[name] for name in ("weeks", "assessments", "outcomes")) and not program_courses:
         raise NotASyllabus("No weeks, assessments, or CLOs found; attach this document to a stage instead.")
-    return SyllabusPreview(parsed, warnings, len(pages), "edited")
+    return SyllabusPreview(parsed, warnings + _program_warnings(program_courses), len(pages), "edited",
+                           program_courses=program_courses,
+                           program_edges=[e for e in data.get("program_edges") or [] if isinstance(e, dict)])
 
 
 class _CheckedClient(LLMClient):
@@ -619,7 +641,9 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
         or GDPT_HEADING.search(line)
         for line in title_area
     )
-    unit_count = sum(1 for page in pages for line in page.splitlines() if _UNIT_LINE.match(line))
+    # Distinct units: one lecture's title repeated on every slide is one unit.
+    unit_count = len({(" ".join(m.group(1).casefold().split()), m.group(2).upper())
+                      for page in pages for line in page.splitlines() if (m := _UNIT_LINE.match(line))})
     # The model classifies the document itself, so a course-plan heading anywhere lets it read
     # one that has no row the offline parser can find (#258, #328).
     signature = (any(a.kind == "clo" for a in anchors) or
@@ -664,8 +688,12 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
             if model_draft.program_edges
             else (offline_edges if input_type == "program_curriculum" else [])
         )
+    # Every edge must join two of the courses shown, whichever source each came from.
+    codes = {course["code"] for course in program_courses}
+    program_edges = [edge for edge in program_edges
+                     if {edge["parent_course_code"], edge["child_course_code"]} <= codes]
     parsed, warnings = _validate(data, pages)
-    warnings = prior_warnings + warnings
+    warnings = prior_warnings + warnings + _program_warnings(program_courses)
     if input_type == "program_curriculum" and program_courses:
         warnings = [w for w in warnings if w.code != "missing_assessments"]
     if (

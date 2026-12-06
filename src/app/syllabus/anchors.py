@@ -34,10 +34,17 @@ SYLLABUS_HEADING = re.compile(
     re.IGNORECASE,
 )
 _UNIT_ANCHOR = re.compile(
-    r"^\s*(?:[-•*]\s*)?(?:chương|chapter|chủ\s*đề|bài|lecture|session|unit)\s+"
-    r"(?:\d{1,2}[a-z]?|[ivxlc]+)\s*[.:)\-–]\s*\S",
+    r"^\s*(?:[-•*]\s*)?(chương|chapter|chủ\s*đề|bài|lecture|session|unit)\s+"
+    r"(\d{1,2}[a-z]?|[ivxlc]+)\s*[.:)\-–]\s*\S",
     re.IGNORECASE | re.MULTILINE,
 )
+
+
+def distinct_units(pages: Sequence[str]) -> int:
+    """How many different units ("Chapter 2", "Bài 3") the pages head; a slide title
+    repeated on every page of one lecture is one unit, not several."""
+    return len({(re.sub(r"\s+", " ", kind.casefold()), number.casefold())
+                for page in pages for kind, number in _UNIT_ANCHOR.findall(page)})
 
 
 @dataclass(frozen=True)
@@ -96,8 +103,7 @@ def looks_like_syllabus(anchors: list[PageAnchors], pages: Sequence[str] = ()) -
         return True
     if pages:
         page_list = list(pages)
-        unit_count = sum(len(_UNIT_ANCHOR.findall(page)) for page in page_list)
-        if unit_count >= 2:
+        if distinct_units(page_list) >= 2:
             return True
         if len(extract_program_courses(page_list)[0]) >= 3:
             return True

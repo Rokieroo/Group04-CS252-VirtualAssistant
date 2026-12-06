@@ -46,10 +46,11 @@ Return one JSON object with classification fields and extracted content:
    due_date (YYYY-MM-DD), source_page.
 5. textbooks: each book with title, authors, required (true/false), source_page.
 6. program_courses (non-empty for "program_curriculum", otherwise []): each course/grade unit
-   with code, title, credits (number or null), tier (1 = Foundation / Đại cương / Lớp 10,
+   with code (copied as printed, or null when the document prints none, e.g. a grade),
+   title (copied as printed), credits (number or null), tier (1 = Foundation / Đại cương / Lớp 10,
    2 = Core / Cơ sở ngành / Lớp 11, 3 = Advanced / Chuyên ngành / Lớp 12), source_page.
 7. program_edges (for "program_curriculum", otherwise []): prerequisite links
-   {parent_course_code, child_course_code, origin ("llm_inferred" or "curriculum_seed"), reason}.
+   {parent_course_code, child_course_code, origin ("llm_inferred"), reason}, between listed codes.
 
 Rules:
 - source_page is the [Page N] number where the value is written. Never guess a source_page.

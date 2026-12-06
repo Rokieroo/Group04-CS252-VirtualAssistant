@@ -150,6 +150,22 @@ def _infer_tier(code: str, active_tier: int | None) -> int:
     return 2
 
 
+_SUBJECTS = (("toán", "TOAN"), ("tin học", "TIN"), ("vật lý", "LY"), ("hóa học", "HOA"),
+             ("tiếng anh", "ANH"), ("ngữ văn", "VAN"))
+
+
+def _subject_prefix(pages: list[str]) -> str:
+    full_norm = _normalize("\n".join(pages[:2]))
+    return next((prefix for keyword, prefix in _SUBJECTS if keyword in full_norm), "K12")
+
+
+def grade_course_code(title: str, pages: list[str]) -> str | None:
+    """The id a grade unit without a printed code gets ("Toán lớp 10" -> "TOAN-10"), the same
+    one the offline extractor gives it; None when the title names no grade 10-12."""
+    match = _GRADE_COURSE.search(title)
+    return f"{_subject_prefix(pages)}-{match.group(1)}" if match else None
+
+
 def extract_program_courses(pages: list[str]) -> tuple[list[dict], list[dict]]:
     """Deterministically extract ``(program_courses, program_edges)`` from curriculum pages.
 
@@ -181,14 +197,15 @@ def extract_program_courses(pages: list[str]) -> tuple[list[dict], list[dict]]:
                     cr_match = _COURSE_CREDITS.search(tail)
                     credits = float(cr_match.group(1).replace(",", ".")) if cr_match else None
                     title = _PAREN_META.sub("", tail).split("|")[0].strip(" -–:;,")
-                    if title and re.search(r"[^\W\d_]", title) and code not in courses_by_code:
-                        courses_by_code[code] = {
+                    if title and re.search(r"[^\W\d_]", title):
+                        courses_by_code.setdefault(code, {
                             "code": code,
                             "title": title,
                             "credits": credits,
                             "tier": _infer_tier(code, active_tier),
                             "source_page": page_no,
-                        }
+                        })
+                        # A repeated entry is still the course the next prerequisite line is about.
                         last_code = code
                     i += 1
                     continue
@@ -221,14 +238,14 @@ def extract_program_courses(pages: list[str]) -> tuple[list[dict], list[dict]]:
                         ):
                             title = nxt.strip(" -–:;,")
                         j += 1
-                    if title and code not in courses_by_code:
-                        courses_by_code[code] = {
+                    if title:
+                        courses_by_code.setdefault(code, {
                             "code": code,
                             "title": title,
                             "credits": credits,
                             "tier": _infer_tier(code, active_tier),
                             "source_page": page_no,
-                        }
+                        })
                         last_code = code
                     i += 1
                     continue
@@ -249,19 +266,7 @@ def extract_program_courses(pages: list[str]) -> tuple[list[dict], list[dict]]:
     has_curriculum = bool(CURRICULUM_HEADING.search("\n".join(pages[:2])))
     if not courses and has_curriculum and len(grade_hits) >= 2:
         # Build grade-level courses when extracting K-12 multi-grade curricula without codes.
-        full_norm = _normalize("\n".join(pages[:2]))
-        subj_prefix = "K12"
-        for kw, prefix in (
-            ("toán", "TOAN"),
-            ("tin học", "TIN"),
-            ("vật lý", "LY"),
-            ("hóa học", "HOA"),
-            ("tiếng anh", "ANH"),
-            ("ngữ văn", "VAN"),
-        ):
-            if kw in full_norm:
-                subj_prefix = prefix
-                break
+        subj_prefix = _subject_prefix(pages)
         tier_map = {10: 1, 11: 2, 12: 3}
         for grade in sorted(grade_hits):
             title, pg = grade_hits[grade]
@@ -345,7 +350,9 @@ def classify_syllabus_pages(
 
     # 1. Program curriculum: curriculum heading + multi-course structure (or >=5 distinct courses),
     # and NOT a single-course pacing table or a dense unit-by-unit single-subject guide (e.g. GDTX Lớp 11).
-    single_course_units = unit_hits >= 4 or (len(parsed_weeks or ()) >= 4 and len(courses) < 5)
+    # Chapter headings veto only a document without multi-course evidence.
+    single_course_units = (unit_hits >= 4 and len(courses) < 3) or (
+        len(parsed_weeks or ()) >= 4 and len(courses) < 5)
     if not is_single_course_pacing and not single_course_units and (
         (has_curriculum_heading and (len(courses) >= 2 or multi_grade))
         or (len(courses) >= 5 and weekly_lines < 2 and explicit_parsed_weeks < 2)

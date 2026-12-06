@@ -171,7 +171,9 @@ def test_program_curriculum_extracts_cited_courses_and_edges():
     assert preview.input_type == "program_curriculum"
     assert len(preview.program_courses) == 5
     assert "offline_unreadable" not in {w.code for w in preview.warnings}
-    assert preview.can_confirm
+    # Confirming would drop the courses and links, so it is refused until #329 saves them.
+    assert "program_not_saved" in {w.code for w in preview.warnings}
+    assert not preview.can_confirm
 
     # Scripted LLM extraction for program_curriculum preserves cited courses & edges.
     llm_payload = json.dumps(
@@ -208,11 +210,91 @@ def test_program_curriculum_extracts_cited_courses_and_edges():
     assert not draft.blocking
 
 
+def test_a_repeated_course_entry_is_the_course_its_prerequisite_line_is_about():
+    pages = ["CHƯƠNG TRÌNH ĐÀO TẠO\n- CSC10003: Lập trình hướng đối tượng (4 TC)\n"
+             "- CSC10012: Cơ sở lập trình (4 TC)\n- CSC10003: Lập trình hướng đối tượng (4 TC)\n"
+             "Prior-course: CSC10012\n"]
+    _, edges = extract_program_courses(pages)
+    assert [(e["parent_course_code"], e["child_course_code"]) for e in edges] == [("CSC10012", "CSC10003")]
+
+
+def test_chapter_headings_do_not_veto_a_curriculum_listing_five_courses():
+    courses = "".join(f"- CSC1000{n}: Course number {n} (4 TC)\n" for n in range(1, 6))
+    chapters = "".join(f"Chapter {n}: Part {n}\n" for n in range(1, 5))
+    result = classify_syllabus_pages([f"CHƯƠNG TRÌNH ĐÀO TẠO\n{courses}{chapters}"])
+    assert result.input_type == "program_curriculum"
+
+
+def test_a_lecture_title_repeated_on_every_slide_is_one_unit():
+    from app.syllabus.anchors import distinct_units, find_anchors, looks_like_syllabus
+    slides = ["Lecture 3: Binary search trees\nInsert", "Lecture 3: Binary search trees\nDelete"]
+    assert distinct_units(slides) == 1
+    assert not looks_like_syllabus(find_anchors(slides), slides)
+    assert distinct_units(["Chapter 1: Vectors", "Chapter 2: Matrices"]) == 2
+
+
+def test_a_chapter_outline_with_estimated_weeks_passes_the_evidence_check():
+    pages = ["Chapter 1: Vectors\nChapter 2: Matrices"]
+    answer = json.dumps({"document_kind": "syllabus", "input_type": "outcomes_or_topics", "confidence": 0.8,
+                         "guidance_message": "x", "course": {}, "outcomes": [], "assessments": [],
+                         "textbooks": [], "program_courses": [], "program_edges": [],
+                         "weeks": [{"week": 1, "topics": ["Vectors"], "estimated": True, "source_page": 1},
+                                   {"week": 2, "topics": ["Matrices"], "estimated": True, "source_page": 1}]})
+    draft = extract_syllabus(FakeLLM({"<document_text>": answer}), pages)
+    assert [w["topics"] for w in draft.parsed["weeks"]] == [["Vectors"], ["Matrices"]]
+
+
+def test_model_courses_must_be_written_on_their_page_and_edges_join_kept_courses():
+    pages = ["CHƯƠNG TRÌNH GIÁO DỤC PHỔ THÔNG MÔN TOÁN\nToán lớp 10\nToán lớp 11\n"
+             "- CSC10012: Cơ sở lập trình"]
+    answer = json.dumps({
+        "document_kind": "program_curriculum", "input_type": "program_curriculum", "confidence": 0.9,
+        "guidance_message": "x", "course": {}, "outcomes": [], "weeks": [], "assessments": [],
+        "textbooks": [],
+        "program_courses": [
+            {"code": None, "title": "Toán lớp 10", "tier": 1, "source_page": 1},
+            {"code": None, "title": "Toán lớp 11", "tier": 2, "source_page": 1},
+            {"code": "CSC10012", "title": "Cơ sở lập trình", "tier": 1, "source_page": 1},
+            {"code": "XYZ9999", "title": "Invented course", "tier": 2, "source_page": 1},
+        ],
+        "program_edges": [
+            {"parent_course_code": "TOAN-10", "child_course_code": "TOAN-11", "origin": "curriculum_seed"},
+            {"parent_course_code": "CSC10012", "child_course_code": "XYZ9999", "origin": "llm_inferred"},
+        ]}, ensure_ascii=False)
+    draft = extract_syllabus(FakeLLM({"<document_text>": answer}), pages)
+    assert [c["code"] for c in draft.program_courses] == ["TOAN-10", "TOAN-11", "CSC10012"]
+    assert draft.program_edges == [{"parent_course_code": "TOAN-10", "child_course_code": "TOAN-11",
+                                    "origin": "llm_inferred", "reason": "TOAN-10 precedes TOAN-11."}]
+
+
+def test_offline_fallback_edges_only_join_the_courses_shown():
+    answer = json.dumps({
+        "document_kind": "program_curriculum", "input_type": "program_curriculum", "confidence": 0.9,
+        "guidance_message": "x", "course": {}, "outcomes": [], "weeks": [], "assessments": [],
+        "textbooks": [], "program_edges": [],
+        "program_courses": [
+            {"code": "CSC10012", "title": "Cơ sở lập trình", "tier": 1, "source_page": 1},
+            {"code": "CSC10004", "title": "Cấu trúc dữ liệu và giải thuật", "tier": 2, "source_page": 1},
+        ]}, ensure_ascii=False)
+    preview = preview_syllabus([PROGRAM_CURRICULUM_TEXT], FakeLLM({"<document_text>": answer}))
+    codes = {c["code"] for c in preview.program_courses}
+    assert codes == {"CSC10012", "CSC10004"}
+    assert all({e["parent_course_code"], e["child_course_code"]} <= codes for e in preview.program_edges)
+
+
+def test_a_chapter_table_ends_at_the_next_section():
+    from app.syllabus.preview import _chapter_table_topics
+    page = "CHAPTERS\n2\n|\nReview of Probability\n3\n|\nCollecting Data\nResources\n1\nIntroductory Statistics"
+    assert [title for title, _ in _chapter_table_topics([page])] == ["Review of Probability", "Collecting Data"]
+
+
 def test_gdpt_2018_thpt_lesson_pacing_offline():
     preview = preview_syllabus([GDPT_2018_PACING], None)
     assert preview.input_type == "outcomes_or_topics"
     assert preview.parsed["course"]["title"]["value"].startswith("Tiếng Anh")
-    assert len(preview.parsed["weeks"]) == 3
+    # Chapters 2 and 3 restart at "Bài 1"; their lessons still get weeks of their own.
+    assert [w["topics"][0][:20] for w in preview.parsed["weeks"]] == [
+        "Getting Started & Ho", "Language - Pronuncia", "Getting Started - Go", "Getting Started - Tr"]
     assert all(w["estimated"] is True for w in preview.parsed["weeks"])
     assert not any(w.code == "unverified_estimate" and w.blocking for w in preview.warnings)
     assert preview.can_confirm
@@ -242,7 +324,7 @@ def test_api_syllabus_parse_returns_classifier_fields(client, headers):
     cur_body = cur_resp.json()
     assert cur_body["input_type"] == "program_curriculum"
     assert len(cur_body["program_courses"]) == 5
-    assert cur_body["can_confirm"] is True
+    assert cur_body["can_confirm"] is False
 
 
 def test_eval_run_syllabus_classification_summary():

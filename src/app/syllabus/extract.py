@@ -20,6 +20,7 @@ from app.llm import LLMClient
 from app.llm.blocks import BLOCKS
 from app.syllabus.anchors import (
     SYLLABUS_HEADING,
+    distinct_units,
     find_anchors,
     looks_like_syllabus,
     parse_date,
@@ -30,6 +31,7 @@ from app.syllabus.classifier import (
     InputType,
     classify_syllabus_pages,
     default_guidance_message,
+    grade_course_code,
 )
 from app.syllabus.parse import integer, text
 from app.syllabus.schema import MAX_WEEK
@@ -82,7 +84,7 @@ SYLLABUS_SCHEMA = {
         "textbooks": _list_of({"title": {"type": "string"}, "authors": _TEXT,
                                "required": {"type": "boolean"}, "source_page": _PAGE}),
         "program_courses": _list_of({
-            "code": {"type": "string"},
+            "code": _TEXT,
             "title": {"type": "string"},
             "credits": _NUMBER,
             "tier": {"type": "integer", "minimum": 1, "maximum": 3},
@@ -219,15 +221,26 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
         parsed[part] = kept
 
     raw_courses = data.get("program_courses") if isinstance(data.get("program_courses"), list) else []
-    kept_courses = [
-        item for raw in raw_courses if (item := _cited(raw, _program_course, numbers)) is not None
-    ]
+    kept_courses = []
+    for raw in raw_courses:
+        item = _cited(raw, _program_course, numbers)
+        page = pages[item["source_page"] - 1] if item else ""
+        # A printed code and the title must both be written on the cited page.
+        if item and item["code"] and not _written(item["code"], page):
+            continue
+        if item and _written(item["title"], page):
+            # A grade unit prints no code; it gets the id the offline extractor gives it.
+            item["code"] = item["code"] or grade_course_code(item["title"], pages)
+            if item["code"]:
+                kept_courses.append(item)
     dropped += len(raw_courses) - len(kept_courses)
     parsed["program_courses"] = kept_courses
 
+    codes = {course["code"] for course in kept_courses}
     raw_edges = data.get("program_edges") if isinstance(data.get("program_edges"), list) else []
     parsed["program_edges"] = [
         edge for raw in raw_edges if (edge := _program_edge(raw)) is not None
+        and {edge["parent_course_code"], edge["child_course_code"]} <= codes
     ]
 
     if kind == "program_curriculum" and data.get("input_type") not in INPUT_TYPES:
@@ -269,7 +282,8 @@ def _has_syllabus_evidence(parsed: dict[str, Any], pages: list[str]) -> bool:
     """A schedule, a grading scheme, CLO codes, or >= 2 curriculum courses (#59, #258, #328)."""
     if len(parsed.get("program_courses") or []) >= 2:
         return True
-    planned = any(SYLLABUS_HEADING.search(page) for page in pages)
+    # The same outline rule looks_like_syllabus admits before the call: >= 2 distinct units.
+    planned = any(SYLLABUS_HEADING.search(page) for page in pages) or distinct_units(pages) >= 2
     weeks = sum(not week["estimated"] or planned for week in parsed["weeks"])
     has_codes = any(o["code"] for o in parsed["outcomes"])
     if weeks == LECTURE_WEEKS:
@@ -367,13 +381,14 @@ def _textbook(raw: dict) -> dict[str, Any] | None:
 
 
 def _program_course(raw: dict) -> dict[str, Any] | None:
+    """A course row; its code is None when the document prints none (a grade unit)."""
     code = text(raw.get("code"))
     title = text(raw.get("title"))
-    if not code or not title:
+    if not title:
         return None
     tier = integer(raw.get("tier"))
     return {
-        "code": code.upper(),
+        "code": code.upper() if code else None,
         "title": title,
         "credits": _number(raw.get("credits")),
         "tier": tier if tier in (1, 2, 3) else 2,
@@ -387,15 +402,18 @@ def _program_edge(raw: Any) -> dict[str, Any] | None:
     child = text(raw.get("child_course_code"))
     if not parent or not child or parent.upper() == child.upper():
         return None
-    origin = text(raw.get("origin")) or "llm_inferred"
-    if origin not in ("curriculum_seed", "llm_inferred", "user"):
-        origin = "llm_inferred"
+    # The model's word cannot vouch for curriculum or learner provenance.
     return {
         "parent_course_code": parent.upper(),
         "child_course_code": child.upper(),
-        "origin": origin,
+        "origin": "llm_inferred",
         "reason": text(raw.get("reason")) or f"{parent.upper()} precedes {child.upper()}.",
     }
+
+
+def _written(value: str, page: str) -> bool:
+    """Whether ``value`` is on ``page``, ignoring case and line wrapping."""
+    return re.sub(r"\s+", "", value).casefold() in re.sub(r"\s+", "", page).casefold()
 
 
 def _iso_date(value: Any) -> str | None:

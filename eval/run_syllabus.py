@@ -252,7 +252,8 @@ def main() -> int:
             refused.append(False)
             print(f"{path.name}: error: {exc}")
     if args.offline:
-        ok = cls_ok and no_page == 0 and all(refused)
+        # A run where no document produced a draft has proven nothing.
+        ok = sum(type_counts.values()) > 0 and cls_ok and no_page == 0 and all(refused)
     else:
         ok = min(scores.values()) >= TARGET and cls_ok and no_page == 0 and all(refused)
         print(f"Target F1 >= {TARGET} on every field: {'met' if ok else 'not met'}")
