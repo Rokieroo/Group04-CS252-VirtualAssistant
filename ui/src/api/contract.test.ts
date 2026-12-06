@@ -50,6 +50,7 @@ const samples = {
     name: "",
     weight: 0,
     due_week: null,
+    resolved_week: null,
   } satisfies Assessment,
   RoadmapOut: {
     id: "",
@@ -69,6 +70,7 @@ const samples = {
     kind: null,
     title: "",
     week: null,
+    resolved_week: null,
     duration_minutes: null,
     est_minutes: null,
     due_at: null,

@@ -426,11 +426,28 @@ def generate_roadmap(
         specs = []
 
     now = request.app.state.now()
+    latest_created = db.scalar(
+        select(Roadmap.created_at)
+        .where(Roadmap.course_id == course_id, Roadmap.user_id == user.id)
+        .order_by(Roadmap.created_at.desc())
+        .limit(1)
+    )
+    created_at = now
+    if latest_created is not None:
+        from datetime import timedelta
+
+        comparable_latest = (
+            latest_created.replace(tzinfo=now.tzinfo)
+            if latest_created.tzinfo is None and now.tzinfo is not None
+            else latest_created
+        )
+        if comparable_latest >= now:
+            created_at = comparable_latest + timedelta(microseconds=1)
     roadmap = Roadmap(
         course_id=course_id,
         user_id=user.id,
         title=data.title or f"{course.title} roadmap",
-        created_at=now,
+        created_at=created_at,
     )
     db.add(roadmap)
     db.flush()
