@@ -1,15 +1,34 @@
-"""A learner's personal library (UC-15): pinned, hidden and annotated node sources.
+"""Unified library repository (UC-15 + Pathly v1 §5.4 / #324)."""
 
-Rows hang off ``roadmap_nodes``, so ownership follows the node's roadmap and course;
-callers check that the learner owns the node before an edit.
-"""
+from __future__ import annotations
 
+from collections import defaultdict
 from datetime import datetime
+from urllib.parse import urlsplit
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
-from .catalog_repository import node_sources, verified_resource_map
-from .models import Course, PersonalSource, Roadmap, RoadmapNode, Source
+from app.catalog.proficiency import classify_proficiency_heuristic
+from app.vetting.filters import content_failure
+from app.vetting.policy import default_policy
+
+from .catalog_models import NodeMaterial
+from .catalog_repository import nodes_sources, verified_resource_map
+from .models import (
+    Course,
+    CourseTextbook,
+    NodeResource,
+    PersonalSource,
+    Recommendation,
+    Resource,
+    Roadmap,
+    RoadmapNode,
+    Source,
+    User,
+)
+
+_LOGIN_MARKERS = ("login", "signin", "sign-in", "signup", "sign-up", "auth/", "paywall")
+_KIND_ORDER = {"user_material": 0, "textbook": 1, "external": 2}
 
 
 def personal_states(db, node_id: str) -> dict[str, str]:
@@ -24,7 +43,7 @@ def personal_states(db, node_id: str) -> dict[str, str]:
 
 
 def library_items(db, user_id: str, now: datetime) -> list[dict]:
-    """Every personal source of a learner, with the node and course it belongs to."""
+    """Legacy personal source list for one learner."""
     rows = (
         db.execute(
             select(
@@ -43,7 +62,6 @@ def library_items(db, user_id: str, now: datetime) -> list[dict]:
             .join(RoadmapNode)
             .join(Roadmap)
             .join(Course)
-            # The learner's own material is a page of a course source; the rest are catalog resources.
             .outerjoin(
                 Source,
                 (Source.id == PersonalSource.source_key) & (Source.course_id == Course.id),
@@ -65,20 +83,24 @@ def library_items(db, user_id: str, now: datetime) -> list[dict]:
 def edit_library(
     db, node, roadmap, course, source_key: str, state: str | None, note: str | None, now
 ) -> bool:
-    """Apply a pin/hide/note change; False when the source is not offered on the node.
-
-    A row with no state and no note is deleted, so the table holds only real choices.
-    """
-    # Lock the node row so a first insert and a concurrent partial update serialize.
-    db.execute(update(RoadmapNode).where(RoadmapNode.id == node.id).values(title=RoadmapNode.title))
+    """Apply a pin/hide/note change; False when the source is not offered on the node."""
+    db.execute(
+        update(RoadmapNode)
+        .where(RoadmapNode.id == node.id)
+        .values(title=RoadmapNode.title)
+    )
     row = db.get(PersonalSource, (node.id, source_key))
     if row is None:
-        offered = node_sources(db, [node], roadmap, course, now)[node.id]["sources"]
+        offered = nodes_sources(db, [node], {node.id: course}, now)[node.id]["sources"]
         source = next((s for s in offered if s["id"] == source_key), None)
         if source is None:
             return False
         row = PersonalSource(
-            node_id=node.id, source_key=source_key, title=source["title"], state="none", note=""
+            node_id=node.id,
+            source_key=source_key,
+            title=source["title"],
+            state="none",
+            note="",
         )
     if state is not None:
         row.state = state
@@ -90,3 +112,322 @@ def edit_library(
     else:
         db.add(row)
     return True
+
+
+def _is_open_oer_url(url: str | None, user: User) -> bool:
+    """Exclude login/paywall URLs, blocklisted domains, and unsafe K-12 candidates."""
+    if not url:
+        return False
+    lower = url.casefold()
+    if any(marker in lower for marker in _LOGIN_MARKERS):
+        return False
+    policy = default_policy()
+    if policy.tier(url) == 0:
+        return False
+    if user.account_level == "k12":
+        doc = type("_Doc", (), {"text": lower, "lang": "vi", "adult": False})()
+        host = (urlsplit(url).hostname or "").casefold()
+        if any(tok in host or tok in lower for tok in ("18+", "nsfw", "casino", "betting", "porn")):
+            return False
+        if content_failure(doc, type("_Learner", (), {"langs": ("vi", "en"), "k12": True})()):
+            return False
+    return True
+
+
+def _resource_is_k12_allowed(resource: Resource, user: User) -> bool:
+    if resource.verification_status != "verified":
+        return False
+    if resource.is_free is False:
+        return False
+    if not _is_open_oer_url(resource.canonical_url or resource.url, user):
+        return False
+    if user.account_level == "k12":
+        title_lower = (resource.title or "").casefold()
+        if any(tok in title_lower for tok in ("18+", "adult", "nsfw", "gambling", "erotic")):
+            return False
+    return True
+
+
+def unified_library(
+    db,
+    user: User,
+    now: datetime,
+    *,
+    course_ids: list[str],
+    kind: str | None = None,
+    level: str | None = None,
+    fmt: str | None = None,
+) -> list[dict]:
+    """Return ordered unified library items: user_material -> textbook -> free open OER."""
+    if not course_ids:
+        return []
+
+    items: list[dict] = []
+
+    # 1. User materials (aggregated cleanly per uploaded file per course)
+    material_groups = db.execute(
+        select(
+            Source.course_id,
+            Source.file_name,
+            func.min(Source.id).label("first_id"),
+            func.count(Source.id).label("page_count"),
+        )
+        .where(Source.course_id.in_(course_ids), Source.kind == "material")
+        .group_by(Source.course_id, Source.file_name)
+        .order_by(Source.file_name)
+    ).all()
+    for cid, file_name, first_id, page_count in material_groups:
+        items.append(
+            {
+                "id": first_id,
+                "course_id": cid,
+                "kind": "user_material",
+                "title": file_name,
+                "proficiency_level": None,
+                "verified": True,
+                "url": None,
+                "source_page": None,
+                "pages": int(page_count),
+                "format": "document",
+            }
+        )
+
+    # 2. Textbooks from syllabus block 5
+    for tb in db.scalars(
+        select(CourseTextbook)
+        .where(CourseTextbook.course_id.in_(course_ids))
+        .order_by(CourseTextbook.required.desc(), CourseTextbook.title, CourseTextbook.id)
+    ):
+        prof = classify_proficiency_heuristic(tb.title, url=tb.url or "", fmt="book")
+        items.append(
+            {
+                "id": tb.id,
+                "course_id": tb.course_id,
+                "kind": "textbook",
+                "title": tb.title,
+                "proficiency_level": prof,
+                "verified": True,
+                "url": tb.url,
+                "source_page": tb.source_page,
+                "pages": None,
+                "format": "book",
+            }
+        )
+
+    # 3. Free open-OER verified external resources linked to user's roadmaps/courses
+    courses_by_id = {
+        c.id: c
+        for c in db.scalars(select(Course).where(Course.id.in_(course_ids)))
+    }
+    roadmaps = list(
+        db.scalars(
+            select(Roadmap).where(
+                Roadmap.course_id.in_(course_ids),
+                Roadmap.user_id == user.id,
+            )
+        )
+    )
+    roadmap_course = {r.id: r.course_id for r in roadmaps}
+    nodes = (
+        list(
+            db.scalars(
+                select(RoadmapNode).where(
+                    RoadmapNode.roadmap_id.in_([r.id for r in roadmaps])
+                )
+            )
+        )
+        if roadmaps
+        else []
+    )
+    node_course = {n.id: roadmap_course[n.roadmap_id] for n in nodes}
+    node_ids = [n.id for n in nodes]
+
+    seen_external: set[tuple[str, str]] = set()
+    resource_to_courses: dict[str, set[str]] = defaultdict(set)
+
+    if node_ids:
+        for nr in db.scalars(
+            select(NodeResource).where(
+                NodeResource.node_id.in_(node_ids),
+                NodeResource.status.notin_(("replaced", "removed")),
+            )
+        ):
+            if nr.node_id in node_course:
+                resource_to_courses[nr.resource_id].add(node_course[nr.node_id])
+
+        for rec in db.scalars(
+            select(Recommendation).where(
+                Recommendation.node_id.in_(node_ids),
+                Recommendation.user_id == user.id,
+                Recommendation.kind == "catalog",
+                Recommendation.dismissed_at.is_(None),
+            )
+        ):
+            if rec.resource_ref.startswith("catalog:") and rec.node_id in node_course:
+                rid = rec.resource_ref.removeprefix("catalog:")
+                resource_to_courses[rid].add(node_course[rec.node_id])
+
+        # Also include matched catalog candidates not yet persisted on nodes
+        matched = nodes_sources(
+            db,
+            nodes,
+            {n.id: courses_by_id[node_course[n.id]] for n in nodes},
+            now,
+            limit=5,
+        )
+        for nid, payload in matched.items():
+            cid = node_course[nid]
+            for src in payload.get("sources") or ():
+                if src.get("kind") != "user_material" and src.get("id"):
+                    resource_to_courses[src["id"]].add(cid)
+
+    if resource_to_courses:
+        for res in db.scalars(
+            select(Resource)
+            .where(Resource.id.in_(list(resource_to_courses)))
+            .order_by(Resource.title, Resource.id)
+        ):
+            if not _resource_is_k12_allowed(res, user):
+                continue
+            prof = res.proficiency_level or classify_proficiency_heuristic(
+                res.title, url=res.canonical_url, fmt=res.format or res.kind
+            )
+            res_fmt = res.format or res.kind or "article"
+            for cid in sorted(resource_to_courses[res.id]):
+                pair = (cid, res.id)
+                if pair in seen_external:
+                    continue
+                seen_external.add(pair)
+                items.append(
+                    {
+                        "id": res.id,
+                        "course_id": cid,
+                        "kind": "external",
+                        "title": res.title,
+                        "proficiency_level": prof,
+                        "verified": True,
+                        "url": res.canonical_url or res.url,
+                        "source_page": None,
+                        "pages": None,
+                        "format": res_fmt,
+                    }
+                )
+
+    filtered: list[dict] = []
+    for item in items:
+        if kind is not None and item["kind"] != kind:
+            continue
+        if level is not None and item["proficiency_level"] != level:
+            continue
+        if fmt is not None and (item.get("format") or "").casefold() != fmt.casefold():
+            continue
+        filtered.append(item)
+
+    filtered.sort(
+        key=lambda row: (
+            _KIND_ORDER.get(row["kind"], 9),
+            row["title"].casefold(),
+            row["id"],
+        )
+    )
+    return filtered
+
+
+def open_library_item(
+    db,
+    user: User,
+    item_id: str,
+    now: datetime,
+    *,
+    node_id: str | None = None,
+    course_id: str | None = None,
+) -> bool:
+    """Record material_opened_at for the stage linked to an opened library item."""
+    if node_id is not None:
+        node = db.scalar(
+            select(RoadmapNode)
+            .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
+            .where(RoadmapNode.id == node_id, Roadmap.user_id == user.id)
+        )
+        if node is None:
+            return False
+        if node.material_opened_at is None:
+            node.material_opened_at = now
+        db.commit()
+        return True
+
+    # Verify item belongs to user (Source, CourseTextbook, or catalog Resource).
+    owned_src = db.scalar(
+        select(Source)
+        .join(Course, Course.id == Source.course_id)
+        .where(Source.id == item_id, Course.owner_id == user.id)
+    )
+    if owned_src is not None:
+        target_nodes = list(
+            db.scalars(
+                select(RoadmapNode)
+                .join(NodeMaterial, NodeMaterial.node_id == RoadmapNode.id)
+                .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
+                .where(
+                    NodeMaterial.source_id == owned_src.id,
+                    Roadmap.user_id == user.id,
+                )
+            )
+        )
+        if not target_nodes:
+            target_nodes = list(
+                db.scalars(
+                    select(RoadmapNode)
+                    .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
+                    .where(
+                        Roadmap.course_id == owned_src.course_id,
+                        Roadmap.user_id == user.id,
+                    )
+                    .limit(1)
+                )
+            )
+        for n in target_nodes:
+            if n.material_opened_at is None:
+                n.material_opened_at = now
+        db.commit()
+        return True
+
+    owned_tb = db.scalar(
+        select(CourseTextbook)
+        .join(Course, Course.id == CourseTextbook.course_id)
+        .where(CourseTextbook.id == item_id, Course.owner_id == user.id)
+    )
+    if owned_tb is not None:
+        node = db.scalar(
+            select(RoadmapNode)
+            .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
+            .where(
+                Roadmap.course_id == (course_id or owned_tb.course_id),
+                Roadmap.user_id == user.id,
+            )
+            .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id)
+            .limit(1)
+        )
+        if node is not None and node.material_opened_at is None:
+            node.material_opened_at = now
+        db.commit()
+        return True
+
+    res = db.get(Resource, item_id)
+    if res is not None:
+        node = db.scalar(
+            select(RoadmapNode)
+            .join(NodeResource, NodeResource.node_id == RoadmapNode.id)
+            .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
+            .where(
+                NodeResource.resource_id == res.id,
+                Roadmap.user_id == user.id,
+            )
+            .limit(1)
+        )
+        if node is not None and node.material_opened_at is None:
+            node.material_opened_at = now
+        db.commit()
+        return True
+
+    return False

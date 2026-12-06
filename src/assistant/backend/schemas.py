@@ -1304,5 +1304,29 @@ class AssessmentSubmitOut(Output):
     recommended_resources: list[RecommendedResourceBriefOut] = Field(default_factory=list)
 
 
+# --- Unified Library API (issue #324, Pathly v1 §5.4) ------------------------
+class LibraryUnifiedItemOut(Output):
+    id: str
+    course_id: str
+    kind: Literal["textbook", "user_material", "external"]
+    title: str
+    proficiency_level: str | None = None
+    verified: bool = True
+    url: str | None = None
+    source_page: int | None = None
+    pages: int | None = None
+    format: str | None = None
+
+
+class LibraryOut(Output):
+    items: list[LibraryUnifiedItemOut] = Field(default_factory=list)
+
+
+class LibraryOpenIn(Input):
+    node_id: str | None = Field(default=None, min_length=1, max_length=64)
+    course_id: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+
 
 
