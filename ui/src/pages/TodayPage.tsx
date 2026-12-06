@@ -95,6 +95,7 @@ export function TodayPage({
       if (refreshed?.some((card) => card.item_id === rev.item_id)) {
         setError("Could not save your review. Try again.");
       }
+      updatePlan((v) => v + 1);
       setRatingBusy(false);
       return;
     }

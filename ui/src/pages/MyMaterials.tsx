@@ -279,6 +279,7 @@ export function MyMaterials({ courseId, readOnly = false, onUploaded }: { course
                     { method: "DELETE" },
                   );
                   rememberJob(path, file.name);
+                  onUploaded?.();
                 });
             }}
           >

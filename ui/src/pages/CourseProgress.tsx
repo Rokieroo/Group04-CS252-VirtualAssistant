@@ -98,7 +98,15 @@ export function CourseProgress({
     rows?.reduce((sum, row) => sum + (row.insight?.total_stages ?? 0), 0) ?? 0;
   const passed =
     rows?.reduce(
-      (sum, row) => sum + (row.insight?.verified_passed_count ?? 0),
+      (sum, row) =>
+        sum +
+        Math.max(
+          0,
+          Math.min(
+            row.insight?.verified_passed_count ?? 0,
+            row.insight?.total_stages ?? 0,
+          ),
+        ),
       0,
     ) ?? 0;
   return (

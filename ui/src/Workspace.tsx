@@ -45,7 +45,12 @@ export default function Workspace(props: ScheduleProps = {}) {
 function Schedule({token, onUnauthorized, go, openMina, sample, k12}: ScheduleProps & { token: string }) {
   const [revision, refreshPlan] = useState(0);
   const activeToken = useRef(token);
-  activeToken.current = token;
+  useEffect(() => {
+    activeToken.current = token;
+    return () => {
+      activeToken.current = "";
+    };
+  }, [token]);
   const [data, setData] = useState<Snapshot | null>(null);
   const [weekly, setWeekly] = useState<{report: Report; goals: Goal[]} | null>(null);
   const [weeklyError, setWeeklyError] = useState("");
@@ -56,6 +61,7 @@ function Schedule({token, onUnauthorized, go, openMina, sample, k12}: SchedulePr
   const [status, setStatus] = useState("");
   const [preview, setPreview] = useState<{ request: PlanRequest; plan: Plan } | null>(null);
   const expire = useCallback(() => {
+    if (!activeToken.current) return;
     activeToken.current = "";
     weeklyRequest.current++;
     setWeekly(null); setWeeklyError(""); setWeeklySaving(false);

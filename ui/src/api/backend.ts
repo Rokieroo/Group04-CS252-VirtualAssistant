@@ -11,6 +11,7 @@ const SESSION = "pathly.session"; // shared with Workspace, so one sign-in serve
 type Transport = (url: string, init?: RequestInit) => Promise<Response>;
 let sampleTransport: Transport | undefined;
 let sampleAuthenticated = false;
+let memoryToken = "";
 
 export function installSampleTransport(
   transport?: Transport,
@@ -31,11 +32,12 @@ export const session = {
     try {
       return sessionStorage.getItem(SESSION) || "";
     } catch {
-      return "";
+      return memoryToken;
     }
   },
   set(token: string) {
     if (sampleTransport) return;
+    memoryToken = token;
     try {
       sessionStorage.setItem(SESSION, token);
     } catch {
@@ -44,6 +46,7 @@ export const session = {
   },
   clear() {
     if (sampleTransport) return;
+    memoryToken = "";
     try {
       sessionStorage.removeItem(SESSION);
     } catch {

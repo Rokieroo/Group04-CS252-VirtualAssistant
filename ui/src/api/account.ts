@@ -16,6 +16,7 @@ export function assertValid(form: AuthForm, mode: "login" | "register") {
 export const authenticate: Authenticate = async (form, mode) => {
   assertValid(form, mode);
   const email = form.email.trim();
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const body =
     mode === "login"
       ? { email, password: form.password }
@@ -24,6 +25,7 @@ export const authenticate: Authenticate = async (form, mode) => {
           password: form.password,
           // shortcut: S1 asks for no name; use the email's local part until a name field exists.
           name: email.split("@")[0],
+          ...(timezone ? { timezone } : {}),
           birth_year: Number(form.birthYear),
           account_level: form.level,
           parental_consent: isMinor(form.birthYear) && !!form.parentalConsent,

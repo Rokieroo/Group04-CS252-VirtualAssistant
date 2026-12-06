@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { authenticate } from "../api/account";
+import { session } from "../api/backend";
 import { json, stubFetch } from "../test/fetchStub";
 import { CourseProgress } from "./CourseProgress";
 import { DailyPlan } from "./DailyPlan";
@@ -257,4 +259,69 @@ it("toggles uploader visibility and shows empty legacy notice when a course has 
   const hideBtn = screen.getByRole("button", { name: "Hide uploader" });
   fireEvent.click(hideBtn);
   expect(showUpload).toHaveBeenCalledWith(null);
+});
+
+it("clamps each course passes before summing overall progress", async () => {
+  stubFetch((path) => {
+    if (path === "/api/v1/courses") return json(courses);
+    if (path.includes("/a/"))
+      return json({
+        course_id: "a",
+        total_stages: 4,
+        verified_passed_count: 6,
+        self_marked_count: 0,
+        last_test_score_pct: 100,
+        message_vi: "",
+        tone: "celebrate",
+      });
+    return json({
+      course_id: "b",
+      total_stages: 4,
+      verified_passed_count: 0,
+      self_marked_count: 0,
+      last_test_score_pct: null,
+      message_vi: "",
+      tone: "encourage",
+    });
+  });
+
+  render(<CourseProgress />);
+  expect(await screen.findByText("50% verified · 4/8 stages")).toBeTruthy();
+  expect(screen.getByText("100% verified · 4/4 stages")).toBeTruthy();
+  expect(screen.getByText("0% verified · 0/4 stages")).toBeTruthy();
+});
+
+it("keeps an in-memory session when sessionStorage throws and sends timezone on registration", async () => {
+  vi.stubGlobal("sessionStorage", {
+    getItem: () => {
+      throw new Error("blocked");
+    },
+    setItem: () => {
+      throw new Error("blocked");
+    },
+    removeItem: () => {
+      throw new Error("blocked");
+    },
+  });
+  session.set("mem-tok");
+  expect(session.get()).toBe("mem-tok");
+  session.clear();
+  expect(session.get()).toBe("");
+
+  const fetchMock = stubFetch(() => json({ access_token: "reg-tok" }));
+  await authenticate(
+    {
+      email: "learner@example.com",
+      password: "Password1",
+      birthYear: "2004",
+      level: "university",
+      parentalConsent: false,
+    },
+    "register",
+  );
+  const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+  expect(typeof body.timezone).toBe("string");
+  expect(body.timezone.length).toBeGreaterThan(0);
+  expect(session.get()).toBe("reg-tok");
+  session.clear();
 });
