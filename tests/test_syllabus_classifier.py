@@ -126,7 +126,6 @@ def test_three_type_classifier_accuracy_and_guidance():
         stem = gold_path.name.removesuffix(".gold.json")
         if not stem[:2].isdigit():
             continue
-        num = int(stem[:2])
         doc = next(
             gold_path.with_name(stem + ext)
             for ext in (".pdf", ".docx", ".txt")
@@ -134,7 +133,7 @@ def test_three_type_classifier_accuracy_and_guidance():
         )
         data = doc.read_bytes()
         pages = extract_pages(data, detect_media_type(doc.name, data))
-        expected = "detailed_weekly" if num <= 10 else "outcomes_or_topics"
+        expected = json.loads(gold_path.read_text(encoding="utf-8"))["input_type"]
         samples.append((pages, expected))
 
     samples.append(([GDPT_2018_PACING], "outcomes_or_topics"))
@@ -211,9 +210,9 @@ def test_program_curriculum_extracts_cited_courses_and_edges():
 
 
 def test_a_repeated_course_entry_is_the_course_its_prerequisite_line_is_about():
-    pages = ["CHƯƠNG TRÌNH ĐÀO TẠO\n- CSC10003: Lập trình hướng đối tượng (4 TC)\n"
+    pages = [("CHƯƠNG TRÌNH ĐÀO TẠO\n- CSC10003: Lập trình hướng đối tượng (4 TC)\n"
              "- CSC10012: Cơ sở lập trình (4 TC)\n- CSC10003: Lập trình hướng đối tượng (4 TC)\n"
-             "Prior-course: CSC10012\n"]
+             "Prior-course: CSC10012\n")]
     _, edges = extract_program_courses(pages)
     assert [(e["parent_course_code"], e["child_course_code"]) for e in edges] == [("CSC10012", "CSC10003")]
 
@@ -245,8 +244,8 @@ def test_a_chapter_outline_with_estimated_weeks_passes_the_evidence_check():
 
 
 def test_model_courses_must_be_written_on_their_page_and_edges_join_kept_courses():
-    pages = ["CHƯƠNG TRÌNH GIÁO DỤC PHỔ THÔNG MÔN TOÁN\nToán lớp 10\nToán lớp 11\n"
-             "- CSC10012: Cơ sở lập trình"]
+    pages = [("CHƯƠNG TRÌNH GIÁO DỤC PHỔ THÔNG MÔN TOÁN\nToán lớp 10\nToán lớp 11\n"
+             "- CSC10012: Cơ sở lập trình")]
     answer = json.dumps({
         "document_kind": "program_curriculum", "input_type": "program_curriculum", "confidence": 0.9,
         "guidance_message": "x", "course": {}, "outcomes": [], "weeks": [], "assessments": [],
