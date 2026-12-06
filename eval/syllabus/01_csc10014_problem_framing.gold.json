@@ -2,6 +2,8 @@
   "id": "SYL-01",
   "course_code": "CSC10014",
   "course_name": "Problem Framing and Solution Architecture",
+  "input_type": "detailed_weekly",
+  "domain": "it_cs",
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -25,21 +27,207 @@
     }
   ],
   "weeks": [
-    { "week": 1, "topic": "Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements." },
-    { "week": 2, "topic": "Task Decomposition, Anatomy of a Task, Use Case Diagram (include vs extend), MoSCoW Prioritisation." },
-    { "week": 3, "topic": "Pitfalls & Success Pipelines, Human-in-the-loop, Checkpoints, 4 Pipeline Patterns." },
-    { "week": 4, "topic": "System Architecture, API Design, Data Modeling, and Defensive Safeguards." },
-    { "week": 5, "topic": "Engineering Quality, Red-teaming, Benchmark Dataset Construction, and AI Evaluation." },
-    { "week": 6, "topic": "Midterm Milestone Report and Phase 1 Project Presentation." },
-    { "week": 7, "topic": "Retrieval Integration, LLM Interface, and Cite-or-Refuse Citation Strategies." },
-    { "week": 8, "topic": "Performance Optimization, Caching, Asynchronous Job Queues, and Background Workers." },
-    { "week": 9, "topic": "Staging Deployment, CI/CD, Containerization with Docker Compose, and Runtime Monitoring." },
-    { "week": 10, "topic": "Final Capstone Project Defense and Real-world Evaluation." }
+    {
+      "week": 1,
+      "topic": "Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Task Decomposition, Anatomy of a Task, Use Case Diagram (include vs extend), MoSCoW Prioritisation.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Task Decomposition, Anatomy of a Task, Use Case Diagram (include vs extend), MoSCoW Prioritisation.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Pitfalls & Success Pipelines, Human-in-the-loop, Checkpoints, 4 Pipeline Patterns.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Pitfalls & Success Pipelines, Human-in-the-loop, Checkpoints, 4 Pipeline Patterns.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "System Architecture, API Design, Data Modeling, and Defensive Safeguards.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "System Architecture, API Design, Data Modeling, and Defensive Safeguards.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Engineering Quality, Red-teaming, Benchmark Dataset Construction, and AI Evaluation.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Engineering Quality, Red-teaming, Benchmark Dataset Construction, and AI Evaluation.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Midterm Milestone Report and Phase 1 Project Presentation.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Midterm Milestone Report and Phase 1 Project Presentation.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "topic": "Retrieval Integration, LLM Interface, and Cite-or-Refuse Citation Strategies.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Retrieval Integration, LLM Interface, and Cite-or-Refuse Citation Strategies.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "topic": "Performance Optimization, Caching, Asynchronous Job Queues, and Background Workers.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Performance Optimization, Caching, Asynchronous Job Queues, and Background Workers.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "topic": "Staging Deployment, CI/CD, Containerization with Docker Compose, and Runtime Monitoring.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Staging Deployment, CI/CD, Containerization with Docker Compose, and Runtime Monitoring.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Final Capstone Project Defense and Real-world Evaluation.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Final Capstone Project Defense and Real-world Evaluation.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    }
   ],
   "assessments": [
-    { "name": "Weekly Homework & Quizzes", "weight": 20.0, "due_week": 8 },
-    { "name": "Midterm Project Milestone", "weight": 30.0, "due_week": 6 },
-    { "name": "Final Capstone Project Defense", "weight": 50.0, "due_week": 10 }
-  ]
+    {
+      "name": "Weekly Homework & Quizzes",
+      "weight": 20.0,
+      "due_week": 8,
+      "title": "Weekly Homework & Quizzes",
+      "kind": "quiz",
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": null
+    },
+    {
+      "name": "Midterm Project Milestone",
+      "weight": 30.0,
+      "due_week": 6,
+      "title": "Midterm Project Milestone",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": null
+    },
+    {
+      "name": "Final Capstone Project Defense",
+      "weight": 50.0,
+      "due_week": 10,
+      "title": "Final Capstone Project Defense",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 10,
+      "source_page": null
+    }
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "CSC10014",
+    "title": "Problem Framing and Solution Architecture",
+    "credits": 4,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Frame business problems, distinguish Functional vs Non-Functional Requirements, and evaluate 4 product risks (Value, Usability, Feasibility, Viability).",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Select optimal solution tiers on the Solution Ladder ranging from manual human processes to LLM/Agent tools.",
+      "bloom_level": "evaluate",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Decompose tasks into Use Cases, model include vs extend relationships in UML diagrams, and draft rigorous specifications.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO4",
+      "text": "Architect end-to-end success pipelines with 5 key components: Trigger, Steps, Checkpoint, Result, and Saving metrics.",
+      "bloom_level": "create",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }
-

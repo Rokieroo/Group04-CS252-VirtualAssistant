@@ -4,6 +4,7 @@ import { ApiClient, type CompanionMode, type User } from "./api";
 import { authenticate } from "./api/account";
 import { session } from "./api/backend";
 import { courseServiceFor } from "./api/courses";
+import { CourseWorkspaceView, workspaceSamples, WorkspaceBooks } from "./pages/CourseWorkspaceView";
 import { CourseLibrary, type OwnedCourse } from "./pages/CourseLibrary";
 import { AuthScreen } from "./components/AuthScreen";
 import { Mina } from "./components/Mina";
@@ -62,12 +63,12 @@ const available = Object.keys(headings) as Page[];
 export default function CoreApp({ mock = false, sample = false, switchSample }: { mock?: boolean; sample?: boolean; switchSample?: () => void }) {
   const [token, setToken] = useState(() => session.get() || null);
   const [companionMode, setCompanionMode] = useState<CompanionMode | null>(null);
-  const [k12, setK12] = useState(false);
   const [page, go] = useHashPage("Library", available);
   const [settings, setSettings] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<OwnedCourse | null>(
     () => {
-      const id = new URLSearchParams(location.search).get("course");
+      const query = new URLSearchParams(location.search);
+      const id = query.get("course_detail") ?? query.get("course");
       return id ? { id, title: "Selected course", level: "" } : null;
     },
   );
@@ -77,6 +78,38 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   );
   const [uploadVisible, setUploadVisible] = useState(false);
   const [libraryRevision, refreshLibrary] = useState(0);
+  const [detailId, setDetailId] = useState(() => new URLSearchParams(location.search).get("course_detail"));
+  const [minaPrompt, setMinaPrompt] = useState("");
+  useEffect(() => { if (page !== "Companion") setMinaPrompt(""); }, [page]);
+  // Course textbooks only after the workspace handoff; the Library tab itself stays the full Library.
+  const [booksFor, setBooksFor] = useState<string | null>(null);
+  useEffect(() => { if (page !== "Sources") setBooksFor(null); }, [page]);
+  // An Apply whose outcome is unknown stays flagged after a fallback until the learner dismisses it.
+  const [carried, setCarried] = useState("");
+  const [accountLevel, setAccountLevel] = useState<User["account_level"]>("university");
+  const k12 = accountLevel === "k12";
+  function selectDetail(id: string | null, course?: OwnedCourse, roadmapId?: string) {
+    const url = new URL(location.href);
+    if (id) {
+      url.searchParams.set("course_detail", id);
+      url.searchParams.set("course", id);
+      selectedId.current = id;
+      setSelectedCourse(course ?? { id, title: workspaceSamples.find(c => c.id === id)?.title ?? "Selected course", level: "" });
+      setShowCourses(false);
+    }
+    else url.searchParams.delete("course_detail");
+    for (const key of [...url.searchParams.keys()]) if (key.startsWith("kg_")) url.searchParams.delete(key);
+    if (roadmapId) url.searchParams.set("kg_roadmap", roadmapId);
+    url.hash = "roadmap";
+    history.pushState(null, "", url);
+    setDetailId(id);
+    go("Roadmap");
+  }
+  useEffect(() => {
+    const restore = () => setDetailId(new URLSearchParams(location.search).get("course_detail"));
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
   const selectedId = useRef(selectedCourse?.id || null);
   const [journeyVersion, setJourneyVersion] = useState(0);
   const [resumeSyllabus, setResumeSyllabus] = useState(true);
@@ -88,6 +121,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     const url = new URL(location.href);
     for (const key of [...url.searchParams.keys()])
       if (key.startsWith("kg_")) url.searchParams.delete(key);
+    url.searchParams.delete("course_detail");
+    setDetailId(null);
     url.searchParams.set("course", course.id);
     if (roadmapId) url.searchParams.set("kg_roadmap", roadmapId);
     history.replaceState(null, "", url);
@@ -107,7 +142,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     if (mock) return;
     const restoreCourse = () => {
       const query = new URLSearchParams(location.search);
-      const id = query.get("course");
+      const id = query.get("course_detail") ?? query.get("course");
       if (id === selectedId.current) return;
       selectedId.current = id;
       setUploadVisible(false);
@@ -127,7 +162,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     let active = true;
     void new ApiClient(token).request<User>("/api/v1/me")
       .then(({ companion_mode, account_level }) => {
-        if (active) setK12(account_level === "k12");
+        if (active) setAccountLevel(account_level);
         if (active) setCompanionMode(companion_mode ?? "buddy");
       })
       .catch(() => {
@@ -147,6 +182,10 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     const url = new URL(location.href);
     url.search = "";
     history.replaceState(null, "", url);
+    setDetailId(null);
+    setMinaPrompt("");
+    setBooksFor(null);
+    setCarried("");
     selectedId.current = null;
     setUploadVisible(false);
     setSelectedCourse(null);
@@ -154,7 +193,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     setJourneyVersion((v) => v + 1);
     setSettings(false);
     setCompanionMode(null);
-    setK12(false);
+    setAccountLevel("university");
     setToken(null);
   }, [sample, switchSample]);
   if (!token && !mock && !sample)
@@ -169,7 +208,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     <Shell
       page={page}
       home="Library"
-      go={go}
+      // The nav's Library tab is the full Library, even when the course textbooks are open.
+      go={(next) => { setBooksFor(null); go(next); }}
       title={title}
       subtitle={subtitle}
       course={`StudyCompanion / ${page === "Companion" ? "Mina" : pageLabels[page]}`}
@@ -238,7 +278,24 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           {showCourses && <CourseLibrary onOpen={openCourse} />}
         </>
       )}
-      {(mock ||
+      {page === "Roadmap" && !detailId && (mock || sample) && <section className="card core-panel"><h2>Sample course workspaces</h2>
+        {workspaceSamples.map(c => <button key={c.id} onClick={() => selectDetail(c.id)}>{c.title}</button>)}</section>}
+      {page === "Roadmap" && !detailId && selectedCourse && !mock && !sample &&
+        <button onClick={() => selectDetail(selectedCourse.id, selectedCourse, new URLSearchParams(location.search).get("kg_roadmap") ?? undefined)}>Open weekly course workspace</button>}
+      {page === "Roadmap" && detailId && <CourseWorkspaceView courseId={detailId} preview={mock || sample}
+        k12={(mock || sample) ? detailId === "crs_toan11_k12" : k12}
+        onMissing={mock || sample ? undefined : (roadmapId, notice) => {
+          if (notice) setCarried(notice);
+          openCourse(
+            selectedCourse?.id === detailId ? selectedCourse : { id: detailId, title: "Selected course", level: "" },
+            roadmapId, !roadmapId,
+          );
+        }}
+        // Back keeps the saved graph that opened this workspace, so the overview can still show it.
+        back={() => selectDetail(null, undefined, new URLSearchParams(location.search).get("kg_roadmap") ?? undefined)} library={() => { setBooksFor(detailId); go("Sources"); }}
+        mina={token && companionMode && companionMode !== "off" ? prompt => { setMinaPrompt(prompt); go("Companion"); } : undefined} />}
+      {carried && <p role="status">{carried} <button onClick={() => setCarried("")}>Dismiss</button></p>}
+      {!(page === "Roadmap" && detailId) && (mock ||
         page === "Roadmap" ||
         selectedCourse ||
         new URLSearchParams(location.search).has("kg_roadmap")) && (
@@ -249,12 +306,16 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           mock={mock}
           courseId={selectedCourse?.id}
           courseTitle={selectedCourse?.title}
-          onOpenCourse={openCourse}
+          onOpenCourse={(course, roadmapId, resume) => {
+            if (roadmapId && !mock && !sample) {
+              selectDetail(course.id, course, roadmapId);
+            } else openCourse(course, roadmapId, resume);
+          }}
           resumeSyllabus={resumeSyllabus}
         />
       )}
       {page === "Home" && <TodayPage go={go} livePlan={!mock} />}
-      {page === "Sources" && <ResourceLibrary key={token ?? "preview"} initialCourse={selectedCourse?.id}
+      {page === "Sources" && !booksFor && <ResourceLibrary key={token ?? "preview"} initialCourse={selectedCourse?.id}
         preview={mock} sample={sample} k12={k12} revision={libraryRevision} uploadOpen={uploadVisible} go={go} showUpload={course => {
           if (course && course.id !== selectedCourse?.id) selectCourse(course, undefined, true);
           setUploadVisible(Boolean(course));
@@ -283,6 +344,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           {page === "Companion" && token && (
             <MinaChat
               key={token}
+              initialMessage={minaPrompt}
               token={token}
               onUnauthorized={signOut}
               onProfileChange={(profile) => setCompanionMode(profile.companion_mode)}
@@ -294,7 +356,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
             <Mina onOpen={() => go("Companion")} />}
         </>
       )}
-
+      {page === "Sources" && booksFor && <WorkspaceBooks key={booksFor} id={booksFor} preview={mock || sample} back={() => go("Roadmap")} />}
       {page === "Costs" && (
         <>
           <CostsPage />

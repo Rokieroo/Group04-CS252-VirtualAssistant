@@ -2,6 +2,8 @@
   "id": "SYL-10",
   "course_code": "CS405",
   "course_name": "Cloud Computing and DevOps Architecture",
+  "input_type": "detailed_weekly",
+  "domain": "it_cs",
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -20,21 +22,201 @@
     }
   ],
   "weeks": [
-    { "week": 1, "topic": "Cloud Architecture Fundamentals, Virtualization, and Hyperscaler Concepts." },
-    { "week": 2, "topic": "Cloud Storage and Compute Services (Virtual Machines, Object Storage, Block Storage)." },
-    { "week": 3, "topic": "Containerization Foundations, Dockerfile Optimization, and Multi-stage Builds." },
-    { "week": 4, "topic": "Microservices Architecture and Multi-container Systems with Docker Compose." },
-    { "week": 5, "topic": "Container Orchestration with Kubernetes: Pods, Services, Deployments, and Ingress." },
-    { "week": 6, "topic": "Midterm Milestone Defense (Containerized Staging Architecture)." },
-    { "week": 7, "topic": "Infrastructure as Code (IaC) with Terraform and Declarative Provisioning." },
-    { "week": 8, "topic": "CI/CD Pipelines: GitHub Actions, Automated Testing, and Artifact Packaging." },
-    { "week": 9, "topic": "Cloud Observability: Structured Logging, Distributed Tracing, and Prometheus/Grafana Metrics." },
-    { "week": 10, "topic": "Final Project Defense and Cloud Native Production Audit." }
+    {
+      "week": 1,
+      "topic": "Cloud Architecture Fundamentals, Virtualization, and Hyperscaler Concepts.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Cloud Architecture Fundamentals, Virtualization, and Hyperscaler Concepts.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Cloud Storage and Compute Services (Virtual Machines, Object Storage, Block Storage).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Cloud Storage and Compute Services (Virtual Machines, Object Storage, Block Storage).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Containerization Foundations, Dockerfile Optimization, and Multi-stage Builds.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Containerization Foundations, Dockerfile Optimization, and Multi-stage Builds.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Microservices Architecture and Multi-container Systems with Docker Compose.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Microservices Architecture and Multi-container Systems with Docker Compose.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Container Orchestration with Kubernetes: Pods, Services, Deployments, and Ingress.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Container Orchestration with Kubernetes: Pods, Services, Deployments, and Ingress.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Midterm Milestone Defense (Containerized Staging Architecture).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Midterm Milestone Defense (Containerized Staging Architecture).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "topic": "Infrastructure as Code (IaC) with Terraform and Declarative Provisioning.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Infrastructure as Code (IaC) with Terraform and Declarative Provisioning.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "topic": "CI/CD Pipelines: GitHub Actions, Automated Testing, and Artifact Packaging.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "CI/CD Pipelines: GitHub Actions, Automated Testing, and Artifact Packaging.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "topic": "Cloud Observability: Structured Logging, Distributed Tracing, and Prometheus/Grafana Metrics.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Cloud Observability: Structured Logging, Distributed Tracing, and Prometheus/Grafana Metrics.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Final Project Defense and Cloud Native Production Audit.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Final Project Defense and Cloud Native Production Audit.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    }
   ],
   "assessments": [
-    { "name": "Practical DevOps Labs", "weight": 25.0, "due_week": 8 },
-    { "name": "Midterm Milestone Defense", "weight": 25.0, "due_week": 6 },
-    { "name": "Final Cloud Architecture Project", "weight": 50.0, "due_week": 10 }
-  ]
+    {
+      "name": "Practical DevOps Labs",
+      "weight": 25.0,
+      "due_week": 8,
+      "title": "Practical DevOps Labs",
+      "kind": "lab",
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": null
+    },
+    {
+      "name": "Midterm Milestone Defense",
+      "weight": 25.0,
+      "due_week": 6,
+      "title": "Midterm Milestone Defense",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": null
+    },
+    {
+      "name": "Final Cloud Architecture Project",
+      "weight": 50.0,
+      "due_week": 10,
+      "title": "Final Cloud Architecture Project",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 10,
+      "source_page": null
+    }
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "CS405",
+    "title": "Cloud Computing and DevOps Architecture",
+    "credits": 3,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Compare cloud service models (IaaS, PaaS, Serverless) and architect high-availability cloud deployments.",
+      "bloom_level": "evaluate",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Containerize multi-tier applications and orchestrate microservices with Docker Compose and Kubernetes.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Implement automated CI/CD deployment pipelines with automated linting, testing, and secret scanning.",
+      "bloom_level": "create",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }
-
