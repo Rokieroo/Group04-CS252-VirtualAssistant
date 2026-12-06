@@ -5,7 +5,9 @@ import { courseId, currentCourse } from "./courses";
 import { call } from "./backend";
 import type { Roadmap, RoadmapNode } from "./types";
 
+export type TopicDetail = { origin?: "syllabus" | "user_custom"; hidden?: boolean; source_page?: number };
 export type Week = {
+  topic_details?: TopicDetail[];
   week: number;
   topics: string[];
   readings?: string[];
@@ -112,7 +114,7 @@ export function previewRoadmap(draft: SyllabusDraft): RoadmapDraft {
   const topics = draft.weeks.length
     ? draft.weeks.flatMap((w) =>
         w.topics
-          .filter(Boolean)
+          .filter((title, i) => title && !w.topic_details?.[i]?.hidden)
           .map((title) => ({ title, week: w.week, type: "topic" as const })),
       )
     : draft.outcomes.map((o, index) => ({
@@ -120,7 +122,10 @@ export function previewRoadmap(draft: SyllabusDraft): RoadmapDraft {
         week: index + 1,
         type: "topic" as const,
       }));
-  const syllabusTopicWeeks = draft.weeks.filter(w => w.topics.some(Boolean)).map(w => w.week);
+  // Hidden topics get no node, so (as in mock generation) they do not push an undated assessment later.
+  const syllabusTopicWeeks = draft.weeks
+    .filter(w => w.topics.some((title, i) => title && !w.topic_details?.[i]?.hidden))
+    .map(w => w.week);
   const milestones = draft.assessments.map((a) => ({
     title: a.name,
     week: assessmentWeek(a, syllabusTopicWeeks, String(draft.course?.term_start?.value ?? "")),
