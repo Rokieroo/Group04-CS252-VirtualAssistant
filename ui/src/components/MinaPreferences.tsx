@@ -1,3 +1,4 @@
+import { minaAccess } from "../features/mina/access";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ApiClient, type CompanionMode, type Personality, type User } from "../api";
 
@@ -38,10 +39,11 @@ export function MinaPreferences({
     void api.request<User>("/api/v1/me")
       .then((user) => {
         if (!active) return;
-        const resolvedMode = user.companion_mode ?? "buddy";
+        const resolvedMode = user.companion_mode === "girlfriend" && minaAccess(user) !== "available"
+          ? "buddy" : user.companion_mode ?? "buddy";
         setPersonality(user.personality);
         setMode(resolvedMode);
-        setGirlfriendAccess(user.girlfriend_access ?? "hidden");
+        setGirlfriendAccess(minaAccess(user));
         if (resolvedMode !== "off") lastActiveMode.current = resolvedMode;
       })
       .catch(() => {
