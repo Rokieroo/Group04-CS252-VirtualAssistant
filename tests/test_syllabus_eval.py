@@ -77,6 +77,7 @@ def test_main_fails_when_no_single_course_items_are_scored(tmp_path, monkeypatch
         "assessments": [],
     }
     (tmp_path / "01_curriculum.gold.json").write_text(json.dumps(curriculum), encoding="utf-8")
+    (tmp_path / "01_curriculum.txt").write_text("Program Curriculum", encoding="utf-8")
     assert run_syllabus.main() == 1
 
     # 3) Single-course syllabus with empty weeks and assessments (scored == 0) must fail
