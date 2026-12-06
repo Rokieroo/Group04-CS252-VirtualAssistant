@@ -68,6 +68,7 @@ export type RoadmapNode = {
   type: "topic" | "milestone";
   kind: "topic" | "milestone" | null;
   title: string;
+  resolved_week?: number | null;
   week: number | null;
   resolved_week?: number | null;
   duration_minutes: number | null;

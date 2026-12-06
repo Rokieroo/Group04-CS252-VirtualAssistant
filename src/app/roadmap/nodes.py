@@ -75,6 +75,9 @@ def derive_nodes(outcomes: list[str], assessments: list[tuple[str, int | None]],
     scheduled = week_topics(raw_text)
     milestones = [NodeSpec("milestone", name, week=week) for name, week in assessments]
     if not scheduled:
+        # A reviewed schedule whose every topic the learner hid is still a schedule, not a gap.
+        if _reviewed_weeks(raw_text, keep_hidden=True):
+            return milestones
         return [NodeSpec("topic", title) for title in outcomes] + milestones
     return sorted(
         scheduled + milestones,
@@ -101,7 +104,7 @@ def week_topics(raw_text: str) -> list[NodeSpec]:
     return nodes
 
 
-def _reviewed_weeks(raw_text: str) -> list[NodeSpec] | None:
+def _reviewed_weeks(raw_text: str, *, keep_hidden: bool = False) -> list[NodeSpec] | None:
     """One topic per reviewed topic, as the learner approved it; None for plain text.
 
     Confirming a syllabus stores its parsed JSON as the text (``parse_syllabus``), with
@@ -121,8 +124,12 @@ def _reviewed_weeks(raw_text: str) -> list[NodeSpec] | None:
     for row in weeks:
         week = integer(row.get("week")) if isinstance(row, dict) else None
         topics = row.get("topics") if week and week > 0 else None
-        for title in topics if isinstance(topics, list) else ():
-            if isinstance(title, str) and title.strip():
+        # topic_details[i] belongs to topics[i]; a topic the learner hid gets no study node.
+        details = row.get("topic_details") if week and week > 0 else None
+        for index, title in enumerate(topics if isinstance(topics, list) else ()):
+            detail = details[index] if isinstance(details, list) and index < len(details) else None
+            hidden = isinstance(detail, dict) and detail.get("hidden") is True
+            if isinstance(title, str) and title.strip() and (keep_hidden or not hidden):
                 nodes.append(NodeSpec("topic", title.strip(), week=week))
     return nodes
 

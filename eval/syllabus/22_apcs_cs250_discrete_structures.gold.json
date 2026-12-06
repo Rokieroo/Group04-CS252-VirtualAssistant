@@ -2,7 +2,10 @@
   "id": "SYL-22",
   "course_code": "CS250",
   "course_name": "Discrete Structures I",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
   "offline_parse": false,
+  "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -28,53 +31,194 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Propositional Logic, Equivalences, Predicates and Quantifiers."
+      "topic": "Propositional Logic, Equivalences, Predicates and Quantifiers.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Propositional Logic, Equivalences, Predicates and Quantifiers.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Rules of Inference and Introduction to Proofs."
+      "topic": "Rules of Inference and Introduction to Proofs.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Rules of Inference and Introduction to Proofs.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Sets and Functions."
+      "topic": "Sets and Functions.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Sets and Functions.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Mathematical Induction, Strong Induction, and Recursive Definitions."
+      "topic": "Mathematical Induction, Strong Induction, and Recursive Definitions.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Mathematical Induction, Strong Induction, and Recursive Definitions.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Basics of Counting, Permutations, and Combinations."
+      "topic": "Basics of Counting, Permutations, and Combinations.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Basics of Counting, Permutations, and Combinations.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Recurrence Relations and Midterm Exam."
+      "topic": "Recurrence Relations and Midterm Exam.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Recurrence Relations and Midterm Exam.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Relations, Equivalence Relations, and Partial Orderings."
+      "topic": "Relations, Equivalence Relations, and Partial Orderings.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Relations, Equivalence Relations, and Partial Orderings.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Graphs and Trees."
+      "topic": "Graphs and Trees.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Graphs and Trees.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Quiz 1",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Quiz 1",
+      "kind": "quiz",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     },
     {
       "name": "Midterm Exam",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Midterm Exam",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     },
     {
       "name": "Quiz 2",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Quiz 2",
+      "kind": "quiz",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     }
   ],
-  "weeks_inferred": true
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "CS250",
+    "title": "Discrete Structures I",
+    "credits": 4,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Explain propositional logic, predicates, quantifiers, and mathematical proofs.",
+      "bloom_level": "understand",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Perform operations on sets and functions and use mathematical induction.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Apply combinatorics and recursive relations to solve counting problems.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO4",
+      "text": "Identify relations and their properties and apply basic concepts and algorithms of graphs and trees.",
+      "bloom_level": "apply",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Discrete Mathematics and Its Applications, 8th ed.",
+      "authors": "K. H. Rosen",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Discrete Mathematics for Computer scientists",
+      "authors": "Stein, Drysdale and Bogart",
+      "required": null,
+      "url": null,
+      "source_page": null
+    }
+  ]
 }

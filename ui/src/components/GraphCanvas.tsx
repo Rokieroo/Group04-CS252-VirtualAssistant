@@ -389,6 +389,7 @@ export function GraphCanvas({
   const userInteractedRef = useRef(false);
   const framedGraphKeyRef = useRef<string | null>(null);
   const framedNodeIdsRef = useRef<Set<string>>(new Set());
+  const fittedWeekBounds = useRef("");
   const framedPinnedSigRef = useRef<string>("");
   const wheelBurstRef = useRef({ windowStart: 0, usedDelta: 0 });
   const pinchEndedRef = useRef(false);
@@ -516,10 +517,11 @@ export function GraphCanvas({
     const colWidth = COLUMN_WIDTH;
     const rowHeight = ROW_HEIGHT;
 
+    const undatedColumn = 1 + Math.max(0, ...nodes.map(n => n.week ?? 0));
     // Group nodes by week
     const weekGroups = new Map<number, GraphNode[]>();
     for (const node of nodes) {
-      const w = node.week ?? node.layer ?? 1;
+      const w = node.week ?? undatedColumn;
       if (!weekGroups.has(w)) weekGroups.set(w, []);
       weekGroups.get(w)!.push(node);
     }
@@ -545,9 +547,9 @@ export function GraphCanvas({
             ? undefined
             : (prev?.displayY ?? node.y);
 
-      if (initX === undefined || initY === undefined) {
+      if ((layout === "week" && !pinned) || initX === undefined || initY === undefined) {
         if (layout === "week") {
-          const w = node.week ?? node.layer ?? 1;
+          const w = node.week ?? undatedColumn;
           const list = weekGroups.get(w) || [node];
           const indexInWeek = list.findIndex((n) => n.id === node.id);
           // Short weeks sit centred against the busiest one instead of hugging the top.
@@ -569,7 +571,7 @@ export function GraphCanvas({
       }
 
       // A node already on screen glides to its week column instead of jumping.
-      const glide = changedLayout && prev && !pinned && layout === "week";
+      const glide = prev && !pinned && layout === "week" && (changedLayout || prev.displayX !== initX || prev.displayY !== initY);
       newMap.set(node.id, {
         ...node,
         vx: 0,
@@ -577,8 +579,9 @@ export function GraphCanvas({
         radius,
         displayX: glide ? prev.displayX : initX,
         displayY: glide ? prev.displayY : initY,
-        targetX: glide ? initX : layout === "week" ? prev?.targetX : undefined,
-        targetY: glide ? initY : layout === "week" ? prev?.targetY : undefined,
+        // Not gliding means the node already sits at its target; an inherited one is stale.
+        targetX: glide ? initX : undefined,
+        targetY: glide ? initY : undefined,
         pinned,
       });
     });
@@ -773,13 +776,15 @@ export function GraphCanvas({
     ctx.scale(activeZoom, activeZoom);
 
     // 1. Background: alternate week bands, then a quiet dot grid.
-    const maxWeek = Math.max(
-      ...Array.from(nodeMap.values()).map((n) => n.week ?? n.layer ?? 1),
-      1,
-    );
+    const visibleNodes = Array.from(nodeMap.values());
+    const hasUndated = visibleNodes.some(n => n.week == null);
+    const maxWeek = Math.max(0, ...visibleNodes.map(n => n.week ?? 0)) + Number(hasUndated);
     if (layout === "week") {
       ctx.fillStyle = c.band;
-      for (let w = 2; w <= maxWeek; w += 2) {
+      // Only the on-screen columns: one far-out week must not cost a loop over every week before it.
+      const firstBand = Math.max(2, Math.floor((left + 10) / COLUMN_WIDTH));
+      const lastBand = Math.min(maxWeek, Math.floor((right + 10) / COLUMN_WIDTH) + 1);
+      for (let w = firstBand + (firstBand % 2); w <= lastBand; w += 2) {
         ctx.fillRect(
           (w - 1) * COLUMN_WIDTH - 10,
           top,
@@ -1127,10 +1132,12 @@ export function GraphCanvas({
       ctx.font = HEADER_FONT;
       ctx.textAlign = "center";
       ctx.fillStyle = c.muted;
-      for (let w = 1; w <= maxWeek; w++) {
+      const firstHeader = Math.max(1, Math.floor(((-40 - activePan.x) / activeZoom - 80) / COLUMN_WIDTH) + 1);
+      const lastHeader = Math.min(maxWeek, Math.ceil(((viewW + 40 - activePan.x) / activeZoom - 80) / COLUMN_WIDTH) + 1);
+      for (let w = firstHeader; w <= lastHeader; w++) {
         const sx = activePan.x + ((w - 1) * COLUMN_WIDTH + 80) * activeZoom;
         if (sx < -40 || sx > viewW + 40) continue;
-        ctx.fillText(`WEEK ${w}`, sx, 17);
+        ctx.fillText(hasUndated && w === maxWeek ? "UNSCHEDULED" : `WEEK ${w}`, sx, 17);
       }
       ctx.restore();
     }
@@ -1321,7 +1328,7 @@ export function GraphCanvas({
   }, [selectedId, nodes]);
 
   /** Frame every node glyph with a margin; needs a measured canvas, so it skips when unmeasured. */
-  const fitView = (animate = true) => {
+  const fitView = (animate = true, skipUnchangedBounds = false) => {
     const canvas = canvasRef.current;
     const list = [...internalNodesRef.current.values()];
     if (!canvas || !list.length) return false;
@@ -1342,6 +1349,12 @@ export function GraphCanvas({
       x1 = Math.max(x1, wx + padSide);
       y0 = Math.min(y0, wy - padSide);
       y1 = Math.max(y1, wy + padBottom);
+    }
+
+    if (!animate && layout === "week") {
+      const bounds = [x0, x1, y0, y1, rect.width, rect.height].join(",");
+      if (skipUnchangedBounds && bounds === fittedWeekBounds.current) return false;
+      fittedWeekBounds.current = bounds;
     }
 
     // Screen margins: keep full desktop padding while allowing narrow mobile canvases room to breathe.
@@ -1411,8 +1424,8 @@ export function GraphCanvas({
       Boolean(pinnedSig) && framedPinnedSigRef.current !== pinnedSig;
     const alreadyFramed =
       framedGraphKeyRef.current === autoFrameKey && !initialPinnedArrived;
-    if (alreadyFramed) return;
-    if (fitView(false)) {
+    if (alreadyFramed && layout !== "week") return;
+    if (fitView(false, alreadyFramed)) {
       framedGraphKeyRef.current = autoFrameKey;
       framedNodeIdsRef.current = new Set(nodes.map((n) => n.id));
       framedPinnedSigRef.current = pinnedSig;
@@ -1631,6 +1644,7 @@ export function GraphCanvas({
         node.displayX = x;
         node.displayY = y;
         node.pinned = true;
+        node.targetX = node.targetY = undefined;
 
         // Debounce onLayoutChange callback
         if (layoutDebounceTimer.current) {

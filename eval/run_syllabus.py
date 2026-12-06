@@ -8,7 +8,9 @@ Usage::
 
 Each gold file (built in issue #66) sits next to its document under the same stem; the
 PDF or DOCX is read when there is one, else the .txt, so every ingest format is used.
-Four fields are scored, per syllabus and micro-averaged over all of them:
+Four fields are scored, per syllabus and micro-averaged over all of them and by
+``input_type``. ``program_curriculum`` records are reported as not evaluated because
+this parser scores single-course syllabi, not multi-course program maps.
 
 - weeks: the week numbers;
 - topics: a week's topics joined, against the gold topic of the same week;
@@ -126,23 +128,41 @@ def main() -> int:
                         help="a file that must be refused as not_a_syllabus (repeatable)")
     args = parser.parse_args()
 
+    # Read the whole corpus first: an unmigrated record must stop the run before any provider call.
+    golds = [(f, json.loads(f.read_text(encoding="utf-8")))
+             for f in sorted(args.dir.glob("*.gold.json"))[: args.limit]]
+    unmigrated = [f.name for f, gold in golds if "input_type" not in gold]
+    if unmigrated:
+        print("Gold records without input_type (migrate them per SCHEMA.md): " + ", ".join(unmigrated))
+        return 1
+
     load_dotenv(ROOT / ".env")  # LLM_PROVIDER / LLM_API_KEY; real env vars win
     llm = get_client()
     total: Counter = Counter()
+    by_type: dict[str, Counter] = {}
+    not_evaluated: Counter = Counter()
     no_page = 0
     print("| syllabus | file | " + " | ".join(FIELDS) + " | no page | warnings |")
     print("| --- | --- |" + " ---: |" * (len(FIELDS) + 2))
-    for gold_file in sorted(args.dir.glob("*.gold.json"))[: args.limit]:
-        gold = json.loads(gold_file.read_text(encoding="utf-8"))
+    for gold_file, gold in golds:
+        input_type = gold["input_type"]
+        if input_type == "program_curriculum":
+            not_evaluated[input_type] += 1
+            print(f"| {gold['id']} | {gold_file.suffix} | not evaluated (multi-course curriculum) |")
+            continue
+        group = by_type.setdefault(input_type, Counter())
         path = document_for(gold_file)
         try:
             draft = extract_syllabus(llm, read_pages(path))
         except (ValueError, RetryableError) as exc:  # NotASyllabus included: all a miss
             print(f"| {gold['id']} | {path.suffix} | error: {exc} |")
-            total += score({"weeks": [], "assessments": []}, gold)
+            missed = score({"weeks": [], "assessments": []}, gold)
+            total += missed
+            group.update(missed)
             continue
         counts = score(draft.parsed, gold)
         total += counts
+        group.update(counts)
         no_page += unsourced(draft.parsed)
         cells = " | ".join(f"{f1(counts, name):.2f}" for name in FIELDS)
         codes = ", ".join(w.code for w in draft.warnings) or "-"
@@ -150,6 +170,11 @@ def main() -> int:
 
     scores = {name: f1(total, name) for name in FIELDS}
     print("\n" + ", ".join(f"F1 {name} = {value:.3f}" for name, value in scores.items()))
+    for input_type, counts in sorted(by_type.items()):
+        print(f"{input_type}: " + ", ".join(
+            f"F1 {name} = {f1(counts, name):.3f}" for name in FIELDS))
+    for input_type, count in sorted(not_evaluated.items()):
+        print(f"{input_type}: not evaluated ({count} multi-course record(s))")
     print(f"Values without a source page: {no_page}")
     refused = []
     for path in args.refuse:
@@ -163,7 +188,10 @@ def main() -> int:
         except (ValueError, RetryableError) as exc:  # not checked, so not counted as refused
             refused.append(False)
             print(f"{path.name}: error: {exc}")
-    ok = min(scores.values()) >= TARGET and no_page == 0 and all(refused)
+    if not by_type:  # empty counters score a perfect F1; nothing scored is not a pass
+        print("No single-course syllabus was evaluated.")
+    scored = sum(total[f"{name}_gold"] + total[f"{name}_pred"] for name in FIELDS)
+    ok = scored > 0 and min(scores.values()) >= TARGET and no_page == 0 and all(refused)
     print(f"Target F1 >= {TARGET} on every field: {'met' if ok else 'not met'}")
     return 0 if ok else 1
 

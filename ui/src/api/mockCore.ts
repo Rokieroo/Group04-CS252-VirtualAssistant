@@ -1,3 +1,4 @@
+import { assessmentWeek } from "./assessmentWeek";
 import { parseSyllabusText, readPages } from "./demoParser";
 import { checkSyllabusInput, validateDraft } from "./syllabus";
 import type { CoreService, Edge, NodeStatus, RoadmapDraft, SyllabusDraft } from "./core";
@@ -53,7 +54,10 @@ export const mockCoreService: CoreService = {
     checkSyllabusInput(file);
     const fileName = typeof file === "string" ? "Pasted content" : file.name;
     if (options?.goals && typeof file === "string") return goalsDraft(file);
-    return parseSyllabusText(await readPages(file), fileName);
+    const parsed = parseSyllabusText(await readPages(file), fileName);
+    return { ...parsed, weeks: parsed.weeks.map(w => ({
+      ...w, topic_details: w.topics.map(() => ({ origin: "syllabus" as const })),
+    })) };
   },
   async confirm(draft) {
     const warnings = validateDraft(draft);
@@ -108,9 +112,8 @@ function goalsDraft(text: string): SyllabusDraft {
  */
 export function roadmapFrom(syllabus: SyllabusDraft): RoadmapDraft {
   const id = "rm_preview";
-  const lastWeek = Math.max(1, ...syllabus.weeks.map((w) => w.week));
   const topics = syllabus.weeks.flatMap((w) =>
-    w.topics.map((title) => ({ title, week: w.week })),
+    w.topics.filter((_, i) => !w.topic_details?.[i]?.hidden).map((title) => ({ title, week: w.week })),
   );
   const nodes: (RoadmapNode & { status?: NodeStatus })[] = topics.map((t, i) => ({
     id: `n_${i + 1}`,
@@ -125,18 +128,19 @@ export function roadmapFrom(syllabus: SyllabusDraft): RoadmapDraft {
     covers: [],
   }));
   syllabus.assessments.forEach((a, i) => {
-    const week = a.due_week ?? lastWeek;
+    const week = assessmentWeek(a, topics.map(t => t.week), String(syllabus.course?.term_start?.value ?? ""));
     nodes.push({
       id: `m_${i + 1}`,
       roadmap_id: id,
       title: a.name,
       week,
+      resolved_week: week,
       type: "milestone",
       kind: "milestone",
       duration_minutes: 30,
       est_minutes: 30,
       due_at: null,
-      covers: nodes.filter((n) => n.type === "topic" && (n.week ?? 1) <= week).map((n) => n.id),
+      covers: nodes.filter((n) => n.type === "topic" && week !== null && n.week !== null && n.week <= week).map((n) => n.id),
     });
   });
   const weeks = [...new Set(topics.map((t) => t.week))];

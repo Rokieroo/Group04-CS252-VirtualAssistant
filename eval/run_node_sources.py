@@ -399,20 +399,34 @@ def course_profile(gold: dict) -> tuple[str, str]:
     return gold.get("language", "en"), gold.get("level", "university")
 
 
-def benchmark_syllabi(prefixes: list[str] | None = None) -> list[Path]:
-    """Every gold file of the syllabus benchmark, or those whose name starts with a prefix."""
+# Gold records 01-26 have two-rater source labels (#228); later records need raters first.
+LABELLED_SYLLABI = 26
+
+
+def benchmark_syllabi(prefixes: list[str] | None = None, *,
+                      include_unlabelled: bool = False) -> list[Path]:
+    """Gold records in the labelled regression set, or all records when requested.
+
+    Precision regression checks only include syllabi with human-reviewed source labels.
+    Newly added gold records can be inspected explicitly, but must not silently change
+    the labelled baseline before raters have reviewed their shown sources.
+    """
     paths = sorted(SYLLABUS_DIR.glob("*.gold.json"))
-    return [p for p in paths if not prefixes or p.name.startswith(tuple(prefixes))]
+    if prefixes:
+        return [p for p in paths if p.name.startswith(tuple(prefixes))]
+    if include_unlabelled:
+        return paths
+    return [p for p in paths if int(p.name[:2]) <= LABELLED_SYLLABI]
 
 
-def label_index() -> dict[tuple[str, int], dict[str, str]]:
+def label_index(*, include_unlabelled: bool = False) -> dict[tuple[str, int], dict[str, str]]:
     """``(syllabus stem, week) -> {canonical url: label}`` from both label files.
 
     The #106 rows of ``resources.jsonl`` name no syllabus; their course code is read as
     the first benchmark syllabus with that code (syllabus 21 reuses CS201 of syllabus 03).
     """
     stem_of: dict[str, str] = {}
-    for path in benchmark_syllabi():
+    for path in benchmark_syllabi(include_unlabelled=include_unlabelled):
         code = json.loads(path.read_text(encoding="utf-8"))["course_code"]
         stem_of.setdefault(code, path.name.removesuffix(".gold.json"))
     index: dict[tuple[str, int], dict[str, str]] = {}
@@ -521,11 +535,12 @@ BLANK_LABEL = {"rater_a": "", "rater_b": "", "label": "", "reason": ""}
 
 
 def evaluate_syllabi(prefixes: list[str] | None = None, *, unified: bool = False,
+                     include_unlabelled: bool = False,
                      now: datetime | None = None) -> Benchmark:
     """Coverage and labelled top 5 of every benchmark syllabus, the way generation picks
     sources (or, ``unified``, the way the recommender serves them)."""
     now = now or datetime.now(UTC)
-    labels = label_index()
+    labels = label_index(include_unlabelled=include_unlabelled)
     database = _sample_catalog(now)
     reports, marks, unlabelled = [], [], []
     try:
@@ -533,15 +548,17 @@ def evaluate_syllabi(prefixes: list[str] | None = None, *, unified: bool = False
             _add_labelled_pages(db, now, read_jsonl(LABELS))
             owner = _owner(db)
             pick = unified_picker(db, stack) if unified else catalog_picks
-            for path in benchmark_syllabi(prefixes):
+            for path in benchmark_syllabi(prefixes, include_unlabelled=include_unlabelled):
                 stem = path.name.removesuffix(".gold.json")
                 gold = json.loads(path.read_text(encoding="utf-8"))
                 topics = [(s.title, s.week) for s in SyllabusDemand.from_gold(gold).nodes()
-                          if s.kind == "topic"]
+                          if s.kind == "topic" and s.week is not None]
                 course, roadmap, nodes = _course(db, owner, stem, topics)
                 shown = pick(nodes, refresh_node_sources(db, nodes, roadmap, course, now), gold)
                 mine = []
                 for item in shown:
+                    if item.node.week is None:
+                        continue
                     known = labels.get((stem, int(item.node.week)), {})
                     mine.append([known.get(canonical_url(s["url"])) for s in item.sources])
                     if todo := [{**s, **BLANK_LABEL} for s, label in zip(item.sources, mine[-1])
@@ -552,6 +569,8 @@ def evaluate_syllabi(prefixes: list[str] | None = None, *, unified: bool = False
                                      "course_code": gold["course_code"], "week": item.node.week},
                             "resources": todo,
                         })
+                # Only scheduled topics are eligible for week-based source coverage.
+                shown = [item for item in shown if item.node.week is not None]
                 covered = sum(item.shortfall is None for item in shown)
                 reports.append(SyllabusReport(
                     stem, gold["course_code"], *course_profile(gold),
@@ -621,7 +640,8 @@ def main() -> int:
             prefixes = [p.strip() for p in args.syllabi.split(",") if p.strip()]
             if not prefixes or not benchmark_syllabi(prefixes):
                 parser.error(f"--syllabi {args.syllabi!r} names no eval/syllabus/*.gold.json")
-        benchmark = evaluate_syllabi(prefixes, unified=args.unified)
+        benchmark = evaluate_syllabi(prefixes, unified=args.unified,
+                                     include_unlabelled=args.all_syllabi or args.unified)
         if args.export_unlabelled:
             args.export_unlabelled.parent.mkdir(parents=True, exist_ok=True)
             args.export_unlabelled.write_text(

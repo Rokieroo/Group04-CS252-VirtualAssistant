@@ -63,12 +63,14 @@ function dismissTriggerToday(kind: CompanionTrigger["kind"]) {
 }
 
 export function MinaChat({
+  initialMessage,
   token,
   onUnauthorized,
   onProfileChange,
   onNavigate,
   onOpenSettings,
 }: {
+  initialMessage?: string;
   token: string;
   onUnauthorized: () => void;
   onProfileChange?: (user: User) => void;
@@ -385,7 +387,7 @@ export function MinaChat({
       <fieldset disabled={pending && !outgoing}>
         {user ? (
           <div className="companion-layout">
-            <CompanionThread
+            <CompanionThread initialMessage={initialMessage}
               name="Mina"
               description={subtitle}
               messages={outgoing ? [...messages, outgoing] : messages}

@@ -288,21 +288,33 @@ export function SyllabusReview({
                         }
                       />
                     </label>
-                    <label>
-                      Topics (comma-separated)
-                      <textarea
-                        className="core-topics"
-                        rows={1}
-                        value={w.topics.join(", ")}
-                        onChange={(e) =>
-                          editRow("weeks", i, {
-                            topics: e.target.value
-                              .split(",")
-                              .map((s) => s.trim()),
-                          })
-                        }
-                      />
-                    </label>
+                    <fieldset>
+                      <legend>Topics</legend>
+                      {w.topics.map((title, index) => {
+                        const details = w.topics.map((_, j) => w.topic_details?.[j] ?? {});
+                        const detail = details[index];
+                        const custom = detail.origin === "user_custom";
+                        return <div key={index}>
+                          <label>Topic {index + 1}
+                            <input value={title} onChange={e => editRow("weeks", i, {
+                              topics: w.topics.map((value, j) => j === index ? e.target.value : value),
+                            })} />
+                          </label>
+                          <small>{custom ? "Tự thêm" : detail.origin === "syllabus" ? "Syllabus gốc" : "Existing topic"}</small>
+                          {custom ? <button onClick={() => editRow("weeks", i, {
+                            topics: w.topics.filter((_, j) => j !== index),
+                            topic_details: details.filter((_, j) => j !== index),
+                          })}>Remove topic {index + 1}</button> :
+                            <label><input type="checkbox" checked={!!detail.hidden} onChange={e => editRow("weeks", i, {
+                              topic_details: details.map((d, j) => j === index ? { ...d, hidden: e.target.checked } : d),
+                            })} />Hide topic from weekly content</label>}
+                        </div>;
+                      })}
+                      <button onClick={() => editRow("weeks", i, {
+                        topics: [...w.topics, ""],
+                        topic_details: [...w.topics.map((_, j) => w.topic_details?.[j] ?? {}), { origin: "user_custom" }],
+                      })}>Add topic</button>
+                    </fieldset>
                     <label>
                       Readings (one per line)
                       <textarea
@@ -325,7 +337,7 @@ export function SyllabusReview({
                       Estimated week
                     </label>
                     {sourceChip(w.source_page)}
-                    <button onClick={() => removeRow("weeks", i)}>Delete</button>
+                    <button disabled={w.topics.some((_, j) => w.topic_details?.[j]?.origin !== "user_custom")} onClick={() => removeRow("weeks", i)}>Delete</button>
                   </div>
                 ))}
                 <button
@@ -334,7 +346,7 @@ export function SyllabusReview({
                     update({
                       weeks: [
                         ...draft.weeks,
-                        { week: draft.weeks.length + 1, topics: [""] },
+                        { week: draft.weeks.length + 1, topics: [""], topic_details: [{ origin: "user_custom" }] },
                       ],
                     })
                   }
@@ -378,6 +390,7 @@ export function SyllabusReview({
                         value={a.due_week ?? ""}
                         onChange={(e) =>
                           editRow("assessments", i, {
+                            resolved_week: undefined,
                             due_week: Number(e.target.value) || null,
                             due_date: "",
                           })
@@ -392,6 +405,7 @@ export function SyllabusReview({
                         onChange={(e) =>
                           editRow("assessments", i, {
                             due_date: e.target.value,
+                            resolved_week: undefined,
                             due_week: e.target.value ? null : a.due_week,
                           })
                         }

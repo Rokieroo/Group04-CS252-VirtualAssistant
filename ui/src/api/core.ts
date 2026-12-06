@@ -1,10 +1,13 @@
+import { assessmentWeek, resolveRoadmapWeeks } from "./assessmentWeek";
 import { createsCycle } from "../concepts";
 import { uploadSyllabus, confirmSyllabus } from "./syllabus";
 import { courseId, currentCourse } from "./courses";
 import { call } from "./backend";
 import type { Roadmap, RoadmapNode } from "./types";
 
+export type TopicDetail = { origin?: "syllabus" | "user_custom"; hidden?: boolean; source_page?: number };
 export type Week = {
+  topic_details?: TopicDetail[];
   week: number;
   topics: string[];
   readings?: string[];
@@ -27,6 +30,7 @@ export type AssessmentRow = {
   name: string;
   weight: number;
   due_week: number | null;
+  resolved_week?: number | null;
   due_date?: string;
   kind?: string;
   source_page?: number;
@@ -110,7 +114,7 @@ export function previewRoadmap(draft: SyllabusDraft): RoadmapDraft {
   const topics = draft.weeks.length
     ? draft.weeks.flatMap((w) =>
         w.topics
-          .filter(Boolean)
+          .filter((title, i) => title && !w.topic_details?.[i]?.hidden)
           .map((title) => ({ title, week: w.week, type: "topic" as const })),
       )
     : draft.outcomes.map((o, index) => ({
@@ -118,9 +122,13 @@ export function previewRoadmap(draft: SyllabusDraft): RoadmapDraft {
         week: index + 1,
         type: "topic" as const,
       }));
+  // Hidden topics get no node, so (as in mock generation) they do not push an undated assessment later.
+  const syllabusTopicWeeks = draft.weeks
+    .filter(w => w.topics.some((title, i) => title && !w.topic_details?.[i]?.hidden))
+    .map(w => w.week);
   const milestones = draft.assessments.map((a) => ({
     title: a.name,
-    week: a.due_week ?? 1,
+    week: assessmentWeek(a, syllabusTopicWeeks, String(draft.course?.term_start?.value ?? "")),
     type: "milestone" as const,
   }));
   const nodes: RoadmapNode[] = [...topics, ...milestones].map(
@@ -131,6 +139,7 @@ export function previewRoadmap(draft: SyllabusDraft): RoadmapDraft {
       kind: item.type,
       title: item.title,
       week: item.week,
+      ...(item.type === "milestone" ? { resolved_week: item.week } : {}),
       duration_minutes: item.type === "topic" ? 90 : 30,
       est_minutes: item.type === "topic" ? 90 : 30,
       due_at: null,
@@ -154,7 +163,7 @@ export const liveCoreService: CoreService = {
     return {
       id: r.id,
       course_id: r.course_id,
-      nodes: r.nodes,
+      nodes: resolveRoadmapWeeks(r.nodes),
       edges,
       overloaded_weeks: [],
     };

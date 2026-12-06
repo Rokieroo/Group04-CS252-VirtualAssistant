@@ -2,6 +2,8 @@
   "id": "SYL-07",
   "course_code": "AI101",
   "course_name": "Introduction to Artificial Intelligence",
+  "input_type": "detailed_weekly",
+  "domain": "it_cs",
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -20,21 +22,201 @@
     }
   ],
   "weeks": [
-    { "week": 1, "topic": "Intelligent Agents, Environments, and Uninformed State Space Search (BFS, DFS, UCS)." },
-    { "week": 2, "topic": "Heuristic Search, Greedy Search, A* Optimality, and Admissible Heuristics." },
-    { "week": 3, "topic": "Adversarial Search, Minimax Algorithm, Alpha-Beta Pruning, and Evaluation Functions." },
-    { "week": 4, "topic": "Constraint Satisfaction Problems (CSP), Backtracking, and Forward Checking." },
-    { "week": 5, "topic": "Knowledge Representation and Propositional Logic Inference." },
-    { "week": 6, "topic": "Midterm Exam (State Search & Game Playing)." },
-    { "week": 7, "topic": "Uncertainty, Probability Axioms, and Conditional Independence." },
-    { "week": 8, "topic": "Bayesian Networks, Exact Inference by Enumeration, and Variable Elimination." },
-    { "week": 9, "topic": "Supervised Learning Foundations, Decision Trees, and Overfitting." },
-    { "week": 10, "topic": "Linear Classification, Perceptron, and Introduction to Deep Learning." }
+    {
+      "week": 1,
+      "topic": "Intelligent Agents, Environments, and Uninformed State Space Search (BFS, DFS, UCS).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Intelligent Agents, Environments, and Uninformed State Space Search (BFS, DFS, UCS).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Heuristic Search, Greedy Search, A* Optimality, and Admissible Heuristics.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Heuristic Search, Greedy Search, A* Optimality, and Admissible Heuristics.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Adversarial Search, Minimax Algorithm, Alpha-Beta Pruning, and Evaluation Functions.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Adversarial Search, Minimax Algorithm, Alpha-Beta Pruning, and Evaluation Functions.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Constraint Satisfaction Problems (CSP), Backtracking, and Forward Checking.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Constraint Satisfaction Problems (CSP), Backtracking, and Forward Checking.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Knowledge Representation and Propositional Logic Inference.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Knowledge Representation and Propositional Logic Inference.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Midterm Exam (State Search & Game Playing).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Midterm Exam (State Search & Game Playing).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "topic": "Uncertainty, Probability Axioms, and Conditional Independence.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Uncertainty, Probability Axioms, and Conditional Independence.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "topic": "Bayesian Networks, Exact Inference by Enumeration, and Variable Elimination.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Bayesian Networks, Exact Inference by Enumeration, and Variable Elimination.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "topic": "Supervised Learning Foundations, Decision Trees, and Overfitting.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Supervised Learning Foundations, Decision Trees, and Overfitting.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Linear Classification, Perceptron, and Introduction to Deep Learning.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Linear Classification, Perceptron, and Introduction to Deep Learning.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    }
   ],
   "assessments": [
-    { "name": "Programming Labs", "weight": 25.0, "due_week": 8 },
-    { "name": "Midterm In-class Exam", "weight": 25.0, "due_week": 6 },
-    { "name": "Final Exam", "weight": 50.0, "due_week": 10 }
-  ]
+    {
+      "name": "Programming Labs",
+      "weight": 25.0,
+      "due_week": 8,
+      "title": "Programming Labs",
+      "kind": "lab",
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": null
+    },
+    {
+      "name": "Midterm In-class Exam",
+      "weight": 25.0,
+      "due_week": 6,
+      "title": "Midterm In-class Exam",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": null
+    },
+    {
+      "name": "Final Exam",
+      "weight": 50.0,
+      "due_week": 10,
+      "title": "Final Exam",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 10,
+      "source_page": null
+    }
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "AI101",
+    "title": "Introduction to Artificial Intelligence",
+    "credits": 3,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Formulate problem spaces and apply heuristic search (A*, Greedy Best-First) and Minimax with Alpha-Beta pruning.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Model constraint satisfaction problems (CSP) and solve them using backtracking and arc consistency (AC-3).",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Perform probabilistic inference using Bayesian networks and construct naive Bayes classifiers.",
+      "bloom_level": "analyze",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }
-

@@ -1,0 +1,172 @@
+{
+  "id": "SYL-31",
+  "course_code": "ENG10-HK1",
+  "course_name": "Tiếng Anh 10 - Học kỳ 1 (GDPT 2018)",
+  "input_type": "outcomes_or_topics",
+  "domain": "k12",
+  "language": "vi",
+  "level": "k12",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "learning_outcomes": [],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Unit 1: Family Life - Getting Started & Household Chores; Language /br/ and /kr/",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Unit 1: Family Life - Getting Started & Household Chores; Language /br/ and /kr/",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Unit 1: Reading - Family Values and Responsibilities; Speaking & Listening",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Unit 1: Reading - Family Values and Responsibilities; Speaking & Listening",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Unit 1: Writing & Looking Back - Family Routines",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Unit 1: Writing & Looking Back - Family Routines",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Unit 2: Humans and the Environment - Go Green Club; Compound Sentences",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Unit 2: Humans and the Environment - Go Green Club; Compound Sentences",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Unit 2: Reading - Environmental Protection; Speaking - Green Lifestyle",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Unit 2: Reading - Environmental Protection; Speaking - Green Lifestyle",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Unit 2: Project & Review Unit 2",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Unit 2: Project & Review Unit 2",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "topic": "Unit 3: Music and Culture - Traditional and Modern Music; Infinitives",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Unit 3: Music and Culture - Traditional and Modern Music; Infinitives",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "topic": "Unit 3: Reading - International Music Festivals; Writing - Musical Event Announcement",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Unit 3: Reading - International Music Festivals; Writing - Musical Event Announcement",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "topic": "Ôn tập tổng hợp kiến thức Học kỳ 1",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Ôn tập tổng hợp kiến thức Học kỳ 1",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Kiểm tra đánh giá cuối học kỳ 1",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Kiểm tra đánh giá cuối học kỳ 1",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Đề kiểm tra đánh giá cuối học kỳ 1",
+      "weight": null,
+      "due_week": null,
+      "title": "Đề kiểm tra đánh giá cuối học kỳ 1",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 11,
+      "source_page": null
+    }
+  ],
+  "meta": {
+    "source": "GDPT 2018 Tiếng Anh 10 HK1"
+  },
+  "course_info": {
+    "code": "ENG10-HK1",
+    "title": "Tiếng Anh 10 - Học kỳ 1 (GDPT 2018)",
+    "credits": null,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [],
+  "program_courses": [],
+  "textbooks": []
+}

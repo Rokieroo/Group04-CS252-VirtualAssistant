@@ -2,6 +2,8 @@
   "id": "SYL-25",
   "course_code": "CS418",
   "course_name": "Introduction to Natural Language Processing",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
   "offline_parse": false,
   "weeks_inferred": true,
   "learning_outcomes": [
@@ -24,47 +26,206 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Introduction to NLP: characteristics of English and Vietnamese."
+      "topic": "Introduction to NLP: characteristics of English and Vietnamese.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Introduction to NLP: characteristics of English and Vietnamese.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Linguistic-based approach and labeled linguistic material."
+      "topic": "Linguistic-based approach and labeled linguistic material.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Linguistic-based approach and labeled linguistic material.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Language models in natural language processing."
+      "topic": "Language models in natural language processing.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Language models in natural language processing.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Morphological analysis techniques."
+      "topic": "Morphological analysis techniques.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Morphological analysis techniques.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Analytical techniques for grammar and semantics."
+      "topic": "Analytical techniques for grammar and semantics.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Analytical techniques for grammar and semantics.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Corpus linguistics: collecting, constructing, and labeling data."
+      "topic": "Corpus linguistics: collecting, constructing, and labeling data.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Corpus linguistics: collecting, constructing, and labeling data.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Open source tools and components in an NLP system."
+      "topic": "Open source tools and components in an NLP system.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Open source tools and components in an NLP system.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Evaluating NLP system performance and Vietnamese NLP characteristics."
+      "topic": "Evaluating NLP system performance and Vietnamese NLP characteristics.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Evaluating NLP system performance and Vietnamese NLP characteristics.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Coursework report",
       "weight": 50.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Coursework report",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     },
     {
       "name": "Final Exam",
       "weight": 50.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Final Exam",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
+    }
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "CS418",
+    "title": "Introduction to Natural Language Processing",
+    "credits": 4,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Compare characteristics of English and Vietnamese in natural language processing.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Apply linguistic-based approaches, language models, morphological, grammatical, and semantic analysis.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Build and evaluate NLP systems and corpus linguistics datasets using open source tools.",
+      "bloom_level": "create",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Speech and Language Processing: An Introduction to Natural Language Processing, Computational Linguistics, and Speech Recognition",
+      "authors": "Daniel Jurafsky, James H. Martin",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Xử Lý Ngôn Ngữ Tự Nhiên",
+      "authors": "Đinh Điền",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Foundation of Statistical Natural Language Processing",
+      "authors": "Christopher D. Manning, Hinrich Schütze",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Statistics for Corpus Linguistics",
+      "authors": "Vaclav Brezina",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Computational Linguistics: Applications",
+      "authors": "Adam Przepiórkowski, Maciej Piasecki, Krzysztof Jassem, Piotr Fuglewicz",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Ngôn ngữ học ngữ liệu",
+      "authors": "Đinh Điền",
+      "required": null,
+      "url": null,
+      "source_page": null
     }
   ]
 }
