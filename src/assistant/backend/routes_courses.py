@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import (
     APIRouter,
     Depends,
+    File,
     Form,
     HTTPException,
     Request,
@@ -30,7 +31,13 @@ from app.ingest import (
     sanitize_file_name,
 )
 from app.items.find import find_items, save_items
-from app.llm import LLMClient, get_client, get_vision_client
+from app.llm import (
+    LLMClient,
+    can_invoke_llm,
+    get_client,
+    get_vision_client,
+    is_live_client,
+)
 
 from .dependencies import DB, CurrentUser
 from .material_repository import delete_material, enqueue_mapping
@@ -90,7 +97,9 @@ def _sanitize_file_name(raw: str | None) -> str:
 @router.post("/courses/{course_id}/sources", response_model=UploadOut, status_code=201)
 def upload_source(
     course_id: str,
-    file: UploadFile,
+    # Older FastAPI (<0.163) omits "format": "binary" on bare UploadFile (#352); keep
+    # local OpenAPI generation identical to docs/openapi.json and CI FastAPI.
+    file: Annotated[UploadFile, File(json_schema_extra={"format": "binary"})],
     request: Request,
     db: DB,
     user: CurrentUser,
@@ -114,11 +123,17 @@ def upload_source(
         raise HTTPException(400, exc.code) from None
     # PDFs and photos have page images for the vision model to read.
     pdf = as_pdf(data, media_type)
-    notes = (
-        read_visuals(vision, pdf, len(pages), _previous_notes(db, course_id, name, len(pages)))
-        if pdf
-        else [""] * len(pages)
-    )
+    if pdf is not None and can_invoke_llm(vision):
+        notes = read_visuals(
+            vision, pdf, len(pages), _previous_notes(db, course_id, name, len(pages))
+        )
+        live = is_live_client(vision)
+        upload_provider = "llm" if live else "offline"
+        upload_fallback = None if live else "fake_provider"
+    else:
+        notes = _previous_notes(db, course_id, name, len(pages)) if pdf else [""] * len(pages)
+        upload_provider = "offline"
+        upload_fallback = "not_configured" if pdf else "not_applicable"
     # Re-uploading the same file name replaces its pages.
     db.execute(
         delete(Source).where(Source.course_id == course_id, Source.file_name == name)
@@ -147,6 +162,8 @@ def upload_source(
         status="processed",
         warning="scanned_pdf" if pdf and looks_scanned(pages) else None,
         mapping_job_id=job.id if job else None,
+        provider=upload_provider,
+        fallback_reason=upload_fallback,
     )
 
 
@@ -214,7 +231,13 @@ def propose_concepts(
         "WHERE course_id = :course_id"), {"course_id": course_id}).mappings()
     concepts = [{**row, "source_pages": json.loads(row["source_pages"] or "[]")} for row in rows]
     concepts.sort(key=lambda c: (c["source_pages"] or [0])[0])
-    return {"concepts": concepts, "prereqs": []}
+    live = is_live_client(llm)
+    return {
+        "concepts": concepts,
+        "prereqs": [],
+        "provider": "llm" if live else "offline",
+        "fallback_reason": None if live else "not_configured",
+    }
 
 
 def course_concept(db, course_id: str, concept_id: str) -> dict:

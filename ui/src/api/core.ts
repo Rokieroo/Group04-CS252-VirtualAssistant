@@ -1,3 +1,4 @@
+import { assessmentWeek, resolveRoadmapWeeks } from "./assessmentWeek";
 import { createsCycle } from "../concepts";
 import { uploadSyllabus, confirmSyllabus } from "./syllabus";
 import { courseId, currentCourse } from "./courses";
@@ -27,6 +28,7 @@ export type AssessmentRow = {
   name: string;
   weight: number;
   due_week: number | null;
+  resolved_week?: number | null;
   due_date?: string;
   kind?: string;
   source_page?: number;
@@ -118,9 +120,10 @@ export function previewRoadmap(draft: SyllabusDraft): RoadmapDraft {
         week: index + 1,
         type: "topic" as const,
       }));
+  const syllabusTopicWeeks = draft.weeks.filter(w => w.topics.some(Boolean)).map(w => w.week);
   const milestones = draft.assessments.map((a) => ({
     title: a.name,
-    week: a.due_week ?? 1,
+    week: assessmentWeek(a, syllabusTopicWeeks, String(draft.course?.term_start?.value ?? "")),
     type: "milestone" as const,
   }));
   const nodes: RoadmapNode[] = [...topics, ...milestones].map(
@@ -131,6 +134,7 @@ export function previewRoadmap(draft: SyllabusDraft): RoadmapDraft {
       kind: item.type,
       title: item.title,
       week: item.week,
+      ...(item.type === "milestone" ? { resolved_week: item.week } : {}),
       duration_minutes: item.type === "topic" ? 90 : 30,
       est_minutes: item.type === "topic" ? 90 : 30,
       due_at: null,
@@ -154,7 +158,7 @@ export const liveCoreService: CoreService = {
     return {
       id: r.id,
       course_id: r.course_id,
-      nodes: r.nodes,
+      nodes: resolveRoadmapWeeks(r.nodes),
       edges,
       overloaded_weeks: [],
     };

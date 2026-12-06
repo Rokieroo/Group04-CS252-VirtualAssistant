@@ -18,7 +18,7 @@ from sqlalchemy import delete, select
 
 from app.catalog.exercises import store_private
 from app.catalog.taxonomy import ensure_taxonomy, tag_resource
-from app.llm import get_client
+from app.llm import can_invoke_llm, get_client
 from app.llm.embeddings import get_embedding_encoder
 from app.materials import REVIEW, Node, map_pages
 
@@ -72,13 +72,14 @@ def map_materials(db, payload: dict, now: datetime) -> dict:
     files = defaultdict(list)
     for source in db.scalars(query.order_by(Source.file_name, Source.page)):
         files[source.file_name].append(source)
-    llm, embedding = get_client(), get_embedding_encoder()
+    raw_llm, embedding = get_client(), get_embedding_encoder()
+    llm = raw_llm if can_invoke_llm(raw_llm) else None
     counts = {"status": "done", "files": len(files), "attached": 0, "suggested": 0}
     for file_name, sources in files.items():
         # Vision notes carry what the text layer misses (diagrams, photos).
         pages = [f"{s.text}\n{s.visual_notes or ''}" for s in sources]
         matches = map_pages(pages, nodes, embedding=embedding, llm=llm)
-        tag_pages(db, sources)
+        tag_pages(db, sources, llm=llm)
         for match in _save(db, sources, matches):
             counts["attached" if match.confidence >= REVIEW else "suggested"] += 1
         store_private(db, course.id, file_name, course.owner_id)
@@ -153,12 +154,13 @@ def decide(db, node: RoadmapNode, source: Source, *, attached: bool, owner_id: s
     if attached:
         # Idempotent: a file the mapping job never reached still yields its exercises.
         store_private(db, source.course_id, source.file_name, owner_id)
-        tag_pages(db, [source])
+        raw_llm = get_client()
+        tag_pages(db, [source], llm=raw_llm if can_invoke_llm(raw_llm) else None)
     db.flush()
     return row
 
 
-def tag_pages(db, sources) -> None:
+def tag_pages(db, sources, *, llm=None) -> None:
     """Store the subjects each page teaches; reading a node's sources only looks them up.
 
     Rule-based tagging of a long page is too slow for a request that reads a whole
@@ -168,9 +170,10 @@ def tag_pages(db, sources) -> None:
     db.execute(
         delete(SourceSubject).where(SourceSubject.source_id.in_([s.id for s in sources]))
     )
+    active_llm = llm if can_invoke_llm(llm) else None
     for source in sources:
         best = {}
-        for tag in tag_resource({"title": source.text[:12000]}):
+        for tag in tag_resource({"title": source.text[:12000]}, llm=active_llm):
             best[tag.subject_id] = max(tag.confidence, best.get(tag.subject_id, 0.0))
         db.add_all(
             SourceSubject(source_id=source.id, subject_id=subject, confidence=confidence)

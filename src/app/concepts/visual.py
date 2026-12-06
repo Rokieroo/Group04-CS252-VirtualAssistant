@@ -15,7 +15,7 @@ from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 
-from app.llm import LLMClient
+from app.llm import LLMClient, classify_llm_error, warn_live_fallback
 from app.llm.blocks import BLOCKS
 
 log = logging.getLogger("app.concepts")
@@ -75,6 +75,12 @@ def read_visuals(llm: LLMClient, pdf: bytes, page_count: int,
             return notes
         except Exception as exc:  # noqa: BLE001
             log.warning("visuals: skipped pages %d-%d: %s", first + 1, last, exc)
+            warn_live_fallback(
+                "visuals",
+                classify_llm_error(exc),
+                pages=f"{first + 1}-{last}",
+                error=type(exc).__name__,
+            )
             return earlier
 
     with ThreadPoolExecutor(max_workers=PARALLEL) as pool:

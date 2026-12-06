@@ -16,7 +16,13 @@ from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import delete, select
 
 from app.ingest import InvalidDocument, TextFormat
-from app.llm import RetryableError, get_client
+from app.llm import (
+    RetryableError,
+    classify_llm_error,
+    get_client,
+    live_llm_configured,
+    warn_live_fallback,
+)
 from app.planner import diff
 from app.roadmap import decode_covers, link, node_spec
 from app.syllabus import (
@@ -123,17 +129,33 @@ def preview_syllabus(course_id: str, data: SyllabusParseIn, db: DB, user: Curren
         if [s.page for s in sources] != list(range(1, len(sources) + 1)):
             raise HTTPException(409, "invalid_source_pages")
         pages = [s.text for s in sources]
+    override_reason: str | None = None
     try:
-        draft = parse_preview(pages, get_client() if data.use_llm else None)
+        if data.use_llm is False:
+            client = None
+            if live_llm_configured():
+                warn_live_fallback("syllabus_parse", "opt_in_disabled")
+                override_reason = "opt_in_disabled"
+            else:
+                override_reason = "not_configured"
+        elif data.use_llm is True:
+            client = get_client()
+        else:
+            client = get_client() if live_llm_configured() else None
+        draft = parse_preview(pages, client)
     except NotASyllabus:
         raise HTTPException(422, "not_a_syllabus") from None
     except InvalidSyllabusResponse:
+        warn_live_fallback("syllabus_parse", "invalid_json")
         raise HTTPException(502, "invalid_llm_response") from None
-    except (RetryableError, RuntimeError):
+    except (RetryableError, RuntimeError) as exc:
+        warn_live_fallback("syllabus_parse", classify_llm_error(exc), error=type(exc).__name__)
         raise HTTPException(503, "llm_unavailable") from None
     except ValueError:
         raise HTTPException(422, "invalid_syllabus") from None
     result = draft.to_dict()
+    if override_reason is not None and result.get("provider") == "offline":
+        result["fallback_reason"] = override_reason
     if data.kind == "goals":
         result["warnings"].append(
             asdict(
@@ -272,7 +294,13 @@ def _roadmap_nodes(db, roadmap_id: str) -> list[RoadmapNode]:
     )
 
 
-def _roadmap_payload(roadmap: Roadmap, nodes: list[RoadmapNode]) -> dict:
+def _roadmap_payload(
+    roadmap: Roadmap,
+    nodes: list[RoadmapNode],
+    *,
+    provider: str = "offline",
+    fallback_reason: str | None = None,
+) -> dict:
     return {
         "id": roadmap.id,
         "roadmap_id": roadmap.id,
@@ -280,6 +308,8 @@ def _roadmap_payload(roadmap: Roadmap, nodes: list[RoadmapNode]) -> dict:
         "user_id": roadmap.user_id,
         "title": roadmap.title,
         "created_at": roadmap.created_at,
+        "provider": provider,
+        "fallback_reason": fallback_reason,
         "nodes": [
             {
                 "id": node.id,
@@ -352,7 +382,11 @@ def generate_roadmap(
     # Material uploaded before this roadmap existed is mapped onto it in the background.
     enqueue_mapping(db, course, request.app.state.now())
     db.commit()
-    return _roadmap_payload(roadmap, nodes)
+    # app.roadmap.builder LLM prerequisite extraction is not yet wired here (#327, #329).
+    reason = "builder_not_wired" if live_llm_configured() else "not_configured"
+    if live_llm_configured():
+        warn_live_fallback("roadmap_generate", reason)
+    return _roadmap_payload(roadmap, nodes, provider="offline", fallback_reason=reason)
 
 
 @router.get("/courses/{course_id}/roadmaps", response_model=list[RoadmapOut])

@@ -209,7 +209,7 @@ describe("GraphFilterBar Component", () => {
       status: "all",
       clo: "",
       weekMin: 1,
-      weekMax: 52,
+      weekMax: Infinity,
       verifiedOnly: false,
       hideSoftEdges: false,
       transitiveReduction: false,
@@ -226,7 +226,7 @@ describe("GraphFilterBar Component", () => {
         nodes={sampleNodes}
         filters={{
           ...initialFilters,
-          weekMax: 52,
+          weekMax: Infinity,
           search: "Cấu trúc",
           selectedMilestone: "node-m1",
         }}

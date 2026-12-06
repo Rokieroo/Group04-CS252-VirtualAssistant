@@ -12,7 +12,7 @@ import json
 import logging
 from pathlib import Path
 
-from app.llm import LLMClient, RetryableError
+from app.llm import LLMClient, RetryableError, classify_llm_error, warn_live_fallback
 from app.llm.blocks import BLOCKS
 from app.materials.mapping import PageMatch
 
@@ -85,6 +85,7 @@ def _window(llm, pages, first, last, keys) -> dict[int, PageMatch | None]:
             raise TypeError("segments")
     except (RetryableError, ValueError, TypeError, KeyError) as exc:
         log.warning("material_segment_failed error=%s", type(exc).__name__)
+        warn_live_fallback("material_mapping", classify_llm_error(exc), error=type(exc).__name__)
         return {}
     decisions: dict[int, PageMatch | None] = {}
     for row in segments:

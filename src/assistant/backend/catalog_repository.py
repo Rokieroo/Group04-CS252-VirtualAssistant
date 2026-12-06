@@ -25,6 +25,7 @@ from app.catalog.verification import (
     is_current,
     latest_results,
 )
+from app.llm import can_invoke_llm, get_client
 from app.llm.embeddings import get_embedding_encoder
 from app.roadmap import decode_covers
 from app.search.service import canonical_url
@@ -513,6 +514,7 @@ def refresh_node_sources(db, nodes, roadmap, course, now):
             )
         ).all()
     )
+    raw_llm = get_client()
     tag_records(
         db,
         "node",
@@ -529,6 +531,7 @@ def refresh_node_sources(db, nodes, roadmap, course, now):
             for node in nodes
         ],
         embedding=get_embedding_encoder(),
+        llm=raw_llm if can_invoke_llm(raw_llm) else None,
     )
     return save_node_sources(db, nodes, roadmap, course, now)
 
