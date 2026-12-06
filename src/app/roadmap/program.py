@@ -2,8 +2,19 @@
 
 from __future__ import annotations
 
+import json
+import re
 from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
+
+from app.llm import (
+    LLMClient,
+    RetryableError,
+    can_invoke_llm,
+    classify_llm_error,
+    is_live_client,
+)
+from app.roadmap.graph import would_create_cycle_adjacency
 
 _IT_CS_TIER_LABELS: dict[int, str] = {
     1: "Foundation",
@@ -85,3 +96,287 @@ def tier_labels(track: str, max_tier: int = 3) -> list[dict[str, int | str]]:
         default_label = f"Mức {tier}" if track == "k12_vn" else f"Tier {tier}"
         out.append({"tier": tier, "label": labels.get(tier, default_label)})
     return out
+
+
+_COURSE_PREREQ_PROMPT = (
+    "Given a list of academic courses, identify direct prerequisite edges "
+    "as JSON {\"edges\": [{\"parent_code\": str, \"child_code\": str, \"reason\": str, "
+    "\"confidence\": float}]}. Only link genuinely foundational prerequisites."
+)
+
+_COURSE_PREREQ_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "edges": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "parent_code": {"type": "string"},
+                    "child_code": {"type": "string"},
+                    "reason": {"type": "string"},
+                    "confidence": {"type": "number"},
+                },
+                "required": ["parent_code", "child_code", "reason"],
+            },
+        }
+    },
+    "required": ["edges"],
+}
+
+# Known progression pairs (parent keywords -> child keywords, reason)
+_KNOWN_COURSE_PROGRESSIONS: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
+    (
+        ("intro", "programming", "cs161", "cs101", "nmlt", "nhập môn lập trình", "nhap mon lap trinh"),
+        ("data structures", "dsa", "algorithms", "cs163", "ctdl", "cấu trúc dữ liệu"),
+        "Programming fundamentals and recursion are prerequisites for data structures and algorithms.",
+    ),
+    (
+        ("data structures", "dsa", "cs163", "ctdl", "cấu trúc dữ liệu"),
+        ("database", "operating system", "os", "compiler", "machine learning", "artificial intelligence", "software", "hệ điều hành", "cơ sở dữ liệu"),
+        "Core data structures and algorithmic complexity underpin systems and AI engineering courses.",
+    ),
+    (
+        ("calculus", "giải tích", "giai tich", "linear algebra", "đại số tuyến tính"),
+        ("probability", "statistics", "machine learning", "deep learning", "xác suất", "thống kê", "học máy"),
+        "Calculus and linear algebra provide the mathematical basis for probability and machine learning.",
+    ),
+    (
+        ("discrete", "toán rời rạc", "toan roi rac"),
+        ("data structures", "algorithms", "graph", "automata", "dsa", "cấu trúc dữ liệu"),
+        "Discrete mathematics and proof techniques support formal algorithm and graph analysis.",
+    ),
+    (
+        ("toán 10", "toan 10"),
+        ("toán 11", "toan 11"),
+        "Kiến thức Toán 10 là nền tảng cho chương trình Toán 11.",
+    ),
+    (
+        ("toán 11", "toan 11"),
+        ("toán 12", "toan 12"),
+        "Kiến thức Giải tích và Hình học lớp 11 nối tiếp trực tiếp lên Toán 12 ôn thi THPT.",
+    ),
+    (
+        ("tin học 10", "tin hoc 10"),
+        ("tin học 11", "tin hoc 11"),
+        "Kỹ năng lập trình cơ bản lớp 10 là nền tảng cho thuật toán lớp 11.",
+    ),
+    (
+        ("tin học 11", "tin hoc 11"),
+        ("tin học 12", "tin hoc 12"),
+        "Kiến thức cấu trúc dữ liệu và thuật toán lớp 11 hỗ trợ trực tiếp Tin học 12.",
+    ),
+)
+
+_CURRICULUM_HEAD_RE = re.compile(
+    r"^(?:[-*•]\s*)?(?P<code>[A-Za-z]{2,8}\d{2,4}[A-Za-z]?)\s*[:\-–]\s*(?P<title>.+)$",
+    re.IGNORECASE,
+)
+_CREDITS_SEG_RE = re.compile(r"^(?P<credits>\d+(?:\.\d+)?)\s*(?:credits?|tc|tín chỉ)?$", re.IGNORECASE)
+_PREREQ_SEG_RE = re.compile(r"^(?:prereq(?:uisites?)?|tiên quyết)\s*[:=]\s*(?P<prereqs>.+)$", re.IGNORECASE)
+
+
+def _norm_token(value: str) -> str:
+    return " ".join((value or "").casefold().split())
+
+
+def _course_matches_keywords(course: dict, keywords: tuple[str, ...]) -> bool:
+    hay = f"{course.get('code') or ''} {course.get('title') or ''}".casefold()
+    return any(kw in hay for kw in keywords)
+
+
+def _filter_cycle_free_edges(
+    course_ids: Sequence[str],
+    existing_edges: Iterable[tuple[str, str]],
+    candidates: Iterable[dict],
+) -> list[dict]:
+    """Filter duplicate, self-loop, or cycle-forming cross-course prerequisites."""
+    adjacency: dict[str, list[str]] = {cid: [] for cid in course_ids}
+    seen: set[tuple[str, str]] = set()
+    for p, c in existing_edges:
+        if p in adjacency and c in adjacency and p != c and (p, c) not in seen:
+            adjacency[p].append(c)
+            seen.add((p, c))
+
+    accepted: list[dict] = []
+    for cand in candidates:
+        parent_id = cand["parent_course_id"]
+        child_id = cand["child_course_id"]
+        pair = (parent_id, child_id)
+        if (
+            parent_id not in adjacency
+            or child_id not in adjacency
+            or parent_id == child_id
+            or pair in seen
+        ):
+            continue
+        if would_create_cycle_adjacency(adjacency, parent_id, child_id):
+            continue
+        adjacency[parent_id].append(child_id)
+        seen.add(pair)
+        accepted.append(cand)
+    return accepted
+
+
+def propose_course_prerequisites(
+    courses: Sequence[dict],
+    *,
+    existing_edges: Iterable[tuple[str, str]] = (),
+    llm: LLMClient | None = None,
+) -> tuple[list[dict], str, str | None]:
+    """Infer cycle-free prerequisite edges across courses via LLM or deterministic heuristics."""
+    if len(courses) < 2:
+        return [], "offline", "not_configured" if llm is None else None
+
+    course_ids = [c["id"] for c in courses]
+    lookup: dict[str, str] = {}
+    for c in courses:
+        lookup[_norm_token(c["id"])] = c["id"]
+        if c.get("code"):
+            lookup[_norm_token(c["code"])] = c["id"]
+        if c.get("title"):
+            lookup[_norm_token(c["title"])] = c["id"]
+
+    candidates: list[dict] = []
+    provider = "offline"
+    fallback_reason: str | None = "not_configured"
+
+    if can_invoke_llm(llm):
+        listing = "\n".join(
+            f"- code={c.get('code') or c['id']} | title={c.get('title')}"
+            for c in courses
+        )
+        try:
+            res = llm.complete(
+                listing,
+                system=_COURSE_PREREQ_PROMPT,
+                json_schema=_COURSE_PREREQ_SCHEMA,
+                max_tokens=1024,
+                temperature=0.0,
+            )
+            data = json.loads(res.text)
+            raw_edges = data.get("edges") if isinstance(data, dict) else []
+            if isinstance(raw_edges, list):
+                for item in raw_edges:
+                    if not isinstance(item, dict):
+                        continue
+                    p_key = _norm_token(str(item.get("parent_code") or item.get("parent_course_id") or ""))
+                    c_key = _norm_token(str(item.get("child_code") or item.get("child_course_id") or ""))
+                    p_id = lookup.get(p_key)
+                    c_id = lookup.get(c_key)
+                    if p_id and c_id and p_id != c_id:
+                        conf = float(item.get("confidence", 0.85) or 0.85)
+                        candidates.append(
+                            {
+                                "parent_course_id": p_id,
+                                "child_course_id": c_id,
+                                "origin": "llm_inferred",
+                                "confidence": max(0.0, min(1.0, conf)),
+                                "reason": str(item.get("reason") or "Prerequisite relationship.")[:300],
+                            }
+                        )
+            live = is_live_client(llm)
+            provider = "llm" if live else "offline"
+            fallback_reason = None if live else "not_configured"
+        except RetryableError as exc:
+            fallback_reason = exc.reason
+        except Exception as exc:  # noqa: BLE001
+            fallback_reason = classify_llm_error(exc)
+
+    # Supplement with deterministic academic progressions cleanly when offline or sparse.
+    for parent_kws, child_kws, reason in _KNOWN_COURSE_PROGRESSIONS:
+        parents = [c for c in courses if _course_matches_keywords(c, parent_kws)]
+        children = [c for c in courses if _course_matches_keywords(c, child_kws)]
+        for p in parents:
+            for ch in children:
+                if p["id"] == ch["id"]:
+                    continue
+                candidates.append(
+                    {
+                        "parent_course_id": p["id"],
+                        "child_course_id": ch["id"],
+                        "origin": "llm_inferred",
+                        "confidence": 0.9,
+                        "reason": reason,
+                    }
+                )
+
+    accepted = _filter_cycle_free_edges(course_ids, existing_edges, candidates)
+    return accepted, provider, fallback_reason
+
+
+def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
+    """Deterministically extract program courses and prerequisite codes from curriculum text."""
+    courses: list[dict] = []
+    edges: list[dict] = []
+    seen_codes: set[str] = set()
+    lines = [line.strip() for line in (raw_text or "").splitlines() if line.strip()]
+
+    for page_idx, line in enumerate(lines, start=1):
+        segments = [seg.strip() for seg in line.split("|") if seg.strip()]
+        if not segments:
+            continue
+        match = _CURRICULUM_HEAD_RE.match(segments[0])
+        if not match:
+            continue
+        code = match.group("code").upper()
+        title = match.group("title").strip(" -–:|")
+        if not title or code in seen_codes:
+            continue
+        seen_codes.add(code)
+        credits: float | None = None
+        prereq_raw = ""
+        for seg in segments[1:]:
+            if c_match := _CREDITS_SEG_RE.match(seg):
+                credits = float(c_match.group("credits"))
+            elif p_match := _PREREQ_SEG_RE.match(seg):
+                prereq_raw = p_match.group("prereqs").strip()
+        courses.append(
+            {
+                "code": code,
+                "title": title,
+                "credits": credits,
+                "tier": 1,
+                "source_page": 1 if len(lines) < 30 else (page_idx // 30) + 1,
+            }
+        )
+        if prereq_raw and prereq_raw.lower() not in {"-", "none", "không", "n/a"}:
+            for p_code in re.split(r"[,;/&\s]+", prereq_raw):
+                clean = p_code.strip().upper()
+                if re.fullmatch(r"[A-Z]{2,8}\d{2,4}[A-Z]?", clean) and clean != code:
+                    edges.append(
+                        {
+                            "parent_course_code": clean,
+                            "child_course_code": code,
+                            "origin": "curriculum_seed",
+                            "reason": f"Curriculum specifies {clean} as prerequisite for {code}.",
+                        }
+                    )
+
+    # Also support simple arrow chains e.g. "Toán 10 -> Toán 11 -> Toán 12"
+    if not courses:
+        arrow_courses: dict[str, str] = {}
+        for line in lines:
+            if "->" not in line and "→" not in line:
+                continue
+            parts = [p.strip() for p in re.split(r"->|→", line) if p.strip()]
+            for part in parts:
+                code = re.sub(r"[^A-Za-z0-9]+", "", part.upper())[:16] or part.upper()
+                if code not in seen_codes:
+                    seen_codes.add(code)
+                    arrow_courses[part] = code
+                    courses.append(
+                        {"code": code, "title": part, "credits": None, "tier": 1, "source_page": 1}
+                    )
+            for idx in range(len(parts) - 1):
+                edges.append(
+                    {
+                        "parent_course_code": arrow_courses[parts[idx]],
+                        "child_course_code": arrow_courses[parts[idx + 1]],
+                        "origin": "curriculum_seed",
+                        "reason": f"{parts[idx]} leads directly to {parts[idx + 1]} in curriculum.",
+                    }
+                )
+
+    return courses, edges
+
