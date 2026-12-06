@@ -78,6 +78,9 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   const [detailId, setDetailId] = useState(() => new URLSearchParams(location.search).get("course_detail"));
   const [minaPrompt, setMinaPrompt] = useState("");
   useEffect(() => { if (page !== "Companion") setMinaPrompt(""); }, [page]);
+  // Course textbooks only after the workspace handoff; the Library tab itself stays the full Library.
+  const [booksFor, setBooksFor] = useState<string | null>(null);
+  useEffect(() => { if (page !== "Sources") setBooksFor(null); }, [page]);
   const [accountLevel, setAccountLevel] = useState<User["account_level"]>("university");
   function selectDetail(id: string | null, course?: OwnedCourse, roadmapId?: string) {
     const url = new URL(location.href);
@@ -265,7 +268,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           selectedCourse?.id === detailId ? selectedCourse : { id: detailId, title: "Selected course", level: "" },
           roadmapId, !roadmapId,
         )}
-        back={() => selectDetail(null)} library={() => go("Sources")}
+        back={() => selectDetail(null)} library={() => { setBooksFor(detailId); go("Sources"); }}
         mina={token && companionMode && companionMode !== "off" ? prompt => { setMinaPrompt(prompt); go("Companion"); } : undefined} />}
       {!(page === "Roadmap" && detailId) && (mock ||
         page === "Roadmap" ||
@@ -316,8 +319,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
             <Mina onOpen={() => go("Companion")} />}
         </>
       )}
-      {page === "Sources" && detailId && <WorkspaceBooks key={detailId} id={detailId} preview={mock || sample} back={() => go("Roadmap")} />}
-      {page === "Sources" && !detailId && <SourcesPage go={go} live={!mock} />}
+      {page === "Sources" && booksFor && <WorkspaceBooks key={booksFor} id={booksFor} preview={mock || sample} back={() => go("Roadmap")} />}
+      {page === "Sources" && !booksFor && <SourcesPage go={go} live={!mock} />}
       {page === "Costs" && (
         <>
           <CostsPage />

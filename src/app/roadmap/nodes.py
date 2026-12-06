@@ -121,8 +121,12 @@ def _reviewed_weeks(raw_text: str) -> list[NodeSpec] | None:
     for row in weeks:
         week = integer(row.get("week")) if isinstance(row, dict) else None
         topics = row.get("topics") if week and week > 0 else None
-        for title in topics if isinstance(topics, list) else ():
-            if isinstance(title, str) and title.strip():
+        # topic_details[i] belongs to topics[i]; a topic the learner hid gets no study node.
+        details = row.get("topic_details") if week and week > 0 else None
+        for index, title in enumerate(topics if isinstance(topics, list) else ()):
+            detail = details[index] if isinstance(details, list) and index < len(details) else None
+            hidden = isinstance(detail, dict) and detail.get("hidden") is True
+            if isinstance(title, str) and title.strip() and not hidden:
                 nodes.append(NodeSpec("topic", title.strip(), week=week))
     return nodes
 

@@ -224,6 +224,14 @@ def test_confirmed_weekly_schedule_gives_a_topic_per_reviewed_week_topic():
     assert project.covers == [week1.id, week2.id, week3.id]
 
 
+def test_a_topic_hidden_in_review_gets_no_study_node():
+    confirmed = json.dumps({"weeks": [{
+        "week": 1, "topics": ["Trees", "Heaps", "Graphs"],
+        "topic_details": [{"origin": "syllabus", "hidden": True}, {"origin": "syllabus"}],
+    }]})
+    assert [n.title for n in derive_nodes([], [], confirmed)] == ["Heaps", "Graphs"]
+
+
 @pytest.mark.parametrize("raw", [
     "{not json", "[1, 2]", json.dumps({"weeks": "1-10"}),
     json.dumps({"weeks": [{"week": 0, "topics": ["Zero"]}, {"week": "x", "topics": ["Bad"]},

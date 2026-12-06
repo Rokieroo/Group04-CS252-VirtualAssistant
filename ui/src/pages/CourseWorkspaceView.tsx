@@ -33,6 +33,8 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
   const [version, reload] = useState(0);
   const [marking, setMarking] = useState(false);
   const [stageError, setStageError] = useState("");
+  // Outlives the reload that unmounts the proposal form, so the receipt stays visible.
+  const [notice, setNotice] = useState("");
   const missing = useRef(onMissing);
   missing.current = onMissing;
   const labels = fixture.label_maps[k12 ? "k12" : "university"];
@@ -80,6 +82,7 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
   return (
     <section className="card core-panel course-workspace" aria-label="Course workspace">
       <button onClick={back}>Back to roadmap overview</button>
+      {notice && <p role="status">{notice}</p>}
       {error ? (
         <div role="alert">
           {error} <button onClick={() => reload((v) => v + 1)}>Retry</button>
@@ -193,7 +196,7 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
           <ProposalReview
             course={data}
             preview={preview}
-            refresh={() => reload((v) => v + 1)}
+            refresh={(message) => { setNotice(message); reload((v) => v + 1); }}
             mina={mina}
           />
         </>
@@ -210,7 +213,7 @@ function ProposalReview({
 }: {
   course: CourseWorkspace;
   preview: boolean;
-  refresh: () => void;
+  refresh: (notice: string) => void;
   mina?: Props["mina"];
 }) {
   const [goal, setGoal] = useState("");
@@ -226,8 +229,15 @@ function ProposalReview({
     setError("");
     try {
       if (apply && proposal) {
-        await acceptChanges(id, proposal.proposal_id, chosen);
-        refresh();
+        try {
+          await acceptChanges(id, proposal.proposal_id, chosen);
+        } catch (e) {
+          if (e instanceof BackendError && e.status >= 400 && e.status < 500) throw e;
+          // No answer (or a 5xx) may still have saved: reload the saved roadmap rather than invite a second Apply.
+          refresh("Could not confirm whether the changes were saved. The course was reloaded; check it before applying again.");
+          return;
+        }
+        refresh("Selected changes applied.");
       } else {
         const result = preview
           ? fixture.roadmap_proposal_sample
@@ -372,7 +382,9 @@ export function WorkspaceBooks({
       if (active) setBooks(result);
     };
     void load().catch((e) => {
-      if (active) setError(e.message);
+      // shortcut: GET /library (contract §5.4) is not on the backend yet; say so instead of a bare 404.
+      if (active) setError(e instanceof BackendError && e.status === 404
+        ? "This server does not offer the course Library yet." : e.message);
     });
     return () => {
       active = false;

@@ -2,9 +2,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { CourseWorkspaceView } from "./CourseWorkspaceView";
+import { CourseWorkspaceView, WorkspaceBooks } from "./CourseWorkspaceView";
 import fixture from "../demo-data/pathly-v1-mock.json";
 import * as api from "../api/courseWorkspace";
+import * as backend from "../api/backend";
+import { BackendError } from "../api/backend";
 
 afterEach(() => {
   cleanup();
@@ -97,4 +99,28 @@ it("accepts only chosen changes, refreshes the workspace and opens Mina with cou
   await userEvent.click(screen.getByText("Apply selected changes"));
   expect(accept).toHaveBeenCalledWith("crs_cs163", suggestion.proposal_id, [1]);
   expect(load).toHaveBeenCalledTimes(2);
+  expect(await screen.findByText("Selected changes applied.")).toBeTruthy();
+});
+
+it.each([
+  { failure: new BackendError(409, "Proposal expired."), reloads: 1, message: "Proposal expired." },
+  { failure: new BackendError(0, "network"), reloads: 2, message: /Could not confirm whether the changes were saved/ },
+])("tells a rejected Apply from one whose outcome is unknown ($reloads loads)", async ({ failure, reloads, message }) => {
+  const load = vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValue(fixture.course_workspaces.crs_cs163);
+  vi.spyOn(api, "proposeChanges").mockResolvedValue(fixture.roadmap_proposal_sample);
+  vi.spyOn(api, "acceptChanges").mockRejectedValue(failure);
+  render(<CourseWorkspaceView {...props} preview={false} />);
+  await userEvent.click(await screen.findByText("Personalize roadmap"));
+  await userEvent.type(screen.getByLabelText("Learning goal"), "Review trees");
+  await userEvent.click(screen.getByRole("button", { name: "Request suggestions" }));
+  await userEvent.click((await screen.findAllByRole("checkbox"))[0]);
+  await userEvent.click(screen.getByText("Apply selected changes"));
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(load).toHaveBeenCalledTimes(reloads);
+});
+
+it("says the course Library is not on this server when its route is missing", async () => {
+  vi.spyOn(backend, "call").mockRejectedValue(new BackendError(404, "Not Found"));
+  render(<WorkspaceBooks id="crs_cs163" preview={false} back={vi.fn()} />);
+  expect(await screen.findByText(/does not offer the course Library yet/)).toBeTruthy();
 });
