@@ -815,6 +815,30 @@ it.each([false, true])("draws the live exam in its resolved column unless pinned
   expect(labels[labels.length - 1]?.[1]).toBe(pinned ? 150 : 80 + 12 * 180);
 });
 
+it("draws only on-screen week columns when one week is far out", () => {
+  const far = [
+    { id: "a", title: "Start", type: "topic" as const, week: 1 },
+    { id: "b", title: "Far", type: "topic" as const, week: 1_000_000 },
+  ];
+  render(<GraphCanvas nodes={far} edges={[]} layout="week" />);
+  frame();
+  const headers = ctx.fillText.mock.calls.filter((call: unknown[]) => /^WEEK /.test(String(call[0])));
+  expect(headers.length).toBeLessThan(100);
+  expect(ctx.fillRect.mock.calls.length).toBeLessThan(10_000);
+});
+
+it("stays in week 1 when the week changes to 13 and back before a frame", () => {
+  const exam = { id: "exam", title: "Final", type: "milestone" as const, week: 1 };
+  const view = render(<GraphCanvas nodes={[exam]} edges={[]} layout="week" />);
+  frame();
+  view.rerender(<GraphCanvas nodes={[{ ...exam, week: 13 }]} edges={[]} layout="week" />);
+  view.rerender(<GraphCanvas nodes={[{ ...exam }]} edges={[]} layout="week" />);
+  ctx.fillText.mockClear();
+  for (let i = 0; i < 90; i++) frame();
+  const labels = ctx.fillText.mock.calls.filter((call: unknown[]) => call[0] === "Final");
+  expect(labels[labels.length - 1]?.[1]).toBe(80);
+});
+
 it("refits the live week bounds until the user takes control of the viewport", () => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
     width: 800, height: 600, left: 0, top: 0, right: 800, bottom: 600,

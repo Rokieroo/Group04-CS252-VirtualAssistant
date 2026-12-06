@@ -579,8 +579,9 @@ export function GraphCanvas({
         radius,
         displayX: glide ? prev.displayX : initX,
         displayY: glide ? prev.displayY : initY,
-        targetX: glide ? initX : layout === "week" && !pinned ? prev?.targetX : undefined,
-        targetY: glide ? initY : layout === "week" && !pinned ? prev?.targetY : undefined,
+        // Not gliding means the node already sits at its target; an inherited one is stale.
+        targetX: glide ? initX : undefined,
+        targetY: glide ? initY : undefined,
         pinned,
       });
     });
@@ -780,7 +781,10 @@ export function GraphCanvas({
     const maxWeek = Math.max(0, ...visibleNodes.map(n => n.week ?? 0)) + Number(hasUndated);
     if (layout === "week") {
       ctx.fillStyle = c.band;
-      for (let w = 2; w <= maxWeek; w += 2) {
+      // Only the on-screen columns: one far-out week must not cost a loop over every week before it.
+      const firstBand = Math.max(2, Math.floor((left + 10) / COLUMN_WIDTH));
+      const lastBand = Math.min(maxWeek, Math.floor((right + 10) / COLUMN_WIDTH) + 1);
+      for (let w = firstBand + (firstBand % 2); w <= lastBand; w += 2) {
         ctx.fillRect(
           (w - 1) * COLUMN_WIDTH - 10,
           top,
@@ -1128,7 +1132,9 @@ export function GraphCanvas({
       ctx.font = HEADER_FONT;
       ctx.textAlign = "center";
       ctx.fillStyle = c.muted;
-      for (let w = 1; w <= maxWeek; w++) {
+      const firstHeader = Math.max(1, Math.floor(((-40 - activePan.x) / activeZoom - 80) / COLUMN_WIDTH) + 1);
+      const lastHeader = Math.min(maxWeek, Math.ceil(((viewW + 40 - activePan.x) / activeZoom - 80) / COLUMN_WIDTH) + 1);
+      for (let w = firstHeader; w <= lastHeader; w++) {
         const sx = activePan.x + ((w - 1) * COLUMN_WIDTH + 80) * activeZoom;
         if (sx < -40 || sx > viewW + 40) continue;
         ctx.fillText(hasUndated && w === maxWeek ? "UNSCHEDULED" : `WEEK ${w}`, sx, 17);

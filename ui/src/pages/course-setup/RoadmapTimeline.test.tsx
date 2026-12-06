@@ -68,3 +68,24 @@ it.each([
   await userEvent.click(card);
   expect(screen.getByRole("region", { name: `Week ${timing.expected} details` }).textContent).toContain("Exam");
 });
+
+it.each([
+  { due_at: null, milestoneLine: "Exam · Unscheduled" },
+  { due_at: "2026-12-18T09:00:00Z", milestoneLine: "Exam · Due 2026-12-18" },
+])("lists an unscheduled assessment last and toggles its details ($milestoneLine)", async ({ due_at, milestoneLine }) => {
+  const topic = { ...roadmap.nodes[0], week: 12 };
+  const milestone = { ...topic, id: "assessment", title: "Exam", type: "milestone" as const, week: null, resolved_week: due_at ? undefined : null, due_at };
+  render(<RoadmapTimeline roadmap={{ ...roadmap, nodes: [milestone, topic] }} draft={null} weekly={300} onWeeklyChange={() => {}} />);
+  const cards = screen.getAllByRole("button", { pressed: false }).filter(b => b.classList.contains("core-week"));
+  const card = cards[cards.length - 1];
+  expect(card.textContent).toContain("Unscheduled · Milestone");
+  expect(screen.getByText("12 weeks")).toBeTruthy();
+  expect(screen.getByText(milestoneLine)).toBeTruthy();
+  await userEvent.click(card);
+  expect(screen.getByRole("region", { name: "Unscheduled details" }).textContent).toContain("Exam");
+  await userEvent.click(card);
+  expect(screen.queryByRole("region", { name: "Unscheduled details" })).toBeNull();
+  await userEvent.click(card);
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("region", { name: "Unscheduled details" })).toBeNull();
+});

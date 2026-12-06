@@ -140,7 +140,8 @@ export function RoadmapTimeline({
           <span className="core-field-label">Milestones</span>
           {milestones.map((n) => (
             <p className="core-milestone" key={n.id}>
-              {n.title} · {weekLabel(n.week)}
+              {/* No term start to place a deadline in a week, but it is still a schedule. */}
+              {n.title} · {n.week === null && n.due_at ? `Due ${n.due_at.slice(0, 10)}` : weekLabel(n.week)}
             </p>
           ))}
         </div>
