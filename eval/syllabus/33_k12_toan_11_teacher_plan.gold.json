@@ -16,7 +16,7 @@
     "term_start": null,
     "term_end": null,
     "description": "Trích lược kế hoạch dạy học Toán lớp 11 theo tuần.",
-    "source_page": 2
+    "source_page": null
   },
   "learning_outcomes": [],
   "outcomes": [],
@@ -25,12 +25,12 @@
       "week": 1,
       "topic": "Bài 1. Giá trị lượng giác của góc lượng giác",
       "estimated": false,
-      "source_page": 2,
+      "source_page": null,
       "topics": [
         {
           "title": "Bài 1. Giá trị lượng giác của góc lượng giác",
           "origin": "syllabus",
-          "source_page": 2
+          "source_page": null
         }
       ]
     },
@@ -38,12 +38,12 @@
       "week": 2,
       "topic": "Bài 2. Công thức lượng giác",
       "estimated": false,
-      "source_page": 2,
+      "source_page": null,
       "topics": [
         {
           "title": "Bài 2. Công thức lượng giác",
           "origin": "syllabus",
-          "source_page": 2
+          "source_page": null
         }
       ]
     },
@@ -51,17 +51,17 @@
       "week": 3,
       "topic": "Bài 3. Hàm số lượng giác; Bài 4. Phương trình lượng giác cơ bản",
       "estimated": false,
-      "source_page": 2,
+      "source_page": null,
       "topics": [
         {
           "title": "Bài 3. Hàm số lượng giác",
           "origin": "syllabus",
-          "source_page": 2
+          "source_page": null
         },
         {
           "title": "Bài 4. Phương trình lượng giác cơ bản",
           "origin": "syllabus",
-          "source_page": 2
+          "source_page": null
         }
       ]
     },

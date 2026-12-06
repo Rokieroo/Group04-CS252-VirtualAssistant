@@ -8,18 +8,7 @@
   "level": "k12",
   "offline_parse": false,
   "weeks_inferred": true,
-  "learning_outcomes": [
-    {
-      "code": "CLO1",
-      "description": "Sử dụng từ vựng và cấu trúc ngữ pháp về chủ đề Family Life, Environment, Music.",
-      "bloom_level": "apply"
-    },
-    {
-      "code": "CLO2",
-      "description": "Đọc hiểu, nghe nói và viết đoạn văn/thông báo ngắn theo các chủ đề Học kỳ 1.",
-      "bloom_level": "create"
-    }
-  ],
+  "learning_outcomes": [],
   "weeks": [
     {
       "week": 1,
@@ -177,20 +166,7 @@
     "description": null,
     "source_page": null
   },
-  "outcomes": [
-    {
-      "code": "CLO1",
-      "text": "Sử dụng từ vựng và cấu trúc ngữ pháp về chủ đề Family Life, Environment, Music.",
-      "bloom_level": "apply",
-      "source_page": null
-    },
-    {
-      "code": "CLO2",
-      "text": "Đọc hiểu, nghe nói và viết đoạn văn/thông báo ngắn theo các chủ đề Học kỳ 1.",
-      "bloom_level": "create",
-      "source_page": null
-    }
-  ],
+  "outcomes": [],
   "program_courses": [],
   "textbooks": []
 }
