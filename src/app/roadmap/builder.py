@@ -610,10 +610,15 @@ def build_roadmap(
     edges = _dedupe_edges(edges)
     edges, cycles, removed, errors = _repair_cycles(nodes, edges)
 
+    # Review time goes to the week before each milestone's effective week, resolved ones included.
+    resolved_of = {row["id"]: row["resolved_week"] for row in milestone_rows}
     durations = allocate_durations(
         topic_nodes,
         weekly_budget=weekly_budget if weekly_budget is not None else weekly_minutes(credits),
-        milestones=milestone_nodes,
+        milestones=[
+            node if node.week is not None else replace(node, week=resolved_of.get(node.id))
+            for node in milestone_nodes
+        ],
         review_bonus=review_bonus,
     )
     topic_nodes = [

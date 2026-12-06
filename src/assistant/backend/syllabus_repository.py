@@ -19,7 +19,7 @@ from uuid import uuid4
 from sqlalchemy import delete, or_, select
 
 from app.planner import diff
-from app.roadmap import decode_covers, derive_nodes, task_due_at
+from app.roadmap import decode_covers, derive_nodes
 from app.roadmap.nodes import DEFAULT_MINUTES, WEEK, NodeSpec
 from app.roadmap.update import NodeChange, milestone_covers, propose
 
@@ -35,7 +35,7 @@ from .models import (
     Task,
     User,
 )
-from .roadmap_repository import persist_generated_edges
+from .roadmap_repository import persist_generated_edges, task_week, undated_milestone
 from .schemas import PlanOut
 from .services import (
     REPLAN_DAILY_MINUTES,
@@ -155,6 +155,7 @@ def apply_changes(
     tasks = _tasks(db, user, list(nodes))
     _save_undo(db, user, roadmap, nodes, tasks, now)
     term = _term_start(nodes.values(), tasks)
+    weeks_before = _topic_weeks(nodes.values())
     retimed: list[RoadmapNode] = []
     for change in changes:
         node = nodes.get(change.node_id or "")
@@ -183,33 +184,17 @@ def apply_changes(
     db.flush()
     live = [node for node in nodes.values() if node.archived_at is None]
     if term is not None:
-        from .roadmap_repository import fallback_task_week, node_resolved_weeks
-
         seen_retimed = {node.id for node in retimed}
-        for node in live:
-            if (
-                node.id not in seen_retimed
-                and node.type == "milestone"
-                and node.week is None
-                and node.due_at is None
-                and node.id in tasks
-            ):
-                retimed.append(node)
-        if retimed:
-            topic_weeks = [n.week for n in live if n.type != "milestone" and n.week is not None]
-            resolved = node_resolved_weeks(live, term_start=term)
-            for node in retimed:
-                task = tasks.get(node.id)
-                if task is not None:
-                    due = task_due_at(
-                        node.due_at,
-                        node.week,
-                        term,
-                        resolved_week=resolved.get(node.id),
-                        fallback_week=fallback_task_week(node, topic_weeks),
-                    )
-                    if due is not None:
-                        task.due_at = due
+        # An unchanged undated milestone follows the topics only while its deadline is still
+        # the derived one; a deadline the learner set on its task stays.
+        retimed += [
+            node for node in live
+            if node.id not in seen_retimed and undated_milestone(node) and node.id in tasks
+            and tasks[node.id].due_at == term + WEEK * task_week(node, weeks_before)
+        ]
+        topic_weeks = _topic_weeks(live)
+        for node in retimed:
+            tasks[node.id].due_at = term + WEEK * task_week(node, topic_weeks)
     for milestone_id, topic_ids in milestone_covers(live).items():
         nodes[milestone_id].covers = json.dumps(topic_ids)
     # Week order follows the new weeks; edges to archived nodes go with them.
@@ -356,11 +341,18 @@ def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
         node for node in nodes if node.due_at is None and node.week is not None and node.id in tasks
     ]
     sample = weeked or [node for node in nodes if node.due_at is None and node.id in tasks]
-    starts = Counter(
-        tasks[node.id].due_at - WEEK * max(1, node.week or 1)
-        for node in sample
-    )
+    # Subtract the week each task was given, so an undated milestone's fallback week
+    # does not read back as a later term start.
+    topic_weeks = _topic_weeks(nodes)
+    starts = Counter(tasks[node.id].due_at - WEEK * task_week(node, topic_weeks) for node in sample)
     return starts.most_common(1)[0][0] if starts else None
+
+
+def _topic_weeks(nodes) -> list[int]:
+    return [
+        n.week for n in nodes
+        if n.archived_at is None and n.type != "milestone" and n.week is not None
+    ]
 
 
 def _future(user: User, now: datetime) -> tuple:

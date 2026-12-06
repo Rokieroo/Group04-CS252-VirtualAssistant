@@ -53,6 +53,7 @@ from .roadmap_repository import (
     ordered_nodes,
     owned_node,
     save_layouts,
+    undated_milestone,
 )
 from .routes_core import _owned_roadmap
 from .schemas import RoadmapGraphOut
@@ -705,7 +706,8 @@ def _build_roadmap_graph(
                 "id": node.id,
                 "type": node.type,
                 "week": node.week,
-                "resolved_week": resolved.get(node.id),
+                # An undated milestone goes after every topic layer, not at its fallback week.
+                "resolved_week": None if undated_milestone(node) else resolved.get(node.id),
             }
             for node in nodes
         ],
