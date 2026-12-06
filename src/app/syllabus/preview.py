@@ -381,18 +381,19 @@ def _line_extract(pages: list[str]) -> dict:
                 # A CLO is defined once; later rows cite it in other tables (#291).
                 if text and all(o["code"] != code for o in data["outcomes"]):
                     data["outcomes"].append({"code": code, "text": text, "source_page": page})
-            elif match := _WEEK_LINE.match(line):
-                data["weeks"].append({"week": int(match.group(1)),
-                                      "topics": [match.group(2).strip()], "source_page": page})
-            elif match := re.match(r"^[-•*]?\s*(.+?)\s*[:|]\s*(\d+(?:[.,]\d+)?)\s*%(.*)$", line):
-                data["assessments"].append(_assessment(*match.groups(), page))
-            elif match := _TABLE_WEIGHT.match(line):  # "2 Giữa kỳ 20 % ..."
-                data["assessments"].append(
-                    _assessment(match.group(1), match.group(2), line[match.end():], page))
-            elif (match := _LONE_WEIGHT.match(line)) and label:  # "Midterm" ... "30%"
-                data["assessments"].append(_assessment(label, match.group(1), "", page))
-                label = None
-                continue
+            else:
+                if match := _WEEK_LINE.match(line):
+                    data["weeks"].append({"week": int(match.group(1)),
+                                          "topics": [match.group(2).strip()], "source_page": page})
+                if match := re.match(r"^[-•*]?\s*(.+?)\s*[:|]\s*(\d+(?:[.,]\d+)?)\s*%(.*)$", line):
+                    data["assessments"].append(_assessment(*match.groups(), page))
+                elif match := _TABLE_WEIGHT.match(line):  # "2 Giữa kỳ 20 % ..."
+                    data["assessments"].append(
+                        _assessment(match.group(1), match.group(2), line[match.end():], page))
+                elif (match := _LONE_WEIGHT.match(line)) and label:  # "Midterm" ... "30%"
+                    data["assessments"].append(_assessment(label, match.group(1), "", page))
+                    label = None
+                    continue
             if re.search(r"\w", line):
                 label = line if len(line) <= 80 and not _LONE_WEIGHT.match(line) else None
     if not data["weeks"]:

@@ -466,3 +466,47 @@ def test_bullet_prefixed_weekly_lines_parse_offline():
     assert all(not w["estimated"] for w in preview.parsed["weeks"])
     assert not any(w.code == "offline_unreadable" for w in preview.warnings)
 
+
+def test_hyphenated_unit_suffixes_count_as_distinct_units():
+    from app.syllabus.anchors import distinct_units, find_anchors, looks_like_syllabus
+
+    pages = ["Chapter 1-a: Vectors\nChapter 1-b: Matrices"]
+    assert distinct_units(pages) == 2
+    assert looks_like_syllabus(find_anchors(pages), pages)
+
+
+def test_unsupported_program_course_credits_are_cleared():
+    pages = ["CHƯƠNG TRÌNH ĐÀO TẠO\n- CSC10012: Cơ sở lập trình (4 TC)\n- CSC10004: Cấu trúc dữ liệu (4 TC)"]
+    answer = json.dumps({
+        "document_kind": "program_curriculum",
+        "input_type": "program_curriculum",
+        "confidence": 0.9,
+        "guidance_message": "x",
+        "course": {},
+        "outcomes": [],
+        "weeks": [],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [
+            {"code": "CSC10012", "title": "Cơ sở lập trình", "credits": 4, "tier": 1, "source_page": 1},
+            {"code": "CSC10004", "title": "Cấu trúc dữ liệu", "credits": 12, "tier": 2, "source_page": 1},
+        ],
+        "program_edges": [],
+    }, ensure_ascii=False)
+    draft = extract_syllabus(FakeLLM({"<document_text>": answer}), pages)
+    by_code = {c["code"]: c["credits"] for c in draft.program_courses}
+    assert by_code == {"CSC10012": 4, "CSC10004": None}
+
+
+def test_bullet_prefixed_weekly_rows_preserve_assessments():
+    text = (
+        "# Course Schedule\n"
+        "- Week 1: Midterm | 30% | Week 1\n"
+        "- Week 2: Final | 70% | Week 2\n"
+    )
+    preview = preview_syllabus([text], None)
+    assert [w["week"] for w in preview.parsed["weeks"]] == [1, 2]
+    assert [a["weight"] for a in preview.parsed["assessments"]] == [30.0, 70.0]
+    assert preview.can_confirm
+
+

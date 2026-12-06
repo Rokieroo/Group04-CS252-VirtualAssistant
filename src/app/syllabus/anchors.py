@@ -35,7 +35,7 @@ SYLLABUS_HEADING = re.compile(
 )
 _UNIT_ANCHOR = re.compile(
     r"^\s*(?:[-•*]\s*)?(chương|chapter|chủ\s*đề|bài|lecture|session|unit)\s+"
-    r"(\d{1,2}[a-z]?|[ivxlc]+)\s*[.:)\-–]\s*\S",
+    r"(\d{1,2}[a-z]?(?:-[a-z]+)?|[ivxlc]+)\s*[.:)\-–]\s*\S",
     re.IGNORECASE | re.MULTILINE,
 )
 

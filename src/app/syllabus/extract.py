@@ -234,6 +234,10 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
             continue
         if not _written(item["title"], page):
             continue
+        if item["credits"] is not None:
+            written_nums = {float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", page)}
+            if float(item["credits"]) not in written_nums:
+                item["credits"] = None
         norm_title = re.sub(r"\s+", " ", item["title"]).casefold()
         if item["code"] is None:
             if norm_title in seen_titles:
