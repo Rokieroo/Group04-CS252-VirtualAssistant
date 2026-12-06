@@ -40,11 +40,18 @@ export function CompanionThread({
 
   useEffect(() => {
     const message = formRef.current?.elements.namedItem("message");
-    if (initialMessage && message instanceof HTMLTextAreaElement) message.value = initialMessage;
+    if (initialMessage && message instanceof HTMLTextAreaElement && !message.readOnly) {
+      if (!message.value) message.value = initialMessage;
+      else if (!message.value.includes(initialMessage)) {
+        const combined = message.value + "\n" + initialMessage;
+        if (combined.length <= message.maxLength) message.value = combined;
+      }
+    }
   }, [initialMessage, canSend]);
 
   useEffect(() => {
-    chatEnd.current?.scrollIntoView({ block: "nearest" });
+    const log = chatEnd.current?.closest('[role="log"]');
+    if (log) log.scrollTop = log.scrollHeight;
   }, [messages.length, typing]);
 
   return (

@@ -7,6 +7,7 @@ export type CompanionMode = "off" | "buddy" | "mentor" | "girlfriend";
 export type User = {
   id: string; name: string; email: string; timezone: string; personality: Personality;
   role: string; account_level: "university" | "k12"; birth_year: number | null;
+  girlfriend_mode_allowed?: boolean;
   girlfriend_access?: "hidden" | "locked" | "confirm" | "available";
   companion_mode: CompanionMode;
 };

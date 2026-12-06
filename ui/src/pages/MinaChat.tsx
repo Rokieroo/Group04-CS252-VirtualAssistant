@@ -1,3 +1,4 @@
+import { minaAccess } from "../features/mina/access";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiClient,
@@ -151,8 +152,10 @@ export function MinaChat({
     };
   }, [menuOpen]);
 
-  const access = user?.girlfriend_access;
-  const activeMode = user?.companion_mode ?? "off";
+  const access = status?.girlfriend_access === "locked" || status?.girlfriend_access === "hidden"
+    ? "hidden" : minaAccess(user);
+  const activeMode = user?.companion_mode === "girlfriend" && access !== "available"
+    ? "off" : user?.companion_mode ?? "off";
   const isOff = activeMode === "off";
   const canSeeGirlfriend = access === "available" || access === "confirm";
   const dailyLimitReached = Boolean(status?.daily_limit_reached);
