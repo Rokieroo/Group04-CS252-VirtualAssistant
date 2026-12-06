@@ -1128,3 +1128,92 @@ class RoadmapRecommendationsSummaryOut(Output):
     events_summary: dict[str, int] = Field(default_factory=dict)
     pinned_count: int
 
+
+# --- Program Map & Course Workspace (issue #322, Pathly v1 §4.1-4.2) ----------
+class ProgramMapUpNextOut(Output):
+    course_id: str
+    roadmap_id: str
+    course_title: str
+    node_id: str
+    week: int
+    title: str
+    reason: str
+
+
+class ProgramMapTierOut(Output):
+    tier: int
+    label: str
+
+
+class ProgramMapCourseOut(Output):
+    id: str
+    roadmap_id: str | None = None
+    code: str = ""
+    title: str
+    tier: int = 1
+    status: str = "available"
+    progress_pct: float = 0.0
+    origin: str = "syllabus_import"
+
+
+class ProgramMapEdgeOut(Output):
+    parent_course_id: str
+    child_course_id: str
+    origin: str = "user"
+    reason: str = ""
+
+
+class ProgramMapOut(Output):
+    track: Literal["it_cs", "k12_vn"] = "it_cs"
+    up_next: ProgramMapUpNextOut | None = None
+    term_progress_pct: float = 0.0
+    tiers: list[ProgramMapTierOut] = Field(default_factory=list)
+    courses: list[ProgramMapCourseOut] = Field(default_factory=list)
+    edges: list[ProgramMapEdgeOut] = Field(default_factory=list)
+
+
+class WorkspaceOutcomeOut(Output):
+    code: str
+    text: str
+    bloom_level: str = "understand"
+    source_page: int | None = None
+
+
+class WorkspaceTextbookOut(Output):
+    id: str
+    title: str
+    authors: str = ""
+    required: bool = True
+    url: str | None = None
+    source_page: int | None = None
+
+
+class WorkspaceAssessmentOut(Output):
+    id: str
+    title: str
+    kind: str = "other"
+    weight: float = 0.0
+    due_week: int | None = None
+    due_date: str | None = None
+    resolved_week: int | None = None
+    source_page: int | None = None
+
+
+class WorkspaceEdgeOut(Output):
+    parent_node_id: str
+    child_node_id: str
+    kind: str = "strict"
+    origin: str = "week_order"
+    reason: str = ""
+
+
+class CourseWorkspaceOut(Output):
+    roadmap_id: str | None = None
+    course_info: CourseInfoOut
+    outcomes: list[WorkspaceOutcomeOut] = Field(default_factory=list)
+    textbooks: list[WorkspaceTextbookOut] = Field(default_factory=list)
+    assessments: list[WorkspaceAssessmentOut] = Field(default_factory=list)
+    stages: list[WorkspaceStageOut] = Field(default_factory=list)
+    edges: list[WorkspaceEdgeOut] = Field(default_factory=list)
+
+
