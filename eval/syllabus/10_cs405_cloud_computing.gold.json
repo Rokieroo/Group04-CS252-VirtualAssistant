@@ -190,7 +190,7 @@
   "course_info": {
     "code": "CS405",
     "title": "Cloud Computing and DevOps Architecture",
-    "credits": null,
+    "credits": 3,
     "language": "en",
     "term_start": null,
     "term_end": null,

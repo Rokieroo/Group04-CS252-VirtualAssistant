@@ -190,7 +190,7 @@
   "course_info": {
     "code": "SE301",
     "title": "Software Engineering Methodologies",
-    "credits": null,
+    "credits": 3,
     "language": "en",
     "term_start": null,
     "term_end": null,

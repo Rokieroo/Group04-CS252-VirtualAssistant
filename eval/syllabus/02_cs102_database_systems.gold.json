@@ -190,7 +190,7 @@
   "course_info": {
     "code": "CS102",
     "title": "Database Systems and Architecture",
-    "credits": null,
+    "credits": 3,
     "language": "en",
     "term_start": null,
     "term_end": null,

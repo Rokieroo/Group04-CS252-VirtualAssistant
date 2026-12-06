@@ -52,3 +52,15 @@ def test_framework_is_valid_dag(path):
     tiers = {n["id"]: n["tier"] for n in fw["nodes"]}
     for e in fw["edges"]:
         assert tiers[e["from"]] <= tiers[e["to"]], f"prerequisite in higher tier {e}"
+
+
+@pytest.mark.parametrize("path", FRAMEWORKS, ids=lambda p: p.name)
+def test_framework_has_the_content_316_asks_for(path):
+    """Each course lists its main topics (IT/CS also a CLO summary); each edge says why."""
+    fw = json.loads(path.read_text(encoding="utf-8"))
+    for n in fw["nodes"]:
+        assert n["topics"] and all(t.strip() for t in n["topics"]), n["id"]
+        if fw["domain"] == "it_cs":
+            assert n["clos"] and all(c.strip() for c in n["clos"]), n["id"]
+    for e in fw["edges"]:
+        assert e["reason"].strip(), e

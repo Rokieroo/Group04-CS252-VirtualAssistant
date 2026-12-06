@@ -170,14 +170,14 @@
     },
     {
       "title": "Algorithms Unplugged",
-      "authors": "Berthold V?cking, Helmut Alt, Martin Dietzfelbinger, R?diger Reischuk, Christian Scheideler, Heribert Vollmer, Dorothea Wagner",
+      "authors": "Berthold Vöcking, Helmut Alt, Martin Dietzfelbinger, Rüdiger Reischuk, Christian Scheideler, Heribert Vollmer, Dorothea Wagner",
       "required": null,
       "url": null,
       "source_page": null
     },
     {
       "title": "How to Solve It: A New Aspect of Mathematical Method",
-      "authors": "George P?lya",
+      "authors": "G. Polya",
       "required": null,
       "url": null,
       "source_page": null
@@ -205,7 +205,7 @@
   "course_info": {
     "code": "CS350",
     "title": "Algorithms and Complexity",
-    "credits": null,
+    "credits": 4,
     "language": "en",
     "term_start": null,
     "term_end": null,

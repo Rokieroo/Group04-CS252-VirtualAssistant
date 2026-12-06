@@ -195,7 +195,7 @@
   "course_info": {
     "code": "CSC10014",
     "title": "Problem Framing and Solution Architecture",
-    "credits": null,
+    "credits": 4,
     "language": "en",
     "term_start": null,
     "term_end": null,

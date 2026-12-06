@@ -190,7 +190,7 @@
   "course_info": {
     "code": "AI101",
     "title": "Introduction to Artificial Intelligence",
-    "credits": null,
+    "credits": 3,
     "language": "en",
     "term_start": null,
     "term_end": null,

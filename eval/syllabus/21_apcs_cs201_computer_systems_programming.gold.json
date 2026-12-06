@@ -187,7 +187,7 @@
   "course_info": {
     "code": "CS201",
     "title": "Computer Systems Programming",
-    "credits": null,
+    "credits": 4,
     "language": "en",
     "term_start": null,
     "term_end": null,
@@ -221,5 +221,20 @@
     }
   ],
   "program_courses": [],
-  "textbooks": []
+  "textbooks": [
+    {
+      "title": "Computer Systems: A programmer’s Perspective",
+      "authors": "Bryant, O’Hallaron",
+      "required": true,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Digital Design and Computer Architecture",
+      "authors": "David Money Harris, Sarah L. Harris",
+      "required": false,
+      "url": null,
+      "source_page": null
+    }
+  ]
 }

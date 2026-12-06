@@ -196,7 +196,7 @@
   "course_info": {
     "code": "CS201",
     "title": "Data Structures and Algorithms",
-    "credits": null,
+    "credits": 4,
     "language": "en",
     "term_start": null,
     "term_end": null,

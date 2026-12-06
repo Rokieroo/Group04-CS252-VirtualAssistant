@@ -4,7 +4,7 @@ Each `*.gold.json` file is checked against `gold.schema.json` (JSON Schema Draft
 
 Legacy aliases (`course_code`, `course_name`, `learning_outcomes`, `weeks[].topic`, `assessments[].name`, and `courses`) remain for current benchmark readers. Keep aliases synchronized with their canonical fields when editing a record.
 
-Use `source_page: null` when the source page has not been established; do not guess citations. `weeks_inferred: true` marks schedules mapped from an unordered topic/chapter list. A missing assessment date/week stays null; `resolved_week` follows the contract rule (after the latest topic week, or null when there are no topic weeks). `required: null` means the document does not say whether a textbook is required.
+Use `source_page: null` when the source page has not been established; do not guess citations. `weeks_inferred: true` marks schedules mapped from an unordered topic/chapter list. A missing assessment date/week stays null. When `due_week` is set, it gives `resolved_week`. When `due_week` is null, `resolved_week` derives from `due_date` when set; otherwise it is `max(topic_week) + 1`, or null when there are no topic weeks. `required: null` means the document does not say whether a textbook is required.
 
 `eval/run_syllabus.py` evaluates single-course extraction by `input_type`. It reports `program_curriculum` as not evaluated because course-map extraction is outside its current scoring model; it does not award empty curricula perfect scores.
 

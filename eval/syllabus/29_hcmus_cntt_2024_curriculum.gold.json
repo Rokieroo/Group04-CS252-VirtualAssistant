@@ -16,12 +16,12 @@
     },
     {
       "code": "PO3",
-      "description": "Có khả năng học và tự học suốt đời; kế thừa và phát triển kiến thức, kỹ năng chuyên môn.",
+      "description": "Có khả năng học và tự học suốt đời; có khả năng kế thừa và phát triển kiến thức, kỹ năng chuyên môn.",
       "bloom_level": "apply"
     },
     {
       "code": "PO4",
-      "description": "Có khả năng áp dụng các kiến thức và kỹ năng để phân tích, thiết kế, giải quyết vấn đề và vận hành hệ thống CNTT.",
+      "description": "Có khả năng áp dụng các kiến thức và kỹ năng chuyên môn trong quá trình giải quyết các vấn đề thực tế.",
       "bloom_level": "create"
     }
   ],
@@ -142,13 +142,13 @@
     },
     {
       "code": "PO3",
-      "text": "Có khả năng học và tự học suốt đời; kế thừa và phát triển kiến thức, kỹ năng chuyên môn.",
+      "text": "Có khả năng học và tự học suốt đời; có khả năng kế thừa và phát triển kiến thức, kỹ năng chuyên môn.",
       "bloom_level": "apply",
       "source_page": null
     },
     {
       "code": "PO4",
-      "text": "Có khả năng áp dụng các kiến thức và kỹ năng để phân tích, thiết kế, giải quyết vấn đề và vận hành hệ thống CNTT.",
+      "text": "Có khả năng áp dụng các kiến thức và kỹ năng chuyên môn trong quá trình giải quyết các vấn đề thực tế.",
       "bloom_level": "create",
       "source_page": null
     }

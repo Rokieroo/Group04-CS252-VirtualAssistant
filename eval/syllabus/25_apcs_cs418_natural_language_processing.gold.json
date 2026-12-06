@@ -156,7 +156,7 @@
   "course_info": {
     "code": "CS418",
     "title": "Introduction to Natural Language Processing",
-    "credits": null,
+    "credits": 4,
     "language": "en",
     "term_start": null,
     "term_end": null,
@@ -184,5 +184,20 @@
     }
   ],
   "program_courses": [],
-  "textbooks": []
+  "textbooks": [
+    {
+      "title": "Speech and Language Processing: An Introduction to Natural Language Processing, Computational Linguistics, and Speech Recognition",
+      "authors": "Daniel Jurafsky, James H. Martin",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Xử Lý Ngôn Ngữ Tự Nhiên",
+      "authors": "Đinh Điền",
+      "required": null,
+      "url": null,
+      "source_page": null
+    }
+  ]
 }

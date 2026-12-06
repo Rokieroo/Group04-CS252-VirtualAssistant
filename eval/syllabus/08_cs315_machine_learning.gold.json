@@ -190,7 +190,7 @@
   "course_info": {
     "code": "CS315",
     "title": "Applied Machine Learning and Data Mining",
-    "credits": null,
+    "credits": 4,
     "language": "en",
     "term_start": null,
     "term_end": null,

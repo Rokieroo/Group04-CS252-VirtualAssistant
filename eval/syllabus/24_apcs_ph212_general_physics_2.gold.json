@@ -182,7 +182,7 @@
   "course_info": {
     "code": "PH212",
     "title": "General Physics II",
-    "credits": null,
+    "credits": 4,
     "language": "en",
     "term_start": null,
     "term_end": null,
@@ -210,5 +210,13 @@
     }
   ],
   "program_courses": [],
-  "textbooks": []
+  "textbooks": [
+    {
+      "title": "Physics for Scientists and Engineers with Modern Physics, 10th edition",
+      "authors": "Serway & Jewett",
+      "required": null,
+      "url": null,
+      "source_page": null
+    }
+  ]
 }

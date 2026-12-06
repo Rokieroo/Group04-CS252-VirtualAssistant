@@ -171,7 +171,7 @@
   "course_info": {
     "code": "CS250",
     "title": "Discrete Structures I",
-    "credits": null,
+    "credits": 4,
     "language": "en",
     "term_start": null,
     "term_end": null,
@@ -205,5 +205,20 @@
     }
   ],
   "program_courses": [],
-  "textbooks": []
+  "textbooks": [
+    {
+      "title": "Discrete Mathematics and Its Applications, 8th ed.",
+      "authors": "K. H. Rosen",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Discrete Mathematics for Computer scientists",
+      "authors": "Stein, Drysdale and Bogart",
+      "required": null,
+      "url": null,
+      "source_page": null
+    }
+  ]
 }

@@ -200,21 +200,21 @@
     {
       "name": "Midterm",
       "weight": 30.0,
-      "due_week": 6,
+      "due_week": null,
       "title": "Midterm",
       "kind": "midterm",
       "due_date": null,
-      "resolved_week": 6,
+      "resolved_week": 13,
       "source_page": null
     },
     {
       "name": "Final Exam",
       "weight": 30.0,
-      "due_week": 12,
+      "due_week": null,
       "title": "Final Exam",
       "kind": "final",
       "due_date": null,
-      "resolved_week": 12,
+      "resolved_week": 13,
       "source_page": null
     }
   ],

@@ -1,496 +1,1178 @@
-BỘ GIÁO DỤC VÀ ĐÀO TẠO
-
-TÀI LIỆU HƯỚNG DẪN DẠY HỌC LỚP 11
-THỰC HIỆN CHƯƠNG TRÌNH GIÁO DỤC THƯỜNG XUYÊN CẤP THPT
-Môn: TOÁN
-(Ban hành kèm theo Quyết định số 2370/QĐ-BGDĐT ngày 29 tháng 8 năm 2024 của Bộ trưởng Bộ Giáo dục và Đào tạo)
-
-HÀ NỘI, THÁNG 8/2024
-
----
+5
 
 MỤC LỤC
 
-Phần thứ nhất: NHỮNG VẤN ĐỀ CHUNG VỀ CHƯƠNG TRÌNH GIÁO DỤC THƯỜNG XUYÊN CẤP TRUNG HỌC PHỔ THÔNG (Trang 8)
-I. MỤC TIÊU (Trang 8)
-II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC (Trang 8)
-1. Yêu cầu về phẩm chất (Trang 8)
-2. Yêu cầu về năng lực (Trang 8)
-3. Yêu cầu cần đạt về phẩm chất chủ yếu và năng lực chung (Trang 8)
-4. Yêu cầu cần đạt về năng lực đặc thù môn học (Trang 13)
-III. KẾ HOẠCH GIÁO DỤC (Trang 15)
-1. Nội dung giáo dục (Trang 15)
-2. Thời lượng giáo dục (Trang 17)
-IV. ĐỊNH HƯỚNG VỀ PHƯƠNG PHÁP GIÁO DỤC, HÌNH THỨC TỔ CHỨC DẠY HỌC VÀ ĐÁNH GIÁ KẾT QUẢ GIÁO DỤC (Trang 18)
-1. Định hướng về phương pháp giáo dục (Trang 18)
-2. Hình thức tổ chức dạy học (Trang 19)
-3. Định hướng về đánh giá kết quả giáo dục (Trang 19)
+Phần thứ nhất .................................................................................................................................................. 8
+NHỮNG VẤN ĐỀ CHUNG VỀ CHƯƠNG TRÌNH GIÁO DỤC THƯỜNG XUYÊN CẤP TRUNG
+HỌC PHỔ THÔNG ........................................................................................................................................ 8
+I. MỤC TIÊU ............................................................................................................................................... 8
+II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC ............................................................... 8
+1. Yêu cầu về phẩm chất ..................................................................................................................... 8
+2. Yêu cầu về năng lực ....................................................................................................................... 8
+3. Yêu cầu cần đạt về phẩm chất chủ yếu và năng lực chung .......................................................... 8
+4. Yêu cầu cần đạt về năng lực đặc thù môn học ............................................................................ 13
+III. KẾ HOẠCH GIÁO DỤC ................................................................................................................... 15
+1. Nội dung giáo dục ........................................................................................................................ 15
+2. Thời lượng giáo dục ..................................................................................................................... 17
+IV. ĐỊNH HƯỚNG VỀ PHƯƠNG PHÁP GIÁO DỤC, HÌNH THỨC TỔ CHỨC DẠY HỌC VÀ
+ĐÁNH GIÁ KẾT QUẢ GIÁO DỤC ........................................................................................................ 18
+1. Định hướng về phương pháp giáo dục ........................................................................................ 18
+2. Hình thức tổ chức dạy học ........................................................................................................... 19
+3. Định hướng về đánh giá kết quả giáo dục .................................................................................. 19
+Phần thứ hai ................................................................................................................................................... 21
+GIỚI THIỆU VỀ CHƯƠNG TRÌNH GIÁO DỤC THƯỜNG XUYÊN .................................................. 21
+CẤP TRUNG HỌC PHỔ THÔNG MÔN TOÁN LỚP 11 ........................................................................ 21
+I. MỤC TIÊU MÔN HỌC ........................................................................................................................ 21
+1. Mục tiêu chung ............................................................................................................................. 21
+2. Mục tiêu cụ thể ............................................................................................................................. 21
+II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC ............................................................. 22
+1. Yêu cầu cần đạt về phẩm chất chủ yếu và năng lực chung ........................................................ 22
+2. Yêu cầu cần đạt về năng lực đặc thù ........................................................................................... 22
+III. NỘI DUNG GIÁO DỤC .................................................................................................................... 25
+1. Nội dung khái quát ....................................................................................................................... 25
+2. Phân bố các mạch nội dung ở các lớp ......................................................................................... 26
+3. Nội dung và yêu cầu cần đạt cụ thể của Lớp 11 ......................................................................... 27
+4. Nội dung Chuyên đề Lớp 11 ........................................................................................................ 38
+IV. HƯỚNG DẪN THỰC HIỆN CHƯƠNG TRÌNH LỚP 11 .............................................................. 39
+1. Thời lượng thực hiện nội dung môn Toán .................................................................................. 39
+2. Phương pháp dạy học môn Toán ................................................................................................. 42
+3. Định hướng đánh giá kết quả giáo dục ....................................................................................... 45
+4. Hướng dẫn sử dụng thiết bị dạy học ........................................................................................... 47
 
-Phần thứ hai: GIỚI THIỆU VỀ CHƯƠNG TRÌNH GIÁO DỤC THƯỜNG XUYÊN CẤP TRUNG HỌC PHỔ THÔNG MÔN TOÁN LỚP 11 (Trang 21)
-I. MỤC TIÊU MÔN HỌC (Trang 21)
-1. Mục tiêu chung (Trang 21)
-2. Mục tiêu cụ thể (Trang 21)
-II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC (Trang 22)
-1. Yêu cầu cần đạt về phẩm chất chủ yếu và năng lực chung (Trang 22)
-2. Yêu cầu cần đạt về năng lực đặc thù (Trang 22)
-III. NỘI DUNG GIÁO DỤC (Trang 25)
-1. Nội dung khái quát (Trang 25)
-2. Phân bố các mạch nội dung ở các lớp (Trang 26)
-3. Nội dung và yêu cầu cần đạt cụ thể của Lớp 11 (Trang 27)
-4. Nội dung Chuyên đề Lớp 11 (Trang 38)
-IV. HƯỚNG DẪN THỰC HIỆN CHƯƠNG TRÌNH LỚP 11 (Trang 39)
-1. Thời lượng thực hiện nội dung môn Toán (Trang 39)
-2. Phương pháp dạy học môn Toán (Trang 42)
-3. Định hướng đánh giá kết quả giáo dục (Trang 45)
-4. Hướng dẫn sử dụng thiết bị dạy học (Trang 47)
+6
 
-Phần thứ ba: HƯỚNG DẪN TỔ CHỨC DẠY HỌC CÁC CHỦ ĐỀ VÀ CHUYÊN ĐỀ (Trang 48)
-A. MẠCH ĐẠI SỐ (Trang 48)
-PHẦN I: HÀM SỐ LƯỢNG GIÁC VÀ PHƯƠNG TRÌNH LƯỢNG GIÁC (Trang 48)
-- CHỦ ĐỀ 1: GÓC LƯỢNG GIÁC. GIÁ TRỊ LƯỢNG GIÁC CỦA GÓC LƯỢNG GIÁC (Trang 48)
-- CHỦ ĐỀ 2: CÁC PHÉP BIẾN ĐỔI LƯỢNG GIÁC (Trang 57)
-- CHỦ ĐỀ 3: HÀM SỐ LƯỢNG GIÁC VÀ ĐỒ THỊ (Trang 62)
-- CHỦ ĐỀ 4: PHƯƠNG TRÌNH LƯỢNG GIÁC CƠ BẢN (Trang 69)
-- ÔN TẬP PHẦN I (Trang 75)
-PHẦN II: DÃY SỐ. CẤP SỐ CỘNG VÀ CẤP SỐ NHÂN (Trang 77)
-- CHỦ ĐỀ 5: DÃY SỐ (Trang 77)
-- CHỦ ĐỀ 6: CẤP SỐ CỘNG (Trang 83)
-- CHỦ ĐỀ 7: CẤP SỐ NHÂN (Trang 88)
-- ÔN TẬP PHẦN II (Trang 92)
-PHẦN III: GIỚI HẠN. HÀM SỐ LIÊN TỤC (Trang 95)
-- CHỦ ĐỀ 8: GIỚI HẠN DÃY SỐ (Trang 95)
-- CHỦ ĐỀ 9: GIỚI HẠN HÀM SỐ (Trang 102)
-- CHỦ ĐỀ 10: HÀM SỐ LIÊN TỤC (Trang 108)
-PHẦN IV: HÀM SỐ MŨ VÀ HÀM SỐ LOGARIT (Trang 115)
-- CHỦ ĐỀ 11: PHÉP TÍNH LŨY THỪA VỚI SỐ MŨ THỰC (Trang 115)
-- CHỦ ĐỀ 12: PHÉP TÍNH LÔGARIT (Trang 123)
-- CHỦ ĐỀ 13: HÀM SỐ MŨ VÀ HÀM SỐ LÔGARIT (Trang 128)
-- CHỦ ĐỀ 14: PHƯƠNG TRÌNH, BẤT PHƯƠNG TRÌNH MŨ VÀ LÔGARIT (Trang 135)
-- ÔN TẬP PHẦN IV (Trang 141)
-PHẦN V: ĐẠO HÀM (Trang 143)
-- CHỦ ĐỀ 15: ĐỊNH NGHĨA ĐẠO HÀM. Ý NGHĨA HÌNH HỌC CỦA ĐẠO HÀM (Trang 143)
-- CHỦ ĐỀ 16: CÁC QUY TẮC TÍNH ĐẠO HÀM (Trang 149)
-- CHỦ ĐỀ 17: ĐẠO HÀM CẤP HAI (Trang 156)
-- ÔN TẬP PHẦN V (Trang 159)
+Phần thứ ba .................................................................................................................................................... 48
+A. MẠCH ĐẠI SỐ ..................................................................................................................................... 48
+PHẦN I: HÀM SỐ LƯỢNG GIÁC VÀ PHƯƠNG TRÌNH LƯỢNG GIÁC .......................................... 48
+CHỦ ĐỀ 1:GÓC LƯỢNG GIÁC.GIÁ TRỊ LƯỢNG GIÁC CỦA GÓC LƯỢNG GIÁC ................. 48
+CHỦ ĐỀ 2: CÁC PHÉP BIẾN ĐỔI LƯỢNG GIÁC ............................................................................. 57
+CHỦ ĐỀ 3: HÀM SỐ LƯỢNG GIÁC VÀ ĐỒ THỊ .............................................................................. 62
+CHỦ ĐỀ 4: PHƯƠNG TRÌNH LƯỢNG GIÁC CƠ BẢN .................................................................... 69
+ÔN TẬP PHẦN I ....................................................................................................................................... 75
+PHẦN II. DÃY SỐ. CẤP SỐ CỘNG VÀ CẤP SỐ NHÂN ........................................................................ 77
+CHỦ ĐỀ 5: DÃY SỐ ................................................................................................................................. 77
+CHỦ ĐỀ 6: CẤP SỐ CỘNG .................................................................................................................... 83
+CHỦ ĐỀ 7: CẤP SỐ NHÂN ..................................................................................................................... 88
+ÔN TẬP PHẦN II ..................................................................................................................................... 92
+PHẦN III: GIỚI HẠN. HÀM SỐ LIÊN TỤC .......................................................................................... 95
+CHỦ ĐỀ 8: GIỚI HẠN DÃY SỐ ............................................................................................................. 95
+CHỦ ĐỀ 9: GIỚI HẠN HÀM SỐ .......................................................................................................... 102
+CHỦ ĐỀ 10: HÀM SỐ LIÊN TỤC ........................................................................................................ 108
+PHẦN IV: HÀM SỐ MŨ VÀ HÀM SỐ LOGARIT ................................................................................ 115
+CHỦ ĐỀ 11: PHÉP TÍNH LŨY THỪA VỚI SỐ MŨ THỰC............................................................. 115
+CHỦ ĐỀ 12: PHÉP TÍNH LÔGARIT .................................................................................................. 123
+CHỦ ĐỀ 13: HÀM SỐ MŨ VÀ HÀM SỐ LÔGARIT......................................................................... 128
+CHỦ ĐỀ 14: PHƯƠNG TRÌNH, BẤT PHƯƠNG TRÌNH MŨ VÀ LÔGARIT ............................... 135
+ÔN TẬP PHẦN IV .................................................................................................................................. 141
+PHẦN V. ĐẠO HÀM .................................................................................................................................. 143
+CHỦ ĐỀ 15: ĐỊNH NGHĨA ĐẠO HÀM. Ý NGHĨA HÌNH HỌC CỦA ĐẠO HÀM ....................... 143
+CHỦ ĐỀ 16: CÁC QUY TẮC TÍNH ĐẠO HÀM ................................................................................ 149
+CHỦ ĐỀ 17: ĐẠO HÀM CẤP HAI ...................................................................................................... 156
+ÔN TẬP PHẦN V ................................................................................................................................... 159
+B. MẠCH HÌNH HỌC VÀ ĐO LƯỜNG ............................................................................................... 163
+PHẦN VI: ĐƯỜNG THẲNG VÀ MẶT PHẲNG. QUAN HỆ SONG SONG ....................................... 163
+CHỦ ĐỀ 18: ĐƯỜNG THẲNG VÀ MẶT PHẲNG TRONG KHÔNG GIAN ................................. 163
+CHỦ ĐỀ 19: HAI ĐƯỜNG THẲNG SONG SONG TRONG KHÔNG GIAN ................................. 171
+CHỦ ĐỀ 20: ĐƯỜNG THẲNG VÀ MẶT PHẲNG SONG SONG .................................................... 177
+CHỦ ĐỀ 21: HAI MẶT PHẲNG SONG SONG. ĐỊNH LÍ THALÈS ............................................... 182
+CHỦ ĐỀ 22: PHÉP CHIẾU SONG SONG........................................................................................... 189
+ÔN TẬP PHẦN VI .................................................................................................................................. 195
+PHẦN VII: QUAN HỆ VUÔNG GÓC TRONG KHÔNG GIAN. ......................................................... 200
+CHỦ ĐỀ 23: GÓC GIỮA HAI ĐƯỜNG THẲNG. .............................................................................. 200
 
-B. MẠCH HÌNH HỌC VÀ ĐO LƯỜNG (Trang 163)
-PHẦN VI: ĐƯỜNG THẲNG VÀ MẶT PHẲNG. QUAN HỆ SONG SONG (Trang 163)
-- CHỦ ĐỀ 18: ĐƯỜNG THẲNG VÀ MẶT PHẲNG TRONG KHÔNG GIAN (Trang 163)
-- CHỦ ĐỀ 19: HAI ĐƯỜNG THẲNG SONG SONG TRONG KHÔNG GIAN (Trang 171)
-- CHỦ ĐỀ 20: ĐƯỜNG THẲNG VÀ MẶT PHẲNG SONG SONG (Trang 177)
-- CHỦ ĐỀ 21: HAI MẶT PHẲNG SONG SONG. ĐỊNH LÍ THALÈS (Trang 182)
-- CHỦ ĐỀ 22: PHÉP CHIẾU SONG SONG (Trang 189)
-- ÔN TẬP PHẦN VI (Trang 195)
-PHẦN VII: QUAN HỆ VUÔNG GÓC TRONG KHÔNG GIAN (Trang 200)
-- CHỦ ĐỀ 23: GÓC GIỮA HAI ĐƯỜNG THẲNG (Trang 200)
-- CHỦ ĐỀ 24: ĐƯỜNG THẲNG VUÔNG GÓC VỚI MẶT PHẲNG (Trang 205)
-- CHỦ ĐỀ 25: GÓC GIỮA ĐƯỜNG THẲNG VÀ MẶT PHẲNG. GÓC NHỊ DIỆN (Trang 214)
-- CHỦ ĐỀ 26: HAI MẶT PHẲNG VUÔNG GÓC (Trang 222)
-- CHỦ ĐỀ 27: KHOẢNG CÁCH TRONG KHÔNG GIAN (Trang 227)
-- CHỦ ĐỀ 28: THỂ TÍCH CỦA MỘT SỐ HÌNH KHỐI (Trang 236)
-- ÔN TẬP PHẦN VII (Trang 240)
+7
 
-C. MẠCH THỐNG KÊ VÀ XÁC SUẤT (Trang 246)
-PHẦN VIII: PHÂN TÍCH VÀ XỬ LÍ DỮ LIỆU (Trang 246)
-- CHỦ ĐỀ 29: MẪU SỐ LIỆU GHÉP NHÓM (Trang 246)
-- CHỦ ĐỀ 30: CÁC SỐ ĐẶC TRƯNG CỦA MẪU SỐ LIỆU GHÉP NHÓM (Trang 249)
-- ÔN TẬP PHẦN VIII (Trang 258)
-PHẦN IX: KHÁI NIỆM VỀ XÁC SUẤT. CÁC QUY TẮC TÍNH XÁC SUẤT (Trang 261)
-- CHỦ ĐỀ 31: MỘT SỐ KHÁI NIỆM VỀ XÁC SUẤT CỔ ĐIỂN (Trang 261)
-- CHỦ ĐỀ 32: CÁC QUY TẮC TÍNH XÁC SUẤT (Trang 267)
-- ÔN TẬP PHẦN IX (Trang 272)
+CHỦ ĐỀ 24:  ĐƯỜNG THẲNG VUÔNG GÓC VỚI MẶT PHẲNG. ............................................... 205
+CHỦ ĐỀ 25:  GÓC GIỮA ĐƯỜNG THẰNG VÀ MẶT PHẲNG. GÓC NHỊ DIỆN. ...................... 214
+CHỦ ĐỀ 26:  HAI MẶT PHẲNG VUÔNG GÓC ................................................................................ 222
+CHỦ ĐỀ 27:  KHOẢNG CÁCH TRONG KHÔNG GIAN. ................................................................ 227
+CHỦ ĐỀ 28: THỂ TÍCH CỦA MỘT SỐ HÌNH KHỐI ...................................................................... 236
+ÔN TẬP PHẦN VII ................................................................................................................................ 240
+C. MẠCH THỐNG KÊ VÀ XÁC SUẤT ............................................................................................... 246
+PHẦN VIII.  PHÂN TÍCH VÀ XỬ LÍ DỮ LIỆU  .................................................................................. 246
+CHỦ ĐỀ 29: MẪU SỐ LIỆU GHÉP NHÓM ....................................................................................... 246
+CHỦ ĐỀ 30: CÁC SỐ ĐẶC TRƯNG CỦA MẪU SỐ LIỆU GHÉP NHÓM .................................... 249
+ÔN TẬP PHẦN VIII ............................................................................................................................... 258
+PHẦN IX. KHÁI NIỆM VỀ XÁC SUẤT. CÁC QUY TẮC TÍNH XÁC SUẤT ................................... 261
+CHỦ ĐỀ 31: MỘT SỐ KHÁI NIỆM VỀ XÁC SUẤT CỔ ĐIỂN ....................................................... 261
+CHỦ ĐỀ 32: CÁC QUY TẮC TÍNH XÁC SUẤT ............................................................................... 267
+ÔN TẬP PHẦN IX .................................................................................................................................. 272
+D. HOẠT ĐỘNG THỰC HÀNH VÀ TRẢI NGHIỆM ........................................................................... 275
+E. CHUYÊN ĐỀ HỌC TẬP ....................................................................................................................... 276
+CHUYÊN ĐỀ 11.1: LÀM QUEN VỚI MỘT SỐ YẾU TỐ CỦA LÝ THUYẾT ĐỒ THỊ ................ 276
+CHUYÊN ĐỀ 11.2: PHÉP BIẾN HÌNH TRONG MẶT PHẲNG ...................................................... 289
+CHUYÊN ĐỀ 11.3: MỘT SỐ YẾU TỐ VẼ KĨ THUẬT ..................................................................... 291
+PHỤ LỤC ..................................................................................................................................................... 292
+TÀI LIỆU THAM KHẢO………………………………………………………………307
 
-D. HOẠT ĐỘNG THỰC HÀNH VÀ TRẢI NGHIỆM (Trang 275)
-E. CHUYÊN ĐỀ HỌC TẬP (Trang 276)
-- CHUYÊN ĐỀ 11.1: LÀM QUEN VỚI MỘT SỐ YẾU TỐ CỦA LÝ THUYẾT ĐỒ THỊ (Trang 276)
-- CHUYÊN ĐỀ 11.2: PHÉP BIẾN HÌNH TRONG MẶT PHẲNG (Trang 289)
-- CHUYÊN ĐỀ 11.3: MỘT SỐ YẾU TỐ VẼ KĨ THUẬT (Trang 291)
-PHỤ LỤC (Trang 292)
-TÀI LIỆU THAM KHẢO (Trang 307)
+21
 
----
-
-PHẦN THỨ HAI
-GIỚI THIỆU VỀ CHƯƠNG TRÌNH GIÁO DỤC THƯỜNG XUYÊN CẤP TRUNG HỌC PHỔ THÔNG MÔN TOÁN LỚP 11
+Phần thứ hai
+GIỚI THIỆU VỀ CHƯƠNG TRÌNH GIÁO DỤC THƯỜNG XUYÊN
+CẤP TRUNG HỌC PHỔ THÔNG MÔN TOÁN LỚP 11
 
 I. MỤC TIÊU MÔN HỌC
 1. Mục tiêu chung
-Chương trình môn Toán GDTX cấp THPT giúp học viên (HV) củng cố, phát triển các thành tựu từ THCS và hướng đến đạt các mục tiêu chủ yếu sau:
-a) Tiếp tục hình thành và phát triển năng lực toán học, bao gồm các thành tố cốt lõi sau: năng lực tư duy và lập luận toán học; năng lực mô hình hoá toán học; năng lực giải quyết vấn đề toán học; năng lực giao tiếp toán học; năng lực sử dụng công cụ, phương tiện học toán.
-b) Tiếp tục góp phần hình thành và phát triển ở HV các phẩm chất chủ yếu và năng lực chung theo các mức độ phù hợp với môn học, cấp học được quy định tại Phần thứ nhất của văn bản này.
-c) Có kiến thức, kĩ năng toán học phổ thông, cơ bản, thiết yếu; phát triển khả năng giải quyết vấn đề có tính tích hợp, liên môn giữa môn Toán và các môn học khác, như Vật lí, Hoá học, Sinh học, Địa lí, Tin học, Lịch sử,...; tạo cơ hội để HV được trải nghiệm, vận dụng toán học vào thực tiễn.
-d) Có hiểu biết tương đối tổng quát về sự hữu dụng của toán học đối với từng ngành nghề liên quan để làm cơ sở định hướng nghề nghiệp, cũng như có đủ khả năng để tự tìm hiểu những vấn đề liên quan đến toán học.
-
+Chương trình môn Toán GDTX cấp THPT giúp HV củng cố, phát triển các thành tựu
+từ THCS và hướng đến đạt các mục tiêu chủ yếu sau:
+a) Tiếp tục hình thành và phát tri ển năng lực toán học, bao gồm các thành t ố cốt lõi
+sau: năng lực tư duy và lập luận toán học; năng lực mô hình hoá toán học; năng lực giải quyết
+vấn đề toán học; năng lực giao tiếp toán học; năng lực sử dụng công cụ, phương tiện học toán.
+b) Tiếp tục góp phần hình thành và phát triển ở HV các phẩm chất chủ yếu và năng
+lực chung theo các m ức độ phù hợp với môn học, cấp học được quy định tại Phần thứ nhất
+của văn bản này.
+c) Có kiến thức, kĩ năng toán học phổ thông, cơ bản, thiết yếu; phát triển khả năng giải
+quyết vấn đề có tính tích hợp, liên môn giữa môn Toán và các môn học khác, như Vật lí, Hoá
+học, Sinh học, Địa lí, Tin học, Lịch sử,...; tạo cơ hội để HV được trải nghiệm, vận dụng toán
+học vào thực tiễn.
+d) Có hiểu biết tương đối tổng quát về sự hữu dụng của toán học đối với từng ngành
+nghề liên quan để làm cơ sở định hướng nghề nghiệp, cũng như có đủ khả năng để tự tìm hiểu
+những vấn đề liên quan đến toán học.
 2. Mục tiêu cụ thể
-Chương trình môn Toán GDTX cấp THPT giúp HV củng cố, tiếp tục phát triển các kết quả từ THCS và hướng đến đạt các mục tiêu chủ yếu sau:
-a) Góp phần hình thành và phát triển năng lực toán học với yêu cầu cần đạt: nêu và trả lời được câu hỏi khi lập luận, giải quyết vấn đề; sử dụng được các phương pháp lập luận, quy nạp và suy diễn để hiểu được những cách thức khác nhau trong việc giải quyết vấn đề; thiết lập được mô hình toán học để mô tả tình huống, từ đó đưa ra cách giải quyết vấn đề toán học đặt ra trong mô hình được thiết lập; thực hiện và trình bày được giải pháp giải quyết vấn đề và đánh giá được giải pháp đã thực hiện, phản ánh được giá trị của giải pháp, khái quát hoá được cho vấn đề tương tự; sử dụng được công cụ, phương tiện học toán trong học tập, khám phá và giải quyết vấn đề toán học.
+Chương trình môn Toán GDTX c ấp THPT giúp HV c ủng cố, tiếp tục phát triển các
+kết quả từ THCS và hướng đến đạt các mục tiêu chủ yếu sau:
+a) Góp phần hình thành và phát triển năng lực toán học với yêu cầu cần đạt: nêu và trả
+lời được câu hỏi khi lập luận, giải quyết vấn đề; sử dụng được các phương pháp lập luận, quy
+nạp và suy diễn để hiểu được những cách thức khác nhau trong việc giải quyết vấn đề; thiết
+lập được mô hình toán học để mô tả tình huống, từ đó đưa ra cách giải quyết vấn đề toán học
+đặt ra trong mô hình đư ợc thiết lập; thực hiện và trình bày được giải pháp giải quyết vấn đề
+và đánh giá được giải pháp đã thực hiện, phản ánh được giá trị của giải pháp, khái quát hoá
+được cho vấn đề tương tự; sử dụng được công cụ, phương tiện học toán trong học tập, khám
+phá và giải quyết vấn đề toán học.
 b) Có những kiến thức và kĩ năng toán học cơ bản, thiết yếu về:
-- Đại số và một số yếu tố Giải tích: Tính toán và sử dụng công cụ tính toán; sử dụng ngôn ngữ và kí hiệu đại số; biến đổi biểu thức đại số và siêu việt (lượng giác, mũ, lôgarit), phương trình, hệ phương trình, bất phương trình; nhận biết các hàm số sơ cấp cơ bản (luỹ thừa, lượng giác, mũ, lôgarit); khảo sát hàm số và vẽ đồ thị hàm số bằng công cụ đạo hàm; sử dụng hàm số, đồ thị hàm số để mô tả và phân tích một số hiện tượng trong thế giới thực; sử dụng tích phân để tính toán diện tích hình phẳng và thể tích trong thực tiễn.
-- Hình học và Đo lường: Cung cấp những kiến thức và kĩ năng (ở mức độ suy luận lôgic) liên quan đến các quan hệ hình học và một số hình (trong mặt phẳng và trong không gian), hình khối quen thuộc; phương pháp đại số (vectơ, toạ độ) trong hình học; phát triển trí tưởng tượng không gian; giải quyết một số vấn đề thực tiễn đơn giản gắn với Hình học và Đo lường.
-- Thống kê và Xác suất: Phát triển ở mức độ cao hơn khả năng thu thập, phân loại, biểu diễn, phân tích và xử lí dữ liệu thống kê; sử dụng các công cụ phân tích dữ liệu thống kê cơ bản và phổ biến thông qua các số đặc trưng đo xu thế trung tâm và đo mức độ phân tán của mẫu số liệu; vận dụng hoặc hiểu được một số quy luật thống kê trong thực tiễn; nhận biết các mô hình ngẫu nhiên, các khái niệm cơ bản của xác suất và ý nghĩa của xác suất trong thực tiễn.
-c) Góp phần giúp HV có những hiểu biết tương đối tốt về các ngành nghề có sử dụng kiến thức toán, làm cơ sở cho định hướng nghề nghiệp sau trung học phổ thông; có đủ khả năng để tự tìm hiểu những vấn đề liên quan đến toán học sau này.
+- Đại số và một số yếu tố Giải tích: Tính toán và s ử dụng công cụ tính toán; sử dụng
+ngôn ngữ và kí hiệu đại số; biến đổi biểu thức đại số và siêu việt (lượng giác, mũ, lôgarit),
 
+22
+
+phương trình, h ệ phương trình, b ất phương trình; nh ận biết các hàm s ố sơ cấp cơ b ản (luỹ
+thừa, lượng giác, mũ, lôgarit); kh ảo sát hàm s ố và vẽ đồ thị hàm số bằng công cụ đạo hàm;
+sử dụng hàm số, đồ thị hàm số để mô tả và phân tích một số hiện tượng trong thế giới thực;
+sử dụng tích phân để tính toán diện tích hình phẳng và thể tích trong thực tiễn.
+- Hình học và Đo lư ờng: Cung c ấp những kiến thức và kĩ năng ( ở mức độ suy luận
+lôgic) liên quan đ ến các quan hệ hình học và một số hình (trong mặt phẳng và trong không
+gian), hình khối quen thuộc; phương pháp đại số (vectơ, toạ độ) trong hình học; phát triển trí
+tưởng tượng không gian; giải quyết một số vấn đề thực tiễn đơn giản gắn với Hình học và Đo
+lường.
+- Thống kê và Xác su ất: Phát tri ển ở mức độ cao hơn kh ả năng thu th ập, phân lo ại,
+biểu diễn, phân tích và xử lí dữ liệu thống kê; sử dụng các công cụ phân tích dữ liệu thống kê
+cơ bản và phổ biến thông qua các s ố đặc trưng đo xu th ế trung tâm và đo m ức độ phân tán
+của mẫu số liệu; vận dụng hoặc hiểu được một số quy luật thống kê trong thực tiễn; nhận biết
+các mô hình ngẫu nhiên, các khái niệm cơ bản của xác suất và ý nghĩa của xác suất trong thực
+tiễn.
+c) Góp phần giúp HV có những hiểu biết tương đối tốt về các ngành nghề có sử dụng
+kiến thức toán, làm cơ s ở cho định hướng nghề nghiệp sau trung h ọc phổ thông; có đủ khả
+năng để tự tìm hiểu những vấn đề liên quan đến toán học sau này.
 II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC
 1. Yêu cầu cần đạt về phẩm chất chủ yếu và năng lực chung
-Chương trình môn Toán GDTX cấp THPT góp phần hình thành và phát triển ở HV các phẩm chất chủ yếu và năng lực chung theo các mức độ phù hợp với môn học được quy định tại Phần thứ nhất: Những vấn đề chung về Chương trình GDTX cấp THPT.
-
+Chương trình môn Toán GDTX c ấp THPT góp ph ần hình thành và phát tri ển ở HV
+các phẩm chất chủ yếu và năng lực chung theo các m ức độ phù hợp với môn học được quy
+định tại Phần thứ nhất. Những vấn đề chung về Chương trình GDTX cấp THPT.
 2. Yêu cầu cần đạt về năng lực đặc thù
-Chương trình môn Toán GDTX cấp THPT góp phần hình thành và phát triển cho HV năng lực toán học bao gồm các thành phần cốt lõi sau: năng lực tư duy và lập luận toán học; năng lực mô hình hoá toán học; năng lực giải quyết vấn đề toán học; năng lực giao tiếp toán học; năng lực sử dụng công cụ, phương tiện học toán như mô tả trong Chương trình Giáo dục phổ thông môn Toán.
+Chương trình môn Toán GDTX cấp THPT góp phần hình thành và phát triển cho HV
+năng lực toán học bao gồm các thành phần cốt lõi sau: năng lực tư duy và lập luận toán học;
+năng lực mô hình hoá toán học; năng lực giải quyết vấn đề toán học; năng lực giao tiếp toán
+học; năng lực sử dụng công cụ, phương tiện học toán như mô tả trong Chương trình Giáo dục
+phổ thông môn Toán.
+Biểu hiện cụ thể của năng lực toán học và yêu cầu cần đạt cấp học THPT được thể hiện trong
+bảng sau:
+Thành phần năng lực Biểu hiện
+Năng lực tư duy và lập luận toán học thể
+hiện qua việc:
 
-Biểu hiện cụ thể của năng lực toán học và yêu cầu cần đạt cấp học THPT được thể hiện trong bảng sau:
+- Thực hi ện đư ợc các thao tác tư duy
+như: so sánh, phân tích, t ổng h ợp, đ ặc
+- Thực hiện được tương đ ối thành th ạo các thao
+tác tư duy, đặc biệt phát hiện được sự tương đồng
 
-[1. Năng lực tư duy và lập luận toán học]
-- Thực hiện được các thao tác tư duy như: so sánh, phân tích, tổng hợp, đặc biệt hoá, khái quát hoá, tương tự; quy nạp, diễn dịch -> Biểu hiện cấp THPT: Thực hiện được tương đối thành thạo các thao tác tư duy, đặc biệt phát hiện được sự tương đồng và khác biệt trong những tình huống tương đối phức tạp và lí giải được kết quả của việc quan sát.
-- Chỉ ra được chứng cứ, lí lẽ và biết lập luận hợp lí trước khi kết luận -> Biểu hiện cấp THPT: Sử dụng được các phương pháp lập luận, quy nạp và suy diễn để nhìn ra những cách thức khác nhau trong việc giải quyết vấn đề.
-- Giải thích hoặc điều chỉnh được cách thức giải quyết vấn đề về phương diện toán học -> Biểu hiện cấp THPT: Nêu và trả lời được câu hỏi khi lập luận, giải quyết vấn đề. Giải thích, chứng minh, điều chỉnh được giải pháp thực hiện về phương diện toán học.
+23
 
-[2. Năng lực mô hình hoá toán học]
-- Xác định được mô hình toán học (gồm công thức, phương trình, bảng biểu, đồ thị,...) cho tình huống xuất hiện trong bài toán thực tiễn -> Biểu hiện cấp THPT: Thiết lập được mô hình toán học (gồm công thức, phương trình, sơ đồ, hình vẽ, bảng biểu, đồ thị,...) để mô tả tình huống đặt ra trong một số bài toán thực tiễn.
-- Giải quyết được những vấn đề toán học trong mô hình được thiết lập -> Biểu hiện cấp THPT: Giải quyết được những vấn đề toán học trong mô hình được thiết lập.
-- Thể hiện và đánh giá được lời giải trong ngữ cảnh thực tế và cải tiến được mô hình nếu cách giải quyết không phù hợp -> Biểu hiện cấp THPT: Lí giải được tính đúng đắn của lời giải (những kết luận thu được từ các tính toán là có ý nghĩa, phù hợp với thực tiễn hay không). Đặc biệt, nhận biết được cách đơn giản hoá, cách điều chỉnh những yêu cầu thực tiễn (xấp xỉ, bổ sung thêm giả thiết, tổng quát hoá,...) để đưa đến những bài toán giải được.
+Thành phần năng lực Biểu hiện
+biệt hoá, khái quát hoá, tương t ự; quy
+nạp, diễn dịch.
+và khác bi ệt trong nh ững tình hu ống tương đ ối
+phức tạp và lí giải được kết quả của việc quan sát.
+- Chỉ ra được chứng cứ, lí lẽ và biết lập
+luận hợp lí trước khi kết luận.
+- Sử dụng được các phương pháp lập luận, quy nạp
+và suy diễn để nhìn ra những cách thức khác nhau
+trong việc giải quyết vấn đề.
+- Giải thích ho ặc điều chỉnh được cách
+thức giải quyết vấn đề về phương diện
+toán học.
+- Nêu và tr ả lời đư ợc câu h ỏi khi l ập lu ận, gi ải
+quyết vấn đề. Giải thích, chứng minh, điều chỉnh
+được giải pháp thực hiện về phương diện toán học.
+Năng lực mô hình hoá toán học thể hiện
+qua việc:
 
-[3. Năng lực giải quyết vấn đề toán học]
-- Nhận biết, phát hiện được vấn đề cần giải quyết bằng toán học -> Biểu hiện cấp THPT: Xác định được tình huống có vấn đề; thu thập, sắp xếp, giải thích và đánh giá được độ tin cậy của thông tin; chia sẻ sự am hiểu vấn đề với người khác.
-- Lựa chọn, đề xuất được cách thức, giải pháp giải quyết vấn đề -> Biểu hiện cấp THPT: Lựa chọn và thiết lập được cách thức, quy trình giải quyết vấn đề.
-- Sử dụng được các kiến thức, kĩ năng toán học tương thích (bao gồm các công cụ và thuật toán) để giải quyết vấn đề đặt ra -> Biểu hiện cấp THPT: Thực hiện và trình bày được giải pháp giải quyết vấn đề.
-- Đánh giá được giải pháp đề ra và khái quát hoá được cho vấn đề tương tự -> Biểu hiện cấp THPT: Đánh giá được giải pháp đã thực hiện; phản ánh được giá trị của giải pháp; khái quát hoá được cho vấn đề tương tự.
+- Xác định được mô hình toán học (gồm
+công thức, phương trình, b ảng biểu, đồ
+thị,...) cho tình huống xuất hiện trong bài
+toán thực tiễn.
+- Thiết lập được mô hình toán học (gồm công thức,
+phương trình, sơ đồ, hình vẽ, bảng biểu, đồ thị,...)
+để mô tả tình huống đặt ra trong m ột số bài toán
+thực tiễn.
+- Giải quyết được những vấn đề toán học
+trong mô hình được thiết lập.
+- Giải quyết được những vấn đề toán học trong mô
+hình được thiết lập.
+- Thể hiện và đánh giá được lời giải trong
+ngữ cảnh th ực t ế và c ải ti ến đư ợc mô
+hình n ếu cách gi ải quy ết không
+phù hợp.
+- Lí giải được tính đúng đ ắn của lời giải (những
+kết luận thu đư ợc từ các tính toán là có ý nghĩa,
+phù hợp với thực tiễn hay không). Đặc biệt, nhận
+biết đư ợc cách đơn gi ản hoá, cách đi ều ch ỉnh
+những yêu cầu thực tiễn (xấp xỉ, bổ sung thêm giả
+thiết, tổng quát hoá,...) để đưa đến những bài toán
+giải được.
+Năng lực giải quyết vấn đề toán học thể
+hiện qua việc:
 
-[4. Năng lực giao tiếp toán học]
-- Nghe hiểu, đọc hiểu và ghi chép được các thông tin toán học cần thiết được trình bày dưới dạng văn bản toán học hay do người khác nói hoặc viết ra -> Biểu hiện cấp THPT: Nghe hiểu, đọc hiểu và ghi chép (tóm tắt) được tương đối thành thạo các thông tin toán học cơ bản, trọng tâm trong văn bản nói hoặc viết. Từ đó phân tích, lựa chọn, trích xuất được các thông tin toán học cần thiết từ văn bản nói hoặc viết.
-- Trình bày, diễn đạt (nói hoặc viết) được các nội dung, ý tưởng, giải pháp toán học trong sự tương tác với người khác (với yêu cầu thích hợp về sự đầy đủ, chính xác) -> Biểu hiện cấp THPT: Lí giải được (một cách hợp lí) việc trình bày, diễn đạt, thảo luận, tranh luận các nội dung, ý tưởng, giải pháp toán học trong sự tương tác với người khác.
-- Sử dụng được hiệu quả ngôn ngữ toán học (chữ số, chữ cái, kí hiệu, biểu đồ, đồ thị, các liên kết logic,...) kết hợp với ngôn ngữ thông thường hoặc động tác hình thể khi trình bày, giải thích và đánh giá các ý tưởng toán học trong sự tương tác (thảo luận, tranh luận) với người khác -> Biểu hiện cấp THPT: Sử dụng được một cách hợp lí ngôn ngữ toán học kết hợp với ngôn ngữ thông thường để biểu đạt cách suy nghĩ, lập luận, chứng minh các khẳng định toán học.
-- Thể hiện được sự tự tin khi trình bày, diễn đạt, nêu câu hỏi, thảo luận, tranh luận các nội dung, ý tưởng liên quan đến toán học -> Biểu hiện cấp THPT: Thể hiện được sự tự tin khi trình bày, diễn đạt, thảo luận, tranh luận, giải thích các nội dung toán học trong nhiều tình huống không quá phức tạp.
+- Nhận biết, phát hi ện được vấn đề cần
+giải quyết bằng toán học.
+- Xác định được tình hu ống có v ấn đề; thu th ập,
+sắp xếp, giải thích và đánh giá được độ tin cậy của
+thông tin; chia s ẻ sự am hi ểu v ấn đ ề với ngư ời
+khác.
+- Lựa chọn, đề xuất được cách thức, giải
+pháp giải quyết vấn đề.
+- Lựa chọn và thiết lập được cách thức, quy trình
+giải quyết vấn đề.
+- Sử dụng được các ki ến thức, kĩ năng
+toán học tương thích (bao gồm các công
+- Thực hiện và trình bày được giải pháp giải quyết
+vấn đề.
 
-[5. Năng lực sử dụng công cụ, phương tiện học toán]
-- Nhận biết được tên gọi, tác dụng, quy cách sử dụng, cách thức bảo quản các đồ dùng, phương tiện trực quan thông thường, phương tiện khoa học công nghệ (đặc biệt là phương tiện sử dụng công nghệ thông tin), phục vụ cho việc học Toán -> Biểu hiện cấp THPT: Nhận biết được tác dụng, quy cách sử dụng, cách thức bảo quản các công cụ, phương tiện học toán (bảng tổng kết về các dạng hàm số, mô hình góc và cung lượng giác, mô hình các hình khối, bộ dụng cụ tạo mặt tròn xoay,...).
-- Sử dụng được các công cụ, phương tiện học toán, đặc biệt là phương tiện khoa học công nghệ để tìm tòi, khám phá và giải quyết vấn đề toán học (phù hợp với đặc điểm nhận thức lứa tuổi) -> Biểu hiện cấp THPT: Sử dụng được máy tính cầm tay, phần mềm, phương tiện công nghệ, nguồn tài nguyên trên mạng Internet để giải quyết một số vấn đề toán học.
-- Nhận biết được các ưu điểm, hạn chế của những công cụ, phương tiện hỗ trợ để có cách sử dụng hợp lí -> Biểu hiện cấp THPT: Đánh giá được cách thức sử dụng các công cụ, phương tiện học toán trong tìm tòi, khám phá và giải quyết vấn đề toán học.
+24
 
+Thành phần năng lực Biểu hiện
+cụ và thuật toán) để giải quyết vấn đề đặt
+ra.
+- Đánh giá được giải pháp đề ra và khái
+quát hoá được cho vấn đề tương tự.
+
+- Đánh giá được giải pháp đã thực hiện; phản ánh
+được giá trị của giải pháp; khái quát hoá được cho
+vấn đề tương tự.
+Năng lực giao tiếp toán học thể hiện qua
+việc:
+
+- Nghe hiểu, đọc hiểu và ghi chép đư ợc
+các thông ti n toán h ọc c ần thi ết đư ợc
+trình bày dưới dạng văn bản toán học hay
+do người khác nói hoặc viết ra.
+- Nghe hiểu, đọc hiểu và ghi chép (tóm t ắt) được
+tương đ ối thành th ạo các thông tin toán h ọc cơ
+bản, trọng tâm trong văn bản nói hoặc viết. Từ đó
+phân tích, lựa chọn, trích xuất được các thông tin
+toán học cần thiết từ văn bản nói hoặc viết.
+- Trình bày, diễn đạt (nói hoặc viết) được
+các nội dung, ý tưởng, giải pháp toán học
+trong sự tương tác v ới người khác (v ới
+yêu cầu thích h ợp v ề sự đầy đủ, chính
+xác).
+- Lí gi ải đư ợc (m ột cách h ợp lí) vi ệc trình bày,
+diễn đ ạt, th ảo lu ận, tranh lu ận các n ội dung, ý
+tưởng, giải pháp toán h ọc trong s ự tương tác v ới
+người khác.
+
+- Sử dụng được hiệu quả ngôn ngữ toán
+học (chữ số, chữ cái, kí hiệu, biểu đồ, đồ
+thị, các liên k ết logic,...) k ết h ợp v ới
+ngôn ng ữ thông thư ờng ho ặc đ ộng tác
+hình thể khi trình bày, giải thích và đánh
+giá các ý tưởng toán học trong sự tương
+tác (th ảo lu ận, tranh lu ận) v ới ngư ời
+khác.
+- Sử dụng được một cách hợp lí ngôn ngữ toán học
+kết hợp với ngôn ng ữ thông thường để biểu đạt
+cách suy nghĩ, l ập lu ận, ch ứng minh các kh ẳng
+định toán học.
+
+- Thể hiện được sự tự tin khi trình bày,
+diễn đ ạt, nêu câu h ỏi, th ảo lu ận, tranh
+luận các nội dung, ý tưởng liên quan đến
+toán học.
+- Thể hiện được sự tự tin khi trình  bày, diễn đạt,
+thảo luận, tranh luận, giải thích các nội dung toán
+học trong nhiều tình huống không quá phức tạp.
+Năng lực sử dụng công cụ, phương tiện
+học toán thể hiện qua việc:
+
+- Nhận biết được tên g ọi, tác dụng, quy
+cách sử dụng, cách thức bảo quản các đồ
+dùng, phương ti ện tr ực quan thông
+- Nhận biết được tác dụng, quy cách sử dụng, cách
+thức bảo quản các công cụ, phương tiện học toán
+(bảng tổng kết về các dạng hàm số, mô hình góc
+
+25
+
+Thành phần năng lực Biểu hiện
+thường, phương tiện khoa học công nghệ
+(đặc bi ệt là phương ti ện s ử dụng công
+nghệ thông tin), ph ục v ụ cho vi ệc h ọc
+Toán.
+và cung lư ợng giác, mô hình các hình kh ối, b ộ
+dụng cụ tạo mặt tròn xoay,...).
+- Sử dụng được các công cụ, phương tiện
+học toán, đ ặc bi ệt là phương ti ện khoa
+học công ngh ệ để tìm tòi, khám phá và
+giải quyết vấn đề toán học (phù hợp với
+đặc điểm nhận thức lứa tuổi).
+- Sử dụng đư ợc máy tính c ầm tay, ph ần m ềm,
+phương ti ện công ngh ệ, ngu ồn tài nguyên trên
+mạng Internet đ ể giải quy ết m ột s ố vấn đ ề
+toán học.
+- Nhận biết được các ưu đi ểm, hạn chế
+của những công cụ, phương ti ện hỗ trợ
+để có cách sử dụng hợp lí.
+- Đánh giá đư ợc cách th ức sử dụng các công c ụ,
+phương tiện học toán trong tìm tòi, khám phá và
+giải quyết vấn đề toán học.
 III. NỘI DUNG GIÁO DỤC
 1. Nội dung khái quát
-* Nội dung cốt lõi:
-Nội dung Chương trình môn Toán GDTX cấp THPT được tích hợp xoay quanh ba mạch kiến thức: Số học, Đại số và một số yếu tố Giải tích; Hình học và Đo lường; Thống kê và Xác suất.
-- Số học, Đại số và một số yếu tố Giải tích trong Chương trình có vai trò quan trọng, cơ bản cho việc học tập môn Toán, để giải quyết các vấn đề của toán học và các lĩnh vực khoa học khác có liên quan; có ưu thế cho việc giúp HV khả năng suy luận suy diễn, góp phần phát triển tư duy lôgic, khả năng sáng tạo toán học. Trong đó, hàm số là công cụ quan trọng cho việc xây dựng các mô hình toán học của các quá trình và hiện tượng trong thế giới thực cũng như trong các ngành nghề.
-- Hình học và Đo lường giúp HV tiếp thu các kiến thức về không gian và phát triển các kĩ năng thực tế thiết yếu. Hình học và Đo lường cung cấp các công cụ giúp HV mô tả các đối tượng, thực thể của thế giới xung quanh; cung cấp cho HV kiến thức, kĩ năng toán học cơ bản về Hình học, Đo lường (với các đại lượng đo thông dụng) và giúp HV hình thành và phát triển khả năng suy luận, chứng minh toán học, góp phần vào phát triển tư duy lôgic, khả năng sáng tạo toán học, trí tưởng tượng không gian... Đồng thời, Hình học còn góp phần giáo dục thẩm mĩ và phát triển văn hoá toán học cho HV. Việc gắn kết Đo lường và Hình học sẽ tăng cường tính trực quan, thực tiễn của việc dạy học môn Toán.
-- Thống kê và Xác suất là nội dung quan trọng trong chương trình Giáo dục phổ thông môn Toán, giúp HV biết, hiểu được khả năng ứng dụng của toán học trong cuộc sống, phát triển tư duy thống kê. Các tri thức về Thống kê và Xác suất giúp HV nhận thức các nội dung cơ bản và quan trọng, nền tảng ban đầu về khoa học thống kê và xác suất, và rèn kĩ năng tổ chức dữ liệu, phân tích dữ liệu ở mức độ phù hợp, vận dụng trong thực tiễn.
-- Đồng thời, Chương trình môn Toán GDTX cấp THPT dành thời lượng để tiến hành các hoạt động thực hành và trải nghiệm cho HV, chẳng hạn thông qua: các dự án học tập về Toán, đặc biệt là các dự án về ứng dụng toán học trong thực tiễn; tổ chức các trò chơi hay câu lạc bộ học toán; diễn đàn, hội thảo, cuộc thi về Toán; báo tường về Toán; tham quan một số cơ sở đào tạo và nghiên cứu toán học, giao lưu với bạn có khả năng và yêu thích môn Toán,... Những hoạt động đó sẽ giúp HV vận dụng những kiến thức, kĩ năng, thái độ đã được tích luỹ qua quá trình học môn Toán vào thực tiễn cuộc sống một cách sáng tạo; phát triển cho HV một số năng lực chung; giúp HV bước đầu có định hướng nghề nghiệp.
+* Nội dung cốt lõi
+Nội dung Chương trình môn Toán GDTX c ấp THPT đư ợc tích h ợp xoay quanh ba
+mạch kiến thức:Số học, Đại số và một số yếu tố Giải tích; Hình học và Đo lường; Thống kê
+và Xác suất.
+Số học, Đại số và một số yếu tố Giải tích trong Chương trình có vai trò quan trọng, cơ
+bản cho việc học tập môn Toán, để giải quyết các vấn đề của toán học và các lĩnh vực khoa
+học khác có liên quan; có ưu thế cho việc giúp HV khả năng suy luận suy diễn, góp phần phát
+triển tư duy lôgic, kh ả năng sáng tạo toán học. Trong đó, hàm s ố là công cụ quan trọng cho
+việc xây dựng các mô hình toán học của các quá trình và hiện tượng trong thế giới thực cũng
+như trong các ngành nghề.
+Hình học và Đo lường giúp HV tiếp thu các kiến thức về không gian và phát triển các
+kĩ năng thực tế thiết yếu. Hình học và Đo lường cung cấp các công cụ giúp HV mô tả các đối
+tượng, thực thể của thế giới xung quanh; cung cấp cho HV kiến thức, kĩ năng toán học cơ bản
+về Hình học, Đo lư ờng (với các đ ại lượng đo thông d ụng) và giúp HV hình thành và phát
+triển khả năng suy luận, chứng minh toán học, góp phần vào phát triển tư duy lôgic, khả năng
+sáng tạo toán học, trí tưởng tượng không gian... Đồng thời, Hình học còn góp phần giáo dục
+thẩm mĩ và phát triển văn hoá toán học cho HV. Việc gắn kết Đo lường và Hình học sẽ tăng
+cường tính trực quan, thực tiễn của việc dạy học môn Toán.
+Thống kê và Xác suất là nội dung quan trọng trong chương trình Giáo dục phổ thông
+môn Toán, giúp HV bi ết, hiểu được khả năng ứng dụng của toán học trong cuộc sống, phát
+triển tư duy thống kê. Các tri thức về Thống kê và Xác suất giúp HV nhận thức các nội dung
 
+26
+
+cơ bản và quan trọng, nền tảng ban đầu về khoa học thống kê và xác suất, và rèn kĩ năng t ổ
+chức dữ liệu, phân tích dữ liệu ở mức độ phù hợp, vận dụng trong thực tiễn.
+Đồng thời, Chương trình môn Toán GDTX c ấp THPT dành th ời lượng để tiến hành
+các hoạt động thực hành và trải nghiệm cho HV, chẳng hạn thông qua: các dự án học tập về
+Toán, đặc biệt là các dự án về ứng dụng toán học trong thực tiễn; tổ chức các trò chơi hay câu
+lạc bộ học toán; diễn đàn, hội thảo, cuộc thi về Toán; báo tường về Toán; tham quan một số
+cơ sở đào tạo và nghiên cứu toán học, giao lưu với bạn có khả năng và yêu thích môn Toán,...
+Những hoạt động đó sẽ giúp HV vận dụng những kiến thức, kĩ năng, thái độ đã được tích luỹ
+qua quá trình h ọc môn Toán vào th ực tiễn cuộc sống một cách sáng t ạo; phát triển cho HV
+một số năng lực chung; giúp HV bước đầu có định hướng nghề nghiệp.
 2. Phân bố các mạch nội dung ở các lớp
-- Lớp 10: Ước lượng và làm tròn số; Mệnh đề; Tập hợp; Hàm số và đồ thị; Phương trình, hệ phương trình; Bất phương trình, hệ bất phương trình; Lượng giác; Đại số tổ hợp; Hình tròn, Đường tròn; Ba đường conic; Hệ thức lượng trong tam giác; Vectơ trong mặt phẳng; Phương pháp toạ độ trong mặt phẳng; Độ dài; Diện tích; Một số yếu tố thống kê; Một số yếu tố xác suất; Hoạt động thực hành và trải nghiệm.
-- Lớp 11: Hàm số và đồ thị; Phương trình, hệ phương trình; Bất phương trình, hệ bất phương trình; Lượng giác; Luỹ thừa, mũ và lôgarit; Dãy số, cấp số cộng, cấp số nhân; Giới hạn của dãy số; Giới hạn của hàm số; Hàm số liên tục; Đạo hàm; Đường thẳng và mặt phẳng trong không gian; Quan hệ song song trong không gian, Phép chiếu song song; Quan hệ vuông góc trong không gian, Phép chiếu vuông góc; Độ dài; Số đo góc; Diện tích; Dung tích, Thể tích; Vận tốc; Một số yếu tố thống kê; Một số yếu tố xác suất; Hoạt động thực hành và trải nghiệm.
-- Lớp 12: Hàm số và đồ thị; Đạo hàm; Nguyên hàm, tích phân; Vectơ trong không gian; Phương pháp toạ độ trong không gian; Diện tích; Dung tích, Thể tích; Một số yếu tố thống kê; Một số yếu tố xác suất; Hoạt động thực hành và trải nghiệm.
+Dưới đây là bảng mô tả về phân bố các mạch nội dung hay ch ủ đề môn Toán ở cấp THPT.
+Trong đó, các chủ đề của từng lớp được kí hiệu bằng dấu “x”.
+Mạch Chủ đề Lớp 10 11 12
+Ước lượng và làm tròn số x
+Mệnh đề x
+Tập hợp x
+Hàm số và đồ thị x x x
+Phương trình, hệ phương trình x x
+Bất phương trình, hệ bất phương trình x x
+Lượng giác x x
+Luỹ thừa, mũ và lôgarit  x
+Dãy số, cấp số cộng, cấp số nhân  x
+Đại số tổ hợp x
+Giới hạn. Hàm số liên tục
+Giới hạn của dãy số   x
+Giới hạn của hàm số   x
+Hàm số liên tục   x
+Đạo hàm  x x
+Nguyên hàm, tích phân   x
+Hình tròn. Đường tròn x
+Ba đường conic x
+Hệ thức lượng trong tam giác x
+Vectơ trong mặt phẳng x
+Phương pháp toạ độ trong mặt phẳng x
+
+27
+
+Mạch Chủ đề Lớp 10 11 12
+Đường thẳng và mặt phẳng trong không gian  x
+Quan hệ song song trong không gian. Phép chiếu song song  x
+Quan hệ vuông góc trong không gian. Phép chiếu vuông góc  x
+Vectơ trong không gian   x
+Phương pháp toạ độ trong không gian   x
+Độ dài x x
+Số đo góc  x
+Diện tích x x x
+Dung tích. Thể tích  x x
+Vận tốc  x
+Một số yếu tố thống kê x x x
+Một số yếu tố xác suất x x x
+HOẠT ĐỘNG THỰC HÀNH VÀ TRẢI NGHIỆM x x x
 
 3. Nội dung và yêu cầu cần đạt cụ thể của Lớp 11
+Nội dung Yêu cầu cần đạt
+ĐẠI SỐ VÀ MỘT SỐ YẾU TỐ GIẢI TÍCH
+Đại số
+Hàm số lượng
+giác v à
+phương tr ình
+lượng giác
+Góc lư ợng giác.
+Số đo c ủa gó c
+lượng giác.
+Đường tròn lượng
+giác. Giá tr ị
+lượng giác c ủa
+góc lư ợng giác,
+quan hệ giữa các
+giá trị lượng giác.
+Các phép biến đổi
+lượng giác (công
+thức c ộng; công
+thức nhân đôi;
+công th ức bi ến
+đổi tích thành
+- Nhận biết được các khái niệm cơ bản về góc lượng
+giác: khái niệm góc lượng giác; số đo của góc lư ợng
+giác; hệ thức Chasles cho các góc lư ợng giác; đường
+tròn lượng giác.
+- Nhận biết được khái niệm giá trị lượng giác của một
+góc lượng giác.
+- Nhận biết được bảng giá tr ị lượng giác c ủa một số
+góc lượng giác thư ờng gặp; hệ thức cơ b ản giữa các
+giá tr ị lượng giác c ủa m ột góc lư ợng giác; quan h ệ
+giữa các giá trị lượng giác của các góc lư ợng giác có
+liên quan đặc biệt: bù nhau, ph ụ nhau, đối nhau, hơn
+kém nhau .
+- Sử dụng được máy tính cầm tay để tính giá trị lượng
+giác của một góc lượng giác khi biết số đo của góc đó.
 
-MẠCH 1: ĐẠI SỐ VÀ MỘT SỐ YẾU TỐ GIẢI TÍCH
-A. Đại số
-1. Chủ đề: Hàm số lượng giác và phương trình lượng giác
-- Nội dung 1.1: Góc lượng giác. Số đo của góc lượng giác. Đường tròn lượng giác. Giá trị lượng giác của góc lượng giác, quan hệ giữa các giá trị lượng giác. Các phép biến đổi lượng giác (công thức cộng; công thức nhân đôi; công thức biến đổi tích thành tổng; công thức biến đổi tổng thành tích).
-  + Yêu cầu cần đạt:
-    * Nhận biết được các khái niệm cơ bản về góc lượng giác: khái niệm góc lượng giác; số đo của góc lượng giác; hệ thức Chasles cho các góc lượng giác; đường tròn lượng giác.
-    * Nhận biết được khái niệm giá trị lượng giác của một góc lượng giác.
-    * Nhận biết được bảng giá trị lượng giác của một số góc lượng giác thường gặp; hệ thức cơ bản giữa các giá trị lượng giác của một góc lượng giác; quan hệ giữa các giá trị lượng giác của các góc lượng giác có liên quan đặc biệt: bù nhau, phụ nhau, đối nhau, hơn kém nhau $\pi$.
-    * Sử dụng được máy tính cầm tay để tính giá trị lượng giác của một góc lượng giác khi biết số đo của góc đó.
-    * Mô tả được các phép biến đổi lượng giác cơ bản: công thức cộng; công thức góc nhân đôi; công thức biến đổi tích thành tổng và công thức biến đổi tổng thành tích.
-    * Giải quyết được một số vấn đề thực tiễn gắn với giá trị lượng giác của góc lượng giác và các phép biến đổi lượng giác.
+28
 
-- Nội dung 1.2: Hàm số lượng giác và đồ thị.
-  + Yêu cầu cần đạt:
-    * Nhận biết được các khái niệm về hàm số chẵn, hàm số lẻ, hàm số tuần hoàn.
-    * Nhận biết được các đặc trưng hình học của đồ thị hàm số chẵn, hàm số lẻ, hàm số tuần hoàn.
-    * Nhận biết được định nghĩa các hàm lượng giác $y = \sin x$, $y = \cos x$, $y = \tan x$, $y = \cot x$ thông qua đường tròn lượng giác.
-    * Mô tả được bảng giá trị của bốn hàm số lượng giác đó trên một chu kì.
-    * Vẽ được đồ thị của các hàm số $y = \sin x$, $y = \cos x$, $y = \tan x$, $y = \cot x$.
-    * Giải thích được: tập xác định; tập giá trị; tính chất chẵn, lẻ; tính tuần hoàn; chu kì; khoảng đồng biến, nghịch biến của các hàm số $y = \sin x$, $y = \cos x$, $y = \tan x$, $y = \cot x$ dựa vào đồ thị.
-    * Mô tả được một số vấn đề thực tiễn gắn với hàm số lượng giác (ví dụ: một số bài toán có liên quan đến dao động điều hoà trong Vật lí,...).
+Nội dung Yêu cầu cần đạt
+tổng; công th ức
+biến đ ổi t ổng
+thành tích)
 
-- Nội dung 1.3: Phương trình lượng giác cơ bản.
-  + Yêu cầu cần đạt:
-    * Nhận biết được công thức nghiệm của phương trình lượng giác cơ bản: $\sin x = m$; $\cos x = m$; $\tan x = m$; $\cot x = m$ bằng cách vận dụng đồ thị hàm số lượng giác tương ứng.
-    * Tính được nghiệm gần đúng của phương trình lượng giác cơ bản bằng máy tính cầm tay.
-    * Giải được phương trình lượng giác ở dạng vận dụng trực tiếp phương trình lượng giác cơ bản (ví dụ: giải phương trình lượng giác dạng: $\sin 2x = a$, $\cos 2x = a$, $\tan 2x = a$ và $\sin 2x = \sin 3x$).
-    * Giải quyết được một số vấn đề thực tiễn gắn với phương trình lượng giác (ví dụ: một số bài toán liên quan đến dao động điều hòa trong Vật lí,...).
+- Mô tả được các phép bi ến đổi lượng giác cơ b ản:
+công thức cộng; công th ức góc nhân đôi; công th ức
+biến đổi tích thành t ổng và công th ức biến đổi tổng
+thành tích.
+- Giải quyết được một số vấn đề thực tiễn gắn với giá
+trị lượng giác của góc lượng giác và các phép biến đổi
+lượng giác.
+Hàm s ố lượng
+giác và đồ thị
+- Nhận biết được các khái niệm về hàm số chẵn, hàm
+số lẻ, hàm số tuần hoàn.
+- Nhận biết được các đ ặc trưng hình h ọc của đồ thị
+hàm số chẵn, hàm số lẻ, hàm số tuần hoàn.
+- Nhận biết được định nghĩa các hàm lư ợng giác y =
+sin x, y = cos x, y = tan x, y = cot x thông qua đường
+tròn lượng giác.
+- Mô tả được bảng giá trị của bốn hàm số lượng giác
+đó trên một chu kì.
+- Vẽ được đồ thị của các hàm số y = sin x, y = cos x,
+ y = tan x, y = cot x.
+- Giải thích đư ợc: tập xác đ ịnh; tập giá tr ị; tính ch ất
+chẵn, l ẻ; tính tu ần hoàn; chu kì; kho ảng đ ồng bi ến,
+nghịch bi ến c ủa các hàm s ố y = sin  x,
+ y = cos x, y = tan x, y = cot x dựa vào đồ thị.
+- Mô tả được một số vấn đề thực tiễn gắn với hàm số
+lượng giác (ví dụ: một số bài toán có liên quan đến dao
+động điều hoà trong Vật lí,...).
+Phương trình
+lượng giác cơ
+bản
+- Nhận biết được công thức nghiệm của phương trình
+lượng giác cơ bản:
+sin x = m; cos x = m; tan x = m; cot x = m bằng cách
+vận dụng đồ thị hàm số lượng giác tương ứng.
+- Tính được nghiệm gần đúng của phương trình lượng
+giác cơ bản bằng máy tính cầm tay.
+- Giải được phương trình lượng giác ở dạng vận dụng
+trực tiếp phương trình lư ợng giác cơ b ản (ví d ụ: giải
+phương trình lượng giác dạng: sin 2x = a, cos2x = a,
+tan2x = a và sin 2x = sin 3x
 
-2. Chủ đề: Dãy số. Cấp số cộng. Cấp số nhân
-- Nội dung 2.1: Dãy số. Dãy số tăng, dãy số giảm.
-  + Yêu cầu cần đạt:
-    * Nhận biết được dãy số hữu hạn, dãy số vô hạn.
-    * Thể hiện được cách cho dãy số bằng liệt kê các số hạng; bằng công thức tổng quát; bằng hệ thức truy hồi; bằng cách mô tả.
-    * Nhận biết được tính chất tăng, giảm, bị chặn của dãy số trong những trường hợp đơn giản.
+29
 
-- Nội dung 2.2: Cấp số cộng. Số hạng tổng quát của cấp số cộng. Tổng của $n$ số hạng đầu tiên của cấp số cộng.
-  + Yêu cầu cần đạt:
-    * Nhận biết được một dãy số là cấp số cộng.
-    * Giải thích được công thức xác định số hạng tổng quát của cấp số cộng.
-    * Tính được tổng của $n$ số hạng đầu tiên của cấp số cộng.
-    * Giải quyết được một số vấn đề thực tiễn gắn với cấp số cộng để giải một số bài toán liên quan đến thực tiễn (ví dụ: một số vấn đề trong Sinh học, trong Giáo dục dân số,...).
+Nội dung Yêu cầu cần đạt
+- Giải quyết được một s ố vấn đề th ực ti ễn gắn với
+phương trình lư ợng giác (ví d ụ: một số bài toán liên
+quan đến dao động điều hòa trong Vật lí,...).
+Dãy số. Cấp
+số cộng. Cấp
+số nhân
 
-- Nội dung 2.3: Cấp số nhân. Số hạng tổng quát của cấp số nhân. Tổng của $n$ số hạng đầu tiên của cấp số nhân.
-  + Yêu cầu cần đạt:
-    * Nhận biết được một dãy số là cấp số nhân.
-    * Giải thích được công thức xác định số hạng tổng quát của cấp số nhân.
-    * Tính được tổng của $n$ số hạng đầu tiên của cấp số nhân.
-    * Giải thích được một số vấn đề thực tiễn gắn với cấp số nhân để giải một số bài toán liên quan đến thực tiễn (ví dụ: một số vấn đề trong Sinh học, trong Giáo dục dân số,...).
+Dãy s ố. Dãy s ố
+tăng, dãy số giảm
+- Nhận biết được dãy số hữu hạn, dãy số vô hạn.
+- Thể hiện được cách cho dãy s ố bằng liệt kê các s ố
+hạng; bằng công thức tổng quát; bằng hệ thức truy hồi;
+bằng cách mô tả.
+- Nhận biết được tính chất tăng, giảm, bị chặn của dãy
+số trong những trường hợp đơn giản.
+Cấp s ố cộng. S ố
+hạng t ổng quát
+của c ấp s ố cộng.
+Tổng c ủa n s ố
+hạng đầu tiên của
+cấp số cộng
+- Nhận biết được một dãy số là cấp số cộng.
+- Giải thích được công thức xác định số hạng tổng quát
+của cấp số cộng.
+- Tính được tổng của n số hạng đầu tiên c ủa cấp số
+cộng.
+- Giải quyết được một số vấn đề thực tiễn gắn với cấp
+số cộng để giải một số bài toán liên quan đến thực tiễn
+(ví dụ: một số vấn đề trong Sinh học, trong Giáo d ục
+dân số,...).
+Cấp s ố nhân. S ố
+hạng t ổng quát
+của c ấp s ố nhân.
+Tổng c ủa n s ố
+hạng đầu tiên của
+cấp số nhân
+- Nhận biết được một dãy số là cấp số nhân.
+- Giải thích được công thức xác định số hạng tổng quát
+của cấp số nhân.
+- Tính được tổng của n số hạng đầu tiên c ủa cấp số
+nhân.
+- Giải thích được một số vấn đề thực tiễn gắn với cấp
+số nhân để giải một số bài toán liên quan đến thực tiễn
+(ví dụ: một số vấn đề trong Sinh học, trong Giáo d ục
+dân số,...).
+Một số yếu tố giải tích
+Giới h ạn.
+Hàm s ố liên
+tục
+Giới hạn của dãy
+số. Phép toán giới
+hạn dãy s ố. Tổng
+của m ột c ấp s ố
+nhân lùi vô hạn
+Nhận biết được khái niệm giới hạn của dãy số.
+- Nhận bi ết đư ợc m ột số giới h ạn cơ b ản như:
+𝑙𝑖𝑚
+𝑛→+∞
+1
+𝑛𝑘 = 0(𝑘 ∈ ℕ ∗)
+lim 0
+→+
+=n
+n
+q
+(| | 1);q
+lim
+→+
+=
+n
+cc
+ với c là hằng số.
 
-B. Một số yếu tố giải tích
-1. Chủ đề: Giới hạn. Hàm số liên tục
-- Nội dung 1.1: Giới hạn của dãy số. Phép toán giới hạn dãy số. Tổng của một cấp số nhân lùi vô hạn.
-  + Yêu cầu cần đạt:
-    * Nhận biết được khái niệm giới hạn của dãy số.
-    * Nhận biết được một số giới hạn cơ bản như: $\lim_{n \to +\infty} \frac{1}{n^k} = 0$ ($k \in \mathbb{N}^*$); $\lim_{n \to +\infty} q^n = 0$ ($|q| < 1$); $\lim_{n \to +\infty} c = c$ với $c$ là hằng số.
-    * Tính được các phép toán giới hạn dãy số để tìm giới hạn của một số dãy số đơn giản (ví dụ: $\lim_{n \to +\infty} \frac{2n+1}{n}$; $\lim_{n \to +\infty} \frac{4n^2+1}{n^2}$).
-    * Tính được tổng của một cấp số nhân lùi vô hạn và vận dụng được kết quả đó để giải quyết một số tình huống thực tiễn giả định hoặc liên quan đến thực tiễn.
+30
 
-- Nội dung 1.2: Giới hạn của hàm số. Phép toán giới hạn hàm số.
-  + Yêu cầu cần đạt:
-    * Nhận biết được khái niệm giới hạn hữu hạn của hàm số, giới hạn hữu hạn một phía của hàm số tại một điểm.
-    * Nhận biết được khái niệm giới hạn hữu hạn của hàm số tại vô cực và mô tả được một số giới hạn cơ bản như: $\lim_{x \to +\infty} \frac{c}{x^k} = 0$, $\lim_{x \to -\infty} \frac{c}{x^k} = 0$ với $c$ là hằng số và $k$ là số nguyên dương.
-    * Nhận biết được khái niệm giới hạn vô cực (một phía) của hàm số tại một điểm và hiểu được một số giới hạn cơ bản như: $\lim_{x \to a^+} \frac{1}{x - a} = +\infty$; $\lim_{x \to a^-} \frac{1}{x - a} = -\infty$.
-    * Tính được một số giới hạn hàm số bằng cách vận dụng các phép toán trên giới hạn hàm số.
-    * Mô tả được một số vấn đề thực tiễn gắn với giới hạn hàm số.
+Nội dung Yêu cầu cần đạt
+- Tính được các phép toán giới hạn dãy số để tìm giới
+hạn c ủa m ột s ố dãy s ố đơn gi ản (ví d ụ:
+22 1 4 1lim ; lim
+→+ →+
+++
+nn
+nn
+nn
+).
+- Tính được tổng của một cấp số nhân lùi vô h ạn và
+vận dụng được kết quả đó để giải quyết một số tình
+huống thực tiễn giả định hoặc liên quan đến thực tiễn.
+1.2. Giới hạn của
+hàm s ố. Phép
+toán giới hạn hàm
+số
+- Nhận biết được khái niệm giới hạn hữu hạn của hàm
+số, giới hạn hữu hạn một phía của hàm số tại một điểm.
+- Nhận biết được khái niệm giới hạn hữu hạn của hàm
+số tại vô c ực và mô t ả được một số giới hạn cơ b ản
+như:
+lim 0,kx
+c
+x→+
+=
+lim 0
+→−
+=kx
+c
+x  với c là hằng số và k là
+số nguyên dương.
+- Nhận biết được khái niệm giới hạn vô cực (một phía)
+của hàm số tại một điểm và hiểu được một số giới hạn
+cơ bản như:
 
-- Nội dung 1.3: Hàm số liên tục.
-  + Yêu cầu cần đạt:
-    * Nhận dạng được hàm số liên tục tại một điểm, hoặc trên một khoảng, hoặc trên một đoạn.
-    * Nhận dạng được tính liên tục của tổng, hiệu, tích, thương của hai hàm số liên tục.
-    * Nhận biết được tính liên tục của một số hàm sơ cấp cơ bản (như hàm đa thức, hàm phân thức, hàm căn thức, hàm lượng giác) trên tập xác định của chúng.
+11lim ; lim .
++−→→ =+ =−−−x a x a x a x a
 
-2. Chủ đề: Hàm số mũ và hàm số lôgarit
-- Nội dung 2.1: Phép tính luỹ thừa với số mũ nguyên, số mũ hữu tỉ, số mũ thực. Các tính chất.
-  + Yêu cầu cần đạt:
-    * Nhận biết được khái niệm luỹ thừa với số mũ nguyên của một số thực khác $0$; luỹ thừa với số mũ hữu tỉ và luỹ thừa với số mũ thực của một số thực dương.
-    * Nhận dạng được các tính chất của phép tính luỹ thừa với số mũ nguyên, luỹ thừa với số mũ hữu tỉ và luỹ thừa với số mũ thực.
-    * Sử dụng được tính chất của phép tính luỹ thừa trong tính toán các biểu thức số và rút gọn các biểu thức chứa biến (tính viết và tính nhẩm, tính nhanh một cách hợp lí).
-    * Tính được giá trị biểu thức số có chứa phép tính luỹ thừa bằng sử dụng máy tính cầm tay.
-    * Giải quyết được một số vấn đề có liên quan đến môn học khác hoặc có liên quan đến thực tiễn gắn với phép tính luỹ thừa (ví dụ: bài toán về lãi suất, sự tăng trưởng,...).
 
-- Nội dung 2.2: Phép tính lôgarit (logarithm). Các tính chất.
-  + Yêu cầu cần đạt:
-    * Nhận biết được khái niệm lôgarit cơ số $a$ ($a > 0, a \neq 1$) của một số thực dương.
-    * Giải thích được các tính chất của phép tính lôgarit nhờ sử dụng định nghĩa hoặc các tính chất đã biết trước đó.
-    * Sử dụng được tính chất của phép tính lôgarit trong tính toán các biểu thức số và rút gọn các biểu thức chứa biến (tính viết và tính nhẩm, tính nhanh một cách hợp lí).
-    * Tính được giá trị (đúng hoặc gần đúng) của lôgarit bằng cách sử dụng máy tính cầm tay.
-    * Mô tả được một số vấn đề có liên quan đến môn học khác hoặc có liên quan đến thực tiễn gắn với phép tính lôgarit (ví dụ: bài toán liên quan đến độ pH trong Hoá học,...).
+- Tính được một số giới hạn hàm s ố bằng c ách vận
+dụng các phép toán trên giới hạn hàm số.
+- Mô tả được một số vấn đề thực tiễn gắn với giới hạn
+hàm số.
+1.3. Hàm s ố liên
+tục
+- Nhận dạng được hàm số liên tục tại một điểm, hoặc
+trên một khoảng, hoặc trên một đoạn.
+- Nhận dạng được tính liên t ục của tổng, hi ệu, tích,
+thương của hai hàm số liên tục.
+- Nhận biết được tính liên tục của một số hàm sơ cấp
+cơ bản (như hàm đa th ức, hàm phân th ức, hàm căn
+thức, hàm lượng giác) trên tập xác định của chúng.
+Hàm số mũ
+và hàm số
+lôgarit
+Phép tính lu ỹ
+thừa v ới s ố mũ
+nguyên, s ố mũ
+- Nhận biết được khái niệm luỹ thừa với số mũ nguyên
+của một số thực khác 0; lu ỹ thừa với số mũ hữu tỉ và
+luỹ thừa với số mũ thực của một số thực dương.
 
-- Nội dung 2.3: Hàm số mũ. Hàm số lôgarit.
-  + Yêu cầu cần đạt:
-    * Nhận biết được hàm số mũ và hàm số lôgarit. Nêu được một số ví dụ thực tế về hàm số mũ, hàm số lôgarit.
-    * Nhận dạng được đồ thị của các hàm số mũ, hàm số lôgarit.
-    * Nhận biết được các tính chất của hàm số mũ, hàm số lôgarit thông qua đồ thị của chúng.
-    * Giải quyết được một số vấn đề có liên quan đến môn học khác hoặc có liên quan đến thực tiễn gắn với hàm số mũ và hàm số lôgarit (ví dụ: lãi suất, sự tăng trưởng,...).
+31
 
-- Nội dung 2.4: Phương trình, bất phương trình mũ và lôgarit.
-  + Yêu cầu cần đạt:
-    * Giải được phương trình, bất phương trình mũ, lôgarit ở dạng đơn giản (ví dụ: $2^{x+1} = 4$; $2^{x+1} = 2^{3x+5}$; $\log_2(x + 1) = 3$; $\log_3(x + 1) = \log_3(x^2 - 1)$).
-    * Mô tả được một số vấn đề có liên quan đến môn học khác hoặc có liên quan đến thực tiễn gắn với phương trình, bất phương trình mũ và lôgarit (ví dụ: bài toán liên quan đến độ pH, độ rung chấn,...).
+Nội dung Yêu cầu cần đạt
+ hữu tỉ, số mũ thực.
+Các tính chất
+- Nhận dạng được các tính chất của phép tính luỹ thừa
+với số mũ nguyên, lu ỹ thừa với số mũ hữu tỉ và luỹ
+thừa với số mũ thực.
+- Sử dụng được tính chất của phép tính luỹ thừa trong
+tính toán các bi ểu th ức s ố và rút g ọn các bi ểu th ức
+chứa biến (tính viết và tính nhẩm, tính nhanh một cách
+hợp lí).
+- Tính được giá trị biểu thức số có chứa phép tính luỹ
+thừa bằng sử dụng máy tính cầm tay.
+- Giải quyết được một số vấn đề có liên quan đến môn
+học khác hoặc có liên quan đến thực tiễn gắn với phép
+tính lu ỹ thừa (ví d ụ: bài toán v ề lãi su ất, s ự tăng
+trưởng,...).
+Phép tính lôgarit
+(logarithm). Các
+tính chất
+- Nhận biết được khái niệm lôgarit cơ số a
+(a > 0, a  1) của một số thực dương.
+- Giải thích đư ợc các tính ch ất của phép tính lôgarit
+nhờ sử dụng đ ịnh nghĩa ho ặc các tính ch ất đã bi ết
+trước đó.
+- Sử dụng được tính ch ất của phép tính lôgarit trong
+tính toán các bi ểu th ức s ố và rút g ọn các bi ểu th ức
+chứa biến (tính viết và tính nhẩm, tính nhanh một cách
+hợp lí).
+- Tính được giá tr ị (đúng hoặc gần đúng) c ủa lôgarit
+bằng cách sử dụng máy tính cầm tay.
+- Mô tả được một số vấn đề có liên quan đến môn học
+khác hoặc có liên quan đến thực tiễn gắn với phép tính
+lôgarit (ví dụ: bài toán liên quan đến độ pH trong Hoá
+học,...).
+Hàm số mũ. Hàm
+số lôgarit
+- Nhận biết được hàm s ố mũ và hàm s ố lôgarit. Nêu
+được m ột s ố ví d ụ thực t ế về hàm s ố mũ, hàm s ố
+lôgarit.
+- Nhận dạng được đồ thị của các hàm s ố mũ, hàm số
+lôgarit.
 
-3. Chủ đề: Đạo hàm
-- Nội dung 3.1: Khái niệm đạo hàm. Ý nghĩa hình học của đạo hàm.
-  + Yêu cầu cần đạt:
-    * Nhận biết được một số bài toán dẫn đến khái niệm đạo hàm như: xác định vận tốc tức thời của một vật chuyển động không đều, xác định tốc độ thay đổi của nhiệt độ.
-    * Nhận biết được khái niệm đạo hàm. Tính được đạo hàm của một số hàm đơn giản bằng định nghĩa.
-    * Nhận biết được ý nghĩa hình học của đạo hàm.
-    * Viết được phương trình tiếp tuyến của đồ thị hàm số tại một điểm thuộc đồ thị.
-    * Nhận biết được số $e$ thông qua bài toán mô hình hoá lãi suất ngân hàng.
+32
 
-- Nội dung 3.2: Các quy tắc tính đạo hàm.
-  + Yêu cầu cần đạt:
-    * Tính được đạo hàm của một số hàm số sơ cấp cơ bản (như hàm đa thức, hàm căn thức đơn giản, hàm số lượng giác, hàm số mũ, hàm số lôgarit).
-    * Sử dụng được các công thức tính đạo hàm của tổng, hiệu, tích, thương của các hàm số và đạo hàm của hàm hợp.
-    * Mô tả được một số vấn đề có liên quan đến môn học khác hoặc có liên quan đến thực tiễn gắn với đạo hàm (ví dụ: xác định vận tốc tức thời của một vật chuyển động không đều,...).
+Nội dung Yêu cầu cần đạt
+- Nhận biết được các tính chất của hàm số mũ, hàm số
+lôgarit thông qua đồ thị của chúng.
+- Giải quyết được một số vấn đề có liên quan đến môn
+học khác hoặc có liên quan đến thực tiễn gắn với hàm
+số mũ và hàm s ố lôgarit (ví d ụ: lãi su ất, s ự tăng
+trưởng,...).
+Phương trình, bất
+phương trình mũ
+và lôgarit
+- Giải được phương trình, bất phương trình mũ, lôgarit
+ở dạng đơn gi ản (ví d ụ
+1 12 4+ =x ;
+1 3 522++=xx ;
+2log ( 1) 3+=x
+;
+2
+33log ( 1) log ( 1)+ = −xx ).
+- Mô tả được một số vấn đề có liên quan đến môn học
+khác hoặc có liên quan đ ến thực tiễn gắn với phương
+trình, bất phương trình mũ và lôgarit (ví d ụ: bài toán
+liên quan đến độ pH, độ rung chấn,...).
+Đạo hàm Khái ni ệm đ ạo
+hàm. Ý nghĩa hình
+học của đạo hàm
+- Nhận biết được một số bài toán d ẫn đến khái ni ệm
+đạo hàm như: x ác định vận tốc tức thời của một vật
+chuyển động không đều, xác định tốc độ thay đổi của
+nhiệt độ.
+- Nhận biết được khái niệm đạo hàm. Tính được đạo
+hàm của một số hàm đơn giản bằng định nghĩa.
+- Nhận biết được ý nghĩa hình học của đạo hàm.
+- Viết được phương trình tiếp tuyến của đồ thị hàm số
+tại một điểm thuộc đồ thị.
+- Nhận biết được số e thông qua bài toán mô hình hoá
+lãi suất ngân hàng.
+Các quy t ắc tính
+đạo hàm
+- Tính được đạo hàm của một số hàm số sơ cấp cơ bản
+(như hàm đa th ức, hàm căn th ức đơn gi ản, hàm s ố
+lượng giác, hàm số mũ, hàm số lôgarit).
+- Sử dụng được các công thức tính đạo hàm của tổng,
+hiệu, tích, thương của các hàm số và đạo hàm của hàm
+hợp.
+- Mô tả được một số vấn đề có liên quan đến môn học
+khác hoặc có liên quan đến thực tiễn gắn với đạo hàm
 
-- Nội dung 3.3: Đạo hàm cấp hai.
-  + Yêu cầu cần đạt:
-    * Nhận biết được khái niệm đạo hàm cấp hai của một hàm số.
-    * Tính được đạo hàm cấp hai của một số hàm số đơn giản.
-    * Giải thích được một số vấn đề có liên quan đến môn học khác hoặc có liên quan đến thực tiễn gắn với đạo hàm cấp hai (ví dụ: xác định gia tốc từ đồ thị vận tốc theo thời gian của một chuyển động không đều,...).
+33
 
-- Nội dung 3.4: Thực hành trong phòng máy tính với phần mềm toán học (nếu trung tâm có điều kiện thực hiện).
-  + Yêu cầu cần đạt:
-    * Biết phần mềm để hỗ trợ việc học các kiến thức đại số và giải tích.
-    * Biết sử dụng phần mềm để vẽ đồ thị hàm số lượng giác và sử dụng đồ thị để tạo các hoa văn, hình khối.
-    * Biết sử dụng phần mềm để tạo mô hình thao tác động mô tả giới hạn, mô tả hàm số liên tục.
-    * Biết sử dụng phần mềm để vẽ đồ thị hàm số luỹ thừa, hàm số mũ, hàm số lôgarit và tìm hiểu đặc điểm của chúng.
-    * Biết sử dụng phần mềm để tạo mô hình mô tả đạo hàm, ý nghĩa hình học của tiếp tuyến.
-
-MẠCH 2: HÌNH HỌC VÀ ĐO LƯỜNG
+Nội dung Yêu cầu cần đạt
+(ví dụ: xác định vận tốc tức thời của một vật chuyển
+động không đều,...).
+Đạo hàm cấp hai - Nhận biết được khái niệm đạo hàm cấp hai của một
+hàm số.
+- Tính được đạo hàm cấp hai của một số hàm số đơn
+giản.
+- Giải thích được một số vấn đề có liên quan đến môn
+học khác hoặc có liên quan đến thực tiễn gắn với đạo
+hàm cấp hai (ví dụ: xác định gia tốc từ đồ thị vận tốc
+theo thời gian của một chuyển động không đều,...).
+Thực hành trong phòng máy tính v ới phần mềm toán học (nếu trung tâm có đi ều kiện
+thực hiện)
+-  Biết phần mềm để hỗ trợ việc học các kiến thức đại số và giải tích.
+- Biết sử dụng phần mềm để vẽ đồ thị hàm số lượng giác và sử dụng đồ thị để tạo các hoa
+văn, hình khối.
+- Biết sử dụng phần mềm để tạo mô hình thao tác đ ộng mô tả giới hạn, mô tả hàm số liên
+tục.
+- Biết sử dụng phần mềm để vẽ đồ thị hàm số luỹ thừa, hàm số mũ, hàm số lôgarit và tìm
+hiểu đặc điểm của chúng.
+- Biết sử dụng phần mềm để tạo mô hình mô tả đạo hàm, ý nghĩa hình học của tiếp tuyến.
+HÌNH HỌC VÀ ĐO LƯỜNG
 Hình học không gian
-1. Chủ đề: Đường thẳng và mặt phẳng trong không gian
-- Nội dung: Đường thẳng và mặt phẳng trong không gian. Cách xác định mặt phẳng. Hình chóp và hình tứ diện.
-  + Yêu cầu cần đạt:
-    * Nhận biết được các quan hệ liên thuộc cơ bản giữa điểm, đường thẳng, mặt phẳng trong không gian.
-    * Mô tả được ba cách xác định mặt phẳng (qua ba điểm không thẳng hàng; qua một đường thẳng và một điểm không thuộc đường thẳng đó; qua hai đường thẳng cắt nhau).
-    * Viết được giao tuyến của hai mặt phẳng; giao điểm của đường thẳng và mặt phẳng.
-    * Vận dụng được các tính chất về giao tuyến của hai mặt phẳng; giao điểm của đường thẳng và mặt phẳng vào giải bài tập.
-    * Nhận biết được hình chóp, hình tứ diện.
-    * Vận dụng được kiến thức về đường thẳng, mặt phẳng trong không gian để mô tả một số hình ảnh trong thực tiễn.
+Đường th ẳng
+và m ặt ph ẳng
+trong không
+gian
+Đường th ẳng và
+mặt ph ẳng trong
+không gian. Cách
+xác đ ịnh m ặt
+phẳng. Hình chóp
+và hình tứ diện
+- Nhận biết được các quan h ệ liên thuộc cơ b ản giữa
+điểm, đường thẳng, mặt phẳng trong không gian.
+- Mô tả được ba cách xác định mặt phẳng (qua ba điểm
+không thẳng hàng; qua một đường thẳng và một điểm
+không thuộc đường thẳng đó; qua hai đường thẳng cắt
+nhau).
+- Viết được giao tuyến của hai mặt phẳng; giao điểm
+của đường thẳng và mặt phẳng.
+- Vận dụng được các tính chất về giao tuyến của hai
+mặt phẳng; giao điểm của đường thẳng và mặt phẳng
+vào giải bài tập.
+- Nhận biết được hình chóp, hình tứ diện.
 
-2. Chủ đề: Quan hệ song song trong không gian. Phép chiếu song song
-- Nội dung 2.1: Hai đường thẳng song song.
-  + Yêu cầu cần đạt:
-    * Nhận biết được vị trí tương đối của hai đường thẳng trong không gian: hai đường thẳng trùng nhau, song song, cắt nhau, chéo nhau trong không gian.
-    * Mô tả được tính chất cơ bản về hai đường thẳng song song trong không gian.
-    * Vận dụng được kiến thức về hai đường thẳng song song để mô tả một số hình ảnh trong thực tiễn.
+34
 
-- Nội dung 2.2: Đường thẳng và mặt phẳng song song.
-  + Yêu cầu cần đạt:
-    * Nhận biết được đường thẳng song song với mặt phẳng.
-    * Giải thích được điều kiện để đường thẳng song song với mặt phẳng.
-    * Giải thích được tính chất cơ bản về đường thẳng song song với mặt phẳng.
-    * Mô tả được kiến thức về đường thẳng song song với mặt phẳng để mô tả một số hình ảnh trong thực tiễn.
+Nội dung Yêu cầu cần đạt
+- Vận dụng được kiến thức về đường thẳng, mặt phẳng
+trong không gian để mô tả một số hình ảnh trong thực
+tiễn.
+Quan hệ song
+song trong
+không gian.
+Phép chi ếu
+song song
+Hai đư ờng th ẳng
+song song
+- Nhận biết được vị trí tương đối của hai đường thẳng
+trong không gian: hai đư ờng thẳng trùng nhau, song
+song, cắt nhau, chéo nhau trong không gian.
+- Mô tả được tính chất cơ bản về hai đường thẳng song
+song trong không gian.
+- Vận dụng được kiến thức về hai đường thẳng song
+song để mô tả một số hình ảnh trong thực tiễn.
+Đường th ẳng và
+mặt ph ẳng song
+song
+- Nhận bi ết đư ợc đư ờng th ẳng song song v ới m ặt
+phẳng.
+- Giải thích được điều kiện để đường thẳng song song
+với mặt phẳng.
+- Giải thích được tính chất cơ bản về đường thẳng song
+song với mặt phẳng.
+- Mô tả được kiến thức về đường thẳng song song với
+mặt phẳng để mô tả một số hình ảnh trong thực tiễn.
+Hai m ặt ph ẳng
+song song. Định lí
+Thalès trong
+không gian. Hình
+lăng tr ụ và hình
+hộp
+- Nhận biết được hai mặt phẳng song song trong không
+gian.
+- Giải thích đư ợc đi ều ki ện đ ể hai m ặt ph ẳng song
+song.
+- Giải thích đư ợc tính ch ất cơ b ản về hai mặt phẳng
+song song.
+- Giải thích được định lí Thalès trong không gian.
+- Giải thích được tính chất cơ bản của lăng trụ và hình
+hộp.
+- Vận dụng được kiến thức về quan hệ song song đ ể
+mô tả một số hình ảnh trong thực tiễn.
+Phép chi ếu song
+song. Hình bi ểu
+diễn của một hình
+không gian
+- Nhận biết được khái niệm và các tính chất cơ bản về
+phép chiếu song song.
+- Nhận biết được ảnh của một điểm, một đoạn thẳng,
+một tam giác, m ột đư ờng tròn qua m ột phép chi ếu
+song song.
 
-- Nội dung 2.3: Hai mặt phẳng song song. Định lí Thalès trong không gian. Hình lăng trụ và hình hộp.
-  + Yêu cầu cần đạt:
-    * Nhận biết được hai mặt phẳng song song trong không gian.
-    * Giải thích được điều kiện để hai mặt phẳng song song.
-    * Giải thích được tính chất cơ bản về hai mặt phẳng song song.
-    * Giải thích được định lí Thalès trong không gian.
-    * Giải thích được tính chất cơ bản của lăng trụ và hình hộp.
-    * Vận dụng được kiến thức về quan hệ song song để mô tả một số hình ảnh trong thực tiễn.
+35
 
-- Nội dung 2.4: Phép chiếu song song. Hình biểu diễn của một hình không gian.
-  + Yêu cầu cần đạt:
-    * Nhận biết được khái niệm và các tính chất cơ bản về phép chiếu song song.
-    * Nhận biết được ảnh của một điểm, một đoạn thẳng, một tam giác, một đường tròn qua một phép chiếu song song.
-    * Mô tả được hình biểu diễn của một số hình khối đơn giản.
-    * Sử dụng được kiến thức về phép chiếu song song để mô tả một số hình ảnh trong thực tiễn.
+Nội dung Yêu cầu cần đạt
+- Mô tả được hình biểu diễn của một số hình khối đơn
+giản.
+- Sử dụng được kiến thức về phép chiếu song song để
+mô tả một số hình ảnh trong thực tiễn.
+Quan h ệ
+vuông góc
+trong không
+gian. Phép
+chiếu vuông
+góc
+Góc gi ữa hai
+đường thẳng. Hai
+đường th ẳng
+vuông góc
+- Nhận biết được khái niệm góc giữa hai đường thẳng
+trong không gian.
+- Nhận bi ết đư ợc hai đư ờng th ẳng vuông góc tron g
+không gian.
+- Chứng minh được hai đường thẳng vuông góc trong
+không gian trong một số trường hợp đơn giản.
+- Sử dụng được kiến thức về hai đường thẳng vuông
+góc để mô tả một số hình ảnh trong thực tiễn.
+Đường th ẳng
+vuông góc v ới
+mặt ph ẳng. Định
+lí ba đường vuông
+góc. Phép chi ếu
+vuông góc
+- Nhận bi ết đư ợc đư ờng th ẳng vuông góc v ới m ặt
+phẳng.
+- Nhận biết được điều kiện để đường thẳng vuông góc
+với mặt phẳng.
+- Giải thích được định lí ba đường vuông góc.
+- Giải thích đư ợc mối liên hệ giữa tính song s ong và
+tính vuông góc của đường thẳng và mặt phẳng.
+- Nhận biết được khái niệm phép chiếu vuông góc.
+- Nhận biết được hình chiếu vuông góc của một điểm,
+một đường thẳng, một tam giác.
+- Nhận biết được công thức tính thể tích của hình chóp,
+hình lăng trụ, hình hộp.
+– Tính được thể tích của hình chóp, hình lăng trụ, hình
+hộp trong những trường hợp đơn giản (ví dụ: nhận biết
+được đường cao và diện tích mặt đáy của hình chóp).
+- Vận dụng được kiến thức về đường thẳng vuông góc
+với mặt phẳng để mô tả một số hình ảnh trong th ực
+tiễn.
+Hai m ặt ph ẳng
+vuông góc. Hình
+lăng tr ụ đứng,
+lăng trụ đều, hình
+hộp đ ứng, hình
+- Nhận bi ết đư ợc hai m ặt ph ẳng vuông góc trong
+không gian.
+- Mô tả được điều kiện để hai mặt phẳng vuông góc.
+- Giải thích đư ợc tính ch ất cơ b ản về hai mặt phẳng
+vuông góc.
 
-3. Chủ đề: Quan hệ vuông góc trong không gian. Phép chiếu vuông góc
-- Nội dung 3.1: Góc giữa hai đường thẳng. Hai đường thẳng vuông góc.
-  + Yêu cầu cần đạt:
-    * Nhận biết được khái niệm góc giữa hai đường thẳng trong không gian.
-    * Nhận biết được hai đường thẳng vuông góc trong không gian.
-    * Chứng minh được hai đường thẳng vuông góc trong không gian trong một số trường hợp đơn giản.
-    * Sử dụng được kiến thức về hai đường thẳng vuông góc để mô tả một số hình ảnh trong thực tiễn.
+36
 
-- Nội dung 3.2: Đường thẳng vuông góc với mặt phẳng. Định lí ba đường vuông góc. Phép chiếu vuông góc.
-  + Yêu cầu cần đạt:
-    * Nhận biết được đường thẳng vuông góc với mặt phẳng.
-    * Nhận biết được điều kiện để đường thẳng vuông góc với mặt phẳng.
-    * Giải thích được định lí ba đường vuông góc.
-    * Giải thích được mối liên hệ giữa tính song song và tính vuông góc của đường thẳng và mặt phẳng.
-    * Nhận biết được khái niệm phép chiếu vuông góc.
-    * Nhận biết được hình chiếu vuông góc của một điểm, một đường thẳng, một tam giác.
-    * Nhận biết được công thức tính thể tích của hình chóp, hình lăng trụ, hình hộp.
-    * Tính được thể tích của hình chóp, hình lăng trụ, hình hộp trong những trường hợp đơn giản (ví dụ: nhận biết được đường cao và diện tích mặt đáy của hình chóp).
-    * Vận dụng được kiến thức về đường thẳng vuông góc với mặt phẳng để mô tả một số hình ảnh trong thực tiễn.
+Nội dung Yêu cầu cần đạt
+hộp ch ữ nhật,
+hình l ập phương,
+hình chóp đều.
+- Giải thích đư ợc tính ch ất cơ b ản của hình lăng tr ụ
+đứng, lăng trụ đều, hình hộp đứng, hình hộp chữ nhật,
+hình lập phương, hình chóp đều.
+- Vận dụng được kiến thức về hai mặt phẳng vuông
+góc để mô tả một số hình ảnh trong thực tiễn.
+Khoảng cách
+trong không gian
+- Xác định được khoảng cách t ừ một điểm đến một
+đường thẳng; khoảng cách t ừ một điểm đến một mặt
+phẳng; khoảng cách giữa hai đường thẳng song song;
+khoảng cách gi ữa đư ờng th ẳng và m ặt ph ẳng song
+song; khoảng cách giữa hai mặt phẳng song song trong
+những trường hợp đơn giản.
+- Nhận bi ết đư ợc đư ờng vuông góc chung c ủa hai
+đường thẳng chéo nhau; tính đư ợc khoảng cách gi ữa
+hai đường thẳng chéo nhau trong nh ững trường hợp
+đơn giản (ví dụ: có một đường thẳng  vuông góc với
+mặt phẳng chứa đường thẳng còn lại).
+- Sử dụng được kiến thức về khoảng cách trong không
+gian để mô tả một số hình ảnh trong thực tiễn.
+Góc gi ữa đư ờng
+thẳng và m ặt
+phẳng. Góc
+phẳng nhị diện
+- Nhận biết được khái niệm góc giữa đường thẳng và
+mặt phẳng.
+- Xác định và tính được góc giữa đường thẳng và mặt
+phẳng trong những trường hợp đơn giản (ví dụ: đã biết
+hình chiếu vuông góc của đường thẳng lên mặt phẳng).
+- Nhận biết được khái ni ệm góc nh ị diện, góc phẳng
+nhị diện.
+- Xác định và tính được số đo góc nhị diện, góc phẳng
+nhị diện trong những trường hợp đơn giản (ví dụ: nhận
+biết được mặt phẳng vuông góc với cạnh nhị diện).
+- Sử dụng được kiến thức về góc giữa đường thẳng và
+mặt ph ẳng, góc nh ị diện đ ể mô t ả một s ố hình ảnh
+trong thực tiễn.
+Hình chóp cụt
+đều và thể tích
+- Nhận biết được hình chóp cụt đều.
+- Tính được thể tích khối chóp cụt đều.
+- Sử dụng được kiến thức về hình chóp cụt đều để mô
+tả một số hình ảnh trong thực tiễn.
 
-- Nội dung 3.3: Hai mặt phẳng vuông góc. Hình lăng trụ đứng, lăng trụ đều, hình hộp đứng, hình hộp chữ nhật, hình lập phương, hình chóp đều.
-  + Yêu cầu cần đạt:
-    * Nhận biết được hai mặt phẳng vuông góc trong không gian.
-    * Mô tả được điều kiện để hai mặt phẳng vuông góc.
-    * Giải thích được tính chất cơ bản về hai mặt phẳng vuông góc.
-    * Giải thích được tính chất cơ bản của hình lăng trụ đứng, lăng trụ đều, hình hộp đứng, hình hộp chữ nhật, hình lập phương, hình chóp đều.
-    * Vận dụng được kiến thức về hai mặt phẳng vuông góc để mô tả một số hình ảnh trong thực tiễn.
+37
 
-- Nội dung 3.4: Khoảng cách trong không gian.
-  + Yêu cầu cần đạt:
-    * Xác định được khoảng cách từ một điểm đến một đường thẳng; khoảng cách từ một điểm đến một mặt phẳng; khoảng cách giữa hai đường thẳng song song; khoảng cách giữa đường thẳng và mặt phẳng song song; khoảng cách giữa hai mặt phẳng song song trong những trường hợp đơn giản.
-    * Nhận biết được đường vuông góc chung của hai đường thẳng chéo nhau; tính được khoảng cách giữa hai đường thẳng chéo nhau trong những trường hợp đơn giản (ví dụ: có một đường thẳng vuông góc với mặt phẳng chứa đường thẳng còn lại).
-    * Sử dụng được kiến thức về khoảng cách trong không gian để mô tả một số hình ảnh trong thực tiễn.
+Nội dung Yêu cầu cần đạt
+Thực hành trong phòng máy tính với phần mềm toán học (nếu trung tâm có điều kiện
+thực hiện)
+- Biết phần mềm để hỗ trợ việc học các kiến thức hình học.
+- Biết sử dụng phần mềm để vẽ đường thẳng, mặt phẳng, giao điểm, giao tuyến, tạo hình
+trong không gian, xác định hình biểu diễn.
+- Biết sử dụng phần mềm hỗ trợ đồ hoạ và vẽ kĩ thuật.
+THỐNG KÊ VÀ XÁC SUẤT
+Thống kê
+Phân tích và
+xử lí dữ liệu
+Các số đặc trưng
+của m ẫu s ố liệu
+ghép nhóm
 
-- Nội dung 3.5: Góc giữa đường thẳng và mặt phẳng. Góc phẳng nhị diện.
-  + Yêu cầu cần đạt:
-    * Nhận biết được khái niệm góc giữa đường thẳng và mặt phẳng.
-    * Xác định và tính được góc giữa đường thẳng và mặt phẳng trong những trường hợp đơn giản (ví dụ: đã biết hình chiếu vuông góc của đường thẳng lên mặt phẳng).
-    * Nhận biết được khái niệm góc nhị diện, góc phẳng nhị diện.
-    * Xác định và tính được số đo góc nhị diện, góc phẳng nhị diện trong những trường hợp đơn giản (ví dụ: nhận biết được mặt phẳng vuông góc với cạnh nhị diện).
-    * Sử dụng được kiến thức về góc giữa đường thẳng và mặt phẳng, góc nhị diện để mô tả một số hình ảnh trong thực tiễn.
+- Tính được các số đặc trưng đo xu thế trung tâm cho
+mẫu số liệu  ghép nhóm: số trung bình cộng (hay số
+trung bình), trung vị (median), tứ phân vị (quartiles),
+mốt (mode).
+- Hiểu được ý nghĩa và vai trò của các số đặc trưng nói
+trên của mẫu số liệu trong thực tiễn.
+- Rút ra được kết luận nhờ ý nghĩa của các số đặc trưng
+nói trên của mẫu số liệu trong trường hợp đơn giản.
+- Nhận biết được mối liên hệ giữa thống kê với những
+kiến thức của các môn h ọc khác trong Chương trình
+lớp 11 và trong thực tiễn.
+Xác suất
+Khái ni ệm v ề
+xác suất
+Một số khái niệm
+về xác su ất c ổ
+điển
+Nhận biết được một số khái niệm về xác suất cổ điển:
+hợp và giao các biến cố; biến cố độc lập.
+Các quy t ắc
+tính xác suất
 
-- Nội dung 3.6: Hình chóp cụt đều và thể tích.
-  + Yêu cầu cần đạt:
-    * Nhận biết được hình chóp cụt đều.
-    * Tính được thể tích khối chóp cụt đều.
-    * Sử dụng được kiến thức về hình chóp cụt đều để mô tả một số hình ảnh trong thực tiễn.
+Các quy t ắc tính
+xác suất
+- Tính được xác su ất của biến cố hợp bằng cách s ử
+dụng công thức cộng.
+- Tính được xác su ất của biến cố giao bằng cách s ử
+dụng công thức nhân (cho trường hợp biến cố độc lập).
+- Tính được xác suất của biến cố trong một số bài toán
+đơn giản bằng phương pháp tổ hợp.
+- Tính được xác su ất trong m ột số bài toán đơn gi ản
+bằng cách sử dụng sơ đồ hình cây.
+Thực hành trong phòng máy tính v ới phần mềm toán học (nếu trung tâm có điều kiện
+thực hiện)
+- Biết phần mềm để hỗ trợ việc học các kiến thức thống kê và xác suất.
 
-- Nội dung 3.7: Thực hành trong phòng máy tính với phần mềm toán học (nếu trung tâm có điều kiện thực hiện).
-  + Yêu cầu cần đạt:
-    * Biết phần mềm để hỗ trợ việc học các kiến thức hình học.
-    * Biết sử dụng phần mềm để vẽ đường thẳng, mặt phẳng, giao điểm, giao tuyến, tạo hình trong không gian, xác định hình biểu diễn.
-    * Biết sử dụng phần mềm hỗ trợ đồ hoạ và vẽ kĩ thuật.
+38
 
-MẠCH 3: THỐNG KÊ VÀ XÁC SUẤT
-A. Thống kê
-1. Chủ đề: Phân tích và xử lí dữ liệu
-- Nội dung: Các số đặc trưng của mẫu số liệu ghép nhóm.
-  + Yêu cầu cần đạt:
-    * Tính được các số đặc trưng đo xu thế trung tâm cho mẫu số liệu ghép nhóm: số trung bình cộng (hay số trung bình), trung vị (median), tứ phân vị (quartiles), mốt (mode).
-    * Hiểu được ý nghĩa và vai trò của các số đặc trưng nói trên của mẫu số liệu trong thực tiễn.
-    * Rút ra được kết luận nhờ ý nghĩa của các số đặc trưng nói trên của mẫu số liệu trong trường hợp đơn giản.
-    * Nhận biết được mối liên hệ giữa thống kê với những kiến thức của các môn học khác trong Chương trình lớp 11 và trong thực tiễn.
-
-B. Xác suất
-1. Chủ đề: Khái niệm về xác suất
-- Nội dung: Một số khái niệm về xác suất cổ điển.
-  + Yêu cầu cần đạt:
-    * Nhận biết được một số khái niệm về xác suất cổ điển: hợp và giao các biến cố; biến cố độc lập.
-
-2. Chủ đề: Các quy tắc tính xác suất
-- Nội dung: Các quy tắc tính xác suất.
-  + Yêu cầu cần đạt:
-    * Tính được xác suất của biến cố hợp bằng cách sử dụng công thức cộng.
-    * Tính được xác suất của biến cố giao bằng cách sử dụng công thức nhân (cho trường hợp biến cố độc lập).
-    * Tính được xác suất của biến cố trong một số bài toán đơn giản bằng phương pháp tổ hợp.
-    * Tính được xác suất trong một số bài toán đơn giản bằng cách sử dụng sơ đồ hình cây.
-
-3. Thực hành trong phòng máy tính với phần mềm toán học (nếu trung tâm có điều kiện thực hiện)
-  + Yêu cầu cần đạt:
-    * Biết phần mềm để hỗ trợ việc học các kiến thức thống kê và xác suất.
-    * Biết phần mềm để tính được các số đặc trưng đo xu thế trung tâm cho mẫu số liệu ghép nhóm.
-    * Biết phần mềm để tính xác suất.
-
-MẠCH 4: HOẠT ĐỘNG THỰC HÀNH VÀ TRẢI NGHIỆM
-Trung tâm tổ chức cho HV một số hoạt động sau và có thể bổ sung các hoạt động khác tuỳ vào điều kiện cụ thể:
-- Hoạt động 1: Bước đầu ứng dụng các kiến thức toán học vào thực tiễn và các chủ đề liên môn, chẳng hạn: Thực hành các hoạt động liên quan đến tính toán, đo lường, ước lượng và vận dụng các kiến thức hình học không gian vào đồ hoạ, vẽ kĩ thuật (như: vận dụng kiến thức về hàm số lượng giác vào tìm hiểu hệ thống hướng dẫn cất cánh và hạ cánh của máy bay, tìm hiểu hệ thống xác định phần tử bắn của pháo binh, tên lửa; vận dụng kiến thức về xác suất thống kê để giải thích các quy luật di truyền học; vận dụng các kiến thức hình học không gian vào đồ hoạ, vẽ kĩ thuật và thiết kế trong công nghệ,...).
-- Hoạt động 2: Bước đầu ứng dụng các kiến thức toán học vào lĩnh vực Giáo dục dân số, chẳng hạn: vận dụng cấp số cộng, cấp số nhân để giải thích quy luật tăng trưởng dân số; vận dụng hàm số mũ, hàm số lôgarit để giải thích ảnh hưởng của sự tăng trưởng dân số tới tiến bộ kinh tế – xã hội, giải thích mối liên hệ giữa sự tăng trưởng dân số với môi trường sinh thái,...
-- Hoạt động 3: Tìm hiểu một số kiến thức về tài chính, như:
-  + Phác thảo kế hoạch quản lí thu nhập, tích luỹ của cải trong khoảng thời gian ngắn hạn và trung hạn.
-  + Xác định được các phương thức để bảo vệ bản thân khỏi rủi ro khi đầu tư tài chính.
+Nội dung Yêu cầu cần đạt
+- Biết phần mềm để tính được các số đặc trưng đo xu thế trung tâm cho mẫu số liệu ghép
+nhóm.
+- Biết phần mềm để tính xác suất.
+HOẠT ĐỘNG THỰC HÀNH VÀ TRẢI NGHIỆM
+Trung tâm tổ chức cho HV một số hoạt động sau và có thể bổ sung các hoạt động khác tuỳ
+vào điều kiện cụ thể.
+Hoạt động 1: Bước đầu ứng dụng các kiến thức toán học vào thực tiễn và các chủ đề liên
+môn, chẳng hạn:
+Thực hành các hoạt động liên quan đ ến tính toán, đo lư ờng, ước lượng và vận dụng các
+kiến thức hình học không gian vào đồ hoạ, vẽ kĩ thuật (như: vận dụng kiến thức về hàm số
+lượng giác vào tìm hiểu hệ thống hướng dẫn cất cánh và hạ cánh của máy bay, tìm hiểu hệ
+thống xác định phần tử bắn của pháo binh, tên l ửa; vận dụng kiến thức về xác suất thống
+kê để giải thích các quy luật di truyền học; vận dụng các kiến thức hình học không gian vào
+đồ hoạ, vẽ kĩ thuật và thiết kế trong công nghệ,...).
+Hoạt động 2: Bước đầu ứng dụng các ki ến thức toán h ọc vào lĩnh v ực Giáo d ục dân s ố,
+chẳng hạn: vận dụng cấp số cộng, cấp số nhân để giải thích quy lu ật tăng trưởng dân số;
+vận dụng hàm số mũ, hàm số lôgarit để giải thích ảnh hưởng của sự tăng trưởng dân số tới
+tiến bộ kinh tế – xã hội, giải thích mối liên hệ giữa sự tăng trưởng dân số với môi trường
+sinh thái,...
+Hoạt động 3: Tìm hiểu một số kiến thức về tài chính, như:
+– Phác thảo kế hoạch quản lí thu nhập, tích luỹ của cải trong khoảng thời gian ngắn hạn và
+ trung hạn.
+– Xác định được các phương thức để bảo vệ bản thân khỏi rủi ro khi đầu tư tài chính.
 
 4. Nội dung Chuyên đề Lớp 11
-- Chuyên đề 11.1: Làm quen với một số yếu tố của Lí thuyết đồ thị.
-  + Chủ đề: Giới thiệu một số bài toán về tìm đường đi trong những mô hình xuất phát từ thực tiễn.
-  + Yêu cầu cần đạt:
-    * Biết thế nào là đồ thị (trong Lí thuyết đồ thị).
-    * Nhận biết được đường đi Euler, đường đi Hamilton từ đồ thị.
-    * Nhận biết được thuật toán về tìm đường đi tối ưu trong những trường hợp đơn giản.
-    * Sử dụng kiến thức về đồ thị để giải quyết một số tình huống liên quan đến thực tiễn (ví dụ: xác định đường đi, xác định đường đi ngắn nhất,...).
+Chuyên đề 11.1: Làm quen với một số yếu tố của Lí thuyết đồ thị.
+Chuyên đề 11.2: Phép biến hình trong mặt phẳng.
+Chuyên đề 11.3: Một số yếu tố vẽ kĩ thuật.
+Chuyên đề Chủ đề Yêu cầu cần đạt
+Chuyên đ ề
+11.1: Làm quen
+với một vài yếu
+tố của Lí thuyết
+đồ thị
+Giới thiệu một số
+bài toán về tìm
+đường đi trong
+những mô hình
+- Biết thế nào là đồ thị (trong Lí thuyết đồ thị).
+- Nhận biết được đường đi Euler, đường đi
+Hamilton từ đồ thị.
+- Nhận biết được thuật toán về tìm đường đi tối ưu
+trong những trường hợp đơn giản.
 
-- Chuyên đề 11.2: Phép biến hình trong mặt phẳng.
-  + Chủ đề 1: Phép dời hình. Phép đối xứng trục. Phép đối xứng tâm. Phép tịnh tiến. Phép quay.
-    * Yêu cầu cần đạt: Biết thế nào là phép biến hình, phép dời hình; Biết một số tính chất cơ bản của phép đối xứng trục, phép đối xứng tâm, phép tịnh tiến, phép quay; Mô tả được ảnh của điểm, đoạn thẳng, tam giác, đường tròn, qua phép đối xứng trục, phép đối xứng tâm, phép tịnh tiến, phép quay; Vận dụng được phép đối xứng trục, phép đối xứng tâm, phép tịnh tiến, phép quay trong một số vấn đề thực tiễn, liên môn (ví dụ: tạo các hoa văn, hình khối,...).
-  + Chủ đề 2: Phép đồng dạng phối cảnh (phép vị tự). Phép đồng dạng.
-    * Yêu cầu cần đạt: Biết thế nào là phép đồng dạng, phép vị tự; Biết một số tính chất cơ bản của phép vị tự; Giải thích được ảnh của điểm, đoạn thẳng, tam giác, đường tròn, qua phép vị tự; Giải thích được phép đồng dạng trong một số vấn đề thực tiễn, liên môn (ví dụ: tạo các hoa văn, hình khối,...).
+39
 
-- Chuyên đề 11.3: Một số yếu tố vẽ kĩ thuật.
-  + Chủ đề: Một số yếu tố vẽ kĩ thuật.
-  + Yêu cầu cần đạt:
-    * Nhận biết được hình biểu diễn của một hình, khối.
-    * Biết được một số nguyên tắc cơ bản của vẽ kĩ thuật.
-    * Đọc được thông tin từ một số bản vẽ kĩ thuật đơn giản.
-    * Giải thích được bản vẽ kĩ thuật đơn giản (gắn với phép chiếu song song và phép chiếu vuông góc).
+Chuyên đề Chủ đề Yêu cầu cần đạt
+xuất phát từ thực
+tiễn
+- Sử dụng kiến thức về đồ thị để giải quyết một số
+tình huống liên quan đến thực tiễn (ví dụ: xác định
+đường đi, xác định đường đi ngắn nhất,...).
+Chuyên đ ề
+11.2: Phép biến
+hình phẳng
+Phép dời hình.
+Phép đối xứng
+trục. Phép đối
+xứng tâm. Phép
+tịnh tiến. Phép
+quay
+- Biết thế nào là phép biến hình, phép dời hình.
+- Biết một số tính chất cơ bản của phép đối xứng
+trục, phép đối xứng tâm, phép tịnh tiến, phép quay.
+- Mô tả được ảnh của điểm, đoạn thẳng, tam giác,
+đường tròn, qua phép đối xứng trục, phép đối xứng
+tâm, phép tịnh tiến, phép quay.
+- Vận dụng được phép đối xứng trục, phép đối xứng
+tâm, phép tịnh tiến, phép quay trong một số vấn đề
+thực tiễn, liên môn (ví dụ: tạo các hoa văn, hình
+khối,...).
+Phép đồng dạng
+phối cảnh (phép vị
+tự). Phép đồng
+dạng
+- Biết thế nào là phép đồng dạng, phép vị tự.
+- Biết một số tính chất cơ bản của phép vị tự.
+- Giải thích được ản h của điểm, đoạn thẳng, tam
+giác, đường tròn, qua phép vị tự.
+- Giải thích được phép đồng dạng trong một số vấn
+đề thực tiễn, liên môn (ví dụ: tạo các hoa văn, hình
+khối,...).
+Chuyên đ ề
+11.2: Một số
+yếu tố v ẽ kĩ
+thuật
+Một số yếu tố vẽ kĩ
+thuật
+- Nhận biết được hình biểu diễn của một hình, khối.
+- Biết được một số nguyên tắc cơ bản của vẽ kĩ
+thuật.
+- Đọc được thông tin từ một số bản vẽ kĩ thuật đơn
+giản.
+- Giải thích được bản vẽ kĩ thuật đơn giản (gắn với
+phép chiếu song song và phép chiếu vuông góc).
 
 IV. HƯỚNG DẪN THỰC HIỆN CHƯƠNG TRÌNH LỚP 11
 1. Thời lượng thực hiện nội dung môn Toán
-a) Thời lượng thực hiện chương trình ở các lớp:
-- Lớp 10: 105 tiết
-- Lớp 11: 105 tiết
-- Lớp 12: 105 tiết
-(Ghi chú: Trong 105 tiết của mỗi lớp dành tối đa 8 tiết dành cho các bài kiểm tra, đánh giá định kỳ. Ngoài số tiết quy định của từng lớp trên, mỗi lớp có thêm 35 tiết/năm học cho các chuyên đề học tập lựa chọn).
+a) Thời lượng thực hiện chương trình ở các lớp
 
-b) Thời lượng dự kiến dành cho các nội dung giáo dục (không tính chuyên đề học tập):
-- Mỗi lớp (10, 11, 12): Số, Đại số và Một số yếu tố giải tích (46 tiết); Hình học và Đo lường (38 tiết); Thống kê và Xác suất (14 tiết); Hoạt động thực hành và trải nghiệm (7 tiết).
-- Toàn cấp (cả 3 lớp): Số, Đại số và Một số yếu tố giải tích (138 tiết); Hình học và Đo lường (114 tiết); Thống kê và Xác suất (42 tiết); Hoạt động thực hành và trải nghiệm (21 tiết).
+40
 
-c) Dự kiến phân bổ số tiết theo chủ đề (trích đoạn đầu):
-A. ĐẠI SỐ (43 tiết)
-- CHƯƠNG I: HÀM SỐ LƯỢNG GIÁC VÀ PHƯƠNG TRÌNH LƯỢNG GIÁC (11 tiết)
-  + Góc lượng giác. Giá trị lượng giác của góc lượng giác: 3 tiết
-  + Các phép biến đổi lượng giác: 3 tiết
-  + Hàm số lượng giác và đồ thị: 2 tiết
-  + Phương trình lượng giác cơ bản: 2 tiết
-  + Ôn tập: 1 tiết
-- CHƯƠNG II: DÃY SỐ. CẤP SỐ CỘNG VÀ CẤP SỐ NHÂN (7 tiết)
-  + Dãy số: 2 tiết
-  + Cấp số cộng: 2 tiết
-  + Cấp số nhân: 2 tiết
+
+Lớp Lớp 10 Lớp 11 Lớp 12 Ghi chú
+Số tiết 105 105 105 Trong 105 ti ết c ủa m ỗi l ớp dành t ối đa
+8 tiết dành cho các bài kiểm tra, đánh giá đ ịnh
+kỳ
+Ngoài số tiết quy đ ịnh của từng lớp trên, m ỗi lớp có thêm 35 ti ết/năm học cho các
+chuyên đề học tập lựa chọn.
+b) Thời lượng dự kiến dành cho các nội dung giáo dục
+Ước lượng thời gian (tính theo số tiết) cho các mạch nội dung ở từng lớp (không tính
+chuyên đề học tập) như sau:
+Mạch
+                kiến thức
+Cấp học/
+Lớp
+Số, Đại số
+và Một số
+yếu tố giải
+tích
+Hình học
+và  Đo
+lường
+Thống kê
+và Xác
+suất
+Hoạt động
+thực hành
+và trải
+nghiệm
+
+
+Ghi chú
+Trung
+học
+phổthông
+10 46 tiết 38 tiết 14 tiết 7 tiết Trung tâm l ựa
+chọn hợp lý các
+số tiết h ọc đ ể
+dành cho vi ệc
+đánh giá đ ịnh
+kỳ
+11 46 tiết 38 tiết 14 tiết 7 tiết
+12 46 tiết 38 tiết 14 tiết 7 tiết
+Toàn cấp 46 tiết/lớp 38 tiết/lớp 14 tiết/lớp 7 tiết/lớp
+Toàn bộ
+môn học 138 tiết 114 tiết 42 tiết 21 tiết
+
+c) Dự kiến phân bổ số tiết theo chủ đề
+Nội dung/Chủ đề Thời lượng (tiết)
+A. ĐẠI SỐ ( 43 tiết)
+  CHƯƠNG I: HÀM S Ố
+LƯỢNG GIÁC VÀ
+CHƯƠNG TRÌNH
+LƯỢNG GIÁC
+Góc lượng giác. Giá trị lượng giác
+của góc lượng giác
+3
+
+11 Các phép  biến đổi lượng giác  3
+Hàm số lượng giác và đồ thị  2
+Phương trình lượng giác cơ bản 2
+Ôn tập 1
+CHƯƠNG II. DÃY SỐ.
+CẤP SỐ CỘNG VÀ CẤP
+SỐ NHÂN
+Dãy số 2
+
+     7
+Cấp số cộng  2
+Cấp số nhân 2

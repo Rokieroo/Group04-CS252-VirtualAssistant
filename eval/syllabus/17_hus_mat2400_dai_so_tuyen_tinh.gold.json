@@ -181,7 +181,7 @@
       "weight": 20.0,
       "due_week": null,
       "title": "Giữa kỳ",
-      "kind": "other",
+      "kind": "midterm",
       "due_date": null,
       "resolved_week": 9,
       "source_page": null
@@ -191,7 +191,7 @@
       "weight": 60.0,
       "due_week": null,
       "title": "Cuối kỳ",
-      "kind": "other",
+      "kind": "final",
       "due_date": null,
       "resolved_week": 9,
       "source_page": null
@@ -201,7 +201,7 @@
   "course_info": {
     "code": "MAT2400",
     "title": "Đại số tuyến tính",
-    "credits": null,
+    "credits": 5,
     "language": "vi",
     "term_start": null,
     "term_end": null,

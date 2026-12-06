@@ -44,8 +44,7 @@ def test_gold_aliases_match_canonical_fields(path):
         assert data[key] == expected, f"{key} drifted from its canonical field"
     # weeks[].topic and assessments[].name mirror the canonical fields too.
     for week in data["weeks"]:
-        assert week["topic"] == "; ".join(t["title"] for t in week["topics"]) or \
-            week["topic"] in [t["title"] for t in week["topics"]]
+        assert week["topic"] == "; ".join(t["title"] for t in week["topics"])
     for item in data["assessments"]:
         assert item["name"] == item["title"]
     if data["input_type"] == "program_curriculum":

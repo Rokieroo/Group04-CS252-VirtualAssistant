@@ -399,6 +399,10 @@ def course_profile(gold: dict) -> tuple[str, str]:
     return gold.get("language", "en"), gold.get("level", "university")
 
 
+# Gold records 01-26 have two-rater source labels (#228); later records need raters first.
+LABELLED_SYLLABI = 26
+
+
 def benchmark_syllabi(prefixes: list[str] | None = None, *,
                       include_unlabelled: bool = False) -> list[Path]:
     """Gold records in the labelled regression set, or all records when requested.
@@ -412,7 +416,7 @@ def benchmark_syllabi(prefixes: list[str] | None = None, *,
         return [p for p in paths if p.name.startswith(tuple(prefixes))]
     if include_unlabelled:
         return paths
-    return [p for p in paths if int(p.name[:2]) <= 26]
+    return [p for p in paths if int(p.name[:2]) <= LABELLED_SYLLABI]
 
 
 def label_index(*, include_unlabelled: bool = False) -> dict[tuple[str, int], dict[str, str]]:

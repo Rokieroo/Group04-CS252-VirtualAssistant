@@ -1,302 +1,973 @@
+1
+
+
+
 BỘ GIÁO DỤC VÀ ĐÀO TẠO
 
+
+
+
+
 TÀI LIỆU HƯỚNG DẪN DẠY HỌC LỚP 11
-THỰC HIỆN CHƯƠNG TRÌNH GIÁO DỤC THƯỜNG XUYÊN CẤP THPT
+THỰC HIỆN CHƯƠNG TRÌNH
+GIÁO DỤC THƯỜNG XUYÊN CẤP THPT
 Môn: TIN HỌC
-(Ban hành kèm theo Quyết định số 2370/QĐ-BGDĐT ngày 29 tháng 8 năm 2024 của Bộ trưởng Bộ Giáo dục và Đào tạo)
+
+(Ban hành kèm theo Quyết định số  2370/QĐ-BGDĐT ngày 29
+tháng 8 năm 2024 của Bộ trưởng Bộ Giáo dục và Đào tạo)
+
+
+
+
+
+
 
 HÀ NỘI, THÁNG 8/2024
 
----
+5
 
 MỤC LỤC
+KÝ HIỆU VIẾT TẮT ........................................................................................................ 4
+MỤC LỤC ......................................................................................................................... 5
+PHẦN THỨ NHẤT ........................................................................................................... 8
+NHỮNG VẤN ĐỀ CHUNG VỀ CHƯƠNG TRÌNH GDTX CẤP THPT ....................... 8
+I. MỤC TIÊU ............................................................................................................. 8
+II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC .................................. 8
+1. Yêu cầu về phẩm chất ............................................................................................ 8
+2. Yêu cầu về năng lực ............................................................................................... 8
+3. Yêu cầu cần đạt về phẩm chất và năng lực chủ yếu của HV ................................. 8
+4. Yêu cầu cần đạt về năng lực đặc thù môn học ..................................................... 13
+III. KẾ HOẠCH GIÁO DỤC ..................................................................................... 14
+1. Nội dung giáo dục ................................................................................................ 14
+2. Thời lượng giáo dục ............................................................................................. 16
+IV . ĐỊNH HƯỚNG VỀ NỘI DUNG, PHƯƠNG PHÁP GIÁO DỤC VÀ ĐÁNH GIÁ
+KẾT QUẢ GIÁO DỤC ................................................................................................ 17
+1. Định hướng về nội dung giáo dục .................................................................... 17
+2. Định hướng về phương pháp giáo dục, hình thức tổ chức dạy học ................. 18
+3. Định hướng về đánh giá kết quả giáo dục ........................................................... 18
+PHẦN THỨ HAI ............................................................................................................. 20
+GIỚI THIỆU CHƯƠNG TRÌNH GDTX CẤP THPT MÔN TIN HỌC ......................... 20
+I. MỤC TIÊU CỦA CHƯƠNG TRÌNH MÔN HỌC ............................................... 20
+1. Mục tiêu chung .................................................................................................... 20
+2. Mục tiêu cụ thể ..................................................................................................... 20
+II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC ................................ 20
+1. Yêu cầu cần đạt về phẩm chất chủ yếu và năng lực chung .................................. 21
+2. Yêu cầu cần đạt về năng lực đặc thù .................................................................... 21
+III. NỘI DUNG GIÁO DỤC CHƯƠNG TRÌNH LỚP 11 .......................................... 25
+IV . HƯỚNG DẪN VỀ THỰC HIỆN CHƯƠNG TRÌNH LỚP 11 ............................. 30
+1. Thời lượng dạy học cho từng nội dung ............................................................ 30
+PHÂN BỐ THỜI DẠY HỌC CHO TỪNG CHỦ ĐỀ .................................................. 31
+2. Định hướng đổi mới PPDH .............................................................................. 33
+3. Định hướng đổi mới kiểm tra, đánh giá ........................................................... 34
+4. Hướng dẫn về thiết bị dạy học .......................................................................... 35
+PHẦN THỨ BA .............................................................................................................. 37
+HƯỚNG DẪN TỔ CHỨC DẠY HỌC LỚP 11 MÔN HỌC TIN HỌC ......................... 37
 
-KÝ HIỆU VIẾT TẮT (Trang 4)
-MỤC LỤC (Trang 5)
+6
 
-PHẦN THỨ NHẤT: NHỮNG VẤN ĐỀ CHUNG VỀ CHƯƠNG TRÌNH GDTX CẤP THPT (Trang 8)
-I. MỤC TIÊU (Trang 8)
-II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC (Trang 8)
-1. Yêu cầu về phẩm chất (Trang 8)
-2. Yêu cầu về năng lực (Trang 8)
-3. Yêu cầu cần đạt về phẩm chất và năng lực chủ yếu của HV (Trang 8)
-4. Yêu cầu cần đạt về năng lực đặc thù môn học (Trang 13)
-III. KẾ HOẠCH GIÁO DỤC (Trang 14)
-1. Nội dung giáo dục (Trang 14)
-2. Thời lượng giáo dục (Trang 16)
-IV. ĐỊNH HƯỚNG VỀ NỘI DUNG, PHƯƠNG PHÁP GIÁO DỤC VÀ ĐÁNH GIÁ KẾT QUẢ GIÁO DỤC (Trang 17)
-1. Định hướng về nội dung giáo dục (Trang 17)
-2. Định hướng về phương pháp giáo dục, hình thức tổ chức dạy học (Trang 18)
-3. Định hướng về đánh giá kết quả giáo dục (Trang 18)
+CHỦ ĐỀ 11A.  HỆ ĐIỀU HÀNH VÀ PHẦN MỀM ỨNG DỤNG ............................... 37
+I. MỤC TIÊU ........................................................................................................... 37
+II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU ............................................................... 39
+III. NHỮNG ĐIỀU CẦN LƯU Ý............................................................................ 40
+IV . GỢI Ý TỔ CHỨC DẠY HỌC ........................................................................... 40
+V. GỢI Ý CÂU HỎI KIỂM TRA, ĐÁNH GIÁ ....................................................... 84
+CHỦ ĐỀ 11C.  TÌM KIẾM VÀ TRAO ĐỔI THÔNG TIN TRÊN MẠNG ................. 100
+I. MỤC TIÊU.......................................................................................................... 100
+II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU ................................................................ 100
+III. NHỮNG ĐIỀU CẦN LƯU Ý ............................................................................ 101
+IV. GỢI Ý TỔ CHỨC DẠY HỌC ............................................................................ 101
+V . GỢI Ý CÂU HỎI KIỂM TRA, ĐÁNH GIÁ ......................................................... 124
+CHỦ ĐỀ 11D.  ỨNG XỬ VĂN HÓA VÀ AN TOÀN TRÊN MẠNG ........................ 141
+I. MỤC TIÊU.......................................................................................................... 141
+II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU ................................................................ 141
+III. GỢI Ý TỔ CHỨC DẠY HỌC ........................................................................... 141
+CHỦ ĐỀ 11E-ICT.  PHẦN MỀM CHỈNH SỬA ẢNH VÀ LÀM VIDEO .................. 149
+I. MỤC TIÊU.......................................................................................................... 149
+II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU ................................................................ 150
+III. NHỮNG ĐIỀU CẦN LƯU Ý ............................................................................ 150
+IV . GỢI Ý TỔ CHỨC DẠY HỌC ............................................................................ 152
+V. PHỤC LỤC ........................................................................................................ 172
+VI. GỢI Ý CÂU HỎI KIỂM TRA, ĐÁNH GIÁ ....................................................... 173
+CHỦ ĐỀ 11F. GIỚI THIỆU CÁC HỆ CƠ SỞ DỮ LIỆU............................................. 174
+I. MỤC TIÊU ..................................................................................................... 174
+II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU ............................................................. 175
+III. NHỮNG ĐIỀU CẦN LƯU Ý .......................................................................... 175
+IV . GỢI Ý TỔ CHỨC DẠY HỌC ......................................................................... 176
+V. GỢI Ý CÂU HỎI KIỂM TRA, ĐÁNH GIÁ ..................................................... 192
+CHỦ ĐỀ 11F-ICT. THỰC HÀNH TẠO VÀ KHAI THÁC CƠ SỞ DỮ LIỆU............ 194
+I. MỤC TIÊU ..................................................................................................... 194
+II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU ............................................................. 195
+III. NHỮNG ĐIỀU CẦN LƯU Ý .......................................................................... 195
+IV . GỢI Ý TỔ CHỨC DẠY HỌC ......................................................................... 195
+V. GỢI Ý CÂU HỎI KIỂM TRA, ĐÁNH GIÁ ..................................................... 215
+CHỦ ĐỀ 11F-CS. KĨ THUẬT LẬP TRÌNH................................................................ 218
+I. MỤC TIÊU ..................................................................................................... 218
+II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU ............................................................. 219
+III. NHỮNG ĐIỀU CẦN LƯU Ý .......................................................................... 219
 
-PHẦN THỨ HAI: GIỚI THIỆU CHƯƠNG TRÌNH GDTX CẤP THPT MÔN TIN HỌC (Trang 20)
-I. MỤC TIÊU CỦA CHƯƠNG TRÌNH MÔN HỌC (Trang 20)
-1. Mục tiêu chung (Trang 20)
-2. Mục tiêu cụ thể (Trang 20)
-II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC (Trang 20)
-1. Yêu cầu cần đạt về phẩm chất chủ yếu và năng lực chung (Trang 21)
-2. Yêu cầu cần đạt về năng lực đặc thù (Trang 21)
-III. NỘI DUNG GIÁO DỤC CHƯƠNG TRÌNH LỚP 11 (Trang 25)
-IV. HƯỚNG DẪN VỀ THỰC HIỆN CHƯƠNG TRÌNH LỚP 11 (Trang 30)
-1. Thời lượng dạy học cho từng nội dung (Trang 30)
-- PHÂN BỐ THỜI LƯỢNG DẠY HỌC CHO TỪNG CHỦ ĐỀ (Trang 31)
-2. Định hướng đổi mới PPDH (Trang 33)
-3. Định hướng đổi mới kiểm tra, đánh giá (Trang 34)
-4. Hướng dẫn về thiết bị dạy học (Trang 35)
+7
 
-PHẦN THỨ BA: HƯỚNG DẪN TỔ CHỨC DẠY HỌC LỚP 11 MÔN HỌC TIN HỌC (Trang 37)
-- CHỦ ĐỀ 11A. HỆ ĐIỀU HÀNH VÀ PHẦN MỀM ỨNG DỤNG (Trang 37)
-- CHỦ ĐỀ 11C. TÌM KIẾM VÀ TRAO ĐỔI THÔNG TIN TRÊN MẠNG (Trang 100)
-- CHỦ ĐỀ 11D. ỨNG XỬ VĂN HÓA VÀ AN TOÀN TRÊN MẠNG (Trang 141)
-- CHỦ ĐỀ 11E-ICT. PHẦN MỀM CHỈNH SỬA ẢNH VÀ LÀM VIDEO (Trang 149)
-- CHỦ ĐỀ 11F. GIỚI THIỆU CÁC HỆ CƠ SỞ DỮ LIỆU (Trang 174)
-- CHỦ ĐỀ 11F-ICT. THỰC HÀNH TẠO VÀ KHAI THÁC CƠ SỞ DỮ LIỆU (Trang 194)
-- CHỦ ĐỀ 11F-CS. KĨ THUẬT LẬP TRÌNH (Trang 218)
-- CHỦ ĐỀ 11G. GIỚI THIỆU NGHỀ QUẢN TRỊ CƠ SỞ DỮ LIỆU (Trang 262)
-- TÀI LIỆU THAM KHẢO (Trang 268)
+IV . TỔ CHỨC DẠY HỌC ..................................................................................... 220
+V. GỢI Ý CÂU HỎI KIỂM TRA, ĐÁNH GIÁ ..................................................... 260
+CHỦ ĐỀ 11G.  GIỚI THIỆU NGHẾ QUẢN TRỊ CƠ SỞ DỮ LIỆU .......................... 262
+I. MỤC TIÊU ..................................................................................................... 262
+II. CHUẨN BỊ CỦA GIÁO VIÊN VÀ HV ............................................................ 262
+       III. TỔ CHỨC DẠY HỌC ………………………………………………………..263
+TÀI LIỆU THAM KHẢO……………………………………………………………..268
 
----
+20
 
-PHẦN THỨ HAI
+Phần thứ hai
 GIỚI THIỆU CHƯƠNG TRÌNH GDTX CẤP THPT MÔN TIN HỌC
 
 I. MỤC TIÊU CỦA CHƯƠNG TRÌNH MÔN HỌC
 1. Mục tiêu chung
-Chương trình môn Tin học góp phần hình thành, phát triển những phẩm chất chủ yếu và năng lực chung đã được xác định trong Chương trình tổng thể, đồng thời góp phần chủ yếu hình thành, phát triển năng lực tin học cho học viên (HV). Môn Tin học trang bị cho HV hệ thống kiến thức tin học phổ thông gồm ba mạch kiến thức hoà quyện:
-- Học vấn số hoá phổ thông (DL): nhằm giúp HV hoà nhập với xã hội hiện đại, sử dụng được các thiết bị số và phần mềm cơ bản thông dụng một cách có đạo đức, văn hoá và tuân thủ pháp luật.
-- Công nghệ thông tin và truyền thông (ICT): nhằm giúp HV sử dụng và áp dụng hệ thống máy tính giải quyết vấn đề thực tế một cách hiệu quả và sáng tạo.
-- Khoa học máy tính (CS): nhằm giúp HV hiểu biết các nguyên tắc cơ bản và thực tiễn của tư duy máy tính, tạo cơ sở cho việc thiết kế và phát triển các hệ thống máy tính.
-
+Chương trình môn Tin học góp phần hình thành, phát triển những phẩm chất chủ yếu
+và năng lực chung đã đư ợc xác định trong Chương trình t ổng thể, đồng thời góp ph ần chủ
+yếu hình thành, phát tri ển năng lực tin học cho HV (HV). Môn Tin học trang bị cho HV hệ
+thống kiến thức tin học phổ thông gồm ba mạch kiến thức hoà quyện:
+- Học vấn số hoá phổ thông nhằm giúp HV hoà nhập với xã hội hiện đại, sử dụng được
+các thiết bị số và phần mềm cơ bản thông d ụng một cách có đ ạo đức, văn hoá và tu ân thủ
+pháp luật.
+- Công nghệ thông tin và truy ền thông nhằm giúp HV s ử dụng và áp d ụng hệ thống
+máy tính giải quyết vấn đề thực tế một cách hiệu quả và sáng tạo.
+- Khoa học máy tính nhằm giúp HV hiểu biết các nguyên tắc cơ bản và thực tiễn của
+tư duy máy tính, tạo cơ sở cho việc thiết kế và phát triển các hệ thống máy tính.
 2. Mục tiêu cụ thể
-Chương trình môn Tin học ở cấp THPT giúp HV củng cố và nâng cao năng lực tin học đã được hình thành, phát triển ở giai đoạn giáo dục cơ bản, đồng thời cung cấp cho HV tri thức mang tính định hướng nghề nghiệp thuộc lĩnh vực tin học hoặc ứng dụng tin học, cụ thể là:
-- Giúp HV có những hiểu biết cơ bản về hệ thống máy tính, một số kĩ thuật thiết kế thuật toán, tổ chức dữ liệu và lập trình; củng cố và phát triển hơn nữa cho HV tư duy giải quyết vấn đề, khả năng đưa ra ý tưởng và chuyển giao nhiệm vụ cho máy tính thực hiện.
-- Giúp HV có khả năng ứng dụng tin học, tạo ra sản phẩm số phục vụ cộng đồng và nâng cao hiệu quả công việc; có khả năng lựa chọn, sử dụng, kết nối các thiết bị số, dịch vụ mạng và truyền thông, phần mềm và các tài nguyên số khác.
-- Giúp HV có khả năng hoà nhập và thích ứng được với sự phát triển của xã hội số, ứng dụng công nghệ thông tin và truyền thông trong học và tự học; tìm kiếm và trao đổi thông tin theo cách phù hợp, tuân thủ pháp luật, có đạo đức, ứng xử văn hoá và có trách nhiệm; có hiểu biết thêm một số ngành nghề thuộc lĩnh vực tin học, chủ động và tự tin trong việc định hướng nghề nghiệp tương lai của bản thân.
-
+Chương trình môn Tin học ở cấp THPT giúp HV củng cố và nâng cao năng lực tin học
+đã được hình thành, phát tri ển ở giai đoạn giáo dục cơ bản, đồng thời cung cấp cho HV tri
+thức mang tính định hướng nghề nghiệp thuộc lĩnh vực tin học hoặc ứng dụng tin học, cụ thể
+là:
+- Giúp HV có nh ững hiểu biết cơ bản về hệ thống máy tính, m ột số kĩ thuật thiết kế
+thuật toán, t ổ chức dữ liệu và l ập trình; c ủng cố và phát tri ển hơn n ữa cho HV tư duy gi ải
+quyết vấn đề, khả năng đưa ra ý tưởng và chuyển giao nhiệm vụ cho máy tính thực hiện.
+- Giúp HV có khả năng ứng dụng tin học, tạo ra sản phẩm số phục vụ cộng đồng và
+nâng cao hiệu quả công việc; có khả năng lựa chọn, sử dụng, kết nối các thiết bị số, dịch vụ
+mạng và truyền thông, phần mềm và các tài nguyên số khác.
+- Giúp HV có kh ả năng hoà nhập và thích ứng được với sự phát triển của xã hội số,
+ứng dụng công nghệ thông tin và truyền thông trong học và tự học; tìm kiếm và trao đổi thông
+tin theo cách phù hợp, tuân thủ pháp luật, có đạo đức, ứng xử văn hoá và có trách nhiệm; có
+hiểu biết thêm một số ngành nghề thuộc lĩnh vực tin học, chủ động và tự tin trong việc định
+hướng nghề nghiệp tương lai của bản thân.
 II. YÊU CẦU CẦN ĐẠT VỀ PHẨM CHẤT VÀ NĂNG LỰC
-Chương trình môn Tin học thể hiện sự phân hoá sâu hơn về định hướng nghề nghiệp. Do vậy, chương trình có các yêu cầu cần đạt chung về năng lực tin học bắt buộc đối với các HV và có các yêu cầu bổ sung riêng tương ứng với HV chọn định hướng Tin học ứng dụng (ICT) hoặc Khoa học máy tính (CS).
+Chương trình môn Tin học  thể hiện sự phân hoá sâu hơn về định hướng nghề nghiệp.
+Do vậy, chương trình có các yêu cầu cần đạt chung về năng lực tin học bắt buộc đối với các
+HV và có các yêu cầu bổ sung riêng tương ứng với HV chọn định hướng Tin học ứng dụng
+hoặc Khoa học máy tính.
+
+21
 
 1. Yêu cầu cần đạt về phẩm chất chủ yếu và năng lực chung
-a) Yêu cầu cần đạt về phẩm chất chủ yếu và đóng góp của môn học trong việc bồi dưỡng phẩm chất cho HV:
-- Một số chủ đề của môn Tin học giúp GV có cơ hội hình thành và phát triển một cách hiệu quả những phẩm chất chủ yếu: Yêu nước, nhân ái, chăm chỉ, trung thực và trách nhiệm. Các chủ đề tập trung vào nội dung thuật toán và lập trình, các chủ đề “Đạo đức, pháp luật và văn hoá trong môi trường số”, “Ứng dụng tin học” và “Hướng nghiệp với tin học” tạo ra nhiều tình huống bộc lộ được phẩm chất qua các ứng xử, đặc biệt trong môi trường số. GV cần căn cứ vào các biểu hiện của những phẩm chất được mô tả trong Chương trình tổng thể để bồi dưỡng phẩm chất cho HV trong suốt cả quá trình giáo dục tin học.
-- Một số yêu cầu cần đạt về lập trình góp phần trực tiếp phát triển phẩm chất chủ yếu cho HV, ví dụ yêu cầu “Đọc hiểu được chương trình máy tính”. Yêu cầu này một mặt rèn luyện kĩ năng đọc hiểu tài liệu chuyên môn nói chung, mặt khác giúp phát triển khả năng hiểu và giải thích một chương trình máy tính. Tương tự với khả năng đọc và viết là nền tảng cho những bước tiến vượt bậc trong văn hóa, kĩ năng đọc hiểu chương trình máy tính tạo khả năng tiếp thu công nghệ cho HV. Khả năng đọc hiểu chương trình máy tính giúp HV khai thác kinh nghiệm, ý tưởng tốt của người khác và việc tự học có hiệu quả hơn.
-
-b) Yêu cầu cần đạt về năng lực chung và đóng góp của môn học trong việc hình thành, phát triển các năng lực chung cho HV:
-- Nội dung và các yêu cầu cần đạt của một số chủ đề trong chương trình giúp hình thành và phát triển trực tiếp 3 thành phần năng lực tin học: (NLd) “Ứng dụng công nghệ thông tin và truyền thông trong học và tự học”; (NLe) “Hợp tác trong môi trường số” và (NLc) “Giải quyết vấn đề với sự hỗ trợ của công nghệ thông tin và truyền thông”. Thông qua đó, đồng thời chương trình môn Tin học thể hiện được cụ thể sự góp phần trực tiếp và thiết thực nhằm phát triển 3 năng lực chung trong Chương trình tổng thể là “tự chủ và tự học”, “giao tiếp và hợp tác”, “giải quyết vấn đề và sáng tạo”.
-- GV lưu ý chú trọng giáo dục các phẩm chất và năng lực trên cho HV chủ yếu trong môi trường số.
-
+a) Yêu cầu cần đạt về phẩm chất chủ yếu và đóng góp của môn học trong việc bồi dưỡng
+phẩm chất cho HV
+- Một số chủ đề của môn Tin học giúp GV có cơ hội hình thành và phát triển một cách
+hiệu quả những phẩm chất chủ yếu: Yêu nước, nhân ái, chăm chỉ, trung thực và trách nhiệm.
+Các chủ đề tập trung vào nội dung thuật toán và lập trình, các chủ đề “Đạo đức, pháp luật và
+văn hoá trong môi trư ờng số”, “Ứng dụng tin h ọc” và “Hướng nghiệp với tin h ọc” tạo ra
+nhiều tình huống bộc lộ được phẩm chất qua các ứng xử, đặc biệt trong môi trường số. GV
+cần căn cứ vào các biểu hiện của những phẩm chất được mô tả trong Chương trình tổng thể
+để bồi dưỡng phẩm chất cho HV trong suốt cả quá trình giáo dục tin học.
+- Một số yêu cầu cần đạt về lập trình góp phần trực tiếp phát triển phẩm chất chủ yếu
+cho HV , ví dụ yêu cầu “Đọc hiểu được chương trình máy tính ”. Yêu cầu này m ột mặt rèn
+luyện kĩ năng đ ọc hiểu tài li ệu chuyên môn nói chung, m ặt khác giúp phát tri ển khả năng
+hiểu và giải thích một chương trình máy tính. Tương tự với khả năng đọc và viết là nền tảng
+cho những bước tiến vượt bậc trong văn hóa, kĩ năng đọc hiểu chương trình máy tính tạo khả
+năng tiếp thu công ngh ệ cho HV . Khả năng đọc hiểu chương trình máy tính giúp HV khai
+thác kinh nghiệm, ý tưởng tốt của người khác và việc tự học có hiệu quả hơn.
+b) Yêu cầu cần đạt về năng lực chung và đóng góp c ủa môn h ọc trong việc hình thành,
+phát triển các năng lực chung cho HV
+- Nội dung và các yêu c ầu cần đạt của một số chủ đề trong chương trình giúp hình
+thành và phát tri ển trực tiếp 3 thành ph ần năng l ực tin h ọc: (NLd) “Ứng dụng công ngh ệ
+thông tin và truy ền thông trong h ọc và t ự học”; (NLe) “Hợp tác trong môi trư ờng số “ và
+(NLc) “Giải quyết vấn đề với sự hỗ trợ của công nghệ thông tin và truyền thông”. Thông qua
+đó, đồng thời chương trình môn Tin học thể hiện được cụ thể sự góp phần trực tiếp và thiết
+thực nhằm phát triển 3 năng lực chung trong CTTT là “tự chủ và tự học”, “giao tiếp và hợp
+tác”, “giải quyết vấn đề và sáng tạo”.
+- GV lưu ý chú trọng giáo dục các phẩm chất và năng lực trên cho HV chủ yếu trong
+môi trường số.
 2. Yêu cầu cần đạt về năng lực đặc thù
 HV hình thành, phát triển được năng lực tin học với năm thành phần năng lực sau đây:
-- NLa: Sử dụng và quản lí các phương tiện ICT (công nghệ thông tin và truyền thông);
-- NLb: Ứng xử phù hợp trong môi trường số;
+- NLa: Sử dụng và quản lí các phương tiện ICT (công nghệ thông tin và truyền thông):
+-  NLb: Ứng xử phù hợp trong môi trường số;
 - NLc: Giải quyết vấn đề với sự hỗ trợ của ICT;
 - NLd: Ứng dụng ICT trong học và tự học;
 - NLe: Hợp tác trong môi trường số.
 
-a) Các biểu hiện của yêu cầu cần đạt chung:
-- NLa (Sử dụng và quản lí các phương tiện công nghệ thông tin và truyền thông): Phối hợp và sử dụng được đúng cách các hệ thống kĩ thuật số thông dụng; mô tả được chức năng các bộ phận chính bên trong máy tính, những thông số cơ bản của các thiết bị số; bước đầu tuỳ chỉnh được chế độ hoạt động cho máy tính; trình bày được khái quát mối quan hệ giữa phần cứng, hệ điều hành và chương trình ứng dụng; biết sử dụng một số chức năng chủ yếu trong hệ điều hành để nâng cao hiệu quả sử dụng máy tính; so sánh được mạng LAN và Internet, biết được khái niệm IoT; giới thiệu được chức năng cơ bản của một số thiết bị và giao thức mạng thông dụng, sử dụng được một số ứng dụng thiết thực trên mạng; nhận biết được vai trò quan trọng của các hệ thống tự động hoá xử lí và truyền thông tin trong xã hội tri thức.
-- NLb (Ứng xử phù hợp trong môi trường số): Trình bày và nêu được ví dụ minh họa một số quy định về quyền thông tin và bản quyền, tránh được những vi phạm khi sử dụng thông tin, tài nguyên số; hiểu khái niệm, cơ chế phá hoại, lây lan của phần mềm độc hại và cách phòng chống; biết cách tự bảo vệ thông tin, dữ liệu và tài khoản cá nhân; hiểu được rõ ràng hơn những mặt trái của Internet, nhận diện được những hành vi lừa đảo, thông tin mang nội dung xấu và biết cách xử lí phù hợp; thể hiện tính nhân văn khi tham gia thế giới ảo; có hiểu biết tổng quan về nhu cầu nhân lực, tính chất công việc của các ngành nghề trong lĩnh vực tin học cũng như các ngành nghề khác có sử dụng ICT; sẵn sàng, tự tin, có tinh thần trách nhiệm và sáng tạo khi tham gia các hoạt động tin học.
-- NLc (Giải quyết vấn đề với sự hỗ trợ của công nghệ thông tin và truyền thông): Biết được các cấu trúc dữ liệu cơ bản, các thuật toán sắp xếp và tìm kiếm cơ bản, viết được chương trình, tạo được trang web đơn giản; biết khái niệm hệ cơ sở dữ liệu, biết kiến trúc hệ cơ sở dữ liệu tập trung và phân tán; sử dụng được máy tìm kiếm để khai thác thông tin một cách hiệu quả, an toàn và hợp pháp; tìm kiếm, lựa chọn được thông tin phù hợp và tin cậy; sử dụng được các công cụ kĩ thuật số để tổ chức, chia sẻ dữ liệu và thông tin trong quá trình phát hiện và giải quyết vấn đề; có những hiểu biết và hình dung ban đầu về trí tuệ nhân tạo và nêu được một số ứng dụng điển hình của trí tuệ nhân tạo.
-- NLd (Ứng dụng công nghệ thông tin và truyền thông trong học và tự học): Khai thác được các dịch vụ tra cứu và trao đổi thông tin, các nguồn học liệu mở để cập nhật kiến thức, hỗ trợ học tập và tự học; sử dụng được một số phần mềm hỗ trợ học tập, tự tin, sẵn sàng tìm hiểu những phần mềm tương tự, qua đó có ý thức và khả năng tìm kiếm tri thức mới, tìm hiểu về nghề mình quan tâm.
-- NLe (Hợp tác trong môi trường số): Biết cách hợp tác trong công việc; sử dụng được phần mềm để lập kế hoạch, phân chia và quản lí công việc; lựa chọn và sử dụng được những kênh phù hợp để trao đổi thông tin, thảo luận, hợp tác và mở mang tri thức; giao tiếp, hoà nhập được một cách an toàn trong môi trường số, biết tránh các tác động xấu thông qua một số biện pháp phòng tránh cơ bản.
+22
 
-b) Các biểu hiện của yêu cầu cần đạt bổ sung theo định hướng ICT và CS (thành phần năng lực NLa và NLc):
-- Định hướng ICT:
-  + Kết nối được PC (Personal computer) với các thiết bị số thông dụng.
-  + Biết tổ chức lưu trữ, khai thác được dữ liệu phục vụ bài toán quản lí đơn giản trong thực tế.
-  + Sử dụng được một số chức năng cơ bản của phần mềm quản lí dự án.
-  + Biết bảo vệ dữ liệu, cài đặt hay gỡ bỏ được phần mềm trên máy tính và thiết bị di động khi cần thiết.
-  + Sử dụng được các phần mềm thiết kế đồ hoạ, chỉnh sửa ảnh và làm phim hoạt hình để tạo ra sản phẩm số phục vụ học tập và đáp ứng sở thích của cá nhân.
-  + Sử dụng thành thạo các phần mềm tin học văn phòng, tạo được sản phẩm số có chất lượng thông qua các dự án giải quyết vấn đề thực tế.
-- Định hướng CS:
-  + Hiểu biết được nguyên lí hoạt động của hệ thống thông tin bao gồm máy tính và các thiết bị số khác.
-  + Hiểu được các phép toán nhị phân cơ bản và ứng dụng hệ nhị phân trong tin học.
-  + Trình bày được sơ lược việc thiết kế mạng.
-  + Hiểu và vận dụng được các phương pháp làm mịn dần, thiết kế mô đun trong lập trình.
-  + Xác định được cấu trúc dữ liệu thích hợp để biểu diễn thông tin, lựa chọn và xây dựng được thuật toán hiệu quả để giải quyết vấn đề; sử dụng được ngôn ngữ lập trình bậc cao, qua đó phát triển tư duy điều khiển và tự động hoá; tạo được những sản phẩm số thiết thực như chương trình điều khiển robot giáo dục.
-  + Phân tích được dữ liệu với phần mềm bảng tính.
-  + Biết được mục tiêu và một số thành tựu của Khoa học dữ liệu và Học máy.
-  + Biết được vai trò của phần mềm mô phỏng.
+a) Các biểu hiện của yêu cầu cần đạt chung
+Các bảng dưới đây quy định yêu cầu cần đạt đối với mỗi thành phần nêu trên của năng
+lực tin học ở cấp THPT.
+Thành phần năng lực Biểu hiện
+NLa. Sử dụng và qu ản
+lí các phương tiện công
+nghệ thông tin và
+truyền thông;
+
+Phối hợp và s ử dụng được đúng cách các h ệ thống kĩ thu ật số
+thông dụng; mô tả được chức năng các bộ phận chính bên trong
+máy tính, nh ững thông s ố cơ bản của các thi ết bị số; bước đầu
+tuỳ chỉnh được chế độ hoạt động cho máy tính; trình bày đư ợc
+khái quát mối quan hệ giữa phần cứng, hệ điều hành và chương
+trình ứng dụng; biết sử dụng một số chức năng chủ yếu trong hệ
+điều hành để nâng cao hiệu quả sử dụng máy tính; so sánh được
+mạng LAN và Internet, biết được khái niệm IoT; giới thiệu được
+chức năng cơ b ản của một số thiết bị và giao th ức mạng thông
+dụng, sử dụng được một số ứng dụng thiết thực trên mạng; nhận
+biết được vai trò quan tr ọng của các hệ thống tự động hoá xử lí
+và truyền thông tin trong xã hội tri thức.
+NLb. Ứng xử phù hợp
+trong môi trường số
+Trình bày và nêu được ví dụ minh họa một số quy định về quyền
+thông tin và b ản quyền, tránh được những vi phạm khi sử dụng
+thông tin, tài nguyên số; hiểu khái niệm, cơ chế phá hoại, lây lan
+của phần mềm độc hại và cách phòng chống; biết cách tự bảo vệ
+thông tin, dữ liệu và tài kho ản cá nhân; hi ểu được rõ ràng hơn
+những mặt trái c ủa Internet, nh ận diện được những hành vi l ừa
+đảo, thông tin mang nội dung xấu và biết cách xử lí phù hợp; thể
+hiện tính nhân văn khi tham gia th ế giới ảo; có hi ểu biết tổng
+quan về nhu cầu nhân lực, tính chất công việc của các ngành nghề
+trong lĩnh vực tin học cũng như các ngành nghề khác có sử dụng
+ICT; sẵn sàng, t ự tin, có tinh th ần trách nhi ệm và sáng t ạo khi
+tham gia các hoạt động tin học.
+NLc. Giải quyết vấn đề
+với sự hỗ trợ của công
+nghệ thông tin và
+truyền thông
+Biết được các cấu trúc dữ liệu cơ bản, các thuật toán sắp xếp và
+tìm kiếm cơ bản, viết được chương trình, tạo được trang web đơn
+giản; biết khái niệm hệ cơ sở dữ liệu, biết kiến trúc hệ cơ sở dữ
+liệu tập trung và phân tán ; sử dụng được máy tìm ki ếm để khai
+thác thông tin một cách hiệu quả, an toàn và hợp pháp; tìm kiếm,
+lựa chọn được thông tin phù h ợp và tin c ậy; sử dụng được các
+công cụ kĩ thuật số để tổ chức, chia sẻ dữ liệu và thông tin trong
+quá trình phát hi ện và gi ải quyết vấn đề; có nh ững hiểu biết và
+hình dung ban đ ầu về trí tuệ nhân tạo và nêu đư ợc một số ứng
+dụng điển hình của trí tuệ nhân tạo.
+
+23
+
+Thành phần năng lực Biểu hiện
+NLd. Ứng d ụng công
+nghệ thông tin và
+truyền thông trong h ọc
+và tự học
+Khai thác đư ợc các d ịch vụ tra c ứu và trao đ ổi thông tin, các
+nguồn học liệu mở để cập nhật kiến thức, hỗ trợ học tập và t ự
+học; sử dụng được một số phần mềm hỗ trợ học tập, tự tin, sẵn
+sàng tìm hi ểu những phần mềm tương t ự, qua đó có ý th ức và
+khả năng tìm kiếm tri thức mới, tìm hiểu về nghề mình quan tâm.
+NLe. Hợp tác trong
+môi trường số
+Biết cách hợp tác trong công vi ệc; sử dụng được phần mềm để
+lập kế hoạch, phân chia và quản lí công việc; lựa chọn và sử dụng
+được những kênh phù h ợp để trao đổi thông tin, th ảo luận, hợp
+tác và mở mang tri thức; giao tiếp, hoà nhập được một cách an
+toàn trong môi trường số, biết tránh các tác đ ộng xấu thông qua
+một số biện pháp phòng tránh cơ bản.
+b) Các biểu hiện của yêu cầu cần đạt bổ sung theo định hướng ICT và CS
+* Yêu cầu bổ sung theo định hướng ICT và CS
+Thành phần
+năng lực
+Biểu hiện
+Định hướng ICT Định hướng CS
+NLa và NLc - Kết n ối đư ợc PC (Personal
+computer) với các thi ết b ị số
+thông dụng
+- Biết tổ chức lưu tr ữ, khai thác
+được d ữ liệu ph ục v ụ bài toán
+quản lí đơn giản trong thực tế.
+- Sử dụng được một số chức năng
+cơ bản của phần mềm quản lí dự
+án.
+- Biết bảo vệ dữ liệu, cài đặt hay gỡ
+bỏ được phần mềm trên máy tính
+và thiết bị di động khi cần thiết.
+- Sử dụng đư ợc các ph ần m ềm
+thiết kế đồ hoạ, chỉnh sửa ảnh và
+làm phim hoạt hình để tạo ra sản
+phẩm số phục vụ học tập và đáp
+ứng sở thích của cá nhân.
+- Sử dụng thành th ạo các ph ần
+mềm tin học văn phòng, tạo được
+sản phẩm số có chất lượng thông
+qua các d ự án giải quyết vấn đề
+thực tế.
+- Hiểu biết đư ợc nguyên lí ho ạt
+động c ủa h ệ thống thông tin bao
+gồm máy tính và các thi ết b ị số
+khác.
+- Hiểu được các phép toán nhị phân
+cơ b ản và ứng d ụng h ệ nhị phân
+trong tin học.
+- Trình bày được sơ lược việc thiết
+kế mạng.
+- Hiểu và v ận d ụng đư ợc các
+phương pháp làm mịn dần, thiết kế
+mô đun trong lập trình.
+- Xác đ ịnh đư ợc c ấu trúc d ữ liệu
+thích hợp để biểu diễn thông tin, lựa
+chọn và xây d ựng được thuật toán
+hiệu qu ả để giải quy ết v ấn đ ề; s ử
+dụng được ngôn ng ữ lập trình bậc
+cao, qua đó phát tri ển tư duy đi ều
+khiển và t ự động hoá; t ạo đư ợc
+những sản phẩm số thiết thực như
+chương trình điều khiển robot giáo
+dục.
+
+24
+
+Thành phần
+năng lực
+Biểu hiện
+Định hướng ICT Định hướng CS
+- Phân tích được dữ liệu với phần
+mềm bảng tính.
+- Biết được mục tiêu và một số thành
+tựu c ủa Khoa h ọc d ữ liệu và Học
+máy.
+- Biết được vai trò c ủa phần mềm
+mô phỏng.
+Các yêu cầu cần đạt mô tả biểu hiện cụ thể năng lực tin học của HV sau khi học xong
+mỗi cấp học dựa trên mục tiêu chung và m ục tiêu cụ thể, bám sát năm thành ph ần năng lực
+tin học và ba m ạch kiến thức hoà quyện  D,L ICT và CS. Đ ể có cách nhìn h ệ thống về yêu
+cầu cần đạt của cấp THPT, cần hiểu được yêu cầu cần đạt  cụ thể như sau:
+Chương trình môn Tin học ở THPT thể hiện sự phân hoá sâu về định hướng nghề nghiệp.
+Do vậy, chương trình có các yêu cầu cần đạt chung về năng lực tin học bắt buộc đối với mọi HV
+và có các yêu cầu bổ sung riêng tương ứng với HV chọn định hướng Tin học ứng dụng hoặc
+Khoa học máy tính.
+Yêu cầu chung như sau:
+- Phối hợp, sử dụng được đúng cách các h ệ thống kĩ thu ật số thông dụng bao g ồm
+phần mềm và các thiết bị như PC (Personal computer), thiết bị ngoại vi và thiết bị cầm tay;
+- Trình bày và nêu đư ợc ví dụ minh hoạ những quy đ ịnh về quyền thông tin và b ản
+quyền, tránh được những vi phạm khi sử dụng thông tin, tài nguyên s ố; hiểu khái niệm, cơ
+chế phá hoại và lây lan của phần mềm độc hại và cách phòng chống. biết cách tự bảo vệ thông
+tin, dữ liệu và tài khoản cá nhân; có hiểu biết tổng quan về nhu cầu nhân lực, tính chất công
+việc của các ngành nghề trong lĩnh vực tin học cũng như các ngành ngh ề khác trong xã hội
+có sử dụng ICT.
+- Biết cách chuyển giao nhiệm vụ cho máy tính thực hiện; biết khái niệm hệ cơ sở dữ
+liệu, sử dụng được máy tìm ki ếm để khai thác thông tin m ột cách hiệu quả, an toàn và h ợp
+pháp, tìm kiếm, lựa chọn được thông tin phù hợp và tin cậy; hiểu biết và hình dung ban đầu
+về trí tuệ nhân tạo và nêu được một số ứng dụng điển hình của trí tuệ nhân tạo.
+- Khai thác được các dịch vụ tra cứu và trao đổi thông tin, các nguồn học liệu mở để
+cập nhật kiến thức, hỗ trợ học tập và tự học
+  Biết cách hợp tác trong công việc.
+Các thành phần năng lực tin học chỉ có tính phân biệt tương đối theo nghĩa, mỗi thành
+phần đều có tính b ổ trợ phát triển đồng thời cho m ột số thành phần khác. Do v ậy, GV cần
+khai thác các dự án học tập, các bài tập trong SGK hoặc trong các học liệu khác có liên quan
+đến giải quyết một số vấn đề cụ thể nào đó dù ở mức đơn giản nhưng góp phần phát triển một
+số thành phần năng lực tin học. Tránh quan niệm một hoạt động giáo dục nào đó ch ỉ nhằm
+rèn luyện, phát triển duy nhất một thành phần cụ thể của năng lực tin học.
+ Có thể nhận thấy, năm thành phần năng lực tin học thể hiện một cách tường minh các
+năng lực khái quát của HV trong hoạt động ở lĩnh vực tin học: Năng lực chuyên môn, nghề
+nghiệp; Năng lực phương pháp; Năng lực xã hội và Năng lực cá thể.
+
+25
 
 III. NỘI DUNG GIÁO DỤC CHƯƠNG TRÌNH LỚP 11
-Chương trình GDTX môn Tin học bậc THPT về cơ bản giữ nguyên như CTPT 2018 môn Tin học, có tinh giản, điều chỉnh cho phù hợp đối tượng GDTX.
-
+Chương trình GDTX môn Tin học bậc THPT về cơ bản giữ nguyên như CTPT 2018 môn
+Tin học, có tinh giản, điều chỉnh cho phù hợp đối tượng GDTX.
 1. Nội dung khái quát
-a) Nội dung cốt lõi:
-- Chủ đề A. Máy tính và xã hội tri thức
-- Chủ đề B. Mạng máy tính và Internet
-- Chủ đề C. Tổ chức lưu trữ, tìm kiếm và trao đổi thông tin
-- Chủ đề D. Đạo đức, pháp luật và văn hoá trong môi trường số
-- Chủ đề E. Ứng dụng tin học
-- Chủ đề F. Giải quyết vấn đề với sự trợ giúp của máy tính
-- Chủ đề G. Hướng nghiệp với tin học
-
-b) Chuyên đề học tập định hướng Tin học ứng dụng (ICT) lớp 11:
-- Chuyên đề 1: Thực hành sử dụng phần mềm vẽ trang trí
-- Chuyên đề 2: Thực hành sử dụng phần mềm làm phim hoạt hình
-- Chuyên đề 3: Thực hành sử dụng phần mềm chỉnh sửa ảnh
-(Mục tiêu: Giúp HV rèn luyện kĩ năng sử dụng phần mềm vẽ trang trí, làm phim hoạt hình và chỉnh sửa ảnh).
-
-c) Chuyên đề học tập định hướng Khoa học máy tính (CS) lớp 11:
-- Chuyên đề 1: Thực hành thiết kế thuật toán theo kĩ thuật Đệ quy
-- Chuyên đề 2: Thực hành thiết kế thuật toán theo kĩ thuật Chia để trị
-- Chuyên đề 3: Thực hành thiết kế thuật toán theo kĩ thuật Duyệt
-(Mục tiêu: Giúp HV có khả năng thiết kế thuật toán theo kĩ thuật Đệ quy, Chia để trị và Duyệt).
-*Chú ý: Tài liệu này không cung cấp hướng dẫn dạy học các chuyên đề học tập 11 ICT.*
-
+a) Nội dung cốt lõi
+•  Chủ đề A. Máy tính và xã hội tri thức
+•  Chủ đề B. Mạng máy tính và Internet
+•  Chủ đề C. Tổ chức lưu trữ, tìm kiếm và trao đổi thông tin
+•  Chủ đề D. Đạo đức, pháp luật và văn hoá trong môi trường số
+•  Chủ đề E. Ứng dụng tin học
+•  Chủ đề F. Giải quyết vấn đề với sự trợ giúp của máy tính
+•  Chủ đề G. Hướng nghiệp với tin học
+b) Chuyên đề học tập định hướng tin học ứng dụng lớp 11
+Lớp Chuyên đề Mục tiêu
+11
+Thực hành sử dụng phần mềm vẽ trang trí Giúp HV rèn luyện kĩ năng sử
+dụng phần mềm vẽ trang trí, làm
+phim hoạt hình và chỉnh sửa ảnh.
+Thực h ành sử dụng phần mềm làm phim hoạt
+hình
+Thực hành sử dụng phần mềm chỉnh sửa ảnh
+c) Chuyên đề học tập định hướng Khoa học máy tính lớp 11
+Lớp Chuyên đề Mục tiêu
+11
+Thực hành thiết kế thuật toán theo kĩ thuật Đệ
+quy
+Giúp HV có khả năng thiết kế
+thuật toán theo kĩ thuật Đệ quy.
+Thực hành thiết kế thuật toán theo kĩ thuật Chia
+để trị
+Giúp HV có kh ả năng thi ết k ế
+thuật toán theo kĩ thuật Chia để trị.
+Thực h ành thiết kế thuật toán theo kĩ thuật
+Duyệt
+Giúp HV có khả năng thiết kế
+thuật toán theo kĩ thuật Duyệt.
 2. Phân bố các mạch nội dung ở lớp 11
-- Chủ đề A (Máy tính và xã hội tri thức): Hệ điều hành và phần mềm ứng dụng; Thế giới thiết bị số.
-- Chủ đề B (Mạng máy tính và Internet): (Không học ở lớp 11).
-- Chủ đề C (Tổ chức lưu trữ, tìm kiếm và trao đổi thông tin): Tìm kiếm và trao đổi thông tin trên mạng.
-- Chủ đề D (Đạo đức, pháp luật và văn hoá trong môi trường số): Ứng xử văn hoá và an toàn trên mạng.
-- Chủ đề E (Ứng dụng tin học - ICT): Phần mềm chỉnh sửa ảnh và làm video.
-- Chủ đề F (Giải quyết vấn đề với sự trợ giúp của máy tính):
-  + Phần chung: Giới thiệu các hệ Cơ sở dữ liệu.
-  + Định hướng ICT: Thực hành tạo và khai thác Cơ sở dữ liệu.
-  + Định hướng CS: Kĩ thuật lập trình.
-- Chủ đề G (Hướng nghiệp với tin học): Giới thiệu nghề Quản trị cơ sở dữ liệu.
+A. NỘI DUNG CỐT LÕI
+Chủ đề Nội dung (chủ đề con)
+Chủ đề A. Máy tính và xã h ội
+tri thức
+Hệ điều hành và phần mềm ứng dụng
+Thế giới thiết bị số
+Chủ đề B. M ạng máy tính và
+Internet
+(Không)
 
+26
+
+Chủ đề Nội dung (chủ đề con)
+Chủ đề C. Tổ chức lưu trữ, tìm
+kiếm và trao đổi thông tin
+Tìm kiếm và trao đổi thông tin trên mạng
+Chủ đề D. Đạo đức, pháp lu ật
+và văn hoá trong môi trường số
+Ứng xử văn hoá và an toàn trên mạng
+Chủ đề E. Ứng dụng tin học ICT
+Phần mềm chỉnh sửa ảnh và làm video
+Chủ đề F. Giải quy ết v ấn đ ề
+với sự trợ giúp của máy tính
+Giới thiệu các hệ Cơ sở dữ liệu
+ICT
+Thực hành tạo và khai thác Cơ sở dữ liệu
+CS
+Kĩ thuật lập trình
+Chủ đề G. Hướng nghiệp với tin
+học
+Giới thiệu nghề Quản trị cơ sở dữ liệu
+B. CHUYÊN ĐỀ HỌC TẬP LỚP 11
+Chuyên đề Lớp 11
+ĐỊNH HƯỚNG TIN HỌC ỨNG DỤNG
+Chuyên đề 1 Thực hành sử dụng phần mềm vẽ trang trí
+Chuyên đề 2 Thực hành sử dụng phần mềm làm phim hoạt hình
+Chuyên đề 3 Thực hành sử dụng phần mềm chỉnh sửa ảnh
+ĐỊNH HƯỚNG KHOA HỌC MÁY TÍNH
+Chuyên đề 1 Thực hành thiết kế thuật toán theo kĩ thuật Đệ quy
+Chuyên đề 2 Thực hành thiết kế thuật toán theo kĩ thuật Chia để trị
+Chuyên đề 3 Thực hành thiết kế thuật toán theo kĩ thuật Duyệt
+Chú ý: Tài liệu này không cung cấp hướng dẫn dạy học các chuyên đề học tập 11 ICT.
 3. Nội dung cốt lõi và yêu cầu cần đạt cụ thể của lớp 11
+YÊU CẦU CẦN ĐẠT VÀ NỘI DUNG CỐT LÕI
+THEO ĐỊNH HƯỚNG TIN HỌC ỨNG DỤNG LỚP 11
+Nội dung Yêu cầu cần đạt
+Chủ đề A. Máy tính và xã hội tri thức
+Hệ điều
+hành và
+Khái ni ệm
+cơ bản về hệ
+- Trình bày được sơ lư ợc lịch sử phát triển của hai h ệ điều
+hành thông d ụng cho PC, m ột h ệ điều hành là ph ần mềm
 
-CHỦ ĐỀ A. MÁY TÍNH VÀ XÃ HỘI TRI THỨC
-1. Khái niệm cơ bản về hệ điều hành và phần mềm ứng dụng:
-- Trình bày được sơ lược lịch sử phát triển của hai hệ điều hành thông dụng cho PC, một hệ điều hành là phần mềm thương mại và hệ điều hành còn lại là phần mềm nguồn mở. Sử dụng được một số chức năng cơ bản của một trong hai hệ điều hành đó.
-- Trình bày được vài nét chính về một hệ điều hành thông dụng cho thiết bị di động và sử dụng được một số tiện ích cơ bản của hệ điều hành đó.
-- Trình bày được một cách khái quát mối quan hệ giữa phần cứng, hệ điều hành và phần mềm ứng dụng.
+27
 
-2. Phần mềm nguồn mở, phần mềm chạy trên Internet:
-- Trình bày được một số khái niệm có liên quan tới phần mềm nguồn mở: bản quyền phần mềm, giấy phép công cộng, phần mềm miễn phí. So sánh được phần mềm nguồn mở với phần mềm thương mại (nguồn đóng). Nêu được vai trò của phần mềm nguồn mở và phần mềm thương mại đối với sự phát triển của ICT.
-- Nêu được tên một số phần mềm soạn thảo văn bản, phần mềm bảng tính và phần mềm trình chiếu nguồn mở, chẳng hạn Writer, Calc và Impress trong bộ OpenOffice.
-- Sử dụng được một số tiện ích có sẵn của hệ điều hành để nâng cao hiệu suất sử dụng máy tính.
-- Kích hoạt và sử dụng được một vài chức năng cơ bản của một phần mềm soạn thảo văn bản, một phần mềm bảng tính và một phần mềm trình chiếu chạy trên Internet (ví dụ các phần mềm trong gói Google Docs).
+phần m ềm
+ứng dụng
+điều hành và
+phần m ềm
+ứng dụng
+thương mại và hệ điều hành còn lại là phần mềm nguồn mở.
+Sử dụng được một số chức năng cơ bản của một trong hai hệ
+điều hành đó.
+- Trình bày đư ợc vài nét chính  về một hệ điều hành thông
+dụng cho thiết bị di động và sử dụng được một số tiện ích cơ
+bản của hệ điều hành đó.
+- Trình bày được một cách khái quát mối quan hệ giữa phần
+cứng, hệ điều hành và phần mềm ứng dụng.
 
-3. Những bộ phận chính bên trong máy tính:
-- Nhận diện được hình dạng, mô tả được chức năng của các bộ phận chính bên trong thân máy tính như CPU, RAM và các thiết bị lưu trữ. Nêu được tên và giải thích được đơn vị đo hiệu năng của chúng như GHz, GB,...
-- Nhận biết được sơ đồ của các mạch logic AND, OR, NOT, nêu được vai trò của các mạch logic đó trong thực hiện các tính toán nhị phân.
-- Tuỳ chọn được một vài chức năng cơ bản của máy tính để phù hợp với nhu cầu sử dụng.
+Phần mềm
+nguồn m ở,
+phần m ềm
+chạy trên
+Internet
+- Trình bày được một số khái niệm có liên quan tới phần mềm
+nguồn mở: bản quyền phần mềm, giấy phép công cộng, phần
+mềm miễn phí. So sánh được phần mềm nguồn mở với phần
+mềm thương m ại (nguồn đóng).Nêu được vai trò c ủa phần
+mềm nguồn mở và phần mềm thương m ại đối với sự phát
+triển của ICT.
+- Nêu được tên m ột số phần mềm soạn thảo văn b ản, phần
+mềm bảng tính và phần mềm trình chi ếu nguồn mở, chẳng
+hạn Writer, Calc và Impress trong bộ OpenOffice.
+- Sử dụng được một số tiện ích có s ẵn của hệ điều hành để
+nâng cao hiệu suất sử dụng máy tính.
+- Kích hoạt và sử dụng được một vài chức năng cơ bản của
+một phần mềm soạn thảo văn bản, một phần mềm bảng tính
+và một phần mềm trình chi ếu chạy trên Internet. Ví dụ các
+phần mềm trong gói Google Docs.
 
-4. Chức năng và hoạt động của những thiết bị ngoại vi và thiết bị số thông dụng:
-- Đọc hiểu được một số điểm chính trong tài liệu hướng dẫn về thiết bị số thông dụng. Thực hiện được một số những chỉ dẫn trong tài liệu đó.
-- Đọc hiểu và giải thích được một số thông số cơ bản như kích thước màn hình, CPU, RAM, dung lượng lưu trữ, độ phân giải camera,... của các thiết bị số thông dụng (ví dụ: PC, máy tính bảng, điện thoại thông minh, tivi có khả năng kết nối Internet,...).
-- Biết được cách kết nối các bộ phận thân máy, bàn phím, chuột, màn hình của máy tính với nhau.
-- Biết được cách kết nối PC với các thiết bị số thông dụng như máy in, điện thoại thông minh, máy ảnh số,...
+Những b ộ
+phận chính
+bên trong
+máy tính
+- Nhận diện được hình dạng, mô tả được chức năng của các
+bộ phận chính bên trong thân máy tính như CPU, RAM và
+các thiết bị lưu trữ. Nêu được tên và gi ải thích được đơn vị
+đo hiệu năng của chúng như GHz, Gb,...
+- Nhận biết được sơ đồ của các mạch logic AND, OR, NOT,
+nêu được vai trò của các mạch logic đó trong thực hiện các
+tính toán nhị phân.
+- Tuỳ chọn được một vài chức năng cơ bản của máy tính để
+phù hợp với nhu cầu sử dụng.
+Chức năng
+và hoạt động
+của nh ững
+thiết b ị
+ngoại vi và
+thiết bị số
+thông dụng
+Chức năng
+và hoạt động
+của nh ững
+thiết bị ngoại
+vi và thi ết bị
+số thông dụng
+- Đọc hiểu được một số điểm chính trong tài liệu hướng dẫn
+về thiết bị số thông dụng. Thực hiện được một số những chỉ
+dẫn trong tài liệu đó.
+- Đọc hiểu và gi ải thích đư ợc một số thông số cơ bản như
+kích thước màn hình, CPU, RAM, dung lư ợng lưu trữ, độ  -
+phân giải camera,... của các thiết bị số thông dụng.Ví dụ: PC,
 
-CHỦ ĐỀ C. TỔ CHỨC LƯU TRỮ, TÌM KIẾM VÀ TRAO ĐỔI THÔNG TIN
-- Nội dung: Tìm kiếm và trao đổi thông tin trên mạng.
-- Yêu cầu cần đạt:
-  + Sử dụng được một số công cụ trực tuyến như Google Drive hay Dropbox,... để lưu trữ và chia sẻ tệp tin.
-  + Sử dụng được máy tìm kiếm, chẳng hạn máy tìm kiếm của Google, Yahoo, Bing,... trên PC và thiết bị số thông minh để tìm kiếm thông tin bằng cách gõ từ khoá hoặc bằng tiếng nói.
-  + Thực hiện được một số tiêu chí tìm kiếm để nâng cao hiệu quả tìm kiếm thông tin.
+28
 
-CHỦ ĐỀ D. ĐẠO ĐỨC, PHÁP LUẬT VÀ VĂN HOÁ TRONG MÔI TRƯỜNG SỐ
-- Nội dung: Ứng xử văn hoá và an toàn trên mạng.
-- Yêu cầu cần đạt:
-  + Nêu được một số dạng lừa đảo phổ biến trên mạng và những biện pháp phòng tránh.
-  + Giao tiếp được trên mạng qua email, chat, mạng xã hội,... và trong môi trường số một cách văn minh, phù hợp với các quy tắc và văn hoá ứng xử.
+máy tính bảng, điện thoại thông minh, tivi có kh ả năng kết
+nối Internet,...
+- Biết được cách k ết nối các b ộ phận thân máy, bàn phím,
+chuột, màn hình của máy tính với nhau.
+- Biết được cách k ết nối PC v ới các thi ết bị số thông dụng
+như máy in, điện thoại thông minh, máy ảnh số,...
+Chủ đề C. Tổ chức lưu trữ, tìm kiếm và trao đổi thông tin
+Tìm kiếm và
+trao đ ổi
+thông tin
+trên mạng
+ - Sử dụng được một số công cụ trực tuyến như Google Driver
+hay Dropbox,... để lưu trữ và chia sẻ tệp tin.
+- Sử dụng được máy tìm kiếm, chẳng hạn máy tìm kiếm của
+Google, Yahoo, Bing,... trên PC và thiết bị số thông minh để
+tìm kiếm thông tin bằng cách gõ từ khoá hoặc bằng tiếng nói.
+- Thực hiện được một số tiêu chí tìm kiếm để nâng cao hiệu
+quả tìm kiếm thông tin.
+Chủ đề D. Đạo đức, pháp luật và văn hoá trong môi trường số
+Ứng x ử văn
+hoá và an
+toàn trên
+mạng
+ - Nêu được một số dạng lừa đảo phổ biến trên mạng và những
+biện pháp phòng tránh.
+- Giao tiếp được trên mạng qua email, chat, mạng xã hội,...
+và trong môi trường số một cách văn minh, phù hợp với các
+quy tắc và văn hoá ứng xử.
+Chủ đề E. Ứng dụng tin học
+ICT
+Phần mềm
+chỉnh s ửa
+ảnh và làm
+video
+Chỉnh s ửa
+ảnh, t ạo ảnh
+động
+- Thực hiện được các thao tác xử lí ảnh cơ bản: cắt, phóng
+to, thu nhỏ, di chuyển, tẩy xoá ảnh và tạo ảnh động.
+Làm phim
+hoạt hình,
+video
+- Tạo được các đoạn phim, nhập tư liệu từ ảnh và video có
+sẵn, biên tập được đoạn phim phục vụ học tập và giải trí.
+- Sử dụng được một số công cụ cơ bản biên tập phim: chỉnh
+sửa hình ảnh, âm thanh, tạo phụ đề, tạo các hiệu ứng chuyển
+cảnh, căn chỉnh thời gian.
+Chủ đề F. Giải quyết vấn đề với sự trợ giúp của máy tính
+Giới thi ệu
+các hệ Cơ sở
+dữ liệu
+ - Nhận biết được nhu cầu lưu trữ dữ liệu và khai thác thông
+tin cho bài toán quản lí.
+- Diễn đạt được khái niệm hệ Cơ sở dữ liệu, các khái ni ệm
+cơ bản trong mô hình Cơ s ở dữ liệu quan h ệ như quan h ệ
+(bảng), khoá, khoá ngoài, truy vấn, cập nhật dữ liệu,...
+- Nêu được những khái ni ệm cơ b ản của hệ Cơ sở dữ liệu.
+Giải thích được các khái niệm đó qua ví dụ minh hoạ.
+- Nêu được tầm quan trọng và một số biện pháp bảo mật hệ
+Cơ sở dữ liệu.
 
-CHỦ ĐỀ E. ỨNG DỤNG TIN HỌC (Định hướng ICT)
-- Nội dung: Phần mềm chỉnh sửa ảnh và làm video.
-- Yêu cầu cần đạt:
-  + Chỉnh sửa ảnh, tạo ảnh động: Thực hiện được các thao tác xử lí ảnh cơ bản: cắt, phóng to, thu nhỏ, di chuyển, tẩy xoá ảnh và tạo ảnh động.
-  + Làm phim hoạt hình, video: Tạo được các đoạn phim, nhập tư liệu từ ảnh và video có sẵn, biên tập được đoạn phim phục vụ học tập và giải trí; Sử dụng được một số công cụ cơ bản biên tập phim: chỉnh sửa hình ảnh, âm thanh, tạo phụ đề, tạo các hiệu ứng chuyển cảnh, căn chỉnh thời gian.
+29
 
-CHỦ ĐỀ F. GIẢI QUYẾT VẤN ĐỀ VỚI SỰ TRỢ GIÚP CỦA MÁY TÍNH
-1. Phần chung: Giới thiệu các hệ Cơ sở dữ liệu
-- Nhận biết được nhu cầu lưu trữ dữ liệu và khai thác thông tin cho bài toán quản lí.
-- Diễn đạt được khái niệm hệ Cơ sở dữ liệu, các khái niệm cơ bản trong mô hình Cơ sở dữ liệu quan hệ như quan hệ (bảng), khoá, khoá ngoài, truy vấn, cập nhật dữ liệu,...
-- Nêu được những khái niệm cơ bản của hệ Cơ sở dữ liệu. Giải thích được các khái niệm đó qua ví dụ minh hoạ.
-- Nêu được tầm quan trọng và một số biện pháp bảo mật hệ Cơ sở dữ liệu.
+ICT
+Thực hành
+tạo và khai
+thác Cơ sở
+dữ liệu
+Thực hành
+tạo và cập
+nhật
+Cơ sở dữ
+liệu
+Thực hiện được việc tạo lập Cơ sở dữ liệu cho một bài toán
+quản lí nhỏ bằng cách sử dụng một hệ Quản trị cơ sở dữ liệu
+quan hệ. Cụ thể là:
+- Tạo được các b ảng và ch ỉ định được khoá cho m ỗi bảng,
+thiết lập được mối quan hệ giữa các bảng qua việc chỉ định
+khoá ngoài.
+- Thực hiện được việc cập nhật Cơ sở dữ liệu.
+- Nêu được một vài tổ chức cần ứng dụng Cơ sở dữ liệu để
+quản lí hoạt động của mình.
+- Thể hiện được tính c ẩn thận, chăm ch ỉ,trách nhiệm trong
+việc lưu trữ và quản lí dữ liệu.
+Thực hành
+khai thác Cơ
+sở dữ liệu
+Thực hiện được việc khai thác thông tin trong Cơ sở dữ liệu
+cho một bài toán quản lí nhỏ bằng cách sử dụng một hệ Quản
+trị cơ sở dữ liệu quan hệ. Cụ thể là:
+- Sử dụng được các truy v ấn để tìm kiếm và kết xuất thông
+tin từ Cơ sở dữ liệu.
+- Nêu được một vài nhận xét so sánh k ết quả bài thực hành
+với một phần mềm quản lí do GV gi ới thiệu hoặc đã t ừng
+biết.
+CS
+Kĩ thu ật l ập
+trình
+Viết chương
+trình cho một
+số thuật toán
+sắp x ếp, tìm
+kiếm cơ bản
+- Phát biểu được bài toán sắp xếp và bài toán tìm kiếm.
+- Viết được chương trình cho m ột vài thuật toán sắp xếp và
+tìm kiếm.
+Kiểm thử và
+đánh giá
+hiệu quả của
+chương trình
+- Biết được việc kiểm thử giúp lập trình viên phát hi ện lỗi,
+làm tăng độ tin cậy của chương trình nhưng chưa chứng minh
+được tính đúng của chương trình.
+- Trình bày được sơ lược khái niệm độ phức tạp thời gian của
+thuật toán. Nêu được ví dụ minh hoạ.
+Phương
+pháp làm
+mịn d ần và
+sử dụng mô
+đun trong
+lập trình
+- Nhận biết được lợi ích và vận dụng được phương pháp làm
+mịn dần trong lập trình.
+- Nhận biết được lợi ích và vận dụng được phương pháp thiết
+kế chương trình thành các mô đun cho một bài toán cụ thể.
+Tổ chức d ữ
+liệu trong
+chương trình
+- Trình bày và sử dụng được cấu trúc dữ liệu mảng (một và
+hai chiều)
+Chủ đề G. Hướng nghiệp với tin học
 
-2. Định hướng ICT: Thực hành tạo và khai thác Cơ sở dữ liệu
-- Thực hành tạo và cập nhật Cơ sở dữ liệu:
-  + Tạo được các bảng và chỉ định được khoá cho mỗi bảng, thiết lập được mối quan hệ giữa các bảng qua việc chỉ định khoá ngoài.
-  + Thực hiện được việc cập nhật Cơ sở dữ liệu.
-  + Nêu được một vài tổ chức cần ứng dụng Cơ sở dữ liệu để quản lí hoạt động của mình.
-  + Thể hiện được tính cẩn thận, chăm chỉ, trách nhiệm trong việc lưu trữ và quản lí dữ liệu.
-- Thực hành khai thác Cơ sở dữ liệu:
-  + Sử dụng được các truy vấn để tìm kiếm và kết xuất thông tin từ Cơ sở dữ liệu.
-  + Nêu được một vài nhận xét so sánh kết quả bài thực hành với một phần mềm quản lí do GV giới thiệu hoặc đã từng biết.
+30
 
-3. Định hướng CS: Kĩ thuật lập trình
-- Viết chương trình cho một số thuật toán sắp xếp, tìm kiếm cơ bản: Phát biểu được bài toán sắp xếp và bài toán tìm kiếm; Viết được chương trình cho một vài thuật toán sắp xếp và tìm kiếm.
-- Kiểm thử và đánh giá hiệu quả của chương trình: Biết được việc kiểm thử giúp lập trình viên phát hiện lỗi, làm tăng độ tin cậy của chương trình nhưng chưa chứng minh được tính đúng của chương trình; Trình bày được sơ lược khái niệm độ phức tạp thời gian của thuật toán, nêu được ví dụ minh hoạ.
-- Phương pháp làm mịn dần và sử dụng mô đun trong lập trình: Nhận biết được lợi ích và vận dụng được phương pháp làm mịn dần trong lập trình; Nhận biết được lợi ích và vận dụng được phương pháp thiết kế chương trình thành các mô đun cho một bài toán cụ thể.
-- Tổ chức dữ liệu trong chương trình: Trình bày và sử dụng được cấu trúc dữ liệu mảng (một và hai chiều).
-
-CHỦ ĐỀ G. HƯỚNG NGHIỆP VỚI TIN HỌC
-- Nội dung: Giới thiệu nghề Quản trị cơ sở dữ liệu.
-- Yêu cầu cần đạt:
-  + Trình bày được thông tin hướng nghiệp về nghề Quản trị cơ sở dữ liệu theo các yếu tố sau: Những nét sơ lược về công việc chính mà người làm nghề phải thực hiện; Yêu cầu thiết yếu về kiến thức và kĩ năng cần có để làm nghề; Ngành học có liên quan ở các bậc học tiếp theo; Nhu cầu nhân lực của xã hội trong hiện tại và tương lai gần về nghề đó.
-  + Tự tìm kiếm và khai thác được thông tin hướng nghiệp (qua các chương trình đào tạo, thông báo tuyển dụng nhân lực,...) về một vài ngành nghề khác trong lĩnh vực tin học.
-  + Giao lưu được với bạn bè qua các kênh truyền thông số để tham khảo và trao đổi ý kiến về những thông tin trên.
-
+Giới thiệu
+nghề Quản
+trị cơ s ở dữ
+liệu
+ - Trình bày được thông tin hư ớng nghiệp về nghề Quản trị
+cơ sở dữ liệu theo các yếu tố sau:
++ Những nét sơ lược về công việc chính mà người làm nghề
+phải thực hiện.
++ Yêu cầu thiết yếu về kiến thức và kĩ năng c ần có đ ể làm
+nghề.
++ Ngành học có liên quan ở các bậc học tiếp theo.
++ Nhu cầu nhân lực của xã hội trong hiện tại và tương lai gần
+về nghề đó.
+- Tự tìm kiếm và khai thác được thông tin hướng nghiệp (qua
+các chương trình đào tạo, thông báo tuyển dụng nhân lực,...)
+về một vài ngành nghề khác trong lĩnh vực tin học.
+- Giao lưu được với bạn bè qua các kênh truyền thông số để
+tham khảo và trao đổi ý kiến về những thông tin trên.
 IV. HƯỚNG DẪN VỀ THỰC HIỆN CHƯƠNG TRÌNH LỚP 11
 1. Thời lượng dạy học cho từng nội dung
-Tổng thời lượng: 70 tiết/năm học (trong đó thực dạy là 64 tiết: phần chung cốt lõi 34 tiết, phần riêng mỗi định hướng 30 tiết; ôn tập, kiểm tra đánh giá và dự phòng là 6 tiết).
+Bảng 1 trình bày số tiết Tin 11 theo từng định hướng ICT và CS.
+- Cột “Tỉ lệ” biểu thị tỉ lệ phần trăm thời lượng của từng chủ đề được qui định trong
+Chương trình 2018.
+- Cột “Số tiết” biểu thị số tiết tính theo tỉ lệ phần trăm trên đây.
+- Cột “Số tiết thực tế” là số tiết dự kiến sẽ thực hiện của từng chủ đề sao cho tổng số
+tiết thực dạy là 64 tiết, kiểm tra đánh giá bao gồm cả ôn tập và dự phòng là 6 tiết (về lí thuyết
+chỉ có 2 tiết).
+- Trong 64 tiết thực dạy: phần chung là 34 ti ết, phần riêng của mỗi định hướng (con
+số được viết trong ngoặc vuông) là 30 tiết.
+Bảng 1. Thời lượng chương trình lớp 11 theo định hướng ICT và CS
+Chủ đề Nội dung
+Định hướng ICT Định hướng CS
+Tỉ lệ Số tiết Số tiết thực tế Tỉ lệ Số tiết Số tiết thực tế
+11A
+Hệ điều hành và ph ần
+mềm ứng dụng 14 9,8 8 14 9,8 8
+11B Mạng máy tính và Internet 0 0   0 0
+11C
+Tìm ki ếm và trao đ ổi
+thông tin trên mạng 8 5,6 6 8 5,6 6
+11D
+Ứng xử văn hóa và an toàn
+trên mạng 4 2,8 3 4 2,8 3
 
-Phân bố số tiết thực tế theo định hướng:
-- Chủ đề 11A (Hệ điều hành và phần mềm ứng dụng): 8 tiết (Chung)
-- Chủ đề 11B (Mạng máy tính và Internet): 0 tiết
-- Chủ đề 11C (Tìm kiếm và trao đổi thông tin trên mạng): 6 tiết (Chung)
-- Chủ đề 11D (Ứng xử văn hóa và an toàn trên mạng): 3 tiết (Chung - phân bố chi tiết bài học 2 tiết)
-- Chủ đề 11E-ICT (Phần mềm chỉnh sửa ảnh và làm video): 14 tiết (Riêng ICT)
-- Chủ đề 11F (Giới thiệu các hệ cơ sở dữ liệu): 14 tiết (Chung)
-- Chủ đề 11F-ICT (Thực hành tạo và khai thác cơ sở dữ liệu): 16 tiết (Riêng ICT)
-- Chủ đề 11F-CS (Kĩ thuật lập trình): 30 tiết (Riêng CS)
-- Chủ đề 11G (Giới thiệu nghề quản trị cơ sở dữ liệu): 3 tiết (Chung)
-- Ôn tập, kiểm tra, đánh giá: 6 tiết
+31
 
-Phân bố chi tiết từng bài học theo chủ đề:
-- Chủ đề 11A (8 tiết): 1. Hệ điều hành (1t); 2. Thực hành sử dụng hệ điều hành (2t); 3. Phần mềm nguồn mở và phần mềm chạy trên Internet (2t); 4. Bên trong máy tính (1t); 5. Kết nối máy tính với thiết bị số (2t).
-- Chủ đề 11C (6 tiết): 1. Lưu trữ và chia sẻ tệp trên Internet (2t); 2. Thực hành tìm kiếm thông tin trên Internet (2t); 3. Thực hành nâng cao sử dụng thư điện tử và mạng xã hội (2t).
-- Chủ đề 11D (2 tiết): 1. Tìm hiểu các hình thức lừa đảo trên không gian mạng (1t); 2. Tìm hiểu các biện pháp phòng tránh lừa đảo trên không gian mạng (1t).
-- Chủ đề 11E-ICT (14 tiết): 1. Một số thao tác chỉnh sửa ảnh và hỗ trợ chỉnh sửa ảnh trong phần mềm GIMP (2t); 2. Tẩy xóa ảnh trong GIMP (3t); 3. Tạo ảnh động trong GIMP (2t); 4. Giới thiệu phần mềm làm video ANIMIZ (2t); 5. Chỉnh sửa video trên ANIMIZ (3t); 6. Làm phim hoạt hình trên ANIMIZ (2t).
-- Chủ đề 11F (14 tiết): 1. Tìm hiểu bài toán quản lí và CSDL (2t); 2. Tìm hiểu bảng và khóa chính trong CSDL (2t); 3. Tìm hiểu và thiết lập quan hệ giữa các bảng (2t); 4. Tìm hiểu và thiết kế biểu mẫu (2t); 5. Tìm hiểu và thiết kế truy vấn trong CSDL (2t); 6. Tìm hiểu các loại kiến trúc của hệ CSDL (2t); 7. Tìm hiểu về bảo vệ sự an toàn của hệ CSDL và bảo mật thông tin trong CSDL (2t).
-- Chủ đề 11F-ICT (16 tiết): 1. Làm quen với Microsoft Access (1t); 2. Tạo bảng trong CSDL và thực hành (3t); 3. Liên kết giữa các bảng trong CSDL và thực hành (2t); 4. Thực hành tạo và sử dụng biểu mẫu (3t); 5. Thiết kế truy vấn (3t); 6. Tạo báo cáo đơn giản (2t); 7. Chỉnh sửa các thành phần giao diện (2t).
-- Chủ đề 11F-CS (30 tiết): 1. Sử dụng mảng một chiều và hai chiều (4t); 2. Thiết kế chương trình theo mô đun (4t); 3. Làm mịn dần từng bước từ thuật toán đến chương trình (4t); 4. Đánh giá thuật toán (4t); 5. Kiểm thử và sửa lỗi chương trình (3t); 6. Lập trình giải bài toán tìm kiếm (4t); 7. Lập trình một số thuật toán sắp xếp (4t); 8. Thiết lập thư viện các hàm tự định nghĩa (3t).
-- Chủ đề 11G (3 tiết): 1. Tìm hiểu thực trạng việc làm hiện nay và cách lựa chọn nghề phù hợp (1t); 2. Tìm hiểu về ngành công nghệ thông tin (1t); 3. Tìm hiểu về nghề quản trị cơ sở dữ liệu (1t).
+11E-ICT
+Phần m ềm ch ỉnh s ửa ảnh
+và làm video 20 14 [14]   0
+11F
+Giới  thiệu các hệ cơ sở dữ
+liệu 21 14,7 14 21 14,7 14
+11F-ICT
+Thực hành tạo và khai thác
+cơ sở dữ liệu 26 18,2 [16]   0
+11F-CS Kĩ thuật lập trình 0 0   46 32,2 [30]
+11G
+Giới thiệu nghề quản trị cơ
+sở dữ liệu 4 2,8 3 4 2,8 3
+KTDG Ôn tập, kiểm tra, đánh giá 3 2,1 6 3 2,1 6
+Tổng
+cộng   100 70 70 100 70 70
+  Phần chung 34  Chung 34
+  Phần riêng 30  Riêng 30
+PHÂN BỐ THỜI DẠY HỌC CHO TỪNG CHỦ ĐỀ
+Bảng 2 trình bày phân bố số tiết Tin học lớp 11 theo kiến thức phần chung cốt lõi và
+theo từng định hướng ICT và CS.  Các nội dung cụ thể của từng chủ đề được tham khảo
+bộ sách giáo khoa Tin học 11, Cánh Diều và Kết nối tri thức với cuộc sống.
+Bảng 2. Phân bố thời lượng các chủ đề của chương trình lớp 11
+Chủ đề Nội dung
+Số tiết phần cốt lõi và hai định
+hướng
+Cốt lõi  ICT CS
+11A Hệ điều hành và phần mềm ứng dụng 8
+ 1. Hệ điều hành 1
+ 2. Thực hành sử dụng hệ điều hành 2
+ 3. Phần mềm nguồn mở và phần mềm chạy
+trên Internet
+2
+ 4. Bên trong máy tính 1
+ 5. Kết nối máy tính với thiết bị số 2
+11C Tìm kiếm và trao đổi thông tin trên mạng 6
+ 1. Lưu trữ và chia sẻ tệp trên Internet  2
 
+32
+
+ 2. Thực hành tìm kiếm thông tin trên
+Internet
+2
+ 3. Thực hành nâng cao sử dụng thư điện tử
+và mạng xã hội
+2
+11D Ứng xử văn hóa và an toàn trên mạng 2
+ 1. Tìm hiểu các hình thức lừa đảo trên
+không gian mạng
+1
+ 2. Tìm hiểu các biện pháp phòng tránh, lừa
+đảo trên không gian mạng
+1
+11E-
+ICT
+Phần mềm chỉnh sửa ảnh và làm video  14
+ 1. Một số thao tác chỉnh sửa ảnh và hỗ trợ
+chỉnh sửa ảnh trong phần mềm GIMP
+ 2
+ 2. Tẩy xóa ảnh trong GIMP  3
+ 3. Tạo ảnh động trong GIMP  2
+ 4. Giới thiệu phần mềm làm video ANIMIZ  2
+ 5. Chỉnh sửa video trên ANIMIZ  3
+ 6. Làm phim hoạt hình trên ANIMIZ  2
+11F Giới thiệu các hệ cơ sở dữ liệu 14
+ 1. Tìm hiểu bài toán quản lí và CSDL 2
+ 2. Tìm hiểu bảng và khóa chính trong
+CSDL
+2
+ 3. Tìm hiểu và thiết lập quan hệ giữa các
+bảng
+2
+ 4. Tìm hiểu và thiết kế biểu mẫu 2
+ 5.Tìm hiểu và thiết kế truy vấn trong CSDL 2
+ 6. Tìm hiểu các loại kiến trúc của hệ CSDL 2
+ 7. Tìm hiểu về bảo vệ sự an toàn của hệ
+CSDL và bảo mật thông tin trong CSDL
+2
+11F-ICT Thực hành tạo và khai thác cơ sở dữ liệu  16
+ 1. Làm quen với Microsoft Access  1
+ 2. Tạo bảng trong CSDL và thực hành  3
+
+33
+
+ 3. Liên kết giữa các bảng trong CSDL và
+thực hành
+ 2
+ 4. Thực hành tạo và sử dụng biểu mẫu  3
+ 5. Thiết kế truy vấn  3
+ 6. Tạo báo cáo đơn giản  2
+ 7. Chỉnh sửa các thành phần giao diện  2
+11F-CS Kĩ thuật lập trình   30
+ 1. Sử dụng mảng một chiều và hai chiều   4
+ 2. Thiết kế chương trình theo mô đun   4
+ 3. Làm mịn dần từng bước từ thuật toán đến
+chương trình
+  4
+ 4. Đánh giá thuật toán   4
+ 5. Kiểm thử và sửa lỗi chương trình   3
+ 6. Lập trình giải bài toán tìm kiếm   4
+ 7. Lập trình một số thuật toán sắp xếp   4
+ 8. Thiết lập thư viện các hàm tự định nghĩa   3
+11G Giới thiệu nghề quản trị cơ sở dữ liệu 3
+ 1. Tìm hiểu thực trạng việc làm hiện nay và
+cách lựa chọn nghề phù hợp
+1
+ 2. Tìm hiểu về ngành công nghệ thông tin  1
+ 3. Tìm hiểu về nghề quản trị cơ sở dữ liệu  1
 2. Định hướng đổi mới PPDH
-- Áp dụng các phương pháp dạy học tích cực, coi trọng dạy học trực quan và thực hành.
-- Khuyến khích sử dụng phương pháp dạy học theo dự án để phát huy năng lực làm việc nhóm, năng lực tự học và tính chủ động của HV (đặc biệt phù hợp với định hướng Tin học ứng dụng và các chủ đề C, D, E).
-- PPDH thực hành rất quan trọng trong nhiều chủ đề của định hướng Tin học ứng dụng (tổ chức tại phòng máy tính).
-- PPDH nêu và giải quyết vấn đề phù hợp với nhiều chủ đề của định hướng Khoa học máy tính và mục tiêu phát triển tư duy máy tính cho HV.
-- Yêu cầu HV làm ra sản phẩm số là một điểm mới định hướng quan trọng trong chương trình.
+a) Định hướng chung
+- Áp dụng các phương pháp dạy học tích cực, coi trọng dạy học trực quan và thực
+hành.
+- Khuyến khích sử dụng phương pháp dạy học theo dự án để phát huy năng lực làm
+việc nhóm, năng lực tự học và tính chủ động của HV.
+- Tùy theo nội dung bài, ở mỗi hoạt động, lựa chọn hình thức tổ chức dạy học phù
+hợp.
+- Gắn nội dung kiến thức với các vấn đề thực tế, yêu cầu HV không chỉ đề xuất giải
+pháp cho vấn đề mà còn phải biết kiểm chứng hiệu quả của giải pháp thông qua sản phẩm
+số.
+- Chú ý thực hiện dạy học phân hóa.
 
+34
+
+Ở lớp 11 nói riêng, cấp THPT nói chung, cần lưu ý tới PPDH phù hợp với đặc trưng
+riêng của mỗi định hướng. PPDH thực hành rất quan trọng trong nhiều chủ đề của định
+hướng Tin học ứng dụng. PPDH nêu và giải quyết vấn đề phù hợp với nhiều chủ đề của
+định hướng Khoa học máy tính.
+b) .Vận dụng phương pháp và hình thức tổ chức dạy học phù hợp với những bài
+học khác nhau
+- Giáo viên cần linh hoạt vận dụng phương pháp và hình thức tổ chức dạy học sao cho
+phù hợp với đặc thù của mỗi bài học
+- Các nội dung cần thực hành, chẳng hạn như một số nội dung thuộc chủ đề B “Mạng
+máy tính và Internet ” hoặc chủ đề E “Ứng dụng tin h ọc” nên được tổ chức tại phòng máy
+tính để HV có điều kiện thao tác trên phần mềm hay quan sát các thiết bị phần cứng. Rõ ràng
+là Phương pháp dạy học thực hành phù hợp cho những nội dung này.
+- Các nội dung chứa đựng nhiều kiến thức lí thuyết, chẳng hạn một số nội dung thuộc
+chủ đề F “Giải quyết vấn đề với sự trợ giúp của máy tính ” phù hợp với tổ chức tiết dạy ở
+phòng học lí thuyết để giáo viên có đi ều kiện tổ chức các hoạt động cho HV thực hiện các
+thao tác tư duy, ki ến tạo nên tri th ức. Giáo viên có th ể giảng giải những kiến thức khó v ề
+thuật toán. Tuy nhiên, phải tránh lối truyền thụ một chiều, giáo viên nên chuẩn bị những hình
+ảnh, đoạn video hay số liệu minh họa hấp dẫn và có tính thuyết phục để bài giảng thêm sinh
+động.
+- Nhìn chung, nhiều nội dung thuộc các chủ đề D “Đạo đức, pháp luật và văn hóa trong
+môi trường số”, Chủ đề E “Ứng dụng tin học” hay Chủ đề C “Tổ chức lưu trữ, tìm kiếm và
+trao đổi thông tin” có thể đạt hiệu quả hơn với phương pháp dạy học dự án.
+- Ở lớp 11 khuyến khích sử dụng các PPDH dự án, PPDH nêu và giải quyết vấn đề.
+PPDH dự án thuận lợi trong phát huy năng l ực làm việc nhóm, năng l ực tự học và tính chủ
+động của HV, đặc biệt phù hợp với yêu cầu vận dụng tổng hợp các kiến thức kĩ năng tạo ra
+sản phẩm trong một số chủ đề của định hướng Tin học ứng dụng. PPDH nêu và giải quyết
+vấn đề phù hợp với nhiều chủ đề của định hướng Khoa học máy tính và mục tiêu phát triển
+tư duy máy tính cho HV.
+- Yêu cầu HV làm ra s ản phẩm số là m ột đi ểm mới định hư ớng quan tr ọng trong
+chương trình. Việc xây d ựng các ch ủ đề, triển khai h ọat động học tập thông qua h ọc thực
+hành, làm bài tập, thực hiện dự án học tập là quan trọng, góp phần gây hứng thú học tập, giúp
+HV học và tự học, chủ động tham gia các ho ạt động học tập, làm việc theo nhóm, giao lưu
+hợp tác, trải nghiệm sáng tạo, tự làm ra sản phẩm có ích cho học tập, tự học và đời sống.
 3. Định hướng đổi mới kiểm tra, đánh giá
-- Đánh giá thường xuyên: thực hiện trong quá trình dạy học, tôn trọng đánh giá định tính, không gây áp lực nặng nề cho HV. GV nên lập hồ sơ học tập dưới dạng CSDL đơn giản.
-- Đánh giá định kì: đánh giá tổng hợp 5 thành phần năng lực tin học đối chiếu với yêu cầu cần đạt.
-- Khi đánh giá năng lực qua sản phẩm (như Chủ đề E), tập trung vào sự vận dụng kiến thức, kĩ năng đã có để đáp ứng một nhu cầu thực tế, tránh kiểm tra học thuộc lòng máy móc; kết hợp đánh giá đồng đẳng.
-- Việc triển khai mạch kiến thức CS chỉ thành công khi hình thành và phát triển được cho HV tư duy máy tính (computational thinking).
+a) Hướng dẫn cho các loại đánh giá
+- Đánh giá thư ờng xuyên đư ợc thực hiện trong quá trình d ạy học, gắn chặt với tiến
+trình hoạt động học tập của HV để chẩn đoán, đo kiến thức, kĩ năng hiện tại của HV, xác định
+hiện tại năng lực tin học của HV ở đâu trên trục phát triển năng lực. Nên tôn trọng đánh giá
+định tính, không đư ợc làm cho vi ệc kiểm tra đánh giá tr ở thành gánh n ặng, mất nhiều thời
 
+35
+
+gian và gây áp lực nặng nề cho HV. Giáo viên nên lập hồ sơ học tập dưới dạng cơ sở dữ liệu
+đơn giản để lưu trữ, cập nhật kết quả đánh giá thường xuyên
+- Đánh giá định kì do cơ s ở giáo dục tổ chức cần đánh giá đư ợc năng lực tin học là
+tổng hợp của 5 thành phần năng lực tin học đối chiếu với mức yêu cầu cần đạt của một lớp,
+một cấp học, hay một giai đoạn. Không nhất thiết phải sử dụng hình thức bài kiểm tra trên
+lớp, bài thực hành trên phòng máy, miễn là hình thức và công cụ đánh giá đạt được mục tiêu
+đo lường, đánh giá năng lực.
+- Việc đánh giá trên diện rộng ở cấp quốc gia, cấp địa phương do tổ chức khảo thí cấp
+quốc gia hoặc cấp tỉnh thực hiện phải căn cứ trên chuẩn cần đạt đối với các chủ đề bắt buộc.
+b) Một số điểm cần chú ý
+- Việc triển khai mạch kiến thức CS vào chương trình ch ỉ thành công khi hình thành
+và phát triển được cho HV tư duy máy tính ( computional thinking) được thể hiện ở tư duy
+thuật toán, khả năng phân chia một bài toán thành những bài toán nhỏ hơn để giải quyết được,
+khả năng mô hình hóa bài toán và sử dụng được các mẫu và kĩ năng đánh giá giải pháp.
+- Cần quan niệm đúng đắn về khả năng sáng tạo của HV, khi HV có ý tưởng mới so
+với những mẫu giải quyết vấn đề hoặc mẫu sản phẩm đã có thì điều đó đã thể hiện tính sáng
+tạo.
+- Chủ đề E. “Ứng dụng Tin học”, xuyên suốt 3 cấp học là chủ đề có trọng tâm thuộc
+mạch ICT, cần đánh giá qua sản phẩm của HV.
+- Ở lớp 11 có các d ạng sản phẩm phong phú hơn v ới yêu cầu chất lượng cao hơn so
+với các cấp học dưới, có thể được cộng đồng và xã hội sử dụng. Khi đánh giá năng l ực qua
+sản phẩm, không dành thời gian để đánh giá từng kiến thức, kĩ năng riêng lẻ, tránh kiểm tra
+sự học thuộc một định nghĩa, m ột dãy l ệnh hay m ột quy trình m ột cách máy móc, mà t ập
+trung vào sự vận dụng kiến thức, kĩ năng đã có để đáp ứng một nhu cầu thực tế.
+- Khi đánh giá HV ở các chủ đề có trọng tâm là ICT thì những kĩ năng cơ bản, tối thiểu
+thuộc về DL cũng đã được đánh giá. Để đánh giá NLc: “Ứng xử phù hợp trong môi trường
+số” phải tránh tình trạng kiểm tra xem HV có học thuộc những câu mang tính khẩu hiệu hay
+không, mà phải căn cứ vào những hành vi, ứng xử cụ thể của HV, kết hợp đánh giá định lượng
+với đánh giá định tính.
+- Việc sản xuất, nhân bản và “phát hành, chia sẻ” các sản phẩm số không đòi hỏi tiêu
+tốn kinh phí và ngu ồn lực nhiều sẽ tạo điều kiện thuận lợi cho GV triển khai công c ụ, hình
+thức đánh giá kết quả học tập của HV một cách hiệu quả. Trong đó có đánh giá đồng đẳng là
+một cách thức hiệu quả giúp GV thêm kênh thông tin để đánh giá chính xác kết quả học tập
+của HV.
 4. Hướng dẫn về thiết bị dạy học
-- Thiết bị phục vụ GV: Máy tính cá nhân, máy chiếu, màn hình chiếu, tranh ảnh, thiết bị mẫu.
-- Thiết bị phục vụ HV thực hành: 1 máy tính/1 HV có kết nối mạng LAN và Internet, trang bị loa, tai nghe, micro, camera; cài đặt hệ điều hành và phần mềm có bản quyền, mã nguồn mở hoặc miễn phí; thiết bị mạng (Switch, Modem, Access Point, cáp mạng...).
-- Phòng thực hành máy tính: đủ diện tích, có máy chủ (server) lưu trữ học liệu điện tử, phần mềm quản lí học tập và tường lửa.
+a) Thiết bị phục vụ giáo viên dạy học
+Máy tính cá nhân, máy chi ếu, màn hình chiếu, tranh ảnh, thiết bị mẫu (máy tính, các
+bộ phận của máy tính và các thiết bị kỹ thuật số, điện thoại thông minh,…)
+b) Thiết bị phục vụ HV thực hành
+• Máy tính
+- Số lượng máy tính:  Ở cấp trung học phổ thông: 1 máy tính/1 HV.
 
----
+36
 
-PHẦN THỨ BA
+- Cấu hình máy tính: Phải đáp ứng cài đặt được các hệ điều hành và phần mềm thông
+dụng. Các máy tính phải được kết nối mạng LAN và Internet, có trang bị những thiết bị phục
+vụ thực hành như loa, tai nghe, micro, camera,…
+• Phần mềm
+Các máy tính cần được cài đặt hệ điều hành và các phần mềm ứng dụng thuộc loại có
+bản quyền, mã nguồn mở hoặc miễn phí.
+• Các thiết bị khác
+- Thiết bị mạng bao gồm Switch, Modem, Access Point, cáp mạng, dây mạng dùng để
+kết nối mạng LAN và Internet cho các máy tính, ph ục vụ HV thực hành các bài học về thiết
+bị số và thiết kế mạng.
+- Máy chiếu và màn hình.
+c) Phòng thực hành máy tính
+Phòng thực hành phải có đủ diện tích để sắp xếp thiết bị; có máy tính, máy chiếu, màn
+hình, máy in; có máy tính dùng làm server đ ể lưu trữ các học liệu điện tử, cài đặt các phần
+mềm quản lí học tập, phần mềm quản lí nhà trường và phần mềm tường lửa; có nội quy phòng
+thực hành,...
+
+37
+
+Phần thứ ba
 HƯỚNG DẪN TỔ CHỨC DẠY HỌC LỚP 11 MÔN HỌC TIN HỌC
-
-CHỦ ĐỀ A. MÁY TÍNH VÀ XÃ HỘI TRI THỨC
-Chủ đề 11A. HỆ ĐIỀU HÀNH VÀ PHẦN MỀM ỨNG DỤNG
+Chủ đề A. MÁY TÍNH VÀ XÃ HỘI TRI THỨC
+Chủ đề 11A.  HỆ ĐIỀU HÀNH VÀ PHẦN MỀM ỨNG DỤNG
 Thời gian thực hiện: 8 tiết
-
 I. MỤC TIÊU
 1. Về kiến thức
 Chủ đề cung cấp các kiến thức sau:
 - Khái niệm cơ bản về hệ điều hành và phần mềm ứng dụng:
-  + Sơ lược lịch sử phát triển của hai hệ điều hành thông dụng cho PC, một hệ điều hành là phần mềm thương mại và hệ điều hành còn lại là phần mềm nguồn mở. Một số chức năng cơ bản của một trong hai hệ điều hành đó.
-  + Những nét chính về một hệ điều hành thông dụng cho thiết bị di động và một số tiện ích cơ bản của hệ điều hành đó.
-  + Khái quát mối quan hệ giữa phần cứng, hệ điều hành và phần mềm ứng dụng.
-- Một số khái niệm có liên quan tới phần mềm nguồn mở, phần mềm chạy trên Internet:
-  + Một số khái niệm có liên quan tới phần mềm nguồn mở: bản quyền phần mềm, giấy phép công cộng, phần mềm miễn phí. Phần mềm nguồn mở với phần mềm thương mại (nguồn đóng). Vai trò của phần mềm nguồn mở và phần mềm thương mại đối với sự phát triển của công nghệ thông tin.
-  + Một số phần mềm soạn thảo văn bản, phần mềm bảng tính và phần mềm trình chiếu nguồn mở, chẳng hạn Writer, Calc và Impress trong bộ OpenOffice.
-  + Một số tiện ích có sẵn của hệ điều hành để nâng cao hiệu suất sử dụng máy tính.
-  + Chức năng cơ bản của một phần mềm soạn thảo văn bản, một phần mềm bảng tính và một phần mềm trình chiếu chạy trên Internet. Các phần mềm trong gói như Google Docs.
++ Sơ lược lịch sử phát triển của hai hệ điều hành thông dụng cho PC, một hệ điều
+hành là phần mềm thương mại và hệ điều hành còn lại là phần mềm nguồn mở. Một số
+chức năng cơ bản của một trong hai hệ điều hành đó.
++ Những nét chính về một hệ điều hành thông dụng cho thiết bị di động và một số
+tiện ích cơ bản của hệ điều hành đó.
++ Khái quát mối quan hệ giữa phần cứng, hệ điều hành và phần mềm ứng dụng.
+- Một số khái niệm có liên quan t ới phần mềm nguồn mở, phần mềm chạy trên
+Internet:
++ Một số khái niệm có liên quan t ới phần mềm nguồn mở: bản quyền phần mềm,
+giấy phép công cộng, phần mềm miễn phí. Phần mềm nguồn mở với phần mềm thương
+mại (nguồn đóng). Vai trò của phần mềm nguồn mở và phần mềm thương mại đối với sự
+phát triển của công nghệ thông tin.
++ Một số phần mềm soạn thảo văn b ản, phần mềm bảng tính và ph ần mềm trình
+chiếu nguồn mở, chẳng hạn Writer, Calc và Impress trong bộ OpenOffice.
++ Một số tiện ích có sẵn của hệ điều hành để nâng cao hiệu suất sử dụng máy tính.
++ Chức năng cơ b ản của một phần mềm soạn thảo văn b ản, một phần mềm bảng
+tính và một phần mềm trình chiếu chạy trên Internet. Các phần mềm trong gói như Google
+Docs.
 - Những bộ phận chính bên trong máy tính:
-  + Hình dạng, chức năng của các bộ phận chính bên trong thân máy tính như CPU, RAM và các thiết bị lưu trữ. Đơn vị đo hiệu năng của các thiết bị lưu trữ như GHz, GB,...
-  + Sơ đồ của các mạch logic AND, OR, NOT, nêu được vai trò của các mạch logic đó trong thực hiện các tính toán nhị phân.
-  + Chức năng cơ bản của máy tính phù hợp với nhu cầu sử dụng.
-- Những thiết bị ngoại vi và thiết bị số thông dụng...
++ Hình dạng, chức năng của các bộ phận chính bên trong thân máy tính như CPU,
+RAM và các thiết bị lưu trữ. Đơn vị đo hiệu năng của các thiết bị lưu trữ như GHz, GB,
+...
++ Sơ đồ của các mạch logic AND, OR, NOT, nêu được vai trò của các mạch logic
+đó trong thực hiện các tính toán nhị phân.
++ Chức năng cơ bản của máy tính phù hợp với nhu cầu sử dụng.
+- Những thiết bị ngoại vi và thiết bị số thông dụng:

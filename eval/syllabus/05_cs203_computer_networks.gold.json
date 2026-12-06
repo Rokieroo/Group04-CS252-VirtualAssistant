@@ -190,7 +190,7 @@
   "course_info": {
     "code": "CS203",
     "title": "Computer Networks and Distributed Systems",
-    "credits": null,
+    "credits": 3,
     "language": "en",
     "term_start": null,
     "term_end": null,
