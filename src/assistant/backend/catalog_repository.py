@@ -18,6 +18,7 @@ from sqlalchemy.orm import aliased, defer
 
 from app.catalog.institutions import domain_of, parent_domains
 from app.catalog.matching import CatalogIndex
+from app.catalog.proficiency import target_proficiency_from_learner
 from app.catalog.taxonomy import tag_records
 from app.catalog.verification import (
     FRESH_FOR,
@@ -343,6 +344,7 @@ def nodes_sources(
     limit: int = 5,
     limits_by_node: Mapping[str, int] | None = None,
     outcomes_by_course: Mapping[str, Sequence[str]] | None = None,
+    target_proficiency_by_node: Mapping[str, str] | None = None,
     catalog=None,
 ):
     """Bulk node-source matching across one or many courses/roadmaps in O(1) SQL (#276)."""
@@ -436,6 +438,11 @@ def nodes_sources(
         )
         # The learner's own files come first (spec 12.1), one item per file.
         private = list(materials[node.id].values())[:node_limit]
+        explicit_target = (target_proficiency_by_node or {}).get(node.id)
+        target_proficiency = target_proficiency_from_learner(
+            test_score=getattr(node, "best_test_score", None),
+            explicit_level=explicit_target,
+        )
         context = {
             "title": node.title,
             "vector": node_vectors.get(node.id, (None, None))[0],
@@ -445,6 +452,7 @@ def nodes_sources(
             "level": "undergrad" if course.level == "university" else course.level,
             "outcomes": outcomes_map.get(course.id, []),
             "textbooks": textbooks_map.get(course.id, []),
+            "target_proficiency": target_proficiency,
         }
         taught = covered_subjects[node.id]  # by the learner's own pages
         exclude = rejected[node.id] | (
@@ -469,6 +477,8 @@ def nodes_sources(
                     "license",
                     "format",
                     "duration_min",
+                    "proficiency_level",
+                    "is_free",
                     "verification_status",
                     "score",
                     "reason",
@@ -489,7 +499,17 @@ def nodes_sources(
     return result
 
 
-def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
+def node_sources(
+    db,
+    nodes,
+    roadmap,
+    course,
+    now,
+    *,
+    limit=5,
+    target_proficiency_by_node=None,
+    catalog=None,
+):
     """One bulk context for a full roadmap, avoiding a query per node (#102).
 
     ``catalog`` is ``verified_catalog(db, now)``, passed by callers that match
@@ -502,6 +522,7 @@ def node_sources(db, nodes, roadmap, course, now, *, limit=5, catalog=None):
         {n.id: course for n in nodes},
         now,
         limit=limit,
+        target_proficiency_by_node=target_proficiency_by_node,
         catalog=catalog,
     )
 

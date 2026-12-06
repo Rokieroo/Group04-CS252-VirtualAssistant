@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.catalog.proficiency import target_proficiency_from_learner
 from app.curator import Curation
 from app.recommend import NO_FEEDBACK, VERIFICATION, Feedback, recommend
 from app.search import canonical_url
@@ -360,6 +361,12 @@ def get_or_generate_nodes_recommendations(
             node.id: limit + len(feedback_map[node.id][0].rejected)
             for node in stale_nodes
         }
+        target_by_node = {
+            node.id: target
+            for node in stale_nodes
+            if (target := target_proficiency_from_learner(test_score=node.best_test_score))
+            is not None
+        }
         matched = nodes_sources(
             db,
             stale_nodes,
@@ -368,6 +375,7 @@ def get_or_generate_nodes_recommendations(
             limit=limit,
             limits_by_node=wanted_by_node,
             outcomes_by_course=outcomes_map,
+            target_proficiency_by_node=target_by_node,
             catalog=catalog,
         )
         sources_by_node = {node.id: matched[node.id]["sources"] for node in stale_nodes}
@@ -392,7 +400,11 @@ def get_or_generate_nodes_recommendations(
 
             chosen = recommend(
                 Node(node.title, outcomes, node.duration_minutes),
-                learner_for(course, owner_map.get(roadmap.user_id)),
+                learner_for(
+                    course,
+                    owner_map.get(roadmap.user_id),
+                    proficiency_level=target_by_node.get(node.id),
+                ),
                 database=sources_by_node[node.id],
                 external=vetted_pages,
                 feedback=feedback,

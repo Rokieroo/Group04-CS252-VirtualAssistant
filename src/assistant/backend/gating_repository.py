@@ -7,7 +7,7 @@ from datetime import datetime
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.planner.fsrs import schedule_card_review
 from app.roadmap import (
@@ -26,6 +26,7 @@ from .models import (
     Course,
     FormativeAssessment,
     NodeStatusEvent,
+    Recommendation,
     ReviewCard,
     ReviewLog,
     Roadmap,
@@ -274,7 +275,14 @@ def _recommended_resources_for_submit(
     passed: bool,
     now: datetime,
 ) -> list[dict]:
-    summary = node_sources(db, [node], roadmap, course, now).get(node.id, {})
+    summary = node_sources(
+        db,
+        [node],
+        roadmap,
+        course,
+        now,
+        target_proficiency_by_node={node.id: recommended_level},
+    ).get(node.id, {})
     candidates = list(summary.get("sources") or [])
     reason = (
         f"Next-level enrichment calibrated for {recommended_level} mastery."
@@ -430,6 +438,16 @@ def submit_stage_assessment(
                 )
 
     recommended_level = recommended_level_for_score(score_pct)
+    # Invalidate active recommendation cache so next read reflects new proficiency level.
+    db.execute(
+        update(Recommendation)
+        .where(
+            Recommendation.node_id == node.id,
+            Recommendation.user_id == user.id,
+            Recommendation.dismissed_at.is_(None),
+        )
+        .values(dismissed_at=now)
+    )
     recommended_resources = _recommended_resources_for_submit(
         db,
         node,
