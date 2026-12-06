@@ -12,7 +12,7 @@ from inspect import signature
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, inspect, select, text, update
 from sqlalchemy.orm import Session
 
 from app.companion import (
@@ -21,11 +21,13 @@ from app.companion import (
     CompanionContext,
     NextSession,
     PendingTask,
+    build_course_insight,
     companion_mode,
     compute_daily_chat_minutes,
     compute_triggers,
     compute_unlocks,
     girlfriend_access_state,
+    girlfriend_mode_allowed,
 )
 from app.companion.chat import ProviderTimeout, ProviderUnavailable
 from app.planner import WorkItem, build_plan, minutes
@@ -37,11 +39,12 @@ from app.roadmap import (
 )
 from app.safety import SAFE_REDACTION_MESSAGE, build_crisis_reply
 
-from .catalog_models import RoadmapEdge
+from .catalog_models import ExerciseAttempt, RoadmapEdge
 from .models import (
     Availability,
     BusyBlock,
     ChatMessage,
+    Course,
     Goal,
     Membership,
     Notification,
@@ -56,6 +59,7 @@ from .schemas import (
     ChatOut,
     ChatRequest,
     CompanionStatusOut,
+    CourseInsightsOut,
     PlanOut,
     PlanRequest,
     ReportOut,
@@ -495,6 +499,262 @@ def crisis_chat_reply(
     )
 
 
+def _stage_progress_rows(db: Session, node_ids: list[str]) -> dict[str, dict]:
+    """Read optional node_stage_progress rows if that table exists in the DB."""
+    if not node_ids:
+        return {}
+    bind = db.get_bind()
+    if bind is None or not inspect(bind).has_table("node_stage_progress"):
+        return {}
+    placeholders = ", ".join(f":id_{i}" for i in range(len(node_ids)))
+    params = {f"id_{i}": nid for i, nid in enumerate(node_ids)}
+    rows = db.execute(
+        text(
+            "SELECT node_id, status, best_test_score, material_opened_at "
+            f"FROM node_stage_progress WHERE node_id IN ({placeholders})"
+        ),
+        params,
+    ).mappings()
+    return {row["node_id"]: dict(row) for row in rows}
+
+
+def course_insights(
+    db: Session, user: User, course_id: str, now: datetime
+) -> CourseInsightsOut:
+    """Compute real-time study-to-test behavioral insights for a learner's course."""
+    course = db.get(Course, course_id)
+    if course is None or course.owner_id != user.id:
+        raise HTTPException(404, "Course not found")
+
+    roadmap = db.scalar(
+        select(Roadmap)
+        .where(Roadmap.course_id == course_id, Roadmap.user_id == user.id)
+        .order_by(Roadmap.created_at.desc())
+        .limit(1)
+    )
+    if roadmap is None:
+        return CourseInsightsOut.model_validate(
+            build_course_insight(
+                course_id=course_id,
+                current_week=1,
+                total_stages=0,
+                verified_passed_count=0,
+                self_marked_count=0,
+                remaining_to_pass_stage=0,
+                avg_study_to_test_hours=None,
+                last_test_score_pct=None,
+            )
+        )
+
+    nodes = list(
+        db.scalars(
+            select(RoadmapNode)
+            .where(RoadmapNode.roadmap_id == roadmap.id)
+            .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id.asc())
+        ).all()
+    )
+    stage_nodes = [n for n in nodes if n.type == "topic"] or nodes
+    node_ids = [n.id for n in stage_nodes]
+    progress_by_node = _stage_progress_rows(db, node_ids)
+
+    tasks_by_node = (
+        {
+            task.roadmap_node_id: task
+            for task in db.scalars(
+                select(Task).where(
+                    Task.assignee_id == user.id,
+                    Task.roadmap_node_id.in_(node_ids),
+                )
+            )
+            if task.roadmap_node_id
+        }
+        if node_ids
+        else {}
+    )
+    attempts = (
+        list(
+            db.scalars(
+                select(ExerciseAttempt)
+                .where(
+                    ExerciseAttempt.user_id == user.id,
+                    ExerciseAttempt.node_id.in_(node_ids),
+                )
+                .order_by(ExerciseAttempt.created_at.asc(), ExerciseAttempt.id.asc())
+            ).all()
+        )
+        if node_ids
+        else []
+    )
+    attempts_by_node: dict[str, list[ExerciseAttempt]] = defaultdict(list)
+    for attempt in attempts:
+        if attempt.node_id:
+            attempts_by_node[attempt.node_id].append(attempt)
+
+    verified_passed_count = 0
+    self_marked_count = 0
+    active_node: RoadmapNode | None = None
+    study_to_test_hours: list[float] = []
+
+    task_ids = [task.id for task in tasks_by_node.values()]
+    earliest_study_by_task: dict[str, datetime] = {}
+    if task_ids:
+        for entry in db.scalars(
+            select(ScheduleEntry)
+            .where(
+                ScheduleEntry.user_id == user.id,
+                ScheduleEntry.task_id.in_(task_ids),
+                ScheduleEntry.status == "completed",
+            )
+            .order_by(ScheduleEntry.starts_at.asc())
+        ):
+            earliest_study_by_task.setdefault(entry.task_id, entry.starts_at)
+
+    for node in stage_nodes:
+        prog = progress_by_node.get(node.id)
+        task = tasks_by_node.get(node.id)
+        node_attempts = attempts_by_node.get(node.id, [])
+        gradable = [a for a in node_attempts if a.correct is not None]
+        node_pct = (
+            round(sum(1 for a in gradable if a.correct) * 100 / len(gradable))
+            if gradable
+            else None
+        )
+        is_verified = (
+            (prog is not None and prog.get("status") == "verified_passed")
+            or node.known == "tested"
+            or (node_pct is not None and node_pct >= 70)
+        )
+        is_self_marked = (
+            not is_verified
+            and (
+                (prog is not None and prog.get("status") == "self_marked")
+                or node.known == "learner"
+                or (task is not None and task.status == "completed")
+            )
+        )
+        if is_verified:
+            verified_passed_count += 1
+        elif is_self_marked:
+            self_marked_count += 1
+        elif active_node is None:
+            active_node = node
+
+        opened_at = prog.get("material_opened_at") if prog else None
+        if isinstance(opened_at, str):
+            try:
+                opened_at = datetime.fromisoformat(opened_at)
+            except ValueError:
+                opened_at = None
+        if opened_at is not None and opened_at.tzinfo is None:
+            opened_at = opened_at.replace(tzinfo=UTC)
+        if opened_at is None and task is not None:
+            opened_at = earliest_study_by_task.get(task.id)
+        if opened_at is not None and node_attempts:
+            first_attempt_at = node_attempts[0].created_at
+            if first_attempt_at.tzinfo is None:
+                first_attempt_at = first_attempt_at.replace(tzinfo=UTC)
+            delta_hours = (first_attempt_at - opened_at).total_seconds() / 3600.0
+            if delta_hours >= 0:
+                study_to_test_hours.append(delta_hours)
+
+    if active_node is None and stage_nodes:
+        active_node = stage_nodes[-1]
+    current_week = active_node.week if active_node and active_node.week else 1
+
+    last_test_score_pct: int | None = None
+    if attempts:
+        latest_node_id = attempts[-1].node_id
+        latest_group = [a for a in attempts_by_node.get(latest_node_id or "", []) if a.correct is not None]
+        if latest_group:
+            last_test_score_pct = round(
+                sum(1 for a in latest_group if a.correct) * 100 / len(latest_group)
+            )
+    if last_test_score_pct is None and progress_by_node:
+        scored = [
+            p["best_test_score"]
+            for p in progress_by_node.values()
+            if p.get("best_test_score") is not None
+        ]
+        if scored:
+            last_test_score_pct = int(scored[-1])
+
+    avg_hours = (
+        round(sum(study_to_test_hours) / len(study_to_test_hours), 1)
+        if study_to_test_hours
+        else None
+    )
+    total_stages = len(stage_nodes)
+    remaining_to_pass_stage = max(0, total_stages - verified_passed_count)
+    return CourseInsightsOut.model_validate(
+        build_course_insight(
+            course_id=course_id,
+            current_week=current_week,
+            total_stages=total_stages,
+            verified_passed_count=verified_passed_count,
+            self_marked_count=self_marked_count,
+            remaining_to_pass_stage=remaining_to_pass_stage,
+            avg_study_to_test_hours=avg_hours,
+            last_test_score_pct=last_test_score_pct,
+            active_stage_title=active_node.title if active_node else None,
+        )
+    )
+
+
+def _live_context_snapshot(
+    db: Session,
+    user: User,
+    course_id: str | None,
+    client_snapshot: dict | None,
+    now: datetime,
+) -> dict:
+    """Build a fresh realtime learning snapshot from DB for every Mina chat turn."""
+    resolved_course_id = course_id
+    if resolved_course_id is None:
+        resolved_course_id = db.scalar(
+            select(Course.id)
+            .where(Course.owner_id == user.id)
+            .order_by(Course.created_at.desc())
+            .limit(1)
+        )
+    else:
+        owned = db.scalar(
+            select(Course.id).where(Course.id == resolved_course_id, Course.owner_id == user.id)
+        )
+        if owned is None:
+            resolved_course_id = None
+
+    snapshot: dict = {}
+    if resolved_course_id is not None:
+        insight = course_insights(db, user, resolved_course_id, now)
+        snapshot.update(
+            {
+                "course_id": insight.course_id,
+                "current_week": insight.current_week,
+                "total_stages": insight.total_stages,
+                "verified_passed_count": insight.verified_passed_count,
+                "self_marked_count": insight.self_marked_count,
+                "remaining_to_pass_stage": insight.remaining_to_pass_stage,
+                "avg_study_to_test_hours": insight.avg_study_to_test_hours,
+                "last_test_score_pct": insight.last_test_score_pct,
+                "insight_tone": insight.tone,
+                "insight_message_vi": insight.message_vi,
+            }
+        )
+    else:
+        latest_attempt = db.scalar(
+            select(ExerciseAttempt)
+            .where(ExerciseAttempt.user_id == user.id, ExerciseAttempt.correct.is_not(None))
+            .order_by(ExerciseAttempt.created_at.desc(), ExerciseAttempt.id.desc())
+            .limit(1)
+        )
+        if latest_attempt is not None:
+            snapshot["last_test_score_pct"] = 100 if latest_attempt.correct else 0
+
+    if isinstance(client_snapshot, dict) and client_snapshot.get("active_node_title"):
+        snapshot.setdefault("active_node_title", str(client_snapshot["active_node_title"])[:200])
+    return snapshot
+
+
 def companion_reply(
     db: Session,
     user: User,
@@ -527,6 +787,7 @@ def companion_reply(
         .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
         .limit(10)
     ).all()
+    snapshot = _live_context_snapshot(db, user, data.course_id, data.context_snapshot, now)
     context = CompanionContext(
         name=user.name,
         timezone=user.timezone,
@@ -546,6 +807,8 @@ def companion_reply(
         if next_entry
         else None,
         history=[(row.role, row.content) for row in reversed(history)],
+        account_level=user.account_level,
+        context_snapshot=snapshot,
     )
     try:
         reply = companion.reply(context, data.message, require_live=data.require_live)
@@ -726,6 +989,9 @@ def companion_status(
         mode=mode,
         personality=user.personality,
         girlfriend_access=access,
+        girlfriend_mode_allowed=bool(
+            girlfriend_enabled and girlfriend_mode_allowed(user, local_date)
+        ),
         daily_minutes_used=daily_minutes_used,
         daily_limit_minutes=DAILY_CHAT_LIMIT_MINUTES,
         daily_limit_reached=daily_minutes_used >= DAILY_CHAT_LIMIT_MINUTES,
