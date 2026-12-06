@@ -4,17 +4,22 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime
+from uuid import uuid4
 
 from sqlalchemy import select
 
+from app.llm import LLMClient
 from app.planner.fsrs import compute_node_mastery
 from app.roadmap import (
     compute_course_tiers,
+    extract_program_curriculum,
     link_outcomes,
+    propose_course_prerequisites,
     resolve_week,
     tier_labels,
     week_topics,
 )
+from app.roadmap.program import _filter_cycle_free_edges
 
 from .catalog_models import RoadmapEdge
 from .gating_repository import compute_roadmap_stage_states
@@ -523,3 +528,211 @@ def build_course_workspace(
         "stages": stages,
         "edges": edges,
     }
+
+
+def _existing_course_edges(db, course_ids: list[str]) -> list[tuple[str, str]]:
+    if not course_ids:
+        return []
+    return list(
+        db.execute(
+            select(CoursePrereq.parent_course_id, CoursePrereq.child_course_id).where(
+                CoursePrereq.parent_course_id.in_(course_ids),
+                CoursePrereq.child_course_id.in_(course_ids),
+            )
+        ).all()
+    )
+
+
+def propose_and_save_course_prereqs(
+    db,
+    user: User,
+    *,
+    llm: LLMClient | None = None,
+    persist: bool = True,
+) -> dict:
+    """Infer cycle-free cross-course prerequisite edges and persist new ones."""
+    courses = list(
+        db.scalars(
+            select(Course)
+            .where(Course.owner_id == user.id)
+            .order_by(Course.created_at, Course.id)
+        )
+    )
+    course_ids = [c.id for c in courses]
+    existing_edges = _existing_course_edges(db, course_ids)
+    course_dicts = [
+        {"id": c.id, "code": c.code or "", "title": c.title} for c in courses
+    ]
+    proposed, provider, fallback_reason = propose_course_prerequisites(
+        course_dicts,
+        existing_edges=existing_edges,
+        llm=llm,
+    )
+    if persist and proposed:
+        for edge in proposed:
+            db.add(
+                CoursePrereq(
+                    id=str(uuid4()),
+                    parent_course_id=edge["parent_course_id"],
+                    child_course_id=edge["child_course_id"],
+                    origin=edge["origin"],
+                    confidence=edge["confidence"],
+                    reason=edge["reason"],
+                )
+            )
+        db.commit()
+    return {
+        "created_count": len(proposed),
+        "provider": provider,
+        "fallback_reason": fallback_reason,
+        "edges": [
+            {
+                "parent_course_id": edge["parent_course_id"],
+                "child_course_id": edge["child_course_id"],
+                "origin": edge["origin"],
+                "reason": edge["reason"],
+            }
+            for edge in proposed
+        ],
+    }
+
+
+def import_program_curriculum(
+    db,
+    user: User,
+    payload: dict,
+    now: datetime,
+    *,
+    llm: LLMClient | None = None,
+) -> dict:
+    """Persist multi-course curriculum courses & cycle-free prerequisites into Program Map."""
+    raw_courses = list(payload.get("courses") or [])
+    raw_edges = list(payload.get("edges") or [])
+    if not raw_courses and payload.get("raw_text"):
+        extracted_courses, extracted_edges = extract_program_curriculum(
+            str(payload["raw_text"])
+        )
+        raw_courses = extracted_courses
+        if not raw_edges:
+            raw_edges = extracted_edges
+
+    existing_courses = list(
+        db.scalars(select(Course).where(Course.owner_id == user.id))
+    )
+    by_code: dict[str, Course] = {
+        (c.code or "").strip().casefold(): c
+        for c in existing_courses
+        if (c.code or "").strip()
+    }
+    by_title: dict[str, Course] = {
+        c.title.strip().casefold(): c for c in existing_courses if c.title
+    }
+
+    default_level = str(payload.get("level") or user.account_level or "university")
+    if default_level not in {"university", "k12"}:
+        default_level = "university"
+    default_lang = str(payload.get("language") or "vi")
+
+    imported_courses: list[Course] = []
+    for item in raw_courses:
+        code = str(item.get("code") or "").strip()
+        title = str(item.get("title") or "").strip()
+        if not title:
+            continue
+        course = (
+            by_code.get(code.casefold())
+            if code
+            else None
+        ) or by_title.get(title.casefold())
+        lang = str(item.get("language") or default_lang)
+        if course is None:
+            course = Course(
+                owner_id=user.id,
+                title=title,
+                code=code or None,
+                origin="curriculum_seed",
+                level=default_level,
+                language=lang,
+            )
+            db.add(course)
+            db.flush()
+            db.add(
+                CourseInfo(
+                    course_id=course.id,
+                    code=code or None,
+                    title=title,
+                    credits=item.get("credits"),
+                    language=lang,
+                    source_page=item.get("source_page"),
+                )
+            )
+            if code:
+                by_code[code.casefold()] = course
+            by_title[title.casefold()] = course
+        else:
+            if code and not course.code:
+                course.code = code
+        imported_courses.append(course)
+
+    all_user_courses = list(
+        db.scalars(
+            select(Course)
+            .where(Course.owner_id == user.id)
+            .order_by(Course.created_at, Course.id)
+        )
+    )
+    all_ids = [c.id for c in all_user_courses]
+    existing_pairs = _existing_course_edges(db, all_ids)
+
+    explicit_candidates: list[dict] = []
+    for edge in raw_edges:
+        p_code = str(edge.get("parent_course_code") or "").strip().casefold()
+        c_code = str(edge.get("child_course_code") or "").strip().casefold()
+        parent = by_code.get(p_code) or by_title.get(p_code)
+        child = by_code.get(c_code) or by_title.get(c_code)
+        if parent is not None and child is not None and parent.id != child.id:
+            explicit_candidates.append(
+                {
+                    "parent_course_id": parent.id,
+                    "child_course_id": child.id,
+                    "origin": str(edge.get("origin") or "curriculum_seed"),
+                    "confidence": 1.0,
+                    "reason": str(edge.get("reason") or "Curriculum prerequisite.")[:300],
+                }
+            )
+
+    accepted = _filter_cycle_free_edges(all_ids, existing_pairs, explicit_candidates)
+    for edge in accepted:
+        db.add(
+            CoursePrereq(
+                id=str(uuid4()),
+                parent_course_id=edge["parent_course_id"],
+                child_course_id=edge["child_course_id"],
+                origin=edge["origin"],
+                confidence=edge["confidence"],
+                reason=edge["reason"],
+            )
+        )
+    db.flush()
+
+    if payload.get("auto_link_prereqs", True) and len(all_user_courses) >= 2:
+        current_pairs = _existing_course_edges(db, all_ids)
+        inferred, _, _ = propose_course_prerequisites(
+            [{"id": c.id, "code": c.code or "", "title": c.title} for c in all_user_courses],
+            existing_edges=current_pairs,
+            llm=llm,
+        )
+        for edge in inferred:
+            db.add(
+                CoursePrereq(
+                    id=str(uuid4()),
+                    parent_course_id=edge["parent_course_id"],
+                    child_course_id=edge["child_course_id"],
+                    origin=edge["origin"],
+                    confidence=edge["confidence"],
+                    reason=edge["reason"],
+                )
+            )
+    db.commit()
+    return build_program_map(db, user, now)
+

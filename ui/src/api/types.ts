@@ -41,13 +41,18 @@ export type LearningOutcome = {
   code: string;
   description: string;
   bloom_level: string;
+  source_page?: number;
 };
 export type Assessment = {
   id: string;
   syllabus_id: string;
   name: string;
+  kind?: string;
   weight: number;
   due_week: number | null;
+  due_date?: string;
+  resolved_week?: number | null;
+  source_page?: number;
 };
 /** GET/POST/PUT /courses/{id}/syllabus (spec 8.1–8.2). */
 export type Syllabus = {
@@ -56,8 +61,13 @@ export type Syllabus = {
   course_id: string;
   raw_text: string;
   created_at: string;
+  input_type?: "detailed_weekly" | "outcomes_or_topics" | "program_curriculum" | null;
+  confidence?: number;
+  guidance_message?: string | null;
+  course_info?: Record<string, unknown> | null;
   learning_outcomes: LearningOutcome[];
   assessments: Assessment[];
+  textbooks?: Record<string, unknown>[];
 };
 /** One step of a roadmap; a milestone ``covers`` the topic node ids it tests. */
 export type RoadmapNode = {
@@ -68,10 +78,15 @@ export type RoadmapNode = {
   kind: "topic" | "milestone" | null;
   title: string;
   week: number | null;
+  resolved_week?: number | null;
+  origin?: "syllabus" | "user_custom";
+  source_page?: number | null;
   duration_minutes: number | null;
   est_minutes: number | null;
   due_at: string | null;
   covers: string[];
+  gate_locked?: boolean;
+  best_test_score?: number | null;
 };
 /** POST /courses/{id}/roadmap:generate and GET /roadmaps/{id} (spec 8.3). */
 export type Roadmap = {

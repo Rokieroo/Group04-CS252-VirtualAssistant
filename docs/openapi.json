@@ -4807,6 +4807,102 @@
         ]
       }
     },
+    "/api/v1/program-map:import": {
+      "post": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Post Program Map Import",
+        "description": "Import a multi-course curriculum table and persist cycle-free prerequisites (#329).",
+        "operationId": "post_program_map_import_api_v1_program_map_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramMapOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/program-map/prereqs:propose": {
+      "post": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Post Program Prereqs Propose",
+        "description": "Infer cycle-free cross-course prerequisite edges across owned courses (#329).",
+        "operationId": "post_program_prereqs_propose_api_v1_program_map_prereqs_propose_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "persist",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Persist"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramPrereqProposeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/courses/{course_id}/workspace": {
       "get": {
         "tags": [
@@ -10356,6 +10452,172 @@
         "type": "object",
         "title": "ProfilePatch"
       },
+      "ProgramImportCourseIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Code",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "credits": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 50.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credits"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(vi|en)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "ProgramImportCourseIn"
+      },
+      "ProgramImportEdgeIn": {
+        "properties": {
+          "parent_course_code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Parent Course Code"
+          },
+          "child_course_code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Child Course Code"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "curriculum_seed",
+              "llm_inferred",
+              "user",
+              "llm",
+              "curriculum"
+            ],
+            "title": "Origin",
+            "default": "curriculum_seed"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "parent_course_code",
+          "child_course_code"
+        ],
+        "title": "ProgramImportEdgeIn"
+      },
+      "ProgramImportIn": {
+        "properties": {
+          "raw_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Text"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "university",
+              "k12"
+            ],
+            "title": "Level",
+            "default": "university"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "default": "vi"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramImportCourseIn"
+            },
+            "type": "array",
+            "title": "Courses"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramImportEdgeIn"
+            },
+            "type": "array",
+            "title": "Edges"
+          },
+          "auto_link_prereqs": {
+            "type": "boolean",
+            "title": "Auto Link Prereqs",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "ProgramImportIn"
+      },
       "ProgramMapCourseOut": {
         "properties": {
           "id": {
@@ -10549,6 +10811,46 @@
           "reason"
         ],
         "title": "ProgramMapUpNextOut"
+      },
+      "ProgramPrereqProposeOut": {
+        "properties": {
+          "created_count": {
+            "type": "integer",
+            "title": "Created Count"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "offline"
+            ],
+            "title": "Provider",
+            "default": "offline"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramMapEdgeOut"
+            },
+            "type": "array",
+            "title": "Edges"
+          }
+        },
+        "type": "object",
+        "required": [
+          "created_count"
+        ],
+        "title": "ProgramPrereqProposeOut"
       },
       "ProposedEntry": {
         "properties": {
