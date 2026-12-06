@@ -12,32 +12,58 @@ import math
 import re
 import unicodedata
 from dataclasses import asdict, dataclass
+from dataclasses import field as dataclass_field
 from datetime import date, datetime
 
 from pydantic import ValidationError
 
 from app.llm import LLMClient
+from app.llm.telemetry import is_live_client
 from app.syllabus.anchors import SYLLABUS_HEADING
-from app.syllabus.extract import NotASyllabus
+from app.syllabus.classifier import (
+    CURRICULUM_HEADING,
+    GDPT_HEADING,
+    INPUT_TYPES,
+    InputType,
+    classify_syllabus_pages,
+    default_guidance_message,
+    extract_program_courses,
+)
+from app.syllabus.extract import VALID_SYLLABUS_KINDS, NotASyllabus
 from app.syllabus.extract import extract_syllabus as extract_with_llm
 from app.syllabus.schema import MAX_WEEK, ParsedSyllabus
 
-PROMPT_VERSION = "syllabus_v2"
+PROMPT_VERSION = "syllabus_v3"
 _WEEK = re.compile(r"(?:week|tuần)\s*(\d{1,2})(?!\d)", re.IGNORECASE)
 _DATE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b")
 _PERCENT = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
 # CK ("chuẩn kiến thức") is how VNU-HUS syllabi number their course outcomes.
 _CLO = re.compile(r"\b(?:CLO|CK)\s*\d+\b", re.IGNORECASE)
-_WEEK_LINE = re.compile(r"^\s*(?:week|tuần)\s*(\d{1,2})\s*[:|.\-–]\s*(.+)$", re.IGNORECASE)
+_WEEK_LINE = re.compile(
+    r"^\s*(?:[-•*]\s*)?(?:week|tuần)\s*(\d{1,2})\s*[:|.\-–]\s*(.+)$", re.IGNORECASE
+)
 # Any leading symbol is a bullet: PDF text keeps Wingdings glyphs such as U+F02D.
 _CLO_LINE = re.compile(r"^[^\w]*((?:CLO|CK)\s*\d+)\s*[:|.\-–]\s*(.+)$", re.IGNORECASE)
 # Real syllabi without week numbers still list their units in teaching order.
 _UNIT_LINE = re.compile(
-    r"^\s*(chương|chapter|chủ\s*đề|lecture|unit)\s+(\d{1,2}[a-z]?(?:-[a-z]+)?|[ivxlc]+)"
-    r"\s*[.:)\-–]\s*(.+)$", re.IGNORECASE)
+    r"^\s*(?:[-•*]\s*)?(chương|chapter|chủ\s*đề|lecture|session|unit|bài)"
+    r"\s+(\d{1,2}[a-z]?(?:-[a-z]+)?|[ivxlc]+)\s*[.:)\-–]\s*(.+)$",
+    re.IGNORECASE,
+)
 _CONTENT_HEADING = re.compile(
     r"^\W*(?:course\s+(?:content|outline)|nội\s+dung\s+(?:môn\s+học|học\s+phần|chi\s+tiết))\W*$",
-    re.IGNORECASE)
+    re.IGNORECASE,
+)
+_GOALS_HEADING = re.compile(
+    r"^\s*(?:(?:\d+[.)]\s*)?course\s+(?:goals|objectives))\s*$",
+    re.IGNORECASE,
+)
+_GOALS_STOP = re.compile(
+    r"^\s*(?:format|prerequisites?|meet\s+the\s+team|grading|assessment|textbooks?|"
+    r"resources?|schedule|«\s*previous)\b",
+    re.IGNORECASE,
+)
+_CHAPTER_HEADER = re.compile(r"^\s*chapters?\s*$", re.IGNORECASE)
 _BULLET = re.compile(r"^[^\w\s]\s+(.+)$")
 _SECTION_MARK = re.compile(r"^\s*[❖■◆]")
 _TITLE_TAIL = re.compile(r"\s*(?:\.{3,}|…{2,}).*$|\s+(?:CLO|CK|CS|CR)\s*\d.*$", re.IGNORECASE)
@@ -88,6 +114,12 @@ class SyllabusPreview:
     status: str = "draft"
     provider: str = "offline"
     fallback_reason: str | None = None
+    input_type: InputType = "outcomes_or_topics"
+    confidence: float = 0.0
+    guidance_message: str = ""
+    classification_reason: str | None = None
+    program_courses: list[dict] = dataclass_field(default_factory=list)
+    program_edges: list[dict] = dataclass_field(default_factory=list)
 
     @property
     def can_confirm(self) -> bool:
@@ -144,6 +176,13 @@ def _check_pages(pages: list[str]) -> None:
         raise ValueError("Syllabus exceeds the 120000-character parsing limit")
 
 
+_ASSESSMENT_HINT = re.compile(
+    r"midterm|final|quiz|exam|homework|assignment|project|lab|test|rubric|attendance"
+    r"|giữa\s*k[ỳì]|cuối\s*k[ỳì]|kiểm\s*tra|bài\s*tập|đồ\s*án|thực\s*hành|chuyên\s*cần",
+    re.IGNORECASE,
+)
+
+
 def _kind(title: str) -> str:
     for words, kind in ((r"midterm|giữa kỳ", "midterm"), (r"final|cuối kỳ", "final"),
                         (r"project|đồ án", "project"), (r"quiz", "quiz"),
@@ -192,15 +231,72 @@ def _grading_rows(pages: list[str]) -> list[tuple[int, str, str, str]]:
     return rows
 
 
-def _estimated_weeks(pages: list[str]) -> list[dict]:
-    """One estimated week per unit heading or course-content bullet, in teaching order.
+def _chapter_table_topics(pages: list[str]) -> list[tuple[str, int]]:
+    """Extract chapter titles from vertical pipe-separated tables (e.g., MIT 15.075J)."""
+    rows: list[tuple[str, int]] = []
+    in_table = False
+    for page, content in enumerate(pages, 1):
+        lines = [ln.strip() for ln in content.splitlines()]
+        i = 0
+        while i < len(lines):
+            cur = lines[i]
+            if _CHAPTER_HEADER.match(cur):
+                in_table = True
+                i += 1
+                continue
+            # The table ends at the next section ("Resources", "Grading"), so that section's
+            # numbered rows are not read as chapters; it may still continue across pages.
+            if in_table and (_GOALS_STOP.match(cur) or _SECTION_MARK.match(cur)):
+                in_table = False
+            if in_table and re.fullmatch(r"\d{1,2}", cur):
+                j = i + 1
+                while j < len(lines) and (not lines[j] or lines[j] == "|"):
+                    j += 1
+                if j < len(lines):
+                    cand = lines[j]
+                    if (
+                        re.search(r"[^\W\d_]{3,}", cand)
+                        and not re.match(r"^(?:Exam\s+\d|TITLES?|TOPICS?)\b", cand, re.IGNORECASE)
+                    ):
+                        rows.append((cand, page))
+                        i = j + 1
+                        continue
+            i += 1
+    return rows
 
-    The week numbers are not on the page, so every row is marked estimated for review.
-    Units win over bullets; of several unit kinds, the one with most units is the plan.
-    """
-    units: dict[str, dict[str, tuple[str, int]]] = {}
+
+def _goals_topics(pages: list[str]) -> list[tuple[str, int]]:
+    """Fallback for MIT OCW-style syllabi listing concise topics under Course Goals."""
+    rows: list[tuple[str, int]] = []
+    in_goals = False
+    for page, content in enumerate(pages, 1):
+        for raw in content.splitlines():
+            text = raw.strip()
+            if not text:
+                continue
+            if _GOALS_HEADING.match(text):
+                in_goals = True
+                continue
+            if not in_goals:
+                continue
+            if _GOALS_STOP.match(text) or _NUMBERED_HEADING.match(text) or _SECTION_MARK.match(text):
+                in_goals = False
+                continue
+            if text.endswith((":", ".")) or len(text) > 90:
+                continue
+            if re.search(r"[^\W\d_]{3,}", text):
+                rows.append((text.split("|")[0].strip(), page))
+    return rows
+
+
+def _extract_unit_entries(
+    pages: list[str],
+) -> tuple[dict[str, dict[str, tuple[str, int, str]]], list[tuple[str, int]]]:
+    """Scan unit headings and bulleted topics, tagging lessons with their active chapter."""
+    units: dict[str, dict[str, tuple[str, int, str]]] = {}
     bullets: list[tuple[str, int]] = []
     in_content = False
+    chapter = ""
     for page, content in enumerate(pages, 1):
         for line in content.splitlines():
             text = line.strip()
@@ -209,8 +305,13 @@ def _estimated_weeks(pages: list[str]) -> list[dict]:
                 cell = next((c for c in match.group(3).split("|") if c.strip()), "")
                 title = _TITLE_TAIL.sub("", cell).strip()
                 kind = " ".join(match.group(1).casefold().split())
+                number = match.group(2).upper()
+                if kind in ("chương", "chapter", "chủ đề"):
+                    chapter = number
+                # Lessons restart in each chapter ("Bài 1" again in Chương 2): key them by chapter.
+                key = f"{chapter}.{number}" if kind == "bài" else number
                 if title:  # the first mention (often the table of contents) names the unit
-                    units.setdefault(kind, {}).setdefault(match.group(2).upper(), (title, page))
+                    units.setdefault(kind, {}).setdefault(key, (title, page, chapter))
             if _CONTENT_HEADING.match(text):
                 in_content = True
             elif _SECTION_MARK.match(text):
@@ -218,8 +319,39 @@ def _estimated_weeks(pages: list[str]) -> list[dict]:
             elif in_content and (match := _BULLET.match(text)):
                 # A wrapped bullet's later lines are skipped; its first line names the topic.
                 bullets.append((match.group(1).split("|")[0].strip(), page))
+    return units, bullets
+
+
+def _chapter_lesson_scopes(pages: list[str]) -> dict[tuple[int, str], list[str]]:
+    """Map ``(source_page, normalized_title)`` to distinct chapter IDs containing that lesson."""
+    units, _ = _extract_unit_entries(pages)
+    scopes: dict[tuple[int, str], list[str]] = {}
+    for title, page, chapter in units.get("bài", {}).values():
+        if not chapter:
+            continue
+        chapters = scopes.setdefault((page, _key(title)), [])
+        if chapter not in chapters:
+            chapters.append(chapter)
+    return scopes
+
+
+def _estimated_weeks(pages: list[str]) -> list[dict]:
+    """One estimated week per unit heading, chapter table row, or bullet, in teaching order.
+
+    The week numbers are not on the page, so every row is marked estimated for review.
+    Units win over bullets; of several unit kinds, the one with most units is the plan.
+    """
+    units, bullets = _extract_unit_entries(pages)
     plan = max(units.values(), key=len, default={})
-    rows = list(plan.values()) if len(plan) >= 2 else bullets if len(bullets) >= 2 else []
+    if len(plan) >= 2:
+        rows = [(title, page) for title, page, _ in plan.values()]
+    elif len(bullets) >= 2:
+        rows = bullets
+    else:
+        chapter_rows = _chapter_table_topics(pages)
+        rows = chapter_rows if len(chapter_rows) >= 2 else _goals_topics(pages)
+    if len(rows) < 2:
+        return []
     return [{"week": week, "topics": [title], "source_page": page, "estimated": True}
             for week, (title, page) in enumerate(rows[:MAX_WEEK], 1)]
 
@@ -228,8 +360,8 @@ def _line_extract(pages: list[str]) -> dict:
     """Conservative offline fallback for explicitly labelled lines; no invented rows."""
     data = {"course": {}, "outcomes": [], "weeks": [], "assessments": [], "textbooks": []}
     labels = {
-        "code": r"(?:course code|course id|mã (?:môn|học phần))" + _LABEL_END + r"(.+)",
-        "title": r"(?:course title|course|tên (?:môn|học phần))" + _LABEL_END + r"(.+)",
+        "code": r"(?:course code|course id|mã (?:môn|học phần|ngành))" + _LABEL_END + r"(.+)",
+        "title": r"(?:course title|course|tên (?:môn|học phần|ngành)|môn(?:\s+học)?)" + _LABEL_END + r"(.+)",
         "credits": r"(?:(?:(?:number of )?credits|tín chỉ|số tín chỉ)" + _LABEL_END
         + r"(\d+(?:[.,]\d+)?)|(?:khối lượng|workload)" + _LABEL_END
         + r"(\d+(?:[.,]\d+)?)\s*(?:tín chỉ|credits?))",
@@ -256,18 +388,22 @@ def _line_extract(pages: list[str]) -> dict:
                 # A CLO is defined once; later rows cite it in other tables (#291).
                 if text and all(o["code"] != code for o in data["outcomes"]):
                     data["outcomes"].append({"code": code, "text": text, "source_page": page})
-            elif match := _WEEK_LINE.match(line):
-                data["weeks"].append({"week": int(match.group(1)),
-                                      "topics": [match.group(2).strip()], "source_page": page})
-            elif match := re.match(r"^[-•*]?\s*(.+?)\s*[:|]\s*(\d+(?:[.,]\d+)?)\s*%(.*)$", line):
-                data["assessments"].append(_assessment(*match.groups(), page))
-            elif match := _TABLE_WEIGHT.match(line):  # "2 Giữa kỳ 20 % ..."
-                data["assessments"].append(
-                    _assessment(match.group(1), match.group(2), line[match.end():], page))
-            elif (match := _LONE_WEIGHT.match(line)) and label:  # "Midterm" ... "30%"
-                data["assessments"].append(_assessment(label, match.group(1), "", page))
-                label = None
-                continue
+            else:
+                week_match = _WEEK_LINE.match(line)
+                if week_match:
+                    data["weeks"].append({"week": int(week_match.group(1)),
+                                          "topics": [week_match.group(2).strip()], "source_page": page})
+                assess_line = week_match.group(2).strip() if week_match else line
+                if match := re.match(r"^[-•*]?\s*(.+?)\s*[:|]\s*(\d+(?:[.,]\d+)?)\s*%(.*)$", assess_line):
+                    if not week_match or _ASSESSMENT_HINT.search(match.group(1)):
+                        data["assessments"].append(_assessment(*match.groups(), page))
+                elif not week_match and (match := _TABLE_WEIGHT.match(line)):  # "2 Giữa kỳ 20 % ..."
+                    data["assessments"].append(
+                        _assessment(match.group(1), match.group(2), line[match.end():], page))
+                elif not week_match and (match := _LONE_WEIGHT.match(line)) and label:  # "Midterm" ... "30%"
+                    data["assessments"].append(_assessment(label, match.group(1), "", page))
+                    label = None
+                    continue
             if re.search(r"\w", line):
                 label = line if len(line) <= 80 and not _LONE_WEIGHT.match(line) else None
     if not data["weeks"]:
@@ -390,15 +526,26 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
         warn("week_order", "Weeks must increase without duplicates.", "weeks")
     if numbers and set(range(1, max(numbers) + 1)) - set(numbers):
         warn("missing_weeks", "There are missing weeks in the schedule.", "weeks", False)
-    seen_topics: dict[str, int] = {}
+    available_scopes = {k: list(v) for k, v in _chapter_lesson_scopes(pages).items()}
+    last_scope: dict[tuple[int, str], str] = {}
+    seen_topics: dict[str | tuple[str, str, str], int] = {}
     for index, week in enumerate(weeks):
         if not week["topics"]:
             warn("empty_week", "Week has no topics yet.", f"weeks.{index}", False)
         for topic in week["topics"]:
             key = _key(topic)
-            if key in seen_topics and seen_topics[key] != week["week"]:
+            lookup = (week["source_page"], key)
+            if available_scopes.get(lookup):
+                chapter = available_scopes[lookup].pop(0)
+                last_scope[lookup] = chapter
+                dedup_key: str | tuple[str, str, str] = ("ch", chapter, key)
+            elif lookup in last_scope:
+                dedup_key = ("ch", last_scope[lookup], key)
+            else:
+                dedup_key = key
+            if dedup_key in seen_topics and seen_topics[dedup_key] != week["week"]:
                 warn("duplicate_topic", "A topic appears in multiple weeks.", f"weeks.{index}")
-            seen_topics[key] = week["week"]
+            seen_topics[dedup_key] = week["week"]
     course = parsed["course"]
     start = parse_date(str(course.get("term_start", {}).get("value", "")))
     end = parse_date(str(course.get("term_end", {}).get("value", "")))
@@ -409,7 +556,9 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
             not start or not end or start > end or
             week["week"] > math.ceil(((end - start).days + 1) / 7)
         ):
-            warn("unverified_estimate", "Term dates are incomplete to verify estimated weeks.", f"weeks.{index}")
+            # #328: non-blocking warning so learners can review & confirm estimated schedules.
+            warn("unverified_estimate", "Term dates are incomplete to verify estimated weeks.",
+                 f"weeks.{index}", False)
     for index, assessment in enumerate(assessments):
         due = assessment.get("due", "")
         path = f"assessments.{index}.due"
@@ -427,13 +576,25 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
     return parsed, warnings
 
 
+def _program_warnings(program_courses: list[dict]) -> list[Warning]:
+    """Confirming stores one course's syllabus; a curriculum's courses and links would be
+    dropped silently, so a draft that has them cannot be confirmed until #329 saves them."""
+    if not program_courses:
+        return []
+    return [Warning("program_not_saved", "Program courses and prerequisite links cannot be saved "
+                    "yet; confirm each course's own syllabus instead.", True, "program_courses")]
+
+
 def validate_syllabus(data: dict, pages: list[str]) -> SyllabusPreview:
     """Revalidate an edited draft against its original pages before confirmation."""
     _check_pages(pages)
     parsed, warnings = _validate(data, pages)
-    if not any(parsed[name] for name in ("weeks", "assessments", "outcomes")):
+    program_courses = [c for c in data.get("program_courses") or [] if isinstance(c, dict)]
+    if not any(parsed[name] for name in ("weeks", "assessments", "outcomes")) and not program_courses:
         raise NotASyllabus("No weeks, assessments, or CLOs found; attach this document to a stage instead.")
-    return SyllabusPreview(parsed, warnings, len(pages), "edited")
+    return SyllabusPreview(parsed, warnings + _program_warnings(program_courses), len(pages), "edited",
+                           program_courses=program_courses,
+                           program_edges=[e for e in data.get("program_edges") or [] if isinstance(e, dict)])
 
 
 class _CheckedClient(LLMClient):
@@ -452,12 +613,18 @@ class _CheckedClient(LLMClient):
             "course", "outcomes", "weeks", "assessments", "textbooks"
         } <= set(data):
             raise InvalidSyllabusResponse("Syllabus response must contain all five sections")
-        if data.get("document_kind", "syllabus") == "syllabus" and not any(
-            data[part] for part in ("outcomes", "weeks", "assessments")
+        kind = data.get("document_kind", "syllabus")
+        has_courses = isinstance(data.get("program_courses"), list) and len(data["program_courses"]) >= 2
+        if kind in VALID_SYLLABUS_KINDS and not (
+            any(data[part] for part in ("outcomes", "weeks", "assessments"))
+            or (kind == "program_curriculum" and has_courses)
         ):
             raise InvalidSyllabusResponse("No syllabus fields were extracted")
-        rows = [data["course"]] + [row for name in ("outcomes", "weeks", "assessments", "textbooks")
-                                 for row in (data[name] if isinstance(data[name], list) else [])]
+        rows = [data["course"]] + [
+            row
+            for name in ("outcomes", "weeks", "assessments", "textbooks", "program_courses")
+            for row in (data.get(name) if isinstance(data.get(name), list) else [])
+        ]
         for row in rows:
             if not isinstance(row, dict):
                 raise InvalidSyllabusResponse("Syllabus rows must be objects")
@@ -495,30 +662,53 @@ def _preview_contract(parsed: dict) -> dict:
 
 
 def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> SyllabusPreview:
-    """Extract five sections; uncited fields are removed and become blocking warnings.
+    """Extract syllabus/curriculum parts; uncited fields are removed and become warnings.
 
     A client is always explicit: offline extraction never silently invokes a provider.
     Provider errors propagate for the caller to retry; invalid JSON fails atomically.
     """
     _check_pages(pages)
     anchors = find_anchors(pages)
+    offline_courses, offline_edges = extract_program_courses(pages)
     fallback = _line_extract(pages)
+    joined_pages = "\n".join(pages)
     # A lecture mentioning a week number in prose is not a weekly syllabus table.
-    header = SYLLABUS_HEADING.search("\n".join(pages))
+    header = (
+        SYLLABUS_HEADING.search(joined_pages)
+        or CURRICULUM_HEADING.search(joined_pages)
+        or GDPT_HEADING.search(joined_pages)
+    )
     # A document whose title area says "syllabus" is one, even if nothing parses offline.
     title_area = [line for line in pages[0].splitlines() if line.strip()][:15]
-    declared = any(SYLLABUS_HEADING.search(line) for line in title_area)
+    declared = any(
+        SYLLABUS_HEADING.search(line)
+        or CURRICULUM_HEADING.search(line)
+        or GDPT_HEADING.search(line)
+        for line in title_area
+    )
+    # Distinct units: one lecture's title repeated on every slide is one unit.
+    unit_count = len({(" ".join(m.group(1).casefold().split()), m.group(2).upper())
+                      for page in pages for line in page.splitlines() if (m := _UNIT_LINE.match(line))})
     # The model classifies the document itself, so a course-plan heading anywhere lets it read
-    # one that has no row the offline parser can find (#258).
+    # one that has no row the offline parser can find (#258, #328).
     signature = (any(a.kind == "clo" for a in anchors) or
                  len({a.value for a in anchors if a.kind == "week"}) >= 2 or
                  bool(fallback["assessments"]) or declared or
+                 unit_count >= 2 or
+                 len(offline_courses) >= 3 or
                  (bool(header) and (bool(fallback["weeks"]) or client is not None)))
     if not signature:
         raise NotASyllabus("No weeks, assessments, or CLOs found; attach this document to a stage instead.")
     if client is None:
         data = fallback
         prior_warnings = []
+        classification = classify_syllabus_pages(pages, fallback["weeks"], offline_courses)
+        input_type = classification.input_type
+        confidence = classification.confidence
+        guidance_message = classification.guidance_message
+        classification_reason = classification.reason
+        program_courses = offline_courses if input_type == "program_curriculum" else []
+        program_edges = offline_edges if input_type == "program_curriculum" else []
     else:
         try:
             model_draft = extract_with_llm(_CheckedClient(client), pages)
@@ -529,9 +719,32 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
         data = _preview_contract(model_draft.parsed)
         prior_warnings = [Warning(w.code, w.message, w.blocking or w.code == "missing_source")
                           for w in model_draft.warnings]
+        input_type = model_draft.input_type
+        confidence = model_draft.confidence
+        guidance_message = model_draft.guidance_message or default_guidance_message(input_type)
+        classification_reason = model_draft.classification_reason
+        program_courses = (
+            list(model_draft.program_courses)
+            if model_draft.program_courses
+            else (offline_courses if input_type == "program_curriculum" else [])
+        )
+        program_edges = (
+            list(model_draft.program_edges)
+            if model_draft.program_edges
+            else (offline_edges if input_type == "program_curriculum" else [])
+        )
+    # Every edge must join two of the courses shown, whichever source each came from.
+    codes = {course["code"] for course in program_courses}
+    program_edges = [edge for edge in program_edges
+                     if {edge["parent_course_code"], edge["child_course_code"]} <= codes]
     parsed, warnings = _validate(data, pages)
-    warnings = prior_warnings + warnings
-    if not any(parsed[section] for section in ("weeks", "assessments", "outcomes")):
+    warnings = prior_warnings + warnings + _program_warnings(program_courses)
+    if input_type == "program_curriculum" and program_courses:
+        warnings = [w for w in warnings if w.code != "missing_assessments"]
+    if (
+        not any(parsed[section] for section in ("weeks", "assessments", "outcomes"))
+        and not (input_type == "program_curriculum" and program_courses)
+    ):
         if client is None:
             # Not a model failure: this layout has no line the offline parser can cite.
             warnings.append(Warning(
@@ -541,8 +754,6 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
         elif not any(w.blocking for w in warnings):
             raise InvalidSyllabusResponse("No syllabus fields were extracted")
         # Otherwise the model answered but grounded nothing; its warnings say why.
-    from app.llm.telemetry import is_live_client
-
     live = is_live_client(client)
     provider = "llm" if live else "offline"
     fallback_reason = (
@@ -556,4 +767,10 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
         PROMPT_VERSION if client else None,
         provider=provider,
         fallback_reason=fallback_reason,
+        input_type=input_type if input_type in INPUT_TYPES else "outcomes_or_topics",
+        confidence=confidence,
+        guidance_message=guidance_message,
+        classification_reason=classification_reason,
+        program_courses=program_courses,
+        program_edges=program_edges,
     )

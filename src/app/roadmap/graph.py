@@ -424,9 +424,19 @@ def layers(
             if p != c and edge_kind(edge) in PREREQUISITE_KINDS:
                 strict_parents[c].append(p)
 
-    for nid in _kahn(ids, adjacency, indegree):
-        for p in strict_parents[nid]:
-            layer_map[nid] = max(layer_map[nid], layer_map[p] + 1)
+    order = _kahn(ids, adjacency, indegree)
+
+    def propagate() -> None:
+        for nid in order:
+            for p in strict_parents[nid]:
+                layer_map[nid] = max(layer_map[nid], layer_map[p] + 1)
+
+    propagate()
+    if unweeked_milestones and topic_ids:
+        last_topic_layer = max(layer_map[tid] for tid in topic_ids)
+        for nid in unweeked_milestones:
+            layer_map[nid] = max(layer_map[nid], last_topic_layer + 1)
+        propagate()  # moving milestones back must keep each child behind its prerequisite
 
     if unweeked_milestones and topic_ids:
         last_topic_layer = max(layer_map[tid] for tid in topic_ids)

@@ -4,6 +4,7 @@ import type { RoadmapNode } from "../api/types";
 import { BackendError } from "../api/backend";
 import { submitReview, fetchDueReviews, type DueReviewCard } from "../api/reviews";
 import { writeGraphState, defaultGraphFilters } from "../api/graphState";
+import { DailyPlan, openScheduledStage } from "./DailyPlan";
 import { today } from "../time";
 import "./TodayPage.css";
 
@@ -16,6 +17,9 @@ export type TodayPageProps = {
   onOpenNodeOnGraph?: (nodeId: string, roadmapId?: string) => void;
   roadmapId?: string;
   nodes?: RoadmapNode[];
+  livePlan?: boolean;
+  revision?: number;
+  k12?: boolean;
 };
 
 export function TodayPage({
@@ -23,6 +27,9 @@ export function TodayPage({
   onOpenNodeOnGraph,
   roadmapId = "",
   nodes = [],
+  livePlan = false,
+  revision = 0,
+  k12 = false,
 }: TodayPageProps) {
   const [reviews, setReviews] = useState<DueReviewCard[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,6 +39,7 @@ export function TodayPage({
   );
   const requestVersion = useRef(0);
 
+  const [reviewRevision, updatePlan] = useState(0);
   const [ratingBusy, setRatingBusy] = useState(false);
   const loadReviews = useCallback(
     async (
@@ -53,6 +61,7 @@ export function TodayPage({
           setError(failureMessage);
         } else {
           // Graceful fallback for mock or demo mode
+          if (livePlan) setError("Could not load due reviews.");
           setReviews([]);
         }
         return null;
@@ -62,7 +71,7 @@ export function TodayPage({
         }
       }
     },
-    [],
+    [livePlan],
   );
 
   const handleRateReview = async (rev: DueReviewCard, rating: number) => {
@@ -86,9 +95,11 @@ export function TodayPage({
       if (refreshed?.some((card) => card.item_id === rev.item_id)) {
         setError("Could not save your review. Try again.");
       }
+      updatePlan((v) => v + 1);
       setRatingBusy(false);
       return;
     }
+    updatePlan(v => v + 1);
     setReviews((prev) => prev.filter((card) => card.item_id !== rev.item_id));
     try {
       await loadReviews(true);
@@ -105,6 +116,10 @@ export function TodayPage({
   }, [loadReviews]);
 
   const openNode = (nodeId: string) => {
+    if (livePlan) {
+      void openScheduledStage(nodeId).catch(() => setError("Could not locate the review stage. Try again."));
+      return;
+    }
     writeGraphState(defaultGraphFilters, nodeId, "week");
     if (onOpenNodeOnGraph) {
       onOpenNodeOnGraph(nodeId, roadmapId);
@@ -136,15 +151,23 @@ export function TodayPage({
   });
 
   return (
-    <div className="today-page" aria-label="Today view">
+    <div
+      className={livePlan ? "today-page today-page--embedded" : "today-page"}
+      aria-label="Today view"
+    >
       <header className="today-header">
         <div className="today-header-content">
-          <h2 className="today-title">Today</h2>
-          <p className="today-date">📅 {formattedDate}</p>
+          <h2 className="today-title">
+            {k12 && livePlan ? "Hôm nay" : "Today"}
+          </h2>
+          {!livePlan && <p className="today-date">📅 {formattedDate}</p>}
         </div>
       </header>
 
-      {/* Quick Summary Metrics */}
+      {livePlan ? (
+        <DailyPlan revision={revision + reviewRevision} k12={k12} />
+      ) : (
+        <>
       <section className="today-metrics-grid" aria-label="Today overview">
         <div className="today-metric-card">
           <span className="today-metric-icon">📍</span>
@@ -170,7 +193,8 @@ export function TodayPage({
           </div>
         </div>
       </section>
-
+      </>
+      )}
       {loading && (
         <div className="today-loading" role="status">
           <span>⏳ Loading today's study plan…</span>
@@ -190,7 +214,7 @@ export function TodayPage({
         </div>
       )}
 
-      {/* Section 1: Due Learning Steps */}
+      {!livePlan && <>
       <section className="today-section" aria-label="Stages due today">
         <div className="today-section-header">
           <h3 className="today-section-title">📍 Stages due today</h3>
@@ -234,7 +258,7 @@ export function TodayPage({
         )}
       </section>
 
-      {/* Section 2: Spaced Repetition Reviews */}
+      </>}
       <section className="today-section" aria-label="Due FSRS reviews">
         <div className="today-section-header">
           <h3 className="today-section-title">🔄 FSRS reviews</h3>
@@ -302,7 +326,7 @@ export function TodayPage({
         )}
       </section>
 
-      {/* Section 3: Upcoming Milestones & Exams */}
+      {!livePlan && <>
       <section className="today-section" aria-label="Upcoming milestones">
         <div className="today-section-header">
           <h3 className="today-section-title">💎 Upcoming milestones</h3>
@@ -342,7 +366,7 @@ export function TodayPage({
             ))}
           </div>
         )}
-      </section>
+      </section></>}
     </div>
   );
 }

@@ -15,7 +15,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 
 from app.ingest import InvalidDocument, TextFormat
 from app.llm import (
@@ -304,24 +304,8 @@ def _syllabus_payload(db, syllabus: Syllabus) -> dict:
     outcomes, assessments = syllabus_children(db, syllabus.id)
     course = db.get(Course, syllabus.course_id)
     info = db.get(CourseInfo, syllabus.course_id)
+    # The syllabus's own weeks only: an undated syllabus stays unresolved (pathly-v1).
     topic_weeks = [node.week for node in week_topics(syllabus.raw_text) if node.week is not None]
-    if not topic_weeks:
-        latest_rm_id = db.scalar(
-            select(Roadmap.id)
-            .where(Roadmap.course_id == syllabus.course_id)
-            .order_by(Roadmap.created_at.desc(), Roadmap.id)
-            .limit(1)
-        )
-        if latest_rm_id is not None:
-            topic_weeks = list(
-                db.scalars(
-                    select(RoadmapNode.week).where(
-                        RoadmapNode.roadmap_id == latest_rm_id,
-                        RoadmapNode.type != "milestone",
-                        RoadmapNode.week.is_not(None),
-                    )
-                )
-            )
     term_start = info.term_start if info is not None else None
     resolved_assessments = [
         {
@@ -606,19 +590,26 @@ def generate_roadmap(
         if syllabus is not None
         else {}
     )
-    latest_created_at = db.scalar(
-        select(func.max(Roadmap.created_at)).where(
-            Roadmap.course_id == course_id, Roadmap.user_id == user.id
-        )
+    latest_created = db.scalar(
+        select(Roadmap.created_at)
+        .where(Roadmap.course_id == course_id, Roadmap.user_id == user.id)
+        .order_by(Roadmap.created_at.desc())
+        .limit(1)
     )
-    roadmap_created_at = now
-    if latest_created_at is not None and roadmap_created_at <= latest_created_at:
-        roadmap_created_at = latest_created_at + timedelta(microseconds=1)
+    created_at = now
+    if latest_created is not None:
+        comparable_latest = (
+            latest_created.replace(tzinfo=now.tzinfo)
+            if latest_created.tzinfo is None and now.tzinfo is not None
+            else latest_created
+        )
+        if comparable_latest >= now:
+            created_at = comparable_latest + timedelta(microseconds=1)
     roadmap = Roadmap(
         course_id=course_id,
         user_id=user.id,
         title=data.title or f"{course.title} roadmap",
-        created_at=roadmap_created_at,
+        created_at=created_at,
     )
     db.add(roadmap)
     db.flush()

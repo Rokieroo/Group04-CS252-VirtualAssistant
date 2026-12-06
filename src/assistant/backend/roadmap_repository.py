@@ -318,14 +318,22 @@ def node_resolved_weeks(
     }
 
 
+def undated_milestone(node: RoadmapNode) -> bool:
+    """A milestone with neither a week nor a deadline: its week is only the after-the-topics
+    fallback, so it must stay behind every topic, undated ones included."""
+    return node.type == "milestone" and node.week is None and node.due_at is None
+
+
 def ordered_nodes(
     nodes: list[RoadmapNode], resolved_weeks: dict[str, int | None] | None = None
 ) -> list[RoadmapNode]:
-    """Sort nodes stably by resolved week (nulls last, milestones after topics in same week)."""
+    """Sort nodes stably by resolved week (nulls last, milestones after topics in same week);
+    undated milestones come after everything else."""
     resolved = resolved_weeks if resolved_weeks is not None else node_resolved_weeks(nodes)
     return sorted(
         nodes,
         key=lambda node: (
+            undated_milestone(node),
             resolved.get(node.id) is None,
             resolved.get(node.id) or 0,
             node.type == "milestone",
@@ -336,8 +344,17 @@ def ordered_nodes(
 def fallback_task_week(node: RoadmapNode, topic_weeks: list[int]) -> int:
     """Task.due_at requires a non-null deadline; undated milestones fall after undated topics."""
     if node.type == "milestone":
-        return max(topic_weeks) + 1 if topic_weeks else 2
+        return max((w for w in topic_weeks if w >= 1), default=1) + 1
     return 1
+
+
+def task_week(node: RoadmapNode, topic_weeks: list[int]) -> int:
+    """The week an undated node's task deadline counts from the term start, as scheduling
+    sets it (``task_due_at`` with the resolved and fallback weeks)."""
+    resolved = resolve_week(
+        node.week, topic_weeks=topic_weeks, is_milestone=node.type == "milestone"
+    )
+    return resolved or fallback_task_week(node, topic_weeks)
 
 
 def list_course_prereqs(
@@ -376,13 +393,15 @@ def add_course_prereq(
     if parent is None or parent.owner_id != owner_id or child is None or child.owner_id != owner_id:
         raise LookupError("Course not found")
 
-    # Acquire writer lock across the owner's child course before cycle verification.
-    db.execute(
-        update(Course)
-        .where(Course.id == child_course_id)
-        .values(title=Course.title)
-        .execution_options(synchronize_session=False)
-    )
+    # Lock both Course rows in deterministic Course.id order to serialize concurrent
+    # reverse-edge inserts (A->B vs B->A) and avoid deadlocks on PostgreSQL.
+    for cid in sorted({parent_course_id, child_course_id}):
+        db.execute(
+            update(Course)
+            .where(Course.id == cid)
+            .values(title=Course.title)
+            .execution_options(synchronize_session=False)
+        )
 
     if parent_course_id == child_course_id:
         raise CycleError([parent_course_id, child_course_id])

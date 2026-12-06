@@ -1,3 +1,4 @@
+import { resolveRoadmapWeeks } from "./assessmentWeek";
 import { call } from "./backend";
 import type { Edge } from "./core";
 import type { Known } from "./placement";
@@ -10,6 +11,8 @@ export interface RoadmapGraphNode {
   id: string;
   title: string;
   type: "topic" | "milestone";
+  resolved_week?: number | null;
+  due_at?: string | null;
   week?: number | null;
   layer?: number | null;
   est_minutes?: number;
@@ -253,7 +256,7 @@ type RawGraph = {
 };
 export function normalizeGraph(raw: RawGraph): RoadmapGraphResponse {
   return {
-    nodes: raw.nodes.map((n) => ({
+    nodes: resolveRoadmapWeeks(raw.nodes).map((n) => ({
       ...n,
       est_minutes: n.est_minutes ?? n.duration_minutes ?? undefined,
       clo: n.clo ?? n.outcome_ids ?? [],

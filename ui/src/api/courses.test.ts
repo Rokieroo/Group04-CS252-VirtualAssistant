@@ -96,6 +96,7 @@ describe("concept extraction against the real backend", () => {
       email: "ana@uni.test",
       password: "pass-1234",
       name: "ana",
+      timezone: expect.any(String),
       birth_year: 2005,
       account_level: "university",
       parental_consent: false,

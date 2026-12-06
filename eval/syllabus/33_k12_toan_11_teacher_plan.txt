@@ -1,0 +1,52 @@
+# Kế hoạch môn Toán 11, THPT Quế Sơn, năm học 2024-2025
+
+Nguồn: ảnh bảng phân phối chương trình do người dùng cung cấp; tài liệu gốc:
+https://thptquesonqn.edu.vn/wp-content/uploads/2024/09/4.Co-Trang_KHCN-2024-2025.pdf
+
+## Phân phối chương trình chính khóa (105 tiết, 35 tuần)
+
+- Tuần 1: Bài 1. Giá trị lượng giác của góc lượng giác.
+- Tuần 2: Bài 2. Công thức lượng giác.
+- Tuần 3: Bài 3. Hàm số lượng giác; Bài 4. Phương trình lượng giác cơ bản.
+- Tuần 4: Bài tập cuối chương I; Bài 5. Dãy số.
+- Tuần 5: Bài 6. Cấp số cộng.
+- Tuần 6: Bài 7. Cấp số nhân; Bài tập cuối chương II; Bài 8. Mẫu số liệu ghép nhóm.
+- Tuần 7: Bài 9. Các số đặc trưng đo xu thế trung tâm.
+- Tuần 8: Bài tập cuối chương III; Ôn tập giữa kì I; Kiểm tra giữa kì I.
+- Tuần 9: Bài 10. Đường thẳng và mặt phẳng trong không gian.
+- Tuần 10: Bài 11. Hai đường thẳng song song.
+- Tuần 11: Bài 12. Đường thẳng song song với mặt phẳng.
+- Tuần 12: Bài 13. Hai mặt phẳng song song.
+- Tuần 13: Bài 14. Phép chiếu song song; Bài tập cuối chương IV.
+- Tuần 14: Bài 15. Giới hạn của dãy số.
+- Tuần 15: Bài 16. Giới hạn của hàm số.
+- Tuần 16: Bài 17. Hàm số liên tục; Bài tập cuối chương V; DS-GT: Một vài áp dụng của toán học trong tài chính.
+- Tuần 17: TK-XS: Lực căng mặt ngoài của nước.
+- Tuần 18: Ôn tập cuối kì I; Kiểm tra cuối kì I.
+- Tuần 19: Bài 18. Lũy thừa với số mũ thực.
+- Tuần 20: Bài 19. Lôgarit; Bài 20. Hàm số mũ và hàm số lôgarit; Bài 21. Phương trình, bất phương trình mũ và lôgarit.
+- Tuần 21: Bài tập cuối chương VI.
+- Tuần 22: Bài 22. Hai đường thẳng vuông góc; Bài 23. Đường thẳng vuông góc với mặt phẳng.
+- Tuần 23: Bài 23. Đường thẳng vuông góc với mặt phẳng; Bài 24. Phép chiếu vuông góc.
+- Tuần 24: Bài 25. Hai mặt phẳng vuông góc.
+- Tuần 25: Bài 25. Hai mặt phẳng vuông góc; Bài 26. Khoảng cách.
+- Tuần 26: Bài 26. Khoảng cách; Bài 27. Thể tích.
+- Tuần 27: Bài tập cuối chương VII; Ôn tập giữa kì II; Kiểm tra giữa kì II.
+- Tuần 28: Bài 28. Biến cố hợp, biến cố giao, biến cố độc lập.
+- Tuần 29: Bài 28. Biến cố hợp, biến cố giao, biến cố độc lập; Bài 29. Công thức cộng xác suất.
+- Tuần 30: Bài 29. Công thức cộng xác suất; Bài 30. Công thức nhân cho hai biến cố.
+- Tuần 31: Bài tập cuối chương VIII; Bài 31. Định nghĩa và ý nghĩa của đạo hàm.
+- Tuần 32: Bài 32. Các quy tắc tính đạo hàm.
+- Tuần 33: Bài 33. Đạo hàm cấp hai; Bài tập cuối chương IX.
+- Tuần 34: Một số mô hình toán học sử dụng hàm số mũ và hàm số lôgarit; Hoạt động thực hành trải nghiệm hình học.
+- Tuần 35: Ôn tập cuối năm; Kiểm tra cuối năm (CK2).
+
+Các mốc kiểm tra theo bảng nguồn: giữa kì I tuần 8, cuối kì I tuần 18, giữa kì II tuần 27, cuối năm (CK2) tuần 35.
+
+## Chuyên đề lựa chọn (35 tiết, ghi riêng)
+
+Chuyên đề 1: Phép biến hình trong mặt phẳng (14 tiết): phép biến hình, phép tịnh tiến, phép đối xứng trục, phép quay và đối xứng tâm, phép dời hình, phép vị tự, phép đồng dạng; ôn tập và kiểm tra chuyên đề.
+Chuyên đề 2: Làm quen với một vài khái niệm của lý thuyết đồ thị (11 tiết): một số khái niệm cơ bản, đường đi Euler và đường đi Hamilton, bài toán tìm lối đi tối ưu trong một vài trường hợp đơn giản; ôn tập và kiểm tra chuyên đề.
+Chuyên đề 3: Một số yếu tố vẽ kĩ thuật (10 tiết): hình chiếu vuông góc, hình chiếu trục đo, bản vẽ kĩ thuật; bài tập cuối chuyên đề, ôn tập và kiểm tra chuyên đề.
+
+Lịch chính khóa và lịch chuyên đề lựa chọn là hai phần riêng trong tài liệu nguồn.

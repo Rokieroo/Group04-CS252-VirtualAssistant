@@ -2,6 +2,8 @@
   "id": "SYL-03",
   "course_code": "CS201",
   "course_name": "Data Structures and Algorithms",
+  "input_type": "detailed_weekly",
+  "domain": "it_cs",
   "learning_outcomes": [
     {
       "code": "CLO1",
@@ -20,21 +22,206 @@
     }
   ],
   "weeks": [
-    { "week": 1, "topic": "Algorithmic Analysis, Asymptotic Notation, and Recursion." },
-    { "week": 2, "topic": "Arrays, Dynamic Vectors, and Singly/Doubly Linked Lists." },
-    { "week": 3, "topic": "Stacks, Queues, and Applications in Parsing and State Exploration." },
-    { "week": 4, "topic": "Comparison Sorts (MergeSort, QuickSort) and Non-Comparison Sorts (Radix, Counting)." },
-    { "week": 5, "topic": "Binary Search Trees, Tree Balancing, and AVL Rotations." },
-    { "week": 6, "topic": "Midterm Exam (Complexity Analysis & Data Structures)." },
-    { "week": 7, "topic": "Priority Queues, Binary Heaps, and Huffman Coding." },
-    { "week": 8, "topic": "Hash Tables, Collision Resolution Strategies, and Universal Hashing." },
-    { "week": 9, "topic": "Graph Representation, Breadth-First Search (BFS), and Depth-First Search (DFS)." },
-    { "week": 10, "topic": "Minimum Spanning Trees (Prim, Kruskal) and Single-Source Shortest Paths (Dijkstra)." }
+    {
+      "week": 1,
+      "topic": "Algorithmic Analysis, Asymptotic Notation, and Recursion.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Algorithmic Analysis, Asymptotic Notation, and Recursion.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Arrays, Dynamic Vectors, and Singly/Doubly Linked Lists.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Arrays, Dynamic Vectors, and Singly/Doubly Linked Lists.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Stacks, Queues, and Applications in Parsing and State Exploration.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Stacks, Queues, and Applications in Parsing and State Exploration.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Comparison Sorts (MergeSort, QuickSort) and Non-Comparison Sorts (Radix, Counting).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Comparison Sorts (MergeSort, QuickSort) and Non-Comparison Sorts (Radix, Counting).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Binary Search Trees, Tree Balancing, and AVL Rotations.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Binary Search Trees, Tree Balancing, and AVL Rotations.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Midterm Exam (Complexity Analysis & Data Structures).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Midterm Exam (Complexity Analysis & Data Structures).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "topic": "Priority Queues, Binary Heaps, and Huffman Coding.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Priority Queues, Binary Heaps, and Huffman Coding.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "topic": "Hash Tables, Collision Resolution Strategies, and Universal Hashing.",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Hash Tables, Collision Resolution Strategies, and Universal Hashing.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "topic": "Graph Representation, Breadth-First Search (BFS), and Depth-First Search (DFS).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Graph Representation, Breadth-First Search (BFS), and Depth-First Search (DFS).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Minimum Spanning Trees (Prim, Kruskal) and Single-Source Shortest Paths (Dijkstra).",
+      "estimated": false,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Minimum Spanning Trees (Prim, Kruskal) and Single-Source Shortest Paths (Dijkstra).",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    }
   ],
   "assessments": [
-    { "name": "Programming Assignments", "weight": 30.0, "due_week": 9 },
-    { "name": "Midterm In-class Exam", "weight": 20.0, "due_week": 6 },
-    { "name": "Final Comprehensive Exam", "weight": 50.0, "due_week": 10 }
-  ]
+    {
+      "name": "Programming Assignments",
+      "weight": 30.0,
+      "due_week": 9,
+      "title": "Programming Assignments",
+      "kind": "homework",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
+    },
+    {
+      "name": "Midterm In-class Exam",
+      "weight": 20.0,
+      "due_week": 6,
+      "title": "Midterm In-class Exam",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": null
+    },
+    {
+      "name": "Final Comprehensive Exam",
+      "weight": 50.0,
+      "due_week": 10,
+      "title": "Final Comprehensive Exam",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 10,
+      "source_page": null
+    }
+  ],
+  "textbooks": [],
+  "meta": {
+    "demo": true,
+    "pathway_target": "foundational",
+    "pathway_note": "Independent representative for a foundational DSA pathway; not content-aligned to the CS163 weekly sample."
+  },
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "CS201",
+    "title": "Data Structures and Algorithms",
+    "credits": 4,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Analyze algorithmic time and space complexity using recurrence relations and Master Theorem.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Implement linear data structures (arrays, linked lists, stacks, queues) and non-linear data structures (binary search trees, AVL trees, heaps).",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Apply graph algorithms (BFS, DFS, Dijkstra, Bellman-Ford, Kruskal) to solve real-world routing and optimization problems.",
+      "bloom_level": "apply",
+      "source_page": null
+    }
+  ],
+  "program_courses": []
 }
-

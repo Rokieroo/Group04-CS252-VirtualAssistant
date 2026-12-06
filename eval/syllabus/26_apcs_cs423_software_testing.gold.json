@@ -2,6 +2,8 @@
   "id": "SYL-26",
   "course_code": "CS423",
   "course_name": "Software Testing",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
   "offline_parse": false,
   "weeks_inferred": true,
   "learning_outcomes": [
@@ -24,47 +26,178 @@
   "weeks": [
     {
       "week": 1,
-      "topic": "Software Testing Concepts, Process, Classification, and Tools."
+      "topic": "Software Testing Concepts, Process, Classification, and Tools.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Software Testing Concepts, Process, Classification, and Tools.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Test Case Template, Test Plan, Problem Report, and Bug Tracking."
+      "topic": "Test Case Template, Test Plan, Problem Report, and Bug Tracking.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Test Case Template, Test Plan, Problem Report, and Bug Tracking.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Test Automation, Test Management, and Test Roles."
+      "topic": "Test Automation, Test Management, and Test Roles.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Test Automation, Test Management, and Test Roles.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Domain Testing, State Transition Testing, Code Coverage, and Unit Testing."
+      "topic": "Domain Testing, State Transition Testing, Code Coverage, and Unit Testing.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Domain Testing, State Transition Testing, Code Coverage, and Unit Testing.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Document Testing and Mid-Term Exam."
+      "topic": "Document Testing and Mid-Term Exam.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Document Testing and Mid-Term Exam.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "DB Testing and GUI Testing."
+      "topic": "DB Testing and GUI Testing.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "DB Testing and GUI Testing.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Automation Testing for Web, Mobile, and Desktop."
+      "topic": "Automation Testing for Web, Mobile, and Desktop.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Automation Testing for Web, Mobile, and Desktop.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Performance Testing, Mock/API Testing, CI/CD, and BDD."
+      "topic": "Performance Testing, Mock/API Testing, CI/CD, and BDD.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Performance Testing, Mock/API Testing, CI/CD, and BDD.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Mid-Term Exam",
       "weight": 30.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Mid-Term Exam",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
     },
     {
       "name": "Seminars & Final Exam",
       "weight": 70.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Seminars & Final Exam",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 9,
+      "source_page": null
+    }
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "CS423",
+    "title": "Software Testing",
+    "credits": 4,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Apply fundamentals of software testing across the software life cycle.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Build test plans and design/evaluate test cases using black-box and white-box testing techniques.",
+      "bloom_level": "create",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Use CASE tools and automation frameworks for web, mobile, API, and performance testing.",
+      "bloom_level": "apply",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Testing computer Software, Second Edition",
+      "authors": "Kaner, Falk, and Nguyen",
+      "required": null,
+      "url": null,
+      "source_page": null
+    },
+    {
+      "title": "Effective Methods for Software Testing, Second Edition",
+      "authors": "William E. Perry",
+      "required": null,
+      "url": null,
+      "source_page": null
     }
   ]
 }

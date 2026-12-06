@@ -5,6 +5,14 @@ API receives once the user has reviewed it.
 """
 
 from app.syllabus.checks import SyllabusWarning, check_syllabus
+from app.syllabus.classifier import (
+    INPUT_TYPES,
+    ClassificationResult,
+    InputType,
+    classify_syllabus_pages,
+    default_guidance_message,
+    extract_program_courses,
+)
 from app.syllabus.extract import NotASyllabus, SyllabusDraft, extract_syllabus
 from app.syllabus.parse import (
     AssessmentItem,
@@ -26,9 +34,12 @@ from app.syllabus.preview import (
 )
 
 __all__ = [
+    "INPUT_TYPES",
     "AssessmentItem",
     "AssessmentMeta",
+    "ClassificationResult",
     "CourseInfoBlock",
+    "InputType",
     "InvalidSyllabusResponse",
     "NotASyllabus",
     "Outcome",
@@ -39,6 +50,9 @@ __all__ = [
     "SyllabusWarning",
     "TextbookBlock",
     "check_syllabus",
+    "classify_syllabus_pages",
+    "default_guidance_message",
+    "extract_program_courses",
     "extract_syllabus",
     "extract_topic_pages",
     "parse_five_blocks",
