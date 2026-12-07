@@ -7250,6 +7250,12 @@
             "maxLength": 300,
             "title": "Reason",
             "default": ""
+          },
+          "origin": {
+            "type": "string",
+            "const": "user",
+            "title": "Origin",
+            "default": "user"
           }
         },
         "additionalProperties": false,

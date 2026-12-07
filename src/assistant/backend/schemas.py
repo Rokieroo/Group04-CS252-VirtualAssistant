@@ -820,6 +820,7 @@ class CoursePrereqIn(Input):
 
     parent_course_id: str = Field(min_length=1, max_length=64)
     reason: str = Field(default="", max_length=300)
+    origin: Literal["user"] = "user"
 
 
 class CoursePrereqOut(Output):
