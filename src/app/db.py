@@ -65,6 +65,7 @@ _TABLES = (
     "assessments",
     "roadmap_nodes",
     "roadmap_undo",
+    "roadmap_proposals",
     "resource_feedback",
     "catalog_units",
     "resource_subjects",
@@ -100,6 +101,9 @@ _TABLES = (
     "external_results",
     "recommendations",
     "recommendation_events",
+    "course_info",
+    "course_textbooks",
+    "course_prereqs",
 )
 
 

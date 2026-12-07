@@ -14,7 +14,18 @@ from app.syllabus.classifier import (
     extract_program_courses,
 )
 from app.syllabus.extract import NotASyllabus, SyllabusDraft, extract_syllabus
-from app.syllabus.parse import AssessmentItem, Outcome, SyllabusParts, parse_syllabus
+from app.syllabus.parse import (
+    AssessmentItem,
+    AssessmentMeta,
+    CourseInfoBlock,
+    Outcome,
+    SyllabusBlocks,
+    SyllabusParts,
+    TextbookBlock,
+    extract_topic_pages,
+    parse_five_blocks,
+    parse_syllabus,
+)
 from app.syllabus.preview import (
     InvalidSyllabusResponse,
     SyllabusPreview,
@@ -25,20 +36,26 @@ from app.syllabus.preview import (
 __all__ = [
     "INPUT_TYPES",
     "AssessmentItem",
+    "AssessmentMeta",
     "ClassificationResult",
+    "CourseInfoBlock",
     "InputType",
     "InvalidSyllabusResponse",
     "NotASyllabus",
     "Outcome",
+    "SyllabusBlocks",
     "SyllabusDraft",
     "SyllabusParts",
     "SyllabusPreview",
     "SyllabusWarning",
+    "TextbookBlock",
     "check_syllabus",
     "classify_syllabus_pages",
     "default_guidance_message",
     "extract_program_courses",
     "extract_syllabus",
+    "extract_topic_pages",
+    "parse_five_blocks",
     "parse_syllabus",
     "preview_syllabus",
     "validate_syllabus",

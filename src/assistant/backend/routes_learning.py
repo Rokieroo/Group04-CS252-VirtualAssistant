@@ -20,6 +20,7 @@ from app.roadmap import (
     link_outcomes,
     local_graph,
     prerequisites,
+    should_repropose_after_score,
     transitive_reduction,
 )
 
@@ -360,6 +361,20 @@ def attempt(
 ):
     """Mark an answer against the source's own key; no model writes or judges one."""
     node, roadmap, course = _node(db, node_id, user.id)
+    prev_gradable = list(
+        db.scalars(
+            select(ExerciseAttempt.correct).where(
+                ExerciseAttempt.user_id == user.id,
+                ExerciseAttempt.node_id == node.id,
+                ExerciseAttempt.correct.is_not(None),
+            )
+        )
+    )
+    prev_pct = (
+        round(sum(1 for ok in prev_gradable if ok) * 100 / len(prev_gradable))
+        if prev_gradable
+        else None
+    )
     try:
         result = record_attempt(
             db,
@@ -373,6 +388,24 @@ def attempt(
         )
     except LookupError:
         raise HTTPException(404, "Exercise not found") from None
+    if result.get("correct") is not None:
+        new_gradable = [*prev_gradable, bool(result["correct"])]
+        new_pct = round(sum(1 for ok in new_gradable if ok) * 100 / len(new_gradable))
+        if should_repropose_after_score(prev_pct, new_pct):
+            title = node.title if len(node.title) <= 120 else node.title[:119] + "…"
+            msg = (
+                f"Test score ({new_pct}%) on “{title}” suggests reviewing a new "
+                "personalized roadmap proposal."
+            )
+            exists = db.scalar(
+                select(Notification.id).where(
+                    Notification.user_id == user.id,
+                    Notification.message == msg,
+                    Notification.read.is_(False),
+                )
+            )
+            if exists is None:
+                db.add(Notification(user_id=user.id, message=msg))
     db.commit()
     return result
 
@@ -744,6 +777,8 @@ def _build_roadmap_graph(
                 "title": node.title,
                 "week": node.week,
                 "resolved_week": resolved.get(node.id),
+                "origin": node.origin,
+                "source_page": node.source_page,
                 "est_minutes": node.duration_minutes,
                 "due_at": node.due_at,
                 "outcome_ids": outcomes_of.get(node.title, []),
