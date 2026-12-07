@@ -405,10 +405,11 @@ def add_course_prereq(
     if parent is None or parent.owner_id != owner_id or child is None or child.owner_id != owner_id:
         raise LookupError("Course not found")
 
-    # One owner's prerequisite writes run one at a time (PostgreSQL row lock), so each
-    # cycle check sees every edge committed before it, disjoint endpoints included
-    # (A->B, C->D, then B->C and D->A concurrently).
-    db.execute(select(User.id).where(User.id == owner_id).with_for_update())
+    # One owner's prerequisite writes run one at a time, so each cycle check sees every
+    # edge committed before it, disjoint endpoints included (A->B, C->D, then B->C and
+    # D->A concurrently). A no-op write locks the owner row on PostgreSQL and takes the
+    # database write lock on SQLite, where FOR UPDATE does nothing.
+    db.execute(update(User).where(User.id == owner_id).values(id=User.id))
 
     if parent_course_id == child_course_id:
         raise CycleError([parent_course_id, child_course_id])

@@ -386,6 +386,10 @@ def test_partial_saves_keep_metadata_and_dated_assessments_reach_the_roadmap(cli
     # The roadmap places the dated project in the week its date gives, as the syllabus does.
     nodes = client.post(f"/api/v1/courses/{course_id}/roadmap:generate", headers=headers).json()["nodes"]
     assert next(n for n in nodes if n["title"] == "Project")["week"] == 5
+    # Moving only the term start moves the dated project with it (week 4, not the cached 5).
+    client.put(url, headers=headers, json={"course_info": {"term_start": "2030-01-14"}})
+    nodes = client.post(f"/api/v1/courses/{course_id}/roadmap:generate", headers=headers).json()["nodes"]
+    assert next(n for n in nodes if n["title"] == "Project")["week"] == 4
 
     # A newer version without textbooks never shows an older version's rows.
     client.put(url, headers=headers, json={"textbooks": [{"title": "Dragon Book"}]})
