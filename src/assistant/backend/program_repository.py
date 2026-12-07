@@ -355,16 +355,6 @@ def build_course_workspace(
                 )
             )
         )
-    if not textbooks:
-        textbooks = list(
-            db.scalars(
-                select(CourseTextbook)
-                .where(CourseTextbook.course_id == course_id)
-                .order_by(
-                    CourseTextbook.required.desc(), CourseTextbook.title, CourseTextbook.id
-                )
-            )
-        )
 
     nodes: list[RoadmapNode] = []
     if roadmap is not None:

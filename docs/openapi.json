@@ -5863,6 +5863,18 @@
             ],
             "title": "Due"
           },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
           "kind": {
             "anyOf": [
               {
@@ -5873,6 +5885,18 @@
               }
             ],
             "title": "Kind"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
           }
         },
         "type": "object",
@@ -8617,6 +8641,18 @@
               }
             ],
             "title": "Bloom Level"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
           }
         },
         "type": "object",

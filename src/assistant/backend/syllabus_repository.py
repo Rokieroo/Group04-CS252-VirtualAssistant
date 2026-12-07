@@ -91,7 +91,10 @@ def syllabus_specs(db, syllabus: Syllabus) -> list[NodeSpec]:
     outcomes, assessments = syllabus_children(db, syllabus.id)
     return derive_nodes(
         [row.description or row.code for row in outcomes],
-        [(row.name, row.due_week) for row in assessments],
+        [
+            (row.name, row.due_week if row.due_week is not None or not row.due_date else row.resolved_week)
+            for row in assessments
+        ],
         syllabus.raw_text,
     )
 

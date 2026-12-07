@@ -162,7 +162,7 @@ class CourseInfoBlock:
     code: str | None = None
     title: str = ""
     credits: float | None = None
-    language: str = "vi"
+    language: str | None = None  # None: keep the stored language
     term_start: str | None = None
     term_end: str | None = None
     description: str = ""
@@ -244,9 +244,9 @@ def _parse_course_info(raw: dict[str, Any]) -> CourseInfoBlock:
         parsed_num = _number(credits_val)
         credits = parsed_num if parsed_num > 0 or str(credits_val).strip() == "0" else None
 
-    lang = (text(_val("language")) or "vi").lower()
+    lang = (text(_val("language")) or "").lower()
     if lang not in {"vi", "en"}:
-        lang = "vi"
+        lang = None
     return CourseInfoBlock(
         code=text(_val("code")),
         title=text(_val("title")) or "",

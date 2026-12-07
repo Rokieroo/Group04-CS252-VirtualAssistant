@@ -14,7 +14,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from app.ingest import InvalidDocument, TextFormat
 from app.llm import (
@@ -341,18 +341,6 @@ def _syllabus_payload(db, syllabus: Syllabus) -> dict:
             .order_by(CourseTextbook.required.desc(), CourseTextbook.title, CourseTextbook.id)
         )
     )
-    if not textbooks:
-        textbooks = list(
-            db.scalars(
-                select(CourseTextbook)
-                .where(CourseTextbook.course_id == syllabus.course_id)
-                .order_by(
-                    CourseTextbook.required.desc(),
-                    CourseTextbook.title,
-                    CourseTextbook.id,
-                )
-            )
-        )
     course_info = (
         {
             "id": syllabus.course_id,
@@ -681,6 +669,9 @@ def add_custom_topic(
 ):
     """Append a learner-owned ``user_custom`` topic without mutating ``syllabus`` nodes (#321)."""
     roadmap = _owned_roadmap(db, roadmap_id, user.id)
+    # Lock the roadmap before reading its nodes, so concurrent additions rebuild the
+    # week order one after the other from committed topics.
+    db.execute(update(Roadmap).where(Roadmap.id == roadmap.id).values(title=Roadmap.title))
     course = db.get(Course, roadmap.course_id)
     node = RoadmapNode(
         id=str(uuid4()),

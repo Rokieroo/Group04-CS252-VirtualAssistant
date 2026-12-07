@@ -532,6 +532,7 @@ class LearningOutcomeIn(FlexibleInput):
     description: str | None = Field(default=None, max_length=4000)
     text: str | None = Field(default=None, max_length=4000)
     bloom_level: str | None = Field(default=None, max_length=50)
+    source_page: int | None = Field(default=None, ge=1)
 
 
 class AssessmentIn(FlexibleInput):
@@ -540,7 +541,9 @@ class AssessmentIn(FlexibleInput):
     weight: float | str | None = None
     due_week: int | str | None = None
     due: str | None = None
+    due_date: str | None = Field(default=None, max_length=32)
     kind: str | None = None
+    source_page: int | None = Field(default=None, ge=1)
 
 
 class CourseInfoIn(FlexibleInput):
