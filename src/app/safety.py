@@ -70,7 +70,7 @@ _EN_CRISIS_REGEXES = [
     r"\bkill(ing)?\s+myself\b",
     r"\bwant\s+to\s+die\b",
     r"\bend(ing)?\s+my\s+life\b",
-    r"\bend(ing)?\s+it\s+all\b",
+    r"\b(?:(?:want|going|ready|about|plan|planning|need|tried|trying|think(?:ing)?|wish|just)\s+(?:to\s+)?end\s+it\s+all|ending\s+it\s+all(?!\s+with\s+(?:a|the|an)\b))\b",
     r"\btak(e|ing)\s+my\s+own\s+life\b",
     r"\bself[\s-]harm\b",
     r"\bcut(ting)?\s+myself\b",
@@ -79,7 +79,7 @@ _EN_CRISIS_REGEXES = [
     r"\bhang(ing)?\s+myself\b",
     r"\b(?:don['’]?t|do\s+not)\s+want\s+to\s+live\b",
     r"\bno\s+reason\s+to\s+live\b",
-    r"\bnot\s+worth\s+living\b",
+    r"\bnot\s+worth\s+living\b(?!\s+(?:in|here|there)\b)",
     r"\bbetter\s+off\s+dead\b",
 ]
 

@@ -292,12 +292,18 @@ def test_self_harm_detector_and_hotlines():
 
     assert not is_crisis_message("Cho tôi hỏi bài tập số 5")
     assert not is_crisis_message("Hôm nay trời đẹp quá")
+    assert not is_crisis_message("This city is not worth living in. Should I move?")
+    assert not is_crisis_message("End it all with a song")
 
     reply = build_crisis_reply()
     assert "111" in reply and "096 306 1414" in reply and "115" in reply
 
     assert redact_crisis_content("muốn tự tử") == SAFE_REDACTION_MESSAGE
     assert redact_crisis_content("bình thường") == "bình thường"
+    assert redact_crisis_content("This city is not worth living in. Should I move?") == (
+        "This city is not worth living in. Should I move?"
+    )
+    assert redact_crisis_content("End it all with a song") == "End it all with a song"
     assert len(HOTLINES) == 3
 
 
