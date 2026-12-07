@@ -94,6 +94,10 @@ export function MinaChat({
   const menuWrapRef = useRef<HTMLDivElement>(null);
   const mountedRef = useRef(true);
   const refreshSeqRef = useRef(0);
+  const historyEpochRef = useRef(0);
+  const pendingCountRef = useRef(0);
+  const sendingRef = useRef(false);
+  const deferredRefreshRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -112,11 +116,16 @@ export function MinaChat({
   }, [api]);
 
   const refresh = useCallback(async () => {
+    if (sendingRef.current) {
+      deferredRefreshRef.current = true;
+      return;
+    }
     const seq = ++refreshSeqRef.current;
     const profile = await api.request<User>("/api/v1/me");
     const active = profile.companion_mode !== "off";
     const history = active ? await api.request<Message[]>("/api/v1/ai/messages") : [];
     if (!mountedRef.current || seq !== refreshSeqRef.current) return;
+    historyEpochRef.current += 1;
     setUser(profile);
     onProfileChange?.(profile);
     setMessages(history);
@@ -127,9 +136,10 @@ export function MinaChat({
     }
   }, [api, loadStatus, onProfileChange]);
 
-  const run = useCallback(async (action: () => Promise<unknown>) => {
+  const run = useCallback(async (action: () => Promise<unknown>, keepError = false) => {
+    pendingCountRef.current += 1;
     setPending(true);
-    setError("");
+    if (!keepError) setError("");
     try {
       await action();
     } catch (caught) {
@@ -137,11 +147,18 @@ export function MinaChat({
         setError(caught instanceof Error ? caught.message : "The request failed.");
       }
     } finally {
-      if (mountedRef.current) setPending(false);
+      pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
+      if (mountedRef.current && pendingCountRef.current === 0) {
+        setPending(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    if (sendingRef.current) {
+      deferredRefreshRef.current = true;
+      return;
+    }
     void run(refresh);
   }, [refresh, run, refreshKey]);
 
@@ -186,6 +203,7 @@ export function MinaChat({
   }, [dismissedKinds, status]);
 
   async function switchMode(next: CompanionMode) {
+    if (sendingRef.current) return;
     setMenuOpen(false);
     setConfirmClear(false);
     await run(async () => {
@@ -198,9 +216,10 @@ export function MinaChat({
   }
 
   async function clearConversation() {
-    if (isOff) return;
+    if (isOff || sendingRef.current) return;
     await run(async () => {
       await api.request(`/api/v1/ai/messages?mode=${activeMode}`, "DELETE");
+      historyEpochRef.current += 1;
       setMessages([]);
       setConfirmClear(false);
       setMenuOpen(false);
@@ -245,6 +264,7 @@ export function MinaChat({
                 role="menuitemradio"
                 aria-checked={activeMode === key}
                 className={activeMode === key ? "companion-menu-item active" : "companion-menu-item"}
+                disabled={Boolean(outgoing)}
                 onClick={() => void switchMode(key)}
               >
                 <span>{MODE_LABELS[key].label}</span>
@@ -257,6 +277,7 @@ export function MinaChat({
                 role="menuitemradio"
                 aria-checked={activeMode === "girlfriend"}
                 className={activeMode === "girlfriend" ? "companion-menu-item active" : "companion-menu-item"}
+                disabled={Boolean(outgoing)}
                 onClick={() => void switchMode("girlfriend")}
               >
                 <span>{access === "confirm" ? "Girlfriend (18+)" : "Girlfriend"}</span>
@@ -285,6 +306,7 @@ export function MinaChat({
                     <button
                       type="button"
                       className="button"
+                      disabled={Boolean(outgoing)}
                       onClick={() => void clearConversation()}
                     >
                       Confirm clear
@@ -313,6 +335,7 @@ export function MinaChat({
                   type="button"
                   role="menuitem"
                   className="companion-menu-item"
+                  disabled={Boolean(outgoing)}
                   onClick={() => void switchMode("off")}
                 >
                   Turn off Mina
@@ -411,13 +434,17 @@ export function MinaChat({
               messages={outgoing ? [...messages, outgoing] : messages}
               typing={Boolean(outgoing)}
               canSend={canSend}
-              pending={pending}
+              pending={pending || Boolean(outgoing)}
               headerActions={headerActions}
               banner={banner}
               starterPrompts={!isOff ? STARTER_PROMPTS[activeMode] : undefined}
               onMoodChange={setMood}
               onSend={(message, selectedMood, reset, restore) =>
                 run(async () => {
+                  const sendEpoch = historyEpochRef.current;
+                  const sendMode = activeMode;
+                  sendingRef.current = true;
+                  let failed = false;
                   const sent: Message = { id: crypto.randomUUID(), role: "user", content: message };
                   setOutgoing(sent);
                   reset();
@@ -425,8 +452,9 @@ export function MinaChat({
                     const response = await api.request<ChatReply>("/api/v1/ai/chat", "POST", {
                       message,
                       mood: selectedMood,
-                      require_live: activeMode === "girlfriend",
+                      require_live: sendMode === "girlfriend",
                     });
+                    if (!mountedRef.current) return;
                     const userMessage = response.safety_flag
                       ? { ...sent, content: "[Content filtered for safety]" }
                       : sent;
@@ -435,13 +463,23 @@ export function MinaChat({
                       role: "assistant",
                       content: response.reply,
                     };
-                    setMessages((history) => [...history, userMessage, reply]);
-                    await loadStatus();
+                    if (historyEpochRef.current === sendEpoch) {
+                      setMessages((history) => [...history, userMessage, reply]);
+                    }
+                    if (!deferredRefreshRef.current) await loadStatus();
                   } catch (caught) {
-                    restore();
+                    failed = true;
+                    if (historyEpochRef.current === sendEpoch) {
+                      restore();
+                    }
                     throw caught;
                   } finally {
-                    setOutgoing(null);
+                    sendingRef.current = false;
+                    if (mountedRef.current) setOutgoing(null);
+                    if (mountedRef.current && deferredRefreshRef.current) {
+                      deferredRefreshRef.current = false;
+                      void run(refresh, failed);
+                    }
                   }
                 })
               }

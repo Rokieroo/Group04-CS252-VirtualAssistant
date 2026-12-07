@@ -258,4 +258,93 @@ describe("MinaChat", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByLabelText("Message")).toBeTruthy();
   });
+
+  it("defers preference refresh during an in-flight send without duplicating turns or mixing modes", async () => {
+    let resolveChat!: (res: Response) => void;
+    let mode: "buddy" | "mentor" = "buddy";
+    let personality: "warm" | "direct" = "warm";
+    const buddyHistory = [{ id: "m1", role: "user" as const, content: "Earlier buddy question" }, { id: "m2", role: "assistant" as const, content: "Earlier buddy answer" }];
+    const mentorHistory = [{ id: "m3", role: "assistant" as const, content: "Mentor history" }];
+
+    stubFetch((path, init) => {
+      if (path === "/api/v1/me") {
+        return json({ ...baseUser, companion_mode: mode, personality });
+      }
+      if (path === "/api/v1/ai/messages") {
+        return json(mode === "buddy" ? buddyHistory : mentorHistory);
+      }
+      if (path === "/api/v1/ai/status") {
+        return json({ ...baseStatus, mode, personality });
+      }
+      if (path === "/api/v1/ai/chat" && init.method === "POST") {
+        return new Promise<Response>((resolve) => {
+          resolveChat = resolve;
+        });
+      }
+    });
+
+    const view = render(<MinaChat token="tok" refreshKey={0} onUnauthorized={vi.fn()} />);
+    const input = (await screen.findByLabelText("Message")) as HTMLTextAreaElement;
+    expect(input.readOnly).toBe(false);
+
+    fireEvent.change(input, { target: { value: "Need focus help" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(input.readOnly).toBe(true);
+
+    // Settings saves a personality + mode switch while the send is still in flight.
+    personality = "direct";
+    mode = "mentor";
+    view.rerender(<MinaChat token="tok" refreshKey={1} onUnauthorized={vi.fn()} />);
+    await Promise.resolve();
+
+    // Composer remains locked while outgoing awaits a reply, and mentor history is not mixed prematurely.
+    expect(input.readOnly).toBe(true);
+    expect(screen.queryByText("Mentor history")).toBeNull();
+    expect(screen.getAllByText("Need focus help")).toHaveLength(1);
+
+    resolveChat(json({ reply: "Buddy reply", provider: "llm", fallback_reason: null }));
+    expect(await screen.findByText("Mentor history")).toBeTruthy();
+    expect(screen.getByText("Calm study habits mentor · Direct")).toBeTruthy();
+    expect(screen.queryByText("Buddy reply")).toBeNull();
+    expect(input.readOnly).toBe(false);
+  });
+
+  it("avoids duplicate turns when refreshKey refreshes same-mode history after send", async () => {
+    let resolveChat!: (res: Response) => void;
+    const serverHistory: Array<{ id: string; role: "user" | "assistant"; content: string }> = [];
+
+    stubFetch((path, init) => {
+      if (path === "/api/v1/me") {
+        return json({ ...baseUser, companion_mode: "buddy", personality: "warm" });
+      }
+      if (path === "/api/v1/ai/messages") {
+        return json(serverHistory);
+      }
+      if (path === "/api/v1/ai/status") {
+        return json({ ...baseStatus, mode: "buddy" });
+      }
+      if (path === "/api/v1/ai/chat" && init.method === "POST") {
+        return new Promise<Response>((resolve) => {
+          resolveChat = resolve;
+        });
+      }
+    });
+
+    const view = render(<MinaChat token="tok" refreshKey={0} onUnauthorized={vi.fn()} />);
+    const input = (await screen.findByLabelText("Message")) as HTMLTextAreaElement;
+
+    fireEvent.change(input, { target: { value: "Hello Mina" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    view.rerender(<MinaChat token="tok" refreshKey={1} onUnauthorized={vi.fn()} />);
+    serverHistory.push(
+      { id: "srv-1", role: "user", content: "Hello Mina" },
+      { id: "srv-2", role: "assistant", content: "Hi there!" },
+    );
+    resolveChat(json({ reply: "Hi there!", provider: "llm", fallback_reason: null }));
+
+    expect(await screen.findByText("Hi there!")).toBeTruthy();
+    expect(screen.getAllByText("Hello Mina")).toHaveLength(1);
+    expect(screen.getAllByText("Hi there!")).toHaveLength(1);
+  });
 });
