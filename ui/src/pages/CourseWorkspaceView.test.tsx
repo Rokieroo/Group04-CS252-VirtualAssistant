@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CourseWorkspaceView, WorkspaceBooks } from "./CourseWorkspaceView";
 import fixture from "../demo-data/pathly-v1-mock.json";
+import * as graph from "../api/graph";
+import * as placement from "../api/placement";
 import * as api from "../api/courseWorkspace";
 import * as backend from "../api/backend";
 import { BackendError } from "../api/backend";
+
+beforeEach(() => {
+  vi.spyOn(graph, "fetchRoadmapGraph").mockResolvedValue({ nodes: [], edges: [] });
+});
 
 afterEach(() => {
   cleanup();
@@ -225,4 +231,61 @@ it("validates proposal limits and uses the route ID with incomplete metadata", a
   await userEvent.type(hours, "4.5");
   await userEvent.click(screen.getByText("Request suggestions"));
   expect(propose).toHaveBeenCalledWith(props.courseId, 4.5, "Graph algorithms", "basic");
+});
+
+it("skips a previously accepted change and returns to an editable request", async () => {
+  render(<CourseWorkspaceView {...props} />);
+  await userEvent.click(await screen.findByText("Personalize roadmap"));
+  const goal = screen.getByLabelText("Learning goal") as HTMLInputElement;
+  await userEvent.type(goal, "Review algorithms");
+  await userEvent.click(screen.getByText("Request suggestions"));
+  expect(await screen.findByText("New study time · 90 min")).toBeTruthy();
+  const choice = screen.getByRole("checkbox") as HTMLInputElement;
+  await userEvent.click(choice);
+  await userEvent.click(screen.getByText("Skip"));
+  expect(choice.checked).toBe(false);
+  await userEvent.click(screen.getByText("Edit request"));
+  expect(document.activeElement).toBe(goal);
+  expect(goal.value).toContain("90 min");
+  expect(goal.value).not.toContain("nd_cs163");
+  expect(screen.queryByText("Apply selected changes")).toBeNull();
+});
+
+it("localizes school controls and passes the selected checkpoint to Mina", async () => {
+  const mina = vi.fn();
+  render(<CourseWorkspaceView {...props} k12 mina={mina} />);
+  await screen.findByText("Cá nhân hóa lộ trình");
+  expect(screen.getByText("Mở thư viện môn học")).toBeTruthy();
+  const stage = fixture.course_workspaces.crs_cs163.stages[0];
+  await userEvent.click(screen.getByText("Tuần " + stage.week));
+  await userEvent.click(screen.getAllByText("Hỏi Mina")[0]);
+  expect(mina).toHaveBeenCalledWith(expect.stringContaining(stage.title), stage.node_id, stage.title);
+});
+
+it("loads known state from the graph and refreshes after unmarking", async () => {
+  const sample = fixture.course_workspaces.crs_cs163;
+  const stage = sample.stages[0];
+  vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValue({ ...sample, stages: [stage] });
+  const node = { id: stage.node_id, title: stage.title, type: "topic" as const };
+  vi.mocked(graph.fetchRoadmapGraph)
+    .mockResolvedValueOnce({ nodes: [{ ...node, known: "learner" }], edges: [] })
+    .mockResolvedValueOnce({ nodes: [{ ...node, known: null }], edges: [] });
+  const save = vi.spyOn(placement, "setNodeKnown").mockResolvedValue({
+    node_id: stage.node_id, known: null, changed: [stage.node_id],
+  });
+  render(<CourseWorkspaceView {...props} preview={false} />);
+  await userEvent.click(await screen.findByText("Week " + stage.week));
+  await userEvent.click(await screen.findByText("Unmark known"));
+  expect(save).toHaveBeenCalledWith(stage.node_id, false);
+  expect(await screen.findByText("Mark as known")).toBeTruthy();
+});
+
+it("keeps the weekly plan readable when placement state cannot load", async () => {
+  vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValue(fixture.course_workspaces.crs_cs163);
+  vi.mocked(graph.fetchRoadmapGraph).mockRejectedValueOnce(new BackendError(404, "No graph"));
+  const onMissing = vi.fn();
+  render(<CourseWorkspaceView {...props} preview={false} onMissing={onMissing} />);
+  expect(await screen.findByText("Week 13")).toBeTruthy();
+  expect(screen.queryByText("Mark as known")).toBeNull();
+  expect(onMissing).not.toHaveBeenCalled();
 });

@@ -1,4 +1,5 @@
 import { fetchSavedSyllabus } from "../api/syllabus";
+import { fetchRoadmapGraph } from "../api/graph";
 import { setNodeKnown } from "../api/placement";
 import { BackendError, call } from "../api/backend";
 import { useEffect, useRef, useState } from "react";
@@ -29,6 +30,11 @@ export function CourseWorkspaceView(props: Props) {
   return <CourseDetail key={props.courseId} {...props} />;
 }
 
+const schoolStatus: Record<string, string> = {
+  available: "Có thể học", in_progress: "Đang học", verified_passed: "Đã đạt",
+  self_marked: "Đã tự đánh dấu", locked: "Đã khóa", needs_review: "Cần ôn tập",
+};
+
 function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }: Props) {
   const [data, setData] = useState<CourseWorkspace>();
   const [error, setError] = useState("");
@@ -53,7 +59,23 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
           )
         : await fetchCourseWorkspace(courseId);
       if (!workspace) throw new Error("Course workspace unavailable.");
-      if (active) setData(workspace);
+      if (!active) return;
+      setData(workspace);
+      // #360 omits placement flags. Load them independently so a graph failure
+      // cannot hide the workspace or trigger its missing-course fallback.
+      if (preview || !workspace.roadmap_id ||
+          !workspace.stages.some(stage => stage.origin === "syllabus" && !("known" in stage))) return;
+      try {
+        const graph = await fetchRoadmapGraph(workspace.roadmap_id);
+        const known = new Map(graph.nodes.map(node => [node.id, node.known]));
+        if (active) setData({
+          ...workspace,
+          stages: workspace.stages.map(stage => "known" in stage ? stage :
+            { ...stage, known: known.get(stage.node_id) }),
+        });
+      } catch {
+        // Leave unavailable placement actions hidden rather than guessing.
+      }
     };
     void load().catch(async (e) => {
       if (!active) return;
@@ -91,7 +113,7 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
     : numbered;
   return (
     <section className="card core-panel course-workspace" aria-label="Course workspace">
-      <button onClick={back}>Back to roadmap overview</button>
+      <button onClick={back}>{k12 ? "Quay lại tổng quan lộ trình" : "Back to roadmap overview"}</button>
       {notice && <p role="status">{notice}</p>}
       {error ? (
         <div role="alert">
@@ -102,7 +124,7 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
       ) : (
         <>
           <h2>{data.course_info.title}</h2>
-          {preview && <small>Recorded course preview</small>}
+          {preview && <small>{k12 ? "Bản xem trước môn học" : "Recorded course preview"}</small>}
           <details open>
             <summary>{labels.course_info}</summary>
             <p>{[data.course_info.code, data.course_info.description].filter(Boolean).join(" · ")}</p>
@@ -119,17 +141,17 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
                 </p>
               ))
             ) : (
-              <p>No outcomes supplied.</p>
+              <p>{k12 ? "Chưa có mục tiêu bài học." : "No outcomes supplied."}</p>
             )}
           </details>
           {stageError && <p role="alert">{stageError}</p>}
           <details open>
             <summary>{labels.content}</summary>
-            {!groups.length && <p>No stages scheduled.</p>}
+            {!groups.length && <p>{k12 ? "Chưa có bài học theo lịch." : "No stages scheduled."}</p>}
             {groups.map((w) => (
               <details className="workspace-week" key={w ?? "undated"}>
                 <summary>
-                  {w === null ? "Unscheduled" : (k12 ? "Tuần " : "Week ") + w}
+                  {w === null ? (k12 ? "Chưa xếp lịch" : "Unscheduled") : (k12 ? "Tuần " : "Week ") + w}
                 </summary>
                 {stages
                   .filter((s) => s.week === w)
@@ -137,8 +159,8 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
                     <p key={s.node_id}>
                       {s.title} ·{" "}
                       {s.origin === "user_custom" ? "Tự thêm" : "Syllabus gốc"}{" "}
-                      · {s.status.replaceAll("_", " ")}
-                      {s.gate_locked && (k12 ? " · Đã khóa" : " · Locked")}
+                      · {(k12 && schoolStatus[s.status]) || s.status.replaceAll("_", " ")}
+                      {s.gate_locked && s.status !== "locked" && (k12 ? " · Đã khóa" : " · Locked")}
                       {s.mastery != null && (
                         <span> · {k12 ? "Mức độ nắm vững" : "Mastery"} {Math.round(s.mastery * 100)}%</span>
                       )}
@@ -147,11 +169,12 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
                       )}
                       {mina && !s.gate_locked && (
                         <button type="button" onClick={() => mina(
-                          "Help me review " + s.title + " in " + data.course_info.title + ".",
+                          k12 ? "Giúp mình ôn " + s.title + " trong môn " + data.course_info.title + "."
+                            : "Help me review " + s.title + " in " + data.course_info.title + ".",
                           s.node_id, s.title,
-                        )}>Ask Mina</button>
+                        )}>{k12 ? "Hỏi Mina" : "Ask Mina"}</button>
                       )}
-                      {!preview && s.origin === "syllabus" && (
+                      {!preview && s.origin === "syllabus" && s.known !== undefined && (
                         <button
                           disabled={marking}
                           onClick={async () => {
@@ -171,7 +194,7 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
                             }
                           }}
                         >
-                          {s.known ? "Unmark known" : "Mark as known"}
+                          {s.known ? (k12 ? "Bỏ đánh dấu" : "Unmark known") : (k12 ? "Đánh dấu đã biết" : "Mark as known")}
                         </button>
                       )}
                     </p>
@@ -191,13 +214,13 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
                 <p key={a.id}>
                   {a.title} ·{" "}
                   {a.resolved_week == null
-                    ? "Unscheduled"
+                    ? (k12 ? "Chưa xếp lịch" : "Unscheduled")
                     : "W" + a.resolved_week}{" "}
                   · {a.weight}%
                 </p>
               ))
             ) : (
-              <p>No assessments supplied.</p>
+              <p>{k12 ? "Chưa có bài kiểm tra." : "No assessments supplied."}</p>
             )}
           </details>
           <details>
@@ -206,14 +229,15 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
               data.textbooks.map((b) => (
                 <p key={b.id}>
                   {b.title} · {b.authors}{" "}
-                  <button onClick={library}>Open course Library</button>
+                  <button onClick={library}>{k12 ? "Mở thư viện môn học" : "Open course Library"}</button>
                 </p>
               ))
             ) : (
-              <p>No textbooks supplied.</p>
+              <p>{k12 ? "Chưa có sách giáo khoa." : "No textbooks supplied."}</p>
             )}
           </details>
           {data.roadmap_id ? <ProposalReview
+            k12={k12}
             id={courseId}
             course={data}
             preview={preview}
@@ -226,13 +250,38 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
   );
 }
 
+function describeChange(change: Proposal["changes"][number], k12: boolean) {
+  const value = change.to_value;
+  const fields = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const minutes = k12 ? "phút" : "min";
+  switch (change.action) {
+    case "adjust_minutes":
+      return (k12 ? "Thời lượng mới" : "New study time") + " · " + value + " " + minutes;
+    case "skip_known":
+      return k12 ? "Bỏ qua nội dung đã biết" : "Skip this familiar topic";
+    case "add_foundation":
+      return [k12 ? "Bổ sung kiến thức nền" : "Add foundation lesson", fields.title,
+        fields.duration_minutes && fields.duration_minutes + " " + minutes].filter(Boolean).join(" · ");
+    case "split_week":
+      return k12 ? `Chia bài · ${fields.part_minutes} phút vào tuần ${fields.next_week}`
+        : `Split lesson · ${fields.part_minutes} min in week ${fields.next_week}`;
+    case "reorder_within_week":
+      return (k12 ? "Vị trí mới trong tuần" : "New position within week") + " · " +
+        (fields.position ?? fields.order ?? value);
+    default:
+      return change.action.replaceAll("_", " ");
+  }
+}
+
 function ProposalReview({
+  k12,
   id,
   course,
   preview,
   refresh,
   mina,
 }: {
+  k12: boolean;
   id: string;
   course: CourseWorkspace;
   preview: boolean;
@@ -243,6 +292,8 @@ function ProposalReview({
   const [hours, setHours] = useState(5);
   const [level, setLevel] = useState("basic");
   const [proposal, setProposal] = useState<Proposal>();
+  const goalInput = useRef<HTMLInputElement>(null);
+  const [skipped, setSkipped] = useState<number[]>([]);
   const [chosen, setChosen] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -264,6 +315,7 @@ function ProposalReview({
         const result = preview
           ? fixture.roadmap_proposal_sample
           : await proposeChanges(id, hours, goal, level);
+        setSkipped([]);
         setProposal(result);
         setChosen([]);
       }
@@ -275,19 +327,21 @@ function ProposalReview({
   }
   return (
     <details>
-      <summary>Personalize roadmap</summary>
+      <summary>{k12 ? "Cá nhân hóa lộ trình" : "Personalize roadmap"}</summary>
       <form
+        onChange={() => { setProposal(undefined); setError(""); }}
         onSubmit={(e) => {
           e.preventDefault();
-          void run(false);
+          if (!busy && hours > 0 && hours <= 80 && goal.trim()) void run(false);
         }}
       >
         <label>
-          Weekly hours
+          {k12 ? "Số giờ học mỗi tuần" : "Weekly hours"}
           <input
             required
             type="number"
             min="0"
+            disabled={busy}
             step="any"
             max="80"
             value={hours}
@@ -295,61 +349,72 @@ function ProposalReview({
           />
         </label>
         <label>
-          Learning goal
+          {k12 ? "Mục tiêu học tập" : "Learning goal"}
           <input
             required
+            ref={goalInput}
+            disabled={busy}
             maxLength={500}
             value={goal}
             onChange={(e) => setGoal(e.target.value)}
           />
         </label>
         <label>
-          Level
-          <select value={level} onChange={(e) => setLevel(e.target.value)}>
+          {k12 ? "Trình độ" : "Level"}
+          <select disabled={busy} value={level} onChange={(e) => setLevel(e.target.value)}>
             {["basic", "intermediate", "advanced"].map((l) => (
-              <option key={l}>{l}</option>
+              <option key={l} value={l}>{k12 ? ({ basic: "Cơ bản", intermediate: "Trung bình", advanced: "Nâng cao" } as Record<string, string>)[l] : l}</option>
             ))}
           </select>
         </label>
-        <button disabled={busy || hours <= 0 || (preview && id !== "crs_cs163")}>
-          Request suggestions
+        <button disabled={busy || !goal.trim() || hours <= 0 || hours > 80 || (preview && id !== "crs_cs163")}>
+          {k12 ? "Nhận đề xuất" : "Request suggestions"}
         </button>
       </form>
       {proposal && (
         <>
           <p>{proposal.summary}</p>
           {proposal.changes.map((c, i) => (
-            <fieldset key={i}>
+            <fieldset key={i} disabled={busy}>
               <legend>
                 {course.stages.find((s) => s.node_id === c.node_id)?.title ??
-                  c.node_id}
+                  (k12 ? "Thay đổi " : "Change ") + (i + 1)}
               </legend>
               <p>
-                {c.action.replaceAll("_", " ")} · {JSON.stringify(c.to_value)}
+                {describeChange(c, k12)}
               </p>
               <p>{c.reason}</p>
               <label>
                 <input
                   type="checkbox"
                   checked={chosen.includes(i)}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setSkipped(skipped.filter(x => x !== i));
                     setChosen(
                       e.target.checked
                         ? [...chosen, i]
                         : chosen.filter((x) => x !== i),
-                    )
-                  }
+                    );
+                  }}
                 />
-                Accept change (leave unchecked to skip)
+                {k12 ? "Chấp nhận thay đổi" : "Accept change (leave unchecked to skip)"}
               </label>
+              <button type="button" aria-pressed={skipped.includes(i)} onClick={() => {
+                setChosen(chosen.filter(x => x !== i));
+                setSkipped(skipped.includes(i) ? skipped.filter(x => x !== i) : [...skipped, i]);
+              }}>
+                {skipped.includes(i) ? (k12 ? "Hoàn tác bỏ qua" : "Undo skip") : (k12 ? "Bỏ qua" : "Skip")}
+              </button>
               <button
-                disabled={busy}
+                type="button"
                 onClick={() => {
-                  setGoal(`Revise ${c.action} for ${c.node_id}: `);
+                  const title = course.stages.find(s => s.node_id === c.node_id)?.title ?? course.course_info.title;
+                  setGoal(((k12 ? "Điều chỉnh " : "Revise ") + title + " — " + describeChange(c, k12) + ": ").slice(0, 500));
+                  goalInput.current?.focus();
                   setProposal(undefined);
                 }}
               >
-                Edit request
+                {k12 ? "Sửa yêu cầu" : "Edit request"}
               </button>
             </fieldset>
           ))}
@@ -357,10 +422,10 @@ function ProposalReview({
             disabled={preview || busy || !chosen.length}
             onClick={() => void run(true)}
           >
-            Apply selected changes
+            {k12 ? "Áp dụng thay đổi đã chọn" : "Apply selected changes"}
           </button>
-          <button disabled={busy} onClick={() => { setProposal(undefined); setChosen([]); }}>Dismiss suggestions</button>
-          {preview && <small>Preview changes are not saved.</small>}
+          <button disabled={busy} onClick={() => { setProposal(undefined); setChosen([]); }}>{k12 ? "Bỏ qua đề xuất" : "Dismiss suggestions"}</button>
+          {preview && <small>{k12 ? "Thay đổi trong bản xem trước không được lưu." : "Preview changes are not saved."}</small>}
         </>
       )}
       {mina && (
