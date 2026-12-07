@@ -5,11 +5,14 @@ the result back; the decisions themselves live in app/ (ADR 003).
 """
 
 import logging
+import re
 from collections import defaultdict
 from datetime import UTC, datetime, time, timedelta
 from functools import wraps
 from graphlib import CycleError as ScheduleCycleError
 from inspect import signature
+from typing import Any
+from unicodedata import combining, normalize
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
@@ -34,6 +37,8 @@ from app.companion import (
     girlfriend_mode_allowed,
 )
 from app.companion.chat import ProviderTimeout, ProviderUnavailable
+from app.companion.mina import mina_language
+from app.llm import get_client
 from app.planner import WorkItem, build_plan, minutes
 from app.roadmap import (
     MILESTONE_BUFFER_DAYS,
@@ -611,7 +616,9 @@ def course_insights(
             .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id.asc())
         ).all()
     )
-    stage_nodes = [n for n in nodes if n.type == "topic"] or nodes
+    # A learner's own topics stay out of the canonical syllabus progress (pathly-v1).
+    canonical = [n for n in nodes if n.origin != "user_custom"]
+    stage_nodes = [n for n in canonical if n.type == "topic"] or canonical
     node_ids = [n.id for n in stage_nodes]
     progress_by_node = _stage_progress_rows(db, node_ids)
 
@@ -842,6 +849,291 @@ def _live_context_snapshot(
     return snapshot
 
 
+_QUOTED_SPAN_RE = re.compile(
+    r"```[\s\S]*?```|`[^`]*`|\"[^\"]*\"|“[^”]*”|(?:^|(?<!\w))['‘][^'‘’\n]*['’](?!\w)"
+)
+_ROADMAP_EN_PHRASE_RE = re.compile(
+    r"\b(?:personalize|personalise|adjust|change|customize|customise|rebalance|update)\s+"
+    r"(?:(?:my|the|this|our)\s+)?roadmap\b"
+)
+_ROADMAP_VI_PHRASE_RE = re.compile(
+    r"\b(?:ca nhan hoa|dieu chinh|sua|thay doi|cap nhat)\s+(?:lai\s+)?lo trinh\b"
+)
+_ROADMAP_EN_NEGATION_RE = re.compile(
+    r"\b(?:don't|dont|do not|didn't|didnt|did not|won't|wont|will not|"
+    r"wouldn't|wouldnt|would not|can't|cant|cannot|can not|couldn't|couldnt|"
+    r"shouldn't|shouldnt|should not|not|never|stop|avoid|cancel|without|"
+    r"neither|nor|rather than|instead of)\b"
+    r"|^\s*no(?:\s*,|\s+(?:need|thanks|thank you|way|longer|more)\b)"
+)
+_ROADMAP_VI_NEGATION_RE = re.compile(
+    r"\b(?:khong|ko|dung|chua|chang|bo qua|ngung|tranh)\b"
+)
+_ROADMAP_META_QUESTION_RE = re.compile(
+    r"\b(?:what (?:is|are|does|do|means?)|meaning of|definition of|"
+    r"how (?:does|do)|why (?:does|did)|explain (?:what|how|the)|"
+    r"describe (?:what|how|the)|tell me (?:what|about)|"
+    r"talked about|mentioned|read about|if i|suppose i|whether (?:i|to)|"
+    r"la gi|nghia la|co nghia|hoat dong (?:nhu )?the nao|the nao|lam sao|"
+    r"giai thich|noi ve|nhac den|neu minh|gia su)\b"
+)
+_ROADMAP_REQUEST_CUE_RE = re.compile(
+    r"\b(?:please|help(?:\s+me)?|can you|could you|would you|will you|"
+    r"want to|need to|like to|let us|lets|let s|propose|suggest|recommend|"
+    r"hay|giup(?:\s+(?:minh|em|anh|toi))?|cho\s+(?:minh|em|anh|toi)|"
+    r"muon|can|nho|lam on|vui long|co the|de xuat|goi y|giup voi)\b"
+)
+_ROADMAP_IMPERATIVE_START_RE = re.compile(
+    r"^(?:(?:hi|hey|ok|okay|mina|chao)\s*(?:mina)?\s*[,:]?\s*)?"
+    r"(?:personalize|personalise|adjust|change|customize|customise|rebalance|update|"
+    r"ca nhan hoa|dieu chinh|sua|thay doi|cap nhat)\b"
+)
+_ACTION_LABELS_VI = {
+    "adjust_minutes": "Điều chỉnh thời lượng",
+    "skip_known": "Đánh dấu đã biết",
+    "add_foundation": "Thêm buổi nền tảng",
+    "split_week": "Chia nhỏ tuần học",
+    "reorder_within_week": "Sắp xếp lại trong tuần",
+}
+
+
+def _fold_text(text: str) -> str:
+    decomposed = normalize("NFKD", (text or "").casefold().replace("đ", "d"))
+    unaccented = "".join(ch for ch in decomposed if not combining(ch))
+    return re.sub(r"[^a-z0-9]+", " ", unaccented).strip()
+
+
+def _has_direct_roadmap_personalize_intent(message: str) -> bool:
+    """Return True only for direct, non-negated, unquoted roadmap-personalization requests."""
+    cleaned = _QUOTED_SPAN_RE.sub(" ", message or "").strip()
+    if not cleaned:
+        return False
+    for sentence in re.split(r"[.!?;:\n]+", cleaned):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        folded = _fold_text(sentence)
+        if not folded:
+            continue
+        has_en_phrase = bool(_ROADMAP_EN_PHRASE_RE.search(folded))
+        has_vi_phrase = bool(_ROADMAP_VI_PHRASE_RE.search(folded))
+        if not (has_en_phrase or has_vi_phrase):
+            continue
+        norm_en = sentence.casefold().replace("’", "'")
+        if _ROADMAP_EN_NEGATION_RE.search(norm_en):
+            continue
+        # Strip trailing polite Vietnamese question particles ("... được không ạ?") before negation check.
+        folded_for_vi_neg = re.sub(
+            r"\b(?:duoc|dc)?\s*khong(?:\s+(?:a|nhi|nhe|vay|the))?\s*$",
+            "",
+            folded,
+        ).strip()
+        if _ROADMAP_VI_NEGATION_RE.search(folded_for_vi_neg):
+            continue
+        if _ROADMAP_META_QUESTION_RE.search(folded):
+            continue
+        if _ROADMAP_REQUEST_CUE_RE.search(folded) or _ROADMAP_IMPERATIVE_START_RE.search(folded):
+            return True
+    return False
+
+
+def _resolve_proposal_course(
+    db: Session, user: User, data: ChatRequest
+) -> tuple[Course | None, list[Course]]:
+    """Resolve the learner's target course or return all owned courses if ambiguous."""
+    owned_courses = list(
+        db.scalars(
+            select(Course)
+            .where(Course.owner_id == user.id)
+            .order_by(Course.created_at.desc(), Course.id.asc())
+        ).all()
+    )
+    if not owned_courses:
+        return None, []
+
+    by_id = {c.id: c for c in owned_courses}
+    explicit_id = data.course_id
+    if not explicit_id and isinstance(data.context_snapshot, dict):
+        snap_id = data.context_snapshot.get("course_id")
+        if isinstance(snap_id, str) and snap_id.strip():
+            explicit_id = snap_id.strip()
+
+    if explicit_id and explicit_id in by_id:
+        return by_id[explicit_id], owned_courses
+
+    if len(owned_courses) == 1:
+        return owned_courses[0], owned_courses
+
+    msg_lower = (data.message or "").casefold()
+    id_matches = [
+        c
+        for c in owned_courses
+        if c.id and re.search(rf"(?<!\w){re.escape(c.id.casefold())}(?!\w)", msg_lower)
+    ]
+    if len(id_matches) == 1:
+        return id_matches[0], owned_courses
+
+    msg_folded = _fold_text(data.message or "")
+    title_matches: list[tuple[Course, str]] = []
+    for c in owned_courses:
+        title_folded = _fold_text(c.title)
+        if len(title_folded) >= 2 and re.search(
+            rf"(?<!\w){re.escape(title_folded)}(?!\w)", msg_folded
+        ):
+            title_matches.append((c, title_folded))
+
+    if len(title_matches) > 1:
+        specific = [
+            (c, title_folded)
+            for c, title_folded in title_matches
+            if not any(
+                title_folded != other_title and title_folded in other_title
+                for _, other_title in title_matches
+            )
+        ]
+        if specific:
+            title_matches = specific
+
+    if len(title_matches) == 1:
+        return title_matches[0][0], owned_courses
+
+    return None, owned_courses
+
+
+def _proposal_reply_language(
+    message: str, user: User, course: Course | None = None
+) -> str:
+    """Choose Vietnamese or English for roadmap proposal formatting."""
+    if mina_language(message) == "vi":
+        return "vi"
+    folded = _fold_text(message)
+    if _ROADMAP_VI_PHRASE_RE.search(folded) or re.search(
+        r"\b(?:lo trinh|khoa hoc|mon hoc|giua ky|cuoi ky|on thi|giup minh)\b",
+        folded,
+    ):
+        return "vi"
+    msg_lower = (message or "").casefold()
+    if _ROADMAP_EN_PHRASE_RE.search(folded) or re.search(
+        r"\b(?:roadmap|course|midterm|final|exam|please|adjust|personalize)\b",
+        msg_lower,
+    ):
+        return "en"
+    if user.account_level == "k12" or (course is not None and course.language == "vi"):
+        return "vi"
+    return "en"
+
+
+def _localize_proposal_summary(
+    raw_summary: str, course_title: str, change_count: int, lang: str
+) -> str:
+    summary = (raw_summary or "").strip()
+    if lang != "vi":
+        return summary or (
+            f"Prepared {change_count} personalized adjustment(s) for {course_title}."
+        )
+    match = re.match(
+        r"^Prepared\s+(\d+)\s+personalized adjustment\(s\)\s+for\s+(.+?)\s*(?:\(([^)]+)\))?\.?$",
+        summary,
+    )
+    if match:
+        count_str = match.group(1)
+        meta = match.group(3)
+        if meta:
+            meta = (
+                meta.replace("basic level", "trình độ cơ bản")
+                .replace("intermediate level", "trình độ trung cấp")
+                .replace("advanced level", "trình độ nâng cao")
+                .replace("h/week", " giờ/tuần")
+            )
+            return (
+                f"Đã chuẩn bị {count_str} điều chỉnh lộ trình cá nhân hóa cho "
+                f"khóa học {course_title} ({meta})."
+            )
+        return (
+            f"Đã chuẩn bị {count_str} điều chỉnh lộ trình cá nhân hóa cho "
+            f"khóa học {course_title}."
+        )
+    summary_without_title = summary.replace(course_title, "").strip()
+    if summary and summary_without_title and mina_language(summary_without_title) == "vi":
+        return summary
+    if summary:
+        return (
+            f"Đã chuẩn bị {change_count} điều chỉnh lộ trình cá nhân hóa cho "
+            f"khóa học {course_title}: {summary}"
+        )
+    return (
+        f"Đã chuẩn bị {change_count} điều chỉnh lộ trình cá nhân hóa cho "
+        f"khóa học {course_title}."
+    )
+
+
+def _format_change_value(value: Any) -> str:
+    if isinstance(value, dict):
+        return ", ".join(f"{k}={v}" for k, v in value.items())
+    return str(value)
+
+
+def _format_roadmap_proposal_reply(
+    db: Session, course: Course, proposal: dict[str, Any], lang: str
+) -> str:
+    proposal_id = str(proposal.get("proposal_id") or "")
+    changes = list(proposal.get("changes") or [])
+    node_ids = [str(c.get("node_id") or "") for c in changes if c.get("node_id")]
+    node_titles: dict[str, str] = {}
+    if node_ids:
+        for node in db.scalars(
+            select(RoadmapNode).where(RoadmapNode.id.in_(node_ids))
+        ):
+            node_titles[node.id] = node.title
+
+    summary_text = _localize_proposal_summary(
+        str(proposal.get("summary") or ""),
+        course.title,
+        len(changes),
+        lang,
+    )
+    change_lines: list[str] = []
+    for idx, change in enumerate(changes):
+        node_id = str(change.get("node_id") or "")
+        node_title = node_titles.get(node_id)
+        node_label = f"{node_title} (`{node_id}`)" if node_title else f"`{node_id}`"
+        action = str(change.get("action") or "")
+        from_val = change.get("from_value")
+        to_val = change.get("to_value")
+        value_text = (
+            _format_change_value(to_val)
+            if from_val is None
+            else f"{_format_change_value(from_val)} -> {_format_change_value(to_val)}"
+        )
+        reason = str(change.get("reason") or "").strip()
+        if lang == "vi":
+            action_label = _ACTION_LABELS_VI.get(action, action)
+            change_lines.append(
+                f"[{idx}] {action_label} (`{action}`) cho {node_label}: {value_text} — {reason}"
+            )
+        else:
+            change_lines.append(
+                f"[{idx}] `{action}` on {node_label}: {value_text} — {reason}"
+            )
+
+    details = "\n".join(change_lines)
+    if lang == "vi":
+        return (
+            f"Đề xuất lộ trình `{proposal_id}` cho khóa học {course.title} (`{course.id}`) "
+            f"đã sẵn sàng: {summary_text}\n"
+            f"{details}\n"
+            f"Hãy xem lại từng thay đổi theo chỉ số ở trên và xác nhận qua `roadmap:accept` "
+            f"(khóa học `{course.id}`, mã đề xuất `{proposal_id}`) trước khi lưu."
+        )
+    return (
+        f"Roadmap proposal `{proposal_id}` for {course.title} (`{course.id}`) "
+        f"ready: {summary_text}\n"
+        f"{details}\n"
+        f"Review the indexed changes above and confirm via `roadmap:accept` "
+        f"(course `{course.id}`, proposal `{proposal_id}`) before saving."
+    )
+
+
 def companion_reply(
     db: Session,
     user: User,
@@ -903,6 +1195,39 @@ def companion_reply(
         raise HTTPException(504, "The chat model took too long. Please try sending your message again.") from exc
     except ProviderUnavailable as exc:
         raise HTTPException(503, "Pathly could not reach the chat model. Your message was not sent. Please try again.") from exc
+    reply_text = reply.text
+    if mode != "girlfriend" and _has_direct_roadmap_personalize_intent(data.message or ""):
+        target_course, owned_courses = _resolve_proposal_course(db, user, data)
+        if target_course is None:
+            if len(owned_courses) > 1:
+                lang = _proposal_reply_language(data.message, user, None)
+                course_list = ", ".join(f"{c.title} (`{c.id}`)" for c in owned_courses)
+                choose_note = (
+                    f"B\u1ea1n c\u00f3 nhi\u1ec1u kh\u00f3a h\u1ecdc ({course_list}). "
+                    "Vui l\u00f2ng nh\u1eafc l\u1ea1i y\u00eau c\u1ea7u ch\u1ec9nh s\u1eeda l\u1ed9 tr\u00ecnh \u0111\u1ea7y \u0111\u1ee7 v\u00e0 ghi r\u00f5 t\u00ean kh\u00f3a h\u1ecdc; "
+                    "m\u00ecnh s\u1ebd t\u1ea1o \u0111\u1ec1 xu\u1ea5t \u0111\u1ec3 b\u1ea1n xem x\u00e9t."
+                    if lang == "vi"
+                    else f"You have multiple courses ({course_list}). "
+                    "Which course would you like to update? "
+                    "Please repeat your full roadmap request and include the course name, "
+                    "so I can prepare a proposal for you to review."
+                )
+                reply_text = f"{reply_text}\n\n{choose_note}"
+        else:
+            tool = globals().get("propose_roadmap_change_tool")
+            if tool is None:
+                from .personalize_repository import propose_roadmap_change_tool as tool
+
+            kwargs = {"now": now} if "now" in signature(tool).parameters else {}
+            proposal = tool(
+                db, user, target_course.id, data.message, get_client(), **kwargs
+            )
+            if proposal and proposal.get("changes"):
+                lang = _proposal_reply_language(data.message, user, target_course)
+                proposal_note = _format_roadmap_proposal_reply(
+                    db, target_course, proposal, lang
+                )
+                reply_text = f"{reply_text}\n\n{proposal_note}"
     db.add(
         ChatMessage(user_id=user.id, mode=mode, role="user", content=data.message, created_at=now)
     )
@@ -911,13 +1236,13 @@ def companion_reply(
             user_id=user.id,
             mode=mode,
             role="assistant",
-            content=reply.text,
+            content=reply_text,
             created_at=now + timedelta(microseconds=1),
         )
     )
     db.commit()
     return ChatOut(
-        reply=reply.text,
+        reply=reply_text,
         provider=reply.provider,
         fallback_reason=reply.fallback_reason,
     )

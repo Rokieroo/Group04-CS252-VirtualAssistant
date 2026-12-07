@@ -42,11 +42,19 @@ from app.llm import (
 from .dependencies import DB, CurrentUser
 from .material_repository import delete_material, enqueue_mapping
 from .models import Course, Source
+from .roadmap_repository import (
+    CycleError,
+    add_course_prereq,
+    delete_course_prereq,
+    list_course_prereqs,
+)
 from .schemas import (
     ConceptGraphOut,
     CourseCreate,
     CourseInsightsOut,
     CourseOut,
+    CoursePrereqIn,
+    CoursePrereqOut,
     ItemOut,
     SourceKind,
     SourceOut,
@@ -202,7 +210,10 @@ def propose_concepts(
     llm: Annotated[LLMClient, Depends(get_client)],
     file_name: str | None = None,
 ):
-    """Extract concepts from uploaded pages (one file, or every file) and store them unconfirmed."""
+    """Extract concepts from uploaded pages (one file, or every file) and store them unconfirmed.
+
+    Proposals never touch roadmap nodes, so ``origin = "syllabus"`` topics stay as imported (#321).
+    """
     owned_course(db, course_id, user.id)
     query = select(Source.file_name, Source.text, Source.visual_notes).where(
         Source.course_id == course_id)
@@ -245,6 +256,53 @@ def propose_concepts(
         "provider": "llm" if live else "offline",
         "fallback_reason": None if live else "not_configured",
     }
+
+
+@router.get("/courses/{course_id}/prereqs", response_model=list[CoursePrereqOut])
+def get_course_prereqs(course_id: str, db: DB, user: CurrentUser):
+    owned_course(db, course_id, user.id)
+    return list_course_prereqs(db, user.id, course_id)
+
+
+@router.post(
+    "/courses/{course_id}/prereqs",
+    response_model=CoursePrereqOut,
+    status_code=201,
+)
+def create_course_prereq(
+    course_id: str, data: CoursePrereqIn, db: DB, user: CurrentUser
+):
+    owned_course(db, course_id, user.id)
+    try:
+        row, _ = add_course_prereq(
+            db,
+            user.id,
+            data.parent_course_id,
+            course_id,
+            reason=data.reason,
+        )
+    except LookupError:
+        raise HTTPException(404, "Course not found") from None
+    except CycleError as exc:
+        raise HTTPException(
+            409, {"error": "dependency_cycle", "cycle": exc.path}
+        ) from None
+    db.commit()
+    return row
+
+
+@router.delete(
+    "/courses/{course_id}/prereqs/{parent_course_id}",
+    status_code=204,
+)
+def remove_course_prereq(
+    course_id: str, parent_course_id: str, db: DB, user: CurrentUser
+):
+    owned_course(db, course_id, user.id)
+    if not delete_course_prereq(db, user.id, parent_course_id, course_id):
+        raise HTTPException(404, "Course prerequisite not found")
+    db.commit()
+    return Response(status_code=204)
 
 
 def course_concept(db, course_id: str, concept_id: str) -> dict:

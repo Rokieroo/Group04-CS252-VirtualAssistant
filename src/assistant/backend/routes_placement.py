@@ -5,8 +5,14 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.llm import get_client
+
 from .catalog_models import Placement
 from .dependencies import DB, CurrentUser
+from .diagnostic_repository import (
+    start_onboarding_diagnostic,
+    submit_onboarding_diagnostic,
+)
 from .models import Course, Roadmap
 from .placement_repository import (
     StaleAnswer,
@@ -16,6 +22,12 @@ from .placement_repository import (
 )
 from .routes_core import _owned_roadmap
 from .routes_learning import AttemptOut, ExerciseOut, _node
+from .schemas import (
+    DiagnosticStartIn,
+    DiagnosticStartOut,
+    DiagnosticSubmitIn,
+    DiagnosticSubmitOut,
+)
 
 router = APIRouter(tags=["Placement"])
 
@@ -113,3 +125,45 @@ def known(node_id: str, body: KnownIn, db: DB, user: CurrentUser):
         raise HTTPException(422, str(error)) from None
     db.commit()
     return {"node_id": node.id, "known": node.known, "changed": changed}
+
+
+@router.post("/onboarding/diagnostic:start", response_model=DiagnosticStartOut)
+def onboarding_diagnostic_start(data: DiagnosticStartIn, db: DB, user: CurrentUser):
+    """Map learner goal onto domain courses and start a 5-8 question cited diagnostic (#330)."""
+    # Release the DB connection back to the pool before synchronous LLM goal mapping.
+    _ = (user.id, user.account_level)
+    db.expunge(user)
+    db.close()
+    return start_onboarding_diagnostic(
+        user,
+        track=data.track,
+        goal_text=data.goal_text,
+        self_level=data.self_level,
+        weekly_hours=data.weekly_hours,
+        target_deadline=data.target_deadline,
+        llm=get_client(),
+    )
+
+
+@router.post(
+    "/onboarding/diagnostic/{diagnostic_id}:submit",
+    response_model=DiagnosticSubmitOut,
+)
+def onboarding_diagnostic_submit(
+    diagnostic_id: str,
+    data: DiagnosticSubmitIn,
+    db: DB,
+    user: CurrentUser,
+):
+    """Score diagnostic answers, persist seeded courses/roadmaps, and return ProgramMapOut (#330)."""
+    # Authentication queried through this session. Release its connection before
+    # the repository can wait on the process-local idempotency lock.
+    _ = user.id
+    db.expunge(user)
+    db.close()
+    return submit_onboarding_diagnostic(
+        db,
+        user,
+        diagnostic_id,
+        [a.model_dump() for a in data.answers],
+    )

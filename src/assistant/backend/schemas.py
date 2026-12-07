@@ -461,6 +461,7 @@ class ReportOut(Output):
 
 class CourseCreate(Input):
     title: Title
+    code: str | None = Field(default=None, max_length=64)
     level: AccountLevel = "university"
     language: Literal["vi", "en"] = "vi"
 
@@ -468,6 +469,8 @@ class CourseCreate(Input):
 class CourseOut(Output):
     id: str
     title: str
+    code: str | None = None
+    origin: str = "syllabus_import"
     level: str
 
 
@@ -547,6 +550,7 @@ class LearningOutcomeIn(FlexibleInput):
     description: str | None = Field(default=None, max_length=4000)
     text: str | None = Field(default=None, max_length=4000)
     bloom_level: str | None = Field(default=None, max_length=50)
+    source_page: int | None = Field(default=None, ge=1)
 
 
 class AssessmentIn(FlexibleInput):
@@ -555,7 +559,50 @@ class AssessmentIn(FlexibleInput):
     weight: float | str | None = None
     due_week: int | str | None = None
     due: str | None = None
+    due_date: str | None = Field(default=None, max_length=32)
     kind: str | None = None
+    source_page: int | None = Field(default=None, ge=1)
+
+
+class CourseInfoIn(FlexibleInput):
+    code: str | None = Field(default=None, max_length=64)
+    title: str | None = Field(default=None, max_length=300)
+    credits: float | None = Field(default=None, ge=0, le=50)
+    language: Annotated[str, StringConstraints(pattern=r"^(vi|en)$")] | None = None
+    term_start: str | None = Field(default=None, max_length=32)
+    term_end: str | None = Field(default=None, max_length=32)
+    description: str | None = Field(default=None, max_length=4000)
+    source_page: int | None = Field(default=None, ge=1)
+
+
+class CourseInfoOut(Output):
+    id: str | None = None
+    code: str = ""
+    title: str = ""
+    credits: float | None = None
+    language: str = "vi"
+    term_start: str | None = None
+    term_end: str | None = None
+    description: str = ""
+    source_page: int | None = None
+
+
+class CourseTextbookIn(FlexibleInput):
+    title: str = Field(min_length=1, max_length=300)
+    authors: str | None = Field(default=None, max_length=300)
+    author: str | None = Field(default=None, max_length=300)
+    required: bool = True
+    url: str | None = Field(default=None, max_length=1000)
+    source_page: int | None = Field(default=None, ge=1)
+
+
+class CourseTextbookOut(Output):
+    id: str
+    title: str
+    authors: str = ""
+    required: bool = True
+    url: str | None = None
+    source_page: int | None = None
 
 
 class SyllabusIn(FlexibleInput):
@@ -564,6 +611,11 @@ class SyllabusIn(FlexibleInput):
     learning_outcomes: list[LearningOutcomeIn | str] = Field(default_factory=list)
     outcomes: list[LearningOutcomeIn | str] = Field(default_factory=list)
     assessments: list[AssessmentIn | str] = Field(default_factory=list)
+    textbooks: list[CourseTextbookIn | str] = Field(default_factory=list)
+    course_info: CourseInfoIn | None = None
+    input_type: Literal["detailed_weekly", "outcomes_or_topics", "program_curriculum"] | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    guidance_message: str | None = Field(default=None, max_length=1000)
     parsed: dict[str, Any] | None = None
     syllabus_id: str | None = None
     title: str | None = None
@@ -622,15 +674,19 @@ class LearningOutcomeOut(Output):
     code: str
     description: str
     bloom_level: str
+    source_page: int | None = None
 
 
 class AssessmentOut(Output):
     id: str
     syllabus_id: str
     name: str
+    kind: str | None = None
     weight: float
     due_week: int | None
+    due_date: str | None = None
     resolved_week: int | None = None
+    source_page: int | None = None
 
 
 class SyllabusOut(Output):
@@ -639,8 +695,13 @@ class SyllabusOut(Output):
     course_id: str
     raw_text: str
     created_at: datetime
+    input_type: str | None = None
+    confidence: float | None = None
+    guidance_message: str | None = None
+    course_info: CourseInfoOut | None = None
     learning_outcomes: list[LearningOutcomeOut] = Field(default_factory=list)
     assessments: list[AssessmentOut] = Field(default_factory=list)
+    textbooks: list[CourseTextbookOut] = Field(default_factory=list)
 
 
 class RoadmapNodeOut(Output):
@@ -651,6 +712,8 @@ class RoadmapNodeOut(Output):
     title: str
     week: int | None = None
     resolved_week: int | None = None
+    origin: Literal["syllabus", "user_custom"] = "syllabus"
+    source_page: int | None = None
     duration_minutes: int | None = None
     est_minutes: int | None = None
     due_at: datetime | None = None
@@ -667,6 +730,50 @@ class RoadmapOut(Output):
     nodes: list[RoadmapNodeOut] = Field(default_factory=list)
     provider: Literal["llm", "offline"] = "offline"
     fallback_reason: str | None = None
+
+
+class RoadmapProposeIn(Input):
+    weekly_hours: float = Field(default=6.0, gt=0, le=80)
+    target_goal: str = Field(default="", max_length=500)
+    current_level: Literal["basic", "intermediate", "advanced"] = "intermediate"
+
+
+class ProposalChangeOut(Output):
+    index: int | None = None
+    node_id: str
+    node_title: str | None = None
+    action: Literal[
+        "adjust_minutes",
+        "skip_known",
+        "add_foundation",
+        "split_week",
+        "reorder_within_week",
+    ]
+    from_value: Any = None
+    to_value: Any = None
+    reason: str
+
+
+class RoadmapProposeOut(Output):
+    course_id: str | None = None
+    course_title: str | None = None
+    proposal_id: str
+    provider: Literal["llm", "offline"]
+    fallback_reason: str | None = None
+    summary: str
+    changes: list[ProposalChangeOut] = Field(default_factory=list)
+
+
+class RoadmapAcceptIn(Input):
+    proposal_id: str = Field(min_length=1, max_length=100)
+    accepted_change_indices: list[int] | None = None
+
+
+class RoadmapAcceptOut(Output):
+    proposal_id: str
+    roadmap_id: str
+    applied_count: int
+    updated_node_ids: list[str] = Field(default_factory=list)
 
 
 # --- Mid-term syllabus updates (issue #230) ----------------------------------
@@ -714,6 +821,8 @@ class GraphNodeOut(BaseModel):
     title: str
     week: int | None = None
     resolved_week: int | None = None
+    origin: Literal["syllabus", "user_custom"] = "syllabus"
+    source_page: int | None = None
     est_minutes: int | None = None
     due_at: datetime | None = None
     outcome_ids: list[str] = Field(default_factory=list)
@@ -725,6 +834,46 @@ class GraphNodeOut(BaseModel):
     layer: int = 1
     mastery: float = 0.0
     known: Literal["tested", "inferred", "learner"] | None = None  # #166
+
+
+class CustomTopicIn(Input):
+    title: Title
+    week: int | None = Field(default=None, ge=1, le=52)
+    est_minutes: int = Field(default=60, ge=5, le=600)
+
+
+class WorkspaceStageOut(Output):
+    node_id: str
+    week: int | None = None
+    resolved_week: int | None = None
+    title: str
+    type: Literal["topic", "milestone"] = "topic"
+    origin: Literal["syllabus", "user_custom"] = "syllabus"
+    source_page: int | None = None
+    status: str = "available"
+    gate_locked: bool = False
+    mastery: float = 0.0
+    best_test_score: float | None = None
+    est_minutes: int = 60
+    outcome_codes: list[str] = Field(default_factory=list)
+
+
+class CoursePrereqIn(Input):
+    """A learner-drawn edge: origin "user", confidence 1. Imports and inference record
+    their own provenance through ``add_course_prereq``, never through this input."""
+
+    parent_course_id: str = Field(min_length=1, max_length=64)
+    reason: str = Field(default="", max_length=300)
+    origin: Literal["user"] = "user"
+
+
+class CoursePrereqOut(Output):
+    id: str
+    parent_course_id: str
+    child_course_id: str
+    reason: str = ""
+    origin: str = "user"
+    confidence: float = 1.0
 
 
 class GraphEdgeOut(BaseModel):
@@ -1045,4 +1194,111 @@ class RoadmapRecommendationsSummaryOut(Output):
     by_kind: dict[str, int] = Field(default_factory=dict)
     events_summary: dict[str, int] = Field(default_factory=dict)
     pinned_count: int
+
+
+class DiagnosticStartIn(Input):
+    track: Literal["it_cs", "k12_vn"] | None = None
+    goal_text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+    ]
+    self_level: Literal["basic", "intermediate", "advanced"] = "basic"
+    weekly_hours: float = Field(default=6.0, gt=0, le=80)
+    target_deadline: str | None = Field(default=None, max_length=32)
+
+
+class DiagnosticQuestionOut(Output):
+    id: str
+    course_code: str
+    topic: str
+    prompt: str
+    choices: list[str]
+    origin: Literal["catalog", "user_material", "ai_formative"]
+    source_id: str
+    location: str
+    source_ref: str
+    source_page: int
+    quote: str
+
+
+class DiagnosticStartOut(Output):
+    diagnostic_id: str
+    track: Literal["it_cs", "k12_vn"]
+    provider: Literal["llm", "offline"]
+    fallback_reason: str | None = None
+    questions: list[DiagnosticQuestionOut]
+
+
+class DiagnosticAnswerIn(Input):
+    question_id: str = Field(min_length=1, max_length=100)
+    selected_index: int | None = Field(default=None, ge=0, le=10)
+    unsure: bool = False
+
+
+class DiagnosticSubmitIn(Input):
+    answers: list[DiagnosticAnswerIn] = Field(default_factory=list)
+
+
+class SkillBandOut(Output):
+    area: str
+    level: Literal["basic", "intermediate", "advanced"]
+    score_pct: float
+
+
+class DiagnosticSummaryOut(Output):
+    score_pct: float
+    skill_bands: list[SkillBandOut]
+
+
+class ProgramTierOut(Output):
+    tier: int
+    label: str
+
+
+class ProgramCourseOut(Output):
+    id: str
+    roadmap_id: str
+    code: str
+    title: str
+    tier: int
+    status: Literal[
+        "locked",
+        "available",
+        "in_progress",
+        "self_marked",
+        "verified_passed",
+        "needs_review",
+    ]
+    progress_pct: int
+    origin: Literal["curriculum_seed", "syllabus_import"]
+
+
+class ProgramEdgeOut(Output):
+    parent_course_id: str
+    child_course_id: str
+    origin: Literal["curriculum_seed", "llm_inferred", "user"]
+    reason: str
+
+
+class ProgramUpNextOut(Output):
+    course_id: str
+    roadmap_id: str
+    course_title: str
+    node_id: str
+    week: int | None = None
+    title: str
+    reason: str
+
+
+class ProgramMapOut(Output):
+    track: Literal["it_cs", "k12_vn"]
+    up_next: ProgramUpNextOut | None = None
+    term_progress_pct: int
+    tiers: list[ProgramTierOut]
+    courses: list[ProgramCourseOut]
+    edges: list[ProgramEdgeOut]
+
+
+class DiagnosticSubmitOut(Output):
+    diagnostic_summary: DiagnosticSummaryOut
+    program_map: ProgramMapOut
 

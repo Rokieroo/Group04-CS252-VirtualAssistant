@@ -19,13 +19,14 @@ from uuid import uuid4
 from sqlalchemy import delete, or_, select
 
 from app.planner import diff
-from app.roadmap import decode_covers, derive_nodes
+from app.roadmap import decode_covers, derive_nodes, resolve_week
 from app.roadmap.nodes import DEFAULT_MINUTES, WEEK, NodeSpec
 from app.roadmap.update import NodeChange, milestone_covers, propose
 
 from .catalog_models import RoadmapEdge
 from .models import (
     Assessment,
+    CourseInfo,
     LearningOutcome,
     Roadmap,
     RoadmapNode,
@@ -35,7 +36,12 @@ from .models import (
     Task,
     User,
 )
-from .roadmap_repository import persist_generated_edges, task_week, undated_milestone
+from .roadmap_repository import (
+    persist_generated_edges,
+    rebuild_week_order,
+    task_week,
+    undated_milestone,
+)
 from .schemas import PlanOut
 from .services import (
     REPLAN_DAILY_MINUTES,
@@ -89,9 +95,21 @@ def syllabus_children(db, syllabus_id: str):
 def syllabus_specs(db, syllabus: Syllabus) -> list[NodeSpec]:
     """The roadmap nodes a syllabus derives: its weekly topics and its assessments."""
     outcomes, assessments = syllabus_children(db, syllabus.id)
+    info = db.get(CourseInfo, syllabus.course_id)
+    term_start = info.term_start if info is not None else None
+    # A dated assessment sits in the week its date gives from the current term start,
+    # as GET .../syllabus shows it; an undated one stays undated (#320).
     return derive_nodes(
         [row.description or row.code for row in outcomes],
-        [(row.name, row.due_week) for row in assessments],
+        [
+            (
+                row.name,
+                row.due_week
+                if row.due_week is not None
+                else resolve_week(None, due_date=row.due_date, term_start=term_start),
+            )
+            for row in assessments
+        ],
         syllabus.raw_text,
     )
 
@@ -104,11 +122,12 @@ def proposed_changes(db, roadmap: Roadmap) -> list[NodeChange]:
     syllabus = latest_syllabus(db, roadmap.course_id)
     if syllabus is None:
         return []
-    nodes = _all_nodes(db, roadmap.id)
+    # Only syllabus nodes are reconciled: a learner's own topic is never matched or dropped.
+    nodes = [node for node in _all_nodes(db, roadmap.id) if node.origin != "user_custom"]
     return propose(
         [node for node in nodes if node.archived_at is None],
         [node for node in nodes if node.archived_at is not None],
-        syllabus_specs(db, syllabus),
+        [spec for spec in syllabus_specs(db, syllabus) if spec.origin != "user_custom"],
     )
 
 
@@ -255,9 +274,13 @@ def undo(db, user: User, roadmap: Roadmap, now: datetime) -> list[RoadmapNode] |
     snapshot = json.loads(saved.snapshot)
     nodes = _all_nodes(db, roadmap.id)
     matched = _matched_on(nodes)
+    kept_custom: set[str] = set()
     for node in nodes:
         if before := snapshot["nodes"].get(node.id):
             _restore(node, before)
+        elif node.origin == "user_custom":  # added by the learner since, not by the update
+            if node.archived_at is None:
+                kept_custom.add(node.id)
         else:
             node.archived_at = now
     for task in _tasks(db, user, [node.id for node in nodes]).values():
@@ -265,12 +288,15 @@ def undo(db, user: User, roadmap: Roadmap, now: datetime) -> list[RoadmapNode] |
             if task.status == "completed":  # finished since the update: that stays
                 before = before | {"status": "completed"}
             _restore(task, before)
-        elif task.status == "pending":
+        elif task.status == "pending" and task.roadmap_node_id not in kept_custom:
             task.status = "cancelled"
     db.execute(delete(RoadmapEdge).where(RoadmapEdge.roadmap_id == roadmap.id))
     db.add_all(
         RoadmapEdge(roadmap_id=roadmap.id, **_parsed(edge)) for edge in snapshot["edges"]
     )
+    if kept_custom:  # the snapshot's week order predates those topics
+        db.flush()
+        rebuild_week_order(db, roadmap, [node for node in nodes if node.archived_at is None])
     _restore_sessions(db, user, snapshot["sessions"], now)
     db.delete(saved)
     return _rematch(nodes, matched)

@@ -45,6 +45,7 @@ EXPECTED_TABLES = {
     "roadmaps",
     "roadmap_nodes",
     "roadmap_undo",
+    "roadmap_proposals",
     "resources",
     "node_resources",
     "personal_sources",
@@ -90,6 +91,9 @@ EXPECTED_TABLES = {
     "external_results",
     "recommendations",
     "recommendation_events",
+    "course_info",
+    "course_textbooks",
+    "course_prereqs",
 }
 
 
