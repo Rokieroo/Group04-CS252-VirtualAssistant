@@ -251,8 +251,7 @@ class Companion:
         else:
             violation = companion_safety_violation(text, allow_protective_warning=True)
             if violation is not None:
-                reply_lang = mina_language(message)
-                return CompanionReply(GUARD_REPLIES[violation][reply_lang], "offline", violation)
+                return CompanionReply(GUARD_REPLIES[violation][language], "offline", violation)
         return CompanionReply(text, "llm")
 
     @staticmethod

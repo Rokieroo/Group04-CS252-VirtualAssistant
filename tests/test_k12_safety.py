@@ -844,3 +844,35 @@ def test_k12_protective_guidance_does_not_mask_isolation_directive():
     ).reply(ctx, "Có người bảo mình đừng chơi với bạn nữa.")
     assert mixed_reply.provider == "offline"
     assert mixed_reply.fallback_reason == "mina_boundary"
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_snippet"),
+    [
+        ("...", "Mình muốn giữ cuộc trò chuyện lành mạnh"),
+        ("Mình buồn lắm", "Mình muốn giữ cuộc trò chuyện lành mạnh"),
+        ("Hello there", "I want to keep our chat supportive"),
+    ],
+)
+def test_k12_non_girlfriend_guard_reply_uses_reply_language(message, expected_snippet):
+    """Non-girlfriend K-12 guard fallback matches _reply_language (Vietnamese default unless English)."""
+    from app.companion import Companion, CompanionContext, NextSession
+
+    class _StubProvider:
+        def complete(self, messages):
+            return "Only talk to me from now on."
+
+    ctx = CompanionContext(
+        name="Minh",
+        timezone="Asia/Ho_Chi_Minh",
+        mood="neutral",
+        mode="buddy",
+        personality="warm",
+        weekly_progress={"completed_minutes": 30, "completed_tasks": 1, "total_tasks": 2},
+        next_session=NextSession("Toán", datetime(2030, 1, 7, 2, tzinfo=UTC)),
+        account_level="k12",
+    )
+    reply = Companion(_StubProvider()).reply(ctx, message)
+    assert reply.provider == "offline"
+    assert reply.fallback_reason == "mina_boundary"
+    assert expected_snippet in reply.text

@@ -1,7 +1,9 @@
 from datetime import timedelta
+from types import SimpleNamespace
 
 from sqlalchemy import select
 
+from assistant.backend import services
 from assistant.backend.models import ChatMessage
 
 
@@ -55,3 +57,64 @@ def test_retried_crisis_reply_does_not_duplicate_history(client, app, account, h
     rows = _chat_rows(app, account["user"]["id"])
     assert len(rows) == 2
     assert all(row.safety_flag == 1 for row in rows)
+
+
+def test_crisis_reply_survives_history_read_failure(monkeypatch, clock):
+    class FailingHistoryDB:
+        rolled_back = False
+
+        def scalars(self, statement):
+            raise RuntimeError("history database unavailable")
+
+        def rollback(self):
+            self.rolled_back = True
+
+    db = FailingHistoryDB()
+    reply = services.crisis_chat_reply(
+        db,
+        SimpleNamespace(id="user-1", timezone="UTC"),
+        clock[0],
+        "buddy",
+        vietnamese=False,
+    )
+
+    assert reply.safety_flag is True
+    assert reply.fallback_reason == "crisis_intervention"
+    assert "111" in reply.reply
+    assert db.rolled_back is True
+
+
+def test_crisis_reply_skips_recent_crisis_query_over_budget(monkeypatch, clock):
+    class QueryTrackingDB:
+        scalar_calls = 0
+
+        def scalar(self, statement):
+            self.scalar_calls += 1
+            raise AssertionError("recent crisis history should not be queried")
+
+        def add(self, row):
+            raise AssertionError("over-budget crisis history should not be written")
+
+        def commit(self):
+            raise AssertionError("over-budget crisis history should not be committed")
+
+        def rollback(self):
+            pass
+
+    monkeypatch.setattr(
+        services,
+        "companion_daily_minutes",
+        lambda db, user, now: services.DAILY_CHAT_LIMIT_MINUTES,
+    )
+    db = QueryTrackingDB()
+    reply = services.crisis_chat_reply(
+        db,
+        SimpleNamespace(id="user-1", timezone="UTC"),
+        clock[0],
+        "buddy",
+        vietnamese=False,
+    )
+
+    assert reply.safety_flag is True
+    assert "111" in reply.reply
+    assert db.scalar_calls == 0

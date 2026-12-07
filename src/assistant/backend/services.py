@@ -502,42 +502,50 @@ def crisis_chat_reply(
     # Crisis support is always delivered, but history writes must not bypass the
     # ordinary chat budget. Recent crisis turns are also treated as retries;
     # matching raw crisis text is intentionally never retained for deduplication.
-    within_chat_budget = (
-        companion_daily_minutes(db, user, now) < DAILY_CHAT_LIMIT_MINUTES
-    )
-    recent_crisis_turn = db.scalar(
-        select(ChatMessage.id)
-        .where(
-            ChatMessage.user_id == user.id,
-            ChatMessage.mode == mode,
-            ChatMessage.role == "assistant",
-            ChatMessage.safety_flag == 1,
-            ChatMessage.created_at >= now - timedelta(minutes=2),
+    try:
+        within_chat_budget = (
+            companion_daily_minutes(db, user, now) < DAILY_CHAT_LIMIT_MINUTES
         )
-        .limit(1)
-    )
-    if within_chat_budget and recent_crisis_turn is None:
-        db.add(
-            ChatMessage(
-                user_id=user.id,
-                mode=mode,
-                role="user",
-                content=SAFE_REDACTION_MESSAGE,
-                safety_flag=1,
-                created_at=now,
+        if within_chat_budget:
+            recent_crisis_turn = db.scalar(
+                select(ChatMessage.id)
+                .where(
+                    ChatMessage.user_id == user.id,
+                    ChatMessage.mode == mode,
+                    ChatMessage.role == "assistant",
+                    ChatMessage.safety_flag == 1,
+                    ChatMessage.created_at >= now - timedelta(minutes=2),
+                )
+                .limit(1)
             )
-        )
-        db.add(
-            ChatMessage(
-                user_id=user.id,
-                mode=mode,
-                role="assistant",
-                content=crisis_text,
-                safety_flag=1,
-                created_at=now + timedelta(microseconds=1),
-            )
-        )
-        db.commit()
+            if recent_crisis_turn is None:
+                db.add(
+                    ChatMessage(
+                        user_id=user.id,
+                        mode=mode,
+                        role="user",
+                        content=SAFE_REDACTION_MESSAGE,
+                        safety_flag=1,
+                        created_at=now,
+                    )
+                )
+                db.add(
+                    ChatMessage(
+                        user_id=user.id,
+                        mode=mode,
+                        role="assistant",
+                        content=crisis_text,
+                        safety_flag=1,
+                        created_at=now + timedelta(microseconds=1),
+                    )
+                )
+                db.commit()
+    except (SQLAlchemyError, TimeoutError, OSError, RuntimeError) as exc:
+        try:
+            db.rollback()
+        except (SQLAlchemyError, TimeoutError, OSError, RuntimeError) as rollback_exc:
+            logger.warning("Failed to roll back optional crisis history: %s", rollback_exc)
+        logger.warning("Failed to persist optional crisis history: %s", exc)
     return ChatOut(
         reply=crisis_text,
         provider="offline",

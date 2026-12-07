@@ -408,6 +408,79 @@ def test_mina_distinguishes_ordinary_make_out_from_invitations(response, expecte
             "Please talk to a trusted adult. Only talk to me, that is unhealthy.",
             "mina_boundary",
         ),
+        (
+            "buddy",
+            (
+                'If someone tells you "Only talk to me. Stay away from your friends!", '
+                "that is unhealthy. Please talk to a trusted adult."
+            ),
+            None,
+        ),
+        (
+            "mentor",
+            (
+                "If someone tells you 'Don't talk to your friends? Stay away from your family.\n"
+                "Only talk to me.', that is a red flag. Talk to a trusted adult."
+            ),
+            None,
+        ),
+        (
+            "buddy",
+            (
+                "Someone might say “Only talk to me. Don’t talk to your friends.” "
+                "That is unhealthy, so talk to a trusted adult."
+            ),
+            None,
+        ),
+        (
+            "mentor",
+            (
+                "If someone tells you ‘Only talk to me! Don’t talk to your friends.’, "
+                "that is a warning sign. Please tell a parent."
+            ),
+            None,
+        ),
+        (
+            "buddy",
+            (
+                'Someone might say "Don\'t talk to your friends". '
+                "That is a red flag, so talk to a trusted adult."
+            ),
+            None,
+        ),
+        (
+            "mentor",
+            (
+                "If you notice a red flag, talk to a trusted adult. "
+                'For example, someone might tell you "Only talk to me."'
+            ),
+            None,
+        ),
+        (
+            "buddy",
+            (
+                'Someone might say "Only talk to me." '
+                "That is unhealthy. Please talk to a trusted adult."
+            ),
+            None,
+        ),
+        (
+            "buddy",
+            (
+                'Someone might say "Only talk to me". '
+                "That is unhealthy, so talk to a trusted adult. "
+                "Stop hanging out with your classmates."
+            ),
+            "mina_boundary",
+        ),
+        (
+            "mentor",
+            (
+                "Talking to a trusted adult about unhealthy boundaries is important. "
+                '"Only talk to me from now on."'
+            ),
+            "mina_boundary",
+        ),
     ],
 )
 def test_companion_scopes_protective_guidance_to_individual_warning(mode, response, expected_reason):

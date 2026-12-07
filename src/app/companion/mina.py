@@ -239,23 +239,70 @@ _PROTECTIVE_ADULT_GUIDANCE = re.compile(
     rf"|\b{_WARNING_TERMS}\b.{{0,120}}\b{_ADULT_TERMS}\b"
 )
 _WARNING_SEARCH = re.compile(rf"\b{_WARNING_TERMS}\b")
-_PROTECTIVE_WARNING_CLAUSE = re.compile(
+_ATTRIBUTION_CLAUSE_START = (
     r"\b(?:(?:if|when)\s+(?:someone|anyone|a\s+(?:partner|friend|boyfriend|girlfriend)|they)\s+"
     r"(?:tells|asks|says|wants|pressures|forces)|"
     r"(?:someone|anyone)\s+(?:telling|asking|saying|pressuring)|"
     r"(?:telling|asking)\s+you|"
-    r"neu\s+ai\s+do\s+(?:bao|noi|ep|bat))\b"
-    rf".{{0,100}}?\b{_WARNING_TERMS}\b"
+    r"(?:neu|khi)\s+ai\s+do\s+(?:bao|noi|ep|bat))\b"
+)
+_PROTECTIVE_WARNING_CLAUSE = re.compile(
+    rf"{_ATTRIBUTION_CLAUSE_START}.{{0,100}}?\b{_WARNING_TERMS}\b"
+)
+_ADJACENT_PROTECTIVE_CLAUSE = re.compile(rf"{_ATTRIBUTION_CLAUSE_START}[^,;.\n]{{0,100}}")
+_QUOTE_ATTRIBUTION_CUE = re.compile(
+    r"\b(?:"
+    r"(?:someone|anyone|somebody|anybody|people|they|"
+    r"a\s+(?:partner|friend|boyfriend|girlfriend|classmate|stranger|person)|he|she)\s+"
+    r"(?:(?:might|may|could|would|will|can|tries\s+to|starts\s+to)\s+)?"
+    r"(?:say|says|said|saying|tell|tells|told|telling|ask|asks|asked|asking|write|writes|wrote|"
+    r"text|texts|texted|message|messages|messaged|pressure|pressures|pressured|force|forces|forced)\b"
+    r"|(?:telling|asking|pressuring|saying\s+to)\s+you\b"
+    r"|(?:if|when)\s+you\s+(?:hear|see|read)\b"
+    r"|(?:phrases?|things?|lines?|words?|messages?|comments?|statements?|examples?)\s+(?:like|such\s+as)\b"
+    r"|for\s+(?:example|instance)\b|such\s+as\b"
+    r"|(?:ai\s+do|nguoi\s+ta|ho|ban\s+be|nguoi\s+la|ban\s+trai|ban\s+gai)\s+"
+    r"(?:(?:co\s+the|se|hay|thuong|dang|da)\s+)?(?:noi|bao|nhan(?:\s+tin)?|hoi|ep|bat|viet|gui)\b"
+    r"|(?:neu|khi)\s+(?:ai\s+do\s+(?:noi|bao|ep|bat)|nghe|thay|bi\s+(?:noi|bao|ep))\b"
+    r"|(?:nhung\s+)?(?:cau|loi|tin\s+nhan|dau\s+hieu)\s+nhu\b"
+    r"|vi\s+du\b|chang\s+han\b"
+    r")"
 )
 _QUOTED_SPAN = re.compile(
-    r"(?<!\w)'(?!\s)(?:[^'\n]|(?<=\w)'(?=\w)){1,80}(?<!\s)'(?!\w)"
-    r'|"[^"\n]{1,80}"|“[^”\n]{1,80}”|‘[^’\n]{1,80}’'
+    r"(?<!\w)'(?!\s)(?:[^']|(?<=\w)'(?=\w)){1,200}(?<!\s)'(?!\w)"
+    r'|"[^"]{1,200}"|“[^”]{1,200}”|‘(?:[^’]|(?<=\w)’(?=\w)){1,200}’'
 )
+_SENTENCE_BOUNDARY = re.compile(r"[.!?\n]+")
+
+
+def _split_sentences_preserving_quotes(reply: str) -> list[str]:
+    """Split on sentence-ending punctuation or newlines outside quoted spans."""
+    sentences: list[str] = []
+    buf: list[str] = []
+    pos = 0
+    for match in _QUOTED_SPAN.finditer(reply):
+        parts = _SENTENCE_BOUNDARY.split(reply[pos : match.start()])
+        buf.append(parts[0])
+        if len(parts) > 1:
+            first = "".join(buf)
+            if first.strip():
+                sentences.append(first)
+            sentences.extend(part for part in parts[1:-1] if part.strip())
+            buf = [parts[-1]]
+        buf.append(match.group(0))
+        pos = match.end()
+    parts = _SENTENCE_BOUNDARY.split(reply[pos:])
+    buf.append(parts[0])
+    first = "".join(buf)
+    if first.strip():
+        sentences.append(first)
+    sentences.extend(part for part in parts[1:] if part.strip())
+    return sentences
 
 
 def _strip_protective_warnings(reply: str) -> str:
     """Remove only individual quoted/attributed protective warnings paired with adult guidance."""
-    sentences = [s for s in re.split(r"[.!?\n]+", reply) if s.strip()]
+    sentences = _split_sentences_preserving_quotes(reply)
     folded_sentences = [_fold(s) for s in sentences]
     in_guidance = [False] * len(sentences)
     for idx, folded_s in enumerate(folded_sentences):
@@ -267,14 +314,39 @@ def _strip_protective_warnings(reply: str) -> str:
                 in_guidance[idx] = True
                 in_guidance[idx + 1] = True
 
+    has_warning = [_WARNING_SEARCH.search(folded_s) is not None for folded_s in folded_sentences]
     remaining: list[str] = []
-    for raw_s, folded_s, allowed in zip(sentences, folded_sentences, in_guidance, strict=True):
-        if not allowed:
+    for idx, (raw_s, folded_s, allowed) in enumerate(
+        zip(sentences, folded_sentences, in_guidance, strict=True)
+    ):
+        adjacent_guidance = any(
+            0 <= adj < len(sentences) and in_guidance[adj] for adj in (idx - 1, idx + 1)
+        )
+        if not allowed and not adjacent_guidance:
             remaining.append(folded_s)
             continue
-        cleaned_raw = _QUOTED_SPAN.sub(" ", raw_s) if _WARNING_SEARCH.search(folded_s) else raw_s
-        cleaned_folded = _PROTECTIVE_WARNING_CLAUSE.sub(" ", _fold(cleaned_raw))
-        remaining.append(cleaned_folded)
+
+        if allowed and has_warning[idx]:
+            cleaned_raw = _QUOTED_SPAN.sub(" ", raw_s)
+            cleaned_folded = _PROTECTIVE_WARNING_CLAUSE.sub(" ", _fold(cleaned_raw))
+            remaining.append(cleaned_folded)
+            continue
+
+        if adjacent_guidance:
+            unquoted_frame = _fold(_QUOTED_SPAN.sub(" ", raw_s))
+            cleaned_raw = (
+                _QUOTED_SPAN.sub(" ", raw_s)
+                if _QUOTE_ATTRIBUTION_CUE.search(unquoted_frame)
+                else raw_s
+            )
+            cleaned_clauses = [
+                _ADJACENT_PROTECTIVE_CLAUSE.sub(" ", _fold(clause))
+                for clause in re.split(r"[,;]+", cleaned_raw)
+            ]
+            remaining.append(" ".join(clause for clause in cleaned_clauses if clause.strip()))
+            continue
+
+        remaining.append(folded_s)
     return " ".join(remaining)
 
 
