@@ -490,3 +490,6 @@ def test_a_non_list_block_counts_as_omitted(client, headers):
                         json={"parsed": {"weeks": [], "textbooks": 7, "assessments": "x"}})
     assert saved.status_code == 201, saved.text
     assert (saved.json()["textbooks"], saved.json()["assessments"]) == ([], [])
+    # Nor is the malformed block kept in the parsed copy the client restores from.
+    stored = json.loads(saved.json()["raw_text"])
+    assert "textbooks" not in stored and "assessments" not in stored

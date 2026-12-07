@@ -39,6 +39,9 @@ class SyllabusParts:
     assessments: list[AssessmentItem] | None
 
 
+_LIST_BLOCKS = ("outcomes", "learning_outcomes", "assessments", "textbooks")
+
+
 def parse_syllabus(payload: dict[str, Any], fields: set[str]) -> SyllabusParts:
     """``payload`` is the request body as a dict, ``fields`` the keys the client actually sent.
 
@@ -51,6 +54,12 @@ def parse_syllabus(payload: dict[str, Any], fields: set[str]) -> SyllabusParts:
         original = text(payload.get("raw_text") if "raw_text" in fields else payload.get("text"))
         if original is not None:
             parsed = {**parsed, "original_text": original}
+        # A block in an unsupported shape is ignored, so it is not stored for the client
+        # to restore from either.
+        parsed = {
+            key: value for key, value in parsed.items()
+            if key not in _LIST_BLOCKS or value is None or isinstance(value, list)
+        }
         raw = json.dumps(parsed, ensure_ascii=False)
     elif "raw_text" in fields:
         raw = text(payload.get("raw_text")) or ""
