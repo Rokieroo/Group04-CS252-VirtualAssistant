@@ -34,6 +34,7 @@ from app.companion import (
     girlfriend_mode_allowed,
 )
 from app.companion.chat import ProviderTimeout, ProviderUnavailable
+from app.llm import get_client
 from app.planner import WorkItem, build_plan, minutes
 from app.roadmap import (
     MILESTONE_BUFFER_DAYS,
@@ -59,6 +60,7 @@ from .models import (
     Team,
     User,
 )
+from .personalize_repository import propose_roadmap_change_tool
 from .roadmap_repository import fallback_task_week, node_resolved_weeks
 from .schemas import (
     ChatOut,
@@ -877,6 +879,37 @@ def companion_reply(
         raise HTTPException(504, "The chat model took too long. Please try sending your message again.") from exc
     except ProviderUnavailable as exc:
         raise HTTPException(503, "Pathly could not reach the chat model. Your message was not sent. Please try again.") from exc
+    reply_text = reply.text
+    msg_lower = (data.message or "").casefold()
+    wants_roadmap_change = mode != "girlfriend" and any(
+        kw in msg_lower
+        for kw in (
+            "personalize roadmap",
+            "adjust roadmap",
+            "change roadmap",
+            "điều chỉnh lộ trình",
+            "sửa lộ trình",
+            "cá nhân hóa lộ trình",
+            "cá nhân hoá lộ trình",
+        )
+    )
+    if wants_roadmap_change:
+        latest_course_id = db.scalar(
+            select(Course.id)
+            .where(Course.owner_id == user.id)
+            .order_by(Course.created_at.desc())
+            .limit(1)
+        )
+        if latest_course_id is not None:
+            proposal = propose_roadmap_change_tool(
+                db, user, latest_course_id, data.message, get_client()
+            )
+            if proposal and proposal.get("changes"):
+                reply_text = (
+                    f"{reply_text}\n\n"
+                    f"Roadmap proposal `{proposal['proposal_id']}` ready: {proposal['summary']} "
+                    "Review and confirm via `roadmap:accept` before saving."
+                )
     db.add(
         ChatMessage(user_id=user.id, mode=mode, role="user", content=data.message, created_at=now)
     )
@@ -885,13 +918,13 @@ def companion_reply(
             user_id=user.id,
             mode=mode,
             role="assistant",
-            content=reply.text,
+            content=reply_text,
             created_at=now + timedelta(microseconds=1),
         )
     )
     db.commit()
     return ChatOut(
-        reply=reply.text,
+        reply=reply_text,
         provider=reply.provider,
         fallback_reason=reply.fallback_reason,
     )

@@ -669,6 +669,46 @@ class RoadmapOut(Output):
     fallback_reason: str | None = None
 
 
+class RoadmapProposeIn(Input):
+    weekly_hours: float = Field(default=6.0, gt=0, le=80)
+    target_goal: str = Field(default="", max_length=500)
+    current_level: Literal["basic", "intermediate", "advanced"] = "intermediate"
+
+
+class ProposalChangeOut(Output):
+    node_id: str
+    action: Literal[
+        "adjust_minutes",
+        "skip_known",
+        "add_foundation",
+        "split_week",
+        "reorder_within_week",
+    ]
+    from_value: Any = None
+    to_value: Any = None
+    reason: str
+
+
+class RoadmapProposeOut(Output):
+    proposal_id: str
+    provider: Literal["llm", "offline"]
+    fallback_reason: str | None = None
+    summary: str
+    changes: list[ProposalChangeOut] = Field(default_factory=list)
+
+
+class RoadmapAcceptIn(Input):
+    proposal_id: str = Field(min_length=1, max_length=100)
+    accepted_change_indices: list[int] | None = None
+
+
+class RoadmapAcceptOut(Output):
+    proposal_id: str
+    roadmap_id: str
+    applied_count: int
+    updated_node_ids: list[str] = Field(default_factory=list)
+
+
 # --- Mid-term syllabus updates (issue #230) ----------------------------------
 class SyllabusChangeOut(Output):
     """One change; ``before_*`` are the stored node's title and week."""
