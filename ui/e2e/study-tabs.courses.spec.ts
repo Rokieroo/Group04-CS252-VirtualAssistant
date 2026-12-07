@@ -240,12 +240,21 @@ test("Today opens the owning roadmap even with a different course selected", asy
 test("Library and Schedule have no axe violations in light or dark theme", async ({
   page,
 }) => {
+  const setColorScheme = async (colorScheme: "light" | "dark") => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+  };
   await installRoutes(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/#sources");
   await expect(page.getByText("Week 2 slides")).toBeVisible();
   for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
+    await setColorScheme(colorScheme);
     const result = await new AxeBuilder({ page })
       .include(".resource-library")
       .analyze();
@@ -256,7 +265,7 @@ test("Library and Schedule have no axe violations in light or dark theme", async
   await expect(page.getByText("25% verified · 4/16 stages")).toBeVisible();
   await expect(page.getByText("Study graphs")).toBeVisible();
   for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
+    await setColorScheme(colorScheme);
     const result = await new AxeBuilder({ page })
       .include(".live-workspace")
       .analyze();
