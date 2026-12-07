@@ -209,3 +209,52 @@ def test_five_persona_onboarding_eval(
         assert expected_codes.issubset(codes)
         assert pm["edges"]
         assert pm["up_next"] is not None
+
+
+def test_basic_learner_keeps_verified_passed_tier2_and_submit_is_idempotent(app):
+    from assistant.backend.diagnostic_repository import _get_session
+
+    with TestClient(app) as client:
+        tok, uid = _register(client, "basic_idempotent@example.com")
+        start = client.post(
+            "/api/v1/onboarding/diagnostic:start",
+            headers=_auth(tok),
+            json={
+                "track": "it_cs",
+                "goal_text": "Learn algorithms, data structures, and backend",
+                "self_level": "basic",
+            },
+        )
+        assert start.status_code == 200, start.text
+        start_body = start.json()
+        assert all(q["source_id"] and q["location"] for q in start_body["questions"])
+
+        session = _get_session(uid, start_body["diagnostic_id"])
+        assert session is not None
+        answers = [
+            {"question_id": q.id, "selected_index": q.correct_index, "unsure": False}
+            for q in session.questions
+        ]
+
+        first = client.post(
+            f"/api/v1/onboarding/diagnostic/{start_body['diagnostic_id']}:submit",
+            headers=_auth(tok),
+            json={"answers": answers},
+        )
+        assert first.status_code == 200, first.text
+        first_body = first.json()
+        tier2_courses = [c for c in first_body["program_map"]["courses"] if c["tier"] >= 2]
+        assert tier2_courses
+        assert any(c["status"] == "verified_passed" for c in tier2_courses)
+
+        second = client.post(
+            f"/api/v1/onboarding/diagnostic/{start_body['diagnostic_id']}:submit",
+            headers=_auth(tok),
+            json={"answers": answers},
+        )
+        assert second.status_code == 200, second.text
+        assert second.json() == first_body
+
+        courses_resp = client.get("/api/v1/courses", headers=_auth(tok))
+        assert courses_resp.status_code == 200
+        assert len(courses_resp.json()) == len(first_body["program_map"]["courses"])

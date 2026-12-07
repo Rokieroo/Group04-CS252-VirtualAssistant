@@ -5,7 +5,6 @@ ADR 003: no FastAPI, SQLAlchemy, or assistant.backend imports.
 from __future__ import annotations
 
 import json
-import logging
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,8 +19,6 @@ from app.llm import (
     is_live_client,
     warn_live_fallback,
 )
-
-log = logging.getLogger("app.onboarding")
 
 TrackKind = Literal["it_cs", "k12_vn"]
 ProficiencyLevel = Literal["basic", "intermediate", "advanced"]
@@ -86,6 +83,8 @@ class DiagnosticQuestion:
             "prompt": self.prompt,
             "choices": list(self.choices),
             "origin": self.origin,
+            "source_id": self.source_ref,
+            "location": f"p. {self.source_page}",
             "source_ref": self.source_ref,
             "source_page": self.source_page,
             "quote": self.quote,
@@ -476,7 +475,7 @@ def map_goal_to_courses(
         except (RetryableError, RuntimeError, ValueError, TypeError, json.JSONDecodeError, OSError) as exc:
             fallback_reason = classify_llm_error(exc)
             if is_live_client(llm):
-                warn_live_fallback(log, "onboarding_goal_map", fallback_reason, str(exc))
+                warn_live_fallback("onboarding_goal_map", fallback_reason, error=str(exc))
     else:
         fallback_reason = "not_configured"
 
@@ -630,12 +629,6 @@ def grade_diagnostic_session(
                 for p in parents_by_child.get(cid, ()):
                     if nodes_by_id[p]["tier"] == 1 and course_total.get(p, 0) == 0:
                         known_ids.add(p)
-
-    # Basic learners do not auto-skip Tier 2+ without a full pass
-    if session.self_level == "basic":
-        known_ids = {
-            cid for cid in known_ids if nodes_by_id[cid]["tier"] == 1
-        }
 
     # Build skill bands grouped by course
     skill_bands: list[dict[str, Any]] = []

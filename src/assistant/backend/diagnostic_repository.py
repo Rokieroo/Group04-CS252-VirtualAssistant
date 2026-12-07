@@ -21,6 +21,8 @@ from .models import Course, Roadmap, RoadmapNode, User
 _SESSION_TTL_SECONDS = 24 * 3600
 _SESSION_MAX_ENTRIES = 512
 _DIAGNOSTICS: OrderedDict[tuple[str, str], tuple[float, DiagnosticSession]] = OrderedDict()
+_SUBMITTED_RESULTS: OrderedDict[tuple[str, str], tuple[float, dict[str, Any]]] = OrderedDict()
+_SUBMIT_LOCKS: dict[tuple[str, str], threading.Lock] = {}
 _DIAGNOSTICS_LOCK = threading.Lock()
 
 
@@ -85,6 +87,37 @@ def start_onboarding_diagnostic(
     }
 
 
+def _get_submit_lock(key: tuple[str, str]) -> threading.Lock:
+    with _DIAGNOSTICS_LOCK:
+        lock = _SUBMIT_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _SUBMIT_LOCKS[key] = lock
+        return lock
+
+
+def _get_submitted_result(key: tuple[str, str]) -> dict[str, Any] | None:
+    now_mono = time.monotonic()
+    with _DIAGNOSTICS_LOCK:
+        entry = _SUBMITTED_RESULTS.get(key)
+        if entry is None:
+            return None
+        created_at, result = entry
+        if now_mono - created_at > _SESSION_TTL_SECONDS:
+            del _SUBMITTED_RESULTS[key]
+            return None
+        return result
+
+
+def _store_submitted_result(key: tuple[str, str], result: dict[str, Any]) -> None:
+    now_mono = time.monotonic()
+    with _DIAGNOSTICS_LOCK:
+        _SUBMITTED_RESULTS[key] = (now_mono, result)
+        _SUBMITTED_RESULTS.move_to_end(key)
+        while len(_SUBMITTED_RESULTS) > _SESSION_MAX_ENTRIES:
+            _SUBMITTED_RESULTS.popitem(last=False)
+
+
 def submit_onboarding_diagnostic(
     db: Session,
     user: User,
@@ -92,9 +125,15 @@ def submit_onboarding_diagnostic(
     answers: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """Grade diagnostic answers, persist seeded courses/roadmaps, and return ProgramMapOut."""
-    session = _get_session(user.id, diagnostic_id)
-    if session is None:
-        raise HTTPException(404, "Diagnostic session not found")
+    key = (user.id, diagnostic_id)
+    with _get_submit_lock(key):
+        existing = _get_submitted_result(key)
+        if existing is not None:
+            return existing
+
+        session = _get_session(user.id, diagnostic_id)
+        if session is None:
+            raise HTTPException(404, "Diagnostic session not found")
 
     graded = grade_diagnostic_session(session, answers)
     program_map = graded["program_map"]
@@ -167,7 +206,7 @@ def submit_onboarding_diagnostic(
             program_map["up_next"]["node_id"] = first_node_by_course[new_cid]
 
     db.commit()
-    return {
+    result = {
         "diagnostic_summary": graded["diagnostic_summary"],
         "program_map": {
             "track": program_map["track"],
@@ -190,3 +229,5 @@ def submit_onboarding_diagnostic(
             "edges": program_map["edges"],
         },
     }
+    _store_submitted_result(key, result)
+    return result

@@ -7044,6 +7044,14 @@
             ],
             "title": "Origin"
           },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
           "source_ref": {
             "type": "string",
             "title": "Source Ref"
@@ -7065,6 +7073,8 @@
           "prompt",
           "choices",
           "origin",
+          "source_id",
+          "location",
           "source_ref",
           "source_page",
           "quote"

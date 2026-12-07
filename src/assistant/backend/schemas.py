@@ -1064,6 +1064,8 @@ class DiagnosticQuestionOut(Output):
     prompt: str
     choices: list[str]
     origin: Literal["catalog", "user_material", "ai_formative"]
+    source_id: str
+    location: str
     source_ref: str
     source_page: int
     quote: str
