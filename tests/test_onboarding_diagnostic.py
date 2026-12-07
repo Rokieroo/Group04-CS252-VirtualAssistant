@@ -1,0 +1,211 @@
+"""Tests and 5-persona mini-eval for self-study onboarding diagnostic (#330)."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.llm import LLMResult
+from app.onboarding.diagnostic import _DIAGNOSTIC_BANK
+from assistant.backend.models import Course, Roadmap, RoadmapNode
+
+
+def _auth(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _register(client: TestClient, email: str, **overrides) -> tuple[str, str]:
+    payload = {
+        "email": email,
+        "password": "Password123",
+        "name": "Learner",
+        "account_level": "university",
+        "birth_year": 2002,
+        **overrides,
+    }
+    resp = client.post("/api/v1/auth/register", json=payload)
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    return body["access_token"], body["user"]["id"]
+
+
+def test_diagnostic_start_has_5_to_8_cited_questions_and_never_leaks_answers(app):
+    with TestClient(app) as client:
+        tok, _ = _register(client, "diag_start@example.com")
+        resp = client.post(
+            "/api/v1/onboarding/diagnostic:start",
+            headers=_auth(tok),
+            json={
+                "track": "it_cs",
+                "goal_text": "Build strong Computer Science fundamentals for backend and algorithms",
+                "self_level": "basic",
+                "weekly_hours": 6,
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        data = resp.json()
+        assert data["track"] == "it_cs"
+        assert 5 <= len(data["questions"]) <= 8
+        for q in data["questions"]:
+            assert "correct_index" not in q
+            assert "answer" not in q
+            assert "explanation" not in q
+            assert q["source_ref"]
+            assert isinstance(q["source_page"], int) and q["source_page"] >= 1
+            assert q["quote"]
+
+
+def test_different_personas_same_goal_receive_distinct_program_maps(app):
+    answer_key = {
+        q.id: q.correct_index
+        for qs in _DIAGNOSTIC_BANK.values()
+        for q in qs
+    }
+    with TestClient(app) as client:
+        # Persona A: basic learner gets answers wrong / unsure
+        tok_a, uid_a = _register(client, "persona_basic@example.com")
+        start_a = client.post(
+            "/api/v1/onboarding/diagnostic:start",
+            headers=_auth(tok_a),
+            json={
+                "track": "it_cs",
+                "goal_text": "Learn algorithms and backend databases",
+                "self_level": "basic",
+            },
+        ).json()
+        sub_a = client.post(
+            f"/api/v1/onboarding/diagnostic/{start_a['diagnostic_id']}:submit",
+            headers=_auth(tok_a),
+            json={
+                "answers": [
+                    {"question_id": q["id"], "selected_index": 0, "unsure": True}
+                    for q in start_a["questions"]
+                ]
+            },
+        )
+        assert sub_a.status_code == 200, sub_a.text
+        map_a = sub_a.json()["program_map"]
+
+        # Persona B: advanced learner answers Tier 1-2 correctly
+        tok_b, uid_b = _register(client, "persona_adv@example.com")
+        start_b = client.post(
+            "/api/v1/onboarding/diagnostic:start",
+            headers=_auth(tok_b),
+            json={
+                "track": "it_cs",
+                "goal_text": "Learn algorithms and backend databases",
+                "self_level": "advanced",
+            },
+        ).json()
+        sub_b = client.post(
+            f"/api/v1/onboarding/diagnostic/{start_b['diagnostic_id']}:submit",
+            headers=_auth(tok_b),
+            json={
+                "answers": [
+                    {
+                        "question_id": q["id"],
+                        "selected_index": answer_key[q["id"]],
+                        "unsure": False,
+                    }
+                    for q in start_b["questions"]
+                ]
+            },
+        )
+        assert sub_b.status_code == 200, sub_b.text
+        map_b = sub_b.json()["program_map"]
+
+        assert map_a["term_progress_pct"] == 0
+        assert map_b["term_progress_pct"] == 100
+        assert any(c["status"] == "available" for c in map_a["courses"])
+        assert all(c["status"] == "verified_passed" for c in map_b["courses"])
+
+        # Seeded courses & roadmaps are persisted in DB for the learner
+        with app.state.database.sessions() as db:
+            courses_a = db.query(Course).filter(Course.owner_id == uid_a).all()
+            roadmaps_b = db.query(Roadmap).filter(Roadmap.user_id == uid_b).all()
+            nodes_b = (
+                db.query(RoadmapNode)
+                .filter(RoadmapNode.roadmap_id.in_([r.id for r in roadmaps_b]))
+                .all()
+            )
+            assert len(courses_a) == len(map_a["courses"])
+            assert len(roadmaps_b) == len(map_b["courses"])
+            assert nodes_b and all(n.known == "tested" for n in nodes_b)
+
+
+def test_diagnostic_ownership_isolation_and_llm_goal_mapping(app):
+    from app.onboarding import map_goal_to_courses
+
+    class StubLLM:
+        def complete(self, prompt, **kwargs):
+            return LLMResult(
+                text=json.dumps({"course_ids": ["db", "os"]}),
+                input_tokens=10,
+                output_tokens=10,
+                cost_usd=0.0,
+            )
+
+    mapped, provider, reason = map_goal_to_courses(
+        "it_cs", "Backend system engineering", "intermediate", llm=StubLLM()
+    )
+    assert provider == "llm" and reason is None
+    # Prerequisite expansion includes foundational courses (nmlt, ktlt, dsa, oop) + db + os
+    assert {"nmlt", "ktlt", "dsa", "db", "os"}.issubset(set(mapped))
+
+    with TestClient(app) as client:
+        tok_1, _ = _register(client, "diag_owner@example.com")
+        tok_2, _ = _register(client, "diag_other@example.com")
+        start = client.post(
+            "/api/v1/onboarding/diagnostic:start",
+            headers=_auth(tok_1),
+            json={"track": "it_cs", "goal_text": "Learn DSA", "self_level": "basic"},
+        ).json()
+        denied = client.post(
+            f"/api/v1/onboarding/diagnostic/{start['diagnostic_id']}:submit",
+            headers=_auth(tok_2),
+            json={"answers": []},
+        )
+        assert denied.status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("track", "account_level", "birth_year", "self_level", "goal_text", "expected_codes"),
+    [
+        ("it_cs", "university", 2004, "basic", "Học lập trình cơ bản và cấu trúc dữ liệu", {"CS101", "CS102", "CS163"}),
+        ("it_cs", "university", 2003, "intermediate", "Backend engineering with databases and OOP", {"CS162", "CS201"}),
+        ("it_cs", "university", 2001, "advanced", "Operating systems and database internals", {"CS201", "CS202"}),
+        ("it_cs", "university", 2002, "intermediate", "Coding interview algorithms and graphs", {"CS163"}),
+        ("k12_vn", "k12", 2010, "basic", "Ôn thi THPT môn Toán: đạo hàm, tích phân và Oxyz", {"TOAN11-DH", "TOAN12-TP", "TOAN12-OXYZ"}),
+    ],
+)
+def test_five_persona_onboarding_eval(
+    app, track, account_level, birth_year, self_level, goal_text, expected_codes
+):
+    with TestClient(app) as client:
+        tok, _ = _register(
+            client,
+            f"eval_{track}_{self_level}_{hash(goal_text) & 0xFFFF}@example.com",
+            account_level=account_level,
+            birth_year=birth_year,
+            parental_consent=account_level == "k12",
+        )
+        start = client.post(
+            "/api/v1/onboarding/diagnostic:start",
+            headers=_auth(tok),
+            json={"track": track, "goal_text": goal_text, "self_level": self_level},
+        )
+        assert start.status_code == 200, start.text
+        start_body = start.json()
+        assert 5 <= len(start_body["questions"]) <= 8
+
+        submit = client.post(
+            f"/api/v1/onboarding/diagnostic/{start_body['diagnostic_id']}:submit",
+            headers=_auth(tok),
+            json={"answers": []},
+        )
+        assert submit.status_code == 200, submit.text
+        pm = submit.json()["program_map"]
+        codes = {c["code"] for c in pm["courses"]}
+        assert expected_codes.issubset(codes)
+        assert pm["edges"]
+        assert pm["up_next"] is not None
