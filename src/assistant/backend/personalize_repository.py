@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.llm import LLMClient
@@ -45,6 +45,7 @@ def _snapshot_hash(nodes: list[RoadmapNode]) -> str:
             n.title,
             n.type,
             n.week,
+            n.position,
             n.duration_minutes,
             n.known,
             n.archived_at.isoformat() if n.archived_at else None,
@@ -128,6 +129,7 @@ def propose_course_roadmap(
     """Generate and cache a non-destructive roadmap personalization proposal."""
     course, roadmap, nodes = _owned_course_and_roadmap(db, user.id, course_id)
     node_ids = [n.id for n in nodes]
+    active_nodes = [n for n in nodes if n.archived_at is None]
     cards_by_node: dict[str, list[ReviewCard]] = defaultdict(list)
     attempts_by_node: dict[str, list[ExerciseAttempt]] = defaultdict(list)
     if node_ids:
@@ -145,16 +147,19 @@ def propose_course_roadmap(
                 ExerciseAttempt.node_id.in_(node_ids),
                 ExerciseAttempt.correct.is_not(None),
             )
-            .order_by(ExerciseAttempt.created_at.asc())
+            .order_by(ExerciseAttempt.created_at.desc(), ExerciseAttempt.id.desc())
         ):
             if attempt.node_id:
                 attempts_by_node[attempt.node_id].append(attempt)
 
     stages: list[StageSnapshot] = []
-    for node in nodes:
+    for node in active_nodes:
         node_cards = cards_by_node.get(node.id, [])
         mastery = compute_node_mastery(node_cards) if node_cards else None
-        node_attempts = attempts_by_node.get(node.id, [])
+        latest_by_exercise = {}
+        for attempt in attempts_by_node.get(node.id, []):
+            latest_by_exercise.setdefault(attempt.exercise_id, attempt)
+        node_attempts = list(latest_by_exercise.values())
         last_score_pct = (
             round(
                 sum(1 for a in node_attempts if a.correct) * 100 / len(node_attempts)
@@ -205,6 +210,13 @@ def propose_course_roadmap(
             for i, c in enumerate(proposal.changes)
         ],
     }
+    db.execute(
+        delete(RoadmapProposal).where(
+            RoadmapProposal.user_id == user.id,
+            RoadmapProposal.course_id == course_id,
+            RoadmapProposal.expires_at <= now,
+        )
+    )
     db.add(
         RoadmapProposal(
             user_id=user.id,
@@ -293,6 +305,18 @@ def accept_course_roadmap(
     if any(idx in applied_indices for idx in indices):
         raise HTTPException(409, "proposal_index_already_applied")
     nodes = {n.id: n for n in nodes_list if n.archived_at is None}
+    applied_count = 0
+    updated_node_ids: list[str] = []
+    tasks_changed = False
+    invalidated_task_ids: list[str] = []
+    if any(
+        changes[idx]["action"] in {"adjust_minutes", "split_week"}
+        and changes[idx]["node_id"] in nodes
+        for idx in indices
+    ):
+        db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
+    # Read task progress after acquiring the per-user writer lock. Concurrent
+    # progress updates are then visible to the duration guards below.
     tasks_by_node = {
         t.roadmap_node_id: t
         for t in db.scalars(
@@ -303,17 +327,6 @@ def accept_course_roadmap(
         )
         if t.roadmap_node_id
     }
-
-    applied_count = 0
-    updated_node_ids: list[str] = []
-    tasks_changed = False
-    invalidated_task_ids: list[str] = []
-    if any(
-        changes[idx]["action"] in {"adjust_minutes", "split_week"}
-        and changes[idx]["node_id"] in tasks_by_node
-        for idx in indices
-    ):
-        db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
     for idx in indices:
         change = changes[idx]
         node = nodes.get(change["node_id"])
@@ -401,13 +414,31 @@ def accept_course_roadmap(
             updated_node_ids.extend([node.id, part2.id])
             applied_count += 1
         elif change["action"] == "reorder_within_week":
+            if node.type != "topic":
+                raise HTTPException(422, "only_topic_can_be_reordered")
             value = change["to_value"]
             position = value if isinstance(value, int) and not isinstance(value, bool) else (
                 value.get("position", value.get("order")) if isinstance(value, dict) else None
             )
             if not isinstance(position, int) or isinstance(position, bool) or position < 1:
                 raise HTTPException(422, "invalid_position")
-            node.position = position
+            siblings = sorted(
+                (
+                    sibling
+                    for sibling in nodes.values()
+                    if sibling.type == "topic" and sibling.week == node.week
+                ),
+                key=lambda sibling: (
+                    sibling.position is None,
+                    sibling.position if sibling.position is not None else 0,
+                    sibling.id,
+                ),
+            )
+            siblings.remove(node)
+            target_index = min(position - 1, len(siblings))
+            siblings.insert(target_index, node)
+            for index, sibling in enumerate(siblings, start=1):
+                sibling.position = index
             updated_node_ids.append(node.id)
             applied_count += 1
 

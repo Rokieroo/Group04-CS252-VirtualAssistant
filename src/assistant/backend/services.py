@@ -1175,13 +1175,14 @@ def companion_reply(
                 lang = _proposal_reply_language(data.message, user, None)
                 course_list = ", ".join(f"{c.title} (`{c.id}`)" for c in owned_courses)
                 choose_note = (
-                    f"Bạn đang có nhiều khóa học ({course_list}). "
-                    "Vui lòng cho mình biết bạn muốn điều chỉnh lộ trình cho khóa học nào "
-                    "trước khi mình tạo đề xuất nhé."
+                    f"B\u1ea1n c\u00f3 nhi\u1ec1u kh\u00f3a h\u1ecdc ({course_list}). "
+                    "Vui l\u00f2ng nh\u1eafc l\u1ea1i y\u00eau c\u1ea7u ch\u1ec9nh s\u1eeda l\u1ed9 tr\u00ecnh \u0111\u1ea7y \u0111\u1ee7 v\u00e0 ghi r\u00f5 t\u00ean kh\u00f3a h\u1ecdc; "
+                    "m\u00ecnh s\u1ebd t\u1ea1o \u0111\u1ec1 xu\u1ea5t \u0111\u1ec3 b\u1ea1n xem x\u00e9t."
                     if lang == "vi"
                     else f"You have multiple courses ({course_list}). "
-                    "Please specify which course you want to personalize the roadmap for "
-                    "before I generate a proposal."
+                    "Which course would you like to update? "
+                    "Please repeat your full roadmap request and include the course name, "
+                    "so I can prepare a proposal for you to review."
                 )
                 reply_text = f"{reply_text}\n\n{choose_note}"
         else:

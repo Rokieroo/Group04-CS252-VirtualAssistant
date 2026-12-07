@@ -151,7 +151,8 @@ def test_multiple_courses_require_choice_and_skip_proposal_generation(app, monke
         assert called == []
         assert "Data Structures" in en_reply
         assert "Operating Systems" in en_reply
-        assert "which course" in en_reply.casefold()
+        assert "repeat your full roadmap request" in en_reply.casefold()
+        assert "course name" in en_reply.casefold()
         assert "roadmap:accept" not in en_reply
 
         vi_resp = client.post(
@@ -164,7 +165,8 @@ def test_multiple_courses_require_choice_and_skip_proposal_generation(app, monke
         assert called == []
         assert "Data Structures" in vi_reply
         assert "Operating Systems" in vi_reply
-        assert "khóa học nào" in vi_reply.casefold()
+        assert "tên khóa học" in vi_reply.casefold()
+        assert "đầy đủ" in vi_reply.casefold()
 
 
 def test_explicit_course_id_snapshot_and_title_resolution(app):

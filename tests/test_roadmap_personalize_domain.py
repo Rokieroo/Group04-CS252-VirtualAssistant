@@ -8,6 +8,7 @@ from app.llm import LLMResult, RetryableError
 from app.roadmap.personalize import (
     PersonalizeInput,
     StageSnapshot,
+    _effective_budget_minutes,
     _validate_changes,
     propose_personalization,
 )
@@ -226,3 +227,123 @@ def test_offline_week_adjustment_fits_multi_topic_week_or_marks_partial() -> Non
     assert all("partially reduces" in c.reason.lower() for c in partial_adj)
     assert all("still exceeds" in c.reason.lower() for c in partial_adj)
     assert all("fits week" not in c.reason.lower() for c in partial_adj)
+
+
+def test_sub_hour_budget_preserved_and_reports_partial_when_floors_exceed() -> None:
+    half_hour_inp = _sample_input(
+        stages=[
+            StageSnapshot("t1", "Queues", "topic", week=1, duration_minutes=60, known=None),
+        ],
+        weekly_hours=0.5,
+        current_level="intermediate",
+    )
+    assert _effective_budget_minutes(half_hour_inp) == 30
+
+    avail_capped_inp = PersonalizeInput(
+        course_title="Data Structures & Algorithms",
+        stages=half_hour_inp.stages,
+        weekly_hours=4.0,
+        availability_hours=0.5,
+        target_goal="Build fluency",
+        current_level="intermediate",
+    )
+    assert _effective_budget_minutes(avail_capped_inp) == 30
+
+    fit_prop = propose_personalization(half_hour_inp)
+    fit_adj = [c for c in fit_prop.changes if c.action == "adjust_minutes"]
+    assert len(fit_adj) == 1
+    assert fit_adj[0].to_value == 30
+    assert "30 min" in fit_adj[0].reason
+    assert "fits week 1" in fit_adj[0].reason.lower()
+
+    # Two 60-min topics (120 min) with 0.5h (30 min) budget hit 25-min floor each = 50 min > 30 min
+    partial_inp = _sample_input(
+        stages=[
+            StageSnapshot("t1", "Queues", "topic", week=1, duration_minutes=60, known=None),
+            StageSnapshot("t2", "Heaps", "topic", week=1, duration_minutes=60, known=None),
+        ],
+        weekly_hours=0.5,
+        current_level="intermediate",
+    )
+    partial_prop = propose_personalization(partial_inp)
+    partial_adj = [c for c in partial_prop.changes if c.action == "adjust_minutes"]
+    assert {c.node_id: c.to_value for c in partial_adj} == {"t1": 25, "t2": 25}
+    assert all("partially reduces" in c.reason.lower() for c in partial_adj)
+    assert all("still exceeds your 30 min weekly budget" in c.reason.lower() for c in partial_adj)
+
+
+def test_focus_node_with_pending_split_week_skips_conflicting_adjust_minutes() -> None:
+    inp = _sample_input(
+        stages=[
+            StageSnapshot("t1", "Arrays", "topic", week=1, duration_minutes=60, known=None),
+            StageSnapshot("t2", "Trees", "topic", week=2, duration_minutes=120, known=None),
+        ],
+        weekly_hours=1.5,
+        current_level="basic",
+        target_goal="Prepare for Midterm Exam",
+    )
+    prop = propose_personalization(inp)
+    t2_changes = [c for c in prop.changes if c.node_id == "t2"]
+    assert [c.action for c in t2_changes] == ["split_week"]
+    assert t2_changes[0].to_value == {"part_minutes": 60, "next_week": 3}
+
+
+def test_skip_known_rejects_non_topic_in_validation_and_offline_candidates(
+    monkeypatch,
+) -> None:
+    valid_ids = {"t1", "m1"}
+    raw = [
+        {"node_id": "t1", "action": "skip_known", "to_value": True, "reason": "Topic mastered"},
+        {"node_id": "m1", "action": "skip_known", "to_value": True, "reason": "Milestone mastered"},
+        {"node_id": "m1", "action": "adjust_minutes", "to_value": 45, "reason": "Shorter exam prep"},
+    ]
+    validated = _validate_changes(raw, valid_ids, topic_node_ids={"t1"})
+    assert [(c.node_id, c.action) for c in validated] == [
+        ("t1", "skip_known"),
+        ("m1", "adjust_minutes"),
+    ]
+
+    # LLM path rejects skip_known on a milestone node
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "test-live-key")
+    milestone_only_inp = _sample_input(
+        stages=[
+            StageSnapshot(
+                node_id="m1",
+                title="Midterm Exam",
+                kind="milestone",
+                week=1,
+                duration_minutes=90,
+                known=None,
+                mastery=0.95,
+            )
+        ],
+        weekly_hours=4.0,
+        current_level="advanced",
+    )
+    llm_payload = {
+        "summary": "Skip milestone",
+        "changes": [
+            {"node_id": "m1", "action": "skip_known", "to_value": True, "reason": "High mastery"},
+        ],
+    }
+    llm_prop = propose_personalization(
+        milestone_only_inp,
+        llm=_StubLiveClient(text=json.dumps(llm_payload)),
+    )
+    assert llm_prop.provider == "offline"
+    assert llm_prop.fallback_reason == "invalid_llm_output"
+    assert not any(c.action == "skip_known" for c in llm_prop.changes)
+
+    # Offline candidate loop excludes non-topic stages for skip_known
+    offline_prop = propose_personalization(
+        PersonalizeInput(
+            course_title="Data Structures & Algorithms",
+            stages=milestone_only_inp.stages,
+            weekly_hours=4.0,
+            target_goal="High score",
+            current_level="advanced",
+            diagnostic_known_titles=("Midterm Exam",),
+        )
+    )
+    assert not any(c.action == "skip_known" for c in offline_prop.changes)

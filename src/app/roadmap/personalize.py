@@ -179,10 +179,15 @@ def _is_valid_to_value(action: str, to_value: Any) -> bool:
 
 
 def _validate_changes(
-    raw_changes: Any, valid_node_ids: set[str]
+    raw_changes: Any,
+    valid_node_ids: set[str],
+    topic_node_ids: set[str] | None = None,
 ) -> list[ProposalChange]:
     if not isinstance(raw_changes, list):
         return []
+    allowed_skip_ids = (
+        valid_node_ids if topic_node_ids is None else (valid_node_ids & topic_node_ids)
+    )
     validated: list[ProposalChange] = []
     for item in raw_changes:
         if not isinstance(item, dict):
@@ -197,6 +202,7 @@ def _validate_changes(
         if (
             node_id not in valid_node_ids
             or action not in ALLOWED_ACTIONS
+            or (action == "skip_known" and node_id not in allowed_skip_ids)
             or not reason
             or not _is_valid_to_value(action, to_value)
         ):
@@ -219,7 +225,7 @@ def _effective_budget_minutes(inp: PersonalizeInput) -> int:
     hours = inp.weekly_hours
     if inp.availability_hours is not None and inp.availability_hours > 0:
         hours = min(hours, inp.availability_hours) if hours > 0 else inp.availability_hours
-    return max(60, round(max(hours, 1.0) * 60))
+    return max(1, round(hours * 60))
 
 
 def _offline_propose(
@@ -233,7 +239,7 @@ def _offline_propose(
 
     # 1. Mark known topics when learner is advanced, matched diagnostic, or high mastery
     for stage in topics:
-        if stage.known is not None:
+        if stage.kind != "topic" or stage.known is not None:
             continue
         is_diag_known = stage.title.casefold().strip() in known_titles
         high_mastery = stage.mastery is not None and stage.mastery >= 0.85
@@ -364,7 +370,11 @@ def _offline_propose(
         for kw in ("midterm", "exam", "final", "giữa kỳ", "cuối kỳ", "điểm cao", "foundation")
     ):
         focus_node = topics[min(1, len(topics) - 1)]
-        if not any(c.node_id == focus_node.node_id and c.action == "adjust_minutes" for c in changes):
+        if not any(
+            c.node_id == focus_node.node_id
+            and c.action in {"adjust_minutes", "split_week"}
+            for c in changes
+        ):
             old_min = focus_node.duration_minutes or 60
             delta = 15 if inp.current_level != "advanced" else -15
             new_min = max(25, old_min + delta)
@@ -477,7 +487,12 @@ def propose_personalization(
         return _offline_propose(inp, fallback_reason=reason)
 
     valid_ids = {s.node_id for s in inp.stages}
-    changes = _validate_changes(parsed.get("changes") if isinstance(parsed, dict) else None, valid_ids)
+    topic_ids = {s.node_id for s in inp.stages if s.kind == "topic"}
+    changes = _validate_changes(
+        parsed.get("changes") if isinstance(parsed, dict) else None,
+        valid_ids,
+        topic_node_ids=topic_ids,
+    )
     if not changes:
         if is_live_client(llm):
             warn_live_fallback(

@@ -12,7 +12,16 @@ from app.roadmap.personalize import (
     propose_personalization,
     should_repropose_after_score,
 )
-from assistant.backend.models import Course, Notification, Roadmap, RoadmapNode
+from assistant.backend.models import (
+    Course,
+    Notification,
+    Roadmap,
+    RoadmapNode,
+    RoadmapProposal,
+    Task,
+    utcnow,
+)
+from assistant.backend.personalize_repository import _snapshot_hash
 
 
 def _auth(token: str) -> dict[str, str]:
@@ -329,3 +338,135 @@ def test_chat_tool_proposes_without_auto_mutating_and_score_triggers_repropose(a
         with app.state.database.sessions() as db:
             notifs = db.query(Notification).filter(Notification.user_id == uid).all()
             assert any("personalized roadmap proposal" in n.message for n in notifs)
+
+
+def test_position_change_invalidates_proposal_snapshot(app):
+    with TestClient(app) as client:
+        tok, uid = _register(client, "position_stale@example.com")
+        crs_id, _rm_id, node_ids = _seed_course_roadmap(app, uid, "position-stale")
+        response = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert response.status_code == 200, response.text
+        proposal_id = response.json()["proposal_id"]
+        with app.state.database.sessions() as db:
+            first = db.get(RoadmapNode, node_ids[0])
+            first.position = 1
+            db.commit()
+        accepted = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers=_auth(tok),
+            json={"proposal_id": proposal_id, "accepted_change_indices": []},
+        )
+        assert accepted.status_code == 409
+        assert accepted.json()["detail"] == "proposal_stale"
+
+
+def test_new_proposal_prunes_expired_rows_for_same_course(app):
+    with TestClient(app) as client:
+        tok, uid = _register(client, "prune_proposals@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "prune-proposals")
+        with app.state.database.sessions() as db:
+            db.add(RoadmapProposal(
+                user_id=uid,
+                course_id=crs_id,
+                proposal_id="prop-expired-row",
+                roadmap_id=rm_id,
+                proposal="{}",
+                snapshot_hash="0" * 64,
+                applied_indices="[]",
+                created_at=utcnow() - timedelta(days=2),
+                expires_at=utcnow() - timedelta(days=1),
+            ))
+            db.commit()
+        response = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert response.status_code == 200, response.text
+        with app.state.database.sessions() as db:
+            assert db.get(RoadmapProposal, (uid, crs_id, "prop-expired-row")) is None
+
+
+def test_reorder_moves_topic_and_shifts_same_week_siblings(app):
+    with TestClient(app) as client:
+        tok, uid = _register(client, "reorder@example.com")
+        crs_id, rm_id, node_ids = _seed_course_roadmap(app, uid, "reorder")
+        with app.state.database.sessions() as db:
+            nodes = [db.get(RoadmapNode, node_id) for node_id in node_ids]
+            nodes[1].week = nodes[0].week
+            nodes[0].position, nodes[1].position = 1, 2
+            nodes[2].position = 3
+            proposal_id = "prop-reorder-regression"
+            proposal = {"changes": [{"node_id": nodes[1].id,
+                                      "action": "reorder_within_week",
+                                      "to_value": {"position": 1}}]}
+            db.add(RoadmapProposal(
+                user_id=uid,
+                course_id=crs_id,
+                proposal_id=proposal_id,
+                roadmap_id=rm_id,
+                proposal=json.dumps(proposal),
+                snapshot_hash=_snapshot_hash(nodes),
+                applied_indices="[]",
+                created_at=app.state.now(),
+                expires_at=app.state.now() + timedelta(hours=1),
+            ))
+            db.commit()
+        accepted = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers=_auth(tok),
+            json={"proposal_id": proposal_id},
+        )
+        assert accepted.status_code == 200, accepted.text
+        with app.state.database.sessions() as db:
+            first, second, milestone = (db.get(RoadmapNode, node_id) for node_id in node_ids)
+            assert (second.week, second.position) == (1, 1)
+            assert (first.week, first.position) == (1, 2)
+            assert milestone.week == 3
+
+
+def test_accept_checks_completed_minutes_before_reducing_task_duration(app):
+    with TestClient(app) as client:
+        tok, uid = _register(client, "completed_minutes@example.com")
+        crs_id, rm_id, node_ids = _seed_course_roadmap(app, uid, "completed-minutes")
+        with app.state.database.sessions() as db:
+            node = db.get(RoadmapNode, node_ids[0])
+            db.add(Task(
+                owner_id=uid,
+                assignee_id=uid,
+                title=node.title,
+                description="",
+                duration_minutes=120,
+                completed_minutes=60,
+                priority=2,
+                due_at=utcnow() + timedelta(days=1),
+                status="in_progress",
+                roadmap_node_id=node.id,
+            ))
+            proposal_id = "prop-completed-minutes"
+            proposal = {"changes": [{"node_id": node.id,
+                                      "action": "adjust_minutes",
+                                      "to_value": 45}]}
+            db.add(RoadmapProposal(
+                user_id=uid,
+                course_id=crs_id,
+                proposal_id=proposal_id,
+                roadmap_id=rm_id,
+                proposal=json.dumps(proposal),
+                snapshot_hash=_snapshot_hash([db.get(RoadmapNode, nid) for nid in node_ids]),
+                applied_indices="[]",
+                created_at=app.state.now(),
+                expires_at=app.state.now() + timedelta(hours=1),
+            ))
+            db.commit()
+        accepted = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers=_auth(tok),
+            json={"proposal_id": proposal_id},
+        )
+        assert accepted.status_code == 422, accepted.text
+        assert accepted.json()["detail"] == "duration_below_completed_minutes"
