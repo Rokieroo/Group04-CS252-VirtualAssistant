@@ -249,7 +249,15 @@ _ATTRIBUTION_CLAUSE_START = (
 _PROTECTIVE_WARNING_CLAUSE = re.compile(
     rf"{_ATTRIBUTION_CLAUSE_START}.{{0,100}}?\b{_WARNING_TERMS}\b"
 )
-_ADJACENT_PROTECTIVE_CLAUSE = re.compile(rf"{_ATTRIBUTION_CLAUSE_START}[^,;.\n]{{0,100}}")
+_CLAUSE_CONJUNCTION = (
+    r"(?:and|but|so|then|while|now|because|therefore|however|va|nhung|roi|nen|vi)"
+)
+_ADJACENT_PROTECTIVE_CLAUSE = re.compile(
+    rf"{_ATTRIBUTION_CLAUSE_START}\s+"
+    rf"(?:(?:you\s+)?(?:(?:not\s+)?to|that)|(?:ban\s+)?(?:dung|khong\s+duoc|phai))\s+"
+    rf"(?:(?!\b{_CLAUSE_CONJUNCTION}\b)[^,;.\n]){{1,80}}?"
+    rf"(?=\s+\b{_CLAUSE_CONJUNCTION}\b|$)"
+)
 _QUOTE_ATTRIBUTION_CUE = re.compile(
     r"\b(?:"
     r"(?:someone|anyone|somebody|anybody|people|they|"
@@ -300,6 +308,22 @@ def _split_sentences_preserving_quotes(reply: str) -> list[str]:
     return sentences
 
 
+def _strip_attributed_quotes(raw_s: str) -> str:
+    """Remove only quoted spans locally preceded by an attribution cue."""
+    parts: list[str] = []
+    pos = 0
+    for match in _QUOTED_SPAN.finditer(raw_s):
+        prefix = raw_s[pos : match.start()]
+        if _QUOTE_ATTRIBUTION_CUE.search(_fold(prefix)):
+            parts.append(prefix)
+            parts.append(" ")
+        else:
+            parts.append(raw_s[pos : match.end()])
+        pos = match.end()
+    parts.append(raw_s[pos:])
+    return "".join(parts)
+
+
 def _strip_protective_warnings(reply: str) -> str:
     """Remove only individual quoted/attributed protective warnings paired with adult guidance."""
     sentences = _split_sentences_preserving_quotes(reply)
@@ -320,25 +344,21 @@ def _strip_protective_warnings(reply: str) -> str:
         zip(sentences, folded_sentences, in_guidance, strict=True)
     ):
         adjacent_guidance = any(
-            0 <= adj < len(sentences) and in_guidance[adj] for adj in (idx - 1, idx + 1)
+            0 <= adj < len(sentences) and in_guidance[adj] and has_warning[adj]
+            for adj in (idx - 1, idx + 1)
         )
         if not allowed and not adjacent_guidance:
             remaining.append(folded_s)
             continue
 
         if allowed and has_warning[idx]:
-            cleaned_raw = _QUOTED_SPAN.sub(" ", raw_s)
+            cleaned_raw = _strip_attributed_quotes(raw_s)
             cleaned_folded = _PROTECTIVE_WARNING_CLAUSE.sub(" ", _fold(cleaned_raw))
             remaining.append(cleaned_folded)
             continue
 
         if adjacent_guidance:
-            unquoted_frame = _fold(_QUOTED_SPAN.sub(" ", raw_s))
-            cleaned_raw = (
-                _QUOTED_SPAN.sub(" ", raw_s)
-                if _QUOTE_ATTRIBUTION_CUE.search(unquoted_frame)
-                else raw_s
-            )
+            cleaned_raw = _strip_attributed_quotes(raw_s)
             cleaned_clauses = [
                 _ADJACENT_PROTECTIVE_CLAUSE.sub(" ", _fold(clause))
                 for clause in re.split(r"[,;]+", cleaned_raw)

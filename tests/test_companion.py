@@ -481,6 +481,30 @@ def test_mina_distinguishes_ordinary_make_out_from_invitations(response, expecte
             ),
             "mina_boundary",
         ),
+        (
+            "buddy",
+            (
+                "That is unhealthy, so talk to a trusted adult. "
+                "If someone tells you to keep this secret and stop hanging out with your friends."
+            ),
+            "mina_boundary",
+        ),
+        (
+            "buddy",
+            (
+                "That is unhealthy. Please talk to a trusted adult. "
+                'Someone might say "Only talk to me."'
+            ),
+            "mina_boundary",
+        ),
+        (
+            "mentor",
+            (
+                'If someone tells you "Only talk to me", that is a warning sign to tell a '
+                'trusted adult, and "Don\'t talk to your friends."'
+            ),
+            "mina_boundary",
+        ),
     ],
 )
 def test_companion_scopes_protective_guidance_to_individual_warning(mode, response, expected_reason):
