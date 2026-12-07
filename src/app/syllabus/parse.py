@@ -39,6 +39,9 @@ class SyllabusParts:
     assessments: list[AssessmentItem] | None
 
 
+_LIST_BLOCKS = ("outcomes", "learning_outcomes", "assessments", "textbooks")
+
+
 def parse_syllabus(payload: dict[str, Any], fields: set[str]) -> SyllabusParts:
     """``payload`` is the request body as a dict, ``fields`` the keys the client actually sent.
 
@@ -51,6 +54,12 @@ def parse_syllabus(payload: dict[str, Any], fields: set[str]) -> SyllabusParts:
         original = text(payload.get("raw_text") if "raw_text" in fields else payload.get("text"))
         if original is not None:
             parsed = {**parsed, "original_text": original}
+        # A block in an unsupported shape is ignored, so it is not stored for the client
+        # to restore from either.
+        parsed = {
+            key: value for key, value in parsed.items()
+            if key not in _LIST_BLOCKS or value is None or isinstance(value, list)
+        }
         raw = json.dumps(parsed, ensure_ascii=False)
     elif "raw_text" in fields:
         raw = text(payload.get("raw_text")) or ""
@@ -115,11 +124,18 @@ def _due_week(row: dict[str, Any]) -> int | None:
 def _first_list(payload, fields, parsed, keys) -> list | None:
     for key in keys:
         if key in fields:
-            return payload.get(key) or []
+            return _list_or_none(payload.get(key))
     for key in keys:
         if "parsed" in fields and key in parsed:
-            return parsed.get(key) or []
+            return _list_or_none(parsed.get(key))
     return None
+
+
+def _list_or_none(value: Any) -> list | None:
+    """``None`` clears to ``[]``; any other non-list shape counts as omitted."""
+    if value is None:
+        return []
+    return value if isinstance(value, list) else None
 
 
 def _rows(items: list, key: str) -> list[tuple[int, dict]]:
@@ -242,7 +258,9 @@ def _parse_course_info(raw: dict[str, Any]) -> CourseInfoBlock:
     credits: float | None = None
     if credits_val is not None and str(credits_val).strip():
         parsed_num = _number(credits_val)
-        credits = parsed_num if parsed_num > 0 or str(credits_val).strip() == "0" else None
+        # _number gives 0 for "abc" too; a zero counts only when a digit was written.
+        zero = parsed_num == 0 and re.search(r"\d", str(credits_val)) is not None
+        credits = parsed_num if parsed_num > 0 or zero else None
 
     lang = (text(_val("language")) or "").lower()
     if lang not in {"vi", "en"}:
@@ -331,8 +349,9 @@ def parse_five_blocks(payload: dict[str, Any], fields: set[str]) -> SyllabusBloc
     )
 
 
-def extract_topic_pages(raw_text: str | None) -> dict[str, int | None]:
-    """Map lowercased topic titles in parsed syllabus JSON to their ``source_page``."""
+def extract_topic_pages(raw_text: str | None) -> dict[tuple[int | None, str], int | None]:
+    """Map (week, lowercased title) of the topics in parsed syllabus JSON to their
+    ``source_page``; outcomes, which become topics of an unscheduled syllabus, use week None."""
     raw = (raw_text or "").strip()
     if not raw.startswith("{"):
         return {}
@@ -342,23 +361,35 @@ def extract_topic_pages(raw_text: str | None) -> dict[str, int | None]:
         return {}
     if not isinstance(parsed, dict):
         return {}
-    mapping: dict[str, int | None] = {}
-    for row in parsed.get("weeks") or []:
+    mapping: dict[tuple[int | None, str], int | None] = {}
+    weeks = parsed.get("weeks")
+    for row in weeks if isinstance(weeks, list) else ():
         if not isinstance(row, dict):
             continue
+        week = integer(row.get("week"))
         week_page = _page(row.get("source_page"))
-        for topic in row.get("topics") or []:
+        topics, details = row.get("topics"), row.get("topic_details")
+        for index, topic in enumerate(topics if isinstance(topics, list) else ()):
+            # topic_details[i] carries the citation of a plain-string topics[i].
+            detail = details[index] if isinstance(details, list) and index < len(details) else None
+            detail_page = _page(detail.get("source_page")) if isinstance(detail, dict) else None
             if isinstance(topic, dict):
                 t = text(topic.get("title"))
                 if t:
-                    mapping[t.casefold()] = _page(topic.get("source_page")) or week_page
+                    mapping[(week, t.casefold())] = (
+                        _page(topic.get("source_page")) or detail_page or week_page
+                    )
             else:
                 t = text(topic)
                 if t:
-                    mapping[t.casefold()] = week_page
-    for outcome in parsed.get("outcomes") or []:
+                    mapping[(week, t.casefold())] = detail_page or week_page
+    # The same keys, in the same order, as the outcome rows parse_syllabus stores.
+    outcomes = parsed.get("learning_outcomes")
+    if not isinstance(outcomes, list):
+        outcomes = parsed.get("outcomes")
+    for outcome in outcomes if isinstance(outcomes, list) else ():
         if isinstance(outcome, dict):
             desc = text(outcome.get("description") or outcome.get("text"))
-            if desc and desc.casefold() not in mapping:
-                mapping[desc.casefold()] = _page(outcome.get("source_page"))
+            if desc and (None, desc.casefold()) not in mapping:
+                mapping[(None, desc.casefold())] = _page(outcome.get("source_page"))
     return mapping

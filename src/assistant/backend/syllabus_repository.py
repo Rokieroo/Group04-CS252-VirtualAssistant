@@ -127,7 +127,7 @@ def proposed_changes(db, roadmap: Roadmap) -> list[NodeChange]:
     return propose(
         [node for node in nodes if node.archived_at is None],
         [node for node in nodes if node.archived_at is not None],
-        syllabus_specs(db, syllabus),
+        [spec for spec in syllabus_specs(db, syllabus) if spec.origin != "user_custom"],
     )
 
 
@@ -274,12 +274,13 @@ def undo(db, user: User, roadmap: Roadmap, now: datetime) -> list[RoadmapNode] |
     snapshot = json.loads(saved.snapshot)
     nodes = _all_nodes(db, roadmap.id)
     matched = _matched_on(nodes)
-    kept_custom = False
+    kept_custom: set[str] = set()
     for node in nodes:
         if before := snapshot["nodes"].get(node.id):
             _restore(node, before)
         elif node.origin == "user_custom":  # added by the learner since, not by the update
-            kept_custom = kept_custom or node.archived_at is None
+            if node.archived_at is None:
+                kept_custom.add(node.id)
         else:
             node.archived_at = now
     for task in _tasks(db, user, [node.id for node in nodes]).values():
@@ -287,7 +288,7 @@ def undo(db, user: User, roadmap: Roadmap, now: datetime) -> list[RoadmapNode] |
             if task.status == "completed":  # finished since the update: that stays
                 before = before | {"status": "completed"}
             _restore(task, before)
-        elif task.status == "pending":
+        elif task.status == "pending" and task.roadmap_node_id not in kept_custom:
             task.status = "cancelled"
     db.execute(delete(RoadmapEdge).where(RoadmapEdge.roadmap_id == roadmap.id))
     db.add_all(

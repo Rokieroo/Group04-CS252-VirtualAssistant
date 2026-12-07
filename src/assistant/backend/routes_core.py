@@ -282,12 +282,6 @@ def _save_syllabus(
                 )
             )
         db.add_all(assessment_rows)
-    if "parsed" not in data.model_fields_set:
-        _sync_parsed_rows(
-            syllabus,
-            outcome_rows if parts.outcomes is not None else None,
-            assessment_rows if parts.assessments is not None else None,
-        )
     if blocks.textbooks is not None:
         db.execute(
             delete(CourseTextbook).where(CourseTextbook.syllabus_id == syllabus.id)
@@ -304,14 +298,22 @@ def _save_syllabus(
             )
             for tb in blocks.textbooks
         )
+    if "parsed" not in data.model_fields_set:
+        _sync_parsed_rows(
+            syllabus,
+            outcome_rows if parts.outcomes is not None else None,
+            assessment_rows if parts.assessments is not None else None,
+            info if blocks.course_info is not None else None,
+            blocks.textbooks,
+        )
     db.commit()
     return _syllabus_payload(db, syllabus)
 
 
-def _sync_parsed_rows(syllabus: Syllabus, outcomes, assessments) -> None:
-    """A save without ``parsed`` also rewrites the stored parsed copy of the rows it
-    replaced, so a date or page it cleared stays cleared when the syllabus is reopened
-    (the client restores missing values from that copy)."""
+def _sync_parsed_rows(syllabus: Syllabus, outcomes, assessments, info, textbooks) -> None:
+    """A save without ``parsed`` also rewrites the stored parsed copy of the blocks it
+    replaced, so a value it changed or cleared stays that way when the syllabus is
+    reopened (the client restores the review from that copy)."""
     try:
         doc = json.loads(syllabus.raw_text or "")
     except ValueError:
@@ -329,6 +331,22 @@ def _sync_parsed_rows(syllabus: Syllabus, outcomes, assessments) -> None:
             {"name": row.name, "kind": row.kind, "weight": row.weight, "due_week": row.due_week,
              "due_date": row.due_date, "source_page": row.source_page}
             for row in assessments
+        ]
+    if info is not None:
+        course = doc.get("course") if isinstance(doc.get("course"), dict) else {}
+        for key in ("code", "title", "credits", "language", "term_start", "term_end", "description"):
+            value = getattr(info, key)
+            old = course.get(key)
+            if value is None or value == "":
+                course.pop(key, None)
+            else:
+                course[key] = {**(old if isinstance(old, dict) else {}), "value": value}
+        doc["course"] = course
+    if textbooks is not None:
+        doc["textbooks"] = [
+            {"title": tb.title, "authors": tb.authors, "required": tb.required,
+             "url": tb.url, "source_page": tb.source_page}
+            for tb in textbooks
         ]
     syllabus.raw_text = json.dumps(doc, ensure_ascii=False)
 
@@ -644,11 +662,11 @@ def generate_roadmap(
             duration_minutes=spec.duration_minutes,
             due_at=spec.due_at,
             covers=None if spec.covers is None else json.dumps(spec.covers),
-            origin="syllabus",
+            origin=spec.origin,
             source_page=(
                 assessment_pages.get(spec.title.casefold())
                 if spec.kind == "milestone"
-                else topic_pages.get(spec.title.casefold())
+                else topic_pages.get((spec.week, spec.title.casefold()))
             ),
         )
         for spec in link(specs)
@@ -996,6 +1014,8 @@ def undo_syllabus_changes(roadmap_id: str, request: Request, db: DB, user: Curre
     """Put back the roadmap, graph and schedule from before the latest update. 409 once
     the learner's sessions have been planned again since, which undo would discard."""
     roadmap = _owned_roadmap(db, roadmap_id, user.id)
+    # Lock the roadmap before undo reads its nodes, as add_custom_topic does.
+    db.execute(update(Roadmap).where(Roadmap.id == roadmap.id).values(title=Roadmap.title))
     now = request.app.state.now()
     try:
         rematch = undo(db, user, roadmap, now)

@@ -417,3 +417,79 @@ def test_a_cleared_assessment_date_stays_cleared_after_reopen(client, headers):
     # The stored parsed copy the client restores from no longer brings them back.
     stored = json.loads(client.get(url, headers=headers).json()["raw_text"])
     assert (stored["assessments"][0]["due_date"], stored["assessments"][0]["source_page"]) == (None, None)
+
+
+def test_credits_can_be_set_to_zero_and_saved_blocks_reach_the_parsed_copy(client, headers):
+    course_id = client.post("/api/v1/courses", headers=headers, json={"title": "Seminar"}).json()["id"]
+    url = f"/api/v1/courses/{course_id}/syllabus"
+    parsed = {
+        "course": {"term_start": {"value": "2030-01-07", "source_page": 1}},
+        "weeks": [{"week": 1, "topics": ["Reading"]}],
+        "textbooks": [{"title": "Old Book", "authors": "A"}],
+    }
+    assert client.post(url, headers=headers, json={"parsed": parsed, "course_info": {"credits": 4}}).status_code == 201
+
+    put = client.put(url, headers=headers, json={
+        "course_info": {"credits": 0, "term_start": "2030-01-14"}, "textbooks": [],
+    })
+    assert put.status_code == 200, put.text
+    assert put.json()["course_info"]["credits"] == 0
+    # The client restores the review from the parsed copy, so it must carry the saved edit.
+    stored = json.loads(client.get(url, headers=headers).json()["raw_text"])
+    assert stored["course"]["term_start"] == {"value": "2030-01-14", "source_page": 1}
+    assert stored["textbooks"] == []
+
+
+def test_a_topic_added_during_review_stays_personal(client, headers):
+    course_id = client.post("/api/v1/courses", headers=headers, json={"title": "Networks"}).json()["id"]
+    url = f"/api/v1/courses/{course_id}/syllabus"
+    parsed = {"weeks": [{
+        "week": 1, "topics": ["Routing", "My notes"],
+        "topic_details": [{"source_page": 2}, {"origin": "user_custom", "source_page": 3}],
+        "source_page": 1,
+    }]}
+    assert client.post(url, headers=headers, json={"parsed": parsed}).status_code == 201
+    generated = client.post(f"/api/v1/courses/{course_id}/roadmap:generate", headers=headers)
+    assert generated.status_code == 201, generated.text
+    nodes = {n["title"]: n for n in generated.json()["nodes"]}
+    assert (nodes["My notes"]["origin"], nodes["Routing"]["origin"]) == ("user_custom", "syllabus")
+    # A plain-string topic takes its citation from topic_details[i], not the week's.
+    assert nodes["Routing"]["source_page"] == 2
+
+    # A newer syllabus without the personal topic neither drops nor re-adds it.
+    roadmap_id = generated.json()["id"]
+    client.post(url, headers=headers, json={"parsed": {"weeks": [{"week": 1, "topics": ["Routing"]}]}})
+    changes = client.get(f"/api/v1/roadmaps/{roadmap_id}/syllabus-changes", headers=headers)
+    assert changes.status_code == 200, changes.text
+    assert "My notes" not in json.dumps(changes.json())
+
+    # Canonical progress counts only the syllabus topic.
+    insights = client.get(f"/api/v1/courses/{course_id}/insights", headers=headers)
+    assert insights.status_code == 200, insights.text
+    assert insights.json()["total_stages"] == 1
+
+
+def test_topic_pages_skip_malformed_stored_json():
+    from app.syllabus.parse import extract_topic_pages
+
+    assert extract_topic_pages('{"weeks": 1, "outcomes": "x"}') == {}
+    assert extract_topic_pages('{"weeks": [{"topics": 5}]}') == {}
+    # A title repeated in two weeks keeps each week's citation; outcomes are read under
+    # the same keys the saved rows come from.
+    pages = extract_topic_pages(json.dumps({
+        "weeks": [{"week": 1, "topics": ["Review"], "source_page": 2},
+                  {"week": 2, "topics": ["Review"], "source_page": 9}],
+        "learning_outcomes": [{"description": "Analyze trees", "source_page": 4}],
+    }))
+    assert pages == {(1, "review"): 2, (2, "review"): 9, (None, "analyze trees"): 4}
+
+
+def test_a_non_list_block_counts_as_omitted(client, headers):
+    course_id = client.post("/api/v1/courses", headers=headers, json={"title": "Optics"}).json()["id"]
+    saved = client.post(f"/api/v1/courses/{course_id}/syllabus", headers=headers,
+                        json={"parsed": {"weeks": [], "textbooks": 7, "assessments": "x"}})
+    assert saved.status_code == 201, saved.text
+    assert (saved.json()["textbooks"], saved.json()["assessments"]) == ([], [])
+    # Nor is the malformed block kept in the parsed copy the client restores from.
+    stored = json.loads(saved.json()["raw_text"])
+    assert "textbooks" not in stored and "assessments" not in stored
