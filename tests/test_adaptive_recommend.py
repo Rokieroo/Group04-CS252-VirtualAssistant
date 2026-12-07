@@ -262,6 +262,19 @@ def test_assessment_submit_drives_adaptive_recommendations_api(app, client, cloc
     ).json()
     node_id = rm["nodes"][0]["id"]
 
+    # The stage test cites the learner's own slide (ADR 004 Option B)
+    upload = client.post(
+        f"/api/v1/courses/{course['id']}/sources",
+        headers=headers,
+        files={"file": ("hashing.txt", (
+            b"Hash Tables use a compression map to index buckets evenly. "
+            b"Separate chaining stores colliding keys inside dynamic linked lists at each bucket. "
+            b"Universal hashing picks a hash function uniformly at random to guarantee O(1) expected chain length."
+        ), "text/plain")},
+        data={"kind": "material"},
+    )
+    assert upload.status_code == 201, upload.text
+
     questions = client.get(
         f"/api/v1/roadmap-nodes/{node_id}/assessment", headers=headers
     ).json()["questions"]
