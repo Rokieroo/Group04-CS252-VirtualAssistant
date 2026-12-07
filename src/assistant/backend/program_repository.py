@@ -260,7 +260,7 @@ def build_program_map(db, user: User, now: datetime) -> dict:
             "roadmap_id": roadmap.id,
             "course_title": course.title,
             "node_id": chosen.id,
-            "week": resolved.get(chosen.id) or chosen.week or 1,
+            "week": resolved.get(chosen.id),
             "title": chosen.title,
             "reason": reason,
         }
@@ -376,21 +376,15 @@ def build_course_workspace(
             )
         )
 
+    # Assessments resolve as GET .../syllabus does: from the syllabus's own weeks and
+    # term start only, so an undated syllabus never borrows weeks from a roadmap (#320).
     topic_weeks = (
         [n.week for n in week_topics(syllabus.raw_text) if n.week is not None]
         if syllabus is not None
         else []
     )
-    if not topic_weeks:
-        topic_weeks = [
-            n.week for n in nodes if n.type != "milestone" and n.week is not None
-        ]
-
-    term_start = (
-        info.term_start
-        if (info is not None and info.term_start)
-        else (roadmap.created_at if roadmap is not None else None)
-    )
+    syllabus_term_start = info.term_start if info is not None else None
+    term_start = syllabus_term_start or (roadmap.created_at if roadmap is not None else None)
     assessment_items = [
         {
             "id": row.id,
@@ -402,7 +396,7 @@ def build_course_workspace(
             "resolved_week": resolve_week(
                 row.due_week,
                 due_date=row.due_date,
-                term_start=term_start,
+                term_start=syllabus_term_start,
                 topic_weeks=topic_weeks,
                 is_milestone=True,
             ),

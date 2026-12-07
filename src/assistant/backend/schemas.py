@@ -1135,7 +1135,7 @@ class ProgramMapUpNextOut(Output):
     roadmap_id: str
     course_title: str
     node_id: str
-    week: int
+    week: int | None = None  # resolved week; never defaulted to Week 1
     title: str
     reason: str
 

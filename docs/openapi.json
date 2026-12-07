@@ -9864,7 +9864,14 @@
             "title": "Node Id"
           },
           "week": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Week"
           },
           "title": {
@@ -9882,7 +9889,6 @@
           "roadmap_id",
           "course_title",
           "node_id",
-          "week",
           "title",
           "reason"
         ],

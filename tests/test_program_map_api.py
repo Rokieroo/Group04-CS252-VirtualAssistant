@@ -291,3 +291,24 @@ def test_course_workspace_five_blocks_final_last_and_cross_roadmap_guard(client)
         },
     )
     assert cross.status_code in (400, 404, 422)
+
+
+def test_workspace_assessments_match_the_syllabus_for_an_undated_syllabus(client):
+    # The roadmap has weeks, the syllabus has none: like GET .../syllabus (#320), the
+    # workspace must leave the final unresolved instead of borrowing roadmap weeks.
+    headers = _auth(client, "undated-ws@example.com")
+    course = client.post("/api/v1/courses", headers=headers, json={"title": "Networks"}).json()
+    client.post(
+        f"/api/v1/courses/{course['id']}/syllabus",
+        headers=headers,
+        json={"raw_text": "Networks overview", "assessments": [{"name": "Final Exam", "weight": 100}]},
+    )
+    client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Routing", "week": 4, "type": "topic"}]},
+    )
+    syllabus = client.get(f"/api/v1/courses/{course['id']}/syllabus", headers=headers).json()
+    ws = client.get(f"/api/v1/courses/{course['id']}/workspace", headers=headers).json()
+    assert [a["resolved_week"] for a in syllabus["assessments"]] == [None]
+    assert [a["resolved_week"] for a in ws["assessments"]] == [None]
