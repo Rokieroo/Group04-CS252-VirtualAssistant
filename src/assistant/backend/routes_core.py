@@ -10,7 +10,6 @@ import json
 from collections import defaultdict
 from dataclasses import asdict
 from datetime import timedelta
-from itertools import pairwise
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -40,7 +39,6 @@ from app.syllabus import (
 from app.syllabus.goals import goals_syllabus
 from app.syllabus.preview import Warning
 
-from .catalog_models import RoadmapEdge
 from .catalog_repository import refresh_node_sources
 from .dependencies import DB, CurrentUser
 from .material_repository import enqueue_mapping
@@ -63,6 +61,7 @@ from .roadmap_repository import (
     node_resolved_weeks,
     ordered_nodes,
     persist_generated_edges,
+    rebuild_week_order,
 )
 from .routes_courses import owned_course
 from .schemas import (
@@ -696,36 +695,13 @@ def add_custom_topic(
     db.add(node)
     db.flush()
 
-    all_nodes = _roadmap_nodes(db, roadmap.id)
+    nodes = _roadmap_nodes(db, roadmap.id)
     if node.week is not None:
-        db.execute(
-            delete(RoadmapEdge).where(
-                RoadmapEdge.roadmap_id == roadmap.id,
-                RoadmapEdge.origin == "week_order",
-            )
-        )
-        weeks: dict[int, list[str]] = {}
-        for item in sorted(all_nodes, key=lambda n: (n.week is None, n.week or 0, n.id)):
-            if item.type == "topic" and item.week:
-                weeks.setdefault(item.week, []).append(item.id)
-        for before, after in pairwise(sorted(weeks)):
-            for parent_id in weeks[before]:
-                for child_id in weeks[after]:
-                    db.add(
-                        RoadmapEdge(
-                            roadmap_id=roadmap.id,
-                            parent_id=parent_id,
-                            child_id=child_id,
-                            kind="soft",
-                            origin="week_order",
-                            confidence=1.0,
-                            created_by=user.id,
-                        )
-                    )
+        rebuild_week_order(db, roadmap, nodes)
     if course is not None:
         refresh_node_sources(db, [node], roadmap, course, request.app.state.now())
     db.commit()
-    resolved = node_resolved_weeks(all_nodes, term_start=roadmap.created_at)
+    resolved = node_resolved_weeks(nodes, term_start=roadmap.created_at)
     return {
         "node_id": node.id,
         "week": node.week,

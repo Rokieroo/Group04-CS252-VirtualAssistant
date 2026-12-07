@@ -11,7 +11,7 @@ from datetime import datetime
 from itertools import pairwise
 from uuid import uuid4
 
-from sqlalchemy import select, text, update
+from sqlalchemy import delete, select, text, update
 
 from app.concepts import comparison_key
 from app.roadmap.graph import would_create_cycle_adjacency
@@ -221,25 +221,37 @@ def persist_generated_edges(db, roadmap, nodes):
                     )
                 )
 
+    _add_roadmap_edges(db, roadmap.id, specs + _week_order_specs(roadmap, nodes))
+
+
+def _week_order_specs(roadmap, nodes) -> list[_EdgeSpec]:
     weeks: dict[int, list[str]] = {}
     for node in sorted(nodes, key=lambda n: (n.week is None, n.week or 0, n.id)):
         if node.type == "topic" and node.week:
             weeks.setdefault(node.week, []).append(node.id)
-    for before, after in pairwise(sorted(weeks)):
-        for parent in weeks[before]:
-            for child in weeks[after]:
-                specs.append(
-                    _EdgeSpec(
-                        parent_id=parent,
-                        child_id=child,
-                        kind="soft",
-                        origin="week_order",
-                        created_by=roadmap.user_id,
-                        skip_cycle=True,
-                    )
-                )
+    return [
+        _EdgeSpec(
+            parent_id=parent,
+            child_id=child,
+            kind="soft",
+            origin="week_order",
+            created_by=roadmap.user_id,
+            skip_cycle=True,
+        )
+        for before, after in pairwise(sorted(weeks))
+        for parent in weeks[before]
+        for child in weeks[after]
+    ]
 
-    _add_roadmap_edges(db, roadmap.id, specs)
+
+def rebuild_week_order(db, roadmap, nodes) -> None:
+    """Replace the roadmap's week-order edges with ones for ``nodes``."""
+    db.execute(
+        delete(RoadmapEdge).where(
+            RoadmapEdge.roadmap_id == roadmap.id, RoadmapEdge.origin == "week_order"
+        )
+    )
+    _add_roadmap_edges(db, roadmap.id, _week_order_specs(roadmap, nodes))
 
 
 def persist_built_edges(db, roadmap_id, edges, *, created_by=None):

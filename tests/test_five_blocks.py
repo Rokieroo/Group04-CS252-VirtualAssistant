@@ -199,6 +199,9 @@ def test_origin_split_custom_topics_and_concepts_propose_immutability(app, clien
     origins = {n["title"]: n["origin"] for n in graph["nodes"]}
     assert origins["Asymptotic Notation"] == "syllabus"
     assert origins["Personal Bitmask DP Practice"] == "user_custom"
+    ids = {n["title"]: n["id"] for n in rm["nodes"]}
+    week_edges = {(e["parent"], e["child"]) for e in graph["edges"] if e["origin"] == "week_order"}
+    assert (ids["Asymptotic Notation"], cnode["node_id"]) in week_edges
 
     # Upload external slide material and invoke concepts:propose; syllabus nodes must not change
     up = client.post(

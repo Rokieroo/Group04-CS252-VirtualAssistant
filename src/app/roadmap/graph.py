@@ -438,11 +438,6 @@ def layers(
             layer_map[nid] = max(layer_map[nid], last_topic_layer + 1)
         propagate()  # moving milestones back must keep each child behind its prerequisite
 
-    if unweeked_milestones and topic_ids:
-        last_topic_layer = max(layer_map[tid] for tid in topic_ids)
-        for nid in unweeked_milestones:
-            layer_map[nid] = max(layer_map[nid], last_topic_layer + 1)
-
     return layer_map
 
 

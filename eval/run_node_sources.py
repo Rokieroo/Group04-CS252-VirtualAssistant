@@ -46,7 +46,6 @@ import math
 import os
 import sys
 import time
-import uuid
 from collections import Counter
 from collections.abc import Callable
 from contextlib import ExitStack
@@ -60,8 +59,7 @@ sys.path.insert(0, str(ROOT / "src"))
 os.environ["LLM_PROVIDER"] = "fake"  # lexical tags and vectors only: offline, reproducible
 
 from run_recommendations import BENCHMARK_SYLLABI
-from sqlalchemy import insert, inspect, select
-from sqlalchemy.orm import defer
+from sqlalchemy import select
 
 from app.catalog import verification
 from app.catalog.demand import SyllabusDemand
@@ -161,42 +159,11 @@ def percentile(values: list[float], share: float) -> float:
 def add_verified(db, now: datetime, url: str, title: str) -> Resource:
     """A catalog row whose four checks passed now, as ``verify_catalog`` leaves one."""
     url = canonical_url(url)
-    cols = {col["name"] for col in inspect(db.connection()).get_columns(Resource.__tablename__)}
-    content_hash = hashlib.sha256(url.encode()).hexdigest()
-    domain = domain_of(url)
-    if "proficiency_level" not in cols:
-        row_id = str(uuid.uuid4())
-        db.execute(
-            insert(Resource.__table__).values(
-                id=row_id,
-                url=url,
-                canonical_url=url,
-                title=title,
-                provider="eval",
-                kind="article",
-                format="article",
-                lang="en",
-                license="unrecorded",
-                is_free=True,
-                verification_status="verified",
-                content_hash=content_hash,
-                domain=domain,
-                http_status=200,
-            )
-        )
-        db.add_all(
-            ResourceVerification(resource_id=row_id, check_name=check, result=verification.PASS,
-                                 checked_at=now, checked_by="eval:node-sources")
-            for check in verification.CHECKS
-        )
-        return db.scalars(
-            select(Resource).options(defer(Resource.proficiency_level)).where(Resource.id == row_id)
-        ).one()
     row = Resource(
         url=url, canonical_url=url, title=title, provider="eval", kind="article",
         format="article", lang="en", license="unrecorded", is_free=True,
-        verification_status="verified", content_hash=content_hash,
-        domain=domain, http_status=200,
+        verification_status="verified", content_hash=hashlib.sha256(url.encode()).hexdigest(),
+        domain=domain_of(url), http_status=200,
     )
     db.add(row)
     db.flush()

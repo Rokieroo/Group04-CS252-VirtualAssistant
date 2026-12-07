@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 import numpy as np
 from sqlalchemy import exists, func, inspect, select
-from sqlalchemy.orm import aliased, defer
+from sqlalchemy.orm import aliased
 
 from app.catalog.institutions import domain_of, parent_domains
 from app.catalog.matching import CatalogIndex
@@ -136,13 +136,6 @@ def _passes_read_gate(resource: Resource, checks, now, policy) -> tuple[bool, in
     return True, policy_tier
 
 
-def _has_resource_proficiency_column(db) -> bool:
-    return any(
-        col["name"] == "proficiency_level"
-        for col in inspect(db.connection()).get_columns(Resource.__tablename__)
-    )
-
-
 def verified_resource_map(db, now, resource_ids) -> dict[str, str]:
     """Scoped ``resource_id -> canonical_url`` for already-identified resources.
 
@@ -154,10 +147,9 @@ def verified_resource_map(db, now, resource_ids) -> dict[str, str]:
         return {}
     policy = default_policy()
     checks = _load_verified_checks(db, ids)
-    stmt = select(Resource).where(Resource.id.in_(ids), *_verified_resource_filter())
-    if not _has_resource_proficiency_column(db):
-        stmt = stmt.options(defer(Resource.proficiency_level))
-    rows = db.scalars(stmt)
+    rows = db.scalars(
+        select(Resource).where(Resource.id.in_(ids), *_verified_resource_filter())
+    )
     return {
         r.id: r.canonical_url
         for r in rows
@@ -240,15 +232,11 @@ def _build_catalog(db, now) -> tuple[VerifiedCatalog, datetime | None]:
         )
     }
     rows = []
-    has_proficiency = _has_resource_proficiency_column(db)
-    catalog_stmt = (
+    for resource, course in db.execute(
         select(Resource, CatalogCourse)
         .outerjoin(CatalogCourse, Resource.catalog_course_id == CatalogCourse.id)
         .where(*verified_filter)
-    )
-    if not has_proficiency:
-        catalog_stmt = catalog_stmt.options(defer(Resource.proficiency_level))
-    for resource, course in db.execute(catalog_stmt):
+    ):
         ok, policy_tier = _passes_read_gate(resource, checks, now, policy)
         if not ok:
             continue
@@ -273,7 +261,7 @@ def _build_catalog(db, now) -> tuple[VerifiedCatalog, datetime | None]:
                 "verification_status": "verified",
                 "lang": resource.lang,
                 "level": course.level if course else "undergrad",
-                "proficiency_level": resource.proficiency_level if has_proficiency else None,
+                "proficiency_level": resource.proficiency_level,
                 "domain": domain_of(resource.url),
                 "tier": tier,
                 "subjects": tags[resource.id],

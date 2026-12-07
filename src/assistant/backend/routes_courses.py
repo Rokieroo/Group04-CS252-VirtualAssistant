@@ -41,7 +41,7 @@ from app.llm import (
 
 from .dependencies import DB, CurrentUser
 from .material_repository import delete_material, enqueue_mapping
-from .models import Course, Roadmap, RoadmapNode, Source
+from .models import Course, Source
 from .roadmap_repository import (
     CycleError,
     add_course_prereq,
@@ -205,22 +205,9 @@ def propose_concepts(
 ):
     """Extract concepts from uploaded pages (one file, or every file) and store them unconfirmed.
 
-    Canonical ``origin = "syllabus"`` roadmap nodes are immutable to slide/material
-    proposals (#321); only unconfirmed concepts or ``user_custom`` additions may be proposed.
+    Proposals never touch roadmap nodes, so ``origin = "syllabus"`` topics stay as imported (#321).
     """
     owned_course(db, course_id, user.id)
-    syllabus_node_snapshot = db.execute(
-        select(
-            RoadmapNode.id,
-            RoadmapNode.title,
-            RoadmapNode.week,
-            RoadmapNode.source_page,
-            RoadmapNode.archived_at,
-        )
-        .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
-        .where(Roadmap.course_id == course_id, RoadmapNode.origin == "syllabus")
-        .order_by(RoadmapNode.id)
-    ).all()
     query = select(Source.file_name, Source.text, Source.visual_notes).where(
         Source.course_id == course_id)
     if file_name is not None:
@@ -245,21 +232,6 @@ def propose_concepts(
         if not concepts and (any(pages) or any(notes)):
             raise HTTPException(503, "concepts_unavailable")
         save_concepts(db, course_id, concepts, name)
-    after_snapshot = db.execute(
-        select(
-            RoadmapNode.id,
-            RoadmapNode.title,
-            RoadmapNode.week,
-            RoadmapNode.source_page,
-            RoadmapNode.archived_at,
-        )
-        .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
-        .where(Roadmap.course_id == course_id, RoadmapNode.origin == "syllabus")
-        .order_by(RoadmapNode.id)
-    ).all()
-    if after_snapshot != syllabus_node_snapshot:
-        db.rollback()
-        raise HTTPException(409, "syllabus_topics_locked")
     try:
         db.commit()
     except IntegrityError:  # a concurrent proposal inserted the same slug
