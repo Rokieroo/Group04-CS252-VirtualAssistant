@@ -59,6 +59,7 @@ from .models import (
     Team,
     User,
 )
+from .roadmap_repository import fallback_task_week, node_resolved_weeks
 from .schemas import (
     ChatOut,
     ChatRequest,
@@ -314,7 +315,20 @@ def _roadmap_rules(db: Session, tasks: list[Task]) -> dict[str, dict]:
     nodes = db.scalars(
         select(RoadmapNode).where(RoadmapNode.roadmap_id.in_(roadmap_ids))
     ).all()
+    roadmap_starts = dict(
+        db.execute(
+            select(Roadmap.id, Roadmap.created_at).where(Roadmap.id.in_(roadmap_ids))
+        ).all()
+    )
     weeks = {node.id: node.week for node in nodes}
+    by_roadmap: dict[str, list[RoadmapNode]] = defaultdict(list)
+    for node in nodes:
+        by_roadmap[node.roadmap_id].append(node)
+    resolved_weeks: dict[str, int | None] = {}
+    for rid, rnodes in by_roadmap.items():
+        resolved_weeks.update(
+            node_resolved_weeks(rnodes, term_start=roadmap_starts.get(rid))
+        )
     coverage = prerequisites(nodes)
     strict = defaultdict(list)
     for parent, child in db.execute(
@@ -332,7 +346,9 @@ def _roadmap_rules(db: Session, tasks: list[Task]) -> dict[str, dict]:
         # Topics already done have no pending task, so they never block.
         covered_tasks = tuple(task_of[t] for t in coverage.get(node_id, []) if t in task_of)
         rules[task.id] = {
-            "release_at": task_release_at(weeks[node_id], task.due_at),
+            "release_at": task_release_at(
+                weeks[node_id], task.due_at, resolved_week=resolved_weeks.get(node_id)
+            ),
             "depends_on": tuple(dict.fromkeys((*covered_tasks, *strict[node_id]))),
             "buffer_days": MILESTONE_BUFFER_DAYS if covered_tasks else 0,
             "buffered_dependencies": covered_tasks,
@@ -368,6 +384,9 @@ def schedule_roadmap(
             )
         )
     }
+    base_term = term_start or now
+    topic_weeks = [n.week for n in nodes if n.type != "milestone" and n.week is not None]
+    resolved = node_resolved_weeks(nodes, term_start=base_term)
     tasks = []
     for node in nodes:
         task = existing.get(node.id)
@@ -379,7 +398,13 @@ def schedule_roadmap(
                 description=f"Roadmap: {roadmap.title}",
                 duration_minutes=max(1, node.duration_minutes or 60),
                 priority=2,
-                due_at=task_due_at(node.due_at, node.week, term_start or now),
+                due_at=task_due_at(
+                    node.due_at,
+                    node.week,
+                    base_term,
+                    resolved_week=resolved.get(node.id),
+                    fallback_week=fallback_task_week(node, topic_weeks),
+                ),
                 roadmap_node_id=node.id,
             )
             db.add(task)
@@ -984,7 +1009,7 @@ def companion_status(
             db.scalars(
                 select(RoadmapNode)
                 .where(RoadmapNode.roadmap_id.in_(roadmap_ids))
-                .order_by(RoadmapNode.week.asc(), RoadmapNode.id.asc())
+                .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id.asc())
             ).all()
         )
         node_ids = [node.id for node in nodes]

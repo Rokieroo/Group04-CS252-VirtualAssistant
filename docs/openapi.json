@@ -5665,6 +5665,17 @@
               }
             ],
             "title": "Due Week"
+          },
+          "resolved_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Week"
           }
         },
         "type": "object",
@@ -7497,6 +7508,17 @@
               }
             ],
             "title": "Week"
+          },
+          "resolved_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Week"
           },
           "est_minutes": {
             "anyOf": [
@@ -10276,6 +10298,17 @@
               }
             ],
             "title": "Week"
+          },
+          "resolved_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Week"
           },
           "duration_minutes": {
             "anyOf": [

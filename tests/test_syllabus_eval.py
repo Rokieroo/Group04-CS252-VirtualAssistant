@@ -58,7 +58,7 @@ def test_an_undated_schedule_scores_topics_without_the_labellers_week_numbers():
     assert f1(score(parsed, gold), "topics") == 0.0
 
 
-def test_main_fails_when_no_single_course_items_are_scored(tmp_path, monkeypatch):
+def test_main_fails_when_no_single_course_items_are_scored(tmp_path, monkeypatch, capsys):
     import run_syllabus
 
     from app.llm import FakeLLM
@@ -69,7 +69,16 @@ def test_main_fails_when_no_single_course_items_are_scored(tmp_path, monkeypatch
     monkeypatch.setattr(sys, "argv", ["run_syllabus.py", "--dir", str(tmp_path)])
     assert run_syllabus.main() == 1
 
-    # 2) Directory with only program_curriculum must not pass either
+    # 2) Directory with only program_curriculum must not pass either (even when classification succeeds)
+    curriculum_response = json.dumps({
+        "document_kind": "program_curriculum",
+        "course": {"code": "CS", "title": "Program Curriculum", "language": "en", "source_page": 1},
+        "textbooks": [],
+        "outcomes": [{"code": "CLO1", "text": "Program overview", "bloom_level": "apply", "source_page": 1}],
+        "weeks": [{"week": 1, "topics": ["Program overview"], "readings": [], "source_page": 1}],
+        "assessments": [],
+    })
+    monkeypatch.setattr(run_syllabus, "get_client", lambda: FakeLLM({"<document_text>": curriculum_response}))
     curriculum = {
         "id": "curriculum_only",
         "input_type": "program_curriculum",
@@ -77,9 +86,13 @@ def test_main_fails_when_no_single_course_items_are_scored(tmp_path, monkeypatch
         "assessments": [],
     }
     (tmp_path / "01_curriculum.gold.json").write_text(json.dumps(curriculum), encoding="utf-8")
+    (tmp_path / "01_curriculum.txt").write_text("Program Curriculum\nWeek 1: Program overview\nCLO1: Program overview", encoding="utf-8")
+    capsys.readouterr()
     assert run_syllabus.main() == 1
+    assert "Classification accuracy: 1/1 (100.0%)" in capsys.readouterr().out
 
     # 3) Single-course syllabus with empty weeks and assessments (scored == 0) must fail
+    monkeypatch.setattr(run_syllabus, "get_client", lambda: FakeLLM())
     empty_course = {
         "id": "empty_course",
         "input_type": "course_syllabus",

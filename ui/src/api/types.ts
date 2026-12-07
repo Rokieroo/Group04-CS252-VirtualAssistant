@@ -48,6 +48,7 @@ export type Assessment = {
   name: string;
   weight: number;
   due_week: number | null;
+  resolved_week?: number | null;
 };
 /** GET/POST/PUT /courses/{id}/syllabus (spec 8.1–8.2). */
 export type Syllabus = {

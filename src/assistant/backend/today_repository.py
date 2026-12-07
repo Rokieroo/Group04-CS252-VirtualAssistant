@@ -2,6 +2,7 @@
 and attaches the recommender's top sources to each study item. The decisions live
 in app.planner.today (ADR 003)."""
 
+from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -32,6 +33,7 @@ from .models import (
     User,
 )
 from .recommendations_repository import get_or_generate_nodes_recommendations
+from .roadmap_repository import node_resolved_weeks
 from .schemas import TodayItemOut, TodayOut
 
 SOURCES_PER_ITEM = 2
@@ -110,11 +112,26 @@ def _learner_day(
     )
     study_tasks = {task.id for task in tasks.values()}
     planned_tasks = {entry.task_id for entry in planned}
+    resolved_by_roadmap: dict[str, dict[str, int | None]] = {}
+    nodes_by_roadmap: dict[str, list[RoadmapNode]] = defaultdict(list)
+    for node in nodes:
+        nodes_by_roadmap[node.roadmap_id].append(node)
+    for rid, rnodes in nodes_by_roadmap.items():
+        resolved_by_roadmap[rid] = node_resolved_weeks(
+            rnodes, term_start=roadmaps[rid].created_at
+        )
+
     learner = LearnerDay(
         starts_at=starts,
         ends_at=ends,
         nodes=[
-            _study_node(node, tasks.get(node.id), roadmaps[node.roadmap_id], planned_tasks)
+            _study_node(
+                node,
+                tasks.get(node.id),
+                roadmaps[node.roadmap_id],
+                planned_tasks,
+                resolved_by_roadmap[node.roadmap_id].get(node.id),
+            )
             for node in nodes
         ],
         edges=_prerequisite_edges(db, list(roadmaps), nodes),
@@ -154,7 +171,11 @@ def _current_roadmaps(db: Session, user_id: str) -> dict[str, Roadmap]:
 
 
 def _study_node(
-    node: RoadmapNode, task: Task | None, roadmap: Roadmap, planned_tasks: set[str]
+    node: RoadmapNode,
+    task: Task | None,
+    roadmap: Roadmap,
+    planned_tasks: set[str],
+    resolved_week: int | None = None,
 ) -> StudyNode:
     """Done means completed or already known (#166). A scheduled node keeps its task's
     deadline and remaining minutes; an unscheduled one counts its weeks from the
@@ -164,8 +185,8 @@ def _study_node(
         left = task.duration_minutes - task.completed_minutes if task.status == "pending" else 0
     else:
         due = (
-            task_due_at(node.due_at, node.week, roadmap.created_at)
-            if node.due_at or node.week
+            task_due_at(node.due_at, node.week, roadmap.created_at, resolved_week=resolved_week)
+            if (node.due_at or node.week or resolved_week)
             else None
         )
         left = node.duration_minutes or DEFAULT_MINUTES.get(node.type, DEFAULT_MINUTES["topic"])
@@ -176,7 +197,7 @@ def _study_node(
         minutes=left,
         done=node.known is not None or (task is not None and task.status == "completed"),
         due_at=due,
-        release_at=task_release_at(node.week, due) if due else None,
+        release_at=task_release_at(node.week, due, resolved_week=resolved_week) if due else None,
         planned_today=task is not None and task.id in planned_tasks,
     )
 
