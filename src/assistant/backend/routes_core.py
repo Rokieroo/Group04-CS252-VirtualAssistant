@@ -666,7 +666,7 @@ def generate_roadmap(
             source_page=(
                 assessment_pages.get(spec.title.casefold())
                 if spec.kind == "milestone"
-                else topic_pages.get(spec.title.casefold())
+                else topic_pages.get((spec.week, spec.title.casefold()))
             ),
         )
         for spec in link(specs)

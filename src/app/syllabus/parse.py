@@ -115,11 +115,18 @@ def _due_week(row: dict[str, Any]) -> int | None:
 def _first_list(payload, fields, parsed, keys) -> list | None:
     for key in keys:
         if key in fields:
-            return payload.get(key) or []
+            return _list_or_none(payload.get(key))
     for key in keys:
         if "parsed" in fields and key in parsed:
-            return parsed.get(key) or []
+            return _list_or_none(parsed.get(key))
     return None
+
+
+def _list_or_none(value: Any) -> list | None:
+    """``None`` clears to ``[]``; any other non-list shape counts as omitted."""
+    if value is None:
+        return []
+    return value if isinstance(value, list) else None
 
 
 def _rows(items: list, key: str) -> list[tuple[int, dict]]:
@@ -333,8 +340,9 @@ def parse_five_blocks(payload: dict[str, Any], fields: set[str]) -> SyllabusBloc
     )
 
 
-def extract_topic_pages(raw_text: str | None) -> dict[str, int | None]:
-    """Map lowercased topic titles in parsed syllabus JSON to their ``source_page``."""
+def extract_topic_pages(raw_text: str | None) -> dict[tuple[int | None, str], int | None]:
+    """Map (week, lowercased title) of the topics in parsed syllabus JSON to their
+    ``source_page``; outcomes, which become topics of an unscheduled syllabus, use week None."""
     raw = (raw_text or "").strip()
     if not raw.startswith("{"):
         return {}
@@ -344,11 +352,12 @@ def extract_topic_pages(raw_text: str | None) -> dict[str, int | None]:
         return {}
     if not isinstance(parsed, dict):
         return {}
-    mapping: dict[str, int | None] = {}
+    mapping: dict[tuple[int | None, str], int | None] = {}
     weeks = parsed.get("weeks")
     for row in weeks if isinstance(weeks, list) else ():
         if not isinstance(row, dict):
             continue
+        week = integer(row.get("week"))
         week_page = _page(row.get("source_page"))
         topics, details = row.get("topics"), row.get("topic_details")
         for index, topic in enumerate(topics if isinstance(topics, list) else ()):
@@ -358,15 +367,20 @@ def extract_topic_pages(raw_text: str | None) -> dict[str, int | None]:
             if isinstance(topic, dict):
                 t = text(topic.get("title"))
                 if t:
-                    mapping[t.casefold()] = _page(topic.get("source_page")) or detail_page or week_page
+                    mapping[(week, t.casefold())] = (
+                        _page(topic.get("source_page")) or detail_page or week_page
+                    )
             else:
                 t = text(topic)
                 if t:
-                    mapping[t.casefold()] = detail_page or week_page
-    outcomes = parsed.get("outcomes")
+                    mapping[(week, t.casefold())] = detail_page or week_page
+    # The same keys, in the same order, as the outcome rows parse_syllabus stores.
+    outcomes = parsed.get("learning_outcomes")
+    if not isinstance(outcomes, list):
+        outcomes = parsed.get("outcomes")
     for outcome in outcomes if isinstance(outcomes, list) else ():
         if isinstance(outcome, dict):
             desc = text(outcome.get("description") or outcome.get("text"))
-            if desc and desc.casefold() not in mapping:
-                mapping[desc.casefold()] = _page(outcome.get("source_page"))
+            if desc and (None, desc.casefold()) not in mapping:
+                mapping[(None, desc.casefold())] = _page(outcome.get("source_page"))
     return mapping

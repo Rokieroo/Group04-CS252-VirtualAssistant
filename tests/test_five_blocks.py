@@ -474,3 +474,19 @@ def test_topic_pages_skip_malformed_stored_json():
 
     assert extract_topic_pages('{"weeks": 1, "outcomes": "x"}') == {}
     assert extract_topic_pages('{"weeks": [{"topics": 5}]}') == {}
+    # A title repeated in two weeks keeps each week's citation; outcomes are read under
+    # the same keys the saved rows come from.
+    pages = extract_topic_pages(json.dumps({
+        "weeks": [{"week": 1, "topics": ["Review"], "source_page": 2},
+                  {"week": 2, "topics": ["Review"], "source_page": 9}],
+        "learning_outcomes": [{"description": "Analyze trees", "source_page": 4}],
+    }))
+    assert pages == {(1, "review"): 2, (2, "review"): 9, (None, "analyze trees"): 4}
+
+
+def test_a_non_list_block_counts_as_omitted(client, headers):
+    course_id = client.post("/api/v1/courses", headers=headers, json={"title": "Optics"}).json()["id"]
+    saved = client.post(f"/api/v1/courses/{course_id}/syllabus", headers=headers,
+                        json={"parsed": {"weeks": [], "textbooks": 7, "assessments": "x"}})
+    assert saved.status_code == 201, saved.text
+    assert (saved.json()["textbooks"], saved.json()["assessments"]) == ([], [])
