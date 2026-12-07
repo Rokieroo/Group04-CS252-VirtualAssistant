@@ -302,6 +302,7 @@ def test_assessment_submit_drives_adaptive_recommendations_api(app, client, cloc
         },
     ).json()
     assert fail_sub["recommended_level"] == "basic"
+    # Catalog matching may return [] when the minimal test DB has no seeded taxonomy subjects.
     if fail_sub["recommended_resources"]:
         assert fail_sub["recommended_resources"][0]["proficiency_level"] == "basic"
 
