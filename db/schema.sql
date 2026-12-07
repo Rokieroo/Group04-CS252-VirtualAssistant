@@ -57,7 +57,9 @@ CREATE TABLE IF NOT EXISTS courses (
     title       TEXT NOT NULL,
     level       TEXT NOT NULL DEFAULT 'university',
     language    TEXT NOT NULL DEFAULT 'vi',
-    created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    code        TEXT,
+    origin      TEXT NOT NULL DEFAULT 'syllabus_import'
 );
 
 CREATE TABLE IF NOT EXISTS companion_events (
@@ -193,10 +195,50 @@ CREATE TABLE IF NOT EXISTS invitations (
 );
 
 CREATE TABLE IF NOT EXISTS syllabi (
-    id          VARCHAR(36) PRIMARY KEY,
-    course_id   TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
-    raw_text    TEXT NOT NULL,
-    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    id               VARCHAR(36) PRIMARY KEY,
+    course_id        TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    raw_text         TEXT NOT NULL,
+    created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    input_type       TEXT,
+    confidence       REAL,
+    guidance_message TEXT
+);
+
+CREATE TABLE IF NOT EXISTS course_info (
+    course_id    TEXT PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE,
+    syllabus_id  VARCHAR(36) REFERENCES syllabi(id) ON DELETE SET NULL,
+    code         TEXT,
+    title        TEXT NOT NULL DEFAULT '',
+    credits      REAL,
+    language     TEXT NOT NULL DEFAULT 'vi',
+    term_start   TEXT,
+    term_end     TEXT,
+    description  TEXT NOT NULL DEFAULT '',
+    source_page  INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS course_textbooks (
+    id           VARCHAR(36) PRIMARY KEY,
+    course_id    TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    syllabus_id  VARCHAR(36) REFERENCES syllabi(id) ON DELETE CASCADE,
+    title        TEXT NOT NULL,
+    authors      TEXT NOT NULL DEFAULT '',
+    required     BOOLEAN NOT NULL,
+    url          TEXT,
+    source_page  INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS course_prereqs (
+    id                VARCHAR(36) PRIMARY KEY,
+    parent_course_id  TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    child_course_id   TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    reason            TEXT NOT NULL DEFAULT '',
+    origin            TEXT NOT NULL DEFAULT 'user',
+    confidence        REAL NOT NULL DEFAULT 1.0,
+    created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_course_prereqs_pair UNIQUE (parent_course_id, child_course_id),
+    CONSTRAINT ck_course_prereqs_no_self_loop CHECK (parent_course_id <> child_course_id),
+    CONSTRAINT ck_course_prereqs_origin CHECK (origin IN ('curriculum_seed', 'llm_inferred', 'user', 'llm', 'curriculum'))
 );
 
 CREATE TABLE IF NOT EXISTS roadmaps (
@@ -228,6 +270,7 @@ CREATE TABLE IF NOT EXISTS resources (
 	source_connector TEXT,
 	ingested_at TIMESTAMP,
 	verification_status VARCHAR(16) DEFAULT 'pending' NOT NULL CHECK (verification_status IN ('pending', 'verified', 'rejected', 'stale')),
+	proficiency_level TEXT,
 	PRIMARY KEY (id),
 	FOREIGN KEY(catalog_course_id) REFERENCES catalog_courses (id) ON DELETE SET NULL
 );
@@ -245,15 +288,20 @@ CREATE TABLE IF NOT EXISTS learning_outcomes (
     syllabus_id  VARCHAR(36) NOT NULL REFERENCES syllabi(id) ON DELETE CASCADE,
     code         TEXT NOT NULL,
     description  TEXT NOT NULL,
-    bloom_level  TEXT NOT NULL DEFAULT 'understand'
+    bloom_level  TEXT NOT NULL DEFAULT 'understand',
+    source_page  INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS assessments (
-    id          VARCHAR(36) PRIMARY KEY,
-    syllabus_id  VARCHAR(36) NOT NULL REFERENCES syllabi(id) ON DELETE CASCADE,
-    name        TEXT NOT NULL,
-    weight      REAL NOT NULL DEFAULT 0,
-    due_week    INTEGER
+    id             VARCHAR(36) PRIMARY KEY,
+    syllabus_id    VARCHAR(36) NOT NULL REFERENCES syllabi(id) ON DELETE CASCADE,
+    name           TEXT NOT NULL,
+    weight         REAL NOT NULL DEFAULT 0,
+    due_week       INTEGER,
+    kind           TEXT,
+    due_date       TEXT,
+    resolved_week  INTEGER,
+    source_page    INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS roadmap_nodes (
@@ -268,9 +316,25 @@ CREATE TABLE IF NOT EXISTS roadmap_nodes (
 	concept_id TEXT,
 	known TEXT,
 	archived_at TIMESTAMP,
+	position INTEGER,
+	origin TEXT NOT NULL DEFAULT 'syllabus',
+	source_page INTEGER,
 	PRIMARY KEY (id),
 	FOREIGN KEY(roadmap_id) REFERENCES roadmaps (id) ON DELETE CASCADE,
 	FOREIGN KEY(concept_id) REFERENCES concepts (id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS roadmap_proposals (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    proposal_id VARCHAR(100) NOT NULL,
+    roadmap_id VARCHAR(36) NOT NULL REFERENCES roadmaps(id) ON DELETE CASCADE,
+    proposal TEXT NOT NULL,
+    snapshot_hash VARCHAR(64) NOT NULL,
+    applied_indices TEXT NOT NULL DEFAULT '[]',
+    created_at TIMESTAMP NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    PRIMARY KEY (user_id, course_id, proposal_id)
 );
 
 -- The roadmap, graph and schedule before the latest syllabus update, for its undo (#230).
@@ -802,8 +866,16 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0026_today_and_query_indexes'
+SELECT '0028_roadmap_proposals'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
+
+CREATE INDEX IF NOT EXISTS ix_course_textbooks_course_id ON course_textbooks (course_id);
+
+CREATE INDEX IF NOT EXISTS ix_course_textbooks_syllabus_id ON course_textbooks (syllabus_id);
+
+CREATE INDEX IF NOT EXISTS ix_course_prereqs_parent_course_id ON course_prereqs (parent_course_id);
+
+CREATE INDEX IF NOT EXISTS ix_course_prereqs_child_course_id ON course_prereqs (child_course_id);
 
 CREATE INDEX IF NOT EXISTS ix_roadmap_edges_roadmap_id ON roadmap_edges (roadmap_id);
 
