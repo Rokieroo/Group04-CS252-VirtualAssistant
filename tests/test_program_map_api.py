@@ -44,7 +44,6 @@ def test_program_map_tiers_up_next_k12_and_ownership(app, client):
         headers=headers_a,
         json={
             "parent_course_id": nmlt["id"],
-            "origin": "llm_inferred",
             "reason": "Recursion and arrays are prerequisites for trees and graphs.",
         },
     )
@@ -97,7 +96,7 @@ def test_program_map_tiers_up_next_k12_and_ownership(app, client):
     assert len(pm["edges"]) == 1
     assert pm["edges"][0]["parent_course_id"] == nmlt["id"]
     assert pm["edges"][0]["child_course_id"] == dsa["id"]
-    assert pm["edges"][0]["origin"] == "llm_inferred"
+    assert pm["edges"][0]["origin"] == "user"
     assert "Recursion" in pm["edges"][0]["reason"]
     assert pm["up_next"] is not None
     assert pm["up_next"]["node_id"] == second_node["id"]
