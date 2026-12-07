@@ -1597,6 +1597,62 @@
         }
       }
     },
+    "/api/v1/courses/{course_id}/roadmap:proposals/{proposal_id}": {
+      "get": {
+        "tags": [
+          "Syllabus and roadmap"
+        ],
+        "summary": "Get Roadmap Proposal",
+        "operationId": "get_roadmap_proposal_api_v1_courses__course_id__roadmap_proposals__proposal_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapProposeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/courses/{course_id}/roadmap:accept": {
       "post": {
         "tags": [
@@ -9127,9 +9183,31 @@
       },
       "ProposalChangeOut": {
         "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
           "node_id": {
             "type": "string",
             "title": "Node Id"
+          },
+          "node_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Title"
           },
           "action": {
             "type": "string",
@@ -10671,6 +10749,28 @@
       },
       "RoadmapProposeOut": {
         "properties": {
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "course_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Title"
+          },
           "proposal_id": {
             "type": "string",
             "title": "Proposal Id"

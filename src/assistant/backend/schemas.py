@@ -676,7 +676,9 @@ class RoadmapProposeIn(Input):
 
 
 class ProposalChangeOut(Output):
+    index: int | None = None
     node_id: str
+    node_title: str | None = None
     action: Literal[
         "adjust_minutes",
         "skip_known",
@@ -690,6 +692,8 @@ class ProposalChangeOut(Output):
 
 
 class RoadmapProposeOut(Output):
+    course_id: str | None = None
+    course_title: str | None = None
     proposal_id: str
     provider: Literal["llm", "offline"]
     fallback_reason: str | None = None

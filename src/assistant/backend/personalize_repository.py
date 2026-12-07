@@ -1,21 +1,21 @@
 """Persistence and transaction boundaries for personalized roadmap proposals (#331)."""
 from __future__ import annotations
 
-import threading
-import time
-from collections import OrderedDict, defaultdict
+import hashlib
+import json
+from collections import defaultdict
 from dataclasses import asdict
+from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.llm import LLMClient
 from app.planner.fsrs import compute_node_mastery
 from app.roadmap.personalize import (
     PersonalizeInput,
-    RoadmapProposal,
     StageSnapshot,
     propose_personalization,
 )
@@ -27,49 +27,44 @@ from .models import (
     ReviewCard,
     Roadmap,
     RoadmapNode,
+    RoadmapProposal,
     Task,
     User,
+    utcnow,
 )
+from .placement_repository import set_known
+from .services import invalidate_future
 
 _PROPOSAL_TTL_SECONDS = 24 * 3600
-_PROPOSAL_MAX_ENTRIES = 512
-_PROPOSALS: OrderedDict[tuple[str, str, str], tuple[float, str, RoadmapProposal]] = OrderedDict()
-_PROPOSALS_LOCK = threading.Lock()
 
 
-def _store_proposal(
-    user_id: str, course_id: str, roadmap_id: str, proposal: RoadmapProposal
-) -> None:
-    key = (user_id, course_id, proposal.proposal_id)
-    now_mono = time.monotonic()
-    with _PROPOSALS_LOCK:
-        expired = [
-            k
-            for k, (created_at, _, _) in _PROPOSALS.items()
-            if now_mono - created_at > _PROPOSAL_TTL_SECONDS
+def _snapshot_hash(nodes: list[RoadmapNode]) -> str:
+    payload = [
+        [
+            n.id,
+            n.title,
+            n.type,
+            n.week,
+            n.duration_minutes,
+            n.known,
+            n.archived_at.isoformat() if n.archived_at else None,
         ]
-        for k in expired:
-            del _PROPOSALS[k]
-        _PROPOSALS[key] = (now_mono, roadmap_id, proposal)
-        _PROPOSALS.move_to_end(key)
-        while len(_PROPOSALS) > _PROPOSAL_MAX_ENTRIES:
-            _PROPOSALS.popitem(last=False)
+        for n in sorted(nodes, key=lambda item: item.id)
+    ]
+    return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
 
 
-def _get_proposal(
-    user_id: str, course_id: str, proposal_id: str
-) -> tuple[str, RoadmapProposal] | None:
-    key = (user_id, course_id, proposal_id)
-    now_mono = time.monotonic()
-    with _PROPOSALS_LOCK:
-        entry = _PROPOSALS.get(key)
-        if entry is None:
-            return None
-        created_at, roadmap_id, proposal = entry
-        if now_mono - created_at > _PROPOSAL_TTL_SECONDS:
-            del _PROPOSALS[key]
-            return None
-        return roadmap_id, proposal
+def get_course_proposal(
+    db: Session, user: User, course_id: str, proposal_id: str, *, now=None
+) -> dict[str, Any]:
+    course = db.get(Course, course_id)
+    if course is None or course.owner_id != user.id:
+        raise HTTPException(404, "Course not found")
+    now = now or utcnow()
+    row = db.get(RoadmapProposal, (user.id, course_id, proposal_id))
+    if row is None or row.expires_at <= now:
+        raise HTTPException(404, "Proposal not found")
+    return json.loads(row.proposal)
 
 
 def _weekly_availability_hours(db: Session, user_id: str) -> float | None:
@@ -78,12 +73,20 @@ def _weekly_availability_hours(db: Session, user_id: str) -> float | None:
     )
     if not windows:
         return None
-    total_minutes = sum(
-        max(0.0, (w.ends_at - w.starts_at).total_seconds() / 60.0) for w in windows
-    )
-    if total_minutes <= 0:
+    weekly: dict[tuple[int, int], float] = defaultdict(float)
+    for window in windows:
+        cursor = window.starts_at
+        while cursor < window.ends_at:
+            iso = cursor.isocalendar()
+            week_end = (cursor + timedelta(days=8 - cursor.isoweekday())).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
+            end = min(window.ends_at, week_end)
+            weekly[(iso.year, iso.week)] += max(0.0, (end - cursor).total_seconds() / 3600)
+            cursor = end
+    if not weekly:
         return None
-    return round(total_minutes / 60.0, 2)
+    return round(sum(weekly.values()) / len(weekly), 2)
 
 
 def _owned_course_and_roadmap(
@@ -105,6 +108,7 @@ def _owned_course_and_roadmap(
             select(RoadmapNode)
             .where(RoadmapNode.roadmap_id == roadmap.id)
             .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id.asc())
+            .execution_options(include_archived=True)
         ).all()
     )
     return course, roadmap, nodes
@@ -119,6 +123,7 @@ def propose_course_roadmap(
     target_goal: str,
     current_level: str,
     llm: LLMClient | None = None,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """Generate and cache a non-destructive roadmap personalization proposal."""
     course, roadmap, nodes = _owned_course_and_roadmap(db, user.id, course_id)
@@ -183,14 +188,38 @@ def propose_course_roadmap(
         ),
         llm=llm,
     )
-    _store_proposal(user.id, course_id, roadmap.id, proposal)
-    return {
+    now = now or utcnow()
+    response = {
+        "course_id": course.id,
+        "course_title": course.title,
         "proposal_id": proposal.proposal_id,
         "provider": proposal.provider,
         "fallback_reason": proposal.fallback_reason,
         "summary": proposal.summary,
-        "changes": [asdict(c) for c in proposal.changes],
+        "changes": [
+            {
+                "index": i,
+                "node_title": next((n.title for n in nodes if n.id == c.node_id), ""),
+                **asdict(c),
+            }
+            for i, c in enumerate(proposal.changes)
+        ],
     }
+    db.add(
+        RoadmapProposal(
+            user_id=user.id,
+            course_id=course_id,
+            proposal_id=proposal.proposal_id,
+            roadmap_id=roadmap.id,
+            proposal=json.dumps(response),
+            snapshot_hash=_snapshot_hash(nodes),
+            applied_indices="[]",
+            created_at=now,
+            expires_at=now + timedelta(seconds=_PROPOSAL_TTL_SECONDS),
+        )
+    )
+    db.commit()
+    return response
 
 
 def accept_course_roadmap(
@@ -200,22 +229,49 @@ def accept_course_roadmap(
     *,
     proposal_id: str,
     accepted_change_indices: list[int] | None = None,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """Apply accepted proposal changes in one transaction without deleting syllabus nodes."""
     course = db.get(Course, course_id)
     if course is None or course.owner_id != user.id:
         raise HTTPException(404, "Course not found")
 
-    stored = _get_proposal(user.id, course_id, proposal_id)
-    if stored is None:
+    now = now or utcnow()
+    # Serialize writers on both SQLite and PostgreSQL before reading proposal/nodes.
+    proposal_lock = db.execute(
+        update(RoadmapProposal)
+        .where(
+            RoadmapProposal.user_id == user.id,
+            RoadmapProposal.course_id == course_id,
+            RoadmapProposal.proposal_id == proposal_id,
+        )
+        .values(applied_indices=RoadmapProposal.applied_indices)
+    )
+    if proposal_lock.rowcount == 0:
         raise HTTPException(404, "Proposal not found")
-    roadmap_id, proposal = stored
+    row = db.execute(
+        select(RoadmapProposal).where(
+            RoadmapProposal.user_id == user.id,
+            RoadmapProposal.course_id == course_id,
+            RoadmapProposal.proposal_id == proposal_id,
+        ).with_for_update()
+    ).scalar_one_or_none()
+    if row is None or row.expires_at <= now:
+        raise HTTPException(404, "Proposal not found")
+    cached = json.loads(row.proposal)
+    roadmap_id = row.roadmap_id
+    db.execute(
+        update(Roadmap)
+        .where(Roadmap.id == roadmap_id, Roadmap.course_id == course_id, Roadmap.user_id == user.id)
+        .values(title=Roadmap.title)
+    )
 
     roadmap = db.get(Roadmap, roadmap_id)
     if roadmap is None or roadmap.course_id != course_id or roadmap.user_id != user.id:
         raise HTTPException(404, "Roadmap not found")
 
-    total = len(proposal.changes)
+    changes = cached["changes"]
+    total = len(changes)
     if accepted_change_indices is None:
         indices = list(range(total))
     else:
@@ -224,19 +280,25 @@ def accept_course_roadmap(
                 raise HTTPException(422, f"invalid_change_index:{idx}")
         indices = list(dict.fromkeys(accepted_change_indices))
 
-    nodes = {
-        n.id: n
-        for n in db.scalars(
-            select(RoadmapNode).where(RoadmapNode.roadmap_id == roadmap.id)
+    nodes_list = list(
+        db.scalars(
+            select(RoadmapNode)
+            .where(RoadmapNode.roadmap_id == roadmap.id)
+            .execution_options(include_archived=True)
         )
-    }
+    )
+    if _snapshot_hash(nodes_list) != row.snapshot_hash:
+        raise HTTPException(409, "proposal_stale")
+    applied_indices = set(json.loads(row.applied_indices or "[]"))
+    if any(idx in applied_indices for idx in indices):
+        raise HTTPException(409, "proposal_index_already_applied")
+    nodes = {n.id: n for n in nodes_list if n.archived_at is None}
     tasks_by_node = {
         t.roadmap_node_id: t
         for t in db.scalars(
             select(Task).where(
                 Task.assignee_id == user.id,
                 Task.roadmap_node_id.in_(list(nodes)),
-                Task.status == "pending",
             )
         )
         if t.roadmap_node_id
@@ -244,34 +306,46 @@ def accept_course_roadmap(
 
     applied_count = 0
     updated_node_ids: list[str] = []
+    tasks_changed = False
+    invalidated_task_ids: list[str] = []
+    if any(
+        changes[idx]["action"] in {"adjust_minutes", "split_week"}
+        and changes[idx]["node_id"] in tasks_by_node
+        for idx in indices
+    ):
+        db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
     for idx in indices:
-        change = proposal.changes[idx]
-        node = nodes.get(change.node_id)
+        change = changes[idx]
+        node = nodes.get(change["node_id"])
         if node is None:
-            continue
-        if change.action == "skip_known":
-            node.known = "learner"
-            updated_node_ids.append(node.id)
+            raise HTTPException(409, "proposal_stale")
+        if change["action"] == "skip_known":
+            if node.type != "topic":
+                raise HTTPException(422, "only_topic_can_be_marked_known")
+            updated_node_ids.extend(set_known(db, node, True))
             applied_count += 1
-        elif change.action == "adjust_minutes":
+        elif change["action"] == "adjust_minutes":
             try:
-                minutes_val = max(15, int(change.to_value))
+                minutes_val = max(15, int(change["to_value"]))
             except (TypeError, ValueError):
-                continue
-            node.duration_minutes = minutes_val
+                raise HTTPException(422, "invalid_duration") from None
             task = tasks_by_node.get(node.id)
             if task is not None:
+                if minutes_val < task.completed_minutes:
+                    raise HTTPException(422, "duration_below_completed_minutes")
                 task.duration_minutes = minutes_val
-                task.completed_minutes = min(task.completed_minutes, minutes_val)
+                tasks_changed = True
+                invalidated_task_ids.append(task.id)
+            node.duration_minutes = minutes_val
             updated_node_ids.append(node.id)
             applied_count += 1
-        elif change.action == "add_foundation":
-            if isinstance(change.to_value, dict):
+        elif change["action"] == "add_foundation":
+            if isinstance(change["to_value"], dict):
                 prep_title = str(
-                    change.to_value.get("title") or f"Foundation Review: {node.title}"
+                    change["to_value"].get("title") or f"Foundation Review: {node.title}"
                 )[:200]
                 try:
-                    prep_minutes = max(15, int(change.to_value.get("duration_minutes", 35)))
+                    prep_minutes = max(15, int(change["to_value"].get("duration_minutes", 35)))
                 except (TypeError, ValueError):
                     prep_minutes = 35
             else:
@@ -290,25 +364,29 @@ def accept_course_roadmap(
             db.flush()
             updated_node_ids.append(prep_node.id)
             applied_count += 1
-        elif change.action == "split_week":
-            if isinstance(change.to_value, dict):
+        elif change["action"] == "split_week":
+            if isinstance(change["to_value"], dict):
                 try:
-                    part_minutes = max(20, int(change.to_value.get("part_minutes", 45)))
+                    part_minutes = max(20, int(change["to_value"].get("part_minutes", 45)))
                 except (TypeError, ValueError):
                     part_minutes = 45
                 try:
                     next_week = int(
-                        change.to_value.get("next_week", (node.week or 1) + 1)
+                        change["to_value"].get("next_week", (node.week or 1) + 1)
                     )
                 except (TypeError, ValueError):
                     next_week = (node.week or 1) + 1
             else:
                 part_minutes = max(20, (node.duration_minutes or 60) // 2)
                 next_week = (node.week or 1) + 1
-            node.duration_minutes = part_minutes
             task = tasks_by_node.get(node.id)
             if task is not None:
+                if part_minutes < task.completed_minutes:
+                    raise HTTPException(422, "duration_below_completed_minutes")
                 task.duration_minutes = part_minutes
+                tasks_changed = True
+                invalidated_task_ids.append(task.id)
+            node.duration_minutes = part_minutes
             part2 = RoadmapNode(
                 roadmap_id=roadmap.id,
                 type="topic",
@@ -322,15 +400,31 @@ def accept_course_roadmap(
             db.flush()
             updated_node_ids.extend([node.id, part2.id])
             applied_count += 1
-        elif change.action == "reorder_within_week":
-            if isinstance(change.to_value, int):
-                node.week = max(1, change.to_value)
-            elif isinstance(change.to_value, dict) and isinstance(
-                change.to_value.get("week"), int
-            ):
-                node.week = max(1, change.to_value["week"])
+        elif change["action"] == "reorder_within_week":
+            value = change["to_value"]
+            position = value if isinstance(value, int) and not isinstance(value, bool) else (
+                value.get("position", value.get("order")) if isinstance(value, dict) else None
+            )
+            if not isinstance(position, int) or isinstance(position, bool) or position < 1:
+                raise HTTPException(422, "invalid_position")
+            node.position = position
             updated_node_ids.append(node.id)
             applied_count += 1
+
+    if tasks_changed:
+        for task_id in set(invalidated_task_ids):
+            invalidate_future(db, user.id, now, task_id=task_id)
+    applied_indices.update(indices)
+    row.applied_indices = json.dumps(sorted(applied_indices))
+    row.snapshot_hash = _snapshot_hash(
+        list(
+            db.scalars(
+                select(RoadmapNode)
+                .where(RoadmapNode.roadmap_id == roadmap.id)
+                .execution_options(include_archived=True)
+            )
+        )
+    )
 
     db.commit()
     return {
@@ -347,6 +441,7 @@ def propose_roadmap_change_tool(
     course_id: str,
     message: str,
     llm: LLMClient | None = None,
+    now: datetime | None = None,
 ) -> dict[str, Any] | None:
     """Assistant tool for Mina/chat: proposes roadmap edits without auto-committing."""
     try:
@@ -359,6 +454,7 @@ def propose_roadmap_change_tool(
             target_goal=message[:300],
             current_level="intermediate",
             llm=llm,
+            now=now,
         )
     except HTTPException:
         return None

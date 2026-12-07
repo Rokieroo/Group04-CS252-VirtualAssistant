@@ -336,6 +336,8 @@ def ordered_nodes(
             resolved.get(node.id) is None,
             resolved.get(node.id) or 0,
             node.type == "milestone",
+            node.position is None,
+            node.position or 0,
         ),
     )
 

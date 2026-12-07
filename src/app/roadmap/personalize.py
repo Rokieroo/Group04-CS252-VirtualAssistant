@@ -7,7 +7,7 @@ adjust durations, split heavy weeks, reorder within a week, or add foundations.
 from __future__ import annotations
 
 import json
-import logging
+import math
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -21,8 +21,6 @@ from app.llm import (
     is_live_client,
     warn_live_fallback,
 )
-
-log = logging.getLogger("app.roadmap")
 
 ProficiencyLevel = Literal["basic", "intermediate", "advanced"]
 ProposalAction = Literal[
@@ -118,6 +116,68 @@ def should_repropose_after_score(
     )
 
 
+def _is_valid_to_value(action: str, to_value: Any) -> bool:
+    if action == "skip_known":
+        return to_value is True or (
+            isinstance(to_value, str) and to_value.strip() == "learner"
+        )
+    if action == "adjust_minutes":
+        return (
+            isinstance(to_value, int)
+            and not isinstance(to_value, bool)
+            and 15 <= to_value <= 600
+        )
+    if action == "add_foundation":
+        if not isinstance(to_value, dict) or not to_value:
+            return False
+        if "title" in to_value:
+            title = to_value["title"]
+            if not isinstance(title, str) or not title.strip():
+                return False
+        if "duration_minutes" in to_value:
+            dur = to_value["duration_minutes"]
+            if (
+                isinstance(dur, bool)
+                or not isinstance(dur, (int, float))
+                or not math.isfinite(dur)
+                or not (15 <= dur <= 600)
+            ):
+                return False
+        return "title" in to_value or "duration_minutes" in to_value
+    if action == "split_week":
+        if not isinstance(to_value, dict):
+            return False
+        part_minutes = to_value.get("part_minutes")
+        next_week = to_value.get("next_week")
+        return (
+            isinstance(part_minutes, int)
+            and not isinstance(part_minutes, bool)
+            and 20 <= part_minutes <= 600
+            and isinstance(next_week, int)
+            and not isinstance(next_week, bool)
+            and next_week >= 1
+        )
+    if action == "reorder_within_week":
+        if isinstance(to_value, bool):
+            return False
+        if isinstance(to_value, int):
+            return to_value >= 1
+        if isinstance(to_value, dict):
+            if "week" in to_value:
+                return False
+            pos_keys = [k for k in ("position", "order") if k in to_value]
+            if not pos_keys:
+                return False
+            return all(
+                isinstance(to_value[k], int)
+                and not isinstance(to_value[k], bool)
+                and to_value[k] >= 1
+                for k in pos_keys
+            )
+        return False
+    return False
+
+
 def _validate_changes(
     raw_changes: Any, valid_node_ids: set[str]
 ) -> list[ProposalChange]:
@@ -127,17 +187,28 @@ def _validate_changes(
     for item in raw_changes:
         if not isinstance(item, dict):
             continue
-        node_id = str(item.get("node_id") or "").strip()
-        action = str(item.get("action") or "").strip()
-        reason = str(item.get("reason") or "").strip()
-        if node_id not in valid_node_ids or action not in ALLOWED_ACTIONS or not reason:
+        raw_node_id = item.get("node_id")
+        raw_action = item.get("action")
+        raw_reason = item.get("reason")
+        node_id = raw_node_id.strip() if isinstance(raw_node_id, str) else ""
+        action = raw_action.strip() if isinstance(raw_action, str) else ""
+        reason = raw_reason.strip() if isinstance(raw_reason, str) else ""
+        to_value = item.get("to_value")
+        if (
+            node_id not in valid_node_ids
+            or action not in ALLOWED_ACTIONS
+            or not reason
+            or not _is_valid_to_value(action, to_value)
+        ):
             continue
+        if action == "skip_known" and isinstance(to_value, str):
+            to_value = "learner"
         validated.append(
             ProposalChange(
                 node_id=node_id,
                 action=action,  # type: ignore[arg-type]
                 from_value=item.get("from_value"),
-                to_value=item.get("to_value"),
+                to_value=to_value,
                 reason=reason[:400],
             )
         )
@@ -241,22 +312,50 @@ def _offline_propose(
                         ),
                     )
                 )
+                break
             else:
-                new_min = max(25, min(old_min - 15, round(budget_minutes / len(week_nodes))))
-                if new_min != old_min:
-                    changes.append(
-                        ProposalChange(
-                            node_id=target.node_id,
-                            action="adjust_minutes",
-                            from_value=old_min,
-                            to_value=new_min,
-                            reason=(
-                                f"Fits Week {week} inside your {inp.weekly_hours:g}h/week budget "
-                                f"({budget_minutes} min) without removing any syllabus topic."
-                            ),
-                        )
+                running_total = total_min
+                pending_adjustments: list[tuple[StageSnapshot, int, int]] = []
+                for node in sorted(
+                    week_nodes,
+                    key=lambda n: n.duration_minutes or 60,
+                    reverse=True,
+                ):
+                    if running_total <= budget_minutes:
+                        break
+                    node_old_min = node.duration_minutes or 60
+                    node_new_min = max(
+                        25,
+                        min(node_old_min - 15, round(budget_minutes / len(week_nodes))),
                     )
-            break
+                    if node_new_min < node_old_min:
+                        pending_adjustments.append((node, node_old_min, node_new_min))
+                        running_total -= node_old_min - node_new_min
+
+                if pending_adjustments:
+                    if running_total <= budget_minutes:
+                        reason = (
+                            f"Fits Week {week} inside your {inp.weekly_hours:g}h/week budget "
+                            f"({budget_minutes} min; total reduced from {total_min} to {running_total} min) "
+                            "without removing any syllabus topic."
+                        )
+                    else:
+                        reason = (
+                            f"Partially reduces Week {week} from {total_min} to {running_total} min "
+                            f"(still exceeds your {budget_minutes} min weekly budget) "
+                            "without removing any syllabus topic."
+                        )
+                    for node, node_old_min, node_new_min in pending_adjustments:
+                        changes.append(
+                            ProposalChange(
+                                node_id=node.node_id,
+                                action="adjust_minutes",
+                                from_value=node_old_min,
+                                to_value=node_new_min,
+                                reason=reason,
+                            )
+                        )
+                    break
 
     # 4. Target goal prioritization (midterm/exam/high score/deep foundations)
     goal_lower = inp.target_goal.casefold()
@@ -369,14 +468,23 @@ def propose_personalization(
     except (RetryableError, RuntimeError, ValueError, TypeError, json.JSONDecodeError, OSError) as exc:
         reason = classify_llm_error(exc)
         if is_live_client(llm):
-            warn_live_fallback(log, "roadmap_personalize", reason, str(exc))
+            warn_live_fallback(
+                "roadmap_personalize",
+                reason,
+                error=type(exc).__name__,
+                detail=str(exc)[:200] or None,
+            )
         return _offline_propose(inp, fallback_reason=reason)
 
     valid_ids = {s.node_id for s in inp.stages}
     changes = _validate_changes(parsed.get("changes") if isinstance(parsed, dict) else None, valid_ids)
     if not changes:
         if is_live_client(llm):
-            warn_live_fallback(log, "roadmap_personalize", "invalid_llm_output", "empty_valid_changes")
+            warn_live_fallback(
+                "roadmap_personalize",
+                "invalid_llm_output",
+                detail="empty_valid_changes",
+            )
         return _offline_propose(inp, fallback_reason="invalid_llm_output")
 
     summary = str(parsed.get("summary") or "").strip() or (

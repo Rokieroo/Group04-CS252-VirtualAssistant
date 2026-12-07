@@ -151,6 +151,12 @@ def test_accept_preserves_all_canonical_syllabus_topics_and_enforces_ownership(a
         )
         assert prop.status_code == 200, prop.text
         proposal = prop.json()
+        readback = client.get(
+            f"/api/v1/courses/{crs_id}/roadmap:proposals/{proposal['proposal_id']}",
+            headers=_auth(tok),
+        )
+        assert readback.status_code == 200, readback.text
+        assert readback.json() == proposal
 
         # Other user cannot accept
         assert (
@@ -175,6 +181,13 @@ def test_accept_preserves_all_canonical_syllabus_topics_and_enforces_ownership(a
         acc_data = acc.json()
         assert acc_data["roadmap_id"] == rm_id
         assert acc_data["applied_count"] == 1
+        duplicate = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers=_auth(tok),
+            json={"proposal_id": proposal["proposal_id"], "accepted_change_indices": [0]},
+        )
+        assert duplicate.status_code == 409
+        assert duplicate.json()["detail"] == "proposal_index_already_applied"
 
         # All original syllabus nodes are still present (never deleted)
         with app.state.database.sessions() as db:
