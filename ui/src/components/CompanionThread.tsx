@@ -7,6 +7,7 @@ type Props = {
   description: string;
   messages: Message[];
   canSend: boolean;
+  showComposerWhenDisabled?: boolean;
   pending: boolean;
   typing?: boolean;
   onSend: (message: string, mood: string, reset: () => void, restore: () => void) => void | Promise<void>;
@@ -24,6 +25,7 @@ export function CompanionThread({
   description,
   messages,
   canSend,
+  showComposerWhenDisabled = false,
   pending,
   typing = false,
   onSend,
@@ -126,7 +128,7 @@ export function CompanionThread({
         )}
         <div ref={chatEnd} />
       </div>
-      {canSend && (
+      {(canSend || showComposerWhenDisabled) && (
         <form
           ref={formRef}
           className="companion-compose"
@@ -143,7 +145,7 @@ export function CompanionThread({
               if (input instanceof HTMLTextAreaElement) input.value = draft;
               if (choice instanceof HTMLSelectElement) choice.value = selectedMood;
             };
-            if (!pending && message) {
+            if (canSend && !pending && message) {
               void onSend(message, selectedMood, () => {
                 form.reset();
                 setDraftNotice("");
@@ -156,6 +158,7 @@ export function CompanionThread({
             placeholder={`Write to ${name}…`}
             name="message"
             required
+            disabled={!canSend}
             readOnly={pending}
             maxLength={4000}
             rows={2}
@@ -190,7 +193,7 @@ export function CompanionThread({
                 <option value="tired">Tired</option>
               </select>
             </label>
-            <button className="companion-send" disabled={pending}>Send message</button>
+            <button className="companion-send" disabled={!canSend || pending}>Send message</button>
           </div>
           {draftNotice && <p className="companion-draft-notice" role="status">{draftNotice}</p>}
           {footerNote}

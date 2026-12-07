@@ -386,23 +386,52 @@ describe("MinaChat", () => {
     const view = render(<MinaChat token="tok" refreshKey={0} onUnauthorized={onUnauthorized} />);
     expect(await screen.findByText("Old buddy message")).toBeTruthy();
     expect(screen.getByText("Friendly study companion · Warm")).toBeTruthy();
-    expect(screen.getByLabelText("Message")).toBeTruthy();
+    const composer = screen.getByLabelText("Message") as HTMLTextAreaElement;
+    fireEvent.change(composer, { target: { value: "Keep this draft" } });
 
     mode = "mentor";
     failHistory = true;
     view.rerender(<MinaChat token="tok" refreshKey={1} onUnauthorized={onUnauthorized} />);
 
     expect((await screen.findByRole("alert")).textContent).toContain("History unavailable");
-    expect(screen.queryByLabelText("Message")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
+    expect(screen.getByLabelText("Message")).toBe(composer);
+    expect(composer.value).toBe("Keep this draft");
+    expect(screen.getByRole("button", { name: "Send message" }).hasAttribute("disabled")).toBe(true);
     expect(screen.queryByText("Old buddy message")).toBeNull();
-    expect(screen.queryByText("Friendly study companion · Warm")).toBeNull();
+    expect(screen.getByText("Friendly study companion · Warm")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Chat options" })).toBeNull();
 
     failHistory = false;
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Fresh mentor message")).toBeTruthy();
     expect(screen.getByText("Calm study habits mentor · Warm")).toBeTruthy();
-    expect((screen.getByLabelText("Message") as HTMLTextAreaElement).readOnly).toBe(false);
+    expect(screen.getByLabelText("Message")).toBe(composer);
+    expect(composer.value).toBe("Keep this draft");
+    expect(composer.readOnly).toBe(false);
+  });
+
+  it("re-reads profile and history when mode changes during refresh", async () => {
+    let mode: "buddy" | "mentor" = "buddy";
+    let changedDuringHistory = false;
+    const requests: string[] = [];
+    stubFetch((path, init) => {
+      requests.push(`${init.method ?? "GET"} ${path}`);
+      if (path === "/api/v1/me") return json({ ...baseUser, companion_mode: mode });
+      if (path === "/api/v1/ai/messages") {
+        if (!changedDuringHistory) {
+          changedDuringHistory = true;
+          mode = "mentor";
+        }
+        return json([{ id: "mentor-1", role: "assistant", content: `${mode} transcript` }]);
+      }
+      if (path === "/api/v1/ai/status") return json({ ...baseStatus, mode });
+    });
+
+    render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
+    expect(await screen.findByText("mentor transcript")).toBeTruthy();
+    expect(screen.getByText(/Calm study habits mentor/)).toBeTruthy();
+    expect(requests.filter((request) => request === "GET /api/v1/me")).toHaveLength(2);
+    expect(requests.filter((request) => request === "GET /api/v1/ai/messages")).toHaveLength(2);
   });
 
   it("does not restore cleared messages when refreshKey updates while Clear chat is pending", async () => {

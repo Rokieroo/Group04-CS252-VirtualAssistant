@@ -124,20 +124,34 @@ export function MinaChat({
     }
     const seq = ++refreshSeqRef.current;
     try {
-      const profile = await api.request<User>("/api/v1/me");
-      const active = profile.companion_mode !== "off";
-      const history = active ? await api.request<Message[]>("/api/v1/ai/messages") : [];
+      let profile: User | undefined;
+      let history: Message[] = [];
+      let nextStatus: CompanionStatus | null = null;
+      let reconciled = false;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        profile = await api.request<User>("/api/v1/me");
+        history = profile.companion_mode !== "off"
+          ? await api.request<Message[]>("/api/v1/ai/messages")
+          : [];
+        nextStatus = profile.companion_mode === "off"
+          ? null
+          : await api.request<CompanionStatus>("/api/v1/ai/status").catch(() => null);
+        const confirmedMode = profile.companion_mode === "off"
+          ? "off"
+          : nextStatus?.mode ?? (await api.request<User>("/api/v1/me")).companion_mode;
+        if (profile.companion_mode === confirmedMode) {
+          reconciled = true;
+          break;
+        }
+      }
+      if (!reconciled || !profile) throw new Error("Mina’s mode changed while refreshing. Please retry.");
       if (!mountedRef.current || seq !== refreshSeqRef.current) return;
       historyEpochRef.current += 1;
       setSyncFailed(false);
       setUser(profile);
       onProfileChange?.(profile);
       setMessages(history);
-      if (active) {
-        await loadStatus();
-      } else {
-        setStatus(null);
-      }
+      setStatus(profile.companion_mode === "off" ? null : nextStatus);
     } catch (caught) {
       if (!mountedRef.current || seq !== refreshSeqRef.current) return;
       historyEpochRef.current += 1;
@@ -451,16 +465,22 @@ export function MinaChat({
       {error && <div role="alert" className="workspace-error">{error}</div>}
       {pending && !outgoing && <p role="status">{user ? "Working…" : "Opening Mina’s chat…"}</p>}
       <fieldset disabled={pending && !outgoing}>
-        {user && !syncFailed ? (
+        {user ? (
           <div className="companion-layout">
+            {syncFailed && !pending && (
+              <button className="button" type="button" onClick={() => void run(refresh)}>
+                Retry
+              </button>
+            )}
             <CompanionThread initialMessage={initialMessage}
               name="Mina"
               description={subtitle}
               messages={outgoing ? [...messages, outgoing] : messages}
               typing={Boolean(outgoing)}
               canSend={canSend}
+              showComposerWhenDisabled={syncFailed}
               pending={pending || Boolean(outgoing)}
-              headerActions={headerActions}
+              headerActions={syncFailed ? undefined : headerActions}
               banner={banner}
               starterPrompts={!isOff ? STARTER_PROMPTS[activeMode] : undefined}
               onMoodChange={setMood}
