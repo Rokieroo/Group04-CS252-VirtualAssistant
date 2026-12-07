@@ -7,7 +7,7 @@ import { courseServiceFor } from "./api/courses";
 import { CourseWorkspaceView, workspaceSamples, WorkspaceBooks } from "./pages/CourseWorkspaceView";
 import { CourseLibrary, type OwnedCourse } from "./pages/CourseLibrary";
 import { AuthScreen } from "./components/AuthScreen";
-import { Mina } from "./components/Mina";
+import { MinaPanel, type MinaContext } from "./features/mina/MinaPanel";
 import { MinaPreferences } from "./components/MinaPreferences";
 import { Modal } from "./components/Modal";
 import { Shell } from "./components/Shell";
@@ -79,8 +79,23 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   const [uploadVisible, setUploadVisible] = useState(false);
   const [libraryRevision, refreshLibrary] = useState(0);
   const [detailId, setDetailId] = useState(() => new URLSearchParams(location.search).get("course_detail"));
-  const [minaPrompt, setMinaPrompt] = useState("");
-  useEffect(() => { if (page !== "Companion") setMinaPrompt(""); }, [page]);
+  const [mina, setMina] = useState<MinaContext | null>(null);
+  // Keep the conversation mounted, but drop stale course hints on navigation.
+  useEffect(() => {
+    setMina(current => (current && Object.keys(current).length > 0 ? {} : current));
+  }, [page, detailId]);
+  const [minaRevision, refreshMina] = useState(0);
+  const updateMode = useCallback((profile: User) => {
+    setCompanionMode(profile.companion_mode);
+    if (profile.companion_mode === "off") setMina(null);
+  }, []);
+  const openMina = (context: MinaContext = {}) => setMina(context);
+  useEffect(() => {
+    if (page === "Companion") {
+      setMina({});
+      go("Library");
+    }
+  }, [page, go]);
   // Course textbooks only after the workspace handoff; the Library tab itself stays the full Library.
   const [booksFor, setBooksFor] = useState<string | null>(null);
   useEffect(() => { if (page !== "Sources") setBooksFor(null); }, [page]);
@@ -183,7 +198,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     url.search = "";
     history.replaceState(null, "", url);
     setDetailId(null);
-    setMinaPrompt("");
+    setMina(null);
     setBooksFor(null);
     setCarried("");
     selectedId.current = null;
@@ -233,7 +248,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
                 key={token}
                 token={token}
                 onUnauthorized={signOut}
-                onProfileChange={(profile) => setCompanionMode(profile.companion_mode)}
+                onProfileChange={profile => { updateMode(profile); refreshMina(n => n + 1); }}
               />
             )}
             <AppearancePicker />
@@ -253,6 +268,18 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
         )
       }
     >
+      {!mock && token && companionMode && companionMode !== "off" && (
+        <MinaPanel key={token} context={mina} hidden={settings}
+          courseId={page === "Roadmap" ? detailId ?? undefined : undefined}
+          onSuggest={prompt => openMina({ ...mina, prompt })}
+          label={pageLabels[page]} onClose={() => setMina(null)}
+          onOpen={() => openMina(page === "Roadmap" && detailId
+            ? { courseId: detailId, topic: selectedCourse?.title } : {})}>
+          <MinaChat refreshKey={minaRevision} token={token} initialMessage={mina?.prompt}
+            onUnauthorized={signOut} onProfileChange={updateMode}
+            onNavigate={go} onOpenSettings={() => setSettings(true)} />
+        </MinaPanel>
+      )}
       {switchSample && (
         <div className="core-actions">
           <button onClick={switchSample}>
@@ -303,7 +330,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
         }}
         // Back keeps the saved graph that opened this workspace, so the overview can still show it.
         back={() => selectDetail(null, undefined, new URLSearchParams(location.search).get("kg_roadmap") ?? undefined)} library={() => { setBooksFor(detailId); go("Sources"); }}
-        mina={token && companionMode && companionMode !== "off" ? prompt => { setMinaPrompt(prompt); go("Companion"); } : undefined} />}
+        mina={token && companionMode && companionMode !== "off" ? (prompt, nodeId, topic) => openMina({ courseId: detailId, nodeId, topic: topic ?? selectedCourse?.title, prompt }) : undefined} />}
       {carried && <p role="status">{carried} <button onClick={() => setCarried("")}>Dismiss</button></p>}
       {!(page === "Roadmap" && detailId) && (mock ||
         page === "Roadmap" ||
@@ -350,20 +377,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
             </div>
           )}
           {(page === "Schedule" || page === "Workspace") && token && <Workspace token={token} onUnauthorized={signOut} go={go} sample={sample} k12={k12}
-            openMina={companionMode && companionMode !== "off" ? () => go("Companion") : undefined} />}
-          {page === "Companion" && token && (
-            <MinaChat
-              key={token}
-              initialMessage={minaPrompt}
-              token={token}
-              onUnauthorized={signOut}
-              onProfileChange={(profile) => setCompanionMode(profile.companion_mode)}
-              onNavigate={go}
-              onOpenSettings={() => setSettings(true)}
-            />
-          )}
-          {token && companionMode && companionMode !== "off" && !settings && page !== "Companion" && page !== "Workspace" &&
-            <Mina onOpen={() => go("Companion")} />}
+            openMina={companionMode && companionMode !== "off" ? () => openMina({ topic: "Schedule", prompt: "Nhờ Mina sắp xếp lại lịch học hôm nay." }) : undefined} />}
         </>
       )}
       {page === "Sources" && booksFor && <WorkspaceBooks key={booksFor} id={booksFor} preview={mock || sample} back={() => go("Roadmap")} />}
