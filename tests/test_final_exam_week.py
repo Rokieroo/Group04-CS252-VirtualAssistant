@@ -426,3 +426,18 @@ def test_an_undated_syllabus_does_not_borrow_weeks_from_an_older_roadmap(client)
     assert put.status_code == 200, put.text
     assessments = client.get(f"/api/v1/courses/{course_id}/syllabus", headers=headers).json()["assessments"]
     assert [a["resolved_week"] for a in assessments] == [None]
+
+
+def test_archived_nodes_do_not_vote_on_the_term_start():
+    from assistant.backend.models import RoadmapNode, Task
+    from assistant.backend.syllabus_repository import _term_start
+
+    term = datetime(2030, 1, 7, 8, 0, tzinfo=UTC)
+    gone = datetime(2030, 1, 1, tzinfo=UTC)
+    nodes = [RoadmapNode(id="a", type="topic", title="Live", week=1, due_at=None)] + [
+        RoadmapNode(id=f"x{i}", type="topic", title=f"Archived {i}", week=1, due_at=None, archived_at=gone)
+        for i in range(2)
+    ]
+    tasks = {"a": Task(due_at=term + WEEK), "x0": Task(due_at=term + WEEK * 9),
+             "x1": Task(due_at=term + WEEK * 9)}
+    assert _term_start(nodes, tasks) == term

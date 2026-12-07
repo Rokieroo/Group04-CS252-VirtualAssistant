@@ -342,7 +342,7 @@ def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     topic_weeks = _topic_weeks(nodes)
     starts = Counter(
         tasks[node.id].due_at - WEEK * task_week(node, topic_weeks)
-        for node in nodes if node.due_at is None and node.id in tasks
+        for node in nodes if node.archived_at is None and node.due_at is None and node.id in tasks
     )
     return starts.most_common(1)[0][0] if starts else None
 
