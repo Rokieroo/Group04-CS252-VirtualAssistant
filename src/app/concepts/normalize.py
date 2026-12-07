@@ -88,14 +88,16 @@ def normalize_topics(topics: list[TopicIn]) -> list[dict]:
         key = comparison_key(title) or "topic"
         candidate = {
             "title": title,
-            "week": int(topic.week),
+            "week": int(topic.week) if topic.week is not None else None,
             "source_page": topic.source_page,
             "summary": str(topic.summary or "").strip(),
         }
         current = merged.get(key)
         if current is None:
             merged[key] = candidate
-        elif candidate["week"] < current["week"]:
+        elif candidate["week"] is not None and (
+            current["week"] is None or candidate["week"] < current["week"]
+        ):
             if candidate["source_page"] is None:
                 candidate["source_page"] = current["source_page"]
             if not candidate["summary"]:

@@ -35,7 +35,7 @@ from .models import (
     Task,
     User,
 )
-from .roadmap_repository import persist_generated_edges
+from .roadmap_repository import persist_generated_edges, task_week, undated_milestone
 from .schemas import PlanOut
 from .services import (
     REPLAN_DAILY_MINUTES,
@@ -81,7 +81,7 @@ def syllabus_children(db, syllabus_id: str):
     assessments = db.scalars(
         select(Assessment)
         .where(Assessment.syllabus_id == syllabus_id)
-        .order_by(Assessment.due_week, Assessment.name, Assessment.id)
+        .order_by(Assessment.due_week.asc().nulls_last(), Assessment.name, Assessment.id)
     ).all()
     return outcomes, assessments
 
@@ -155,6 +155,8 @@ def apply_changes(
     tasks = _tasks(db, user, list(nodes))
     _save_undo(db, user, roadmap, nodes, tasks, now)
     term = _term_start(nodes.values(), tasks)
+    weeks_before = _topic_weeks(nodes.values())
+    retimed: list[RoadmapNode] = []
     for change in changes:
         node = nodes.get(change.node_id or "")
         if change.action == "drop":
@@ -178,9 +180,21 @@ def apply_changes(
             if task.status == "cancelled":  # archived with its node, now back
                 task.status = "pending"
             if term is not None and node.due_at is None:
-                task.due_at = term + WEEK * max(1, node.week or 1)
+                retimed.append(node)
     db.flush()
     live = [node for node in nodes.values() if node.archived_at is None]
+    if term is not None:
+        seen_retimed = {node.id for node in retimed}
+        # An unchanged undated milestone follows the topics only while its deadline is still
+        # the derived one; a deadline the learner set on its task stays.
+        retimed += [
+            node for node in live
+            if node.id not in seen_retimed and undated_milestone(node) and node.id in tasks
+            and tasks[node.id].due_at == term + WEEK * task_week(node, weeks_before)
+        ]
+        topic_weeks = _topic_weeks(live)
+        for node in retimed:
+            tasks[node.id].due_at = term + WEEK * task_week(node, topic_weeks)
     for milestone_id, topic_ids in milestone_covers(live).items():
         nodes[milestone_id].covers = json.dumps(topic_ids)
     # Week order follows the new weeks; edges to archived nodes go with them.
@@ -289,7 +303,7 @@ def _all_nodes(db, roadmap_id: str) -> list[RoadmapNode]:
         db.scalars(
             select(RoadmapNode)
             .where(RoadmapNode.roadmap_id == roadmap_id)
-            .order_by(RoadmapNode.week, RoadmapNode.id)
+            .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id)
             .execution_options(include_archived=True)
         )
     )
@@ -323,12 +337,24 @@ def _roadmap_sessions(db, user: User, roadmap: Roadmap, now: datetime):
 def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     """The moment the roadmap's week deadlines count from, read back from its tasks
     (``task_due_at``); the most common answer outvotes a deadline the learner moved."""
-    starts = Counter(
-        task.due_at - WEEK * max(1, node.week or 1)
-        for node in nodes
-        if node.due_at is None and (task := tasks.get(node.id))
-    )
+    # Every scheduled task votes, less the week it was given, so an undated milestone's
+    # fallback week does not read back as a later term start.
+    topic_weeks = _topic_weeks(nodes)
+    voters = [node for node in nodes if node.due_at is None and node.id in tasks]
+    # Archived nodes vote only when no live node can, and then only with a week of their
+    # own: an undated one's fallback week counted from topics that no longer count.
+    voters = [node for node in voters if node.archived_at is None] or [
+        node for node in voters if node.week is not None
+    ]
+    starts = Counter(tasks[node.id].due_at - WEEK * task_week(node, topic_weeks) for node in voters)
     return starts.most_common(1)[0][0] if starts else None
+
+
+def _topic_weeks(nodes) -> list[int]:
+    return [
+        n.week for n in nodes
+        if n.archived_at is None and n.type != "milestone" and n.week is not None
+    ]
 
 
 def _future(user: User, now: datetime) -> tuple:

@@ -142,6 +142,7 @@ describe("MinaChat", () => {
       "PATCH /api/v1/me",
       "GET /api/v1/me",
       "GET /api/v1/ai/messages",
+      "GET /api/v1/me",
       "GET /api/v1/ai/status",
     ]);
   });
@@ -257,5 +258,288 @@ describe("MinaChat", () => {
     down = false;
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByLabelText("Message")).toBeTruthy();
+  });
+
+  it("defers preference refresh during an in-flight send without duplicating turns or mixing modes", async () => {
+    let resolveChat!: (res: Response) => void;
+    let mode: "buddy" | "mentor" = "buddy";
+    let personality: "warm" | "direct" = "warm";
+    const buddyHistory = [{ id: "m1", role: "user" as const, content: "Earlier buddy question" }, { id: "m2", role: "assistant" as const, content: "Earlier buddy answer" }];
+    const mentorHistory = [{ id: "m3", role: "assistant" as const, content: "Mentor history" }];
+
+    stubFetch((path, init) => {
+      if (path === "/api/v1/me") {
+        return json({ ...baseUser, companion_mode: mode, personality });
+      }
+      if (path === "/api/v1/ai/messages") {
+        return json(mode === "buddy" ? buddyHistory : mentorHistory);
+      }
+      if (path === "/api/v1/ai/status") {
+        return json({ ...baseStatus, mode, personality });
+      }
+      if (path === "/api/v1/ai/chat" && init.method === "POST") {
+        return new Promise<Response>((resolve) => {
+          resolveChat = resolve;
+        });
+      }
+    });
+
+    const onUnauthorized = vi.fn();
+    const view = render(<MinaChat token="tok" refreshKey={0} onUnauthorized={onUnauthorized} />);
+    const input = (await screen.findByLabelText("Message")) as HTMLTextAreaElement;
+    expect(input.readOnly).toBe(false);
+
+    fireEvent.change(input, { target: { value: "Need focus help" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(input.readOnly).toBe(true);
+
+    // Settings saves a personality + mode switch while the send is still in flight.
+    personality = "direct";
+    mode = "mentor";
+    view.rerender(<MinaChat token="tok" refreshKey={1} onUnauthorized={onUnauthorized} />);
+    await Promise.resolve();
+
+    // Composer remains locked while outgoing awaits a reply, and mentor history is not mixed prematurely.
+    expect(input.readOnly).toBe(true);
+    expect(screen.queryByText("Mentor history")).toBeNull();
+    expect(screen.getAllByText("Need focus help")).toHaveLength(1);
+
+    resolveChat(json({ reply: "Buddy reply", provider: "llm", fallback_reason: null }));
+    expect(await screen.findByText("Mentor history")).toBeTruthy();
+    expect(screen.getByText("Calm study habits mentor · Direct")).toBeTruthy();
+    expect(screen.queryByText("Buddy reply")).toBeNull();
+    expect(input.readOnly).toBe(false);
+  });
+
+  it("avoids duplicate turns when refreshKey refreshes same-mode history after send", async () => {
+    let resolveChat!: (res: Response) => void;
+    let resolveHistory!: (res: Response) => void;
+    let historyRequests = 0;
+    const serverHistory: Array<{ id: string; role: "user" | "assistant"; content: string }> = [];
+
+    stubFetch((path, init) => {
+      if (path === "/api/v1/me") {
+        return json({ ...baseUser, companion_mode: "buddy", personality: "warm" });
+      }
+      if (path === "/api/v1/ai/messages") {
+        historyRequests += 1;
+        if (historyRequests === 1) return json(serverHistory);
+        return new Promise<Response>((resolve) => {
+          resolveHistory = resolve;
+        });
+      }
+      if (path === "/api/v1/ai/status") {
+        return json({ ...baseStatus, mode: "buddy" });
+      }
+      if (path === "/api/v1/ai/chat" && init.method === "POST") {
+        return new Promise<Response>((resolve) => {
+          resolveChat = resolve;
+        });
+      }
+    });
+
+    const onUnauthorized = vi.fn();
+    const view = render(<MinaChat token="tok" refreshKey={0} onUnauthorized={onUnauthorized} />);
+    const input = (await screen.findByLabelText("Message")) as HTMLTextAreaElement;
+    expect(historyRequests).toBe(1);
+
+    fireEvent.change(input, { target: { value: "Hello Mina" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    view.rerender(<MinaChat token="tok" refreshKey={1} onUnauthorized={onUnauthorized} />);
+    await Promise.resolve();
+    expect(historyRequests).toBe(1);
+
+    serverHistory.push(
+      { id: "srv-1", role: "user", content: "Hello Mina" },
+      { id: "srv-2", role: "assistant", content: "Hi there!" },
+    );
+    resolveChat(json({ reply: "Hi there!", provider: "llm", fallback_reason: null }));
+
+    await vi.waitFor(() => expect(historyRequests).toBe(2));
+    resolveHistory(json(serverHistory));
+    await vi.waitFor(() => expect(input.readOnly).toBe(false));
+
+    expect(screen.getAllByText("Hello Mina")).toHaveLength(1);
+    expect(screen.getAllByText("Hi there!")).toHaveLength(1);
+  });
+
+  it("disables sending and offers Retry when a refresh after saving a mode fails, then reconciles on retry", async () => {
+    let mode: "buddy" | "mentor" = "buddy";
+    let failHistory = false;
+    const buddyHistory = [{ id: "m1", role: "assistant" as const, content: "Old buddy message" }];
+    const mentorHistory = [{ id: "m2", role: "assistant" as const, content: "Fresh mentor message" }];
+
+    stubFetch((path) => {
+      if (path === "/api/v1/me") {
+        return json({ ...baseUser, companion_mode: mode, personality: "warm" });
+      }
+      if (path === "/api/v1/ai/messages") {
+        if (failHistory) return json({ detail: "History unavailable" }, 503);
+        return json(mode === "buddy" ? buddyHistory : mentorHistory);
+      }
+      if (path === "/api/v1/ai/status") {
+        return json({ ...baseStatus, mode });
+      }
+    });
+
+    const onUnauthorized = vi.fn();
+    const view = render(<MinaChat token="tok" refreshKey={0} onUnauthorized={onUnauthorized} />);
+    expect(await screen.findByText("Old buddy message")).toBeTruthy();
+    expect(screen.getByText("Friendly study companion · Warm")).toBeTruthy();
+    const composer = screen.getByLabelText("Message") as HTMLTextAreaElement;
+    fireEvent.change(composer, { target: { value: "Keep this draft" } });
+
+    mode = "mentor";
+    failHistory = true;
+    view.rerender(<MinaChat token="tok" refreshKey={1} onUnauthorized={onUnauthorized} />);
+
+    expect((await screen.findByRole("alert")).textContent).toContain("History unavailable");
+    expect(screen.getByLabelText("Message")).toBe(composer);
+    expect(composer.value).toBe("Keep this draft");
+    expect(screen.getByRole("button", { name: "Send message" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByText("Old buddy message")).toBeNull();
+    expect(screen.getByText("Friendly study companion · Warm")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Chat options" })).toBeNull();
+
+    failHistory = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Fresh mentor message")).toBeTruthy();
+    expect(screen.getByText("Calm study habits mentor · Warm")).toBeTruthy();
+    expect(screen.getByLabelText("Message")).toBe(composer);
+    expect(composer.value).toBe("Keep this draft");
+    expect(composer.readOnly).toBe(false);
+  });
+
+  it("re-reads profile and history when mode changes during refresh", async () => {
+    let mode: "buddy" | "mentor" = "buddy";
+    let changedDuringHistory = false;
+    const requests: string[] = [];
+    stubFetch((path, init) => {
+      requests.push(`${init.method ?? "GET"} ${path}`);
+      if (path === "/api/v1/me") return json({ ...baseUser, companion_mode: mode });
+      if (path === "/api/v1/ai/messages") {
+        if (!changedDuringHistory) {
+          changedDuringHistory = true;
+          mode = "mentor";
+        }
+        return json([{ id: "mentor-1", role: "assistant", content: `${mode} transcript` }]);
+      }
+      if (path === "/api/v1/ai/status") return json({ ...baseStatus, mode });
+    });
+
+    render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
+    expect(await screen.findByText("mentor transcript")).toBeTruthy();
+    expect(screen.getByText(/Calm study habits mentor/)).toBeTruthy();
+    expect(requests.filter((request) => request === "GET /api/v1/me")).toHaveLength(4);
+    expect(requests.filter((request) => request === "GET /api/v1/ai/messages")).toHaveLength(2);
+  });
+
+  it("allows opening chat when status mode differs from profile mode at a date boundary", async () => {
+    stubFetch((path) => {
+      if (path === "/api/v1/me") {
+        return json({ ...baseUser, girlfriend_access: "available", companion_mode: "girlfriend" });
+      }
+      if (path === "/api/v1/ai/messages") return json([]);
+      if (path === "/api/v1/ai/status") return json({ ...baseStatus, girlfriend_access: "available", mode: "buddy" });
+    });
+
+    render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
+    expect(await screen.findByText(/AI virtual girlfriend \(18\+\)/)).toBeTruthy();
+    expect((screen.getByLabelText("Message") as HTMLTextAreaElement).readOnly).toBe(false);
+  });
+
+  it("waits for an in-flight Clear chat from a retired mount before loading history on remount", async () => {
+    let resolveDelete!: (res: Response) => void;
+    let historyRequests = 0;
+    let serverHistory = [{ id: "m1", role: "user" as const, content: "Old message" }];
+
+    stubFetch((path, init) => {
+      if (path === "/api/v1/me") return json({ ...baseUser, companion_mode: "buddy" });
+      if (path === "/api/v1/ai/messages" && init.method === "DELETE") {
+        return new Promise<Response>((resolve) => {
+          resolveDelete = resolve;
+        });
+      }
+      if (path === "/api/v1/ai/messages") {
+        historyRequests += 1;
+        return json(serverHistory);
+      }
+      if (path === "/api/v1/ai/status") return json({ ...baseStatus, mode: "buddy" });
+    });
+
+    const first = render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
+    expect(await screen.findByText("Old message")).toBeTruthy();
+    expect(historyRequests).toBe(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Clear chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm clear" }));
+    await vi.waitFor(() => expect(resolveDelete).toBeTypeOf("function"));
+
+    first.unmount();
+
+    render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
+    await Promise.resolve();
+    expect(historyRequests).toBe(1);
+
+    serverHistory = [];
+    resolveDelete(new Response(null, { status: 204 }));
+
+    await vi.waitFor(() => expect(historyRequests).toBe(2));
+    expect((await screen.findByLabelText("Message") as HTMLTextAreaElement).readOnly).toBe(false);
+    expect(screen.queryByText("Old message")).toBeNull();
+  });
+
+  it("does not restore cleared messages when refreshKey updates while Clear chat is pending", async () => {
+    let resolveDelete!: (res: Response) => void;
+    let personality: "warm" | "direct" = "warm";
+    let historyRequests = 0;
+    let serverHistory: Array<{ id: string; role: "user" | "assistant"; content: string }> = [
+      { id: "m1", role: "user", content: "Old question" },
+      { id: "m2", role: "assistant", content: "Old answer" },
+    ];
+
+    stubFetch((path, init) => {
+      if (path === "/api/v1/me") {
+        return json({ ...baseUser, companion_mode: "buddy", personality });
+      }
+      if (path === "/api/v1/ai/messages" && init.method === "DELETE") {
+        return new Promise<Response>((resolve) => {
+          resolveDelete = resolve;
+        });
+      }
+      if (path === "/api/v1/ai/messages") {
+        historyRequests += 1;
+        return json(serverHistory);
+      }
+      if (path === "/api/v1/ai/status") {
+        return json({ ...baseStatus, mode: "buddy", personality });
+      }
+    });
+
+    const onUnauthorized = vi.fn();
+    const view = render(<MinaChat token="tok" refreshKey={0} onUnauthorized={onUnauthorized} />);
+    expect(await screen.findByText("Old question")).toBeTruthy();
+    expect(historyRequests).toBe(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Clear chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm clear" }));
+    await vi.waitFor(() => expect(resolveDelete).toBeTypeOf("function"));
+
+    // Settings saves personality while DELETE is still pending.
+    personality = "direct";
+    view.rerender(<MinaChat token="tok" refreshKey={1} onUnauthorized={onUnauthorized} />);
+    await Promise.resolve();
+    expect(historyRequests).toBe(1);
+
+    serverHistory = [];
+    resolveDelete(new Response(null, { status: 204 }));
+
+    expect(await screen.findByText("Friendly study companion · Direct")).toBeTruthy();
+    expect(historyRequests).toBe(2);
+    expect(screen.queryByText("Old question")).toBeNull();
+    expect(screen.queryByText("Old answer")).toBeNull();
   });
 });

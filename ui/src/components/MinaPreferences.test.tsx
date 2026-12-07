@@ -63,6 +63,7 @@ describe("MinaPreferences", () => {
       return json({
         personality: "warm",
         companion_mode: companionMode,
+        account_level: "university", birth_year: 2000,
         girlfriend_access: "confirm",
       });
     });
