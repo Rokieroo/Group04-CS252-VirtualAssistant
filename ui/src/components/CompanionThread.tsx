@@ -36,18 +36,38 @@ export function CompanionThread({
 }: Props) {
   const chatEnd = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const handledInitialRef = useRef<string | undefined>(undefined);
   const [mood, setMood] = useState("neutral");
+  const [draftNotice, setDraftNotice] = useState("");
 
   useEffect(() => {
+    if (!initialMessage) {
+      handledInitialRef.current = undefined;
+      setDraftNotice("");
+      return;
+    }
+    if (handledInitialRef.current === initialMessage) return;
     const message = formRef.current?.elements.namedItem("message");
-    if (initialMessage && message instanceof HTMLTextAreaElement && !message.readOnly) {
-      if (!message.value) message.value = initialMessage;
-      else if (!message.value.includes(initialMessage)) {
-        const combined = message.value + "\n" + initialMessage;
-        if (combined.length <= message.maxLength) message.value = combined;
+    if (!(message instanceof HTMLTextAreaElement) || message.readOnly) return;
+    handledInitialRef.current = initialMessage;
+    const maxLength = message.maxLength > 0 ? message.maxLength : Infinity;
+    if (!message.value) {
+      if (initialMessage.length <= maxLength) {
+        message.value = initialMessage;
+        setDraftNotice("");
+      } else {
+        setDraftNotice(`Suggestion is too long to fit (${maxLength} character limit): ${initialMessage}`);
+      }
+    } else if (!message.value.includes(initialMessage)) {
+      const combined = message.value + "\n" + initialMessage;
+      if (combined.length <= maxLength) {
+        message.value = combined;
+        setDraftNotice("");
+      } else {
+        setDraftNotice(`Suggestion couldn't fit within the ${maxLength}-character limit: ${initialMessage}`);
       }
     }
-  }, [initialMessage, canSend]);
+  }, [initialMessage, canSend, pending]);
 
   useEffect(() => {
     const log = chatEnd.current?.closest('[role="log"]');
@@ -123,7 +143,12 @@ export function CompanionThread({
               if (input instanceof HTMLTextAreaElement) input.value = draft;
               if (choice instanceof HTMLSelectElement) choice.value = selectedMood;
             };
-            if (!pending && message) void onSend(message, selectedMood, () => form.reset(), restore);
+            if (!pending && message) {
+              void onSend(message, selectedMood, () => {
+                form.reset();
+                setDraftNotice("");
+              }, restore);
+            }
           }}
         >
           <textarea
@@ -134,6 +159,9 @@ export function CompanionThread({
             readOnly={pending}
             maxLength={4000}
             rows={2}
+            onChange={() => {
+              if (draftNotice) setDraftNotice("");
+            }}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
               event.preventDefault();
@@ -164,6 +192,7 @@ export function CompanionThread({
             </label>
             <button className="companion-send" disabled={pending}>Send message</button>
           </div>
+          {draftNotice && <p className="companion-draft-notice" role="status">{draftNotice}</p>}
           {footerNote}
         </form>
       )}

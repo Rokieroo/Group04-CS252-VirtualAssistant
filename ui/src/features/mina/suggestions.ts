@@ -11,9 +11,10 @@ export function reviewPrompt(insight: CourseInsightsOut, courseId: string) {
 }
 
 // Optional enrichment. A missing insights endpoint must never block chat.
-export function useStudySuggestion(courseId?: string) {
+export function useStudySuggestion(courseId?: string, enabled = true) {
   const [result, setResult] = useState<{ courseId?: string; text: string }>();
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     async function load() {
       if (courseId) {
@@ -28,6 +29,6 @@ export function useStudySuggestion(courseId?: string) {
       if (active) setResult({ courseId, text });
     }).catch(() => { if (active) setResult(undefined); });
     return () => { active = false; };
-  }, [courseId]);
+  }, [courseId, enabled]);
   return result?.courseId === courseId ? result?.text : undefined;
 }

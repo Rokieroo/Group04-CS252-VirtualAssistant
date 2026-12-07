@@ -65,6 +65,7 @@ function dismissTriggerToday(kind: CompanionTrigger["kind"]) {
 
 export function MinaChat({
   initialMessage,
+  refreshKey = 0,
   token,
   onUnauthorized,
   onProfileChange,
@@ -72,6 +73,7 @@ export function MinaChat({
   onOpenSettings,
 }: {
   initialMessage?: string;
+  refreshKey?: number;
   token: string;
   onUnauthorized: () => void;
   onProfileChange?: (user: User) => void;
@@ -90,20 +92,31 @@ export function MinaChat({
   const [dismissedKinds, setDismissedKinds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState("");
   const menuWrapRef = useRef<HTMLDivElement>(null);
+  const mountedRef = useRef(true);
+  const refreshSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const loadStatus = useCallback(async () => {
     try {
       const next = await api.request<CompanionStatus>("/api/v1/ai/status");
-      setStatus(next);
+      if (mountedRef.current) setStatus(next);
     } catch {
       // Optional enrichment endpoint; chat still operates if unavailable.
     }
   }, [api]);
 
   const refresh = useCallback(async () => {
+    const seq = ++refreshSeqRef.current;
     const profile = await api.request<User>("/api/v1/me");
     const active = profile.companion_mode !== "off";
     const history = active ? await api.request<Message[]>("/api/v1/ai/messages") : [];
+    if (!mountedRef.current || seq !== refreshSeqRef.current) return;
     setUser(profile);
     onProfileChange?.(profile);
     setMessages(history);
@@ -120,15 +133,17 @@ export function MinaChat({
     try {
       await action();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The request failed.");
+      if (mountedRef.current) {
+        setError(caught instanceof Error ? caught.message : "The request failed.");
+      }
     } finally {
-      setPending(false);
+      if (mountedRef.current) setPending(false);
     }
   }, []);
 
   useEffect(() => {
     void run(refresh);
-  }, [refresh, run]);
+  }, [refresh, run, refreshKey]);
 
   useEffect(() => {
     if (!menuOpen) return;

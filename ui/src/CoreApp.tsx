@@ -82,7 +82,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   const [mina, setMina] = useState<MinaContext | null>(null);
   // Keep the conversation mounted, but drop stale course hints on navigation.
   useEffect(() => {
-    setMina(current => current && {});
+    setMina(current => (current && Object.keys(current).length > 0 ? {} : current));
   }, [page, detailId]);
   const [minaRevision, refreshMina] = useState(0);
   const updateMode = useCallback((profile: User) => {
@@ -275,7 +275,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           label={pageLabels[page]} onClose={() => setMina(null)}
           onOpen={() => openMina(page === "Roadmap" && detailId
             ? { courseId: detailId, topic: selectedCourse?.title } : {})}>
-          <MinaChat key={minaRevision} token={token} initialMessage={mina?.prompt}
+          <MinaChat refreshKey={minaRevision} token={token} initialMessage={mina?.prompt}
             onUnauthorized={signOut} onProfileChange={updateMode}
             onNavigate={go} onOpenSettings={() => setSettings(true)} />
         </MinaPanel>

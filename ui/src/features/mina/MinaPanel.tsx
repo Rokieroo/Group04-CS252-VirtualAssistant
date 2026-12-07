@@ -14,20 +14,24 @@ export function MinaPanel({ context, label, hidden, onOpen, onClose, children, c
   onClose: () => void;
   children: ReactNode;
 }) {
-  const suggestion = useStudySuggestion(context?.courseId ?? courseId);
+  const open = context !== null && !hidden;
+  const suggestion = useStudySuggestion(context?.courseId ?? courseId, open);
   const panel = useRef<HTMLElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const [started, setStarted] = useState(false);
-  const open = context !== null && !hidden;
+  const wasOpen = useRef(false);
 
   useEffect(() => {
     if (open) {
       setStarted(true);
-      close.current?.focus({ preventScroll: true });
+      if (!wasOpen.current) {
+        close.current?.focus({ preventScroll: true });
+      }
       const log = panel.current?.querySelector('[role="log"]');
       if (log) log.scrollTop = log.scrollHeight;
     }
+    wasOpen.current = open;
   }, [open, context]);
 
   function minimize() {
