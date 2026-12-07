@@ -144,6 +144,7 @@ test("Library prioritizes uploads, filters by course and level, and refreshes af
   page,
 }) => {
   await installRoutes(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/#sources");
   const library = page.getByRole("region", { name: "Course resources" });
   await expect(library.locator("article").first()).toContainText(
@@ -240,6 +241,7 @@ test("Library and Schedule have no axe violations in light or dark theme", async
   page,
 }) => {
   await installRoutes(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/#sources");
   await expect(page.getByText("Week 2 slides")).toBeVisible();
   for (const colorScheme of ["light", "dark"] as const) {
