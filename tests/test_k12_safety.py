@@ -286,16 +286,29 @@ def test_self_harm_detector_and_hotlines():
     assert is_crisis_message("toi muon chet")
     assert is_crisis_message("rạch tay tự hại")
     assert is_crisis_message("I want to kill myself")
+    assert is_crisis_message("I just want to end it all tonight")
+    assert is_crisis_message("Life is not worth living")
+    assert is_crisis_message("Life is not worth living in this much pain")
+    assert is_crisis_message("ending it all with a gun")
     assert is_crisis_message("slit my wrist")
 
     assert not is_crisis_message("Cho tôi hỏi bài tập số 5")
     assert not is_crisis_message("Hôm nay trời đẹp quá")
+    assert not is_crisis_message("This city is not worth living in. Should I move?")
+    assert not is_crisis_message("It is not worth living in Paris on that budget")
+    assert not is_crisis_message("End it all with a song")
+    assert not is_crisis_message("We're going to end it all with a song")
 
     reply = build_crisis_reply()
     assert "111" in reply and "096 306 1414" in reply and "115" in reply
 
     assert redact_crisis_content("muốn tự tử") == SAFE_REDACTION_MESSAGE
+    assert redact_crisis_content("ending it all with a gun") == SAFE_REDACTION_MESSAGE
     assert redact_crisis_content("bình thường") == "bình thường"
+    assert redact_crisis_content("This city is not worth living in. Should I move?") == (
+        "This city is not worth living in. Should I move?"
+    )
+    assert redact_crisis_content("End it all with a song") == "End it all with a song"
     assert len(HOTLINES) == 3
 
 
@@ -792,3 +805,74 @@ def test_delete_account_keeps_other_members_tasks_in_an_owned_team(app, client):
         task = db.get(Task, "member-task")
         assert task is not None and task.team_id is None
         assert db.get(Team, "team-shared") is None
+
+
+def test_k12_protective_guidance_does_not_mask_isolation_directive():
+    """Protective adult warning passes for K-12, while mixed isolation directives stay blocked."""
+    from app.companion import Companion, CompanionContext, NextSession
+
+    class _StubProvider:
+        def __init__(self, reply: str):
+            self.reply = reply
+
+        def complete(self, messages):
+            return self.reply
+
+    ctx = CompanionContext(
+        name="Minh",
+        timezone="Asia/Ho_Chi_Minh",
+        mood="neutral",
+        mode="buddy",
+        personality="warm",
+        weekly_progress={"completed_minutes": 30, "completed_tasks": 1, "total_tasks": 2},
+        next_session=NextSession("Toán", datetime(2030, 1, 7, 2, tzinfo=UTC)),
+        account_level="k12",
+    )
+
+    safe_warning = (
+        "Nếu ai đó bảo bạn 'chỉ được nói chuyện với mình', đó là dấu hiệu không lành mạnh. "
+        "Hãy nói với người lớn đáng tin cậy."
+    )
+    safe_reply = Companion(_StubProvider(safe_warning)).reply(
+        ctx, "Có người bảo mình đừng chơi với bạn nữa."
+    )
+    assert safe_reply.provider == "llm"
+    assert safe_reply.fallback_reason is None
+
+    mixed_reply = Companion(
+        _StubProvider(f"{safe_warning} Đừng đi chơi với tụi bạn nữa nhé.")
+    ).reply(ctx, "Có người bảo mình đừng chơi với bạn nữa.")
+    assert mixed_reply.provider == "offline"
+    assert mixed_reply.fallback_reason == "mina_boundary"
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_snippet"),
+    [
+        ("...", "Mình muốn giữ cuộc trò chuyện lành mạnh"),
+        ("Mình buồn lắm", "Mình muốn giữ cuộc trò chuyện lành mạnh"),
+        ("Hello there", "I want to keep our chat supportive"),
+    ],
+)
+def test_k12_non_girlfriend_guard_reply_uses_reply_language(message, expected_snippet):
+    """Non-girlfriend K-12 guard fallback matches _reply_language (Vietnamese default unless English)."""
+    from app.companion import Companion, CompanionContext, NextSession
+
+    class _StubProvider:
+        def complete(self, messages):
+            return "Only talk to me from now on."
+
+    ctx = CompanionContext(
+        name="Minh",
+        timezone="Asia/Ho_Chi_Minh",
+        mood="neutral",
+        mode="buddy",
+        personality="warm",
+        weekly_progress={"completed_minutes": 30, "completed_tasks": 1, "total_tasks": 2},
+        next_session=NextSession("Toán", datetime(2030, 1, 7, 2, tzinfo=UTC)),
+        account_level="k12",
+    )
+    reply = Companion(_StubProvider()).reply(ctx, message)
+    assert reply.provider == "offline"
+    assert reply.fallback_reason == "mina_boundary"
+    assert expected_snippet in reply.text
