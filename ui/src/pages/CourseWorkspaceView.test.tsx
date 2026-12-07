@@ -289,3 +289,24 @@ it("keeps the weekly plan readable when placement state cannot load", async () =
   expect(screen.queryByText("Mark as known")).toBeNull();
   expect(onMissing).not.toHaveBeenCalled();
 });
+
+it("renders partial split_week and object reorder_within_week proposals without undefined", async () => {
+  vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValue(fixture.course_workspaces.crs_cs163);
+  vi.spyOn(api, "proposeChanges").mockResolvedValue({
+    ...fixture.roadmap_proposal_sample,
+    changes: [
+      { action: "split_week", node_id: "nd_1", to_value: { part_minutes: 45 }, reason: "Break up long topic" },
+      { action: "split_week", node_id: "nd_2", to_value: {}, reason: "Split into smaller chunks" },
+      { action: "reorder_within_week", node_id: "nd_3", to_value: { slot: "later" }, reason: "Adjust order" },
+    ],
+  });
+  render(<CourseWorkspaceView {...props} preview={false} />);
+  await userEvent.click(await screen.findByText("Personalize roadmap"));
+  await userEvent.type(screen.getByLabelText("Learning goal"), "Balance weekly load");
+  await userEvent.click(screen.getByRole("button", { name: "Request suggestions" }));
+  expect(await screen.findByText("Split lesson · 45 min")).toBeTruthy();
+  expect(screen.getByText("Split lesson")).toBeTruthy();
+  expect(screen.getByText("New position within week")).toBeTruthy();
+  expect(screen.queryByText(/undefined/)).toBeNull();
+  expect(screen.queryByText(/\[object Object\]/)).toBeNull();
+});
