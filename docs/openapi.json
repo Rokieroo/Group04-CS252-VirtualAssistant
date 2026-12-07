@@ -7250,25 +7250,6 @@
             "maxLength": 300,
             "title": "Reason",
             "default": ""
-          },
-          "origin": {
-            "type": "string",
-            "enum": [
-              "curriculum_seed",
-              "llm_inferred",
-              "user",
-              "llm",
-              "curriculum"
-            ],
-            "title": "Origin",
-            "default": "user"
-          },
-          "confidence": {
-            "type": "number",
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Confidence",
-            "default": 1.0
           }
         },
         "additionalProperties": false,
@@ -7276,7 +7257,8 @@
         "required": [
           "parent_course_id"
         ],
-        "title": "CoursePrereqIn"
+        "title": "CoursePrereqIn",
+        "description": "A learner-drawn edge: origin \"user\", confidence 1. Imports and inference record\ntheir own provenance through ``add_course_prereq``, never through this input."
       },
       "CoursePrereqOut": {
         "properties": {

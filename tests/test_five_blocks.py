@@ -285,14 +285,17 @@ def test_course_prereqs_crud_cycle_detection_and_isolation(client, headers_a, he
     r1 = client.post(
         f"/api/v1/courses/{cs2}/prereqs",
         headers=headers_a,
-        json={
-            "parent_course_id": cs1,
-            "reason": "Recursion required",
-            "origin": "llm_inferred",
-            "confidence": 0.9,
-        },
+        json={"parent_course_id": cs1, "reason": "Recursion required"},
     )
     assert r1.status_code == 201, r1.text
+    assert (r1.json()["origin"], r1.json()["confidence"]) == ("user", 1.0)
+    # A caller cannot claim curriculum or model provenance for an edge it drew.
+    claimed = client.post(
+        f"/api/v1/courses/{cs2}/prereqs",
+        headers=headers_a,
+        json={"parent_course_id": cs1, "origin": "llm_inferred", "confidence": 0.9},
+    )
+    assert claimed.status_code == 422
     assert client.post(
         f"/api/v1/courses/{cs3}/prereqs",
         headers=headers_a,
@@ -396,3 +399,21 @@ def test_partial_saves_keep_metadata_and_dated_assessments_reach_the_roadmap(cli
     newer = client.post(url, headers=headers, json={"raw_text": "Week 1: Lexing", "textbooks": []})
     assert newer.status_code == 201, newer.text
     assert newer.json()["id"] != body["id"] and newer.json()["textbooks"] == []
+
+
+def test_a_cleared_assessment_date_stays_cleared_after_reopen(client, headers):
+    course_id = client.post("/api/v1/courses", headers=headers, json={"title": "Signals"}).json()["id"]
+    url = f"/api/v1/courses/{course_id}/syllabus"
+    parsed = {
+        "weeks": [{"week": 1, "topics": ["Sampling"]}],
+        "assessments": [{"name": "Lab", "weight": 100, "due_date": "2030-02-04", "source_page": 2}],
+    }
+    assert client.post(url, headers=headers, json={"parsed": parsed}).status_code == 201
+
+    # An API client replaces the assessments without `parsed`, dropping the date and page.
+    put = client.put(url, headers=headers, json={"assessments": [{"name": "Lab", "weight": 100}]})
+    assert put.status_code == 200, put.text
+    assert (put.json()["assessments"][0]["due_date"], put.json()["assessments"][0]["source_page"]) == (None, None)
+    # The stored parsed copy the client restores from no longer brings them back.
+    stored = json.loads(client.get(url, headers=headers).json()["raw_text"])
+    assert (stored["assessments"][0]["due_date"], stored["assessments"][0]["source_page"]) == (None, None)

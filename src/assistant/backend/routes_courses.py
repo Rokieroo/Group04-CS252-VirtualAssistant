@@ -280,8 +280,6 @@ def create_course_prereq(
             data.parent_course_id,
             course_id,
             reason=data.reason,
-            origin=data.origin,
-            confidence=data.confidence,
         )
     except LookupError:
         raise HTTPException(404, "Course not found") from None

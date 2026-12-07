@@ -36,7 +36,12 @@ from .models import (
     Task,
     User,
 )
-from .roadmap_repository import persist_generated_edges, task_week, undated_milestone
+from .roadmap_repository import (
+    persist_generated_edges,
+    rebuild_week_order,
+    task_week,
+    undated_milestone,
+)
 from .schemas import PlanOut
 from .services import (
     REPLAN_DAILY_MINUTES,
@@ -117,7 +122,8 @@ def proposed_changes(db, roadmap: Roadmap) -> list[NodeChange]:
     syllabus = latest_syllabus(db, roadmap.course_id)
     if syllabus is None:
         return []
-    nodes = _all_nodes(db, roadmap.id)
+    # Only syllabus nodes are reconciled: a learner's own topic is never matched or dropped.
+    nodes = [node for node in _all_nodes(db, roadmap.id) if node.origin != "user_custom"]
     return propose(
         [node for node in nodes if node.archived_at is None],
         [node for node in nodes if node.archived_at is not None],
@@ -268,9 +274,12 @@ def undo(db, user: User, roadmap: Roadmap, now: datetime) -> list[RoadmapNode] |
     snapshot = json.loads(saved.snapshot)
     nodes = _all_nodes(db, roadmap.id)
     matched = _matched_on(nodes)
+    kept_custom = False
     for node in nodes:
         if before := snapshot["nodes"].get(node.id):
             _restore(node, before)
+        elif node.origin == "user_custom":  # added by the learner since, not by the update
+            kept_custom = kept_custom or node.archived_at is None
         else:
             node.archived_at = now
     for task in _tasks(db, user, [node.id for node in nodes]).values():
@@ -284,6 +293,9 @@ def undo(db, user: User, roadmap: Roadmap, now: datetime) -> list[RoadmapNode] |
     db.add_all(
         RoadmapEdge(roadmap_id=roadmap.id, **_parsed(edge)) for edge in snapshot["edges"]
     )
+    if kept_custom:  # the snapshot's week order predates those topics
+        db.flush()
+        rebuild_week_order(db, roadmap, [node for node in nodes if node.archived_at is None])
     _restore_sessions(db, user, snapshot["sessions"], now)
     db.delete(saved)
     return _rematch(nodes, matched)
