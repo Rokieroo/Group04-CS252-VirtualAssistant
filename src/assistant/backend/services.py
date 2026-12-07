@@ -4,6 +4,7 @@ Each function loads rows, hands plain values to the pure parts in app/ and write
 the result back; the decisions themselves live in app/ (ADR 003).
 """
 
+import logging
 from collections import defaultdict
 from datetime import UTC, datetime, time, timedelta
 from functools import wraps
@@ -13,7 +14,10 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from sqlalchemy import delete, inspect, select, text, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 from app.companion import (
     DAILY_CHAT_LIMIT_MINUTES,
@@ -581,14 +585,22 @@ def course_insights(
 
     raw_attempts = (
         list(
-            db.scalars(
-                select(ExerciseAttempt)
-                .where(
-                    ExerciseAttempt.user_id == user.id,
-                    ExerciseAttempt.node_id.in_(node_ids),
-                )
-                .order_by(ExerciseAttempt.created_at.asc(), ExerciseAttempt.id.asc())
-            ).all()
+            reversed(
+                db.execute(
+                    select(
+                        ExerciseAttempt.node_id,
+                        ExerciseAttempt.exercise_id,
+                        ExerciseAttempt.correct,
+                        ExerciseAttempt.created_at,
+                    )
+                    .where(
+                        ExerciseAttempt.user_id == user.id,
+                        ExerciseAttempt.node_id.in_(node_ids),
+                    )
+                    .order_by(ExerciseAttempt.created_at.desc(), ExerciseAttempt.id.desc())
+                    .limit(1000)
+                ).all()
+            )
         )
         if node_ids
         else []
@@ -602,7 +614,7 @@ def course_insights(
             and "checkpoint" not in roles_by_pair[(a.node_id, a.exercise_id)]
         )
     ]
-    attempts_by_node: dict[str, list[ExerciseAttempt]] = defaultdict(list)
+    attempts_by_node: dict[str, list] = defaultdict(list)
     for attempt in attempts:
         if attempt.node_id:
             attempts_by_node[attempt.node_id].append(attempt)
@@ -630,7 +642,7 @@ def course_insights(
         prog = progress_by_node.get(node.id)
         task = tasks_by_node.get(node.id)
         node_attempts = attempts_by_node.get(node.id, [])
-        latest_node_attempts: dict[str, ExerciseAttempt] = {}
+        latest_node_attempts: dict[str, object] = {}
         for a in node_attempts:
             if a.correct is not None:
                 latest_node_attempts[a.exercise_id] = a
@@ -687,7 +699,7 @@ def course_insights(
     last_test_stage_title: str | None = None
     if attempts:
         latest_node_id = attempts[-1].node_id
-        latest_by_exercise: dict[str, ExerciseAttempt] = {}
+        latest_by_exercise: dict[str, object] = {}
         for a in attempts_by_node.get(latest_node_id or "", []):
             if a.correct is not None:
                 latest_by_exercise[a.exercise_id] = a
@@ -755,30 +767,24 @@ def _live_context_snapshot(
 
     snapshot: dict = {}
     if resolved_course_id is not None:
-        insight = course_insights(db, user, resolved_course_id, now)
-        snapshot.update(
-            {
-                "course_id": insight.course_id,
-                "current_week": insight.current_week,
-                "total_stages": insight.total_stages,
-                "verified_passed_count": insight.verified_passed_count,
-                "self_marked_count": insight.self_marked_count,
-                "remaining_to_pass_stage": insight.remaining_to_pass_stage,
-                "avg_study_to_test_hours": insight.avg_study_to_test_hours,
-                "last_test_score_pct": insight.last_test_score_pct,
-                "insight_tone": insight.tone,
-                "insight_message_vi": insight.message_vi,
-            }
-        )
-    else:
-        latest_attempt = db.scalar(
-            select(ExerciseAttempt)
-            .where(ExerciseAttempt.user_id == user.id, ExerciseAttempt.correct.is_not(None))
-            .order_by(ExerciseAttempt.created_at.desc(), ExerciseAttempt.id.desc())
-            .limit(1)
-        )
-        if latest_attempt is not None:
-            snapshot["last_test_score_pct"] = 100 if latest_attempt.correct else 0
+        try:
+            insight = course_insights(db, user, resolved_course_id, now)
+            snapshot.update(
+                {
+                    "course_id": insight.course_id,
+                    "current_week": insight.current_week,
+                    "total_stages": insight.total_stages,
+                    "verified_passed_count": insight.verified_passed_count,
+                    "self_marked_count": insight.self_marked_count,
+                    "remaining_to_pass_stage": insight.remaining_to_pass_stage,
+                    "avg_study_to_test_hours": insight.avg_study_to_test_hours,
+                    "last_test_score_pct": insight.last_test_score_pct,
+                    "insight_tone": insight.tone,
+                    "insight_message_vi": insight.message_vi,
+                }
+            )
+        except SQLAlchemyError as exc:
+            logger.warning("Failed to build optional course insight snapshot: %s", exc)
 
     if isinstance(client_snapshot, dict) and client_snapshot.get("active_node_title"):
         snapshot.setdefault("active_node_title", str(client_snapshot["active_node_title"])[:200])
