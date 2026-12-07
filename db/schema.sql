@@ -316,11 +316,25 @@ CREATE TABLE IF NOT EXISTS roadmap_nodes (
 	concept_id TEXT,
 	known TEXT,
 	archived_at TIMESTAMP,
+	position INTEGER,
 	origin TEXT NOT NULL DEFAULT 'syllabus',
 	source_page INTEGER,
 	PRIMARY KEY (id),
 	FOREIGN KEY(roadmap_id) REFERENCES roadmaps (id) ON DELETE CASCADE,
 	FOREIGN KEY(concept_id) REFERENCES concepts (id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS roadmap_proposals (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    proposal_id VARCHAR(100) NOT NULL,
+    roadmap_id VARCHAR(36) NOT NULL REFERENCES roadmaps(id) ON DELETE CASCADE,
+    proposal TEXT NOT NULL,
+    snapshot_hash VARCHAR(64) NOT NULL,
+    applied_indices TEXT NOT NULL DEFAULT '[]',
+    created_at TIMESTAMP NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    PRIMARY KEY (user_id, course_id, proposal_id)
 );
 
 -- The roadmap, graph and schedule before the latest syllabus update, for its undo (#230).
@@ -852,7 +866,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0027_five_blocks'
+SELECT '0028_roadmap_proposals'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE INDEX IF NOT EXISTS ix_course_textbooks_course_id ON course_textbooks (course_id);

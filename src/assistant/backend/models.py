@@ -379,6 +379,7 @@ class RoadmapNode(Base):
     known: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Dropped by a syllabus update (#230): hidden, but its reviews and notes stay.
     archived_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    position: Mapped[int | None] = mapped_column(Integer, nullable=True)
     origin: Mapped[str] = mapped_column(
         Text, default="syllabus", server_default="syllabus"
     )
@@ -387,6 +388,23 @@ class RoadmapNode(Base):
     @property
     def kind(self) -> str:
         return self.type
+
+
+class RoadmapProposal(Base):
+    __tablename__ = "roadmap_proposals"
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    course_id: Mapped[str] = mapped_column(
+        ForeignKey("courses.id", ondelete="CASCADE"), primary_key=True
+    )
+    proposal_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    roadmap_id: Mapped[str] = mapped_column(ForeignKey("roadmaps.id", ondelete="CASCADE"))
+    proposal: Mapped[str] = mapped_column(Text)
+    snapshot_hash: Mapped[str] = mapped_column(String(64))
+    applied_indices: Mapped[str] = mapped_column(Text, default="[]", server_default="[]")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
 @event.listens_for(Session, "do_orm_execute")

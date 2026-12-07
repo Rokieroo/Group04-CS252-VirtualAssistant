@@ -1,5 +1,5 @@
 {
-  "schema": "c57b19338c96166912e823ee8a107c313ba261fc9a91661ee4e5aa830b1cbb74",
+  "schema": "d2d3397d525f71518301d03df25fe59b54154da0ef5dab65f9f01d1abe412129",
   "responses": {
     "POST /roadmap-nodes/00000000-0000-0000-0000-000000000144/exercises/6f052b6f-5c91-56de-a793-c35ba8aa7c2e/hints": {
       "exercise_id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",

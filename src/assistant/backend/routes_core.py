@@ -56,6 +56,11 @@ from .models import (
     Syllabus,
     Task,
 )
+from .personalize_repository import (
+    accept_course_roadmap,
+    get_course_proposal,
+    propose_course_roadmap,
+)
 from .roadmap_repository import (
     fallback_task_week,
     node_resolved_weeks,
@@ -68,8 +73,12 @@ from .schemas import (
     CustomTopicIn,
     PlanRequest,
     ProposedEntry,
+    RoadmapAcceptIn,
+    RoadmapAcceptOut,
     RoadmapGenerateIn,
     RoadmapOut,
+    RoadmapProposeIn,
+    RoadmapProposeOut,
     RoadmapReplanIn,
     RoadmapReplanOut,
     RoadmapScheduleIn,
@@ -1027,3 +1036,53 @@ def undo_syllabus_changes(roadmap_id: str, request: Request, db: DB, user: Curre
         refresh_node_sources(db, rematch, roadmap, db.get(Course, roadmap.course_id), now)
     db.commit()
     return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id))
+
+
+@router.post("/courses/{course_id}/roadmap:propose", response_model=RoadmapProposeOut)
+def propose_roadmap_changes(
+    course_id: str,
+    data: RoadmapProposeIn,
+    db: DB,
+    user: CurrentUser,
+    request: Request,
+):
+    """Propose non-destructive weekly roadmap adjustments tailored to level, hours, and goal (#331)."""
+    return propose_course_roadmap(
+        db,
+        user,
+        course_id,
+        weekly_hours=data.weekly_hours,
+        target_goal=data.target_goal,
+        current_level=data.current_level,
+        llm=get_client(),
+        now=request.app.state.now(),
+    )
+
+
+@router.get(
+    "/courses/{course_id}/roadmap:proposals/{proposal_id}",
+    response_model=RoadmapProposeOut,
+)
+def get_roadmap_proposal(
+    course_id: str, proposal_id: str, db: DB, user: CurrentUser, request: Request
+):
+    return get_course_proposal(db, user, course_id, proposal_id, now=request.app.state.now())
+
+
+@router.post("/courses/{course_id}/roadmap:accept", response_model=RoadmapAcceptOut)
+def accept_roadmap_changes(
+    course_id: str,
+    data: RoadmapAcceptIn,
+    db: DB,
+    user: CurrentUser,
+    request: Request,
+):
+    """Apply accepted roadmap personalization changes without deleting syllabus topics (#331)."""
+    return accept_course_roadmap(
+        db,
+        user,
+        course_id,
+        proposal_id=data.proposal_id,
+        accepted_change_indices=data.accepted_change_indices,
+        now=request.app.state.now(),
+    )
