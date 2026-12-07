@@ -595,6 +595,7 @@ def grade_diagnostic_session(
     answer_by_qid = {str(a["question_id"]): a for a in answers if "question_id" in a}
     course_correct: dict[str, int] = defaultdict(int)
     course_total: dict[str, int] = defaultdict(int)
+    tested_topics_by_course: dict[str, list[str]] = defaultdict(list)
     total_correct = 0
 
     for q in session.questions:
@@ -605,6 +606,8 @@ def grade_diagnostic_session(
         course_total[q.course_id] += 1
         if is_right:
             course_correct[q.course_id] += 1
+            if q.topic not in tested_topics_by_course[q.course_id]:
+                tested_topics_by_course[q.course_id].append(q.topic)
             total_correct += 1
 
     total_q = len(session.questions)
@@ -683,6 +686,7 @@ def grade_diagnostic_session(
                 "progress_pct": 100 if is_known else 0,
                 "origin": "curriculum_seed",
                 "known": is_known,
+                "tested_topics": tuple(tested_topics_by_course.get(cid, ())) if is_known else (),
             }
         )
 

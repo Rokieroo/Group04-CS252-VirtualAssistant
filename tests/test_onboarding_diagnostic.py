@@ -130,7 +130,10 @@ def test_different_personas_same_goal_receive_distinct_program_maps(app):
             )
             assert len(courses_a) == len(map_a["courses"])
             assert len(roadmaps_b) == len(map_b["courses"])
-            assert nodes_b and all(n.known == "tested" for n in nodes_b)
+            assert nodes_b
+            assert any(n.known == "tested" for n in nodes_b)
+            assert any(n.known == "inferred" for n in nodes_b)
+            assert all(n.known in {"tested", "inferred"} for n in nodes_b)
 
 
 def test_diagnostic_ownership_isolation_and_llm_goal_mapping(app):
@@ -258,3 +261,15 @@ def test_basic_learner_keeps_verified_passed_tier2_and_submit_is_idempotent(app)
         courses_resp = client.get("/api/v1/courses", headers=_auth(tok))
         assert courses_resp.status_code == 200
         assert len(courses_resp.json()) == len(first_body["program_map"]["courses"])
+
+        from assistant.backend import diagnostic_repository as repo
+
+        initial_pool_size = len(repo._SUBMIT_LOCKS)
+        for idx in range(5):
+            missing = client.post(
+                f"/api/v1/onboarding/diagnostic/missing-{idx}:submit",
+                headers=_auth(tok),
+                json={"answers": []},
+            )
+            assert missing.status_code == 404
+        assert len(repo._SUBMIT_LOCKS) == initial_pool_size == repo._SUBMIT_LOCK_STRIPES
