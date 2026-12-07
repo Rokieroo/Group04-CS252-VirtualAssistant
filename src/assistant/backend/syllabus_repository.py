@@ -127,7 +127,7 @@ def proposed_changes(db, roadmap: Roadmap) -> list[NodeChange]:
     return propose(
         [node for node in nodes if node.archived_at is None],
         [node for node in nodes if node.archived_at is not None],
-        syllabus_specs(db, syllabus),
+        [spec for spec in syllabus_specs(db, syllabus) if spec.origin != "user_custom"],
     )
 
 

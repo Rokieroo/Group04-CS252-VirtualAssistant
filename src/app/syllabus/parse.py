@@ -242,7 +242,9 @@ def _parse_course_info(raw: dict[str, Any]) -> CourseInfoBlock:
     credits: float | None = None
     if credits_val is not None and str(credits_val).strip():
         parsed_num = _number(credits_val)
-        credits = parsed_num if parsed_num > 0 or str(credits_val).strip() == "0" else None
+        # _number gives 0 for "abc" too; a zero counts only when a digit was written.
+        zero = parsed_num == 0 and re.search(r"\d", str(credits_val)) is not None
+        credits = parsed_num if parsed_num > 0 or zero else None
 
     lang = (text(_val("language")) or "").lower()
     if lang not in {"vi", "en"}:
@@ -343,20 +345,26 @@ def extract_topic_pages(raw_text: str | None) -> dict[str, int | None]:
     if not isinstance(parsed, dict):
         return {}
     mapping: dict[str, int | None] = {}
-    for row in parsed.get("weeks") or []:
+    weeks = parsed.get("weeks")
+    for row in weeks if isinstance(weeks, list) else ():
         if not isinstance(row, dict):
             continue
         week_page = _page(row.get("source_page"))
-        for topic in row.get("topics") or []:
+        topics, details = row.get("topics"), row.get("topic_details")
+        for index, topic in enumerate(topics if isinstance(topics, list) else ()):
+            # topic_details[i] carries the citation of a plain-string topics[i].
+            detail = details[index] if isinstance(details, list) and index < len(details) else None
+            detail_page = _page(detail.get("source_page")) if isinstance(detail, dict) else None
             if isinstance(topic, dict):
                 t = text(topic.get("title"))
                 if t:
-                    mapping[t.casefold()] = _page(topic.get("source_page")) or week_page
+                    mapping[t.casefold()] = _page(topic.get("source_page")) or detail_page or week_page
             else:
                 t = text(topic)
                 if t:
-                    mapping[t.casefold()] = week_page
-    for outcome in parsed.get("outcomes") or []:
+                    mapping[t.casefold()] = detail_page or week_page
+    outcomes = parsed.get("outcomes")
+    for outcome in outcomes if isinstance(outcomes, list) else ():
         if isinstance(outcome, dict):
             desc = text(outcome.get("description") or outcome.get("text"))
             if desc and desc.casefold() not in mapping:
