@@ -40,6 +40,7 @@ class NodeSpec:
     slug: str = ""
     difficulty: int = 1
     bloom_level: str = "understand"
+    origin: str = "syllabus"  # "user_custom": a topic the learner added during review
 
 
 def node_spec(raw: dict[str, Any]) -> NodeSpec:
@@ -130,7 +131,9 @@ def _reviewed_weeks(raw_text: str, *, keep_hidden: bool = False) -> list[NodeSpe
             detail = details[index] if isinstance(details, list) and index < len(details) else None
             hidden = isinstance(detail, dict) and detail.get("hidden") is True
             if isinstance(title, str) and title.strip() and (keep_hidden or not hidden):
-                nodes.append(NodeSpec("topic", title.strip(), week=week))
+                custom = isinstance(detail, dict) and detail.get("origin") == "user_custom"
+                origin = "user_custom" if custom else "syllabus"
+                nodes.append(NodeSpec("topic", title.strip(), week=week, origin=origin))
     return nodes
 
 

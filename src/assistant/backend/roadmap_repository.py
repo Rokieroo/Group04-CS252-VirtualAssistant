@@ -9,15 +9,16 @@ import math
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import pairwise
+from uuid import uuid4
 
-from sqlalchemy import select, text, update
+from sqlalchemy import delete, select, text, update
 
 from app.concepts import comparison_key
 from app.roadmap.graph import would_create_cycle_adjacency
 from app.roadmap.nodes import prerequisites, resolve_week
 
 from .catalog_models import Concept, GraphLayout, RoadmapEdge
-from .models import Course, Roadmap, RoadmapNode, utcnow
+from .models import Course, CoursePrereq, Roadmap, RoadmapNode, User, utcnow
 
 
 class CycleError(ValueError):
@@ -220,25 +221,37 @@ def persist_generated_edges(db, roadmap, nodes):
                     )
                 )
 
+    _add_roadmap_edges(db, roadmap.id, specs + _week_order_specs(roadmap, nodes))
+
+
+def _week_order_specs(roadmap, nodes) -> list[_EdgeSpec]:
     weeks: dict[int, list[str]] = {}
     for node in sorted(nodes, key=lambda n: (n.week is None, n.week or 0, n.id)):
         if node.type == "topic" and node.week:
             weeks.setdefault(node.week, []).append(node.id)
-    for before, after in pairwise(sorted(weeks)):
-        for parent in weeks[before]:
-            for child in weeks[after]:
-                specs.append(
-                    _EdgeSpec(
-                        parent_id=parent,
-                        child_id=child,
-                        kind="soft",
-                        origin="week_order",
-                        created_by=roadmap.user_id,
-                        skip_cycle=True,
-                    )
-                )
+    return [
+        _EdgeSpec(
+            parent_id=parent,
+            child_id=child,
+            kind="soft",
+            origin="week_order",
+            created_by=roadmap.user_id,
+            skip_cycle=True,
+        )
+        for before, after in pairwise(sorted(weeks))
+        for parent in weeks[before]
+        for child in weeks[after]
+    ]
 
-    _add_roadmap_edges(db, roadmap.id, specs)
+
+def rebuild_week_order(db, roadmap, nodes) -> None:
+    """Replace the roadmap's week-order edges with ones for ``nodes``."""
+    db.execute(
+        delete(RoadmapEdge).where(
+            RoadmapEdge.roadmap_id == roadmap.id, RoadmapEdge.origin == "week_order"
+        )
+    )
+    _add_roadmap_edges(db, roadmap.id, _week_order_specs(roadmap, nodes))
 
 
 def persist_built_edges(db, roadmap_id, edges, *, created_by=None):
@@ -350,5 +363,111 @@ def fallback_task_week(node: RoadmapNode, topic_weeks: list[int]) -> int:
 def task_week(node: RoadmapNode, topic_weeks: list[int]) -> int:
     """The week an undated node's task deadline counts from the term start, as scheduling
     sets it (``task_due_at`` with the resolved and fallback weeks)."""
-    resolved = resolve_week(node.week, topic_weeks=topic_weeks, is_milestone=node.type == "milestone")
+    resolved = resolve_week(
+        node.week, topic_weeks=topic_weeks, is_milestone=node.type == "milestone"
+    )
     return resolved or fallback_task_week(node, topic_weeks)
+
+
+def list_course_prereqs(
+    db, owner_id: str, course_id: str | None = None
+) -> list[CoursePrereq]:
+    owned_ids = select(Course.id).where(Course.owner_id == owner_id)
+    stmt = select(CoursePrereq).where(
+        CoursePrereq.parent_course_id.in_(owned_ids),
+        CoursePrereq.child_course_id.in_(owned_ids),
+    )
+    if course_id is not None:
+        stmt = stmt.where(
+            (CoursePrereq.child_course_id == course_id)
+            | (CoursePrereq.parent_course_id == course_id)
+        )
+    return list(
+        db.scalars(
+            stmt.order_by(CoursePrereq.created_at, CoursePrereq.id)
+        )
+    )
+
+
+def add_course_prereq(
+    db,
+    owner_id: str,
+    parent_course_id: str,
+    child_course_id: str,
+    *,
+    reason: str = "",
+    origin: str = "user",
+    confidence: float = 1.0,
+) -> tuple[CoursePrereq, bool]:
+    """Create or update a directed course prerequisite edge after DAG cycle validation."""
+    parent = db.get(Course, parent_course_id)
+    child = db.get(Course, child_course_id)
+    if parent is None or parent.owner_id != owner_id or child is None or child.owner_id != owner_id:
+        raise LookupError("Course not found")
+
+    # One owner's prerequisite writes run one at a time, so each cycle check sees every
+    # edge committed before it, disjoint endpoints included (A->B, C->D, then B->C and
+    # D->A concurrently). A no-op write locks the owner row on PostgreSQL and takes the
+    # database write lock on SQLite, where FOR UPDATE does nothing.
+    db.execute(update(User).where(User.id == owner_id).values(id=User.id))
+
+    if parent_course_id == child_course_id:
+        raise CycleError([parent_course_id, child_course_id])
+
+    existing = db.scalar(
+        select(CoursePrereq).where(
+            CoursePrereq.parent_course_id == parent_course_id,
+            CoursePrereq.child_course_id == child_course_id,
+        )
+    )
+    if existing is not None:
+        if reason:
+            existing.reason = reason[:300]
+        if origin != "user":
+            existing.origin = origin
+        existing.confidence = float(confidence)
+        return existing, False
+
+    owned_ids = select(Course.id).where(Course.owner_id == owner_id)
+    adjacency: dict[str, list[str]] = {}
+    for p_id, c_id in db.execute(
+        select(CoursePrereq.parent_course_id, CoursePrereq.child_course_id).where(
+            CoursePrereq.parent_course_id.in_(owned_ids),
+            CoursePrereq.child_course_id.in_(owned_ids),
+        )
+    ):
+        adjacency.setdefault(p_id, []).append(c_id)
+    if path := would_create_cycle_adjacency(adjacency, parent_course_id, child_course_id):
+        raise CycleError(path)
+
+    row = CoursePrereq(
+        id=str(uuid4()),
+        parent_course_id=parent_course_id,
+        child_course_id=child_course_id,
+        reason=reason[:300],
+        origin=origin,
+        confidence=float(confidence),
+        created_at=utcnow(),
+    )
+    db.add(row)
+    db.flush()
+    return row, True
+
+
+def delete_course_prereq(
+    db, owner_id: str, parent_course_id: str, child_course_id: str
+) -> bool:
+    parent = db.get(Course, parent_course_id)
+    child = db.get(Course, child_course_id)
+    if parent is None or parent.owner_id != owner_id or child is None or child.owner_id != owner_id:
+        return False
+    row = db.scalar(
+        select(CoursePrereq).where(
+            CoursePrereq.parent_course_id == parent_course_id,
+            CoursePrereq.child_course_id == child_course_id,
+        )
+    )
+    if row is None:
+        return False
+    db.delete(row)
+    return True

@@ -396,13 +396,21 @@ export function restoreSavedSyllabus(saved: Syllabus): SyllabusDraft {
     warnings: [],
     outcomes: saved.learning_outcomes.map((o) => ({
       ...o,
-      source_page: parsed.outcomes?.find((p) => p.code === o.code)?.source_page,
+      source_page:
+        o.source_page ?? parsed.outcomes?.find((p) => p.code === o.code)?.source_page,
     })),
     weeks: parsed.weeks || [],
-    assessments: saved.assessments.map((a) => ({
-      ...parsed.assessments?.find((p) => p.name === a.name),
-      ...a,
-    })),
+    assessments: saved.assessments.map((a) => {
+      // A saved null means "not stored", so the parsed value stays.
+      const p = parsed.assessments?.find((row) => row.name === a.name);
+      return {
+        ...p,
+        ...a,
+        kind: a.kind ?? p?.kind,
+        due_date: a.due_date ?? p?.due_date,
+        source_page: a.source_page ?? p?.source_page,
+      };
+    }),
     textbooks: (parsed.textbooks || []).map((b) => ({
       ...b,
       author: b.author ?? b.authors ?? "",

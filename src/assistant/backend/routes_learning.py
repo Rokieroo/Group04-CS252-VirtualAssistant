@@ -744,6 +744,8 @@ def _build_roadmap_graph(
                 "title": node.title,
                 "week": node.week,
                 "resolved_week": resolved.get(node.id),
+                "origin": node.origin,
+                "source_page": node.source_page,
                 "est_minutes": node.duration_minutes,
                 "due_at": node.due_at,
                 "outcome_ids": outcomes_of.get(node.title, []),
