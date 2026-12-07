@@ -358,3 +358,37 @@ def test_migration_0027_downgrade_and_upgrade_roundtrip(tmp_path: Path):
         tables_after_up = set(inspect(conn).get_table_names())
         assert {"course_info", "course_textbooks", "course_prereqs"} <= tables_after_up
     db.engine.dispose()
+
+
+def test_partial_saves_keep_metadata_and_dated_assessments_reach_the_roadmap(client, headers):
+    course_id = client.post("/api/v1/courses", headers=headers, json={"title": "Compilers"}).json()["id"]
+    url = f"/api/v1/courses/{course_id}/syllabus"
+    created = client.post(url, headers=headers, json={
+        "raw_text": "Week 1: Lexing\nWeek 2: Parsing",
+        "course_info": {"language": "en", "term_start": "2030-01-07"},
+        # Top-level rows, as the confirmation screen sends them, keep their citations.
+        "learning_outcomes": [{"code": "CLO1", "description": "Build a lexer", "source_page": 3}],
+        "assessments": [{"name": "Project", "weight": 100, "due_date": "2030-02-04", "source_page": 5}],
+        "textbooks": [{"title": "Dragon Book"}],
+    })
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["learning_outcomes"][0]["source_page"] == 3
+    assert (body["assessments"][0]["due_date"], body["assessments"][0]["source_page"]) == ("2030-02-04", 5)
+    assert body["assessments"][0]["resolved_week"] == 5
+
+    # A partial update keeps the stored language, and an empty list clears the textbooks.
+    put = client.put(url, headers=headers, json={"course_info": {"credits": 4}, "textbooks": []})
+    assert put.status_code == 200, put.text
+    assert put.json()["course_info"]["language"] == "en"
+    assert put.json()["textbooks"] == []
+
+    # The roadmap places the dated project in the week its date gives, as the syllabus does.
+    nodes = client.post(f"/api/v1/courses/{course_id}/roadmap:generate", headers=headers).json()["nodes"]
+    assert next(n for n in nodes if n["title"] == "Project")["week"] == 5
+
+    # A newer version without textbooks never shows an older version's rows.
+    client.put(url, headers=headers, json={"textbooks": [{"title": "Dragon Book"}]})
+    newer = client.post(url, headers=headers, json={"raw_text": "Week 1: Lexing", "textbooks": []})
+    assert newer.status_code == 201, newer.text
+    assert newer.json()["id"] != body["id"] and newer.json()["textbooks"] == []

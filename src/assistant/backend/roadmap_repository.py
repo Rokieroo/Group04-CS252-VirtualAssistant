@@ -18,7 +18,7 @@ from app.roadmap.graph import would_create_cycle_adjacency
 from app.roadmap.nodes import prerequisites, resolve_week
 
 from .catalog_models import Concept, GraphLayout, RoadmapEdge
-from .models import Course, CoursePrereq, Roadmap, RoadmapNode, utcnow
+from .models import Course, CoursePrereq, Roadmap, RoadmapNode, User, utcnow
 
 
 class CycleError(ValueError):
@@ -405,15 +405,10 @@ def add_course_prereq(
     if parent is None or parent.owner_id != owner_id or child is None or child.owner_id != owner_id:
         raise LookupError("Course not found")
 
-    # Lock both Course rows in deterministic Course.id order to serialize concurrent
-    # reverse-edge inserts (A->B vs B->A) and avoid deadlocks on PostgreSQL.
-    for cid in sorted({parent_course_id, child_course_id}):
-        db.execute(
-            update(Course)
-            .where(Course.id == cid)
-            .values(title=Course.title)
-            .execution_options(synchronize_session=False)
-        )
+    # One owner's prerequisite writes run one at a time (PostgreSQL row lock), so each
+    # cycle check sees every edge committed before it, disjoint endpoints included
+    # (A->B, C->D, then B->C and D->A concurrently).
+    db.execute(select(User.id).where(User.id == owner_id).with_for_update())
 
     if parent_course_id == child_course_id:
         raise CycleError([parent_course_id, child_course_id])
