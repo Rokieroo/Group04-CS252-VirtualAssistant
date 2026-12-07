@@ -19,13 +19,14 @@ from uuid import uuid4
 from sqlalchemy import delete, or_, select
 
 from app.planner import diff
-from app.roadmap import decode_covers, derive_nodes
+from app.roadmap import decode_covers, derive_nodes, resolve_week
 from app.roadmap.nodes import DEFAULT_MINUTES, WEEK, NodeSpec
 from app.roadmap.update import NodeChange, milestone_covers, propose
 
 from .catalog_models import RoadmapEdge
 from .models import (
     Assessment,
+    CourseInfo,
     LearningOutcome,
     Roadmap,
     RoadmapNode,
@@ -89,10 +90,19 @@ def syllabus_children(db, syllabus_id: str):
 def syllabus_specs(db, syllabus: Syllabus) -> list[NodeSpec]:
     """The roadmap nodes a syllabus derives: its weekly topics and its assessments."""
     outcomes, assessments = syllabus_children(db, syllabus.id)
+    info = db.get(CourseInfo, syllabus.course_id)
+    term_start = info.term_start if info is not None else None
+    # A dated assessment sits in the week its date gives from the current term start,
+    # as GET .../syllabus shows it; an undated one stays undated (#320).
     return derive_nodes(
         [row.description or row.code for row in outcomes],
         [
-            (row.name, row.due_week if row.due_week is not None or not row.due_date else row.resolved_week)
+            (
+                row.name,
+                row.due_week
+                if row.due_week is not None
+                else resolve_week(None, due_date=row.due_date, term_start=term_start),
+            )
             for row in assessments
         ],
         syllabus.raw_text,
