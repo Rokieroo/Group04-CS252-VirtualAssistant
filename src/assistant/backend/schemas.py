@@ -850,6 +850,7 @@ class WorkspaceStageOut(Output):
     type: Literal["topic", "milestone"] = "topic"
     origin: Literal["syllabus", "user_custom"] = "syllabus"
     source_page: int | None = None
+    known: str | None = None
     status: str = "available"
     gate_locked: bool = False
     mastery: float = 0.0
@@ -1250,6 +1251,60 @@ class DiagnosticSummaryOut(Output):
     skill_bands: list[SkillBandOut]
 
 
+class ProgramTierOut(Output):
+    tier: int
+    label: str
+
+
+class ProgramCourseOut(Output):
+    id: str
+    roadmap_id: str
+    code: str
+    title: str
+    tier: int
+    status: Literal[
+        "locked",
+        "available",
+        "in_progress",
+        "self_marked",
+        "verified_passed",
+        "needs_review",
+    ]
+    progress_pct: int
+    origin: Literal["curriculum_seed", "syllabus_import"]
+
+
+class ProgramEdgeOut(Output):
+    parent_course_id: str
+    child_course_id: str
+    origin: Literal["curriculum_seed", "llm_inferred", "user"]
+    reason: str
+
+
+class ProgramUpNextOut(Output):
+    course_id: str
+    roadmap_id: str
+    course_title: str
+    node_id: str
+    week: int | None = None
+    title: str
+    reason: str
+
+
+class ProgramMapOut(Output):
+    track: Literal["it_cs", "k12_vn"]
+    up_next: ProgramUpNextOut | None = None
+    term_progress_pct: int
+    tiers: list[ProgramTierOut]
+    courses: list[ProgramCourseOut]
+    edges: list[ProgramEdgeOut]
+
+
+class DiagnosticSubmitOut(Output):
+    diagnostic_summary: DiagnosticSummaryOut
+    program_map: ProgramMapOut
+
+
 class ProgramMapUpNextOut(Output):
     course_id: str
     roadmap_id: str
@@ -1263,10 +1318,6 @@ class ProgramMapUpNextOut(Output):
 class ProgramMapTierOut(Output):
     tier: int
     label: str
-
-
-ProgramTierOut = ProgramMapTierOut
-ProgramUpNextOut = ProgramMapUpNextOut
 
 
 class ProgramMapCourseOut(Output):
@@ -1287,22 +1338,13 @@ class ProgramMapEdgeOut(Output):
     reason: str = ""
 
 
-class ProgramMapOut(Output):
+class ProgramMapViewOut(Output):
     track: Literal["it_cs", "k12_vn"] = "it_cs"
     up_next: ProgramMapUpNextOut | None = None
     term_progress_pct: float = 0.0
     tiers: list[ProgramMapTierOut] = Field(default_factory=list)
     courses: list[ProgramMapCourseOut] = Field(default_factory=list)
     edges: list[ProgramMapEdgeOut] = Field(default_factory=list)
-
-
-ProgramCourseOut = ProgramMapCourseOut
-ProgramEdgeOut = ProgramMapEdgeOut
-
-
-class DiagnosticSubmitOut(Output):
-    diagnostic_summary: DiagnosticSummaryOut
-    program_map: ProgramMapOut
 
 
 class WorkspaceOutcomeOut(Output):

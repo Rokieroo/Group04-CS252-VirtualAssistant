@@ -140,7 +140,7 @@ def test_program_map_constant_query_count_and_latency(app, client):
                 headers=headers,
                 json={"title": f"Course {idx}", "code": f"CS{100 + idx}"},
             ).json()
-            client.post(
+            gen = client.post(
                 f"/api/v1/courses/{course['id']}/roadmap:generate",
                 headers=headers,
                 json={
@@ -150,6 +150,8 @@ def test_program_map_constant_query_count_and_latency(app, client):
                     ]
                 },
             )
+            assert gen.status_code in (200, 201), gen.text
+            assert len(gen.json()["nodes"]) == 2
             if prev is not None and idx % 3 != 0:
                 client.post(
                     f"/api/v1/courses/{course['id']}/prereqs",
@@ -179,10 +181,12 @@ def test_program_map_constant_query_count_and_latency(app, client):
     last = _add_courses(0, 2, None)
     q_small, _, pm_small = _count_queries()
     assert len(pm_small["courses"]) == 2
+    assert all(c["roadmap_id"] for c in pm_small["courses"])
 
     _add_courses(2, 8, last)
     q_large, elapsed_ms, pm_large = _count_queries()
     assert len(pm_large["courses"]) == 10
+    assert all(c["roadmap_id"] for c in pm_large["courses"])
     # Strict O(1): adding 8 more courses & 16 more nodes executes zero extra queries.
     assert q_large == q_small
     assert q_large <= 12
@@ -594,3 +598,156 @@ def test_up_next_respects_milestone_strict_prereq_no_term_start_fallback_and_lat
     assert pm2["up_next"] is not None
     assert pm2["up_next"]["node_id"] == "nd-undated-1"
     assert pm2["up_next"]["week"] is None
+
+
+def test_workspace_custom_topic_week_keeps_final_week_exposes_known_and_up_next_respects_gate(
+    app, client
+):
+    from datetime import timedelta
+
+    from assistant.backend.catalog_models import (
+        Exercise,
+        ExerciseAttempt,
+        NodeExercise,
+        RoadmapEdge,
+    )
+    from assistant.backend.models import RoadmapNode, Source, Task
+
+    headers = _auth(client, "customfinal@example.com")
+    c1 = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Data Structures", "code": "CS202", "language": "en"},
+    ).json()
+    client.post(
+        f"/api/v1/courses/{c1['id']}/syllabus",
+        headers=headers,
+        json={
+            "raw_text": (
+                "Week 1: Arrays\n"
+                "Week 2: Linked Lists\n"
+                "Final Exam: comprehensive exam\n"
+            ),
+            "assessments": [
+                {"name": "Final Exam", "kind": "final", "weight": 100, "due_week": None},
+            ],
+        },
+    )
+    rm1 = client.post(
+        f"/api/v1/courses/{c1['id']}/roadmap:generate", headers=headers, json={}
+    ).json()
+
+    now = app.state.now()
+    with app.state.database.sessions() as db:
+        nodes = [n for n in rm1["nodes"] if n["type"] == "topic"]
+        n1_id = nodes[0]["id"]
+        n2_id = nodes[1]["id"]
+        # Mark n1 known="inferred" and add a Week 10 user_custom topic; Final must stay Week 3.
+        db_n1 = db.get(RoadmapNode, n1_id)
+        db_n1.known = "inferred"
+        custom = RoadmapNode(
+            id="nd-custom-w10",
+            roadmap_id=rm1["id"],
+            type="topic",
+            origin="user_custom",
+            title="Custom Practice Week 10",
+            week=10,
+        )
+        db.add(custom)
+        db.flush()
+        # Strict lock: n1 -> n2, and n2 -> custom, while n2 is self_marked ONLY.
+        db.add(
+            RoadmapEdge(
+                roadmap_id=rm1["id"],
+                parent_id=n2_id,
+                child_id=custom.id,
+                kind="strict",
+                origin="user",
+                confidence=1.0,
+                reason="Complete n2 test first.",
+            )
+        )
+        db.add(
+            Task(
+                owner_id=rm1["user_id"],
+                assignee_id=rm1["user_id"],
+                title="Linked Lists",
+                duration_minutes=45,
+                due_at=now,
+                status="completed",
+                roadmap_node_id=n2_id,
+            )
+        )
+        db.commit()
+
+    ws = client.get(f"/api/v1/courses/{c1['id']}/workspace", headers=headers).json()
+    stages_by_title = {s["title"]: s for s in ws["stages"]}
+    assert stages_by_title["Final Exam"]["resolved_week"] == 3
+    assert stages_by_title["Custom Practice Week 10"]["resolved_week"] == 10
+    assert stages_by_title["Arrays"]["known"] == "inferred"
+    assert stages_by_title["Linked Lists"]["known"] is None
+    assert stages_by_title["Custom Practice Week 10"]["gate_locked"] is True
+
+    # Add a second course whose pending node is unlocked; up_next must skip locked nodes in c1.
+    c2 = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Discrete Math", "code": "CS101", "language": "en"},
+    ).json()
+    rm2 = client.post(
+        f"/api/v1/courses/{c2['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Logic", "week": 1, "type": "topic"}]},
+    ).json()
+    with app.state.database.sessions() as db:
+        # Also verify checkpoint score >= 70% updates program-map progress_pct/verified_passed.
+        src = Source(
+            id="src-chk-pm",
+            course_id=c2["id"],
+            file_name="logic.pdf",
+            page=1,
+            text="Propositional logic",
+            kind="material",
+        )
+        ex = Exercise(
+            id="ex-chk-pm",
+            origin="user_material",
+            source_id=src.id,
+            page=1,
+            owner_id=rm2["user_id"],
+            type="mcq",
+            prompt="P or not P?",
+            choices='["T","F"]',
+            answer="T",
+            location="p.1",
+            quote_hash="qh-pm",
+            source_hash="sh-pm",
+            license="user",
+        )
+        db.add(src)
+        db.flush()
+        db.add(ex)
+        db.flush()
+        db.add_all(
+            [
+                NodeExercise(node_id=rm2["nodes"][0]["id"], exercise_id=ex.id, role="checkpoint"),
+                ExerciseAttempt(
+                    id="att-pm-1",
+                    user_id=rm2["user_id"],
+                    exercise_id=ex.id,
+                    node_id=rm2["nodes"][0]["id"],
+                    response="T",
+                    correct=True,
+                    created_at=now - timedelta(minutes=1),
+                ),
+            ]
+        )
+        db.commit()
+
+    pm = client.get("/api/v1/program-map", headers=headers).json()
+    by_cid = {c["id"]: c for c in pm["courses"]}
+    assert by_cid[c2["id"]]["status"] == "verified_passed"
+    assert by_cid[c2["id"]]["progress_pct"] == 100.0
+    # In c1, custom week 10 is locked by n2 (self_marked only), so up_next picks unlocked Final Exam (not locked custom node).
+    assert pm["up_next"] is not None
+    assert pm["up_next"]["node_id"] != "nd-custom-w10"

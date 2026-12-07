@@ -7,12 +7,12 @@ from fastapi import APIRouter, Request
 from .dependencies import DB, CurrentUser
 from .program_repository import build_course_workspace, build_program_map
 from .routes_courses import owned_course
-from .schemas import CourseWorkspaceOut, ProgramMapOut
+from .schemas import CourseWorkspaceOut, ProgramMapViewOut
 
 router = APIRouter(tags=["Program Map"])
 
 
-@router.get("/program-map", response_model=ProgramMapOut)
+@router.get("/program-map", response_model=ProgramMapViewOut)
 def get_program_map(request: Request, db: DB, user: CurrentUser):
     """Return the learner's tiered program map, up-next focus, and course edges."""
     return build_program_map(db, user, request.app.state.now())

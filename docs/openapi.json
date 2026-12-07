@@ -5116,7 +5116,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProgramMapOut"
+                  "$ref": "#/components/schemas/ProgramMapViewOut"
                 }
               }
             }
@@ -10431,6 +10431,99 @@
         "type": "object",
         "title": "ProfilePatch"
       },
+      "ProgramCourseOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "roadmap_id": {
+            "type": "string",
+            "title": "Roadmap Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "tier": {
+            "type": "integer",
+            "title": "Tier"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "locked",
+              "available",
+              "in_progress",
+              "self_marked",
+              "verified_passed",
+              "needs_review"
+            ],
+            "title": "Status"
+          },
+          "progress_pct": {
+            "type": "integer",
+            "title": "Progress Pct"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "curriculum_seed",
+              "syllabus_import"
+            ],
+            "title": "Origin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "roadmap_id",
+          "code",
+          "title",
+          "tier",
+          "status",
+          "progress_pct",
+          "origin"
+        ],
+        "title": "ProgramCourseOut"
+      },
+      "ProgramEdgeOut": {
+        "properties": {
+          "parent_course_id": {
+            "type": "string",
+            "title": "Parent Course Id"
+          },
+          "child_course_id": {
+            "type": "string",
+            "title": "Child Course Id"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "curriculum_seed",
+              "llm_inferred",
+              "user"
+            ],
+            "title": "Origin"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parent_course_id",
+          "child_course_id",
+          "origin",
+          "reason"
+        ],
+        "title": "ProgramEdgeOut"
+      },
       "ProgramMapCourseOut": {
         "properties": {
           "id": {
@@ -10521,13 +10614,12 @@
               "it_cs",
               "k12_vn"
             ],
-            "title": "Track",
-            "default": "it_cs"
+            "title": "Track"
           },
           "up_next": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ProgramMapUpNextOut"
+                "$ref": "#/components/schemas/ProgramUpNextOut"
               },
               {
                 "type": "null"
@@ -10535,33 +10627,39 @@
             ]
           },
           "term_progress_pct": {
-            "type": "number",
-            "title": "Term Progress Pct",
-            "default": 0.0
+            "type": "integer",
+            "title": "Term Progress Pct"
           },
           "tiers": {
             "items": {
-              "$ref": "#/components/schemas/ProgramMapTierOut"
+              "$ref": "#/components/schemas/ProgramTierOut"
             },
             "type": "array",
             "title": "Tiers"
           },
           "courses": {
             "items": {
-              "$ref": "#/components/schemas/ProgramMapCourseOut"
+              "$ref": "#/components/schemas/ProgramCourseOut"
             },
             "type": "array",
             "title": "Courses"
           },
           "edges": {
             "items": {
-              "$ref": "#/components/schemas/ProgramMapEdgeOut"
+              "$ref": "#/components/schemas/ProgramEdgeOut"
             },
             "type": "array",
             "title": "Edges"
           }
         },
         "type": "object",
+        "required": [
+          "track",
+          "term_progress_pct",
+          "tiers",
+          "courses",
+          "edges"
+        ],
         "title": "ProgramMapOut"
       },
       "ProgramMapTierOut": {
@@ -10630,6 +10728,124 @@
           "reason"
         ],
         "title": "ProgramMapUpNextOut"
+      },
+      "ProgramMapViewOut": {
+        "properties": {
+          "track": {
+            "type": "string",
+            "enum": [
+              "it_cs",
+              "k12_vn"
+            ],
+            "title": "Track",
+            "default": "it_cs"
+          },
+          "up_next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgramMapUpNextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "term_progress_pct": {
+            "type": "number",
+            "title": "Term Progress Pct",
+            "default": 0.0
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramMapTierOut"
+            },
+            "type": "array",
+            "title": "Tiers"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramMapCourseOut"
+            },
+            "type": "array",
+            "title": "Courses"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramMapEdgeOut"
+            },
+            "type": "array",
+            "title": "Edges"
+          }
+        },
+        "type": "object",
+        "title": "ProgramMapViewOut"
+      },
+      "ProgramTierOut": {
+        "properties": {
+          "tier": {
+            "type": "integer",
+            "title": "Tier"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tier",
+          "label"
+        ],
+        "title": "ProgramTierOut"
+      },
+      "ProgramUpNextOut": {
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "title": "Course Id"
+          },
+          "roadmap_id": {
+            "type": "string",
+            "title": "Roadmap Id"
+          },
+          "course_title": {
+            "type": "string",
+            "title": "Course Title"
+          },
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course_id",
+          "roadmap_id",
+          "course_title",
+          "node_id",
+          "title",
+          "reason"
+        ],
+        "title": "ProgramUpNextOut"
       },
       "ProposalChangeOut": {
         "properties": {
@@ -14010,6 +14226,17 @@
               }
             ],
             "title": "Source Page"
+          },
+          "known": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known"
           },
           "status": {
             "type": "string",

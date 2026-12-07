@@ -316,7 +316,11 @@ def node_resolved_weeks(
 ) -> dict[str, int | None]:
     """Compute effective week for every node without defaulting unweeked items to Week 1."""
     topic_weeks = [
-        node.week for node in nodes if node.type != "milestone" and node.week is not None
+        node.week
+        for node in nodes
+        if node.type != "milestone"
+        and getattr(node, "origin", "syllabus") != "user_custom"
+        and node.week is not None
     ]
     return {
         node.id: resolve_week(
