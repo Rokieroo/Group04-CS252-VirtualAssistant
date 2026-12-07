@@ -501,7 +501,7 @@
           "Courses and sources"
         ],
         "summary": "Propose Concepts",
-        "description": "Extract concepts from uploaded pages (one file, or every file) and store them unconfirmed.\n\nCanonical ``origin = \"syllabus\"`` roadmap nodes are immutable to slide/material\nproposals (#321); only unconfirmed concepts or ``user_custom`` additions may be proposed.",
+        "description": "Extract concepts from uploaded pages (one file, or every file) and store them unconfirmed.\n\nProposals never touch roadmap nodes, so ``origin = \"syllabus\"`` topics stay as imported (#321).",
         "operationId": "propose_concepts_api_v1_courses__course_id__concepts_propose_post",
         "security": [
           {
