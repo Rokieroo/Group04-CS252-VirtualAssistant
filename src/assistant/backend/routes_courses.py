@@ -51,6 +51,7 @@ from .roadmap_repository import (
 from .schemas import (
     ConceptGraphOut,
     CourseCreate,
+    CourseInsightsOut,
     CourseOut,
     CoursePrereqIn,
     CoursePrereqOut,
@@ -59,6 +60,7 @@ from .schemas import (
     SourceOut,
     UploadOut,
 )
+from .services import course_insights
 
 router = APIRouter(tags=["Courses and sources"])
 
@@ -83,6 +85,11 @@ def list_courses(db: DB, user: CurrentUser):
     return db.scalars(
         select(Course).where(Course.owner_id == user.id).order_by(Course.created_at)
     ).all()
+
+
+@router.get("/courses/{course_id}/insights", response_model=CourseInsightsOut)
+def get_course_insights(course_id: str, request: Request, db: DB, user: CurrentUser):
+    return course_insights(db, user, course_id, request.app.state.now())
 
 
 @router.get("/courses/{course_id}/sources", response_model=list[SourceOut])
@@ -273,8 +280,6 @@ def create_course_prereq(
             data.parent_course_id,
             course_id,
             reason=data.reason,
-            origin=data.origin,
-            confidence=data.confidence,
         )
     except LookupError:
         raise HTTPException(404, "Course not found") from None

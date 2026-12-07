@@ -300,3 +300,25 @@ def test_another_learner_cannot_see_or_change_the_roadmap(client, headers, heade
     assert client.get(base, headers=headers_b).status_code == 404
     assert client.post(f"{base}:apply", headers=headers_b, json={"accept": []}).status_code == 404
     assert client.post(f"{base}:undo", headers=headers_b).status_code == 404
+
+
+def test_a_learners_own_topic_survives_syllabus_updates_and_their_undo(client, headers):
+    course, roadmap = scheduled_course(client, headers)
+    base = f"{API}/roadmaps/{roadmap['id']}/syllabus-changes"
+    client.put(f"{API}/courses/{course}/syllabus", headers=headers, json=UPDATED)
+    keys = [c["key"] for c in client.get(base, headers=headers).json()["changes"]]
+    assert client.post(f"{base}:apply", headers=headers, json={"accept": keys}).is_success
+
+    custom = client.post(f"{API}/roadmaps/{roadmap['id']}/custom-topics", headers=headers,
+                         json={"title": "My own practice set", "week": 2})
+    assert custom.status_code == 201, custom.text
+    custom_id = custom.json()["node_id"]
+    # Not in the syllabus, yet never offered for removal: only syllabus nodes are reconciled.
+    changes = client.get(base, headers=headers).json()["changes"]
+    assert all(c["node_id"] != custom_id for c in changes)
+
+    # Undoing the earlier update keeps the topic the learner added after it.
+    assert client.post(f"{base}:undo", headers=headers).status_code == 200
+    graph = client.get(f"{API}/roadmaps/{roadmap['id']}/graph", headers=headers).json()
+    assert custom_id in {n["id"] for n in graph["nodes"]}
+    assert any(e["child"] == custom_id or e["parent"] == custom_id for e in graph["edges"])

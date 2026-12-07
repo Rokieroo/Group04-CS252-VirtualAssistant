@@ -22,7 +22,7 @@ type Props = {
   onMissing?: (roadmapId?: string, notice?: string) => void;
   back: () => void;
   library: () => void;
-  mina?: (prompt: string) => void;
+  mina?: (prompt: string, nodeId?: string, topic?: string) => void;
 };
 
 export function CourseWorkspaceView(props: Props) {
@@ -137,6 +137,12 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
                       {s.origin === "user_custom" ? "Tự thêm" : "Syllabus gốc"}{" "}
                       · {s.status.replaceAll("_", " ")}
                       {s.gate_locked && " · Locked"}
+                      {mina && !s.gate_locked && (
+                        <button type="button" onClick={() => mina(
+                          "Help me review " + s.title + " in " + data.course_info.title + ".",
+                          s.node_id, s.title,
+                        )}>Ask Mina</button>
+                      )}
                       {!preview && s.origin === "syllabus" && (
                         <button
                           disabled={marking}

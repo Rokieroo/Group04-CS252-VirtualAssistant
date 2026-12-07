@@ -364,6 +364,8 @@ class ChatRequest(Input):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
     ]
     mood: Literal["neutral", "happy", "stressed", "tired"] = "neutral"
+    course_id: str | None = None
+    context_snapshot: dict[str, Any] | None = None
 
 
 class ChatOut(Output):
@@ -407,6 +409,7 @@ class CompanionStatusOut(Output):
     mode: CompanionMode
     personality: Personality
     girlfriend_access: Literal["hidden", "locked", "confirm", "available"]
+    girlfriend_mode_allowed: bool
     daily_minutes_used: float
     daily_limit_minutes: int
     daily_limit_reached: bool
@@ -414,6 +417,21 @@ class CompanionStatusOut(Output):
     streak_days: int
     triggers: list[CompanionTriggerOut]
     unlocks: CompanionUnlocksOut
+
+
+class CourseInsightsOut(Output):
+    course_id: str
+    current_week: int
+    total_stages: int
+    verified_passed_count: int
+    self_marked_count: int
+    remaining_to_pass_stage: int
+    avg_study_to_test_hours: float | None = None
+    last_test_score_pct: int | None = None
+    tone: Literal["encourage", "nudge", "celebrate"]
+    provider: Literal["llm", "offline"] = "offline"
+    fallback_reason: str | None = None
+    message_vi: str
 
 
 class WeeklyNode(Output):
@@ -797,10 +815,11 @@ class WorkspaceStageOut(Output):
 
 
 class CoursePrereqIn(Input):
+    """A learner-drawn edge: origin "user", confidence 1. Imports and inference record
+    their own provenance through ``add_course_prereq``, never through this input."""
+
     parent_course_id: str = Field(min_length=1, max_length=64)
     reason: str = Field(default="", max_length=300)
-    origin: Literal["curriculum_seed", "llm_inferred", "user", "llm", "curriculum"] = "user"
-    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
 
 
 class CoursePrereqOut(Output):

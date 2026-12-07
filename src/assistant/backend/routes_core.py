@@ -247,23 +247,25 @@ def _save_syllabus(
             delete(LearningOutcome).where(LearningOutcome.syllabus_id == syllabus.id)
         )
         pages = blocks.outcome_pages or []
-        db.add_all(
+        outcome_rows = [
             LearningOutcome(
                 syllabus_id=syllabus.id,
                 source_page=pages[idx] if idx < len(pages) else None,
                 **asdict(row),
             )
             for idx, row in enumerate(parts.outcomes)
-        )
+        ]
+        db.add_all(outcome_rows)
     if parts.assessments is not None:
         db.execute(delete(Assessment).where(Assessment.syllabus_id == syllabus.id))
         topic_weeks = [node.week for node in week_topics(syllabus.raw_text) if node.week is not None]
         term_start = info.term_start if info is not None else None
         metas = blocks.assessment_meta or []
+        assessment_rows = []
         for idx, row in enumerate(parts.assessments):
             meta = metas[idx] if idx < len(metas) else None
             due_date = meta.due_date if meta is not None else None
-            db.add(
+            assessment_rows.append(
                 Assessment(
                     syllabus_id=syllabus.id,
                     kind=meta.kind if meta is not None else None,
@@ -279,6 +281,13 @@ def _save_syllabus(
                     **asdict(row),
                 )
             )
+        db.add_all(assessment_rows)
+    if "parsed" not in data.model_fields_set:
+        _sync_parsed_rows(
+            syllabus,
+            outcome_rows if parts.outcomes is not None else None,
+            assessment_rows if parts.assessments is not None else None,
+        )
     if blocks.textbooks is not None:
         db.execute(
             delete(CourseTextbook).where(CourseTextbook.syllabus_id == syllabus.id)
@@ -297,6 +306,31 @@ def _save_syllabus(
         )
     db.commit()
     return _syllabus_payload(db, syllabus)
+
+
+def _sync_parsed_rows(syllabus: Syllabus, outcomes, assessments) -> None:
+    """A save without ``parsed`` also rewrites the stored parsed copy of the rows it
+    replaced, so a date or page it cleared stays cleared when the syllabus is reopened
+    (the client restores missing values from that copy)."""
+    try:
+        doc = json.loads(syllabus.raw_text or "")
+    except ValueError:
+        return
+    if not isinstance(doc, dict) or not isinstance(doc.get("weeks"), list):
+        return
+    if outcomes is not None:
+        doc["outcomes"] = [
+            {"code": row.code, "description": row.description,
+             "bloom_level": row.bloom_level, "source_page": row.source_page}
+            for row in outcomes
+        ]
+    if assessments is not None:
+        doc["assessments"] = [
+            {"name": row.name, "kind": row.kind, "weight": row.weight, "due_week": row.due_week,
+             "due_date": row.due_date, "source_page": row.source_page}
+            for row in assessments
+        ]
+    syllabus.raw_text = json.dumps(doc, ensure_ascii=False)
 
 
 def _syllabus_payload(db, syllabus: Syllabus) -> dict:
