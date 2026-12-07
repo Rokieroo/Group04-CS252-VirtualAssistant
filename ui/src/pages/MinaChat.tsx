@@ -91,12 +91,14 @@ export function MinaChat({
   const [confirmClear, setConfirmClear] = useState(false);
   const [dismissedKinds, setDismissedKinds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState("");
+  const [syncFailed, setSyncFailed] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement>(null);
   const mountedRef = useRef(true);
   const refreshSeqRef = useRef(0);
   const historyEpochRef = useRef(0);
   const pendingCountRef = useRef(0);
   const sendingRef = useRef(false);
+  const clearingRef = useRef(false);
   const deferredRefreshRef = useRef(false);
 
   useEffect(() => {
@@ -116,23 +118,32 @@ export function MinaChat({
   }, [api]);
 
   const refresh = useCallback(async () => {
-    if (sendingRef.current) {
+    if (sendingRef.current || clearingRef.current) {
       deferredRefreshRef.current = true;
       return;
     }
     const seq = ++refreshSeqRef.current;
-    const profile = await api.request<User>("/api/v1/me");
-    const active = profile.companion_mode !== "off";
-    const history = active ? await api.request<Message[]>("/api/v1/ai/messages") : [];
-    if (!mountedRef.current || seq !== refreshSeqRef.current) return;
-    historyEpochRef.current += 1;
-    setUser(profile);
-    onProfileChange?.(profile);
-    setMessages(history);
-    if (active) {
-      await loadStatus();
-    } else {
-      setStatus(null);
+    try {
+      const profile = await api.request<User>("/api/v1/me");
+      const active = profile.companion_mode !== "off";
+      const history = active ? await api.request<Message[]>("/api/v1/ai/messages") : [];
+      if (!mountedRef.current || seq !== refreshSeqRef.current) return;
+      historyEpochRef.current += 1;
+      setSyncFailed(false);
+      setUser(profile);
+      onProfileChange?.(profile);
+      setMessages(history);
+      if (active) {
+        await loadStatus();
+      } else {
+        setStatus(null);
+      }
+    } catch (caught) {
+      if (!mountedRef.current || seq !== refreshSeqRef.current) return;
+      historyEpochRef.current += 1;
+      setSyncFailed(true);
+      setMessages([]);
+      throw caught;
     }
   }, [api, loadStatus, onProfileChange]);
 
@@ -155,7 +166,7 @@ export function MinaChat({
   }, []);
 
   useEffect(() => {
-    if (sendingRef.current) {
+    if (sendingRef.current || clearingRef.current) {
       deferredRefreshRef.current = true;
       return;
     }
@@ -191,7 +202,7 @@ export function MinaChat({
   const isOff = activeMode === "off";
   const canSeeGirlfriend = access === "available" || access === "confirm";
   const dailyLimitReached = Boolean(status?.daily_limit_reached);
-  const canSend = !isOff && !dailyLimitReached;
+  const canSend = !isOff && !dailyLimitReached && !syncFailed;
 
   const visibleTrigger = useMemo(() => {
     if (!status?.triggers?.length) return null;
@@ -216,14 +227,28 @@ export function MinaChat({
   }
 
   async function clearConversation() {
-    if (isOff || sendingRef.current) return;
+    if (isOff || sendingRef.current || clearingRef.current) return;
     await run(async () => {
-      await api.request(`/api/v1/ai/messages?mode=${activeMode}`, "DELETE");
-      historyEpochRef.current += 1;
-      setMessages([]);
-      setConfirmClear(false);
-      setMenuOpen(false);
-      await loadStatus();
+      clearingRef.current = true;
+      let failed = false;
+      try {
+        await api.request(`/api/v1/ai/messages?mode=${activeMode}`, "DELETE");
+        refreshSeqRef.current += 1;
+        historyEpochRef.current += 1;
+        setMessages([]);
+        setConfirmClear(false);
+        setMenuOpen(false);
+        if (!deferredRefreshRef.current) await loadStatus();
+      } catch (caught) {
+        failed = true;
+        throw caught;
+      } finally {
+        clearingRef.current = false;
+        if (mountedRef.current && deferredRefreshRef.current) {
+          deferredRefreshRef.current = false;
+          void run(refresh, failed);
+        }
+      }
     });
   }
 
@@ -426,7 +451,7 @@ export function MinaChat({
       {error && <div role="alert" className="workspace-error">{error}</div>}
       {pending && !outgoing && <p role="status">{user ? "Working…" : "Opening Mina’s chat…"}</p>}
       <fieldset disabled={pending && !outgoing}>
-        {user ? (
+        {user && !syncFailed ? (
           <div className="companion-layout">
             <CompanionThread initialMessage={initialMessage}
               name="Mina"
