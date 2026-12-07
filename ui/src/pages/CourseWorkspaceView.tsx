@@ -73,7 +73,11 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
       active = false;
     };
   }, [courseId, preview, version]);
-  const stages = data?.stages.filter((s) => !s.hidden) ?? [];
+  // Older responses omit resolved_week. An explicit null means unscheduled.
+  const stages = data?.stages.filter((s) => !s.hidden).map((stage) => ({
+    ...stage,
+    week: stage.resolved_week === undefined ? stage.week : stage.resolved_week,
+  })) ?? [];
   const weeks = [
     ...stages.map((s) => s.week),
     ...(data?.assessments.map((a) => a.resolved_week) ?? []),
@@ -101,12 +105,10 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
           {preview && <small>Recorded course preview</small>}
           <details open>
             <summary>{labels.course_info}</summary>
-            <p>
-              {data.course_info.code} · {data.course_info.description}
-            </p>
-            <p>
-              {data.course_info.term_start} – {data.course_info.term_end}
-            </p>
+            <p>{[data.course_info.code, data.course_info.description].filter(Boolean).join(" · ")}</p>
+            {(data.course_info.term_start || data.course_info.term_end) && (
+              <p>{[data.course_info.term_start, data.course_info.term_end].filter(Boolean).join(" – ")}</p>
+            )}
           </details>
           <details>
             <summary>{labels.outcomes}</summary>
@@ -136,7 +138,13 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
                       {s.title} ·{" "}
                       {s.origin === "user_custom" ? "Tự thêm" : "Syllabus gốc"}{" "}
                       · {s.status.replaceAll("_", " ")}
-                      {s.gate_locked && " · Locked"}
+                      {s.gate_locked && (k12 ? " · Đã khóa" : " · Locked")}
+                      {s.mastery != null && (
+                        <span> · {k12 ? "Mức độ nắm vững" : "Mastery"} {Math.round(s.mastery * 100)}%</span>
+                      )}
+                      {s.best_test_score != null && (
+                        <span> · {k12 ? "Điểm cao nhất" : "Best score"} {s.best_test_score}%</span>
+                      )}
                       {!preview && s.origin === "syllabus" && (
                         <button
                           disabled={marking}
@@ -199,12 +207,13 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
               <p>No textbooks supplied.</p>
             )}
           </details>
-          <ProposalReview
+          {data.roadmap_id ? <ProposalReview
+            id={courseId}
             course={data}
             preview={preview}
             refresh={(message) => { setNotice(message); reload((v) => v + 1); }}
             mina={mina}
-          />
+          /> : <p>{k12 ? "Cần có lộ trình để cá nhân hóa." : "Personalization is available once a roadmap exists."}</p>}
         </>
       )}
     </section>
@@ -212,11 +221,13 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
 }
 
 function ProposalReview({
+  id,
   course,
   preview,
   refresh,
   mina,
 }: {
+  id: string;
   course: CourseWorkspace;
   preview: boolean;
   refresh: (notice: string) => void;
@@ -229,7 +240,6 @@ function ProposalReview({
   const [chosen, setChosen] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const id = course.course_info.id;
   async function run(apply: boolean) {
     setBusy(true);
     setError("");
@@ -271,8 +281,9 @@ function ProposalReview({
           <input
             required
             type="number"
-            min="1"
-            max="168"
+            min="0"
+            step="any"
+            max="80"
             value={hours}
             onChange={(e) => setHours(Number(e.target.value))}
           />
@@ -281,6 +292,7 @@ function ProposalReview({
           Learning goal
           <input
             required
+            maxLength={500}
             value={goal}
             onChange={(e) => setGoal(e.target.value)}
           />
@@ -293,7 +305,7 @@ function ProposalReview({
             ))}
           </select>
         </label>
-        <button disabled={busy || (preview && id !== "crs_cs163")}>
+        <button disabled={busy || hours <= 0 || (preview && id !== "crs_cs163")}>
           Request suggestions
         </button>
       </form>

@@ -170,3 +170,59 @@ it("keeps access errors visible without requesting fallback sources", async () =
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(request).toHaveBeenCalledTimes(1);
 });
+
+it("uses resolved weeks, preserves unscheduled stages and displays zero scores", async () => {
+  const sample = fixture.course_workspaces.crs_cs163;
+  const stage = sample.stages[0];
+  vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValue({
+    ...sample,
+    stages: [
+      { ...stage, title: "Final review", week: 1, resolved_week: 13, mastery: 0.72, best_test_score: 0 },
+      { ...stage, node_id: "pending", title: "Pending topic", week: 1, resolved_week: null },
+      { ...stage, node_id: "legacy", title: "Older topic", week: 2 },
+    ],
+  });
+  render(<CourseWorkspaceView {...props} preview={false} />);
+  await screen.findByText("Week 13");
+  const group = (name: string) => within(screen.getByText(name).closest("details")!);
+  expect(group("Week 13").getByText(/Final review/)).toBeTruthy();
+  expect(group("Week 13").getByText(/Mastery 72%/)).toBeTruthy();
+  expect(group("Week 13").getByText(/Best score 0%/)).toBeTruthy();
+  expect(group("Unscheduled").getByText(/Pending topic/)).toBeTruthy();
+  expect(group("Week 2").getByText(/Older topic/)).toBeTruthy();
+  expect(group("Week 1").queryByText(/Final review/)).toBeNull();
+});
+
+it("keeps course information accessible without a saved roadmap", async () => {
+  const sample = fixture.course_workspaces.crs_cs163;
+  vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValue({
+    ...sample, roadmap_id: null, stages: [], assessments: [],
+    course_info: { ...sample.course_info, id: null, term_start: null, term_end: null },
+  });
+  render(<CourseWorkspaceView {...props} preview={false} />);
+  expect(await screen.findByText(sample.course_info.title)).toBeTruthy();
+  expect(screen.getByText(/once a roadmap exists/)).toBeTruthy();
+  expect(screen.queryByText("Request suggestions")).toBeNull();
+});
+
+it("validates proposal limits and uses the route ID with incomplete metadata", async () => {
+  const sample = fixture.course_workspaces.crs_cs163;
+  vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValue({
+    ...sample, course_info: { ...sample.course_info, id: null },
+  });
+  const propose = vi.spyOn(api, "proposeChanges").mockResolvedValue(fixture.roadmap_proposal_sample);
+  render(<CourseWorkspaceView {...props} preview={false} />);
+  await userEvent.click(await screen.findByText("Personalize roadmap"));
+  const goal = screen.getByLabelText("Learning goal") as HTMLInputElement;
+  expect(goal.maxLength).toBe(500);
+  await userEvent.type(goal, "Graph algorithms");
+  const hours = screen.getByLabelText("Weekly hours");
+  await userEvent.clear(hours);
+  await userEvent.type(hours, "81");
+  await userEvent.click(screen.getByText("Request suggestions"));
+  expect(propose).not.toHaveBeenCalled();
+  await userEvent.clear(hours);
+  await userEvent.type(hours, "4.5");
+  await userEvent.click(screen.getByText("Request suggestions"));
+  expect(propose).toHaveBeenCalledWith(props.courseId, 4.5, "Graph algorithms", "basic");
+});
