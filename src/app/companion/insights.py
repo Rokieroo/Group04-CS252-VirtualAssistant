@@ -16,6 +16,7 @@ def build_course_insight(
     avg_study_to_test_hours: float | None,
     last_test_score_pct: int | None,
     active_stage_title: str | None = None,
+    last_test_stage_title: str | None = None,
 ) -> dict:
     """Compute grounded Vietnamese behavioral insight from live stage & attempt stats."""
     if last_test_score_pct is not None and last_test_score_pct >= 70:
@@ -31,13 +32,14 @@ def build_course_insight(
     else:
         tone = "encourage"
 
-    stage_label = f"về {active_stage_title}" if active_stage_title else f"ở Tuần {current_week}"
+    tested_suffix = f" về {last_test_stage_title}" if last_test_stage_title else ""
+    next_step_label = f"về {active_stage_title}" if active_stage_title else f"Tuần {current_week}"
     if tone == "celebrate":
         if last_test_score_pct is not None:
             message_vi = (
-                f"Tuyệt vời! Bạn đạt {last_test_score_pct}% ở bài test gần nhất {stage_label} "
+                f"Tuyệt vời! Bạn đạt {last_test_score_pct}% ở bài test gần nhất{tested_suffix} "
                 f"và đã vượt qua {verified_passed_count}/{total_stages} chặng. "
-                "Tiếp tục giữ nhịp độ này cho chặng tiếp theo nhé!"
+                f"Tiếp tục giữ nhịp độ này cho phần {next_step_label} nhé!"
             )
         else:
             message_vi = (
@@ -47,13 +49,13 @@ def build_course_insight(
     elif tone == "nudge":
         if last_test_score_pct is not None and last_test_score_pct < 70:
             gap_note = (
-                f" cách đây khoảng {round(avg_study_to_test_hours)} giờ"
+                f" (trung bình {round(avg_study_to_test_hours)} giờ từ lúc mở tài liệu đến lần làm bài đầu tiên)"
                 if avg_study_to_test_hours is not None
                 else ""
             )
             message_vi = (
-                f"Bạn đã mở học Tuần {current_week}{gap_note} và đạt {last_test_score_pct}% "
-                f"ở bài test gần nhất {stage_label}. Ôn nhanh 25 phút phần trọng tâm rồi làm lại "
+                f"Bạn đạt {last_test_score_pct}% ở bài test gần nhất{tested_suffix}{gap_note}. "
+                f"Ôn nhanh 25 phút phần trọng tâm {next_step_label} rồi làm lại "
                 "để đạt 70% mở khóa chặng tiếp theo nhé!"
             )
         elif self_marked_count > verified_passed_count and remaining_to_pass_stage > 0:
@@ -64,12 +66,12 @@ def build_course_insight(
             )
         else:
             hours_text = (
-                f"{avg_study_to_test_hours:.1f} giờ"
+                f"trung bình {avg_study_to_test_hours:.1f} giờ từ lúc mở tài liệu đến lần làm bài đầu tiên"
                 if avg_study_to_test_hours is not None
-                else "một thời gian"
+                else "một thời gian sau khi mở tài liệu"
             )
             message_vi = (
-                f"Bạn đã mở học Tuần {current_week} được {hours_text}. "
+                f"Khoảng cách {hours_text} ở Tuần {current_week} đang khá dài. "
                 "Thử làm bài test ngắn của chặng để kiểm tra mức độ nắm bài nhé!"
             )
     else:

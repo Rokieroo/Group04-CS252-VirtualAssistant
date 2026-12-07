@@ -503,8 +503,8 @@ def _stage_progress_rows(db: Session, node_ids: list[str]) -> dict[str, dict]:
     """Read optional node_stage_progress rows if that table exists in the DB."""
     if not node_ids:
         return {}
-    bind = db.get_bind()
-    if bind is None or not inspect(bind).has_table("node_stage_progress"):
+    conn = db.connection()
+    if not inspect(conn).has_table("node_stage_progress"):
         return {}
     placeholders = ", ".join(f":id_{i}" for i in range(len(node_ids)))
     params = {f"id_{i}": nid for i, nid in enumerate(node_ids)}
@@ -549,7 +549,10 @@ def course_insights(
     nodes = list(
         db.scalars(
             select(RoadmapNode)
-            .where(RoadmapNode.roadmap_id == roadmap.id)
+            .where(
+                RoadmapNode.roadmap_id == roadmap.id,
+                RoadmapNode.archived_at.is_(None),
+            )
             .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id.asc())
         ).all()
     )
@@ -679,7 +682,9 @@ def course_insights(
         active_node = stage_nodes[-1]
     current_week = active_node.week if active_node and active_node.week else 1
 
+    node_titles = {n.id: n.title for n in stage_nodes}
     last_test_score_pct: int | None = None
+    last_test_stage_title: str | None = None
     if attempts:
         latest_node_id = attempts[-1].node_id
         latest_by_exercise: dict[str, ExerciseAttempt] = {}
@@ -691,14 +696,16 @@ def course_insights(
             last_test_score_pct = round(
                 sum(1 for a in latest_group if a.correct) * 100 / len(latest_group)
             )
+            last_test_stage_title = node_titles.get(latest_node_id or "")
     if last_test_score_pct is None and progress_by_node:
         scored = [
-            p["best_test_score"]
-            for p in progress_by_node.values()
+            (nid, p["best_test_score"])
+            for nid, p in progress_by_node.items()
             if p.get("best_test_score") is not None
         ]
         if scored:
-            last_test_score_pct = int(scored[-1])
+            last_test_stage_title = node_titles.get(scored[-1][0])
+            last_test_score_pct = int(scored[-1][1])
 
     avg_hours = (
         round(sum(study_to_test_hours) / len(study_to_test_hours), 1)
@@ -718,6 +725,7 @@ def course_insights(
             avg_study_to_test_hours=avg_hours,
             last_test_score_pct=last_test_score_pct,
             active_stage_title=active_node.title if active_node else None,
+            last_test_stage_title=last_test_stage_title,
         )
     )
 

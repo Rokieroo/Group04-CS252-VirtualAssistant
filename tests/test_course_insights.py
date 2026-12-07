@@ -466,3 +466,89 @@ def test_course_insights_excludes_practice_and_uses_latest_retake_attempt(app, c
         ins = ins_resp.json()
         assert ins["verified_passed_count"] == 1
         assert ins["last_test_score_pct"] == 100
+
+
+def test_insights_exclude_archived_nodes_and_separate_tested_stage_title(app, clock):
+    from app.companion.insights import build_course_insight
+
+    celebrate = build_course_insight(
+        course_id="c1",
+        current_week=2,
+        total_stages=2,
+        verified_passed_count=1,
+        self_marked_count=0,
+        remaining_to_pass_stage=1,
+        avg_study_to_test_hours=4.0,
+        last_test_score_pct=90,
+        active_stage_title="Trees",
+        last_test_stage_title="Arrays",
+    )
+    assert "90% về Arrays" in celebrate["message_vi"] or "gần nhất về Arrays" in celebrate["message_vi"]
+    assert "Trees" in celebrate["message_vi"]
+
+    nudge_score = build_course_insight(
+        course_id="c1",
+        current_week=2,
+        total_stages=2,
+        verified_passed_count=0,
+        self_marked_count=0,
+        remaining_to_pass_stage=2,
+        avg_study_to_test_hours=3.0,
+        last_test_score_pct=50,
+        active_stage_title="Trees",
+        last_test_stage_title="Arrays",
+    )
+    assert "gần nhất về Arrays" in nudge_score["message_vi"]
+    assert "từ lúc mở tài liệu đến lần làm bài đầu tiên" in nudge_score["message_vi"]
+    assert "cách đây" not in nudge_score["message_vi"]
+
+    nudge_delay = build_course_insight(
+        course_id="c1",
+        current_week=2,
+        total_stages=2,
+        verified_passed_count=0,
+        self_marked_count=0,
+        remaining_to_pass_stage=2,
+        avg_study_to_test_hours=26.5,
+        last_test_score_pct=None,
+        active_stage_title="Trees",
+    )
+    assert "từ lúc mở tài liệu đến lần làm bài đầu tiên" in nudge_delay["message_vi"]
+
+    with TestClient(app) as client:
+        token, user_id = _register(client, "archived_node_ins@example.com")
+        now = clock[0]
+        with app.state.database.sessions() as db:
+            db.add(Course(id="crs-arch-1", owner_id=user_id, title="CS201"))
+            roadmap = Roadmap(
+                id="rm-arch-1", user_id=user_id, course_id="crs-arch-1", title="CS201 Roadmap"
+            )
+            db.add(roadmap)
+            db.flush()
+            db.add_all(
+                [
+                    RoadmapNode(
+                        id="nd-arch-live",
+                        roadmap_id=roadmap.id,
+                        type="topic",
+                        title="Graphs",
+                        week=1,
+                        duration_minutes=60,
+                    ),
+                    RoadmapNode(
+                        id="nd-arch-old",
+                        roadmap_id=roadmap.id,
+                        type="topic",
+                        title="Deprecated Topic",
+                        week=2,
+                        duration_minutes=60,
+                        archived_at=now - timedelta(days=1),
+                    ),
+                ]
+            )
+            db.commit()
+
+        ins_resp = client.get("/api/v1/courses/crs-arch-1/insights", headers=_auth(token))
+        assert ins_resp.status_code == 200, ins_resp.text
+        assert ins_resp.json()["total_stages"] == 1
+

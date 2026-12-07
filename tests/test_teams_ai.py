@@ -28,7 +28,7 @@ def test_ai_offline_history_and_progress_are_private_and_read_only(client, heade
     assert result.json()["provider"] == "offline"
     assert result.json()["fallback_reason"] == "not_configured"
     reply_lower = result.json()["reply"].lower()
-    assert "offline" in reply_lower and ("rest" in reply_lower or "nghỉ ngơi" in reply_lower)
+    assert "offline" in reply_lower and "nghỉ ngơi" in reply_lower
     assert client.get("/api/v1/schedule", headers=headers).json() == before
     assert len(client.get("/api/v1/ai/messages", headers=headers).json()) == 2
     other = register(client, "Other", "other@example.com")
