@@ -16,6 +16,7 @@ from app.companion.engagement import (
     compute_unlocks,
     daily_limit_reply,
 )
+from app.companion.insights import InsightTone, build_course_insight
 from app.companion.persona import (
     MODES,
     PERSONALITIES,
@@ -34,9 +35,11 @@ __all__ = [
     "Companion",
     "CompanionContext",
     "CompanionReply",
+    "InsightTone",
     "NextSession",
     "PendingTask",
     "ProviderUnavailable",
+    "build_course_insight",
     "companion_mode",
     "compute_daily_chat_minutes",
     "compute_triggers",

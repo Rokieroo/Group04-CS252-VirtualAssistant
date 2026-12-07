@@ -6,6 +6,7 @@ and persist the CompanionReply themselves.
 
 import json
 import logging
+import re
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -32,6 +33,12 @@ logger = logging.getLogger(__name__)
 
 MAX_REPLY_CHARS = 12000
 _RETRYABLE_CHAT_STATUS = {502, 503, 504}
+_ENGLISH_HINT_WORD = re.compile(
+    r"\b(?:i|you|your|we|our|my|me|it|is|are|am|the|this|that|there|what|how|why|when|"
+    r"hey|hi|hello|good|morning|afternoon|evening|night|yes|yep|yeah|okay|ok|thanks|thank|"
+    r"please|help|explain|describe|tell|show|learn|study|schedule|test|score|recursion|"
+    r"algorithm|math|tired|stressed|happy|fine|great|bad|sad|today|tomorrow|sorry|bye|goodbye)\b"
+)
 # Offline mood lines; their keys are the moods a context may carry.
 MOOD_NOTES = {
     "neutral": "",
@@ -39,6 +46,22 @@ MOOD_NOTES = {
     "stressed": "It sounds like you are under pressure. Take a short break and pick one small step. ",
     "tired": "If you are tired, take a rest before continuing. ",
 }
+MOOD_NOTES_VI = {
+    "neutral": "",
+    "happy": "Rất vui khi thấy bạn đang có tinh thần tốt. ",
+    "stressed": "Nghe có vẻ bạn đang hơi áp lực. Nghỉ ngắn một chút rồi chọn một bước nhỏ thôi nhé. ",
+    "tired": "Nếu bạn đang mệt thì nhớ nghỉ ngơi trước khi học tiếp nhé. ",
+}
+
+
+def _reply_language(message: str, account_level: str) -> MinaLanguage:
+    """Match user language, defaulting to Vietnamese for K-12 unless clearly English."""
+    detected = mina_language(message)
+    if detected == "vi":
+        return "vi"
+    if account_level == "k12" and not _ENGLISH_HINT_WORD.search((message or "").casefold()):
+        return "vi"
+    return "en"
 
 
 @dataclass(frozen=True)
@@ -67,6 +90,8 @@ class CompanionContext:
     pending_tasks: list[PendingTask] = field(default_factory=list)
     next_session: NextSession | None = None
     history: list[tuple[str, str]] = field(default_factory=list)  # (role, content)
+    account_level: str = "university"
+    context_snapshot: dict | None = None
 
     def __post_init__(self):
         # Checked once here, so the reply and its offline fallback can index the tables.
@@ -85,7 +110,7 @@ class CompanionContext:
             raise ValueError(f"unknown timezone: {self.timezone}") from exc
 
     def facts(self) -> dict:
-        return {
+        data = {
             "name": self.name,
             "timezone": self.timezone,
             "mood": self.mood,
@@ -105,6 +130,9 @@ class CompanionContext:
             if self.next_session
             else None,
         }
+        if self.context_snapshot is not None:
+            data["context_snapshot"] = self.context_snapshot
+        return data
 
 
 @dataclass(frozen=True)
@@ -192,26 +220,27 @@ class Companion:
         self.provider = provider
 
     def reply(self, context: CompanionContext, message: str, *, require_live: bool = False) -> CompanionReply:
-        language = mina_language(message) if context.mode == "girlfriend" else None
-        if language is not None:
+        is_girlfriend = context.mode == "girlfriend"
+        language = mina_language(message) if is_girlfriend else _reply_language(message, context.account_level)
+        if is_girlfriend:
             if outside_mina_scope(message, context.history):
                 return CompanionReply(SCOPE_REPLY[language], "offline", "mina_scope")
             greeting = mina_greeting(message, language)
             if greeting is not None:
                 return CompanionReply(greeting, "offline", "mina_greeting")
-        require_live = require_live or language is not None
+        require_live = require_live or is_girlfriend
         if self.provider is None:
             if require_live:
                 raise ProviderUnavailable("No chat model is configured.")
-            return self._offline(context, "not_configured")
+            return self._offline(context, "not_configured", language=language)
         try:
             text = self.provider.complete(self._messages(context, message, language))
         except ProviderUnavailable as exc:
             logger.warning("Companion provider unavailable (%s)", exc)
             if require_live:
                 raise
-            return self._offline(context, "provider_unavailable")
-        if language is not None:
+            return self._offline(context, "provider_unavailable", language=language)
+        if is_girlfriend:
             violation = mina_reply_violation(text)
             if violation is not None:
                 return CompanionReply(GUARD_REPLIES[violation][language], "offline", violation)
@@ -222,8 +251,13 @@ class Companion:
     @staticmethod
     def _messages(context: CompanionContext, message: str, language: MinaLanguage | None) -> list[dict]:
         system = [MODES[context.mode], PERSONALITIES[context.personality]]
-        if language is None:
+        if context.mode != "girlfriend":
             system.insert(0, SYSTEM_PROMPT)
+            turn_lang = "Vietnamese" if language == "vi" else "natural English"
+            system.append(
+                f"Reply in {turn_lang} for this turn, matching the learner's language "
+                "and referencing supplied progress facts accurately."
+            )
         else:
             reply_language = "Vietnamese" if language == "vi" else "English"
             language_prompt = (
@@ -245,26 +279,57 @@ class Companion:
         ]
 
     @staticmethod
-    def _offline(context: CompanionContext, reason: str) -> CompanionReply:
+    def _offline(
+        context: CompanionContext, reason: str, language: MinaLanguage = "en"
+    ) -> CompanionReply:
         name = context.name
+        session = context.next_session
+        progress = context.weekly_progress
+        if language == "vi":
+            opening = {
+                "warm": f"Mình ở đây đồng hành cùng bạn, {name}.",
+                "direct": f"{name}, cùng xem nhanh tiến độ của bạn nhé.",
+                "playful": f"Từng bước nhỏ thôi {name} ơi — bắt đầu nào!",
+            }[context.personality]
+            mood = MOOD_NOTES_VI[context.mood]
+            next_step = (
+                f"Buổi học tiếp theo: {session.title}, lúc "
+                f"{session.starts_at.astimezone(ZoneInfo(context.timezone)):%H:%M %d/%m}."
+                if session
+                else "Hãy thêm giờ rảnh để xem lịch học gợi ý phù hợp với bạn."
+            )
+            score_note = ""
+            if context.context_snapshot and context.context_snapshot.get("last_test_score_pct") is not None:
+                score_note = (
+                    f" Điểm bài test gần nhất: {context.context_snapshot['last_test_score_pct']}%."
+                )
+            return CompanionReply(
+                f"[Chế độ offline] {opening} {mood}Tuần này bạn đã học "
+                f"{progress['completed_minutes']} phút và hoàn thành {progress['completed_tasks']}/"
+                f"{progress['total_tasks']} nhiệm vụ đến hạn.{score_note} {next_step} "
+                "Mọi thay đổi lịch học cần bạn xác nhận trước khi lưu.",
+                "offline",
+                reason,
+            )
         opening = {
             "warm": f"I'm here to support you, {name}.",
             "direct": f"{name}, let's review your progress.",
             "playful": f"One small step at a time, {name} — let's get started!",
         }[context.personality]
         mood = MOOD_NOTES[context.mood]
-        session = context.next_session
         next_step = (
             f"Next session: {session.title}, at "
             f"{session.starts_at.astimezone(ZoneInfo(context.timezone)):%H:%M %d/%m}."
             if session
             else "Add your available hours to preview a study plan that fits your schedule."
         )
-        progress = context.weekly_progress
+        score_note = ""
+        if context.context_snapshot and context.context_snapshot.get("last_test_score_pct") is not None:
+            score_note = f" Latest test score: {context.context_snapshot['last_test_score_pct']}%."
         return CompanionReply(
             f"[Offline mode] {opening} {mood}This week you completed "
             f"{progress['completed_minutes']} minutes and {progress['completed_tasks']}/"
-            f"{progress['total_tasks']} due tasks. {next_step} "
+            f"{progress['total_tasks']} due tasks.{score_note} {next_step} "
             "Any schedule changes require your confirmation to save.",
             "offline",
             reason,

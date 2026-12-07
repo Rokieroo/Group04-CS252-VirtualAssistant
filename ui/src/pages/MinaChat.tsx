@@ -1,3 +1,4 @@
+import { minaAccess } from "../features/mina/access";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiClient,
@@ -62,8 +63,11 @@ function dismissTriggerToday(kind: CompanionTrigger["kind"]) {
   }
 }
 
+let pendingClearPromise: Promise<unknown> | null = null;
+
 export function MinaChat({
   initialMessage,
+  refreshKey = 0,
   token,
   onUnauthorized,
   onProfileChange,
@@ -71,6 +75,7 @@ export function MinaChat({
   onOpenSettings,
 }: {
   initialMessage?: string;
+  refreshKey?: number;
   token: string;
   onUnauthorized: () => void;
   onProfileChange?: (user: User) => void;
@@ -88,46 +93,104 @@ export function MinaChat({
   const [confirmClear, setConfirmClear] = useState(false);
   const [dismissedKinds, setDismissedKinds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState("");
+  const [syncFailed, setSyncFailed] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement>(null);
+  const mountedRef = useRef(true);
+  const refreshSeqRef = useRef(0);
+  const historyEpochRef = useRef(0);
+  const pendingCountRef = useRef(0);
+  const sendingRef = useRef(false);
+  const clearingRef = useRef(false);
+  const deferredRefreshRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const loadStatus = useCallback(async () => {
     try {
       const next = await api.request<CompanionStatus>("/api/v1/ai/status");
-      setStatus(next);
+      if (mountedRef.current) setStatus(next);
     } catch {
       // Optional enrichment endpoint; chat still operates if unavailable.
     }
   }, [api]);
 
   const refresh = useCallback(async () => {
-    const profile = await api.request<User>("/api/v1/me");
-    const active = profile.companion_mode !== "off";
-    const history = active ? await api.request<Message[]>("/api/v1/ai/messages") : [];
-    setUser(profile);
-    onProfileChange?.(profile);
-    setMessages(history);
-    if (active) {
-      await loadStatus();
-    } else {
-      setStatus(null);
+    if (sendingRef.current || clearingRef.current) {
+      deferredRefreshRef.current = true;
+      return;
+    }
+    const seq = ++refreshSeqRef.current;
+    try {
+      if (pendingClearPromise) {
+        await pendingClearPromise.catch(() => undefined);
+      }
+      let profile: User | undefined;
+      let history: Message[] = [];
+      let reconciled = false;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        profile = await api.request<User>("/api/v1/me");
+        history = profile.companion_mode !== "off"
+          ? await api.request<Message[]>("/api/v1/ai/messages")
+          : [];
+        const confirmedMode = profile.companion_mode === "off"
+          ? "off"
+          : (await api.request<User>("/api/v1/me")).companion_mode;
+        if (profile.companion_mode === confirmedMode) {
+          reconciled = true;
+          break;
+        }
+      }
+      if (!reconciled || !profile) throw new Error("Mina’s mode changed while refreshing. Please retry.");
+      if (!mountedRef.current || seq !== refreshSeqRef.current) return;
+      historyEpochRef.current += 1;
+      setSyncFailed(false);
+      setUser(profile);
+      onProfileChange?.(profile);
+      setMessages(history);
+      if (profile.companion_mode !== "off") {
+        await loadStatus();
+      } else {
+        setStatus(null);
+      }
+    } catch (caught) {
+      if (!mountedRef.current || seq !== refreshSeqRef.current) return;
+      historyEpochRef.current += 1;
+      setSyncFailed(true);
+      setMessages([]);
+      throw caught;
     }
   }, [api, loadStatus, onProfileChange]);
 
-  const run = useCallback(async (action: () => Promise<unknown>) => {
+  const run = useCallback(async (action: () => Promise<unknown>, keepError = false) => {
+    pendingCountRef.current += 1;
     setPending(true);
-    setError("");
+    if (!keepError) setError("");
     try {
       await action();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The request failed.");
+      if (mountedRef.current) {
+        setError(caught instanceof Error ? caught.message : "The request failed.");
+      }
     } finally {
-      setPending(false);
+      pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
+      if (mountedRef.current && pendingCountRef.current === 0) {
+        setPending(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    if (sendingRef.current || clearingRef.current) {
+      deferredRefreshRef.current = true;
+      return;
+    }
     void run(refresh);
-  }, [refresh, run]);
+  }, [refresh, run, refreshKey]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -151,12 +214,14 @@ export function MinaChat({
     };
   }, [menuOpen]);
 
-  const access = user?.girlfriend_access;
-  const activeMode = user?.companion_mode ?? "off";
+  const access = status?.girlfriend_access === "locked" || status?.girlfriend_access === "hidden"
+    ? "hidden" : minaAccess(user);
+  const activeMode = user?.companion_mode === "girlfriend" && access !== "available"
+    ? "off" : user?.companion_mode ?? "off";
   const isOff = activeMode === "off";
   const canSeeGirlfriend = access === "available" || access === "confirm";
   const dailyLimitReached = Boolean(status?.daily_limit_reached);
-  const canSend = !isOff && !dailyLimitReached;
+  const canSend = !isOff && !dailyLimitReached && !syncFailed;
 
   const visibleTrigger = useMemo(() => {
     if (!status?.triggers?.length) return null;
@@ -168,6 +233,7 @@ export function MinaChat({
   }, [dismissedKinds, status]);
 
   async function switchMode(next: CompanionMode) {
+    if (sendingRef.current) return;
     setMenuOpen(false);
     setConfirmClear(false);
     await run(async () => {
@@ -180,13 +246,31 @@ export function MinaChat({
   }
 
   async function clearConversation() {
-    if (isOff) return;
+    if (isOff || sendingRef.current || clearingRef.current) return;
     await run(async () => {
-      await api.request(`/api/v1/ai/messages?mode=${activeMode}`, "DELETE");
-      setMessages([]);
-      setConfirmClear(false);
-      setMenuOpen(false);
-      await loadStatus();
+      clearingRef.current = true;
+      let failed = false;
+      try {
+        const clearRequest = api.request(`/api/v1/ai/messages?mode=${activeMode}`, "DELETE");
+        pendingClearPromise = clearRequest;
+        await clearRequest;
+        refreshSeqRef.current += 1;
+        historyEpochRef.current += 1;
+        setMessages([]);
+        setConfirmClear(false);
+        setMenuOpen(false);
+        if (!deferredRefreshRef.current) await loadStatus();
+      } catch (caught) {
+        failed = true;
+        throw caught;
+      } finally {
+        pendingClearPromise = null;
+        clearingRef.current = false;
+        if (mountedRef.current && deferredRefreshRef.current) {
+          deferredRefreshRef.current = false;
+          void run(refresh, failed);
+        }
+      }
     });
   }
 
@@ -227,6 +311,7 @@ export function MinaChat({
                 role="menuitemradio"
                 aria-checked={activeMode === key}
                 className={activeMode === key ? "companion-menu-item active" : "companion-menu-item"}
+                disabled={Boolean(outgoing)}
                 onClick={() => void switchMode(key)}
               >
                 <span>{MODE_LABELS[key].label}</span>
@@ -239,6 +324,7 @@ export function MinaChat({
                 role="menuitemradio"
                 aria-checked={activeMode === "girlfriend"}
                 className={activeMode === "girlfriend" ? "companion-menu-item active" : "companion-menu-item"}
+                disabled={Boolean(outgoing)}
                 onClick={() => void switchMode("girlfriend")}
               >
                 <span>{access === "confirm" ? "Girlfriend (18+)" : "Girlfriend"}</span>
@@ -267,6 +353,7 @@ export function MinaChat({
                     <button
                       type="button"
                       className="button"
+                      disabled={Boolean(outgoing)}
                       onClick={() => void clearConversation()}
                     >
                       Confirm clear
@@ -295,6 +382,7 @@ export function MinaChat({
                   type="button"
                   role="menuitem"
                   className="companion-menu-item"
+                  disabled={Boolean(outgoing)}
                   onClick={() => void switchMode("off")}
                 >
                   Turn off Mina
@@ -387,19 +475,29 @@ export function MinaChat({
       <fieldset disabled={pending && !outgoing}>
         {user ? (
           <div className="companion-layout">
+            {syncFailed && !pending && (
+              <button className="button" type="button" onClick={() => void run(refresh)}>
+                Retry
+              </button>
+            )}
             <CompanionThread initialMessage={initialMessage}
               name="Mina"
               description={subtitle}
               messages={outgoing ? [...messages, outgoing] : messages}
               typing={Boolean(outgoing)}
               canSend={canSend}
-              pending={pending}
-              headerActions={headerActions}
+              showComposerWhenDisabled={syncFailed}
+              pending={pending || Boolean(outgoing)}
+              headerActions={syncFailed ? undefined : headerActions}
               banner={banner}
               starterPrompts={!isOff ? STARTER_PROMPTS[activeMode] : undefined}
               onMoodChange={setMood}
               onSend={(message, selectedMood, reset, restore) =>
                 run(async () => {
+                  const sendEpoch = historyEpochRef.current;
+                  const sendMode = activeMode;
+                  sendingRef.current = true;
+                  let failed = false;
                   const sent: Message = { id: crypto.randomUUID(), role: "user", content: message };
                   setOutgoing(sent);
                   reset();
@@ -407,8 +505,9 @@ export function MinaChat({
                     const response = await api.request<ChatReply>("/api/v1/ai/chat", "POST", {
                       message,
                       mood: selectedMood,
-                      require_live: activeMode === "girlfriend",
+                      require_live: sendMode === "girlfriend",
                     });
+                    if (!mountedRef.current) return;
                     const userMessage = response.safety_flag
                       ? { ...sent, content: "[Content filtered for safety]" }
                       : sent;
@@ -417,13 +516,23 @@ export function MinaChat({
                       role: "assistant",
                       content: response.reply,
                     };
-                    setMessages((history) => [...history, userMessage, reply]);
-                    await loadStatus();
+                    if (historyEpochRef.current === sendEpoch) {
+                      setMessages((history) => [...history, userMessage, reply]);
+                    }
+                    if (!deferredRefreshRef.current) await loadStatus();
                   } catch (caught) {
-                    restore();
+                    failed = true;
+                    if (historyEpochRef.current === sendEpoch) {
+                      restore();
+                    }
                     throw caught;
                   } finally {
-                    setOutgoing(null);
+                    sendingRef.current = false;
+                    if (mountedRef.current) setOutgoing(null);
+                    if (mountedRef.current && deferredRefreshRef.current) {
+                      deferredRefreshRef.current = false;
+                      void run(refresh, failed);
+                    }
                   }
                 })
               }
