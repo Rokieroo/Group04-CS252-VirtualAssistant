@@ -469,13 +469,13 @@ def _expand_with_prereqs(
     return [cid for cid in all_ids if cid in selected]
 
 
-def map_goal_to_courses(
+def _map_goal_to_courses_with_explicit(
     track: TrackKind,
     goal_text: str,
     self_level: ProficiencyLevel,
     llm: LLMClient | None = None,
-) -> tuple[list[str], Literal["llm", "offline"], str | None]:
-    """Map learner's free-text goal onto domain framework course IDs (+ prerequisites)."""
+) -> tuple[list[str], list[str], Literal["llm", "offline"], str | None]:
+    """Map learner's free-text goal onto domain courses, returning topological + explicit IDs."""
     framework = load_domain_framework(track)
     nodes = framework["nodes"]
     edges = framework["edges"]
@@ -509,13 +509,15 @@ def map_goal_to_courses(
                 temperature=0.1,
             )
             parsed = json.loads(res.text)
-            picked = [
-                cid
-                for cid in (parsed.get("course_ids") if isinstance(parsed, dict) else [])
-                if isinstance(cid, str) and cid in valid_ids
-            ]
+            picked = list(
+                dict.fromkeys(
+                    cid
+                    for cid in (parsed.get("course_ids") if isinstance(parsed, dict) else [])
+                    if isinstance(cid, str) and cid in valid_ids
+                )
+            )
             if picked:
-                return _expand_with_prereqs(set(picked), edges, all_ids), "llm", None
+                return _expand_with_prereqs(set(picked), edges, all_ids), picked, "llm", None
             fallback_reason = "invalid_llm_output"
         except (RetryableError, RuntimeError, ValueError, TypeError, json.JSONDecodeError, OSError) as exc:
             fallback_reason = classify_llm_error(exc)
@@ -544,10 +546,25 @@ def map_goal_to_courses(
         "m12_nguyen_ham_tich_phan": ("nguyên hàm", "tích phân", "toán 12", "ôn thi", "thpt"),
         "m12_oxyz": ("oxyz", "mặt phẳng", "toạ độ", "toán 12", "ôn thi", "thpt"),
     }
+    alias_freq: dict[str, int] = defaultdict(int)
+    for node in nodes:
+        for kw in keyword_aliases.get(node["id"], ()):
+            alias_freq[kw] += 1
+
+    # Score direct matches by keyword specificity so explicit goal targets outrank broad track aliases.
+    node_scores: dict[str, float] = {}
     for node in nodes:
         cid = node["id"]
-        if any(kw in goal_lower for kw in keyword_aliases.get(cid, ())) or any(tok in goal_lower for tok in node["name"].casefold().split() if len(tok) > 3):
+        matched_aliases = [kw for kw in keyword_aliases.get(cid, ()) if kw in goal_lower]
+        matched_name_tokens = [
+            tok for tok in node["name"].casefold().split() if len(tok) > 3 and tok in goal_lower
+        ]
+        if matched_aliases or matched_name_tokens:
             matched.add(cid)
+            score = sum(1.0 / alias_freq[kw] for kw in matched_aliases) + 0.5 * len(matched_name_tokens)
+            if any(tok in goal_lower for tok in cid.casefold().split("_") if len(tok) > 2):
+                score += 1.0
+            node_scores[cid] = score
 
     if len(matched) < 2:
         if track == "it_cs":
@@ -559,8 +576,26 @@ def map_goal_to_courses(
                 all_ids[:6] if self_level == "basic" else all_ids
             )
 
+    order_index = {cid: idx for idx, cid in enumerate(all_ids)}
+    explicit_ids = sorted(
+        matched,
+        key=lambda cid: (-node_scores.get(cid, 0.0), order_index[cid]),
+    )
     expanded = _expand_with_prereqs(matched, edges, all_ids)
-    return expanded, "offline", fallback_reason
+    return expanded, explicit_ids, "offline", fallback_reason
+
+
+def map_goal_to_courses(
+    track: TrackKind,
+    goal_text: str,
+    self_level: ProficiencyLevel,
+    llm: LLMClient | None = None,
+) -> tuple[list[str], Literal["llm", "offline"], str | None]:
+    """Map learner's free-text goal onto domain framework course IDs (+ prerequisites)."""
+    expanded, _, provider, fallback_reason = _map_goal_to_courses_with_explicit(
+        track, goal_text, self_level, llm=llm
+    )
+    return expanded, provider, fallback_reason
 
 
 def start_diagnostic_session(
@@ -574,7 +609,7 @@ def start_diagnostic_session(
 ) -> DiagnosticSession:
     """Create a 5-8 question cited diagnostic test calibrated to goal and self_level."""
     framework = load_domain_framework(track)
-    mapped_ids, provider, fallback_reason = map_goal_to_courses(
+    mapped_ids, explicit_ids, provider, fallback_reason = _map_goal_to_courses_with_explicit(
         track, goal_text, self_level, llm=llm
     )
     mapped_set = set(mapped_ids)
@@ -596,8 +631,10 @@ def start_diagnostic_session(
         by_course[q.course_id].append(q)
 
     selected: list[DiagnosticQuestion] = []
-    # First pass: 1 question per mapped course (in topological/framework order)
-    for cid in mapped_ids:
+    # First pass: prioritize explicit goal courses first, then fill remaining slots (up to 8)
+    # with prerequisites/other mapped courses in topological mapped_ids order.
+    prioritized_course_ids = list(dict.fromkeys([*explicit_ids, *mapped_ids]))
+    for cid in prioritized_course_ids:
         if by_course.get(cid):
             selected.append(by_course[cid].pop(0))
         if len(selected) >= 8:

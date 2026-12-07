@@ -193,3 +193,75 @@ def test_public_dict_sanitizes_custom_question_quote_without_public_quote():
     assert payload["source_page"] == 12
     assert payload["quote"]
     assert "O(1)" not in payload["quote"]
+
+
+@pytest.mark.parametrize(
+    "goal_text",
+    [
+        "Ôn thi THPT Quốc gia môn Toán, đặc biệt là hình học không gian Oxyz",
+        "THPT Mathematics Oxyz",
+    ],
+)
+def test_explicit_goal_course_oxyz_prioritized_over_8_course_cap_with_prereqs(goal_text):
+    expected_topological = tuple(n["id"] for n in load_domain_framework("k12_vn")["nodes"])
+    assert len(expected_topological) > 8
+    assert expected_topological[-1] == "m12_oxyz"
+
+    session = start_diagnostic_session(
+        track="k12_vn",
+        goal_text=goal_text,
+        self_level="basic",
+        llm=None,
+    )
+    assert session.mapped_course_ids == expected_topological
+    assert 5 <= len(session.questions) <= 8
+    assert len(session.questions) == 8
+
+    selected_courses = {q.course_id for q in session.questions}
+    assert "m12_oxyz" in selected_courses
+    assert "m11_hinh_khong_gian" in selected_courses
+    # Prerequisite foundation courses are also covered within the 8-question limit.
+    assert len(selected_courses - {"m12_oxyz", "m11_hinh_khong_gian"}) == 6
+
+
+def test_llm_explicit_goal_courses_prioritized_when_expanded_exceeds_eight():
+    class OxyzLLM:
+        def complete(self, prompt, **kwargs):
+            return LLMResult(
+                text=json.dumps(
+                    {
+                        "course_ids": [
+                            "m12_khao_sat_ham_so",
+                            "m12_nguyen_ham_tich_phan",
+                            "m12_oxyz",
+                            "m11_xac_suat",
+                        ]
+                    }
+                ),
+                input_tokens=10,
+                output_tokens=10,
+                cost_usd=0.0,
+            )
+
+    expected_topological = tuple(n["id"] for n in load_domain_framework("k12_vn")["nodes"])
+    session = start_diagnostic_session(
+        track="k12_vn",
+        goal_text="Ôn thi THPT Toán 12 và xác suất, trọng tâm Oxyz",
+        self_level="intermediate",
+        llm=OxyzLLM(),
+    )
+    assert session.mapped_course_ids == expected_topological
+    assert 5 <= len(session.questions) <= 8
+    assert len(session.questions) == 8
+
+    selected_courses = {q.course_id for q in session.questions}
+    assert {
+        "m12_khao_sat_ham_so",
+        "m12_nguyen_ham_tich_phan",
+        "m12_oxyz",
+        "m11_xac_suat",
+    }.issubset(selected_courses)
+    # Remaining 4 slots cover prerequisite courses in topological mapped_course_ids order.
+    assert {"m11_luong_giac", "m11_day_so", "m11_gioi_han", "m11_dao_ham"}.issubset(
+        selected_courses
+    )
