@@ -326,3 +326,143 @@ def test_course_insights_and_realtime_chat_context(app, clock):
         )
         assert next_chat.status_code == 200, next_chat.text
         assert "100%" in next_chat.json()["reply"]
+
+
+def test_k12_english_turns_and_offline_score_note():
+    from app.companion import Companion, CompanionContext
+    from app.companion.chat import _reply_language
+
+    assert _reply_language("Good morning", "k12") == "en"
+    assert _reply_language("Explain recursion", "k12") == "en"
+    assert _reply_language("?", "k12") == "vi"
+
+    ctx = CompanionContext(
+        name="An",
+        timezone="Asia/Ho_Chi_Minh",
+        mood="neutral",
+        mode="buddy",
+        personality="warm",
+        weekly_progress={"completed_minutes": 0, "completed_tasks": 0, "total_tasks": 0},
+        context_snapshot={"last_test_score_pct": 0},
+    )
+    reply = Companion._offline(ctx, "unavailable", language="en")
+    assert "Latest test score: 0%." in reply.text
+
+
+def test_course_insights_excludes_practice_and_uses_latest_retake_attempt(app, clock):
+    from assistant.backend.catalog_models import Exercise, ExerciseAttempt, NodeExercise
+    from assistant.backend.models import Course, Roadmap, RoadmapNode, Source
+
+    now = clock[0]
+    with TestClient(app) as client:
+        token, user_id = _register(client, "retake@example.com")
+        with app.state.database.sessions() as db:
+            course = Course(
+                id="crs-retake-1",
+                owner_id=user_id,
+                title="DSA",
+                level="university",
+                language="en",
+            )
+            rm = Roadmap(
+                id="rm-retake-1",
+                course_id=course.id,
+                user_id=user_id,
+                title="DSA roadmap",
+            )
+            node = RoadmapNode(
+                id="nd-retake-1",
+                roadmap_id=rm.id,
+                type="topic",
+                title="Graphs",
+                week=1,
+                duration_minutes=60,
+            )
+            src = Source(
+                id="src-retake-1",
+                course_id=course.id,
+                file_name="graphs.pdf",
+                page=1,
+                text="BFS",
+                kind="material",
+            )
+            ex_practice = Exercise(
+                id="ex-prac-1",
+                origin="user_material",
+                source_id=src.id,
+                page=1,
+                owner_id=user_id,
+                type="mcq",
+                prompt="Practice Q",
+                choices='["A","B"]',
+                answer="A",
+                location="p.1",
+                quote_hash="qh-p1",
+                source_hash="sh-p1",
+                license="user",
+            )
+            ex_check = Exercise(
+                id="ex-chk-1",
+                origin="user_material",
+                source_id=src.id,
+                page=2,
+                owner_id=user_id,
+                type="mcq",
+                prompt="Checkpoint Q",
+                choices='["A","B"]',
+                answer="A",
+                location="p.2",
+                quote_hash="qh-c1",
+                source_hash="sh-c1",
+                license="user",
+            )
+            db.add(course)
+            db.flush()
+            db.add(rm)
+            db.flush()
+            db.add(node)
+            db.flush()
+            db.add(src)
+            db.flush()
+            db.add_all([ex_practice, ex_check])
+            db.flush()
+            db.add_all(
+                [
+                    NodeExercise(node_id=node.id, exercise_id=ex_practice.id, role="practice"),
+                    NodeExercise(node_id=node.id, exercise_id=ex_check.id, role="checkpoint"),
+                    ExerciseAttempt(
+                        id="att-prac-1",
+                        user_id=user_id,
+                        exercise_id=ex_practice.id,
+                        node_id=node.id,
+                        response="B",
+                        correct=False,
+                        created_at=now - timedelta(minutes=10),
+                    ),
+                    ExerciseAttempt(
+                        id="att-chk-old",
+                        user_id=user_id,
+                        exercise_id=ex_check.id,
+                        node_id=node.id,
+                        response="B",
+                        correct=False,
+                        created_at=now - timedelta(minutes=5),
+                    ),
+                    ExerciseAttempt(
+                        id="att-chk-new",
+                        user_id=user_id,
+                        exercise_id=ex_check.id,
+                        node_id=node.id,
+                        response="A",
+                        correct=True,
+                        created_at=now,
+                    ),
+                ]
+            )
+            db.commit()
+
+        ins_resp = client.get("/api/v1/courses/crs-retake-1/insights", headers=_auth(token))
+        assert ins_resp.status_code == 200, ins_resp.text
+        ins = ins_resp.json()
+        assert ins["verified_passed_count"] == 1
+        assert ins["last_test_score_pct"] == 100

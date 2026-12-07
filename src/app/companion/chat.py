@@ -35,7 +35,9 @@ MAX_REPLY_CHARS = 12000
 _RETRYABLE_CHAT_STATUS = {502, 503, 504}
 _ENGLISH_HINT_WORD = re.compile(
     r"\b(?:i|you|your|we|our|my|me|it|is|are|am|the|this|that|there|what|how|why|when|"
-    r"hey|hi|hello|yes|yep|yeah|okay|ok|thanks|thank|please|help|study|schedule|test|score|tired|stressed|happy)\b"
+    r"hey|hi|hello|good|morning|afternoon|evening|night|yes|yep|yeah|okay|ok|thanks|thank|"
+    r"please|help|explain|describe|tell|show|learn|study|schedule|test|score|recursion|"
+    r"algorithm|math|tired|stressed|happy|fine|great|bad|sad|today|tomorrow|sorry|bye|goodbye)\b"
 )
 # Offline mood lines; their keys are the moods a context may carry.
 MOOD_NOTES = {
@@ -321,10 +323,13 @@ class Companion:
             if session
             else "Add your available hours to preview a study plan that fits your schedule."
         )
+        score_note = ""
+        if context.context_snapshot and context.context_snapshot.get("last_test_score_pct") is not None:
+            score_note = f" Latest test score: {context.context_snapshot['last_test_score_pct']}%."
         return CompanionReply(
             f"[Offline mode] {opening} {mood}This week you completed "
             f"{progress['completed_minutes']} minutes and {progress['completed_tasks']}/"
-            f"{progress['total_tasks']} due tasks. {next_step} "
+            f"{progress['total_tasks']} due tasks.{score_note} {next_step} "
             "Any schedule changes require your confirmation to save.",
             "offline",
             reason,

@@ -39,7 +39,7 @@ from app.roadmap import (
 )
 from app.safety import SAFE_REDACTION_MESSAGE, build_crisis_reply
 
-from .catalog_models import ExerciseAttempt, RoadmapEdge
+from .catalog_models import ExerciseAttempt, NodeExercise, RoadmapEdge
 from .models import (
     Availability,
     BusyBlock,
@@ -571,7 +571,12 @@ def course_insights(
         if node_ids
         else {}
     )
-    attempts = (
+    roles_by_pair: dict[tuple[str, str], set[str]] = defaultdict(set)
+    if node_ids:
+        for ne in db.scalars(select(NodeExercise).where(NodeExercise.node_id.in_(node_ids))):
+            roles_by_pair[(ne.node_id, ne.exercise_id)].add(ne.role)
+
+    raw_attempts = (
         list(
             db.scalars(
                 select(ExerciseAttempt)
@@ -585,6 +590,15 @@ def course_insights(
         if node_ids
         else []
     )
+    attempts = [
+        a
+        for a in raw_attempts
+        if not (
+            a.node_id
+            and roles_by_pair.get((a.node_id, a.exercise_id))
+            and "checkpoint" not in roles_by_pair[(a.node_id, a.exercise_id)]
+        )
+    ]
     attempts_by_node: dict[str, list[ExerciseAttempt]] = defaultdict(list)
     for attempt in attempts:
         if attempt.node_id:
@@ -613,7 +627,11 @@ def course_insights(
         prog = progress_by_node.get(node.id)
         task = tasks_by_node.get(node.id)
         node_attempts = attempts_by_node.get(node.id, [])
-        gradable = [a for a in node_attempts if a.correct is not None]
+        latest_node_attempts: dict[str, ExerciseAttempt] = {}
+        for a in node_attempts:
+            if a.correct is not None:
+                latest_node_attempts[a.exercise_id] = a
+        gradable = list(latest_node_attempts.values())
         node_pct = (
             round(sum(1 for a in gradable if a.correct) * 100 / len(gradable))
             if gradable
@@ -664,7 +682,11 @@ def course_insights(
     last_test_score_pct: int | None = None
     if attempts:
         latest_node_id = attempts[-1].node_id
-        latest_group = [a for a in attempts_by_node.get(latest_node_id or "", []) if a.correct is not None]
+        latest_by_exercise: dict[str, ExerciseAttempt] = {}
+        for a in attempts_by_node.get(latest_node_id or "", []):
+            if a.correct is not None:
+                latest_by_exercise[a.exercise_id] = a
+        latest_group = list(latest_by_exercise.values())
         if latest_group:
             last_test_score_pct = round(
                 sum(1 for a in latest_group if a.correct) * 100 / len(latest_group)
