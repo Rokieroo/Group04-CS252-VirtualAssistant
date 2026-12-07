@@ -340,10 +340,10 @@ def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     # Every scheduled task votes, less the week it was given, so an undated milestone's
     # fallback week does not read back as a later term start.
     topic_weeks = _topic_weeks(nodes)
-    starts = Counter(
-        tasks[node.id].due_at - WEEK * task_week(node, topic_weeks)
-        for node in nodes if node.due_at is None and node.id in tasks
-    )
+    voters = [node for node in nodes if node.due_at is None and node.id in tasks]
+    # Archived nodes keep stale weeks, so they vote only when no live node can.
+    voters = [node for node in voters if node.archived_at is None] or voters
+    starts = Counter(tasks[node.id].due_at - WEEK * task_week(node, topic_weeks) for node in voters)
     return starts.most_common(1)[0][0] if starts else None
 
 
