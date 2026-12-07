@@ -2,73 +2,234 @@
   "id": "SYL-18",
   "course_code": "15.075J",
   "course_name": "Statistical Thinking and Data Analysis",
+  "input_type": "outcomes_or_topics",
+  "domain": "other",
   "offline_parse": false,
   "weeks_inferred": true,
   "learning_outcomes": [
     {
       "code": "CLO1",
-      "description": "Apply probability distributions, sampling techniques, and exploratory data analysis.",
-      "bloom_level": "apply"
-    },
-    {
-      "code": "CLO2",
-      "description": "Formulate and perform hypothesis tests and confidence intervals for single and two samples.",
+      "description": "Summarize and explore univariate, bivariate, and time-series data, and explain sampling methods and probability distributions.",
       "bloom_level": "analyze"
     },
     {
+      "code": "CLO2",
+      "description": "Use sampling distributions and statistical inference to estimate parameters and conduct hypothesis tests for single samples, two samples, proportions, and count data.",
+      "bloom_level": "apply"
+    },
+    {
       "code": "CLO3",
-      "description": "Build linear regression, ANOVA, and nonparametric inference models using R/MATLAB.",
-      "bloom_level": "create"
+      "description": "Analyze relationships and data using simple and multiple regression, categorical-data methods, and nonparametric statistical tests.",
+      "bloom_level": "analyze"
     }
   ],
   "weeks": [
     {
       "week": 1,
-      "topic": "Review of Probability: conditional probability, Bayes rule, distributions."
+      "topic": "Chapter 2 – Review of probability: conditional probability, Bayes’ rule, quantiles, percentiles, CDFs, summary statistics, covariance, and common discrete and continuous distributions.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chapter 2 – Review of probability: conditional probability, Bayes’ rule, quantiles, percentiles, CDFs, summary statistics, covariance, and common discrete and continuous distributions.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Collecting Data: sampling terminology and techniques."
+      "topic": "Chapter 3 – Collecting data: convenience sampling, simple random sampling, stratified sampling, multistage cluster sampling, and systematic 1-in-K sampling.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chapter 3 – Collecting data: convenience sampling, simple random sampling, stratified sampling, multistage cluster sampling, and systematic 1-in-K sampling.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Summarizing and Exploring Data: univariate, bivariate, time series."
+      "topic": "Chapter 4 – Summarizing and exploring data: univariate and bivariate summaries, categorical-data plots, histograms, box plots, normal plots, Simpson’s paradox, correlation, and time-series summaries and forecasts.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chapter 4 – Summarizing and exploring data: univariate and bivariate summaries, categorical-data plots, histograms, box plots, normal plots, Simpson’s paradox, correlation, and time-series summaries and forecasts.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Sampling Distributions of Statistics: CLT, chi-square, t, F distributions."
+      "topic": "Chapter 5 – Sampling distributions: normal approximation to the binomial distribution and probabilities using chi-square, t, and F distributions.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chapter 5 – Sampling distributions: normal approximation to the binomial distribution and probabilities using chi-square, t, and F distributions.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Basic Concepts of Inference: bias, MSE, hypotheses, p-values, confidence intervals."
+      "topic": "Chapter 6 – Basic inference: bias, mean squared error, hypotheses, Type I and Type II errors, power, z-scores, p-values, and confidence intervals.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chapter 6 – Basic inference: bias, mean squared error, hypotheses, Type I and Type II errors, power, z-scores, p-values, and confidence intervals.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Inferences for Single Samples and Two Samples."
+      "topic": "Chapter 7 – Inference for single samples: confidence intervals, sample-size and power calculations, z-tests, t-tests, and chi-square tests for variance.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chapter 7 – Inference for single samples: confidence intervals, sample-size and power calculations, z-tests, t-tests, and chi-square tests for variance.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Inferences for Proportions and Count Data."
+      "topic": "Chapter 8 – Inference for two samples: QQ plots; independent-sample and matched-pair comparisons of means; pooled and Welch–Satterthwaite t-tests; F-test for variances.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chapter 8 – Inference for two samples: QQ plots; independent-sample and matched-pair comparisons of means; pooled and Welch–Satterthwaite t-tests; F-test for variances.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Simple and Multiple Linear Regression."
+      "topic": "Chapter 9 – Inference for proportions and count data: one- and two-proportion z-tests; sample-size calculations; chi-square tests for multinomial data and goodness of fit.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chapter 9 – Inference for proportions and count data: one- and two-proportion z-tests; sample-size calculations; chi-square tests for multinomial data and goodness of fit.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 9,
-      "topic": "Analysis of Variance (ANOVA) and Nonparametric Statistics."
+      "topic": "Chapter 10 – Simple linear regression and correlation: least-squares line, R-squared, testing the slope, ANOVA regression tables, model assumptions, and transformations.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chapter 10 – Simple linear regression and correlation: least-squares line, R-squared, testing the slope, ANOVA regression tables, model assumptions, and transformations.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Chapter 11 – Multiple linear regression: ANOVA regression tables, coefficient t-tests, multicollinearity, and logistic regression.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chapter 11 – Multiple linear regression: ANOVA regression tables, coefficient t-tests, multicollinearity, and logistic regression.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
+    },
+    {
+      "week": 11,
+      "topic": "Chapter 14 – Nonparametric methods: sign and Wilcoxon signed-rank tests, rank-sum/Mann–Whitney tests, Spearman rank correlation, and Kendall’s tau.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chapter 14 – Nonparametric methods: sign and Wilcoxon signed-rank tests, rank-sum/Mann–Whitney tests, Spearman rank correlation, and Kendall’s tau.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Computer exercises",
       "weight": 20.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Computer exercises",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 12,
+      "source_page": null
     },
     {
       "name": "Exams (4 exams, 20% each)",
       "weight": 80.0,
-      "due_week": null
+      "due_week": null,
+      "title": "Exams (4 exams, 20% each)",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 12,
+      "source_page": null
+    }
+  ],
+  "language": "en",
+  "level": "university",
+  "course_info": {
+    "code": "15.075J",
+    "title": "Statistical Thinking and Data Analysis",
+    "credits": null,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": "Introductory statistical data analysis covering applied probability, sampling, descriptive data analysis, sampling distributions, statistical inference and hypothesis testing, regression, categorical data analysis, ANOVA in regression, and nonparametric methods. Computing uses Excel, R, and MATLAB; MATLAB is used in class but is not required to be learned.",
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Summarize and explore univariate, bivariate, and time-series data, and explain sampling methods and probability distributions.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Use sampling distributions and statistical inference to estimate parameters and conduct hypothesis tests for single samples, two samples, proportions, and count data.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Analyze relationships and data using simple and multiple regression, categorical-data methods, and nonparametric statistical tests.",
+      "bloom_level": "analyze",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Statistics and Data Analysis: From Elementary to Intermediate",
+      "authors": "Ajit C. Tamhane and Dorothy D. Dunlop (1999)",
+      "required": null,
+      "url": null,
+      "source_page": null
     }
   ]
 }

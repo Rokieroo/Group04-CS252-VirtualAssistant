@@ -108,9 +108,13 @@ function SavedItem({
 export function SourcesPage({
   go,
   live = false,
+  courseId,
+  titleSearch = "",
 }: {
   go: (page: Page) => void;
   live?: boolean;
+  courseId?: string;
+  titleSearch?: string;
 }) {
   const [items, setItems] = useState<LibraryItem[] | null>(null),
     [error, setError] = useState(""),
@@ -142,6 +146,8 @@ export function SourcesPage({
     );
   const visible = items?.filter(
     (i) =>
+      (!courseId || i.course_id === courseId) &&
+      i.title.toLocaleLowerCase().includes(titleSearch.trim().toLocaleLowerCase()) &&
       (!filter || filter === i.state) &&
       i.course_title
         .toLocaleLowerCase()

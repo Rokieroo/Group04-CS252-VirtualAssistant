@@ -24,7 +24,7 @@ This course introduces students to the fundamentals of nonlinear optimization th
 
 The course is roughly divided into three interconnected parts:
 
-Part I will focus on the characterization of optimal points from an analytic point of view. In particular,    
+Part I will focus on the characterization of optimal points from an analytic point of view. In particular,
 
 we will develop analytic techniques to find and certify optimal points in convex and nonconvex problems.
 
@@ -38,27 +38,27 @@ Activity
 
 Percentage
 
- | 
+ |
 
 Homework
 
- | 
+ |
 
 40%
 
- | 
+ |
 
 Midterm
 
- | 
+ |
 
 30%
 
- | 
+ |
 
 Final Exam
 
- | 
+ |
 
 30%
 
@@ -77,7 +77,7 @@ The goal of the course is for you to understand the material. Use of LLMs toward
 3. SCHEDULE / CALENDAR
 The course is roughly divided into three interconnected parts:
 
-Part I will focus on the characterization of optimal points from an analytic point of view. In particular,     
+Part I will focus on the characterization of optimal points from an analytic point of view. In particular,
 
 we will develop analytic techniques to find and certify optimal points in convex and nonconvex problems.
 
@@ -163,7 +163,7 @@ Topics: The projected gradient descent (PGD) algorithm; distance-generating func
 
 Topics: The projected gradient descent (PGD) algorithm; distance-generating functions and Bregman divergences; proximal steps and their properties; the mirror descent algorithm; descent lemmas for mirror descent.
 
-    Lecture 16: Stochastic gradient descent and empirical risk minimization 
+    Lecture 16: Stochastic gradient descent and empirical risk minimization
 
 Topics: Practical importance of stochastic gradient descent with momentum in training deep learning models; empirical risk minimization problems; minibatches; stochastic gradient descent lemmas; the effect of variance.
 

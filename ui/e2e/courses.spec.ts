@@ -1,3 +1,4 @@
+import fixture from "../src/demo-data/pathly-v1-mock.json" with { type: "json" };
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { navigate } from "./helpers";
 import AxeBuilder from "@axe-core/playwright";
@@ -473,4 +474,52 @@ test("a My materials upload that fails while away can be retried on return (#285
   await region.getByRole("button", { name: "Retry Week1.txt" }).click();
   await expect(region.locator("summary", { hasText: "Week1.txt · Ready" })).toHaveCount(1);
   expect(posts()).toBe(2);
+});
+
+
+test("weekly workspace switches courses, reloads and opens the course textbooks", async ({ page }) => {
+  await backend(page);
+  const workspaces = fixture.course_workspaces;
+  await page.route("**/api/v1/courses", route => route.fulfill({ json: Object.values(workspaces).map(w => ({
+    id: w.course_info.id, title: w.course_info.title, level: "university",
+  })) }));
+  for (const w of Object.values(workspaces)) {
+    await page.route(`**/api/v1/courses/${w.course_info.id}/roadmaps`, route => route.fulfill({
+      json: [{ id: w.roadmap_id, course_id: w.course_info.id, nodes: [], edges: [] }],
+    }));
+    await page.route(`**/api/v1/roadmaps/${w.roadmap_id}`, route => route.fulfill({
+      json: { id: w.roadmap_id, course_id: w.course_info.id, nodes: [], edges: [] },
+    }));
+    await page.route(`**/api/v1/courses/${w.course_info.id}/workspace`, route => route.fulfill({ json: w }));
+  }
+  await page.route("**/api/v1/library?*", route => {
+    expect(new URL(route.request().url()).searchParams.get("course_id")).toBe("crs_cs163");
+    return route.fulfill({ json: { items: fixture.library.items.filter(x => x.kind === "textbook") } });
+  });
+  await page.goto("/#roadmap");
+  const dsa = workspaces.crs_cs163.course_info.title;
+  await page.getByRole("button", { name: new RegExp(dsa) }).first().click();
+  await expect(page.getByRole("heading", { name: dsa })).toBeVisible();
+  await page.getByText("Week 13", { exact: true }).click();
+  await expect(page.getByText("Final Exam", { exact: true })).toBeVisible();
+  await page.getByText("Textbook", { exact: true }).click();
+  await page.getByRole("button", { name: "Open course Library" }).click();
+  await expect(page.getByText("Introduction to Algorithms (CLRS)", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back to course", exact: true }).click();
+  await page.getByRole("button", { name: "Back to roadmap overview" }).click();
+  const math = workspaces.crs_toan11_k12.course_info.title;
+  await page.getByRole("button", { name: new RegExp(math.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }).first().click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("course")).toBe("crs_toan11_k12");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: math })).toBeVisible();
+});
+
+test("reload a workspace without a workspace endpoint or roadmap hint", async ({ page }) => {
+  await backend(page);
+  await page.goto("/?course_detail=course-a#roadmap");
+  await expect(page).toHaveURL(/kg_roadmap=new/);
+  await expect(page.getByRole("button", { name: "Edit course syllabus", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Open weekly course workspace" }).click();
+  await expect(page.getByRole("button", { name: "Edit course syllabus", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/course=course-a/);
 });

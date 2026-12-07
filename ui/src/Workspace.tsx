@@ -1,11 +1,16 @@
 import {WeeklySummary} from "./components/WeeklySummary";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ApiClient, type Auth, type BusyBlock, type Entry, type Goal,
+  ApiClient, type BusyBlock, type Entry, type Goal,
   type Notification, type Plan, type PlanRequest, type Report,
   type Task, type User, type Window as FreeWindow,
 } from "./api";
 import { errorMessage, session } from "./api/backend";
+import { AuthScreen } from "./components/AuthScreen";
+import { authenticate } from "./api/account";
+import { TodayPage } from "./pages/TodayPage";
+import { CourseProgress } from "./pages/CourseProgress";
+import type { Page } from "./navigation";
 import "./workspace.css";
 
 type Snapshot = {
@@ -20,31 +25,50 @@ const localAfter = (minutes: number) => {
   date.setSeconds(0, 0);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
-const storedToken = () => {
-  return session.get();
+type ScheduleProps = {
+  token?: string;
+  onUnauthorized?: () => void;
+  go?: (page: Page) => void;
+  openMina?: () => void;
+  sample?: boolean;
+  k12?: boolean;
 };
 
-export default function Workspace() {
-  const [token, setToken] = useState(storedToken);
+export default function Workspace(props: ScheduleProps = {}) {
+  // The standalone demo route has no authenticated CoreApp parent.
+  const [standaloneToken, setStandaloneToken] = useState(() => session.get());
+  const token = props.token ?? standaloneToken;
+  if (!token) return <AuthScreen authenticate={authenticate} onAuth={setStandaloneToken} />;
+  return <Schedule key={token} {...props} token={token} onUnauthorized={props.onUnauthorized ?? (() => setStandaloneToken(""))} />;
+}
+
+function Schedule({token, onUnauthorized, go, openMina, sample, k12}: ScheduleProps & { token: string }) {
+  const [revision, refreshPlan] = useState(0);
   const activeToken = useRef(token);
-  activeToken.current = token;
+  useEffect(() => {
+    activeToken.current = token;
+    return () => {
+      activeToken.current = "";
+    };
+  }, [token]);
   const [data, setData] = useState<Snapshot | null>(null);
   const [weekly, setWeekly] = useState<{report: Report; goals: Goal[]} | null>(null);
   const [weeklyError, setWeeklyError] = useState("");
   const [weeklySaving, setWeeklySaving] = useState(false);
   const weeklyRequest = useRef(0);
-  const [registering, setRegistering] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [preview, setPreview] = useState<{ request: PlanRequest; plan: Plan } | null>(null);
   const expire = useCallback(() => {
+    if (!activeToken.current) return;
     activeToken.current = "";
     weeklyRequest.current++;
     setWeekly(null); setWeeklyError(""); setWeeklySaving(false);
-    setToken(""); setData(null); setPreview(null);
-    try { sessionStorage.removeItem("pathly.session"); } catch { /* memory-only session */ }
-  }, []);
+    setData(null); setPreview(null);
+    session.clear();
+    onUnauthorized?.();
+  }, [onUnauthorized]);
   const api = useMemo(() => new ApiClient(token, expire), [token, expire]);
   const loadWeekly = useCallback(async () => {
     const request = ++weeklyRequest.current;
@@ -108,6 +132,7 @@ export default function Workspace() {
     if (!keepPreview) setPreview(null);
     try {
       await action();
+      refreshPlan(v => v + 1);
       if (token && activeToken.current === token) await Promise.all([refresh(), loadWeekly()]);
       setStatus(message);
     } catch (e) { setError(errorMessage(e, "The request failed.")); }
@@ -137,12 +162,21 @@ export default function Workspace() {
     timeZone: data?.user.timezone, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
   });
   const taskName = (id: string) => data?.tasks.find(task => task.id === id)?.title || "Archived task";
-  const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 
   return <div className="live-workspace">
     {error && <div role="alert" className="workspace-error">{error}</div>}
     {status && <div role="status" className="workspace-status">{status}</div>}
     {pending && <p role="status">Working…</p>}
+    {go && <>
+      <CourseProgress preview={sample} revision={revision} k12={k12} />
+      <TodayPage go={go} livePlan revision={revision} k12={k12} />
+      {openMina && (
+        <div className="schedule-mina-bar">
+          <button type="button" className="button" onClick={openMina}>Nhờ Mina sắp xếp lại</button>
+        </div>
+      )}
+    </>}
     {token && <>
       {weeklyError && <p role="alert">{weeklyError} <button onClick={() => void loadWeekly()}>Retry weekly summary</button></p>}
       {!weekly && !weeklyError && <p role="status">Loading weekly summary…</p>}
@@ -162,37 +196,7 @@ export default function Workspace() {
       </fieldset>}
     </>}
     <fieldset disabled={pending}>
-      {!token ? <section className="card workspace-auth">
-        <h2>{registering ? "Create your account" : "Sign in to view Schedule"}</h2>
-        <p>Save tasks and plan around your availability.</p>
-        <form onSubmit={event => submit(event, async values => {
-          const auth = await api.request<Auth>(registering ? "/api/v1/auth/register" : "/api/v1/auth/login", "POST", {
-            email: text(values, "email"), password: text(values, "password"),
-            ...(registering ? {
-              name: text(values, "name"), timezone: deviceZone,
-              birth_year: Number(text(values, "birth_year")), account_level: text(values, "account_level"),
-            } : {}),
-          });
-          activeToken.current = auth.access_token;
-          try { sessionStorage.setItem("pathly.session", auth.access_token); } catch { /* memory-only */ }
-          setToken(auth.access_token);
-        }, "Signed in.")}>
-          {registering && <label>Your name<input name="name" required maxLength={80} autoComplete="name" /></label>}
-          {registering && <label>Birth year<input name="birth_year" type="number" required min={1900}
-            max={new Date().getFullYear()} autoComplete="bday-year" /></label>}
-          {registering && <label>Account type<select name="account_level" defaultValue="university">
-            <option value="university">University</option><option value="k12">K-12 student</option></select></label>}
-          <label>Email<input name="email" type="email" required autoComplete="email" /></label>
-          <label>Password<input name="password" type="password" required minLength={registering ? 8 : 1}
-            pattern={registering ? "(?=.*[A-Za-z])(?=.*[0-9]).*" : undefined}
-            title={registering ? "At least 8 characters with a letter and a digit" : undefined}
-            maxLength={128} autoComplete={registering ? "new-password" : "current-password"} /></label>
-          <button className="button primary">{registering ? "Create account" : "Sign in"}</button>
-        </form>
-        <button className="button" onClick={() => { setRegistering(!registering); setError(""); }}>
-          {registering ? "Already have an account? Sign in" : "New here? Create an account"}
-        </button>
-      </section> : !data ? <section className="card workspace-auth">
+      {!data ? <section className="card workspace-auth">
         <p>{pending ? "Loading Schedule…" : "Schedule could not be loaded."}</p>
         <button className="button primary" onClick={() => void run(refresh, "Schedule refreshed.")}>Retry</button>
         <button className="button" onClick={expire}>Return to sign in</button>
@@ -200,9 +204,9 @@ export default function Workspace() {
         <div className="workspace-toolbar">
           <div className="workspace-actions">
             <button className="button" onClick={() => void run(refresh, "Schedule refreshed.", true)}>Refresh</button>
-            <button className="button" onClick={() => void run(async () => {
+            {!go && <button className="button" onClick={() => void run(async () => {
               await api.request("/api/v1/auth/logout", "POST"); expire();
-            }, "Signed out.")}>Sign out</button>
+            }, "Signed out.")}>Sign out</button>}
           </div>
         </div>
         <div className="workspace-grid">

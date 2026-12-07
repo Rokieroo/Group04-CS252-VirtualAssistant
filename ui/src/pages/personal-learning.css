@@ -3,8 +3,8 @@
   display: grid;
   gap: var(--space-4);
 }
-.personal-library .core-panel p,
-.personal-library .core-panel label,
+.personal-library p,
+.personal-library label,
 .learning-guide p,
 .weekly-summary p,
 .weekly-summary label {

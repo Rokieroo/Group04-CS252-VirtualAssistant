@@ -11,6 +11,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from app.syllabus.classifier import (
+    CURRICULUM_HEADING,
+    GDPT_HEADING,
+    extract_program_courses,
+)
+
 # Day first, as Vietnamese syllabi write it (07/09/2026, 7-9-2026, 07.09.2026), or ISO.
 _DMY = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b")
 _ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
@@ -21,10 +27,24 @@ _TEXTBOOKS = re.compile(r"textbooks?|references|giáo trình|tài liệu tham kh
 # Section names only a course plan uses. Real syllabi organised by chapter, topic or lecture
 # carry no week number, weight or CLO code, yet name these sections (#258).
 SYLLABUS_HEADING = re.compile(
-    r"\bsyllabus\b|đề\s+cương|course\s+(?:content|outline|goals|objectives)|learning\s+outcomes"
-    r"|chuẩn\s+đầu\s+ra|nội\s+dung\s+(?:môn\s+học|học\s+phần)|mục\s+tiêu\s+(?:môn\s+học|học\s+phần)"
-    r"|kế\s+hoạch\s+(?:giảng\s+dạy|dạy\s+học|giáo\s+dục)|hướng\s+dẫn\s+dạy\s+học",
-    re.IGNORECASE)
+    r"\bsyllabus\b|đề\s+cương|de\s+cuong|course\s+(?:content|outline|goals|objectives|description)"
+    r"|learning\s+outcomes|chuẩn\s+đầu\s+ra|nội\s+dung\s+(?:môn\s+học|học\s+phần)"
+    r"|mục\s+tiêu\s+(?:môn\s+học|học\s+phần)|kế\s+hoạch\s+(?:giảng\s+dạy|dạy\s+học|giáo\s+dục)"
+    r"|hướng\s+dẫn\s+dạy\s+học|prior[-\s]?course\s*:",
+    re.IGNORECASE,
+)
+_UNIT_ANCHOR = re.compile(
+    r"^\s*(?:[-•*]\s*)?(chương|chapter|chủ\s*đề|bài|lecture|session|unit)\s+"
+    r"(\d{1,2}[a-z]?(?:-[a-z]+)?|[ivxlc]+)\s*[.:)\-–]\s*\S",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def distinct_units(pages: Sequence[str]) -> int:
+    """How many different units ("Chapter 2", "Bài 3") the pages head; a slide title
+    repeated on every page of one lecture is one unit, not several."""
+    return len({(re.sub(r"\s+", " ", kind.casefold()), number.casefold())
+                for page in pages for kind, number in _UNIT_ANCHOR.findall(page)})
 
 
 @dataclass(frozen=True)
@@ -65,14 +85,29 @@ def find_anchors(pages: list[str]) -> list[PageAnchors]:
 
 
 def looks_like_syllabus(anchors: list[PageAnchors], pages: Sequence[str] = ()) -> bool:
-    """A syllabus names weeks, assessment weights or CLOs, or a course-plan section such as
-    "Course content"; dates alone (a slide's title page) do not count (issue #59 step 4).
+    """A syllabus names weeks, assessment weights, CLOs, multiple course units, a curriculum
+    framework, or a course-plan section such as "Course content"; dates alone (a slide's
+    title page) or a single "Lecture 3:"/"Week 1" slide do not count (issue #59, #258, #328).
 
     This only turns away what is plainly not a course plan before paying for a model call.
     The model still classifies the document, so slides that pass end as not a syllabus.
     """
-    return (any(a.weeks or a.percents or a.clos for a in anchors)
-            or any(SYLLABUS_HEADING.search(page) for page in pages))
+    if any(a.weeks or a.percents or a.clos for a in anchors):
+        return True
+    if any(
+        SYLLABUS_HEADING.search(page)
+        or CURRICULUM_HEADING.search(page)
+        or GDPT_HEADING.search(page)
+        for page in pages
+    ):
+        return True
+    if pages:
+        page_list = list(pages)
+        if distinct_units(page_list) >= 2:
+            return True
+        if len(extract_program_courses(page_list)[0]) >= 3:
+            return True
+    return False
 
 
 def textbook_lines(text: str) -> list[str]:

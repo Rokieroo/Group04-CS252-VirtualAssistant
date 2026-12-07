@@ -1,211 +1,211 @@
-1 
-ĐỀ CƯƠNG HỌC PHẦN 
-ĐẠI SỐ TUYẾN TÍNH 
-(Linear Algebra) 
-1. Mã học phần: MAT2400 
-2. Số tín chỉ: 05 (50/50/150)  
-3. Học phần tiên quyết: Không 
-4. Ngôn ngữ giảng dạy: Tiếng Việt 
-5. Giảng viên: 
-STT Họ và tên Học hàm, 
-học vị 
-Đơn vị 
-công tác 
-Email 
-1. Đào Phương Bắc PGS. TS Trường 
-ĐHKHTN 
-[email-redacted] 
-2. Lê Quý Thường PGS. TS Trường 
-ĐHKHTN 
-[email-redacted] 
-3. Phạm Văn Tuấn TS Trường 
-ĐHKHTN 
-[email-redacted] 
-4. Đỗ Việt Cường TS Trường 
-ĐHKHTN 
-[email-redacted] 
-6. Mục tiêu của học phần:  
-6.1. Mục tiêu chung: Sinh viên nắm được những kiến thức cơ bản về đại số tuyến 
-tính như các phương pháp giải hệ phương trình tuyến tính, khái niệm không gian 
-véctơ, ánh xạ tuyến tính, ma trận, định thức và giá trị riêng của ánh xạ tuyến tính 
-và ma trận, tích vô hướng, dạng toàn phương và các ứng dụng của chúng. 
-6.2. Mục tiêu cụ thể 
-a) Kiến thức: Sinh viên hiểu và nắm bắt các phương pháp giải hệ phương trình 
-tuyến tính và hiểu được cấu trúc của tập nghiệm. Giới thiệu các khái niệm ban đầu 
-về không gian vé ctơ, hiểu được bản chất sự độc lập, phụ thuộc tuyến tính các 
-véctơ; các khái niệm về ma trận và ánh xạ tuyến tính; tính toán định thức, giá trị 
-riêng và véctơ riêng. Học phần giúp sinh viên hiểu được bản chất tích vô hướng và 
-ứng dụng. Ứng dụng dạng toàn p hương để phân loại các đường bậc hai và các mặt 
-bậc hai cơ bản. 
-b) Kỹ năng: Sinh viên có thể phát biểu và trình bày chứng minh các kết quả của 
-đại số tuyến tính một cách chuẩn mực; thực hiện được các tính toán liên quan đến 
-chủ đề được học; đọc và hiểu được các ứng dụng của đại số tuyến tính. 
+1
+ĐỀ CƯƠNG HỌC PHẦN
+ĐẠI SỐ TUYẾN TÍNH
+(Linear Algebra)
+1. Mã học phần: MAT2400
+2. Số tín chỉ: 05 (50/50/150)
+3. Học phần tiên quyết: Không
+4. Ngôn ngữ giảng dạy: Tiếng Việt
+5. Giảng viên:
+STT Họ và tên Học hàm,
+học vị
+Đơn vị
+công tác
+Email
+1. Đào Phương Bắc PGS. TS Trường
+ĐHKHTN
+[email-redacted]
+2. Lê Quý Thường PGS. TS Trường
+ĐHKHTN
+[email-redacted]
+3. Phạm Văn Tuấn TS Trường
+ĐHKHTN
+[email-redacted]
+4. Đỗ Việt Cường TS Trường
+ĐHKHTN
+[email-redacted]
+6. Mục tiêu của học phần:
+6.1. Mục tiêu chung: Sinh viên nắm được những kiến thức cơ bản về đại số tuyến
+tính như các phương pháp giải hệ phương trình tuyến tính, khái niệm không gian
+véctơ, ánh xạ tuyến tính, ma trận, định thức và giá trị riêng của ánh xạ tuyến tính
+và ma trận, tích vô hướng, dạng toàn phương và các ứng dụng của chúng.
+6.2. Mục tiêu cụ thể
+a) Kiến thức: Sinh viên hiểu và nắm bắt các phương pháp giải hệ phương trình
+tuyến tính và hiểu được cấu trúc của tập nghiệm. Giới thiệu các khái niệm ban đầu
+về không gian vé ctơ, hiểu được bản chất sự độc lập, phụ thuộc tuyến tính các
+véctơ; các khái niệm về ma trận và ánh xạ tuyến tính; tính toán định thức, giá trị
+riêng và véctơ riêng. Học phần giúp sinh viên hiểu được bản chất tích vô hướng và
+ứng dụng. Ứng dụng dạng toàn p hương để phân loại các đường bậc hai và các mặt
+bậc hai cơ bản.
+b) Kỹ năng: Sinh viên có thể phát biểu và trình bày chứng minh các kết quả của
+đại số tuyến tính một cách chuẩn mực; thực hiện được các tính toán liên quan đến
+chủ đề được học; đọc và hiểu được các ứng dụng của đại số tuyến tính.
 11
 
-2 
-c) Mức tự chủ và trách nhiệm: Sinh viên có khả năng làm việc độc lập, tự chủ, 
-sáng tạo, có trách nhiệm cá nhân trong công việc và trong sự phát triển chung của 
-tập thể. Sinh viên cần có tính trung thực và giữ được nhữn g tiêu chuẩn đạo đức 
-trong học tập, nghiên cứu. 
- 
- 
-7. Tóm tắt nội dung học phần (mỗi học phần tóm tắt khoảng 120 từ) 
-Giới thiệu các khái niệm quan trọng của đại số tuyến tính: Không gian véctơ, không 
-gian véctơ Euclid, ma trận, định thức, ánh xạ tuyến tính, phép biến đổi tuyến tính, giá 
-trị riêng, véctơ riêng, dạng song tuyến tính và dạng toàn phương, ứng dụng của dạng 
-toàn phương trong hình học giải tích. Ngoài ra, các kiến thức chuẩn bị cho học phần  
-như các cấu trúc đại số cơ bản, đa thức, số phức, … cũng sẽ được dùng nhiều cho các 
-học phần  khác. 
-8. Chuẩn đầu ra của học phần: 
-(Chuẩn đầu ra của học phần góp phần đạt chuẩn đầu ra của chương trình đào tạo) 
-8.1. Kiến thức (Course Knowledge – CK) 
- CK1: Nắm được một số khái niệm cơ bản như số thực, số phức, đa thức, một số 
-phương pháp cơ b ản trong việc tìm nghi ệm của một hệ phương trình tuy ến tính, 
-đặc biệt là phương pháp Gauss-Jordan. (mức 2) 
- CK2: Hi ểu đư ợc các khái ni ệm không gian véctơ, ánh x ạ tuyến tính, ma tr ận, 
-định thức của ma tr ận và ánh x ạ tuyến tính, giá tr ị riêng và véctơ riêng c ủa một 
-ma trận vuông và m ột tự đồng cấu tuyến tính, tích vô hư ớng, dạng toàn phương; 
-trình bày được các ví dụ minh họa cho mỗi khái niệm. (mức 3) 
- CK3: Có khả năng giải thích được phép chứng minh các kết quả liên quan đến số 
-chiều của các không gian véctơ, h ạng của ma tr ận và ánh x ạ tuyến tính, đ ịnh lý 
-đồng cấu. (mức 3) 
- CK4: Vận dụng được các kết quả của đại số tuyến tính vào nghiên cứu, phân loại 
-các đường cong bậc hai, m ặt bậc hai và xa hơn n ữa là các siêu m ặt bậc hai nói 
-chung. (mức 4) 
-8.2. Kỹ năng (Course Skill – CS) 
- CS1: Khai thác đư ợc các thông tin, tài li ệu phục vụ cho việc nghiên c ứu và gi ải 
-quyết các bài toán khó. (mức 3) 
- CS2: Sử dụng tốt các phần mềm toán học chuyên nghiệp để giải các bài toán đ ại 
+2
+c) Mức tự chủ và trách nhiệm: Sinh viên có khả năng làm việc độc lập, tự chủ,
+sáng tạo, có trách nhiệm cá nhân trong công việc và trong sự phát triển chung của
+tập thể. Sinh viên cần có tính trung thực và giữ được nhữn g tiêu chuẩn đạo đức
+trong học tập, nghiên cứu.
+
+
+7. Tóm tắt nội dung học phần (mỗi học phần tóm tắt khoảng 120 từ)
+Giới thiệu các khái niệm quan trọng của đại số tuyến tính: Không gian véctơ, không
+gian véctơ Euclid, ma trận, định thức, ánh xạ tuyến tính, phép biến đổi tuyến tính, giá
+trị riêng, véctơ riêng, dạng song tuyến tính và dạng toàn phương, ứng dụng của dạng
+toàn phương trong hình học giải tích. Ngoài ra, các kiến thức chuẩn bị cho học phần
+như các cấu trúc đại số cơ bản, đa thức, số phức, … cũng sẽ được dùng nhiều cho các
+học phần  khác.
+8. Chuẩn đầu ra của học phần:
+(Chuẩn đầu ra của học phần góp phần đạt chuẩn đầu ra của chương trình đào tạo)
+8.1. Kiến thức (Course Knowledge – CK)
+ CK1: Nắm được một số khái niệm cơ bản như số thực, số phức, đa thức, một số
+phương pháp cơ b ản trong việc tìm nghi ệm của một hệ phương trình tuy ến tính,
+đặc biệt là phương pháp Gauss-Jordan. (mức 2)
+ CK2: Hi ểu đư ợc các khái ni ệm không gian véctơ, ánh x ạ tuyến tính, ma tr ận,
+định thức của ma tr ận và ánh x ạ tuyến tính, giá tr ị riêng và véctơ riêng c ủa một
+ma trận vuông và m ột tự đồng cấu tuyến tính, tích vô hư ớng, dạng toàn phương;
+trình bày được các ví dụ minh họa cho mỗi khái niệm. (mức 3)
+ CK3: Có khả năng giải thích được phép chứng minh các kết quả liên quan đến số
+chiều của các không gian véctơ, h ạng của ma tr ận và ánh x ạ tuyến tính, đ ịnh lý
+đồng cấu. (mức 3)
+ CK4: Vận dụng được các kết quả của đại số tuyến tính vào nghiên cứu, phân loại
+các đường cong bậc hai, m ặt bậc hai và xa hơn n ữa là các siêu m ặt bậc hai nói
+chung. (mức 4)
+8.2. Kỹ năng (Course Skill – CS)
+ CS1: Khai thác đư ợc các thông tin, tài li ệu phục vụ cho việc nghiên c ứu và gi ải
+quyết các bài toán khó. (mức 3)
+ CS2: Sử dụng tốt các phần mềm toán học chuyên nghiệp để giải các bài toán đ ại
 12
 
-3 
-số tuyến tính có kích c ỡ lớn liên quan đ ến giải hệ phương trình tuy ến tính, tính 
-định thức, tìm hạng, giá trị riêng, véctơ riêng của ma trận. (mức 3) 
- CS3: Thuyết trình đư ợc về bài toán quan tâm, đưa ra đư ợc giải pháp, cách ti ếp 
-cận bài toán, làm ch ủ được buổi thảo luận liên quan đến bài toán của mình (mức 
-3). 
-8.3. Mức tự chủ và trách nhiệm (Course Responsibility – CR) 
- CR1: Sinh viên c ởi mở trong thảo luận giải quyết các bài toán c ụ thể của đại số 
-tuyến tính. 
- CR2: Sinh viên cho th ấy sự sẵn sàng trong vi ệc sử dụng các k ết quả của đại số 
-tuyến tính vào ứng dụng giải quyết các bài toán thực tế đơn giản. 
- CR3: Sinh viên th ể hiện sự tuân theo các quy đ ịnh về đạo đức khoa h ọc trong 
-việc giải quyết các bài toán, trong thảo luận nhóm, cũng như trong kiểm tra, đánh 
-giá. 
-9. Ma trận liên kết chuẩn đầu ra của học phần với chuẩn đầu ra của CTĐT 
-(Mức độ đóng góp đánh giá theo thang Bloom của học phần vào các chuẩn đầu ra của 
-CTĐT theo Kiến thức (Program Knowledge-PK), Kỹ năng (Program Skill-PS), Mức tự 
-chủ và trách nhiệm (Program Responsibility-PR)) 
-a. Chương trình đào tạo ngành Khoa học dữ liệu 
-CĐR CTĐT PK4 PK5 PK6 PS1 PS2 PS3 PR1 PR3 PR4 
-Mức đóng góp 
-của học phần 3 3 3 3 3 4 4 2 2 
-b. Chương trình đào tạo ngành Khoa học máy tính và thông tin 
-CĐR CTĐT PK4 PK5 PS1 PS2 PS3 PR1 PR3 PR4 
-Mức đóng góp 
-của học phần 3 3 3 3 4 4 2 2 
-10. Kiểm tra, đánh giá kết quả học tập (cần đo lường mức độ người học đạt chuẩn đầu 
-ra) 
-STT Tiêu chí đánh giá Trọng số Mô tả Chuẩn đầu ra cần đo được 
-1 Thường xuyên 20 % - Hình thức đánh giá: bài tập về nhà, bài tập trên lớp và tham gia xây dựng bài trên CK1, CK2, CK3, CK4, CS1, CS2, 
+3
+số tuyến tính có kích c ỡ lớn liên quan đ ến giải hệ phương trình tuy ến tính, tính
+định thức, tìm hạng, giá trị riêng, véctơ riêng của ma trận. (mức 3)
+ CS3: Thuyết trình đư ợc về bài toán quan tâm, đưa ra đư ợc giải pháp, cách ti ếp
+cận bài toán, làm ch ủ được buổi thảo luận liên quan đến bài toán của mình (mức
+3).
+8.3. Mức tự chủ và trách nhiệm (Course Responsibility – CR)
+ CR1: Sinh viên c ởi mở trong thảo luận giải quyết các bài toán c ụ thể của đại số
+tuyến tính.
+ CR2: Sinh viên cho th ấy sự sẵn sàng trong vi ệc sử dụng các k ết quả của đại số
+tuyến tính vào ứng dụng giải quyết các bài toán thực tế đơn giản.
+ CR3: Sinh viên th ể hiện sự tuân theo các quy đ ịnh về đạo đức khoa h ọc trong
+việc giải quyết các bài toán, trong thảo luận nhóm, cũng như trong kiểm tra, đánh
+giá.
+9. Ma trận liên kết chuẩn đầu ra của học phần với chuẩn đầu ra của CTĐT
+(Mức độ đóng góp đánh giá theo thang Bloom của học phần vào các chuẩn đầu ra của
+CTĐT theo Kiến thức (Program Knowledge-PK), Kỹ năng (Program Skill-PS), Mức tự
+chủ và trách nhiệm (Program Responsibility-PR))
+a. Chương trình đào tạo ngành Khoa học dữ liệu
+CĐR CTĐT PK4 PK5 PK6 PS1 PS2 PS3 PR1 PR3 PR4
+Mức đóng góp
+của học phần 3 3 3 3 3 4 4 2 2
+b. Chương trình đào tạo ngành Khoa học máy tính và thông tin
+CĐR CTĐT PK4 PK5 PS1 PS2 PS3 PR1 PR3 PR4
+Mức đóng góp
+của học phần 3 3 3 3 4 4 2 2
+10. Kiểm tra, đánh giá kết quả học tập (cần đo lường mức độ người học đạt chuẩn đầu
+ra)
+STT Tiêu chí đánh giá Trọng số Mô tả Chuẩn đầu ra cần đo được
+1 Thường xuyên 20 % - Hình thức đánh giá: bài tập về nhà, bài tập trên lớp và tham gia xây dựng bài trên CK1, CK2, CK3, CK4, CS1, CS2,
 13
 
-4 
-STT Tiêu chí đánh giá Trọng số Mô tả Chuẩn đầu ra cần đo được 
-lớp.   
-- Thang điểm đánh giá: 10. 
-CS3, CR1, CR2, 
-CR3. 
-2 Giữa kỳ 20 % - Hình thức đánh giá: thi tự luận.  - Thang điểm đánh giá: 10. CK1, CK2,  CS3, CR2, CR3. 
-3 Cuối kỳ 60 % - Hình thức đánh giá: thi tự luận.  - Thang điểm đánh giá: 10. CK3, CK4, CS3,  CR2, CR3. 
- Tổng 100%   
-11. Học liệu 
-11.1  Học liệu bắt buộc (tác giả, tên giáo trình, nhà xuất bản, năm xuất bản):  
-- Trần Trọng Huệ, Đại số tuyến tính và Hình học giải tích, NXB Giáo dục, 2009. 
-- Tạ Lê Lợi, Đại số và Hình học giải tích 1 -2, Giáo trình Đại học đại cương ngành 
-Toán - Tin học, Đại học Đà Lạt, 2005. 
-11.2   Học liệu tham khảo (tác giả, tên giáo trình, nhà xuất bản, năm xuất bản):  
-- H. Anton , Elementary Linear Algebra, 9th edition, Anton Textbooks, Inc, 2005.  
-- J. Hefferon,  LinearAlgebra (tài liệu điện tử miễn phí, download 
-tạihttp://joshua.smcvt.edu/linearalgebra/, baogồmsáchlýthuyếtvàsách lời giải 
-cácbài tập), 2012. 
-- Lê Tuấn Hoa, Đại số tuyến tính qua các ví dụ và bài tập, NXBĐHQG, 2005. 
-- V. Proskuryakov, Problem in Linear Algebra, Mir Publishers, Moscow, 1978. 
-- G. Strang, Linear Algebra and its applications, 3rd edition, Brook/Cole, 1988. 
-12. Nội dung chi tiết học phần và liên kết nội dung với chuẩn đầu ra 
-(lưu ý: Nội dung chi tiết thể hiện chuẩn đầu ra của học phần, có thể chi tiết thông tin 
-về phân bổ giờ học tập, lịch trình giảng dạy) 
-Chương/ 
-mục 
-Tiêu đề/Nội dung  Chuẩn đầu ra của học 
-phần 
-Chương 0. Kiến thức chuẩn bị CK1, CS1, CS2, CR1, 
-CR3 
-0.1 Các cấu trúc đại số cơ bản: Nhóm, vành và trường  
-0.2 Trường số phức  
-0.3 Đa thức  
+4
+STT Tiêu chí đánh giá Trọng số Mô tả Chuẩn đầu ra cần đo được
+lớp.
+- Thang điểm đánh giá: 10.
+CS3, CR1, CR2,
+CR3.
+2 Giữa kỳ 20 % - Hình thức đánh giá: thi tự luận.  - Thang điểm đánh giá: 10. CK1, CK2,  CS3, CR2, CR3.
+3 Cuối kỳ 60 % - Hình thức đánh giá: thi tự luận.  - Thang điểm đánh giá: 10. CK3, CK4, CS3,  CR2, CR3.
+ Tổng 100%
+11. Học liệu
+11.1  Học liệu bắt buộc (tác giả, tên giáo trình, nhà xuất bản, năm xuất bản):
+- Trần Trọng Huệ, Đại số tuyến tính và Hình học giải tích, NXB Giáo dục, 2009.
+- Tạ Lê Lợi, Đại số và Hình học giải tích 1 -2, Giáo trình Đại học đại cương ngành
+Toán - Tin học, Đại học Đà Lạt, 2005.
+11.2   Học liệu tham khảo (tác giả, tên giáo trình, nhà xuất bản, năm xuất bản):
+- H. Anton , Elementary Linear Algebra, 9th edition, Anton Textbooks, Inc, 2005.
+- J. Hefferon,  LinearAlgebra (tài liệu điện tử miễn phí, download
+tạihttp://joshua.smcvt.edu/linearalgebra/, baogồmsáchlýthuyếtvàsách lời giải
+cácbài tập), 2012.
+- Lê Tuấn Hoa, Đại số tuyến tính qua các ví dụ và bài tập, NXBĐHQG, 2005.
+- V. Proskuryakov, Problem in Linear Algebra, Mir Publishers, Moscow, 1978.
+- G. Strang, Linear Algebra and its applications, 3rd edition, Brook/Cole, 1988.
+12. Nội dung chi tiết học phần và liên kết nội dung với chuẩn đầu ra
+(lưu ý: Nội dung chi tiết thể hiện chuẩn đầu ra của học phần, có thể chi tiết thông tin
+về phân bổ giờ học tập, lịch trình giảng dạy)
+Chương/
+mục
+Tiêu đề/Nội dung  Chuẩn đầu ra của học
+phần
+Chương 0. Kiến thức chuẩn bị CK1, CS1, CS2, CR1,
+CR3
+0.1 Các cấu trúc đại số cơ bản: Nhóm, vành và trường
+0.2 Trường số phức
+0.3 Đa thức
 14
 
-5 
-Chương/ 
-mục 
-Tiêu đề/Nội dung  Chuẩn đầu ra của học 
-phần 
-Chương 1. Ma trận và hệ phương trình tuyến tính CK1, CK2, CS1, CS2, 
-CR1, CR3 
-1.1 Ma trận  
-1.2 Các phép toán trên ma trận  
-1.3 Hệ phương trình tuyến tính: Phương pháp khử 
-Gauss 
- 
-Chương 2. Không gian véctơ CK2, CK3, CS1, CS2, 
-CR1, CR2, CR3 
-2.1 Không gian véctơ, không gian véctơ con và các ví 
-dụ 
- 
-2.2 Hệ véctơ độc lập tuyến tính và hệ véctơ phụ thuộc 
-tuyến tính 
- 
-2.3 Cơ sở và số chiều của một không gian véctơ  
-2.4 Tổng, tích và thương của các không gian véctơ  
-Chương 3. Ánh xạ tuyến tính CK2, CK3, CS1, CS2, 
-CR1, CR3 
-3.1 Ánh xạ tuyến tính  
-3.2 Ma trận của ánh xạ tuyến tính  
-Chương 4. Định thức CK2, CK3, CS1, CS2, 
-CS3, CR1, CR2, CR3 
-4.1 Định thức và các tính chất  
-4.2 Các phương pháp tính định thức  
-4.3 Một số ứng dụng của định thức  
-Chương 5. Phép biến đổi tuyến tính CK2, CK3, CS1, CS2, 
-CR1, CR2, CR3 
-5.1 Phép biến đổi tuyến tính; Chuyển cơ sở  
-5.2 Véctơ riêng và Giá trị riêng  
-5.3 Chéo hóa ma trận  
-Chương 6. Không gian véctơ Euclid CK2, CK3, CS1, CS2, 
-CR1, CR3 
-6.1 Không gian véctơ Euclid; Một số ứng dụng  
-6.2 Phép biến đổi trực giao và ma trận trực giao  
+5
+Chương/
+mục
+Tiêu đề/Nội dung  Chuẩn đầu ra của học
+phần
+Chương 1. Ma trận và hệ phương trình tuyến tính CK1, CK2, CS1, CS2,
+CR1, CR3
+1.1 Ma trận
+1.2 Các phép toán trên ma trận
+1.3 Hệ phương trình tuyến tính: Phương pháp khử
+Gauss
+
+Chương 2. Không gian véctơ CK2, CK3, CS1, CS2,
+CR1, CR2, CR3
+2.1 Không gian véctơ, không gian véctơ con và các ví
+dụ
+
+2.2 Hệ véctơ độc lập tuyến tính và hệ véctơ phụ thuộc
+tuyến tính
+
+2.3 Cơ sở và số chiều của một không gian véctơ
+2.4 Tổng, tích và thương của các không gian véctơ
+Chương 3. Ánh xạ tuyến tính CK2, CK3, CS1, CS2,
+CR1, CR3
+3.1 Ánh xạ tuyến tính
+3.2 Ma trận của ánh xạ tuyến tính
+Chương 4. Định thức CK2, CK3, CS1, CS2,
+CS3, CR1, CR2, CR3
+4.1 Định thức và các tính chất
+4.2 Các phương pháp tính định thức
+4.3 Một số ứng dụng của định thức
+Chương 5. Phép biến đổi tuyến tính CK2, CK3, CS1, CS2,
+CR1, CR2, CR3
+5.1 Phép biến đổi tuyến tính; Chuyển cơ sở
+5.2 Véctơ riêng và Giá trị riêng
+5.3 Chéo hóa ma trận
+Chương 6. Không gian véctơ Euclid CK2, CK3, CS1, CS2,
+CR1, CR3
+6.1 Không gian véctơ Euclid; Một số ứng dụng
+6.2 Phép biến đổi trực giao và ma trận trực giao
 15
 
-6 
-Chương/ 
-mục 
-Tiêu đề/Nội dung  Chuẩn đầu ra của học 
-phần 
-6.3 Phép biến đổi đối xứng và chéo hóa ma trận đối 
-xứng 
- 
-Chương 7. Dạng song tuyến tính và dạng toàn phương CK2, CK3, CK4, CS1, 
-CS2, CS3, CR1, CR2, 
-CR3 
-7.1 Dạng song tuyến tính và dạng toàn phương  
-7.2 Dạng chính tắc của một dạng toàn phương  
-7.3 Ứng dụng vào Hình học giải tích: Đường và mặt bậc 
-hai 
- 
- 
-Trưởng Khoa Trưởng Bộ môn Giảng viên 
- 
- 
+6
+Chương/
+mục
+Tiêu đề/Nội dung  Chuẩn đầu ra của học
+phần
+6.3 Phép biến đổi đối xứng và chéo hóa ma trận đối
+xứng
+
+Chương 7. Dạng song tuyến tính và dạng toàn phương CK2, CK3, CK4, CS1,
+CS2, CS3, CR1, CR2,
+CR3
+7.1 Dạng song tuyến tính và dạng toàn phương
+7.2 Dạng chính tắc của một dạng toàn phương
+7.3 Ứng dụng vào Hình học giải tích: Đường và mặt bậc
+hai
+
+
+Trưởng Khoa Trưởng Bộ môn Giảng viên
+
+
 16

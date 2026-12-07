@@ -48,6 +48,7 @@ export type Assessment = {
   name: string;
   weight: number;
   due_week: number | null;
+  resolved_week?: number | null;
 };
 /** GET/POST/PUT /courses/{id}/syllabus (spec 8.1–8.2). */
 export type Syllabus = {
@@ -67,6 +68,7 @@ export type RoadmapNode = {
   type: "topic" | "milestone";
   kind: "topic" | "milestone" | null;
   title: string;
+  resolved_week?: number | null;
   week: number | null;
   duration_minutes: number | null;
   est_minutes: number | null;

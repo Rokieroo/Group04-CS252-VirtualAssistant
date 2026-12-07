@@ -2,89 +2,256 @@
   "id": "SYL-11",
   "course_code": "TOAN11",
   "course_name": "Toán học lớp 11 (Chương trình GDTX cấp THPT)",
-  "language": "vi",
-  "level": "k12",
+  "input_type": "outcomes_or_topics",
+  "domain": "k12",
   "offline_parse": false,
   "weeks_inferred": true,
+  "language": "vi",
+  "level": "k12",
   "learning_outcomes": [
     {
       "code": "CLO1",
-      "description": "Nhận biết và vận dụng hàm số lượng giác, phương trình lượng giác, dãy số, cấp số cộng, cấp số nhân và giới hạn.",
+      "description": "Vận dụng giá trị lượng giác, các phép biến đổi lượng giác, hàm số lượng giác và giải phương trình lượng giác cơ bản.",
       "bloom_level": "apply"
     },
     {
       "code": "CLO2",
-      "description": "Tính đạo hàm của các hàm số sơ cấp, hàm hợp và vận dụng ý nghĩa hình học của đạo hàm.",
+      "description": "Nhận biết dãy số; xác định số hạng và tổng của cấp số cộng, cấp số nhân; tính giới hạn của dãy số và hàm số, xét tính liên tục.",
       "bloom_level": "apply"
     },
     {
       "code": "CLO3",
-      "description": "Phân tích quan hệ song song và quan hệ vuông góc trong không gian; tính góc và khoảng cách.",
-      "bloom_level": "analyze"
+      "description": "Vận dụng phép tính lũy thừa, lôgarit, hàm số mũ và hàm số lôgarit; giải phương trình và bất phương trình mũ, lôgarit.",
+      "bloom_level": "apply"
     },
     {
       "code": "CLO4",
-      "description": "Xử lí mẫu số liệu ghép nhóm và vận dụng các quy tắc tính xác suất cổ điển.",
+      "description": "Giải thích ý nghĩa hình học của đạo hàm, tính đạo hàm và vận dụng đạo hàm cấp hai trong các bài toán phù hợp.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO5",
+      "description": "Phân tích quan hệ song song, vuông góc, góc, khoảng cách và thể tích trong hình học không gian; xử lí mẫu số liệu ghép nhóm và bài toán xác suất.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO6",
+      "description": "Tìm hiểu và vận dụng một số nội dung thuộc chuyên đề lựa chọn: lý thuyết đồ thị, phép biến hình trong mặt phẳng hoặc vẽ kĩ thuật.",
       "bloom_level": "apply"
     }
   ],
   "weeks": [
     {
       "week": 1,
-      "topic": "Hàm số lượng giác và phương trình lượng giác."
+      "topic": "Góc lượng giác, giá trị lượng giác, các phép biến đổi, hàm số lượng giác và phương trình lượng giác cơ bản.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Góc lượng giác, giá trị lượng giác, các phép biến đổi, hàm số lượng giác và phương trình lượng giác cơ bản.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 2,
-      "topic": "Dãy số, cấp số cộng và cấp số nhân."
+      "topic": "Dãy số; cấp số cộng và cấp số nhân.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Dãy số; cấp số cộng và cấp số nhân.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 3,
-      "topic": "Giới hạn và hàm số liên tục."
+      "topic": "Giới hạn của dãy số, giới hạn hàm số và hàm số liên tục.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Giới hạn của dãy số, giới hạn hàm số và hàm số liên tục.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 4,
-      "topic": "Hàm số mũ và hàm số lôgarit."
+      "topic": "Lũy thừa với số mũ thực; lôgarit; hàm số mũ, hàm số lôgarit và phương trình, bất phương trình mũ – lôgarit.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Lũy thừa với số mũ thực; lôgarit; hàm số mũ, hàm số lôgarit và phương trình, bất phương trình mũ – lôgarit.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 5,
-      "topic": "Đạo hàm và đạo hàm cấp hai."
+      "topic": "Định nghĩa và ý nghĩa hình học của đạo hàm; các quy tắc tính đạo hàm và đạo hàm cấp hai.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Định nghĩa và ý nghĩa hình học của đạo hàm; các quy tắc tính đạo hàm và đạo hàm cấp hai.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 6,
-      "topic": "Đường thẳng và mặt phẳng trong không gian, quan hệ song song."
+      "topic": "Đường thẳng, mặt phẳng và quan hệ song song trong không gian; định lí Thalès và phép chiếu song song.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Đường thẳng, mặt phẳng và quan hệ song song trong không gian; định lí Thalès và phép chiếu song song.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 7,
-      "topic": "Quan hệ vuông góc trong không gian, góc và khoảng cách."
+      "topic": "Quan hệ vuông góc trong không gian; góc, khoảng cách và thể tích một số hình khối.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Quan hệ vuông góc trong không gian; góc, khoảng cách và thể tích một số hình khối.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 8,
-      "topic": "Mẫu số liệu ghép nhóm và các số đặc trưng."
+      "topic": "Mẫu số liệu ghép nhóm; các số đặc trưng của mẫu số liệu ghép nhóm.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Mẫu số liệu ghép nhóm; các số đặc trưng của mẫu số liệu ghép nhóm.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 9,
-      "topic": "Các quy tắc tính xác suất cổ điển."
+      "topic": "Một số khái niệm và quy tắc tính xác suất cổ điển.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Một số khái niệm và quy tắc tính xác suất cổ điển.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     },
     {
       "week": 10,
-      "topic": "Chuyên đề học tập Toán 11: Lý thuyết đồ thị, phép biến hình và vẽ kĩ thuật."
+      "topic": "Chuyên đề học tập lựa chọn: một số yếu tố lý thuyết đồ thị, phép biến hình trong mặt phẳng, một số yếu tố vẽ kĩ thuật.",
+      "estimated": true,
+      "source_page": null,
+      "topics": [
+        {
+          "title": "Chuyên đề học tập lựa chọn: một số yếu tố lý thuyết đồ thị, phép biến hình trong mặt phẳng, một số yếu tố vẽ kĩ thuật.",
+          "origin": "syllabus",
+          "source_page": null
+        }
+      ]
     }
   ],
   "assessments": [
     {
       "name": "Đánh giá thường xuyên",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Đánh giá thường xuyên",
+      "kind": "other",
+      "due_date": null,
+      "resolved_week": 11,
+      "source_page": null
     },
     {
       "name": "Kiểm tra giữa kỳ",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Kiểm tra giữa kỳ",
+      "kind": "midterm",
+      "due_date": null,
+      "resolved_week": 11,
+      "source_page": null
     },
     {
       "name": "Kiểm tra cuối kỳ",
       "weight": null,
-      "due_week": null
+      "due_week": null,
+      "title": "Kiểm tra cuối kỳ",
+      "kind": "final",
+      "due_date": null,
+      "resolved_week": 11,
+      "source_page": null
     }
-  ]
+  ],
+  "course_info": {
+    "code": "TOAN11",
+    "title": "Toán học lớp 11 (Chương trình GDTX cấp THPT)",
+    "credits": null,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": "Nội dung cốt lõi lớp 11 của Chương trình GDTX cấp THPT gồm lượng giác; dãy số, cấp số cộng và cấp số nhân; giới hạn và hàm số liên tục; hàm số mũ, lôgarit; đạo hàm; hình học không gian; thống kê và xác suất. Chương trình có các chuyên đề lựa chọn về lý thuyết đồ thị, phép biến hình trong mặt phẳng và vẽ kĩ thuật.",
+    "source_page": null
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Vận dụng giá trị lượng giác, các phép biến đổi lượng giác, hàm số lượng giác và giải phương trình lượng giác cơ bản.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO2",
+      "text": "Nhận biết dãy số; xác định số hạng và tổng của cấp số cộng, cấp số nhân; tính giới hạn của dãy số và hàm số, xét tính liên tục.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO3",
+      "text": "Vận dụng phép tính lũy thừa, lôgarit, hàm số mũ và hàm số lôgarit; giải phương trình và bất phương trình mũ, lôgarit.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO4",
+      "text": "Giải thích ý nghĩa hình học của đạo hàm, tính đạo hàm và vận dụng đạo hàm cấp hai trong các bài toán phù hợp.",
+      "bloom_level": "apply",
+      "source_page": null
+    },
+    {
+      "code": "CLO5",
+      "text": "Phân tích quan hệ song song, vuông góc, góc, khoảng cách và thể tích trong hình học không gian; xử lí mẫu số liệu ghép nhóm và bài toán xác suất.",
+      "bloom_level": "analyze",
+      "source_page": null
+    },
+    {
+      "code": "CLO6",
+      "text": "Tìm hiểu và vận dụng một số nội dung thuộc chuyên đề lựa chọn: lý thuyết đồ thị, phép biến hình trong mặt phẳng hoặc vẽ kĩ thuật.",
+      "bloom_level": "apply",
+      "source_page": null
+    }
+  ],
+  "program_courses": [],
+  "textbooks": []
 }

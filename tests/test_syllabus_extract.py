@@ -1,6 +1,7 @@
 """Syllabus parser (#59): anchors, cite-or-refuse cleaning, checks and not_a_syllabus, offline."""
 
 import json
+import unicodedata
 from datetime import date
 from pathlib import Path
 
@@ -157,8 +158,8 @@ def test_a_week_past_the_last_one_is_dropped_not_fatal():
 
 REAL_SYLLABI = sorted(  # the real ones #228 adds, which only the model reads (#247)
     p for p in (Path(__file__).parents[1] / "eval/syllabus").glob("*.txt")
-    if not json.loads(p.with_suffix(".gold.json").read_text(encoding="utf-8"))
-    .get("offline_parse", True))
+    if not json.loads(p.with_suffix(".gold.json").read_text(encoding="utf-8")).get("offline_parse", True)
+    and json.loads(p.with_suffix(".gold.json").read_text(encoding="utf-8")).get("input_type") != "program_curriculum")
 
 
 @pytest.mark.parametrize("path", REAL_SYLLABI, ids=[p.stem for p in REAL_SYLLABI])
@@ -300,3 +301,83 @@ def test_checks_flag_week_order_repeated_topics_and_undated_assessments():
     assert [w.code for w in warnings] == ["weeks_order", "topic_repeated",
                                           "assessment_without_due"]
     assert not any(w.blocking for w in warnings)
+
+
+def test_checks_flag_weights_over_101_and_zero_or_negative_weights():
+    over_100 = json.loads(answer(assessments=[
+        assessment("Midterm", 40, due_week=8),
+        assessment("Final", 70, due_week=15),
+    ]))
+    warnings = {w.code: w for w in check_syllabus(over_100)}
+    assert warnings["weights_sum"].blocking and "110%" in warnings["weights_sum"].message
+
+    negative = json.loads(answer(assessments=[
+        assessment("Penalty", -10, due_week=8),
+        assessment("Final", 100, due_week=15),
+    ]))
+    neg_warnings = {w.code: w for w in check_syllabus(negative)}
+    assert neg_warnings["weights_sum"].blocking and "90%" in neg_warnings["weights_sum"].message
+
+    with_zero = json.loads(answer(assessments=[
+        assessment("Practice", 0, due_week=4),
+        assessment("Final", 100, due_week=15),
+    ]))
+    assert check_syllabus(with_zero) == []
+    assert check_syllabus(json.loads(answer(assessments=[]))) == []
+
+
+def test_term_spanning_year_boundary_and_gapped_weeks_with_holiday_break():
+    cross_year = json.loads(answer(
+        course=course(term_start="2026-09-07", term_end="2027-01-15"),
+        weeks=[week(1, "Intro"), week(2, "Search"), week(7, "Trees"), week(9, "Graphs")],
+        assessments=[
+            assessment("Midterm", 30, due_date="2027-01-10"),
+            assessment("Final", 70, due_date="2027-01-15"),
+        ],
+    ))
+    assert check_syllabus(cross_year) == []
+
+    outside = json.loads(answer(
+        course=course(term_start="2026-09-07", term_end="2027-01-15"),
+        assessments=[
+            assessment("Early", 30, due_date="2026-09-06"),
+            assessment("Late", 70, due_date="2027-01-16"),
+        ],
+    ))
+    outside_warnings = [w for w in check_syllabus(outside) if w.code == "date_outside_term"]
+    assert len(outside_warnings) == 2 and all(w.blocking for w in outside_warnings)
+
+    duplicate_weeks = json.loads(answer(
+        weeks=[week(1, "Intro"), week(2, "Search"), week(2, "Sorting")],
+    ))
+    assert [w.code for w in check_syllabus(duplicate_weeks)] == ["weeks_order"]
+
+
+def test_nfd_vietnamese_topics_dedup_and_blank_pages_citation():
+    nfd_topic = unicodedata.normalize("NFD", "Đồ thị")
+    nfc_topic = unicodedata.normalize("NFC", "đồ thị")
+    parsed_dup = json.loads(answer(
+        weeks=[week(1, nfd_topic), week(2, nfc_topic)],
+    ))
+    assert [w.code for w in check_syllabus(parsed_dup)] == ["topic_repeated"]
+
+    sparse_pages = ["", "", PAGES[0], PAGES[1], ""]
+    raw = answer(
+        course=course(source_page=3),
+        outcomes=[outcome("CLO1", page=1)],  # cites blank page 1
+        weeks=[week(1, "Problem framing", page=4), week(2, "Use cases", page=4)],
+        assessments=[
+            assessment("Giữa kỳ", 30, due_week=8, page=4),
+            assessment("Cuối kỳ", 70, due_date="2026-12-15", page=4),
+        ],
+    )
+    draft = extract_syllabus(FakeLLM({"<document_text>": raw}), sparse_pages)
+    assert [w["week"] for w in draft.parsed["weeks"]] == [1, 2]
+    assert draft.parsed["outcomes"][0]["code"] is None
+    assert [w.code for w in draft.warnings] == ["missing_source"]
+
+
+def test_program_curriculum_is_accepted_and_tagged_as_program_curriculum():
+    curriculum = answer(document_kind="program_curriculum")
+    draft = extract_syllabus(FakeLLM({"<document_text>": curriculum}), PAGES)
+    assert draft.input_type == "program_curriculum"

@@ -25,110 +25,110 @@ This course has been designed for independent study. It provides everything you 
 
     Linear Algebra Course Introduction
 
-  
 
-  
 
-  
 
-  
-    
-    
-      
-  
-  
 
-    
+
+
+
+
+
+
+
+
+
+
     Viewing videos requires an internet connection
-  
 
-  
-      
-        
-        
-        
-      
-  
 
-  
-  
-  
 
-  
-    
-      
-        
-          
-          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 View video page
 
-          
-        
-      
-    
-    
-    
-      
-        
-          
-          
-        
-      
 
-    
-  
 
-  
-  
-    
-    
-      
-        
-          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
             Download video
-          
 
-        
-        
-          
-            
+
+
+
+
+
               Download transcriptchevron_right
-            
-          
 
-        
-      
-    
 
-    
-    
-    
-      
-        
-          
+
+
+
+
+
+
+
+
+
+
+
             chevron_left Back
-          
-        
 
-        
-        
+
+
+
+
           English
-        
 
-        
-      
-    
 
-    
-  
 
-  
 
-  
-    
-  
 
-  
+
+
+
+
+
+
+
+
+
+
+
 
     Course Overview
 
@@ -230,6 +230,6 @@ David Shirokoff
 
 Nikola Kamburov
 
-To learn more about each of the TA’s, visit the Meet the TAs. 
+To learn more about each of the TA’s, visit the Meet the TAs.
 
 « Previous | Next »

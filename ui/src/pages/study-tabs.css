@@ -1,0 +1,98 @@
+@layer study-legacy {
+  .resource-library,
+  .study-progress-panel {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .library-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 0.875rem;
+  }
+
+  .library-filters label,
+  .resource-library article,
+  .study-progress {
+    display: grid;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .library-filters :is(select, input) {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem;
+    color: inherit;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: 0.65rem;
+  }
+
+  .resource-library article,
+  .study-progress-panel article {
+    border-top: 1px solid var(--color-line);
+    padding-block: 0.8rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .study-progress-courses {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 0.875rem;
+  }
+
+  .study-progress-courses article {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+    padding: 0.85rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .study-progress progress {
+    width: 100%;
+    accent-color: var(--color-primary);
+  }
+
+  .course-insight {
+    padding: 0.5rem 0.8rem;
+    border-radius: 0.4rem;
+    border-inline-start: 3px solid var(--color-primary);
+    background: var(--color-surface-alt);
+    color: var(--color-text);
+  }
+
+  .course-insight[data-tone="encourage"] {
+    border-color: var(--color-primary);
+  }
+
+  .course-insight[data-tone="celebrate"],
+  .course-insight[data-tone="praise"] {
+    border-color: var(--color-success, #059669);
+  }
+
+  .course-insight[data-tone="nudge"],
+  .course-insight[data-tone="warn"] {
+    border-color: var(--color-warning-ink, #d97706);
+  }
+
+  .today-page.today-page--embedded {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .schedule-mina-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+}
