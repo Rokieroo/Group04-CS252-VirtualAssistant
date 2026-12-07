@@ -732,6 +732,50 @@ class RoadmapOut(Output):
     fallback_reason: str | None = None
 
 
+class RoadmapProposeIn(Input):
+    weekly_hours: float = Field(default=6.0, gt=0, le=80)
+    target_goal: str = Field(default="", max_length=500)
+    current_level: Literal["basic", "intermediate", "advanced"] = "intermediate"
+
+
+class ProposalChangeOut(Output):
+    index: int | None = None
+    node_id: str
+    node_title: str | None = None
+    action: Literal[
+        "adjust_minutes",
+        "skip_known",
+        "add_foundation",
+        "split_week",
+        "reorder_within_week",
+    ]
+    from_value: Any = None
+    to_value: Any = None
+    reason: str
+
+
+class RoadmapProposeOut(Output):
+    course_id: str | None = None
+    course_title: str | None = None
+    proposal_id: str
+    provider: Literal["llm", "offline"]
+    fallback_reason: str | None = None
+    summary: str
+    changes: list[ProposalChangeOut] = Field(default_factory=list)
+
+
+class RoadmapAcceptIn(Input):
+    proposal_id: str = Field(min_length=1, max_length=100)
+    accepted_change_indices: list[int] | None = None
+
+
+class RoadmapAcceptOut(Output):
+    proposal_id: str
+    roadmap_id: str
+    applied_count: int
+    updated_node_ids: list[str] = Field(default_factory=list)
+
+
 # --- Mid-term syllabus updates (issue #230) ----------------------------------
 class SyllabusChangeOut(Output):
     """One change; ``before_*`` are the stored node's title and week."""
@@ -1152,7 +1196,60 @@ class RoadmapRecommendationsSummaryOut(Output):
     pinned_count: int
 
 
-# --- Program Map & Course Workspace (issue #322, Pathly v1 §4.1-4.2) ----------
+# --- Program Map, Course Workspace & Diagnostic (#322, #330, Pathly v1 §4.1-4.2) ---
+class DiagnosticStartIn(Input):
+    track: Literal["it_cs", "k12_vn"] | None = None
+    goal_text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+    ]
+    self_level: Literal["basic", "intermediate", "advanced"] = "basic"
+    weekly_hours: float = Field(default=6.0, gt=0, le=80)
+    target_deadline: str | None = Field(default=None, max_length=32)
+
+
+class DiagnosticQuestionOut(Output):
+    id: str
+    course_code: str
+    topic: str
+    prompt: str
+    choices: list[str]
+    origin: Literal["catalog", "user_material", "ai_formative"]
+    source_id: str
+    location: str
+    source_ref: str
+    source_page: int
+    quote: str
+
+
+class DiagnosticStartOut(Output):
+    diagnostic_id: str
+    track: Literal["it_cs", "k12_vn"]
+    provider: Literal["llm", "offline"]
+    fallback_reason: str | None = None
+    questions: list[DiagnosticQuestionOut]
+
+
+class DiagnosticAnswerIn(Input):
+    question_id: str = Field(min_length=1, max_length=100)
+    selected_index: int | None = Field(default=None, ge=0, le=10)
+    unsure: bool = False
+
+
+class DiagnosticSubmitIn(Input):
+    answers: list[DiagnosticAnswerIn] = Field(default_factory=list)
+
+
+class SkillBandOut(Output):
+    area: str
+    level: Literal["basic", "intermediate", "advanced"]
+    score_pct: float
+
+
+class DiagnosticSummaryOut(Output):
+    score_pct: float
+    skill_bands: list[SkillBandOut]
+
+
 class ProgramMapUpNextOut(Output):
     course_id: str
     roadmap_id: str
@@ -1166,6 +1263,10 @@ class ProgramMapUpNextOut(Output):
 class ProgramMapTierOut(Output):
     tier: int
     label: str
+
+
+ProgramTierOut = ProgramMapTierOut
+ProgramUpNextOut = ProgramMapUpNextOut
 
 
 class ProgramMapCourseOut(Output):
@@ -1193,6 +1294,15 @@ class ProgramMapOut(Output):
     tiers: list[ProgramMapTierOut] = Field(default_factory=list)
     courses: list[ProgramMapCourseOut] = Field(default_factory=list)
     edges: list[ProgramMapEdgeOut] = Field(default_factory=list)
+
+
+ProgramCourseOut = ProgramMapCourseOut
+ProgramEdgeOut = ProgramMapEdgeOut
+
+
+class DiagnosticSubmitOut(Output):
+    diagnostic_summary: DiagnosticSummaryOut
+    program_map: ProgramMapOut
 
 
 class WorkspaceOutcomeOut(Output):
@@ -1238,5 +1348,4 @@ class CourseWorkspaceOut(Output):
     assessments: list[WorkspaceAssessmentOut] = Field(default_factory=list)
     stages: list[WorkspaceStageOut] = Field(default_factory=list)
     edges: list[WorkspaceEdgeOut] = Field(default_factory=list)
-
 

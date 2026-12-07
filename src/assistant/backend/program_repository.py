@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.planner.fsrs import compute_node_mastery
 from app.roadmap import (
@@ -16,7 +16,7 @@ from app.roadmap import (
     week_topics,
 )
 
-from .catalog_models import RoadmapEdge
+from .catalog_models import ExerciseAttempt, NodeExercise, RoadmapEdge
 from .models import (
     Assessment,
     Course,
@@ -60,13 +60,71 @@ def _batched_node_mastery(
     }
 
 
+def _batched_best_test_scores(
+    db, user_id: str, node_ids: list[str]
+) -> dict[str, float]:
+    """Compute each node's highest recorded checkpoint/test score (0-100)."""
+    if not node_ids:
+        return {}
+    roles_by_pair: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for ne in db.scalars(
+        select(NodeExercise).where(NodeExercise.node_id.in_(node_ids))
+    ):
+        roles_by_pair[(ne.node_id, ne.exercise_id)].add(ne.role)
+
+    attempts = list(
+        db.execute(
+            select(
+                ExerciseAttempt.node_id,
+                ExerciseAttempt.exercise_id,
+                ExerciseAttempt.correct,
+            )
+            .where(
+                ExerciseAttempt.user_id == user_id,
+                ExerciseAttempt.node_id.in_(node_ids),
+                ExerciseAttempt.correct.is_not(None),
+            )
+            .order_by(ExerciseAttempt.created_at.asc(), ExerciseAttempt.id.asc())
+        ).all()
+    )
+
+    counts_by_pair: dict[tuple[str, str], int] = defaultdict(int)
+    rounds_by_node: dict[str, dict[int, list[bool]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    for node_id, exercise_id, correct in attempts:
+        if node_id is None or correct is None:
+            continue
+        roles = roles_by_pair.get((node_id, exercise_id))
+        if roles and "checkpoint" not in roles:
+            continue
+        pair = (node_id, exercise_id)
+        round_idx = counts_by_pair[pair]
+        counts_by_pair[pair] = round_idx + 1
+        rounds_by_node[node_id][round_idx].append(bool(correct))
+
+    best_scores: dict[str, float] = {}
+    for node_id, rounds in rounds_by_node.items():
+        round_scores = [
+            float(round(sum(1 for ok in marks if ok) * 100 / len(marks)))
+            for marks in rounds.values()
+            if marks
+        ]
+        if round_scores:
+            best_scores[node_id] = max(round_scores)
+    return best_scores
+
+
 def _stage_status_from_signals(
     node: RoadmapNode,
     task_status: str | None,
     mastery: float,
+    best_test_score: float | None = None,
 ) -> str:
     """Derive a stage's workspace status without N+1 queries."""
-    if node.known == "tested" or mastery >= 0.7:
+    if node.known == "tested" or (
+        best_test_score is not None and best_test_score >= 70.0
+    ):
         return "verified_passed"
     if node.known is not None or task_status == "completed":
         return "self_marked"
@@ -82,14 +140,15 @@ def _course_progress_and_status(
     mastery_by_node: dict[str, float],
 ) -> tuple[float, str]:
     """Summarize one course's completion percentage and coarse status."""
-    if not nodes:
+    canonical_nodes = [node for node in nodes if node.origin != "user_custom"]
+    if not canonical_nodes:
         return 0.0, "available"
     verified = 0
     done = 0
     started = False
-    for node in nodes:
+    for node in canonical_nodes:
         mastery = mastery_by_node.get(node.id, 0.0)
-        if node.known == "tested" or mastery >= 0.7:
+        if node.known == "tested":
             verified += 1
             done += 1
             started = True
@@ -98,9 +157,12 @@ def _course_progress_and_status(
             started = True
         elif node.id in in_progress_tasks or mastery > 0.0:
             started = True
-    progress_pct = round(100.0 * done / len(nodes), 1)
-    if done == len(nodes):
-        return progress_pct, ("verified_passed" if verified == len(nodes) else "self_marked")
+    progress_pct = round(100.0 * done / len(canonical_nodes), 1)
+    if done == len(canonical_nodes):
+        return (
+            progress_pct,
+            ("verified_passed" if verified == len(canonical_nodes) else "self_marked"),
+        )
     if started or done > 0:
         return progress_pct, "in_progress"
     return progress_pct, "available"
@@ -111,11 +173,8 @@ def _is_node_done(
     completed_tasks: set[str],
     mastery_by_node: dict[str, float],
 ) -> bool:
-    return (
-        node.known is not None
-        or node.id in completed_tasks
-        or mastery_by_node.get(node.id, 0.0) >= 0.7
-    )
+    del mastery_by_node
+    return node.known is not None or node.id in completed_tasks
 
 
 def build_program_map(db, user: User, now: datetime) -> dict:
@@ -157,13 +216,27 @@ def build_program_map(db, user: User, now: datetime) -> dict:
     tier_meta = tier_labels(track, max_tier)
     tier_label_map = {item["tier"]: str(item["label"]) for item in tier_meta}
 
-    latest_roadmap_by_course: dict[str, Roadmap] = {}
-    for roadmap in db.scalars(
-        select(Roadmap)
+    ranked_roadmaps = (
+        select(
+            Roadmap.id.label("rm_id"),
+            func.row_number()
+            .over(
+                partition_by=Roadmap.course_id,
+                order_by=(Roadmap.created_at.desc(), Roadmap.id.asc()),
+            )
+            .label("rn"),
+        )
         .where(Roadmap.course_id.in_(course_ids), Roadmap.user_id == user.id)
-        .order_by(Roadmap.created_at.desc(), Roadmap.id)
-    ):
-        latest_roadmap_by_course.setdefault(roadmap.course_id, roadmap)
+        .subquery()
+    )
+    latest_roadmap_by_course: dict[str, Roadmap] = {
+        roadmap.course_id: roadmap
+        for roadmap in db.scalars(
+            select(Roadmap)
+            .join(ranked_roadmaps, Roadmap.id == ranked_roadmaps.c.rm_id)
+            .where(ranked_roadmaps.c.rn == 1)
+        )
+    }
 
     term_start_by_course = {
         info.course_id: info.term_start
@@ -202,6 +275,15 @@ def build_program_map(db, user: User, now: datetime) -> dict:
                 in_progress_tasks.add(node_id)
 
     mastery_by_node = _batched_node_mastery(db, user.id, all_node_ids, now)
+    strict_parents_by_node: dict[str, list[str]] = defaultdict(list)
+    if roadmap_ids:
+        for parent_id, child_id in db.execute(
+            select(RoadmapEdge.parent_id, RoadmapEdge.child_id).where(
+                RoadmapEdge.roadmap_id.in_(roadmap_ids),
+                RoadmapEdge.kind == "strict",
+            )
+        ):
+            strict_parents_by_node[child_id].append(parent_id)
 
     course_items: list[dict] = []
     course_nodes_for_pick: list[tuple[Course, Roadmap, list[RoadmapNode], int, str]] = []
@@ -238,9 +320,10 @@ def build_program_map(db, user: User, now: datetime) -> dict:
         )
     )
     for course, roadmap, raw_nodes, tier, status in course_nodes_for_pick:
-        term_start = term_start_by_course.get(course.id) or roadmap.created_at
+        term_start = term_start_by_course.get(course.id)
         resolved = node_resolved_weeks(raw_nodes, term_start=term_start)
         sorted_nodes = ordered_nodes(raw_nodes, resolved)
+        node_by_id = {n.id: n for n in sorted_nodes}
         pending = [
             node
             for node in sorted_nodes
@@ -248,7 +331,17 @@ def build_program_map(db, user: User, now: datetime) -> dict:
         ]
         if not pending:
             continue
-        chosen = next((n for n in pending if n.type != "milestone"), pending[0])
+        unlocked_pending = [
+            node
+            for node in pending
+            if all(
+                _is_node_done(node_by_id[pid], completed_tasks, mastery_by_node)
+                for pid in strict_parents_by_node.get(node.id, ())
+                if pid in node_by_id
+            )
+        ]
+        candidates = unlocked_pending or pending
+        chosen = next((n for n in candidates if n.type != "milestone"), candidates[0])
         tier_name = tier_label_map.get(tier, f"Tier {tier}")
         reason = (
             f"Next unlocked stage in your active {tier_name} course."
@@ -420,6 +513,7 @@ def build_course_workspace(
         else {}
     )
     mastery_by_node = _batched_node_mastery(db, user.id, node_ids, now)
+    best_score_by_node = _batched_best_test_scores(db, user.id, node_ids)
     outcome_by_id = {row.id: row for row in outcomes}
     linked_outcomes = link_outcomes(
         {n.title for n in sorted_nodes if n.type == "topic"},
@@ -445,32 +539,59 @@ def build_course_workspace(
         else []
     )
 
-    stages = [
-        {
-            "node_id": node.id,
-            "week": node.week,
-            "resolved_week": resolved_weeks.get(node.id),
-            "title": node.title,
-            "type": node.type,
-            "origin": node.origin,
-            "source_page": node.source_page,
-            "status": _stage_status_from_signals(
-                node, task_status.get(node.id), mastery_by_node.get(node.id, 0.0)
-            ),
-            "gate_locked": False,
-            "mastery": mastery_by_node.get(node.id, 0.0),
-            "best_test_score": None,
-            "est_minutes": (
-                node.duration_minutes if node.duration_minutes is not None else 60
-            ),
-            "outcome_codes": [
-                outcome_by_id[oid].code
-                for oid in linked_outcomes.get(node.title, [])
-                if oid in outcome_by_id
-            ],
-        }
+    strict_parents_by_child: dict[str, list[str]] = defaultdict(list)
+    for edge in edges:
+        if edge["kind"] == "strict":
+            strict_parents_by_child[edge["child_node_id"]].append(
+                edge["parent_node_id"]
+            )
+
+    base_status_by_node = {
+        node.id: _stage_status_from_signals(
+            node,
+            task_status.get(node.id),
+            mastery_by_node.get(node.id, 0.0),
+            best_score_by_node.get(node.id),
+        )
         for node in sorted_nodes
-    ]
+    }
+    gate_met_by_node = {
+        node.id: (
+            base_status_by_node[node.id] == "verified_passed"
+            or node.known in ("tested", "inferred")
+        )
+        for node in sorted_nodes
+    }
+
+    stages = []
+    for node in sorted_nodes:
+        gate_locked = not gate_met_by_node[node.id] and any(
+            not gate_met_by_node.get(pid, False)
+            for pid in strict_parents_by_child.get(node.id, ())
+        )
+        stages.append(
+            {
+                "node_id": node.id,
+                "week": node.week,
+                "resolved_week": resolved_weeks.get(node.id),
+                "title": node.title,
+                "type": node.type,
+                "origin": node.origin,
+                "source_page": node.source_page,
+                "status": "locked" if gate_locked else base_status_by_node[node.id],
+                "gate_locked": gate_locked,
+                "mastery": mastery_by_node.get(node.id, 0.0),
+                "best_test_score": best_score_by_node.get(node.id),
+                "est_minutes": (
+                    node.duration_minutes if node.duration_minutes is not None else 60
+                ),
+                "outcome_codes": [
+                    outcome_by_id[oid].code
+                    for oid in linked_outcomes.get(node.title, [])
+                    if oid in outcome_by_id
+                ],
+            }
+        )
 
     return {
         "roadmap_id": roadmap.id if roadmap is not None else None,

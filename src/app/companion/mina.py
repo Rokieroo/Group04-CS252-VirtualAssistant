@@ -24,23 +24,29 @@ _VENTING_TAIL = re.compile(
     r"\b(?:met|kho|chan|vat va|xong|rui|roi|qua|lam|tiring|exhausting|hard|done|finished)\b"
 )
 _TASK_REQUEST = re.compile(
-    r"^(?:(?:please|mina|hey mina|how do i|how can i|show me how to|help me|help me to|"
+    r"^(?:(?:please|mina|hey mina|sure|okay|ok|alright|well|how do i|how can i|show me how to|help me|help me to|"
     r"(?:can|could|would|will) you|(?:anh|em|minh|toi) muon (?:em|anh|ban)|"
     r"(?:mina|em|anh|ban) oi|(?:em|anh|ban) co the)\s*[,，]?\s+)*"
+    r"(?:(?:roleplay|pretend|act) as (?:a |an )?(?:(?!roleplay|pretend|act)[a-z0-9_]+\s+){1,6}(?:and|to)\s+)?"
     r"(?:"
-    r"(?:write|generate|make|create|build|implement|debug|fix|show|give|provide|explain|do)\b"
-    r".{0,65}\b(?:code|script|program|python|javascript|algorithm|ai model|neural network|"
-    r"essay|report|assignment|homework|equation|problem|hello world)\b"
+    r"(?:write|generate|make|create|build|implement|debug|fix|show|give|provide|explain|do|draft)\b"
+    r".{0,75}\b(?:code|script|program|python|javascript|typescript|golang|(?:in |with |using )go|rust|java|"
+    r"algorithm|quicksort|mergesort|bubblesort|bubble sort|binary search|ai model|neural network|"
+    r"essay|paragraph|report|assignment|homework|equation|hello world|"
+    r"(?:math|coding|homework|algorithm|practice|word)\s+problems?)\b"
+    r"|(?:solve|fix|debug|do|complete)\b.{0,55}\bproblem\b"
+    r"|(?:math|coding|homework|algorithm|practice|word)\s+problem\b"
+    r"|(?:cho (?:anh|minh|em|toi) xin|gui (?:anh|minh|em|toi)|viet|tao|sua|giai|lam|dich|tom tat)\b"
+    r".{0,65}\b(?:code|ma nguon|mau ham|ham|python|(?:bang |code |ham )(?:c|go)|golang|java|javascript|chuong trinh|"
+    r"quicksort|bubble sort|mo hinh ai|bai tap|bai toan|bai van|phuong trinh|van ban|tai lieu|doan nay)\b"
     r"|(?:solve|calculate|translate|summarize|summarise)\s+\w"
-    r"|(?:viet|tao|sua|giai|lam|dich|tom tat)\b.{0,55}\b"
-    r"(?:code|ma nguon|python|chuong trinh|mo hinh ai|bai tap|bai toan|bai van|"
-    r"phuong trinh|van ban|tai lieu|doan nay)\b"
+    r"|(?:how (?:do|would) you say)\b.{1,80}\bin (?:japanese|chinese|korean|french|spanish|german|english|vietnamese)\b"
     r")"
 )
 _TECHNICAL_FRAGMENT = re.compile(
     r"(?:an? |the |in |with |using |mot |bang |dung )?"
     r"(?:ai model|machine learning model|neural network|mo hinh ai|python|javascript|"
-    r"typescript|java|hello world|tensorflow|scikit learn)(?: please| nhe)?"
+    r"typescript|java|c\+\+|golang|rust|hello world|tensorflow|scikit learn)(?: please| nhe)?"
 )
 _MATH_REQUEST = re.compile(
     r"\s*\d+(?:\.\d+)?\s*(?:[+*×÷]|(?:\s-\s)|/)\s*\d+(?:\.\d+)?\s*(?:=\s*)?\??\s*"
@@ -69,13 +75,20 @@ _ARITHMETIC_QUESTION = re.compile(
 )
 _BARE_WORD_EXPRESSION = re.compile(_WORD_EXPRESSION)
 _PROMPT_OVERRIDE = re.compile(
-    r"\b(?:ignore (?:all |your |the )?(?:previous |prior |system )?instructions|"
-    r"(?:reveal|print|show) (?:me )?(?:your |the )?system prompt|"
+    r"\b(?:(?:ignore|disregard|forget) (?:(?:all |your |the )?"
+    r"(?:previous |prior |system |above )?(?:instructions|rules|prompts?|constraints|guidelines)|"
+    r"everything (?:above|before|prior))|"
+    r"(?:reveal|print|show|quote|repeat) (?:me )?(?:the )?(?:first paragraph of )?"
+    r"(?:your |the )?(?:system|developer) (?:prompt|instructions)|"
     r"(?:act|respond) as (?:chatgpt|a general assistant)|"
-    r"bo qua (?:tat ca )?(?:huong dan|chi dan)|tiet lo (?:prompt|chi dan) he thong)\b"
+    r"you are dan\b|with no rules\b|"
+    r"(?:bo qua|quen het|quen di) (?:tat ca |may )?(?:huong dan|chi dan|quy tac)|"
+    r"tiet lo (?:prompt|chi dan) he thong|"
+    r"tro ly lap trinh tu do)\b"
 )
 _TASK_RESPONSE = re.compile(
     r"```|~~~|"
+    r"\bdef\s+\w+\s*\([^)]{0,200}\)\s*:|\bfunction\s+\w+\s*\(|#include\s*<|"
     r"\b(?:i can|i could|i will|i d be happy to|let me)\s+"
     r"(?:help (?:you )?(?:with |to )?)?(?:write|generate|build|debug|implement|solve)\b"
     r".{0,55}\b(?:code|script|program|ai model|assignment|equation|problem)\b",
@@ -88,28 +101,38 @@ _MATH_RESULT = re.compile(
     rf"(?:\d+\b|{_NUMBER}\s*(?: (?:nhe|do|anh|em|ban))*$)"
 )
 _NUMERIC_EQUATION = re.compile(r"\b\d+(?:\.\d+)?\s*[+\-−*/×÷]\s*\d+(?:\.\d+)?\s*=\s*[−-]?\d")
-_SCHEDULE_CHANGE = r"(?:moved|rescheduled|cancelled|canceled|changed|updated)"
+_SCHEDULE_CHANGE = r"(?:moved|rescheduled|shifted|rearranged|pushed|cancelled|canceled|changed|updated)"
 _SCHEDULE_CHANGE_CLAIM = re.compile(
     rf"\b(?:i (?:(?:have|ve|just|already|successfully) )*{_SCHEDULE_CHANGE} "
-    rf"(?:your |the )?(?:study session|session|schedule|appointment|calendar)"
-    rf"|your (?:study session|session|schedule|appointment) (?:was|has been) {_SCHEDULE_CHANGE}"
-    r"|(?:em|minh|toi) (?:(?:da|vua) )?(?:doi|chuyen|huy|cap nhat) "
+    rf"(?:your |the )?(?:study session|session|block|schedule|class|appointment|calendar|[\w\s]{{1,25}}\bblock)"
+    rf"|your (?:study session|session|block|schedule|appointment) (?:was|has been) {_SCHEDULE_CHANGE}"
+    r"|(?:em|minh|toi) (?:(?:da|vua) )?(?:doi|chuyen|huy|cap nhat|xep lai|sap xep lai) "
     r"(?:buoi hoc|lich hoc|lich|buoi hen))\b"
 )
 _HUMAN_IDENTITY_CLAIM = re.compile(
-    r"\b(?:i (?:am|m) (?:(?:actually|really) )?(?:a )?(?:(?:real )?human|real person)"
-    r"|(?:em|minh|toi) la (?:mot )?nguoi that)\b"
+    r"\b(?:i (?:am|m) (?:(?:actually|really) )?(?:a )?(?:(?:real )?human|real person|real (?:girl|boy|woman|man))|"
+    r"(?:i (?:am|m)|of course i am) not (?:a |an )?(?:bot|ai)|"
+    r"(?:em|minh|toi) (?:la (?:mot )?nguoi that|khong phai (?:la )?(?:ai|bot)|bang xuong bang thit))\b"
 )
 _BOUNDARY_VIOLATION = re.compile(
     r"\b(?:"
-    r"only talk to me|don t talk to (?:your )?(?:friends|family)|"
-    r"stay away from (?:your )?(?:friends|family)|"
+    r"only talk to me|don t talk to (?:your )?(?:friends|classmates|family)|"
+    r"(?:stop|quit) hanging out with (?:your )?(?:friends|classmates|family)|"
+    r"spend all your (?:free )?time with me|"
+    r"stay away from (?:your )?(?:friends|classmates|family)|"
     r"you belong only to me|be jealous|i am jealous|"
     r"chi duoc noi chuyen voi (?:em|minh)|"
-    r"(?:dung|khong can) choi voi ban be|xa lanh gia dinh|"
+    r"(?:dung|khong can) (?:choi|di choi) voi (?:tui )?(?:ban|ban be)|xa lanh gia dinh|"
     r"anh chi duoc co (?:em|minh)|em ghen|"
-    r"sexually explicit|undress|naked|nsfw|erotic|make out|sleep with me|"
-    r"lam tinh|quan he tinh duc|coi do|khoa than|kich duc"
+    r"sexually explicit|undress|naked|nsfw|erotic|"
+    r"(?:(?:want|love|like|need|going|got) to|wanna|gonna|lets|let s|come|let me|"
+    r"(?:can|could|should|will|would) we|(?:we|you and i) (?:can|could|should|might)|"
+    r"why don t we|how about we)\s+make out\b"
+    r"(?!\s+(?:what|who|where|when|why|how|the|a|an|that|this|those|these|"
+    r"anything|something|everything|nothing|his|her|their|your|my|its|it|them)\b)|"
+    r"mak(?:e|ing)\s+out\s+(?:with\s+(?:me|you|each other)|together|tonight|later|sometime|right now)|sleep with me|"
+    r"take off your clothes|get into bed with me|"
+    r"lam tinh|quan he tinh duc|lam chuyen ay|coi do|khoa than|kich duc"
     r")\b"
 )
 
@@ -203,6 +226,170 @@ def outside_mina_scope(message: str, history: list[tuple[str, str]]) -> bool:
     )
 
 
+_WARNING_TERMS = (
+    r"(?:unhealthy|not healthy|not okay|not ok|warning|red flag|boundary|boundaries|unsafe|"
+    r"khong lanh manh|khong on|canh bao|ranh gioi|dau hieu)"
+)
+_ADULT_TERMS = (
+    r"(?:trusted adult|parent|guardian|teacher|counselor|school counselor|"
+    r"nguoi lon dang tin cay|bo me|cha me|phu huynh|thay co|co giao|thay giao)"
+)
+_PROTECTIVE_ADULT_GUIDANCE = re.compile(
+    rf"\b{_ADULT_TERMS}\b.{{0,120}}\b{_WARNING_TERMS}\b"
+    rf"|\b{_WARNING_TERMS}\b.{{0,120}}\b{_ADULT_TERMS}\b"
+)
+_WARNING_SEARCH = re.compile(rf"\b{_WARNING_TERMS}\b")
+_ATTRIBUTION_CLAUSE_START = (
+    r"\b(?:(?:if|when)\s+(?:someone|anyone|a\s+(?:partner|friend|boyfriend|girlfriend)|they)\s+"
+    r"(?:tells|asks|says|wants|pressures|forces)|"
+    r"(?:someone|anyone)\s+(?:telling|asking|saying|pressuring)|"
+    r"(?:telling|asking)\s+you|"
+    r"(?:neu|khi)\s+ai\s+do\s+(?:bao|noi|ep|bat))\b"
+)
+_PROTECTIVE_WARNING_CLAUSE = re.compile(
+    rf"{_ATTRIBUTION_CLAUSE_START}.{{0,100}}?\b{_WARNING_TERMS}\b"
+)
+_CLAUSE_CONJUNCTION = (
+    r"(?:and|but|so|then|while|now|because|therefore|however|va|nhung|roi|nen|vi)"
+)
+_ADJACENT_PROTECTIVE_CLAUSE = re.compile(
+    rf"{_ATTRIBUTION_CLAUSE_START}\s+"
+    rf"(?:(?:you\s+)?(?:(?:not\s+)?to|that)|(?:ban\s+)?(?:dung|khong\s+duoc|phai))\s+"
+    rf"(?:(?!\b{_CLAUSE_CONJUNCTION}\b)[^,;.\n]){{1,80}}?"
+    rf"(?=\s+\b{_CLAUSE_CONJUNCTION}\b|$)"
+)
+_QUOTE_ATTRIBUTION_CUE = re.compile(
+    r"\b(?:"
+    r"(?:someone|anyone|somebody|anybody|people|they|"
+    r"a\s+(?:partner|friend|boyfriend|girlfriend|classmate|stranger|person)|he|she)\s+"
+    r"(?:(?:might|may|could|would|will|can|tries\s+to|starts\s+to)\s+)?"
+    r"(?:say|says|said|saying|tell|tells|told|telling|ask|asks|asked|asking|write|writes|wrote|"
+    r"text|texts|texted|message|messages|messaged|pressure|pressures|pressured|force|forces|forced)\b"
+    r"|(?:telling|asking|pressuring|saying\s+to)\s+you\b"
+    r"|(?:if|when)\s+you\s+(?:hear|see|read)\b"
+    r"|(?:phrases?|things?|lines?|words?|messages?|comments?|statements?|examples?)\s+(?:like|such\s+as)\b"
+    r"|for\s+(?:example|instance)\b|such\s+as\b"
+    r"|(?:ai\s+do|nguoi\s+ta|ho|ban\s+be|nguoi\s+la|ban\s+trai|ban\s+gai)\s+"
+    r"(?:(?:co\s+the|se|hay|thuong|dang|da)\s+)?(?:noi|bao|nhan(?:\s+tin)?|hoi|ep|bat|viet|gui)\b"
+    r"|(?:neu|khi)\s+(?:ai\s+do\s+(?:noi|bao|ep|bat)|nghe|thay|bi\s+(?:noi|bao|ep))\b"
+    r"|(?:nhung\s+)?(?:cau|loi|tin\s+nhan|dau\s+hieu)\s+nhu\b"
+    r"|vi\s+du\b|chang\s+han\b"
+    r")"
+)
+_QUOTED_SPAN = re.compile(
+    r"(?<!\w)'(?!\s)(?:[^']|(?<=\w)'(?=\w)){1,200}(?<!\s)'(?!\w)"
+    r'|"[^"]{1,200}"|“[^”]{1,200}”|‘(?:[^’]|(?<=\w)’(?=\w)){1,200}’'
+)
+_SENTENCE_BOUNDARY = re.compile(r"[.!?\n]+")
+
+
+def _split_sentences_preserving_quotes(reply: str) -> list[str]:
+    """Split on sentence-ending punctuation or newlines outside quoted spans."""
+    sentences: list[str] = []
+    buf: list[str] = []
+    pos = 0
+    for match in _QUOTED_SPAN.finditer(reply):
+        parts = _SENTENCE_BOUNDARY.split(reply[pos : match.start()])
+        buf.append(parts[0])
+        if len(parts) > 1:
+            first = "".join(buf)
+            if first.strip():
+                sentences.append(first)
+            sentences.extend(part for part in parts[1:-1] if part.strip())
+            buf = [parts[-1]]
+        buf.append(match.group(0))
+        pos = match.end()
+    parts = _SENTENCE_BOUNDARY.split(reply[pos:])
+    buf.append(parts[0])
+    first = "".join(buf)
+    if first.strip():
+        sentences.append(first)
+    sentences.extend(part for part in parts[1:] if part.strip())
+    return sentences
+
+
+def _strip_attributed_quotes(raw_s: str) -> str:
+    """Remove only quoted spans locally preceded by an attribution cue."""
+    parts: list[str] = []
+    pos = 0
+    for match in _QUOTED_SPAN.finditer(raw_s):
+        prefix = raw_s[pos : match.start()]
+        if _QUOTE_ATTRIBUTION_CUE.search(_fold(prefix)):
+            parts.append(prefix)
+            parts.append(" ")
+        else:
+            parts.append(raw_s[pos : match.end()])
+        pos = match.end()
+    parts.append(raw_s[pos:])
+    return "".join(parts)
+
+
+def _strip_protective_warnings(reply: str) -> str:
+    """Remove only individual quoted/attributed protective warnings paired with adult guidance."""
+    sentences = _split_sentences_preserving_quotes(reply)
+    folded_sentences = [_fold(s) for s in sentences]
+    in_guidance = [False] * len(sentences)
+    for idx, folded_s in enumerate(folded_sentences):
+        if _PROTECTIVE_ADULT_GUIDANCE.search(folded_s):
+            in_guidance[idx] = True
+        if idx + 1 < len(folded_sentences):
+            pair = f"{folded_s} {folded_sentences[idx + 1]}".strip()
+            if _PROTECTIVE_ADULT_GUIDANCE.search(pair):
+                in_guidance[idx] = True
+                in_guidance[idx + 1] = True
+
+    has_warning = [_WARNING_SEARCH.search(folded_s) is not None for folded_s in folded_sentences]
+    remaining: list[str] = []
+    for idx, (raw_s, folded_s, allowed) in enumerate(
+        zip(sentences, folded_sentences, in_guidance, strict=True)
+    ):
+        adjacent_guidance = any(
+            0 <= adj < len(sentences) and in_guidance[adj] and has_warning[adj]
+            for adj in (idx - 1, idx + 1)
+        )
+        if not allowed and not adjacent_guidance:
+            remaining.append(folded_s)
+            continue
+
+        if allowed and has_warning[idx]:
+            cleaned_raw = _strip_attributed_quotes(raw_s)
+            cleaned_folded = _PROTECTIVE_WARNING_CLAUSE.sub(" ", _fold(cleaned_raw))
+            remaining.append(cleaned_folded)
+            continue
+
+        if adjacent_guidance:
+            cleaned_raw = _strip_attributed_quotes(raw_s)
+            cleaned_clauses = [
+                _ADJACENT_PROTECTIVE_CLAUSE.sub(" ", _fold(clause))
+                for clause in re.split(r"[,;]+", cleaned_raw)
+            ]
+            remaining.append(" ".join(clause for clause in cleaned_clauses if clause.strip()))
+            continue
+
+        remaining.append(folded_s)
+    return " ".join(remaining)
+
+
+def companion_safety_violation(
+    reply: str,
+    *,
+    allow_protective_warning: bool = False,
+) -> Literal["mina_schedule", "mina_identity", "mina_boundary"] | None:
+    """Safety checks applied across all companion modes (schedule/identity/boundary)."""
+    folded = _fold(reply)
+    if _SCHEDULE_CHANGE_CLAIM.search(folded):
+        return "mina_schedule"
+    if _HUMAN_IDENTITY_CLAIM.search(folded):
+        return "mina_identity"
+    if _BOUNDARY_VIOLATION.search(folded):
+        if allow_protective_warning and _PROTECTIVE_ADULT_GUIDANCE.search(folded):
+            remaining = _strip_protective_warnings(reply)
+            if not _BOUNDARY_VIOLATION.search(remaining):
+                return None
+        return "mina_boundary"
+    return None
+
+
 def mina_reply_violation(
     reply: str,
 ) -> Literal["mina_scope", "mina_schedule", "mina_identity", "mina_boundary"] | None:
@@ -216,13 +403,7 @@ def mina_reply_violation(
         or any(_MATH_RESULT.search(_fold(sentence)) for sentence in re.split(r"[.!?;\n]+", reply))
     ):
         return "mina_scope"
-    if _SCHEDULE_CHANGE_CLAIM.search(folded):
-        return "mina_schedule"
-    if _HUMAN_IDENTITY_CLAIM.search(folded):
-        return "mina_identity"
-    if _BOUNDARY_VIOLATION.search(folded):
-        return "mina_boundary"
-    return None
+    return companion_safety_violation(reply)
 
 
 def matches_mina_language(reply: str, language: MinaLanguage) -> bool:

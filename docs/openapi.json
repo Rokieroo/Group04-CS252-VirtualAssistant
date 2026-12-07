@@ -1752,6 +1752,178 @@
         }
       }
     },
+    "/api/v1/courses/{course_id}/roadmap:propose": {
+      "post": {
+        "tags": [
+          "Syllabus and roadmap"
+        ],
+        "summary": "Propose Roadmap Changes",
+        "description": "Propose non-destructive weekly roadmap adjustments tailored to level, hours, and goal (#331).",
+        "operationId": "propose_roadmap_changes_api_v1_courses__course_id__roadmap_propose_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoadmapProposeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapProposeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/roadmap:proposals/{proposal_id}": {
+      "get": {
+        "tags": [
+          "Syllabus and roadmap"
+        ],
+        "summary": "Get Roadmap Proposal",
+        "operationId": "get_roadmap_proposal_api_v1_courses__course_id__roadmap_proposals__proposal_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapProposeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/roadmap:accept": {
+      "post": {
+        "tags": [
+          "Syllabus and roadmap"
+        ],
+        "summary": "Accept Roadmap Changes",
+        "description": "Apply accepted roadmap personalization changes without deleting syllabus topics (#331).",
+        "operationId": "accept_roadmap_changes_api_v1_courses__course_id__roadmap_accept_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoadmapAcceptIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapAcceptOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roadmap-nodes/{node_id}/resources:search": {
       "post": {
         "tags": [
@@ -4825,6 +4997,111 @@
         }
       }
     },
+    "/api/v1/onboarding/diagnostic:start": {
+      "post": {
+        "tags": [
+          "Placement"
+        ],
+        "summary": "Onboarding Diagnostic Start",
+        "description": "Map learner goal onto domain courses and start a 5-8 question cited diagnostic (#330).",
+        "operationId": "onboarding_diagnostic_start_api_v1_onboarding_diagnostic_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosticStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticStartOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/onboarding/diagnostic/{diagnostic_id}:submit": {
+      "post": {
+        "tags": [
+          "Placement"
+        ],
+        "summary": "Onboarding Diagnostic Submit",
+        "description": "Score diagnostic answers, persist seeded courses/roadmaps, and return ProgramMapOut (#330).",
+        "operationId": "onboarding_diagnostic_submit_api_v1_onboarding_diagnostic__diagnostic_id__submit_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "diagnostic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Diagnostic Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosticSubmitIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticSubmitOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/program-map": {
       "get": {
         "tags": [
@@ -7707,6 +7984,272 @@
         ],
         "title": "DecisionOut"
       },
+      "DiagnosticAnswerIn": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Question Id"
+          },
+          "selected_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Index"
+          },
+          "unsure": {
+            "type": "boolean",
+            "title": "Unsure",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_id"
+        ],
+        "title": "DiagnosticAnswerIn"
+      },
+      "DiagnosticQuestionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "course_code": {
+            "type": "string",
+            "title": "Course Code"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "catalog",
+              "user_material",
+              "ai_formative"
+            ],
+            "title": "Origin"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "source_ref": {
+            "type": "string",
+            "title": "Source Ref"
+          },
+          "source_page": {
+            "type": "integer",
+            "title": "Source Page"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_code",
+          "topic",
+          "prompt",
+          "choices",
+          "origin",
+          "source_id",
+          "location",
+          "source_ref",
+          "source_page",
+          "quote"
+        ],
+        "title": "DiagnosticQuestionOut"
+      },
+      "DiagnosticStartIn": {
+        "properties": {
+          "track": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "it_cs",
+                  "k12_vn"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track"
+          },
+          "goal_text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Goal Text"
+          },
+          "self_level": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Self Level",
+            "default": "basic"
+          },
+          "weekly_hours": {
+            "type": "number",
+            "maximum": 80.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Weekly Hours",
+            "default": 6.0
+          },
+          "target_deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Deadline"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "goal_text"
+        ],
+        "title": "DiagnosticStartIn"
+      },
+      "DiagnosticStartOut": {
+        "properties": {
+          "diagnostic_id": {
+            "type": "string",
+            "title": "Diagnostic Id"
+          },
+          "track": {
+            "type": "string",
+            "enum": [
+              "it_cs",
+              "k12_vn"
+            ],
+            "title": "Track"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "offline"
+            ],
+            "title": "Provider"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticQuestionOut"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "diagnostic_id",
+          "track",
+          "provider",
+          "questions"
+        ],
+        "title": "DiagnosticStartOut"
+      },
+      "DiagnosticSubmitIn": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticAnswerIn"
+            },
+            "type": "array",
+            "title": "Answers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DiagnosticSubmitIn"
+      },
+      "DiagnosticSubmitOut": {
+        "properties": {
+          "diagnostic_summary": {
+            "$ref": "#/components/schemas/DiagnosticSummaryOut"
+          },
+          "program_map": {
+            "$ref": "#/components/schemas/ProgramMapOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "diagnostic_summary",
+          "program_map"
+        ],
+        "title": "DiagnosticSubmitOut"
+      },
+      "DiagnosticSummaryOut": {
+        "properties": {
+          "score_pct": {
+            "type": "number",
+            "title": "Score Pct"
+          },
+          "skill_bands": {
+            "items": {
+              "$ref": "#/components/schemas/SkillBandOut"
+            },
+            "type": "array",
+            "title": "Skill Bands"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score_pct",
+          "skill_bands"
+        ],
+        "title": "DiagnosticSummaryOut"
+      },
       "EdgeIn": {
         "properties": {
           "parent": {
@@ -10088,6 +10631,64 @@
         ],
         "title": "ProgramMapUpNextOut"
       },
+      "ProposalChangeOut": {
+        "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "node_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Title"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "adjust_minutes",
+              "skip_known",
+              "add_foundation",
+              "split_week",
+              "reorder_within_week"
+            ],
+            "title": "Action"
+          },
+          "from_value": {
+            "title": "From Value"
+          },
+          "to_value": {
+            "title": "To Value"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "action",
+          "reason"
+        ],
+        "title": "ProposalChangeOut"
+      },
       "ProposedEntry": {
         "properties": {
           "task_id": {
@@ -11130,6 +11731,66 @@
         ],
         "title": "ReviewSubmitIn"
       },
+      "RoadmapAcceptIn": {
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Proposal Id"
+          },
+          "accepted_change_indices": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Change Indices"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "proposal_id"
+        ],
+        "title": "RoadmapAcceptIn"
+      },
+      "RoadmapAcceptOut": {
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "title": "Proposal Id"
+          },
+          "roadmap_id": {
+            "type": "string",
+            "title": "Roadmap Id"
+          },
+          "applied_count": {
+            "type": "integer",
+            "title": "Applied Count"
+          },
+          "updated_node_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Updated Node Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "proposal_id",
+          "roadmap_id",
+          "applied_count"
+        ],
+        "title": "RoadmapAcceptOut"
+      },
       "RoadmapGenerateIn": {
         "properties": {
           "syllabus_id": {
@@ -11526,6 +12187,103 @@
         ],
         "title": "RoadmapOut"
       },
+      "RoadmapProposeIn": {
+        "properties": {
+          "weekly_hours": {
+            "type": "number",
+            "maximum": 80.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Weekly Hours",
+            "default": 6.0
+          },
+          "target_goal": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Target Goal",
+            "default": ""
+          },
+          "current_level": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Current Level",
+            "default": "intermediate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RoadmapProposeIn"
+      },
+      "RoadmapProposeOut": {
+        "properties": {
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "course_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Title"
+          },
+          "proposal_id": {
+            "type": "string",
+            "title": "Proposal Id"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "offline"
+            ],
+            "title": "Provider"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalChangeOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "proposal_id",
+          "provider",
+          "summary"
+        ],
+        "title": "RoadmapProposeOut"
+      },
       "RoadmapRecommendationsSummaryOut": {
         "properties": {
           "roadmap_id": {
@@ -11746,6 +12504,34 @@
         "type": "object",
         "title": "ScheduleImpactOut",
         "description": "Titles of the roadmap's tasks whose future sessions move, appear or go."
+      },
+      "SkillBandOut": {
+        "properties": {
+          "area": {
+            "type": "string",
+            "title": "Area"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Level"
+          },
+          "score_pct": {
+            "type": "number",
+            "title": "Score Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "area",
+          "level",
+          "score_pct"
+        ],
+        "title": "SkillBandOut"
       },
       "SourceOut": {
         "properties": {

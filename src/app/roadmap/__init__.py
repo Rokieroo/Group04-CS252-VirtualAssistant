@@ -53,6 +53,14 @@ from app.roadmap.nodes import (
     task_release_at,
     week_topics,
 )
+from app.roadmap.personalize import (
+    PersonalizeInput,
+    ProposalChange,
+    RoadmapProposal,
+    StageSnapshot,
+    propose_personalization,
+    should_repropose_after_score,
+)
 from app.roadmap.program import compute_course_tiers, tier_labels
 
 __all__ = [
@@ -63,7 +71,11 @@ __all__ = [
     "STRICT_CONFIDENCE",
     "Edge",
     "NodeSpec",
+    "PersonalizeInput",
+    "ProposalChange",
     "Roadmap",
+    "RoadmapProposal",
+    "StageSnapshot",
     "allocate_durations",
     "build",
     "build_roadmap",
@@ -85,9 +97,11 @@ __all__ = [
     "node_weight",
     "parse_prerequisites",
     "prerequisites",
+    "propose_personalization",
     "propose_prerequisites",
     "resolve_week",
     "review_weeks",
+    "should_repropose_after_score",
     "strongly_connected_components",
     "task_due_at",
     "task_release_at",
