@@ -441,3 +441,5 @@ def test_archived_nodes_do_not_vote_on_the_term_start():
     tasks = {"a": Task(due_at=term + WEEK), "x0": Task(due_at=term + WEEK * 9),
              "x1": Task(due_at=term + WEEK * 9)}
     assert _term_start(nodes, tasks) == term
+    # With no live node left (restoring the last archived topic), archived votes still count.
+    assert _term_start(nodes[1:], tasks) == term + WEEK * 8
