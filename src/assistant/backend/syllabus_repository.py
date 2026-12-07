@@ -341,8 +341,11 @@ def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     # fallback week does not read back as a later term start.
     topic_weeks = _topic_weeks(nodes)
     voters = [node for node in nodes if node.due_at is None and node.id in tasks]
-    # Archived nodes keep stale weeks, so they vote only when no live node can.
-    voters = [node for node in voters if node.archived_at is None] or voters
+    # Archived nodes vote only when no live node can, and then only with a week of their
+    # own: an undated one's fallback week counted from topics that no longer count.
+    voters = [node for node in voters if node.archived_at is None] or [
+        node for node in voters if node.week is not None
+    ]
     starts = Counter(tasks[node.id].due_at - WEEK * task_week(node, topic_weeks) for node in voters)
     return starts.most_common(1)[0][0] if starts else None
 
