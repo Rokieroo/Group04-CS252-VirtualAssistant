@@ -805,3 +805,42 @@ def test_delete_account_keeps_other_members_tasks_in_an_owned_team(app, client):
         task = db.get(Task, "member-task")
         assert task is not None and task.team_id is None
         assert db.get(Team, "team-shared") is None
+
+
+def test_k12_protective_guidance_does_not_mask_isolation_directive():
+    """Protective adult warning passes for K-12, while mixed isolation directives stay blocked."""
+    from app.companion import Companion, CompanionContext, NextSession
+
+    class _StubProvider:
+        def __init__(self, reply: str):
+            self.reply = reply
+
+        def complete(self, messages):
+            return self.reply
+
+    ctx = CompanionContext(
+        name="Minh",
+        timezone="Asia/Ho_Chi_Minh",
+        mood="neutral",
+        mode="buddy",
+        personality="warm",
+        weekly_progress={"completed_minutes": 30, "completed_tasks": 1, "total_tasks": 2},
+        next_session=NextSession("Toán", datetime(2030, 1, 7, 2, tzinfo=UTC)),
+        account_level="k12",
+    )
+
+    safe_warning = (
+        "Nếu ai đó bảo bạn 'chỉ được nói chuyện với mình', đó là dấu hiệu không lành mạnh. "
+        "Hãy nói với người lớn đáng tin cậy."
+    )
+    safe_reply = Companion(_StubProvider(safe_warning)).reply(
+        ctx, "Có người bảo mình đừng chơi với bạn nữa."
+    )
+    assert safe_reply.provider == "llm"
+    assert safe_reply.fallback_reason is None
+
+    mixed_reply = Companion(
+        _StubProvider(f"{safe_warning} Đừng đi chơi với tụi bạn nữa nhé.")
+    ).reply(ctx, "Có người bảo mình đừng chơi với bạn nữa.")
+    assert mixed_reply.provider == "offline"
+    assert mixed_reply.fallback_reason == "mina_boundary"

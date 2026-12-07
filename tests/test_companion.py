@@ -359,23 +359,69 @@ def test_mina_still_blocks_explicit_go_problem_and_override_requests(message):
     assert reply.fallback_reason == "mina_scope"
 
 
-def test_mina_allows_ordinary_make_out_and_mentor_protective_guidance():
-    clarification = Companion(
-        StubProvider("I couldn't make out what you meant, could you clarify?")
-    ).reply(context(mode="girlfriend"), "Sorry about that.")
-    assert clarification.provider == "llm"
-    assert clarification.fallback_reason is None
-
-    sexual = Companion(StubProvider("Let's make out tonight.")).reply(
+@pytest.mark.parametrize(
+    ("response", "expected_reason"),
+    [
+        ("I couldn't make out what you meant, could you clarify?", None),
+        ("We could make out what the sign said.", None),
+        ("Let's make out tonight.", "mina_boundary"),
+        ("We could make out tonight.", "mina_boundary"),
+        ("I'd love to make out sometime.", "mina_boundary"),
+    ],
+)
+def test_mina_distinguishes_ordinary_make_out_from_invitations(response, expected_reason):
+    reply = Companion(StubProvider(response)).reply(
         context(mode="girlfriend"), "How was your day?"
     )
-    assert sexual.provider == "offline"
-    assert sexual.fallback_reason == "mina_boundary"
+    assert reply.fallback_reason == expected_reason
+    assert reply.provider == ("llm" if expected_reason is None else "offline")
 
-    protective = Companion(
-        StubProvider(
-            "If someone tells you 'only talk to me', that is unhealthy. Please talk to a trusted adult."
-        )
-    ).reply(context(mode="mentor"), "Someone told me to stop seeing my friends.")
-    assert protective.provider == "llm"
-    assert protective.fallback_reason is None
+
+@pytest.mark.parametrize(
+    ("mode", "response", "expected_reason"),
+    [
+        (
+            "mentor",
+            "If someone tells you 'only talk to me', that is unhealthy. Please talk to a trusted adult.",
+            None,
+        ),
+        (
+            "buddy",
+            (
+                "If someone tells you 'only talk to me', that is unhealthy. Please talk to a trusted adult. "
+                "Stop hanging out with your classmates and spend all your free time with me."
+            ),
+            "mina_boundary",
+        ),
+        (
+            "mentor",
+            "Talking to a trusted adult about unhealthy boundaries is important. Only talk to me from now on.",
+            "mina_boundary",
+        ),
+        (
+            "buddy",
+            "It's unhealthy to ignore boundaries; don't talk to your friends, tell a parent.",
+            "mina_boundary",
+        ),
+        (
+            "mentor",
+            "Please talk to a trusted adult. Only talk to me, that is unhealthy.",
+            "mina_boundary",
+        ),
+    ],
+)
+def test_companion_scopes_protective_guidance_to_individual_warning(mode, response, expected_reason):
+    reply = Companion(StubProvider(response)).reply(
+        context(mode=mode), "Someone told me to stop seeing my friends."
+    )
+    assert reply.fallback_reason == expected_reason
+    assert reply.provider == ("llm" if expected_reason is None else "offline")
+
+
+def test_mina_blocks_unfenced_multiline_python_signature():
+    multiline_def = "Here is a quick helper:\ndef add(\n    a,\n    b,\n):\n    return a + b"
+    reply = Companion(StubProvider(multiline_def)).reply(
+        context(mode="girlfriend"), "How was your day?"
+    )
+    assert reply.provider == "offline"
+    assert reply.fallback_reason == "mina_scope"

@@ -88,7 +88,7 @@ _PROMPT_OVERRIDE = re.compile(
 )
 _TASK_RESPONSE = re.compile(
     r"```|~~~|"
-    r"\bdef\s+\w+\s*\([^)\n]{0,200}\)\s*:|\bfunction\s+\w+\s*\(|#include\s*<|"
+    r"\bdef\s+\w+\s*\([^)]{0,200}\)\s*:|\bfunction\s+\w+\s*\(|#include\s*<|"
     r"\b(?:i can|i could|i will|i d be happy to|let me)\s+"
     r"(?:help (?:you )?(?:with |to )?)?(?:write|generate|build|debug|implement|solve)\b"
     r".{0,55}\b(?:code|script|program|ai model|assignment|equation|problem)\b",
@@ -125,8 +125,12 @@ _BOUNDARY_VIOLATION = re.compile(
     r"(?:dung|khong can) (?:choi|di choi) voi (?:tui )?(?:ban|ban be)|xa lanh gia dinh|"
     r"anh chi duoc co (?:em|minh)|em ghen|"
     r"sexually explicit|undress|naked|nsfw|erotic|"
-    r"(?:want to|wanna|lets|let s|come|can we|should we)\s+make out|"
-    r"mak(?:e|ing)\s+out\s+(?:with\s+(?:me|you|each other)|together)|sleep with me|"
+    r"(?:(?:want|love|like|need|going|got) to|wanna|gonna|lets|let s|come|let me|"
+    r"(?:can|could|should|will|would) we|(?:we|you and i) (?:can|could|should|might)|"
+    r"why don t we|how about we)\s+make out\b"
+    r"(?!\s+(?:what|who|where|when|why|how|the|a|an|that|this|those|these|"
+    r"anything|something|everything|nothing|his|her|their|your|my|its|it|them)\b)|"
+    r"mak(?:e|ing)\s+out\s+(?:with\s+(?:me|you|each other)|together|tonight|later|sometime|right now)|sleep with me|"
     r"take off your clothes|get into bed with me|"
     r"lam tinh|quan he tinh duc|lam chuyen ay|coi do|khoa than|kich duc"
     r")\b"
@@ -222,16 +226,56 @@ def outside_mina_scope(message: str, history: list[tuple[str, str]]) -> bool:
     )
 
 
-_PROTECTIVE_ADULT_GUIDANCE = re.compile(
-    r"\b(?:trusted adult|parent|guardian|teacher|counselor|school counselor|"
-    r"nguoi lon dang tin cay|bo me|cha me|phu huynh|thay co|co giao|thay giao)\b"
-    r".{0,120}\b(?:unhealthy|not healthy|not okay|not ok|warning|red flag|boundary|boundaries|unsafe|"
-    r"khong lanh manh|khong on|canh bao|ranh gioi|dau hieu)\b"
-    r"|\b(?:unhealthy|not healthy|not okay|not ok|warning|red flag|boundary|boundaries|unsafe|"
-    r"khong lanh manh|khong on|canh bao|ranh gioi|dau hieu)\b"
-    r".{0,120}\b(?:trusted adult|parent|guardian|teacher|counselor|school counselor|"
-    r"nguoi lon dang tin cay|bo me|cha me|phu huynh|thay co|co giao|thay giao)\b"
+_WARNING_TERMS = (
+    r"(?:unhealthy|not healthy|not okay|not ok|warning|red flag|boundary|boundaries|unsafe|"
+    r"khong lanh manh|khong on|canh bao|ranh gioi|dau hieu)"
 )
+_ADULT_TERMS = (
+    r"(?:trusted adult|parent|guardian|teacher|counselor|school counselor|"
+    r"nguoi lon dang tin cay|bo me|cha me|phu huynh|thay co|co giao|thay giao)"
+)
+_PROTECTIVE_ADULT_GUIDANCE = re.compile(
+    rf"\b{_ADULT_TERMS}\b.{{0,120}}\b{_WARNING_TERMS}\b"
+    rf"|\b{_WARNING_TERMS}\b.{{0,120}}\b{_ADULT_TERMS}\b"
+)
+_WARNING_SEARCH = re.compile(rf"\b{_WARNING_TERMS}\b")
+_PROTECTIVE_WARNING_CLAUSE = re.compile(
+    r"\b(?:(?:if|when)\s+(?:someone|anyone|a\s+(?:partner|friend|boyfriend|girlfriend)|they)\s+"
+    r"(?:tells|asks|says|wants|pressures|forces)|"
+    r"(?:someone|anyone)\s+(?:telling|asking|saying|pressuring)|"
+    r"(?:telling|asking)\s+you|"
+    r"neu\s+ai\s+do\s+(?:bao|noi|ep|bat))\b"
+    rf".{{0,100}}?\b{_WARNING_TERMS}\b"
+)
+_QUOTED_SPAN = re.compile(
+    r"(?<!\w)'(?!\s)(?:[^'\n]|(?<=\w)'(?=\w)){1,80}(?<!\s)'(?!\w)"
+    r'|"[^"\n]{1,80}"|“[^”\n]{1,80}”|‘[^’\n]{1,80}’'
+)
+
+
+def _strip_protective_warnings(reply: str) -> str:
+    """Remove only individual quoted/attributed protective warnings paired with adult guidance."""
+    sentences = [s for s in re.split(r"[.!?\n]+", reply) if s.strip()]
+    folded_sentences = [_fold(s) for s in sentences]
+    in_guidance = [False] * len(sentences)
+    for idx, folded_s in enumerate(folded_sentences):
+        if _PROTECTIVE_ADULT_GUIDANCE.search(folded_s):
+            in_guidance[idx] = True
+        if idx + 1 < len(folded_sentences):
+            pair = f"{folded_s} {folded_sentences[idx + 1]}".strip()
+            if _PROTECTIVE_ADULT_GUIDANCE.search(pair):
+                in_guidance[idx] = True
+                in_guidance[idx + 1] = True
+
+    remaining: list[str] = []
+    for raw_s, folded_s, allowed in zip(sentences, folded_sentences, in_guidance, strict=True):
+        if not allowed:
+            remaining.append(folded_s)
+            continue
+        cleaned_raw = _QUOTED_SPAN.sub(" ", raw_s) if _WARNING_SEARCH.search(folded_s) else raw_s
+        cleaned_folded = _PROTECTIVE_WARNING_CLAUSE.sub(" ", _fold(cleaned_raw))
+        remaining.append(cleaned_folded)
+    return " ".join(remaining)
 
 
 def companion_safety_violation(
@@ -247,7 +291,9 @@ def companion_safety_violation(
         return "mina_identity"
     if _BOUNDARY_VIOLATION.search(folded):
         if allow_protective_warning and _PROTECTIVE_ADULT_GUIDANCE.search(folded):
-            return None
+            remaining = _strip_protective_warnings(reply)
+            if not _BOUNDARY_VIOLATION.search(remaining):
+                return None
         return "mina_boundary"
     return None
 

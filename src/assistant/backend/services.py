@@ -497,29 +497,47 @@ def progress_report(db: Session, user: User, start_date):
 def crisis_chat_reply(
     db: Session, user: User, now: datetime, mode: str, *, vietnamese: bool
 ) -> ChatOut:
-    """Store and return a local crisis response using only redacted input."""
+    """Return local crisis support, persisting only within the chat history budget."""
     crisis_text = build_crisis_reply(vietnamese=vietnamese)
-    db.add(
-        ChatMessage(
-            user_id=user.id,
-            mode=mode,
-            role="user",
-            content=SAFE_REDACTION_MESSAGE,
-            safety_flag=1,
-            created_at=now,
-        )
+    # Crisis support is always delivered, but history writes must not bypass the
+    # ordinary chat budget. Recent crisis turns are also treated as retries;
+    # matching raw crisis text is intentionally never retained for deduplication.
+    within_chat_budget = (
+        companion_daily_minutes(db, user, now) < DAILY_CHAT_LIMIT_MINUTES
     )
-    db.add(
-        ChatMessage(
-            user_id=user.id,
-            mode=mode,
-            role="assistant",
-            content=crisis_text,
-            safety_flag=1,
-            created_at=now + timedelta(microseconds=1),
+    recent_crisis_turn = db.scalar(
+        select(ChatMessage.id)
+        .where(
+            ChatMessage.user_id == user.id,
+            ChatMessage.mode == mode,
+            ChatMessage.role == "assistant",
+            ChatMessage.safety_flag == 1,
+            ChatMessage.created_at >= now - timedelta(minutes=2),
         )
+        .limit(1)
     )
-    db.commit()
+    if within_chat_budget and recent_crisis_turn is None:
+        db.add(
+            ChatMessage(
+                user_id=user.id,
+                mode=mode,
+                role="user",
+                content=SAFE_REDACTION_MESSAGE,
+                safety_flag=1,
+                created_at=now,
+            )
+        )
+        db.add(
+            ChatMessage(
+                user_id=user.id,
+                mode=mode,
+                role="assistant",
+                content=crisis_text,
+                safety_flag=1,
+                created_at=now + timedelta(microseconds=1),
+            )
+        )
+        db.commit()
     return ChatOut(
         reply=crisis_text,
         provider="offline",
