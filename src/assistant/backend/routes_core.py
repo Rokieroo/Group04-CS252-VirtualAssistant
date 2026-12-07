@@ -10,10 +10,11 @@ import json
 from collections import defaultdict
 from dataclasses import asdict
 from datetime import timedelta
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from app.ingest import InvalidDocument, TextFormat
 from app.llm import (
@@ -28,6 +29,8 @@ from app.roadmap import decode_covers, link, node_spec, resolve_week, week_topic
 from app.syllabus import (
     InvalidSyllabusResponse,
     NotASyllabus,
+    extract_topic_pages,
+    parse_five_blocks,
     parse_syllabus,
 )
 from app.syllabus import (
@@ -42,6 +45,8 @@ from .material_repository import enqueue_mapping
 from .models import (
     Assessment,
     Course,
+    CourseInfo,
+    CourseTextbook,
     LearningOutcome,
     Notification,
     Roadmap,
@@ -61,9 +66,11 @@ from .roadmap_repository import (
     node_resolved_weeks,
     ordered_nodes,
     persist_generated_edges,
+    rebuild_week_order,
 )
 from .routes_courses import owned_course
 from .schemas import (
+    CustomTopicIn,
     PlanRequest,
     ProposedEntry,
     RoadmapAcceptIn,
@@ -81,6 +88,7 @@ from .schemas import (
     SyllabusIn,
     SyllabusOut,
     SyllabusParseIn,
+    WorkspaceStageOut,
 )
 from .services import (
     MAX_PLAN_HORIZON,
@@ -198,47 +206,184 @@ def _save_syllabus(
 ) -> dict:
     """Create or partially update a syllabus; omitted parts keep what is stored."""
     data = data or SyllabusIn()
-    parts = parse_syllabus(data.model_dump(), data.model_fields_set)
+    payload = data.model_dump()
+    parts = parse_syllabus(payload, data.model_fields_set)
+    blocks = parse_five_blocks(payload, data.model_fields_set)
     if syllabus is None:
         syllabus = Syllabus(course_id=course_id, raw_text=parts.raw_text or "")
         db.add(syllabus)
         db.flush()
     elif parts.raw_text is not None:
         syllabus.raw_text = parts.raw_text
+    if blocks.input_type is not None:
+        syllabus.input_type = blocks.input_type
+    if blocks.confidence is not None:
+        syllabus.confidence = blocks.confidence
+    if blocks.guidance_message is not None:
+        syllabus.guidance_message = blocks.guidance_message
+
+    course = db.get(Course, course_id)
+    info = db.get(CourseInfo, course_id)
+    if blocks.course_info is not None:
+        ci = blocks.course_info
+        if info is None:
+            info = CourseInfo(course_id=course_id, syllabus_id=syllabus.id)
+            db.add(info)
+        else:
+            info.syllabus_id = syllabus.id
+        info.code = ci.code if ci.code is not None else info.code
+        info.title = ci.title or info.title or (course.title if course else "")
+        info.credits = ci.credits if ci.credits is not None else info.credits
+        info.language = ci.language or info.language or (course.language if course else "vi")
+        info.term_start = ci.term_start if ci.term_start is not None else info.term_start
+        info.term_end = ci.term_end if ci.term_end is not None else info.term_end
+        info.description = ci.description or info.description
+        info.source_page = ci.source_page if ci.source_page is not None else info.source_page
+        if course is not None and ci.code:
+            course.code = ci.code
+    elif info is None and course is not None:
+        info = CourseInfo(
+            course_id=course_id,
+            syllabus_id=syllabus.id,
+            code=course.code,
+            title=course.title,
+            language=course.language,
+        )
+        db.add(info)
+
     if parts.outcomes is not None:
         db.execute(
             delete(LearningOutcome).where(LearningOutcome.syllabus_id == syllabus.id)
         )
-        db.add_all(
-            LearningOutcome(syllabus_id=syllabus.id, **asdict(row))
-            for row in parts.outcomes
-        )
+        pages = blocks.outcome_pages or []
+        outcome_rows = [
+            LearningOutcome(
+                syllabus_id=syllabus.id,
+                source_page=pages[idx] if idx < len(pages) else None,
+                **asdict(row),
+            )
+            for idx, row in enumerate(parts.outcomes)
+        ]
+        db.add_all(outcome_rows)
     if parts.assessments is not None:
         db.execute(delete(Assessment).where(Assessment.syllabus_id == syllabus.id))
+        topic_weeks = [node.week for node in week_topics(syllabus.raw_text) if node.week is not None]
+        term_start = info.term_start if info is not None else None
+        metas = blocks.assessment_meta or []
+        assessment_rows = []
+        for idx, row in enumerate(parts.assessments):
+            meta = metas[idx] if idx < len(metas) else None
+            due_date = meta.due_date if meta is not None else None
+            assessment_rows.append(
+                Assessment(
+                    syllabus_id=syllabus.id,
+                    kind=meta.kind if meta is not None else None,
+                    due_date=due_date,
+                    resolved_week=resolve_week(
+                        row.due_week,
+                        due_date=due_date,
+                        term_start=term_start,
+                        topic_weeks=topic_weeks,
+                        is_milestone=True,
+                    ),
+                    source_page=meta.source_page if meta is not None else None,
+                    **asdict(row),
+                )
+            )
+        db.add_all(assessment_rows)
+    if blocks.textbooks is not None:
+        db.execute(
+            delete(CourseTextbook).where(CourseTextbook.syllabus_id == syllabus.id)
+        )
         db.add_all(
-            Assessment(syllabus_id=syllabus.id, **asdict(row))
-            for row in parts.assessments
+            CourseTextbook(
+                course_id=course_id,
+                syllabus_id=syllabus.id,
+                title=tb.title,
+                authors=tb.authors,
+                required=tb.required,
+                url=tb.url,
+                source_page=tb.source_page,
+            )
+            for tb in blocks.textbooks
+        )
+    if "parsed" not in data.model_fields_set:
+        _sync_parsed_rows(
+            syllabus,
+            outcome_rows if parts.outcomes is not None else None,
+            assessment_rows if parts.assessments is not None else None,
+            info if blocks.course_info is not None else None,
+            blocks.textbooks,
         )
     db.commit()
     return _syllabus_payload(db, syllabus)
 
 
+def _sync_parsed_rows(syllabus: Syllabus, outcomes, assessments, info, textbooks) -> None:
+    """A save without ``parsed`` also rewrites the stored parsed copy of the blocks it
+    replaced, so a value it changed or cleared stays that way when the syllabus is
+    reopened (the client restores the review from that copy)."""
+    try:
+        doc = json.loads(syllabus.raw_text or "")
+    except ValueError:
+        return
+    if not isinstance(doc, dict) or not isinstance(doc.get("weeks"), list):
+        return
+    if outcomes is not None:
+        doc["outcomes"] = [
+            {"code": row.code, "description": row.description,
+             "bloom_level": row.bloom_level, "source_page": row.source_page}
+            for row in outcomes
+        ]
+    if assessments is not None:
+        doc["assessments"] = [
+            {"name": row.name, "kind": row.kind, "weight": row.weight, "due_week": row.due_week,
+             "due_date": row.due_date, "source_page": row.source_page}
+            for row in assessments
+        ]
+    if info is not None:
+        course = doc.get("course") if isinstance(doc.get("course"), dict) else {}
+        for key in ("code", "title", "credits", "language", "term_start", "term_end", "description"):
+            value = getattr(info, key)
+            old = course.get(key)
+            if value is None or value == "":
+                course.pop(key, None)
+            else:
+                course[key] = {**(old if isinstance(old, dict) else {}), "value": value}
+        doc["course"] = course
+    if textbooks is not None:
+        doc["textbooks"] = [
+            {"title": tb.title, "authors": tb.authors, "required": tb.required,
+             "url": tb.url, "source_page": tb.source_page}
+            for tb in textbooks
+        ]
+    syllabus.raw_text = json.dumps(doc, ensure_ascii=False)
+
+
 def _syllabus_payload(db, syllabus: Syllabus) -> dict:
     outcomes, assessments = syllabus_children(db, syllabus.id)
+    course = db.get(Course, syllabus.course_id)
+    info = db.get(CourseInfo, syllabus.course_id)
     # The syllabus's own weeks only: an undated syllabus stays unresolved (pathly-v1).
     topic_weeks = [node.week for node in week_topics(syllabus.raw_text) if node.week is not None]
+    term_start = info.term_start if info is not None else None
     resolved_assessments = [
         {
             "id": row.id,
             "syllabus_id": row.syllabus_id,
             "name": row.name,
+            "kind": row.kind,
             "weight": row.weight,
             "due_week": row.due_week,
+            "due_date": row.due_date,
             "resolved_week": resolve_week(
                 row.due_week,
+                due_date=row.due_date,
+                term_start=term_start,
                 topic_weeks=topic_weeks,
                 is_milestone=True,
             ),
+            "source_page": row.source_page,
         }
         for row in assessments
     ]
@@ -250,14 +395,75 @@ def _syllabus_payload(db, syllabus: Syllabus) -> dict:
             item["id"],
         )
     )
+    textbooks = list(
+        db.scalars(
+            select(CourseTextbook)
+            .where(CourseTextbook.syllabus_id == syllabus.id)
+            .order_by(CourseTextbook.required.desc(), CourseTextbook.title, CourseTextbook.id)
+        )
+    )
+    course_info = (
+        {
+            "id": syllabus.course_id,
+            "code": info.code or (course.code if course else None) or "",
+            "title": info.title or (course.title if course else ""),
+            "credits": info.credits,
+            "language": info.language or (course.language if course else "vi"),
+            "term_start": info.term_start,
+            "term_end": info.term_end,
+            "description": info.description,
+            "source_page": info.source_page,
+        }
+        if info is not None
+        else (
+            {
+                "id": course.id,
+                "code": course.code or "",
+                "title": course.title,
+                "credits": None,
+                "language": course.language,
+                "term_start": None,
+                "term_end": None,
+                "description": "",
+                "source_page": None,
+            }
+            if course is not None
+            else None
+        )
+    )
     return {
         "id": syllabus.id,
         "syllabus_id": syllabus.id,
         "course_id": syllabus.course_id,
         "raw_text": syllabus.raw_text,
         "created_at": syllabus.created_at,
-        "learning_outcomes": outcomes,
+        "input_type": syllabus.input_type,
+        "confidence": syllabus.confidence,
+        "guidance_message": syllabus.guidance_message,
+        "course_info": course_info,
+        "learning_outcomes": [
+            {
+                "id": row.id,
+                "syllabus_id": row.syllabus_id,
+                "code": row.code,
+                "description": row.description,
+                "bloom_level": row.bloom_level,
+                "source_page": row.source_page,
+            }
+            for row in outcomes
+        ],
         "assessments": resolved_assessments,
+        "textbooks": [
+            {
+                "id": row.id,
+                "title": row.title,
+                "authors": row.authors,
+                "required": row.required,
+                "url": row.url,
+                "source_page": row.source_page,
+            }
+            for row in textbooks
+        ],
     }
 
 
@@ -360,6 +566,8 @@ def _roadmap_payload(
                 "title": node.title,
                 "week": node.week,
                 "resolved_week": resolved.get(node.id),
+                "origin": node.origin,
+                "source_page": node.source_page,
                 "duration_minutes": node.duration_minutes,
                 "est_minutes": node.duration_minutes,
                 "due_at": node.due_at,
@@ -419,6 +627,17 @@ def generate_roadmap(
         specs = []
 
     now = request.app.state.now()
+    topic_pages = extract_topic_pages(syllabus.raw_text) if syllabus is not None else {}
+    assessment_pages = (
+        {
+            row.name.casefold(): row.source_page
+            for row in db.scalars(
+                select(Assessment).where(Assessment.syllabus_id == syllabus.id)
+            )
+        }
+        if syllabus is not None
+        else {}
+    )
     latest_created = db.scalar(
         select(Roadmap.created_at)
         .where(Roadmap.course_id == course_id, Roadmap.user_id == user.id)
@@ -452,6 +671,12 @@ def generate_roadmap(
             duration_minutes=spec.duration_minutes,
             due_at=spec.due_at,
             covers=None if spec.covers is None else json.dumps(spec.covers),
+            origin=spec.origin,
+            source_page=(
+                assessment_pages.get(spec.title.casefold())
+                if spec.kind == "milestone"
+                else topic_pages.get((spec.week, spec.title.casefold()))
+            ),
         )
         for spec in link(specs)
     ]
@@ -493,6 +718,57 @@ def list_course_roadmaps(course_id: str, db: DB, user: CurrentUser):
 def get_roadmap(roadmap_id: str, db: DB, user: CurrentUser):
     roadmap = _owned_roadmap(db, roadmap_id, user.id)
     return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id))
+
+
+@router.post(
+    "/roadmaps/{roadmap_id}/custom-topics",
+    response_model=WorkspaceStageOut,
+    status_code=201,
+)
+def add_custom_topic(
+    roadmap_id: str, data: CustomTopicIn, request: Request, db: DB, user: CurrentUser
+):
+    """Append a learner-owned ``user_custom`` topic without mutating ``syllabus`` nodes (#321)."""
+    roadmap = _owned_roadmap(db, roadmap_id, user.id)
+    # Lock the roadmap before reading its nodes, so concurrent additions rebuild the
+    # week order one after the other from committed topics.
+    db.execute(update(Roadmap).where(Roadmap.id == roadmap.id).values(title=Roadmap.title))
+    course = db.get(Course, roadmap.course_id)
+    node = RoadmapNode(
+        id=str(uuid4()),
+        roadmap_id=roadmap.id,
+        type="topic",
+        title=data.title,
+        week=data.week,
+        duration_minutes=data.est_minutes,
+        origin="user_custom",
+        source_page=None,
+    )
+    db.add(node)
+    db.flush()
+
+    nodes = _roadmap_nodes(db, roadmap.id)
+    if node.week is not None:
+        rebuild_week_order(db, roadmap, nodes)
+    if course is not None:
+        refresh_node_sources(db, [node], roadmap, course, request.app.state.now())
+    db.commit()
+    resolved = node_resolved_weeks(nodes, term_start=roadmap.created_at)
+    return {
+        "node_id": node.id,
+        "week": node.week,
+        "resolved_week": resolved.get(node.id),
+        "title": node.title,
+        "type": "topic",
+        "origin": "user_custom",
+        "source_page": None,
+        "status": "available",
+        "gate_locked": False,
+        "mastery": 0.0,
+        "best_test_score": None,
+        "est_minutes": node.duration_minutes or 60,
+        "outcome_codes": [],
+    }
 
 
 @router.post("/roadmaps/{roadmap_id}:schedule", response_model=RoadmapScheduleOut)
@@ -747,6 +1023,8 @@ def undo_syllabus_changes(roadmap_id: str, request: Request, db: DB, user: Curre
     """Put back the roadmap, graph and schedule from before the latest update. 409 once
     the learner's sessions have been planned again since, which undo would discard."""
     roadmap = _owned_roadmap(db, roadmap_id, user.id)
+    # Lock the roadmap before undo reads its nodes, as add_custom_topic does.
+    db.execute(update(Roadmap).where(Roadmap.id == roadmap.id).values(title=Roadmap.title))
     now = request.app.state.now()
     try:
         rematch = undo(db, user, roadmap, now)

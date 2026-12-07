@@ -590,7 +590,9 @@ def course_insights(
             .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id.asc())
         ).all()
     )
-    stage_nodes = [n for n in nodes if n.type == "topic"] or nodes
+    # A learner's own topics stay out of the canonical syllabus progress (pathly-v1).
+    canonical = [n for n in nodes if n.origin != "user_custom"]
+    stage_nodes = [n for n in canonical if n.type == "topic"] or canonical
     node_ids = [n.id for n in stage_nodes]
     progress_by_node = _stage_progress_rows(db, node_ids)
 

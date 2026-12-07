@@ -3,8 +3,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0027_roadmap_proposals"
-down_revision = "0026_today_and_query_indexes"
+revision = "0028_roadmap_proposals"
+down_revision = "0027_five_blocks"
 branch_labels = None
 depends_on = None
 
