@@ -142,6 +142,7 @@ describe("MinaChat", () => {
       "PATCH /api/v1/me",
       "GET /api/v1/me",
       "GET /api/v1/ai/messages",
+      "GET /api/v1/me",
       "GET /api/v1/ai/status",
     ]);
   });
@@ -430,8 +431,64 @@ describe("MinaChat", () => {
     render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
     expect(await screen.findByText("mentor transcript")).toBeTruthy();
     expect(screen.getByText(/Calm study habits mentor/)).toBeTruthy();
-    expect(requests.filter((request) => request === "GET /api/v1/me")).toHaveLength(2);
+    expect(requests.filter((request) => request === "GET /api/v1/me")).toHaveLength(4);
     expect(requests.filter((request) => request === "GET /api/v1/ai/messages")).toHaveLength(2);
+  });
+
+  it("allows opening chat when status mode differs from profile mode at a date boundary", async () => {
+    stubFetch((path) => {
+      if (path === "/api/v1/me") {
+        return json({ ...baseUser, girlfriend_access: "available", companion_mode: "girlfriend" });
+      }
+      if (path === "/api/v1/ai/messages") return json([]);
+      if (path === "/api/v1/ai/status") return json({ ...baseStatus, girlfriend_access: "available", mode: "buddy" });
+    });
+
+    render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
+    expect(await screen.findByText(/AI virtual girlfriend \(18\+\)/)).toBeTruthy();
+    expect((screen.getByLabelText("Message") as HTMLTextAreaElement).readOnly).toBe(false);
+  });
+
+  it("waits for an in-flight Clear chat from a retired mount before loading history on remount", async () => {
+    let resolveDelete!: (res: Response) => void;
+    let historyRequests = 0;
+    let serverHistory = [{ id: "m1", role: "user" as const, content: "Old message" }];
+
+    stubFetch((path, init) => {
+      if (path === "/api/v1/me") return json({ ...baseUser, companion_mode: "buddy" });
+      if (path === "/api/v1/ai/messages" && init.method === "DELETE") {
+        return new Promise<Response>((resolve) => {
+          resolveDelete = resolve;
+        });
+      }
+      if (path === "/api/v1/ai/messages") {
+        historyRequests += 1;
+        return json(serverHistory);
+      }
+      if (path === "/api/v1/ai/status") return json({ ...baseStatus, mode: "buddy" });
+    });
+
+    const first = render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
+    expect(await screen.findByText("Old message")).toBeTruthy();
+    expect(historyRequests).toBe(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Clear chat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm clear" }));
+    await vi.waitFor(() => expect(resolveDelete).toBeTypeOf("function"));
+
+    first.unmount();
+
+    render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
+    await Promise.resolve();
+    expect(historyRequests).toBe(1);
+
+    serverHistory = [];
+    resolveDelete(new Response(null, { status: 204 }));
+
+    await vi.waitFor(() => expect(historyRequests).toBe(2));
+    expect((await screen.findByLabelText("Message") as HTMLTextAreaElement).readOnly).toBe(false);
+    expect(screen.queryByText("Old message")).toBeNull();
   });
 
   it("does not restore cleared messages when refreshKey updates while Clear chat is pending", async () => {

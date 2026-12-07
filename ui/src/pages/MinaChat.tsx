@@ -63,6 +63,8 @@ function dismissTriggerToday(kind: CompanionTrigger["kind"]) {
   }
 }
 
+let pendingClearPromise: Promise<unknown> | null = null;
+
 export function MinaChat({
   initialMessage,
   refreshKey = 0,
@@ -124,21 +126,20 @@ export function MinaChat({
     }
     const seq = ++refreshSeqRef.current;
     try {
+      if (pendingClearPromise) {
+        await pendingClearPromise.catch(() => undefined);
+      }
       let profile: User | undefined;
       let history: Message[] = [];
-      let nextStatus: CompanionStatus | null = null;
       let reconciled = false;
       for (let attempt = 0; attempt < 3; attempt += 1) {
         profile = await api.request<User>("/api/v1/me");
         history = profile.companion_mode !== "off"
           ? await api.request<Message[]>("/api/v1/ai/messages")
           : [];
-        nextStatus = profile.companion_mode === "off"
-          ? null
-          : await api.request<CompanionStatus>("/api/v1/ai/status").catch(() => null);
         const confirmedMode = profile.companion_mode === "off"
           ? "off"
-          : nextStatus?.mode ?? (await api.request<User>("/api/v1/me")).companion_mode;
+          : (await api.request<User>("/api/v1/me")).companion_mode;
         if (profile.companion_mode === confirmedMode) {
           reconciled = true;
           break;
@@ -151,7 +152,11 @@ export function MinaChat({
       setUser(profile);
       onProfileChange?.(profile);
       setMessages(history);
-      setStatus(profile.companion_mode === "off" ? null : nextStatus);
+      if (profile.companion_mode !== "off") {
+        await loadStatus();
+      } else {
+        setStatus(null);
+      }
     } catch (caught) {
       if (!mountedRef.current || seq !== refreshSeqRef.current) return;
       historyEpochRef.current += 1;
@@ -246,7 +251,9 @@ export function MinaChat({
       clearingRef.current = true;
       let failed = false;
       try {
-        await api.request(`/api/v1/ai/messages?mode=${activeMode}`, "DELETE");
+        const clearRequest = api.request(`/api/v1/ai/messages?mode=${activeMode}`, "DELETE");
+        pendingClearPromise = clearRequest;
+        await clearRequest;
         refreshSeqRef.current += 1;
         historyEpochRef.current += 1;
         setMessages([]);
@@ -257,6 +264,7 @@ export function MinaChat({
         failed = true;
         throw caught;
       } finally {
+        pendingClearPromise = null;
         clearingRef.current = false;
         if (mountedRef.current && deferredRefreshRef.current) {
           deferredRefreshRef.current = false;
