@@ -1,8 +1,11 @@
 """Tests and 5-persona mini-eval for self-study onboarding diagnostic (#330)."""
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 from app.llm import LLMResult
@@ -290,6 +293,62 @@ def test_basic_learner_keeps_verified_passed_tier2_and_submit_is_idempotent(app)
             )
             assert missing.status_code == 404
         assert len(repo._SUBMIT_LOCKS) == initial_pool_size == repo._SUBMIT_LOCK_STRIPES
+
+
+def test_submit_releases_auth_db_session_before_lock_wait_and_replay_works(app, monkeypatch):
+    from assistant.backend import diagnostic_repository as repo
+    from assistant.backend.dependencies import get_db
+
+    waiting = threading.Event()
+    release = threading.Event()
+    sessions = []
+
+    def tracked_db(request: Request):
+        with request.app.state.database.sessions() as session:
+            sessions.append(session)
+            yield session
+
+    class BlockingLock:
+        def __enter__(self):
+            waiting.set()
+            assert release.wait(timeout=5)
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(repo, "_get_submit_lock", lambda key: BlockingLock())
+    app.dependency_overrides[get_db] = tracked_db
+    try:
+        with TestClient(app) as client:
+            token, _ = _register(client, "diag_lock_release@example.com")
+            started = client.post(
+                "/api/v1/onboarding/diagnostic:start",
+                headers=_auth(token),
+                json={"track": "it_cs", "goal_text": "Learn algorithms", "self_level": "basic"},
+            )
+            assert started.status_code == 200, started.text
+            url = f"/api/v1/onboarding/diagnostic/{started.json()['diagnostic_id']}:submit"
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(
+                    client.post, url, headers=_auth(token), json={"answers": []}
+                )
+                assert waiting.wait(timeout=5)
+                # This is the route's session after auth, while execution is
+                # paused at the submit lock acquisition.
+                auth_session = sessions[-1]
+                assert not auth_session.in_transaction()
+                release.set()
+                response = future.result(timeout=10)
+            assert response.status_code == 200, response.text
+
+            # Cached idempotent replay also passes through the lock and returns
+            # the original response successfully.
+            replay = client.post(url, headers=_auth(token), json={"answers": []})
+            assert replay.status_code == 200, replay.text
+            assert replay.json() == response.json()
+    finally:
+        release.set()
+        app.dependency_overrides.pop(get_db, None)
 
 
 def test_diagnostic_bank_topics_match_framework_topics():

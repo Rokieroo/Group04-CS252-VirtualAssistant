@@ -73,9 +73,36 @@ class DiagnosticQuestion:
     source_page: int
     quote: str
     explanation: str
+    public_quote: str | None = None
+
+    def _safe_public_quote(self) -> str:
+        """Return a verified non-spoiling citation excerpt for learner-facing payloads."""
+        if self.public_quote and self.public_quote.strip():
+            return self.public_quote.strip()
+        quote = self.quote.strip()
+        if 0 <= self.correct_index < len(self.choices):
+            answer = self.choices[self.correct_index].strip()
+            if answer and answer.casefold() in quote.casefold():
+                lower_q = quote.casefold()
+                lower_a = answer.casefold()
+                parts: list[str] = []
+                idx = 0
+                while True:
+                    hit = lower_q.find(lower_a, idx)
+                    if hit == -1:
+                        parts.append(quote[idx:])
+                        break
+                    parts.append(quote[idx:hit])
+                    parts.append("[...]")
+                    idx = hit + len(lower_a)
+                redacted = "".join(parts).strip()
+                if redacted and redacted != "[...]":
+                    return redacted
+                return f"{self.topic} ({self.source_ref}, p. {self.source_page})."
+        return quote or f"{self.topic} ({self.source_ref}, p. {self.source_page})."
 
     def public_dict(self) -> dict[str, Any]:
-        """Anti-cheat payload: never leak correct_index or explanation."""
+        """Anti-cheat payload: never leak correct_index, explanation, or spoiling quotes."""
         return {
             "id": self.id,
             "course_code": self.course_code,
@@ -87,7 +114,7 @@ class DiagnosticQuestion:
             "location": f"p. {self.source_page}",
             "source_ref": self.source_ref,
             "source_page": self.source_page,
-            "quote": self.quote,
+            "quote": self._safe_public_quote(),
         }
 
 
@@ -121,6 +148,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Allen B. Downey, Think Python §7.3",
             source_page=65,
             quote="A loop inside another loop multiplies the inner iteration count by the outer iteration count.",
+            public_quote="A loop inside another loop repeats an inner iteration block for each outer iteration.",
             explanation="Vòng lặp ngoài chạy n lần và mỗi lần chạy vòng lặp trong n lần nên tổng cộng n*n = n^2 lần.",
         ),
         DiagnosticQuestion(
@@ -136,6 +164,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Brian Kernighan & Dennis Ritchie, The C Programming Language §5.3",
             source_page=98,
             quote="Array indexing computes base address plus offset in constant time independent of array length.",
+            public_quote="Array indexing locates an element in contiguous storage by its index.",
             explanation="Địa chỉ phần tử thứ i được tính trực tiếp bằng phép cộng địa chỉ cơ sở nên mất O(1).",
         ),
         DiagnosticQuestion(
@@ -151,6 +180,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Kernighan & Ritchie, The C Programming Language §8.7",
             source_page=185,
             quote="Dynamically allocated blocks remain reserved until explicitly returned via free, otherwise leaking memory.",
+            public_quote="Dynamically allocated blocks are managed on the heap until explicitly freed.",
             explanation="Bộ nhớ heap không tự thu hồi trong C/C++ nếu không gọi free/delete, dẫn đến rò rỉ bộ nhớ.",
         ),
         DiagnosticQuestion(
@@ -166,6 +196,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Eric S. Roberts, Thinking Recursively §2.1",
             source_page=24,
             quote="Every valid recursive function must contain at least one simple base case that returns without recursing.",
+            public_quote="Every valid recursive function requires a non-recursive terminating branch.",
             explanation="Trường hợp cơ sở giúp chuỗi gọi đệ quy dừng lại khi bài toán đủ nhỏ.",
         ),
         DiagnosticQuestion(
@@ -181,6 +212,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Cormen et al., Introduction to Algorithms (CLRS) §2.3",
             source_page=27,
             quote="Binary search halves the remaining subarray on each comparison, taking Theta(lg n) worst-case time.",
+            public_quote="Binary search operates on a sorted subarray by comparing against a middle element.",
             explanation="Mỗi bước so sánh loại bỏ một nửa số phần tử còn lại nên tối đa khoảng log2(n) bước.",
         ),
         DiagnosticQuestion(
@@ -196,6 +228,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Cormen et al., Introduction to Algorithms (CLRS) §22.2",
             source_page=594,
             quote="Breadth-first search uses a FIFO queue to discover vertices layer by layer and yields shortest paths in unweighted graphs.",
+            public_quote="Graph traversal from a source vertex using a queue in unweighted graphs.",
             explanation="BFS mở rộng các đỉnh theo khoảng cách cạnh tăng dần nhờ hàng đợi FIFO.",
         ),
         DiagnosticQuestion(
@@ -211,6 +244,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Grady Booch, Object-Oriented Analysis and Design §3.2",
             source_page=108,
             quote="Dynamic polymorphism dispatches a virtual operation to the concrete subclass implementation at run time.",
+            public_quote="Virtual operations dispatch to the concrete subclass implementation at run time.",
             explanation="Đa hình động thông qua ghi đè phương thức ảo quyết định hàm được gọi theo đối tượng thực tế.",
         ),
         DiagnosticQuestion(
@@ -231,6 +265,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Silberschatz, Korth & Sudarshan, Database System Concepts §8.3",
             source_page=334,
             quote="Normalization decomposes relation schemas using functional dependencies to eliminate redundancy and update anomalies.",
+            public_quote="Normalization decomposes relation schemas using functional dependencies...",
             explanation="Chuẩn hoá loại bỏ phụ thuộc bắc cầu và dư thừa để tránh lỗi khi chèn, sửa, xoá.",
         ),
         DiagnosticQuestion(
@@ -251,6 +286,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="Silberschatz, Galvin & Gagne, Operating System Concepts §4.1",
             source_page=161,
             quote="Threads belonging to the same process share code, data, heap memory, and open files while keeping separate registers and stacks.",
+            public_quote="Threads belonging to the same process manage both shared and per-thread resources.",
             explanation="Các thread cùng process chia sẻ code, heap, biến toàn cục và file đang mở nhưng có stack/register riêng.",
         ),
     ),
@@ -268,6 +304,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 1) · Bài 3",
             source_page=24,
             quote="Hàm số y = sin x có tập xác định là R và tập giá trị là đoạn [-1; 1].",
+            public_quote="Hàm số y = sin x có tập xác định là R...",
             explanation="Giá trị sin x luôn nằm trong đoạn đóng [-1; 1] với mọi x thực.",
         ),
         DiagnosticQuestion(
@@ -283,6 +320,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 1) · Bài 6",
             source_page=49,
             quote="Số hạng tổng quát của cấp số cộng là u_n = u_1 + (n - 1)d.",
+            public_quote="Số hạng tổng quát của cấp số cộng được xác định từ u_1 và công sai d.",
             explanation="u_5 = 3 + (5 - 1) * 4 = 19.",
         ),
         DiagnosticQuestion(
@@ -298,6 +336,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 1) · Bài 16",
             source_page=114,
             quote="Giới hạn cơ bản lim_{x->0} (sin x)/x = 1.",
+            public_quote="Giới hạn cơ bản của biểu thức (sin x)/x khi x tiến tới 0.",
             explanation="Đây là giới hạn cơ bản quan trọng dùng để chứng minh đạo hàm hàm sin.",
         ),
         DiagnosticQuestion(
@@ -313,6 +352,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 2) · Bài 32",
             source_page=88,
             quote="Đạo hàm của hàm luỹ thừa (x^n)' = n x^{n-1} và đạo hàm của hằng số bằng 0.",
+            public_quote="Quy tắc tính đạo hàm của hàm luỹ thừa và đạo hàm của hằng số.",
             explanation="(x^3)' = 3x^2, (-2x)' = -2, (5)' = 0.",
         ),
         DiagnosticQuestion(
@@ -333,6 +373,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 2) · Bài 23",
             source_page=31,
             quote="Nếu đường thẳng d vuông góc với hai đường thẳng cắt nhau cùng thuộc mặt phẳng (P) thì d vuông góc với (P).",
+            public_quote="Điều kiện để đường thẳng d vuông góc với mặt phẳng (P)...",
             explanation="Điều kiện đủ là vuông góc với hai đường thẳng cắt nhau thuộc mặt phẳng (P).",
         ),
         DiagnosticQuestion(
@@ -348,6 +389,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="SGK Toán 11 Kết nối tri thức (Tập 2) · Bài 29",
             source_page=69,
             quote="Hai biến cố A và B độc lập khi và chỉ khi P(AB) = P(A) · P(B).",
+            public_quote="Hai biến cố A và B độc lập và công thức nhân xác suất.",
             explanation="Tính độc lập cho phép nhân trực tiếp xác suất hai biến cố.",
         ),
         DiagnosticQuestion(
@@ -363,6 +405,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="SGK Toán 12 Kết nối tri thức (Tập 1) · Bài 1",
             source_page=8,
             quote="Nếu f'(x) > 0 với mọi x thuộc khoảng K thì hàm số đồng biến trên khoảng K.",
+            public_quote="Nếu f'(x) > 0 với mọi x thuộc khoảng K...",
             explanation="Đạo hàm dương trên khoảng mở K suy ra hàm số đồng biến trên K.",
         ),
         DiagnosticQuestion(
@@ -378,6 +421,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="SGK Toán 12 Kết nối tri thức (Tập 2) · Bài 11",
             source_page=7,
             quote="Nguyên hàm của e^x là e^x + C và nguyên hàm của 2x là x^2 + C.",
+            public_quote="Nguyên hàm của các hàm số cơ bản e^x và hàm luỹ thừa.",
             explanation="Đạo hàm của e^x + x^2 bằng e^x + 2x.",
         ),
         DiagnosticQuestion(
@@ -393,6 +437,7 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             source_ref="SGK Toán 12 Kết nối tri thức (Tập 2) · Bài 14",
             source_page=34,
             quote="Mặt phẳng Ax + By + Cz + D = 0 có một vectơ pháp tuyến là n = (A; B; C).",
+            public_quote="Mặt phẳng Ax + By + Cz + D = 0 và vectơ pháp tuyến của mặt phẳng.",
             explanation="Các hệ số của x, y, z lần lượt là 2, -3, 1.",
         ),
     ),
@@ -534,7 +579,7 @@ def start_diagnostic_session(
     )
     mapped_set = set(mapped_ids)
     bank = _DIAGNOSTIC_BANK[track]
-    candidates = [q for q in bank if q.course_id in mapped_set] or list(bank)
+    candidates = [q for q in bank if q.course_id in mapped_set]
 
     # Calibrate ordering by self_level while covering every mapped course first
     def _priority(q: DiagnosticQuestion) -> tuple[int, int, str]:
@@ -558,20 +603,22 @@ def start_diagnostic_session(
         if len(selected) >= 8:
             break
 
-    # Second pass: fill up to at least 5 (and up to 7) questions from remaining candidates
-    target_min = 5
-    remaining = sorted(
-        [q for qs in by_course.values() for q in qs]
-        + [q for q in bank if q not in selected],
-        key=_priority,
-    )
-    for q in remaining:
-        if len(selected) >= 7 and len(selected) >= target_min:
-            break
-        if q.id not in {item.id for item in selected}:
-            selected.append(q)
-        if len(selected) >= 8:
-            break
+    # Second pass: fill up to 7 questions strictly from remaining mapped-course candidates.
+    # If the mapped pool has fewer than 5 questions, keep the diagnostic scoped to mapped
+    # subjects rather than pulling unmapped courses or silently changing mapped_course_ids.
+    target_fill = 7
+    if len(selected) < target_fill:
+        selected_ids = {item.id for item in selected}
+        remaining_mapped = sorted(
+            (q for qs in by_course.values() for q in qs),
+            key=_priority,
+        )
+        for q in remaining_mapped:
+            if len(selected) >= target_fill:
+                break
+            if q.id not in selected_ids:
+                selected.append(q)
+                selected_ids.add(q.id)
 
     return DiagnosticSession(
         diagnostic_id=f"diag_{uuid4().hex[:12]}",
@@ -593,16 +640,21 @@ def grade_diagnostic_session(
 ) -> dict[str, Any]:
     """Grade answers and compute known vs to_learn ProgramMap courses & edges."""
     answer_by_qid = {str(a["question_id"]): a for a in answers if "question_id" in a}
+    mapped_set = set(session.mapped_course_ids)
     course_correct: dict[str, int] = defaultdict(int)
     course_total: dict[str, int] = defaultdict(int)
     tested_topics_by_course: dict[str, list[str]] = defaultdict(list)
     total_correct = 0
+    total_q = 0
 
     for q in session.questions:
+        if q.course_id not in mapped_set:
+            continue
         ans = answer_by_qid.get(q.id)
         is_right = False
         if ans and not ans.get("unsure", False):
             is_right = ans.get("selected_index") == q.correct_index
+        total_q += 1
         course_total[q.course_id] += 1
         if is_right:
             course_correct[q.course_id] += 1
@@ -610,7 +662,6 @@ def grade_diagnostic_session(
                 tested_topics_by_course[q.course_id].append(q.topic)
             total_correct += 1
 
-    total_q = len(session.questions)
     score_pct = round(total_correct * 100 / total_q, 1) if total_q else 0.0
 
     # Determine known courses from diagnostic answers (+ self_level calibration)

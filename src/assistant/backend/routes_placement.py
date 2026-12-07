@@ -156,6 +156,11 @@ def onboarding_diagnostic_submit(
     user: CurrentUser,
 ):
     """Score diagnostic answers, persist seeded courses/roadmaps, and return ProgramMapOut (#330)."""
+    # Authentication queried through this session. Release its connection before
+    # the repository can wait on the process-local idempotency lock.
+    _ = user.id
+    db.expunge(user)
+    db.close()
     return submit_onboarding_diagnostic(
         db,
         user,
