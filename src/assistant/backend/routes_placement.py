@@ -128,8 +128,12 @@ def known(node_id: str, body: KnownIn, db: DB, user: CurrentUser):
 
 
 @router.post("/onboarding/diagnostic:start", response_model=DiagnosticStartOut)
-def onboarding_diagnostic_start(data: DiagnosticStartIn, user: CurrentUser):
+def onboarding_diagnostic_start(data: DiagnosticStartIn, db: DB, user: CurrentUser):
     """Map learner goal onto domain courses and start a 5-8 question cited diagnostic (#330)."""
+    # Release the DB connection back to the pool before synchronous LLM goal mapping.
+    _ = (user.id, user.account_level)
+    db.expunge(user)
+    db.close()
     return start_onboarding_diagnostic(
         user,
         track=data.track,

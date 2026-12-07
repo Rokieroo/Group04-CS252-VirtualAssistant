@@ -131,9 +131,26 @@ def test_different_personas_same_goal_receive_distinct_program_maps(app):
             assert len(courses_a) == len(map_a["courses"])
             assert len(roadmaps_b) == len(map_b["courses"])
             assert nodes_b
-            assert any(n.known == "tested" for n in nodes_b)
-            assert any(n.known == "inferred" for n in nodes_b)
-            assert all(n.known in {"tested", "inferred"} for n in nodes_b)
+            tested_by_code: dict[str, set[str]] = {}
+            for q in start_b["questions"]:
+                tested_by_code.setdefault(q["course_code"], set()).add(q["topic"])
+            roadmap_by_id = {c["roadmap_id"]: c for c in map_b["courses"]}
+            for r in roadmaps_b:
+                code = roadmap_by_id[r.id]["code"]
+                expected_tested = tested_by_code.get(code, set())
+                r_nodes = [n for n in nodes_b if n.roadmap_id == r.id]
+                assert r_nodes
+                for n in r_nodes:
+                    expected_known = "tested" if n.title in expected_tested else "inferred"
+                    assert n.known == expected_known
+            db_roadmap_ids = [
+                c["roadmap_id"] for c in map_b["courses"] if c["code"] == "CS201"
+            ]
+            assert db_roadmap_ids
+            db_nodes = {n.title: n for n in nodes_b if n.roadmap_id == db_roadmap_ids[0]}
+            assert db_nodes["Phụ thuộc hàm và chuẩn hoá"].known == "tested"
+            assert db_nodes["Phụ thuộc hàm và chuẩn hoá"].week > 1
+            assert db_nodes["Chỉ mục B+ tree"].known == "inferred"
 
 
 def test_diagnostic_ownership_isolation_and_llm_goal_mapping(app):
@@ -273,3 +290,17 @@ def test_basic_learner_keeps_verified_passed_tier2_and_submit_is_idempotent(app)
             )
             assert missing.status_code == 404
         assert len(repo._SUBMIT_LOCKS) == initial_pool_size == repo._SUBMIT_LOCK_STRIPES
+
+
+def test_diagnostic_bank_topics_match_framework_topics():
+    from app.onboarding.diagnostic import _DIAGNOSTIC_BANK, load_domain_framework
+
+    for track, questions in _DIAGNOSTIC_BANK.items():
+        fw_topics = {
+            node["id"]: set(node.get("topics") or ())
+            for node in load_domain_framework(track)["nodes"]  # type: ignore[arg-type]
+        }
+        for q in questions:
+            assert q.topic in fw_topics.get(q.course_id, set()), (
+                f"{track}/{q.id}: topic {q.topic!r} not in framework {q.course_id!r}"
+            )
