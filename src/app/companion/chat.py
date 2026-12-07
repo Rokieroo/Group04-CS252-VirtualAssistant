@@ -241,6 +241,7 @@ class Companion:
             if require_live:
                 raise
             return self._offline(context, "provider_unavailable", language=language)
+        text = text[:MAX_REPLY_CHARS]
         if is_girlfriend:
             violation = mina_reply_violation(text)
             if violation is not None:
@@ -248,11 +249,11 @@ class Companion:
             if not matches_mina_language(text, language):
                 return CompanionReply(LANGUAGE_REPLY[language], "offline", "mina_language")
         else:
-            violation = companion_safety_violation(text)
+            violation = companion_safety_violation(text, allow_protective_warning=True)
             if violation is not None:
                 reply_lang = mina_language(message)
                 return CompanionReply(GUARD_REPLIES[violation][reply_lang], "offline", violation)
-        return CompanionReply(text[:MAX_REPLY_CHARS], "llm")
+        return CompanionReply(text, "llm")
 
     @staticmethod
     def _messages(context: CompanionContext, message: str, language: MinaLanguage | None) -> list[dict]:

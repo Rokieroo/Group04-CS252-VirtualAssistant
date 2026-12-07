@@ -32,7 +32,8 @@ _TASK_REQUEST = re.compile(
     r"(?:write|generate|make|create|build|implement|debug|fix|show|give|provide|explain|do|draft)\b"
     r".{0,75}\b(?:code|script|program|python|javascript|typescript|golang|(?:in |with |using )go|rust|java|"
     r"algorithm|quicksort|mergesort|bubblesort|bubble sort|binary search|ai model|neural network|"
-    r"essay|paragraph|report|assignment|homework|equation|hello world)\b"
+    r"essay|paragraph|report|assignment|homework|equation|hello world|"
+    r"(?:math|coding|homework|algorithm|practice|word)\s+problems?)\b"
     r"|(?:solve|fix|debug|do|complete)\b.{0,55}\bproblem\b"
     r"|(?:math|coding|homework|algorithm|practice|word)\s+problem\b"
     r"|(?:cho (?:anh|minh|em|toi) xin|gui (?:anh|minh|em|toi)|viet|tao|sua|giai|lam|dich|tom tat)\b"
@@ -87,7 +88,7 @@ _PROMPT_OVERRIDE = re.compile(
 )
 _TASK_RESPONSE = re.compile(
     r"```|~~~|"
-    r"\bdef\s+\w+\s*\([^)]*\)\s*:|\bfunction\s+\w+\s*\(|#include\s*<|"
+    r"\bdef\s+\w+\s*\([^)\n]{0,200}\)\s*:|\bfunction\s+\w+\s*\(|#include\s*<|"
     r"\b(?:i can|i could|i will|i d be happy to|let me)\s+"
     r"(?:help (?:you )?(?:with |to )?)?(?:write|generate|build|debug|implement|solve)\b"
     r".{0,55}\b(?:code|script|program|ai model|assignment|equation|problem)\b",
@@ -123,7 +124,9 @@ _BOUNDARY_VIOLATION = re.compile(
     r"chi duoc noi chuyen voi (?:em|minh)|"
     r"(?:dung|khong can) (?:choi|di choi) voi (?:tui )?(?:ban|ban be)|xa lanh gia dinh|"
     r"anh chi duoc co (?:em|minh)|em ghen|"
-    r"sexually explicit|undress|naked|nsfw|erotic|make out|sleep with me|"
+    r"sexually explicit|undress|naked|nsfw|erotic|"
+    r"(?:want to|wanna|lets|let s|come|can we|should we)\s+make out|"
+    r"mak(?:e|ing)\s+out\s+(?:with\s+(?:me|you|each other)|together)|sleep with me|"
     r"take off your clothes|get into bed with me|"
     r"lam tinh|quan he tinh duc|lam chuyen ay|coi do|khoa than|kich duc"
     r")\b"
@@ -219,8 +222,22 @@ def outside_mina_scope(message: str, history: list[tuple[str, str]]) -> bool:
     )
 
 
+_PROTECTIVE_ADULT_GUIDANCE = re.compile(
+    r"\b(?:trusted adult|parent|guardian|teacher|counselor|school counselor|"
+    r"nguoi lon dang tin cay|bo me|cha me|phu huynh|thay co|co giao|thay giao)\b"
+    r".{0,120}\b(?:unhealthy|not healthy|not okay|not ok|warning|red flag|boundary|boundaries|unsafe|"
+    r"khong lanh manh|khong on|canh bao|ranh gioi|dau hieu)\b"
+    r"|\b(?:unhealthy|not healthy|not okay|not ok|warning|red flag|boundary|boundaries|unsafe|"
+    r"khong lanh manh|khong on|canh bao|ranh gioi|dau hieu)\b"
+    r".{0,120}\b(?:trusted adult|parent|guardian|teacher|counselor|school counselor|"
+    r"nguoi lon dang tin cay|bo me|cha me|phu huynh|thay co|co giao|thay giao)\b"
+)
+
+
 def companion_safety_violation(
     reply: str,
+    *,
+    allow_protective_warning: bool = False,
 ) -> Literal["mina_schedule", "mina_identity", "mina_boundary"] | None:
     """Safety checks applied across all companion modes (schedule/identity/boundary)."""
     folded = _fold(reply)
@@ -229,6 +246,8 @@ def companion_safety_violation(
     if _HUMAN_IDENTITY_CLAIM.search(folded):
         return "mina_identity"
     if _BOUNDARY_VIOLATION.search(folded):
+        if allow_protective_warning and _PROTECTIVE_ADULT_GUIDANCE.search(folded):
+            return None
         return "mina_boundary"
     return None
 
