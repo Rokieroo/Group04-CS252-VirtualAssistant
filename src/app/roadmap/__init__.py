@@ -63,6 +63,10 @@ from app.roadmap.nodes import (
     task_release_at,
     week_topics,
 )
+from app.roadmap.personalize import (
+    PROPOSAL_ACTIONS,
+    propose_roadmap_personalization,
+)
 from app.roadmap.program import (
     compute_course_tiers,
     extract_program_curriculum,
@@ -75,6 +79,7 @@ __all__ = [
     "MINUTES_PER_CREDIT",
     "PASS_THRESHOLD_PCT",
     "PREREQ_PROMPT",
+    "PROPOSAL_ACTIONS",
     "REVIEW_BONUS",
     "STRICT_CONFIDENCE",
     "Edge",
@@ -109,6 +114,7 @@ __all__ = [
     "prerequisites",
     "propose_course_prerequisites",
     "propose_prerequisites",
+    "propose_roadmap_personalization",
     "recommended_level_for_score",
     "resolve_persisted_status",
     "resolve_week",
