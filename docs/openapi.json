@@ -5551,6 +5551,9 @@
               }
             }
           },
+          "409": {
+            "description": "Proposal already accepted or roadmap snapshot is stale"
+          },
           "422": {
             "description": "Validation Error",
             "content": {

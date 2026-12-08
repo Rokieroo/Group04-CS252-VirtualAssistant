@@ -244,3 +244,79 @@ def test_propose_rate_limit_blocks_burst_and_recovers_after_window(app, client, 
     finally:
         app.dependency_overrides.clear()
 
+
+def test_accept_idempotent_retry_recovery_and_stale_snapshot_rejection(client):
+    headers = _auth(client, "retry375@example.com")
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Algorithms", "code": "CS163", "language": "en"},
+    ).json()
+    client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={
+            "nodes": [
+                {"title": "Graphs", "week": 1, "duration_minutes": 120},
+                {"title": "Dynamic Programming", "week": 2, "duration_minutes": 90},
+            ]
+        },
+    )
+
+    prop = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:propose",
+        headers=headers,
+        json={"weekly_hours": 3, "target_goal": "Graphs mastery", "current_level": "basic"},
+    ).json()
+    proposal_id = prop["proposal_id"]
+
+    # First accept commits successfully
+    acc1 = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:accept",
+        headers=headers,
+        json={"proposal_id": proposal_id, "accepted_change_indices": [0]},
+    )
+    assert acc1.status_code == 200, acc1.text
+    first_body = acc1.json()
+    assert first_body["applied_count"] == 1
+
+    # Simulated response loss + exact client retry recovers the committed result idempotently
+    retry = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:accept",
+        headers=headers,
+        json={"proposal_id": proposal_id, "accepted_change_indices": [0]},
+    )
+    assert retry.status_code == 200, retry.text
+    assert retry.json() == first_body
+
+    # Retrying with conflicting indices after commit is rejected with 409
+    conflict = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:accept",
+        headers=headers,
+        json={"proposal_id": proposal_id, "accepted_change_indices": []},
+    )
+    assert conflict.status_code == 409
+
+    # New proposal becomes stale when roadmap state changes before accept
+    prop2 = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:propose",
+        headers=headers,
+        json={"weekly_hours": 3, "target_goal": "Graphs mastery", "current_level": "basic"},
+    ).json()
+    mutated_id = first_body["updated_node_ids"][0]
+    assert (
+        client.patch(
+            f"/api/v1/roadmap-nodes/{mutated_id}/progress",
+            headers=headers,
+            json={"status": "in_progress"},
+        ).status_code
+        == 200
+    )
+    stale = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:accept",
+        headers=headers,
+        json={"proposal_id": prop2["proposal_id"], "accepted_change_indices": [0]},
+    )
+    assert stale.status_code == 409
+
+
