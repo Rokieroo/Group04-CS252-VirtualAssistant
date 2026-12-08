@@ -12,7 +12,14 @@ type Props = {
   showComposerWhenDisabled?: boolean;
   pending: boolean;
   typing?: boolean;
-  onSend: (message: string, mood: string, reset: () => void, restore: () => void) => void | Promise<void>;
+  /** ``retry`` is true when the learner resends a restored draft without touching it. */
+  onSend: (
+    message: string,
+    mood: string,
+    reset: () => void,
+    restore: () => void,
+    retry: boolean,
+  ) => void | Promise<void>;
   emptyState?: ReactNode;
   headerActions?: ReactNode;
   banner?: ReactNode;
@@ -42,6 +49,8 @@ export function CompanionThread({
   const chatEnd = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const handledInitialRef = useRef<string | number | undefined>(undefined);
+  // True while the composer holds a draft restored after a failed send, untouched.
+  const restoredDraftRef = useRef(false);
   const [mood, setMood] = useState("neutral");
   const [draftNotice, setDraftNotice] = useState("");
 
@@ -56,6 +65,7 @@ export function CompanionThread({
     const message = formRef.current?.elements.namedItem("message");
     if (!(message instanceof HTMLTextAreaElement) || message.readOnly) return;
     handledInitialRef.current = request;
+    restoredDraftRef.current = false;
     const maxLength = message.maxLength > 0 ? message.maxLength : Infinity;
     if (!message.value) {
       if (initialMessage.length <= maxLength) {
@@ -107,7 +117,10 @@ export function CompanionThread({
                       disabled={pending}
                       onClick={() => {
                         if (pending) return;
-                        void onSend(prompt, mood, () => formRef.current?.reset(), () => {});
+                        void onSend(prompt, mood, () => {
+                          formRef.current?.reset();
+                          restoredDraftRef.current = false;
+                        }, () => {}, false);
                       }}
                     >
                       {prompt}
@@ -148,12 +161,15 @@ export function CompanionThread({
               const choice = form.elements.namedItem("mood");
               if (input instanceof HTMLTextAreaElement) input.value = draft;
               if (choice instanceof HTMLSelectElement) choice.value = selectedMood;
+              restoredDraftRef.current = true;
             };
             if (canSend && !pending && message) {
+              const retry = restoredDraftRef.current;
               void onSend(message, selectedMood, () => {
                 form.reset();
+                restoredDraftRef.current = false;
                 setDraftNotice("");
-              }, restore);
+              }, restore, retry);
             }
           }}
         >
@@ -167,6 +183,7 @@ export function CompanionThread({
             maxLength={4000}
             rows={2}
             onChange={() => {
+              restoredDraftRef.current = false;
               if (draftNotice) setDraftNotice("");
             }}
             onKeyDown={(event) => {

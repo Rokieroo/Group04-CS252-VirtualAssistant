@@ -108,9 +108,9 @@ export function MinaChat({
   const sendingRef = useRef(false);
   const clearingRef = useRef(false);
   const deferredRefreshRef = useRef(false);
-  // A restored draft keeps the course it was first sent for, so an unchanged
+  // A restored draft keeps the course it was first sent for, so an untouched
   // retry after navigating cannot propose the same edit on a second course.
-  const failedSendRef = useRef<{ message: string; courseId?: string; activeNodeTitle?: string } | null>(null);
+  const failedSendRef = useRef<{ courseId?: string; activeNodeTitle?: string } | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -265,6 +265,7 @@ export function MinaChat({
         await clearRequest;
         refreshSeqRef.current += 1;
         historyEpochRef.current += 1;
+        failedSendRef.current = null;
         setMessages([]);
         setConfirmClear(false);
         setMenuOpen(false);
@@ -501,13 +502,13 @@ export function MinaChat({
               banner={banner}
               starterPrompts={!isOff ? STARTER_PROMPTS[activeMode] : undefined}
               onMoodChange={setMood}
-              onSend={(message, selectedMood, reset, restore) =>
+              onSend={(message, selectedMood, reset, restore, retry) =>
                 run(async () => {
                   const sendEpoch = historyEpochRef.current;
                   const sendMode = activeMode;
-                  const target = failedSendRef.current?.message === message
+                  const target = retry && failedSendRef.current
                     ? failedSendRef.current
-                    : { message, courseId, activeNodeTitle };
+                    : { courseId, activeNodeTitle };
                   failedSendRef.current = null;
                   sendingRef.current = true;
                   let failed = false;
