@@ -3,6 +3,8 @@ import type { Message } from "../api";
 
 type Props = {
   initialMessage?: string;
+  /** A new id re-inserts the same text; reopening with the same id does not. */
+  initialMessageId?: number;
   name: string;
   description: string;
   messages: Message[];
@@ -10,7 +12,14 @@ type Props = {
   showComposerWhenDisabled?: boolean;
   pending: boolean;
   typing?: boolean;
-  onSend: (message: string, mood: string, reset: () => void, restore: () => void) => void | Promise<void>;
+  /** ``retry`` is true when the learner resends a restored draft without touching it. */
+  onSend: (
+    message: string,
+    mood: string,
+    reset: () => void,
+    restore: () => void,
+    retry: boolean,
+  ) => void | Promise<void>;
   emptyState?: ReactNode;
   headerActions?: ReactNode;
   banner?: ReactNode;
@@ -21,6 +30,7 @@ type Props = {
 
 export function CompanionThread({
   initialMessage,
+  initialMessageId,
   name,
   description,
   messages,
@@ -38,7 +48,9 @@ export function CompanionThread({
 }: Props) {
   const chatEnd = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const handledInitialRef = useRef<string | undefined>(undefined);
+  const handledInitialRef = useRef<string | number | undefined>(undefined);
+  // True while the composer holds a draft restored after a failed send, untouched.
+  const restoredDraftRef = useRef(false);
   const [mood, setMood] = useState("neutral");
   const [draftNotice, setDraftNotice] = useState("");
 
@@ -48,14 +60,16 @@ export function CompanionThread({
       setDraftNotice("");
       return;
     }
-    if (handledInitialRef.current === initialMessage) return;
+    const request = initialMessageId ?? initialMessage;
+    if (handledInitialRef.current === request) return;
     const message = formRef.current?.elements.namedItem("message");
     if (!(message instanceof HTMLTextAreaElement) || message.readOnly) return;
-    handledInitialRef.current = initialMessage;
+    handledInitialRef.current = request;
     const maxLength = message.maxLength > 0 ? message.maxLength : Infinity;
     if (!message.value) {
       if (initialMessage.length <= maxLength) {
         message.value = initialMessage;
+        restoredDraftRef.current = false;
         setDraftNotice("");
       } else {
         setDraftNotice(`Suggestion is too long to fit (${maxLength} character limit): ${initialMessage}`);
@@ -64,12 +78,13 @@ export function CompanionThread({
       const combined = message.value + "\n" + initialMessage;
       if (combined.length <= maxLength) {
         message.value = combined;
+        restoredDraftRef.current = false;
         setDraftNotice("");
       } else {
         setDraftNotice(`Suggestion couldn't fit within the ${maxLength}-character limit: ${initialMessage}`);
       }
     }
-  }, [initialMessage, canSend, pending]);
+  }, [initialMessage, initialMessageId, canSend, pending]);
 
   useEffect(() => {
     const log = chatEnd.current?.closest('[role="log"]');
@@ -103,7 +118,10 @@ export function CompanionThread({
                       disabled={pending}
                       onClick={() => {
                         if (pending) return;
-                        void onSend(prompt, mood, () => formRef.current?.reset(), () => {});
+                        void onSend(prompt, mood, () => {
+                          formRef.current?.reset();
+                          restoredDraftRef.current = false;
+                        }, () => {}, false);
                       }}
                     >
                       {prompt}
@@ -144,12 +162,15 @@ export function CompanionThread({
               const choice = form.elements.namedItem("mood");
               if (input instanceof HTMLTextAreaElement) input.value = draft;
               if (choice instanceof HTMLSelectElement) choice.value = selectedMood;
+              restoredDraftRef.current = true;
             };
             if (canSend && !pending && message) {
+              const retry = restoredDraftRef.current;
               void onSend(message, selectedMood, () => {
                 form.reset();
+                restoredDraftRef.current = false;
                 setDraftNotice("");
-              }, restore);
+              }, restore, retry);
             }
           }}
         >
@@ -163,6 +184,7 @@ export function CompanionThread({
             maxLength={4000}
             rows={2}
             onChange={() => {
+              restoredDraftRef.current = false;
               if (draftNotice) setDraftNotice("");
             }}
             onKeyDown={(event) => {
