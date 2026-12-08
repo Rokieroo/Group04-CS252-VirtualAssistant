@@ -262,12 +262,20 @@ class LibraryItem(BaseModel):
     note: str
 
 
-@router.get("/me/library", response_model=list[LibraryItem])
+@router.get(
+    "/me/library",
+    response_model=list[LibraryItem],
+    deprecated=True,
+)
 def personal_library(db: DB, user: CurrentUser, request: Request):
     return library_items(db, user.id, request.app.state.now())
 
 
-@router.patch("/concepts/{node_id}/library", status_code=204)
+@router.patch(
+    "/concepts/{node_id}/library",
+    status_code=204,
+    deprecated=True,
+)
 def edit_personal_source(
     node_id: str, data: LibraryEdit, db: DB, user: CurrentUser, request: Request
 ):

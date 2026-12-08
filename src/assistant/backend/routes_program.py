@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import select
 
 from app.llm import LLMClient, get_client
@@ -16,6 +16,7 @@ from .gating_repository import (
     submit_stage_assessment,
     update_stage_progress,
 )
+from .library_repository import open_library_item, unified_library
 from .models import Course, Roadmap, RoadmapNode
 from .program_repository import build_course_workspace, build_program_map
 from .routes_courses import owned_course
@@ -23,6 +24,8 @@ from .schemas import (
     AssessmentSubmitIn,
     AssessmentSubmitOut,
     CourseWorkspaceOut,
+    LibraryOpenIn,
+    LibraryOut,
     ProgramMapViewOut,
     StageAssessmentOut,
     StageProgressIn,
@@ -109,5 +112,57 @@ def post_stage_assessment_submit(
         [item.model_dump() for item in data.answers],
         request.app.state.now(),
     )
+
+
+@router.get("/library", response_model=LibraryOut, tags=["Library"])
+def get_unified_library(
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+    course_id: str | None = Query(None),
+    kind: Literal["textbook", "user_material", "external"] | None = Query(None),
+    level: Literal["basic", "intermediate", "advanced"] | None = Query(None),
+    format: str | None = Query(None),
+):
+    """Unified Tab-2 library ordered user_material -> textbook -> free open OER."""
+    if course_id is not None:
+        owned_course(db, course_id, user.id)
+        course_ids = [course_id]
+    else:
+        course_ids = list(
+            db.scalars(select(Course.id).where(Course.owner_id == user.id))
+        )
+    items = unified_library(
+        db,
+        user,
+        request.app.state.now(),
+        course_ids=course_ids,
+        kind=kind,
+        level=level,
+        fmt=format,
+    )
+    return {"items": items}
+
+
+@router.post("/library/{item_id}:open", status_code=204, tags=["Library"])
+def post_library_open(
+    item_id: str,
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+    data: LibraryOpenIn | None = None,
+):
+    """Record study material open timestamp from the unified Library tab."""
+    ok = open_library_item(
+        db,
+        user,
+        item_id,
+        request.app.state.now(),
+        node_id=data.node_id if data else None,
+    )
+    if not ok:
+        raise HTTPException(404, "Library item not found")
+    return Response(status_code=204)
+
 
 
