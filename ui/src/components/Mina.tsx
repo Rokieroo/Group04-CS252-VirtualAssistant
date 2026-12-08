@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type RefObject, type PointerEvent as ReactPointerEvent } from "react";
 import "./mina.css";
 
 type Pose = "walking" | "dragging" | "standing" | "seated";
@@ -52,17 +52,21 @@ function writeStoredLauncher(pose: Pose, x: number) {
 }
 
 export function Mina({
-  onOpen,
+  onOpen, panelLauncher, k12 = false, hasSuggestion = false,
   typing = false,
   mood = "neutral",
 }: {
+  panelLauncher?: RefObject<HTMLButtonElement | null>;
+  k12?: boolean;
+  hasSuggestion?: boolean;
   onOpen?: () => void;
   typing?: boolean;
   mood?: string;
 }) {
   const initialLauncher = useRef(onOpen ? readStoredLauncher() : { pose: "walking" as const, x: 50 - Math.cos(.4) * 45 });
   const canvas = useRef<HTMLCanvasElement>(null);
-  const launcher = useRef<HTMLButtonElement>(null);
+  const localLauncher = useRef<HTMLButtonElement>(null);
+  const launcher = panelLauncher ?? localLauncher;
   const path = useRef<HTMLDivElement>(null);
   const firstOption = useRef<HTMLButtonElement>(null);
   const redraw = useRef<() => void>(null);
@@ -77,10 +81,15 @@ export function Mina({
   const readPose = useEffectEvent(() => ({ menu, pose }));
   const [ready, setReady] = useState(false);
   const launcherMode = Boolean(onOpen);
+  const activate = useEffectEvent(() => {
+    if (panelLauncher) onOpen?.();
+    else setMenu(open => !open);
+  });
 
   useEffect(() => {
     const surface = canvas.current;
-    if (!surface) return;
+    if (!surface || typeof matchMedia !== "function") return;
+    const hover = matchMedia("(hover: hover)");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const controller = new AbortController();
     let disposed = false;
@@ -89,6 +98,7 @@ export function Mina({
     let time = 0;
     let gaitTime = 0;
     let poseTime = 0;
+    let walkTime = 0;
     let lastPose: Pose = "walking";
     let direction = 1;
     let angle = Math.acos(clamp(1 - 2 * (placement.current.x - 5) / 90, -1, 1));
@@ -123,7 +133,11 @@ export function Mina({
           }
           lastPose = pose;
         }
-        const stationary = reduced.matches || Boolean(menu) || Boolean(press.current);
+        // Brief rests give pointer users a stable target even on wide screens.
+        const paused = reduced.matches || menu || press.current ||
+          launcher.current?.matches(":focus-visible") || (hover.matches && launcher.current?.matches(":hover"));
+        if (launcherMode && !paused && pose === "walking") walkTime = (walkTime + elapsed) % 3000;
+        const stationary = paused || walkTime >= 2200;
         if (!reduced.matches) {
           time += elapsed;
           if (!menu) poseTime += elapsed;
@@ -181,7 +195,7 @@ export function Mina({
         if (!cancelled && event?.pointerType === "touch" &&
             event.target instanceof Node && launcher.current?.contains(event.target)) {
           ignoreClick.current = true;
-          setMenu(open => !open);
+          activate();
         }
         return;
       }
@@ -190,6 +204,7 @@ export function Mina({
         setPose(active.pose);
       } else {
         setPose("standing");
+        if (panelLauncher) setMenu(true);
         writeStoredLauncher("standing", placement.current.x);
       }
     }
@@ -206,7 +221,7 @@ export function Mina({
       controller.abort();
       cancelAnimationFrame(frame);
     };
-  }, [launcherMode]);
+  }, [launcherMode, panelLauncher, launcher]);
 
   useEffect(() => { redraw.current?.(); }, [menu, pose, typing, mood]);
 
@@ -253,7 +268,7 @@ export function Mina({
       setMenu(false);
       setPose("dragging");
     }
-    const scale = button.offsetWidth / 250;
+    const scale = (canvas.current?.offsetWidth || button.offsetWidth) / 250;
     const center = event.clientX - (grip.x - 125) * scale;
     const halfWidth = button.offsetWidth / 2;
     const minX = Math.max(0, (halfWidth + 8 - rail.left) / rail.width * 100);
@@ -270,6 +285,7 @@ export function Mina({
 
   function choose(next: "walking" | "seated") {
     setMenu(false);
+    if (next === "walking") placement.current.lift = 0;
     setPose(next);
     writeStoredLauncher(next, placement.current.x);
     launcher.current?.focus({ preventScroll: true });
@@ -289,29 +305,42 @@ export function Mina({
       </div>
     );
   }
+  const options = k12 ? "Tùy chọn Mina" : "Mina’s options";
   const canSit = pose === "standing";
   const continuing = pose !== "walking";
   return (
     <div className="mina-path" ref={path} data-pose={pose} data-seated={pose === "seated"}>
       <button ref={launcher} type="button" className="mina-launcher" data-ready={ready}
-        aria-label="Mina’s options" aria-expanded={Boolean(menu)} aria-controls={menu ? optionsId : undefined}
-        title="Click for options or drag Mina"
+        aria-label={panelLauncher ? (k12 ? "Mở Mina" : "Open Mina") : options}
+        aria-describedby={hasSuggestion ? "mina-notice" : undefined}
+        aria-expanded={Boolean(menu)} aria-controls={menu ? optionsId : panelLauncher ? "mina-panel" : undefined}
+        onContextMenu={event => { event.preventDefault(); setMenu(true); }}
+        onKeyDown={event => {
+          if (event.key === "ArrowDown" || (event.shiftKey && event.key === "F10")) {
+            event.preventDefault();
+            setMenu(true);
+          }
+        }}
+        title={panelLauncher ? (k12 ? "Nhấn để trò chuyện, kéo hoặc nhấn chuột phải để tùy chỉnh" : "Click to chat, drag or right-click for options") : "Click for options or drag Mina"}
         onPointerDown={startPress} onPointerMove={movePress}
         onClick={event => {
           if (ignoreClick.current && event.detail !== 0) {
             ignoreClick.current = false;
             return;
           }
-          setMenu(open => !open);
+          if (panelLauncher) onOpen();
+          else setMenu(open => !open);
         }}>
         {picture}
-        {!ready && <span>Mina’s options</span>}
+        {!ready && <span>{panelLauncher ? "Mina" : options}</span>}
+        {hasSuggestion && <i id="mina-notice" className="mina-notice" role="img"
+          aria-label={k12 ? "Có gợi ý học tập" : "Study suggestion available"} />}
       </button>
-      {menu && <div className="mina-menu" id={optionsId} role="group" aria-label="Mina’s options">
-        {canSit && <button type="button" onClick={() => choose("seated")}>Sit down</button>}
-        <button ref={firstOption} type="button" onClick={onOpen}>Open chat</button>
+      {menu && <div className="mina-menu" id={optionsId} role="group" aria-label={options}>
+        {canSit && <button type="button" onClick={() => choose("seated")}>{k12 ? "Ngồi xuống" : "Sit down"}</button>}
+        <button ref={firstOption} type="button" onClick={onOpen}>{k12 ? "Mở trò chuyện" : "Open chat"}</button>
         <button type="button" onClick={() => choose(continuing ? "walking" : "seated")}>
-          {continuing ? "Resume walking" : "Stop walking"}
+          {continuing ? (k12 ? "Đi tiếp" : "Resume walking") : (k12 ? "Dừng lại" : "Stop walking")}
         </button>
       </div>}
     </div>

@@ -1,3 +1,4 @@
+import { Mina } from "../../components/Mina";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./panel.css";
 import { useStudySuggestion } from "./suggestions";
@@ -42,11 +43,8 @@ export function MinaPanel({ context, label, hidden, onOpen, onClose, children, c
   }
 
   return <>
-    <button type="button" className="mina-fab" ref={launcher} hidden={hidden || open}
-      aria-label={k12 ? "Mở Mina" : "Open Mina"} aria-describedby={suggestion ? "mina-notice" : undefined} aria-expanded={open} aria-controls="mina-panel" onClick={onOpen}>
-      <span aria-hidden="true">✦</span> Mina
-      {suggestion && <i id="mina-notice" className="mina-notice" role="img" aria-label={k12 ? "Có gợi ý học tập" : "Study suggestion available"} />}
-    </button>
+    {!hidden && !open && <Mina onOpen={onOpen} panelLauncher={launcher} k12={k12}
+      hasSuggestion={Boolean(suggestion)} />}
     <aside ref={panel} id="mina-panel" aria-label="Mina" hidden={!open}
       onKeyDown={event => {
         if (event.key === "Escape" && !event.defaultPrevented &&

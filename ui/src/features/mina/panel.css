@@ -1,11 +1,16 @@
-.mina-fab[hidden], #mina-panel[hidden] { display: none; }
-.study-companion .mina-fab:not([hidden]) {
-  position: fixed; bottom: 18px; right: 18px; z-index: 12;
-  width: 54px; height: 54px; padding: 0; display: grid; place-content: center;
-  border-radius: 50%; border: 2px solid var(--color-surface); background: #5743ba;
-  color: white; box-shadow: 0 5px 18px #231c5633; font-size: 12px; font-weight: 600; cursor: pointer;
+#mina-panel[hidden] { display: none; }
+.study-companion .mina-path { z-index: 12; }
+.study-companion .mina-launcher {
+  width: 54px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
-.mina-fab span { font-size: 18px; }
+.study-companion .mina-launcher canvas { width: 44px; }
+.study-companion .mina-menu { bottom: calc(var(--mina-lift, 0px) + 60px); }
 #mina-panel {
   position: fixed; right: 12px; bottom: 12px; z-index: 12; width: min(368px, 94vw);
   max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
@@ -30,7 +35,7 @@
   .app.study-companion main:has(#mina-panel:not([hidden])) { margin-right: 392px; min-width: 0; }
 }
 @media (max-width: 760px) {
-  .study-companion .mina-fab:not([hidden]), #mina-panel { bottom: 80px; }
+  .study-companion .mina-path, #mina-panel { bottom: 80px; }
   #mina-panel { max-height: calc(100dvh - 100px); }
 }
 .mina-notice { position: absolute; top: 1px; right: 1px; width: 12px; height: 12px; border-radius: 50%; background: #ffd166; border: 2px solid var(--color-surface); }

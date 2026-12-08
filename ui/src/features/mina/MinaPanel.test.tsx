@@ -185,3 +185,23 @@ it("refreshes while minimized, dismisses a suggestion and ignores a late course 
   expect(screen.getByText(/Mình đạt 30%/)).toBeTruthy();
   expect(call).toHaveBeenCalledTimes(3);
 });
+
+it("mounts one walking launcher with direct chat and separate movement controls", () => {
+  localStorage.removeItem("pathly.mina.launcher");
+  const onOpen = vi.fn();
+  const view = render(<MinaPanel context={null} label="Roadmap" hidden={false}
+    onOpen={onOpen} onClose={vi.fn()}>{null}</MinaPanel>);
+  const button = screen.getByRole("button", { name: "Open Mina" });
+  const rail = view.container.querySelector(".mina-path");
+  expect(rail?.getAttribute("data-pose")).toBe("walking");
+  fireEvent.contextMenu(button);
+  fireEvent.click(screen.getByText("Stop walking"));
+  expect(rail?.getAttribute("data-pose")).toBe("seated");
+  fireEvent.keyDown(button, { key: "ArrowDown" });
+  fireEvent.click(screen.getByText("Resume walking"));
+  expect(rail?.getAttribute("data-pose")).toBe("walking");
+  expect(onOpen).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  localStorage.removeItem("pathly.mina.launcher");
+});
