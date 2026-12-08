@@ -309,3 +309,58 @@ def test_localized_vietnamese_and_english_proposal_details_and_accept_flow(app):
         assert f"`{crs_id}`" in en_reply
         assert "[0]" in en_reply
         assert "roadmap:accept" in en_reply
+
+
+def test_mina_chat_explains_rate_limit_and_retry_guidance(app, clock):
+    from datetime import timedelta
+
+    from assistant.backend.models import RoadmapProposal
+    from assistant.backend.personalize_repository import PROPOSALS_PER_MINUTE
+
+    with TestClient(app) as client:
+        tok, uid = _register(client, "mina_quota@example.com")
+        crs_id, rm_id, _ = _seed_course(app, uid, "crs-mina-quota", "Algorithms")
+        now = app.state.now()
+        with app.state.database.sessions() as db:
+            for i in range(PROPOSALS_PER_MINUTE):
+                created = now - timedelta(seconds=10)
+                db.add(
+                    RoadmapProposal(
+                        user_id=uid,
+                        course_id=crs_id,
+                        proposal_id=f"prop-mina-seed-{i}",
+                        roadmap_id=rm_id,
+                        proposal="{}",
+                        snapshot_hash="0" * 64,
+                        applied_indices="[]",
+                        created_at=created,
+                        expires_at=created + timedelta(days=1),
+                    )
+                )
+            db.commit()
+
+        vi_resp = client.post(
+            "/api/v1/ai/chat",
+            headers=_auth(tok),
+            json={
+                "message": "Hãy điều chỉnh lộ trình giúp mình",
+                "course_id": crs_id,
+            },
+        )
+        assert vi_resp.status_code == 200, vi_resp.text
+        vi_reply = vi_resp.json()["reply"]
+        assert "giới hạn" in vi_reply.lower()
+        assert "giây" in vi_reply.lower()
+
+        en_resp = client.post(
+            "/api/v1/ai/chat",
+            headers=_auth(tok),
+            json={
+                "message": "Please adjust my roadmap",
+                "course_id": crs_id,
+            },
+        )
+        assert en_resp.status_code == 200, en_resp.text
+        en_reply = en_resp.json()["reply"]
+        assert "rate limit" in en_reply.lower()
+        assert "seconds" in en_reply.lower()

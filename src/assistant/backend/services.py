@@ -1228,7 +1228,16 @@ def companion_reply(
             proposal = tool(
                 db, user, target_course.id, data.message, get_client(), **kwargs
             )
-            if proposal and proposal.get("changes"):
+            if proposal and proposal.get("rate_limited"):
+                lang = _proposal_reply_language(data.message, user, target_course)
+                wait_seconds = int(proposal.get("retry_after") or 60)
+                limit_note = (
+                    f"Mình tạm thời chưa thể tạo đề xuất điều chỉnh lộ trình mới vì bạn đã chạm giới hạn tần suất. Vui lòng thử lại sau khoảng {wait_seconds} giây."
+                    if lang == "vi"
+                    else f"I couldn't generate a new roadmap proposal right now because your proposal rate limit was reached. Please try again in about {wait_seconds} seconds."
+                )
+                reply_text = f"{reply_text}\n\n{limit_note}"
+            elif proposal and proposal.get("changes"):
                 lang = _proposal_reply_language(data.message, user, target_course)
                 proposal_note = _format_roadmap_proposal_reply(
                     db, target_course, proposal, lang

@@ -698,3 +698,95 @@ def test_concurrent_proposals_cannot_both_pass_the_last_quota_slot(app, monkeypa
             release.set()
     assert calls_while_paused == 1
     assert statuses == [200, 429]
+
+
+def test_propose_samples_admission_clock_after_lock_and_exposes_cors_retry_after(app, clock, monkeypatch):
+    from assistant.backend import personalize_repository
+
+    # Simulate the clock advancing while waiting on the admission lock:
+    # if a slot was 5 seconds from expiring when the request arrived, and the clock
+    # advances 10 seconds during lock acquisition, the request should be admitted
+    # and stored with the post-lock admission timestamp.
+    with TestClient(app) as client:
+        tok, uid = _register(client, "post_lock_clock@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "post-lock")
+        _seed_proposals(
+            app,
+            uid,
+            crs_id,
+            rm_id,
+            [timedelta(seconds=55)] + [timedelta(seconds=10)] * (PROPOSALS_PER_MINUTE - 1),
+        )
+
+        class _FakeDialect:
+            name = "postgresql"
+
+        class _FakeBind:
+            dialect = _FakeDialect()
+
+        original_enforce = personalize_repository._enforce_propose_rate_limit
+
+        def _simulate_lock_wait(db, user_id, now=None, *, now_fn=None):
+            orig_get_bind = db.get_bind
+            orig_execute = db.execute
+
+            def _fake_get_bind(*args, **kwargs):
+                if not args and not kwargs:
+                    return _FakeBind()
+                return orig_get_bind(*args, **kwargs)
+
+            def _advance_on_lock(stmt, *args, **kwargs):
+                if "pg_advisory_xact_lock" in str(stmt):
+                    clock[0] += timedelta(seconds=10)
+                    monkeypatch.setattr(db, "get_bind", orig_get_bind)
+                    return None
+                return orig_execute(stmt, *args, **kwargs)
+
+            monkeypatch.setattr(db, "get_bind", _fake_get_bind)
+            monkeypatch.setattr(db, "execute", _advance_on_lock)
+            return original_enforce(db, user_id, now, now_fn=now_fn)
+
+        monkeypatch.setattr(
+            personalize_repository, "_enforce_propose_rate_limit", _simulate_lock_wait
+        )
+
+        allowed = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert allowed.status_code == 200, allowed.text
+
+        with app.state.database.sessions() as db:
+            row = (
+                db.query(RoadmapProposal)
+                .filter(
+                    RoadmapProposal.user_id == uid,
+                    RoadmapProposal.proposal_id == allowed.json()["proposal_id"],
+                )
+                .one()
+            )
+            assert row.created_at.replace(tzinfo=None) == clock[0].replace(tzinfo=None)
+
+    # Restore and verify CORS exposes Retry-After on 429 for allowed origins.
+    monkeypatch.undo()
+    with TestClient(app) as client:
+        tok, uid = _register(client, "cors_retry@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "cors-retry")
+        _seed_proposals(
+            app,
+            uid,
+            crs_id,
+            rm_id,
+            [timedelta(seconds=5)] * PROPOSALS_PER_MINUTE,
+        )
+        origin = app.state.settings.cors_origins[0]
+        resp = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers={**_auth(tok), "Origin": origin},
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert resp.status_code == 429
+        assert int(resp.headers["Retry-After"]) >= 1
+        expose = resp.headers.get("access-control-expose-headers", "")
+        assert "Retry-After" in expose

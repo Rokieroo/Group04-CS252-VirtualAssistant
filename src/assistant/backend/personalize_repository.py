@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -47,11 +48,19 @@ def _as_utc(dt: datetime) -> datetime:
     return dt.astimezone(UTC)
 
 
-def _enforce_propose_rate_limit(db: Session, user_id: str, now: datetime) -> None:
+def _enforce_propose_rate_limit(
+    db: Session,
+    user_id: str,
+    now: datetime | None = None,
+    *,
+    now_fn: Callable[[], datetime] | None = None,
+) -> datetime:
     """Enforce per-user burst and daily proposal quotas before invoking any LLM (#374).
 
     On PostgreSQL the check holds a per-learner transaction lock until the proposal row
     is committed, so concurrent requests cannot all pass against the same history.
+    The admission clock is sampled after the lock is acquired so waiting requests
+    evaluate eligibility, ``Retry-After``, and ``created_at`` at admission time.
     """
     if db.get_bind().dialect.name == "postgresql":
         db.execute(
@@ -61,7 +70,8 @@ def _enforce_propose_rate_limit(db: Session, user_id: str, now: datetime) -> Non
                 )
             )
         )
-    now_utc = _as_utc(now)
+    admitted_at = now if now is not None else (now_fn() if now_fn is not None else utcnow())
+    now_utc = _as_utc(admitted_at)
     day_cutoff = now_utc - timedelta(days=1)
     minute_cutoff = now_utc - timedelta(minutes=1)
     recent_timestamps = [
@@ -91,6 +101,7 @@ def _enforce_propose_rate_limit(db: Session, user_id: str, now: datetime) -> Non
             for stamps, limit, span, _ in blocked
         )
         raise HTTPException(429, blocked[0][3], headers={"Retry-After": str(max(1, retry_after))})
+    return admitted_at
 
 
 def _snapshot_hash(nodes: list[RoadmapNode]) -> str:
@@ -180,11 +191,11 @@ def propose_course_roadmap(
     current_level: str,
     llm: LLMClient | None = None,
     now: datetime | None = None,
+    now_fn: Callable[[], datetime] | None = None,
 ) -> dict[str, Any]:
     """Generate and cache a non-destructive roadmap personalization proposal."""
     course, roadmap, nodes = _owned_course_and_roadmap(db, user.id, course_id)
-    now = now or utcnow()
-    _enforce_propose_rate_limit(db, user.id, now)
+    now = _enforce_propose_rate_limit(db, user.id, now, now_fn=now_fn)
     node_ids = [n.id for n in nodes]
     active_nodes = [n for n in nodes if n.archived_at is None]
     cards_by_node: dict[str, list[ReviewCard]] = defaultdict(list)
@@ -543,5 +554,12 @@ def propose_roadmap_change_tool(
             llm=llm,
             now=now,
         )
-    except HTTPException:
+    except HTTPException as exc:
+        if exc.status_code == 429:
+            retry_after = int((exc.headers or {}).get("Retry-After", 60))
+            return {
+                "rate_limited": True,
+                "retry_after": retry_after,
+                "detail": str(exc.detail),
+            }
         return None
