@@ -71,7 +71,16 @@ export type Syllabus = {
 };
 /** One step of a roadmap; a milestone ``covers`` the topic node ids it tests. */
 export type RoadmapNode = {
-  status?: "locked" | "available" | "in_progress" | "done" | "needs_review";
+  status?:
+    | "locked"
+    | "available"
+    | "in_progress"
+    | "done"
+    | "self_marked"
+    | "verified_passed"
+    | "needs_review";
+  gate_locked?: boolean;
+  best_test_score?: number | null;
   id: string;
   roadmap_id: string;
   type: "topic" | "milestone";

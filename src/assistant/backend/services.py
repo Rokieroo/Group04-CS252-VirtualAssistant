@@ -390,7 +390,13 @@ def schedule_roadmap(
         )
     }
     base_term = term_start or now
-    topic_weeks = [n.week for n in nodes if n.type != "milestone" and n.week is not None]
+    topic_weeks = [
+        n.week
+        for n in nodes
+        if n.type != "milestone"
+        and getattr(n, "origin", "syllabus") != "user_custom"
+        and n.week is not None
+    ]
     resolved = node_resolved_weeks(nodes, term_start=base_term)
     tasks = []
     for node in nodes:

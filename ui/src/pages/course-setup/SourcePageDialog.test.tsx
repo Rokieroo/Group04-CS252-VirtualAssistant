@@ -80,3 +80,20 @@ describe("SourcePageDialog (#295)", () => {
     expect(await screen.findByText("Recovered page")).toBeTruthy();
   });
 });
+
+it("reads grouped uploads in page order and records only displayed pages", async () => {
+  const read = vi.fn();
+  const request = stubFetch(() => json([
+    { id: "a", file_name: "Notes.pdf", kind: "material", page: 4, text: "Later" },
+    { id: "z", file_name: "Notes.pdf", kind: "material", page: 2, text: "Earlier" },
+    { id: "x", file_name: "Notes.pdf", kind: "syllabus", page: 1, text: "Wrong kind" },
+    { id: "y", file_name: "Other.pdf", kind: "material", page: 1, text: "Other" },
+  ]));
+  render(<SourcePageDialog courseId="a" sourceId="a" onRead={read} onClose={vi.fn()} />);
+  expect(await screen.findByText("Earlier")).toBeTruthy();
+  expect(read.mock.calls).toEqual([["z"]]);
+  fireEvent.click(screen.getByText("Next page"));
+  expect(screen.getByText("Later")).toBeTruthy();
+  expect(read.mock.calls).toEqual([["z"], ["a"]]);
+  expect(request).toHaveBeenCalledTimes(1);
+});

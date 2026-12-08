@@ -236,12 +236,15 @@ def search_signature(
     return node_signature(node.title, list(outcomes), course.level, course.language)
 
 
-def learner_for(course: Course, user: User | None) -> Learner:
+def learner_for(
+    course: Course, user: User | None, *, proficiency_level: str | None = None
+) -> Learner:
     """Who the course's resources are for: course language first, never personal data."""
     return Learner(
         langs=tuple(dict.fromkeys((course.language, "vi", "en"))),
         level=course.level,
         k12=user is not None and user.account_level == "k12",
+        proficiency_level=proficiency_level,
     )
 
 

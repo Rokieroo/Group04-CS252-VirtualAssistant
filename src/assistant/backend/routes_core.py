@@ -39,8 +39,10 @@ from app.syllabus import (
 from app.syllabus.goals import goals_syllabus
 from app.syllabus.preview import Warning
 
+from .catalog_models import RoadmapEdge
 from .catalog_repository import refresh_node_sources
 from .dependencies import DB, CurrentUser
+from .gating_repository import compute_roadmap_stage_states
 from .material_repository import enqueue_mapping
 from .models import (
     Assessment,
@@ -543,11 +545,31 @@ def _roadmap_payload(
     roadmap: Roadmap,
     nodes: list[RoadmapNode],
     *,
+    db=None,
+    strict_edges: list[tuple[str, str]] | None = None,
+    gating_mode: str = "strict",
     provider: str = "offline",
     fallback_reason: str | None = None,
 ) -> dict:
     resolved = node_resolved_weeks(nodes, term_start=roadmap.created_at)
     sorted_nodes = ordered_nodes(nodes, resolved)
+    edges = strict_edges
+    if edges is None and db is not None:
+        edges = [
+            (edge.parent_id, edge.child_id)
+            for edge in db.scalars(
+                select(RoadmapEdge).where(
+                    RoadmapEdge.roadmap_id == roadmap.id,
+                    RoadmapEdge.kind == "strict",
+                )
+            )
+        ]
+        course = db.get(Course, roadmap.course_id)
+        if course is not None:
+            gating_mode = course.gating_mode
+    _, gate_locks, effective_statuses = compute_roadmap_stage_states(
+        sorted_nodes, edges or (), gating_mode=gating_mode
+    )
     return {
         "id": roadmap.id,
         "roadmap_id": roadmap.id,
@@ -572,6 +594,9 @@ def _roadmap_payload(
                 "est_minutes": node.duration_minutes,
                 "due_at": node.due_at,
                 "covers": decode_covers(node.covers),
+                "status": effective_statuses.get(node.id, node.status),
+                "gate_locked": gate_locks.get(node.id, False),
+                "best_test_score": node.best_test_score,
             }
             for node in sorted_nodes
         ],
@@ -691,33 +716,50 @@ def generate_roadmap(
     reason = "builder_not_wired" if live_llm_configured() else "not_configured"
     if live_llm_configured():
         warn_live_fallback("roadmap_generate", reason)
-    return _roadmap_payload(roadmap, nodes, provider="offline", fallback_reason=reason)
+    return _roadmap_payload(roadmap, nodes, db=db, provider="offline", fallback_reason=reason)
 
 
 @router.get("/courses/{course_id}/roadmaps", response_model=list[RoadmapOut])
 def list_course_roadmaps(course_id: str, db: DB, user: CurrentUser):
     """Discover persisted roadmaps without requiring a bookmarked roadmap ID."""
-    owned_course(db, course_id, user.id)
+    course = owned_course(db, course_id, user.id)
     roadmaps = db.scalars(
         select(Roadmap)
         .where(Roadmap.course_id == course_id, Roadmap.user_id == user.id)
         .order_by(Roadmap.created_at.desc(), Roadmap.id)
     ).all()
-    # One node query for every saved version, not one per roadmap.
+    roadmap_ids = [r.id for r in roadmaps]
     nodes = defaultdict(list)
-    for node in db.scalars(
-        select(RoadmapNode)
-        .where(RoadmapNode.roadmap_id.in_([r.id for r in roadmaps]))
-        .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id)
-    ):
-        nodes[node.roadmap_id].append(node)
-    return [_roadmap_payload(roadmap, nodes[roadmap.id]) for roadmap in roadmaps]
+    strict_edges = defaultdict(list)
+    if roadmap_ids:
+        for node in db.scalars(
+            select(RoadmapNode)
+            .where(RoadmapNode.roadmap_id.in_(roadmap_ids))
+            .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id)
+        ):
+            nodes[node.roadmap_id].append(node)
+        for edge in db.scalars(
+            select(RoadmapEdge).where(
+                RoadmapEdge.roadmap_id.in_(roadmap_ids),
+                RoadmapEdge.kind == "strict",
+            )
+        ):
+            strict_edges[edge.roadmap_id].append((edge.parent_id, edge.child_id))
+    return [
+        _roadmap_payload(
+            roadmap,
+            nodes[roadmap.id],
+            strict_edges=strict_edges[roadmap.id],
+            gating_mode=course.gating_mode,
+        )
+        for roadmap in roadmaps
+    ]
 
 
 @router.get("/roadmaps/{roadmap_id}", response_model=RoadmapOut)
 def get_roadmap(roadmap_id: str, db: DB, user: CurrentUser):
     roadmap = _owned_roadmap(db, roadmap_id, user.id)
-    return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id))
+    return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id), db=db)
 
 
 @router.post(
@@ -863,7 +905,13 @@ def replan_roadmap(
             )
         )
     }
-    topic_weeks = [n.week for n in nodes if n.type != "milestone" and n.week is not None]
+    topic_weeks = [
+        n.week
+        for n in nodes
+        if n.type != "milestone"
+        and getattr(n, "origin", "syllabus") != "user_custom"
+        and n.week is not None
+    ]
     resolved = node_resolved_weeks(nodes, term_start=now)
     tasks = []
     for node in nodes:
@@ -1012,7 +1060,7 @@ def apply_syllabus_changes(
         replan(db, user, roadmap, now, commit=True)
         record_schedule(db, user, roadmap, now)
         db.commit()
-    return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id))
+    return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id), db=db)
 
 
 @router.post(
@@ -1035,7 +1083,7 @@ def undo_syllabus_changes(roadmap_id: str, request: Request, db: DB, user: Curre
     if rematch:
         refresh_node_sources(db, rematch, roadmap, db.get(Course, roadmap.course_id), now)
     db.commit()
-    return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id))
+    return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id), db=db)
 
 
 @router.post("/courses/{course_id}/roadmap:propose", response_model=RoadmapProposeOut)

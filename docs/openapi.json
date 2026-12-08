@@ -3651,6 +3651,7 @@
             }
           }
         },
+        "deprecated": true,
         "security": [
           {
             "HTTPBearer": []
@@ -3665,6 +3666,7 @@
         ],
         "summary": "Edit Personal Source",
         "operationId": "edit_personal_source_api_v1_concepts__node_id__library_patch",
+        "deprecated": true,
         "security": [
           {
             "HTTPBearer": []
@@ -5102,6 +5104,459 @@
         }
       }
     },
+    "/api/v1/program-map": {
+      "get": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Get Program Map",
+        "description": "Return the learner's tiered program map, up-next focus, and course edges.",
+        "operationId": "get_program_map_api_v1_program_map_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramMapViewOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/courses/{course_id}/workspace": {
+      "get": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Get Course Workspace",
+        "description": "Return the 5-block syllabus view, ordered stages, and intra-course edges.",
+        "operationId": "get_course_workspace_api_v1_courses__course_id__workspace_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseWorkspaceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roadmap-nodes/{node_id}/assessment": {
+      "get": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Get Stage Assessment",
+        "description": "Return 3-5 citation-grounded formative questions for a stage (never leaks answers).",
+        "operationId": "get_stage_assessment_api_v1_roadmap_nodes__node_id__assessment_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageAssessmentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roadmap-nodes/{node_id}/open": {
+      "post": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Post Stage Open",
+        "description": "Record first study-material open timestamp for study-to-test analytics.",
+        "operationId": "post_stage_open_api_v1_roadmap_nodes__node_id__open_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roadmap-nodes/{node_id}/progress": {
+      "patch": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Patch Stage Progress",
+        "description": "Update manual stage progress while enforcing prerequisite gates and anti-downgrade.",
+        "operationId": "patch_stage_progress_api_v1_roadmap_nodes__node_id__progress_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageProgressIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageProgressOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roadmap-nodes/{node_id}/assessment:submit": {
+      "post": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Post Stage Assessment Submit",
+        "description": "Grade stage quiz (>= 70%), update FSRS & gating states, unlock dependents.",
+        "operationId": "post_stage_assessment_submit_api_v1_roadmap_nodes__node_id__assessment_submit_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentSubmitIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentSubmitOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/library": {
+      "get": {
+        "tags": [
+          "Program Map",
+          "Library"
+        ],
+        "summary": "Get Unified Library",
+        "description": "Unified Tab-2 library ordered user_material -> textbook -> free open OER.",
+        "operationId": "get_unified_library_api_v1_library_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "textbook",
+                    "user_material",
+                    "external"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "basic",
+                    "intermediate",
+                    "advanced"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/library/{item_id}:open": {
+      "post": {
+        "tags": [
+          "Program Map",
+          "Library"
+        ],
+        "summary": "Post Library Open",
+        "description": "Record study material open timestamp from the unified Library tab.",
+        "operationId": "post_library_open_api_v1_library__item_id__open_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LibraryOpenIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reviews/due": {
       "get": {
         "tags": [
@@ -6031,6 +6486,29 @@
         ],
         "title": "AnswerOut"
       },
+      "AnswerSubmitIn": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Question Id"
+          },
+          "selected_index": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Selected Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_id",
+          "selected_index"
+        ],
+        "title": "AnswerSubmitIn"
+      },
       "AskIn": {
         "properties": {
           "question": {
@@ -6234,6 +6712,91 @@
           "due_week"
         ],
         "title": "AssessmentOut"
+      },
+      "AssessmentSubmitIn": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerSubmitIn"
+            },
+            "type": "array",
+            "title": "Answers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AssessmentSubmitIn"
+      },
+      "AssessmentSubmitOut": {
+        "properties": {
+          "score_pct": {
+            "type": "number",
+            "title": "Score Pct"
+          },
+          "best_test_score": {
+            "type": "number",
+            "title": "Best Test Score"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "threshold_pct": {
+            "type": "integer",
+            "title": "Threshold Pct",
+            "default": 70
+          },
+          "new_status": {
+            "type": "string",
+            "title": "New Status"
+          },
+          "unlocked_next_node_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unlocked Next Node Ids"
+          },
+          "weak_topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Weak Topics"
+          },
+          "recommended_level": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Recommended Level"
+          },
+          "question_results": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionResultOut"
+            },
+            "type": "array",
+            "title": "Question Results"
+          },
+          "recommended_resources": {
+            "items": {
+              "$ref": "#/components/schemas/RecommendedResourceBriefOut"
+            },
+            "type": "array",
+            "title": "Recommended Resources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score_pct",
+          "best_test_score",
+          "passed",
+          "new_status",
+          "recommended_level"
+        ],
+        "title": "AssessmentSubmitOut"
       },
       "AttemptIn": {
         "properties": {
@@ -7187,6 +7750,15 @@
             ],
             "title": "Language",
             "default": "vi"
+          },
+          "gating_mode": {
+            "type": "string",
+            "enum": [
+              "strict",
+              "soft"
+            ],
+            "title": "Gating Mode",
+            "default": "strict"
           }
         },
         "additionalProperties": false,
@@ -7504,6 +8076,11 @@
           "level": {
             "type": "string",
             "title": "Level"
+          },
+          "gating_mode": {
+            "type": "string",
+            "title": "Gating Mode",
+            "default": "strict"
           }
         },
         "type": "object",
@@ -7698,6 +8275,64 @@
           "title"
         ],
         "title": "CourseTextbookOut"
+      },
+      "CourseWorkspaceOut": {
+        "properties": {
+          "roadmap_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roadmap Id"
+          },
+          "course_info": {
+            "$ref": "#/components/schemas/CourseInfoOut"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceOutcomeOut"
+            },
+            "type": "array",
+            "title": "Outcomes"
+          },
+          "textbooks": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceTextbookOut"
+            },
+            "type": "array",
+            "title": "Textbooks"
+          },
+          "assessments": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceAssessmentOut"
+            },
+            "type": "array",
+            "title": "Assessments"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceStageOut"
+            },
+            "type": "array",
+            "title": "Stages"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceEdgeOut"
+            },
+            "type": "array",
+            "title": "Edges"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course_info"
+        ],
+        "title": "CourseWorkspaceOut"
       },
       "CustomTopicIn": {
         "properties": {
@@ -8872,6 +9507,27 @@
               }
             ],
             "title": "Known"
+          },
+          "stage_status": {
+            "type": "string",
+            "title": "Stage Status",
+            "default": "available"
+          },
+          "gate_locked": {
+            "type": "boolean",
+            "title": "Gate Locked",
+            "default": false
+          },
+          "best_test_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Test Score"
           }
         },
         "type": "object",
@@ -9405,6 +10061,132 @@
           "note"
         ],
         "title": "LibraryItem"
+      },
+      "LibraryOpenIn": {
+        "properties": {
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LibraryOpenIn"
+      },
+      "LibraryOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryUnifiedItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "title": "LibraryOut"
+      },
+      "LibraryUnifiedItemOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "course_id": {
+            "type": "string",
+            "title": "Course Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "textbook",
+              "user_material",
+              "external"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "proficiency_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proficiency Level"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified",
+            "default": true
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "kind",
+          "title"
+        ],
+        "title": "LibraryUnifiedItemOut"
       },
       "Login": {
         "properties": {
@@ -10391,6 +11173,88 @@
         ],
         "title": "ProgramEdgeOut"
       },
+      "ProgramMapCourseOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "roadmap_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roadmap Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "tier": {
+            "type": "integer",
+            "title": "Tier",
+            "default": 1
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "available"
+          },
+          "progress_pct": {
+            "type": "number",
+            "title": "Progress Pct",
+            "default": 0.0
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "default": "syllabus_import"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "ProgramMapCourseOut"
+      },
+      "ProgramMapEdgeOut": {
+        "properties": {
+          "parent_course_id": {
+            "type": "string",
+            "title": "Parent Course Id"
+          },
+          "child_course_id": {
+            "type": "string",
+            "title": "Child Course Id"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "default": "user"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "parent_course_id",
+          "child_course_id"
+        ],
+        "title": "ProgramMapEdgeOut"
+      },
       "ProgramMapOut": {
         "properties": {
           "track": {
@@ -10446,6 +11310,124 @@
           "edges"
         ],
         "title": "ProgramMapOut"
+      },
+      "ProgramMapTierOut": {
+        "properties": {
+          "tier": {
+            "type": "integer",
+            "title": "Tier"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tier",
+          "label"
+        ],
+        "title": "ProgramMapTierOut"
+      },
+      "ProgramMapUpNextOut": {
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "title": "Course Id"
+          },
+          "roadmap_id": {
+            "type": "string",
+            "title": "Roadmap Id"
+          },
+          "course_title": {
+            "type": "string",
+            "title": "Course Title"
+          },
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course_id",
+          "roadmap_id",
+          "course_title",
+          "node_id",
+          "title",
+          "reason"
+        ],
+        "title": "ProgramMapUpNextOut"
+      },
+      "ProgramMapViewOut": {
+        "properties": {
+          "track": {
+            "type": "string",
+            "enum": [
+              "it_cs",
+              "k12_vn"
+            ],
+            "title": "Track",
+            "default": "it_cs"
+          },
+          "up_next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgramMapUpNextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "term_progress_pct": {
+            "type": "number",
+            "title": "Term Progress Pct",
+            "default": 0.0
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramMapTierOut"
+            },
+            "type": "array",
+            "title": "Tiers"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramMapCourseOut"
+            },
+            "type": "array",
+            "title": "Courses"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramMapEdgeOut"
+            },
+            "type": "array",
+            "title": "Edges"
+          }
+        },
+        "type": "object",
+        "title": "ProgramMapViewOut"
       },
       "ProgramTierOut": {
         "properties": {
@@ -10678,6 +11660,60 @@
           "cost_usd"
         ],
         "title": "ProviderUsage"
+      },
+      "QuestionResultOut": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "correct": {
+            "type": "boolean",
+            "title": "Correct"
+          },
+          "selected_index": {
+            "type": "integer",
+            "title": "Selected Index"
+          },
+          "correct_index": {
+            "type": "integer",
+            "title": "Correct Index"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "source_ref": {
+            "type": "string",
+            "title": "Source Ref"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "correct",
+          "selected_index",
+          "correct_index",
+          "explanation",
+          "source_ref",
+          "quote"
+        ],
+        "title": "QuestionResultOut"
       },
       "RankedSourceOut": {
         "properties": {
@@ -10940,6 +11976,49 @@
           "created_at"
         ],
         "title": "RecommendationOut"
+      },
+      "RecommendedResourceBriefOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "proficiency_level": {
+            "type": "string",
+            "title": "Proficiency Level"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified",
+            "default": true
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "url",
+          "format",
+          "proficiency_level",
+          "reason"
+        ],
+        "title": "RecommendedResourceBriefOut"
       },
       "Register": {
         "properties": {
@@ -11993,6 +13072,27 @@
             },
             "type": "array",
             "title": "Covers"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "available"
+          },
+          "gate_locked": {
+            "type": "boolean",
+            "title": "Gate Locked",
+            "default": false
+          },
+          "best_test_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Test Score"
           }
         },
         "type": "object",
@@ -12473,6 +13573,176 @@
           "nodes"
         ],
         "title": "SourceSummaryOut"
+      },
+      "StageAssessmentOut": {
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "threshold_pct": {
+            "type": "integer",
+            "title": "Threshold Pct",
+            "default": 70
+          },
+          "time_limit_seconds": {
+            "type": "integer",
+            "title": "Time Limit Seconds",
+            "default": 600
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "offline"
+            ],
+            "title": "Provider",
+            "default": "offline"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/StageQuestionOut"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "title"
+        ],
+        "title": "StageAssessmentOut"
+      },
+      "StageProgressIn": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "self_marked"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StageProgressIn"
+      },
+      "StageProgressOut": {
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "course_progress_pct": {
+            "type": "number",
+            "title": "Course Progress Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "status",
+          "course_progress_pct"
+        ],
+        "title": "StageProgressOut"
+      },
+      "StageQuestionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "catalog",
+              "user_material",
+              "ai_formative"
+            ],
+            "title": "Origin"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "source_ref": {
+            "type": "string",
+            "title": "Source Ref"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "prompt",
+          "choices",
+          "origin",
+          "location",
+          "source_ref",
+          "quote"
+        ],
+        "title": "StageQuestionOut",
+        "description": "Anti-cheat question contract: never exposes correct_index or explanation."
       },
       "SubjectGap": {
         "properties": {
@@ -13694,6 +14964,145 @@
         ],
         "title": "WindowOut"
       },
+      "WorkspaceAssessmentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "default": "other"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight",
+            "default": 0.0
+          },
+          "due_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Week"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "resolved_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Week"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "WorkspaceAssessmentOut"
+      },
+      "WorkspaceEdgeOut": {
+        "properties": {
+          "parent_node_id": {
+            "type": "string",
+            "title": "Parent Node Id"
+          },
+          "child_node_id": {
+            "type": "string",
+            "title": "Child Node Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "default": "strict"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "default": "week_order"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "parent_node_id",
+          "child_node_id"
+        ],
+        "title": "WorkspaceEdgeOut"
+      },
+      "WorkspaceOutcomeOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "bloom_level": {
+            "type": "string",
+            "title": "Bloom Level",
+            "default": "understand"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "WorkspaceOutcomeOut"
+      },
       "WorkspaceStageOut": {
         "properties": {
           "node_id": {
@@ -13755,6 +15164,17 @@
             ],
             "title": "Source Page"
           },
+          "known": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known"
+          },
           "status": {
             "type": "string",
             "title": "Status",
@@ -13800,6 +15220,56 @@
           "title"
         ],
         "title": "WorkspaceStageOut"
+      },
+      "WorkspaceTextbookOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "authors": {
+            "type": "string",
+            "title": "Authors",
+            "default": ""
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": true
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "WorkspaceTextbookOut"
       }
     },
     "securitySchemes": {

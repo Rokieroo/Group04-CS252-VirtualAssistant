@@ -124,6 +124,9 @@ class Course(Base):
     origin: Mapped[str] = mapped_column(
         Text, default="syllabus_import", server_default="syllabus_import"
     )
+    gating_mode: Mapped[str] = mapped_column(
+        Text, default="strict", server_default="strict"
+    )
 
 
 class Source(Base):
@@ -384,6 +387,13 @@ class RoadmapNode(Base):
         Text, default="syllabus", server_default="syllabus"
     )
     source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(
+        Text, default="available", server_default="available"
+    )
+    best_test_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    material_opened_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime(), nullable=True
+    )
 
     @property
     def kind(self) -> str:
@@ -957,6 +967,79 @@ class CoursePrereq(Base):
             "origin IN ('curriculum_seed', 'llm_inferred', 'user', 'llm', 'curriculum')",
             name="ck_course_prereqs_origin",
         ),
+    )
+
+
+class FormativeAssessment(Base):
+    """Dedicated ADR-004 Option B formative question lane per stage (#332)."""
+
+    __tablename__ = "formative_assessments"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    node_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("roadmap_nodes.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    question_index: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    prompt: Mapped[str] = mapped_column(Text)
+    choices_json: Mapped[str] = mapped_column(Text)
+    correct_index: Mapped[int] = mapped_column(Integer)
+    origin: Mapped[str] = mapped_column(
+        Text, default="ai_formative", server_default="ai_formative"
+    )
+    source_ref: Mapped[str] = mapped_column(Text, default="", server_default="")
+    source_id: Mapped[str | None] = mapped_column(
+        Text, ForeignKey("sources.id", ondelete="SET NULL"), nullable=True
+    )
+    source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    quote: Mapped[str] = mapped_column(Text)
+    explanation: Mapped[str] = mapped_column(Text, default="", server_default="")
+    provider: Mapped[str] = mapped_column(
+        Text, default="offline", server_default="offline"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, server_default=func.current_timestamp()
+    )
+    __table_args__ = (
+        CheckConstraint("correct_index >= 0", name="ck_formative_correct_index"),
+        CheckConstraint(
+            "origin IN ('catalog', 'user_material', 'ai_formative')",
+            name="ck_formative_origin",
+        ),
+        CheckConstraint(
+            "(origin = 'catalog' AND source_page IS NULL) OR (source_page IS NOT NULL AND source_page >= 1)",
+            name="ck_formative_source_page",
+        ),
+        CheckConstraint("quote <> '' AND source_ref <> ''", name="ck_formative_citation"),
+        Index(
+            "ux_formative_assessments_node_user_question",
+            "node_id",
+            "user_id",
+            "question_index",
+            unique=True,
+        ),
+    )
+
+
+class NodeStatusEvent(Base):
+    """Immutable transition log for stage progress, gating unlocks, and quizzes (#323)."""
+
+    __tablename__ = "node_status_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    node_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("roadmap_nodes.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    from_status: Mapped[str | None] = mapped_column(Text, nullable=True)
+    to_status: Mapped[str] = mapped_column(Text)
+    score_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    passed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    reason: Mapped[str] = mapped_column(Text, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, server_default=func.current_timestamp()
     )
 
 

@@ -464,6 +464,7 @@ class CourseCreate(Input):
     code: str | None = Field(default=None, max_length=64)
     level: AccountLevel = "university"
     language: Literal["vi", "en"] = "vi"
+    gating_mode: Literal["strict", "soft"] = "strict"
 
 
 class CourseOut(Output):
@@ -472,6 +473,7 @@ class CourseOut(Output):
     code: str | None = None
     origin: str = "syllabus_import"
     level: str
+    gating_mode: str = "strict"
 
 
 class SourceOut(Output):
@@ -718,6 +720,9 @@ class RoadmapNodeOut(Output):
     est_minutes: int | None = None
     due_at: datetime | None = None
     covers: list[str] = Field(default_factory=list)
+    status: str = "available"
+    gate_locked: bool = False
+    best_test_score: float | None = None
 
 
 class RoadmapOut(Output):
@@ -834,6 +839,9 @@ class GraphNodeOut(BaseModel):
     layer: int = 1
     mastery: float = 0.0
     known: Literal["tested", "inferred", "learner"] | None = None  # #166
+    stage_status: str = "available"
+    gate_locked: bool = False
+    best_test_score: float | None = None
 
 
 class CustomTopicIn(Input):
@@ -850,6 +858,7 @@ class WorkspaceStageOut(Output):
     type: Literal["topic", "milestone"] = "topic"
     origin: Literal["syllabus", "user_custom"] = "syllabus"
     source_page: int | None = None
+    known: str | None = None
     status: str = "available"
     gate_locked: bool = False
     mastery: float = 0.0
@@ -1196,6 +1205,7 @@ class RoadmapRecommendationsSummaryOut(Output):
     pinned_count: int
 
 
+# --- Program Map, Course Workspace & Diagnostic (#322, #330, Pathly v1 §4.1-4.2) ---
 class DiagnosticStartIn(Input):
     track: Literal["it_cs", "k12_vn"] | None = None
     goal_text: Annotated[
@@ -1302,3 +1312,187 @@ class DiagnosticSubmitOut(Output):
     diagnostic_summary: DiagnosticSummaryOut
     program_map: ProgramMapOut
 
+
+class ProgramMapUpNextOut(Output):
+    course_id: str
+    roadmap_id: str
+    course_title: str
+    node_id: str
+    week: int | None = None  # resolved week; never defaulted to Week 1
+    title: str
+    reason: str
+
+
+class ProgramMapTierOut(Output):
+    tier: int
+    label: str
+
+
+class ProgramMapCourseOut(Output):
+    id: str
+    roadmap_id: str | None = None
+    code: str = ""
+    title: str
+    tier: int = 1
+    status: str = "available"
+    progress_pct: float = 0.0
+    origin: str = "syllabus_import"
+
+
+class ProgramMapEdgeOut(Output):
+    parent_course_id: str
+    child_course_id: str
+    origin: str = "user"
+    reason: str = ""
+
+
+class ProgramMapViewOut(Output):
+    track: Literal["it_cs", "k12_vn"] = "it_cs"
+    up_next: ProgramMapUpNextOut | None = None
+    term_progress_pct: float = 0.0
+    tiers: list[ProgramMapTierOut] = Field(default_factory=list)
+    courses: list[ProgramMapCourseOut] = Field(default_factory=list)
+    edges: list[ProgramMapEdgeOut] = Field(default_factory=list)
+
+
+class WorkspaceOutcomeOut(Output):
+    code: str
+    text: str
+    bloom_level: str = "understand"
+    source_page: int | None = None
+
+
+class WorkspaceTextbookOut(Output):
+    id: str
+    title: str
+    authors: str = ""
+    required: bool = True
+    url: str | None = None
+    source_page: int | None = None
+
+
+class WorkspaceAssessmentOut(Output):
+    id: str
+    title: str
+    kind: str = "other"
+    weight: float = 0.0
+    due_week: int | None = None
+    due_date: str | None = None
+    resolved_week: int | None = None
+    source_page: int | None = None
+
+
+class WorkspaceEdgeOut(Output):
+    parent_node_id: str
+    child_node_id: str
+    kind: str = "strict"
+    origin: str = "week_order"
+    reason: str = ""
+
+
+class CourseWorkspaceOut(Output):
+    roadmap_id: str | None = None
+    course_info: CourseInfoOut
+    outcomes: list[WorkspaceOutcomeOut] = Field(default_factory=list)
+    textbooks: list[WorkspaceTextbookOut] = Field(default_factory=list)
+    assessments: list[WorkspaceAssessmentOut] = Field(default_factory=list)
+    stages: list[WorkspaceStageOut] = Field(default_factory=list)
+    edges: list[WorkspaceEdgeOut] = Field(default_factory=list)
+
+# --- Grounded Stage Assessment Fetch (issue #332, ADR-004 Option B) ----------
+class StageQuestionOut(Output):
+    """Anti-cheat question contract: never exposes correct_index or explanation."""
+
+    id: str
+    prompt: str
+    choices: list[str]
+    origin: Literal["catalog", "user_material", "ai_formative"]
+    source_id: str | None = None
+    location: str
+    source_ref: str
+    source_page: int | None = None
+    quote: str
+
+
+class StageAssessmentOut(Output):
+    node_id: str
+    title: str
+    threshold_pct: int = 70
+    time_limit_seconds: int = 600
+    provider: Literal["llm", "offline"] = "offline"
+    fallback_reason: str | None = None
+    questions: list[StageQuestionOut] = Field(default_factory=list)
+# --- Stage Progress, Gate Locking, & Assessment Submit (issue #323) ----------
+class StageProgressIn(Input):
+    status: Literal["in_progress", "self_marked"]
+
+
+class StageProgressOut(Output):
+    node_id: str
+    status: str
+    course_progress_pct: float
+
+
+class AnswerSubmitIn(Input):
+    question_id: str = Field(min_length=1, max_length=64)
+    selected_index: int = Field(ge=0, le=10)
+
+
+class AssessmentSubmitIn(Input):
+    answers: list[AnswerSubmitIn] = Field(default_factory=list)
+
+
+class QuestionResultOut(Output):
+    question_id: str
+    correct: bool
+    selected_index: int
+    correct_index: int
+    explanation: str
+    source_ref: str
+    source_page: int | None = None
+    quote: str
+
+
+class RecommendedResourceBriefOut(Output):
+    id: str
+    title: str
+    url: str
+    format: str
+    proficiency_level: str
+    verified: bool = True
+    reason: str
+
+
+class AssessmentSubmitOut(Output):
+    score_pct: float
+    best_test_score: float
+    passed: bool
+    threshold_pct: int = 70
+    new_status: str
+    unlocked_next_node_ids: list[str] = Field(default_factory=list)
+    weak_topics: list[str] = Field(default_factory=list)
+    recommended_level: Literal["basic", "intermediate", "advanced"]
+    question_results: list[QuestionResultOut] = Field(default_factory=list)
+    recommended_resources: list[RecommendedResourceBriefOut] = Field(default_factory=list)
+
+
+# --- Unified Library API (issue #324, Pathly v1 §5.4) ------------------------
+class LibraryUnifiedItemOut(Output):
+    id: str
+    course_id: str
+    kind: Literal["textbook", "user_material", "external"]
+    title: str
+    proficiency_level: str | None = None
+    verified: bool = True
+    url: str | None = None
+    source_page: int | None = None
+    pages: int | None = None
+    format: str | None = None
+
+
+class LibraryOut(Output):
+    items: list[LibraryUnifiedItemOut] = Field(default_factory=list)
+
+
+class LibraryOpenIn(Input):
+    node_id: str | None = Field(default=None, min_length=1, max_length=64)
