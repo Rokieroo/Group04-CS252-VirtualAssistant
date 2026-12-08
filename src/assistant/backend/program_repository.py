@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from datetime import datetime
 from uuid import uuid4
 
 from sqlalchemy import select
 
+from app.formative import (
+    build_goal_program_blueprint,
+    evaluate_diagnostic,
+    generate_diagnostic_questions,
+)
 from app.llm import LLMClient
 from app.planner.fsrs import compute_node_mastery
 from app.roadmap import (
     compute_course_tiers,
     extract_program_curriculum,
+    link,
     link_outcomes,
+    node_spec,
     propose_course_prerequisites,
     resolve_week,
     tier_labels,
@@ -29,6 +37,7 @@ from .models import (
     CourseInfo,
     CoursePrereq,
     CourseTextbook,
+    DiagnosticSession,
     LearningOutcome,
     ReviewCard,
     Roadmap,
@@ -38,7 +47,11 @@ from .models import (
     User,
 )
 from .pointer_repository import mastery_cards
-from .roadmap_repository import node_resolved_weeks, ordered_nodes
+from .roadmap_repository import (
+    node_resolved_weeks,
+    ordered_nodes,
+    persist_generated_edges,
+)
 from .syllabus_repository import latest_syllabus
 
 
@@ -735,4 +748,246 @@ def import_program_curriculum(
             )
     db.commit()
     return build_program_map(db, user, now)
+
+
+def _public_diagnostic_question(q: dict) -> dict:
+    return {
+        "id": q["id"],
+        "course_code": q["course_code"],
+        "topic": q["topic"],
+        "prompt": q["prompt"],
+        "choices": q["choices"],
+        "origin": q.get("origin", "ai_formative"),
+        "source_id": q.get("source_id") or f"catalog:{str(q.get('course_code') or '').lower()}",
+        "location": q.get("location")
+        or (f"page {q['source_page']}" if q.get("source_page") else q.get("source_ref", "")),
+        "source_ref": q["source_ref"],
+        "source_page": q.get("source_page"),
+        "quote": q["quote"],
+    }
+
+
+def start_diagnostic_session(
+    db,
+    user: User,
+    *,
+    track: str | None,
+    goal_text: str,
+    self_level: str,
+    weekly_hours: int,
+    target_deadline: str | None,
+    now: datetime,
+    llm: LLMClient | None = None,
+) -> dict:
+    """Create and persist an onboarding diagnostic session without exposing answer keys."""
+    resolved_track = track or ("k12_vn" if user.account_level == "k12" else "it_cs")
+    questions, provider, fallback_reason = generate_diagnostic_questions(
+        resolved_track,
+        goal_text,
+        self_level,
+        llm=llm,
+    )
+    session = DiagnosticSession(
+        id=str(uuid4()),
+        user_id=user.id,
+        track=resolved_track,
+        goal_text=goal_text,
+        self_level=self_level,
+        weekly_hours=weekly_hours,
+        target_deadline=target_deadline,
+        questions_json=json.dumps(questions, ensure_ascii=False),
+        provider=provider,
+        fallback_reason=fallback_reason,
+        created_at=now,
+    )
+    db.add(session)
+    db.commit()
+    return {
+        "diagnostic_id": session.id,
+        "track": resolved_track,
+        "provider": provider,
+        "fallback_reason": fallback_reason,
+        "questions": [_public_diagnostic_question(q) for q in questions],
+    }
+
+
+def submit_diagnostic_session(
+    db,
+    user: User,
+    diagnostic_id: str,
+    answers: list[dict],
+    now: datetime,
+) -> dict | None:
+    """Grade onboarding diagnostic, materialize personalized courses & prereqs, return map."""
+    session = db.scalar(
+        select(DiagnosticSession).where(
+            DiagnosticSession.id == diagnostic_id,
+            DiagnosticSession.user_id == user.id,
+        )
+    )
+    if session is None:
+        return None
+    if session.completed_at is not None and session.summary_json:
+        return {
+            "diagnostic_summary": json.loads(session.summary_json),
+            "program_map": build_program_map(db, user, now),
+        }
+
+    questions = json.loads(session.questions_json or "[]")
+    result = evaluate_diagnostic(questions, answers, session.self_level)
+    public_summary = {
+        "score_pct": result["score_pct"],
+        "assessed_level": result["assessed_level"],
+        "weak_topics": result["weak_topics"],
+        "skill_bands": result["skill_bands"],
+    }
+
+    courses_bp, edges_bp = build_goal_program_blueprint(
+        session.track,
+        session.goal_text,
+        result["assessed_level"],
+        session.weekly_hours,
+        result["weak_topics"],
+        result["mastered_topics"],
+    )
+
+    existing_courses = list(
+        db.scalars(
+            select(Course)
+            .where(Course.owner_id == user.id)
+            .order_by(Course.created_at, Course.id)
+        )
+    )
+    by_code: dict[str, Course] = {
+        c.code.casefold(): c for c in existing_courses if c.code
+    }
+    by_title: dict[str, Course] = {
+        c.title.casefold(): c for c in existing_courses if c.title
+    }
+    existing_roadmaps = set(
+        db.scalars(
+            select(Roadmap.course_id).where(Roadmap.user_id == user.id)
+        )
+    )
+    default_level = "k12" if session.track == "k12_vn" else "university"
+
+    for bp in courses_bp:
+        code_key = bp["code"].casefold()
+        course = by_code.get(code_key) or by_title.get(bp["title"].casefold())
+        if course is None:
+            course = Course(
+                id=str(uuid4()),
+                owner_id=user.id,
+                title=bp["title"],
+                code=bp["code"],
+                origin="curriculum_seed",
+                level=default_level,
+                language=bp["language"],
+            )
+            db.add(course)
+            db.flush()
+            db.add(
+                CourseInfo(
+                    course_id=course.id,
+                    code=bp["code"],
+                    title=bp["title"],
+                    credits=bp["credits"],
+                    language=bp["language"],
+                    description=bp["description"],
+                    source_page=1,
+                )
+            )
+            by_code[code_key] = course
+            by_title[bp["title"].casefold()] = course
+
+        if course.id not in existing_roadmaps and bp["topics"]:
+            roadmap = Roadmap(
+                id=str(uuid4()),
+                course_id=course.id,
+                user_id=user.id,
+                title=f"{course.title} Roadmap",
+                created_at=now,
+            )
+            db.add(roadmap)
+            db.flush()
+            known_by_title = {
+                t["title"]: bool(t.get("known_tested")) for t in bp["topics"]
+            }
+            specs = link(
+                [
+                    node_spec(
+                        {
+                            "title": t["title"],
+                            "kind": "topic",
+                            "week": t["week"],
+                            "duration_minutes": t["duration_minutes"],
+                        }
+                    )
+                    for t in bp["topics"]
+                ]
+            )
+            nodes = [
+                RoadmapNode(
+                    id=spec.id,
+                    roadmap_id=roadmap.id,
+                    type=spec.kind,
+                    title=spec.title,
+                    week=spec.week,
+                    duration_minutes=spec.duration_minutes,
+                    origin="syllabus",
+                    known="tested" if known_by_title.get(spec.title) else None,
+                    status="verified_passed" if known_by_title.get(spec.title) else "available",
+                    best_test_score=100.0 if known_by_title.get(spec.title) else None,
+                )
+                for spec in specs
+            ]
+            db.add_all(nodes)
+            db.flush()
+            persist_generated_edges(db, roadmap, nodes)
+            existing_roadmaps.add(course.id)
+
+    all_user_courses = list(
+        db.scalars(
+            select(Course)
+            .where(Course.owner_id == user.id)
+            .order_by(Course.created_at, Course.id)
+        )
+    )
+    all_ids = [c.id for c in all_user_courses]
+    existing_pairs = _existing_course_edges(db, all_ids)
+    candidates: list[dict] = []
+    for edge in edges_bp:
+        p = by_code.get(edge["parent_course_code"].casefold())
+        ch = by_code.get(edge["child_course_code"].casefold())
+        if p is not None and ch is not None and p.id != ch.id:
+            candidates.append(
+                {
+                    "parent_course_id": p.id,
+                    "child_course_id": ch.id,
+                    "origin": edge["origin"],
+                    "confidence": 1.0,
+                    "reason": edge["reason"][:300],
+                }
+            )
+    for accepted in _filter_cycle_free_edges(all_ids, existing_pairs, candidates):
+        db.add(
+            CoursePrereq(
+                id=str(uuid4()),
+                parent_course_id=accepted["parent_course_id"],
+                child_course_id=accepted["child_course_id"],
+                origin=accepted["origin"],
+                confidence=accepted["confidence"],
+                reason=accepted["reason"],
+            )
+        )
+
+    session.answers_json = json.dumps(answers, ensure_ascii=False)
+    session.summary_json = json.dumps(public_summary, ensure_ascii=False)
+    session.completed_at = now
+    db.commit()
+    return {
+        "diagnostic_summary": public_summary,
+        "program_map": build_program_map(db, user, now),
+    }
+
 

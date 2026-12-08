@@ -1362,7 +1362,62 @@ class ProgramPrereqProposeOut(Output):
     edges: list[ProgramMapEdgeOut] = Field(default_factory=list)
 
 
+# --- Goal-First Diagnostic Onboarding (issue #330, Pathly v1 §2) ------------
+class DiagnosticStartIn(Input):
+    track: Literal["it_cs", "k12_vn"] | None = None
+    goal_text: str = Field(min_length=2, max_length=1000)
+    self_level: Literal["basic", "intermediate", "advanced"] = "basic"
+    weekly_hours: int = Field(default=6, ge=1, le=80)
+    target_deadline: str | None = Field(default=None, max_length=32)
 
 
+class DiagnosticQuestionOut(Output):
+    id: str
+    course_code: str
+    topic: str
+    prompt: str
+    choices: list[str] = Field(default_factory=list)
+    origin: Literal["catalog", "user_material", "ai_formative"]
+    source_id: str
+    location: str
+    source_ref: str
+    source_page: int | None = None
+    quote: str
+
+
+class DiagnosticStartOut(Output):
+    diagnostic_id: str
+    track: Literal["it_cs", "k12_vn"]
+    provider: Literal["llm", "offline"] = "offline"
+    fallback_reason: str | None = None
+    questions: list[DiagnosticQuestionOut] = Field(default_factory=list)
+
+
+class DiagnosticAnswerIn(Input):
+    question_id: str = Field(min_length=1, max_length=64)
+    selected_index: int | None = Field(default=None, ge=0, le=10)
+    unsure: bool = False
+
+
+class DiagnosticSubmitIn(Input):
+    answers: list[DiagnosticAnswerIn] = Field(default_factory=list)
+
+
+class SkillBandOut(Output):
+    area: str
+    level: Literal["basic", "intermediate", "advanced"]
+    score_pct: float
+
+
+class DiagnosticSummaryOut(Output):
+    score_pct: float
+    assessed_level: Literal["basic", "intermediate", "advanced"]
+    weak_topics: list[str] = Field(default_factory=list)
+    skill_bands: list[SkillBandOut] = Field(default_factory=list)
+
+
+class DiagnosticSubmitOut(Output):
+    diagnostic_summary: DiagnosticSummaryOut
+    program_map: ProgramMapOut
 
 

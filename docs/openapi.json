@@ -5329,6 +5329,113 @@
         }
       }
     },
+    "/api/v1/onboarding/diagnostic:start": {
+      "post": {
+        "tags": [
+          "Program Map",
+          "Onboarding"
+        ],
+        "summary": "Post Diagnostic Start",
+        "description": "Start Goal -> Level -> Diagnostic assessment without exposing answer keys.",
+        "operationId": "post_diagnostic_start_api_v1_onboarding_diagnostic_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosticStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticStartOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/onboarding/diagnostic/{diagnostic_id}:submit": {
+      "post": {
+        "tags": [
+          "Program Map",
+          "Onboarding"
+        ],
+        "summary": "Post Diagnostic Submit",
+        "description": "Grade onboarding diagnostic answers and generate a personalized Tiered Program Map.",
+        "operationId": "post_diagnostic_submit_api_v1_onboarding_diagnostic__diagnostic_id__submit_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "diagnostic_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Diagnostic Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosticSubmitIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticSubmitOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reviews/due": {
       "get": {
         "tags": [
@@ -8122,6 +8229,292 @@
           "license"
         ],
         "title": "DecisionOut"
+      },
+      "DiagnosticAnswerIn": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Question Id"
+          },
+          "selected_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Index"
+          },
+          "unsure": {
+            "type": "boolean",
+            "title": "Unsure",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question_id"
+        ],
+        "title": "DiagnosticAnswerIn"
+      },
+      "DiagnosticQuestionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "course_code": {
+            "type": "string",
+            "title": "Course Code"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "catalog",
+              "user_material",
+              "ai_formative"
+            ],
+            "title": "Origin"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "source_ref": {
+            "type": "string",
+            "title": "Source Ref"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "course_code",
+          "topic",
+          "prompt",
+          "origin",
+          "source_id",
+          "location",
+          "source_ref",
+          "quote"
+        ],
+        "title": "DiagnosticQuestionOut"
+      },
+      "DiagnosticStartIn": {
+        "properties": {
+          "track": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "it_cs",
+                  "k12_vn"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track"
+          },
+          "goal_text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 2,
+            "title": "Goal Text"
+          },
+          "self_level": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Self Level",
+            "default": "basic"
+          },
+          "weekly_hours": {
+            "type": "integer",
+            "maximum": 80.0,
+            "minimum": 1.0,
+            "title": "Weekly Hours",
+            "default": 6
+          },
+          "target_deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Deadline"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "goal_text"
+        ],
+        "title": "DiagnosticStartIn"
+      },
+      "DiagnosticStartOut": {
+        "properties": {
+          "diagnostic_id": {
+            "type": "string",
+            "title": "Diagnostic Id"
+          },
+          "track": {
+            "type": "string",
+            "enum": [
+              "it_cs",
+              "k12_vn"
+            ],
+            "title": "Track"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "offline"
+            ],
+            "title": "Provider",
+            "default": "offline"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticQuestionOut"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "diagnostic_id",
+          "track"
+        ],
+        "title": "DiagnosticStartOut"
+      },
+      "DiagnosticSubmitIn": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticAnswerIn"
+            },
+            "type": "array",
+            "title": "Answers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DiagnosticSubmitIn"
+      },
+      "DiagnosticSubmitOut": {
+        "properties": {
+          "diagnostic_summary": {
+            "$ref": "#/components/schemas/DiagnosticSummaryOut"
+          },
+          "program_map": {
+            "$ref": "#/components/schemas/ProgramMapOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "diagnostic_summary",
+          "program_map"
+        ],
+        "title": "DiagnosticSubmitOut"
+      },
+      "DiagnosticSummaryOut": {
+        "properties": {
+          "score_pct": {
+            "type": "number",
+            "title": "Score Pct"
+          },
+          "assessed_level": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Assessed Level"
+          },
+          "weak_topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Weak Topics"
+          },
+          "skill_bands": {
+            "items": {
+              "$ref": "#/components/schemas/SkillBandOut"
+            },
+            "type": "array",
+            "title": "Skill Bands"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score_pct",
+          "assessed_level"
+        ],
+        "title": "DiagnosticSummaryOut"
       },
       "EdgeIn": {
         "properties": {
@@ -12628,6 +13021,34 @@
         "type": "object",
         "title": "ScheduleImpactOut",
         "description": "Titles of the roadmap's tasks whose future sessions move, appear or go."
+      },
+      "SkillBandOut": {
+        "properties": {
+          "area": {
+            "type": "string",
+            "title": "Area"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Level"
+          },
+          "score_pct": {
+            "type": "number",
+            "title": "Score Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "area",
+          "level",
+          "score_pct"
+        ],
+        "title": "SkillBandOut"
       },
       "SourceOut": {
         "properties": {

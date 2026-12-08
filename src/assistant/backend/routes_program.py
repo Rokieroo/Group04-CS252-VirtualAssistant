@@ -21,12 +21,18 @@ from .program_repository import (
     build_program_map,
     import_program_curriculum,
     propose_and_save_course_prereqs,
+    start_diagnostic_session,
+    submit_diagnostic_session,
 )
 from .routes_courses import owned_course
 from .schemas import (
     AssessmentSubmitIn,
     AssessmentSubmitOut,
     CourseWorkspaceOut,
+    DiagnosticStartIn,
+    DiagnosticStartOut,
+    DiagnosticSubmitIn,
+    DiagnosticSubmitOut,
     LibraryOpenIn,
     LibraryOut,
     ProgramImportIn,
@@ -198,4 +204,53 @@ def post_library_open(
     return Response(status_code=204)
 
 
+@router.post(
+    "/onboarding/diagnostic:start",
+    response_model=DiagnosticStartOut,
+    tags=["Onboarding"],
+)
+def post_diagnostic_start(
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+    llm: LLM,
+    data: DiagnosticStartIn,
+):
+    """Start Goal -> Level -> Diagnostic assessment without exposing answer keys."""
+    return start_diagnostic_session(
+        db,
+        user,
+        track=data.track,
+        goal_text=data.goal_text,
+        self_level=data.self_level,
+        weekly_hours=data.weekly_hours,
+        target_deadline=data.target_deadline,
+        now=request.app.state.now(),
+        llm=llm,
+    )
+
+
+@router.post(
+    "/onboarding/diagnostic/{diagnostic_id}:submit",
+    response_model=DiagnosticSubmitOut,
+    tags=["Onboarding"],
+)
+def post_diagnostic_submit(
+    diagnostic_id: str,
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+    data: DiagnosticSubmitIn,
+):
+    """Grade onboarding diagnostic answers and generate a personalized Tiered Program Map."""
+    result = submit_diagnostic_session(
+        db,
+        user,
+        diagnostic_id,
+        [ans.model_dump() for ans in data.answers],
+        request.app.state.now(),
+    )
+    if result is None:
+        raise HTTPException(404, "Diagnostic session not found")
+    return result
 
