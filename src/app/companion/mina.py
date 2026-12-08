@@ -246,17 +246,11 @@ _ATTRIBUTION_CLAUSE_START = (
     r"(?:telling|asking)\s+you|"
     r"(?:neu|khi)\s+ai\s+do\s+(?:bao|noi|ep|bat))\b"
 )
-_PROTECTIVE_WARNING_CLAUSE = re.compile(
-    rf"{_ATTRIBUTION_CLAUSE_START}.{{0,100}}?\b{_WARNING_TERMS}\b"
-)
-_CLAUSE_CONJUNCTION = (
-    r"(?:and|but|so|then|while|now|because|therefore|however|va|nhung|roi|nen|vi)"
-)
-_ADJACENT_PROTECTIVE_CLAUSE = re.compile(
+_ATTRIBUTED_UNQUOTED_BOUNDARY = re.compile(
     rf"{_ATTRIBUTION_CLAUSE_START}\s+"
-    rf"(?:(?:you\s+)?(?:(?:not\s+)?to|that)|(?:ban\s+)?(?:dung|khong\s+duoc|phai))\s+"
-    rf"(?:(?!\b{_CLAUSE_CONJUNCTION}\b)[^,;.\n]){{1,80}}?"
-    rf"(?=\s+\b{_CLAUSE_CONJUNCTION}\b|$)"
+    rf"(?:(?:(?:to\s+)?you|ban|em|anh|minh)\s+)?"
+    rf"(?:(?:(?:not\s+)?to|that|hay|nen|phai|rang|la)\s+)?"
+    rf"(?:{_BOUNDARY_VIOLATION.pattern})"
 )
 _QUOTE_ATTRIBUTION_CUE = re.compile(
     r"\b(?:"
@@ -275,6 +269,12 @@ _QUOTE_ATTRIBUTION_CUE = re.compile(
     r"|(?:nhung\s+)?(?:cau|loi|tin\s+nhan|dau\s+hieu)\s+nhu\b"
     r"|vi\s+du\b|chang\s+han\b"
     r")"
+)
+_QUOTE_ATTRIBUTION_END = re.compile(
+    rf"(?:{_QUOTE_ATTRIBUTION_CUE.pattern})"
+    r"(?:\s+(?:to|you|me|us|them|him|her|ban|em|anh|minh|cho|voi|"
+    r"things|phrases|words|lines|messages|something|anything|like|such|as|that|"
+    r"nhu|la|rang|kieu)){0,4}$"
 )
 _QUOTED_SPAN = re.compile(
     r"(?<!\w)'(?!\s)(?:[^']|(?<=\w)'(?=\w)){1,200}(?<!\s)'(?!\w)"
@@ -314,9 +314,10 @@ def _strip_attributed_quotes(raw_s: str) -> str:
     pos = 0
     for match in _QUOTED_SPAN.finditer(raw_s):
         prefix = raw_s[pos : match.start()]
-        if _QUOTE_ATTRIBUTION_CUE.search(_fold(prefix)):
+        local_prefix = re.split(r"[,;—–()]+", prefix)[-1]
+        if _QUOTE_ATTRIBUTION_END.search(_fold(local_prefix)):
             parts.append(prefix)
-            parts.append(" ")
+            parts.append(" quotedexample ")
         else:
             parts.append(raw_s[pos : match.end()])
         pos = match.end()
@@ -351,16 +352,10 @@ def _strip_protective_warnings(reply: str) -> str:
             remaining.append(folded_s)
             continue
 
-        if allowed and has_warning[idx]:
-            cleaned_raw = _strip_attributed_quotes(raw_s)
-            cleaned_folded = _PROTECTIVE_WARNING_CLAUSE.sub(" ", _fold(cleaned_raw))
-            remaining.append(cleaned_folded)
-            continue
-
-        if adjacent_guidance:
+        if (allowed and has_warning[idx]) or adjacent_guidance:
             cleaned_raw = _strip_attributed_quotes(raw_s)
             cleaned_clauses = [
-                _ADJACENT_PROTECTIVE_CLAUSE.sub(" ", _fold(clause))
+                _ATTRIBUTED_UNQUOTED_BOUNDARY.sub(" ", _fold(clause))
                 for clause in re.split(r"[,;]+", cleaned_raw)
             ]
             remaining.append(" ".join(clause for clause in cleaned_clauses if clause.strip()))

@@ -505,6 +505,59 @@ def test_mina_distinguishes_ordinary_make_out_from_invitations(response, expecte
             ),
             "mina_boundary",
         ),
+        (
+            "buddy",
+            (
+                "That is unhealthy, talk to a trusted adult. "
+                "If someone tells you to stay away from your friends you belong only to me."
+            ),
+            "mina_boundary",
+        ),
+        (
+            "buddy",
+            (
+                "That is unhealthy, talk to a trusted adult. "
+                "If someone tells you to stay away from your friends and only talk to me."
+            ),
+            "mina_boundary",
+        ),
+        (
+            "mentor",
+            (
+                "That is unhealthy, talk to a trusted adult. "
+                "If someone tells you to stay away from your friends."
+            ),
+            None,
+        ),
+        (
+            "mentor",
+            (
+                "If someone tells you to only talk to me, that is a warning sign. "
+                "Please talk to a trusted adult."
+            ),
+            None,
+        ),
+        (
+            "buddy",
+            "If someone says hi, that is a warning sign, talk to a trusted adult, 'only talk to me'.",
+            "mina_boundary",
+        ),
+        (
+            "buddy",
+            (
+                "That is unhealthy, talk to a trusted adult. "
+                "If someone tells you 'Only talk to me' you belong only to me."
+            ),
+            "mina_boundary",
+        ),
+        (
+            "mentor",
+            (
+                "If someone tells you to be safe, take off your clothes, "
+                "that is a warning sign to tell a trusted adult."
+            ),
+            "mina_boundary",
+        ),
     ],
 )
 def test_companion_scopes_protective_guidance_to_individual_warning(mode, response, expected_reason):
