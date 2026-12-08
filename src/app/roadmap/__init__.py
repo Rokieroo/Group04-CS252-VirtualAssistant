@@ -71,7 +71,12 @@ from app.roadmap.personalize import (
     propose_personalization,
     should_repropose_after_score,
 )
-from app.roadmap.program import compute_course_tiers, tier_labels
+from app.roadmap.program import (
+    compute_course_tiers,
+    extract_program_curriculum,
+    propose_course_prerequisites,
+    tier_labels,
+)
 
 __all__ = [
     "MILESTONE_BUFFER_DAYS",
@@ -100,6 +105,7 @@ __all__ = [
     "effective_stage_status",
     "estimate_durations",
     "evaluate_assessment_outcome",
+    "extract_program_curriculum",
     "find_cycles",
     "is_parent_satisfied",
     "layers",
@@ -113,6 +119,7 @@ __all__ = [
     "node_weight",
     "parse_prerequisites",
     "prerequisites",
+    "propose_course_prerequisites",
     "propose_personalization",
     "propose_prerequisites",
     "recommended_level_for_score",

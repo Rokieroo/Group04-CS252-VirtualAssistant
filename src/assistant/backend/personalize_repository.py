@@ -327,6 +327,14 @@ def accept_course_roadmap(
     )
     if _snapshot_hash(nodes_list) != row.snapshot_hash:
         raise HTTPException(409, "proposal_stale")
+    if not indices:
+        db.rollback()
+        return {
+            "proposal_id": proposal_id,
+            "roadmap_id": roadmap.id,
+            "applied_count": 0,
+            "updated_node_ids": [],
+        }
     nodes = {n.id: n for n in nodes_list if n.archived_at is None}
     applied_count = 0
     updated_node_ids: list[str] = []
@@ -488,7 +496,7 @@ def accept_course_roadmap(
         )
     )
     cached["applied_node_ids"] = merged_node_ids
-    if idempotency_key is not None:
+    if idempotency_key is not None and indices:
         idempotency_records[idempotency_key] = {
             "indices": indices,
             "result": result,

@@ -630,3 +630,37 @@ def test_proposal_readback_exposes_committed_indices_and_beats_stale_check(app):
         assert rb_body["applied_indices"] == [0]
         assert rb_body["applied_node_ids"] == first_body["updated_node_ids"]
         assert "_idempotency_records" not in rb_body
+
+
+def test_empty_accept_with_idempotency_keys_does_not_grow_replay_store(app):
+    import json
+
+    from assistant.backend.models import RoadmapProposal
+
+    with TestClient(app) as client:
+        tok, uid = _register(client, "empty_idem@example.com")
+        crs_id, _rm_id, _node_ids = _seed_course_roadmap(app, uid, "empty-idem")
+
+        prop = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 10, "target_goal": "Skip intro", "current_level": "advanced"},
+        )
+        assert prop.status_code == 200, prop.text
+        proposal_id = prop.json()["proposal_id"]
+
+        for i in range(3):
+            res = client.post(
+                f"/api/v1/courses/{crs_id}/roadmap:accept",
+                headers={**_auth(tok), "Idempotency-Key": f"empty-key-{i}"},
+                json={"proposal_id": proposal_id, "accepted_change_indices": []},
+            )
+            assert res.status_code == 200, res.text
+            assert res.json()["applied_count"] == 0
+            assert res.json()["updated_node_ids"] == []
+
+        with app.state.database.sessions() as db:
+            row = db.get(RoadmapProposal, (uid, crs_id, proposal_id))
+            assert row is not None
+            stored = json.loads(row.proposal)
+            assert "_idempotency_records" not in stored
