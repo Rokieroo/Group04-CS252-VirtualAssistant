@@ -10,6 +10,7 @@ from sqlalchemy import select
 from .dependencies import DB, LLM, CurrentUser
 from .formative_repository import get_or_create_stage_assessment
 from .gating_repository import (
+    compute_course_insights,
     open_stage_material,
     submit_stage_assessment,
     update_stage_progress,
@@ -30,6 +31,7 @@ from .routes_courses import owned_course
 from .schemas import (
     AssessmentSubmitIn,
     AssessmentSubmitOut,
+    CourseInsightsOut,
     CourseWorkspaceOut,
     DiagnosticStartIn,
     DiagnosticStartOut,
@@ -317,4 +319,27 @@ def post_roadmap_accept(
     if out is None:
         raise HTTPException(404, "Roadmap proposal not found")
     return out
+
+
+@router.get(
+    "/courses/{course_id}/insights",
+    response_model=CourseInsightsOut,
+    tags=["Insights"],
+)
+def get_course_insights(
+    course_id: str,
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+    llm: LLM,
+):
+    """Return Tab 3 study-to-test behavioral insights and coaching tone for a course."""
+    course = owned_course(db, course_id, user.id)
+    return compute_course_insights(
+        db,
+        user,
+        course,
+        request.app.state.now(),
+        llm=llm,
+    )
 

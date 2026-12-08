@@ -9,6 +9,13 @@ from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy import select, update
 
+from app.llm import (
+    LLMClient,
+    RetryableError,
+    can_invoke_llm,
+    classify_llm_error,
+    is_live_client,
+)
 from app.planner.fsrs import schedule_card_review
 from app.roadmap import (
     PASS_THRESHOLD_PCT,
@@ -18,6 +25,7 @@ from app.roadmap import (
     next_manual_stage_status,
     recommended_level_for_score,
     resolve_persisted_status,
+    resolve_week,
 )
 
 from .catalog_models import Item, NodeMaterial, RoadmapEdge
@@ -470,3 +478,225 @@ def submit_stage_assessment(
         "question_results": question_results,
         "recommended_resources": recommended_resources,
     }
+
+
+def _default_insight_message_vi(
+    *,
+    tone: str,
+    current_week: int,
+    active_title: str,
+    avg_hours: float | None,
+    last_score: float | None,
+    remaining_in_week: int,
+) -> str:
+    if tone == "celebrate":
+        score_part = f" với {round(last_score)}%" if last_score is not None else ""
+        return (
+            f"Tuyệt vời! Bạn đã vượt qua chặng '{active_title}'{score_part} ở Tuần {current_week}. "
+            "Hãy tiếp tục giữ nhịp học này để chinh phục các chặng tiếp theo nhé!"
+        )
+    if tone == "nudge":
+        delay_part = (
+            f" sau khoảng {avg_hours:.1f} giờ kể từ lúc mở học"
+            if avg_hours is not None
+            else ""
+        )
+        if last_score is not None and last_score < PASS_THRESHOLD_PCT:
+            return (
+                f"Bạn đã đạt {round(last_score)}% ở '{active_title}' (Tuần {current_week}){delay_part}. "
+                "Ôn nhanh 25 phút tài liệu cốt lõi rồi làm lại test để đạt >=70% mở khóa chặng tiếp theo nhé!"
+            )
+        return (
+            f"Bạn còn {remaining_in_week} chặng ở Tuần {current_week} chưa kiểm tra xác nhận (như '{active_title}'). "
+            "Dành 20 phút ôn tập và làm test nhanh để chốt kiến thức vững vàng nhé!"
+        )
+    return (
+        f"Bạn đang ở Tuần {current_week} với chặng '{active_title}'. "
+        "Hãy mở tài liệu gợi ý và hoàn thành bài test ngắn khi sẵn sàng để mở khóa bước tiếp theo!"
+    )
+
+
+def compute_course_insights(
+    db,
+    user: User,
+    course: Course,
+    now: datetime,
+    *,
+    llm: LLMClient | None = None,
+) -> dict:
+    """Compute real-time study-to-test analytics and Mina insight for Tab 3 (#325)."""
+    roadmap = db.scalar(
+        select(Roadmap)
+        .where(Roadmap.course_id == course.id, Roadmap.user_id == user.id)
+        .order_by(Roadmap.created_at.desc(), Roadmap.id.desc())
+        .limit(1)
+    )
+    if roadmap is None:
+        return {
+            "course_id": course.id,
+            "current_week": 1,
+            "total_stages": 0,
+            "verified_passed_count": 0,
+            "self_marked_count": 0,
+            "remaining_to_pass_stage": 0,
+            "avg_study_to_test_hours": None,
+            "last_test_score_pct": None,
+            "tone": "encourage",
+            "provider": "offline",
+            "fallback_reason": None,
+            "message_vi": f"Môn {course.title} chưa có lộ trình học. Tạo lộ trình để bắt đầu theo dõi tiến độ nhé!",
+        }
+
+    nodes = list(
+        db.scalars(
+            select(RoadmapNode)
+            .where(RoadmapNode.roadmap_id == roadmap.id)
+            .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id)
+        )
+    )
+    topic_nodes = [n for n in nodes if n.type == "topic"]
+    topic_weeks = [n.week for n in topic_nodes if n.week is not None]
+    resolved = {
+        n.id: (
+            resolve_week(
+                n.week,
+                due_date=n.due_at,
+                term_start=roadmap.created_at,
+                topic_weeks=topic_weeks,
+                is_milestone=n.type == "milestone",
+            )
+            or 1
+        )
+        for n in nodes
+    }
+    strict_edges = _strict_edges_for_roadmap(db, roadmap.id)
+    _, effective_statuses = compute_roadmap_stage_states(
+        nodes, strict_edges, gating_mode=course.gating_mode
+    )
+
+    verified_passed_count = sum(
+        1 for n in topic_nodes if effective_statuses.get(n.id) == "verified_passed"
+    )
+    self_marked_count = sum(
+        1 for n in topic_nodes if effective_statuses.get(n.id) == "self_marked"
+    )
+
+    active_node = next(
+        (
+            n
+            for n in topic_nodes
+            if effective_statuses.get(n.id) not in {"verified_passed", "locked"}
+        ),
+        topic_nodes[-1] if topic_nodes else None,
+    )
+    current_week = resolved.get(active_node.id, 1) if active_node is not None else 1
+    active_title = active_node.title if active_node is not None else course.title
+    remaining_to_pass_stage = sum(
+        1
+        for n in topic_nodes
+        if resolved.get(n.id, 1) == current_week
+        and effective_statuses.get(n.id) != "verified_passed"
+    )
+
+    topic_ids = [n.id for n in topic_nodes]
+    events = (
+        list(
+            db.scalars(
+                select(NodeStatusEvent)
+                .where(
+                    NodeStatusEvent.user_id == user.id,
+                    NodeStatusEvent.node_id.in_(topic_ids),
+                    NodeStatusEvent.score_pct.is_not(None),
+                )
+                .order_by(NodeStatusEvent.created_at.desc())
+            )
+        )
+        if topic_ids
+        else []
+    )
+    last_test_score_pct = float(events[0].score_pct) if events else None
+
+    node_by_id = {n.id: n for n in topic_nodes}
+    deltas: list[float] = []
+    seen_node_delta: set[str] = set()
+    for ev in events:
+        if ev.node_id in seen_node_delta:
+            continue
+        nd = node_by_id.get(ev.node_id)
+        if nd is None or nd.material_opened_at is None:
+            continue
+        diff_hours = (ev.created_at - nd.material_opened_at).total_seconds() / 3600.0
+        if diff_hours >= 0.0:
+            deltas.append(diff_hours)
+            seen_node_delta.add(ev.node_id)
+    avg_study_to_test_hours = (
+        round(sum(deltas) / len(deltas), 1) if deltas else None
+    )
+
+    if (
+        (last_test_score_pct is not None and last_test_score_pct >= PASS_THRESHOLD_PCT)
+        or (topic_nodes and verified_passed_count == len(topic_nodes))
+    ):
+        tone = "celebrate"
+    elif (
+        (last_test_score_pct is not None and last_test_score_pct < PASS_THRESHOLD_PCT)
+        or (avg_study_to_test_hours is not None and avg_study_to_test_hours >= 24.0)
+        or self_marked_count > verified_passed_count
+    ):
+        tone = "nudge"
+    else:
+        tone = "encourage"
+
+    message_vi = _default_insight_message_vi(
+        tone=tone,
+        current_week=current_week,
+        active_title=active_title,
+        avg_hours=avg_study_to_test_hours,
+        last_score=last_test_score_pct,
+        remaining_in_week=remaining_to_pass_stage,
+    )
+    provider = "offline"
+    fallback_reason: str | None = None
+
+    if can_invoke_llm(llm):
+        live = is_live_client(llm)
+        facts = (
+            f"Course={course.title}; week={current_week}; active_stage={active_title}; "
+            f"verified_passed={verified_passed_count}/{len(topic_nodes)}; self_marked={self_marked_count}; "
+            f"last_test_score_pct={last_test_score_pct}; avg_study_to_test_hours={avg_study_to_test_hours}; tone={tone}"
+        )
+        try:
+            res = llm.complete(
+                facts,
+                system=(
+                    "Write one concise (max 45 words), warm Vietnamese coaching message from Mina "
+                    "grounded strictly in the provided course progress numbers."
+                ),
+                max_tokens=160,
+                temperature=0.2,
+            )
+            text = (res.text or "").strip()
+            if text:
+                message_vi = text[:400]
+            provider = "llm" if live else "offline"
+            fallback_reason = None if live else "not_configured"
+        except RetryableError as exc:
+            fallback_reason = exc.reason
+        except Exception as exc:  # noqa: BLE001
+            fallback_reason = classify_llm_error(exc)
+
+    return {
+        "course_id": course.id,
+        "current_week": current_week,
+        "total_stages": len(topic_nodes),
+        "verified_passed_count": verified_passed_count,
+        "self_marked_count": self_marked_count,
+        "remaining_to_pass_stage": remaining_to_pass_stage,
+        "avg_study_to_test_hours": avg_study_to_test_hours,
+        "last_test_score_pct": last_test_score_pct,
+        "tone": tone,
+        "provider": provider,
+        "fallback_reason": fallback_reason,
+        "message_vi": message_vi,
+    }
+

@@ -1461,3 +1461,20 @@ class RoadmapAcceptOut(Output):
     applied_count: int
     updated_node_ids: list[str] = Field(default_factory=list)
 
+
+# --- Behavioral Course Insights (issue #325, Pathly v1 §5.5) ----------------
+class CourseInsightsOut(Output):
+    course_id: str
+    current_week: int
+    total_stages: int
+    verified_passed_count: int
+    self_marked_count: int
+    remaining_to_pass_stage: int
+    avg_study_to_test_hours: float | None = None
+    last_test_score_pct: float | None = None
+    tone: Literal["encourage", "nudge", "celebrate"]
+    provider: Literal["llm", "offline"] = "offline"
+    fallback_reason: str | None = None
+    message_vi: str
+
+
