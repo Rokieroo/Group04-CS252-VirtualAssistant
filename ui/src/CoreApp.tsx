@@ -80,25 +80,37 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   const [libraryRevision, refreshLibrary] = useState(0);
   const [detailId, setDetailId] = useState(() => new URLSearchParams(location.search).get("course_detail"));
   const [mina, setMina] = useState<MinaContext | null>(null);
+  const [minaMinimized, setMinaMinimized] = useState(false);
+  const [libraryCourse, setLibraryCourse] = useState<string>();
+  const [booksFor, setBooksFor] = useState<string | null>(null);
+  const minaCourse = page === "Roadmap" ? detailId ?? selectedCourse?.id
+    : page === "Sources" ? booksFor ?? libraryCourse
+    : page === "Library" && !showCourses ? selectedCourse?.id : undefined;
   // Keep the conversation mounted, but drop stale course hints on navigation.
   useEffect(() => {
     setMina(current => (current && Object.keys(current).length > 0 ? {} : current));
-  }, [page, detailId]);
+  }, [page, detailId, minaCourse]);
   const [minaRevision, refreshMina] = useState(0);
   const updateMode = useCallback((profile: User) => {
     setCompanionMode(profile.companion_mode);
     if (profile.companion_mode === "off") setMina(null);
   }, []);
-  const openMina = (context: MinaContext = {}) => setMina(context);
+  const openMina = (context: MinaContext = {}) => {
+    setMinaMinimized(false);
+    setMina(context);
+  };
   useEffect(() => {
     if (page === "Companion") {
+      setMinaMinimized(false);
       setMina({});
       go("Library");
     }
   }, [page, go]);
   // Course textbooks only after the workspace handoff; the Library tab itself stays the full Library.
-  const [booksFor, setBooksFor] = useState<string | null>(null);
-  useEffect(() => { if (page !== "Sources") setBooksFor(null); }, [page]);
+  useEffect(() => {
+    if (page !== "Sources" || booksFor) setLibraryCourse(undefined);
+    if (page !== "Sources") setBooksFor(null);
+  }, [page, booksFor]);
   // An Apply whose outcome is unknown stays flagged after a fallback until the learner dismisses it.
   const [carried, setCarried] = useState("");
   const [accountLevel, setAccountLevel] = useState<User["account_level"]>("university");
@@ -199,6 +211,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     history.replaceState(null, "", url);
     setDetailId(null);
     setMina(null);
+    setLibraryCourse(undefined);
     setBooksFor(null);
     setCarried("");
     selectedId.current = null;
@@ -269,13 +282,15 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
       }
     >
       {!mock && token && companionMode && companionMode !== "off" && (
-        <MinaPanel key={token} context={mina} hidden={settings}
-          courseId={page === "Roadmap" ? detailId ?? undefined : undefined}
+        <MinaPanel key={token} context={minaMinimized ? null : mina} hidden={settings}
+          courseId={minaCourse} k12={k12}
           onSuggest={prompt => openMina({ ...mina, prompt })}
-          label={pageLabels[page]} onClose={() => setMina(null)}
-          onOpen={() => openMina(page === "Roadmap" && detailId
-            ? { courseId: detailId, topic: selectedCourse?.title } : {})}>
-          <MinaChat refreshKey={minaRevision} token={token} initialMessage={mina?.prompt}
+          label={pageLabels[page]} onClose={() => setMinaMinimized(true)}
+          onOpen={() => openMina(mina?.nodeId && mina.courseId === minaCourse ? mina :
+            page === "Roadmap" && detailId ? { courseId: detailId, topic: selectedCourse?.title } : {})}>
+          <MinaChat courseId={minaCourse}
+            activeNodeTitle={mina?.nodeId && mina.courseId === minaCourse ? mina.topic : undefined}
+            refreshKey={minaRevision} token={token} initialMessage={mina?.prompt}
             onUnauthorized={signOut} onProfileChange={updateMode}
             onNavigate={go} onOpenSettings={() => setSettings(true)} />
         </MinaPanel>
@@ -352,7 +367,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
         />
       )}
       {page === "Home" && <TodayPage go={go} livePlan={!mock} k12={k12} />}
-      {page === "Sources" && !booksFor && <ResourceLibrary key={token ?? "preview"} initialCourse={selectedCourse?.id}
+      {page === "Sources" && !booksFor && <ResourceLibrary key={token ?? "preview"} initialCourse={selectedCourse?.id} onCourseChange={setLibraryCourse}
         preview={mock} sample={sample} k12={k12} revision={libraryRevision} uploadOpen={uploadVisible} go={go} showUpload={course => {
           if (course && course.id !== selectedCourse?.id) selectCourse(course, undefined, true);
           setUploadVisible(Boolean(course));

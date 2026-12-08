@@ -67,6 +67,8 @@ let pendingClearPromise: Promise<unknown> | null = null;
 
 export function MinaChat({
   initialMessage,
+  courseId,
+  activeNodeTitle,
   refreshKey = 0,
   token,
   onUnauthorized,
@@ -75,6 +77,8 @@ export function MinaChat({
   onOpenSettings,
 }: {
   initialMessage?: string;
+  courseId?: string;
+  activeNodeTitle?: string;
   refreshKey?: number;
   token: string;
   onUnauthorized: () => void;
@@ -506,6 +510,10 @@ export function MinaChat({
                       message,
                       mood: selectedMood,
                       require_live: sendMode === "girlfriend",
+                      // The server resolves ownership and live progress for this course.
+                      course_id: courseId,
+                      context_snapshot: courseId && activeNodeTitle
+                        ? { active_node_title: activeNodeTitle.slice(0, 200) } : undefined,
                     });
                     if (!mountedRef.current) return;
                     const userMessage = response.safety_flag

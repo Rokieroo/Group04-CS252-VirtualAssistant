@@ -24,6 +24,7 @@ const kinds: Record<string, string> = {
 };
 type Props = {
   initialCourse?: string;
+  onCourseChange?: (id: string | undefined) => void;
   k12?: boolean;
   preview: boolean;
   sample: boolean;
@@ -80,6 +81,7 @@ async function legacyResources(
 
 export function ResourceLibrary({
   initialCourse,
+  onCourseChange,
   k12 = false,
   preview,
   sample,
@@ -97,6 +99,9 @@ export function ResourceLibrary({
     : kinds;
   const [courses, setCourses] = useState<OwnedCourse[]>([]);
   const [course, setCourse] = useState(initialCourse ?? "");
+  useEffect(() => {
+    onCourseChange?.(course || undefined);
+  }, [course, onCourseChange]);
   const prevInitial = useRef(initialCourse);
   const [kind, setKind] = useState("");
   const [level, setLevel] = useState("");
