@@ -303,3 +303,170 @@ def test_generate_roadmap_repairs_same_week_llm_cycles(app, client):
     assert ("Alpha Basics", "Beta Basics") in strict_pairs
     assert ("Alpha Basics", "Gamma Advanced") in strict_pairs
     assert ("Beta Basics", "Alpha Basics") not in strict_pairs
+    # Parsed JSON is not the original pages: no topic gets a made-up page-1 citation.
+    assert all(n["source_page"] is None for n in resp.json()["nodes"] if n["type"] == "topic")
+
+
+def test_curriculum_accepts_five_digit_course_codes():
+    from app.roadmap.program import extract_program_curriculum
+
+    courses, edges = extract_program_curriculum(
+        "CSC10012: Programming Basics | 4 credits\n"
+        "CSC10014: Introduction to Virtual Assistants | 4 credits | Prereq: CSC10012\n"
+        "CS161: Introduction to Programming | 4 credits\n"
+    )
+    assert [c["code"] for c in courses] == ["CSC10012", "CSC10014", "CS161"]
+    assert [(e["parent_course_code"], e["child_course_code"]) for e in edges] == [
+        ("CSC10012", "CSC10014")
+    ]
+
+
+def test_arrow_chain_codes_never_merge_distinct_titles():
+    from app.roadmap.program import extract_program_curriculum
+
+    courses, edges = extract_program_curriculum(
+        "Introduction to Programming I -> Introduction to Programming II"
+    )
+    assert [c["title"] for c in courses] == [
+        "Introduction to Programming I",
+        "Introduction to Programming II",
+    ]
+    assert len({c["code"] for c in courses}) == 2
+    assert [(e["parent_course_code"], e["child_course_code"]) for e in edges] == [
+        (courses[0]["code"], courses[1]["code"])
+    ]
+
+
+def test_course_prereq_proposal_keeps_zero_confidence_and_survives_retryable_errors():
+    from app.llm import RetryableError
+    from app.roadmap.program import propose_course_prerequisites
+
+    courses = [
+        {"id": "a", "code": "ART101", "title": "Drawing"},
+        {"id": "b", "code": "ART201", "title": "Painting"},
+    ]
+    reply = json.dumps(
+        {"edges": [{"parent_code": "ART101", "child_code": "ART201", "reason": "r", "confidence": 0.0}]}
+    )
+    edges, provider, reason = propose_course_prerequisites(courses, llm=_LiveStub(reply))
+    assert [e["confidence"] for e in edges] == [0.0]
+    assert (provider, reason) == ("llm", None)
+
+    class _Exhausted(_LiveStub):
+        def complete(self, *args, **kwargs):
+            raise RetryableError("HTTP 503 from every model")
+
+    dsa = [
+        {"id": "p", "code": "CS161", "title": "Introduction to Programming"},
+        {"id": "d", "code": "CS163", "title": "Data Structures"},
+    ]
+    edges, provider, reason = propose_course_prerequisites(dsa, llm=_Exhausted(""))
+    assert (provider, reason) == ("offline", "provider_unavailable")
+    assert [(e["parent_course_id"], e["child_course_id"]) for e in edges] == [("p", "d")]
+
+
+def test_import_keeps_courses_with_different_codes_and_resolves_newly_assigned_codes(client):
+    headers = _auth(client, "import-codes@example.com")
+    client.post("/api/v1/courses", headers=headers, json={"title": "Calculus I"})
+    payload = {
+        "courses": [
+            {"code": "MTH101", "title": "Calculus I"},
+            {"code": "CS320", "title": "Numerical Methods"},
+            {"code": "CS401", "title": "Special Topics"},
+            {"code": "CS402", "title": "Special Topics"},
+        ],
+        "edges": [
+            {"parent_course_code": "MTH101", "child_course_code": "CS320"},
+            {"parent_course_code": "CS401", "child_course_code": "CS402"},
+        ],
+        "auto_link_prereqs": False,
+    }
+    res = client.post("/api/v1/program-map:import", headers=headers, json=payload)
+    assert res.status_code == 201, res.text
+    courses = client.get("/api/v1/courses", headers=headers).json()
+    by_code = {c["code"]: c["id"] for c in courses}
+    assert {"MTH101", "CS320", "CS401", "CS402"} <= set(by_code)
+    assert sum(c["title"] == "Calculus I" for c in courses) == 1
+    pairs = {(e["parent_course_id"], e["child_course_id"]) for e in res.json()["edges"]}
+    assert (by_code["MTH101"], by_code["CS320"]) in pairs
+    assert (by_code["CS401"], by_code["CS402"]) in pairs
+
+
+def test_prereq_proposal_response_carries_confidence(client):
+    headers = _auth(client, "propose-confidence@example.com")
+    for title, code in (("Introduction to Programming", "CS161"), ("Data Structures", "CS163")):
+        client.post("/api/v1/courses", headers=headers, json={"title": title, "code": code})
+    res = client.post("/api/v1/program-map/prereqs:propose?persist=false", headers=headers)
+    assert res.status_code == 200, res.text
+    assert [e["confidence"] for e in res.json()["edges"]] == [0.9]
+
+
+def test_generate_roadmap_checks_proposals_against_persisted_edges(app, client):
+    from sqlalchemy import text
+
+    from assistant.backend.catalog_models import Concept
+
+    headers = _auth(client, "persisted-cycle@example.com")
+    course = client.post("/api/v1/courses", headers=headers, json={"title": "Graph"}).json()["id"]
+    with app.state.database.sessions() as db:
+        db.add_all(
+            [
+                Concept(id="ca", course_id=course, slug="alpha", title="Alpha"),
+                Concept(id="cb", course_id=course, slug="beta", title="Beta"),
+            ]
+        )
+        db.flush()
+        db.execute(
+            text("INSERT INTO prereqs (parent_id,child_id,kind,confidence) VALUES ('ca','cb','strict',0.95)")
+        )
+        db.commit()
+    reply = json.dumps(
+        {
+            "edges": [
+                {"parent": "beta", "child": "alpha", "confidence": 0.9, "reason": "Closes a cycle."},
+                {"parent": "alpha", "child": "gamma", "confidence": 0.95, "reason": "Independent."},
+            ]
+        }
+    )
+    app.dependency_overrides[get_client] = lambda: _LiveStub(reply)
+    try:
+        resp = client.post(
+            f"/api/v1/courses/{course}/roadmap:generate",
+            headers=headers,
+            json={"nodes": [{"title": t, "week": 1} for t in ("Alpha", "Beta", "Gamma")]},
+        )
+    finally:
+        app.dependency_overrides.clear()
+    assert resp.status_code == 201, resp.text
+    graph = client.get(f"/api/v1/roadmaps/{resp.json()['id']}/graph", headers=headers).json()
+    title = {n["id"]: n["title"] for n in graph["nodes"]}
+    strict = {(title[e["parent"]], title[e["child"]]) for e in graph["edges"] if e["kind"] == "strict"}
+    assert {("Alpha", "Beta"), ("Alpha", "Gamma")} <= strict
+    assert ("Beta", "Alpha") not in strict
+
+
+def test_generate_roadmap_reports_offline_when_prereq_call_fails_or_is_skipped(app, client):
+    from app.llm import RetryableError
+
+    class _Exhausted(_LiveStub):
+        def complete(self, *args, **kwargs):
+            raise RetryableError("HTTP 503 from every model")
+
+    headers = _auth(client, "prereq-outcome@example.com")
+    course = client.post("/api/v1/courses", headers=headers, json={"title": "Outcome"}).json()["id"]
+    cases = [
+        (_Exhausted(""), ["Alpha", "Beta"], "provider_unavailable"),
+        (_LiveStub('{"edges": []}'), ["Alpha"], "too_few_topics"),
+    ]
+    for llm, titles, reason in cases:
+        app.dependency_overrides[get_client] = lambda llm=llm: llm
+        try:
+            resp = client.post(
+                f"/api/v1/courses/{course}/roadmap:generate",
+                headers=headers,
+                json={"nodes": [{"title": t, "week": 1} for t in titles]},
+            )
+        finally:
+            app.dependency_overrides.clear()
+        assert resp.status_code == 201, resp.text
+        assert (resp.json()["provider"], resp.json()["fallback_reason"]) == ("offline", reason)

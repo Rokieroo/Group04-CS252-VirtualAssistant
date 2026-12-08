@@ -596,6 +596,7 @@ def propose_and_save_course_prereqs(
                 "child_course_id": edge["child_course_id"],
                 "origin": edge["origin"],
                 "reason": edge["reason"],
+                "confidence": edge["confidence"],
             }
             for edge in proposed
         ],
@@ -644,11 +645,14 @@ def import_program_curriculum(
         title = str(item.get("title") or "").strip()
         if not title:
             continue
-        course = (
-            by_code.get(code.casefold())
-            if code
-            else None
-        ) or by_title.get(title.casefold())
+        course = by_code.get(code.casefold()) if code else None
+        if course is None:
+            same_title = by_title.get(title.casefold())
+            # A title match is the same course only if the codes do not disagree.
+            if same_title is not None and not (
+                code and same_title.code and same_title.code.casefold() != code.casefold()
+            ):
+                course = same_title
         lang = str(item.get("language") or default_lang)
         if course is None:
             course = Course(
@@ -677,6 +681,7 @@ def import_program_curriculum(
         else:
             if code and not course.code:
                 course.code = code
+                by_code[code.casefold()] = course
         imported_courses.append(course)
 
     all_user_courses = list(
