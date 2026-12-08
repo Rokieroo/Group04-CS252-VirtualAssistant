@@ -262,12 +262,18 @@ function describeChange(change: Proposal["changes"][number], k12: boolean) {
     case "add_foundation":
       return [k12 ? "Bổ sung kiến thức nền" : "Add foundation lesson", fields.title,
         fields.duration_minutes && fields.duration_minutes + " " + minutes].filter(Boolean).join(" · ");
-    case "split_week":
-      return k12 ? `Chia bài · ${fields.part_minutes} phút vào tuần ${fields.next_week}`
-        : `Split lesson · ${fields.part_minutes} min in week ${fields.next_week}`;
-    case "reorder_within_week":
-      return (k12 ? "Vị trí mới trong tuần" : "New position within week") + " · " +
-        (fields.position ?? fields.order ?? value);
+    case "split_week": {
+      const details = [
+        fields.part_minutes != null ? `${fields.part_minutes} ${minutes}` : "",
+        fields.next_week != null ? `${k12 ? "vào tuần" : "in week"} ${fields.next_week}` : "",
+      ].filter(Boolean).join(" ");
+      return [k12 ? "Chia bài" : "Split lesson", details].filter(Boolean).join(" · ");
+    }
+    case "reorder_within_week": {
+      const raw = fields.position ?? fields.order ?? value;
+      const target = typeof raw === "string" || typeof raw === "number" ? String(raw) : "";
+      return [k12 ? "Vị trí mới trong tuần" : "New position within week", target].filter(Boolean).join(" · ");
+    }
     default:
       return change.action.replaceAll("_", " ");
   }
