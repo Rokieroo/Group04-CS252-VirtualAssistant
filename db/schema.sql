@@ -856,7 +856,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0030_diagnostic_sessions'
+SELECT '0031_roadmap_proposals'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -945,3 +945,25 @@ CREATE TABLE IF NOT EXISTS diagnostic_sessions (
 );
 
 CREATE INDEX IF NOT EXISTS ix_diagnostic_sessions_user_id ON diagnostic_sessions (user_id);
+
+CREATE TABLE IF NOT EXISTS roadmap_proposals (
+    id VARCHAR(36) PRIMARY KEY,
+    roadmap_id VARCHAR(36) NOT NULL REFERENCES roadmaps(id) ON DELETE CASCADE,
+    course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    weekly_hours INTEGER NOT NULL DEFAULT 6,
+    target_goal TEXT NOT NULL DEFAULT '',
+    current_level TEXT NOT NULL DEFAULT 'basic',
+    summary TEXT NOT NULL DEFAULT '',
+    changes_json TEXT NOT NULL DEFAULT '[]',
+    accepted_indices_json TEXT,
+    provider TEXT NOT NULL DEFAULT 'offline',
+    fallback_reason TEXT,
+    accepted_at TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT ck_proposal_level CHECK (current_level IN ('basic', 'intermediate', 'advanced'))
+);
+
+CREATE INDEX IF NOT EXISTS ix_roadmap_proposals_course_id ON roadmap_proposals (course_id);
+
+CREATE INDEX IF NOT EXISTS ix_roadmap_proposals_user_id ON roadmap_proposals (user_id);

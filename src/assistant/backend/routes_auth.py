@@ -41,6 +41,7 @@ from .models import (
     ReviewLog,
     Roadmap,
     RoadmapNode,
+    RoadmapProposal,
     ScheduleEntry,
     Source,
     Task,
@@ -561,6 +562,7 @@ async def delete_account(
     db.execute(delete(PointerReview).where(PointerReview.user_id == user_id))
     db.execute(delete(Placement).where(Placement.user_id == user_id))
     db.execute(delete(DiagnosticSession).where(DiagnosticSession.user_id == user_id))
+    db.execute(delete(RoadmapProposal).where(RoadmapProposal.user_id == user_id))
     db.execute(delete(FormativeAssessment).where(FormativeAssessment.user_id == user_id))
     db.execute(delete(NodeStatusEvent).where(NodeStatusEvent.user_id == user_id))
     db.execute(delete(ReviewCard).where(ReviewCard.user_id == user_id))

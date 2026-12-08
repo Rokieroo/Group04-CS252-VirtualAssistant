@@ -1055,5 +1055,45 @@ class DiagnosticSession(Base):
     )
 
 
+class RoadmapProposal(Base):
+    """Persisted AI/offline personalization proposal for a course roadmap (#331)."""
+
+    __tablename__ = "roadmap_proposals"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    roadmap_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("roadmaps.id", ondelete="CASCADE")
+    )
+    course_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("courses.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    weekly_hours: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
+    target_goal: Mapped[str] = mapped_column(Text, default="", server_default="")
+    current_level: Mapped[str] = mapped_column(
+        Text, default="basic", server_default="basic"
+    )
+    summary: Mapped[str] = mapped_column(Text, default="", server_default="")
+    changes_json: Mapped[str] = mapped_column(
+        Text, default="[]", server_default="[]"
+    )
+    accepted_indices_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    provider: Mapped[str] = mapped_column(
+        Text, default="offline", server_default="offline"
+    )
+    fallback_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, server_default=func.current_timestamp()
+    )
+    __table_args__ = (
+        CheckConstraint(
+            "current_level IN ('basic', 'intermediate', 'advanced')",
+            name="ck_proposal_level",
+        ),
+    )
+
+
 # Register graph/exercise extensions on the canonical schema metadata.
 from . import catalog_models  # noqa: F401
