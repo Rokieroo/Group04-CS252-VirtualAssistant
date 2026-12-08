@@ -702,6 +702,10 @@ def import_program_curriculum(
         )
     )
     all_ids = [c.id for c in all_user_courses]
+    # A title shared by several courses names none of them: such an edge endpoint is
+    # skipped rather than bound to whichever row the title index kept.
+    title_counts = Counter(c.title.strip().casefold() for c in all_user_courses if c.title)
+    by_title = {key: course for key, course in by_title.items() if title_counts[key] <= 1}
     existing_pairs = _existing_course_edges(db, all_ids)
 
     explicit_candidates: list[dict] = []

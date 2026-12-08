@@ -423,6 +423,22 @@ def test_import_keeps_courses_with_different_codes_and_resolves_newly_assigned_c
     assert (by_code["CS401"], by_code["CS402"]) in pairs
 
 
+def test_import_skips_edge_endpoints_named_by_a_shared_title(client):
+    headers = _auth(client, "ambiguous-title@example.com")
+    payload = {
+        "courses": [
+            {"code": "CS401", "title": "Special Topics"},
+            {"code": "CS402", "title": "Special Topics"},
+            {"code": "CS499", "title": "Capstone"},
+        ],
+        "edges": [{"parent_course_code": "Special Topics", "child_course_code": "CS499"}],
+        "auto_link_prereqs": False,
+    }
+    res = client.post("/api/v1/program-map:import", headers=headers, json=payload)
+    assert res.status_code == 201, res.text
+    assert res.json()["edges"] == []
+
+
 def test_prereq_proposal_response_carries_confidence(client):
     headers = _auth(client, "propose-confidence@example.com")
     for title, code in (("Introduction to Programming", "CS161"), ("Data Structures", "CS163")):
