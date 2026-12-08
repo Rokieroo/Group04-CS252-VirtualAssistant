@@ -301,6 +301,7 @@ def post_roadmap_propose(
 @router.post(
     "/courses/{course_id}/roadmap:accept",
     response_model=RoadmapAcceptOut,
+    responses={409: {"description": "Proposal already accepted or roadmap snapshot is stale"}},
     tags=["Roadmap"],
 )
 def post_roadmap_accept(

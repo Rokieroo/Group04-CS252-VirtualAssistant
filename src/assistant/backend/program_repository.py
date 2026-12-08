@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import defaultdict
 from datetime import datetime, timedelta
@@ -1038,6 +1039,24 @@ def check_propose_rate_limit(db, user_id: str, now: datetime) -> None:
         )
 
 
+def _roadmap_snapshot_hash(nodes: list[RoadmapNode]) -> str:
+    """Deterministic digest of roadmap node state to detect concurrent edits (#375)."""
+    canonical = sorted(
+        (
+            n.id,
+            n.type,
+            n.week,
+            n.duration_minutes,
+            n.known,
+            n.status,
+        )
+        for n in nodes
+    )
+    return hashlib.sha256(
+        json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
 def propose_course_roadmap(
     db,
     user: User,
@@ -1099,6 +1118,7 @@ def propose_course_roadmap(
         current_level=current_level,
         summary=summary,
         changes_json=json.dumps(changes, ensure_ascii=False),
+        snapshot_hash=_roadmap_snapshot_hash(nodes),
         provider=provider,
         fallback_reason=fallback_reason,
         created_at=now,
@@ -1144,12 +1164,32 @@ def accept_course_roadmap_proposal(
                 seen_idx.add(idx)
                 selected.append(idx)
 
+    # Idempotent retry recovery runs BEFORE snapshot staleness validation (#375).
+    if proposal.accepted_at is not None and proposal.accepted_indices_json is not None:
+        prev_indices = json.loads(proposal.accepted_indices_json)
+        if prev_indices == selected:
+            stored = json.loads(
+                proposal.applied_result_json
+                or '{"applied_count": 0, "updated_node_ids": []}'
+            )
+            return {
+                "proposal_id": proposal.id,
+                "roadmap_id": proposal.roadmap_id,
+                "applied_count": int(stored.get("applied_count", 0)),
+                "updated_node_ids": list(stored.get("updated_node_ids", [])),
+            }
+        raise HTTPException(409, "proposal_already_accepted_with_different_indices")
+
     nodes = {
         n.id: n
         for n in db.scalars(
             select(RoadmapNode).where(RoadmapNode.roadmap_id == proposal.roadmap_id)
         )
     }
+    if proposal.snapshot_hash:
+        current_hash = _roadmap_snapshot_hash(list(nodes.values()))
+        if current_hash != proposal.snapshot_hash:
+            raise HTTPException(409, "roadmap_modified_since_proposal")
     updated_ids: list[str] = []
     applied_count = 0
 
@@ -1212,6 +1252,9 @@ def accept_course_roadmap_proposal(
 
     dedup_updated = list(dict.fromkeys(updated_ids))
     proposal.accepted_indices_json = json.dumps(selected)
+    proposal.applied_result_json = json.dumps(
+        {"applied_count": applied_count, "updated_node_ids": dedup_updated}
+    )
     proposal.accepted_at = now
     db.commit()
     return {
