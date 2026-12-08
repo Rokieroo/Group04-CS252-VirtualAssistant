@@ -13,7 +13,7 @@ from datetime import timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request
 from sqlalchemy import delete, select, update
 
 from app.ingest import InvalidDocument, TextFormat
@@ -1124,13 +1124,26 @@ def accept_roadmap_changes(
     db: DB,
     user: CurrentUser,
     request: Request,
+    idempotency_key: str | None = Header(
+        default=None, alias="Idempotency-Key", min_length=1, max_length=128
+    ),
 ):
     """Apply accepted roadmap personalization changes without deleting syllabus topics (#331)."""
+    header_key = idempotency_key.strip() if idempotency_key is not None else None
+    body_key = data.idempotency_key.strip() if data.idempotency_key is not None else None
+    if header_key == "":
+        raise HTTPException(422, "invalid_idempotency_key")
+    if body_key == "":
+        raise HTTPException(422, "invalid_idempotency_key")
+    if header_key is not None and body_key is not None and header_key != body_key:
+        raise HTTPException(422, "idempotency_key_conflict")
+    resolved_key = header_key or body_key
     return accept_course_roadmap(
         db,
         user,
         course_id,
         proposal_id=data.proposal_id,
         accepted_change_indices=data.accepted_change_indices,
+        idempotency_key=resolved_key,
         now=request.app.state.now(),
     )

@@ -767,11 +767,14 @@ class RoadmapProposeOut(Output):
     fallback_reason: str | None = None
     summary: str
     changes: list[ProposalChangeOut] = Field(default_factory=list)
+    applied_indices: list[int] = Field(default_factory=list)
+    applied_node_ids: list[str] = Field(default_factory=list)
 
 
 class RoadmapAcceptIn(Input):
     proposal_id: str = Field(min_length=1, max_length=100)
     accepted_change_indices: list[int] | None = None
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class RoadmapAcceptOut(Output):
