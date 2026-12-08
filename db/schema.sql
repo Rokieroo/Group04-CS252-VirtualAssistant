@@ -856,7 +856,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0031_roadmap_proposals'
+SELECT '0032_proposal_idempotency'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -957,6 +957,8 @@ CREATE TABLE IF NOT EXISTS roadmap_proposals (
     summary TEXT NOT NULL DEFAULT '',
     changes_json TEXT NOT NULL DEFAULT '[]',
     accepted_indices_json TEXT,
+    snapshot_hash TEXT,
+    applied_result_json TEXT,
     provider TEXT NOT NULL DEFAULT 'offline',
     fallback_reason TEXT,
     accepted_at TIMESTAMP,

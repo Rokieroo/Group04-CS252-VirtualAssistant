@@ -1079,6 +1079,8 @@ class RoadmapProposal(Base):
         Text, default="[]", server_default="[]"
     )
     accepted_indices_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    snapshot_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    applied_result_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     provider: Mapped[str] = mapped_column(
         Text, default="offline", server_default="offline"
     )
