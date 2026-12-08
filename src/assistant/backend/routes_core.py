@@ -1306,5 +1306,5 @@ def accept_roadmap_changes(
         proposal_id=data.proposal_id,
         accepted_change_indices=data.accepted_change_indices,
         idempotency_key=resolved_key,
-        now=request.app.state.now(),
+        now_fn=request.app.state.now,
     )

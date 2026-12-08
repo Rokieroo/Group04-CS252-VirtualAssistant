@@ -331,13 +331,19 @@ def accept_course_roadmap(
     accepted_change_indices: list[int] | None = None,
     idempotency_key: str | None = None,
     now: datetime | None = None,
+    now_fn: Callable[[], datetime] | None = None,
 ) -> dict[str, Any]:
-    """Apply accepted proposal changes in one transaction without deleting syllabus nodes."""
+    """Apply accepted proposal changes in one transaction without deleting syllabus nodes.
+
+    With ``now_fn`` expiry is judged after the proposal lock, so a request that waited on
+    the lock past expiry cannot apply changes to a row kept only for replays.
+    """
     course = db.get(Course, course_id)
     if course is None or course.owner_id != user.id:
         raise HTTPException(404, "Course not found")
 
-    now = now or utcnow()
+    clock = (lambda: now) if now is not None else (now_fn or utcnow)
+    arrived_at = clock()  # replay eligibility is judged at arrival, new changes after the lock
     # Serialize writers on both SQLite and PostgreSQL before reading proposal/nodes.
     proposal_lock = db.execute(
         update(RoadmapProposal)
@@ -357,7 +363,8 @@ def accept_course_roadmap(
             RoadmapProposal.proposal_id == proposal_id,
         ).with_for_update()
     ).scalar_one_or_none()
-    if row is None or row.expires_at + _REPLAY_GRACE <= now:
+    now = clock()
+    if row is None or row.expires_at + _REPLAY_GRACE <= arrived_at:
         raise HTTPException(404, "Proposal not found")
     cached = json.loads(row.proposal)
     if row.expires_at <= now:

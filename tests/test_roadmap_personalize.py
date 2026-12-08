@@ -725,6 +725,57 @@ def test_committed_accept_stays_recoverable_just_after_the_proposal_expires(app,
         ).status_code == 404
 
 
+def test_accept_that_waits_on_the_lock_past_expiry_is_refused(app, clock, monkeypatch):
+    from sqlalchemy.orm import Session
+    from sqlalchemy.sql.dml import Update
+
+    with TestClient(app) as client:
+        tok, uid = _register(client, "lock_wait_expiry@example.com")
+        crs_id, _, _ = _seed_course_roadmap(app, uid, "lock-wait-expiry")
+        prop = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 3, "target_goal": "Pass Midterm Exam", "current_level": "basic"},
+        )
+        assert prop.status_code == 200, prop.text
+        proposal_id = prop.json()["proposal_id"]
+        clock[0] += timedelta(hours=24) - timedelta(seconds=1)  # arrives just before expiry
+
+        original_execute = Session.execute
+
+        def _wait_past_expiry(self, statement, *args, **kwargs):
+            # The proposal lock is granted only after the proposal has expired.
+            if isinstance(statement, Update) and statement.table.name == "roadmap_proposals":
+                clock[0] += timedelta(seconds=2)
+            return original_execute(self, statement, *args, **kwargs)
+
+        monkeypatch.setattr(Session, "execute", _wait_past_expiry)
+        late = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers=_auth(tok),
+            json={"proposal_id": proposal_id, "accepted_change_indices": [0]},
+        )
+        monkeypatch.undo()
+        assert late.status_code == 404, late.text
+        with app.state.database.sessions() as db:
+            row = db.get(RoadmapProposal, (uid, crs_id, proposal_id))
+            assert json.loads(row.applied_indices or "[]") == []
+
+        # An exact replay that arrives inside the grace still recovers its committed result,
+        # even if it gets the lock only after the grace has ended.
+        keyed = {**_auth(tok), "Idempotency-Key": "grace-edge"}
+        accept = {"proposal_id": proposal_id, "accepted_change_indices": [0]}
+        clock[0] -= timedelta(seconds=10)  # back before expiry
+        first = client.post(f"/api/v1/courses/{crs_id}/roadmap:accept", headers=keyed, json=accept)
+        assert first.status_code == 200, first.text
+        clock[0] += timedelta(hours=1, seconds=8)  # one second before the grace ends
+        monkeypatch.setattr(Session, "execute", _wait_past_expiry)
+        retry = client.post(f"/api/v1/courses/{crs_id}/roadmap:accept", headers=keyed, json=accept)
+        monkeypatch.undo()
+        assert retry.status_code == 200, retry.text
+        assert retry.json() == first.json()
+
+
 def test_cors_preflight_allows_idempotency_key_header(app):
     origin = app.state.settings.cors_origins[0]
     with TestClient(app) as client:
