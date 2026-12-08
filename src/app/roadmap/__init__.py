@@ -13,6 +13,7 @@ from app.roadmap.builder import (
     build_roadmap,
     parse_prerequisites,
     propose_prerequisites,
+    remove_transitive_edges,
 )
 from app.roadmap.duration import (
     MINUTES_PER_CREDIT,
@@ -123,6 +124,7 @@ __all__ = [
     "propose_personalization",
     "propose_prerequisites",
     "recommended_level_for_score",
+    "remove_transitive_edges",
     "resolve_persisted_status",
     "resolve_week",
     "review_weeks",

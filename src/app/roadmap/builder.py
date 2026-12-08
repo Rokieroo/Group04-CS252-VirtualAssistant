@@ -135,6 +135,8 @@ def _topic_rows(topics: Iterable[Any]) -> list[dict[str, Any]]:
                 "difficulty": integer(_topic_value(topic, "difficulty")) or 1,
                 "bloom_level": text(_topic_value(topic, "bloom_level")) or "understand",
                 "due_at": _as_datetime(_topic_value(topic, "due_at")),
+                "aliases": list(_topic_value(topic, "aliases", ()) or ()),
+                "clo_codes": list(_topic_value(topic, "clo_codes", ()) or ()),
             }
         )
 
@@ -169,6 +171,8 @@ def _topic_rows(topics: Iterable[Any]) -> list[dict[str, Any]]:
                 "difficulty": min(3, max(1, int(extra.get("difficulty") or 1))),
                 "bloom_level": extra.get("bloom_level") or "understand",
                 "due_at": extra.get("due_at"),
+                "aliases": extra.get("aliases") or [],
+                "clo_codes": extra.get("clo_codes") or [],
             }
         )
     return rows
@@ -328,11 +332,18 @@ def _confidence(value: Any) -> float:
         return 0.0
 
 
-def parse_prerequisites(answer: str, valid_slugs: Iterable[str]) -> list[Edge]:
-    """Validate an LLM answer, dropping unknown topics and self-loops.
+def parse_prerequisites(
+    answer: str,
+    valid_slugs: Iterable[str],
+    *,
+    aliases: dict[str, str] | None = None,
+) -> list[Edge]:
+    """Validate an LLM answer, dropping unknown topics, self-loops, and bidirectional ties.
 
     Confidence is clamped to 0..1 here; the 0.6 threshold is a builder decision so
-    callers can inspect weaker proposals during review.
+    callers can inspect weaker proposals during review. ``aliases`` optionally maps
+    normalized titles/aliases to canonical slugs so edges referencing topic titles
+    instead of slugs are recovered cleanly.
     """
     try:
         data = json.loads(answer)
@@ -353,14 +364,32 @@ def parse_prerequisites(answer: str, valid_slugs: Iterable[str]) -> list[Edge]:
     valid = set(valid_slugs)
     canonical = {slug: slug for slug in valid}
     canonical.update({slugify(slug): slug for slug in valid})
+    by_key = {comparison_key(slug): slug for slug in valid if comparison_key(slug)}
+    if aliases:
+        for raw_alias, target_slug in aliases.items():
+            if target_slug not in valid:
+                continue
+            alias_slug = slugify(raw_alias)
+            if alias_slug and alias_slug not in canonical:
+                canonical[alias_slug] = target_slug
+            alias_key = comparison_key(raw_alias)
+            if alias_key and alias_key not in by_key:
+                by_key[alias_key] = target_slug
+
+    def _resolve_slug(raw: str) -> str:
+        return (
+            canonical.get(raw)
+            or by_key.get(comparison_key(raw))
+            or canonical.get(slugify(raw))
+            or ""
+        )
+
     found: dict[tuple[str, str], Edge] = {}
     for row in rows:
         if not isinstance(row, dict):
             continue
-        parent = str(row.get("parent_slug") or row.get("parent") or "").strip()
-        child = str(row.get("child_slug") or row.get("child") or "").strip()
-        parent = canonical.get(parent, canonical.get(slugify(parent), ""))
-        child = canonical.get(child, canonical.get(slugify(child), ""))
+        parent = _resolve_slug(str(row.get("parent_slug") or row.get("parent") or "").strip())
+        child = _resolve_slug(str(row.get("child_slug") or row.get("child") or "").strip())
         if not parent or not child or parent == child:
             continue
         confidence = _confidence(row.get("confidence", 0.0))
@@ -377,18 +406,161 @@ def parse_prerequisites(answer: str, valid_slugs: Iterable[str]) -> list[Edge]:
     return list(found.values())
 
 
+def remove_transitive_edges(
+    edges: Iterable[Edge],
+    *,
+    min_confidence: float = STRICT_CONFIDENCE,
+) -> list[Edge]:
+    """Drop redundant transitive strict edges (``u -> v`` when ``u -> ... -> v`` exists).
+
+    Only strict edges with ``confidence >= min_confidence`` participate in transitive
+    reachability, because weaker edges are suggestions rather than enforced prerequisites.
+    Soft edges and below-threshold suggestion edges are preserved unchanged.
+
+    The qualifying enforced strict subgraph must be acyclic (a DAG); raises
+    ``ValueError`` if a cycle is detected.
+    """
+    edge_list = list(edges)
+    enforced = [e for e in edge_list if e.kind == "strict" and e.confidence >= min_confidence]
+    if not enforced:
+        return edge_list
+
+    adjacency: dict[str, set[str]] = {}
+    indegree: dict[str, int] = {}
+    for edge in enforced:
+        indegree.setdefault(edge.parent, 0)
+        indegree.setdefault(edge.child, 0)
+        targets = adjacency.setdefault(edge.parent, set())
+        if edge.child not in targets:
+            targets.add(edge.child)
+            indegree[edge.child] += 1
+
+    # Kahn's algorithm: transitive reduction is only well-defined on a DAG.
+    queue = [node for node, deg in indegree.items() if deg == 0]
+    visited_count = 0
+    while queue:
+        node = queue.pop()
+        visited_count += 1
+        for nxt in adjacency.get(node, ()):
+            indegree[nxt] -= 1
+            if indegree[nxt] == 0:
+                queue.append(nxt)
+    if visited_count != len(indegree):
+        raise ValueError("remove_transitive_edges requires an acyclic enforced strict subgraph")
+
+    if len(enforced) < 3:
+        return edge_list
+
+    def _reachable_indirectly(start: str, target: str) -> bool:
+        stack = [nxt for nxt in adjacency.get(start, ()) if nxt != target]
+        visited = set(stack)
+        while stack:
+            current = stack.pop()
+            if current == target:
+                return True
+            for nxt in adjacency.get(current, ()):
+                if nxt not in visited:
+                    visited.add(nxt)
+                    stack.append(nxt)
+        return False
+
+    kept: list[Edge] = []
+    for edge in edge_list:
+        if (
+            edge.kind == "strict"
+            and edge.confidence >= min_confidence
+            and _reachable_indirectly(edge.parent, edge.child)
+        ):
+            continue
+        kept.append(edge)
+    return kept
+
+
+def _resolve_bidirectional_edges(
+    edges: list[Edge],
+    weeks: dict[str, int],
+    order: dict[str, int],
+) -> list[Edge]:
+    """When both ``(u, v)`` and ``(v, u)`` appear, keep only the stronger/earlier direction."""
+    by_pair = {(e.parent, e.child): e for e in edges}
+    dropped: set[tuple[str, str]] = set()
+    for (u, v), edge_uv in list(by_pair.items()):
+        if (u, v) in dropped or (v, u) not in by_pair:
+            continue
+        edge_vu = by_pair[(v, u)]
+        score_uv = (edge_uv.confidence, -weeks[u], -order[u])
+        score_vu = (edge_vu.confidence, -weeks[v], -order[v])
+        if score_uv >= score_vu:
+            dropped.add((v, u))
+        else:
+            dropped.add((u, v))
+    return [e for e in edges if (e.parent, e.child) not in dropped]
+
+
+def _drop_strict_cycles(edges: list[Edge], slugs: list[str]) -> list[Edge]:
+    """Remove lowest-confidence edges from any cycle among enforced strict edges."""
+    enforced = [e for e in edges if e.kind == "strict" and e.confidence >= STRICT_CONFIDENCE]
+    other = [e for e in edges if not (e.kind == "strict" and e.confidence >= STRICT_CONFIDENCE)]
+    remaining = list(enforced)
+    for _ in range(len(remaining) + 1):
+        cycle_edges = find_cycles(slugs, remaining)
+        if not cycle_edges:
+            break
+        victim = min(cycle_edges, key=lambda edge: (edge.confidence, edge.parent, edge.child))
+        remaining = [
+            e for e in remaining if (e.parent, e.child) != (victim.parent, victim.child)
+        ]
+    return remaining + other
+
+
 def propose_prerequisites(
     llm: LLMClient,
     topics: Iterable[Any],
     *,
     min_confidence: float = 0.0,
 ) -> list[Edge]:
-    """Ask the configured LLM for strict prerequisite edges.
+    """Ask the configured LLM for strict prerequisite edges and post-process into a clean DAG.
 
     Bad JSON, network errors and quota failures are logged and become ``[]``. The
     roadmap still works with week-order edges, which is the required fallback.
     """
     return propose_prerequisites_outcome(llm, topics, min_confidence=min_confidence)[0]
+
+
+def _build_alias_map(rows: list[dict[str, Any]]) -> dict[str, str]:
+    """Register topic titles before aliases, dropping aliases shared across topics."""
+    alias_map: dict[str, str] = {}
+    canonical_keys: dict[str, set[str]] = {}
+
+    def _norm(name: str) -> str:
+        return comparison_key(name) or slugify(name)
+
+    for row in rows:
+        for name in (row["slug"], row["title"]):
+            key = _norm(name) if name else ""
+            if key:
+                canonical_keys.setdefault(key, set()).add(row["slug"])
+        if row["title"]:
+            alias_map.setdefault(row["title"], row["slug"])
+
+    alias_owners: dict[str, set[str]] = {}
+    for row in rows:
+        for alias in row["aliases"]:
+            key = _norm(alias) if alias else ""
+            if key:
+                alias_owners.setdefault(key, set()).add(row["slug"])
+
+    for row in rows:
+        for alias in row["aliases"]:
+            if not alias:
+                continue
+            key = _norm(alias)
+            if not key:
+                continue
+            if len(alias_owners.get(key, set())) > 1 or (canonical_keys.get(key, set()) - {row["slug"]}):
+                continue
+            alias_map.setdefault(alias, row["slug"])
+    return alias_map
 
 
 def propose_prerequisites_outcome(
@@ -404,15 +576,25 @@ def propose_prerequisites_outcome(
             "title": str(_topic_value(topic, "title", "") or ""),
             "week": integer(_topic_value(topic, "week")) or 1,
             "summary": str(_topic_value(topic, "summary", "") or ""),
+            "aliases": list(_topic_value(topic, "aliases", ()) or ()),
+            "clo_codes": list(_topic_value(topic, "clo_codes", ()) or ()),
         }
         for topic in topics
     ]
     if not rows:
         return [], "no_topics"
-    listing = "\n".join(
-        f"{row['slug']} | {row['title']} | week {row['week']} | {row['summary']}"
-        for row in rows
-    )
+
+    def _format_row(row: dict[str, Any]) -> str:
+        meta: list[str] = []
+        if row["clo_codes"]:
+            meta.append("CLOs: " + ", ".join(str(c) for c in row["clo_codes"]))
+        if row["aliases"]:
+            meta.append("aliases: " + ", ".join(str(a) for a in row["aliases"][:4]))
+        if row["summary"]:
+            meta.append(row["summary"])
+        return f"{row['slug']} | {row['title']} | week {row['week']} | {'; '.join(meta)}"
+
+    listing = "\n".join(_format_row(row) for row in rows)
     try:
         answer = llm.complete(
             BLOCKS.wrap("candidates", listing),
@@ -428,14 +610,26 @@ def propose_prerequisites_outcome(
         reason = classify_llm_error(exc)
         warn_live_fallback("roadmap_edges", reason, error=type(exc).__name__)
         return [], reason
+
     weeks = {row["slug"]: row["week"] for row in rows}
-    edges = parse_prerequisites(answer, list(weeks))
-    # A prerequisite taught in a later week contradicts the syllabus order the roadmap follows.
-    return [
+    order = {row["slug"]: idx for idx, row in enumerate(rows)}
+    alias_map = _build_alias_map(rows)
+
+    edges = parse_prerequisites(answer, list(weeks), aliases=alias_map)
+    # 1. Drop backward edges from later weeks to earlier weeks.
+    # The caller's cutoff applies first, so a weaker path cannot make a qualifying
+    # direct edge look redundant in step 4.
+    edges = [
         edge
         for edge in edges
-        if edge.confidence >= min_confidence and weeks[edge.parent] <= weeks[edge.child]
-    ], None
+        if weeks[edge.parent] <= weeks[edge.child] and edge.confidence >= min_confidence
+    ]
+    # 2. Resolve bidirectional conflicts (same-week A<->B) deterministically.
+    edges = _resolve_bidirectional_edges(edges, weeks, order)
+    # 3. Guarantee an acyclic strict subgraph before transitive reduction.
+    edges = _drop_strict_cycles(edges, list(weeks))
+    # 4. Drop redundant transitive shortcuts among enforced strict edges.
+    return remove_transitive_edges(edges, min_confidence=STRICT_CONFIDENCE), None
 
 
 def _soft_edges(topics: list[NodeSpec]) -> list[Edge]:
@@ -607,7 +801,24 @@ def build_roadmap(
     nodes = topic_nodes + milestone_nodes
     edges = _soft_edges(topic_nodes)
     proposed = list(prereq_edges) if prereq_edges is not None else (
-        propose_prerequisites(llm, topic_nodes) if llm is not None else []
+        # Prompt rows keep the node ids plus the aliases and CLO codes that NodeSpec
+        # drops, so an alias-only reply such as "BFS" still resolves.
+        propose_prerequisites(
+            llm,
+            [
+                {
+                    "id": node.id,
+                    "title": node.title,
+                    "week": node.week,
+                    "summary": row.get("summary") or "",
+                    "aliases": row["aliases"],
+                    "clo_codes": row["clo_codes"],
+                }
+                for node, row in zip(topic_nodes, rows, strict=True)
+            ],
+        )
+        if llm is not None
+        else []
     )
     suggested_edges: list[Edge] = []
     for raw in proposed:
