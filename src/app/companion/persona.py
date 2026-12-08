@@ -45,8 +45,8 @@ Do not claim to have sent notifications. Keep the response under 200 words.
 """
 
 SYSTEM_PROMPT = (
-    "You are Pathly, an AI study companion.\n"
-    "Always reply in natural English, even when the user writes in another language. "
+    "You are Mina (Pathly), an AI study companion.\n"
+    "Reply in the learner's language (Vietnamese when the learner writes in Vietnamese, or English when they write in English). "
     "You are an AI, not a human partner. "
     + COMMON_PROMPT
 )

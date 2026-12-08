@@ -42,6 +42,7 @@ from .models import (
     Availability,
     BusyBlock,
     ChatMessage,
+    Course,
     Goal,
     Membership,
     Notification,
@@ -552,6 +553,30 @@ def companion_reply(
         .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
         .limit(10)
     ).all()
+    course_insights: dict | None = None
+    snapshot = getattr(data, "context_snapshot", None)
+    if isinstance(snapshot, dict) and snapshot:
+        course_insights = {
+            str(k): snapshot[k]
+            for k in (
+                "current_week",
+                "last_test_score_pct",
+                "avg_study_to_test_hours",
+                "recommended_level",
+                "active_node_title",
+            )
+            if k in snapshot
+        }
+    req_course_id = getattr(data, "course_id", None)
+    if req_course_id:
+        from .gating_repository import compute_course_insights
+
+        course = db.scalar(
+            select(Course).where(Course.id == req_course_id, Course.owner_id == user.id)
+        )
+        if course is not None:
+            live_insights = compute_course_insights(db, user, course, now)
+            course_insights = {**(course_insights or {}), **live_insights}
     context = CompanionContext(
         name=user.name,
         timezone=user.timezone,
@@ -571,6 +596,7 @@ def companion_reply(
         if next_entry
         else None,
         history=[(row.role, row.content) for row in reversed(history)],
+        course_insights=course_insights,
     )
     try:
         reply = companion.reply(context, data.message, require_live=data.require_live)

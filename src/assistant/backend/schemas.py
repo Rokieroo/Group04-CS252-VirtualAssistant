@@ -364,6 +364,8 @@ class ChatRequest(Input):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
     ]
     mood: Literal["neutral", "happy", "stressed", "tired"] = "neutral"
+    course_id: str | None = Field(default=None, max_length=64)
+    context_snapshot: dict[str, Any] | None = None
 
 
 class ChatOut(Output):
