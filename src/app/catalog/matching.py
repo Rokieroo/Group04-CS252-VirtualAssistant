@@ -14,6 +14,11 @@ from threading import Lock
 
 import numpy as np
 
+from app.catalog.proficiency import (
+    classify_proficiency_heuristic,
+    proficiency_fit,
+    target_proficiency_from_learner,
+)
 from app.catalog.taxonomy import encode, normalize
 from app.retrieval.bm25 import _PositiveIdfBM25
 from app.vetting.policy import DomainTier
@@ -103,6 +108,13 @@ class CatalogIndex:
         self.rows = [r for r in resources if r.get("verification_status") == "verified"]
         self.position = {r["id"]: i for i, r in enumerate(self.rows)}
         self.titles = [_title(r["title"]) for r in self.rows]
+        self.proficiencies = [
+            r.get("proficiency_level")
+            or classify_proficiency_heuristic(
+                r.get("title", ""), url=r.get("url", ""), fmt=r.get("format", "")
+            )
+            for r in self.rows
+        ]
         self.terms = [frozenset(terms) for _, terms, _ in self.titles]
         self.lexical = (
             np.stack([vector for _, _, vector in self.titles])
@@ -124,15 +136,22 @@ class CatalogIndex:
             raise ValueError(f"node context is missing {', '.join(missing)}")
         subjects = frozenset(node.get("subjects", []))
         excluded = frozenset(i for i in exclude if i in self.position)
+        target_level = target_proficiency_from_learner(
+            mastery=node.get("mastery"),
+            test_score=node.get("best_test_score"),
+            explicit_level=node.get("target_proficiency"),
+        )
         vector = node.get("vector")
         key = (node["language"], node["level"], subjects, excluded, node["title"],
-               tuple(node.get("textbooks", [])), limit,
+               target_level, tuple(node.get("textbooks", [])), limit,
                None if vector is None else (node.get("vector_model"),
                                             _digest(np.asarray(vector))))
-        ranked = self._matches.get(key, lambda: self._rank(node, subjects, excluded, limit))
+        ranked = self._matches.get(
+            key, lambda: self._rank(node, subjects, excluded, limit, target_level)
+        )
         return [{**r, "breakdown": dict(r["breakdown"])} for r in ranked]
 
-    def _rank(self, node, subjects, excluded, limit):
+    def _rank(self, node, subjects, excluded, limit, target_level=None):
         mask = self._audience(node["language"], node["level"]) & self._any_subject(subjects)
         for identifier in excluded:
             mask[self.position[identifier]] = False
@@ -146,18 +165,29 @@ class CatalogIndex:
         similarity, vector_of = self._similarity(node, pool, query_vector)
         topical = (lexical + similarity) / 2
         textbook = self._textbook(node, pool)
+        fits = np.array(
+            [
+                proficiency_fit(self.proficiencies[idx], target_level)
+                for idx in pool
+            ],
+            dtype=float,
+        )
+        # Textbooks first; then favor topical relevance + proficiency fit (higher sorts last in lexsort).
         ranked = []
-        for at in np.lexsort((-topical, -textbook.astype(int))):  # textbooks first, then by topic
+        for at in np.lexsort((-(topical + 0.2 * fits), -textbook.astype(int))):
             if lexical[at] < MIN_COVERAGE and similarity[at] < MIN_SIMILARITY:
                 continue  # shares the node's subject but not its topic
-            resource = self.rows[pool[at]]
+            row_idx = pool[at]
+            resource = self.rows[row_idx]
+            resource_level = self.proficiencies[row_idx]
+            fit = float(fits[at])
             overlap = _overlap(subjects, resource["subjects"])
             breakdown = {
                 "relevance": min(
                     1.0, 0.6 * overlap + 0.2 * float(lexical[at]) + 0.2 * float(similarity[at])
                 ),
                 "authority": authority(DomainTier(resource.get("tier", 3))),
-                "level_fit": 1.0,
+                "level_fit": fit,
                 "pedagogy": 0.5,
                 "freshness": 0.5,
                 "accessibility": 1.0 if resource.get("is_free") else 0.0,
@@ -169,11 +199,14 @@ class CatalogIndex:
             ranked.append(
                 {
                     **resource,
+                    "proficiency_level": resource.get("proficiency_level") or resource_level,
                     "score": score,
                     "breakdown": breakdown,
                     "reason": REASON,
                     "textbook": bool(textbook[at]),
                     "_topic": float(topical[at]),
+                    "_level_fit": fit,
+                    "_is_free": resource.get("is_free") is not False,
                     "_vector": vector_of(at),
                 }
             )
@@ -181,7 +214,7 @@ class CatalogIndex:
                 break
         return tuple(
             {k: v for k, v in r.items() if not k.startswith("_")}
-            for r in _diversify(ranked, limit)
+            for r in _diversify(ranked, limit, target_level=target_level)
         )
 
     def _audience(self, language, level):
@@ -309,7 +342,7 @@ def _similar(left, right):
     return float(left @ right) if left.shape == right.shape else 0.0
 
 
-def _diversify(ranked, limit):
+def _diversify(ranked, limit, *, target_level=None):
     """MMR: relevance to the node minus redundancy with what is chosen, two per domain."""
     chosen, per_domain, formats = [], Counter(), set()
     # Each candidate's highest similarity to a chosen source; only a new pick can raise
@@ -320,11 +353,20 @@ def _diversify(ranked, limit):
         resource = ranked[index]
         fmt = resource.get("format") or ""
         diversity = 0.05 if fmt and fmt not in formats else 0
-        # MMR's relevance term is similarity to the query; the seven-criteria score
-        # only decided eligibility, or authority alone would rank off-topic pages first.
+        level_boost = (
+            0.25 * (resource.get("_level_fit", 1.0) - 1.0)
+            if target_level is not None
+            else 0.0
+        )
+        oer_boost = 0.03 if resource.get("_is_free", True) else 0.0
+        # MMR's relevance term combines topic similarity, diversity, proficiency fit, and free OER.
         return (
             bool(resource.get("textbook")),
-            0.7 * resource["_topic"] - 0.3 * redundancy[index] + diversity,
+            0.7 * resource["_topic"]
+            - 0.3 * redundancy[index]
+            + diversity
+            + level_boost
+            + oer_boost,
             resource["id"],
         )
 

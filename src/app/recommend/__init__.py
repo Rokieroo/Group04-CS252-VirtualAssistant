@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
 from app.catalog.matching import stem
+from app.catalog.proficiency import classify_proficiency_heuristic, proficiency_fit
 from app.catalog.taxonomy import cosine, encode, normalize
 from app.curator import select_shown
 from app.curator.selection import FORMAT_NAMES
@@ -124,7 +125,23 @@ def recommend(
         # A vetted page also needs its grounded quote; a catalog source was verified by #101.
         if resource.score < THRESHOLD or not (candidate.kind == "catalog" or resource.evidence_quote):
             continue
-        score = resource.score * _fit(resource.lang, learner) * _feedback(resource.title, unhelpful)
+        lvl = None
+        if candidate.kind == "catalog":
+            raw_row = next((r for r in database if r.get("id") == candidate.source_id), None)
+            if raw_row is not None:
+                lvl = raw_row.get("proficiency_level")
+        if lvl is None:
+            lvl = classify_proficiency_heuristic(resource.title, url=resource.url, fmt=resource.format)
+        level_mul = proficiency_fit(lvl, learner.proficiency_level)
+        oer_mul = 1.0 if resource.is_free else 0.92
+        score = min(
+            1.0,
+            resource.score
+            * _fit(resource.lang, learner)
+            * _feedback(resource.title, unhelpful)
+            * (0.75 + 0.25 * level_mul)
+            * oer_mul,
+        )
         eligible[resource.url] = replace(candidate, resource=replace(resource, score=score))
     chosen = select_shown(
         (c.resource for c in eligible.values()),
@@ -155,7 +172,7 @@ def _resource(row: Mapping, *, url: str, pinned: bool = False) -> ScoredResource
         format=_slot(row.get("format")),
         lang=row.get("lang") or "",
         domain="" if pinned else _host(url),
-        is_free=True,
+        is_free=bool(row.get("is_free") is not False),
         minutes=row.get("duration_min"),
         score=float(row["score"]),
         breakdown={},
