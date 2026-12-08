@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import re
 from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
 
-from app.concepts.normalize import slugify
+from app.concepts.normalize import comparison_key
 from app.llm import (
     LLMClient,
-    RetryableError,
     can_invoke_llm,
     classify_llm_error,
     is_live_client,
@@ -170,7 +171,7 @@ _KNOWN_COURSE_PROGRESSIONS: tuple[tuple[tuple[str, ...], tuple[str, ...], str], 
 )
 
 _CURRICULUM_HEAD_RE = re.compile(
-    r"^(?:[-*•]\s*)?(?P<code>[A-Za-z]{2,8}\d{2,4}[A-Za-z]?)\s*[:\-–]\s*(?P<title>.+)$",
+    r"^(?:[-*•]\s*)?(?P<code>[A-Za-z]{2,8}\d{2,5}[A-Za-z]?)\s*[:\-–]\s*(?P<title>.+)$",
     re.IGNORECASE,
 )
 _CREDITS_SEG_RE = re.compile(r"^(?P<credits>\d+(?:\.\d+)?)\s*(?:credits?|tc|tín chỉ)?$", re.IGNORECASE)
@@ -267,7 +268,13 @@ def propose_course_prerequisites(
                     p_id = lookup.get(p_key)
                     c_id = lookup.get(c_key)
                     if p_id and c_id and p_id != c_id:
-                        conf = float(item.get("confidence", 0.85) or 0.85)
+                        raw_conf = item.get("confidence")
+                        try:
+                            conf = 0.85 if raw_conf is None else float(raw_conf)
+                        except (TypeError, ValueError):
+                            continue  # a malformed score is no evidence for the edge
+                        if math.isnan(conf):
+                            continue
                         candidates.append(
                             {
                                 "parent_course_id": p_id,
@@ -280,8 +287,6 @@ def propose_course_prerequisites(
             live = is_live_client(llm)
             provider = "llm" if live else "offline"
             fallback_reason = None if live else "not_configured"
-        except RetryableError as exc:
-            fallback_reason = exc.reason
         except Exception as exc:  # noqa: BLE001
             fallback_reason = classify_llm_error(exc)
 
@@ -345,7 +350,7 @@ def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
         if prereq_raw and prereq_raw.lower() not in {"-", "none", "không", "n/a"}:
             for p_code in re.split(r"[,;/&\s]+", prereq_raw):
                 clean = p_code.strip().upper()
-                if re.fullmatch(r"[A-Z]{2,8}\d{2,4}[A-Z]?", clean) and clean != code:
+                if re.fullmatch(r"[A-Z]{2,8}\d{2,5}[A-Z]?", clean) and clean != code:
                     edges.append(
                         {
                             "parent_course_code": clean,
@@ -357,19 +362,39 @@ def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
 
     # Also support simple arrow chains e.g. "Toán 10 -> Toán 11 -> Toán 12"
     if not courses:
+        arrow_codes: dict[str, str] = {}
         for line in lines:
             if "->" not in line and "→" not in line:
                 continue
             parts = [p.strip() for p in re.split(r"->|→", line) if p.strip()]
-            # Accent-folded codes: "toán 10" on a later line is the same course, and
-            # "Toán" becomes "TOAN", not "TON".
-            codes = [slugify(part).replace("-", "").upper()[:16] or part.upper() for part in parts]
-            for part, code in zip(parts, codes, strict=True):
-                if code not in seen_codes:
-                    seen_codes.add(code)
-                    courses.append(
-                        {"code": code, "title": part, "credits": None, "tier": 1, "source_page": 1}
+            codes = []
+            for part in parts:
+                # Accent-folded key: "toán 10" on a later line is the same course, and
+                # "Toán" becomes "TOAN", not "TON".
+                key = comparison_key(part) or " ".join(part.casefold().split())
+                if key not in arrow_codes:
+                    tokens = key.split()
+                    code = "".join(tokens).upper()
+                    is_single_or_numbered = len(tokens) == 1 or (
+                        len(tokens) == 2 and tokens[0].isalpha() and tokens[1].isdigit()
                     )
+                    if len(code) > 16 or not is_single_or_numbered:
+                        # Multi-token or long titles keep a stable code across imports:
+                        # a prefix plus a hash of the whole key, so distinct titles never collide.
+                        digest = hashlib.sha1(key.encode()).hexdigest()[:6].upper()
+                        code = code[:10] + digest
+                    arrow_codes[key] = code
+                    courses.append(
+                        {
+                            "code": code,
+                            "title": part,
+                            "credits": None,
+                            "tier": 1,
+                            "source_page": 1,
+                            "synthetic": True,  # a generated code, not one the curriculum gave
+                        }
+                    )
+                codes.append(arrow_codes[key])
             for idx in range(len(parts) - 1):
                 if codes[idx] == codes[idx + 1]:
                     continue
