@@ -1,0 +1,455 @@
+"""Stage opening, manual progress, prerequisite gating, and assessment submit (#323)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import datetime
+from uuid import uuid4
+
+from fastapi import HTTPException
+from sqlalchemy import select
+
+from app.planner.fsrs import schedule_card_review
+from app.roadmap import (
+    PASS_THRESHOLD_PCT,
+    compute_gate_locks,
+    effective_stage_status,
+    evaluate_assessment_outcome,
+    next_manual_stage_status,
+    recommended_level_for_score,
+    resolve_persisted_status,
+)
+
+from .catalog_models import Item, NodeMaterial, RoadmapEdge
+from .catalog_repository import node_sources
+from .models import (
+    Course,
+    FormativeAssessment,
+    NodeStatusEvent,
+    ReviewCard,
+    ReviewLog,
+    Roadmap,
+    RoadmapNode,
+    Task,
+    User,
+)
+
+
+def _strict_edges_for_roadmap(db, roadmap_id: str) -> list[tuple[str, str]]:
+    return [
+        (edge.parent_id, edge.child_id)
+        for edge in db.scalars(
+            select(RoadmapEdge).where(
+                RoadmapEdge.roadmap_id == roadmap_id,
+                RoadmapEdge.kind == "strict",
+            )
+        )
+    ]
+
+
+def _task_statuses(db, user_id: str, node_ids: list[str]) -> dict[str, str]:
+    if not node_ids:
+        return {}
+    return dict(
+        db.execute(
+            select(Task.roadmap_node_id, Task.status).where(
+                Task.owner_id == user_id,
+                Task.roadmap_node_id.in_(node_ids),
+            )
+        ).all()
+    )
+
+
+def compute_roadmap_stage_states(
+    nodes: Sequence[RoadmapNode],
+    strict_edges: Sequence[tuple[str, str]],
+    *,
+    task_statuses: dict[str, str] | None = None,
+    gating_mode: str = "strict",
+) -> tuple[dict[str, str], dict[str, bool], dict[str, str]]:
+    """Compute (raw_statuses, gate_locked, effective_statuses) for a roadmap."""
+    tasks = task_statuses or {}
+    raw_statuses: dict[str, str] = {}
+    for node in nodes:
+        best_mastery = (node.best_test_score or 0.0) / 100.0
+        raw_statuses[node.id] = resolve_persisted_status(
+            node.status,
+            known=node.known,
+            task_status=tasks.get(node.id),
+            mastery=best_mastery,
+        )
+    locks = compute_gate_locks(
+        [n.id for n in nodes],
+        strict_edges,
+        raw_statuses,
+        gating_mode=gating_mode,
+    )
+    effective = {
+        nid: effective_stage_status(raw_statuses[nid], gate_locked=locks[nid])
+        for nid in raw_statuses
+    }
+    return raw_statuses, locks, effective
+
+
+def open_stage_material(db, node: RoadmapNode, now: datetime) -> None:
+    """Record first material-open timestamp for study-to-test analytics."""
+    if node.material_opened_at is None:
+        node.material_opened_at = now
+        db.commit()
+
+
+def update_stage_progress(
+    db,
+    node: RoadmapNode,
+    roadmap: Roadmap,
+    course: Course,
+    user: User,
+    requested_status: str,
+    now: datetime,
+) -> dict:
+    """Transition manual stage progress while enforcing gate locks and no-downgrade."""
+    nodes = list(
+        db.scalars(select(RoadmapNode).where(RoadmapNode.roadmap_id == roadmap.id))
+    )
+    strict_edges = _strict_edges_for_roadmap(db, roadmap.id)
+    tasks = _task_statuses(db, user.id, [n.id for n in nodes])
+    raw_statuses, locks, _ = compute_roadmap_stage_states(
+        nodes,
+        strict_edges,
+        task_statuses=tasks,
+        gating_mode=course.gating_mode,
+    )
+    is_locked = locks.get(node.id, False)
+    previous_status = raw_statuses.get(node.id, node.status)
+    try:
+        new_status = next_manual_stage_status(
+            previous_status, requested_status, gate_locked=is_locked
+        )
+    except ValueError as exc:
+        if str(exc) == "stage_locked":
+            raise HTTPException(409, "stage_locked") from None
+        raise HTTPException(422, str(exc)) from None
+
+    if new_status != node.status:
+        prev_db = node.status
+        node.status = new_status
+        db.add(
+            NodeStatusEvent(
+                id=str(uuid4()),
+                node_id=node.id,
+                user_id=user.id,
+                from_status=prev_db,
+                to_status=new_status,
+                reason="manual_progress",
+                created_at=now,
+            )
+        )
+    db.commit()
+
+    canonical_nodes = [item for item in nodes if item.origin != "user_custom"]
+    done_count = sum(
+        1
+        for item in canonical_nodes
+        if (
+            (new_status if item.id == node.id else raw_statuses.get(item.id, item.status))
+            in {"verified_passed", "self_marked"}
+        )
+    )
+    progress_pct = round(100.0 * done_count / len(canonical_nodes), 1) if canonical_nodes else 0.0
+    return {
+        "node_id": node.id,
+        "status": new_status,
+        "course_progress_pct": progress_pct,
+    }
+
+
+def _update_fsrs_cards_for_node(
+    db, user_id: str, node: RoadmapNode, *, score_pct: float, passed: bool, now: datetime
+) -> None:
+    """Apply FSRS scheduling update to ReviewCards associated with this stage."""
+    rating = 4 if score_pct >= 85.0 else (3 if passed else 1)
+    existing_cards = list(
+        db.scalars(
+            select(ReviewCard).where(
+                ReviewCard.user_id == user_id,
+                ReviewCard.node_id == node.id,
+            )
+        )
+    )
+    seen_item_ids = {card.item_id for card in existing_cards}
+
+    # Also locate course items linked via node concept or attached materials.
+    source_ids = list(
+        db.scalars(select(NodeMaterial.source_id).where(NodeMaterial.node_id == node.id))
+    )
+    candidate_items: list[Item] = []
+    if node.concept_id:
+        candidate_items.extend(
+            db.scalars(select(Item).where(Item.concept_id == node.concept_id))
+        )
+    if source_ids:
+        candidate_items.extend(
+            db.scalars(select(Item).where(Item.source_id.in_(source_ids)))
+        )
+
+    for item in candidate_items:
+        if item.id in seen_item_ids:
+            continue
+        card = db.get(ReviewCard, (user_id, item.id))
+        if card is not None:
+            existing_cards.append(card)
+            seen_item_ids.add(item.id)
+            continue
+        res = schedule_card_review(rating=rating, reviewed_at=now)
+        db.add(
+            ReviewCard(
+                user_id=user_id,
+                item_id=item.id,
+                node_id=node.id,
+                due_at=res.due_at,
+                stability=res.stability,
+                difficulty=res.difficulty,
+                state=res.state,
+                step=res.step,
+                last_review=res.last_review,
+            )
+        )
+        db.add(
+            ReviewLog(
+                id=str(uuid4()),
+                user_id=user_id,
+                item_id=item.id,
+                node_id=node.id,
+                rating=rating,
+                reviewed_at=now,
+                elapsed_days=res.elapsed_days,
+                scheduled_days=res.scheduled_days,
+                stability=res.stability,
+                difficulty=res.difficulty,
+            )
+        )
+        seen_item_ids.add(item.id)
+
+    for card in existing_cards:
+        res = schedule_card_review(
+            rating=rating,
+            reviewed_at=now,
+            current_state=card.state,
+            current_step=card.step,
+            stability=card.stability,
+            difficulty=card.difficulty,
+            due_at=card.due_at,
+            last_review=card.last_review,
+        )
+        card.due_at = res.due_at
+        card.stability = res.stability
+        card.difficulty = res.difficulty
+        card.state = res.state
+        card.step = res.step
+        card.last_review = res.last_review
+        card.node_id = node.id
+        db.add(
+            ReviewLog(
+                id=str(uuid4()),
+                user_id=user_id,
+                item_id=card.item_id,
+                node_id=node.id,
+                rating=rating,
+                reviewed_at=now,
+                elapsed_days=res.elapsed_days,
+                scheduled_days=res.scheduled_days,
+                stability=res.stability,
+                difficulty=res.difficulty,
+            )
+        )
+
+
+def _recommended_resources_for_submit(
+    db,
+    node: RoadmapNode,
+    roadmap: Roadmap,
+    course: Course,
+    *,
+    recommended_level: str,
+    passed: bool,
+    now: datetime,
+) -> list[dict]:
+    summary = node_sources(db, [node], roadmap, course, now).get(node.id, {})
+    candidates = list(summary.get("sources") or [])
+    reason = (
+        f"Next-level enrichment calibrated for {recommended_level} mastery."
+        if passed
+        else "Focused foundational review material matching your current review areas."
+    )
+    out: list[dict] = []
+    for item in candidates[:5]:
+        url = str(item.get("url") or "")
+        if not url and item.get("kind") != "user_material":
+            continue
+        out.append(
+            {
+                "id": str(item.get("id") or ""),
+                "title": str(item.get("title") or node.title),
+                "url": url,
+                "format": str(item.get("format") or "article"),
+                "proficiency_level": str(
+                    item.get("proficiency_level") or recommended_level
+                ),
+                "verified": bool(
+                    item.get("verification_status", "verified") == "verified"
+                    or item.get("kind") == "user_material"
+                ),
+                "reason": reason,
+            }
+        )
+    return out
+
+
+def submit_stage_assessment(
+    db,
+    node: RoadmapNode,
+    roadmap: Roadmap,
+    course: Course,
+    user: User,
+    answers: Sequence[dict],
+    now: datetime,
+) -> dict:
+    """Grade stage quiz, update FSRS + gating state, unlock dependents, recommend level."""
+    nodes = list(
+        db.scalars(select(RoadmapNode).where(RoadmapNode.roadmap_id == roadmap.id))
+    )
+    strict_edges = _strict_edges_for_roadmap(db, roadmap.id)
+    tasks = _task_statuses(db, user.id, [n.id for n in nodes])
+    raw_before, locks_before, _ = compute_roadmap_stage_states(
+        nodes,
+        strict_edges,
+        task_statuses=tasks,
+        gating_mode=course.gating_mode,
+    )
+    if locks_before.get(node.id, False):
+        raise HTTPException(409, "stage_locked")
+
+    questions = list(
+        db.scalars(
+            select(FormativeAssessment)
+            .where(
+                FormativeAssessment.node_id == node.id,
+                FormativeAssessment.user_id == user.id,
+            )
+            .order_by(FormativeAssessment.question_index.asc(), FormativeAssessment.id)
+        )
+    )
+    if not questions:
+        raise HTTPException(404, "assessment_not_found")
+
+    answer_map = {a["question_id"]: int(a["selected_index"]) for a in answers}
+    correct_count = 0
+    question_results: list[dict] = []
+    weak_topics: list[str] = []
+    seen_weak: set[str] = set()
+
+    for q in questions:
+        selected = answer_map.get(q.id, -1)
+        is_correct = selected == q.correct_index
+        if is_correct:
+            correct_count += 1
+        elif q.source_ref not in seen_weak:
+            weak_topics.append(q.source_ref)
+            seen_weak.add(q.source_ref)
+        question_results.append(
+            {
+                "question_id": q.id,
+                "correct": is_correct,
+                "selected_index": selected,
+                "correct_index": q.correct_index,
+                "explanation": q.explanation,
+                "source_ref": q.source_ref,
+                "source_page": q.source_page,
+                "quote": q.quote,
+            }
+        )
+
+    score_pct = round(100.0 * correct_count / len(questions), 1)
+    prev_status = raw_before.get(node.id, node.status)
+    new_status, passed = evaluate_assessment_outcome(
+        score_pct, prev_status, threshold_pct=PASS_THRESHOLD_PCT
+    )
+    best_score = (
+        max(node.best_test_score, score_pct)
+        if node.best_test_score is not None
+        else score_pct
+    )
+
+    prev_db = node.status
+    node.status = new_status
+    node.best_test_score = best_score
+    db.add(
+        NodeStatusEvent(
+            id=str(uuid4()),
+            node_id=node.id,
+            user_id=user.id,
+            from_status=prev_db,
+            to_status=new_status,
+            score_pct=score_pct,
+            passed=passed,
+            reason="assessment_submit",
+            created_at=now,
+        )
+    )
+
+    _update_fsrs_cards_for_node(
+        db, user.id, node, score_pct=score_pct, passed=passed, now=now
+    )
+
+    _, locks_after, _ = compute_roadmap_stage_states(
+        nodes,
+        strict_edges,
+        task_statuses=tasks,
+        gating_mode=course.gating_mode,
+    )
+    unlocked_ids: list[str] = []
+    node_by_id = {n.id: n for n in nodes}
+    for nid, was_locked in locks_before.items():
+        if nid == node.id:
+            continue
+        if was_locked and not locks_after.get(nid, True):
+            unlocked_ids.append(nid)
+            child = node_by_id.get(nid)
+            if child is not None and child.status == "locked":
+                child.status = "available"
+                db.add(
+                    NodeStatusEvent(
+                        id=str(uuid4()),
+                        node_id=child.id,
+                        user_id=user.id,
+                        from_status="locked",
+                        to_status="available",
+                        reason=f"unlocked_by:{node.id}",
+                        created_at=now,
+                    )
+                )
+
+    recommended_level = recommended_level_for_score(score_pct)
+    recommended_resources = _recommended_resources_for_submit(
+        db,
+        node,
+        roadmap,
+        course,
+        recommended_level=recommended_level,
+        passed=passed,
+        now=now,
+    )
+    db.commit()
+
+    return {
+        "score_pct": score_pct,
+        "best_test_score": best_score,
+        "passed": passed,
+        "threshold_pct": PASS_THRESHOLD_PCT,
+        "new_status": new_status,
+        "unlocked_next_node_ids": unlocked_ids,
+        "weak_topics": ([] if passed else weak_topics),
+        "recommended_level": recommended_level,
+        "question_results": question_results,
+        "recommended_resources": recommended_resources,
+    }

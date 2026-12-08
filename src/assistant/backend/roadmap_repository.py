@@ -117,6 +117,15 @@ def _add_roadmap_edges(
         pair = (spec.parent_id, spec.child_id)
         existing = existing_by_pair.get(pair)
         if existing is not None:
+            # Strict prerequisite edges override soft week-order defaults (builder.py).
+            if existing.kind == "soft" and spec.kind == "strict":
+                existing.kind = "strict"
+                existing.origin = spec.origin
+                existing.confidence = spec.confidence
+                if spec.reason:
+                    existing.reason = spec.reason
+                if spec.created_by is not None:
+                    existing.created_by = spec.created_by
             persisted.append(existing)
             continue
 

@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS courses (
     language    TEXT NOT NULL DEFAULT 'vi',
     created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     code        TEXT,
-    origin      TEXT NOT NULL DEFAULT 'syllabus_import'
+    origin      TEXT NOT NULL DEFAULT 'syllabus_import',
+    gating_mode TEXT NOT NULL DEFAULT 'strict'
 );
 
 CREATE TABLE IF NOT EXISTS companion_events (
@@ -319,6 +320,9 @@ CREATE TABLE IF NOT EXISTS roadmap_nodes (
 	position INTEGER,
 	origin TEXT NOT NULL DEFAULT 'syllabus',
 	source_page INTEGER,
+	status TEXT NOT NULL DEFAULT 'available',
+	best_test_score REAL,
+	material_opened_at TIMESTAMP,
 	PRIMARY KEY (id),
 	FOREIGN KEY(roadmap_id) REFERENCES roadmaps (id) ON DELETE CASCADE,
 	FOREIGN KEY(concept_id) REFERENCES concepts (id) ON DELETE SET NULL
@@ -866,7 +870,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0029_formative_assessments'
+SELECT '0030_stage_gating'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -918,3 +922,19 @@ CREATE INDEX IF NOT EXISTS ix_review_cards_user_due ON review_cards (user_id, du
 CREATE INDEX IF NOT EXISTS ix_pointer_reviews_user_reviewed_at ON pointer_reviews (user_id, reviewed_at);
 
 CREATE INDEX IF NOT EXISTS ix_pointer_reviews_node_id ON pointer_reviews (node_id);
+
+CREATE TABLE IF NOT EXISTS node_status_events (
+    id VARCHAR(36) PRIMARY KEY,
+    node_id VARCHAR(36) NOT NULL REFERENCES roadmap_nodes(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    from_status TEXT,
+    to_status TEXT NOT NULL,
+    score_pct REAL,
+    passed BOOLEAN,
+    reason TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS ix_node_status_events_node_id ON node_status_events (node_id);
+
+CREATE INDEX IF NOT EXISTS ix_node_status_events_user_id ON node_status_events (user_id);

@@ -66,7 +66,13 @@ export type Edge = {
   reason?: string;
 };
 export type NodeStatus =
-  "locked" | "available" | "in_progress" | "done" | "needs_review";
+  | "locked"
+  | "available"
+  | "in_progress"
+  | "done"
+  | "self_marked"
+  | "verified_passed"
+  | "needs_review";
 export type RoadmapDraft = {
   id: string;
   title?: string;

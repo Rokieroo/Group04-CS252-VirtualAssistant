@@ -31,6 +31,7 @@ from .models import (
     Goal,
     Job,
     Membership,
+    NodeStatusEvent,
     Notification,
     Recommendation,
     RecommendationEvent,
@@ -559,6 +560,7 @@ async def delete_account(
     db.execute(delete(PointerReview).where(PointerReview.user_id == user_id))
     db.execute(delete(Placement).where(Placement.user_id == user_id))
     db.execute(delete(FormativeAssessment).where(FormativeAssessment.user_id == user_id))
+    db.execute(delete(NodeStatusEvent).where(NodeStatusEvent.user_id == user_id))
     db.execute(delete(ReviewCard).where(ReviewCard.user_id == user_id))
 
     owned_team_ids = select(Team.id).where(Team.owner_id == user_id)

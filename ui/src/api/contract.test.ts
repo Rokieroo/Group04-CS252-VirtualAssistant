@@ -86,6 +86,9 @@ const samples = {
     est_minutes: null,
     due_at: null,
     covers: [],
+    status: "available",
+    gate_locked: false,
+    best_test_score: null,
   } satisfies RoadmapNode,
   CostReport: {
     days: 7,
