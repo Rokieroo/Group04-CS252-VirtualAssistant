@@ -866,8 +866,36 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0028_roadmap_proposals'
+SELECT '0029_formative_assessments'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
+
+CREATE TABLE IF NOT EXISTS formative_assessments (
+    id VARCHAR(36) PRIMARY KEY,
+    node_id VARCHAR(36) NOT NULL REFERENCES roadmap_nodes(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    question_index INTEGER NOT NULL DEFAULT 0,
+    prompt TEXT NOT NULL,
+    choices_json TEXT NOT NULL,
+    correct_index INTEGER NOT NULL,
+    origin TEXT NOT NULL DEFAULT 'ai_formative',
+    source_ref TEXT NOT NULL DEFAULT '',
+    source_id TEXT REFERENCES sources(id) ON DELETE SET NULL,
+    source_page INTEGER,
+    quote TEXT NOT NULL,
+    explanation TEXT NOT NULL DEFAULT '',
+    provider TEXT NOT NULL DEFAULT 'offline',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT ck_formative_correct_index CHECK (correct_index >= 0),
+    CONSTRAINT ck_formative_origin CHECK (origin IN ('catalog', 'user_material', 'ai_formative')),
+    CONSTRAINT ck_formative_source_page CHECK ((origin = 'catalog' AND source_page IS NULL) OR (source_page IS NOT NULL AND source_page >= 1)),
+    CONSTRAINT ck_formative_citation CHECK (quote <> '' AND source_ref <> '')
+);
+
+CREATE INDEX IF NOT EXISTS ix_formative_assessments_node_id ON formative_assessments (node_id);
+
+CREATE INDEX IF NOT EXISTS ix_formative_assessments_user_id ON formative_assessments (user_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_formative_assessments_node_user_question ON formative_assessments (node_id, user_id, question_index);
 
 CREATE INDEX IF NOT EXISTS ix_course_textbooks_course_id ON course_textbooks (course_id);
 

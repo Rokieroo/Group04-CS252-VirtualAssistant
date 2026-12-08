@@ -94,6 +94,7 @@ EXPECTED_TABLES = {
     "course_info",
     "course_textbooks",
     "course_prereqs",
+    "formative_assessments",
 }
 
 
