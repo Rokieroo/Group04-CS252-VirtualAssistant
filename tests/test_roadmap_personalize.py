@@ -790,3 +790,22 @@ def test_propose_samples_admission_clock_after_lock_and_exposes_cors_retry_after
         assert int(resp.headers["Retry-After"]) >= 1
         expose = resp.headers.get("access-control-expose-headers", "")
         assert "Retry-After" in expose
+
+
+def test_mina_tool_admits_proposals_at_the_clock_read_after_the_lock(app, clock):
+    from assistant.backend.models import User
+    from assistant.backend.personalize_repository import propose_roadmap_change_tool
+
+    with TestClient(app) as client:
+        _, uid = _register(client, "mina_clock@example.com")
+        crs_id, _, _ = _seed_course_roadmap(app, uid, "mina-clock")
+        chat_started = app.state.now()
+        admitted = chat_started + timedelta(seconds=30)
+        with app.state.database.sessions() as db:
+            user = db.get(User, uid)
+            proposal = propose_roadmap_change_tool(
+                db, user, crs_id, "Make room for review", now=chat_started, now_fn=lambda: admitted
+            )
+            assert proposal is not None and not proposal.get("rate_limited")
+            row = db.get(RoadmapProposal, (uid, crs_id, proposal["proposal_id"]))
+            assert row.created_at.replace(tzinfo=None) == admitted.replace(tzinfo=None)

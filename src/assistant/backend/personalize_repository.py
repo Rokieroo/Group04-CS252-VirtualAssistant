@@ -540,8 +540,13 @@ def propose_roadmap_change_tool(
     message: str,
     llm: LLMClient | None = None,
     now: datetime | None = None,
+    now_fn: Callable[[], datetime] | None = None,
 ) -> dict[str, Any] | None:
-    """Assistant tool for Mina/chat: proposes roadmap edits without auto-committing."""
+    """Assistant tool for Mina/chat: proposes roadmap edits without auto-committing.
+
+    With ``now_fn`` the proposal quota reads the clock after its lock, like the
+    direct route; a fixed ``now`` remains for tests.
+    """
     try:
         avail = _weekly_availability_hours(db, user.id) or 6.0
         return propose_course_roadmap(
@@ -552,7 +557,8 @@ def propose_roadmap_change_tool(
             target_goal=message[:300],
             current_level="intermediate",
             llm=llm,
-            now=now,
+            now=None if now_fn is not None else now,
+            now_fn=now_fn,
         )
     except HTTPException as exc:
         if exc.status_code == 429:
