@@ -664,3 +664,23 @@ def test_empty_accept_with_idempotency_keys_does_not_grow_replay_store(app):
             assert row is not None
             stored = json.loads(row.proposal)
             assert "_idempotency_records" not in stored
+
+
+def test_cors_preflight_allows_idempotency_key_header(app):
+    origin = app.state.settings.cors_origins[0]
+    with TestClient(app) as client:
+        resp = client.options(
+            "/api/v1/courses/course-1/roadmap:accept",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "Authorization, Content-Type, Idempotency-Key",
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        allow_headers = [
+            h.strip().lower()
+            for h in resp.headers.get("access-control-allow-headers", "").split(",")
+            if h.strip()
+        ]
+        assert "idempotency-key" in allow_headers

@@ -99,7 +99,7 @@ def create_app(settings: Settings | None = None, *, now=utcnow, ai_transport=Non
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
     )
     for router in (
         routes_auth.router,
