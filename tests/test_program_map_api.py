@@ -751,3 +751,119 @@ def test_workspace_custom_topic_week_keeps_final_week_exposes_known_and_up_next_
     # In c1, custom week 10 is locked by n2 (self_marked only), so up_next picks unlocked Final Exam (not locked custom node).
     assert pm["up_next"] is not None
     assert pm["up_next"]["node_id"] != "nd-custom-w10"
+
+
+def test_workspace_duplicate_assessment_titles_and_matched_milestone_ordering(app, client):
+    from assistant.backend.models import Assessment, RoadmapNode, Syllabus
+
+    headers = _auth(client, "dup-assess@example.com")
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Algorithms", "code": "CS202", "language": "en"},
+    ).json()
+    rm = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={
+            "nodes": [
+                {"title": "Intro", "week": 1, "type": "topic"},
+                {"title": "Graphs", "week": 4, "type": "topic"},
+            ]
+        },
+    ).json()
+
+    with app.state.database.sessions() as db:
+        db.add_all(
+            [
+                RoadmapNode(
+                    id="ms-midterm",
+                    roadmap_id=rm["id"],
+                    title="Midterm Exam",
+                    type="milestone",
+                    week=None,
+                    due_at=None,
+                    position=1,
+                ),
+                RoadmapNode(
+                    id="ms-quiz",
+                    roadmap_id=rm["id"],
+                    title="Quiz",
+                    type="milestone",
+                    week=None,
+                    due_at=None,
+                    position=2,
+                ),
+                RoadmapNode(
+                    id="ms-unmatched",
+                    roadmap_id=rm["id"],
+                    title="Unmatched Milestone",
+                    type="milestone",
+                    week=None,
+                    due_at=None,
+                    position=3,
+                ),
+                Syllabus(
+                    id="syl-dup-1",
+                    course_id=course["id"],
+                    raw_text="",
+                ),
+            ]
+        )
+        db.flush()
+        db.add_all(
+            [
+                Assessment(
+                    id="as-midterm",
+                    syllabus_id="syl-dup-1",
+                    name="  midterm exam ",
+                    weight=0.3,
+                    due_week=2,
+                ),
+                Assessment(
+                    id="as-quiz-1",
+                    syllabus_id="syl-dup-1",
+                    name="Quiz",
+                    weight=0.1,
+                    due_week=3,
+                ),
+                Assessment(
+                    id="as-quiz-2",
+                    syllabus_id="syl-dup-1",
+                    name=" quiz ",
+                    weight=0.1,
+                    due_week=4,
+                ),
+            ]
+        )
+        db.commit()
+
+    ws = client.get(f"/api/v1/courses/{course['id']}/workspace", headers=headers)
+    assert ws.status_code == 200, ws.text
+    stages = ws.json()["stages"]
+    titles = [s["title"] for s in stages]
+    by_title = {s["title"]: s for s in stages}
+
+    # Unique assessment matches Midterm Exam -> week 2, sorted before Week 4 Graphs.
+    assert by_title["Midterm Exam"]["resolved_week"] == 2
+    assert titles.index("Intro") < titles.index("Midterm Exam") < titles.index("Graphs")
+
+    # Duplicate normalized "Quiz" assessments are ignored, so Quiz keeps fallback week (5) after Graphs.
+    assert by_title["Quiz"]["resolved_week"] == 5
+    assert by_title["Unmatched Milestone"]["resolved_week"] == 5
+    assert titles.index("Graphs") < titles.index("Quiz") < titles.index("Unmatched Milestone")
+
+
+def test_syllabus_topic_weeks_excludes_user_custom():
+    from types import SimpleNamespace
+
+    from assistant.backend.syllabus_repository import _topic_weeks
+
+    nodes = [
+        SimpleNamespace(archived_at=None, type="topic", origin="syllabus", week=1),
+        SimpleNamespace(archived_at=None, type="topic", origin="syllabus", week=5),
+        SimpleNamespace(archived_at=None, type="topic", origin="user_custom", week=12),
+        SimpleNamespace(archived_at="2026-01-01", type="topic", origin="syllabus", week=9),
+        SimpleNamespace(archived_at=None, type="milestone", origin="syllabus", week=3),
+    ]
+    assert _topic_weeks(nodes) == [1, 5]

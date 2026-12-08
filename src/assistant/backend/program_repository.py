@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime
 
 from sqlalchemy import func, select
@@ -530,11 +530,15 @@ def build_course_workspace(
     )
 
     resolved_weeks = node_resolved_weeks(nodes, term_start=term_start)
+    title_counts = Counter(
+        item["title"].strip().lower() for item in assessment_items if item["title"]
+    )
     assessment_week_by_title = {
         item["title"].strip().lower(): (item["resolved_week"], item["due_date"])
         for item in assessment_items
-        if item["title"]
+        if item["title"] and title_counts[item["title"].strip().lower()] == 1
     }
+    matched_milestone_ids: set[str] = set()
     for node in nodes:
         if node.type == "milestone" and node.week is None and node.due_at is None:
             matched = assessment_week_by_title.get(node.title.strip().lower())
@@ -542,7 +546,9 @@ def build_course_workspace(
                 a_week, a_due_date = matched
                 if a_week is not None or a_due_date is not None:
                     resolved_weeks[node.id] = a_week
-    sorted_nodes = ordered_nodes(nodes, resolved_weeks)
+                    if a_week is not None:
+                        matched_milestone_ids.add(node.id)
+    sorted_nodes = ordered_nodes(nodes, resolved_weeks, dated_node_ids=matched_milestone_ids)
     node_ids = [n.id for n in sorted_nodes]
     visible_node_ids = set(node_ids)
 

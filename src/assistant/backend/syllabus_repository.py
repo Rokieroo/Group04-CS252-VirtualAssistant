@@ -379,7 +379,10 @@ def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
 def _topic_weeks(nodes) -> list[int]:
     return [
         n.week for n in nodes
-        if n.archived_at is None and n.type != "milestone" and n.week is not None
+        if n.archived_at is None
+        and n.type != "milestone"
+        and getattr(n, "origin", "syllabus") != "user_custom"
+        and n.week is not None
     ]
 
 
