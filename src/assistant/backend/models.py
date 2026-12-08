@@ -27,7 +27,6 @@ from sqlalchemy.orm import (
     Session,
     declared_attr,
     mapped_column,
-    relationship,
     with_loader_criteria,
 )
 from sqlalchemy.types import TypeDecorator
@@ -184,23 +183,6 @@ class Membership(Base):
     user_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-
-
-class Invitation(Entity, Base):
-    __tablename__ = "invitations"
-    team_id: Mapped[str] = mapped_column(
-        ForeignKey("teams.id", ondelete="CASCADE"), index=True
-    )
-    email: Mapped[str] = mapped_column(String(254))
-    # The invitee must present the code the owner sent them; email alone is unverified.
-    token_hash: Mapped[str] = mapped_column(String(64))
-    accepted: Mapped[bool] = mapped_column(default=False)
-    team: Mapped[Team] = relationship()
-    __table_args__ = (UniqueConstraint("team_id", "email"),)
-
-    @property
-    def team_name(self):
-        return self.team.name
 
 
 class Task(Entity, Base):

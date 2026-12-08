@@ -63,14 +63,6 @@ CREATE TABLE IF NOT EXISTS courses (
     gating_mode TEXT NOT NULL DEFAULT 'strict'
 );
 
-CREATE TABLE IF NOT EXISTS companion_events (
-    id          TEXT PRIMARY KEY,
-    user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    kind        TEXT NOT NULL,
-    payload     TEXT,
-    created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
 CREATE TABLE IF NOT EXISTS auth_sessions (
     token_hash  VARCHAR(64) PRIMARY KEY,
     user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -183,16 +175,6 @@ CREATE TABLE IF NOT EXISTS memberships (
     team_id  VARCHAR(36) NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
     user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     PRIMARY KEY (team_id, user_id)
-);
-
-CREATE TABLE IF NOT EXISTS invitations (
-    id          VARCHAR(36) PRIMARY KEY,
-    created_at  TIMESTAMP NOT NULL,
-    team_id     VARCHAR(36) NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-    email       VARCHAR(254) NOT NULL,
-    token_hash  VARCHAR(64) NOT NULL,
-    accepted    BOOLEAN NOT NULL,
-    UNIQUE (team_id, email)
 );
 
 CREATE TABLE IF NOT EXISTS syllabi (
@@ -762,8 +744,6 @@ CREATE INDEX IF NOT EXISTS ix_goals_owner_id ON goals (owner_id);
 
 CREATE INDEX IF NOT EXISTS ix_teams_owner_id ON teams (owner_id);
 
-CREATE INDEX IF NOT EXISTS ix_invitations_team_id ON invitations (team_id);
-
 CREATE UNIQUE INDEX IF NOT EXISTS ux_resources_canonical_url ON resources (canonical_url);
 
 CREATE INDEX IF NOT EXISTS ix_resources_verification_status ON resources (verification_status);
@@ -870,7 +850,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0030_stage_gating'
+SELECT '0031_drop_unused_tables'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (

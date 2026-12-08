@@ -44,7 +44,6 @@ _TABLES = (
     "institutions",
     "subjects",
     "courses",
-    "companion_events",
     "auth_sessions",
     "goals",
     "teams",
@@ -56,7 +55,6 @@ _TABLES = (
     "sources",
     "concepts",
     "memberships",
-    "invitations",
     "syllabi",
     "roadmaps",
     "resources",
@@ -222,9 +220,14 @@ def _sql_statements(sql: str) -> list[str]:
     ]
 
 
+# Tables dropped by migration 0031 that an older database may still hold. They reference
+# teams and users, so a reset must drop them before those parents (PostgreSQL).
+_LEGACY_TABLES = ("invitations", "companion_events")
+
+
 def _drop_all(engine: Engine) -> None:
     with engine.begin() as connection:
-        for table in reversed((*_TABLES, "alembic_version")):
+        for table in (*_LEGACY_TABLES, *reversed((*_TABLES, "alembic_version"))):
             connection.exec_driver_sql(f'DROP TABLE IF EXISTS "{table}"')
 
 
