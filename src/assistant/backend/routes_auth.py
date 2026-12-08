@@ -27,6 +27,7 @@ from .models import (
     BusyBlock,
     ChatMessage,
     Course,
+    FormativeAssessment,
     Goal,
     Job,
     Membership,
@@ -557,6 +558,7 @@ async def delete_account(
     db.execute(delete(ExerciseAttempt).where(ExerciseAttempt.user_id == user_id))
     db.execute(delete(PointerReview).where(PointerReview.user_id == user_id))
     db.execute(delete(Placement).where(Placement.user_id == user_id))
+    db.execute(delete(FormativeAssessment).where(FormativeAssessment.user_id == user_id))
     db.execute(delete(ReviewCard).where(ReviewCard.user_id == user_id))
 
     owned_team_ids = select(Team.id).where(Team.owner_id == user_id)
