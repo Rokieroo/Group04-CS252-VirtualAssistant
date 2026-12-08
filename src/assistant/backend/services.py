@@ -7,6 +7,7 @@ the result back; the decisions themselves live in app/ (ADR 003).
 import logging
 import re
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import UTC, datetime, time, timedelta
 from functools import wraps
 from graphlib import CycleError as ScheduleCycleError
@@ -1147,6 +1148,7 @@ def companion_reply(
     companion: Companion,
     now: datetime,
     mode: str,
+    now_fn: Callable[[], datetime] | None = None,
 ) -> ChatOut:
     """One chat turn: gather read-only facts, ask the companion, store both messages."""
     local_date = now.astimezone(ZoneInfo(user.timezone)).date()
@@ -1224,11 +1226,24 @@ def companion_reply(
             if tool is None:
                 from .personalize_repository import propose_roadmap_change_tool as tool
 
-            kwargs = {"now": now} if "now" in signature(tool).parameters else {}
+            params = signature(tool).parameters
+            # The clock lets the proposal quota be judged at admission, after its lock.
+            kwargs = {
+                key: value for key, value in (("now", now), ("now_fn", now_fn)) if key in params
+            }
             proposal = tool(
                 db, user, target_course.id, data.message, get_client(), **kwargs
             )
-            if proposal and proposal.get("changes"):
+            if proposal and proposal.get("rate_limited"):
+                lang = _proposal_reply_language(data.message, user, target_course)
+                wait_seconds = int(proposal.get("retry_after") or 60)
+                limit_note = (
+                    f"Mình tạm thời chưa thể tạo đề xuất điều chỉnh lộ trình mới vì bạn đã chạm giới hạn tần suất. Vui lòng thử lại sau khoảng {wait_seconds} giây."
+                    if lang == "vi"
+                    else f"I couldn't generate a new roadmap proposal right now because your proposal rate limit was reached. Please try again in about {wait_seconds} seconds."
+                )
+                reply_text = f"{reply_text}\n\n{limit_note}"
+            elif proposal and proposal.get("changes"):
                 lang = _proposal_reply_language(data.message, user, target_course)
                 proposal_note = _format_roadmap_proposal_reply(
                     db, target_course, proposal, lang
