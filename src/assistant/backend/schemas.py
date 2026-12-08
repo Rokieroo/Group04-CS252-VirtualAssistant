@@ -1474,3 +1474,60 @@ class AssessmentSubmitOut(Output):
     recommended_level: Literal["basic", "intermediate", "advanced"]
     question_results: list[QuestionResultOut] = Field(default_factory=list)
     recommended_resources: list[RecommendedResourceBriefOut] = Field(default_factory=list)
+
+
+# --- Unified Library API (issue #324, Pathly v1 §5.4) ------------------------
+class LibraryUnifiedItemOut(Output):
+    id: str
+    course_id: str
+    kind: Literal["textbook", "user_material", "external"]
+    title: str
+    proficiency_level: str | None = None
+    verified: bool = True
+    url: str | None = None
+    source_page: int | None = None
+    pages: int | None = None
+    format: str | None = None
+
+
+class LibraryOut(Output):
+    items: list[LibraryUnifiedItemOut] = Field(default_factory=list)
+
+
+class LibraryOpenIn(Input):
+    node_id: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+# --- Cross-Course DAG & Curriculum Import (issue #329) ----------------------
+class ProgramImportCourseIn(FlexibleInput):
+    code: str = Field(default="", max_length=64)
+    title: Title
+    credits: float | None = Field(default=None, ge=0, le=50)
+    tier: int | None = Field(default=None, ge=1, le=10)
+    language: Annotated[str, StringConstraints(pattern=r"^(vi|en)$")] | None = None
+    source_page: int | None = Field(default=None, ge=1)
+
+
+class ProgramImportEdgeIn(FlexibleInput):
+    parent_course_code: str = Field(min_length=1, max_length=64)
+    child_course_code: str = Field(min_length=1, max_length=64)
+    origin: Literal[
+        "curriculum_seed", "llm_inferred", "user", "llm", "curriculum"
+    ] = "curriculum_seed"
+    reason: str = Field(default="", max_length=300)
+
+
+class ProgramImportIn(FlexibleInput):
+    raw_text: str | None = Field(default=None, max_length=200000)
+    level: AccountLevel = "university"
+    language: Literal["vi", "en"] = "vi"
+    courses: list[ProgramImportCourseIn] = Field(default_factory=list)
+    edges: list[ProgramImportEdgeIn] = Field(default_factory=list)
+    auto_link_prereqs: bool = True
+
+
+class ProgramPrereqProposeOut(Output):
+    created_count: int
+    provider: Literal["llm", "offline"] = "offline"
+    fallback_reason: str | None = None
+    edges: list[ProgramMapEdgeOut] = Field(default_factory=list)

@@ -1,15 +1,15 @@
 import { call } from "./backend";
 
 export interface CourseWorkspace {
-  roadmap_id: string;
+  roadmap_id: string | null;
   course_info: {
-    id: string;
+    id: string | null;
     title: string;
     code: string;
     description?: string;
     credits?: number | null;
-    term_start?: string;
-    term_end?: string;
+    term_start?: string | null;
+    term_end?: string | null;
   };
   outcomes: { code: string; text: string }[];
   textbooks: { id: string; title: string; authors?: string }[];
@@ -19,10 +19,14 @@ export interface CourseWorkspace {
     resolved_week: number | null;
     weight?: number;
   }[];
+  edges?: { parent_node_id: string; child_node_id: string; kind: string; reason?: string }[];
   stages: {
     node_id: string;
     title: string;
     week: number | null;
+    resolved_week?: number | null;
+    mastery?: number;
+    best_test_score?: number | null;
     status: string;
     gate_locked: boolean;
     origin: string;
