@@ -52,7 +52,8 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
     let active = true;
     setError("");
     setData(undefined);
-    setPlacement("idle");
+    // A learner who opted in sees the flags again after a write, not the opt-in button.
+    setPlacement((p) => (p === "loaded" ? "loading" : "idle"));
     const load = async () => {
       const workspace = preview
         ? Object.values(fixture.course_workspaces).find(
@@ -88,7 +89,11 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
     stage => !stage.hidden && stage.origin === "syllabus" && stage.known === undefined,
   );
   useEffect(() => {
-    if (placement !== "loading" || !data?.roadmap_id) return;
+    if (placement !== "loading" || !data) return;
+    if (!missingPlacement || !data.roadmap_id) {
+      setPlacement("idle");
+      return;
+    }
     let active = true;
     void fetchRoadmapGraph(data.roadmap_id).then(graph => {
       if (!active) return;
@@ -98,7 +103,7 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
       setPlacement("loaded");
     }).catch(() => { if (active) setPlacement("error"); });
     return () => { active = false; };
-  }, [placement, data]);
+  }, [placement, data, missingPlacement]);
   // Older responses omit resolved_week. An explicit null means unscheduled.
   const stages = data?.stages.filter((s) => !s.hidden).map((stage) => ({
     ...stage,

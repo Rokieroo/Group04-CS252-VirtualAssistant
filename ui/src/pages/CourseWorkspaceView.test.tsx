@@ -279,8 +279,9 @@ it("loads known state from the graph and refreshes after unmarking", async () =>
   await userEvent.click(screen.getByText("Manage known topics"));
   await userEvent.click(await screen.findByText("Unmark known"));
   expect(save).toHaveBeenCalledWith(stage.node_id, false);
-  await userEvent.click(await screen.findByText("Manage known topics"));
+  // Opted in once: the write's result shows without asking for the controls again.
   expect(await screen.findByText("Mark as known")).toBeTruthy();
+  expect(graph.fetchRoadmapGraph).toHaveBeenCalledTimes(2);
 });
 
 it("keeps the weekly plan readable when placement state cannot load", async () => {
