@@ -5436,6 +5436,131 @@
         }
       }
     },
+    "/api/v1/courses/{course_id}/roadmap:propose": {
+      "post": {
+        "tags": [
+          "Program Map",
+          "Roadmap"
+        ],
+        "summary": "Post Roadmap Propose",
+        "description": "Propose safe roadmap pacing/foundation personalizations without deleting syllabus topics.",
+        "operationId": "post_roadmap_propose_api_v1_courses__course_id__roadmap_propose_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RoadmapProposeIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapProposalOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_id}/roadmap:accept": {
+      "post": {
+        "tags": [
+          "Program Map",
+          "Roadmap"
+        ],
+        "summary": "Post Roadmap Accept",
+        "description": "Apply accepted roadmap personalization proposal changes cleanly.",
+        "operationId": "post_roadmap_accept_api_v1_courses__course_id__roadmap_accept_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoadmapAcceptIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapAcceptOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reviews/due": {
       "get": {
         "tags": [
@@ -12384,6 +12509,66 @@
         ],
         "title": "ReviewSubmitIn"
       },
+      "RoadmapAcceptIn": {
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Proposal Id"
+          },
+          "accepted_change_indices": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Change Indices"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "proposal_id"
+        ],
+        "title": "RoadmapAcceptIn"
+      },
+      "RoadmapAcceptOut": {
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "title": "Proposal Id"
+          },
+          "roadmap_id": {
+            "type": "string",
+            "title": "Roadmap Id"
+          },
+          "applied_count": {
+            "type": "integer",
+            "title": "Applied Count"
+          },
+          "updated_node_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Updated Node Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "proposal_id",
+          "roadmap_id",
+          "applied_count"
+        ],
+        "title": "RoadmapAcceptOut"
+      },
       "RoadmapGenerateIn": {
         "properties": {
           "syllabus_id": {
@@ -12800,6 +12985,139 @@
           "created_at"
         ],
         "title": "RoadmapOut"
+      },
+      "RoadmapProposalChangeOut": {
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "adjust_minutes",
+              "skip_known",
+              "add_foundation",
+              "split_week",
+              "reorder_within_week"
+            ],
+            "title": "Action"
+          },
+          "from_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Value"
+          },
+          "to_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Value"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id",
+          "action",
+          "reason"
+        ],
+        "title": "RoadmapProposalChangeOut"
+      },
+      "RoadmapProposalOut": {
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "title": "Proposal Id"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "offline"
+            ],
+            "title": "Provider",
+            "default": "offline"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapProposalChangeOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "proposal_id",
+          "summary"
+        ],
+        "title": "RoadmapProposalOut"
+      },
+      "RoadmapProposeIn": {
+        "properties": {
+          "weekly_hours": {
+            "type": "integer",
+            "maximum": 80.0,
+            "minimum": 1.0,
+            "title": "Weekly Hours",
+            "default": 6
+          },
+          "target_goal": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Target Goal",
+            "default": ""
+          },
+          "current_level": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Current Level",
+            "default": "basic"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RoadmapProposeIn"
       },
       "RoadmapRecommendationsSummaryOut": {
         "properties": {

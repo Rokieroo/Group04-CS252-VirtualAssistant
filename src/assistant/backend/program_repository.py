@@ -23,6 +23,7 @@ from app.roadmap import (
     link_outcomes,
     node_spec,
     propose_course_prerequisites,
+    propose_roadmap_personalization,
     resolve_week,
     tier_labels,
     week_topics,
@@ -42,12 +43,15 @@ from .models import (
     ReviewCard,
     Roadmap,
     RoadmapNode,
+    RoadmapProposal,
     Syllabus,
     Task,
     User,
 )
 from .pointer_repository import mastery_cards
 from .roadmap_repository import (
+    CycleError,
+    add_roadmap_edge,
     node_resolved_weeks,
     ordered_nodes,
     persist_generated_edges,
@@ -990,4 +994,187 @@ def submit_diagnostic_session(
         "program_map": build_program_map(db, user, now),
     }
 
+
+def propose_course_roadmap(
+    db,
+    user: User,
+    course: Course,
+    *,
+    weekly_hours: int,
+    target_goal: str,
+    current_level: str,
+    now: datetime,
+    llm: LLMClient | None = None,
+) -> dict | None:
+    """Create and persist a roadmap personalization proposal for ``course``."""
+    roadmap = db.scalar(
+        select(Roadmap)
+        .where(Roadmap.course_id == course.id, Roadmap.user_id == user.id)
+        .order_by(Roadmap.created_at.desc(), Roadmap.id.desc())
+        .limit(1)
+    )
+    if roadmap is None:
+        return None
+    nodes = list(
+        db.scalars(
+            select(RoadmapNode)
+            .where(RoadmapNode.roadmap_id == roadmap.id)
+            .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id)
+        )
+    )
+    resolved = node_resolved_weeks(nodes, term_start=roadmap.created_at)
+    node_dicts = [
+        {
+            "id": n.id,
+            "title": n.title,
+            "type": n.type,
+            "week": n.week,
+            "resolved_week": resolved.get(n.id),
+            "origin": n.origin,
+            "duration_minutes": n.duration_minutes,
+            "known": n.known,
+            "status": n.status,
+            "best_test_score": n.best_test_score,
+        }
+        for n in ordered_nodes(nodes, resolved)
+    ]
+    changes, summary, provider, fallback_reason = propose_roadmap_personalization(
+        node_dicts,
+        weekly_hours=weekly_hours,
+        target_goal=target_goal,
+        current_level=current_level,
+        language=course.language or "en",
+        llm=llm,
+    )
+    proposal = RoadmapProposal(
+        id=str(uuid4()),
+        roadmap_id=roadmap.id,
+        course_id=course.id,
+        user_id=user.id,
+        weekly_hours=weekly_hours,
+        target_goal=target_goal,
+        current_level=current_level,
+        summary=summary,
+        changes_json=json.dumps(changes, ensure_ascii=False),
+        provider=provider,
+        fallback_reason=fallback_reason,
+        created_at=now,
+    )
+    db.add(proposal)
+    db.commit()
+    return {
+        "proposal_id": proposal.id,
+        "provider": provider,
+        "fallback_reason": fallback_reason,
+        "summary": summary,
+        "changes": changes,
+    }
+
+
+def accept_course_roadmap_proposal(
+    db,
+    user: User,
+    course: Course,
+    *,
+    proposal_id: str,
+    accepted_change_indices: list[int] | None,
+    now: datetime,
+) -> dict | None:
+    """Apply accepted roadmap proposal changes without deleting syllabus topics."""
+    proposal = db.scalar(
+        select(RoadmapProposal).where(
+            RoadmapProposal.id == proposal_id,
+            RoadmapProposal.course_id == course.id,
+            RoadmapProposal.user_id == user.id,
+        )
+    )
+    if proposal is None:
+        return None
+    changes: list[dict] = json.loads(proposal.changes_json or "[]")
+    if accepted_change_indices is None:
+        selected = list(range(len(changes)))
+    else:
+        seen_idx: set[int] = set()
+        selected = []
+        for idx in accepted_change_indices:
+            if 0 <= idx < len(changes) and idx not in seen_idx:
+                seen_idx.add(idx)
+                selected.append(idx)
+
+    nodes = {
+        n.id: n
+        for n in db.scalars(
+            select(RoadmapNode).where(RoadmapNode.roadmap_id == proposal.roadmap_id)
+        )
+    }
+    updated_ids: list[str] = []
+    applied_count = 0
+
+    for idx in selected:
+        ch = changes[idx]
+        anchor = nodes.get(str(ch.get("node_id") or ""))
+        if anchor is None:
+            continue
+        action = str(ch.get("action") or "")
+        to_val = ch.get("to_value")
+
+        if action == "adjust_minutes" and to_val is not None:
+            anchor.duration_minutes = max(15, min(240, int(to_val)))
+            updated_ids.append(anchor.id)
+            applied_count += 1
+        elif action == "skip_known":
+            anchor.known = anchor.known or "learner"
+            if anchor.status != "verified_passed":
+                anchor.status = "self_marked"
+            updated_ids.append(anchor.id)
+            applied_count += 1
+        elif action == "split_week" and to_val is not None:
+            anchor.week = max(1, int(to_val))
+            updated_ids.append(anchor.id)
+            applied_count += 1
+        elif action == "add_foundation":
+            foundation = RoadmapNode(
+                id=str(uuid4()),
+                roadmap_id=proposal.roadmap_id,
+                type="topic",
+                title=str(to_val or f"Foundation review: {anchor.title}")[:200],
+                week=anchor.week,
+                duration_minutes=45,
+                origin="user_custom",
+                status="available",
+            )
+            db.add(foundation)
+            db.flush()
+            try:
+                add_roadmap_edge(
+                    db,
+                    proposal.roadmap_id,
+                    foundation.id,
+                    anchor.id,
+                    kind="strict",
+                    origin="user",
+                    confidence=1.0,
+                    reason=str(ch.get("reason") or "Foundation prep")[:240],
+                    created_by=user.id,
+                )
+            except CycleError:
+                pass
+            updated_ids.append(foundation.id)
+            applied_count += 1
+        elif action == "reorder_within_week":
+            if to_val is not None and isinstance(to_val, int):
+                anchor.week = max(1, to_val)
+            updated_ids.append(anchor.id)
+            applied_count += 1
+
+    dedup_updated = list(dict.fromkeys(updated_ids))
+    proposal.accepted_indices_json = json.dumps(selected)
+    proposal.accepted_at = now
+    db.commit()
+    return {
+        "proposal_id": proposal.id,
+        "roadmap_id": proposal.roadmap_id,
+        "applied_count": applied_count,
+        "updated_node_ids": dedup_updated,
+    }
 

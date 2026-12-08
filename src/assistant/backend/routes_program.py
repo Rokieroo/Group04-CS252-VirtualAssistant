@@ -17,10 +17,12 @@ from .gating_repository import (
 from .library_repository import open_library_item, unified_library
 from .models import Course, Roadmap, RoadmapNode
 from .program_repository import (
+    accept_course_roadmap_proposal,
     build_course_workspace,
     build_program_map,
     import_program_curriculum,
     propose_and_save_course_prereqs,
+    propose_course_roadmap,
     start_diagnostic_session,
     submit_diagnostic_session,
 )
@@ -38,6 +40,10 @@ from .schemas import (
     ProgramImportIn,
     ProgramMapOut,
     ProgramPrereqProposeOut,
+    RoadmapAcceptIn,
+    RoadmapAcceptOut,
+    RoadmapProposalOut,
+    RoadmapProposeIn,
     StageAssessmentOut,
     StageProgressIn,
     StageProgressOut,
@@ -253,4 +259,62 @@ def post_diagnostic_submit(
     if result is None:
         raise HTTPException(404, "Diagnostic session not found")
     return result
+
+
+@router.post(
+    "/courses/{course_id}/roadmap:propose",
+    response_model=RoadmapProposalOut,
+    tags=["Roadmap"],
+)
+def post_roadmap_propose(
+    course_id: str,
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+    llm: LLM,
+    data: RoadmapProposeIn | None = None,
+):
+    """Propose safe roadmap pacing/foundation personalizations without deleting syllabus topics."""
+    course = owned_course(db, course_id, user.id)
+    payload = data or RoadmapProposeIn()
+    out = propose_course_roadmap(
+        db,
+        user,
+        course,
+        weekly_hours=payload.weekly_hours,
+        target_goal=payload.target_goal,
+        current_level=payload.current_level,
+        now=request.app.state.now(),
+        llm=llm,
+    )
+    if out is None:
+        raise HTTPException(404, "Roadmap not found")
+    return out
+
+
+@router.post(
+    "/courses/{course_id}/roadmap:accept",
+    response_model=RoadmapAcceptOut,
+    tags=["Roadmap"],
+)
+def post_roadmap_accept(
+    course_id: str,
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+    data: RoadmapAcceptIn,
+):
+    """Apply accepted roadmap personalization proposal changes cleanly."""
+    course = owned_course(db, course_id, user.id)
+    out = accept_course_roadmap_proposal(
+        db,
+        user,
+        course,
+        proposal_id=data.proposal_id,
+        accepted_change_indices=data.accepted_change_indices,
+        now=request.app.state.now(),
+    )
+    if out is None:
+        raise HTTPException(404, "Roadmap proposal not found")
+    return out
 

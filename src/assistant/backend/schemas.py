@@ -1421,3 +1421,43 @@ class DiagnosticSubmitOut(Output):
     program_map: ProgramMapOut
 
 
+# --- Roadmap Personalization Proposals (issue #331, Pathly v1 §5.3) ---------
+class RoadmapProposeIn(Input):
+    weekly_hours: int = Field(default=6, ge=1, le=80)
+    target_goal: str = Field(default="", max_length=1000)
+    current_level: Literal["basic", "intermediate", "advanced"] = "basic"
+
+
+class RoadmapProposalChangeOut(Output):
+    node_id: str
+    action: Literal[
+        "adjust_minutes",
+        "skip_known",
+        "add_foundation",
+        "split_week",
+        "reorder_within_week",
+    ]
+    from_value: int | str | None = None
+    to_value: int | str | None = None
+    reason: str
+
+
+class RoadmapProposalOut(Output):
+    proposal_id: str
+    provider: Literal["llm", "offline"] = "offline"
+    fallback_reason: str | None = None
+    summary: str
+    changes: list[RoadmapProposalChangeOut] = Field(default_factory=list)
+
+
+class RoadmapAcceptIn(Input):
+    proposal_id: str = Field(min_length=1, max_length=64)
+    accepted_change_indices: list[int] | None = None
+
+
+class RoadmapAcceptOut(Output):
+    proposal_id: str
+    roadmap_id: str
+    applied_count: int
+    updated_node_ids: list[str] = Field(default_factory=list)
+
