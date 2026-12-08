@@ -465,3 +465,157 @@ def test_remove_transitive_edges_rejects_cyclic_strict_subgraph():
         ("b", "c", 0.9),
         ("c", "a", 0.5),
     ]
+
+
+def test_clo_or_page_mention_does_not_merge_high_overlap_distinct_topics():
+    """Distinct topics (e.g. First-Order vs Second-Order ODEs) must not merge via Dice overlap."""
+    first = "Linear First-Order Differential Equations"
+    second = "Linear Second-Order Differential Equations"
+    page = f"Week 1: {first}\nCLO1: solve ({second}, Laplace Transform)."
+    parsed = {
+        "weeks": [{"week": 1, "topics": [first], "source_page": 1}],
+        "outcomes": [{"code": "CLO1", "text": f"Solve ({second}, Laplace Transform)", "source_page": 1}],
+    }
+    titles = [c["title"] for c in extract_course_concepts(parsed, [page], llm=None)]
+    assert first in titles
+    assert second in titles
+
+
+def test_roadmap_generate_preserves_direct_and_reverse_candidates_around_copied_prereqs(
+    app, client
+):
+    from sqlalchemy import text
+
+    from app.llm import get_client
+    from assistant.backend.catalog_models import Concept, RoadmapEdge
+
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "KG Learner",
+            "email": "kg_reconcile@example.com",
+            "password": "correct-horse-123",
+            "birth_year": 2004,
+        },
+    ).json()
+    headers = {"Authorization": f"Bearer {reg['access_token']}"}
+    user_id = reg["user"]["id"]
+
+    course = client.post(
+        "/api/v1/courses", headers=headers, json={"title": "Algorithms", "language": "en"}
+    ).json()
+    with app.state.database.sessions() as db:
+        ca = Concept(course_id=course["id"], slug="alpha", title="Alpha")
+        cb = Concept(course_id=course["id"], slug="beta", title="Beta")
+        cc = Concept(course_id=course["id"], slug="gamma", title="Gamma")
+        db.add_all([ca, cb, cc])
+        db.flush()
+        # Pre-existing copied concept prereq C -> B rules out LLM's B -> C.
+        db.execute(
+            text(
+                "INSERT INTO prereqs (parent_id, child_id, kind, confidence) "
+                "VALUES (:p, :c, 'strict', 0.99)"
+            ),
+            {"p": cc.id, "c": cb.id},
+        )
+        db.commit()
+
+    def handler(_prompt: str, _options: dict) -> str:
+        return json.dumps(
+            {
+                "prerequisites": [
+                    # Direct A -> B and cycle-forming B -> C; A -> C must NOT be prematurely dropped as transitive!
+                    {"parent_slug": "alpha", "child_slug": "beta", "confidence": 0.90},
+                    {"parent_slug": "beta", "child_slug": "gamma", "confidence": 0.95},
+                    {"parent_slug": "alpha", "child_slug": "gamma", "confidence": 0.85},
+                ]
+            }
+        )
+
+    app.dependency_overrides[get_client] = lambda: _StubLiveLLM(handler)
+    try:
+        resp = client.post(
+            f"/api/v1/courses/{course['id']}/roadmap:generate",
+            headers=headers,
+            json={
+                "nodes": [
+                    {"title": "Alpha", "week": 1, "type": "topic"},
+                    {"title": "Beta", "week": 2, "type": "topic"},
+                    {"title": "Gamma", "week": 2, "type": "topic"},
+                ]
+            },
+        )
+    finally:
+        app.dependency_overrides.clear()
+    assert resp.status_code == 201, resp.text
+    rm = resp.json()
+    by_title = {n["title"]: n["id"] for n in rm["nodes"]}
+    with app.state.database.sessions() as db:
+        strict_pairs = {
+            (e.parent_id, e.child_id)
+            for e in db.query(RoadmapEdge).filter(
+                RoadmapEdge.roadmap_id == rm["id"], RoadmapEdge.kind == "strict"
+            )
+        }
+    assert (by_title["Gamma"], by_title["Beta"]) in strict_pairs
+    assert (by_title["Alpha"], by_title["Gamma"]) in strict_pairs
+    assert (by_title["Beta"], by_title["Gamma"]) not in strict_pairs
+
+    # Opposing same-week pair: existing soft path YNode -> ZNode -> XNode makes
+    # higher-confidence XNode -> YNode (0.95) cyclic, so lower-confidence YNode -> XNode (0.75)
+    # survives when reconciling against the backend graph (and is not transitively redundant).
+    course2 = client.post(
+        "/api/v1/courses", headers=headers, json={"title": "Systems", "language": "en"}
+    ).json()
+    with app.state.database.sessions() as db:
+        cx = Concept(course_id=course2["id"], slug="x", title="XNode")
+        cy = Concept(course_id=course2["id"], slug="y", title="YNode")
+        cz = Concept(course_id=course2["id"], slug="z", title="ZNode")
+        db.add_all([cx, cy, cz])
+        db.flush()
+        db.execute(
+            text(
+                "INSERT INTO prereqs (parent_id, child_id, kind, confidence) "
+                "VALUES (:p1, :c1, 'soft', 0.99), (:p2, :c2, 'soft', 0.99)"
+            ),
+            {"p1": cy.id, "c1": cz.id, "p2": cz.id, "c2": cx.id},
+        )
+        db.commit()
+
+    def handler2(_prompt: str, _options: dict) -> str:
+        return json.dumps(
+            {
+                "prerequisites": [
+                    {"parent_slug": "xnode", "child_slug": "ynode", "confidence": 0.95},
+                    {"parent_slug": "ynode", "child_slug": "xnode", "confidence": 0.75},
+                ]
+            }
+        )
+
+    app.dependency_overrides[get_client] = lambda: _StubLiveLLM(handler2)
+    try:
+        resp2 = client.post(
+            f"/api/v1/courses/{course2['id']}/roadmap:generate",
+            headers=headers,
+            json={
+                "nodes": [
+                    {"title": "XNode", "week": 1, "type": "topic"},
+                    {"title": "YNode", "week": 1, "type": "topic"},
+                    {"title": "ZNode", "week": 1, "type": "topic"},
+                ]
+            },
+        )
+    finally:
+        app.dependency_overrides.clear()
+    assert resp2.status_code == 201, resp2.text
+    rm2 = resp2.json()
+    by_title2 = {n["title"]: n["id"] for n in rm2["nodes"]}
+    with app.state.database.sessions() as db:
+        saved = [
+            (e.parent_id, e.child_id)
+            for e in db.query(RoadmapEdge).filter(
+                RoadmapEdge.roadmap_id == rm2["id"], RoadmapEdge.kind == "strict"
+            )
+        ]
+    assert (by_title2["YNode"], by_title2["XNode"]) in saved
+    assert user_id and course["id"]

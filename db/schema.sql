@@ -722,6 +722,7 @@ CREATE TABLE IF NOT EXISTS recommendations (
     rank INTEGER NOT NULL DEFAULT 1,
     score REAL NOT NULL DEFAULT 0.0,
     reason TEXT NOT NULL DEFAULT '',
+    target_proficiency TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     dismissed_at TIMESTAMP,
     CONSTRAINT ck_recommendations_kind CHECK (kind IN ('user_material', 'catalog', 'external'))
@@ -850,7 +851,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0031_drop_unused_tables'
+SELECT '0032_recommendation_target_proficiency'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (

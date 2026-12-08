@@ -325,6 +325,31 @@ def test_soft_gating_mode_allows_self_marked_unlock(client):
     assert stages[node_b["id"]]["status"] == "available"
 
 
+def test_transitive_gate_lock_in_soft_mode_keeps_descendant_locked_when_ancestor_reverts():
+    from app.roadmap.gating import compute_gate_locks
+
+    # After transitive reduction of A -> B -> C (A -> C dropped), C must still lock if A is
+    # not satisfied even when intermediate B was self_marked.
+    locks = compute_gate_locks(
+        ["A", "B", "C", "D"],
+        [("A", "B"), ("B", "C"), ("C", "D")],
+        {"A": "in_progress", "B": "self_marked", "C": "available", "D": "verified_passed"},
+        gating_mode="soft",
+    )
+    assert locks["A"] is False
+    assert locks["B"] is True
+    assert locks["C"] is True
+    assert locks["D"] is False
+
+    unlocked = compute_gate_locks(
+        ["A", "B", "C"],
+        [("A", "B"), ("B", "C")],
+        {"A": "self_marked", "B": "self_marked", "C": "available"},
+        gating_mode="soft",
+    )
+    assert unlocked == {"A": False, "B": False, "C": False}
+
+
 def test_migration_0030_downgrade_and_upgrade_roundtrip(tmp_path):
     db_path = tmp_path / "m30.db"
     database = Database(f"sqlite:///{db_path.as_posix()}")

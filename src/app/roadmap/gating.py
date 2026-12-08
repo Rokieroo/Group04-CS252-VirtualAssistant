@@ -52,7 +52,7 @@ def compute_gate_locks(
     *,
     gating_mode: str = "strict",
 ) -> dict[str, bool]:
-    """Return node_id -> gate_locked based on direct strict prerequisite edges."""
+    """Return node_id -> gate_locked based on direct and transitive strict ancestors."""
     known_ids = set(node_ids)
     parents_by_child: dict[str, list[str]] = {nid: [] for nid in known_ids}
     for parent_id, child_id in strict_edges:
@@ -64,13 +64,21 @@ def compute_gate_locks(
         if resolved_statuses.get(nid) == "verified_passed":
             locks[nid] = False
             continue
-        parents = parents_by_child.get(nid, ())
-        locks[nid] = any(
-            not is_parent_satisfied(
-                resolved_statuses.get(pid, "available"), gating_mode=gating_mode
-            )
-            for pid in parents
-        )
+        stack = list(parents_by_child.get(nid, ()))
+        visited: set[str] = set()
+        locked = False
+        while stack:
+            anc = stack.pop()
+            if anc in visited:
+                continue
+            visited.add(anc)
+            if not is_parent_satisfied(
+                resolved_statuses.get(anc, "available"), gating_mode=gating_mode
+            ):
+                locked = True
+                break
+            stack.extend(parents_by_child.get(anc, ()))
+        locks[nid] = locked
     return locks
 
 

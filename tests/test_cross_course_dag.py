@@ -591,3 +591,110 @@ def test_import_reuses_course_with_legacy_synthetic_code(client):
 
     pairs = {(e["parent_course_id"], e["child_course_id"]) for e in res.json()["edges"]}
     assert (existing["id"], intro2_courses[0]["id"]) in pairs
+
+
+def test_import_reuses_accent_folded_legacy_synthetic_course(client):
+    headers = _auth(client, "legacy-vi-synthetic@example.com")
+    existing = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Tin học 10", "code": "TINHOC10", "language": "vi"},
+    ).json()
+
+    res = client.post(
+        "/api/v1/program-map:import",
+        headers=headers,
+        json={
+            "raw_text": "Tin hoc 10 -> Tin hoc 11",
+            "auto_link_prereqs": False,
+        },
+    )
+    assert res.status_code == 201, res.text
+
+    courses = client.get("/api/v1/courses", headers=headers).json()
+    grade10 = [c for c in courses if "10" in c["title"]]
+    grade11 = [c for c in courses if "11" in c["title"]]
+    assert len(grade10) == 1
+    assert grade10[0]["id"] == existing["id"]
+    assert len(grade11) == 1
+    pairs = {(e["parent_course_id"], e["child_course_id"]) for e in res.json()["edges"]}
+    assert (existing["id"], grade11[0]["id"]) in pairs
+
+
+def test_import_scopes_auto_link_prereqs_to_imported_courses(client):
+    headers = _auth(client, "scoped-autolink@example.com")
+    c_old1 = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Programming Fundamentals", "code": "CS101"},
+    ).json()
+    c_old2 = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Data Structures and Algorithms", "code": "CS163"},
+    ).json()
+
+    res = client.post(
+        "/api/v1/program-map:import",
+        headers=headers,
+        json={
+            "raw_text": "HIST101: World History | 3 credits | prereqs: -",
+            "auto_link_prereqs": True,
+        },
+    )
+    assert res.status_code == 201, res.text
+    pairs = {(e["parent_course_id"], e["child_course_id"]) for e in res.json()["edges"]}
+    # Pre-existing CS101 -> CS163 was NOT part of this import so auto_link must not link them.
+    assert (c_old1["id"], c_old2["id"]) not in pairs
+
+
+def test_add_roadmap_edges_does_not_commit_partial_soft_upgrades_on_cycle(app, client):
+    import pytest
+
+    from assistant.backend.catalog_models import RoadmapEdge
+    from assistant.backend.models import Course, Roadmap, RoadmapNode, User
+    from assistant.backend.roadmap_repository import (
+        CycleError,
+        _add_roadmap_edges,
+        _EdgeSpec,
+    )
+
+    del client
+    with app.state.database.sessions() as db:
+        user = User(email="atomic@example.com", name="Atomic", password_hash="x", birth_year=2004)
+        db.add(user)
+        db.flush()
+        course = Course(owner_id=user.id, title="Algo", code="CS100")
+        db.add(course)
+        db.flush()
+        rm = Roadmap(course_id=course.id, user_id=user.id, title="Map")
+        db.add(rm)
+        db.flush()
+        n1 = RoadmapNode(roadmap_id=rm.id, title="A", type="topic", week=1)
+        n2 = RoadmapNode(roadmap_id=rm.id, title="B", type="topic", week=2)
+        db.add_all([n1, n2])
+        db.flush()
+        soft = RoadmapEdge(
+            roadmap_id=rm.id,
+            parent_id=n1.id,
+            child_id=n2.id,
+            kind="soft",
+            origin="week_order",
+            confidence=1.0,
+        )
+        db.add(soft)
+        db.commit()
+
+        with pytest.raises(CycleError):
+            _add_roadmap_edges(
+                db,
+                rm.id,
+                [
+                    _EdgeSpec(parent_id=n1.id, child_id=n2.id, kind="strict", origin="llm"),
+                    _EdgeSpec(parent_id=n2.id, child_id=n1.id, kind="strict", origin="llm"),
+                ],
+            )
+        assert soft.kind == "soft"
+        db.commit()
+        db.refresh(soft)
+        assert soft.kind == "soft"

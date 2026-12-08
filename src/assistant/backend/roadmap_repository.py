@@ -111,22 +111,25 @@ def _add_roadmap_edges(
         for topic_id in topic_ids:
             adjacency.setdefault(topic_id, []).append(milestone_id)
 
-    persisted: list[RoadmapEdge] = []
-    new_edges: list[RoadmapEdge] = []
+    # Phase 1: Validate the full batch before mutating any ORM row so CycleError
+    # cannot leave partial soft->strict upgrades staged in the active session.
+    planned_upgrades: dict[tuple[str, str], tuple[RoadmapEdge, _EdgeSpec]] = {}
+    planned_inserts: dict[tuple[str, str], _EdgeSpec] = {}
+    ordered_pairs: list[tuple[str, str]] = []
     for spec in specs:
         pair = (spec.parent_id, spec.child_id)
         existing = existing_by_pair.get(pair)
         if existing is not None:
-            # Strict prerequisite edges override soft week-order defaults (builder.py).
             if existing.kind == "soft" and spec.kind == "strict":
-                existing.kind = "strict"
-                existing.origin = spec.origin
-                existing.confidence = spec.confidence
-                if spec.reason:
-                    existing.reason = spec.reason
-                if spec.created_by is not None:
-                    existing.created_by = spec.created_by
-            persisted.append(existing)
+                planned_upgrades[pair] = (existing, spec)
+            ordered_pairs.append(pair)
+            continue
+
+        if pair in planned_inserts:
+            prev_spec = planned_inserts[pair]
+            if prev_spec.kind == "soft" and spec.kind == "strict":
+                planned_inserts[pair] = spec
+            ordered_pairs.append(pair)
             continue
 
         path = would_create_cycle_adjacency(adjacency, spec.parent_id, spec.child_id)
@@ -135,6 +138,23 @@ def _add_roadmap_edges(
                 continue
             raise CycleError(path)
 
+        adjacency.setdefault(spec.parent_id, []).append(spec.child_id)
+        planned_inserts[pair] = spec
+        ordered_pairs.append(pair)
+
+    # Phase 2: All specs passed validation; apply upgrades and inserts atomically.
+    for existing, spec in planned_upgrades.values():
+        existing.kind = "strict"
+        existing.origin = spec.origin
+        existing.confidence = spec.confidence
+        if spec.reason:
+            existing.reason = spec.reason
+        if spec.created_by is not None:
+            existing.created_by = spec.created_by
+
+    created_by_pair: dict[tuple[str, str], RoadmapEdge] = {}
+    new_edges: list[RoadmapEdge] = []
+    for pair, spec in planned_inserts.items():
         edge = RoadmapEdge(
             roadmap_id=roadmap_id,
             parent_id=spec.parent_id,
@@ -145,15 +165,17 @@ def _add_roadmap_edges(
             reason=spec.reason,
             created_by=spec.created_by,
         )
-        existing_by_pair[pair] = edge
-        adjacency.setdefault(spec.parent_id, []).append(spec.child_id)
+        created_by_pair[pair] = edge
         new_edges.append(edge)
-        persisted.append(edge)
 
     if new_edges:
         db.add_all(new_edges)
+    if new_edges or planned_upgrades:
         db.flush()
-    return persisted
+
+    return [
+        existing_by_pair.get(pair) or created_by_pair[pair] for pair in ordered_pairs
+    ]
 
 
 def add_roadmap_edge(

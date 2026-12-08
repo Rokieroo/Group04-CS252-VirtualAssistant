@@ -249,10 +249,11 @@ def test_assessment_submit_drives_adaptive_recommendations_api(app, client, cloc
             db,
             "resource",
             [
-                {"id": basic.id, "title": basic.title},
-                {"id": adv.id, "title": adv.title},
+                {"id": basic.id, "title": basic.title, "course": "Data Structures and Algorithms"},
+                {"id": adv.id, "title": adv.title, "course": "Data Structures and Algorithms"},
             ],
         )
+        basic_id, adv_id = basic.id, adv.id
         db.commit()
 
     rm = client.post(
@@ -302,9 +303,12 @@ def test_assessment_submit_drives_adaptive_recommendations_api(app, client, cloc
         },
     ).json()
     assert fail_sub["recommended_level"] == "basic"
-    # Catalog matching may return [] when the minimal test DB has no seeded taxonomy subjects.
-    if fail_sub["recommended_resources"]:
-        assert fail_sub["recommended_resources"][0]["proficiency_level"] == "basic"
+    fail_catalog = [r for r in fail_sub["recommended_resources"] if r["url"]]
+    assert fail_catalog, "Expected catalog matches on failing assessment submit"
+    assert fail_catalog[0]["id"] == basic_id
+    assert fail_catalog[0]["proficiency_level"] == "basic"
+    if len(fail_catalog) > 1:
+        assert [r["id"] for r in fail_catalog[:2]] == [basic_id, adv_id]
 
     # Passing with 100% recommends advanced resource first on recommendation refresh
     pass_sub = client.post(
@@ -318,5 +322,281 @@ def test_assessment_submit_drives_adaptive_recommendations_api(app, client, cloc
         },
     ).json()
     assert pass_sub["recommended_level"] == "advanced"
-    if pass_sub["recommended_resources"]:
-        assert pass_sub["recommended_resources"][0]["proficiency_level"] == "advanced"
+    pass_catalog = [r for r in pass_sub["recommended_resources"] if r["url"]]
+    assert pass_catalog, "Expected catalog matches on passing assessment submit"
+    assert pass_catalog[0]["id"] == adv_id
+    assert pass_catalog[0]["proficiency_level"] == "advanced"
+
+
+def test_catalog_index_never_lets_level_fit_override_topical_threshold():
+    subject = "cs.algorithms.hashing"
+    index = CatalogIndex(
+        [
+            {
+                "id": "res-unrelated",
+                "title": "Database Locks Concurrency Primer",
+                "url": "https://mit.edu/db-locks",
+                "domain": "mit.edu",
+                "lang": "en",
+                "level": "undergrad",
+                "tier": 1,
+                "is_free": True,
+                "proficiency_level": "basic",
+                "verification_status": "verified",
+                "subjects": {subject},
+                "vector": None,
+                "vector_model": None,
+                "format": "article",
+            }
+        ]
+    )
+    matches = index.match(
+        {
+            "title": "Hash Tables",
+            "language": "en",
+            "level": "undergrad",
+            "subjects": [subject],
+            "best_test_score": 40.0,
+        },
+        limit=5,
+    )
+    assert matches == []
+
+
+def test_enrich_resource_proficiencies_and_ingest_retag_isolation(app, client, clock, monkeypatch):
+    from app.catalog.connectors import CatalogRecord
+    from app.catalog.sources import load_sources
+    from assistant.backend.catalog_ingest import (
+        enrich_resource_proficiencies,
+        upsert_records,
+    )
+    from assistant.backend.catalog_models import ResourceSubject
+
+    del client
+    now = clock[0]
+
+    def _rec(prof_title: str = "Algorithms Notes"):
+        return CatalogRecord(
+            provider="mit_ocw",
+            external_id="cs-200",
+            url="https://ocw.mit.edu/cs-200",
+            title=prof_title,
+            format="article",
+            language="en",
+            license="CC-BY-4.0",
+            is_free=True,
+            level="undergrad",
+            code="CS200",
+            department="EECS",
+            description="Standard notes",
+        )
+
+    sources = load_sources()
+    monkeypatch.setattr("assistant.backend.catalog_ingest.check_record", lambda r, s: None)
+
+    with app.state.database.sessions() as db:
+        upsert_records(db, [_rec()], connector="mit_ocw", now=now, sources=sources)
+        res = db.query(Resource).filter(Resource.canonical_url == "https://ocw.mit.edu/cs-200").one()
+        assert res.proficiency_level == "intermediate"
+
+        # Simulate manual/LLM enrichment + semantic tag; null proficiency backfill must not retag subjects.
+        res.proficiency_level = None
+        db.query(ResourceSubject).filter(ResourceSubject.resource_id == res.id).delete()
+        db.add(ResourceSubject(resource_id=res.id, subject_id="ds", confidence=0.95, method="llm"))
+        db.commit()
+
+        tag_calls = []
+        import assistant.backend.catalog_ingest as ci_mod
+
+        orig_tag_records = ci_mod.tag_records
+        monkeypatch.setattr(ci_mod, "tag_records", lambda *a, **kw: tag_calls.append(a[2]) or orig_tag_records(*a, **kw))
+
+        report = upsert_records(db, [_rec()], connector="mit_ocw", now=now, sources=sources)
+        db.commit()
+        assert report.updated == 1
+        assert tag_calls == [[]]  # proficiency-only fill did NOT enqueue retagging
+        assert res.proficiency_level == "intermediate"
+        assert db.query(ResourceSubject).filter(ResourceSubject.resource_id == res.id, ResourceSubject.method == "llm").count() == 1
+
+        # enrich_resource_proficiencies persists LLM classification and preserves it across offline re-ingest.
+        llm = FakeLLM({"Algorithms": json.dumps({"proficiency_level": "advanced"})})
+        updated = enrich_resource_proficiencies(db, llm=llm, resource_ids=[res.id])
+        db.commit()
+        assert updated == 1
+        db.refresh(res)
+        assert res.proficiency_level == "advanced"
+
+        upsert_records(db, [_rec()], connector="mit_ocw", now=now, sources=sources)
+        db.commit()
+        db.refresh(res)
+        assert res.proficiency_level == "advanced"
+
+
+def test_recommendation_cache_invalidation_fsrs_mastery_and_race_guard(app, client, clock, monkeypatch):
+    from datetime import timedelta
+
+    from sqlalchemy import select
+
+    from assistant.backend.catalog_models import Concept, Item
+    from assistant.backend.models import (
+        Recommendation,
+        ReviewCard,
+        RoadmapNode,
+        Source,
+    )
+    from assistant.backend.recommendations_repository import (
+        get_or_generate_node_recommendations,
+    )
+
+    headers = _auth(client, "rec_cache@example.com")
+    now = clock[0]
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Data Structures and Algorithms", "language": "en"},
+    ).json()
+    with app.state.database.sessions() as db:
+        basic = Resource(
+            url="https://visualgo.net/en/cache-bst",
+            canonical_url="https://visualgo.net/en/cache-bst",
+            title="Binary Search Trees Beginner Guide",
+            provider="curated",
+            kind="article",
+            format="article",
+            lang="en",
+            license="CC-BY-4.0",
+            is_free=True,
+            verification_status="verified",
+            proficiency_level="basic",
+            content_hash=hashlib.sha256(b"cache-b").hexdigest(),
+            domain="visualgo.net",
+            http_status=200,
+        )
+        adv = Resource(
+            url="https://ocw.mit.edu/cache-bst-adv",
+            canonical_url="https://ocw.mit.edu/cache-bst-adv",
+            title="Advanced Binary Search Trees Proofs",
+            provider="curated",
+            kind="article",
+            format="article",
+            lang="en",
+            license="CC-BY-4.0",
+            is_free=True,
+            verification_status="verified",
+            proficiency_level="advanced",
+            content_hash=hashlib.sha256(b"cache-a").hexdigest(),
+            domain="ocw.mit.edu",
+            http_status=200,
+        )
+        db.add_all([basic, adv])
+        db.flush()
+        for res in (basic, adv):
+            for chk in CHECKS:
+                db.add(ResourceVerification(resource_id=res.id, check_name=chk, result=PASS, checked_at=now, checked_by="test"))
+        tag_records(
+            db,
+            "resource",
+            [
+                {"id": basic.id, "title": basic.title, "course": "Data Structures and Algorithms"},
+                {"id": adv.id, "title": adv.title, "course": "Data Structures and Algorithms"},
+            ],
+        )
+        db.commit()
+        basic_id, adv_id = basic.id, adv.id
+
+    rm = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Binary Search Trees", "week": 1, "type": "topic"}]},
+    ).json()
+    node_id = rm["nodes"][0]["id"]
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+
+    # 1. No test score -> FSRS mastery (>= 0.85 -> advanced) drives target proficiency and ranks advanced first.
+    with app.state.database.sessions() as db:
+        src = Source(course_id=course["id"], file_name="n.txt", page=1, text="BST", kind="material")
+        concept = Concept(course_id=course["id"], slug="bst", title="Binary Search Trees")
+        db.add_all([src, concept])
+        db.flush()
+        item = Item(concept_id=concept.id, source_id=src.id, type="short", prompt="Q", answer="A")
+        db.add(item)
+        db.flush()
+        db.add(
+            ReviewCard(
+                user_id=user_id,
+                item_id=item.id,
+                node_id=node_id,
+                due_at=now + timedelta(days=5),
+                stability=30.0,
+                difficulty=2.0,
+                state=2,
+                step=0,
+                last_review=now,
+            )
+        )
+        db.commit()
+        node = db.get(RoadmapNode, node_id)
+        recs = get_or_generate_node_recommendations(db, node, user_id, now)
+        assert recs[0].resource_ref == f"catalog:{adv_id}"
+        active_rows = list(
+            db.scalars(
+                select(Recommendation).where(
+                    Recommendation.node_id == node_id, Recommendation.dismissed_at.is_(None)
+                )
+            )
+        )
+        assert all(r.target_proficiency == "advanced" for r in active_rows)
+
+        # 2. Target proficiency change (best_test_score drops to 50 -> basic) invalidates cached list within TTL!
+        node.best_test_score = 50.0
+        db.commit()
+        recs_basic = get_or_generate_node_recommendations(db, node, user_id, now + timedelta(minutes=1))
+        assert recs_basic[0].resource_ref == f"catalog:{basic_id}"
+        active_after = list(
+            db.scalars(
+                select(Recommendation).where(
+                    Recommendation.node_id == node_id, Recommendation.dismissed_at.is_(None)
+                )
+            )
+        )
+        assert all(r.target_proficiency == "basic" for r in active_after)
+
+        # 3. Race guard: if best_test_score changes mid-refresh before insert, persisted rows reflect fresh target.
+        for r in active_after:
+            r.dismissed_at = now
+        db.commit()
+        node.best_test_score = 50.0  # stale in-memory value before compute
+
+        import assistant.backend.recommendations_repository as rec_repo
+
+        orig_recommend = rec_repo.recommend
+        raced = False
+
+        def racing_recommend(*args, **kwargs):
+            nonlocal raced
+            if not raced:
+                raced = True
+                with app.state.database.sessions() as other_db:
+                    other_node = other_db.get(RoadmapNode, node_id)
+                    other_node.best_test_score = 95.0
+                    other_db.commit()
+            return orig_recommend(*args, **kwargs)
+
+        monkeypatch.setattr(rec_repo, "recommend", racing_recommend)
+        recs_raced = get_or_generate_node_recommendations(
+            db, node, user_id, now + timedelta(minutes=2)
+        )
+        assert recs_raced[0].resource_ref == f"catalog:{adv_id}"
+        persisted_raced = list(
+            db.scalars(
+                select(Recommendation)
+                .where(
+                    Recommendation.node_id == node_id,
+                    Recommendation.dismissed_at.is_(None),
+                )
+                .order_by(Recommendation.rank)
+            )
+        )
+        assert persisted_raced
+        assert all(r.target_proficiency == "advanced" for r in persisted_raced)
+        assert persisted_raced[0].resource_ref == f"catalog:{adv_id}"

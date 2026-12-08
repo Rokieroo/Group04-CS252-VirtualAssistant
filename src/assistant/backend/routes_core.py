@@ -789,39 +789,60 @@ def generate_roadmap(
             if len(topic_candidates) < 2:
                 fallback_reason = "too_few_topics"
             else:
+                # Defer bidirectional tie-breaking and transitive reduction until we
+                # check candidates against existing/copied edges on this roadmap (#390).
                 proposed_edges, failure = propose_prerequisites_outcome(
-                    llm, topic_candidates, min_confidence=STRICT_CONFIDENCE
+                    llm,
+                    topic_candidates,
+                    min_confidence=STRICT_CONFIDENCE,
+                    reconcile_graph=False,
                 )
-                # Check each proposal against the edges already persisted for this roadmap
-                # (copied concept prerequisites included), so one cycle-forming proposal is
-                # dropped alone instead of failing the whole batch.
                 db.flush()
                 adjacency: dict[str, list[str]] = {n.id: [] for n in nodes}
-                for parent_id, child_id in db.execute(
-                    select(RoadmapEdge.parent_id, RoadmapEdge.child_id).where(
-                        RoadmapEdge.roadmap_id == roadmap.id
-                    )
+                existing_strict: set[tuple[str, str]] = set()
+                for parent_id, child_id, kind in db.execute(
+                    select(
+                        RoadmapEdge.parent_id,
+                        RoadmapEdge.child_id,
+                        RoadmapEdge.kind,
+                    ).where(RoadmapEdge.roadmap_id == roadmap.id)
                 ):
                     if parent_id in adjacency:
                         adjacency[parent_id].append(child_id)
+                    if kind == "strict":
+                        existing_strict.add((parent_id, child_id))
                 # The repository's cycle check also follows milestone coverage links.
                 for milestone_id, covered_ids in prerequisites(nodes).items():
                     for covered_id in covered_ids:
                         adjacency.setdefault(covered_id, []).append(milestone_id)
-                kept: list[Edge] = []
-                # Most confident first, so of two conflicting proposals the stronger one
-                # becomes the gate whatever order the model listed them in.
-                for e in sorted(proposed_edges, key=lambda edge: -edge.confidence):
+                week_by_slug = {c["slug"]: c["week"] for c in topic_candidates}
+                order_by_slug = {c["slug"]: idx for idx, c in enumerate(topic_candidates)}
+                accepted: list[Edge] = []
+                accepted_pairs: set[tuple[str, str]] = set()
+                # Most confident (then earlier-week/earlier-listed) first, so of two
+                # conflicting proposals the stronger feasible one becomes the gate.
+                for e in sorted(
+                    proposed_edges,
+                    key=lambda edge: (
+                        -edge.confidence,
+                        week_by_slug.get(edge.parent, 0),
+                        order_by_slug.get(edge.parent, 0),
+                        edge.parent,
+                        edge.child,
+                    ),
+                ):
                     parent_id, child_id = slug_to_id.get(e.parent), slug_to_id.get(e.child)
                     if (
                         parent_id is None
                         or child_id is None
+                        or (parent_id, child_id) in accepted_pairs
                         or would_create_cycle_adjacency(adjacency, parent_id, child_id)
                     ):
                         continue
                     if child_id not in adjacency[parent_id]:  # a week-order pair is upgraded
                         adjacency[parent_id].append(child_id)
-                    kept.append(
+                    accepted_pairs.add((parent_id, child_id))
+                    accepted.append(
                         Edge(
                             parent=parent_id,
                             child=child_id,
@@ -830,6 +851,35 @@ def generate_roadmap(
                             reason=e.reason,
                         )
                     )
+
+                # Prune redundant newly proposed strict shortcuts against the full
+                # reconciled strict DAG (existing + accepted), while keeping any direct
+                # edge whose indirect path failed cycle validation above.
+                strict_adj: dict[str, set[str]] = {}
+                for p_id, c_id in existing_strict:
+                    strict_adj.setdefault(p_id, set()).add(c_id)
+                for edge in accepted:
+                    strict_adj.setdefault(edge.parent, set()).add(edge.child)
+
+                def _indirect_strict_path(start: str, target: str) -> bool:
+                    stack = [nxt for nxt in strict_adj.get(start, ()) if nxt != target]
+                    seen = set(stack)
+                    while stack:
+                        curr = stack.pop()
+                        if curr == target:
+                            return True
+                        for nxt in strict_adj.get(curr, ()):
+                            if nxt not in seen:
+                                seen.add(nxt)
+                                stack.append(nxt)
+                    return False
+
+                kept = [
+                    edge
+                    for edge in accepted
+                    if (edge.parent, edge.child) in existing_strict
+                    or not _indirect_strict_path(edge.parent, edge.child)
+                ]
                 if kept:
                     persist_built_edges(db, roadmap.id, kept, created_by=user.id)
                 if failure is None:

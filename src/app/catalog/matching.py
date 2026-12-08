@@ -164,23 +164,31 @@ class CatalogIndex:
         lexical = self._coverage(pool, query_terms)
         similarity, vector_of = self._similarity(node, pool, query_vector)
         topical = (lexical + similarity) / 2
-        textbook = self._textbook(node, pool)
+        # Gate topical eligibility strictly on MIN_COVERAGE / MIN_SIMILARITY BEFORE
+        # proficiency_fit can influence ordering, so level fit never promotes off-topic hits.
+        eligible_mask = (lexical >= MIN_COVERAGE) | (similarity >= MIN_SIMILARITY)
+        eligible_indices = np.flatnonzero(eligible_mask)
+        if not len(eligible_indices):
+            return ()
+        eligible_pool = pool[eligible_indices]
+        textbook = self._textbook(node, eligible_pool)
         fits = np.array(
             [
                 proficiency_fit(self.proficiencies[idx], target_level)
-                for idx in pool
+                for idx in eligible_pool
             ],
             dtype=float,
         )
         # Textbooks first; then favor topical relevance + proficiency fit (higher sorts last in lexsort).
         ranked = []
-        for at in np.lexsort((-(topical + 0.2 * fits), -textbook.astype(int))):
-            if lexical[at] < MIN_COVERAGE and similarity[at] < MIN_SIMILARITY:
-                continue  # shares the node's subject but not its topic
-            row_idx = pool[at]
+        for pos in np.lexsort(
+            (-(topical[eligible_indices] + 0.2 * fits), -textbook.astype(int))
+        ):
+            at = eligible_indices[pos]
+            row_idx = eligible_pool[pos]
             resource = self.rows[row_idx]
             resource_level = self.proficiencies[row_idx]
-            fit = float(fits[at])
+            fit = float(fits[pos])
             overlap = _overlap(subjects, resource["subjects"])
             breakdown = {
                 "relevance": min(
@@ -203,7 +211,7 @@ class CatalogIndex:
                     "score": score,
                     "breakdown": breakdown,
                     "reason": REASON,
-                    "textbook": bool(textbook[at]),
+                    "textbook": bool(textbook[pos]),
                     "_topic": float(topical[at]),
                     "_level_fit": fit,
                     "_is_free": resource.get("is_free") is not False,

@@ -7,7 +7,7 @@ from datetime import datetime
 
 from sqlalchemy import select
 
-from app.concepts.normalize import slugify
+from app.concepts.normalize import comparison_key, slugify
 from app.llm import LLMClient
 from app.planner.fsrs import compute_node_mastery
 from app.roadmap import (
@@ -47,7 +47,7 @@ from .roadmap_repository import (
 from .syllabus_repository import latest_syllabus
 
 
-def _batched_node_mastery(
+def batched_node_mastery(
     db, user_id: str, node_ids: list[str], now: datetime
 ) -> dict[str, float]:
     """Compute FSRS + pointer mastery for a set of nodes in constant SQL queries."""
@@ -55,10 +55,12 @@ def _batched_node_mastery(
         return {}
     cards = list(
         db.scalars(
-            select(ReviewCard).where(
+            select(ReviewCard)
+            .where(
                 ReviewCard.user_id == user_id,
                 ReviewCard.node_id.in_(node_ids),
             )
+            .execution_options(populate_existing=True)
         )
     )
     cards += mastery_cards(db, user_id, node_ids)
@@ -69,6 +71,9 @@ def _batched_node_mastery(
         node_id: compute_node_mastery(node_cards, now)
         for node_id, node_cards in by_node.items()
     }
+
+
+_batched_node_mastery = batched_node_mastery
 
 
 def _stage_mastery(fsrs_mastery: float, best_test_score: float | None) -> float:
@@ -425,7 +430,7 @@ def build_course_workspace(
         if node_ids
         else {}
     )
-    mastery_by_node = _batched_node_mastery(db, user.id, node_ids, now)
+    mastery_by_node = batched_node_mastery(db, user.id, node_ids, now)
     outcome_by_id = {row.id: row for row in outcomes}
     linked_outcomes = link_outcomes(
         {n.title for n in sorted_nodes if n.type == "topic"},
@@ -634,6 +639,12 @@ def import_program_curriculum(
     by_title: dict[str, Course] = {
         c.title.strip().casefold(): c for c in existing_courses if c.title
     }
+    by_norm_title: dict[str, list[Course]] = defaultdict(list)
+    for c in existing_courses:
+        if c.title:
+            norm_key = comparison_key(c.title)
+            if norm_key:
+                by_norm_title[norm_key].append(c)
 
     default_level = str(payload.get("level") or user.account_level or "university")
     if default_level not in {"university", "k12"}:
@@ -663,6 +674,20 @@ def import_program_curriculum(
                     if legacy_code and same_title.code.strip().casefold() == legacy_code.casefold():
                         course = same_title
                         by_code[code.casefold()] = same_title
+            elif item.get("synthetic"):
+                # Accent-folded legacy synthetic match (e.g. "Tin học 10" stored as TINHOC10).
+                norm_key = comparison_key(title)
+                candidates = by_norm_title.get(norm_key, []) if norm_key else []
+                if len(candidates) == 1:
+                    cand = candidates[0]
+                    legacy_code = slugify(title).replace("-", "").upper()[:16]
+                    cand_code = (cand.code or "").strip()
+                    if not cand_code or (
+                        legacy_code and cand_code.casefold() == legacy_code.casefold()
+                    ):
+                        course = cand
+                        if code:
+                            by_code[code.casefold()] = cand
         lang = str(item.get("language") or default_lang)
         if course is None:
             course = Course(
@@ -688,6 +713,9 @@ def import_program_curriculum(
             if code:
                 by_code[code.casefold()] = course
             by_title[title.casefold()] = course
+            norm_key = comparison_key(title)
+            if norm_key:
+                by_norm_title[norm_key].append(course)
         else:
             if code and not course.code:
                 course.code = code
@@ -728,14 +756,20 @@ def import_program_curriculum(
     accepted = _filter_cycle_free_edges(all_ids, existing_pairs, explicit_candidates)
     _save_course_edges(db, user.id, accepted)
 
-    if payload.get("auto_link_prereqs", True) and len(all_user_courses) >= 2:
+    imported_ids = {c.id for c in imported_courses}
+    if payload.get("auto_link_prereqs", True) and imported_ids and len(all_user_courses) >= 2:
         current_pairs = _existing_course_edges(db, all_ids)
         inferred, _, _ = propose_course_prerequisites(
             [{"id": c.id, "code": c.code or "", "title": c.title} for c in all_user_courses],
             existing_edges=current_pairs,
             llm=llm,
         )
-        _save_course_edges(db, user.id, inferred)
+        scoped_inferred = [
+            e
+            for e in inferred
+            if e["parent_course_id"] in imported_ids or e["child_course_id"] in imported_ids
+        ]
+        _save_course_edges(db, user.id, scoped_inferred)
     db.commit()
     return build_program_map(db, user, now)
 

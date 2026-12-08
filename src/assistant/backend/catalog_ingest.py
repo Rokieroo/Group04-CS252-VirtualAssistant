@@ -23,9 +23,10 @@ from app.catalog.connectors import (
 )
 from app.catalog.demand import SyllabusDemand, node_subjects
 from app.catalog.institutions import domain_of
-from app.catalog.proficiency import classify_proficiency_heuristic
+from app.catalog.proficiency import classify_proficiency, classify_proficiency_heuristic
 from app.catalog.sources import Sources, load_sources
 from app.catalog.taxonomy import Tag, save_tags, tag_records
+from app.llm import LLMClient, can_invoke_llm
 from app.search.service import canonical_url
 from app.vetting.fetch import RateBudgetExceeded
 
@@ -57,8 +58,17 @@ def _assign(row, values: dict) -> bool:
 class _Upsert:
     """One run of one connector: the rows it wrote and the ones to tag."""
 
-    def __init__(self, db, connector: str, now: datetime, report: IngestReport):
+    def __init__(
+        self,
+        db,
+        connector: str,
+        now: datetime,
+        report: IngestReport,
+        *,
+        llm: LLMClient | None = None,
+    ):
         self.db, self.connector, self.now, self.report = db, connector, now, report
+        self.llm = llm
         self.tag_rows: list[dict] = []
         self.curated: list[tuple[Resource, tuple[str, ...], str]] = []
 
@@ -90,7 +100,7 @@ class _Upsert:
         return row
 
     def resource(self, record, course, *, url, title, fmt, tag_fields) -> Resource:
-        values = {
+        metadata_values = {
             "title": title,
             "provider": record.provider,
             "kind": fmt,
@@ -100,13 +110,14 @@ class _Upsert:
             "is_free": record.is_free,
             "domain": domain_of(url),
             "catalog_course_id": course.id,
-            "proficiency_level": classify_proficiency_heuristic(
-                title,
-                description=getattr(record, "description", "") or "",
-                url=url,
-                fmt=fmt,
-            ),
         }
+        computed_proficiency = classify_proficiency(
+            title,
+            description=getattr(record, "description", "") or "",
+            url=url,
+            fmt=fmt,
+            llm=self.llm,
+        )
         row = self.db.scalar(select(Resource).where(Resource.canonical_url == canonical_url(url)))
         retag = False
         if row is None:
@@ -116,7 +127,8 @@ class _Upsert:
                 source_connector=self.connector,
                 ingested_at=self.now,
                 verification_status="pending",
-                **values,
+                proficiency_level=computed_proficiency,
+                **metadata_values,
             )
             self.db.add(row)
             self.db.flush()
@@ -125,8 +137,13 @@ class _Upsert:
         elif row.source_connector == self.connector:
             # The connector that created a row owns its metadata; web-search rows and
             # rows of other connectors keep theirs. The status is never reset.
-            retag = _assign(row, values)
-            self.report.updated += retag
+            # Keep proficiency updates separate from subject-retag detection so filling
+            # a missing proficiency_level never strips LLM tags or semantic vectors.
+            retag = _assign(row, metadata_values)
+            prof_changed = False
+            if retag or row.proficiency_level is None or can_invoke_llm(self.llm):
+                prof_changed = _assign(row, {"proficiency_level": computed_proficiency})
+            self.report.updated += int(retag or prof_changed)
         content = " ".join(str(v) for v in tag_fields.values() if v)
         if record.subjects:
             # A reviewer's labels describe the page, whoever stored its row.
@@ -174,6 +191,7 @@ def upsert_records(
     now: datetime,
     sources: Sources | None = None,
     report: IngestReport | None = None,
+    llm: LLMClient | None = None,
 ) -> IngestReport:
     """Validate and store ``records``; the caller commits.
 
@@ -181,7 +199,7 @@ def upsert_records(
     """
     sources = sources or load_sources()
     report = report or IngestReport(connector)
-    run = _Upsert(db, connector, now, report)
+    run = _Upsert(db, connector, now, report, llm=llm)
     try:
         for record in records:
             report.records += 1
@@ -238,6 +256,7 @@ def ingest(
     since: datetime | None = None,
     sources: Sources | None = None,
     deadline: float | None = None,
+    llm: LLMClient | None = None,
 ) -> IngestReport:
     """Run one connector; a provider that cannot be read is reported, not raised.
 
@@ -255,12 +274,55 @@ def ingest(
             now=now,
             sources=sources,
             report=report,
+            llm=llm,
         )
     except ConnectorError as exc:
         report.error = exc.reason
     except RateBudgetExceeded:
         report.error = "rate_budget"
     return report
+
+
+def enrich_resource_proficiencies(
+    db,
+    *,
+    llm: LLMClient | None = None,
+    resource_ids: Iterable[str] | None = None,
+    force: bool = False,
+) -> int:
+    """Classify and persist ``resources.proficiency_level`` using ``llm`` or heuristic fallback."""
+    stmt = select(Resource).order_by(Resource.id)
+    if resource_ids is not None:
+        ids = list(resource_ids)
+        if not ids:
+            return 0
+        stmt = stmt.where(Resource.id.in_(ids))
+    rows = list(db.scalars(stmt))
+    live = can_invoke_llm(llm)
+    updated = 0
+    for row in rows:
+        if not live and not force and row.proficiency_level is not None:
+            continue
+        level = (
+            classify_proficiency(
+                row.title,
+                url=row.canonical_url or row.url,
+                fmt=row.format or row.kind or "",
+                llm=llm,
+            )
+            if live
+            else classify_proficiency_heuristic(
+                row.title,
+                url=row.canonical_url or row.url,
+                fmt=row.format or row.kind or "",
+            )
+        )
+        if row.proficiency_level != level:
+            row.proficiency_level = level
+            updated += 1
+    if updated:
+        db.flush()
+    return updated
 
 
 def syllabus_demand(db, syllabus_id: str) -> SyllabusDemand | None:
