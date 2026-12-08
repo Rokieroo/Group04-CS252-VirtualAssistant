@@ -52,6 +52,7 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
     let active = true;
     setError("");
     setData(undefined);
+    setPlacement("idle");
     const load = async () => {
       const workspace = preview
         ? Object.values(fixture.course_workspaces).find(
@@ -61,21 +62,6 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
       if (!workspace) throw new Error("Course workspace unavailable.");
       if (!active) return;
       setData(workspace);
-      // #360 omits placement flags. Load them independently so a graph failure
-      // cannot hide the workspace or trigger its missing-course fallback.
-      if (preview || !workspace.roadmap_id ||
-          !workspace.stages.some(stage => stage.origin === "syllabus" && !("known" in stage))) return;
-      try {
-        const graph = await fetchRoadmapGraph(workspace.roadmap_id);
-        const known = new Map(graph.nodes.map(node => [node.id, node.known]));
-        if (active) setData({
-          ...workspace,
-          stages: workspace.stages.map(stage => "known" in stage ? stage :
-            { ...stage, known: known.get(stage.node_id) }),
-        });
-      } catch {
-        // Leave unavailable placement actions hidden rather than guessing.
-      }
     };
     void load().catch(async (e) => {
       if (!active) return;
@@ -95,6 +81,24 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
       active = false;
     };
   }, [courseId, preview, version]);
+  // Current workspaces include known (including explicit null). On older servers,
+  // only build the full graph if the learner requests placement controls.
+  const [placement, setPlacement] = useState<"idle" | "loading" | "error" | "loaded">("idle");
+  const missingPlacement = !preview && data?.roadmap_id && data.stages.some(
+    stage => !stage.hidden && stage.origin === "syllabus" && stage.known === undefined,
+  );
+  useEffect(() => {
+    if (placement !== "loading" || !data?.roadmap_id) return;
+    let active = true;
+    void fetchRoadmapGraph(data.roadmap_id).then(graph => {
+      if (!active) return;
+      const flags = new Map(graph.nodes.map(node => [node.id, node.known]));
+      setData({ ...data, stages: data.stages.map(stage => stage.known === undefined
+        ? { ...stage, known: flags.get(stage.node_id) } : stage) });
+      setPlacement("loaded");
+    }).catch(() => { if (active) setPlacement("error"); });
+    return () => { active = false; };
+  }, [placement, data]);
   // Older responses omit resolved_week. An explicit null means unscheduled.
   const stages = data?.stages.filter((s) => !s.hidden).map((stage) => ({
     ...stage,
@@ -147,6 +151,12 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
           {stageError && <p role="alert">{stageError}</p>}
           <details open>
             <summary>{labels.content}</summary>
+            {missingPlacement && placement !== "loaded" && (
+              <button type="button" disabled={placement === "loading"} onClick={() => setPlacement("loading")}>
+                {placement === "error" ? (k12 ? "Thử lại" : "Retry loading known topics")
+                  : (k12 ? "Quản lý chủ đề đã biết" : "Manage known topics")}
+              </button>
+            )}
             {!groups.length && <p>{k12 ? "Chưa có bài học theo lịch." : "No stages scheduled."}</p>}
             {groups.map((w) => (
               <details className="workspace-week" key={w ?? "undated"}>

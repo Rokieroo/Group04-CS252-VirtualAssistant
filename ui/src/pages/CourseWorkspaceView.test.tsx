@@ -275,8 +275,11 @@ it("loads known state from the graph and refreshes after unmarking", async () =>
   });
   render(<CourseWorkspaceView {...props} preview={false} />);
   await userEvent.click(await screen.findByText("Week " + stage.week));
+  expect(graph.fetchRoadmapGraph).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByText("Manage known topics"));
   await userEvent.click(await screen.findByText("Unmark known"));
   expect(save).toHaveBeenCalledWith(stage.node_id, false);
+  await userEvent.click(await screen.findByText("Manage known topics"));
   expect(await screen.findByText("Mark as known")).toBeTruthy();
 });
 
@@ -286,6 +289,8 @@ it("keeps the weekly plan readable when placement state cannot load", async () =
   const onMissing = vi.fn();
   render(<CourseWorkspaceView {...props} preview={false} onMissing={onMissing} />);
   expect(await screen.findByText("Week 13")).toBeTruthy();
+  await userEvent.click(screen.getByText("Manage known topics"));
+  expect(await screen.findByText("Retry loading known topics")).toBeTruthy();
   expect(screen.queryByText("Mark as known")).toBeNull();
   expect(onMissing).not.toHaveBeenCalled();
 });
@@ -309,4 +314,17 @@ it("renders partial split_week and object reorder_within_week proposals without 
   expect(screen.getByText("New position within week")).toBeTruthy();
   expect(screen.queryByText(/undefined/)).toBeNull();
   expect(screen.queryByText(/\[object Object\]/)).toBeNull();
+});
+
+it("uses explicit known and null flags without fetching the graph", async () => {
+  const sample = fixture.course_workspaces.crs_cs163;
+  const stage = sample.stages[0];
+  vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValue({
+    ...sample, stages: [{ ...stage, known: "learner" }, { ...stage, node_id: "other", known: null }],
+  });
+  render(<CourseWorkspaceView {...props} preview={false} />);
+  expect(await screen.findByText("Unmark known")).toBeTruthy();
+  expect(screen.getByText("Mark as known")).toBeTruthy();
+  expect(screen.queryByText("Manage known topics")).toBeNull();
+  expect(graph.fetchRoadmapGraph).not.toHaveBeenCalled();
 });
