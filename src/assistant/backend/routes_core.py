@@ -16,16 +16,30 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import delete, select, update
 
+from app.concepts.normalize import slugify
+from app.concepts.syllabus_concepts import extract_course_concepts
 from app.ingest import InvalidDocument, TextFormat
 from app.llm import (
     RetryableError,
+    can_invoke_llm,
     classify_llm_error,
     get_client,
+    is_live_client,
     live_llm_configured,
     warn_live_fallback,
 )
 from app.planner import diff
-from app.roadmap import decode_covers, link, node_spec, resolve_week, week_topics
+from app.roadmap import (
+    STRICT_CONFIDENCE,
+    Edge,
+    decode_covers,
+    link,
+    node_spec,
+    propose_prerequisites,
+    resolve_week,
+    week_topics,
+)
+from app.roadmap.builder import _repair_cycles
 from app.syllabus import (
     InvalidSyllabusResponse,
     NotASyllabus,
@@ -41,7 +55,7 @@ from app.syllabus.preview import Warning
 
 from .catalog_models import RoadmapEdge
 from .catalog_repository import refresh_node_sources
-from .dependencies import DB, CurrentUser
+from .dependencies import DB, LLM, CurrentUser
 from .gating_repository import compute_roadmap_stage_states
 from .material_repository import enqueue_mapping
 from .models import (
@@ -67,6 +81,7 @@ from .roadmap_repository import (
     fallback_task_week,
     node_resolved_weeks,
     ordered_nodes,
+    persist_built_edges,
     persist_generated_edges,
     rebuild_week_order,
 )
@@ -613,6 +628,7 @@ def generate_roadmap(
     request: Request,
     db: DB,
     user: CurrentUser,
+    llm: LLM,
     data: RoadmapGenerateIn | None = None,
 ):
     """Nodes from the body, else derived from the syllabus (the given or latest one)."""
@@ -708,15 +724,101 @@ def generate_roadmap(
     db.add_all(nodes)
     db.flush()
     persist_generated_edges(db, roadmap, nodes)
+
+    # Wire concept extraction (source_page enrichment only, keeping 100% original titles)
+    # and app.roadmap.builder strict prerequisite edge extraction (#329).
+    provider = "offline"
+    fallback_reason: str | None = "not_configured"
+    topic_nodes = [n for n in nodes if n.type == "topic"]
+    if syllabus is not None and syllabus.raw_text and topic_nodes:
+        outcomes = list(
+            db.scalars(
+                select(LearningOutcome).where(LearningOutcome.syllabus_id == syllabus.id)
+            )
+        )
+        extracted = extract_course_concepts(
+            {
+                "weeks": [
+                    {"week": n.week, "topics": [n.title], "source_page": n.source_page or 1}
+                    for n in topic_nodes
+                ],
+                "outcomes": [
+                    {"code": o.code, "text": o.description, "source_page": o.source_page or 1}
+                    for o in outcomes
+                ],
+            },
+            syllabus.raw_text.split("\f") if "\f" in syllabus.raw_text else [syllabus.raw_text],
+            llm=None,
+        )
+        page_by_title = {
+            str(c.get("title") or "").casefold(): c.get("source_page")
+            for c in extracted
+            if c.get("source_page")
+        }
+        for node in topic_nodes:
+            if node.source_page is None and node.title.casefold() in page_by_title:
+                node.source_page = page_by_title[node.title.casefold()]
+
+    if can_invoke_llm(llm) and topic_nodes:
+        live = is_live_client(llm)
+        try:
+            used_slugs: set[str] = set()
+            slug_to_id: dict[str, str] = {}
+            topic_candidates: list[dict] = []
+            for idx, node in enumerate(topic_nodes):
+                base = slugify(node.title) or f"topic-{idx + 1}"
+                slug = base
+                suffix = 2
+                while slug in used_slugs:
+                    slug = f"{base}-{suffix}"
+                    suffix += 1
+                used_slugs.add(slug)
+                slug_to_id[slug] = node.id
+                topic_candidates.append(
+                    {"slug": slug, "title": node.title, "week": node.week or 1}
+                )
+
+            if len(topic_candidates) >= 2:
+                proposed_edges = propose_prerequisites(
+                    llm, topic_candidates, min_confidence=STRICT_CONFIDENCE
+                )
+                built_edges = [
+                    Edge(
+                        parent=slug_to_id[e.parent],
+                        child=slug_to_id[e.child],
+                        kind="strict",
+                        confidence=e.confidence,
+                        reason=e.reason,
+                    )
+                    for e in proposed_edges
+                    if e.parent in slug_to_id and e.child in slug_to_id
+                ]
+                if built_edges:
+                    repaired_edges, _, _, _ = _repair_cycles(topic_nodes, built_edges)
+                    if repaired_edges:
+                        persist_built_edges(db, roadmap.id, repaired_edges, created_by=user.id)
+            provider = "llm" if live else "offline"
+            fallback_reason = None if live else "not_configured"
+        except RetryableError as exc:
+            fallback_reason = exc.reason
+            warn_live_fallback("roadmap_generate", fallback_reason)
+        except Exception as exc:  # noqa: BLE001
+            fallback_reason = classify_llm_error(exc)
+            warn_live_fallback("roadmap_generate", fallback_reason)
+    elif live_llm_configured():
+        warn_live_fallback("roadmap_generate", "not_configured")
+
     refresh_node_sources(db, nodes, roadmap, course, now)
     # Material uploaded before this roadmap existed is mapped onto it in the background.
     enqueue_mapping(db, course, now)
     db.commit()
-    # app.roadmap.builder LLM prerequisite extraction is not yet wired here (#327, #329).
-    reason = "builder_not_wired" if live_llm_configured() else "not_configured"
-    if live_llm_configured():
-        warn_live_fallback("roadmap_generate", reason)
-    return _roadmap_payload(roadmap, nodes, db=db, provider="offline", fallback_reason=reason)
+    return _roadmap_payload(
+        roadmap,
+        nodes,
+        db=db,
+        provider=provider,
+        fallback_reason=fallback_reason,
+    )
 
 
 @router.get("/courses/{course_id}/roadmaps", response_model=list[RoadmapOut])

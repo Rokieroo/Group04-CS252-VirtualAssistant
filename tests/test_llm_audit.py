@@ -291,20 +291,24 @@ def test_roadmap_generate_and_sources_and_concepts_report_provider_telemetry(
     finally:
         app.dependency_overrides.clear()
 
-    # Roadmap generation surfaces builder_not_wired when live key is configured
+    # Roadmap generation falls back to not_configured when live key is set without a live adapter
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     monkeypatch.setattr(catalog_repository, "get_client", lambda: FakeLLM())
-    with caplog.at_level(logging.WARNING, logger="app.llm"):
-        rm = client.post(
-            f"/api/v1/courses/{course}/roadmap:generate",
-            headers=headers,
-            json={"nodes": [{"title": "Problem Framing", "week": 1}]},
-        )
+    app.dependency_overrides[get_client] = lambda: FakeLLM()
+    try:
+        with caplog.at_level(logging.WARNING, logger="app.llm"):
+            rm = client.post(
+                f"/api/v1/courses/{course}/roadmap:generate",
+                headers=headers,
+                json={"nodes": [{"title": "Problem Framing", "week": 1}]},
+            )
+    finally:
+        app.dependency_overrides.clear()
     assert rm.status_code == 201, rm.text
     assert rm.json()["provider"] == "offline"
-    assert rm.json()["fallback_reason"] == "builder_not_wired"
-    assert "llm_fallback step=roadmap_generate reason=builder_not_wired" in caplog.text
+    assert rm.json()["fallback_reason"] == "not_configured"
+    assert "llm_fallback step=roadmap_generate reason=not_configured" in caplog.text
 
 
 def test_qa_answer_reports_provider_and_granular_fallback_reasons(monkeypatch, caplog):
@@ -551,10 +555,10 @@ def test_eval_llm_audit_runs_offline_and_with_live_stub():
         return "{}"
 
     live_rows = {r.step: r for r in audit_syllabus(syllabus, llm=StubLiveLLM(smart_stub))}
-    for step in ("parse+classify", "concepts", "edges", "taxonomy", "material_matching", "resources_judge", "qa_ask"):
+    for step in ("parse+classify", "concepts", "edges", "roadmap", "taxonomy", "material_matching", "resources_judge", "qa_ask"):
         assert live_rows[step].provider == "llm", step
         assert live_rows[step].calls >= 1, step
-    assert live_rows["roadmap"].fallback_reason == "builder_not_wired"
+    assert live_rows["roadmap"].fallback_reason is None
     assert live_rows["placement"].fallback_reason == "deterministic_by_design"
     assert live_rows["qa_hints"].fallback_reason == "deterministic_by_design"
 

@@ -148,7 +148,7 @@ export interface ProgramMapOut {
     roadmap_id: string;
     course_title: string;
     node_id: string;
-    week: number;
+    week: number | null;
     title: string;
     reason: string;
   } | null;

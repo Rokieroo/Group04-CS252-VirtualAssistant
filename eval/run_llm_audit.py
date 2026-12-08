@@ -37,7 +37,7 @@ from app.llm.embeddings import get_embedding_encoder
 from app.materials import Node as MaterialNode
 from app.materials import map_pages
 from app.qa import answer_question, exercise_hint
-from app.roadmap.builder import propose_prerequisites
+from app.roadmap.builder import build_roadmap, propose_prerequisites
 from app.syllabus.preview import preview_syllabus
 from app.vetting.judge import judge
 
@@ -168,18 +168,20 @@ def audit_syllabus(
         )
     )
 
-    # 4. Roadmap generation (API path is currently deterministic syllabus_specs)
+    # 4. Roadmap generation (app.roadmap.builder wired into generate_roadmap, #329)
+    meter = MeteredLLM(client)
+    built_roadmap = build_roadmap(topics, llm=meter if live else None)
     results.append(
         StepAudit(
             name,
             "roadmap",
-            "offline",
-            0,
-            0,
-            0,
-            0.0,
-            "builder_not_wired" if live else "not_configured",
-            "routes_core.generate_roadmap uses syllabus_specs only (#329/#331)",
+            "llm" if live and meter.calls > 0 else "offline",
+            meter.calls,
+            meter.input_tokens,
+            meter.output_tokens,
+            round(meter.cost_usd, 6),
+            None if live and meter.calls > 0 else "not_configured",
+            f"nodes={len(built_roadmap.nodes)} edges={len(built_roadmap.edges)}",
         )
     )
 
