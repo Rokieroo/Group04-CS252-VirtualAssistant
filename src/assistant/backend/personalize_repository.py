@@ -38,6 +38,8 @@ from .placement_repository import set_known
 from .services import invalidate_future
 
 _PROPOSAL_TTL_SECONDS = 24 * 3600
+# A committed accept stays recoverable until this long after its proposal expires.
+_REPLAY_GRACE = timedelta(hours=1)
 _IDEMPOTENCY_RECORDS_KEY = "_idempotency_records"
 
 
@@ -141,7 +143,12 @@ def get_course_proposal(
         raise HTTPException(404, "Course not found")
     now = now or utcnow()
     row = db.get(RoadmapProposal, (user.id, course_id, proposal_id))
-    if row is None or row.expires_at <= now:
+    # After expiry only an accepted proposal can be read back, within the replay grace.
+    if (
+        row is None
+        or row.expires_at + _REPLAY_GRACE <= now
+        or (row.expires_at <= now and not json.loads(row.applied_indices or "[]"))
+    ):
         raise HTTPException(404, "Proposal not found")
     return _public_proposal_payload(row)
 
@@ -295,7 +302,7 @@ def propose_course_roadmap(
         delete(RoadmapProposal).where(
             RoadmapProposal.user_id == user.id,
             RoadmapProposal.course_id == course_id,
-            RoadmapProposal.expires_at <= now,
+            RoadmapProposal.expires_at <= now - _REPLAY_GRACE,  # keep replays recoverable
         )
     )
     db.add(
@@ -350,9 +357,22 @@ def accept_course_roadmap(
             RoadmapProposal.proposal_id == proposal_id,
         ).with_for_update()
     ).scalar_one_or_none()
-    if row is None or row.expires_at <= now:
+    if row is None or row.expires_at + _REPLAY_GRACE <= now:
         raise HTTPException(404, "Proposal not found")
     cached = json.loads(row.proposal)
+    if row.expires_at <= now:
+        # Past expiry only an exact replay answers, before the roadmap lock and before any
+        # proposal-specific error; every other request finds the proposal gone.
+        records = cached.get(_IDEMPOTENCY_RECORDS_KEY)
+        recorded = records.get(idempotency_key) if isinstance(records, dict) else None
+        requested = (
+            list(range(len(cached["changes"])))
+            if accepted_change_indices is None
+            else list(dict.fromkeys(accepted_change_indices))
+        )
+        if isinstance(recorded, dict) and recorded.get("indices") == requested:
+            return dict(recorded["result"])
+        raise HTTPException(404, "Proposal not found")
     roadmap_id = row.roadmap_id
     db.execute(
         update(Roadmap)
