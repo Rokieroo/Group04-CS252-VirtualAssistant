@@ -3,34 +3,50 @@ import { call, errorMessage } from "../../api/backend";
 import { Button } from "../../components/Button";
 import { Modal } from "../../components/Modal";
 
-type SourcePage = { id: string; file_name: string; page: number; text: string };
+type SourcePage = { id: string; file_name: string; kind?: string; page: number; text: string };
 export function SourcePageDialog({
   courseId,
   sourceId,
   page,
+  k12 = false,
+  onRead,
   onClose,
 }: {
   courseId: string;
   sourceId: string;
-  page: number;
+  page?: number;
+  k12?: boolean;
+  onRead?: (sourceId: string) => void;
   onClose: () => void;
 }) {
-  const [result, setResult] = useState<SourcePage | null>(null);
+  const [pages, setPages] = useState<SourcePage[]>([]);
+  const [index, setIndex] = useState(0);
+  const result = pages[index];
+  function go(next: number) {
+    if (!pages[next]) return;
+    setIndex(next);
+    onRead?.(pages[next].id);
+  }
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
-    setResult(null);
+    setPages([]);
+    setIndex(0);
     setError("");
     call<SourcePage[]>(`/courses/${encodeURIComponent(courseId)}/sources`)
       .then((rows) => {
         const source = rows.find((r) => r.id === sourceId);
-        const found =
-          source &&
-          rows.find((r) => r.file_name === source.file_name && r.page === page);
+        // Unified Library groups uploads by filename. Its representative ID
+        // need not be the first page or the page associated with a stage.
+        const found = source && rows
+          .filter(r => r.file_name === source.file_name && r.kind === source.kind && (page == null || r.page === page))
+          .sort((a, b) => a.page - b.page);
         if (active) {
-          if (found) setResult(found);
-          else setError("This source page could not be found.");
+          if (found?.length) {
+            setPages(found);
+            onRead?.(found[0].id);
+          } else setError("This source page could not be found.");
         }
       })
       .catch((e) => {
@@ -42,17 +58,28 @@ export function SourcePageDialog({
     return () => {
       active = false;
     };
-  }, [courseId, sourceId, page, retry]);
+  }, [courseId, sourceId, page, retry, onRead]);
   return (
     <Modal
       title={
         result
-          ? `${result.file_name} · p. ${page}`
-          : `Source page · p. ${page}`
+          ? `${result.file_name} · p. ${result.page}`
+          : page == null ? "Study material" : `Source page · p. ${page}`
       }
       onClose={onClose}
     >
       <div className="core-source-page">
+        {pages.length > 1 && (
+          <div className="source-page-controls">
+            <Button disabled={index === 0} onClick={() => go(index - 1)}>
+              {k12 ? "Trang trước" : "Previous page"}
+            </Button>
+            <span aria-live="polite">{index + 1} / {pages.length}</span>
+            <Button disabled={index + 1 === pages.length} onClick={() => go(index + 1)}>
+              {k12 ? "Trang sau" : "Next page"}
+            </Button>
+          </div>
+        )}
         {error ? (
           <div>
             <p role="alert">{error}</p>
