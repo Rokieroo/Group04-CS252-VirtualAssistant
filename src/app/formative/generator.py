@@ -147,18 +147,19 @@ def _tokens(text: str) -> set[str]:
     }
 
 
-def _answer_grounded(choice: str, quote: str, passage_text: str) -> bool:
+def _answer_grounded(choice: str, quote: str, passage_text: str = "") -> bool:
+    """Verify that ``choice`` is supported by the cited ``quote`` (not unrelated text)."""
     norm_choice = normalize_for_match(choice)
-    if not norm_choice:
+    norm_quote = normalize_for_match(quote)
+    if not norm_choice or not norm_quote:
         return False
-    norm_passage = normalize_for_match(passage_text)
-    if norm_choice in norm_passage:
+    if norm_choice in norm_quote:
         return True
     choice_tokens = _tokens(choice)
-    if not choice_tokens:
-        return len(norm_choice) >= 1 and norm_choice in norm_passage
-    evidence_tokens = _tokens(quote) | _tokens(passage_text)
-    return bool(choice_tokens & evidence_tokens)
+    if len(choice_tokens) < 2:
+        return False
+    quote_tokens = _tokens(quote)
+    return len(choice_tokens & quote_tokens) >= 2
 
 
 def _matching_passage(
@@ -170,13 +171,13 @@ def _matching_passage(
     """Locate a passage whose page/reference and verbatim text back the citation."""
     candidates: list[SourcePassage] = []
     for p in passages:
+        if raw_ref and normalize_for_match(raw_ref) != normalize_for_match(p.source_ref):
+            continue
         if p.is_paginated:
             if not isinstance(raw_page, int) or raw_page < 1 or p.source_page != raw_page:
                 continue
         else:
             if raw_page is not None and p.source_page is not None and p.source_page != raw_page:
-                continue
-            if raw_ref and normalize_for_match(raw_ref) != normalize_for_match(p.source_ref):
                 continue
         candidates.append(p)
 
@@ -233,7 +234,7 @@ def verify_grounded_question(
     if origin not in {"catalog", "user_material", "ai_formative"}:
         origin = default_origin
 
-    source_ref = raw_ref or passage.source_ref
+    source_ref = passage.source_ref
     explanation = str(candidate.get("explanation") or "").strip()
     if not explanation:
         page_note = f" (p.{source_page})" if source_page else ""
@@ -269,6 +270,36 @@ def _extract_target_phrase(sentence: str) -> str | None:
     return None
 
 
+def _quote_fragment_without_target(sentence: str, target: str) -> tuple[str, list[str]] | None:
+    """Return a verbatim fragment of ``sentence`` that excludes ``target`` and has >=2 tokens."""
+    before, sep, after = sentence.partition(target)
+    if not sep:
+        return None
+    fragments = sorted(
+        (frag.strip(" ,.;:-") for frag in (before, after)),
+        key=len,
+        reverse=True,
+    )
+    for frag in fragments:
+        if len(normalize_for_match(frag)) < 10:
+            continue
+        if target.casefold() in frag.casefold():
+            continue
+        frag_tokens = _tokens(frag)
+        if len(frag_tokens) < 2:
+            continue
+        ordered_tokens: list[str] = []
+        for tok in _TOKEN_RE.findall(frag):
+            low = tok.casefold()
+            if low in frag_tokens and low not in {t.casefold() for t in ordered_tokens}:
+                ordered_tokens.append(tok)
+            if len(ordered_tokens) == 2:
+                break
+        if len(ordered_tokens) == 2:
+            return frag, ordered_tokens
+    return None
+
+
 def _synthesize_from_passages(
     topic_title: str,
     passages: Sequence[SourcePassage],
@@ -276,7 +307,7 @@ def _synthesize_from_passages(
     count: int,
     language: str,
 ) -> list[FormativeQuestion]:
-    """Build verifiable cloze comprehension MCQs directly from source passages."""
+    """Build verifiable application/reasoning MCQs directly from source passages."""
     distractor_pool: list[str] = (
         [
             "duyệt tuần tự tuyến tính",
@@ -323,25 +354,32 @@ def _synthesize_from_passages(
         target = _extract_target_phrase(sent)
         if not target:
             continue
-        masked = sent.replace(target, "______", 1)
-        if masked == sent:
+        split_res = _quote_fragment_without_target(sent, target)
+        if split_res is None:
             continue
-        distractors = [
+        quote_fragment, ctx_tokens = split_res
+        ctx_hint = ", ".join(ctx_tokens)
+        raw_distractors = [
             d
             for d in all_distractors
             if d.casefold() != target.casefold()
             and normalize_for_match(d) not in norm_sent
         ][:3]
-        if len(distractors) < 3:
+        if len(raw_distractors) < 3:
             continue
+        correct_choice = f"{target} ({ctx_hint})"
+        distractors = [f"{d} ({ctx_hint})" for d in raw_distractors]
         # Deterministic rotation avoids always placing the answer at index 0.
         correct_idx = len(out) % 4
-        choices = distractors[:correct_idx] + [target] + distractors[correct_idx:]
+        choices = distractors[:correct_idx] + [correct_choice] + distractors[correct_idx:]
         prompt = (
-            f"Theo tài liệu ({p.source_ref}), cụm từ nào hoàn thành đúng phát biểu về {topic_title}: \"{masked}\"?"
+            f"Khi vận dụng {topic_title} ({ctx_hint}) theo {p.source_ref}, khái niệm nào phù hợp nhất với cơ chế được trích dẫn?"
             if language == "vi"
-            else f"Based on {p.source_ref}, which term accurately completes this statement about {topic_title}: \"{masked}\"?"
+            else f"When applying {topic_title} ({ctx_hint}) as described in {p.source_ref}, which concept best fits the cited mechanism?"
         )
+        if any(q.prompt == prompt for q in out):
+            suffix = f" (ý {len(out) + 1})" if language == "vi" else f" (item {len(out) + 1})"
+            prompt = f"{prompt}{suffix}"
         verified = verify_grounded_question(
             {
                 "prompt": prompt,
@@ -350,7 +388,7 @@ def _synthesize_from_passages(
                 "origin": "ai_formative",
                 "source_ref": p.source_ref,
                 "source_page": p.source_page,
-                "quote": sent,
+                "quote": quote_fragment,
                 "explanation": (
                     f"Trích dẫn từ {p.source_ref} (tr.{p.source_page}): \"{sent}\""
                     if language == "vi"
@@ -393,7 +431,7 @@ def _call_llm_grounded(
             temperature=0.2,
         )
     except RetryableError as exc:
-        return [], exc.reason
+        return [], classify_llm_error(exc)
     except Exception as exc:  # noqa: BLE001
         return [], classify_llm_error(exc)
 

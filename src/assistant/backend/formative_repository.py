@@ -6,17 +6,20 @@ import json
 import re
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from app.formative import (
     DEFAULT_QUESTION_COUNT,
     SourcePassage,
     generate_formative_questions,
+    is_quote_grounded,
 )
 from app.llm import LLMClient, can_invoke_llm
+from app.materials import REVIEW
 
 from .catalog_models import NodeMaterial
+from .material_repository import REJECTED
 from .models import Course, FormativeAssessment, Roadmap, RoadmapNode, Source, User
 
 _WORD_RE = re.compile(r"[a-zA-Z0-9_À-ỹ]{3,}")
@@ -26,14 +29,19 @@ TIME_LIMIT_SECONDS = 600
 
 def _node_passages(db, node: RoadmapNode, course_id: str) -> list[SourcePassage]:
     """Gather attached and course-local document passages ordered by relevance."""
-    attached_ids = list(
-        db.scalars(
-            select(NodeMaterial.source_id)
+    node_materials = list(
+        db.execute(
+            select(NodeMaterial.source_id, NodeMaterial.confidence)
             .where(NodeMaterial.node_id == node.id)
             .order_by(NodeMaterial.confidence.desc(), NodeMaterial.source_id)
         )
     )
-    attached_set = set(attached_ids)
+    attached_set = {
+        source_id for source_id, confidence in node_materials if confidence >= REVIEW
+    }
+    rejected_set = {
+        source_id for source_id, confidence in node_materials if confidence <= REJECTED
+    }
 
     all_sources = list(
         db.scalars(
@@ -53,26 +61,25 @@ def _node_passages(db, node: RoadmapNode, course_id: str) -> list[SourcePassage]
         kind_rank = 0 if src.kind == "material" else 1
         return (attached_rank, kind_rank, -_hits(src), src.page, src.file_name)
 
-    ranked = sorted(
-        [s for s in all_sources if (s.text or "").strip()],
-        key=_priority,
-    )
-    passages: list[SourcePassage] = []
-    for src in ranked[:6]:
-        # A page not attached to the stage counts only if it mentions the topic.
-        if src.id not in attached_set and not _hits(src):
-            continue
-        passages.append(
-            SourcePassage(
-                source_ref=f"{src.file_name} · p.{src.page}",
-                source_page=src.page,
-                text=src.text,
-                origin="ai_formative",
-                is_paginated=True,
-                source_id=src.id,
-            )
+    eligible = [
+        s
+        for s in all_sources
+        if (s.text or "").strip()
+        and s.id not in rejected_set
+        and (s.id in attached_set or _hits(s) > 0)
+    ]
+    ranked = sorted(eligible, key=_priority)
+    return [
+        SourcePassage(
+            source_ref=f"{src.file_name} · p.{src.page}",
+            source_page=src.page,
+            text=src.text,
+            origin="ai_formative",
+            is_paginated=True,
+            source_id=src.id,
         )
-    return passages
+        for src in ranked[:6]
+    ]
 
 
 def _serialize_question(row: FormativeAssessment) -> dict:
@@ -106,6 +113,37 @@ def _stored_questions(db, node_id: str, user_id: str) -> list[FormativeAssessmen
     )
 
 
+def _cached_set_is_valid(db, existing: list[FormativeAssessment], course_id: str, node_id: str) -> bool:
+    """Return False when any cached item's source was deleted, replaced, or rejected."""
+    source_ids = {row.source_id for row in existing if row.source_id}
+    if any(not row.source_id for row in existing):
+        return False
+    sources_by_id = {
+        src.id: src
+        for src in db.scalars(
+            select(Source).where(Source.course_id == course_id, Source.id.in_(source_ids))
+        )
+    }
+    rejected_ids = set(
+        db.scalars(
+            select(NodeMaterial.source_id).where(
+                NodeMaterial.node_id == node_id,
+                NodeMaterial.source_id.in_(source_ids),
+                NodeMaterial.confidence <= REJECTED,
+            )
+        )
+    )
+    for row in existing:
+        if row.source_id in rejected_ids:
+            return False
+        src = sources_by_id.get(row.source_id)
+        if src is None:
+            return False
+        if row.source_page != src.page or not is_quote_grounded(row.quote, src.text):
+            return False
+    return True
+
+
 def get_or_create_stage_assessment(
     db,
     node: RoadmapNode,
@@ -120,7 +158,7 @@ def get_or_create_stage_assessment(
     Only a full set (3-5 questions) is stored, so a stage either has its test or none.
     """
     existing = _stored_questions(db, node.id, user.id)
-    if existing:
+    if existing and _cached_set_is_valid(db, existing, course.id, node.id):
         provider = "llm" if existing[0].provider == "llm" else "offline"
         fallback_reason = (
             None
@@ -136,6 +174,14 @@ def get_or_create_stage_assessment(
             "fallback_reason": fallback_reason,
             "questions": [_serialize_question(row) for row in existing],
         }
+    if existing:
+        db.execute(
+            delete(FormativeAssessment).where(
+                FormativeAssessment.node_id == node.id,
+                FormativeAssessment.user_id == user.id,
+            )
+        )
+        db.flush()
 
     passages = _node_passages(db, node, course.id)
     generated = generate_formative_questions(

@@ -16,8 +16,10 @@ from app.formative import (
     generate_formative_questions,
     verify_grounded_question,
 )
-from app.llm import FakeLLM
+from app.llm import FakeLLM, LLMClient, RetryableError
+from assistant.backend.catalog_models import NodeMaterial
 from assistant.backend.database import Database
+from assistant.backend.models import Source
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -119,12 +121,12 @@ def test_verify_grounded_question_rejects_missing_or_fake_citations():
         is None
     )
 
-    # Ungrounded correct answer completely unrelated to passage
+    # Single-token overlap or unrelated page text outside quote must be rejected
     assert (
         verify_grounded_question(
             {
-                "prompt": "What algorithm resolves hash collisions here?",
-                "choices": ["Quantum annealing", "Merge sort", "Heapify"],
+                "prompt": "What does separate chaining use for collisions?",
+                "choices": ["Linked bucket quantum", "Binary heap", "Open array"],
                 "correct_index": 0,
                 "source_ref": "Lecture 6 slides · p.2",
                 "source_page": 2,
@@ -134,6 +136,62 @@ def test_verify_grounded_question_rejects_missing_or_fake_citations():
         )
         is None
     )
+    assert (
+        verify_grounded_question(
+            {
+                "prompt": "What does separate chaining use for collisions?",
+                "choices": ["expected time Theta(1 + alpha)", "Binary heap", "Open array"],
+                "correct_index": 0,
+                "source_ref": "Lecture 6 slides · p.2",
+                "source_page": 2,
+                "quote": "Separate chaining resolves hash collisions using linked lists.",
+            },
+            passages,
+        )
+        is None
+    )
+
+    # Contradicting source_ref on paginated passage must be rejected
+    assert (
+        verify_grounded_question(
+            {
+                "prompt": "In separate chaining, what is the expected unsuccessful search time?",
+                "choices": ["O(1)", "Theta(1 + alpha)", "O(n)", "O(log n)"],
+                "correct_index": 1,
+                "source_ref": "Other Book · p.2",
+                "source_page": 2,
+                "quote": "Unsuccessful search takes expected time Theta(1 + alpha) under uniform hashing.",
+            },
+            passages,
+        )
+        is None
+    )
+
+    # Empty source_ref resolves to the matched passage's canonical source_ref and source_id
+    passages_with_id = [
+        SourcePassage(
+            source_ref="Lecture 6 slides · p.2",
+            source_page=2,
+            text=passages[0].text,
+            origin="ai_formative",
+            is_paginated=True,
+            source_id="src-2",
+        )
+    ]
+    resolved = verify_grounded_question(
+        {
+            "prompt": "In separate chaining, what is the expected unsuccessful search time?",
+            "choices": ["O(1)", "Theta(1 + alpha)", "O(n)"],
+            "correct_index": 1,
+            "source_ref": "",
+            "source_page": 2,
+            "quote": "Unsuccessful search takes expected time Theta(1 + alpha) under uniform hashing.",
+        },
+        passages_with_id,
+    )
+    assert isinstance(resolved, FormativeQuestion)
+    assert resolved.source_ref == "Lecture 6 slides · p.2"
+    assert resolved.source_id == "src-2"
 
 
 def test_generate_formative_filters_ungrounded_llm_and_resists_injection():
@@ -203,13 +261,51 @@ def test_generate_formative_filters_ungrounded_llm_and_resists_injection():
     res = generate_formative_questions(
         "Sorting & Searching",
         passages,
-        llm=FakeLLM([json.dumps(payload)]),
+        llm=FakeLLM({"Topic:": json.dumps(payload)}),
         count=3,
     )
     assert len(res.questions) == 3
     prompts = [q.prompt for q in res.questions]
-    assert not any("Fake hallucinated" in p for p in prompts)
+    assert prompts == [
+        "How does quicksort split elements cleanly?",
+        "What is the worst-case complexity of Merge Sort?",
+        "What precondition does binary search require?",
+    ]
     assert all(q.source_page in (1, 2, 3) for q in res.questions)
+
+
+def test_retryable_error_falls_back_to_grounded_offline_synthesis():
+    class _RateLimitedLLM(LLMClient):
+        def complete(self, prompt, **kwargs):
+            raise RetryableError("HTTP 429 rate limited", retry_after=5.0)
+
+    passages = [
+        SourcePassage(
+            source_ref="Slides · p.1",
+            source_page=1,
+            text=(
+                "Quicksort partitions an array around a chosen pivot element. "
+                "Merge sort divides arrays in half and merges sorted runs in Theta(n log n) worst-case time. "
+                "Binary search requires a sorted array and runs in O(log n) worst-case comparisons."
+            ),
+            origin="ai_formative",
+            is_paginated=True,
+            source_id="src-1",
+        )
+    ]
+    res = generate_formative_questions(
+        "Sorting & Searching",
+        passages,
+        llm=_RateLimitedLLM(),
+        language="en",
+        count=3,
+    )
+    assert res.provider == "offline"
+    assert res.fallback_reason == "provider_rate_limit"
+    assert len(res.questions) == 3
+    for q in res.questions:
+        assert "______" not in q.prompt
+        assert q.choices[q.correct_index].split(" (")[0].casefold() not in q.quote.casefold()
 
 
 def test_stage_assessment_endpoint_cites_only_the_learners_material(app, client):
@@ -263,6 +359,7 @@ def test_stage_assessment_endpoint_cites_only_the_learners_material(app, client)
         assert q["source_ref"]
         assert isinstance(q["source_page"], int) and q["source_page"] >= 1
         assert len(q["quote"]) >= 10
+        assert "______" not in q["prompt"]
     assert any("lecture6_hashing.txt" in q["source_ref"] for q in body1["questions"])
 
     # Repeated GET returns deterministic persisted IDs
@@ -315,6 +412,110 @@ def test_stage_assessment_endpoint_cites_only_the_learners_material(app, client)
     )
     assert res_k12.status_code == 200, res_k12.text
     assert res_k12.json()["questions"] == []
+
+
+def test_stage_assessment_repository_filters_and_invalidates_stale_cache(app, client):
+    headers = _auth(client, "cache_invalid@example.com")
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Algorithms", "code": "CS200", "language": "en"},
+    ).json()
+    rm = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Graph Traversal", "week": 1, "type": "topic"}]},
+    ).json()
+    node_id = rm["nodes"][0]["id"]
+
+    with app.state.database.sessions() as db:
+        # 6 unrelated material pages must not crowd out a relevant syllabus page
+        for i in range(1, 7):
+            db.add(
+                Source(
+                    id=f"mat-unrel-{i}",
+                    course_id=course["id"],
+                    kind="material",
+                    file_name="unrelated.pdf",
+                    page=i,
+                    text=f"Unrelated linear algebra matrix determinant notes on page {i}.",
+                )
+            )
+        # Rejected material page that mentions Graph Traversal must still be excluded
+        db.add(
+            Source(
+                id="mat-rejected",
+                course_id=course["id"],
+                kind="material",
+                file_name="rejected.pdf",
+                page=1,
+                text=(
+                    "Graph Traversal rejected note one about depth-first stacks. "
+                    "Graph Traversal rejected note two about breadth-first queues. "
+                    "Graph Traversal rejected note three about topological sorting."
+                ),
+            )
+        )
+        db.flush()
+        db.add(
+            NodeMaterial(
+                node_id=node_id,
+                source_id="mat-rejected",
+                confidence=0.0,
+                method="manual",
+            )
+        )
+        # Relevant syllabus page should be picked after filtering
+        db.add(
+            Source(
+                id="syl-graph",
+                course_id=course["id"],
+                kind="syllabus",
+                file_name="syllabus.pdf",
+                page=1,
+                text=(
+                    "Graph Traversal uses breadth-first search with a queue for shortest paths. "
+                    "Depth-first search explores vertices recursively using a discovery stack. "
+                    "Topological ordering sequences directed acyclic graphs in linear time."
+                ),
+            )
+        )
+        db.commit()
+
+    first = client.get(f"/api/v1/roadmap-nodes/{node_id}/assessment", headers=headers)
+    assert first.status_code == 200, first.text
+    first_qs = first.json()["questions"]
+    assert len(first_qs) == 3
+    assert all(q["source_id"] == "syl-graph" for q in first_qs)
+    assert not any("rejected.pdf" in q["source_ref"] for q in first_qs)
+
+    # Delete the backing source -> ON DELETE SET NULL clears source_id -> cache invalidates
+    with app.state.database.sessions() as db:
+        syl = db.get(Source, "syl-graph")
+        db.delete(syl)
+        db.add(
+            Source(
+                id="mat-graph-new",
+                course_id=course["id"],
+                kind="material",
+                file_name="graph_notes.pdf",
+                page=2,
+                text=(
+                    "Graph Traversal visits reachable vertices systematically across edges. "
+                    "Adjacency lists store outgoing neighbors efficiently for sparse graphs. "
+                    "Connected components partition undirected graphs into maximal subgraphs."
+                ),
+            )
+        )
+        db.commit()
+
+    second = client.get(f"/api/v1/roadmap-nodes/{node_id}/assessment", headers=headers)
+    assert second.status_code == 200, second.text
+    second_qs = second.json()["questions"]
+    assert len(second_qs) == 3
+    assert all(q["source_id"] == "mat-graph-new" for q in second_qs)
+    assert all(q["source_page"] == 2 and len(q["quote"]) >= 10 for q in second_qs)
+    assert [q["id"] for q in second_qs] != [q["id"] for q in first_qs]
 
 
 def test_migration_0029_downgrade_and_upgrade_roundtrip(tmp_path):
