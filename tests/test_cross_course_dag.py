@@ -336,6 +336,15 @@ def test_arrow_chain_codes_never_merge_distinct_titles():
         (courses[0]["code"], courses[1]["code"])
     ]
 
+    # The same title gets the same code in a later import, whatever else it meets first.
+    later, _ = extract_program_curriculum("Introduction to Programming II -> Capstone")
+    assert later[0]["code"] == courses[1]["code"]
+
+    # Titles that differ only past 80 characters are still two courses.
+    long = "Advanced Topics in Computational Methods for Scientific and Engineering Applications"
+    courses, edges = extract_program_curriculum(f"{long} I -> {long} II")
+    assert len({c["code"] for c in courses}) == 2 and len(edges) == 1
+
 
 def test_course_prereq_proposal_keeps_zero_confidence_and_survives_retryable_errors():
     from app.llm import RetryableError
@@ -350,6 +359,12 @@ def test_course_prereq_proposal_keeps_zero_confidence_and_survives_retryable_err
     )
     edges, provider, reason = propose_course_prerequisites(courses, llm=_LiveStub(reply))
     assert [e["confidence"] for e in edges] == [0.0]
+
+    malformed = json.dumps(
+        {"edges": [{"parent_code": "ART101", "child_code": "ART201", "reason": "r", "confidence": "high"}]}
+    )
+    edges, provider, _ = propose_course_prerequisites(courses, llm=_LiveStub(malformed))
+    assert edges == [] and provider == "llm"
     assert (provider, reason) == ("llm", None)
 
     class _Exhausted(_LiveStub):

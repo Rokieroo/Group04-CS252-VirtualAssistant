@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import re
 from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
 
-from app.concepts.normalize import slugify
+from app.concepts.normalize import comparison_key
 from app.llm import (
     LLMClient,
     can_invoke_llm,
@@ -266,10 +268,13 @@ def propose_course_prerequisites(
                     p_id = lookup.get(p_key)
                     c_id = lookup.get(c_key)
                     if p_id and c_id and p_id != c_id:
+                        raw_conf = item.get("confidence")
                         try:
-                            conf = float(item.get("confidence"))
-                        except (TypeError, ValueError):  # missing or not a number
-                            conf = 0.85
+                            conf = 0.85 if raw_conf is None else float(raw_conf)
+                        except (TypeError, ValueError):
+                            continue  # a malformed score is no evidence for the edge
+                        if math.isnan(conf):
+                            continue
                         candidates.append(
                             {
                                 "parent_course_id": p_id,
@@ -366,15 +371,15 @@ def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
             for part in parts:
                 # Accent-folded key: "toán 10" on a later line is the same course, and
                 # "Toán" becomes "TOAN", not "TON".
-                key = slugify(part) or part.casefold()
+                key = comparison_key(part) or " ".join(part.casefold().split())
                 if key not in arrow_codes:
-                    base = key.replace("-", "").upper()[:16]
-                    code, n = base, 2
-                    while code in seen_codes:  # truncation must not merge distinct titles
-                        code = f"{base[:16 - len(str(n))]}{n}"
-                        n += 1
+                    code = "".join(key.split()).upper()
+                    if len(code) > 16:
+                        # A long title keeps a stable code across imports: a prefix plus a
+                        # hash of the whole title, so distinct titles never share one.
+                        digest = hashlib.sha1(key.encode()).hexdigest()[:6].upper()
+                        code = code[:10] + digest
                     arrow_codes[key] = code
-                    seen_codes.add(code)
                     courses.append(
                         {"code": code, "title": part, "credits": None, "tier": 1, "source_page": 1}
                     )
