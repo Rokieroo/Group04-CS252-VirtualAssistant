@@ -385,7 +385,14 @@ def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
                         code = code[:10] + digest
                     arrow_codes[key] = code
                     courses.append(
-                        {"code": code, "title": part, "credits": None, "tier": 1, "source_page": 1}
+                        {
+                            "code": code,
+                            "title": part,
+                            "credits": None,
+                            "tier": 1,
+                            "source_page": 1,
+                            "synthetic": True,  # a generated code, not one the curriculum gave
+                        }
                     )
                 codes.append(arrow_codes[key])
             for idx in range(len(parts) - 1):

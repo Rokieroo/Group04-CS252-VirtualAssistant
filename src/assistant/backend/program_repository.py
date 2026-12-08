@@ -656,7 +656,9 @@ def import_program_curriculum(
                     code and same_title.code and same_title.code.casefold() != code.casefold()
                 ):
                     course = same_title
-                else:
+                elif item.get("synthetic"):
+                    # Only a generated arrow-chain code may take over an older generated
+                    # code; an explicit curriculum code (CS402) never claims another course.
                     legacy_code = slugify(title).replace("-", "").upper()[:16]
                     if legacy_code and same_title.code.strip().casefold() == legacy_code.casefold():
                         course = same_title

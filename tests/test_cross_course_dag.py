@@ -380,6 +380,22 @@ def test_course_prereq_proposal_keeps_zero_confidence_and_survives_retryable_err
     assert [(e["parent_course_id"], e["child_course_id"]) for e in edges] == [("p", "d")]
 
 
+def test_explicit_codes_never_claim_a_course_through_the_legacy_alias(client):
+    headers = _auth(client, "legacy-alias@example.com")
+    client.post("/api/v1/courses", headers=headers, json={"title": "CS 401", "code": "CS401"})
+    payload = {
+        "courses": [{"code": "CS402", "title": "CS 401"}],
+        "edges": [{"parent_course_code": "CS401", "child_course_code": "CS402"}],
+        "auto_link_prereqs": False,
+    }
+    res = client.post("/api/v1/program-map:import", headers=headers, json=payload)
+    assert res.status_code == 201, res.text
+    by_code = {c["code"]: c["id"] for c in client.get("/api/v1/courses", headers=headers).json()}
+    assert by_code["CS401"] != by_code["CS402"]
+    pairs = {(e["parent_course_id"], e["child_course_id"]) for e in res.json()["edges"]}
+    assert (by_code["CS401"], by_code["CS402"]) in pairs
+
+
 def test_import_keeps_courses_with_different_codes_and_resolves_newly_assigned_codes(client):
     headers = _auth(client, "import-codes@example.com")
     client.post("/api/v1/courses", headers=headers, json={"title": "Calculus I"})
@@ -414,6 +430,33 @@ def test_prereq_proposal_response_carries_confidence(client):
     res = client.post("/api/v1/program-map/prereqs:propose?persist=false", headers=headers)
     assert res.status_code == 200, res.text
     assert [e["confidence"] for e in res.json()["edges"]] == [0.9]
+
+
+def test_generate_roadmap_keeps_the_stronger_of_two_opposite_proposals(app, client):
+    headers = _auth(client, "opposite-proposals@example.com")
+    course = client.post("/api/v1/courses", headers=headers, json={"title": "Order"}).json()["id"]
+    reply = json.dumps(
+        {
+            "edges": [
+                {"parent": "alpha", "child": "beta", "confidence": 0.7, "reason": "Weaker."},
+                {"parent": "beta", "child": "alpha", "confidence": 0.95, "reason": "Stronger."},
+            ]
+        }
+    )
+    app.dependency_overrides[get_client] = lambda: _LiveStub(reply)
+    try:
+        resp = client.post(
+            f"/api/v1/courses/{course}/roadmap:generate",
+            headers=headers,
+            json={"nodes": [{"title": t, "week": 1} for t in ("Alpha", "Beta")]},
+        )
+    finally:
+        app.dependency_overrides.clear()
+    assert resp.status_code == 201, resp.text
+    graph = client.get(f"/api/v1/roadmaps/{resp.json()['id']}/graph", headers=headers).json()
+    title = {n["id"]: n["title"] for n in graph["nodes"]}
+    strict = {(title[e["parent"]], title[e["child"]]) for e in graph["edges"] if e["kind"] == "strict"}
+    assert strict == {("Beta", "Alpha")}
 
 
 def test_generate_roadmap_checks_proposals_against_persisted_edges(app, client):

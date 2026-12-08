@@ -809,7 +809,9 @@ def generate_roadmap(
                     for covered_id in covered_ids:
                         adjacency.setdefault(covered_id, []).append(milestone_id)
                 kept: list[Edge] = []
-                for e in proposed_edges:
+                # Most confident first, so of two conflicting proposals the stronger one
+                # becomes the gate whatever order the model listed them in.
+                for e in sorted(proposed_edges, key=lambda edge: -edge.confidence):
                     parent_id, child_id = slug_to_id.get(e.parent), slug_to_id.get(e.child)
                     if (
                         parent_id is None
