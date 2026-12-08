@@ -1,3 +1,4 @@
+import { notifyStudyChange } from "../../features/mina/events";
 import { useState, type FormEvent } from "react";
 import { call, errorMessage } from "../../api/backend";
 import type { ExerciseItem } from "../../api/exercises";
@@ -77,6 +78,7 @@ export function CitedHelp({
       method: "POST",
       body: JSON.stringify({ response: response.trim() }),
     });
+    notifyStudyChange();
     setResponse("");
     return data.correct === null
       ? "Answer saved. This exercise has no automatic key."

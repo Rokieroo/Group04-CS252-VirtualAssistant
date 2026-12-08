@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./panel.css";
 import { useStudySuggestion } from "./suggestions";
 
-export type MinaContext = { courseId?: string; nodeId?: string; topic?: string; prompt?: string };
+// requestId tells a repeated Ask Mina apart from reopening the same context.
+export type MinaContext = { courseId?: string; nodeId?: string; topic?: string; prompt?: string; requestId?: number };
 
-export function MinaPanel({ context, label, hidden, onOpen, onClose, children, courseId, onSuggest }: {
+export function MinaPanel({ context, label, hidden, onOpen, onClose, children, courseId, onSuggest, k12 = false }: {
   context: MinaContext | null;
   label: string;
+  k12?: boolean;
   courseId?: string;
   onSuggest?: (prompt: string) => void;
   hidden: boolean;
@@ -15,7 +17,7 @@ export function MinaPanel({ context, label, hidden, onOpen, onClose, children, c
   children: ReactNode;
 }) {
   const open = context !== null && !hidden;
-  const suggestion = useStudySuggestion(context?.courseId ?? courseId, open);
+  const { suggestion, dismiss } = useStudySuggestion(courseId, k12);
   const panel = useRef<HTMLElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
@@ -41,9 +43,9 @@ export function MinaPanel({ context, label, hidden, onOpen, onClose, children, c
 
   return <>
     <button type="button" className="mina-fab" ref={launcher} hidden={hidden || open}
-      aria-label="Open Mina" aria-expanded={open} aria-controls="mina-panel" onClick={onOpen}>
+      aria-label={k12 ? "Mở Mina" : "Open Mina"} aria-describedby={suggestion ? "mina-notice" : undefined} aria-expanded={open} aria-controls="mina-panel" onClick={onOpen}>
       <span aria-hidden="true">✦</span> Mina
-      {suggestion && <i className="mina-notice" aria-label="Study suggestion available" />}
+      {suggestion && <i id="mina-notice" className="mina-notice" role="img" aria-label={k12 ? "Có gợi ý học tập" : "Study suggestion available"} />}
     </button>
     <aside ref={panel} id="mina-panel" aria-label="Mina" hidden={!open}
       onKeyDown={event => {
@@ -51,12 +53,16 @@ export function MinaPanel({ context, label, hidden, onOpen, onClose, children, c
             !event.currentTarget.querySelector('[role="menu"]')) minimize();
       }}>
       <header>
-        <strong>{context?.topic || context?.nodeId || context?.courseId || label}</strong>
-        <button type="button" aria-label="Minimize Mina" ref={close} onClick={minimize}>−</button>
+        <strong>{context?.topic || label}</strong>
+        <button type="button" aria-label={k12 ? "Thu nhỏ Mina" : "Minimize Mina"} ref={close} onClick={minimize}>−</button>
       </header>
       {suggestion && onSuggest && suggestion !== context?.prompt && (
-        <button className="mina-suggestion" type="button"
-          onClick={() => onSuggest(suggestion)}>{suggestion}</button>
+        <div className="mina-suggestion-row">
+          <button className="mina-suggestion" type="button"
+            onClick={() => { onSuggest(suggestion); dismiss(); }}>{suggestion}</button>
+          <button type="button" className="mina-dismiss" onClick={dismiss}
+            aria-label={k12 ? "Bỏ qua gợi ý" : "Dismiss suggestion"}>×</button>
+        </div>
       )}
       {(started || open) && children}
     </aside>

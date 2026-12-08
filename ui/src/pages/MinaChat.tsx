@@ -67,6 +67,9 @@ let pendingClearPromise: Promise<unknown> | null = null;
 
 export function MinaChat({
   initialMessage,
+  initialMessageId,
+  courseId,
+  activeNodeTitle,
   refreshKey = 0,
   token,
   onUnauthorized,
@@ -75,6 +78,9 @@ export function MinaChat({
   onOpenSettings,
 }: {
   initialMessage?: string;
+  initialMessageId?: number;
+  courseId?: string;
+  activeNodeTitle?: string;
   refreshKey?: number;
   token: string;
   onUnauthorized: () => void;
@@ -102,6 +108,9 @@ export function MinaChat({
   const sendingRef = useRef(false);
   const clearingRef = useRef(false);
   const deferredRefreshRef = useRef(false);
+  // A restored draft keeps the course it was first sent for, so an untouched
+  // retry after navigating cannot propose the same edit on a second course.
+  const failedSendRef = useRef<{ courseId?: string; activeNodeTitle?: string } | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -480,7 +489,7 @@ export function MinaChat({
                 Retry
               </button>
             )}
-            <CompanionThread initialMessage={initialMessage}
+            <CompanionThread initialMessage={initialMessage} initialMessageId={initialMessageId}
               name="Mina"
               description={subtitle}
               messages={outgoing ? [...messages, outgoing] : messages}
@@ -492,10 +501,14 @@ export function MinaChat({
               banner={banner}
               starterPrompts={!isOff ? STARTER_PROMPTS[activeMode] : undefined}
               onMoodChange={setMood}
-              onSend={(message, selectedMood, reset, restore) =>
+              onSend={(message, selectedMood, reset, restore, retry) =>
                 run(async () => {
                   const sendEpoch = historyEpochRef.current;
                   const sendMode = activeMode;
+                  const target = retry && failedSendRef.current
+                    ? failedSendRef.current
+                    : { courseId, activeNodeTitle };
+                  failedSendRef.current = null;
                   sendingRef.current = true;
                   let failed = false;
                   const sent: Message = { id: crypto.randomUUID(), role: "user", content: message };
@@ -506,6 +519,10 @@ export function MinaChat({
                       message,
                       mood: selectedMood,
                       require_live: sendMode === "girlfriend",
+                      // The server resolves ownership and live progress for this course.
+                      course_id: target.courseId,
+                      context_snapshot: target.courseId && target.activeNodeTitle
+                        ? { active_node_title: target.activeNodeTitle.slice(0, 200) } : undefined,
                     });
                     if (!mountedRef.current) return;
                     const userMessage = response.safety_flag
@@ -523,6 +540,7 @@ export function MinaChat({
                   } catch (caught) {
                     failed = true;
                     if (historyEpochRef.current === sendEpoch) {
+                      failedSendRef.current = target;
                       restore();
                     }
                     throw caught;

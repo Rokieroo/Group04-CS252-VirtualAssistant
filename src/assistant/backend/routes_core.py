@@ -1223,7 +1223,21 @@ def undo_syllabus_changes(roadmap_id: str, request: Request, db: DB, user: Curre
     return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id), db=db)
 
 
-@router.post("/courses/{course_id}/roadmap:propose", response_model=RoadmapProposeOut)
+@router.post(
+    "/courses/{course_id}/roadmap:propose",
+    response_model=RoadmapProposeOut,
+    responses={
+        429: {
+            "description": "Roadmap proposal rate limit reached",
+            "headers": {
+                "Retry-After": {
+                    "description": "Seconds to wait before retrying.",
+                    "schema": {"type": "integer", "minimum": 1},
+                }
+            },
+        }
+    },
+)
 def propose_roadmap_changes(
     course_id: str,
     data: RoadmapProposeIn,
@@ -1240,7 +1254,7 @@ def propose_roadmap_changes(
         target_goal=data.target_goal,
         current_level=data.current_level,
         llm=get_client(),
-        now=request.app.state.now(),
+        now_fn=request.app.state.now,
     )
 
 

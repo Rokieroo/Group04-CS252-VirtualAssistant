@@ -1,3 +1,4 @@
+import { notifyStudyChange } from "./features/mina/events";
 import {WeeklySummary} from "./components/WeeklySummary";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
@@ -132,6 +133,7 @@ function Schedule({token, onUnauthorized, go, openMina, sample, k12}: SchedulePr
     if (!keepPreview) setPreview(null);
     try {
       await action();
+      if (activeToken.current === token) notifyStudyChange();
       refreshPlan(v => v + 1);
       if (token && activeToken.current === token) await Promise.all([refresh(), loadWeekly()]);
       setStatus(message);

@@ -21,7 +21,11 @@ from assistant.backend.models import (
     Task,
     utcnow,
 )
-from assistant.backend.personalize_repository import _snapshot_hash
+from assistant.backend.personalize_repository import (
+    PROPOSALS_PER_DAY,
+    PROPOSALS_PER_MINUTE,
+    _snapshot_hash,
+)
 
 
 def _auth(token: str) -> dict[str, str]:
@@ -470,3 +474,338 @@ def test_accept_checks_completed_minutes_before_reducing_task_duration(app):
         )
         assert accepted.status_code == 422, accepted.text
         assert accepted.json()["detail"] == "duration_below_completed_minutes"
+
+
+def test_propose_enforces_per_user_rate_limit_and_skips_llm_calls(app, clock, monkeypatch):
+    from assistant.backend import routes_core
+
+    calls: list[int] = []
+
+    with TestClient(app) as client:
+        tok_a, uid_a = _register(client, "rate_limit_a@example.com")
+        tok_b, uid_b = _register(client, "rate_limit_b@example.com")
+        crs_a1, _, nodes_a1 = _seed_course_roadmap(app, uid_a, "rl-a1")
+        crs_a2, _, nodes_a2 = _seed_course_roadmap(app, uid_a, "rl-a2")
+        crs_b, _, nodes_b = _seed_course_roadmap(app, uid_b, "rl-b")
+
+        class CountingStubLLM:
+            def complete(self, prompt, **kwargs):
+                calls.append(1)
+                target_node = (
+                    nodes_a1[0]
+                    if nodes_a1[0] in prompt
+                    else (nodes_a2[0] if nodes_a2[0] in prompt else nodes_b[0])
+                )
+                return LLMResult(
+                    text=json.dumps(
+                        {
+                            "summary": "Trimmed intro for review",
+                            "changes": [
+                                {
+                                    "node_id": target_node,
+                                    "action": "adjust_minutes",
+                                    "from_value": 120,
+                                    "to_value": 90,
+                                    "reason": "Fits weekly budget.",
+                                }
+                            ],
+                        }
+                    ),
+                    input_tokens=10,
+                    output_tokens=20,
+                    cost_usd=0.0,
+                )
+
+        monkeypatch.setattr(routes_core, "get_client", lambda: CountingStubLLM())
+
+        for idx in range(15):
+            target_course = crs_a1 if idx % 2 == 0 else crs_a2
+            resp = client.post(
+                f"/api/v1/courses/{target_course}/roadmap:propose",
+                headers=_auth(tok_a),
+                json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+            )
+            if idx < PROPOSALS_PER_MINUTE:
+                assert resp.status_code == 200, resp.text
+                assert resp.json()["provider"] == "llm"
+            else:
+                assert resp.status_code == 429, resp.text
+                assert int(resp.headers["Retry-After"]) >= 1
+
+        # External LLM provider must only be called for non-throttled requests.
+        assert len(calls) == PROPOSALS_PER_MINUTE
+
+        # Another user is unaffected by User A's rate limit.
+        resp_b = client.post(
+            f"/api/v1/courses/{crs_b}/roadmap:propose",
+            headers=_auth(tok_b),
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert resp_b.status_code == 200, resp_b.text
+        assert len(calls) == PROPOSALS_PER_MINUTE + 1
+
+        # After the 1-minute window passes, User A can propose again.
+        clock[0] += timedelta(seconds=61)
+        resp_after = client.post(
+            f"/api/v1/courses/{crs_a1}/roadmap:propose",
+            headers=_auth(tok_a),
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert resp_after.status_code == 200, resp_after.text
+        assert len(calls) == PROPOSALS_PER_MINUTE + 2
+
+
+def test_propose_enforces_daily_quota_per_user_and_preserves_offline_mode(app, clock):
+    with TestClient(app) as client:
+        tok, uid = _register(client, "daily_quota@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "daily-quota")
+        two_hours_ago = app.state.now() - timedelta(hours=2)
+        with app.state.database.sessions() as db:
+            for i in range(PROPOSALS_PER_DAY):
+                db.add(
+                    RoadmapProposal(
+                        user_id=uid,
+                        course_id=crs_id,
+                        proposal_id=f"prop-daily-{i}",
+                        roadmap_id=rm_id,
+                        proposal="{}",
+                        snapshot_hash="0" * 64,
+                        applied_indices="[]",
+                        created_at=two_hours_ago,
+                        expires_at=two_hours_ago + timedelta(days=1),
+                    )
+                )
+            db.commit()
+
+        blocked = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert blocked.status_code == 429, blocked.text
+        assert int(blocked.headers["Retry-After"]) > 60
+
+        # Once the 24-hour window rolls over, deterministic offline proposals succeed again.
+        clock[0] += timedelta(hours=23)
+        allowed = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert allowed.status_code == 200, allowed.text
+        assert allowed.json()["provider"] == "offline"
+
+
+def _seed_proposals(app, uid, crs_id, rm_id, ages):
+    now = app.state.now()
+    with app.state.database.sessions() as db:
+        for i, age in enumerate(ages):
+            created = now - age
+            db.add(
+                RoadmapProposal(
+                    user_id=uid,
+                    course_id=crs_id,
+                    proposal_id=f"prop-seed-{uid}-{i}",
+                    roadmap_id=rm_id,
+                    proposal="{}",
+                    snapshot_hash="0" * 64,
+                    applied_indices="[]",
+                    created_at=created,
+                    expires_at=created + timedelta(days=1),
+                )
+            )
+        db.commit()
+
+
+def test_propose_retry_after_waits_for_every_blocked_window_and_the_right_row(app, clock):
+    body = {"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"}
+    with TestClient(app) as client:
+        # Seven rows in the last minute: a slot frees when the third oldest (30 s ago) expires.
+        tok, uid = _register(client, "retry_minute@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "retry-minute")
+        seconds = (50, 40, 30, 20, 10, 5, 1)
+        _seed_proposals(app, uid, crs_id, rm_id, [timedelta(seconds=s) for s in seconds])
+        resp = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose", headers=_auth(tok), json=body
+        )
+        assert resp.status_code == 429, resp.text
+        assert 29 <= int(resp.headers["Retry-After"]) <= 31
+
+        # Minute and day both full: waiting out only the minute would be refused again.
+        tok, uid = _register(client, "retry_both@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "retry-both")
+        ages = [timedelta(hours=2)] * (PROPOSALS_PER_DAY - PROPOSALS_PER_MINUTE)
+        ages += [timedelta(seconds=10)] * PROPOSALS_PER_MINUTE
+        _seed_proposals(app, uid, crs_id, rm_id, ages)
+        resp = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose", headers=_auth(tok), json=body
+        )
+        assert resp.status_code == 429, resp.text
+        assert int(resp.headers["Retry-After"]) > 3600
+
+
+def test_concurrent_proposals_cannot_both_pass_the_last_quota_slot(app, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    import pytest
+
+    from assistant.backend import routes_core
+
+    if app.state.database.engine.dialect.name != "postgresql":
+        pytest.skip("the per-learner admission lock is PostgreSQL-only")
+    reached, release = Event(), Event()
+    calls: list[int] = []
+
+    class PausingLLM:
+        def complete(self, prompt, **kwargs):
+            calls.append(1)
+            reached.set()
+            assert release.wait(5)
+            return LLMResult(
+                text='{"summary": "", "changes": []}',
+                input_tokens=1,
+                output_tokens=1,
+                cost_usd=0.0,
+            )
+
+    monkeypatch.setattr(routes_core, "get_client", lambda: PausingLLM())
+    body = {"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"}
+    with TestClient(app) as client:
+        tok, uid = _register(client, "race_quota@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "race-quota")
+        recent = [timedelta(seconds=5)] * (PROPOSALS_PER_MINUTE - 1)
+        _seed_proposals(app, uid, crs_id, rm_id, recent)
+
+        def propose():
+            return client.post(
+                f"/api/v1/courses/{crs_id}/roadmap:propose", headers=_auth(tok), json=body
+            )
+
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(propose)
+                assert reached.wait(5)
+                second = pool.submit(propose)
+                # Unprotected, the second request reaches the provider while the first waits.
+                Event().wait(0.5)
+                calls_while_paused = len(calls)
+                release.set()
+                statuses = sorted(
+                    [first.result(timeout=10).status_code, second.result(timeout=10).status_code]
+                )
+        finally:
+            release.set()
+    assert calls_while_paused == 1
+    assert statuses == [200, 429]
+
+
+def test_propose_samples_admission_clock_after_lock_and_exposes_cors_retry_after(app, clock, monkeypatch):
+    from assistant.backend import personalize_repository
+
+    # Simulate the clock advancing while waiting on the admission lock:
+    # if a slot was 5 seconds from expiring when the request arrived, and the clock
+    # advances 10 seconds during lock acquisition, the request should be admitted
+    # and stored with the post-lock admission timestamp.
+    with TestClient(app) as client:
+        tok, uid = _register(client, "post_lock_clock@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "post-lock")
+        _seed_proposals(
+            app,
+            uid,
+            crs_id,
+            rm_id,
+            [timedelta(seconds=55)] + [timedelta(seconds=10)] * (PROPOSALS_PER_MINUTE - 1),
+        )
+
+        class _FakeDialect:
+            name = "postgresql"
+
+        class _FakeBind:
+            dialect = _FakeDialect()
+
+        original_enforce = personalize_repository._enforce_propose_rate_limit
+
+        def _simulate_lock_wait(db, user_id, now=None, *, now_fn=None):
+            orig_get_bind = db.get_bind
+            orig_execute = db.execute
+
+            def _fake_get_bind(*args, **kwargs):
+                if not args and not kwargs:
+                    return _FakeBind()
+                return orig_get_bind(*args, **kwargs)
+
+            def _advance_on_lock(stmt, *args, **kwargs):
+                if "pg_advisory_xact_lock" in str(stmt):
+                    clock[0] += timedelta(seconds=10)
+                    monkeypatch.setattr(db, "get_bind", orig_get_bind)
+                    return None
+                return orig_execute(stmt, *args, **kwargs)
+
+            monkeypatch.setattr(db, "get_bind", _fake_get_bind)
+            monkeypatch.setattr(db, "execute", _advance_on_lock)
+            return original_enforce(db, user_id, now, now_fn=now_fn)
+
+        monkeypatch.setattr(
+            personalize_repository, "_enforce_propose_rate_limit", _simulate_lock_wait
+        )
+
+        allowed = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert allowed.status_code == 200, allowed.text
+
+        with app.state.database.sessions() as db:
+            row = (
+                db.query(RoadmapProposal)
+                .filter(
+                    RoadmapProposal.user_id == uid,
+                    RoadmapProposal.proposal_id == allowed.json()["proposal_id"],
+                )
+                .one()
+            )
+            assert row.created_at.replace(tzinfo=None) == clock[0].replace(tzinfo=None)
+
+    # Restore and verify CORS exposes Retry-After on 429 for allowed origins.
+    monkeypatch.undo()
+    with TestClient(app) as client:
+        tok, uid = _register(client, "cors_retry@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "cors-retry")
+        _seed_proposals(
+            app,
+            uid,
+            crs_id,
+            rm_id,
+            [timedelta(seconds=5)] * PROPOSALS_PER_MINUTE,
+        )
+        origin = app.state.settings.cors_origins[0]
+        resp = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers={**_auth(tok), "Origin": origin},
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert resp.status_code == 429
+        assert int(resp.headers["Retry-After"]) >= 1
+        expose = resp.headers.get("access-control-expose-headers", "")
+        assert "Retry-After" in expose
+
+
+def test_mina_tool_admits_proposals_at_the_clock_read_after_the_lock(app, clock):
+    from assistant.backend.models import User
+    from assistant.backend.personalize_repository import propose_roadmap_change_tool
+
+    with TestClient(app) as client:
+        _, uid = _register(client, "mina_clock@example.com")
+        crs_id, _, _ = _seed_course_roadmap(app, uid, "mina-clock")
+        chat_started = app.state.now()
+        admitted = chat_started + timedelta(seconds=30)
+        with app.state.database.sessions() as db:
+            user = db.get(User, uid)
+            proposal = propose_roadmap_change_tool(
+                db, user, crs_id, "Make room for review", now=chat_started, now_fn=lambda: admitted
+            )
+            assert proposal is not None and not proposal.get("rate_limited")
+            row = db.get(RoadmapProposal, (uid, crs_id, proposal["proposal_id"]))
+            assert row.created_at.replace(tzinfo=None) == admitted.replace(tzinfo=None)
