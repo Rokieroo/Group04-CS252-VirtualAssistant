@@ -65,11 +65,11 @@ export function CompanionThread({
     const message = formRef.current?.elements.namedItem("message");
     if (!(message instanceof HTMLTextAreaElement) || message.readOnly) return;
     handledInitialRef.current = request;
-    restoredDraftRef.current = false;
     const maxLength = message.maxLength > 0 ? message.maxLength : Infinity;
     if (!message.value) {
       if (initialMessage.length <= maxLength) {
         message.value = initialMessage;
+        restoredDraftRef.current = false;
         setDraftNotice("");
       } else {
         setDraftNotice(`Suggestion is too long to fit (${maxLength} character limit): ${initialMessage}`);
@@ -78,6 +78,7 @@ export function CompanionThread({
       const combined = message.value + "\n" + initialMessage;
       if (combined.length <= maxLength) {
         message.value = combined;
+        restoredDraftRef.current = false;
         setDraftNotice("");
       } else {
         setDraftNotice(`Suggestion couldn't fit within the ${maxLength}-character limit: ${initialMessage}`);

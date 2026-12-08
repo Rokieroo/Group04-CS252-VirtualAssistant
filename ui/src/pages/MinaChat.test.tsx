@@ -281,7 +281,11 @@ describe("MinaChat", () => {
 
     // An untouched retry keeps the course it failed on, even after navigating.
     failNext = false;
-    view.rerender(<MinaChat token="tok" onUnauthorized={vi.fn()} courseId="course-c" />);
+    // A prefill that leaves the text unchanged does not retarget the draft either.
+    view.rerender(
+      <MinaChat token="tok" onUnauthorized={vi.fn()} courseId="course-c"
+        initialMessage="Add a review week" initialMessageId={1} />,
+    );
     await sendWhenReady();
     expect(await screen.findByText("Done")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "New question" } });

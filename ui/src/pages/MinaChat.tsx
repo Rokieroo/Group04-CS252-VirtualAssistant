@@ -265,7 +265,6 @@ export function MinaChat({
         await clearRequest;
         refreshSeqRef.current += 1;
         historyEpochRef.current += 1;
-        failedSendRef.current = null;
         setMessages([]);
         setConfirmClear(false);
         setMenuOpen(false);
