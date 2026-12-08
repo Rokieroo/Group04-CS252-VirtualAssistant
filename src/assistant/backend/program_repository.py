@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import select
+from fastapi import HTTPException
+from sqlalchemy import func, select
 
 from app.formative import (
     build_goal_program_blueprint,
@@ -993,6 +994,48 @@ def submit_diagnostic_session(
         "diagnostic_summary": public_summary,
         "program_map": build_program_map(db, user, now),
     }
+
+
+PROPOSE_PER_MINUTE = 5
+PROPOSE_PER_DAY = 30
+
+
+def check_propose_rate_limit(db, user_id: str, now: datetime) -> None:
+    """Enforce per-user burst and daily quota before invoking roadmap:propose."""
+    recent_minute = int(
+        db.scalar(
+            select(func.count())
+            .select_from(RoadmapProposal)
+            .where(
+                RoadmapProposal.user_id == user_id,
+                RoadmapProposal.created_at > now - timedelta(minutes=1),
+            )
+        )
+        or 0
+    )
+    if recent_minute >= PROPOSE_PER_MINUTE:
+        raise HTTPException(
+            429,
+            "Too many roadmap personalization requests. Please wait before trying again.",
+            headers={"Retry-After": "60"},
+        )
+    recent_day = int(
+        db.scalar(
+            select(func.count())
+            .select_from(RoadmapProposal)
+            .where(
+                RoadmapProposal.user_id == user_id,
+                RoadmapProposal.created_at > now - timedelta(days=1),
+            )
+        )
+        or 0
+    )
+    if recent_day >= PROPOSE_PER_DAY:
+        raise HTTPException(
+            429,
+            "Daily roadmap personalization quota reached.",
+            headers={"Retry-After": "3600"},
+        )
 
 
 def propose_course_roadmap(

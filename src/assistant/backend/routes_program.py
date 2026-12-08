@@ -21,6 +21,7 @@ from .program_repository import (
     accept_course_roadmap_proposal,
     build_course_workspace,
     build_program_map,
+    check_propose_rate_limit,
     import_program_curriculum,
     propose_and_save_course_prereqs,
     propose_course_roadmap,
@@ -266,6 +267,7 @@ def post_diagnostic_submit(
 @router.post(
     "/courses/{course_id}/roadmap:propose",
     response_model=RoadmapProposalOut,
+    responses={429: {"description": "Proposal rate limit or daily quota reached"}},
     tags=["Roadmap"],
 )
 def post_roadmap_propose(
@@ -278,6 +280,8 @@ def post_roadmap_propose(
 ):
     """Propose safe roadmap pacing/foundation personalizations without deleting syllabus topics."""
     course = owned_course(db, course_id, user.id)
+    now = request.app.state.now()
+    check_propose_rate_limit(db, user.id, now)
     payload = data or RoadmapProposeIn()
     out = propose_course_roadmap(
         db,
@@ -286,7 +290,7 @@ def post_roadmap_propose(
         weekly_hours=payload.weekly_hours,
         target_goal=payload.target_goal,
         current_level=payload.current_level,
-        now=request.app.state.now(),
+        now=now,
         llm=llm,
     )
     if out is None:
