@@ -67,6 +67,7 @@ let pendingClearPromise: Promise<unknown> | null = null;
 
 export function MinaChat({
   initialMessage,
+  initialMessageId,
   courseId,
   activeNodeTitle,
   refreshKey = 0,
@@ -77,6 +78,7 @@ export function MinaChat({
   onOpenSettings,
 }: {
   initialMessage?: string;
+  initialMessageId?: number;
   courseId?: string;
   activeNodeTitle?: string;
   refreshKey?: number;
@@ -484,7 +486,7 @@ export function MinaChat({
                 Retry
               </button>
             )}
-            <CompanionThread initialMessage={initialMessage}
+            <CompanionThread initialMessage={initialMessage} initialMessageId={initialMessageId}
               name="Mina"
               description={subtitle}
               messages={outgoing ? [...messages, outgoing] : messages}

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./panel.css";
 import { useStudySuggestion } from "./suggestions";
 
-export type MinaContext = { courseId?: string; nodeId?: string; topic?: string; prompt?: string };
+// requestId tells a repeated Ask Mina apart from reopening the same context.
+export type MinaContext = { courseId?: string; nodeId?: string; topic?: string; prompt?: string; requestId?: number };
 
 export function MinaPanel({ context, label, hidden, onOpen, onClose, children, courseId, onSuggest, k12 = false }: {
   context: MinaContext | null;

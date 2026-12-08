@@ -3,6 +3,8 @@ import type { Message } from "../api";
 
 type Props = {
   initialMessage?: string;
+  /** A new id re-inserts the same text; reopening with the same id does not. */
+  initialMessageId?: number;
   name: string;
   description: string;
   messages: Message[];
@@ -21,6 +23,7 @@ type Props = {
 
 export function CompanionThread({
   initialMessage,
+  initialMessageId,
   name,
   description,
   messages,
@@ -38,7 +41,7 @@ export function CompanionThread({
 }: Props) {
   const chatEnd = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const handledInitialRef = useRef<string | undefined>(undefined);
+  const handledInitialRef = useRef<string | number | undefined>(undefined);
   const [mood, setMood] = useState("neutral");
   const [draftNotice, setDraftNotice] = useState("");
 
@@ -48,10 +51,11 @@ export function CompanionThread({
       setDraftNotice("");
       return;
     }
-    if (handledInitialRef.current === initialMessage) return;
+    const request = initialMessageId ?? initialMessage;
+    if (handledInitialRef.current === request) return;
     const message = formRef.current?.elements.namedItem("message");
     if (!(message instanceof HTMLTextAreaElement) || message.readOnly) return;
-    handledInitialRef.current = initialMessage;
+    handledInitialRef.current = request;
     const maxLength = message.maxLength > 0 ? message.maxLength : Infinity;
     if (!message.value) {
       if (initialMessage.length <= maxLength) {
@@ -69,7 +73,7 @@ export function CompanionThread({
         setDraftNotice(`Suggestion couldn't fit within the ${maxLength}-character limit: ${initialMessage}`);
       }
     }
-  }, [initialMessage, canSend, pending]);
+  }, [initialMessage, initialMessageId, canSend, pending]);
 
   useEffect(() => {
     const log = chatEnd.current?.closest('[role="log"]');

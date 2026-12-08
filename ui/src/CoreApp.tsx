@@ -83,7 +83,9 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   const [minaMinimized, setMinaMinimized] = useState(false);
   const [libraryCourse, setLibraryCourse] = useState<string>();
   const [booksFor, setBooksFor] = useState<string | null>(null);
-  const minaCourse = page === "Roadmap" ? detailId ?? selectedCourse?.id
+  // A kg_roadmap link restores a roadmap without a selected course; its owner is the context.
+  const [journeyCourse, setJourneyCourse] = useState<string>();
+  const minaCourse = page === "Roadmap" ? detailId ?? selectedCourse?.id ?? journeyCourse
     : page === "Sources" ? booksFor ?? libraryCourse
     : page === "Library" && !showCourses ? selectedCourse?.id : undefined;
   // Keep the conversation mounted, but drop stale course hints on navigation.
@@ -95,9 +97,10 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     setCompanionMode(profile.companion_mode);
     if (profile.companion_mode === "off") setMina(null);
   }, []);
+  const promptRequests = useRef(0);
   const openMina = (context: MinaContext = {}) => {
     setMinaMinimized(false);
-    setMina(context);
+    setMina(context.prompt ? { ...context, requestId: ++promptRequests.current } : context);
   };
   useEffect(() => {
     if (page === "Companion") {
@@ -286,11 +289,14 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           courseId={minaCourse} k12={k12}
           onSuggest={prompt => openMina({ ...mina, prompt })}
           label={pageLabels[page]} onClose={() => setMinaMinimized(true)}
-          onOpen={() => openMina(mina?.nodeId && mina.courseId === minaCourse ? mina :
-            page === "Roadmap" && detailId ? { courseId: detailId, topic: selectedCourse?.title } : {})}>
+          onOpen={() => {
+            setMinaMinimized(false);
+            setMina(mina?.nodeId && mina.courseId === minaCourse ? mina :
+              page === "Roadmap" && detailId ? { courseId: detailId, topic: selectedCourse?.title } : {});
+          }}>
           <MinaChat courseId={minaCourse}
             activeNodeTitle={mina?.nodeId && mina.courseId === minaCourse ? mina.topic : undefined}
-            refreshKey={minaRevision} token={token} initialMessage={mina?.prompt}
+            refreshKey={minaRevision} token={token} initialMessage={mina?.prompt} initialMessageId={mina?.requestId}
             onUnauthorized={signOut} onProfileChange={updateMode}
             onNavigate={go} onOpenSettings={() => setSettings(true)} />
         </MinaPanel>
@@ -364,6 +370,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
             } else openCourse(course, roadmapId, resume);
           }}
           resumeSyllabus={resumeSyllabus}
+          onRoadmapCourse={setJourneyCourse}
         />
       )}
       {page === "Home" && <TodayPage go={go} livePlan={!mock} k12={k12} />}
