@@ -659,9 +659,18 @@ def test_empty_accept_with_idempotency_keys_does_not_grow_replay_store(app):
                 headers={**_auth(tok), "Idempotency-Key": f"empty-key-{i}"},
                 json={"proposal_id": proposal_id, "accepted_change_indices": []},
             )
-            assert res.status_code == 200, res.text
-            assert res.json()["applied_count"] == 0
-            assert res.json()["updated_node_ids"] == []
+            # A keyed empty accept is refused, so it neither grows the store nor binds the key.
+            assert res.status_code == 422, res.text
+            assert res.json()["detail"] == "idempotency_key_requires_changes"
+
+        # Unkeyed, an empty accept still succeeds and changes nothing.
+        res = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers=_auth(tok),
+            json={"proposal_id": proposal_id, "accepted_change_indices": []},
+        )
+        assert res.status_code == 200, res.text
+        assert res.json()["applied_count"] == 0
 
         with app.state.database.sessions() as db:
             row = db.get(RoadmapProposal, (uid, crs_id, proposal_id))

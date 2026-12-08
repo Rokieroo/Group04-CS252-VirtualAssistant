@@ -382,6 +382,10 @@ def accept_course_roadmap(
         if recorded.get("indices") != indices:
             raise HTTPException(409, "idempotency_key_mismatch")
         return dict(recorded["result"])
+    if idempotency_key is not None and not indices:
+        # Storing a keyed empty accept would grow the replay store; not storing it would
+        # leave the key unbound. There is nothing to recover, so it is refused instead.
+        raise HTTPException(422, "idempotency_key_requires_changes")
 
     applied_indices = set(json.loads(row.applied_indices or "[]"))
     if any(idx in applied_indices for idx in indices):
