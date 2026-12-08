@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy import select
 
-from app.llm import LLMClient, get_client
-
-from .dependencies import DB, CurrentUser
+from .dependencies import DB, LLM, CurrentUser
 from .formative_repository import get_or_create_stage_assessment
 from .gating_repository import (
     open_stage_material,
@@ -18,7 +16,12 @@ from .gating_repository import (
 )
 from .library_repository import open_library_item, unified_library
 from .models import Course, Roadmap, RoadmapNode
-from .program_repository import build_course_workspace, build_program_map
+from .program_repository import (
+    build_course_workspace,
+    build_program_map,
+    import_program_curriculum,
+    propose_and_save_course_prereqs,
+)
 from .routes_courses import owned_course
 from .schemas import (
     AssessmentSubmitIn,
@@ -26,7 +29,9 @@ from .schemas import (
     CourseWorkspaceOut,
     LibraryOpenIn,
     LibraryOut,
+    ProgramImportIn,
     ProgramMapViewOut,
+    ProgramPrereqProposeOut,
     StageAssessmentOut,
     StageProgressIn,
     StageProgressOut,
@@ -59,6 +64,35 @@ def get_program_map(request: Request, db: DB, user: CurrentUser):
     return build_program_map(db, user, request.app.state.now())
 
 
+@router.post("/program-map:import", response_model=ProgramMapViewOut, status_code=201)
+def post_program_map_import(
+    data: ProgramImportIn,
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+    llm: LLM,
+):
+    """Import a multi-course curriculum table and persist cycle-free prerequisites (#329)."""
+    return import_program_curriculum(
+        db,
+        user,
+        data.model_dump(),
+        request.app.state.now(),
+        llm=llm,
+    )
+
+
+@router.post("/program-map/prereqs:propose", response_model=ProgramPrereqProposeOut)
+def post_program_prereqs_propose(
+    db: DB,
+    user: CurrentUser,
+    llm: LLM,
+    persist: bool = Query(True),
+):
+    """Infer cycle-free cross-course prerequisite edges across owned courses (#329)."""
+    return propose_and_save_course_prereqs(db, user, llm=llm, persist=persist)
+
+
 @router.get("/courses/{course_id}/workspace", response_model=CourseWorkspaceOut)
 def get_course_workspace(course_id: str, request: Request, db: DB, user: CurrentUser):
     """Return the 5-block syllabus view, ordered stages, and intra-course edges."""
@@ -67,9 +101,7 @@ def get_course_workspace(course_id: str, request: Request, db: DB, user: Current
 
 
 @router.get("/roadmap-nodes/{node_id}/assessment", response_model=StageAssessmentOut)
-def get_stage_assessment(
-    node_id: str, db: DB, user: CurrentUser, llm: Annotated[LLMClient, Depends(get_client)]
-):
+def get_stage_assessment(node_id: str, db: DB, user: CurrentUser, llm: LLM):
     """Return 3-5 citation-grounded formative questions for a stage (never leaks answers)."""
     node, roadmap, course = _owned_node_context(db, node_id, user.id)
     return get_or_create_stage_assessment(db, node, roadmap, course, user, llm=llm)

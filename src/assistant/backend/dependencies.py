@@ -7,6 +7,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.llm import LLMClient, get_client
+
 from .models import AuthSession, User
 from .security import token_hash
 
@@ -56,3 +58,4 @@ def get_admin(user: CurrentUser) -> User:
 
 
 AdminUser = Annotated[User, Depends(get_admin)]
+LLM = Annotated[LLMClient, Depends(get_client)]
