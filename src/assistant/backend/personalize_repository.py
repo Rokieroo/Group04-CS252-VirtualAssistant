@@ -38,6 +38,9 @@ from .placement_repository import set_known
 from .services import invalidate_future
 
 _PROPOSAL_TTL_SECONDS = 24 * 3600
+# A committed accept stays recoverable this long after its proposal expires: acceptance
+# happens before expiry, so every recorded result gets at least this much replay time.
+_REPLAY_GRACE = timedelta(hours=1)
 _IDEMPOTENCY_RECORDS_KEY = "_idempotency_records"
 
 
@@ -141,7 +144,12 @@ def get_course_proposal(
         raise HTTPException(404, "Course not found")
     now = now or utcnow()
     row = db.get(RoadmapProposal, (user.id, course_id, proposal_id))
-    if row is None or row.expires_at <= now:
+    # After expiry only an accepted proposal can be read back, within the replay grace.
+    if (
+        row is None
+        or row.expires_at + _REPLAY_GRACE <= now
+        or (row.expires_at <= now and not json.loads(row.applied_indices or "[]"))
+    ):
         raise HTTPException(404, "Proposal not found")
     return _public_proposal_payload(row)
 
@@ -295,7 +303,7 @@ def propose_course_roadmap(
         delete(RoadmapProposal).where(
             RoadmapProposal.user_id == user.id,
             RoadmapProposal.course_id == course_id,
-            RoadmapProposal.expires_at <= now,
+            RoadmapProposal.expires_at <= now - _REPLAY_GRACE,  # keep replays recoverable
         )
     )
     db.add(
@@ -350,8 +358,10 @@ def accept_course_roadmap(
             RoadmapProposal.proposal_id == proposal_id,
         ).with_for_update()
     ).scalar_one_or_none()
-    if row is None or row.expires_at <= now:
+    if row is None or row.expires_at + _REPLAY_GRACE <= now:
         raise HTTPException(404, "Proposal not found")
+    # Past expiry only a matching replay below may answer; new changes are refused.
+    expired = row.expires_at <= now
     cached = json.loads(row.proposal)
     roadmap_id = row.roadmap_id
     db.execute(
@@ -386,6 +396,8 @@ def accept_course_roadmap(
         # Storing a keyed empty accept would grow the replay store; not storing it would
         # leave the key unbound. There is nothing to recover, so it is refused instead.
         raise HTTPException(422, "idempotency_key_requires_changes")
+    if expired:
+        raise HTTPException(404, "Proposal not found")
 
     applied_indices = set(json.loads(row.applied_indices or "[]"))
     if any(idx in applied_indices for idx in indices):

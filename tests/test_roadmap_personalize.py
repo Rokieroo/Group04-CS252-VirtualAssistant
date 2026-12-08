@@ -679,6 +679,45 @@ def test_empty_accept_with_idempotency_keys_does_not_grow_replay_store(app):
             assert "_idempotency_records" not in stored
 
 
+def test_committed_accept_stays_recoverable_just_after_the_proposal_expires(app, clock):
+    with TestClient(app) as client:
+        tok, uid = _register(client, "idem_expiry@example.com")
+        crs_id, _, _ = _seed_course_roadmap(app, uid, "idem-expiry")
+        prop = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 3, "target_goal": "Pass Midterm Exam", "current_level": "basic"},
+        )
+        assert prop.status_code == 200, prop.text
+        proposal_id = prop.json()["proposal_id"]
+        accept = {"proposal_id": proposal_id, "accepted_change_indices": [0]}
+        keyed = {**_auth(tok), "Idempotency-Key": "late-retry"}
+
+        clock[0] += timedelta(hours=24) - timedelta(seconds=1)  # one second before expiry
+        first = client.post(f"/api/v1/courses/{crs_id}/roadmap:accept", headers=keyed, json=accept)
+        assert first.status_code == 200, first.text
+
+        clock[0] += timedelta(seconds=2)  # the response was lost; retry after expiry
+        retry = client.post(f"/api/v1/courses/{crs_id}/roadmap:accept", headers=keyed, json=accept)
+        assert retry.status_code == 200, retry.text
+        assert retry.json() == first.json()
+        readback = client.get(
+            f"/api/v1/courses/{crs_id}/roadmap:proposals/{proposal_id}", headers=_auth(tok)
+        )
+        assert readback.status_code == 200, readback.text
+        assert readback.json()["applied_indices"] == [0]
+
+        # A new change after expiry is refused, and the replay itself ends after the grace.
+        fresh = {**_auth(tok), "Idempotency-Key": "new-after-expiry"}
+        assert client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept", headers=fresh, json=accept
+        ).status_code == 404
+        clock[0] += timedelta(hours=1)
+        assert client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept", headers=keyed, json=accept
+        ).status_code == 404
+
+
 def test_cors_preflight_allows_idempotency_key_header(app):
     origin = app.state.settings.cors_origins[0]
     with TestClient(app) as client:
