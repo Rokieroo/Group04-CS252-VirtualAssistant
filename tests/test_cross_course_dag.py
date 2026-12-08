@@ -531,14 +531,18 @@ def test_generate_roadmap_reports_offline_when_prereq_call_fails_or_is_skipped(a
     cases = [
         (_Exhausted(""), ["Alpha", "Beta"], "provider_unavailable"),
         (_LiveStub('{"edges": []}'), ["Alpha"], "too_few_topics"),
+        (_LiveStub('{"edges": []}'), [], "too_few_topics"),  # a milestone-only roadmap
     ]
     for llm, titles, reason in cases:
         app.dependency_overrides[get_client] = lambda llm=llm: llm
+        nodes = [{"title": t, "week": 1} for t in titles] or [
+            {"title": "Midterm", "type": "milestone", "week": 1}
+        ]
         try:
             resp = client.post(
                 f"/api/v1/courses/{course}/roadmap:generate",
                 headers=headers,
-                json={"nodes": [{"title": t, "week": 1} for t in titles]},
+                json={"nodes": nodes},
             )
         finally:
             app.dependency_overrides.clear()

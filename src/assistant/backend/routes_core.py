@@ -840,6 +840,8 @@ def generate_roadmap(
         except Exception as exc:  # noqa: BLE001
             fallback_reason = classify_llm_error(exc)
             warn_live_fallback("roadmap_generate", fallback_reason)
+    elif can_invoke_llm(llm):
+        fallback_reason = "too_few_topics"  # no topics to link, so no call was made
     elif live_llm_configured():
         warn_live_fallback("roadmap_generate", "not_configured")
 
