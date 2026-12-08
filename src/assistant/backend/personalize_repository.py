@@ -342,6 +342,8 @@ def accept_course_roadmap(
     if course is None or course.owner_id != user.id:
         raise HTTPException(404, "Course not found")
 
+    clock = (lambda: now) if now is not None else (now_fn or utcnow)
+    arrived_at = clock()  # replay eligibility is judged at arrival, new changes after the lock
     # Serialize writers on both SQLite and PostgreSQL before reading proposal/nodes.
     proposal_lock = db.execute(
         update(RoadmapProposal)
@@ -361,8 +363,8 @@ def accept_course_roadmap(
             RoadmapProposal.proposal_id == proposal_id,
         ).with_for_update()
     ).scalar_one_or_none()
-    now = now if now is not None else (now_fn() if now_fn is not None else utcnow())
-    if row is None or row.expires_at + _REPLAY_GRACE <= now:
+    now = clock()
+    if row is None or row.expires_at + _REPLAY_GRACE <= arrived_at:
         raise HTTPException(404, "Proposal not found")
     cached = json.loads(row.proposal)
     if row.expires_at <= now:

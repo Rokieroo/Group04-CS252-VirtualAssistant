@@ -761,6 +761,20 @@ def test_accept_that_waits_on_the_lock_past_expiry_is_refused(app, clock, monkey
             row = db.get(RoadmapProposal, (uid, crs_id, proposal_id))
             assert json.loads(row.applied_indices or "[]") == []
 
+        # An exact replay that arrives inside the grace still recovers its committed result,
+        # even if it gets the lock only after the grace has ended.
+        keyed = {**_auth(tok), "Idempotency-Key": "grace-edge"}
+        accept = {"proposal_id": proposal_id, "accepted_change_indices": [0]}
+        clock[0] -= timedelta(seconds=10)  # back before expiry
+        first = client.post(f"/api/v1/courses/{crs_id}/roadmap:accept", headers=keyed, json=accept)
+        assert first.status_code == 200, first.text
+        clock[0] += timedelta(hours=1, seconds=8)  # one second before the grace ends
+        monkeypatch.setattr(Session, "execute", _wait_past_expiry)
+        retry = client.post(f"/api/v1/courses/{crs_id}/roadmap:accept", headers=keyed, json=accept)
+        monkeypatch.undo()
+        assert retry.status_code == 200, retry.text
+        assert retry.json() == first.json()
+
 
 def test_cors_preflight_allows_idempotency_key_header(app):
     origin = app.state.settings.cors_origins[0]
