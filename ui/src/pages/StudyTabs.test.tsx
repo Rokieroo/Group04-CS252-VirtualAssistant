@@ -407,3 +407,24 @@ it("drops a stage lookup that answers after the learner signed out", async () =>
   answer();
   await expect(late).resolves.toBeUndefined();
 });
+
+it("tracks real Library link opens only and tolerates a missing tracking endpoint", async () => {
+  const opens: string[] = [];
+  stubFetch((path, init) => {
+    if (path === "/api/v1/courses") return json(courses);
+    if (path === "/api/v1/me/library") return json([]);
+    if (path === "/api/v1/library") return json({ items: [
+      { id: "book 1", course_id: "a", title: "Graphs", kind: "textbook", url: "https://example.org/book" },
+      { id: "bad", course_id: "b", title: "Unsafe", kind: "external", url: "javascript:void(0)" },
+    ] });
+    if (init.method === "POST") opens.push(path);
+    return json({}, 404);
+  });
+  render(<ResourceLibrary {...library} />);
+  const link = await screen.findByRole("link", { name: "Graphs" });
+  expect(screen.queryByRole("link", { name: "Unsafe" })).toBeNull();
+  expect(opens).toEqual([]);
+  fireEvent.click(link);
+  expect(opens).toEqual(["/api/v1/library/book%201:open"]);
+  expect(link.getAttribute("href")).toBe("https://example.org/book");
+});

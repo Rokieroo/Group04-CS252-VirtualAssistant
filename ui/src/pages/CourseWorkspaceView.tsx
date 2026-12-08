@@ -1,3 +1,4 @@
+import { LibraryLink } from "./LibraryLink";
 import { fetchSavedSyllabus } from "../api/syllabus";
 import { setNodeKnown } from "../api/placement";
 import { BackendError, call } from "../api/backend";
@@ -367,7 +368,7 @@ function ProposalReview({
   );
 }
 
-type BookList = { id: string; title: string }[];
+type BookList = { id: string; title: string; url?: string | null }[];
 
 async function loadCourseBooks(id: string) {
   const course = encodeURIComponent(id);
@@ -435,7 +436,7 @@ export function WorkspaceBooks({
         <>
           {readingList.fromSyllabus && <p role="status">Showing textbooks from the course syllabus.</p>}
           {readingList.books.length
-            ? readingList.books.map(book => <p key={book.id}>{book.title}</p>)
+            ? readingList.books.map(book => <p key={book.id}><LibraryLink item={book} track={!preview && !readingList.fromSyllabus} /></p>)
             : <p>No textbooks listed for this course.</p>}
         </>
       ) : (

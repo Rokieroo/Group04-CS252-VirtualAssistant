@@ -172,6 +172,17 @@ test("Library prioritizes uploads, filters by course and level, and refreshes af
     buffer: Buffer.from("Lecture"),
   });
   await expect(library.getByText("Lecture.txt")).toBeVisible();
+  const opened = page.waitForRequest(req =>
+    req.method() === "POST" && new URL(req.url()).pathname === "/api/v1/library/f:open",
+  );
+  await library.locator("article").filter({ hasText: "Lecture.txt" })
+    .getByRole("button", { name: "Read material" }).click();
+  const reader = page.getByRole("dialog");
+  await expect(reader).toHaveCount(1);
+  await expect(reader.getByText("Lecture", { exact: true })).toBeVisible();
+  await opened;
+  await page.keyboard.press("Escape");
+  await expect(reader).toHaveCount(0);
   await library
     .getByRole("combobox", { name: "Course", exact: true })
     .selectOption("b");

@@ -96,3 +96,11 @@
     gap: 0.75rem;
   }
 }
+
+.source-page-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}

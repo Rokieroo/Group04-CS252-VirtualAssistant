@@ -1,3 +1,5 @@
+import { LibraryLink, recordLibraryOpen } from "./LibraryLink";
+import { SourcePageDialog } from "./course-setup/SourcePageDialog";
 import { useEffect, useRef, useState } from "react";
 import { BackendError, call, errorMessage } from "../api/backend";
 import { fetchSavedSyllabus } from "../api/syllabus";
@@ -95,6 +97,7 @@ export function ResourceLibrary({
         external: "Nguồn ngoài",
       }
     : kinds;
+  const [reading, setReading] = useState<{ item: Resource; track: boolean }>();
   const [courses, setCourses] = useState<OwnedCourse[]>([]);
   const [course, setCourse] = useState(initialCourse ?? "");
   const prevInitial = useRef(initialCourse);
@@ -293,6 +296,11 @@ export function ResourceLibrary({
             : "No uploaded files or textbooks found for this course yet."}
         </p>
       )}
+      {reading && (
+        <SourcePageDialog k12={k12} courseId={reading.item.course_id} sourceId={reading.item.id}
+          onRead={reading.track ? recordLibraryOpen : undefined}
+          onClose={() => setReading(undefined)} />
+      )}
       {Object.entries(labels).map(([key, label]) => {
         const group = visible?.filter((i) => i.kind === key);
         if (!group?.length) return null;
@@ -302,14 +310,14 @@ export function ResourceLibrary({
             {group.map((item) => (
               <article key={item.id}>
                 <strong>
-                  {item.url && /^https?:\/\//i.test(item.url) ? (
-                    <a href={item.url} target="_blank" rel="noreferrer">
-                      {item.title}
-                    </a>
-                  ) : (
-                    item.title
-                  )}
+                  <LibraryLink item={item} track={!sample && !preview && !legacy} />
                 </strong>
+                {item.kind === "user_material" && !preview && !sample && (
+                  <button type="button" className="button"
+                    onClick={() => setReading({ item, track: !legacy })}>
+                    {k12 ? "Đọc tài liệu" : "Read material"}
+                  </button>
+                )}
                 <small>
                   {[
                     courses.find((c) => c.id === item.course_id)?.title,
