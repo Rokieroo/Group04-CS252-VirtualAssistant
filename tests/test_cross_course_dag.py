@@ -485,3 +485,46 @@ def test_generate_roadmap_reports_offline_when_prereq_call_fails_or_is_skipped(a
             app.dependency_overrides.clear()
         assert resp.status_code == 201, resp.text
         assert (resp.json()["provider"], resp.json()["fallback_reason"]) == ("offline", reason)
+
+
+def test_arrow_chain_codes_distinguish_short_multi_token_titles():
+    from app.roadmap.program import extract_program_curriculum
+
+    courses, edges = extract_program_curriculum("AB C -> A BC")
+    assert [c["title"] for c in courses] == ["AB C", "A BC"]
+    assert len({c["code"] for c in courses}) == 2
+    assert [(e["parent_course_code"], e["child_course_code"]) for e in edges] == [
+        (courses[0]["code"], courses[1]["code"])
+    ]
+
+    later, _ = extract_program_curriculum("A BC -> Capstone")
+    assert later[0]["code"] == courses[1]["code"]
+
+
+def test_import_reuses_course_with_legacy_synthetic_code(client):
+    headers = _auth(client, "legacy-synthetic-code@example.com")
+    existing = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Introduction to Programming I", "code": "INTRODUCTIONTOPR"},
+    ).json()
+
+    res = client.post(
+        "/api/v1/program-map:import",
+        headers=headers,
+        json={
+            "raw_text": "Introduction to Programming I -> Introduction to Programming II",
+            "auto_link_prereqs": False,
+        },
+    )
+    assert res.status_code == 201, res.text
+
+    courses = client.get("/api/v1/courses", headers=headers).json()
+    intro1_courses = [c for c in courses if c["title"] == "Introduction to Programming I"]
+    intro2_courses = [c for c in courses if c["title"] == "Introduction to Programming II"]
+    assert len(intro1_courses) == 1
+    assert intro1_courses[0]["id"] == existing["id"]
+    assert len(intro2_courses) == 1
+
+    pairs = {(e["parent_course_id"], e["child_course_id"]) for e in res.json()["edges"]}
+    assert (existing["id"], intro2_courses[0]["id"]) in pairs

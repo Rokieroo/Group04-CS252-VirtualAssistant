@@ -373,10 +373,14 @@ def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
                 # "Toán" becomes "TOAN", not "TON".
                 key = comparison_key(part) or " ".join(part.casefold().split())
                 if key not in arrow_codes:
-                    code = "".join(key.split()).upper()
-                    if len(code) > 16:
-                        # A long title keeps a stable code across imports: a prefix plus a
-                        # hash of the whole title, so distinct titles never share one.
+                    tokens = key.split()
+                    code = "".join(tokens).upper()
+                    is_single_or_numbered = len(tokens) == 1 or (
+                        len(tokens) == 2 and tokens[0].isalpha() and tokens[1].isdigit()
+                    )
+                    if len(code) > 16 or not is_single_or_numbered:
+                        # Multi-token or long titles keep a stable code across imports:
+                        # a prefix plus a hash of the whole key, so distinct titles never collide.
                         digest = hashlib.sha1(key.encode()).hexdigest()[:6].upper()
                         code = code[:10] + digest
                     arrow_codes[key] = code

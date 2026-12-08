@@ -7,6 +7,7 @@ from datetime import datetime
 
 from sqlalchemy import select
 
+from app.concepts.normalize import slugify
 from app.llm import LLMClient
 from app.planner.fsrs import compute_node_mastery
 from app.roadmap import (
@@ -648,11 +649,18 @@ def import_program_curriculum(
         course = by_code.get(code.casefold()) if code else None
         if course is None:
             same_title = by_title.get(title.casefold())
-            # A title match is the same course only if the codes do not disagree.
-            if same_title is not None and not (
-                code and same_title.code and same_title.code.casefold() != code.casefold()
-            ):
-                course = same_title
+            # A title match is the same course only if the codes do not disagree,
+            # or if the existing code is the legacy synthetic arrow-chain code for this title.
+            if same_title is not None:
+                if not (
+                    code and same_title.code and same_title.code.casefold() != code.casefold()
+                ):
+                    course = same_title
+                else:
+                    legacy_code = slugify(title).replace("-", "").upper()[:16]
+                    if legacy_code and same_title.code.strip().casefold() == legacy_code.casefold():
+                        course = same_title
+                        by_code[code.casefold()] = same_title
         lang = str(item.get("language") or default_lang)
         if course is None:
             course = Course(
