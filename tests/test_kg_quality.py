@@ -158,6 +158,71 @@ def test_remove_transitive_edges_drops_shortcuts_and_preserves_weak_suggestions(
     assert ("a", "d", "soft") in pairs
 
 
+def test_admin_only_schedule_keeps_page_concepts():
+    page = "Week 1: Orientation\nBinary Trees are hierarchical data structures."
+    parsed = {"weeks": [{"week": 1, "topics": ["Orientation"], "source_page": 1}]}
+
+    def handler(_prompt: str, _options: dict) -> str:
+        return json.dumps(
+            {
+                "concepts": [
+                    {
+                        "slug": "binary-trees",
+                        "title": "Binary Trees",
+                        "summary": "Hierarchical data structures.",
+                        "bloom_level": "understand",
+                        "source_pages": [1],
+                    }
+                ]
+            }
+        )
+
+    titles = [c["title"] for c in extract_course_concepts(parsed, [page], llm=_StubLiveLLM(handler))]
+    assert titles == ["Binary Trees"]
+
+
+def test_schedule_topics_differing_in_a_meaningful_word_stay_separate():
+    first = "Linear First-Order Differential Equations"
+    second = "Linear Second-Order Differential Equations"
+    parsed = {"weeks": [{"week": 1, "topics": [first, second], "source_page": 1}]}
+    concepts = extract_course_concepts(parsed, [f"Week 1: {first}; {second}"], llm=None)
+    assert [c["title"] for c in concepts] == [first, second]
+
+
+def test_caller_cutoff_applies_before_transitive_reduction():
+    topics = [
+        {"slug": "a", "title": "A", "week": 1},
+        {"slug": "b", "title": "B", "week": 2},
+        {"slug": "c", "title": "C", "week": 3},
+    ]
+    reply = json.dumps(
+        {
+            "prerequisites": [
+                {"parent_slug": "a", "child_slug": "b", "confidence": 0.70},
+                {"parent_slug": "b", "child_slug": "c", "confidence": 0.70},
+                {"parent_slug": "a", "child_slug": "c", "confidence": 0.95},
+            ]
+        }
+    )
+    edges = propose_prerequisites(FakeLLM({"candidates": reply}), topics, min_confidence=0.9)
+    assert [(e.parent, e.child) for e in edges] == [("a", "c")]
+
+
+def test_build_roadmap_resolves_alias_only_replies():
+    reply = json.dumps(
+        {"prerequisites": [{"parent_slug": "BFS", "child_slug": "Shortest Paths", "confidence": 0.9}]}
+    )
+    built = build_roadmap(
+        [
+            {"title": "Breadth-First Search", "week": 1, "aliases": ["BFS"]},
+            {"title": "Shortest Paths", "week": 2},
+        ],
+        llm=FakeLLM({"candidates": reply}),
+    )
+    strict = [(e.parent, e.child) for e in built.edges if e.kind == "strict"]
+    assert len(strict) == 1
+
+
 def test_propose_prerequisites_resolves_bidirectional_cycles_and_transitive_shortcuts():
     topics = [
         {"slug": "limits", "title": "Giới hạn của dãy số", "week": 14, "aliases": ["Limits"]},

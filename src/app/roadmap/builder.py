@@ -135,6 +135,8 @@ def _topic_rows(topics: Iterable[Any]) -> list[dict[str, Any]]:
                 "difficulty": integer(_topic_value(topic, "difficulty")) or 1,
                 "bloom_level": text(_topic_value(topic, "bloom_level")) or "understand",
                 "due_at": _as_datetime(_topic_value(topic, "due_at")),
+                "aliases": list(_topic_value(topic, "aliases", ()) or ()),
+                "clo_codes": list(_topic_value(topic, "clo_codes", ()) or ()),
             }
         )
 
@@ -169,6 +171,8 @@ def _topic_rows(topics: Iterable[Any]) -> list[dict[str, Any]]:
                 "difficulty": min(3, max(1, int(extra.get("difficulty") or 1))),
                 "bloom_level": extra.get("bloom_level") or "understand",
                 "due_at": extra.get("due_at"),
+                "aliases": extra.get("aliases") or [],
+                "clo_codes": extra.get("clo_codes") or [],
             }
         )
     return rows
@@ -556,14 +560,19 @@ def propose_prerequisites_outcome(
 
     edges = parse_prerequisites(answer, list(weeks), aliases=alias_map)
     # 1. Drop backward edges from later weeks to earlier weeks.
-    edges = [edge for edge in edges if weeks[edge.parent] <= weeks[edge.child]]
+    # The caller's cutoff applies first, so a weaker path cannot make a qualifying
+    # direct edge look redundant in step 4.
+    edges = [
+        edge
+        for edge in edges
+        if weeks[edge.parent] <= weeks[edge.child] and edge.confidence >= min_confidence
+    ]
     # 2. Resolve bidirectional conflicts (same-week A<->B) deterministically.
     edges = _resolve_bidirectional_edges(edges, weeks, order)
     # 3. Guarantee an acyclic strict subgraph before transitive reduction.
     edges = _drop_strict_cycles(edges, list(weeks))
     # 4. Drop redundant transitive shortcuts among enforced strict edges.
-    edges = remove_transitive_edges(edges, min_confidence=STRICT_CONFIDENCE)
-    return [edge for edge in edges if edge.confidence >= min_confidence], None
+    return remove_transitive_edges(edges, min_confidence=STRICT_CONFIDENCE), None
 
 
 def _soft_edges(topics: list[NodeSpec]) -> list[Edge]:
@@ -735,7 +744,24 @@ def build_roadmap(
     nodes = topic_nodes + milestone_nodes
     edges = _soft_edges(topic_nodes)
     proposed = list(prereq_edges) if prereq_edges is not None else (
-        propose_prerequisites(llm, topic_nodes) if llm is not None else []
+        # Prompt rows keep the node ids plus the aliases and CLO codes that NodeSpec
+        # drops, so an alias-only reply such as "BFS" still resolves.
+        propose_prerequisites(
+            llm,
+            [
+                {
+                    "id": node.id,
+                    "title": node.title,
+                    "week": node.week,
+                    "summary": row.get("summary") or "",
+                    "aliases": row["aliases"],
+                    "clo_codes": row["clo_codes"],
+                }
+                for node, row in zip(topic_nodes, rows, strict=True)
+            ],
+        )
+        if llm is not None
+        else []
     )
     suggested_edges: list[Edge] = []
     for raw in proposed:

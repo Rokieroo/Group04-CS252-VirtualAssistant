@@ -255,7 +255,10 @@ def _candidates(parsed: dict[str, Any], pages: list[str], llm: LLMClient | None)
         week, page = int(row.get("week") or 1), int(row.get("source_page") or 1)
         for topic in row.get("topics", []):
             for part in topic_parts(str(topic)):
-                has_schedule = True
+                # Only a real topic makes page mentions redundant; a schedule of
+                # "Orientation" alone keeps the page reader's concepts.
+                if not _is_admin_or_assessment(comparison_key(_clean_title(part))):
+                    has_schedule = True
                 yield part, week, page, [], "schedule", ""
     for outcome in parsed.get("outcomes", []):
         code = str(outcome.get("code") or "").upper()
@@ -305,8 +308,6 @@ def _find_matching_concept(
             if not existing_core:
                 continue
             if core == existing_core and (existing["week"] == week or len(core) >= 3):
-                return existing
-            if existing["week"] == week and _dice_words(core, existing_core) >= 0.80:
                 return existing
     return None
 
