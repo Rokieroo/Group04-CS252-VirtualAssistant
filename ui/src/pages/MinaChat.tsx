@@ -108,6 +108,9 @@ export function MinaChat({
   const sendingRef = useRef(false);
   const clearingRef = useRef(false);
   const deferredRefreshRef = useRef(false);
+  // A restored draft keeps the course it was first sent for, so an unchanged
+  // retry after navigating cannot propose the same edit on a second course.
+  const failedSendRef = useRef<{ message: string; courseId?: string; activeNodeTitle?: string } | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -502,6 +505,10 @@ export function MinaChat({
                 run(async () => {
                   const sendEpoch = historyEpochRef.current;
                   const sendMode = activeMode;
+                  const target = failedSendRef.current?.message === message
+                    ? failedSendRef.current
+                    : { message, courseId, activeNodeTitle };
+                  failedSendRef.current = null;
                   sendingRef.current = true;
                   let failed = false;
                   const sent: Message = { id: crypto.randomUUID(), role: "user", content: message };
@@ -513,9 +520,9 @@ export function MinaChat({
                       mood: selectedMood,
                       require_live: sendMode === "girlfriend",
                       // The server resolves ownership and live progress for this course.
-                      course_id: courseId,
-                      context_snapshot: courseId && activeNodeTitle
-                        ? { active_node_title: activeNodeTitle.slice(0, 200) } : undefined,
+                      course_id: target.courseId,
+                      context_snapshot: target.courseId && target.activeNodeTitle
+                        ? { active_node_title: target.activeNodeTitle.slice(0, 200) } : undefined,
                     });
                     if (!mountedRef.current) return;
                     const userMessage = response.safety_flag
@@ -533,6 +540,7 @@ export function MinaChat({
                   } catch (caught) {
                     failed = true;
                     if (historyEpochRef.current === sendEpoch) {
+                      failedSendRef.current = target;
                       restore();
                     }
                     throw caught;

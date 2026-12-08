@@ -244,6 +244,38 @@ describe("MinaChat", () => {
     expect(screen.queryByLabelText("Message")).toBeNull();
   });
 
+  it("retries a restored draft against the course it was first sent for", async () => {
+    let failNext = true;
+    const fetchMock = stubFetch((path, init) => {
+      if (path === "/api/v1/me") return json({ ...baseUser, companion_mode: "buddy" });
+      if (path === "/api/v1/ai/messages") return json([]);
+      if (path === "/api/v1/ai/status") return json(baseStatus);
+      if (path === "/api/v1/ai/chat" && init.method === "POST") {
+        if (failNext) return json({ detail: "Service busy" }, 503);
+        return json({ reply: "Done", provider: "llm", fallback_reason: null });
+      }
+    });
+    const view = render(<MinaChat token="tok" onUnauthorized={vi.fn()} courseId="course-a" />);
+    const input = (await screen.findByLabelText("Message")) as HTMLTextAreaElement;
+    const chatCourses = () => fetchMock.mock.calls
+      .filter(([u]) => String(u).endsWith("/api/v1/ai/chat"))
+      .map(([, init]) => JSON.parse(String(init?.body)).course_id);
+
+    fireEvent.change(input, { target: { value: "Add a review week" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Service busy");
+
+    failNext = false;
+    view.rerender(<MinaChat token="tok" onUnauthorized={vi.fn()} courseId="course-b" />);
+    await vi.waitFor(() =>
+      expect((screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByText("Done")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "New question" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await vi.waitFor(() => expect(chatCourses()).toEqual(["course-a", "course-a", "course-b"]));
+  });
+
   it("shows Retry when initial profile load fails and recovers", async () => {
     let down = true;
     stubFetch((path) => {
