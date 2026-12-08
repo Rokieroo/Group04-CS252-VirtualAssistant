@@ -594,3 +594,107 @@ def test_propose_enforces_daily_quota_per_user_and_preserves_offline_mode(app, c
         )
         assert allowed.status_code == 200, allowed.text
         assert allowed.json()["provider"] == "offline"
+
+
+def _seed_proposals(app, uid, crs_id, rm_id, ages):
+    now = app.state.now()
+    with app.state.database.sessions() as db:
+        for i, age in enumerate(ages):
+            created = now - age
+            db.add(
+                RoadmapProposal(
+                    user_id=uid,
+                    course_id=crs_id,
+                    proposal_id=f"prop-seed-{uid}-{i}",
+                    roadmap_id=rm_id,
+                    proposal="{}",
+                    snapshot_hash="0" * 64,
+                    applied_indices="[]",
+                    created_at=created,
+                    expires_at=created + timedelta(days=1),
+                )
+            )
+        db.commit()
+
+
+def test_propose_retry_after_waits_for_every_blocked_window_and_the_right_row(app, clock):
+    body = {"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"}
+    with TestClient(app) as client:
+        # Seven rows in the last minute: a slot frees when the third oldest (30 s ago) expires.
+        tok, uid = _register(client, "retry_minute@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "retry-minute")
+        seconds = (50, 40, 30, 20, 10, 5, 1)
+        _seed_proposals(app, uid, crs_id, rm_id, [timedelta(seconds=s) for s in seconds])
+        resp = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose", headers=_auth(tok), json=body
+        )
+        assert resp.status_code == 429, resp.text
+        assert 29 <= int(resp.headers["Retry-After"]) <= 31
+
+        # Minute and day both full: waiting out only the minute would be refused again.
+        tok, uid = _register(client, "retry_both@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "retry-both")
+        ages = [timedelta(hours=2)] * (PROPOSALS_PER_DAY - PROPOSALS_PER_MINUTE)
+        ages += [timedelta(seconds=10)] * PROPOSALS_PER_MINUTE
+        _seed_proposals(app, uid, crs_id, rm_id, ages)
+        resp = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose", headers=_auth(tok), json=body
+        )
+        assert resp.status_code == 429, resp.text
+        assert int(resp.headers["Retry-After"]) > 3600
+
+
+def test_concurrent_proposals_cannot_both_pass_the_last_quota_slot(app, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    import pytest
+
+    from assistant.backend import routes_core
+
+    if app.state.database.engine.dialect.name != "postgresql":
+        pytest.skip("the per-learner admission lock is PostgreSQL-only")
+    reached, release = Event(), Event()
+    calls: list[int] = []
+
+    class PausingLLM:
+        def complete(self, prompt, **kwargs):
+            calls.append(1)
+            reached.set()
+            assert release.wait(5)
+            return LLMResult(
+                text='{"summary": "", "changes": []}',
+                input_tokens=1,
+                output_tokens=1,
+                cost_usd=0.0,
+            )
+
+    monkeypatch.setattr(routes_core, "get_client", lambda: PausingLLM())
+    body = {"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"}
+    with TestClient(app) as client:
+        tok, uid = _register(client, "race_quota@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "race-quota")
+        recent = [timedelta(seconds=5)] * (PROPOSALS_PER_MINUTE - 1)
+        _seed_proposals(app, uid, crs_id, rm_id, recent)
+
+        def propose():
+            return client.post(
+                f"/api/v1/courses/{crs_id}/roadmap:propose", headers=_auth(tok), json=body
+            )
+
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(propose)
+                assert reached.wait(5)
+                second = pool.submit(propose)
+                # Unprotected, the second request reaches the provider while the first waits.
+                Event().wait(0.5)
+                calls_while_paused = len(calls)
+                release.set()
+                statuses = sorted(
+                    [first.result(timeout=10).status_code, second.result(timeout=10).status_code]
+                )
+        finally:
+            release.set()
+    assert calls_while_paused == 1
+    assert statuses == [200, 429]

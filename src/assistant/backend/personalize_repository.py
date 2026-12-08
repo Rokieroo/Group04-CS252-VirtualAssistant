@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.llm import LLMClient
@@ -48,7 +48,19 @@ def _as_utc(dt: datetime) -> datetime:
 
 
 def _enforce_propose_rate_limit(db: Session, user_id: str, now: datetime) -> None:
-    """Enforce per-user burst and daily proposal quotas before invoking any LLM (#374)."""
+    """Enforce per-user burst and daily proposal quotas before invoking any LLM (#374).
+
+    On PostgreSQL the check holds a per-learner transaction lock until the proposal row
+    is committed, so concurrent requests cannot all pass against the same history.
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(
+            select(
+                func.pg_advisory_xact_lock(
+                    func.hashtextextended(f"roadmap_propose:{user_id}", 0)
+                )
+            )
+        )
     now_utc = _as_utc(now)
     day_cutoff = now_utc - timedelta(days=1)
     minute_cutoff = now_utc - timedelta(minutes=1)
@@ -64,24 +76,21 @@ def _enforce_propose_rate_limit(db: Session, user_id: str, now: datetime) -> Non
         )
     ]
     minute_timestamps = [ts for ts in recent_timestamps if ts > minute_cutoff]
-    if len(minute_timestamps) >= PROPOSALS_PER_MINUTE:
+    windows = [
+        (minute_timestamps, PROPOSALS_PER_MINUTE, timedelta(minutes=1),
+         f"Roadmap proposal rate limit reached ({PROPOSALS_PER_MINUTE} requests per minute)"),
+        (recent_timestamps, PROPOSALS_PER_DAY, timedelta(days=1),
+         f"Daily roadmap proposal quota reached ({PROPOSALS_PER_DAY} requests per day)"),
+    ]
+    blocked = [w for w in windows if len(w[0]) >= w[1]]
+    if blocked:
+        # A slot frees once the row that leaves exactly ``limit - 1`` in the window expires;
+        # wait for every blocked window so the client is not refused again by the other.
         retry_after = max(
-            1, math.ceil((minute_timestamps[0] + timedelta(minutes=1) - now_utc).total_seconds())
+            math.ceil((stamps[len(stamps) - limit] + span - now_utc).total_seconds())
+            for stamps, limit, span, _ in blocked
         )
-        raise HTTPException(
-            429,
-            f"Roadmap proposal rate limit reached ({PROPOSALS_PER_MINUTE} requests per minute)",
-            headers={"Retry-After": str(retry_after)},
-        )
-    if len(recent_timestamps) >= PROPOSALS_PER_DAY:
-        retry_after = max(
-            1, math.ceil((recent_timestamps[0] + timedelta(days=1) - now_utc).total_seconds())
-        )
-        raise HTTPException(
-            429,
-            f"Daily roadmap proposal quota reached ({PROPOSALS_PER_DAY} requests per day)",
-            headers={"Retry-After": str(retry_after)},
-        )
+        raise HTTPException(429, blocked[0][3], headers={"Retry-After": str(max(1, retry_after))})
 
 
 def _snapshot_hash(nodes: list[RoadmapNode]) -> str:
