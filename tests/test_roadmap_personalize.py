@@ -21,7 +21,11 @@ from assistant.backend.models import (
     Task,
     utcnow,
 )
-from assistant.backend.personalize_repository import _snapshot_hash
+from assistant.backend.personalize_repository import (
+    PROPOSALS_PER_DAY,
+    PROPOSALS_PER_MINUTE,
+    _snapshot_hash,
+)
 
 
 def _auth(token: str) -> dict[str, str]:
@@ -470,3 +474,123 @@ def test_accept_checks_completed_minutes_before_reducing_task_duration(app):
         )
         assert accepted.status_code == 422, accepted.text
         assert accepted.json()["detail"] == "duration_below_completed_minutes"
+
+
+def test_propose_enforces_per_user_rate_limit_and_skips_llm_calls(app, clock, monkeypatch):
+    from assistant.backend import routes_core
+
+    calls: list[int] = []
+
+    with TestClient(app) as client:
+        tok_a, uid_a = _register(client, "rate_limit_a@example.com")
+        tok_b, uid_b = _register(client, "rate_limit_b@example.com")
+        crs_a1, _, nodes_a1 = _seed_course_roadmap(app, uid_a, "rl-a1")
+        crs_a2, _, nodes_a2 = _seed_course_roadmap(app, uid_a, "rl-a2")
+        crs_b, _, nodes_b = _seed_course_roadmap(app, uid_b, "rl-b")
+
+        class CountingStubLLM:
+            def complete(self, prompt, **kwargs):
+                calls.append(1)
+                target_node = (
+                    nodes_a1[0]
+                    if nodes_a1[0] in prompt
+                    else (nodes_a2[0] if nodes_a2[0] in prompt else nodes_b[0])
+                )
+                return LLMResult(
+                    text=json.dumps(
+                        {
+                            "summary": "Trimmed intro for review",
+                            "changes": [
+                                {
+                                    "node_id": target_node,
+                                    "action": "adjust_minutes",
+                                    "from_value": 120,
+                                    "to_value": 90,
+                                    "reason": "Fits weekly budget.",
+                                }
+                            ],
+                        }
+                    ),
+                    input_tokens=10,
+                    output_tokens=20,
+                    cost_usd=0.0,
+                )
+
+        monkeypatch.setattr(routes_core, "get_client", lambda: CountingStubLLM())
+
+        for idx in range(15):
+            target_course = crs_a1 if idx % 2 == 0 else crs_a2
+            resp = client.post(
+                f"/api/v1/courses/{target_course}/roadmap:propose",
+                headers=_auth(tok_a),
+                json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+            )
+            if idx < PROPOSALS_PER_MINUTE:
+                assert resp.status_code == 200, resp.text
+                assert resp.json()["provider"] == "llm"
+            else:
+                assert resp.status_code == 429, resp.text
+                assert int(resp.headers["Retry-After"]) >= 1
+
+        # External LLM provider must only be called for non-throttled requests.
+        assert len(calls) == PROPOSALS_PER_MINUTE
+
+        # Another user is unaffected by User A's rate limit.
+        resp_b = client.post(
+            f"/api/v1/courses/{crs_b}/roadmap:propose",
+            headers=_auth(tok_b),
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert resp_b.status_code == 200, resp_b.text
+        assert len(calls) == PROPOSALS_PER_MINUTE + 1
+
+        # After the 1-minute window passes, User A can propose again.
+        clock[0] += timedelta(seconds=61)
+        resp_after = client.post(
+            f"/api/v1/courses/{crs_a1}/roadmap:propose",
+            headers=_auth(tok_a),
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert resp_after.status_code == 200, resp_after.text
+        assert len(calls) == PROPOSALS_PER_MINUTE + 2
+
+
+def test_propose_enforces_daily_quota_per_user_and_preserves_offline_mode(app, clock):
+    with TestClient(app) as client:
+        tok, uid = _register(client, "daily_quota@example.com")
+        crs_id, rm_id, _ = _seed_course_roadmap(app, uid, "daily-quota")
+        two_hours_ago = app.state.now() - timedelta(hours=2)
+        with app.state.database.sessions() as db:
+            for i in range(PROPOSALS_PER_DAY):
+                db.add(
+                    RoadmapProposal(
+                        user_id=uid,
+                        course_id=crs_id,
+                        proposal_id=f"prop-daily-{i}",
+                        roadmap_id=rm_id,
+                        proposal="{}",
+                        snapshot_hash="0" * 64,
+                        applied_indices="[]",
+                        created_at=two_hours_ago,
+                        expires_at=two_hours_ago + timedelta(days=1),
+                    )
+                )
+            db.commit()
+
+        blocked = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert blocked.status_code == 429, blocked.text
+        assert int(blocked.headers["Retry-After"]) > 60
+
+        # Once the 24-hour window rolls over, deterministic offline proposals succeed again.
+        clock[0] += timedelta(hours=23)
+        allowed = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 4, "target_goal": "Review", "current_level": "basic"},
+        )
+        assert allowed.status_code == 200, allowed.text
+        assert allowed.json()["provider"] == "offline"

@@ -1797,6 +1797,9 @@
               }
             }
           },
+          "429": {
+            "description": "Roadmap proposal rate limit reached"
+          },
           "422": {
             "description": "Validation Error",
             "content": {

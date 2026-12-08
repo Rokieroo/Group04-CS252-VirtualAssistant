@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from collections import defaultdict
 from dataclasses import asdict
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException
@@ -36,6 +37,51 @@ from .placement_repository import set_known
 from .services import invalidate_future
 
 _PROPOSAL_TTL_SECONDS = 24 * 3600
+PROPOSALS_PER_MINUTE = 5
+PROPOSALS_PER_DAY = 30
+
+
+def _as_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
+
+
+def _enforce_propose_rate_limit(db: Session, user_id: str, now: datetime) -> None:
+    """Enforce per-user burst and daily proposal quotas before invoking any LLM (#374)."""
+    now_utc = _as_utc(now)
+    day_cutoff = now_utc - timedelta(days=1)
+    minute_cutoff = now_utc - timedelta(minutes=1)
+    recent_timestamps = [
+        _as_utc(ts)
+        for ts in db.scalars(
+            select(RoadmapProposal.created_at)
+            .where(
+                RoadmapProposal.user_id == user_id,
+                RoadmapProposal.created_at > day_cutoff,
+            )
+            .order_by(RoadmapProposal.created_at.asc())
+        )
+    ]
+    minute_timestamps = [ts for ts in recent_timestamps if ts > minute_cutoff]
+    if len(minute_timestamps) >= PROPOSALS_PER_MINUTE:
+        retry_after = max(
+            1, math.ceil((minute_timestamps[0] + timedelta(minutes=1) - now_utc).total_seconds())
+        )
+        raise HTTPException(
+            429,
+            f"Roadmap proposal rate limit reached ({PROPOSALS_PER_MINUTE} requests per minute)",
+            headers={"Retry-After": str(retry_after)},
+        )
+    if len(recent_timestamps) >= PROPOSALS_PER_DAY:
+        retry_after = max(
+            1, math.ceil((recent_timestamps[0] + timedelta(days=1) - now_utc).total_seconds())
+        )
+        raise HTTPException(
+            429,
+            f"Daily roadmap proposal quota reached ({PROPOSALS_PER_DAY} requests per day)",
+            headers={"Retry-After": str(retry_after)},
+        )
 
 
 def _snapshot_hash(nodes: list[RoadmapNode]) -> str:
@@ -128,6 +174,8 @@ def propose_course_roadmap(
 ) -> dict[str, Any]:
     """Generate and cache a non-destructive roadmap personalization proposal."""
     course, roadmap, nodes = _owned_course_and_roadmap(db, user.id, course_id)
+    now = now or utcnow()
+    _enforce_propose_rate_limit(db, user.id, now)
     node_ids = [n.id for n in nodes]
     active_nodes = [n for n in nodes if n.archived_at is None]
     cards_by_node: dict[str, list[ReviewCard]] = defaultdict(list)
@@ -193,7 +241,6 @@ def propose_course_roadmap(
         ),
         llm=llm,
     )
-    now = now or utcnow()
     response = {
         "course_id": course.id,
         "course_title": course.title,
