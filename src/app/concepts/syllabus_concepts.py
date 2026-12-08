@@ -62,6 +62,7 @@ _ASSESSMENT_PREFIXES = (
     "kiem tra dinh ky",
     "kiem tra 15",
     "kiem tra 1 tiet",
+    "kiem tra danh gia",
     "bai kiem tra",
     "thi giua ki",
     "thi cuoi ki",

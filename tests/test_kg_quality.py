@@ -191,6 +191,25 @@ def test_schedule_topics_differing_in_a_meaningful_word_stay_separate():
     assert [c["title"] for c in concepts] == [first, second]
 
 
+def test_kiem_tra_danh_gia_is_an_assessment():
+    topics = ["Kiểm tra đánh giá cuối học kỳ 1", "Kiểm tra kiểu (Type Checking)"]
+    parsed = {"weeks": [{"week": 1, "topics": topics, "source_page": 1}]}
+    concepts = extract_course_concepts(parsed, ["Tuần 1: " + "; ".join(topics)], llm=None)
+    assert [c["title"] for c in concepts] == ["Kiểm tra kiểu (Type Checking)"]
+
+
+def test_an_alias_two_topics_share_resolves_to_neither():
+    topics = [
+        {"slug": "a", "title": "Graph Search", "week": 1, "aliases": ["Search"]},
+        {"slug": "b", "title": "String Search", "week": 1, "aliases": ["Search"]},
+        {"slug": "c", "title": "Shortest Paths", "week": 2},
+    ]
+    reply = json.dumps(
+        {"prerequisites": [{"parent": "Search", "child": "c", "confidence": 0.9}]}
+    )
+    assert propose_prerequisites(FakeLLM({"candidates": reply}), topics) == []
+
+
 def test_caller_cutoff_applies_before_transitive_reduction():
     topics = [
         {"slug": "a", "title": "A", "week": 1},

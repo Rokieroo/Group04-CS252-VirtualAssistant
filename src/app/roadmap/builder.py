@@ -578,10 +578,14 @@ def propose_prerequisites_outcome(
     weeks = {row["slug"]: row["week"] for row in rows}
     order = {row["slug"]: idx for idx, row in enumerate(rows)}
     alias_map: dict[str, str] = {}
+    shared: set[str] = set()
     for row in rows:
         for name in [row["title"], *row["aliases"]]:
-            if name:
-                alias_map.setdefault(name, row["slug"])
+            if name and alias_map.setdefault(name, row["slug"]) != row["slug"]:
+                shared.add(name)
+    # An alias two topics share names neither: drop it rather than guess the first.
+    for name in shared:
+        alias_map.pop(name)
 
     edges = parse_prerequisites(answer, list(weeks), aliases=alias_map)
     # 1. Drop backward edges from later weeks to earlier weeks.
