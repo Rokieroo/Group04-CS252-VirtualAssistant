@@ -17,6 +17,8 @@ const STATUS_LABEL: Record<NodeStatus, string> = {
   available: "Available",
   in_progress: "In progress",
   done: "Done",
+  self_marked: "Self-marked",
+  verified_passed: "Verified passed",
   needs_review: "Needs review",
 };
 

@@ -34,6 +34,7 @@ from .exercise_repository import (
     review_exercise,
     visible_exercise,
 )
+from .gating_repository import compute_roadmap_stage_states
 from .library_repository import edit_library, library_items, personal_states
 from .material_repository import decide, node_materials
 from .models import (
@@ -767,9 +768,25 @@ def _build_roadmap_graph(
         for nid, node_cards in cards_by_node.items()
     }
 
+    strict_edges = [
+        (edge["parent"], edge["child"])
+        for edge in edges
+        if edge["kind"] == "strict"
+    ]
+    _, gate_locks, effective_statuses = compute_roadmap_stage_states(
+        nodes,
+        strict_edges,
+        task_statuses=task_status,
+        gating_mode=course.gating_mode if course is not None else "strict",
+    )
+
     graph_nodes = []
     for node in nodes:
         summary = sources_by_node.get(node.id, {})
+        unified_mastery = max(
+            mastery_by_node.get(node.id, 0.0),
+            round((node.best_test_score or 0.0) / 100.0, 4),
+        )
         graph_nodes.append(
             {
                 "id": node.id,
@@ -784,11 +801,14 @@ def _build_roadmap_graph(
                 "outcome_ids": outcomes_of.get(node.title, []),
                 "source_pages": json.loads(concept_pages.get(node.concept_id) or "[]"),
                 "status": task_status.get(node.id, "pending"),
+                "stage_status": effective_statuses.get(node.id, node.status),
+                "gate_locked": gate_locks.get(node.id, False),
+                "best_test_score": node.best_test_score,
                 "source_count": summary.get("source_count", 0),
                 "user_material_count": summary.get("user_material_count", 0),
                 "sources_status": summary.get("status", "insufficient"),
                 "layer": layer_of[node.id],
-                "mastery": mastery_by_node.get(node.id, 0.0),
+                "mastery": unified_mastery,
                 "known": node.known,
             }
         )

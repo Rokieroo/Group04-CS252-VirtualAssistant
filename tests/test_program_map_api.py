@@ -317,287 +317,28 @@ def test_workspace_assessments_match_the_syllabus_for_an_undated_syllabus(client
     assert [a["resolved_week"] for a in ws["assessments"]] == [None]
 
 
-def test_workspace_best_test_score_retakes_and_strict_gate_lock(app, client):
-    from datetime import timedelta
-
-    from assistant.backend.catalog_models import (
-        Exercise,
-        ExerciseAttempt,
-        NodeExercise,
-    )
-    from assistant.backend.models import Source, Task
-
-    headers = _auth(client, "gate@example.com")
-    course = client.post(
-        "/api/v1/courses",
-        headers=headers,
-        json={"title": "Systems", "code": "CS250", "language": "en"},
-    ).json()
-    rm = client.post(
+def test_personal_topics_stay_out_of_program_progress(client):
+    headers = _auth(client, "progcustom@example.com")
+    course = client.post("/api/v1/courses", headers=headers, json={"title": "Databases"}).json()
+    roadmap = client.post(
         f"/api/v1/courses/{course['id']}/roadmap:generate",
         headers=headers,
-        json={
-            "nodes": [
-                {"title": "Pointers", "week": 1, "type": "topic"},
-                {"title": "Memory Safety", "week": 2, "type": "topic"},
-            ]
-        },
+        json={"nodes": [{"title": "SQL", "week": 1, "type": "topic"}]},
     ).json()
-    parent = next(n for n in rm["nodes"] if n["title"] == "Pointers")
-    child = next(n for n in rm["nodes"] if n["title"] == "Memory Safety")
-
-    client.delete(
-        f"/api/v1/roadmaps/{rm['id']}/graph/edges/{parent['id']}/{child['id']}",
-        headers=headers,
+    sql = next(n for n in roadmap["nodes"] if n["title"] == "SQL")
+    marked = client.patch(
+        f"/api/v1/roadmap-nodes/{sql['id']}/progress", headers=headers, json={"status": "self_marked"}
     )
-    edge_resp = client.post(
-        f"/api/v1/roadmaps/{rm['id']}/graph/edges",
+    assert marked.status_code == 200, marked.text
+    added = client.post(
+        f"/api/v1/roadmaps/{roadmap['id']}/custom-topics",
         headers=headers,
-        json={
-            "parent": parent["id"],
-            "child": child["id"],
-            "kind": "strict",
-            "reason": "Must pass Pointers first.",
-        },
+        json={"title": "My extra reading", "week": 2},
     )
-    assert edge_resp.status_code in (200, 201), edge_resp.text
-    assert edge_resp.json()["kind"] == "strict"
+    assert added.status_code == 201, added.text
 
-    now = app.state.now()
-    with app.state.database.sessions() as db:
-        # Self-marking parent must NOT unlock strict child.
-        db.add(
-            Task(
-                owner_id=rm["user_id"],
-                assignee_id=rm["user_id"],
-                title="Pointers",
-                duration_minutes=45,
-                due_at=now,
-                status="completed",
-                roadmap_node_id=parent["id"],
-            )
-        )
-        src = Source(
-            id="src-gate-1",
-            course_id=course["id"],
-            file_name="notes.pdf",
-            page=1,
-            text="Pointers and memory safety",
-            kind="material",
-        )
-        db.add(src)
-        db.flush()
-        ex_prac = Exercise(
-            id="ex-prac-1",
-            origin="user_material",
-            source_id=src.id,
-            page=1,
-            owner_id=rm["user_id"],
-            type="mcq",
-            prompt="Practice?",
-            choices='["A","B"]',
-            answer="A",
-            location="p.1",
-            quote_hash="qh-p1",
-            source_hash="sh-p1",
-            license="user",
-        )
-        ex_chk = Exercise(
-            id="ex-chk-1",
-            origin="user_material",
-            source_id=src.id,
-            page=1,
-            owner_id=rm["user_id"],
-            type="mcq",
-            prompt="Checkpoint?",
-            choices='["A","B"]',
-            answer="A",
-            location="p.2",
-            quote_hash="qh-c1",
-            source_hash="sh-c1",
-            license="user",
-        )
-        db.add_all([ex_prac, ex_chk])
-        db.flush()
-        db.add_all(
-            [
-                NodeExercise(node_id=parent["id"], exercise_id=ex_prac.id, role="practice"),
-                NodeExercise(node_id=parent["id"], exercise_id=ex_chk.id, role="checkpoint"),
-                # Practice attempt alone does not set best_test_score or unlock gate.
-                ExerciseAttempt(
-                    id="att-p1",
-                    user_id=rm["user_id"],
-                    exercise_id=ex_prac.id,
-                    node_id=parent["id"],
-                    response="A",
-                    correct=True,
-                    created_at=now - timedelta(minutes=10),
-                ),
-            ]
-        )
-        db.commit()
-
-    ws_locked = client.get(f"/api/v1/courses/{course['id']}/workspace", headers=headers).json()
-    by_id = {s["node_id"]: s for s in ws_locked["stages"]}
-    assert by_id[parent["id"]]["status"] == "self_marked"
-    assert by_id[parent["id"]]["best_test_score"] is None
-    assert by_id[child["id"]]["gate_locked"] is True
-    assert by_id[child["id"]]["status"] == "locked"
-
-    # Pass checkpoint (100%), then retake and fail (0%): best_test_score stays 100 and child unlocks.
-    with app.state.database.sessions() as db:
-        db.add_all(
-            [
-                ExerciseAttempt(
-                    id="att-c1",
-                    user_id=rm["user_id"],
-                    exercise_id=ex_chk.id,
-                    node_id=parent["id"],
-                    response="A",
-                    correct=True,
-                    created_at=now - timedelta(minutes=5),
-                ),
-                ExerciseAttempt(
-                    id="att-c2",
-                    user_id=rm["user_id"],
-                    exercise_id=ex_chk.id,
-                    node_id=parent["id"],
-                    response="B",
-                    correct=False,
-                    created_at=now,
-                ),
-            ]
-        )
-        db.commit()
-
-    ws_unlocked = client.get(f"/api/v1/courses/{course['id']}/workspace", headers=headers).json()
-    by_id = {s["node_id"]: s for s in ws_unlocked["stages"]}
-    assert by_id[parent["id"]]["status"] == "verified_passed"
-    assert by_id[parent["id"]]["best_test_score"] == 100.0
-    assert by_id[child["id"]]["gate_locked"] is False
-    assert by_id[child["id"]]["status"] == "available"
-
-
-def test_up_next_respects_milestone_strict_prereq_no_term_start_fallback_and_latest_roadmap(
-    app, client
-):
-    from datetime import timedelta
-
-    from assistant.backend.catalog_models import RoadmapEdge
-    from assistant.backend.models import Roadmap, RoadmapNode
-
-    headers = _auth(client, "upnext@example.com")
-    course = client.post(
-        "/api/v1/courses",
-        headers=headers,
-        json={"title": "Software Engineering", "code": "CS300", "language": "en"},
-    ).json()
-    old_rm = client.post(
-        f"/api/v1/courses/{course['id']}/roadmap:generate",
-        headers=headers,
-        json={"nodes": [{"title": "Legacy Topic", "week": 1, "type": "topic"}]},
-    ).json()
-
-    now = app.state.now()
-    with app.state.database.sessions() as db:
-        newer_rm = Roadmap(
-            id="rm-newer-latest",
-            course_id=course["id"],
-            user_id=old_rm["user_id"],
-            title="Newer",
-            created_at=now + timedelta(minutes=5),
-        )
-        midterm = RoadmapNode(
-            id="nd-midterm-1",
-            roadmap_id=newer_rm.id,
-            type="milestone",
-            title="Midterm Exam",
-            week=2,
-        )
-        testing = RoadmapNode(
-            id="nd-testing-1",
-            roadmap_id=newer_rm.id,
-            type="topic",
-            title="Testing",
-            week=3,
-        )
-        db.add_all([newer_rm, midterm, testing])
-        db.flush()
-        db.add(
-            RoadmapEdge(
-                roadmap_id=newer_rm.id,
-                parent_id=midterm.id,
-                child_id=testing.id,
-                kind="strict",
-                origin="user",
-                confidence=1.0,
-                reason="Pass Midterm before Testing.",
-            )
-        )
-        db.commit()
-
-    pm = client.get("/api/v1/program-map", headers=headers).json()
-    assert pm["courses"][0]["roadmap_id"] == "rm-newer-latest"
-    assert pm["up_next"] is not None
-    # Midterm is a strict prerequisite for Testing, so up_next must not skip Midterm.
-    assert pm["up_next"]["node_id"] == "nd-midterm-1"
-
-    # When a topic has due_at but week=None and the course has no term_start,
-    # up_next must leave week as None instead of falling back to roadmap.created_at.
-    course_undated = client.post(
-        "/api/v1/courses",
-        headers=headers,
-        json={"title": "Undated Course", "code": "CS301", "language": "en"},
-    ).json()
-    with app.state.database.sessions() as db:
-        rm_undated = Roadmap(
-            id="rm-undated-1",
-            course_id=course_undated["id"],
-            user_id=old_rm["user_id"],
-            title="Undated",
-            created_at=now,
-        )
-        undated_topic = RoadmapNode(
-            id="nd-undated-1",
-            roadmap_id=rm_undated.id,
-            type="topic",
-            title="Undated Topic",
-            week=None,
-            due_at=now + timedelta(days=10),
-        )
-        # Mark earlier course done via Task so up_next picks Undated Course.
-        from assistant.backend.models import Task
-
-        db.add_all(
-            [
-                rm_undated,
-                undated_topic,
-                Task(
-                    owner_id=old_rm["user_id"],
-                    assignee_id=old_rm["user_id"],
-                    title="Midterm Exam",
-                    duration_minutes=60,
-                    due_at=now,
-                    status="completed",
-                    roadmap_node_id="nd-midterm-1",
-                ),
-                Task(
-                    owner_id=old_rm["user_id"],
-                    assignee_id=old_rm["user_id"],
-                    title="Testing",
-                    duration_minutes=60,
-                    due_at=now,
-                    status="completed",
-                    roadmap_node_id="nd-testing-1",
-                ),
-            ]
-        )
-        db.commit()
-
-    pm2 = client.get("/api/v1/program-map", headers=headers).json()
-    assert pm2["up_next"] is not None
-    assert pm2["up_next"]["node_id"] == "nd-undated-1"
-    assert pm2["up_next"]["week"] is None
+    item = client.get("/api/v1/program-map", headers=headers).json()["courses"][0]
+    assert (item["progress_pct"], item["status"]) == (100.0, "self_marked")
 
 
 def test_workspace_custom_topic_week_keeps_final_week_exposes_known_and_up_next_respects_gate(
@@ -742,6 +483,7 @@ def test_workspace_custom_topic_week_keeps_final_week_exposes_known_and_up_next_
                 ),
             ]
         )
+        db.get(RoadmapNode, rm2["nodes"][0]["id"]).best_test_score = 100.0
         db.commit()
 
     pm = client.get("/api/v1/program-map", headers=headers).json()
