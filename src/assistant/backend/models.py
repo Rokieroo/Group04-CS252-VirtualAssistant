@@ -1018,5 +1018,42 @@ class NodeStatusEvent(Base):
     )
 
 
+class DiagnosticSession(Base):
+    """Onboarding goal-first diagnostic assessment and generated program trace (#330)."""
+
+    __tablename__ = "diagnostic_sessions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    track: Mapped[str] = mapped_column(Text, default="it_cs", server_default="it_cs")
+    goal_text: Mapped[str] = mapped_column(Text)
+    self_level: Mapped[str] = mapped_column(
+        Text, default="basic", server_default="basic"
+    )
+    weekly_hours: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
+    target_deadline: Mapped[str | None] = mapped_column(Text, nullable=True)
+    questions_json: Mapped[str] = mapped_column(
+        Text, default="[]", server_default="[]"
+    )
+    answers_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    provider: Mapped[str] = mapped_column(
+        Text, default="offline", server_default="offline"
+    )
+    fallback_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utcnow, server_default=func.current_timestamp()
+    )
+    __table_args__ = (
+        CheckConstraint("track IN ('it_cs', 'k12_vn')", name="ck_diagnostic_track"),
+        CheckConstraint(
+            "self_level IN ('basic', 'intermediate', 'advanced')",
+            name="ck_diagnostic_self_level",
+        ),
+    )
+
+
 # Register graph/exercise extensions on the canonical schema metadata.
 from . import catalog_models  # noqa: F401

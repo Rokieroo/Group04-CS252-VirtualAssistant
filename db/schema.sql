@@ -856,7 +856,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0029_stage_gating'
+SELECT '0030_diagnostic_sessions'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -924,3 +924,24 @@ CREATE TABLE IF NOT EXISTS node_status_events (
 CREATE INDEX IF NOT EXISTS ix_node_status_events_node_id ON node_status_events (node_id);
 
 CREATE INDEX IF NOT EXISTS ix_node_status_events_user_id ON node_status_events (user_id);
+
+CREATE TABLE IF NOT EXISTS diagnostic_sessions (
+    id VARCHAR(36) PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    track TEXT NOT NULL DEFAULT 'it_cs',
+    goal_text TEXT NOT NULL,
+    self_level TEXT NOT NULL DEFAULT 'basic',
+    weekly_hours INTEGER NOT NULL DEFAULT 6,
+    target_deadline TEXT,
+    questions_json TEXT NOT NULL DEFAULT '[]',
+    answers_json TEXT,
+    summary_json TEXT,
+    provider TEXT NOT NULL DEFAULT 'offline',
+    fallback_reason TEXT,
+    completed_at TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT ck_diagnostic_track CHECK (track IN ('it_cs', 'k12_vn')),
+    CONSTRAINT ck_diagnostic_self_level CHECK (self_level IN ('basic', 'intermediate', 'advanced'))
+);
+
+CREATE INDEX IF NOT EXISTS ix_diagnostic_sessions_user_id ON diagnostic_sessions (user_id);
