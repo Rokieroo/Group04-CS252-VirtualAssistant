@@ -27,17 +27,12 @@ EXPECTED_TABLES = {
     "courses",
     "sources",
     "concepts",
-    "prereqs",
     "items",
-    "cards",
-    "reviews",
-    "companion_events",
     # Scheduling workspace (migration 0002).
     "auth_sessions",
     "goals",
     "teams",
     "memberships",
-    "invitations",
     # Core loop (migration 0004).
     "syllabi",
     "learning_outcomes",
@@ -183,14 +178,17 @@ def test_init_db_creates_all_tables(database_url):
     assert set(inspect(get_engine(database_url)).get_table_names()) == EXPECTED_TABLES
 
 
-def test_cards_due_index_exists(database_url):
-    init_db(database_url=database_url, reset=True)
+def test_review_cards_due_index_exists(database_url):
+    tables = set(init_db(database_url=database_url, reset=True))
+    assert tables.isdisjoint(
+        {"companion_events", "cards", "reviews", "prereqs", "invitations"}
+    )
 
     indexes = {
         index["name"]
-        for index in inspect(get_engine(database_url)).get_indexes("cards")
+        for index in inspect(get_engine(database_url)).get_indexes("review_cards")
     }
-    assert "idx_cards_user_due" in indexes
+    assert "ix_review_cards_user_due" in indexes
 
 
 def test_sources_unique_course_file_page(session):
