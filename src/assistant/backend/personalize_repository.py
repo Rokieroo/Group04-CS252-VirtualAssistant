@@ -38,8 +38,7 @@ from .placement_repository import set_known
 from .services import invalidate_future
 
 _PROPOSAL_TTL_SECONDS = 24 * 3600
-# A committed accept stays recoverable this long after its proposal expires: acceptance
-# happens before expiry, so every recorded result gets at least this much replay time.
+# A committed accept stays recoverable until this long after its proposal expires.
 _REPLAY_GRACE = timedelta(hours=1)
 _IDEMPOTENCY_RECORDS_KEY = "_idempotency_records"
 
@@ -360,9 +359,20 @@ def accept_course_roadmap(
     ).scalar_one_or_none()
     if row is None or row.expires_at + _REPLAY_GRACE <= now:
         raise HTTPException(404, "Proposal not found")
-    # Past expiry only a matching replay below may answer; new changes are refused.
-    expired = row.expires_at <= now
     cached = json.loads(row.proposal)
+    if row.expires_at <= now:
+        # Past expiry only an exact replay answers, before the roadmap lock and before any
+        # proposal-specific error; every other request finds the proposal gone.
+        records = cached.get(_IDEMPOTENCY_RECORDS_KEY)
+        recorded = records.get(idempotency_key) if isinstance(records, dict) else None
+        requested = (
+            list(range(len(cached["changes"])))
+            if accepted_change_indices is None
+            else list(dict.fromkeys(accepted_change_indices))
+        )
+        if isinstance(recorded, dict) and recorded.get("indices") == requested:
+            return dict(recorded["result"])
+        raise HTTPException(404, "Proposal not found")
     roadmap_id = row.roadmap_id
     db.execute(
         update(Roadmap)
@@ -396,8 +406,6 @@ def accept_course_roadmap(
         # Storing a keyed empty accept would grow the replay store; not storing it would
         # leave the key unbound. There is nothing to recover, so it is refused instead.
         raise HTTPException(422, "idempotency_key_requires_changes")
-    if expired:
-        raise HTTPException(404, "Proposal not found")
 
     applied_indices = set(json.loads(row.applied_indices or "[]"))
     if any(idx in applied_indices for idx in indices):

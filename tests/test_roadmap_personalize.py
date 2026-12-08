@@ -707,6 +707,13 @@ def test_committed_accept_stays_recoverable_just_after_the_proposal_expires(app,
         assert readback.status_code == 200, readback.text
         assert readback.json()["applied_indices"] == [0]
 
+        # Past expiry a mismatched replay finds the proposal gone, not a 409 or 422.
+        for other in ([1], [99]):
+            assert client.post(
+                f"/api/v1/courses/{crs_id}/roadmap:accept",
+                headers=keyed,
+                json={"proposal_id": proposal_id, "accepted_change_indices": other},
+            ).status_code == 404
         # A new change after expiry is refused, and the replay itself ends after the grace.
         fresh = {**_auth(tok), "Idempotency-Key": "new-after-expiry"}
         assert client.post(
