@@ -86,7 +86,7 @@ def test_resources_catches_errors(tmp_path):
 
 def test_init_db_creates_tables(tmp_path):
     tables = init_db(tmp_path / "t.db")
-    for name in ("users", "sources", "items", "review_cards", "node_status_events"):
+    for name in ("users", "sources", "items", "reviews", "review_cards"):
         assert name in tables
 
 
