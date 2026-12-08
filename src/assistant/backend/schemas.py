@@ -1347,6 +1347,7 @@ class ProgramMapEdgeOut(Output):
     child_course_id: str
     origin: str = "user"
     reason: str = ""
+    confidence: float | None = None
 
 
 class ProgramMapViewOut(Output):

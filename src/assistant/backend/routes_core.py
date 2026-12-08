@@ -35,11 +35,12 @@ from app.roadmap import (
     decode_covers,
     link,
     node_spec,
-    propose_prerequisites,
+    prerequisites,
     resolve_week,
     week_topics,
 )
-from app.roadmap.builder import _repair_cycles
+from app.roadmap.builder import propose_prerequisites_outcome
+from app.roadmap.graph import would_create_cycle_adjacency
 from app.syllabus import (
     InvalidSyllabusResponse,
     NotASyllabus,
@@ -730,7 +731,14 @@ def generate_roadmap(
     provider = "offline"
     fallback_reason: str | None = "not_configured"
     topic_nodes = [n for n in nodes if n.type == "topic"]
-    if syllabus is not None and syllabus.raw_text and topic_nodes:
+    # A confirmed syllabus stores its parsed JSON, not the original pages; its topic
+    # citations already came from that JSON, so only plain text is searched here.
+    if (
+        syllabus is not None
+        and syllabus.raw_text
+        and not syllabus.raw_text.lstrip().startswith("{")
+        and topic_nodes
+    ):
         outcomes = list(
             db.scalars(
                 select(LearningOutcome).where(LearningOutcome.syllabus_id == syllabus.id)
@@ -778,33 +786,62 @@ def generate_roadmap(
                     {"slug": slug, "title": node.title, "week": node.week or 1}
                 )
 
-            if len(topic_candidates) >= 2:
-                proposed_edges = propose_prerequisites(
+            if len(topic_candidates) < 2:
+                fallback_reason = "too_few_topics"
+            else:
+                proposed_edges, failure = propose_prerequisites_outcome(
                     llm, topic_candidates, min_confidence=STRICT_CONFIDENCE
                 )
-                built_edges = [
-                    Edge(
-                        parent=slug_to_id[e.parent],
-                        child=slug_to_id[e.child],
-                        kind="strict",
-                        confidence=e.confidence,
-                        reason=e.reason,
+                # Check each proposal against the edges already persisted for this roadmap
+                # (copied concept prerequisites included), so one cycle-forming proposal is
+                # dropped alone instead of failing the whole batch.
+                db.flush()
+                adjacency: dict[str, list[str]] = {n.id: [] for n in nodes}
+                for parent_id, child_id in db.execute(
+                    select(RoadmapEdge.parent_id, RoadmapEdge.child_id).where(
+                        RoadmapEdge.roadmap_id == roadmap.id
                     )
-                    for e in proposed_edges
-                    if e.parent in slug_to_id and e.child in slug_to_id
-                ]
-                if built_edges:
-                    repaired_edges, _, _, _ = _repair_cycles(topic_nodes, built_edges)
-                    if repaired_edges:
-                        persist_built_edges(db, roadmap.id, repaired_edges, created_by=user.id)
-            provider = "llm" if live else "offline"
-            fallback_reason = None if live else "not_configured"
-        except RetryableError as exc:
-            fallback_reason = exc.reason
-            warn_live_fallback("roadmap_generate", fallback_reason)
+                ):
+                    if parent_id in adjacency:
+                        adjacency[parent_id].append(child_id)
+                # The repository's cycle check also follows milestone coverage links.
+                for milestone_id, covered_ids in prerequisites(nodes).items():
+                    for covered_id in covered_ids:
+                        adjacency.setdefault(covered_id, []).append(milestone_id)
+                kept: list[Edge] = []
+                # Most confident first, so of two conflicting proposals the stronger one
+                # becomes the gate whatever order the model listed them in.
+                for e in sorted(proposed_edges, key=lambda edge: -edge.confidence):
+                    parent_id, child_id = slug_to_id.get(e.parent), slug_to_id.get(e.child)
+                    if (
+                        parent_id is None
+                        or child_id is None
+                        or would_create_cycle_adjacency(adjacency, parent_id, child_id)
+                    ):
+                        continue
+                    if child_id not in adjacency[parent_id]:  # a week-order pair is upgraded
+                        adjacency[parent_id].append(child_id)
+                    kept.append(
+                        Edge(
+                            parent=parent_id,
+                            child=child_id,
+                            kind="strict",
+                            confidence=e.confidence,
+                            reason=e.reason,
+                        )
+                    )
+                if kept:
+                    persist_built_edges(db, roadmap.id, kept, created_by=user.id)
+                if failure is None:
+                    provider = "llm" if live else "offline"
+                    fallback_reason = None if live else "not_configured"
+                else:
+                    fallback_reason = failure
         except Exception as exc:  # noqa: BLE001
             fallback_reason = classify_llm_error(exc)
             warn_live_fallback("roadmap_generate", fallback_reason)
+    elif can_invoke_llm(llm):
+        fallback_reason = "too_few_topics"  # no topics to link, so no call was made
     elif live_llm_configured():
         warn_live_fallback("roadmap_generate", "not_configured")
 

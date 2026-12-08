@@ -7,6 +7,7 @@ from datetime import datetime
 
 from sqlalchemy import select
 
+from app.concepts.normalize import slugify
 from app.llm import LLMClient
 from app.planner.fsrs import compute_node_mastery
 from app.roadmap import (
@@ -596,6 +597,7 @@ def propose_and_save_course_prereqs(
                 "child_course_id": edge["child_course_id"],
                 "origin": edge["origin"],
                 "reason": edge["reason"],
+                "confidence": edge["confidence"],
             }
             for edge in proposed
         ],
@@ -644,11 +646,23 @@ def import_program_curriculum(
         title = str(item.get("title") or "").strip()
         if not title:
             continue
-        course = (
-            by_code.get(code.casefold())
-            if code
-            else None
-        ) or by_title.get(title.casefold())
+        course = by_code.get(code.casefold()) if code else None
+        if course is None:
+            same_title = by_title.get(title.casefold())
+            # A title match is the same course only if the codes do not disagree,
+            # or if the existing code is the legacy synthetic arrow-chain code for this title.
+            if same_title is not None:
+                if not (
+                    code and same_title.code and same_title.code.casefold() != code.casefold()
+                ):
+                    course = same_title
+                elif item.get("synthetic"):
+                    # Only a generated arrow-chain code may take over an older generated
+                    # code; an explicit curriculum code (CS402) never claims another course.
+                    legacy_code = slugify(title).replace("-", "").upper()[:16]
+                    if legacy_code and same_title.code.strip().casefold() == legacy_code.casefold():
+                        course = same_title
+                        by_code[code.casefold()] = same_title
         lang = str(item.get("language") or default_lang)
         if course is None:
             course = Course(
@@ -677,6 +691,7 @@ def import_program_curriculum(
         else:
             if code and not course.code:
                 course.code = code
+                by_code[code.casefold()] = course
         imported_courses.append(course)
 
     all_user_courses = list(
@@ -687,6 +702,10 @@ def import_program_curriculum(
         )
     )
     all_ids = [c.id for c in all_user_courses]
+    # A title shared by several courses names none of them: such an edge endpoint is
+    # skipped rather than bound to whichever row the title index kept.
+    title_counts = Counter(c.title.strip().casefold() for c in all_user_courses if c.title)
+    by_title = {key: course for key, course in by_title.items() if title_counts[key] <= 1}
     existing_pairs = _existing_course_edges(db, all_ids)
 
     explicit_candidates: list[dict] = []

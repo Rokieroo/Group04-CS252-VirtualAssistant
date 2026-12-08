@@ -41,10 +41,12 @@ test("Mina follows course selection and preserves the draft across tabs", async 
   const input = panel.getByLabel("Message", { exact: true });
   const checkLayout = async () => {
     await expect(page.getByText(/Cannot read properties of undefined/)).toHaveCount(0);
-    const main = await page.locator("main").boundingBox();
-    const box = await panel.boundingBox();
-    expect(box!.width).toBeLessThanOrEqual(380);
-    expect(main!.x + main!.width).toBeLessThanOrEqual(box!.x);
+    // The main column reflows a frame after the panel opens, so poll the settled layout.
+    await expect.poll(async () => {
+      const main = await page.locator("main").boundingBox();
+      const box = await panel.boundingBox();
+      return Boolean(main && box && box.width <= 380 && main.x + main.width <= box.x);
+    }).toBe(true);
   };
   await checkLayout();
   const options = panel.getByRole("button", { name: "Chat options" });

@@ -388,6 +388,16 @@ def propose_prerequisites(
     Bad JSON, network errors and quota failures are logged and become ``[]``. The
     roadmap still works with week-order edges, which is the required fallback.
     """
+    return propose_prerequisites_outcome(llm, topics, min_confidence=min_confidence)[0]
+
+
+def propose_prerequisites_outcome(
+    llm: LLMClient,
+    topics: Iterable[Any],
+    *,
+    min_confidence: float = 0.0,
+) -> tuple[list[Edge], str | None]:
+    """``propose_prerequisites`` plus why it fell back; ``None`` after a completed call."""
     rows = [
         {
             "slug": node_key(topic),
@@ -398,7 +408,7 @@ def propose_prerequisites(
         for topic in topics
     ]
     if not rows:
-        return []
+        return [], "no_topics"
     listing = "\n".join(
         f"{row['slug']} | {row['title']} | week {row['week']} | {row['summary']}"
         for row in rows
@@ -415,8 +425,9 @@ def propose_prerequisites(
         from app.llm.telemetry import classify_llm_error, warn_live_fallback
 
         log.warning("roadmap: prerequisite prompt failed: %s", exc)
-        warn_live_fallback("roadmap_edges", classify_llm_error(exc), error=type(exc).__name__)
-        return []
+        reason = classify_llm_error(exc)
+        warn_live_fallback("roadmap_edges", reason, error=type(exc).__name__)
+        return [], reason
     weeks = {row["slug"]: row["week"] for row in rows}
     edges = parse_prerequisites(answer, list(weeks))
     # A prerequisite taught in a later week contradicts the syllabus order the roadmap follows.
@@ -424,7 +435,7 @@ def propose_prerequisites(
         edge
         for edge in edges
         if edge.confidence >= min_confidence and weeks[edge.parent] <= weeks[edge.child]
-    ]
+    ], None
 
 
 def _soft_edges(topics: list[NodeSpec]) -> list[Edge]:
