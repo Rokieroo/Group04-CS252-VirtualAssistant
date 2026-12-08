@@ -64,7 +64,9 @@ def chat(data: ChatRequest, request: Request, db: DB, user: CurrentUser):
         raise HTTPException(
             429, "You are sending messages too fast", headers={"Retry-After": "60"}
         )
-    return companion_reply(db, user, data, request.app.state.companion, now, mode)
+    return companion_reply(
+        db, user, data, request.app.state.companion, now, mode, now_fn=request.app.state.now
+    )
 
 
 @router.get("/status", response_model=CompanionStatusOut)

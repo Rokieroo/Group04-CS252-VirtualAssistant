@@ -244,6 +244,56 @@ describe("MinaChat", () => {
     expect(screen.queryByLabelText("Message")).toBeNull();
   });
 
+  it("retries a restored draft against the course it was first sent for", async () => {
+    let failNext = true;
+    const fetchMock = stubFetch((path, init) => {
+      if (path === "/api/v1/me") return json({ ...baseUser, companion_mode: "buddy" });
+      if (path === "/api/v1/ai/messages") return json([]);
+      if (path === "/api/v1/ai/status") return json(baseStatus);
+      if (path === "/api/v1/ai/chat" && init.method === "POST") {
+        if (failNext) return json({ detail: "Service busy" }, 503);
+        return json({ reply: "Done", provider: "llm", fallback_reason: null });
+      }
+    });
+    const view = render(<MinaChat token="tok" onUnauthorized={vi.fn()} courseId="course-a" />);
+    const input = (await screen.findByLabelText("Message")) as HTMLTextAreaElement;
+    const chatCourses = () => fetchMock.mock.calls
+      .filter(([u]) => String(u).endsWith("/api/v1/ai/chat"))
+      .map(([, init]) => JSON.parse(String(init?.body)).course_id);
+
+    const sendButton = () => screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement;
+    const sendWhenReady = async () => {
+      await vi.waitFor(() => expect(sendButton().disabled).toBe(false));
+      fireEvent.click(sendButton());
+    };
+
+    fireEvent.change(input, { target: { value: "Add a review week" } });
+    fireEvent.click(sendButton());
+    expect((await screen.findByRole("alert")).textContent).toContain("Service busy");
+
+    // Retyping the same words is a new draft: it goes to the course now in view.
+    view.rerender(<MinaChat token="tok" onUnauthorized={vi.fn()} courseId="course-b" />);
+    await vi.waitFor(() => expect(sendButton().disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Add a review week" } });
+    await sendWhenReady();
+    await vi.waitFor(() => expect(chatCourses()).toEqual(["course-a", "course-b"]));
+
+    // An untouched retry keeps the course it failed on, even after navigating.
+    failNext = false;
+    // A prefill that leaves the text unchanged does not retarget the draft either.
+    view.rerender(
+      <MinaChat token="tok" onUnauthorized={vi.fn()} courseId="course-c"
+        initialMessage="Add a review week" initialMessageId={1} />,
+    );
+    await sendWhenReady();
+    expect(await screen.findByText("Done")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "New question" } });
+    await sendWhenReady();
+    await vi.waitFor(() =>
+      expect(chatCourses()).toEqual(["course-a", "course-b", "course-b", "course-c"]));
+  });
+
   it("shows Retry when initial profile load fails and recovers", async () => {
     let down = true;
     stubFetch((path) => {

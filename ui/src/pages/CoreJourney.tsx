@@ -106,6 +106,7 @@ export function CoreJourney({
   courseId,
   courseTitle,
   onOpenCourse,
+  onRoadmapCourse,
   resumeSyllabus = false,
 }: {
   page: Page;
@@ -118,6 +119,8 @@ export function CoreJourney({
     roadmapId?: string,
     resume?: boolean,
   ) => void;
+  /** The course that owns the shown roadmap, e.g. one restored from a kg_roadmap link. */
+  onRoadmapCourse?: (courseId: string | undefined) => void;
   resumeSyllabus?: boolean;
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -130,6 +133,8 @@ export function CoreJourney({
     options?: UploadOptions;
   } | null>(null);
   const [roadmap, setRoadmap] = useState<RoadmapDraft | null>(null);
+  const roadmapCourse = roadmap?.course_id || undefined;
+  useEffect(() => onRoadmapCourse?.(roadmapCourse), [roadmapCourse, onRoadmapCourse]);
   const [stage, setStage] = useState<
     "upload" | "review" | "update" | "plan" | "complete"
   >("upload");

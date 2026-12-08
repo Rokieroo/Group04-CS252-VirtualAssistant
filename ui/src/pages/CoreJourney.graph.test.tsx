@@ -111,12 +111,15 @@ describe("CoreJourney Knowledge Graph loading & edge choices", () => {
       }),
     );
 
-    render(<CoreJourney page="Roadmap" go={vi.fn()} />);
+    // A kg_roadmap link has no selected course; the roadmap's owner is reported for Mina.
+    const onRoadmapCourse = vi.fn();
+    render(<CoreJourney page="Roadmap" go={vi.fn()} onRoadmapCourse={onRoadmapCourse} />);
 
     // Authoritative graph node renders even though /graph/layout failed.
     await screen.findByRole("button", {
       name: "Select stage Authoritative Topic",
     });
+    expect(onRoadmapCourse).toHaveBeenLastCalledWith("c1");
     expect(
       await screen.findByRole("button", { name: "Retry loading layout" }),
     ).toBeTruthy();

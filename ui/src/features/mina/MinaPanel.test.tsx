@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, waitFor, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MinaPanel } from "./MinaPanel";
 import { reviewPrompt } from "./suggestions";
@@ -43,7 +43,7 @@ it("keeps one conversation and draft through tab changes and minimizing", () => 
   expect(screen.getByDisplayValue("review")).toBeTruthy();
 });
 
-it("focuses close button only on closed-to-open transition and defers suggestions until open", () => {
+it("focuses close only on opening and avoids immediate requests during navigation", () => {
   vi.mocked(call).mockClear();
   const view = render(
     <MinaPanel context={null} label="Library" hidden={false} onOpen={vi.fn()} onClose={vi.fn()}>
@@ -57,7 +57,7 @@ it("focuses close button only on closed-to-open transition and defers suggestion
       <textarea aria-label="Draft" />
     </MinaPanel>,
   );
-  expect(call).toHaveBeenCalledWith("/today");
+  expect(call).not.toHaveBeenCalled();
   const closeBtn = screen.getByRole("button", { name: "Minimize Mina" });
   expect(document.activeElement).toBe(closeBtn);
 
@@ -139,4 +139,49 @@ it("inserts initialMessage once pending clears without replaying or overwriting 
   );
   expect(input.value).toBe("x".repeat(3995));
   expect(screen.getByRole("status").textContent).toContain("Another suggestion");
+});
+
+it("re-inserts a repeated Ask Mina prompt only for a new request id", () => {
+  const thread = (requestId: number) => (
+    <CompanionThread initialMessage="Help me review" initialMessageId={requestId}
+      name="Mina" description="Study Buddy" messages={[]} canSend={true} pending={false} onSend={vi.fn()} />
+  );
+  const view = render(thread(1));
+  const input = screen.getByLabelText("Message") as HTMLTextAreaElement;
+  expect(input.value).toBe("Help me review");
+  fireEvent.change(input, { target: { value: "" } });
+  view.rerender(thread(1));
+  expect(input.value).toBe("");
+  view.rerender(thread(2));
+  expect(input.value).toBe("Help me review");
+});
+
+it("refreshes while minimized, dismisses a suggestion and ignores a late course response", async () => {
+  const { notifyStudyChange } = await import("./events");
+  let finish!: (value: unknown) => void;
+  vi.mocked(call).mockClear()
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce({ course_id: "b", last_test_score_pct: 50 })
+    .mockResolvedValueOnce({ course_id: "b", last_test_score_pct: 30 });
+  const panel = (courseId: string, open = false) =>
+    <MinaPanel label="Library" courseId={courseId} context={open ? {} : null}
+      onSuggest={vi.fn()} onOpen={vi.fn()} onClose={vi.fn()} hidden={false} k12>
+      <textarea />
+    </MinaPanel>;
+  const view = render(panel("a"));
+  await waitFor(() => expect(call).toHaveBeenCalledWith("/courses/a/insights"));
+  view.rerender(panel("b"));
+  await screen.findByRole("img", { name: "Có gợi ý học tập" });
+  await act(async () => finish({ course_id: "a", last_test_score_pct: 10 }));
+  view.rerender(panel("b", true));
+  expect(screen.getByText(/Mình đạt 50%/)).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("Bỏ qua gợi ý"));
+  expect(screen.queryByText(/Mình đạt/)).toBeNull();
+  view.rerender(panel("b"));
+  notifyStudyChange();
+  notifyStudyChange();
+  await screen.findByRole("img", { name: "Có gợi ý học tập" });
+  view.rerender(panel("b", true));
+  expect(screen.getByText(/Mình đạt 30%/)).toBeTruthy();
+  expect(call).toHaveBeenCalledTimes(3);
 });

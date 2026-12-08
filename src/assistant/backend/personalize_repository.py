@@ -3,13 +3,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import asdict
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.llm import LLMClient
@@ -46,6 +48,72 @@ def _public_proposal_payload(row: RoadmapProposal) -> dict[str, Any]:
     payload["applied_indices"] = sorted(set(json.loads(row.applied_indices or "[]")))
     payload["applied_node_ids"] = list(dict.fromkeys(payload.get("applied_node_ids") or []))
     return payload
+
+
+PROPOSALS_PER_MINUTE = 5
+PROPOSALS_PER_DAY = 30
+
+
+def _as_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
+
+
+def _enforce_propose_rate_limit(
+    db: Session,
+    user_id: str,
+    now: datetime | None = None,
+    *,
+    now_fn: Callable[[], datetime] | None = None,
+) -> datetime:
+    """Enforce per-user burst and daily proposal quotas before invoking any LLM (#374).
+
+    On PostgreSQL the check holds a per-learner transaction lock until the proposal row
+    is committed, so concurrent requests cannot all pass against the same history.
+    The admission clock is sampled after the lock is acquired so waiting requests
+    evaluate eligibility, ``Retry-After``, and ``created_at`` at admission time.
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(
+            select(
+                func.pg_advisory_xact_lock(
+                    func.hashtextextended(f"roadmap_propose:{user_id}", 0)
+                )
+            )
+        )
+    admitted_at = now if now is not None else (now_fn() if now_fn is not None else utcnow())
+    now_utc = _as_utc(admitted_at)
+    day_cutoff = now_utc - timedelta(days=1)
+    minute_cutoff = now_utc - timedelta(minutes=1)
+    recent_timestamps = [
+        _as_utc(ts)
+        for ts in db.scalars(
+            select(RoadmapProposal.created_at)
+            .where(
+                RoadmapProposal.user_id == user_id,
+                RoadmapProposal.created_at > day_cutoff,
+            )
+            .order_by(RoadmapProposal.created_at.asc())
+        )
+    ]
+    minute_timestamps = [ts for ts in recent_timestamps if ts > minute_cutoff]
+    windows = [
+        (minute_timestamps, PROPOSALS_PER_MINUTE, timedelta(minutes=1),
+         f"Roadmap proposal rate limit reached ({PROPOSALS_PER_MINUTE} requests per minute)"),
+        (recent_timestamps, PROPOSALS_PER_DAY, timedelta(days=1),
+         f"Daily roadmap proposal quota reached ({PROPOSALS_PER_DAY} requests per day)"),
+    ]
+    blocked = [w for w in windows if len(w[0]) >= w[1]]
+    if blocked:
+        # A slot frees once the row that leaves exactly ``limit - 1`` in the window expires;
+        # wait for every blocked window so the client is not refused again by the other.
+        retry_after = max(
+            math.ceil((stamps[len(stamps) - limit] + span - now_utc).total_seconds())
+            for stamps, limit, span, _ in blocked
+        )
+        raise HTTPException(429, blocked[0][3], headers={"Retry-After": str(max(1, retry_after))})
+    return admitted_at
 
 
 def _snapshot_hash(nodes: list[RoadmapNode]) -> str:
@@ -135,9 +203,11 @@ def propose_course_roadmap(
     current_level: str,
     llm: LLMClient | None = None,
     now: datetime | None = None,
+    now_fn: Callable[[], datetime] | None = None,
 ) -> dict[str, Any]:
     """Generate and cache a non-destructive roadmap personalization proposal."""
     course, roadmap, nodes = _owned_course_and_roadmap(db, user.id, course_id)
+    now = _enforce_propose_rate_limit(db, user.id, now, now_fn=now_fn)
     node_ids = [n.id for n in nodes]
     active_nodes = [n for n in nodes if n.archived_at is None]
     cards_by_node: dict[str, list[ReviewCard]] = defaultdict(list)
@@ -203,7 +273,6 @@ def propose_course_roadmap(
         ),
         llm=llm,
     )
-    now = now or utcnow()
     response = {
         "course_id": course.id,
         "course_title": course.title,
@@ -524,8 +593,13 @@ def propose_roadmap_change_tool(
     message: str,
     llm: LLMClient | None = None,
     now: datetime | None = None,
+    now_fn: Callable[[], datetime] | None = None,
 ) -> dict[str, Any] | None:
-    """Assistant tool for Mina/chat: proposes roadmap edits without auto-committing."""
+    """Assistant tool for Mina/chat: proposes roadmap edits without auto-committing.
+
+    With ``now_fn`` the proposal quota reads the clock after its lock, like the
+    direct route; a fixed ``now`` remains for tests.
+    """
     try:
         avail = _weekly_availability_hours(db, user.id) or 6.0
         return propose_course_roadmap(
@@ -536,7 +610,15 @@ def propose_roadmap_change_tool(
             target_goal=message[:300],
             current_level="intermediate",
             llm=llm,
-            now=now,
+            now=None if now_fn is not None else now,
+            now_fn=now_fn,
         )
-    except HTTPException:
+    except HTTPException as exc:
+        if exc.status_code == 429:
+            retry_after = int((exc.headers or {}).get("Retry-After", 60))
+            return {
+                "rate_limited": True,
+                "retry_after": retry_after,
+                "detail": str(exc.detail),
+            }
         return None

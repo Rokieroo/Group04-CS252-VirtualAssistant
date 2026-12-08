@@ -1797,6 +1797,18 @@
               }
             }
           },
+          "429": {
+            "description": "Roadmap proposal rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
