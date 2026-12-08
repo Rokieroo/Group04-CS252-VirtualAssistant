@@ -181,6 +181,20 @@ def test_init_db_creates_all_tables(database_url):
     assert set(inspect(get_engine(database_url)).get_table_names()) == EXPECTED_TABLES
 
 
+def test_reset_also_drops_tables_removed_by_migration_0031(database_url):
+    init_db(database_url=database_url, reset=True)
+    engine = app_db.get_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE invitations (id VARCHAR(36) PRIMARY KEY, "
+                "team_id VARCHAR(36) NOT NULL REFERENCES teams(id) ON DELETE CASCADE)"
+            )
+        )
+    _drop_all(engine)
+    assert "invitations" not in inspect(engine).get_table_names()
+
+
 def test_cards_due_index_exists(database_url):
     tables = set(init_db(database_url=database_url, reset=True))
     assert tables.isdisjoint({"companion_events", "invitations"})
