@@ -40,6 +40,7 @@ _ADMIN = DECORATIVE | {
     "on tap giua ki",
     "on tap cuoi ki",
     "on tap cuoi nam",
+    "kiem tra",  # bare "kiem tra" only; subject topics like "kiem tra kieu" stay
 }
 _ADMIN_PREFIXES = (
     "on tap giua ki",
@@ -53,7 +54,14 @@ _ADMIN_PREFIXES = (
 # A schedule line naming an assessment is a milestone (``assessments``), not a concept.
 _ASSESSMENT = {"midterm", "final", "exam", "quiz", "test"}
 _ASSESSMENT_PREFIXES = (
-    "kiem tra",
+    "kiem tra giua",
+    "kiem tra cuoi",
+    "kiem tra hoc",
+    "kiem tra thuong xuyen",
+    "kiem tra dinh ki",
+    "kiem tra dinh ky",
+    "kiem tra 15",
+    "kiem tra 1 tiet",
     "bai kiem tra",
     "thi giua ki",
     "thi cuoi ki",

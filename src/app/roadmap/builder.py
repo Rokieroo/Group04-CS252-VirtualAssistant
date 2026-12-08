@@ -379,8 +379,8 @@ def parse_prerequisites(
     def _resolve_slug(raw: str) -> str:
         return (
             canonical.get(raw)
-            or canonical.get(slugify(raw))
             or by_key.get(comparison_key(raw))
+            or canonical.get(slugify(raw))
             or ""
         )
 
@@ -416,15 +416,40 @@ def remove_transitive_edges(
     Only strict edges with ``confidence >= min_confidence`` participate in transitive
     reachability, because weaker edges are suggestions rather than enforced prerequisites.
     Soft edges and below-threshold suggestion edges are preserved unchanged.
+
+    The qualifying enforced strict subgraph must be acyclic (a DAG); raises
+    ``ValueError`` if a cycle is detected.
     """
     edge_list = list(edges)
     enforced = [e for e in edge_list if e.kind == "strict" and e.confidence >= min_confidence]
-    if len(enforced) < 3:
+    if not enforced:
         return edge_list
 
     adjacency: dict[str, set[str]] = {}
+    indegree: dict[str, int] = {}
     for edge in enforced:
-        adjacency.setdefault(edge.parent, set()).add(edge.child)
+        indegree.setdefault(edge.parent, 0)
+        indegree.setdefault(edge.child, 0)
+        targets = adjacency.setdefault(edge.parent, set())
+        if edge.child not in targets:
+            targets.add(edge.child)
+            indegree[edge.child] += 1
+
+    # Kahn's algorithm: transitive reduction is only well-defined on a DAG.
+    queue = [node for node, deg in indegree.items() if deg == 0]
+    visited_count = 0
+    while queue:
+        node = queue.pop()
+        visited_count += 1
+        for nxt in adjacency.get(node, ()):
+            indegree[nxt] -= 1
+            if indegree[nxt] == 0:
+                queue.append(nxt)
+    if visited_count != len(indegree):
+        raise ValueError("remove_transitive_edges requires an acyclic enforced strict subgraph")
+
+    if len(enforced) < 3:
+        return edge_list
 
     def _reachable_indirectly(start: str, target: str) -> bool:
         stack = [nxt for nxt in adjacency.get(start, ()) if nxt != target]

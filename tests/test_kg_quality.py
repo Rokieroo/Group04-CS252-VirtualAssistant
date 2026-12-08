@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 EVAL = Path(__file__).resolve().parents[1] / "eval"
 SYLLABI = EVAL / "syllabus"
 GRAPHS = EVAL / "graphs"
@@ -371,3 +373,68 @@ def test_postprocessing_meets_kg_quality_targets_under_noisy_simulated_llm():
     assert metrics["concept_f1"] > 0.75, metrics
     assert metrics["strict_f1"] > 0.50, metrics
     assert metrics["cycles"] == 0
+
+
+def test_vietnamese_subject_topic_starting_with_kiem_tra_is_preserved():
+    """Subject topics like 'Kiểm tra kiểu (Type Checking)' must survive while assessments are filtered."""
+    syllabus_text = (
+        "Week 1: Kiểm tra kiểu (Type Checking), Kiểm tra giữa kì I, Kiểm tra, Bài kiểm tra 15 phút\n"
+    )
+    parsed = {"weeks": [{"week": 1, "topics": [
+        "Kiểm tra kiểu (Type Checking)",
+        "Kiểm tra giữa kì I",
+        "Kiểm tra",
+        "Bài kiểm tra 15 phút",
+    ], "source_page": 1}]}
+    concepts = extract_course_concepts(parsed, [syllabus_text], llm=None)
+    titles = [c["title"] for c in concepts]
+    assert titles == ["Kiểm tra kiểu (Type Checking)"]
+
+
+def test_parse_prerequisites_resolves_long_aliases_sharing_80_char_slug_prefix():
+    """Aliases > 80 chars sharing the same 80-char slugify prefix must resolve via comparison_key."""
+    shared_prefix = "Foundations of Distributed Consensus Protocols and Fault Tolerant State Replication "
+    assert len(shared_prefix) > 80
+    alias_a = f"{shared_prefix}Part One Paxos"
+    alias_b = f"{shared_prefix}Part Two Raft"
+    answer = json.dumps(
+        {
+            "prerequisites": [
+                {
+                    "parent_slug": alias_a,
+                    "child_slug": alias_b,
+                    "confidence": 0.9,
+                }
+            ]
+        }
+    )
+    edges = parse_prerequisites(
+        answer,
+        ["paxos", "raft"],
+        aliases={alias_a: "paxos", alias_b: "raft"},
+    )
+    assert [(e.parent, e.child, e.confidence) for e in edges] == [("paxos", "raft", 0.9)]
+
+
+def test_remove_transitive_edges_rejects_cyclic_strict_subgraph():
+    """remove_transitive_edges must raise ValueError when enforced strict edges contain a cycle."""
+    cyclic_edges = [
+        Edge("a", "b", "strict", 0.9),
+        Edge("b", "a", "strict", 0.9),
+    ]
+    with pytest.raises(ValueError, match="acyclic"):
+        remove_transitive_edges(cyclic_edges)
+
+    # A cycle only among weak/soft edges does not make the enforced strict subgraph cyclic.
+    mixed_edges = [
+        Edge("a", "b", "strict", 0.9),
+        Edge("b", "c", "strict", 0.9),
+        Edge("a", "c", "strict", 0.9),
+        Edge("c", "a", "strict", 0.5),
+    ]
+    reduced = remove_transitive_edges(mixed_edges)
+    assert [(e.parent, e.child, e.confidence) for e in reduced] == [
+        ("a", "b", 0.9),
+        ("b", "c", 0.9),
+        ("c", "a", 0.5),
+    ]
