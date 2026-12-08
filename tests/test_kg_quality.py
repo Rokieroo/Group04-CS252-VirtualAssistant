@@ -192,16 +192,24 @@ def test_schedule_topics_differing_in_a_meaningful_word_stay_separate():
 
 
 def test_kiem_tra_danh_gia_is_an_assessment():
-    topics = ["Kiểm tra đánh giá cuối học kỳ 1", "Kiểm tra kiểu (Type Checking)"]
+    topics = [
+        "Kiểm tra đánh giá cuối học kỳ 1",
+        "Kiểm tra kiểu (Type Checking)",
+        "Kiểm tra đánh giá chất lượng phần mềm",
+    ]
     parsed = {"weeks": [{"week": 1, "topics": topics, "source_page": 1}]}
     concepts = extract_course_concepts(parsed, ["Tuần 1: " + "; ".join(topics)], llm=None)
-    assert [c["title"] for c in concepts] == ["Kiểm tra kiểu (Type Checking)"]
+    assert [c["title"] for c in concepts] == [
+        "Kiểm tra kiểu (Type Checking)",
+        "Kiểm tra đánh giá chất lượng phần mềm",
+    ]
 
 
-def test_an_alias_two_topics_share_resolves_to_neither():
+@pytest.mark.parametrize("alias_a,alias_b", [("Search", "Search"), ("Search", "search")])
+def test_an_alias_two_topics_share_resolves_to_neither(alias_a, alias_b):
     topics = [
-        {"slug": "a", "title": "Graph Search", "week": 1, "aliases": ["Search"]},
-        {"slug": "b", "title": "String Search", "week": 1, "aliases": ["Search"]},
+        {"slug": "a", "title": "Graph Search", "week": 1, "aliases": [alias_a]},
+        {"slug": "b", "title": "String Search", "week": 1, "aliases": [alias_b]},
         {"slug": "c", "title": "Shortest Paths", "week": 2},
     ]
     reply = json.dumps(

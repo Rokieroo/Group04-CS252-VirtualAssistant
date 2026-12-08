@@ -41,6 +41,7 @@ _ADMIN = DECORATIVE | {
     "on tap cuoi ki",
     "on tap cuoi nam",
     "kiem tra",  # bare "kiem tra" only; subject topics like "kiem tra kieu" stay
+    "kiem tra danh gia",  # bare "kiem tra danh gia" only; grounded topics stay
 }
 _ADMIN_PREFIXES = (
     "on tap giua ki",
@@ -62,7 +63,6 @@ _ASSESSMENT_PREFIXES = (
     "kiem tra dinh ky",
     "kiem tra 15",
     "kiem tra 1 tiet",
-    "kiem tra danh gia",
     "bai kiem tra",
     "thi giua ki",
     "thi cuoi ki",
@@ -78,6 +78,19 @@ _LEADING_FILLER = (
 _GENERIC_TAIL = {"algorithms", "algorithm", "models", "model", "programming", "concepts", "theory"}
 
 
+# Assessment context words that turn "kiem tra danh gia ..." into a milestone.
+_KIEM_TRA_DANH_GIA_CONTEXT = (
+    "giua",
+    "cuoi",
+    "hoc",
+    "thuong xuyen",
+    "dinh ki",
+    "dinh ky",
+    "15",
+    "1 tiet",
+)
+
+
 def _is_admin_or_assessment(key: str) -> bool:
     if not key or key in _ADMIN:
         return True
@@ -86,7 +99,12 @@ def _is_admin_or_assessment(key: str) -> bool:
         return True
     if any(key == p or key.startswith(f"{p} ") for p in _ADMIN_PREFIXES):
         return True
-    return any(key == p or key.startswith(f"{p} ") for p in _ASSESSMENT_PREFIXES)
+    if any(key == p or key.startswith(f"{p} ") for p in _ASSESSMENT_PREFIXES):
+        return True
+    if key.startswith("kiem tra danh gia "):
+        rest = key[len("kiem tra danh gia ") :]
+        return any(rest == c or rest.startswith(f"{c} ") for c in _KIEM_TRA_DANH_GIA_CONTEXT)
+    return False
 
 
 def _core_words(key: str) -> set[str]:

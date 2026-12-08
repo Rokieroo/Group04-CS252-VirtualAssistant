@@ -527,6 +527,42 @@ def propose_prerequisites(
     return propose_prerequisites_outcome(llm, topics, min_confidence=min_confidence)[0]
 
 
+def _build_alias_map(rows: list[dict[str, Any]]) -> dict[str, str]:
+    """Register topic titles before aliases, dropping aliases shared across topics."""
+    alias_map: dict[str, str] = {}
+    canonical_keys: dict[str, set[str]] = {}
+
+    def _norm(name: str) -> str:
+        return comparison_key(name) or slugify(name)
+
+    for row in rows:
+        for name in (row["slug"], row["title"]):
+            key = _norm(name) if name else ""
+            if key:
+                canonical_keys.setdefault(key, set()).add(row["slug"])
+        if row["title"]:
+            alias_map.setdefault(row["title"], row["slug"])
+
+    alias_owners: dict[str, set[str]] = {}
+    for row in rows:
+        for alias in row["aliases"]:
+            key = _norm(alias) if alias else ""
+            if key:
+                alias_owners.setdefault(key, set()).add(row["slug"])
+
+    for row in rows:
+        for alias in row["aliases"]:
+            if not alias:
+                continue
+            key = _norm(alias)
+            if not key:
+                continue
+            if len(alias_owners.get(key, set())) > 1 or (canonical_keys.get(key, set()) - {row["slug"]}):
+                continue
+            alias_map.setdefault(alias, row["slug"])
+    return alias_map
+
+
 def propose_prerequisites_outcome(
     llm: LLMClient,
     topics: Iterable[Any],
@@ -577,15 +613,7 @@ def propose_prerequisites_outcome(
 
     weeks = {row["slug"]: row["week"] for row in rows}
     order = {row["slug"]: idx for idx, row in enumerate(rows)}
-    alias_map: dict[str, str] = {}
-    shared: set[str] = set()
-    for row in rows:
-        for name in [row["title"], *row["aliases"]]:
-            if name and alias_map.setdefault(name, row["slug"]) != row["slug"]:
-                shared.add(name)
-    # An alias two topics share names neither: drop it rather than guess the first.
-    for name in shared:
-        alias_map.pop(name)
+    alias_map = _build_alias_map(rows)
 
     edges = parse_prerequisites(answer, list(weeks), aliases=alias_map)
     # 1. Drop backward edges from later weeks to earlier weeks.
