@@ -476,6 +476,229 @@ def test_accept_checks_completed_minutes_before_reducing_task_duration(app):
         assert accepted.json()["detail"] == "duration_below_completed_minutes"
 
 
+def test_accept_idempotent_retry_recovers_committed_result_after_response_loss(app):
+    with TestClient(app) as client:
+        tok, uid = _register(client, "idem_retry@example.com")
+        crs_id, rm_id, node_ids = _seed_course_roadmap(app, uid, "idem-retry")
+
+        prop = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={
+                "weekly_hours": 3,
+                "target_goal": "Pass Midterm Exam with solid foundations",
+                "current_level": "basic",
+            },
+        )
+        assert prop.status_code == 200, prop.text
+        proposal = prop.json()
+        assert proposal["applied_indices"] == []
+        assert proposal["applied_node_ids"] == []
+        proposal_id = proposal["proposal_id"]
+
+        # First commit succeeds (imagine HTTP response is dropped before reaching client).
+        first = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers=_auth(tok),
+            json={
+                "proposal_id": proposal_id,
+                "accepted_change_indices": [0],
+                "idempotency_key": "retry-body-key-1",
+            },
+        )
+        assert first.status_code == 200, first.text
+        first_body = first.json()
+        assert first_body["applied_count"] == 1
+        assert first_body["updated_node_ids"]
+
+        with app.state.database.sessions() as db:
+            count_after_first = (
+                db.query(RoadmapNode).filter(RoadmapNode.roadmap_id == rm_id).count()
+            )
+            # Simulate another roadmap edit occurring before the client retries.
+            second_node = db.get(RoadmapNode, node_ids[1])
+            second_node.position = 2
+            db.commit()
+
+        # Retrying with the same idempotency_key deterministically recovers the exact result
+        # without mutating the roadmap a second time, even though snapshot_hash changed.
+        retry = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers=_auth(tok),
+            json={
+                "proposal_id": proposal_id,
+                "accepted_change_indices": [0],
+                "idempotency_key": "retry-body-key-1",
+            },
+        )
+        assert retry.status_code == 200, retry.text
+        assert retry.json() == first_body
+        with app.state.database.sessions() as db:
+            assert (
+                db.query(RoadmapNode).filter(RoadmapNode.roadmap_id == rm_id).count()
+                == count_after_first
+            )
+
+        # Reusing the same idempotency key with different indices must fail with 409.
+        mismatch = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers=_auth(tok),
+            json={
+                "proposal_id": proposal_id,
+                "accepted_change_indices": [],
+                "idempotency_key": "retry-body-key-1",
+            },
+        )
+        assert mismatch.status_code == 409
+        assert mismatch.json()["detail"] == "idempotency_key_mismatch"
+
+        # Header Idempotency-Key works identically, and conflicting header/body keys return 422.
+        prop2 = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 10, "target_goal": "Skip intro", "current_level": "advanced"},
+        )
+        assert prop2.status_code == 200, prop2.text
+        pid2 = prop2.json()["proposal_id"]
+
+        conflict = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers={**_auth(tok), "Idempotency-Key": "hdr-key-a"},
+            json={
+                "proposal_id": pid2,
+                "accepted_change_indices": [0],
+                "idempotency_key": "body-key-b",
+            },
+        )
+        assert conflict.status_code == 422
+        assert conflict.json()["detail"] == "idempotency_key_conflict"
+
+        hdr_first = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers={**_auth(tok), "Idempotency-Key": "hdr-key-1"},
+            json={"proposal_id": pid2, "accepted_change_indices": [0]},
+        )
+        assert hdr_first.status_code == 200, hdr_first.text
+        hdr_retry = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers={**_auth(tok), "Idempotency-Key": "hdr-key-1"},
+            json={"proposal_id": pid2, "accepted_change_indices": [0]},
+        )
+        assert hdr_retry.status_code == 200, hdr_retry.text
+        assert hdr_retry.json() == hdr_first.json()
+
+
+def test_proposal_readback_exposes_committed_indices_and_beats_stale_check(app):
+    with TestClient(app) as client:
+        tok, uid = _register(client, "readback_recover@example.com")
+        crs_id, _rm_id, node_ids = _seed_course_roadmap(app, uid, "readback-recover")
+
+        prop = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 10, "target_goal": "Skip intro", "current_level": "advanced"},
+        )
+        assert prop.status_code == 200, prop.text
+        proposal_id = prop.json()["proposal_id"]
+
+        first = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers=_auth(tok),
+            json={"proposal_id": proposal_id, "accepted_change_indices": [0]},
+        )
+        assert first.status_code == 200, first.text
+        first_body = first.json()
+
+        # Another mutation changes snapshot_hash after commit.
+        with app.state.database.sessions() as db:
+            node = db.get(RoadmapNode, node_ids[1])
+            node.position = 3
+            db.commit()
+
+        # Retry without idempotency key still reports proposal_index_already_applied (not stale).
+        retry = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers=_auth(tok),
+            json={"proposal_id": proposal_id, "accepted_change_indices": [0]},
+        )
+        assert retry.status_code == 409
+        assert retry.json()["detail"] == "proposal_index_already_applied"
+
+        # Proposal read-back exposes committed indices and updated node IDs without internal fields.
+        readback = client.get(
+            f"/api/v1/courses/{crs_id}/roadmap:proposals/{proposal_id}",
+            headers=_auth(tok),
+        )
+        assert readback.status_code == 200, readback.text
+        rb_body = readback.json()
+        assert rb_body["applied_indices"] == [0]
+        assert rb_body["applied_node_ids"] == first_body["updated_node_ids"]
+        assert "_idempotency_records" not in rb_body
+
+
+def test_empty_accept_with_idempotency_keys_does_not_grow_replay_store(app):
+    import json
+
+    from assistant.backend.models import RoadmapProposal
+
+    with TestClient(app) as client:
+        tok, uid = _register(client, "empty_idem@example.com")
+        crs_id, _rm_id, _node_ids = _seed_course_roadmap(app, uid, "empty-idem")
+
+        prop = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:propose",
+            headers=_auth(tok),
+            json={"weekly_hours": 10, "target_goal": "Skip intro", "current_level": "advanced"},
+        )
+        assert prop.status_code == 200, prop.text
+        proposal_id = prop.json()["proposal_id"]
+
+        for i in range(3):
+            res = client.post(
+                f"/api/v1/courses/{crs_id}/roadmap:accept",
+                headers={**_auth(tok), "Idempotency-Key": f"empty-key-{i}"},
+                json={"proposal_id": proposal_id, "accepted_change_indices": []},
+            )
+            # A keyed empty accept is refused, so it neither grows the store nor binds the key.
+            assert res.status_code == 422, res.text
+            assert res.json()["detail"] == "idempotency_key_requires_changes"
+
+        # Unkeyed, an empty accept still succeeds and changes nothing.
+        res = client.post(
+            f"/api/v1/courses/{crs_id}/roadmap:accept",
+            headers=_auth(tok),
+            json={"proposal_id": proposal_id, "accepted_change_indices": []},
+        )
+        assert res.status_code == 200, res.text
+        assert res.json()["applied_count"] == 0
+
+        with app.state.database.sessions() as db:
+            row = db.get(RoadmapProposal, (uid, crs_id, proposal_id))
+            assert row is not None
+            stored = json.loads(row.proposal)
+            assert "_idempotency_records" not in stored
+
+
+def test_cors_preflight_allows_idempotency_key_header(app):
+    origin = app.state.settings.cors_origins[0]
+    with TestClient(app) as client:
+        resp = client.options(
+            "/api/v1/courses/course-1/roadmap:accept",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "Authorization, Content-Type, Idempotency-Key",
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        allow_headers = [
+            h.strip().lower()
+            for h in resp.headers.get("access-control-allow-headers", "").split(",")
+            if h.strip()
+        ]
+        assert "idempotency-key" in allow_headers
+
+
 def test_propose_enforces_per_user_rate_limit_and_skips_llm_calls(app, clock, monkeypatch):
     from assistant.backend import routes_core
 

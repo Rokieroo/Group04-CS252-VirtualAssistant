@@ -38,6 +38,18 @@ from .placement_repository import set_known
 from .services import invalidate_future
 
 _PROPOSAL_TTL_SECONDS = 24 * 3600
+_IDEMPOTENCY_RECORDS_KEY = "_idempotency_records"
+
+
+def _public_proposal_payload(row: RoadmapProposal) -> dict[str, Any]:
+    """Return proposal read-back payload with committed metadata and without internal keys."""
+    payload = json.loads(row.proposal)
+    payload.pop(_IDEMPOTENCY_RECORDS_KEY, None)
+    payload["applied_indices"] = sorted(set(json.loads(row.applied_indices or "[]")))
+    payload["applied_node_ids"] = list(dict.fromkeys(payload.get("applied_node_ids") or []))
+    return payload
+
+
 PROPOSALS_PER_MINUTE = 5
 PROPOSALS_PER_DAY = 30
 
@@ -131,7 +143,7 @@ def get_course_proposal(
     row = db.get(RoadmapProposal, (user.id, course_id, proposal_id))
     if row is None or row.expires_at <= now:
         raise HTTPException(404, "Proposal not found")
-    return json.loads(row.proposal)
+    return _public_proposal_payload(row)
 
 
 def _weekly_availability_hours(db: Session, user_id: str) -> float | None:
@@ -276,6 +288,8 @@ def propose_course_roadmap(
             }
             for i, c in enumerate(proposal.changes)
         ],
+        "applied_indices": [],
+        "applied_node_ids": [],
     }
     db.execute(
         delete(RoadmapProposal).where(
@@ -308,6 +322,7 @@ def accept_course_roadmap(
     *,
     proposal_id: str,
     accepted_change_indices: list[int] | None = None,
+    idempotency_key: str | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Apply accepted proposal changes in one transaction without deleting syllabus nodes."""
@@ -359,6 +374,23 @@ def accept_course_roadmap(
                 raise HTTPException(422, f"invalid_change_index:{idx}")
         indices = list(dict.fromkeys(accepted_change_indices))
 
+    idempotency_records = cached.get(_IDEMPOTENCY_RECORDS_KEY)
+    if not isinstance(idempotency_records, dict):
+        idempotency_records = {}
+    if idempotency_key is not None and idempotency_key in idempotency_records:
+        recorded = idempotency_records[idempotency_key]
+        if recorded.get("indices") != indices:
+            raise HTTPException(409, "idempotency_key_mismatch")
+        return dict(recorded["result"])
+    if idempotency_key is not None and not indices:
+        # Storing a keyed empty accept would grow the replay store; not storing it would
+        # leave the key unbound. There is nothing to recover, so it is refused instead.
+        raise HTTPException(422, "idempotency_key_requires_changes")
+
+    applied_indices = set(json.loads(row.applied_indices or "[]"))
+    if any(idx in applied_indices for idx in indices):
+        raise HTTPException(409, "proposal_index_already_applied")
+
     nodes_list = list(
         db.scalars(
             select(RoadmapNode)
@@ -368,9 +400,14 @@ def accept_course_roadmap(
     )
     if _snapshot_hash(nodes_list) != row.snapshot_hash:
         raise HTTPException(409, "proposal_stale")
-    applied_indices = set(json.loads(row.applied_indices or "[]"))
-    if any(idx in applied_indices for idx in indices):
-        raise HTTPException(409, "proposal_index_already_applied")
+    if not indices:
+        db.rollback()
+        return {
+            "proposal_id": proposal_id,
+            "roadmap_id": roadmap.id,
+            "applied_count": 0,
+            "updated_node_ids": [],
+        }
     nodes = {n.id: n for n in nodes_list if n.archived_at is None}
     applied_count = 0
     updated_node_ids: list[str] = []
@@ -512,8 +549,33 @@ def accept_course_roadmap(
     if tasks_changed:
         for task_id in set(invalidated_task_ids):
             invalidate_future(db, user.id, now, task_id=task_id)
+    result = {
+        "proposal_id": proposal_id,
+        "roadmap_id": roadmap.id,
+        "applied_count": applied_count,
+        "updated_node_ids": list(dict.fromkeys(updated_node_ids)),
+    }
     applied_indices.update(indices)
-    row.applied_indices = json.dumps(sorted(applied_indices))
+    sorted_applied = sorted(applied_indices)
+    row.applied_indices = json.dumps(sorted_applied)
+    cached["applied_indices"] = sorted_applied
+    existing_node_ids = cached.get("applied_node_ids")
+    merged_node_ids = list(
+        dict.fromkeys(
+            [
+                *(existing_node_ids if isinstance(existing_node_ids, list) else []),
+                *result["updated_node_ids"],
+            ]
+        )
+    )
+    cached["applied_node_ids"] = merged_node_ids
+    if idempotency_key is not None and indices:
+        idempotency_records[idempotency_key] = {
+            "indices": indices,
+            "result": result,
+        }
+        cached[_IDEMPOTENCY_RECORDS_KEY] = idempotency_records
+    row.proposal = json.dumps(cached)
     row.snapshot_hash = _snapshot_hash(
         list(
             db.scalars(
@@ -525,12 +587,7 @@ def accept_course_roadmap(
     )
 
     db.commit()
-    return {
-        "proposal_id": proposal_id,
-        "roadmap_id": roadmap.id,
-        "applied_count": applied_count,
-        "updated_node_ids": list(dict.fromkeys(updated_node_ids)),
-    }
+    return result
 
 
 def propose_roadmap_change_tool(
