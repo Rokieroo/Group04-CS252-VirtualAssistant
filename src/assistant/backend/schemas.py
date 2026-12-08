@@ -850,6 +850,7 @@ class WorkspaceStageOut(Output):
     type: Literal["topic", "milestone"] = "topic"
     origin: Literal["syllabus", "user_custom"] = "syllabus"
     source_page: int | None = None
+    known: str | None = None
     status: str = "available"
     gate_locked: bool = False
     mastery: float = 0.0
@@ -1194,4 +1195,199 @@ class RoadmapRecommendationsSummaryOut(Output):
     by_kind: dict[str, int] = Field(default_factory=dict)
     events_summary: dict[str, int] = Field(default_factory=dict)
     pinned_count: int
+
+
+# --- Program Map, Course Workspace & Diagnostic (#322, #330, Pathly v1 §4.1-4.2) ---
+class DiagnosticStartIn(Input):
+    track: Literal["it_cs", "k12_vn"] | None = None
+    goal_text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+    ]
+    self_level: Literal["basic", "intermediate", "advanced"] = "basic"
+    weekly_hours: float = Field(default=6.0, gt=0, le=80)
+    target_deadline: str | None = Field(default=None, max_length=32)
+
+
+class DiagnosticQuestionOut(Output):
+    id: str
+    course_code: str
+    topic: str
+    prompt: str
+    choices: list[str]
+    origin: Literal["catalog", "user_material", "ai_formative"]
+    source_id: str
+    location: str
+    source_ref: str
+    source_page: int
+    quote: str
+
+
+class DiagnosticStartOut(Output):
+    diagnostic_id: str
+    track: Literal["it_cs", "k12_vn"]
+    provider: Literal["llm", "offline"]
+    fallback_reason: str | None = None
+    questions: list[DiagnosticQuestionOut]
+
+
+class DiagnosticAnswerIn(Input):
+    question_id: str = Field(min_length=1, max_length=100)
+    selected_index: int | None = Field(default=None, ge=0, le=10)
+    unsure: bool = False
+
+
+class DiagnosticSubmitIn(Input):
+    answers: list[DiagnosticAnswerIn] = Field(default_factory=list)
+
+
+class SkillBandOut(Output):
+    area: str
+    level: Literal["basic", "intermediate", "advanced"]
+    score_pct: float
+
+
+class DiagnosticSummaryOut(Output):
+    score_pct: float
+    skill_bands: list[SkillBandOut]
+
+
+class ProgramTierOut(Output):
+    tier: int
+    label: str
+
+
+class ProgramCourseOut(Output):
+    id: str
+    roadmap_id: str
+    code: str
+    title: str
+    tier: int
+    status: Literal[
+        "locked",
+        "available",
+        "in_progress",
+        "self_marked",
+        "verified_passed",
+        "needs_review",
+    ]
+    progress_pct: int
+    origin: Literal["curriculum_seed", "syllabus_import"]
+
+
+class ProgramEdgeOut(Output):
+    parent_course_id: str
+    child_course_id: str
+    origin: Literal["curriculum_seed", "llm_inferred", "user"]
+    reason: str
+
+
+class ProgramUpNextOut(Output):
+    course_id: str
+    roadmap_id: str
+    course_title: str
+    node_id: str
+    week: int | None = None
+    title: str
+    reason: str
+
+
+class ProgramMapOut(Output):
+    track: Literal["it_cs", "k12_vn"]
+    up_next: ProgramUpNextOut | None = None
+    term_progress_pct: int
+    tiers: list[ProgramTierOut]
+    courses: list[ProgramCourseOut]
+    edges: list[ProgramEdgeOut]
+
+
+class DiagnosticSubmitOut(Output):
+    diagnostic_summary: DiagnosticSummaryOut
+    program_map: ProgramMapOut
+
+
+class ProgramMapUpNextOut(Output):
+    course_id: str
+    roadmap_id: str
+    course_title: str
+    node_id: str
+    week: int | None = None  # resolved week; never defaulted to Week 1
+    title: str
+    reason: str
+
+
+class ProgramMapTierOut(Output):
+    tier: int
+    label: str
+
+
+class ProgramMapCourseOut(Output):
+    id: str
+    roadmap_id: str | None = None
+    code: str = ""
+    title: str
+    tier: int = 1
+    status: str = "available"
+    progress_pct: float = 0.0
+    origin: str = "syllabus_import"
+
+
+class ProgramMapEdgeOut(Output):
+    parent_course_id: str
+    child_course_id: str
+    origin: str = "user"
+    reason: str = ""
+
+
+class ProgramMapViewOut(Output):
+    track: Literal["it_cs", "k12_vn"] = "it_cs"
+    up_next: ProgramMapUpNextOut | None = None
+    term_progress_pct: float = 0.0
+    tiers: list[ProgramMapTierOut] = Field(default_factory=list)
+    courses: list[ProgramMapCourseOut] = Field(default_factory=list)
+    edges: list[ProgramMapEdgeOut] = Field(default_factory=list)
+
+
+class WorkspaceOutcomeOut(Output):
+    code: str
+    text: str
+    bloom_level: str = "understand"
+    source_page: int | None = None
+
+
+class WorkspaceTextbookOut(Output):
+    id: str
+    title: str
+    authors: str = ""
+    required: bool = True
+    url: str | None = None
+    source_page: int | None = None
+
+
+class WorkspaceAssessmentOut(Output):
+    id: str
+    title: str
+    kind: str = "other"
+    weight: float = 0.0
+    due_week: int | None = None
+    due_date: str | None = None
+    resolved_week: int | None = None
+    source_page: int | None = None
+
+
+class WorkspaceEdgeOut(Output):
+    parent_node_id: str
+    child_node_id: str
+    kind: str = "strict"
+    origin: str = "week_order"
+    reason: str = ""
+
+
+class CourseWorkspaceOut(Output):
+    roadmap_id: str | None = None
+    course_info: CourseInfoOut
+    outcomes: list[WorkspaceOutcomeOut] = Field(default_factory=list)
+    textbooks: list[WorkspaceTextbookOut] = Field(default_factory=list)
+    assessments: list[WorkspaceAssessmentOut] = Field(default_factory=list)
+    stages: list[WorkspaceStageOut] = Field(default_factory=list)
+    edges: list[WorkspaceEdgeOut] = Field(default_factory=list)
 

@@ -316,7 +316,11 @@ def node_resolved_weeks(
 ) -> dict[str, int | None]:
     """Compute effective week for every node without defaulting unweeked items to Week 1."""
     topic_weeks = [
-        node.week for node in nodes if node.type != "milestone" and node.week is not None
+        node.week
+        for node in nodes
+        if node.type != "milestone"
+        and getattr(node, "origin", "syllabus") != "user_custom"
+        and node.week is not None
     ]
     return {
         node.id: resolve_week(
@@ -337,15 +341,19 @@ def undated_milestone(node: RoadmapNode) -> bool:
 
 
 def ordered_nodes(
-    nodes: list[RoadmapNode], resolved_weeks: dict[str, int | None] | None = None
+    nodes: list[RoadmapNode],
+    resolved_weeks: dict[str, int | None] | None = None,
+    *,
+    dated_node_ids: set[str] | None = None,
 ) -> list[RoadmapNode]:
     """Sort nodes stably by resolved week (nulls last, milestones after topics in same week);
-    undated milestones come after everything else."""
+    undated milestones come after everything else unless explicitly dated (e.g. via assessment)."""
     resolved = resolved_weeks if resolved_weeks is not None else node_resolved_weeks(nodes)
+    dated = dated_node_ids or set()
     return sorted(
         nodes,
         key=lambda node: (
-            undated_milestone(node),
+            undated_milestone(node) and not (node.id in dated and resolved.get(node.id) is not None),
             resolved.get(node.id) is None,
             resolved.get(node.id) or 0,
             node.type == "milestone",

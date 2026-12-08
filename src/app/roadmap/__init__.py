@@ -61,6 +61,7 @@ from app.roadmap.personalize import (
     propose_personalization,
     should_repropose_after_score,
 )
+from app.roadmap.program import compute_course_tiers, tier_labels
 
 __all__ = [
     "MILESTONE_BUFFER_DAYS",
@@ -80,6 +81,7 @@ __all__ = [
     "build_roadmap",
     "calculate_duration",
     "calculate_durations",
+    "compute_course_tiers",
     "decode_covers",
     "derive_nodes",
     "edge_pair",
@@ -103,6 +105,7 @@ __all__ = [
     "strongly_connected_components",
     "task_due_at",
     "task_release_at",
+    "tier_labels",
     "topological_sort",
     "topological_sort_or_raise",
     "transitive_reduction",

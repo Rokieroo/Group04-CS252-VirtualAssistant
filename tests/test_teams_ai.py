@@ -127,18 +127,29 @@ def test_crisis_response_is_available_after_chat_rate_limit(client, headers, clo
         clock[0] += timedelta(seconds=1)
         return client.post("/api/v1/ai/chat", headers=headers, json={"message": message})
 
-    assert send("I want to die.").json()["safety_flag"] is True
+    first_crisis = send("I want to die.")
+    assert first_crisis.status_code == 200
+    assert first_crisis.json()["safety_flag"] is True
+    history = client.get("/api/v1/ai/messages", headers=headers).json()
+    assert [row["content"] for row in history] == [
+        SAFE_REDACTION_MESSAGE,
+        first_crisis.json()["reply"],
+    ]
     for _ in range(10):
         assert send("How is my study schedule?").status_code == 200
     limited = send("How is my study schedule?")
     assert limited.status_code == 429 and limited.headers["Retry-After"] == "60"
+    history_before_retry = client.get("/api/v1/ai/messages", headers=headers).json()
 
     crisis = send("I want to die.")
     assert crisis.status_code == 200
     assert crisis.json()["safety_flag"] is True
-    history = client.get("/api/v1/ai/messages", headers=headers).json()
-    assert history[-2]["content"] == SAFE_REDACTION_MESSAGE
-    assert history[-1]["content"] == crisis.json()["reply"]
+    updated_history = client.get("/api/v1/ai/messages", headers=headers).json()
+    assert len(updated_history) == len(history_before_retry)
+    assert updated_history[-2:] == history_before_retry[-2:]
+    assert updated_history[-2]["content"] == "How is my study schedule?"
+    assert updated_history[-2]["content"] != SAFE_REDACTION_MESSAGE
+    assert updated_history[-1]["content"] != crisis.json()["reply"]
 
 
 def test_mina_scope_guards_run_before_provider_and_before_history_write(clock):
