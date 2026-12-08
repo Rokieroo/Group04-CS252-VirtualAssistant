@@ -570,7 +570,7 @@ def compute_course_insights(
         for n in nodes
     }
     strict_edges = _strict_edges_for_roadmap(db, roadmap.id)
-    _, effective_statuses = compute_roadmap_stage_states(
+    _, _, effective_statuses = compute_roadmap_stage_states(
         nodes, strict_edges, gating_mode=course.gating_mode
     )
 
@@ -608,7 +608,7 @@ def compute_course_insights(
                     NodeStatusEvent.node_id.in_(topic_ids),
                     NodeStatusEvent.score_pct.is_not(None),
                 )
-                .order_by(NodeStatusEvent.created_at.desc())
+                .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
             )
         )
         if topic_ids

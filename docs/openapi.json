@@ -5561,6 +5561,55 @@
         }
       }
     },
+    "/api/v1/courses/{course_id}/insights": {
+      "get": {
+        "tags": [
+          "Program Map",
+          "Insights"
+        ],
+        "summary": "Get Course Insights",
+        "description": "Return Tab 3 study-to-test behavioral insights and coaching tone for a course.",
+        "operationId": "get_course_insights_api_v1_courses__course_id__insights_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseInsightsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reviews/due": {
       "get": {
         "tags": [
@@ -7090,6 +7139,30 @@
             ],
             "title": "Mood",
             "default": "neutral"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "context_snapshot": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Snapshot"
           }
         },
         "additionalProperties": false,
@@ -7903,6 +7976,101 @@
         },
         "type": "object",
         "title": "CourseInfoOut"
+      },
+      "CourseInsightsOut": {
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "title": "Course Id"
+          },
+          "current_week": {
+            "type": "integer",
+            "title": "Current Week"
+          },
+          "total_stages": {
+            "type": "integer",
+            "title": "Total Stages"
+          },
+          "verified_passed_count": {
+            "type": "integer",
+            "title": "Verified Passed Count"
+          },
+          "self_marked_count": {
+            "type": "integer",
+            "title": "Self Marked Count"
+          },
+          "remaining_to_pass_stage": {
+            "type": "integer",
+            "title": "Remaining To Pass Stage"
+          },
+          "avg_study_to_test_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Study To Test Hours"
+          },
+          "last_test_score_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Test Score Pct"
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "encourage",
+              "nudge",
+              "celebrate"
+            ],
+            "title": "Tone"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "offline"
+            ],
+            "title": "Provider",
+            "default": "offline"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "message_vi": {
+            "type": "string",
+            "title": "Message Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course_id",
+          "current_week",
+          "total_stages",
+          "verified_passed_count",
+          "self_marked_count",
+          "remaining_to_pass_stage",
+          "tone",
+          "message_vi"
+        ],
+        "title": "CourseInsightsOut"
       },
       "CourseOut": {
         "properties": {
