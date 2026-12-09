@@ -10,6 +10,7 @@ import json
 from collections import defaultdict
 from dataclasses import asdict
 from datetime import timedelta
+from types import SimpleNamespace
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -127,6 +128,7 @@ from .syllabus_repository import (
     replan,
     syllabus_children,
     syllabus_specs,
+    sync_dated_milestone_weeks,
     undo,
 )
 
@@ -242,7 +244,12 @@ def _save_syllabus(
 
     course = db.get(Course, course_id)
     info = db.get(CourseInfo, course_id)
-    if blocks.course_info is not None:
+    previous_term_start = info.term_start if info is not None else None
+    # course_info is one row per course: only the course's latest syllabus may write it,
+    # so saving an older syllabus cannot clobber newer metadata or term_start (#408).
+    latest = latest_syllabus(db, course_id)
+    writes_course_info = info is None or latest is None or latest.id == syllabus.id
+    if blocks.course_info is not None and writes_course_info:
         ci = blocks.course_info
         if info is None:
             info = CourseInfo(course_id=course_id, syllabus_id=syllabus.id)
@@ -325,16 +332,35 @@ def _save_syllabus(
             )
             for tb in blocks.textbooks
         )
+    if info is not None and writes_course_info and info.term_start != previous_term_start:
+        db.flush()
+        sync_dated_milestone_weeks(db, course_id, info.term_start)
     if "parsed" not in data.model_fields_set:
         _sync_parsed_rows(
             syllabus,
             outcome_rows if parts.outcomes is not None else None,
             assessment_rows if parts.assessments is not None else None,
-            info if blocks.course_info is not None else None,
+            _parsed_course_info(info, blocks.course_info, writes_course_info),
             blocks.textbooks,
         )
     db.commit()
     return _syllabus_payload(db, syllabus)
+
+
+def _parsed_course_info(info, ci, writes_course_info: bool):
+    """The course block to keep in the syllabus's parsed copy: the stored row, or for an
+    older syllabus (which may not write course_info) its own submitted values."""
+    if ci is None:
+        return None
+    if writes_course_info:
+        return info
+    return SimpleNamespace(
+        **{
+            key: getattr(ci, key, None)
+            for key in ("code", "title", "credits", "language", "term_start", "term_end",
+                        "description")
+        }
+    )
 
 
 def _sync_parsed_rows(syllabus: Syllabus, outcomes, assessments, info, textbooks) -> None:

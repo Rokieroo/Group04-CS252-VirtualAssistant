@@ -34,7 +34,7 @@ from .exercise_repository import (
     review_exercise,
     visible_exercise,
 )
-from .gating_repository import compute_roadmap_stage_states
+from .gating_repository import compute_roadmap_stage_states, sync_checkpoint_score
 from .library_repository import edit_library, library_items, personal_states
 from .material_repository import decide, node_materials
 from .models import (
@@ -398,6 +398,7 @@ def attempt(
     except LookupError:
         raise HTTPException(404, "Exercise not found") from None
     if result.get("correct") is not None:
+        sync_checkpoint_score(db, node, user.id, request.app.state.now())
         new_gradable = [*prev_gradable, bool(result["correct"])]
         new_pct = round(sum(1 for ok in new_gradable if ok) * 100 / len(new_gradable))
         if should_repropose_after_score(prev_pct, new_pct):

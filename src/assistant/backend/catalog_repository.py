@@ -7,7 +7,7 @@ selects for them again once new sources are verified.
 import json
 import threading
 from collections import OrderedDict, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from functools import lru_cache
 from typing import NamedTuple
@@ -335,6 +335,29 @@ def _syllabus_context_by_course(
     return outcomes, textbooks
 
 
+_ELIGIBLE_MATCH_ROUNDS = 4
+
+
+def _match_eligible(catalog, context, room: int, exclude: set, catalog_filter) -> list:
+    """Top ``room`` catalog matches, skipping candidates ``catalog_filter`` rejects."""
+    if catalog_filter is None or room <= 0:
+        return catalog.index.match(context, limit=room, exclude=exclude)
+    picked: list = []
+    seen = set(exclude)
+    for _ in range(_ELIGIBLE_MATCH_ROUNDS):
+        batch = catalog.index.match(context, limit=room * 4, exclude=seen)
+        if not batch:
+            break
+        allowed = catalog_filter([r["id"] for r in batch])
+        for r in batch:
+            seen.add(r["id"])
+            if r["id"] in allowed:
+                picked.append(r)
+        if len(picked) >= room:
+            break
+    return picked[:room]
+
+
 def nodes_sources(
     db,
     nodes: Sequence[RoadmapNode],
@@ -347,11 +370,15 @@ def nodes_sources(
     outcomes_by_course: Mapping[str, Sequence[str]] | None = None,
     target_proficiency_by_node: Mapping[str, str] | None = None,
     catalog=None,
+    catalog_filter: Callable[[list[str]], set[str]] | None = None,
 ):
     """Bulk node-source matching across one or many courses/roadmaps in O(1) SQL (#276).
 
     ``catalog_limit`` gives every node its own catalog budget, whatever its uploads
     (the Library lists uploads separately); by default uploads share ``limit``.
+    ``catalog_filter`` returns the eligible subset of candidate ids; it runs before
+    each node's catalog budget is capped, so ineligible matches cannot crowd out an
+    eligible one (#410).
     """
     if not nodes:
         return {}
@@ -471,7 +498,7 @@ def nodes_sources(
             room = catalog_limit
         else:
             room = min(3, node_limit - len(private)) if private else node_limit
-        ranked = catalog.index.match(context, limit=room, exclude=exclude)
+        ranked = _match_eligible(catalog, context, room, exclude, catalog_filter)
         public = [
             {
                 k: r.get(k)

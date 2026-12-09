@@ -11,6 +11,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy import select, update
 
+from app.concepts.normalize import slugify
 from app.materials import REVIEW
 from app.planner.fsrs import schedule_card_review
 from app.roadmap import (
@@ -23,7 +24,14 @@ from app.roadmap import (
     resolve_persisted_status,
 )
 
-from .catalog_models import Item, NodeMaterial, RoadmapEdge
+from .catalog_models import (
+    Concept,
+    ExerciseAttempt,
+    Item,
+    NodeExercise,
+    NodeMaterial,
+    RoadmapEdge,
+)
 from .catalog_repository import node_sources
 from .material_repository import REJECTED
 from .models import (
@@ -263,6 +271,9 @@ def _update_fsrs_cards_for_node(
         candidate_items.extend(
             db.scalars(select(Item).where(Item.source_id.in_(source_ids)))
         )
+    if not candidate_items and not existing_cards:
+        # A generated stage tested only by its formative questions still gets reviews (#407).
+        candidate_items = _formative_review_items(db, user_id, node)
 
     for item in candidate_items:
         if item.id in seen_item_ids:
@@ -332,6 +343,114 @@ def _update_fsrs_cards_for_node(
                 scheduled_days=res.scheduled_days,
                 stability=res.stability,
                 difficulty=res.difficulty,
+            )
+        )
+
+
+def _formative_review_items(db, user_id: str, node: RoadmapNode) -> list[Item]:
+    """Review items for a stage whose only questions are its formative ones (#407).
+
+    Each cited question becomes an item under the stage's concept (created for the
+    stage when it has none), so FSRS can schedule the stage. The review queue never
+    shows an item's text without a verified quoted exercise behind it (ADR 004), so
+    these items only carry the schedule. A question without a cited source is skipped.
+    """
+    questions = [
+        q
+        for q in db.scalars(
+            select(FormativeAssessment)
+            .where(FormativeAssessment.node_id == node.id, FormativeAssessment.user_id == user_id)
+            .order_by(FormativeAssessment.question_index, FormativeAssessment.id)
+        )
+        if q.source_id
+    ]
+    if not questions:
+        return []
+    if node.concept_id is None:
+        course_id = db.scalar(select(Roadmap.course_id).where(Roadmap.id == node.roadmap_id))
+        slug = slugify(node.title) or f"stage-{node.id}"
+        concept = db.scalar(
+            select(Concept).where(Concept.course_id == course_id, Concept.slug == slug)
+        )
+        if concept is None:
+            concept = Concept(course_id=course_id, slug=slug, title=node.title, confirmed=1)
+            db.add(concept)
+            db.flush()
+        node.concept_id = concept.id
+    items: list[Item] = []
+    for q in questions:
+        item_id = f"formative:{q.id}"
+        item = db.get(Item, item_id)
+        if item is None:
+            item = Item(
+                id=item_id,
+                concept_id=node.concept_id,
+                source_id=q.source_id,
+                type="mcq",
+                prompt=q.prompt,
+                choices=q.choices_json,
+                answer=str(q.correct_index),
+                graded=1,
+                status="formative",
+            )
+            db.add(item)
+        items.append(item)
+    db.flush()
+    return items
+
+
+CHECKPOINT_REQUIRED_ANSWERS = 10  # exercise_repository.REQUIRED["checkpoint"]
+
+
+def sync_checkpoint_score(db, node: RoadmapNode, user_id: str, now: datetime) -> None:
+    """Carry checkpoint exercise attempts into the stage's test score and status (#407).
+
+    Once every answer of a full checkpoint is in, its latest answers score the stage
+    like an assessment submit: ``best_test_score`` only rises, and the status follows
+    the same 70% rule (a verified stage is never downgraded).
+    """
+    checkpoint_ids = set(
+        db.scalars(
+            select(NodeExercise.exercise_id).where(
+                NodeExercise.node_id == node.id, NodeExercise.role == "checkpoint"
+            )
+        )
+    )
+    if not checkpoint_ids:
+        return
+    latest: dict[str, bool] = {}
+    for exercise_id, correct in db.execute(
+        select(ExerciseAttempt.exercise_id, ExerciseAttempt.correct)
+        .where(
+            ExerciseAttempt.user_id == user_id,
+            ExerciseAttempt.node_id == node.id,
+            ExerciseAttempt.exercise_id.in_(checkpoint_ids),
+            ExerciseAttempt.correct.is_not(None),
+        )
+        .order_by(ExerciseAttempt.created_at, ExerciseAttempt.id)
+    ):
+        latest[exercise_id] = bool(correct)
+    if len(latest) < CHECKPOINT_REQUIRED_ANSWERS:
+        return
+    score_pct = round(100.0 * sum(latest.values()) / len(latest), 1)
+    node.best_test_score = (
+        max(node.best_test_score, score_pct) if node.best_test_score is not None else score_pct
+    )
+    previous = node.status
+    new_status, passed = evaluate_assessment_outcome(score_pct, previous or "available")
+    if new_status != previous and previous != "locked":
+        node.status = new_status
+        db.add(
+            NodeStatusEvent(
+                id=str(uuid4()),
+                node_id=node.id,
+                user_id=user_id,
+                from_status=previous,
+                to_status=new_status,
+                score_pct=score_pct,
+                passed=passed,
+                reason="checkpoint_attempts",
+                created_at=now,
             )
         )
 

@@ -480,6 +480,15 @@ def get_or_generate_nodes_recommendations(
             ).all()
         )
         fresh_mastery = batched_node_mastery(db, user_id, stale_ids, now)
+        # The pre-lock cache snapshot may predate a search another request stored (#410).
+        cached_by_sig.update(
+            cached_search_entries(
+                db,
+                {signatures[node.id] for node in stale_nodes},
+                now,
+                populate_existing=True,
+            )
+        )
         fresh_feedback_map = _feedback_by_node(db, user_id, set(stale_ids))
         fresh_active_by_node: dict[str, list[Recommendation]] = defaultdict(list)
         for row in db.scalars(
@@ -675,6 +684,19 @@ def record_recommendation_event(
     if rec is None or rec.user_id != user_id:
         return None
 
+    if event == "not_helpful" and rec.node_id:
+        # Same node row lock as the refresh path, so a dismissal cannot interleave with
+        # a concurrent rebuild of this node's list (#410).
+        db.execute(
+            select(RoadmapNode.id).where(RoadmapNode.id == rec.node_id).with_for_update()
+        ).all()
+        db.execute(
+            update(RoadmapNode)
+            .where(RoadmapNode.id == rec.node_id)
+            .values(status=RoadmapNode.status)
+        )
+        db.refresh(rec)
+
     event_row = RecommendationEvent(
         recommendation_id=rec.id,
         event=event,
@@ -682,7 +704,7 @@ def record_recommendation_event(
     )
     db.add(event_row)
 
-    if event == "not_helpful":
+    if event == "not_helpful" and rec.dismissed_at is None:
         rec.dismissed_at = now
 
     db.commit()

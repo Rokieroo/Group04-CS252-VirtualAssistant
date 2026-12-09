@@ -17,7 +17,7 @@ from unicodedata import combining, normalize
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import delete, inspect, select, text, update
+from sqlalchemy import delete, func, inspect, or_, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -566,6 +566,10 @@ def crisis_chat_reply(
     )
 
 
+# Mirrors exercise_repository.REQUIRED["checkpoint"] (importing it here is circular).
+CHECKPOINT_REQUIRED_ANSWERS = 10
+
+
 def _stage_progress_rows(db: Session, node_ids: list[str]) -> dict[str, dict]:
     """Read optional node_stage_progress rows if that table exists in the DB."""
     if not node_ids:
@@ -589,6 +593,13 @@ def course_insights(
     db: Session, user: User, course_id: str, now: datetime
 ) -> CourseInsightsOut:
     """Compute real-time study-to-test behavioral insights for a learner's course."""
+    return _course_insight_facts(db, user, course_id, now)[0]
+
+
+def _course_insight_facts(
+    db: Session, user: User, course_id: str, now: datetime
+) -> tuple[CourseInsightsOut, dict[str, str | None]]:
+    """The course insight plus the titles it was phrased from, for Mina's context."""
     course = db.get(Course, course_id)
     if course is None or course.owner_id != user.id:
         raise HTTPException(404, "Course not found")
@@ -611,7 +622,7 @@ def course_insights(
                 avg_study_to_test_hours=None,
                 last_test_score_pct=None,
             )
-        )
+        ), {"course_title": course.title, "active_stage_title": None, "last_test_stage_title": None}
 
     nodes = list(
         db.scalars(
@@ -627,6 +638,8 @@ def course_insights(
     canonical = [n for n in nodes if n.origin != "user_custom"]
     stage_nodes = [n for n in canonical if n.type == "topic"] or canonical
     node_ids = [n.id for n in stage_nodes]
+    # Test metrics also count milestone checkpoints (Midterm/Final), not only topics (#409).
+    metric_node_ids = [n.id for n in canonical]
     progress_by_node = _stage_progress_rows(db, node_ids)
 
     tasks_by_node = (
@@ -643,12 +656,32 @@ def course_insights(
         if node_ids
         else {}
     )
-    roles_by_pair: dict[tuple[str, str], set[str]] = defaultdict(set)
-    if node_ids:
-        for ne in db.scalars(select(NodeExercise).where(NodeExercise.node_id.in_(node_ids))):
-            roles_by_pair[(ne.node_id, ne.exercise_id)].add(ne.role)
 
-    raw_attempts = (
+    # Practice attempts are dropped in SQL, before the row cap, so a burst of practice
+    # cannot push the learner's checkpoint attempts out of the bounded window (#409).
+    any_role = (
+        select(NodeExercise.node_id)
+        .where(
+            NodeExercise.node_id == ExerciseAttempt.node_id,
+            NodeExercise.exercise_id == ExerciseAttempt.exercise_id,
+        )
+        .exists()
+    )
+    checkpoint_role = (
+        select(NodeExercise.node_id)
+        .where(
+            NodeExercise.node_id == ExerciseAttempt.node_id,
+            NodeExercise.exercise_id == ExerciseAttempt.exercise_id,
+            NodeExercise.role == "checkpoint",
+        )
+        .exists()
+    )
+    test_attempt_filter = (
+        ExerciseAttempt.user_id == user.id,
+        ExerciseAttempt.node_id.in_(metric_node_ids),
+        or_(~any_role, checkpoint_role),
+    )
+    attempts = (
         list(
             reversed(
                 db.execute(
@@ -658,27 +691,31 @@ def course_insights(
                         ExerciseAttempt.correct,
                         ExerciseAttempt.created_at,
                     )
-                    .where(
-                        ExerciseAttempt.user_id == user.id,
-                        ExerciseAttempt.node_id.in_(node_ids),
-                    )
+                    .where(*test_attempt_filter)
                     .order_by(ExerciseAttempt.created_at.desc(), ExerciseAttempt.id.desc())
                     .limit(1000)
                 ).all()
             )
         )
-        if node_ids
+        if metric_node_ids
         else []
     )
-    attempts = [
-        a
-        for a in raw_attempts
-        if not (
-            a.node_id
-            and roles_by_pair.get((a.node_id, a.exercise_id))
-            and "checkpoint" not in roles_by_pair[(a.node_id, a.exercise_id)]
-        )
-    ]
+    # The first test attempt per stage comes from its own aggregate, not the bounded slice.
+    first_attempt_by_node: dict[str, datetime] = (
+        {
+            row.node_id: row.first_at
+            for row in db.execute(
+                select(
+                    ExerciseAttempt.node_id,
+                    func.min(ExerciseAttempt.created_at).label("first_at"),
+                )
+                .where(*test_attempt_filter)
+                .group_by(ExerciseAttempt.node_id)
+            )
+        }
+        if metric_node_ids
+        else {}
+    )
     attempts_by_node: dict[str, list] = defaultdict(list)
     for attempt in attempts:
         if attempt.node_id:
@@ -717,25 +754,33 @@ def course_insights(
             if gradable
             else None
         )
+        # A milestone checkpoint only counts once its full answer set is in (#409).
+        enough_answers = node.type == "topic" or len(gradable) >= CHECKPOINT_REQUIRED_ANSWERS
         is_verified = (
             (prog is not None and prog.get("status") == "verified_passed")
+            or node.status == "verified_passed"
             or node.known == "tested"
-            or (node_pct is not None and node_pct >= 70)
+            or (node.best_test_score is not None and node.best_test_score >= 70)
+            or (node_pct is not None and node_pct >= 70 and enough_answers)
         )
         is_self_marked = (
             not is_verified
             and (
                 (prog is not None and prog.get("status") == "self_marked")
+                or node.status == "self_marked"
                 or node.known == "learner"
                 or (task is not None and task.status == "completed")
             )
         )
         if is_verified:
             verified_passed_count += 1
-        elif is_self_marked:
-            self_marked_count += 1
-        elif active_node is None:
-            active_node = node
+        else:
+            if is_self_marked:
+                self_marked_count += 1
+            # A self-marked stage is not passed yet: the learner's active stage stays
+            # on the first unverified one instead of skipping past it (#409).
+            if active_node is None:
+                active_node = node
 
         opened_at = prog.get("material_opened_at") if prog else None
         if isinstance(opened_at, str):
@@ -743,12 +788,16 @@ def course_insights(
                 opened_at = datetime.fromisoformat(opened_at)
             except ValueError:
                 opened_at = None
+        if opened_at is None:
+            opened_at = node.material_opened_at
         if opened_at is not None and opened_at.tzinfo is None:
             opened_at = opened_at.replace(tzinfo=UTC)
         if opened_at is None and task is not None:
             opened_at = earliest_study_by_task.get(task.id)
-        if opened_at is not None and node_attempts:
-            first_attempt_at = node_attempts[0].created_at
+            if opened_at is not None and opened_at.tzinfo is None:
+                opened_at = opened_at.replace(tzinfo=UTC)
+        first_attempt_at = first_attempt_by_node.get(node.id)
+        if opened_at is not None and first_attempt_at is not None:
             if first_attempt_at.tzinfo is None:
                 first_attempt_at = first_attempt_at.replace(tzinfo=UTC)
             delta_hours = (first_attempt_at - opened_at).total_seconds() / 3600.0
@@ -759,7 +808,7 @@ def course_insights(
         active_node = stage_nodes[-1]
     current_week = active_node.week if active_node and active_node.week else 1
 
-    node_titles = {n.id: n.title for n in stage_nodes}
+    node_titles = {n.id: n.title for n in canonical}
     last_test_score_pct: int | None = None
     last_test_stage_title: str | None = None
     if attempts:
@@ -774,12 +823,12 @@ def course_insights(
                 sum(1 for a in latest_group if a.correct) * 100 / len(latest_group)
             )
             last_test_stage_title = node_titles.get(latest_node_id or "")
-    if last_test_score_pct is None and progress_by_node:
+    if last_test_score_pct is None:
         scored = [
             (nid, p["best_test_score"])
             for nid, p in progress_by_node.items()
             if p.get("best_test_score") is not None
-        ]
+        ] or [(n.id, n.best_test_score) for n in canonical if n.best_test_score is not None]
         if scored:
             last_test_stage_title = node_titles.get(scored[-1][0])
             last_test_score_pct = int(scored[-1][1])
@@ -791,7 +840,8 @@ def course_insights(
     )
     total_stages = len(stage_nodes)
     remaining_to_pass_stage = max(0, total_stages - verified_passed_count)
-    return CourseInsightsOut.model_validate(
+    active_stage_title = active_node.title if active_node else None
+    insight = CourseInsightsOut.model_validate(
         build_course_insight(
             course_id=course_id,
             current_week=current_week,
@@ -801,10 +851,15 @@ def course_insights(
             remaining_to_pass_stage=remaining_to_pass_stage,
             avg_study_to_test_hours=avg_hours,
             last_test_score_pct=last_test_score_pct,
-            active_stage_title=active_node.title if active_node else None,
+            active_stage_title=active_stage_title,
             last_test_stage_title=last_test_stage_title,
         )
     )
+    return insight, {
+        "course_title": course.title,
+        "active_stage_title": active_stage_title,
+        "last_test_stage_title": last_test_stage_title,
+    }
 
 
 def _live_context_snapshot(
@@ -833,10 +888,16 @@ def _live_context_snapshot(
     snapshot: dict = {}
     if resolved_course_id is not None:
         try:
-            insight = course_insights(db, user, resolved_course_id, now)
+            # A savepoint keeps a failed optional read from aborting the PostgreSQL
+            # transaction that still has to store this chat turn (#409).
+            with db.begin_nested():
+                insight, titles = _course_insight_facts(db, user, resolved_course_id, now)
             snapshot.update(
                 {
                     "course_id": insight.course_id,
+                    "course_title": titles["course_title"],
+                    "active_stage_title": titles["active_stage_title"],
+                    "last_test_stage_title": titles["last_test_stage_title"],
                     "current_week": insight.current_week,
                     "total_stages": insight.total_stages,
                     "verified_passed_count": insight.verified_passed_count,
@@ -851,9 +912,54 @@ def _live_context_snapshot(
         except SQLAlchemyError as exc:
             logger.warning("Failed to build optional course insight snapshot: %s", exc)
 
+    try:
+        with db.begin_nested():
+            today = _today_agenda(db, user, now)
+        if today:
+            snapshot["today"] = today
+    except SQLAlchemyError as exc:
+        logger.warning("Failed to build optional today agenda for Mina: %s", exc)
+
+    # Only the page the learner has open comes from the client; it never replaces the
+    # server's own progress facts above.
     if isinstance(client_snapshot, dict) and client_snapshot.get("active_node_title"):
         snapshot.setdefault("active_node_title", str(client_snapshot["active_node_title"])[:200])
     return snapshot
+
+
+def _today_agenda(db: Session, user: User, now: datetime, limit: int = 5) -> list[dict]:
+    """Today's study sessions (the learner's local day), read live for each Mina turn."""
+    zone = ZoneInfo(user.timezone)
+    local_date = now.astimezone(zone).date()
+    day_start = datetime.combine(local_date, time.min, zone).astimezone(UTC)
+    day_end = day_start + timedelta(days=1)
+    rows = db.execute(
+        select(ScheduleEntry.starts_at, ScheduleEntry.ends_at, ScheduleEntry.status, Task.title)
+        .join(Task, Task.id == ScheduleEntry.task_id)
+        .where(
+            ScheduleEntry.user_id == user.id,
+            ScheduleEntry.status.in_(("planned", "completed")),
+            ScheduleEntry.starts_at >= day_start,
+            ScheduleEntry.starts_at < day_end,
+        )
+        .order_by(ScheduleEntry.starts_at, ScheduleEntry.id)
+        .limit(limit)
+    ).all()
+    agenda = []
+    for starts_at, ends_at, status, title in rows:
+        if starts_at.tzinfo is None:
+            starts_at = starts_at.replace(tzinfo=UTC)
+        if ends_at.tzinfo is None:
+            ends_at = ends_at.replace(tzinfo=UTC)
+        agenda.append(
+            {
+                "title": title[:200],
+                "local_time": starts_at.astimezone(zone).strftime("%H:%M"),
+                "minutes": max(0, round((ends_at - starts_at).total_seconds() / 60)),
+                "status": status,
+            }
+        )
+    return agenda
 
 
 _QUOTED_SPAN_RE = re.compile(

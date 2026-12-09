@@ -78,6 +78,44 @@ def latest_syllabus(db, course_id: str) -> Syllabus | None:
     ).first()
 
 
+def sync_dated_milestone_weeks(db, course_id: str, term_start: str | None) -> list[RoadmapNode]:
+    """Move each dated milestone stage to the week its assessment date now gives.
+
+    A dated assessment's stage was placed from the term start of its time; when the
+    term start changes the stage must follow, as its ``resolved_week`` does (#408).
+    Only an unambiguous title match of a live syllabus milestone without its own
+    deadline is moved; returns the moved nodes.
+    """
+    syllabus = latest_syllabus(db, course_id)
+    if syllabus is None or not term_start:
+        return []
+    weeks_by_title: dict[str, int | None] = {}
+    counts: Counter[str] = Counter()
+    for row in db.scalars(select(Assessment).where(Assessment.syllabus_id == syllabus.id)):
+        key = (row.name or "").strip().casefold()
+        counts[key] += 1
+        if row.due_week is None and row.due_date:
+            weeks_by_title[key] = resolve_week(None, due_date=row.due_date, term_start=term_start)
+    moved: list[RoadmapNode] = []
+    for node in db.scalars(
+        select(RoadmapNode)
+        .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
+        .where(
+            Roadmap.course_id == course_id,
+            RoadmapNode.type == "milestone",
+            RoadmapNode.archived_at.is_(None),
+            RoadmapNode.due_at.is_(None),
+            RoadmapNode.origin != "user_custom",
+        )
+    ):
+        key = (node.title or "").strip().casefold()
+        week = weeks_by_title.get(key)
+        if counts[key] == 1 and week is not None and node.week != week:
+            node.week = week
+            moved.append(node)
+    return moved
+
+
 def syllabus_children(db, syllabus_id: str):
     outcomes = db.scalars(
         select(LearningOutcome)
@@ -413,7 +451,18 @@ def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
         backed = max(older, key=lambda start: evidence_counts[start])
         corroborated = evidence_counts[backed] >= 2 and 2 * evidence_counts[backed] > evidence
         starts[backed if corroborated else current] += 1
-    return starts.most_common(1)[0][0] if starts else None
+    if not starts:
+        return None
+    top = max(starts.values())
+    tied = [start for start, count in starts.items() if count == top]
+    if len(tied) == 1:
+        return tied[0]
+    # A tie is broken by immutable provenance, never by vote order: deadlines count
+    # from the moment the roadmap was first scheduled, so the reading closest to the
+    # earliest voter task's creation wins; without one, the earliest reading (#408).
+    created = [_as_utc(tasks[n.id].created_at) for n in voters if tasks[n.id].created_at]
+    origin = min(created) if created else None
+    return min(tied, key=lambda start: (abs(start - origin) if origin else start - start, start))
 
 
 def _legacy_task(task: Task) -> bool:
