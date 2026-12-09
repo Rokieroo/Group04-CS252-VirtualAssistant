@@ -90,4 +90,6 @@ def test_syllabus_apply_takes_the_user_lock_before_reading_nodes(app):
         finally:
             stop()
         after = seen[start:]
+        # The roadmap first, as roadmap:accept and undo lock it, then the learner, then nodes.
+        assert _first(after, "update roadmaps") < _first(after, "select users.")
         assert _first(after, "select users.") < _first(after, "select roadmap_nodes.")

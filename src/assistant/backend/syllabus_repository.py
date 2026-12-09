@@ -13,10 +13,10 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 
 from app.planner import diff
 from app.roadmap import decode_covers, derive_nodes, resolve_week
@@ -169,9 +169,10 @@ def apply_changes(
 
     Planning and committing are the caller's: see ``replan``.
     """
-    # Take the learner's planner lock before any node write: ``replan`` takes it next
-    # (``make_plan``), and roadmap:accept takes it before its node writes, so both take the
-    # locks in one order and cannot deadlock on the same node (#391).
+    # Lock in the order roadmap:accept, undo and custom topics use: the roadmap, then the
+    # learner's planner lock (``replan`` takes it next, in ``make_plan``), then nodes, so
+    # no two of them can hold what the other waits for (#391).
+    db.execute(update(Roadmap).where(Roadmap.id == roadmap.id).values(title=Roadmap.title))
     db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
     nodes = {node.id: node for node in _all_nodes(db, roadmap.id)}
     before = _matched_on(nodes.values())
@@ -182,9 +183,9 @@ def apply_changes(
     # changes move topics; deadlines written before personal topics stopped counting
     # (#360) may still carry their weeks.
     derived_before = {
-        node.id: _derived_task_weeks(node, nodes.values())
+        node.id: _derived_task_weeks(node, nodes.values(), legacy=_legacy_task(tasks[node.id]))
         for node in nodes.values()
-        if undated_milestone(node)
+        if undated_milestone(node) and node.id in tasks
     }
     retimed: list[RoadmapNode] = []
     for change in changes:
@@ -374,9 +375,15 @@ def _roadmap_sessions(db, user: User, roadmap: Roadmap, now: datetime):
     )
 
 
+# When #360 (merged 2026-12-08 01:45 UTC) stopped counting personal topics toward an
+# undated milestone's fallback week; only tasks written before it can carry the old week.
+_PERSONAL_WEEKS_EXCLUDED = datetime(2026, 12, 8, 1, 45, tzinfo=UTC)
+
+
 def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     """The moment the roadmap's week deadlines count from, read back from its tasks
     (``task_due_at``); the most common answer outvotes a deadline the learner moved."""
+    nodes = list(nodes)
     # Every scheduled task votes, less the week it was given, so an undated milestone's
     # fallback week does not read back as a later term start.
     voters = [node for node in nodes if node.due_at is None and node.id in tasks]
@@ -385,31 +392,45 @@ def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     voters = [node for node in voters if node.archived_at is None] or [
         node for node in voters if node.week is not None
     ]
-    # An undated milestone scheduled before personal topics stopped counting (#360) had its
-    # fallback week counted from them too, so it votes for both readings: the start the
-    # other deadlines agree on wins instead of a term shifted by the personal weeks.
-    starts = Counter(
-        start
-        for node in voters
-        for start in dict.fromkeys(
-            tasks[node.id].due_at - WEEK * week for week in _derived_task_weeks(node, nodes)
+    readings = {
+        node.id: list(
+            dict.fromkeys(
+                tasks[node.id].due_at - WEEK * week
+                for week in _derived_task_weeks(node, nodes, legacy=_legacy_task(tasks[node.id]))
+            )
         )
-    )
+        for node in voters
+    }
+    # Deadlines with one reading are the evidence. An undated milestone scheduled before
+    # personal topics stopped counting (#360) has two; it backs the one the evidence
+    # supports and otherwise its current reading, so a legacy deadline can neither shift
+    # the term nor help one moved deadline outvote the unedited ones.
+    starts = Counter(r[0] for r in readings.values() if len(r) == 1)
+    for r in readings.values():
+        if len(r) > 1:
+            best = max(starts[start] for start in r)
+            starts[next(s for s in r if starts[s] == best) if best else r[0]] += 1
     return starts.most_common(1)[0][0] if starts else None
 
 
-def _derived_task_weeks(node: RoadmapNode, nodes) -> list[int]:
+def _legacy_task(task: Task) -> bool:
+    """Scheduled before #360 stopped counting personal topics' weeks."""
+    return task.created_at is not None and _as_utc(task.created_at) < _PERSONAL_WEEKS_EXCLUDED
+
+
+def _as_utc(moment: datetime) -> datetime:
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+
+
+def _derived_task_weeks(node: RoadmapNode, nodes, *, legacy: bool = True) -> list[int]:
     """The weeks ``node``'s task deadline may count from the term start: the current rule
-    first, then the one deadlines written before #360 used (personal topics counted)."""
+    first, then, for a ``legacy`` task, the one deadlines written before #360 used
+    (personal topics counted)."""
     nodes = list(nodes)
-    return list(
-        dict.fromkeys(
-            (
-                task_week(node, _topic_weeks(nodes)),
-                task_week(node, _topic_weeks(nodes, include_custom=True)),
-            )
-        )
-    )
+    weeks = [task_week(node, _topic_weeks(nodes))]
+    if legacy:
+        weeks.append(task_week(node, _topic_weeks(nodes, include_custom=True)))
+    return list(dict.fromkeys(weeks))
 
 
 def _topic_weeks(nodes, *, include_custom: bool = False) -> list[int]:
