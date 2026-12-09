@@ -117,12 +117,6 @@ def _core_words(key: str) -> set[str]:
     return set(core or words)
 
 
-def _dice_words(a: set[str], b: set[str]) -> float:
-    if not a or not b:
-        return 0.0
-    return 2.0 * len(a & b) / (len(a) + len(b))
-
-
 def split_outside_parens(text: str, delimiters: tuple[str, ...] = (",", ";")) -> list[str]:
     """Split on any delimiter that is not inside parentheses."""
     parts, current, depth, i = [], [], 0, 0
@@ -323,7 +317,7 @@ def _find_matching_concept(
             if existing_words and _contains_key(f" {key} ", existing_words):
                 return existing
             existing_core = _core_words(existing_key)
-            if core and existing_core and _dice_words(core, existing_core) >= 0.70:
+            if core and existing_core and core == existing_core:
                 return existing
         return None
     # Schedule concepts: merge near-duplicate variants in the same week (e.g.

@@ -9,7 +9,7 @@ pointer's page.
 
 from collections import defaultdict
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 
 from app.catalog.pointers import Pointer
 from app.catalog.sources import load_sources
@@ -25,6 +25,7 @@ from .catalog_models import (
 )
 from .exercise_repository import pool_nodes
 from .maintenance import DEAD_AFTER
+from .models import RoadmapNode
 
 FIELDS = ("provider", "title", "url", "section", "exercises", "license", "no_ai_ingest")
 
@@ -112,6 +113,10 @@ def review_pointer(db, node, pointer_id: str, user_id: str, rating: int, now) ->
     shown = next((p for p in pointers_for_node(db, node, user_id) if p["id"] == pointer_id), None)
     if shown is None:
         raise LookupError("pointer_not_found")
+    # Serialize with concurrent recommendation refreshes reading node mastery (#390).
+    db.execute(
+        update(RoadmapNode).where(RoadmapNode.id == node.id).values(status=RoadmapNode.status)
+    )
     last = latest_reviews(db, user_id, [pointer_id]).get(pointer_id)
     previous = {} if last is None else {
         "current_state": last.state,

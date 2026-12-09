@@ -514,6 +514,7 @@ def _tag_catalog(args):
     from app.db import session_scope
     from app.llm import get_client
     from app.llm.embeddings import get_embedding_encoder
+    from assistant.backend.catalog_ingest import enrich_resource_proficiencies
 
     load_dotenv(ROOT / ".env")
     with session_scope() as db:
@@ -525,10 +526,12 @@ def _tag_catalog(args):
                 )
             ).mappings()
         )
+        client = get_client()
         count = tag_records(
-            db, "resource", rows, embedding=get_embedding_encoder(), llm=get_client()
+            db, "resource", rows, embedding=get_embedding_encoder(), llm=client
         )
-    print(f"[ OK ] Tagged {count} catalog resources")
+        prof_count = enrich_resource_proficiencies(db, llm=client)
+    print(f"[ OK ] Tagged {count} catalog resources ({prof_count} proficiency levels updated)")
     return 0
 
 

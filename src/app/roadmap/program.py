@@ -225,6 +225,7 @@ def propose_course_prerequisites(
     courses: Sequence[dict],
     *,
     existing_edges: Iterable[tuple[str, str]] = (),
+    scoped_course_ids: Iterable[str] | None = None,
     llm: LLMClient | None = None,
 ) -> tuple[list[dict], str, str | None]:
     """Infer cycle-free prerequisite edges across courses via LLM or deterministic heuristics."""
@@ -307,6 +308,14 @@ def propose_course_prerequisites(
                         "reason": reason,
                     }
                 )
+
+    if scoped_course_ids is not None:
+        scope = set(scoped_course_ids)
+        candidates = [
+            cand
+            for cand in candidates
+            if cand["parent_course_id"] in scope or cand["child_course_id"] in scope
+        ]
 
     accepted = _filter_cycle_free_edges(course_ids, existing_edges, candidates)
     return accepted, provider, fallback_reason

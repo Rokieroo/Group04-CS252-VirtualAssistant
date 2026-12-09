@@ -13,7 +13,7 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -39,6 +39,7 @@ from .models import (
     User,
     utcnow,
 )
+from .program_repository import batched_node_mastery
 from .resources import _outcomes, learner_for, request_searches, search_signature
 from .schemas import (
     RecommendationEventOut,
@@ -307,6 +308,14 @@ def get_or_generate_nodes_recommendations(
         active_by_node[row.node_id].append(row)
 
     feedback_map = _feedback_by_node(db, user_id, node_ids)
+    mastery_by_node = batched_node_mastery(db, user_id, list(node_ids), now)
+    target_by_node = {
+        node.id: target_proficiency_from_learner(
+            test_score=node.best_test_score,
+            mastery=mastery_by_node.get(node.id),
+        )
+        for node in unique_nodes
+    }
     outcomes_map = _outcomes_by_course(db, course_ids)
 
     signatures = {
@@ -322,20 +331,24 @@ def get_or_generate_nodes_recommendations(
 
     selected_by_node: dict[str, list[Recommendation]] = {}
     stale_nodes: list[RoadmapNode] = []
-    nodes_needing_search: list[str] = []
+    nodes_needing_search: dict[str, None] = {}
     for node in unique_nodes:
         active = active_by_node.get(node.id, [])
         _, answered_at = feedback_map[node.id]
         cached = cached_by_sig.get(signatures[node.id])
         changed_at = max((t for t in (answered_at, cached and cached[1]) if t), default=None)
+        expected_target = target_by_node[node.id]
         if active:
             newest = max(r.created_at for r in active)
+            target_matches = all(r.target_proficiency == expected_target for r in active)
             # An input as new as the list came after it: an answer always refers to a list.
-            if now - newest < RECOMMENDATION_TTL and (changed_at is None or changed_at < newest):
+            if (
+                target_matches
+                and now - newest < RECOMMENDATION_TTL
+                and (changed_at is None or changed_at < newest)
+            ):
                 selected_by_node[node.id] = active[:limit]
                 continue
-            for row in active:  # superseded, not rejected: answers live in the events
-                row.dismissed_at = now
         stale_nodes.append(node)
 
     if stale_nodes:
@@ -350,97 +363,211 @@ def get_or_generate_nodes_recommendations(
                 owner_map[owner.id] = owner
 
         catalog = verified_catalog(db, now)
-        courses_by_node = {
-            node.id: course_map[roadmap_map[node.roadmap_id].course_id]
-            for node in stale_nodes
-        }
-        # One more database candidate per rejected source on that node, so a rejection is
-        # replaced from what the database already holds (spec 11.6: no new search) without
-        # enlarging sibling nodes' candidate pools.
-        wanted_by_node = {
-            node.id: limit + len(feedback_map[node.id][0].rejected)
-            for node in stale_nodes
-        }
-        target_by_node = {
-            node.id: target
-            for node in stale_nodes
-            if (target := target_proficiency_from_learner(test_score=node.best_test_score))
-            is not None
-        }
-        matched = nodes_sources(
-            db,
-            stale_nodes,
-            courses_by_node,
-            now,
-            limit=limit,
-            limits_by_node=wanted_by_node,
-            outcomes_by_course=outcomes_map,
-            target_proficiency_by_node=target_by_node,
-            catalog=catalog,
-        )
-        sources_by_node = {node.id: matched[node.id]["sources"] for node in stale_nodes}
 
-        external_payloads: dict[str, dict] = {}
-        new_rows: list[Recommendation] = []
-        for node in stale_nodes:
-            roadmap = roadmap_map[node.roadmap_id]
-            course = course_map[roadmap.course_id]
-            feedback, _ = feedback_map[node.id]
-            outcomes = outcomes_map.get(course.id, ())
-            cached = cached_by_sig.get(signatures[node.id])
-
-            def vetted_pages(_node_id=node.id, _cached=cached):
-                if _cached is not None:
-                    curation = Curation.from_dict(_cached[0])
-                    return curation.resources + curation.reserve
-                # Searching takes minutes (fetch + judge), so it runs as a job; its results
-                # reach the next request through the cache and replace this list.
-                nodes_needing_search.append(_node_id)
-                return []
-
-            chosen = recommend(
-                Node(node.title, outcomes, node.duration_minutes),
-                learner_for(
-                    course,
-                    owner_map.get(roadmap.user_id),
-                    proficiency_level=target_by_node.get(node.id),
-                ),
-                database=sources_by_node[node.id],
-                external=vetted_pages,
-                feedback=feedback,
+        def _build_node_rows(
+            batch: Sequence[RoadmapNode],
+            targets: Mapping[str, str | None],
+            current_feedback_map: Mapping[str, tuple[Feedback, datetime | None]],
+        ) -> tuple[dict[str, list[Recommendation]], dict[str, dict[str, dict]]]:
+            batch_courses = {
+                node.id: course_map[roadmap_map[node.roadmap_id].course_id]
+                for node in batch
+            }
+            # One more database candidate per rejected source on that node, so a rejection is
+            # replaced from what the database already holds (spec 11.6: no new search) without
+            # enlarging sibling nodes' candidate pools.
+            wanted_by_node = {
+                node.id: limit + len(current_feedback_map[node.id][0].rejected)
+                for node in batch
+            }
+            explicit_targets = {
+                node.id: lvl
+                for node in batch
+                if (lvl := targets.get(node.id)) is not None
+            }
+            matched = nodes_sources(
+                db,
+                batch,
+                batch_courses,
+                now,
                 limit=limit,
+                limits_by_node=wanted_by_node,
+                outcomes_by_course=outcomes_map,
+                target_proficiency_by_node=explicit_targets,
+                catalog=catalog,
             )
-            node_rows: list[Recommendation] = []
-            for rank, item in enumerate(chosen, start=1):
-                if item.kind == "user_material":
-                    ref = f"material:{item.source_id}"
-                elif item.kind == "catalog":
-                    ref = f"catalog:{item.source_id}"
-                else:
-                    key = hashlib.sha256(item.source_id.encode("utf-8")).hexdigest()
-                    external_payloads[key] = {"title": item.title, "url": item.url}
-                    ref = f"external:{key}"
-                node_rows.append(
-                    Recommendation(
-                        user_id=user_id,
-                        node_id=node.id,
-                        resource_ref=ref,
-                        kind=item.kind,
-                        rank=rank,
-                        score=item.score,
-                        reason=item.reason,
-                        created_at=now,
-                    )
-                )
-            selected_by_node[node.id] = node_rows
-            new_rows.extend(node_rows)
+            built: dict[str, list[Recommendation]] = {}
+            payloads_by_node: dict[str, dict[str, dict]] = {}
+            for node in batch:
+                roadmap = roadmap_map[node.roadmap_id]
+                course = course_map[roadmap.course_id]
+                feedback, _ = current_feedback_map[node.id]
+                cached = cached_by_sig.get(signatures[node.id])
+                target_level = targets.get(node.id)
 
-        if new_rows:
-            db.add_all(new_rows)
+                def vetted_pages(_node_id=node.id, _cached=cached):
+                    if _cached is not None:
+                        curation = Curation.from_dict(_cached[0])
+                        return curation.resources + curation.reserve
+                    # Searching takes minutes (fetch + judge), so it runs as a job; its results
+                    # reach the next request through the cache and replace this list.
+                    nodes_needing_search[_node_id] = None
+                    return []
+
+                chosen = recommend(
+                    Node(node.title, outcomes_map.get(course.id, ()), node.duration_minutes),
+                    learner_for(
+                        course,
+                        owner_map.get(roadmap.user_id),
+                        proficiency_level=target_level,
+                    ),
+                    database=matched[node.id]["sources"],
+                    external=vetted_pages,
+                    feedback=feedback,
+                    limit=limit,
+                )
+                node_rows: list[Recommendation] = []
+                node_payloads: dict[str, dict] = {}
+                for rank, item in enumerate(chosen, start=1):
+                    if item.kind == "user_material":
+                        ref = f"material:{item.source_id}"
+                    elif item.kind == "catalog":
+                        ref = f"catalog:{item.source_id}"
+                    else:
+                        key = hashlib.sha256(item.source_id.encode("utf-8")).hexdigest()
+                        node_payloads[key] = {"title": item.title, "url": item.url}
+                        ref = f"external:{key}"
+                    node_rows.append(
+                        Recommendation(
+                            user_id=user_id,
+                            node_id=node.id,
+                            resource_ref=ref,
+                            kind=item.kind,
+                            rank=rank,
+                            score=item.score,
+                            reason=item.reason,
+                            target_proficiency=target_level,
+                            created_at=now,
+                        )
+                    )
+                built[node.id] = node_rows
+                payloads_by_node[node.id] = node_payloads
+            return built, payloads_by_node
+
+        built_by_node, payloads_by_node = _build_node_rows(
+            stale_nodes, target_by_node, feedback_map
+        )
+
+        # Acquire RoadmapNode locks in deterministic order BEFORE dismissing or inserting
+        # recommendations so PostgreSQL lock order matches assessment submits and pointer reviews.
+        stale_ids = sorted(node.id for node in stale_nodes)
+        db.execute(
+            select(RoadmapNode.id)
+            .where(RoadmapNode.id.in_(stale_ids))
+            .order_by(RoadmapNode.id)
+            .with_for_update()
+        ).all()
+        db.execute(
+            update(RoadmapNode)
+            .where(RoadmapNode.id.in_(stale_ids))
+            .values(status=RoadmapNode.status)
+        )
+        fresh_scores = dict(
+            db.execute(
+                select(RoadmapNode.id, RoadmapNode.best_test_score).where(
+                    RoadmapNode.id.in_(stale_ids)
+                )
+            ).all()
+        )
+        fresh_mastery = batched_node_mastery(db, user_id, stale_ids, now)
+        fresh_feedback_map = _feedback_by_node(db, user_id, set(stale_ids))
+        fresh_active_by_node: dict[str, list[Recommendation]] = defaultdict(list)
+        for row in db.scalars(
+            select(Recommendation)
+            .where(
+                Recommendation.user_id == user_id,
+                Recommendation.node_id.in_(stale_ids),
+                Recommendation.dismissed_at.is_(None),
+            )
+            .order_by(Recommendation.node_id, Recommendation.rank)
+            .execution_options(populate_existing=True)
+        ):
+            fresh_active_by_node[row.node_id].append(row)
+
+        nodes_to_persist: list[RoadmapNode] = []
+        changed_nodes: list[RoadmapNode] = []
+        for node in stale_nodes:
+            fresh_score = fresh_scores.get(node.id)
+            fresh_target = target_proficiency_from_learner(
+                test_score=fresh_score,
+                mastery=fresh_mastery.get(node.id),
+            )
+            fresh_feedback, fresh_answered_at = fresh_feedback_map[node.id]
+            cached = cached_by_sig.get(signatures[node.id])
+            fresh_changed_at = max(
+                (t for t in (fresh_answered_at, cached and cached[1]) if t),
+                default=None,
+            )
+            fresh_active = fresh_active_by_node.get(node.id, [])
+            if fresh_active:
+                fresh_newest = max(r.created_at for r in fresh_active)
+                fresh_target_matches = all(
+                    r.target_proficiency == fresh_target for r in fresh_active
+                )
+                if (
+                    fresh_target_matches
+                    and now - fresh_newest < RECOMMENDATION_TTL
+                    and (fresh_changed_at is None or fresh_changed_at < fresh_newest)
+                ):
+                    selected_by_node[node.id] = fresh_active[:limit]
+                    nodes_needing_search.pop(node.id, None)
+                    payloads_by_node.pop(node.id, None)
+                    continue
+
+            nodes_to_persist.append(node)
+            if (
+                fresh_target != target_by_node.get(node.id)
+                or fresh_feedback != feedback_map[node.id][0]
+            ):
+                node.best_test_score = fresh_score
+                target_by_node[node.id] = fresh_target
+                feedback_map[node.id] = fresh_feedback_map[node.id]
+                nodes_needing_search.pop(node.id, None)
+                payloads_by_node.pop(node.id, None)
+                changed_nodes.append(node)
+
+        if changed_nodes:
+            rebuilt, rebuilt_payloads = _build_node_rows(
+                changed_nodes, target_by_node, feedback_map
+            )
+            built_by_node.update(rebuilt)
+            payloads_by_node.update(rebuilt_payloads)
+
+        if nodes_to_persist:
+            persist_ids = [node.id for node in nodes_to_persist]
+            db.execute(
+                update(Recommendation)
+                .where(
+                    Recommendation.user_id == user_id,
+                    Recommendation.node_id.in_(persist_ids),
+                    Recommendation.dismissed_at.is_(None),
+                )
+                .values(dismissed_at=now)
+            )
+            new_rows: list[Recommendation] = []
+            final_external_payloads: dict[str, dict] = {}
+            for node in nodes_to_persist:
+                rows_for_node = built_by_node[node.id]
+                selected_by_node[node.id] = rows_for_node
+                new_rows.extend(rows_for_node)
+                final_external_payloads.update(payloads_by_node.get(node.id, {}))
+
+            if new_rows:
+                db.add_all(new_rows)
+                db.flush()
+            if final_external_payloads:
+                _remember_externals(db, final_external_payloads, now)
             db.flush()
-        if external_payloads:
-            _remember_externals(db, external_payloads, now)
-        db.flush()
 
     ordered_recs: list[Recommendation] = []
     counts: list[tuple[str, int]] = []
@@ -452,7 +579,7 @@ def get_or_generate_nodes_recommendations(
     enriched = enrich_recommendations(db, ordered_recs)
     if stale_nodes:
         if nodes_needing_search:
-            request_searches(db, nodes_needing_search, user_id, now)
+            request_searches(db, list(nodes_needing_search), user_id, now)
         db.commit()
 
     result: dict[str, list[RecommendationOut]] = {}

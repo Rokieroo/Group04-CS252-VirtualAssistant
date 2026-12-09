@@ -59,12 +59,11 @@ def test_schema_sql_matches_migrations(tmp_path):
     assert _shape(get_engine(from_sql)) == _shape(migrated)
     with get_engine(from_sql).connect() as connection:
         stamped = connection.exec_driver_sql("SELECT version_num FROM alembic_version")
-        assert (
-            stamped.scalar_one()
-            == command.ScriptDirectory.from_config(
-                Config(str(ROOT / "alembic.ini"))
-            ).get_current_head()
-        )
+        head = command.ScriptDirectory.from_config(
+            Config(str(ROOT / "alembic.ini"))
+        ).get_current_head()
+        assert head is not None and len(head) <= 32, f"Alembic revision ID exceeds VARCHAR(32): {head!r}"
+        assert stamped.scalar_one() == head
 
 
 def test_orm_models_match_migrations(tmp_path):

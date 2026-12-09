@@ -61,15 +61,15 @@ def classify_proficiency_heuristic(
     return "intermediate"
 
 
-def classify_proficiency(
+def classify_proficiency_with_source(
     title: str,
     *,
     description: str = "",
     url: str = "",
     fmt: str = "",
     llm: LLMClient | None = None,
-) -> str:
-    """Use configured/scripted LLM when available, falling back to heuristics."""
+) -> tuple[str, str]:
+    """Return ``(proficiency_level, source)`` where ``source`` is ``'llm'`` or ``'heuristic'``."""
     if can_invoke_llm(llm):
         payload = f"Title: {title}\nFormat: {fmt}\nURL: {url}\nDescription: {description[:500]}"
         try:
@@ -83,12 +83,30 @@ def classify_proficiency(
             data = json.loads(res.text)
             level = str(data.get("proficiency_level") or "").strip().lower()
             if level in _LEVEL_INDEX:
-                return level
+                return level, "llm"
         except Exception as exc:
             logger.debug("Falling back to heuristic proficiency tag", exc_info=exc)
-    return classify_proficiency_heuristic(
-        title, description=description, url=url, fmt=fmt
+    return (
+        classify_proficiency_heuristic(
+            title, description=description, url=url, fmt=fmt
+        ),
+        "heuristic",
     )
+
+
+def classify_proficiency(
+    title: str,
+    *,
+    description: str = "",
+    url: str = "",
+    fmt: str = "",
+    llm: LLMClient | None = None,
+) -> str:
+    """Use configured/scripted LLM when available, falling back to heuristics."""
+    level, _ = classify_proficiency_with_source(
+        title, description=description, url=url, fmt=fmt, llm=llm
+    )
+    return level
 
 
 def target_proficiency_from_learner(

@@ -540,8 +540,10 @@ def _build_alias_map(rows: list[dict[str, Any]]) -> dict[str, str]:
             key = _norm(name) if name else ""
             if key:
                 canonical_keys.setdefault(key, set()).add(row["slug"])
-        if row["title"]:
-            alias_map.setdefault(row["title"], row["slug"])
+    for row in rows:
+        title = row["title"]
+        if title and len(canonical_keys.get(_norm(title), set())) == 1:
+            alias_map.setdefault(title, row["slug"])
 
     alias_owners: dict[str, set[str]] = {}
     for row in rows:
@@ -568,8 +570,14 @@ def propose_prerequisites_outcome(
     topics: Iterable[Any],
     *,
     min_confidence: float = 0.0,
+    reconcile_graph: bool = True,
 ) -> tuple[list[Edge], str | None]:
-    """``propose_prerequisites`` plus why it fell back; ``None`` after a completed call."""
+    """``propose_prerequisites`` plus why it fell back; ``None`` after a completed call.
+
+    When ``reconcile_graph`` is False, opposing same-week directions and transitive
+    shortcuts are preserved so a caller with existing persisted edges can run cycle
+    and transitive checks against the combined graph first.
+    """
     rows = [
         {
             "slug": node_key(topic),
@@ -624,6 +632,8 @@ def propose_prerequisites_outcome(
         for edge in edges
         if weeks[edge.parent] <= weeks[edge.child] and edge.confidence >= min_confidence
     ]
+    if not reconcile_graph:
+        return edges, None
     # 2. Resolve bidirectional conflicts (same-week A<->B) deterministically.
     edges = _resolve_bidirectional_edges(edges, weeks, order)
     # 3. Guarantee an acyclic strict subgraph before transitive reduction.

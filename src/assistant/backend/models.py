@@ -824,6 +824,7 @@ class Recommendation(Base):
     reason: Mapped[str] = mapped_column(
         Text, default="", server_default="", nullable=False
     )
+    target_proficiency: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(),
         default=utcnow,
