@@ -418,6 +418,11 @@ def accept_course_roadmap(
     if any(idx in applied_indices for idx in indices):
         raise HTTPException(409, "proposal_index_already_applied")
 
+    if indices:
+        # Take the learner's planner lock before reading or writing any node, in the order
+        # syllabus preview/apply take it (user, then nodes), so the two cannot deadlock on
+        # one node. Task progress and the snapshot below are read after it.
+        db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
     nodes_list = list(
         db.scalars(
             select(RoadmapNode)
@@ -440,13 +445,7 @@ def accept_course_roadmap(
     updated_node_ids: list[str] = []
     tasks_changed = False
     invalidated_task_ids: list[str] = []
-    if any(
-        changes[idx]["action"] in {"adjust_minutes", "split_week"}
-        and changes[idx]["node_id"] in nodes
-        for idx in indices
-    ):
-        db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
-    # Read task progress after acquiring the per-user writer lock. Concurrent
+    # Task progress is read after the per-user writer lock taken above. Concurrent
     # progress updates are then visible to the duration guards below.
     tasks_by_node = {
         t.roadmap_node_id: t

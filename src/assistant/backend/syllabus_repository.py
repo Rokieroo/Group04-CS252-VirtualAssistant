@@ -13,10 +13,10 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 
 from app.planner import diff
 from app.roadmap import decode_covers, derive_nodes, resolve_week
@@ -169,12 +169,24 @@ def apply_changes(
 
     Planning and committing are the caller's: see ``replan``.
     """
+    # Lock in the order roadmap:accept, undo and custom topics use: the roadmap, then the
+    # learner's planner lock (``replan`` takes it next, in ``make_plan``), then nodes, so
+    # no two of them can hold what the other waits for (#391).
+    db.execute(update(Roadmap).where(Roadmap.id == roadmap.id).values(title=Roadmap.title))
+    db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
     nodes = {node.id: node for node in _all_nodes(db, roadmap.id)}
     before = _matched_on(nodes.values())
     tasks = _tasks(db, user, list(nodes))
     _save_undo(db, user, roadmap, nodes, tasks, now)
     term = _term_start(nodes.values(), tasks)
-    weeks_before = _topic_weeks(nodes.values())
+    # The weeks each undated milestone's deadline may have been derived from, before the
+    # changes move topics; deadlines written before personal topics stopped counting
+    # (#360) may still carry their weeks.
+    derived_before = {
+        node.id: _derived_task_weeks(node, nodes.values(), legacy=_legacy_task(tasks[node.id]))
+        for node in nodes.values()
+        if undated_milestone(node) and node.id in tasks
+    }
     retimed: list[RoadmapNode] = []
     for change in changes:
         node = nodes.get(change.node_id or "")
@@ -209,7 +221,10 @@ def apply_changes(
         retimed += [
             node for node in live
             if node.id not in seen_retimed and undated_milestone(node) and node.id in tasks
-            and tasks[node.id].due_at == term + WEEK * task_week(node, weeks_before)
+            and any(
+                tasks[node.id].due_at == term + WEEK * week
+                for week in derived_before.get(node.id, ())
+            )
         ]
         topic_weeks = _topic_weeks(live)
         for node in retimed:
@@ -360,28 +375,75 @@ def _roadmap_sessions(db, user: User, roadmap: Roadmap, now: datetime):
     )
 
 
+# When #360 (merged 2026-12-08 01:45 UTC) stopped counting personal topics toward an
+# undated milestone's fallback week; only tasks written before it can carry the old week.
+_PERSONAL_WEEKS_EXCLUDED = datetime(2026, 12, 8, 1, 45, tzinfo=UTC)
+
+
 def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     """The moment the roadmap's week deadlines count from, read back from its tasks
     (``task_due_at``); the most common answer outvotes a deadline the learner moved."""
+    nodes = list(nodes)
     # Every scheduled task votes, less the week it was given, so an undated milestone's
     # fallback week does not read back as a later term start.
-    topic_weeks = _topic_weeks(nodes)
     voters = [node for node in nodes if node.due_at is None and node.id in tasks]
     # Archived nodes vote only when no live node can, and then only with a week of their
     # own: an undated one's fallback week counted from topics that no longer count.
     voters = [node for node in voters if node.archived_at is None] or [
         node for node in voters if node.week is not None
     ]
-    starts = Counter(tasks[node.id].due_at - WEEK * task_week(node, topic_weeks) for node in voters)
+    # Any milestone may have been scheduled under the rule before #360 (personal topics
+    # counted), whenever its task was written: it may read two ways.
+    readings = {
+        node.id: list(
+            dict.fromkeys(
+                tasks[node.id].due_at - WEEK * week for week in _derived_task_weeks(node, nodes)
+            )
+        )
+        for node in voters
+    }
+    # Deadlines with one reading are the evidence. A milestone with two backs its current
+    # reading unless at least two of them, and a majority, agree on its old one: a legacy
+    # deadline cannot shift the term, and one moved deadline cannot recruit milestones
+    # to outvote the unedited ones.
+    evidence_counts = Counter(r[0] for r in readings.values() if len(r) == 1)
+    evidence = sum(evidence_counts.values())
+    starts = Counter(evidence_counts)
+    for current, *older in (r for r in readings.values() if len(r) > 1):
+        backed = max(older, key=lambda start: evidence_counts[start])
+        corroborated = evidence_counts[backed] >= 2 and 2 * evidence_counts[backed] > evidence
+        starts[backed if corroborated else current] += 1
     return starts.most_common(1)[0][0] if starts else None
 
 
-def _topic_weeks(nodes) -> list[int]:
+def _legacy_task(task: Task) -> bool:
+    """Scheduled before #360 stopped counting personal topics' weeks. Only retiming uses
+    it, where a false match would overwrite a deadline the learner set; a task the old
+    scheduler wrote just after the cutoff keeps its deadline instead of following."""
+    return task.created_at is not None and _as_utc(task.created_at) < _PERSONAL_WEEKS_EXCLUDED
+
+
+def _as_utc(moment: datetime) -> datetime:
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+
+
+def _derived_task_weeks(node: RoadmapNode, nodes, *, legacy: bool = True) -> list[int]:
+    """The weeks ``node``'s task deadline may count from the term start: the current rule
+    first, then, for a ``legacy`` task, the one deadlines written before #360 used
+    (personal topics counted)."""
+    nodes = list(nodes)
+    weeks = [task_week(node, _topic_weeks(nodes))]
+    if legacy:
+        weeks.append(task_week(node, _topic_weeks(nodes, include_custom=True)))
+    return list(dict.fromkeys(weeks))
+
+
+def _topic_weeks(nodes, *, include_custom: bool = False) -> list[int]:
     return [
         n.week for n in nodes
         if n.archived_at is None
         and n.type != "milestone"
-        and getattr(n, "origin", "syllabus") != "user_custom"
+        and (include_custom or getattr(n, "origin", "syllabus") != "user_custom")
         and n.week is not None
     ]
 
