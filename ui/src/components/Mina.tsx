@@ -81,15 +81,9 @@ export function Mina({
   const readPose = useEffectEvent(() => ({ menu, pose }));
   const [ready, setReady] = useState(false);
   const launcherMode = Boolean(onOpen);
-  const activate = useEffectEvent(() => {
-    if (panelLauncher) onOpen?.();
-    else setMenu(open => !open);
-  });
-
   useEffect(() => {
     const surface = canvas.current;
     if (!surface || typeof matchMedia !== "function") return;
-    const hover = matchMedia("(hover: hover)");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const controller = new AbortController();
     let disposed = false;
@@ -98,7 +92,6 @@ export function Mina({
     let time = 0;
     let gaitTime = 0;
     let poseTime = 0;
-    let walkTime = 0;
     let lastPose: Pose = "walking";
     let direction = 1;
     let angle = Math.acos(clamp(1 - 2 * (placement.current.x - 5) / 90, -1, 1));
@@ -133,11 +126,7 @@ export function Mina({
           }
           lastPose = pose;
         }
-        // Brief rests give pointer users a stable target even on wide screens.
-        const paused = reduced.matches || menu || press.current ||
-          launcher.current?.matches(":focus-visible") || (hover.matches && launcher.current?.matches(":hover"));
-        if (launcherMode && !paused && pose === "walking") walkTime = (walkTime + elapsed) % 3000;
-        const stationary = paused || walkTime >= 2200;
+        const stationary = reduced.matches || Boolean(menu) || Boolean(press.current);
         if (!reduced.matches) {
           time += elapsed;
           if (!menu) poseTime += elapsed;
@@ -195,7 +184,7 @@ export function Mina({
         if (!cancelled && event?.pointerType === "touch" &&
             event.target instanceof Node && launcher.current?.contains(event.target)) {
           ignoreClick.current = true;
-          activate();
+          setMenu(open => !open);
         }
         return;
       }
@@ -204,7 +193,6 @@ export function Mina({
         setPose(active.pose);
       } else {
         setPose("standing");
-        if (panelLauncher) setMenu(true);
         writeStoredLauncher("standing", placement.current.x);
       }
     }
@@ -221,7 +209,7 @@ export function Mina({
       controller.abort();
       cancelAnimationFrame(frame);
     };
-  }, [launcherMode, panelLauncher, launcher]);
+  }, [launcherMode, launcher]);
 
   useEffect(() => { redraw.current?.(); }, [menu, pose, typing, mood]);
 
@@ -285,7 +273,6 @@ export function Mina({
 
   function choose(next: "walking" | "seated") {
     setMenu(false);
-    if (next === "walking") placement.current.lift = 0;
     setPose(next);
     writeStoredLauncher(next, placement.current.x);
     launcher.current?.focus({ preventScroll: true });
@@ -311,9 +298,9 @@ export function Mina({
   return (
     <div className="mina-path" ref={path} data-pose={pose} data-seated={pose === "seated"}>
       <button ref={launcher} type="button" className="mina-launcher" data-ready={ready}
-        aria-label={panelLauncher ? (k12 ? "Mở Mina" : "Open Mina") : options}
+        aria-label={options}
         aria-describedby={hasSuggestion ? "mina-notice" : undefined}
-        aria-expanded={Boolean(menu)} aria-controls={menu ? optionsId : panelLauncher ? "mina-panel" : undefined}
+        aria-expanded={Boolean(menu)} aria-controls={menu ? optionsId : undefined}
         onContextMenu={event => { event.preventDefault(); setMenu(true); }}
         onKeyDown={event => {
           if (event.key === "ArrowDown" || (event.shiftKey && event.key === "F10")) {
@@ -321,15 +308,14 @@ export function Mina({
             setMenu(true);
           }
         }}
-        title={panelLauncher ? (k12 ? "Nhấn để trò chuyện, kéo hoặc nhấn chuột phải để tùy chỉnh" : "Click to chat, drag or right-click for options") : "Click for options or drag Mina"}
+        title={k12 ? "Nhấn để xem tùy chọn hoặc kéo Mina" : "Click for options or drag Mina"}
         onPointerDown={startPress} onPointerMove={movePress}
         onClick={event => {
           if (ignoreClick.current && event.detail !== 0) {
             ignoreClick.current = false;
             return;
           }
-          if (panelLauncher) onOpen();
-          else setMenu(open => !open);
+          setMenu(open => !open);
         }}>
         {picture}
         {!ready && <span>{panelLauncher ? "Mina" : options}</span>}

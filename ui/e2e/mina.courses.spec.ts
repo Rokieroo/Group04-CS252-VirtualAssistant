@@ -35,6 +35,21 @@ test("Mina follows course selection and preserves the draft across tabs", async 
   });
   await page.goto("/?course=" + id + "&course_detail=" + id + "#roadmap");
   await expect(page.locator(".mina-notice")).toBeVisible();
+  const launcher = page.getByRole("button", { name: "Mina’s options" });
+  await expect(launcher).toHaveAttribute("data-ready", "true");
+  const left = () => launcher.evaluate(el => el.getBoundingClientRect().left);
+  const start = await left();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(async () => Math.abs(await left() - start)).toBeGreaterThan(5);
+  await launcher.press("Enter");
+  await expect(page.getByRole("button", { name: "Stop walking" })).toBeVisible();
+  await page.getByRole("button", { name: "Stop walking" }).click();
+  await expect(page.locator(".mina-path")).toHaveAttribute("data-pose", "seated");
+  await launcher.click();
+  await page.getByRole("button", { name: "Resume walking" }).click();
+  const resumed = await left();
+  await expect.poll(async () => Math.abs(await left() - resumed)).toBeGreaterThan(5);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByText("Week " + first.week, { exact: true }).click();
   await page.getByRole("button", { name: "Ask Mina", exact: true }).first().click();
   const panel = page.locator("#mina-panel");
@@ -62,7 +77,8 @@ test("Mina follows course selection and preserves the draft across tabs", async 
   }
   await input.fill("Checkpoint draft");
   await panel.getByLabel("Minimize Mina").click();
-  await page.getByRole("button", { name: "Open Mina" }).click();
+  await page.getByRole("button", { name: "Mina’s options" }).click();
+  await page.getByRole("button", { name: "Open chat", exact: true }).click();
   await expect(input).toHaveValue("Checkpoint draft");
   await send("Review this checkpoint");
   expect(turns[0]).toMatchObject({ course_id: id, context_snapshot: { active_node_title: first.title } });
@@ -70,7 +86,8 @@ test("Mina follows course selection and preserves the draft across tabs", async 
   await panel.getByLabel("Minimize Mina").click();
   await navigate(page, "Library");
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await page.getByRole("button", { name: "Open Mina" }).click();
+  await page.getByRole("button", { name: "Mina’s options" }).click();
+  await page.getByRole("button", { name: "Open chat", exact: true }).click();
   await expect(input).toHaveValue("Keep this draft");
   await checkLayout();
   const courses = page.getByRole("region", { name: "Course resources" }).getByRole("combobox", { name: "Course", exact: true });
