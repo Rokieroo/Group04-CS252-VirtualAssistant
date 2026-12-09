@@ -11,6 +11,7 @@ from conftest import register
 from app.catalog import (
     classify_proficiency,
     classify_proficiency_heuristic,
+    classify_proficiency_with_source,
     proficiency_fit,
     target_proficiency_from_learner,
 )
@@ -50,6 +51,21 @@ def test_proficiency_classification_heuristic_and_scripted_llm():
             llm=FakeLLM({"Arrays": "not valid json"}),
         )
         == "basic"
+    )
+
+    assert (
+        classify_proficiency_with_source(
+            "Algorithms Notes",
+            llm=FakeLLM({"Algorithms": json.dumps({"proficiency_level": "advanced"})}),
+        )
+        == ("advanced", "llm")
+    )
+    assert (
+        classify_proficiency_with_source(
+            "Introduction to Arrays",
+            llm=FakeLLM({"Arrays": "not valid json"}),
+        )
+        == ("basic", "heuristic")
     )
 
     assert target_proficiency_from_learner(test_score=55.0) == "basic"
@@ -430,6 +446,31 @@ def test_enrich_resource_proficiencies_and_ingest_retag_isolation(app, client, c
         db.commit()
         db.refresh(res)
         assert res.proficiency_level == "advanced"
+
+        # Transient LLM failure or invalid JSON must NOT overwrite an existing proficiency_level.
+        bad_llm = FakeLLM({"Algorithms": "not valid json"})
+        assert enrich_resource_proficiencies(db, llm=bad_llm, resource_ids=[res.id]) == 0
+        db.refresh(res)
+        assert res.proficiency_level == "advanced"
+
+        reingest_fail = upsert_records(
+            db, [_rec()], connector="mit_ocw", now=now, sources=sources, llm=bad_llm
+        )
+        db.commit()
+        db.refresh(res)
+        assert reingest_fail.updated == 0
+        assert res.proficiency_level == "advanced"
+
+        # Explicit force=True without LLM still applies heuristic fallback; None also fills via heuristic.
+        assert enrich_resource_proficiencies(db, llm=None, resource_ids=[res.id], force=True) == 1
+        db.refresh(res)
+        assert res.proficiency_level == "intermediate"
+
+        res.proficiency_level = None
+        db.commit()
+        assert enrich_resource_proficiencies(db, llm=bad_llm, resource_ids=[res.id]) == 1
+        db.refresh(res)
+        assert res.proficiency_level == "intermediate"
 
 
 def test_recommendation_cache_invalidation_fsrs_mastery_and_race_guard(app, client, clock, monkeypatch):

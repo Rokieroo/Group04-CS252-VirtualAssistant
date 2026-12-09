@@ -736,6 +736,42 @@ def test_import_normalized_match_registers_imported_title_for_explicit_edges(
     assert (existing["id"], capstone["id"]) in pairs
 
 
+def test_import_synthetic_code_match_registers_imported_title_for_explicit_edges(
+    app, client, clock
+):
+    from assistant.backend.models import User
+    from assistant.backend.program_repository import import_program_curriculum
+
+    headers = _auth(client, "syn-code-alias@example.com")
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+    existing = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Cơ sở dữ liệu", "code": "COSODULIEU", "language": "vi"},
+    ).json()
+
+    with app.state.database.sessions() as db:
+        user = db.get(User, user_id)
+        result = import_program_curriculum(
+            db,
+            user,
+            {
+                "courses": [
+                    {"code": "COSODULIEU", "title": "Co so du lieu", "synthetic": True},
+                    {"code": "CAPSTONE", "title": "Capstone"},
+                ],
+                "edges": [
+                    {"parent_course_code": "Co so du lieu", "child_course_code": "Capstone"}
+                ],
+                "auto_link_prereqs": False,
+            },
+            clock[0],
+        )
+    capstone = next(c for c in result["courses"] if c["code"] == "CAPSTONE")
+    pairs = {(e["parent_course_id"], e["child_course_id"]) for e in result["edges"]}
+    assert (existing["id"], capstone["id"]) in pairs
+
+
 def test_propose_course_prerequisites_scopes_before_cycle_reconciliation():
     from app.llm import FakeLLM
     from app.roadmap.program import propose_course_prerequisites

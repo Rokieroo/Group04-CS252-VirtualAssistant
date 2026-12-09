@@ -24,7 +24,10 @@ from app.catalog.connectors import (
 )
 from app.catalog.demand import SyllabusDemand, node_subjects
 from app.catalog.institutions import domain_of
-from app.catalog.proficiency import classify_proficiency, classify_proficiency_heuristic
+from app.catalog.proficiency import (
+    classify_proficiency_heuristic,
+    classify_proficiency_with_source,
+)
 from app.catalog.sources import Sources, load_sources
 from app.catalog.taxonomy import Tag, save_tags, tag_records
 from app.llm import LLMClient, can_invoke_llm
@@ -122,7 +125,7 @@ class _Upsert:
             "domain": domain_of(url),
             "catalog_course_id": course.id,
         }
-        computed_proficiency = classify_proficiency(
+        computed_proficiency, prof_source = classify_proficiency_with_source(
             title,
             description=getattr(record, "description", "") or "",
             url=_safe_proficiency_url(url),
@@ -152,7 +155,11 @@ class _Upsert:
             # a missing proficiency_level never strips LLM tags or semantic vectors.
             retag = _assign(row, metadata_values)
             prof_changed = False
-            if retag or row.proficiency_level is None or can_invoke_llm(self.llm):
+            if (
+                row.proficiency_level is None
+                or prof_source == "llm"
+                or (retag and not can_invoke_llm(self.llm))
+            ):
                 prof_changed = _assign(row, {"proficiency_level": computed_proficiency})
             self.report.updated += int(retag or prof_changed)
         content = " ".join(str(v) for v in tag_fields.values() if v)
@@ -321,20 +328,21 @@ def enrich_resource_proficiencies(
         if not live and not force and row.proficiency_level is not None:
             continue
         safe_url = _safe_proficiency_url(row.canonical_url or row.url)
-        level = (
-            classify_proficiency(
+        if live:
+            level, source = classify_proficiency_with_source(
                 row.title,
                 url=safe_url,
                 fmt=row.format or row.kind or "",
                 llm=llm,
             )
-            if live
-            else classify_proficiency_heuristic(
+            if source != "llm" and row.proficiency_level is not None:
+                continue
+        else:
+            level = classify_proficiency_heuristic(
                 row.title,
                 url=safe_url,
                 fmt=row.format or row.kind or "",
             )
-        )
         if row.proficiency_level != level:
             row.proficiency_level = level
             updated += 1

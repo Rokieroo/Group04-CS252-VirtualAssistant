@@ -689,9 +689,6 @@ def import_program_curriculum(
                         course = cand
                         if code:
                             by_code[code.casefold()] = cand
-                        alias_key = title.casefold()
-                        alias_owners[alias_key].add(cand.id)
-                        by_title.setdefault(alias_key, cand)
         lang = str(item.get("language") or default_lang)
         if course is None:
             course = Course(
@@ -724,6 +721,10 @@ def import_program_curriculum(
             if code and not course.code:
                 course.code = code
                 by_code[code.casefold()] = course
+            if item.get("synthetic"):
+                alias_key = title.casefold()
+                alias_owners[alias_key].add(course.id)
+                by_title.setdefault(alias_key, course)
         imported_courses.append(course)
 
     all_user_courses = list(

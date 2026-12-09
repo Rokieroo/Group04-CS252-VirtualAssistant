@@ -462,6 +462,12 @@ def get_or_generate_nodes_recommendations(
         # recommendations so PostgreSQL lock order matches assessment submits and pointer reviews.
         stale_ids = sorted(node.id for node in stale_nodes)
         db.execute(
+            select(RoadmapNode.id)
+            .where(RoadmapNode.id.in_(stale_ids))
+            .order_by(RoadmapNode.id)
+            .with_for_update()
+        ).all()
+        db.execute(
             update(RoadmapNode)
             .where(RoadmapNode.id.in_(stale_ids))
             .values(status=RoadmapNode.status)
