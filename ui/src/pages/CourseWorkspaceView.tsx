@@ -16,6 +16,8 @@ import fixture from "../demo-data/pathly-v1-mock.json";
 export const workspaceSamples = Object.values(fixture.course_workspaces).map(
   (w) => w.course_info,
 );
+type AcceptRequest = Parameters<typeof acceptChanges>;
+
 type Props = {
   courseId: string;
   preview: boolean;
@@ -40,6 +42,8 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
   const [data, setData] = useState<CourseWorkspace>();
   const [error, setError] = useState("");
   const [version, reload] = useState(0);
+  // Stage writes reload the workspace and remount the form. Keep the retry with its course.
+  const [pending, setPending] = useState<AcceptRequest>();
   const [marking, setMarking] = useState(false);
   const [stageError, setStageError] = useState("");
   // Outlives the reload that unmounts the proposal form, so the receipt stays visible.
@@ -257,7 +261,9 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
             id={courseId}
             course={data}
             preview={preview}
-            refresh={(message) => { setNotice(message); reload((v) => v + 1); }}
+            pending={pending}
+            setPending={setPending}
+            refresh={(message) => { setPending(undefined); setNotice(message); reload((v) => v + 1); }}
             mina={mina}
           /> : <p>{k12 ? "Cần có lộ trình để cá nhân hóa." : "Personalization is available once a roadmap exists."}</p>}
         </>
@@ -301,12 +307,16 @@ function ProposalReview({
   course,
   preview,
   refresh,
+  pending,
+  setPending,
   mina,
 }: {
   k12: boolean;
   id: string;
   course: CourseWorkspace;
   preview: boolean;
+  pending?: AcceptRequest;
+  setPending: (request: AcceptRequest) => void;
   refresh: (notice: string) => void;
   mina?: Props["mina"];
 }) {
@@ -319,8 +329,6 @@ function ProposalReview({
   const [chosen, setChosen] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // Keep the exact ordered payload until the server confirms the write or the user reloads.
-  const [pending, setPending] = useState<Parameters<typeof acceptChanges>>();
   const [original, setOriginal] = useState<{ goal: string; hours: number; level: string }>();
   function beginRevision() {
     if (proposal && !original) setOriginal({ goal, hours, level });
@@ -330,11 +338,14 @@ function ProposalReview({
   const uncertain = k12 ? "Chưa xác nhận được thay đổi. Hãy thử lại hoặc tải lại môn học để kiểm tra."
     : "Could not confirm whether the changes were saved. Retry or reload the course to check.";
   async function apply() {
-    if (!proposal || busy || preview || !chosen.length) return;
+    if (busy || preview) return;
+    let request = pending;
+    if (!request) {
+      if (!proposal || !chosen.length) return;
+      request = [id, proposal.proposal_id, [...chosen], crypto.getRandomValues(new Uint32Array(4)).join("-")];
+    }
     setBusy(true);
     setError("");
-    const request: Parameters<typeof acceptChanges> = pending ??
-      [id, proposal.proposal_id, [...chosen], crypto.getRandomValues(new Uint32Array(4)).join("-")];
     try {
       await acceptChanges(...request);
       refresh(k12 ? "Đã áp dụng các thay đổi đã chọn." : "Selected changes applied.");
@@ -369,7 +380,7 @@ function ProposalReview({
     }
   }
   return (
-    <details>
+    <details open={pending ? true : undefined}>
       <summary>{k12 ? "Cá nhân hóa lộ trình" : "Personalize roadmap"}</summary>
       <form
         onChange={beginRevision}

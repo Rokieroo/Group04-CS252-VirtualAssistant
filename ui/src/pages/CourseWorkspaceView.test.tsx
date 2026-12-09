@@ -332,8 +332,8 @@ it("uses explicit known and null flags without fetching the graph", async () => 
   expect(graph.fetchRoadmapGraph).not.toHaveBeenCalled();
 });
 
-async function openSuggestions() {
-  vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValue(fixture.course_workspaces.crs_cs163);
+async function openSuggestions(workspace: api.CourseWorkspace = fixture.course_workspaces.crs_cs163) {
+  vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValue(workspace);
   const sample = fixture.roadmap_proposal_sample;
   const propose = vi.spyOn(api, "proposeChanges").mockResolvedValue({
     ...sample, changes: [sample.changes[0], sample.changes[0]],
@@ -397,4 +397,21 @@ it("sends the recovery key with the original ordered indices in the accept body"
       proposal_id: "proposal-1", accepted_change_indices: [2, 0], idempotency_key: "retry-1",
     }),
   });
+});
+
+it("preserves an uncertain Apply when a known-topic write reloads the course", async () => {
+  const sample = fixture.course_workspaces.crs_cs163;
+  const stage = sample.stages[0];
+  const accept = vi.spyOn(api, "acceptChanges")
+    .mockRejectedValueOnce(new BackendError(0, "network")).mockResolvedValue({});
+  vi.spyOn(placement, "setNodeKnown").mockResolvedValue({ node_id: stage.node_id, known: "learner", changed: [stage.node_id] });
+  await openSuggestions({ ...sample, stages: [{ ...stage, known: null }] });
+  await userEvent.click(screen.getByText("Apply selected changes"));
+  await screen.findByText("Retry apply");
+  await userEvent.click(screen.getByText("Week " + stage.week));
+  await userEvent.click(screen.getByText("Mark as known"));
+  await vi.waitFor(() => expect(api.fetchCourseWorkspace).toHaveBeenCalledTimes(2));
+  await userEvent.click(await screen.findByRole("button", { name: "Retry apply" }));
+  expect(await screen.findByText("Selected changes applied.")).toBeTruthy();
+  expect(accept.mock.calls[1]).toEqual(accept.mock.calls[0]);
 });
