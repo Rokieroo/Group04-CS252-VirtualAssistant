@@ -133,3 +133,21 @@ def test_old_scheduler_tasks_after_the_cutoff_still_recover_the_term():
     for task in tasks.values():
         task.created_at = AFTER_360
     assert _term_start(nodes, tasks) == T
+
+
+def test_corroboration_is_independent_of_milestone_order():
+    """Milestone votes must not accumulate into corroboration evidence for later milestones."""
+    nodes = [
+        _node("topic", week=10),
+        _node("custom", week=11, origin="user_custom"),
+        *(_node(f"m{i}", type_="milestone") for i in range(5)),
+    ]
+    due = (
+        {"topic": T + 9 * WEEK, "m0": T + 10 * WEEK}
+        | {f"m{i}": T + 11 * WEEK for i in range(1, 5)}
+    )
+    tasks = {
+        n.id: Task(id=f"t-{n.id}", roadmap_node_id=n.id, due_at=due[n.id], created_at=BEFORE_360)
+        for n in nodes if n.id in due
+    }
+    assert _term_start(nodes, tasks) == T

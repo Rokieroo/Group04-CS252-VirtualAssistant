@@ -406,11 +406,12 @@ def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     # reading unless at least two of them, and a majority, agree on its old one: a legacy
     # deadline cannot shift the term, and one moved deadline cannot recruit milestones
     # to outvote the unedited ones.
-    starts = Counter(r[0] for r in readings.values() if len(r) == 1)
-    evidence = sum(starts.values())
+    evidence_counts = Counter(r[0] for r in readings.values() if len(r) == 1)
+    evidence = sum(evidence_counts.values())
+    starts = Counter(evidence_counts)
     for current, *older in (r for r in readings.values() if len(r) > 1):
-        backed = max(older, key=lambda start: starts[start])
-        corroborated = starts[backed] >= 2 and 2 * starts[backed] > evidence
+        backed = max(older, key=lambda start: evidence_counts[start])
+        corroborated = evidence_counts[backed] >= 2 and 2 * evidence_counts[backed] > evidence
         starts[backed if corroborated else current] += 1
     return starts.most_common(1)[0][0] if starts else None
 
