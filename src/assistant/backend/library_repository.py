@@ -6,7 +6,6 @@ from collections import defaultdict
 from datetime import datetime
 from urllib.parse import urlsplit
 
-from fastapi import HTTPException
 from sqlalchemy import func, select, update
 
 from app.catalog.proficiency import classify_proficiency_heuristic
@@ -17,6 +16,7 @@ from app.vetting.policy import default_policy
 
 from .catalog_models import NodeMaterial
 from .catalog_repository import nodes_sources, verified_resource_map
+from .material_repository import REJECTED
 from .models import (
     CatalogCourse,
     Course,
@@ -233,20 +233,8 @@ def _external_associations(
             found[rec.resource_ref.removeprefix("catalog:")].add(
                 (node_course[rec.node_id], rec.node_id)
             )
-    # Matched catalog candidates not yet saved on a stage. Uploads count toward the
-    # matcher's per-stage limit, so each stage gets its uploads plus its own catalog room.
-    uploaded_files = dict(
-        db.execute(
-            select(NodeMaterial.node_id, func.count(func.distinct(Source.file_name)))
-            .join(Source, Source.id == NodeMaterial.source_id)
-            .where(
-                NodeMaterial.node_id.in_(node_ids),
-                Source.course_id.in_(course_ids),
-                NodeMaterial.confidence >= REVIEW,
-            )
-            .group_by(NodeMaterial.node_id)
-        ).all()
-    )
+    # Matched catalog candidates not yet saved on a stage. Uploads are listed on their
+    # own, so they must not take catalog slots: each stage gets a full catalog budget.
     courses_by_id = {c.id: c for c in db.scalars(select(Course).where(Course.id.in_(course_ids)))}
     matched = nodes_sources(
         db,
@@ -254,9 +242,7 @@ def _external_associations(
         {n.id: courses_by_id[node_course[n.id]] for n in nodes},
         now,
         limit=_EXTERNAL_PER_NODE,
-        limits_by_node={
-            nid: _EXTERNAL_PER_NODE + int(uploaded_files.get(nid, 0)) for nid in node_ids
-        },
+        catalog_limit=_EXTERNAL_PER_NODE,
     )
     for nid, payload in matched.items():
         for src in payload.get("sources") or ():
@@ -416,8 +402,8 @@ def open_library_item(
     """Record material_opened_at for the stage linked to an opened library item.
 
     False when the item is not in the learner's Library or ``node_id`` is not a stage it
-    belongs to; 409 when an external resource shows on several stages and no
-    ``node_id`` says which one was studied.
+    belongs to. Without ``node_id`` an upload or external resource opens every stage
+    that lists it; with one, only that stage.
     """
     owned_src = db.scalar(
         select(Source)
@@ -438,16 +424,30 @@ def open_library_item(
         return False
 
     if owned_src is not None:
-        if target is not None:
-            # A stage of the file's own course only.
-            return target[1] == owned_src.course_id and _stamp(db, [target[0]], now)
-        # GET lists one id per uploaded file: open every stage any page of it is
-        # attached to, confirmed attachments only (a rejected page keeps confidence 0).
+        # GET lists one id per uploaded file: resolve every page of it.
         page_ids = select(Source.id).where(
             Source.course_id == owned_src.course_id,
             Source.file_name == owned_src.file_name,
             Source.kind == owned_src.kind,
         )
+        if target is not None:
+            # A stage of the file's own course that has not rejected the file: every
+            # attachment of it there rejected (and none confirmed) refuses the open.
+            confidences = list(
+                db.scalars(
+                    select(NodeMaterial.confidence).where(
+                        NodeMaterial.node_id == target[0].id,
+                        NodeMaterial.source_id.in_(page_ids),
+                    )
+                )
+            )
+            if target[1] != owned_src.course_id or (
+                confidences and all(c <= REJECTED for c in confidences)
+            ):
+                return False
+            return _stamp(db, [target[0]], now)
+        # Without a stage: every stage the file is confirmed on (a rejected page keeps
+        # confidence 0).
         return _stamp(
             db,
             db.scalars(
@@ -483,7 +483,6 @@ def open_library_item(
     stage_ids = {nid for _, nid in stages}
     if target is not None:
         return target[0].id in stage_ids and _stamp(db, [target[0]], now)
-    if len(stage_ids) > 1:
-        raise HTTPException(409, "node_id_required")
-    node = _owned_node(db, user, next(iter(stage_ids)))
-    return _stamp(db, [node[0]] if node is not None else [], now)
+    # Like an upload, an open without a stage counts for every stage listing it.
+    nodes = [n for n in (_owned_node(db, user, nid) for nid in sorted(stage_ids)) if n]
+    return _stamp(db, [n[0] for n in nodes], now)

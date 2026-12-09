@@ -223,6 +223,9 @@ def get_or_create_stage_assessment(
     existing = _stored_questions(db, node_id, user_id)
     if existing and _cached_set_is_valid(db, existing, course_id, node_id):
         return _cached_payload(node_id, title, existing, llm)
+    # Release the connection before waiting: requests queued on the lock must not hold
+    # pool connections the generating request needs to store its set.
+    db.rollback()
     with _generation_lock(user_id, node_id):
         for attempt in range(_GENERATION_ATTEMPTS):
             # Another request may have replaced the set while this one waited.

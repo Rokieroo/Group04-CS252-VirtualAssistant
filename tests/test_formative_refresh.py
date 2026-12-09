@@ -220,3 +220,26 @@ def test_concurrent_first_fetches_generate_once(app, client, monkeypatch):
     assert len(calls) == 1
     ids = [[q["id"] for q in results[k].json()["questions"]] for k in ("a", "b")]
     assert ids[0] == ids[1]
+
+
+def test_waiting_for_the_generation_lock_holds_no_connection(app, client, monkeypatch):
+    headers, _, node_id = _stage(app, client, "lock-wait@example.com")
+    sessions = []
+    real_stored = formative_repository._stored_questions
+
+    def stored(db, *args):
+        sessions.append(db)
+        return real_stored(db, *args)
+
+    monkeypatch.setattr(formative_repository, "_stored_questions", stored)
+    real_lock = formative_repository._generation_lock
+    in_tx = []
+
+    def lock(*args):
+        in_tx.append(sessions[-1].in_transaction())
+        return real_lock(*args)
+
+    monkeypatch.setattr(formative_repository, "_generation_lock", lock)
+    res = client.get(f"/api/v1/roadmap-nodes/{node_id}/assessment", headers=headers)
+    assert res.status_code == 200, res.text
+    assert in_tx == [False]

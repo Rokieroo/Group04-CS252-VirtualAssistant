@@ -191,10 +191,62 @@ def test_external_open_follows_the_stages_that_list_it(app, client, clock):
         db.commit()
         res_id, hidden_id = res.id, hidden.id
     url = f"/api/v1/library/{res_id}:open"
-    assert client.post(url, headers=headers).status_code == 409  # two stages: say which
     assert client.post(url, headers=headers, json={"node_id": unrelated}).status_code == 404
     assert client.post(url, headers=headers, json={"node_id": node_b}).status_code == 204
     assert _opened(app, node_b) is not None and _opened(app, node_a) is None
     # A removed link does not make the resource openable on its old stage.
     assert client.post(f"/api/v1/library/{hidden_id}:open", headers=headers).status_code == 404
     assert _opened(app, node_a) is None
+    # The current client sends no stage: the open counts for every stage listing it.
+    assert client.post(url, headers=headers).status_code == 204
+    assert _opened(app, node_a) is not None
+    assert _opened(app, unrelated) is None
+
+
+def test_explicit_upload_open_needs_a_confirmed_attachment_to_that_stage(app, client):
+    headers = _learner(client, "lib-open-rejected@example.com")
+    course_id, node_id = _course_with_stage(client, headers)
+    with app.state.database.sessions() as db:
+        course_stage = db.get(RoadmapNode, node_id)
+        sibling = RoadmapNode(id="lib-rejected-sibling", roadmap_id=course_stage.roadmap_id,
+                              title="Heaps", type="topic", week=2)
+        db.add(sibling)
+        for page in (1, 2):
+            db.add(Source(id=f"rej-p{page}", course_id=course_id, kind="material",
+                          file_name="trees.pdf", page=page, text=f"page {page}"))
+        db.flush()
+        db.add(NodeMaterial(node_id=node_id, source_id="rej-p1", confidence=1.0,
+                            method="manual"))
+        for page in (1, 2):  # every page of the file is rejected on the same-course sibling
+            db.add(NodeMaterial(node_id=sibling.id, source_id=f"rej-p{page}", confidence=0.0,
+                                method="manual"))
+        db.commit()
+    url = "/api/v1/library/rej-p1:open"
+    res = client.post(url, headers=headers, json={"node_id": "lib-rejected-sibling"})
+    assert res.status_code == 404
+    assert _opened(app, "lib-rejected-sibling") is None
+    assert client.post(url, headers=headers, json={"node_id": node_id}).status_code == 204
+    assert _opened(app, node_id) is not None
+
+
+def test_an_upload_does_not_shrink_the_catalog_budget_of_its_stage(app, client, clock):
+    headers = _learner(client, "lib-budget@example.com")
+    course_id, node_id = _course_with_stage(client, headers)
+    with app.state.database.sessions() as db:
+        now = clock[0]
+        hosts = ["visualgo.net", "visualgo.net", "en.wikipedia.org", "en.wikipedia.org",
+                 "ocw.mit.edu"]  # the matcher keeps at most two per domain
+        guides = [
+            _resource(db, now, f"https://{host}/bst-{i}", f"Binary Search Trees guide {i}")
+            for i, host in enumerate(hosts)
+        ]
+        tag_records(db, "resource", [{"id": r.id, "title": r.title} for r in guides])
+        db.add(Source(id="budget-upload", course_id=course_id, kind="material",
+                      file_name="bst-notes.pdf", page=1, text="Unrelated lecture notes"))
+        db.flush()
+        db.add(NodeMaterial(node_id=node_id, source_id="budget-upload", confidence=1.0,
+                            method="manual"))
+        db.commit()
+    titles = _titles(client, headers, course_id)
+    assert "bst-notes.pdf" in titles
+    assert sum(t.startswith("Binary Search Trees guide") for t in titles) == 5
