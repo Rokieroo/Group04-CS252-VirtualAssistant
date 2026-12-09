@@ -100,6 +100,7 @@ function keptDraft(courseId: string): SyllabusDraft | null {
 const title = (node: RoadmapNode | undefined) =>
   node?.title || "Untitled stage";
 export function CoreJourney({
+  k12 = false,
   page,
   go,
   mock = false,
@@ -109,6 +110,7 @@ export function CoreJourney({
   onRoadmapCourse,
   resumeSyllabus = false,
 }: {
+  k12?: boolean;
   page: Page;
   go: (p: Page) => void;
   mock?: boolean;
@@ -1051,6 +1053,7 @@ export function CoreJourney({
         ) : stage === "review" ? (
           draft && (
             <SyllabusReview
+              k12={k12}
               draft={draft}
               update={update}
               warnings={warnings}

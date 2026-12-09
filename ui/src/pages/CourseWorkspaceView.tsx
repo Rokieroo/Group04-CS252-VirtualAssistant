@@ -75,14 +75,14 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
           const saved = roadmaps.find((r) => r.id === hinted)?.id ?? roadmaps[0]?.id;
           if (active) missing.current?.(saved, shown.current || undefined);
         } catch (fallbackError) {
-          if (active) setError(fallbackError instanceof Error ? fallbackError.message : "Could not load saved roadmaps.");
+          if (active) setError(k12 ? "Không tải được lộ trình đã lưu." : fallbackError instanceof Error ? fallbackError.message : "Could not load saved roadmaps.");
         }
-      } else setError(e.message);
+      } else setError(k12 ? "Không tải được môn học." : e.message);
     });
     return () => {
       active = false;
     };
-  }, [courseId, preview, version]);
+  }, [courseId, preview, version, k12]);
   // Current workspaces include known (including explicit null). On older servers,
   // only build the full graph if the learner requests placement controls.
   const [placement, setPlacement] = useState<"idle" | "loading" | "error" | "loaded">("idle");
@@ -122,15 +122,15 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
     ? [...numbered, null]
     : numbered;
   return (
-    <section className="card core-panel course-workspace" aria-label="Course workspace">
+    <section className="card core-panel course-workspace" aria-label={k12 ? "Chi tiết môn học" : "Course workspace"}>
       <button onClick={back}>{k12 ? "Quay lại tổng quan lộ trình" : "Back to roadmap overview"}</button>
       {notice && <p role="status">{notice}</p>}
       {error ? (
         <div role="alert">
-          {error} <button onClick={() => reload((v) => v + 1)}>Retry</button>
+          {error} <button onClick={() => reload((v) => v + 1)}>{k12 ? "Thử lại" : "Retry"}</button>
         </div>
       ) : !data ? (
-        <p role="status">Loading course…</p>
+        <p role="status">{k12 ? "Đang tải môn học…" : "Loading course…"}</p>
       ) : (
         <>
           <h2>{data.course_info.title}</h2>
@@ -174,7 +174,7 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
                   .map((s) => (
                     <p key={s.node_id}>
                       {s.title} ·{" "}
-                      {s.origin === "user_custom" ? "Tự thêm" : "Syllabus gốc"}{" "}
+                      {s.origin === "user_custom" ? (k12 ? "Tự thêm" : "Added by you") : (k12 ? "Syllabus gốc" : "Original syllabus")}{" "}
                       · {(k12 && schoolStatus[s.status]) || s.status.replaceAll("_", " ")}
                       {s.gate_locked && s.status !== "locked" && (k12 ? " · Đã khóa" : " · Locked")}
                       {s.mastery != null && (
@@ -201,7 +201,7 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
                               reload((v) => v + 1);
                             } catch (e) {
                               setStageError(
-                                e instanceof Error
+                                k12 ? "Không cập nhật được chặng." : e instanceof Error
                                   ? e.message
                                   : "Could not update stage.",
                               );
@@ -319,30 +319,51 @@ function ProposalReview({
   const [chosen, setChosen] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function run(apply: boolean) {
+  // Keep the exact ordered payload until the server confirms the write or the user reloads.
+  const [pending, setPending] = useState<Parameters<typeof acceptChanges>>();
+  const [original, setOriginal] = useState<{ goal: string; hours: number; level: string }>();
+  function beginRevision() {
+    if (proposal && !original) setOriginal({ goal, hours, level });
+    setError("");
+  }
+  const locked = busy || Boolean(pending);
+  const uncertain = k12 ? "Chưa xác nhận được thay đổi. Hãy thử lại hoặc tải lại môn học để kiểm tra."
+    : "Could not confirm whether the changes were saved. Retry or reload the course to check.";
+  async function apply() {
+    if (!proposal || busy || preview || !chosen.length) return;
+    setBusy(true);
+    setError("");
+    const request: Parameters<typeof acceptChanges> = pending ??
+      [id, proposal.proposal_id, [...chosen], crypto.getRandomValues(new Uint32Array(4)).join("-")];
+    try {
+      await acceptChanges(...request);
+      refresh(k12 ? "Đã áp dụng các thay đổi đã chọn." : "Selected changes applied.");
+    } catch (e) {
+      if (!(e instanceof BackendError) || !e.status || e.status >= 500 || e.status === 408) {
+        setPending(request);
+      } else if (e.status === 404 || e.status === 409) {
+        refresh(e.status === 404
+          ? (k12 ? "Đề xuất không còn khả dụng. Kiểm tra lộ trình trước khi yêu cầu lại." : "Proposal unavailable or expired. Check the roadmap before requesting new suggestions.")
+          : (k12 ? "Đề xuất đã thay đổi. Hãy kiểm tra lộ trình đã lưu." : "Proposal conflict. Check the saved roadmap before requesting new suggestions."));
+      } else {
+        setError(k12 ? "Không thể áp dụng thay đổi. Hãy kiểm tra lộ trình." : e.message);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestSuggestions() {
     setBusy(true);
     setError("");
     try {
-      if (apply && proposal) {
-        try {
-          await acceptChanges(id, proposal.proposal_id, chosen);
-        } catch (e) {
-          if (e instanceof BackendError && e.status >= 400 && e.status < 500) throw e;
-          // No answer (or a 5xx) may still have saved: reload the saved roadmap rather than invite a second Apply.
-          refresh("Could not confirm whether the changes were saved. The course was reloaded; check it before applying again.");
-          return;
-        }
-        refresh("Selected changes applied.");
-      } else {
-        const result = preview
-          ? fixture.roadmap_proposal_sample
-          : await proposeChanges(id, hours, goal, level);
-        setSkipped([]);
-        setProposal(result);
-        setChosen([]);
-      }
+      const result = preview ? fixture.roadmap_proposal_sample : await proposeChanges(id, hours, goal, level);
+      setOriginal(undefined);
+      setSkipped([]);
+      setProposal(result);
+      setChosen([]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Request failed.");
+      setError(k12 ? "Không thể tải đề xuất. Vui lòng thử lại." : e instanceof Error ? e.message : "Request failed.");
     } finally {
       setBusy(false);
     }
@@ -351,10 +372,10 @@ function ProposalReview({
     <details>
       <summary>{k12 ? "Cá nhân hóa lộ trình" : "Personalize roadmap"}</summary>
       <form
-        onChange={() => { setProposal(undefined); setError(""); }}
+        onChange={beginRevision}
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy && hours > 0 && hours <= 80 && goal.trim()) void run(false);
+          if (!locked && hours > 0 && hours <= 80 && goal.trim()) void requestSuggestions();
         }}
       >
         <label>
@@ -363,7 +384,7 @@ function ProposalReview({
             required
             type="number"
             min="0"
-            disabled={busy}
+            disabled={locked}
             step="any"
             max="80"
             value={hours}
@@ -375,7 +396,7 @@ function ProposalReview({
           <input
             required
             ref={goalInput}
-            disabled={busy}
+            disabled={locked}
             maxLength={500}
             value={goal}
             onChange={(e) => setGoal(e.target.value)}
@@ -383,21 +404,31 @@ function ProposalReview({
         </label>
         <label>
           {k12 ? "Trình độ" : "Level"}
-          <select disabled={busy} value={level} onChange={(e) => setLevel(e.target.value)}>
+          <select disabled={locked} value={level} onChange={(e) => setLevel(e.target.value)}>
             {["basic", "intermediate", "advanced"].map((l) => (
               <option key={l} value={l}>{k12 ? ({ basic: "Cơ bản", intermediate: "Trung bình", advanced: "Nâng cao" } as Record<string, string>)[l] : l}</option>
             ))}
           </select>
         </label>
-        <button disabled={busy || !goal.trim() || hours <= 0 || hours > 80 || (preview && id !== "crs_cs163")}>
+        <button disabled={locked || !goal.trim() || hours <= 0 || hours > 80 || (preview && id !== "crs_cs163")}>
           {k12 ? "Nhận đề xuất" : "Request suggestions"}
         </button>
       </form>
-      {proposal && (
+      {original && <div>
+        <p>{k12 ? "Yêu cầu mới sẽ thay thế đề xuất hiện tại khi thành công." : "New suggestions will replace this proposal only after a successful request."}</p>
+        <button type="button" disabled={busy} onClick={() => {
+          setGoal(original.goal);
+          setHours(original.hours);
+          setLevel(original.level);
+          setOriginal(undefined);
+          setError("");
+        }}>{k12 ? "Hủy chỉnh sửa" : "Cancel revision"}</button>
+      </div>}
+      {proposal && !original && (
         <>
           <p>{proposal.summary}</p>
           {proposal.changes.map((c, i) => (
-            <fieldset key={i} disabled={busy}>
+            <fieldset key={i} disabled={locked}>
               <legend>
                 {course.stages.find((s) => s.node_id === c.node_id)?.title ??
                   (k12 ? "Thay đổi " : "Change ") + (i + 1)}
@@ -431,9 +462,9 @@ function ProposalReview({
                 type="button"
                 onClick={() => {
                   const title = course.stages.find(s => s.node_id === c.node_id)?.title ?? course.course_info.title;
+                  beginRevision();
                   setGoal(((k12 ? "Điều chỉnh " : "Revise ") + title + " — " + describeChange(c, k12) + ": ").slice(0, 500));
                   goalInput.current?.focus();
-                  setProposal(undefined);
                 }}
               >
                 {k12 ? "Sửa yêu cầu" : "Edit request"}
@@ -441,12 +472,12 @@ function ProposalReview({
             </fieldset>
           ))}
           <button
-            disabled={preview || busy || !chosen.length}
-            onClick={() => void run(true)}
+            disabled={preview || locked || !chosen.length}
+            onClick={() => void apply()}
           >
             {k12 ? "Áp dụng thay đổi đã chọn" : "Apply selected changes"}
           </button>
-          <button disabled={busy} onClick={() => { setProposal(undefined); setChosen([]); }}>{k12 ? "Bỏ qua đề xuất" : "Dismiss suggestions"}</button>
+          <button disabled={locked} onClick={() => { setProposal(undefined); setChosen([]); }}>{k12 ? "Bỏ qua đề xuất" : "Dismiss suggestions"}</button>
           {preview && <small>{k12 ? "Thay đổi trong bản xem trước không được lưu." : "Preview changes are not saved."}</small>}
         </>
       )}
@@ -454,13 +485,21 @@ function ProposalReview({
         <button
           onClick={() =>
             mina(
-              `Nhờ Mina sửa lộ trình môn ${course.course_info.title} (${id}). ${goal}`,
+              k12 ? `Nhờ Mina sửa lộ trình môn ${course.course_info.title} (${id}). ${goal}`
+                : `Help me revise the roadmap for ${course.course_info.title} (${id}). ${goal}`,
             )
           }
         >
-          Nhờ chatbot sửa
+          {k12 ? "Nhờ chatbot sửa" : "Ask Mina to revise"}
         </button>
       )}
+      {pending && <div role="alert">
+        <p>{uncertain}</p>
+        <button disabled={busy} onClick={() => void apply()}>{k12 ? "Thử áp dụng lại" : "Retry apply"}</button>
+        <button disabled={busy} onClick={() => refresh(k12 ? "Hãy kiểm tra các thay đổi đã lưu." : "Could not confirm whether the changes were saved. Check the reloaded course.")}>
+          {k12 ? "Tải lại môn học" : "Reload course"}
+        </button>
+      </div>}
       {error && <p role="alert">{error}</p>}
     </details>
   );

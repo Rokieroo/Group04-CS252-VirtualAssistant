@@ -95,7 +95,7 @@ it("accepts only chosen changes, refreshes the workspace and opens Mina with cou
   render(<CourseWorkspaceView {...props} preview={false} mina={mina} />);
   await userEvent.click(await screen.findByText("Personalize roadmap"));
   await userEvent.type(screen.getByLabelText("Learning goal"), "Review trees");
-  await userEvent.click(screen.getByText("Nhờ chatbot sửa"));
+  await userEvent.click(screen.getByText("Ask Mina to revise"));
   expect(mina.mock.calls[0][0]).toContain("crs_cs163");
   await userEvent.click(
     screen.getByRole("button", { name: "Request suggestions" }),
@@ -103,14 +103,15 @@ it("accepts only chosen changes, refreshes the workspace and opens Mina with cou
   const choices = await screen.findAllByRole("checkbox");
   await userEvent.click(choices[1]);
   await userEvent.click(screen.getByText("Apply selected changes"));
-  expect(accept).toHaveBeenCalledWith("crs_cs163", suggestion.proposal_id, [1]);
+  expect(accept).toHaveBeenCalledWith("crs_cs163", suggestion.proposal_id, [1], expect.any(String));
   expect(load).toHaveBeenCalledTimes(2);
   expect(await screen.findByText("Selected changes applied.")).toBeTruthy();
 });
 
 it.each([
-  { failure: new BackendError(409, "Proposal expired."), reloads: 1, message: "Proposal expired." },
-  { failure: new BackendError(0, "network"), reloads: 2, message: /Could not confirm whether the changes were saved/ },
+  { failure: new BackendError(409, "Proposal expired."), reloads: 2, message: /Proposal conflict/ },
+  { failure: new BackendError(404, "Proposal not found"), reloads: 2, message: /Proposal unavailable or expired/ },
+  { failure: new BackendError(0, "network"), reloads: 1, message: /Could not confirm whether the changes were saved/ },
 ])("tells a rejected Apply from one whose outcome is unknown ($reloads loads)", async ({ failure, reloads, message }) => {
   const load = vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValue(fixture.course_workspaces.crs_cs163);
   vi.spyOn(api, "proposeChanges").mockResolvedValue(fixture.roadmap_proposal_sample);
@@ -138,6 +139,7 @@ it("hands an unconfirmed Apply warning to the fallback when the reload finds no 
   await userEvent.click(screen.getByRole("button", { name: "Request suggestions" }));
   await userEvent.click((await screen.findAllByRole("checkbox"))[0]);
   await userEvent.click(screen.getByText("Apply selected changes"));
+  await userEvent.click(await screen.findByText("Reload course"));
   await vi.waitFor(() => expect(onMissing).toHaveBeenCalled());
   expect(onMissing).toHaveBeenCalledWith("rm_saved", expect.stringMatching(/Could not confirm whether the changes were saved/));
 });
@@ -328,4 +330,71 @@ it("uses explicit known and null flags without fetching the graph", async () => 
   expect(screen.getByText("Mark as known")).toBeTruthy();
   expect(screen.queryByText("Manage known topics")).toBeNull();
   expect(graph.fetchRoadmapGraph).not.toHaveBeenCalled();
+});
+
+async function openSuggestions() {
+  vi.spyOn(api, "fetchCourseWorkspace").mockResolvedValue(fixture.course_workspaces.crs_cs163);
+  const sample = fixture.roadmap_proposal_sample;
+  const propose = vi.spyOn(api, "proposeChanges").mockResolvedValue({
+    ...sample, changes: [sample.changes[0], sample.changes[0]],
+  });
+  const view = render(<CourseWorkspaceView {...props} preview={false} />);
+  await userEvent.click(await screen.findByText("Personalize roadmap"));
+  await userEvent.type(screen.getByLabelText("Learning goal"), "Trees");
+  await userEvent.click(screen.getByText("Request suggestions"));
+  await userEvent.click((await screen.findAllByRole("checkbox"))[1]);
+  return { propose, view };
+}
+
+it("retries the same ordered selection and key after a lost response", async () => {
+  const accept = vi.spyOn(api, "acceptChanges")
+    .mockRejectedValueOnce(new BackendError(0, "network"))
+    .mockRejectedValueOnce(new BackendError(503, "busy"))
+    .mockResolvedValue({});
+  await openSuggestions();
+  await userEvent.click(screen.getByText("Apply selected changes"));
+  await userEvent.click((await screen.findAllByRole("checkbox"))[0]);
+  await userEvent.click(screen.getByText("Apply selected changes"));
+  expect(accept).toHaveBeenCalledTimes(1);
+  await userEvent.click(screen.getByText("Retry apply"));
+  await userEvent.click(await screen.findByText("Retry apply"));
+  expect(await screen.findByText("Selected changes applied.")).toBeTruthy();
+  const first = accept.mock.calls[0];
+  expect(first[2]).toEqual([1]);
+  expect(first[3]).toBeTruthy();
+  expect(accept.mock.calls).toEqual([first, first, first]);
+});
+
+it("drops a pending retry on course switch", async () => {
+  vi.spyOn(api, "acceptChanges").mockRejectedValue(new BackendError(0, "network"));
+  const { view } = await openSuggestions();
+  await userEvent.click(screen.getByText("Apply selected changes"));
+  await screen.findByText("Retry apply");
+  view.rerender(<CourseWorkspaceView {...props} courseId="crs_toan11_k12" />);
+  await screen.findByText("Personalize roadmap");
+  expect(screen.queryByText("Retry apply")).toBeNull();
+});
+
+it("restores the previous request, accepted and skipped changes after failed revision", async () => {
+  const { propose } = await openSuggestions();
+  await userEvent.click(screen.getAllByText("Skip")[0]);
+  await userEvent.click(screen.getAllByText("Edit request")[0]);
+  propose.mockRejectedValueOnce(new Error("Offline"));
+  await userEvent.click(screen.getByText("Request suggestions"));
+  await screen.findByText("Offline");
+  await userEvent.click(screen.getByText("Cancel revision"));
+  expect(screen.getByDisplayValue("Trees")).toBeTruthy();
+  expect(screen.getByText("Undo skip")).toBeTruthy();
+  expect((screen.getAllByRole("checkbox")[1] as HTMLInputElement).checked).toBe(true);
+});
+
+it("sends the recovery key with the original ordered indices in the accept body", async () => {
+  const call = vi.spyOn(backend, "call").mockResolvedValue({});
+  await api.acceptChanges("a", "proposal-1", [2, 0], "retry-1");
+  expect(call).toHaveBeenCalledWith("/courses/a/roadmap:accept", {
+    method: "POST",
+    body: JSON.stringify({
+      proposal_id: "proposal-1", accepted_change_indices: [2, 0], idempotency_key: "retry-1",
+    }),
+  });
 });

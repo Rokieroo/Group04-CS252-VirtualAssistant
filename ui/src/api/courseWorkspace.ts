@@ -63,8 +63,9 @@ export const acceptChanges = (
   id: string,
   proposal_id: string,
   accepted_change_indices: number[],
+  idempotency_key: string,
 ) =>
   call(base(id) + "/roadmap:accept", {
     method: "POST",
-    body: JSON.stringify({ proposal_id, accepted_change_indices }),
+    body: JSON.stringify({ proposal_id, accepted_change_indices, idempotency_key }),
   });
