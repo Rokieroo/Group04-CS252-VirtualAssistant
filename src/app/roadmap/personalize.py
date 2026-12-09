@@ -178,6 +178,9 @@ def _is_valid_to_value(action: str, to_value: Any) -> bool:
     return False
 
 
+_TOPIC_ONLY_ACTIONS = frozenset({"skip_known", "reorder_within_week"})
+
+
 def _validate_changes(
     raw_changes: Any,
     valid_node_ids: set[str],
@@ -185,7 +188,7 @@ def _validate_changes(
 ) -> list[ProposalChange]:
     if not isinstance(raw_changes, list):
         return []
-    allowed_skip_ids = (
+    allowed_topic_ids = (
         valid_node_ids if topic_node_ids is None else (valid_node_ids & topic_node_ids)
     )
     validated: list[ProposalChange] = []
@@ -202,7 +205,8 @@ def _validate_changes(
         if (
             node_id not in valid_node_ids
             or action not in ALLOWED_ACTIONS
-            or (action == "skip_known" and node_id not in allowed_skip_ids)
+            # Only topics can be marked known or reordered; acceptance refuses the rest.
+            or (action in _TOPIC_ONLY_ACTIONS and node_id not in allowed_topic_ids)
             or not reason
             or not _is_valid_to_value(action, to_value)
         ):

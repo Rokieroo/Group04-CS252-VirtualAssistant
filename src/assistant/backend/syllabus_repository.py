@@ -169,12 +169,23 @@ def apply_changes(
 
     Planning and committing are the caller's: see ``replan``.
     """
+    # Take the learner's planner lock before any node write: ``replan`` takes it next
+    # (``make_plan``), and roadmap:accept takes it before its node writes, so both take the
+    # locks in one order and cannot deadlock on the same node (#391).
+    db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
     nodes = {node.id: node for node in _all_nodes(db, roadmap.id)}
     before = _matched_on(nodes.values())
     tasks = _tasks(db, user, list(nodes))
     _save_undo(db, user, roadmap, nodes, tasks, now)
     term = _term_start(nodes.values(), tasks)
-    weeks_before = _topic_weeks(nodes.values())
+    # The weeks each undated milestone's deadline may have been derived from, before the
+    # changes move topics; deadlines written before personal topics stopped counting
+    # (#360) may still carry their weeks.
+    derived_before = {
+        node.id: _derived_task_weeks(node, nodes.values())
+        for node in nodes.values()
+        if undated_milestone(node)
+    }
     retimed: list[RoadmapNode] = []
     for change in changes:
         node = nodes.get(change.node_id or "")
@@ -209,7 +220,10 @@ def apply_changes(
         retimed += [
             node for node in live
             if node.id not in seen_retimed and undated_milestone(node) and node.id in tasks
-            and tasks[node.id].due_at == term + WEEK * task_week(node, weeks_before)
+            and any(
+                tasks[node.id].due_at == term + WEEK * week
+                for week in derived_before.get(node.id, ())
+            )
         ]
         topic_weeks = _topic_weeks(live)
         for node in retimed:
@@ -365,23 +379,45 @@ def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     (``task_due_at``); the most common answer outvotes a deadline the learner moved."""
     # Every scheduled task votes, less the week it was given, so an undated milestone's
     # fallback week does not read back as a later term start.
-    topic_weeks = _topic_weeks(nodes)
     voters = [node for node in nodes if node.due_at is None and node.id in tasks]
     # Archived nodes vote only when no live node can, and then only with a week of their
     # own: an undated one's fallback week counted from topics that no longer count.
     voters = [node for node in voters if node.archived_at is None] or [
         node for node in voters if node.week is not None
     ]
-    starts = Counter(tasks[node.id].due_at - WEEK * task_week(node, topic_weeks) for node in voters)
+    # An undated milestone scheduled before personal topics stopped counting (#360) had its
+    # fallback week counted from them too, so it votes for both readings: the start the
+    # other deadlines agree on wins instead of a term shifted by the personal weeks.
+    starts = Counter(
+        start
+        for node in voters
+        for start in dict.fromkeys(
+            tasks[node.id].due_at - WEEK * week for week in _derived_task_weeks(node, nodes)
+        )
+    )
     return starts.most_common(1)[0][0] if starts else None
 
 
-def _topic_weeks(nodes) -> list[int]:
+def _derived_task_weeks(node: RoadmapNode, nodes) -> list[int]:
+    """The weeks ``node``'s task deadline may count from the term start: the current rule
+    first, then the one deadlines written before #360 used (personal topics counted)."""
+    nodes = list(nodes)
+    return list(
+        dict.fromkeys(
+            (
+                task_week(node, _topic_weeks(nodes)),
+                task_week(node, _topic_weeks(nodes, include_custom=True)),
+            )
+        )
+    )
+
+
+def _topic_weeks(nodes, *, include_custom: bool = False) -> list[int]:
     return [
         n.week for n in nodes
         if n.archived_at is None
         and n.type != "milestone"
-        and getattr(n, "origin", "syllabus") != "user_custom"
+        and (include_custom or getattr(n, "origin", "syllabus") != "user_custom")
         and n.week is not None
     ]
 
