@@ -46,21 +46,18 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
   const [pending, setPending] = useState<AcceptRequest>();
   const inFlight = useRef<symbol | null>(null);
   const [applying, setApplying] = useState(false);
-  const [applyError, setApplyError] = useState("");
   function refresh(message: string) {
     inFlight.current = null;
     setApplying(false);
     setPending(undefined);
-    setApplyError("");
     setNotice(message);
     reload(v => v + 1);
   }
-  async function submitApply(request: AcceptRequest) {
+  async function submitApply(request: AcceptRequest, reportError: (message: string) => void) {
     if (inFlight.current) return;
     const owner = Symbol();
     inFlight.current = owner;
     setApplying(true);
-    setApplyError("");
     try {
       await acceptChanges(...request);
       if (inFlight.current !== owner) return;
@@ -74,7 +71,7 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
           ? (k12 ? "Đề xuất không còn khả dụng. Kiểm tra lộ trình trước khi yêu cầu lại." : "Proposal unavailable or expired. Check the roadmap before requesting new suggestions.")
           : (k12 ? "Đề xuất đã thay đổi. Hãy kiểm tra lộ trình đã lưu." : "Proposal conflict. Check the saved roadmap before requesting new suggestions."));
       } else {
-        setApplyError(k12 ? "Không thể áp dụng thay đổi. Hãy kiểm tra lộ trình." : e.message);
+        reportError(k12 ? "Không thể áp dụng thay đổi. Hãy kiểm tra lộ trình." : e.message);
       }
     } finally {
       if (inFlight.current === owner) {
@@ -303,7 +300,6 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
             preview={preview}
             pending={pending}
             applying={applying}
-            applyError={applyError}
             submitApply={submitApply}
             refresh={refresh}
             mina={mina}
@@ -351,7 +347,6 @@ function ProposalReview({
   refresh,
   pending,
   applying,
-  applyError,
   submitApply,
   mina,
 }: {
@@ -361,8 +356,7 @@ function ProposalReview({
   preview: boolean;
   pending?: AcceptRequest;
   applying: boolean;
-  applyError: string;
-  submitApply: (request: AcceptRequest) => Promise<void>;
+  submitApply: (request: AcceptRequest, reportError: (message: string) => void) => Promise<void>;
   refresh: (notice: string) => void;
   mina?: Props["mina"];
 }) {
@@ -390,7 +384,8 @@ function ProposalReview({
       if (!proposal || !chosen.length) return;
       request = [id, proposal.proposal_id, [...chosen], crypto.getRandomValues(new Uint32Array(4)).join("-")];
     }
-    await submitApply(request);
+    setError("");
+    await submitApply(request, setError);
   }
 
   async function requestSuggestions() {
@@ -540,7 +535,7 @@ function ProposalReview({
           {k12 ? "Tải lại môn học" : "Reload course"}
         </button>
       </div>}
-      {(error || applyError) && <p role="alert">{error || applyError}</p>}
+      {error && <p role="alert">{error}</p>}
     </details>
   );
 }
