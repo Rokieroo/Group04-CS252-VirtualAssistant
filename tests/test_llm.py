@@ -204,3 +204,26 @@ def test_gemini_generate_handles_api_errors_transport_errors_and_usage(monkeypat
         client._generate("gemini-2.5-flash", "p", "", None, 100, 0.0, None)
 
 
+def test_retry_after_falls_back_to_http_header():
+    err = SimpleNamespace(details=None, response=SimpleNamespace(headers={"Retry-After": "12.5"}))
+    assert _retry_after(err) == 12.5
+    bad = SimpleNamespace(details=None, response=SimpleNamespace(headers={"retry-after": "not-a-number"}))
+    assert _retry_after(bad) is None
+
+
+def test_gemini_generate_uses_32k_for_gemini3_and_clamps_legacy_models():
+    configs = []
+
+    class RecordingModels:
+        def generate_content(self, *, model, contents, config):
+            configs.append((model, config.max_output_tokens))
+            return SimpleNamespace(text="{}", usage_metadata=None)
+
+    client = GeminiClient("test-key", ["gemini-3.5-flash-lite", "gemini-2.0-flash"])
+    client._client = SimpleNamespace(models=RecordingModels())
+    client._generate("gemini-3.5-flash-lite", "p", "", None, 32768, 0.1, None)
+    client._generate("gemini-2.0-flash", "p", "", None, 32768, 0.1, None)
+    assert configs == [("gemini-3.5-flash-lite", 32768), ("gemini-2.0-flash", 8192)]
+
+
+

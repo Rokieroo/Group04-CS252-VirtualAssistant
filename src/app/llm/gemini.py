@@ -32,12 +32,21 @@ class _ModelNotFound(RetryableError):
 
 
 def _retry_after(error) -> float | None:
-    """Seconds from the RetryInfo detail Gemini attaches to a 429, e.g. "42s"."""
+    """Seconds from Gemini RetryInfo details or HTTP Retry-After header."""
     details = error.details.get("error", {}).get("details", []) if isinstance(error.details, dict) else []
     for detail in details:
         if str(detail.get("@type", "")).endswith("RetryInfo"):
             try:
                 return float(str(detail.get("retryDelay", "")).rstrip("s"))
+            except ValueError:
+                return None
+    response = getattr(error, "response", None)
+    headers = getattr(response, "headers", None)
+    if headers is not None:
+        raw = headers.get("retry-after") or headers.get("Retry-After")
+        if raw is not None:
+            try:
+                return float(str(raw).strip())
             except ValueError:
                 return None
     return None
@@ -116,9 +125,12 @@ class GeminiClient(LLMClient):
                 verify = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
                 self._client = genai.Client(api_key=self.api_key, http_options=types.HttpOptions(
                     timeout=TIMEOUT_MS, client_args={"verify": verify}))
+        effective_max_tokens = (
+            min(max_tokens, 8192) if model.startswith(("gemini-1.5-", "gemini-2.0-")) else max_tokens
+        )
         config = types.GenerateContentConfig(
             system_instruction=system or None,
-            max_output_tokens=max_tokens,
+            max_output_tokens=effective_max_tokens,
             temperature=temperature,
             response_mime_type="application/json" if json_schema is not None else None,
             response_json_schema=json_schema,

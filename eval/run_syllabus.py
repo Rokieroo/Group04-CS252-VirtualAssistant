@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -31,7 +32,7 @@ from dotenv import load_dotenv
 
 from app.concepts import comparison_key
 from app.ingest import detect_media_type, extract_pages
-from app.llm import RetryableError, get_client
+from app.llm import RetryableError, get_client, is_live_client
 from app.syllabus import INPUT_TYPES, NotASyllabus, extract_syllabus, preview_syllabus
 
 DATASET = ROOT / "eval" / "syllabus"
@@ -159,6 +160,21 @@ def _has_extracted_content(draft) -> bool:
     ) or bool(getattr(draft, "program_courses", None))
 
 
+def _extract_with_retry(
+    llm, pages: list[str], *, max_retries: int = 0, sleep_fn=time.sleep
+):
+    """Call extract_syllabus with paced backoff on transient 429/5xx RetryableError."""
+    for attempt in range(max_retries + 1):
+        try:
+            return extract_syllabus(llm, pages)
+        except RetryableError as exc:
+            if attempt >= max_retries or (exc.retry_after or 0.0) > 60.0:
+                raise
+            wait = min(max(exc.retry_after or 0.0, 15.0 * (attempt + 1)), 60.0)
+            sleep_fn(wait)
+    raise AssertionError("unreachable")
+
+
 def classification_summary(records: list[tuple[str, str]]) -> dict:
     """Compute overall and per-type accuracy from ``(expected_input_type, predicted_input_type)``."""
     per_type: dict[str, dict[str, int]] = {
@@ -198,6 +214,10 @@ def main() -> int:
     )
     parser.add_argument("--refuse", type=Path, action="append", default=[],
                         help="a file that must be refused as not_a_syllabus (repeatable)")
+    parser.add_argument("--delay", type=float, default=None,
+                        help="seconds to pause between live documents (default: 2.0 when live, else 0)")
+    parser.add_argument("--max-retries", type=int, default=None,
+                        help="extra per-document retries on transient RetryableError (default: 2 when live, else 0)")
     args = parser.parse_args()
 
     # Read the whole corpus first: an unmigrated record must stop the run before any provider call.
@@ -212,6 +232,9 @@ def main() -> int:
     if not args.offline:
         load_dotenv(ROOT / ".env")  # LLM_PROVIDER / LLM_API_KEY; real env vars win
         llm = get_client()
+    live = (not args.offline) and is_live_client(llm)
+    delay = args.delay if args.delay is not None else (2.0 if live else 0.0)
+    max_retries = args.max_retries if args.max_retries is not None else (2 if live else 0)
     total: Counter = Counter()
     by_type: dict[str, Counter] = {}
     not_evaluated: Counter = Counter()
@@ -222,7 +245,9 @@ def main() -> int:
 
     print("| syllabus | file | input_type | " + " | ".join(FIELDS) + " | no page | warnings |")
     print("| --- | --- | --- |" + " ---: |" * (len(FIELDS) + 2))
-    for gold_file, gold in golds:
+    for index, (gold_file, gold) in enumerate(golds):
+        if index > 0 and delay > 0:
+            time.sleep(delay)
         input_type = gold["input_type"]
         # A curriculum is classified, but the four F1 fields describe a single course.
         scored_type = input_type != "program_curriculum"
@@ -233,7 +258,11 @@ def main() -> int:
         path = document_for(gold_file)
         try:
             path, pages = _read_document_pages(gold_file)
-            draft = preview_syllabus(pages, None) if args.offline else extract_syllabus(llm, pages)
+            draft = (
+                preview_syllabus(pages, None)
+                if args.offline
+                else _extract_with_retry(llm, pages, max_retries=max_retries)
+            )
         except (ValueError, RetryableError) as exc:  # NotASyllabus included: all a miss
             print(f"| {gold['id']} | {path.suffix} | error | error: {exc} |")
             if scored_type:
@@ -287,12 +316,14 @@ def main() -> int:
 
     refused = []
     for path in args.refuse:
+        if delay > 0:
+            time.sleep(delay)
         try:
             pages = read_pages(path)
             if args.offline:
                 preview_syllabus(pages, None)
             else:
-                extract_syllabus(llm, pages)
+                _extract_with_retry(llm, pages, max_retries=max_retries)
             refused.append(False)
             print(f"{path.name}: parsed as a syllabus (expected not_a_syllabus)")
         except NotASyllabus:

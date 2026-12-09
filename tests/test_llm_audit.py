@@ -567,3 +567,24 @@ def test_preview_syllabus_never_marks_fake_llm_as_live_provider():
     draft = preview_syllabus([SAMPLE_SYLLABUS], None)
     assert draft.provider == "offline"
     assert draft.fallback_reason == "not_configured"
+
+
+def test_audit_taxonomy_probe_triggers_llm_with_1024_token_budget():
+    from app.catalog.taxonomy import _matched
+
+    tags = _matched("Spectral Graph Partitioning")
+    assert tags and all(t.needs_review for t in tags)
+
+    captured: dict[str, int] = {}
+
+    def spy_stub(prompt: str, options: dict) -> str:
+        captured["max_tokens"] = options.get("max_tokens", 0)
+        return json.dumps({"subjects": ["ds.trees", "ds.algorithms"], "confidence": 0.8})
+
+    llm = MeteredLLM(StubLiveLLM(spy_stub))
+    resolved = tag_node({"title": "Spectral Graph Partitioning"}, course="", llm=llm)
+    assert llm.calls == 1
+    assert captured["max_tokens"] == 1024
+    assert [t.subject_id for t in resolved] == ["ds.trees", "ds.algorithms"]
+    assert all(t.method == "llm" for t in resolved)
+
