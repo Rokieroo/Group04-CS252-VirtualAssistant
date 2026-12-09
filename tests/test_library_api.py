@@ -159,9 +159,10 @@ def test_unified_library_ordering_filters_open_tracking_and_safety(app, client, 
     assert res_all.status_code == 200, res_all.text
     items = res_all.json()["items"]
     kinds = [i["kind"] for i in items]
-    # Ordered: user_material -> textbook -> external
-    assert kinds.index("user_material") < kinds.index("textbook")
-    assert kinds.index("textbook") < kinds.index("external")
+    # Ordered (#324): uploads -> free, registration-free sources -> the rest; the CLRS
+    # entry has no openable link, so it follows the free external resource.
+    assert kinds.index("user_material") < kinds.index("external")
+    assert kinds.index("external") < kinds.index("textbook")
 
     titles = {i["title"] for i in items}
     assert "Week06_BST_Slides.txt" in titles
