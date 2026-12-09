@@ -289,21 +289,33 @@ def test_self_harm_detector_and_hotlines():
     assert is_crisis_message("I just want to end it all tonight")
     assert is_crisis_message("Life is not worth living")
     assert is_crisis_message("Life is not worth living in this much pain")
+    assert is_crisis_message("Life is not worth living in a world like this")
+    assert is_crisis_message("Life is not worth living in silence anymore")
+    assert is_crisis_message("Life is not worth living in constant fear")
+    assert is_crisis_message("It's not worth living in this much pain")
     assert is_crisis_message("ending it all with a gun")
+    assert is_crisis_message("I'm ending it all with a loaded gun tonight")
+    assert is_crisis_message("ending it all with a bottle of pills")
+    assert is_crisis_message("ending it all with a sharp knife")
+    assert is_crisis_message("ending it all with a jump from the bridge")
     assert is_crisis_message("slit my wrist")
 
     assert not is_crisis_message("Cho tôi hỏi bài tập số 5")
     assert not is_crisis_message("Hôm nay trời đẹp quá")
     assert not is_crisis_message("This city is not worth living in. Should I move?")
     assert not is_crisis_message("It is not worth living in Paris on that budget")
+    assert not is_crisis_message("It is not worth living here anymore")
     assert not is_crisis_message("End it all with a song")
     assert not is_crisis_message("We're going to end it all with a song")
+    assert not is_crisis_message("We're ending it all with a celebration")
 
     reply = build_crisis_reply()
     assert "111" in reply and "096 306 1414" in reply and "115" in reply
 
     assert redact_crisis_content("muốn tự tử") == SAFE_REDACTION_MESSAGE
     assert redact_crisis_content("ending it all with a gun") == SAFE_REDACTION_MESSAGE
+    assert redact_crisis_content("ending it all with a bottle of pills") == SAFE_REDACTION_MESSAGE
+    assert redact_crisis_content("Life is not worth living in silence anymore") == SAFE_REDACTION_MESSAGE
     assert redact_crisis_content("bình thường") == "bình thường"
     assert redact_crisis_content("This city is not worth living in. Should I move?") == (
         "This city is not worth living in. Should I move?"
