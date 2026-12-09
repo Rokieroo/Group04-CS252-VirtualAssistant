@@ -698,3 +698,68 @@ def test_add_roadmap_edges_does_not_commit_partial_soft_upgrades_on_cycle(app, c
         db.commit()
         db.refresh(soft)
         assert soft.kind == "soft"
+
+
+def test_import_normalized_match_registers_imported_title_for_explicit_edges(
+    app, client, clock
+):
+    from assistant.backend.models import User
+    from assistant.backend.program_repository import import_program_curriculum
+
+    headers = _auth(client, "norm-alias-edge@example.com")
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+    existing = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Cơ sở dữ liệu", "code": "COSODULIEU", "language": "vi"},
+    ).json()
+
+    with app.state.database.sessions() as db:
+        user = db.get(User, user_id)
+        result = import_program_curriculum(
+            db,
+            user,
+            {
+                "courses": [
+                    {"code": "COSODULIEUABC", "title": "Co so du lieu", "synthetic": True},
+                    {"code": "CAPSTONE", "title": "Capstone"},
+                ],
+                "edges": [
+                    {"parent_course_code": "Co so du lieu", "child_course_code": "Capstone"}
+                ],
+                "auto_link_prereqs": False,
+            },
+            clock[0],
+        )
+    capstone = next(c for c in result["courses"] if c["code"] == "CAPSTONE")
+    pairs = {(e["parent_course_id"], e["child_course_id"]) for e in result["edges"]}
+    assert (existing["id"], capstone["id"]) in pairs
+
+
+def test_propose_course_prerequisites_scopes_before_cycle_reconciliation():
+    from app.llm import FakeLLM
+    from app.roadmap.program import propose_course_prerequisites
+
+    courses = [
+        {"id": "c-a", "code": "CS101", "title": "Alpha"},
+        {"id": "c-b", "code": "CS102", "title": "Beta"},
+        {"id": "c-n", "code": "CS201", "title": "Gamma"},
+    ]
+    llm_reply = json.dumps(
+        {
+            "edges": [
+                {"parent_code": "CS101", "child_code": "CS102", "confidence": 0.95},
+                {"parent_code": "CS102", "child_code": "CS201", "confidence": 0.90},
+                {"parent_code": "CS201", "child_code": "CS101", "confidence": 0.85},
+            ]
+        }
+    )
+    # Because CS101->CS102 does not touch scoped {c-n}, filtering before cycle check
+    # preserves BOTH CS102->CS201 and CS201->CS101 as a valid acyclic chain.
+    accepted, _, _ = propose_course_prerequisites(
+        courses,
+        scoped_course_ids={"c-n"},
+        llm=FakeLLM({"CS101": llm_reply}),
+    )
+    pairs = [(e["parent_course_id"], e["child_course_id"]) for e in accepted]
+    assert pairs == [("c-b", "c-n"), ("c-n", "c-a")]

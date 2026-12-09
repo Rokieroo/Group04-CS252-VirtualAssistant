@@ -12,6 +12,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
@@ -45,6 +46,16 @@ class IngestReport:
     updated: int = 0
     skipped: Counter = field(default_factory=Counter)  # reason -> records
     error: str | None = None
+
+
+def _safe_proficiency_url(url: str | None) -> str:
+    """Return scheme://host/path without query strings, fragments, or userinfo for LLM prompts."""
+    if not url:
+        return ""
+    parts = urlsplit(url.strip())
+    if not parts.scheme or not parts.hostname:
+        return ""
+    return f"{parts.scheme}://{parts.hostname}{parts.path}"
 
 
 def _assign(row, values: dict) -> bool:
@@ -114,7 +125,7 @@ class _Upsert:
         computed_proficiency = classify_proficiency(
             title,
             description=getattr(record, "description", "") or "",
-            url=url,
+            url=_safe_proficiency_url(url),
             fmt=fmt,
             llm=self.llm,
         )
@@ -289,6 +300,7 @@ def enrich_resource_proficiencies(
     llm: LLMClient | None = None,
     resource_ids: Iterable[str] | None = None,
     force: bool = False,
+    include_unverified: bool = False,
 ) -> int:
     """Classify and persist ``resources.proficiency_level`` using ``llm`` or heuristic fallback."""
     stmt = select(Resource).order_by(Resource.id)
@@ -297,23 +309,29 @@ def enrich_resource_proficiencies(
         if not ids:
             return 0
         stmt = stmt.where(Resource.id.in_(ids))
+    elif not include_unverified:
+        stmt = stmt.where(
+            Resource.source_connector.is_not(None),
+            Resource.verification_status.in_(CANDIDATE_STATUSES),
+        )
     rows = list(db.scalars(stmt))
     live = can_invoke_llm(llm)
     updated = 0
     for row in rows:
         if not live and not force and row.proficiency_level is not None:
             continue
+        safe_url = _safe_proficiency_url(row.canonical_url or row.url)
         level = (
             classify_proficiency(
                 row.title,
-                url=row.canonical_url or row.url,
+                url=safe_url,
                 fmt=row.format or row.kind or "",
                 llm=llm,
             )
             if live
             else classify_proficiency_heuristic(
                 row.title,
-                url=row.canonical_url or row.url,
+                url=safe_url,
                 fmt=row.format or row.kind or "",
             )
         )

@@ -639,6 +639,7 @@ def import_program_curriculum(
     by_title: dict[str, Course] = {
         c.title.strip().casefold(): c for c in existing_courses if c.title
     }
+    alias_owners: dict[str, set[str]] = defaultdict(set)
     by_norm_title: dict[str, list[Course]] = defaultdict(list)
     for c in existing_courses:
         if c.title:
@@ -688,6 +689,9 @@ def import_program_curriculum(
                         course = cand
                         if code:
                             by_code[code.casefold()] = cand
+                        alias_key = title.casefold()
+                        alias_owners[alias_key].add(cand.id)
+                        by_title.setdefault(alias_key, cand)
         lang = str(item.get("language") or default_lang)
         if course is None:
             course = Course(
@@ -730,10 +734,17 @@ def import_program_curriculum(
         )
     )
     all_ids = [c.id for c in all_user_courses]
-    # A title shared by several courses names none of them: such an edge endpoint is
-    # skipped rather than bound to whichever row the title index kept.
-    title_counts = Counter(c.title.strip().casefold() for c in all_user_courses if c.title)
-    by_title = {key: course for key, course in by_title.items() if title_counts[key] <= 1}
+    # A title or imported alias shared by several courses names none of them: such an edge
+    # endpoint is skipped rather than bound to whichever row the title index kept.
+    title_owners: dict[str, set[str]] = defaultdict(set)
+    for c in all_user_courses:
+        if c.title:
+            title_owners[c.title.strip().casefold()].add(c.id)
+    for alias_key, owners in alias_owners.items():
+        title_owners[alias_key].update(owners)
+    by_title = {
+        key: course for key, course in by_title.items() if len(title_owners[key]) <= 1
+    }
     existing_pairs = _existing_course_edges(db, all_ids)
 
     explicit_candidates: list[dict] = []
@@ -762,14 +773,10 @@ def import_program_curriculum(
         inferred, _, _ = propose_course_prerequisites(
             [{"id": c.id, "code": c.code or "", "title": c.title} for c in all_user_courses],
             existing_edges=current_pairs,
+            scoped_course_ids=imported_ids,
             llm=llm,
         )
-        scoped_inferred = [
-            e
-            for e in inferred
-            if e["parent_course_id"] in imported_ids or e["child_course_id"] in imported_ids
-        ]
-        _save_course_edges(db, user.id, scoped_inferred)
+        _save_course_edges(db, user.id, inferred)
     db.commit()
     return build_program_map(db, user, now)
 

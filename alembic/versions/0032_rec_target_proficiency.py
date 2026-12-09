@@ -1,6 +1,6 @@
 """Persist target_proficiency on cached recommendations for stale-target invalidation (#390).
 
-Revision ID: 0032_recommendation_target_proficiency
+Revision ID: 0032_rec_target_proficiency
 Revises: 0031_drop_unused_tables
 Create Date: 2026-12-09
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0032_recommendation_target_proficiency"
+revision: str = "0032_rec_target_proficiency"
 down_revision: str | None = "0031_drop_unused_tables"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None

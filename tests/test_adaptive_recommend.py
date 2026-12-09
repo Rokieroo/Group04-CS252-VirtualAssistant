@@ -600,3 +600,225 @@ def test_recommendation_cache_invalidation_fsrs_mastery_and_race_guard(app, clie
         assert persisted_raced
         assert all(r.target_proficiency == "advanced" for r in persisted_raced)
         assert persisted_raced[0].resource_ref == f"catalog:{adv_id}"
+
+
+def test_enrich_resource_proficiencies_sanitizes_urls_and_scopes_catalog_rows(app, client, clock):
+    from app.llm import LLMClient, LLMResult
+    from assistant.backend.catalog_ingest import enrich_resource_proficiencies
+
+    del client
+    prompts: list[str] = []
+
+    class _RecordingLLM(LLMClient):
+        def complete(self, prompt: str, **options) -> LLMResult:
+            del options
+            prompts.append(prompt)
+            return LLMResult(
+                text=json.dumps({"proficiency_level": "advanced"}),
+                input_tokens=10,
+                output_tokens=5,
+                cost_usd=0.0,
+            )
+
+    with app.state.database.sessions() as db:
+        r_conn = Resource(
+            url="https://user:secretpass@ocw.mit.edu/alg?token=supersecret#frag",
+            canonical_url="https://user:secretpass@ocw.mit.edu/alg?token=supersecret#frag",
+            title="Algorithms Design",
+            provider="mit_ocw",
+            source_connector="mit_ocw",
+            verification_status="verified",
+            format="article",
+            ingested_at=clock[0],
+        )
+        r_web = Resource(
+            url="https://private.example.com/notes?auth=secret2",
+            canonical_url="https://private.example.com/notes?auth=secret2",
+            title="Web Search Candidate",
+            provider="web",
+            source_connector=None,
+            verification_status="verified",
+            format="article",
+        )
+        r_rej = Resource(
+            url="https://ocw.mit.edu/rejected-course",
+            canonical_url="https://ocw.mit.edu/rejected-course",
+            title="Rejected Resource",
+            provider="mit_ocw",
+            source_connector="mit_ocw",
+            verification_status="rejected",
+            format="article",
+        )
+        db.add_all([r_conn, r_web, r_rej])
+        db.commit()
+
+        updated = enrich_resource_proficiencies(db, llm=_RecordingLLM())
+        db.commit()
+
+        assert updated == 1
+        assert len(prompts) == 1
+        assert "https://ocw.mit.edu/alg" in prompts[0]
+        assert "secretpass" not in prompts[0]
+        assert "supersecret" not in prompts[0]
+        assert "frag" not in prompts[0]
+        assert r_conn.proficiency_level == "advanced"
+        assert r_web.proficiency_level is None
+        assert r_rej.proficiency_level is None
+
+
+def test_recommendation_refresh_respects_concurrent_feedback_and_discards_superseded_external_payload(
+    app, client, clock, monkeypatch
+):
+    from datetime import timedelta
+
+    from sqlalchemy import select
+
+    from app.recommend import Recommendation as DomainRec
+    from assistant.backend.models import (
+        ExternalResult,
+        Recommendation,
+        RecommendationEvent,
+        RoadmapNode,
+    )
+    from assistant.backend.recommendations_repository import (
+        EXTERNAL,
+        get_or_generate_node_recommendations,
+    )
+
+    headers = _auth(client, "rec_feedback_race@example.com")
+    now = clock[0]
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Data Structures and Algorithms", "language": "en"},
+    ).json()
+    rm = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Graph Traversal", "week": 1, "type": "topic"}]},
+    ).json()
+    node_id = rm["nodes"][0]["id"]
+    user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+
+    discarded_url = "https://openstax.org/discarded-external"
+    kept_url = "https://openstax.org/kept-external"
+    discarded_hash = hashlib.sha256(discarded_url.encode("utf-8")).hexdigest()
+    kept_hash = hashlib.sha256(kept_url.encode("utf-8")).hexdigest()
+
+    with app.state.database.sessions() as db:
+        node = db.get(RoadmapNode, node_id)
+        # Seed initial active recommendation X so a concurrent "not_helpful" event can target it.
+        seed_rec = Recommendation(
+            id="seed-rec-x",
+            user_id=user_id,
+            node_id=node_id,
+            resource_ref="catalog:res-x",
+            kind="catalog",
+            rank=1,
+            score=0.9,
+            reason="Initial",
+            target_proficiency=None,
+            created_at=now - timedelta(days=2),  # expired TTL so refresh runs
+        )
+        db.add(seed_rec)
+        db.commit()
+
+        import assistant.backend.recommendations_repository as rec_repo
+
+        pass_num = 0
+
+        def stub_recommend(node_arg, learner, *, database, external, feedback, limit):
+            del node_arg, learner, database, external, limit
+            nonlocal pass_num
+            pass_num += 1
+            if pass_num == 1:
+                # Concurrent request records "not_helpful" on seed-rec-x AND raises score to 95.0.
+                with app.state.database.sessions() as other_db:
+                    other_node = other_db.get(RoadmapNode, node_id)
+                    other_node.best_test_score = 95.0
+                    other_db.add(
+                        RecommendationEvent(
+                            recommendation_id="seed-rec-x",
+                            event="not_helpful",
+                            created_at=now + timedelta(seconds=1),
+                        )
+                    )
+                    other_db.commit()
+                return [
+                    DomainRec(
+                        kind="external",
+                        source_id=discarded_url,
+                        title="Discarded External",
+                        url=discarded_url,
+                        format="reading",
+                        score=0.88,
+                        reason="First pass",
+                    )
+                ]
+            assert "res-x" in feedback.rejected
+            return [
+                DomainRec(
+                    kind="external",
+                    source_id=kept_url,
+                    title="Kept External",
+                    url=kept_url,
+                    format="reading",
+                    score=0.92,
+                    reason="Second pass",
+                )
+            ]
+
+        monkeypatch.setattr(rec_repo, "recommend", stub_recommend)
+        out = get_or_generate_node_recommendations(db, node, user_id, now + timedelta(seconds=5))
+        assert [item.resource_ref for item in out] == [f"external:{kept_hash}"]
+        assert db.get(ExternalResult, (kept_hash, EXTERNAL)) is not None
+        assert db.get(ExternalResult, (discarded_hash, EXTERNAL)) is None
+
+        # Next: if a concurrent session already published a fresh list for the latest
+        # target & feedback under the node lock, the slower refresh reuses it instead of overwriting.
+        for r in db.scalars(
+            select(Recommendation).where(
+                Recommendation.node_id == node_id, Recommendation.dismissed_at.is_(None)
+            )
+        ):
+            r.dismissed_at = now + timedelta(seconds=6)
+        db.commit()
+
+        pass_num = 0
+
+        def racing_concurrent_publish(node_arg, learner, *, database, external, feedback, limit):
+            del node_arg, learner, database, external, feedback, limit
+            with app.state.database.sessions() as other_db:
+                other_db.add(
+                    Recommendation(
+                        id="concurrent-winner",
+                        user_id=user_id,
+                        node_id=node_id,
+                        resource_ref=f"external:{kept_hash}",
+                        kind="external",
+                        rank=1,
+                        score=0.99,
+                        reason="Concurrent winner",
+                        target_proficiency="advanced",
+                        created_at=now + timedelta(seconds=8),
+                    )
+                )
+                other_db.commit()
+            return [
+                DomainRec(
+                    kind="external",
+                    source_id=discarded_url,
+                    title="Stale Loser",
+                    url=discarded_url,
+                    format="reading",
+                    score=0.70,
+                    reason="Should not win",
+                )
+            ]
+
+        monkeypatch.setattr(rec_repo, "recommend", racing_concurrent_publish)
+        reused_out = get_or_generate_node_recommendations(
+            db, node, user_id, now + timedelta(seconds=10)
+        )
+        assert [item.id for item in reused_out] == ["concurrent-winner"]
+        assert db.get(ExternalResult, (discarded_hash, EXTERNAL)) is None
