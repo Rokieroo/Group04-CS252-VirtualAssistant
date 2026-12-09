@@ -25,6 +25,7 @@ from app.roadmap import (
 
 from .catalog_models import Item, NodeMaterial, RoadmapEdge
 from .catalog_repository import node_sources
+from .material_repository import REJECTED
 from .models import (
     Course,
     FormativeAssessment,
@@ -63,8 +64,17 @@ def _stage_write_lock(db, node: RoadmapNode) -> Iterator[None]:
     """Serialize one stage's read-decide-write: a process lock (SQLite has no row locks)
     and the node row lock on PostgreSQL. The node is read again once the lock is held,
     so a submission decides on what a concurrent one committed. Hold it until commit."""
-    with _STAGE_LOCKS[hash(node.id) % _STAGE_LOCK_STRIPES]:
-        db.execute(select(RoadmapNode.id).where(RoadmapNode.id == node.id).with_for_update())
+    node_id = node.id
+    # Release the connection before queueing on the stripe: a request waiting here must
+    # not hold a pool connection the request holding the stripe needs.
+    db.rollback()
+    with _STAGE_LOCKS[hash(node_id) % _STAGE_LOCK_STRIPES]:
+        locked = db.scalar(
+            select(RoadmapNode.id).where(RoadmapNode.id == node_id).with_for_update()
+        )
+        if locked is None:  # archived or deleted while this request waited
+            db.rollback()
+            raise HTTPException(404, "Roadmap node not found")
         db.refresh(node)
         yield
 
@@ -233,10 +243,21 @@ def _update_fsrs_cards_for_node(
             )
         )
     )
+    # A page the learner rejected for this stage gives it no cards, whichever way its
+    # items are found; pages with no attachment row for the stage still count.
+    rejected_ids = set(
+        db.scalars(
+            select(NodeMaterial.source_id).where(
+                NodeMaterial.node_id == node.id, NodeMaterial.confidence <= REJECTED
+            )
+        )
+    )
     candidate_items: list[Item] = []
     if node.concept_id:
         candidate_items.extend(
-            db.scalars(select(Item).where(Item.concept_id == node.concept_id))
+            item
+            for item in db.scalars(select(Item).where(Item.concept_id == node.concept_id))
+            if item.source_id not in rejected_ids
         )
     if source_ids:
         candidate_items.extend(

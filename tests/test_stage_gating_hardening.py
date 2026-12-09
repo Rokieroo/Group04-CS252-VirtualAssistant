@@ -8,11 +8,13 @@ from datetime import UTC, datetime, timedelta
 from conftest import register
 from sqlalchemy import select
 
+from assistant.backend import gating_repository
 from assistant.backend.catalog_models import Concept, Item, NodeMaterial
 from assistant.backend.gating_repository import (
     canonical_progress_pct,
     compute_roadmap_stage_states,
     submit_stage_assessment,
+    update_stage_progress,
 )
 from assistant.backend.models import (
     Course,
@@ -21,6 +23,7 @@ from assistant.backend.models import (
     ReviewCard,
     Roadmap,
     RoadmapNode,
+    Source,
     Task,
     User,
 )
@@ -198,3 +201,64 @@ def test_submit_decides_on_the_state_a_concurrent_submission_committed(app, clie
     with app.state.database.sessions() as db:
         stored = db.get(RoadmapNode, a)
         assert (stored.status, stored.best_test_score) == ("verified_passed", 100.0)
+
+
+def test_concept_items_from_a_rejected_page_get_no_review_card(app, client):
+    body = register(client, email="fsrs-concept@example.com")
+    headers = {"Authorization": f"Bearer {body['access_token']}"}
+    course, _, a, _ = _two_stage_course(client, headers)
+    keys = _questions(app, client, headers, course["id"], a)
+    with app.state.database.sessions() as db:
+        rejected_source = db.scalars(
+            select(FormativeAssessment.source_id).where(FormativeAssessment.node_id == a)
+        ).first()
+        other = Source(id="fsrs-concept-other", course_id=course["id"], kind="material",
+                       file_name="other.txt", page=1, text="Hash tables recap")
+        concept = Concept(course_id=course["id"], slug="hashing", title="Hashing")
+        db.add_all([other, concept])
+        db.flush()
+        db.get(RoadmapNode, a).concept_id = concept.id
+        rejected = Item(concept_id=concept.id, source_id=rejected_source, type="short",
+                        prompt="Rejected page item", answer="x")
+        unattached = Item(concept_id=concept.id, source_id=other.id, type="short",
+                          prompt="Unattached page item", answer="y")
+        db.add_all([rejected, unattached])
+        db.add(NodeMaterial(node_id=a, source_id=rejected_source, confidence=0.0,
+                            method="manual"))
+        db.commit()
+        rejected_id, unattached_id = rejected.id, unattached.id
+    res = client.post(f"/api/v1/roadmap-nodes/{a}/assessment:submit", headers=headers,
+                      json={"answers": _answers(keys, correct=True)})
+    assert res.status_code == 200, res.text
+    with app.state.database.sessions() as db:
+        assert db.get(ReviewCard, (body["user"]["id"], rejected_id)) is None
+        assert db.get(ReviewCard, (body["user"]["id"], unattached_id)) is not None
+
+
+def test_waiting_for_the_stage_lock_holds_no_connection(app, client, monkeypatch):
+    body = register(client, email="stage-wait@example.com")
+    headers = {"Authorization": f"Bearer {body['access_token']}"}
+    course, rm, a, _ = _two_stage_course(client, headers, gating_mode="soft")
+    in_tx = []
+    with app.state.database.sessions() as db:
+        real = gating_repository._STAGE_LOCKS
+
+        class Recording:
+            def __init__(self, lock):
+                self.lock = lock
+
+            def __enter__(self):
+                in_tx.append(db.in_transaction())
+                return self.lock.__enter__()
+
+            def __exit__(self, *exc):
+                return self.lock.__exit__(*exc)
+
+        monkeypatch.setattr(gating_repository, "_STAGE_LOCKS", tuple(Recording(lk) for lk in real))
+        node = db.get(RoadmapNode, a)  # the route's ownership reads open a transaction
+        assert db.in_transaction()
+        update_stage_progress(
+            db, node, db.get(Roadmap, rm["id"]), db.get(Course, course["id"]),
+            db.get(User, body["user"]["id"]), "in_progress", datetime.now(UTC),
+        )
+    assert in_tx == [False]
