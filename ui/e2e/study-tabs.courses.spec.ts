@@ -34,18 +34,18 @@ async function installRoutes(
         return send({
           items: [
             {
-              id: "book",
-              title: "Graph algorithms",
-              course_id: "a",
-              kind: "textbook",
-              proficiency_level: "basic",
-            },
-            {
               id: "lab",
               title: "Packet lab",
               course_id: "b",
               kind: "external",
               proficiency_level: "advanced",
+            },
+            {
+              id: "book",
+              title: "Graph algorithms",
+              course_id: "a",
+              kind: "textbook",
+              proficiency_level: "basic",
             },
             {
               id: "slides",
@@ -150,6 +150,8 @@ test("Library prioritizes uploads, filters by course and level, and refreshes af
   await expect(library.locator("article").first()).toContainText(
     "Week 2 slides",
   );
+  await expect(library.locator("article").nth(1)).toContainText("Packet lab");
+  await expect(library.locator("article").nth(2)).toContainText("Graph algorithms");
   const upload = library.getByRole("button", {
     name: "Upload or manage materials",
   });

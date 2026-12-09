@@ -92,7 +92,7 @@ export function ResourceLibrary({
   go,
   showUpload,
 }: Props) {
-  const labels = k12
+  const labels: Record<string, string> = k12
     ? {
         user_material: "Tài liệu của tôi",
         textbook: "Sách giáo khoa",
@@ -192,6 +192,16 @@ export function ResourceLibrary({
         .toLocaleLowerCase()
         .includes(search.trim().toLocaleLowerCase()),
   );
+  // Keep uploads first on older servers too. Preserve the API's access ranking within each tier.
+  const ranked = (visible ?? []).sort((a, b) =>
+    Number(b.kind === "user_material") - Number(a.kind === "user_material"));
+  const groups: Resource[][] = [];
+  for (const item of ranked) {
+    const previous = groups[groups.length - 1];
+    if (previous && previous[0].kind === item.kind) previous.push(item);
+    else groups.push([item]);
+  }
+
   return (
     <section className="card resource-library" aria-label="Course resources">
       {preview && <small>Sample course resources</small>}
@@ -306,12 +316,11 @@ export function ResourceLibrary({
           onRead={reading.track ? recordLibraryOpen : undefined}
           onClose={() => setReading(undefined)} />
       )}
-      {Object.entries(labels).map(([key, label]) => {
-        const group = visible?.filter((i) => i.kind === key);
-        if (!group?.length) return null;
+      {groups.map(group => {
+        const first = group[0];
         return (
-          <section key={key}>
-            <h2>{label}</h2>
+          <section key={first.id}>
+            <h2>{labels[first.kind] ?? first.kind}</h2>
             {group.map((item) => (
               <article key={item.id}>
                 <strong>
