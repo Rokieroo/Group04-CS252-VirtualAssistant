@@ -27,11 +27,15 @@ from app.syllabus.anchors import (
 )
 from app.syllabus.checks import SyllabusWarning, check_syllabus
 from app.syllabus.classifier import (
+    GDPT_HEADING,
     INPUT_TYPES,
     InputType,
     classify_syllabus_pages,
     default_guidance_message,
+    extract_program_courses,
     fallback_course_code,
+    grade_course_code,
+    is_grade_title_grounded,
 )
 from app.syllabus.parse import integer, text
 from app.syllabus.schema import MAX_WEEK
@@ -39,6 +43,7 @@ from app.syllabus.schema import MAX_WEEK
 log = logging.getLogger("app.syllabus")
 
 PROMPT = Path(__file__).parent / "prompts" / "syllabus_v3.txt"
+SYLLABUS_MAX_TOKENS = 32768
 ASSESSMENT_KINDS = ("quiz", "midterm", "final", "project", "other")
 DOCUMENT_KINDS = ("syllabus", "program_curriculum", "lecture_slides", "other")
 VALID_SYLLABUS_KINDS = ("syllabus", "program_curriculum")
@@ -169,9 +174,19 @@ def extract_syllabus(llm: LLMClient, pages: list[str]) -> SyllabusDraft:
     prompt = (BLOCKS.wrap("syllabus_anchors", "\n".join(a.describe() for a in anchors)) + "\n"
               + BLOCKS.wrap("document_text", document))
     answer = llm.complete(prompt, system=PROMPT.read_text(encoding="utf-8"),
-                          json_schema=SYLLABUS_SCHEMA, max_tokens=8192,
+                          json_schema=SYLLABUS_SCHEMA, max_tokens=SYLLABUS_MAX_TOKENS,
                           temperature=0.1).text  # thinking counts against max_tokens
     parsed, dropped = parse_answer(answer, pages)
+    if parsed.get("_input_type") == "program_curriculum" and len(parsed["program_courses"]) < 2:
+        offline_courses, offline_edges = extract_program_courses(pages)
+        if len(offline_courses) >= 2:
+            parsed["program_courses"] = offline_courses
+            if not parsed["program_edges"]:
+                codes = {c["code"] for c in offline_courses}
+                parsed["program_edges"] = [
+                    edge for edge in offline_edges
+                    if {edge["parent_course_code"], edge["child_course_code"]} <= codes
+                ]
     if not _has_syllabus_evidence(parsed, pages):
         raise NotASyllabus("the model found no schedule, weighted assessment or CLO code")
     input_type, confidence, guidance, reason = _classification_from_parsed(parsed, pages)
@@ -224,16 +239,25 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
     kept_courses = []
     seen_codes: set[str] = set()
     seen_titles: set[str] = set()
+    code_aliases: dict[str, str] = {}
     for raw in raw_courses:
         item = _cited(raw, _program_course, numbers)
         if not item:
             continue
         page = pages[item["source_page"] - 1]
-        # A printed code and the title must both be written on the cited page.
-        if item["code"] and not _written(item["code"], page):
+        # A printed code and the title must both be written on the cited page,
+        # except K-12 grade units ("Toán lớp 10") where the subject heading appears on early pages.
+        title_written = _written(item["title"], page)
+        grade_grounded = not title_written and is_grade_title_grounded(item["title"], page, pages)
+        if not title_written and not grade_grounded:
             continue
-        if not _written(item["title"], page):
-            continue
+        raw_code = item["code"]
+        if raw_code and not _written(raw_code, page):
+            if grade_course_code(item["title"], pages):
+                item["code"] = None
+                dropped += 1
+            else:
+                continue
         if item["credits"] is not None:
             written_nums = {float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", page)}
             if float(item["credits"]) not in written_nums:
@@ -251,6 +275,8 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
                 code = f"{base_code[:29].rstrip('-')}-{suffix}"
                 suffix += 1
             item["code"] = code
+            if raw_code:
+                code_aliases[raw_code] = code
         elif item["code"] in seen_codes:
             continue
         seen_codes.add(item["code"])
@@ -261,10 +287,21 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
 
     codes = {course["code"] for course in kept_courses}
     raw_edges = data.get("program_edges") if isinstance(data.get("program_edges"), list) else []
-    parsed["program_edges"] = [
-        edge for raw in raw_edges if (edge := _program_edge(raw)) is not None
-        and {edge["parent_course_code"], edge["child_course_code"]} <= codes
-    ]
+    remapped_edges: list[dict[str, Any]] = []
+    for raw in raw_edges:
+        edge = _program_edge(raw)
+        if edge is None:
+            continue
+        parent = code_aliases.get(edge["parent_course_code"], edge["parent_course_code"])
+        child = code_aliases.get(edge["child_course_code"], edge["child_course_code"])
+        if parent == child or not ({parent, child} <= codes):
+            continue
+        remapped_edges.append({
+            **edge,
+            "parent_course_code": parent,
+            "child_course_code": child,
+        })
+    parsed["program_edges"] = remapped_edges
 
     if kind == "program_curriculum" and data.get("input_type") not in INPUT_TYPES:
         parsed["_input_type"] = "program_curriculum"
@@ -306,13 +343,20 @@ def _has_syllabus_evidence(parsed: dict[str, Any], pages: list[str]) -> bool:
     if len(parsed.get("program_courses") or []) >= 2:
         return True
     # The same outline rule looks_like_syllabus admits before the call: >= 2 distinct units.
-    planned = any(SYLLABUS_HEADING.search(page) for page in pages) or distinct_units(pages) >= 2
+    has_gdpt_plan = any(GDPT_HEADING.search(page) for page in pages)
+    planned = has_gdpt_plan or any(SYLLABUS_HEADING.search(page) for page in pages) or distinct_units(pages) >= 2
     weeks = sum(not week["estimated"] or planned for week in parsed["weeks"])
     has_codes = any(o["code"] for o in parsed["outcomes"])
-    if weeks == LECTURE_WEEKS:
-        return has_codes
     has_grading = sum(a["weight"] is not None for a in parsed["assessments"]) >= MIN_WEIGHTS
-    return weeks > LECTURE_WEEKS or has_grading or has_codes
+    is_multi_unit_or_gdpt = has_gdpt_plan or distinct_units(pages) >= 2
+    has_gdpt_content = is_multi_unit_or_gdpt and (
+        len(parsed["outcomes"]) >= 2
+        or len(parsed["assessments"]) >= MIN_WEIGHTS
+        or (weeks >= 1 and (bool(parsed["outcomes"]) or bool(parsed["assessments"])))
+    )
+    if weeks == LECTURE_WEEKS:
+        return has_codes or has_gdpt_content
+    return weeks > LECTURE_WEEKS or has_grading or has_codes or has_gdpt_content
 
 
 def _cited(raw: Any, clean, pages: range) -> dict[str, Any] | None:

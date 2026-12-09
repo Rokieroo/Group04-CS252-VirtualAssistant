@@ -117,3 +117,35 @@ def test_an_unmigrated_corpus_stops_before_any_provider_call(tmp_path, monkeypat
     monkeypatch.setattr(sys, "argv", ["run_syllabus.py", "--dir", str(tmp_path)])
     assert run_syllabus.main() == 1
     assert "b.gold.json" in capsys.readouterr().out
+
+
+def test_extract_with_retry_handles_transient_429_and_skips_daily_quota(monkeypatch):
+    import pytest
+    import run_syllabus
+
+    from app.llm import RetryableError
+
+    slept: list[float] = []
+    calls = 0
+
+    def flaky_extract(llm, pages):
+        nonlocal calls
+        calls += 1
+        if calls < 3:
+            raise RetryableError("Gemini HTTP 429", retry_after=10.0)
+        return "ok-draft"
+
+    monkeypatch.setattr(run_syllabus, "extract_syllabus", flaky_extract)
+    assert run_syllabus._extract_with_retry(None, ["p"], max_retries=2, sleep_fn=slept.append) == "ok-draft"
+    assert slept == [15.0, 30.0]
+
+    slept.clear()
+    monkeypatch.setattr(
+        run_syllabus,
+        "extract_syllabus",
+        lambda llm, pages: (_ for _ in ()).throw(RetryableError("Gemini HTTP 429", retry_after=3600.0)),
+    )
+    with pytest.raises(RetryableError):
+        run_syllabus._extract_with_retry(None, ["p"], max_retries=2, sleep_fn=slept.append)
+    assert slept == []
+

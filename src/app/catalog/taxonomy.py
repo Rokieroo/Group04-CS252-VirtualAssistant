@@ -198,7 +198,11 @@ def _asked(llm, title, context, own):
     )
     try:
         answer = llm.complete(
-            prompt, system=LLM_SYSTEM, json_schema=schema, max_tokens=256, temperature=0.0
+            prompt,
+            system=LLM_SYSTEM,
+            json_schema=schema,
+            max_tokens=1024,  # thinking counts against max_tokens
+            temperature=0.0,
         ).text
         data = json.loads(answer)
         picked = [s for s in dict.fromkeys(data["subjects"]) if s in known][:3]

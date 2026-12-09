@@ -72,7 +72,7 @@ _NOT_COURSE_CODES = frozenset({
 })
 _NON_COURSE_CODE_RE = re.compile(r"^(?:PLO|CLO|CK|CS|CR|LO|SO)\d{1,2}$")
 _GRADE_COURSE = re.compile(
-    r"\b(?:toán|vật\s*lý|hóa\s*học|sinh\s*học|tin\s*học|tiếng\s*anh|ngữ\s*văn|môn\s+\w+)?\s*"
+    r"\b(?:toán|vật\s*l[ýí]|h[óo]a\s*học|sinh\s*học|tin\s*học|tiếng\s*anh|ngữ\s*văn|môn\s+\w+)?\s*"
     r"(?:lớp|grade)\s*(10|11|12)\b",
     re.IGNORECASE,
 )
@@ -178,6 +178,27 @@ def grade_course_code(title: str, pages: list[str]) -> str | None:
     one the offline extractor gives it; None when the title names no grade 10-12."""
     match = _GRADE_COURSE.search(title)
     return f"{_subject_prefix(pages, title)}-{match.group(1)}" if match else None
+
+
+def is_grade_title_grounded(title: str, page: str, pages: list[str]) -> bool:
+    """Verify a K-12 grade unit title (e.g. 'Toán lớp 10' or 'Lớp 11') is grounded on ``page``."""
+    stripped = re.sub(r"[\s\-–—:,()]+", " ", title).strip()
+    match = _GRADE_COURSE.search(stripped)
+    if not match or len(stripped.split()) > 6:
+        return False
+    grade = match.group(1)
+    compact_page = re.sub(r"\s+", "", page).casefold()
+    if f"lớp{grade}" not in compact_page and f"grade{grade}" not in compact_page:
+        return False
+    title_subject = _subject_prefix_from_text(stripped)
+    if title_subject is None:
+        return bool(re.fullmatch(r"(?:lớp|grade)\s*(?:10|11|12)", stripped, re.IGNORECASE))
+    doc_subject = _subject_prefix_from_text(page) or _subject_prefix_from_text("\n".join(pages[:2]))
+    if doc_subject != title_subject:
+        return False
+    remainder = _GRADE_COURSE.sub("", stripped)
+    remainder = re.sub(r"\b(?:môn|chương\s+trình|thpt|gdpt|2018)\b", "", remainder, flags=re.IGNORECASE)
+    return not remainder.strip()
 
 
 def fallback_course_code(title: str, pages: list[str]) -> str | None:

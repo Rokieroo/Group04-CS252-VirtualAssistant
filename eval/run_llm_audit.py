@@ -146,7 +146,7 @@ def audit_syllabus(
             meter.output_tokens,
             round(meter.cost_usd, 6),
             None if live and meter.calls > 0 else "not_configured",
-            f"concepts={len(concepts)} (API generate_roadmap still unwired -> #329)",
+            f"concepts={len(concepts)}",
         )
     )
 
@@ -164,7 +164,7 @@ def audit_syllabus(
             meter.output_tokens,
             round(meter.cost_usd, 6),
             None if live and meter.calls > 0 else ("not_configured" if not live else "builder_not_wired"),
-            f"strict_edges={len(edges)} (API generate_roadmap still uses week_order -> #329)",
+            f"strict_edges={len(edges)}",
         )
     )
 
@@ -188,7 +188,7 @@ def audit_syllabus(
     # 5. Taxonomy tagging on an ambiguous title that forces LLM disambiguation
     meter = MeteredLLM(client)
     tags = tag_node(
-        {"title": "Studio Zonal Seminar"},
+        {"title": "Spectral Graph Partitioning"},
         course="",
         llm=meter if live else None,
     )

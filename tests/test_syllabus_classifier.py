@@ -522,3 +522,156 @@ def test_weekly_topic_percentage_is_not_treated_as_assessment():
     assert preview.can_confirm
 
 
+def test_extract_syllabus_uses_32k_max_tokens_budget():
+    from app.syllabus.extract import SYLLABUS_MAX_TOKENS
+
+    captured: dict[str, int] = {}
+
+    class RecordingLLM(FakeLLM):
+        def complete(self, prompt: str, **kwargs):
+            captured["max_tokens"] = kwargs.get("max_tokens", 0)
+            return super().complete(prompt, **kwargs)
+
+    pages = [
+        "ĐỀ CƯƠNG HỌC PHẦN CSC10014\nCLO1: Identify stakeholders\nWeek 1: Intro\nWeek 2: Framing"
+    ]
+    payload = json.dumps({
+        "document_kind": "syllabus",
+        "input_type": "detailed_weekly",
+        "confidence": 0.95,
+        "guidance_message": "x",
+        "course": {"code": "CSC10014", "title": "CSC10014", "source_page": 1},
+        "outcomes": [{"code": "CLO1", "text": "Identify stakeholders", "bloom_level": "apply", "source_page": 1}],
+        "weeks": [
+            {"week": 1, "topics": ["Intro"], "readings": [], "estimated": False, "source_page": 1},
+            {"week": 2, "topics": ["Framing"], "readings": [], "estimated": False, "source_page": 1},
+        ],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [],
+        "program_edges": [],
+    })
+    extract_syllabus(RecordingLLM({"<document_text>": payload}), pages)
+    assert SYLLABUS_MAX_TOKENS == 32768
+    assert captured["max_tokens"] == 32768
+
+
+def test_gdpt_multi_grade_curriculum_accepts_synthesized_grade_titles_and_codes():
+    from app.ingest import TextFormat
+    from app.syllabus.classifier import is_grade_title_grounded
+
+    pages = TextFormat().read((SYLLABI / "30_k12_toan_gdpt2018_curriculum.txt").read_bytes())
+    page9_idx = next(i for i, p in enumerate(pages, 1) if "LỚP 11" in p and "Lớp 12" not in p and "LỚP 12" not in p)
+
+    assert is_grade_title_grounded("Toán lớp 10", pages[0], pages)
+    assert not is_grade_title_grounded("Vật lí lớp 10", pages[0], pages)
+    assert not is_grade_title_grounded("Toán lớp 12", pages[page9_idx - 1], pages)
+    assert not is_grade_title_grounded("Toán lớp 10 lượng tử nâng cao", pages[0], pages)
+
+    synthesized = json.dumps({
+        "document_kind": "program_curriculum",
+        "input_type": "program_curriculum",
+        "confidence": 0.94,
+        "classification_reason": "Multi-grade GDPT 2018 Math curriculum.",
+        "guidance_message": "Đã nhận diện khung chương trình GDPT 2018.",
+        "course": {},
+        "outcomes": [],
+        "weeks": [],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [
+            {"code": "TOAN10", "title": "Toán lớp 10", "credits": None, "tier": 1, "source_page": 1},
+            {"code": "TOAN11", "title": "Toán lớp 11", "credits": None, "tier": 2, "source_page": 1},
+            {"code": "TOAN12", "title": "Toán lớp 12", "credits": None, "tier": 3, "source_page": 1},
+        ],
+        "program_edges": [
+            {"parent_course_code": "TOAN10", "child_course_code": "TOAN11", "origin": "llm_inferred", "reason": "Sequential grades"},
+        ],
+    }, ensure_ascii=False)
+    draft = extract_syllabus(FakeLLM({"<document_text>": synthesized}), pages)
+    assert draft.input_type == "program_curriculum"
+    assert [c["code"] for c in draft.program_courses] == ["TOAN-10", "TOAN-11", "TOAN-12"]
+    assert draft.program_edges == [
+        {
+            "parent_course_code": "TOAN-10",
+            "child_course_code": "TOAN-11",
+            "origin": "llm_inferred",
+            "reason": "Sequential grades",
+        }
+    ]
+
+    empty_courses = json.dumps({
+        "document_kind": "program_curriculum",
+        "input_type": "program_curriculum",
+        "confidence": 0.9,
+        "guidance_message": "Đã nhận diện khung chương trình GDPT 2018.",
+        "course": {},
+        "outcomes": [],
+        "weeks": [],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [],
+        "program_edges": [],
+    })
+    fallback_draft = extract_syllabus(FakeLLM({"<document_text>": empty_courses}), pages)
+    assert [c["code"] for c in fallback_draft.program_courses] == ["TOAN-10", "TOAN-11", "TOAN-12"]
+    assert [(e["parent_course_code"], e["child_course_code"]) for e in fallback_draft.program_edges] == [
+        ("TOAN-10", "TOAN-11"),
+        ("TOAN-11", "TOAN-12"),
+    ]
+
+
+def test_gdtx_single_grade_guide_without_clo_or_weights_is_accepted():
+    from app.ingest import TextFormat
+
+    pages = TextFormat().read((SYLLABI / "13_k12_vat_ly_11_gdtx.txt").read_bytes())
+    payload = json.dumps({
+        "document_kind": "syllabus",
+        "input_type": "outcomes_or_topics",
+        "confidence": 0.89,
+        "classification_reason": "Single-grade GDTX physics teaching guide.",
+        "guidance_message": "Đã nhận diện tài liệu theo chủ đề.",
+        "course": {"code": None, "title": "VẬT LÍ", "credits": None, "term_start": None, "term_end": None, "language": "vi", "source_page": 1},
+        "outcomes": [
+            {"code": None, "text": "Dao động", "bloom_level": "understand", "source_page": 3},
+            {"code": None, "text": "Sóng", "bloom_level": "apply", "source_page": 2},
+        ],
+        "weeks": [],
+        "assessments": [
+            {"title": "Kiểm tra giữa kỳ", "kind": "midterm", "weight": None, "due_week": None, "due_date": None, "source_page": 9},
+            {"title": "Kiểm tra cuối kỳ", "kind": "final", "weight": None, "due_week": None, "due_date": None, "source_page": 9},
+        ],
+        "textbooks": [],
+        "program_courses": [],
+        "program_edges": [],
+    }, ensure_ascii=False)
+    draft = extract_syllabus(FakeLLM({"<document_text>": payload}), pages)
+    assert draft.input_type == "outcomes_or_topics"
+    assert len(draft.parsed["outcomes"]) == 2
+    assert len(draft.parsed["assessments"]) == 2
+
+    # A single-week lecture slide deck without GDPT heading or >= 2 units must still be rejected.
+    slides = [
+        "Week 1: Problem framing\nObjectives: Understand actors and frame goals\nDeliverable: Write a brief"
+    ]
+    slide_payload = json.dumps({
+        "document_kind": "syllabus",
+        "input_type": "outcomes_or_topics",
+        "confidence": 0.7,
+        "guidance_message": "x",
+        "course": {},
+        "outcomes": [
+            {"code": None, "text": "Understand actors", "bloom_level": "understand", "source_page": 1},
+            {"code": None, "text": "frame goals", "bloom_level": "apply", "source_page": 1},
+        ],
+        "weeks": [{"week": 1, "topics": ["Problem framing"], "readings": [], "estimated": False, "source_page": 1}],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [],
+        "program_edges": [],
+    })
+    with pytest.raises(NotASyllabus):
+        extract_syllabus(FakeLLM({"<document_text>": slide_payload}), slides)
+
+
+
