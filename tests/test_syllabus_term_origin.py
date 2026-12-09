@@ -109,3 +109,27 @@ def test_a_current_task_has_only_the_current_reading():
     assert _derived_task_weeks(milestone, nodes, legacy=_legacy_task(tasks["m0"])) == [11]
     tasks["m0"].created_at = BEFORE_360
     assert _derived_task_weeks(milestone, nodes, legacy=_legacy_task(tasks["m0"])) == [11, 12]
+
+
+def test_one_edited_deadline_does_not_recruit_the_old_reading():
+    """A personal topic added after scheduling gives milestones a second reading; the one
+    topic deadline, edited to match it, must not pull them over (#404 review)."""
+    nodes = [
+        _node("topic", week=10),
+        _node("custom", week=11, origin="user_custom"),  # added later: no task of its own
+        *(_node(f"m{i}", type_="milestone") for i in range(3)),
+    ]
+    due = {"topic": T + 9 * WEEK} | {f"m{i}": T + 11 * WEEK for i in range(3)}
+    tasks = {
+        n.id: Task(id=f"t-{n.id}", roadmap_node_id=n.id, due_at=due[n.id], created_at=BEFORE_360)
+        for n in nodes if n.id in due
+    }
+    assert _term_start(nodes, tasks) == T
+
+
+def test_old_scheduler_tasks_after_the_cutoff_still_recover_the_term():
+    """Milestones the old scheduler wrote during a deploy window still read both ways."""
+    nodes, tasks = _legacy_roadmap()
+    for task in tasks.values():
+        task.created_at = AFTER_360
+    assert _term_start(nodes, tasks) == T

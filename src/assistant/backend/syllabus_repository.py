@@ -392,29 +392,33 @@ def _term_start(nodes, tasks: dict[str, Task]) -> datetime | None:
     voters = [node for node in voters if node.archived_at is None] or [
         node for node in voters if node.week is not None
     ]
+    # Any milestone may have been scheduled under the rule before #360 (personal topics
+    # counted), whenever its task was written: it may read two ways.
     readings = {
         node.id: list(
             dict.fromkeys(
-                tasks[node.id].due_at - WEEK * week
-                for week in _derived_task_weeks(node, nodes, legacy=_legacy_task(tasks[node.id]))
+                tasks[node.id].due_at - WEEK * week for week in _derived_task_weeks(node, nodes)
             )
         )
         for node in voters
     }
-    # Deadlines with one reading are the evidence. An undated milestone scheduled before
-    # personal topics stopped counting (#360) has two; it backs the one the evidence
-    # supports and otherwise its current reading, so a legacy deadline can neither shift
-    # the term nor help one moved deadline outvote the unedited ones.
+    # Deadlines with one reading are the evidence. A milestone with two backs its current
+    # reading unless at least two of them, and a majority, agree on its old one: a legacy
+    # deadline cannot shift the term, and one moved deadline cannot recruit milestones
+    # to outvote the unedited ones.
     starts = Counter(r[0] for r in readings.values() if len(r) == 1)
-    for r in readings.values():
-        if len(r) > 1:
-            best = max(starts[start] for start in r)
-            starts[next(s for s in r if starts[s] == best) if best else r[0]] += 1
+    evidence = sum(starts.values())
+    for current, *older in (r for r in readings.values() if len(r) > 1):
+        backed = max(older, key=lambda start: starts[start])
+        corroborated = starts[backed] >= 2 and 2 * starts[backed] > evidence
+        starts[backed if corroborated else current] += 1
     return starts.most_common(1)[0][0] if starts else None
 
 
 def _legacy_task(task: Task) -> bool:
-    """Scheduled before #360 stopped counting personal topics' weeks."""
+    """Scheduled before #360 stopped counting personal topics' weeks. Only retiming uses
+    it, where a false match would overwrite a deadline the learner set; a task the old
+    scheduler wrote just after the cutoff keeps its deadline instead of following."""
     return task.created_at is not None and _as_utc(task.created_at) < _PERSONAL_WEEKS_EXCLUDED
 
 
