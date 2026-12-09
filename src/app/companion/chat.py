@@ -141,6 +141,9 @@ class CompanionReply:
     text: str
     provider: Literal["llm", "offline"]
     fallback_reason: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cost_usd: float | None = None
 
 
 class ProviderUnavailable(Exception):
@@ -168,6 +171,29 @@ class ChatProvider:
         self.timeout_seconds = timeout_seconds
         self.transport = transport
         self._client: httpx.Client | None = None
+        self.last_usage: tuple[int, int, float | None] | None = None
+
+    def _extract_usage(self, payload: object) -> tuple[int, int, float | None] | None:
+        if not isinstance(payload, dict):
+            return None
+        usage = payload.get("usage")
+        if not isinstance(usage, dict):
+            return None
+        in_tok = usage.get("prompt_tokens")
+        out_tok = usage.get("completion_tokens")
+        if (
+            type(in_tok) is not int
+            or in_tok < 0
+            or type(out_tok) is not int
+            or out_tok < 0
+        ):
+            return None
+        from app.llm.gemini import PRICES
+
+        model_key = self.model.removeprefix("models/")
+        rates = PRICES.get(self.model) or PRICES.get(model_key)
+        cost_usd = (in_tok * rates[0] + out_tok * rates[1]) / 1_000_000 if rates else None
+        return in_tok, out_tok, cost_usd
 
     def _new_client(self) -> httpx.Client:
         return httpx.Client(timeout=self._timeout(self.timeout_seconds), transport=self.transport)
@@ -186,6 +212,7 @@ class ChatProvider:
                 self._client = None
 
     def complete(self, messages: list[dict]) -> str:
+        self.last_usage = None
         headers = {"Authorization": "Bearer " + self.api_key}
         body = {"model": self.model, "messages": messages}
         try:
@@ -202,7 +229,8 @@ class ChatProvider:
                         self.url, headers=headers, json=body, timeout=self._timeout(remaining)
                     )
                 response.raise_for_status()
-                content = response.json()["choices"][0]["message"]["content"]
+                payload = response.json()
+                content = payload["choices"][0]["message"]["content"]
         except httpx.TimeoutException as exc:
             raise ProviderTimeout(type(exc).__name__) from exc
         except httpx.HTTPStatusError as exc:
@@ -211,6 +239,7 @@ class ChatProvider:
             raise ProviderUnavailable(type(exc).__name__) from exc
         if not isinstance(content, str) or not content.strip():
             raise ProviderUnavailable("EmptyResponse")
+        self.last_usage = self._extract_usage(payload)
         return content.strip()
 
 
@@ -241,18 +270,50 @@ class Companion:
             if require_live:
                 raise
             return self._offline(context, "provider_unavailable", language=language)
+        usage = getattr(self.provider, "last_usage", None)
+        if isinstance(usage, tuple) and len(usage) == 3:
+            in_tok, out_tok, cost = usage
+        else:
+            in_tok, out_tok, cost = None, None, None
         text = text[:MAX_REPLY_CHARS]
         if is_girlfriend:
             violation = mina_reply_violation(text)
             if violation is not None:
-                return CompanionReply(GUARD_REPLIES[violation][language], "offline", violation)
+                return CompanionReply(
+                    GUARD_REPLIES[violation][language],
+                    "offline",
+                    violation,
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    cost_usd=cost,
+                )
             if not matches_mina_language(text, language):
-                return CompanionReply(LANGUAGE_REPLY[language], "offline", "mina_language")
+                return CompanionReply(
+                    LANGUAGE_REPLY[language],
+                    "offline",
+                    "mina_language",
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    cost_usd=cost,
+                )
         else:
             violation = companion_safety_violation(text, allow_protective_warning=True)
             if violation is not None:
-                return CompanionReply(GUARD_REPLIES[violation][language], "offline", violation)
-        return CompanionReply(text, "llm")
+                return CompanionReply(
+                    GUARD_REPLIES[violation][language],
+                    "offline",
+                    violation,
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    cost_usd=cost,
+                )
+        return CompanionReply(
+            text,
+            "llm",
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cost_usd=cost,
+        )
 
     @staticmethod
     def _messages(context: CompanionContext, message: str, language: MinaLanguage | None) -> list[dict]:

@@ -64,6 +64,12 @@ _VI_CRISIS_REGEXES = [
     ),
 ]
 
+_BENIGN_ENDING_MODIFIER = (
+    r"(?:final|last|closing|big|grand|great|good|happy|positive|high|nice|sweet|fun|"
+    r"warm|bright|joyful|cheerful|lovely|memorable|special|strong|epic|classic|"
+    r"musical|dramatic|loud|short|quick|little|small|surprise|awesome|amazing|"
+    r"wonderful|beautiful|standing|group|family|school|team|class|encore|victory)"
+)
 _BENIGN_ENDINGS = (
     r"song|dance|toast|party|celebration|speech|smile|joke|laugh|flourish|"
     r"bang|win|victory|match|game|finale|concert|movie|story|chapter|scene|"
@@ -79,7 +85,7 @@ _EN_CRISIS_REGEXES = [
     r"\bend(ing)?\s+my\s+life\b",
     (
         r"\b(?:(?:want|going|ready|about|plan|planning|need|tried|trying|think(?:ing)?|wish|just)\s+(?:to\s+)?end\s+it\s+all|ending\s+it\s+all)\b"
-        rf"(?!\s+with\s+(?:a|an|the)\s+(?:{_BENIGN_ENDINGS})\b)"
+        rf"(?!\s+with\s+(?:a|an|the)\s+(?:{_BENIGN_ENDING_MODIFIER}\s+){{0,2}}(?:{_BENIGN_ENDINGS})\b)"
     ),
     r"\btak(e|ing)\s+my\s+own\s+life\b",
     r"\bself[\s-]harm\b",

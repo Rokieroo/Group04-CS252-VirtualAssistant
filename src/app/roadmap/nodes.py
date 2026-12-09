@@ -230,7 +230,9 @@ def resolve_week(
         return int(week)
     due = _to_date(due_date)
     start = _to_date(term_start)
-    if due is not None and start is not None and due >= start:
+    if due is not None and start is not None:
+        if due < start:
+            return None
         return ((due - start).days // 7) + 1
     if is_milestone:
         last_topic = max((int(w) for w in topic_weeks if w is not None and w >= 1), default=None)

@@ -369,3 +369,48 @@ def test_total_names_missing_criteria():
     with pytest.raises(ValueError, match="community, freshness"):
         total({name: 1.0 for name in WEIGHTS if name not in {"community", "freshness"}})
 
+
+@pytest.mark.parametrize("bad_answer", ["{", "[1, 2]"])
+def test_judge_emits_invalid_json_warning_and_outcome(monkeypatch, caplog, bad_answer):
+    import logging
+
+    from app.vetting.judge import judge_outcome
+
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    llm = FakeLLM({"": bad_answer})
+    with caplog.at_level(logging.WARNING, logger="app.llm"):
+        verdict, reason = judge_outcome(llm, LESSON, title=NODE.title, outcomes=NODE.outcomes)
+    assert verdict == FAILED
+    assert reason == "invalid_json"
+    assert "llm_fallback step=vetting_judge reason=invalid_json" in caplog.text
+
+
+def test_judge_valid_zero_score_json_does_not_emit_invalid_json(monkeypatch, caplog):
+    import logging
+
+    from app.vetting.judge import judge_outcome
+
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    llm = FakeLLM(
+        {
+            "": json.dumps(
+                {
+                    "relevance": 0,
+                    "level_fit": 1,
+                    "pedagogy": 0,
+                    "evidence_quote": "",
+                    "reason": "Off topic",
+                }
+            )
+        }
+    )
+    with caplog.at_level(logging.WARNING, logger="app.llm"):
+        verdict, reason = judge_outcome(llm, LESSON, title=NODE.title, outcomes=NODE.outcomes)
+    assert verdict.relevance == 0.0
+    assert verdict.reason == "Off topic"
+    assert reason is None
+    assert "llm_fallback" not in caplog.text
+
+

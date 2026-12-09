@@ -15,7 +15,7 @@ from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 
-from app.llm import LLMClient, classify_llm_error, warn_live_fallback
+from app.llm import LLMClient, classify_llm_error, is_live_client, warn_live_fallback
 from app.llm.blocks import BLOCKS
 
 log = logging.getLogger("app.concepts")
@@ -41,17 +41,23 @@ SCHEMA = {
 }
 
 
-def read_visuals(llm: LLMClient, pdf: bytes, page_count: int,
-                 previous: list[str] | None = None) -> list[str]:
-    """One note per page, "" when a page shows nothing beyond its text. Never raises.
+def read_visuals_with_status(
+    llm: LLMClient,
+    pdf: bytes,
+    page_count: int,
+    previous: list[str] | None = None,
+) -> tuple[list[str], str, str | None]:
+    """Read visual notes per page and return ``(notes, provider, fallback_reason)``.
 
     ``previous`` holds notes from an earlier upload of this file; a chunk whose call fails
-    keeps them.
+    keeps them. Never raises.
     """
+    if page_count <= 0:
+        return [], "offline", "not_applicable"
     previous = previous or [""] * page_count
     system = PROMPT.read_text(encoding="utf-8")
 
-    def chunk_notes(first: int) -> list[str]:
+    def chunk_notes(first: int) -> tuple[list[str], str | None]:
         last = min(first + PAGES_PER_CALL, page_count)
         earlier = previous[first:last]
         # Optional enrichment: any failure (quota, bad JSON, oversized or odd PDF) only costs
@@ -67,25 +73,50 @@ def read_visuals(llm: LLMClient, pdf: bytes, page_count: int,
                 prompt += "\n" + BLOCKS.wrap("previous_notes", listing)
             answer = llm.complete(prompt, system=system, json_schema=SCHEMA, max_tokens=8192,
                                   temperature=0.2, pdf=chunk).text
+            parsed = json.loads(answer)
+            pages_payload = parsed.get("pages") if isinstance(parsed, dict) else None
+            if not isinstance(pages_payload, list):
+                raise json.JSONDecodeError("invalid JSON pages payload", str(answer), 0)
             notes = [""] * (last - first)
-            for item in json.loads(answer)["pages"]:
+            for item in pages_payload:
+                if not isinstance(item, dict):
+                    continue
                 number = item.get("page")
                 if type(number) is int and 1 <= number <= last - first:
                     notes[number - 1] = str(item.get("notes") or "").strip()[:MAX_NOTE]
-            return notes
+            return notes, None
         except Exception as exc:  # noqa: BLE001
+            reason = classify_llm_error(exc)
             log.warning("visuals: skipped pages %d-%d: %s", first + 1, last, exc)
             warn_live_fallback(
                 "visuals",
-                classify_llm_error(exc),
+                reason,
                 pages=f"{first + 1}-{last}",
                 error=type(exc).__name__,
             )
-            return earlier
+            return earlier, reason
 
     with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
-        chunks = pool.map(chunk_notes, range(0, page_count, PAGES_PER_CALL))
-        return [note for notes in chunks for note in notes]
+        chunk_results = list(pool.map(chunk_notes, range(0, page_count, PAGES_PER_CALL)))
+    all_notes = [note for notes, _ in chunk_results for note in notes]
+    failures = [reason for _, reason in chunk_results if reason is not None]
+    succeeded = len(chunk_results) - len(failures)
+    live = is_live_client(llm)
+    if succeeded == 0:
+        return all_notes, "offline", failures[0] if failures else "provider_unavailable"
+    if not live:
+        return all_notes, "offline", failures[0] if failures else "fake_provider"
+    return all_notes, "llm", failures[0] if failures else None
+
+
+def read_visuals(llm: LLMClient, pdf: bytes, page_count: int,
+                 previous: list[str] | None = None) -> list[str]:
+    """One note per page, "" when a page shows nothing beyond its text. Never raises.
+
+    ``previous`` holds notes from an earlier upload of this file; a chunk whose call fails
+    keeps them.
+    """
+    return read_visuals_with_status(llm, pdf, page_count, previous=previous)[0]
 
 
 def _pages(pdf: bytes, first: int, last: int) -> bytes:

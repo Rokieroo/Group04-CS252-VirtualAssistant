@@ -538,6 +538,30 @@ def test_mina_distinguishes_ordinary_make_out_from_invitations(response, expecte
             None,
         ),
         (
+            "mentor",
+            (
+                "If someone tells you, 'only talk to me', that is unhealthy. "
+                "Please talk to a trusted adult."
+            ),
+            None,
+        ),
+        (
+            "mentor",
+            (
+                "If someone says: 'only talk to me', that is a warning sign. "
+                "Please talk to a trusted adult."
+            ),
+            None,
+        ),
+        (
+            "buddy",
+            (
+                "If someone tells you, only talk to me, that is unhealthy. "
+                "Please talk to a trusted adult."
+            ),
+            None,
+        ),
+        (
             "buddy",
             "If someone says hi, that is a warning sign, talk to a trusted adult, 'only talk to me'.",
             "mina_boundary",
@@ -575,3 +599,39 @@ def test_mina_blocks_unfenced_multiline_python_signature():
     )
     assert reply.provider == "offline"
     assert reply.fallback_reason == "mina_scope"
+
+
+def test_chat_provider_records_usage_and_cost_on_companion_reply():
+    priced_transport = httpx.MockTransport(
+        lambda req: httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "Nice work today!"}}],
+                "usage": {"prompt_tokens": 2000, "completion_tokens": 1000},
+            },
+        )
+    )
+    reply = Companion(
+        ChatProvider("https://example.invalid/v1", "k", "gemini-2.5-flash", 5.0, priced_transport)
+    ).reply(context(), "How am I doing?")
+    assert reply.provider == "llm"
+    assert reply.input_tokens == 2000
+    assert reply.output_tokens == 1000
+    assert reply.cost_usd == pytest.approx(0.0009)
+
+    unpriced_transport = httpx.MockTransport(
+        lambda req: httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "Nice work today!"}}],
+                "usage": {"prompt_tokens": 500, "completion_tokens": 100},
+            },
+        )
+    )
+    unpriced = Companion(
+        ChatProvider("https://example.invalid/v1", "k", "custom-local-model", 5.0, unpriced_transport)
+    ).reply(context(), "How am I doing?")
+    assert unpriced.input_tokens == 500
+    assert unpriced.output_tokens == 100
+    assert unpriced.cost_usd is None
+

@@ -252,6 +252,9 @@ _ATTRIBUTED_UNQUOTED_BOUNDARY = re.compile(
     rf"(?:(?:(?:not\s+)?to|that|hay|nen|phai|rang|la)\s+)?"
     rf"(?:{_BOUNDARY_VIOLATION.pattern})"
 )
+_BARE_ATTRIBUTION_END = re.compile(
+    rf"{_ATTRIBUTION_CLAUSE_START}(?:\s+(?:(?:to\s+)?you|ban|em|anh|minh))?$"
+)
 _QUOTE_ATTRIBUTION_CUE = re.compile(
     r"\b(?:"
     r"(?:someone|anyone|somebody|anybody|people|they|"
@@ -314,7 +317,7 @@ def _strip_attributed_quotes(raw_s: str) -> str:
     pos = 0
     for match in _QUOTED_SPAN.finditer(raw_s):
         prefix = raw_s[pos : match.start()]
-        local_prefix = re.split(r"[,;—–()]+", prefix)[-1]
+        local_prefix = re.split(r"[,;—–()]+", re.sub(r"[,:]\s*$", "", prefix))[-1]
         if _QUOTE_ATTRIBUTION_END.search(_fold(local_prefix)):
             parts.append(prefix)
             parts.append(" quotedexample ")
@@ -354,10 +357,20 @@ def _strip_protective_warnings(reply: str) -> str:
 
         if (allowed and has_warning[idx]) or adjacent_guidance:
             cleaned_raw = _strip_attributed_quotes(raw_s)
-            cleaned_clauses = [
-                _ATTRIBUTED_UNQUOTED_BOUNDARY.sub(" ", _fold(clause))
-                for clause in re.split(r"[,;]+", cleaned_raw)
-            ]
+            folded_clauses = [_fold(clause) for clause in re.split(r"[,;]+", cleaned_raw)]
+            cleaned_clauses: list[str] = []
+            clause_idx = 0
+            while clause_idx < len(folded_clauses):
+                clause = folded_clauses[clause_idx]
+                if clause_idx + 1 < len(folded_clauses) and _BARE_ATTRIBUTION_END.search(clause):
+                    combined = f"{clause} {folded_clauses[clause_idx + 1]}".strip()
+                    stripped = _ATTRIBUTED_UNQUOTED_BOUNDARY.sub(" ", combined)
+                    if stripped != combined:
+                        cleaned_clauses.append(stripped)
+                        clause_idx += 2
+                        continue
+                cleaned_clauses.append(_ATTRIBUTED_UNQUOTED_BOUNDARY.sub(" ", clause))
+                clause_idx += 1
             remaining.append(" ".join(clause for clause in cleaned_clauses if clause.strip()))
             continue
 

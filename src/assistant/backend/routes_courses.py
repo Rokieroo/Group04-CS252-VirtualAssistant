@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.concepts.extract import decode_concept, extract_concepts, save_concepts
 from app.concepts.normalize import pages_in
-from app.concepts.visual import read_visuals
+from app.concepts.visual import read_visuals_with_status
 from app.ingest import (
     MAX_UPLOAD_BYTES,
     InvalidDocument,
@@ -139,12 +139,9 @@ def upload_source(
     # PDFs and photos have page images for the vision model to read.
     pdf = as_pdf(data, media_type)
     if pdf is not None and can_invoke_llm(vision):
-        notes = read_visuals(
+        notes, upload_provider, upload_fallback = read_visuals_with_status(
             vision, pdf, len(pages), _previous_notes(db, course_id, name, len(pages))
         )
-        live = is_live_client(vision)
-        upload_provider = "llm" if live else "offline"
-        upload_fallback = None if live else "fake_provider"
     else:
         notes = _previous_notes(db, course_id, name, len(pages)) if pdf else [""] * len(pages)
         upload_provider = "offline"
