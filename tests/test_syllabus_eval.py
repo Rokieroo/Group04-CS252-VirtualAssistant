@@ -165,3 +165,59 @@ def test_extract_with_retry_handles_transient_429_and_skips_daily_quota(monkeypa
     assert slept == []
 
 
+def test_extract_with_retry_retries_when_model_a_503_and_model_b_404(monkeypatch):
+    from types import SimpleNamespace
+
+    import run_syllabus
+
+    from app.llm.gemini import GeminiClient
+
+    valid_json = json.dumps({
+        "document_kind": "syllabus",
+        "input_type": "detailed_weekly",
+        "confidence": 0.95,
+        "guidance_message": "x",
+        "course": {"code": "CS101", "title": "CS101", "source_page": 1},
+        "outcomes": [],
+        "weeks": [
+            {"week": 1, "topics": ["Intro"], "readings": [], "estimated": False, "source_page": 1},
+            {"week": 2, "topics": ["Trees"], "readings": [], "estimated": False, "source_page": 1},
+        ],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [],
+        "program_edges": [],
+    })
+
+    calls: list[str] = []
+
+    class MixedModels:
+        def generate_content(self, *, model, **kwargs):
+            from google.genai.errors import ClientError
+
+            calls.append(model)
+            if model == "model-b":
+                raise ClientError(404, {"error": {"message": "Model not found"}})
+            if len([m for m in calls if m == "model-a"]) == 1:
+                raise RetryableError("Gemini HTTP 503")
+            return SimpleNamespace(text=valid_json, usage_metadata=None)
+
+    from app.llm import RetryableError
+
+    client = GeminiClient("test-key", ["model-a", "model-b"])
+    client._client = SimpleNamespace(models=MixedModels())
+    monkeypatch.setattr("app.llm.gemini.time.sleep", lambda _: None)
+
+    slept: list[float] = []
+    draft = run_syllabus._extract_with_retry(
+        client,
+        ["ĐỀ CƯƠNG CS101\nWeek 1: Intro\nWeek 2: Trees"],
+        max_retries=2,
+        sleep_fn=slept.append,
+    )
+    assert draft.input_type == "detailed_weekly"
+    assert slept == [15.0]
+    assert calls == ["model-a", "model-b", "model-a"]
+
+
+

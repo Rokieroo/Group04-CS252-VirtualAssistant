@@ -181,22 +181,33 @@ def extract_syllabus(llm: LLMClient, pages: list[str]) -> SyllabusDraft:
     if parsed.get("_input_type") == "program_curriculum" and len(parsed["program_courses"]) < 2:
         offline_courses, offline_edges = extract_program_courses(pages)
         merged_courses = list(parsed["program_courses"])
-        seen_codes = {c["code"] for c in merged_courses}
+        existing_by_code = {c["code"]: c for c in merged_courses}
+        offline_edge_codes: set[str] = set()
         for course in offline_courses:
-            if course["code"] in seen_codes:
+            if existing := existing_by_code.get(course["code"]):
+                same_course = (
+                    _compact(existing["title"]) == _compact(course["title"])
+                    or _written(existing["code"], pages[existing["source_page"] - 1])
+                    or (
+                        grade_course_code(existing["title"], pages) == course["code"]
+                        and not _written(course["code"], pages[course["source_page"] - 1])
+                    )
+                )
+                if same_course:
+                    offline_edge_codes.add(course["code"])
                 continue
-            seen_codes.add(course["code"])
+            existing_by_code[course["code"]] = course
             merged_courses.append(course)
+            offline_edge_codes.add(course["code"])
         if len(merged_courses) >= 2:
             parsed["program_courses"] = merged_courses
-            codes = {c["code"] for c in merged_courses}
             seen_edges = {
                 (e["parent_course_code"], e["child_course_code"])
                 for e in parsed["program_edges"]
             }
             for edge in offline_edges:
                 pair = (edge["parent_course_code"], edge["child_course_code"])
-                if pair not in seen_edges and {pair[0], pair[1]} <= codes:
+                if pair not in seen_edges and {pair[0], pair[1]} <= offline_edge_codes:
                     seen_edges.add(pair)
                     parsed["program_edges"].append(edge)
     if not _has_syllabus_evidence(parsed, pages):

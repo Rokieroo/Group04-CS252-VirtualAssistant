@@ -862,5 +862,39 @@ def test_code_aliases_do_not_override_retained_printed_course_code():
     ]
 
 
+def test_program_recovery_guards_edges_on_fallback_code_collision():
+    pages = [
+        (
+            "CHƯƠNG TRÌNH ĐÀO TẠO\n"
+            "- CS101: Intro to CS (3 TC)\n"
+            "- CS102: Data Structures (4 TC)\n"
+            "Prior-course: CS101\n"
+        ),
+        "CŚ101\n",
+    ]
+    partial_model = json.dumps({
+        "document_kind": "program_curriculum",
+        "input_type": "program_curriculum",
+        "confidence": 0.91,
+        "guidance_message": "x",
+        "course": {},
+        "outcomes": [],
+        "weeks": [],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [
+            {"code": None, "title": "CŚ101", "credits": None, "tier": 1, "source_page": 2},
+        ],
+        "program_edges": [],
+    }, ensure_ascii=False)
+    draft = extract_syllabus(FakeLLM({"<document_text>": partial_model}), pages)
+    assert [(c["code"], c["title"]) for c in draft.program_courses] == [
+        ("CS101", "CŚ101"),
+        ("CS102", "Data Structures"),
+    ]
+    assert draft.program_edges == []
+
+
+
 
 

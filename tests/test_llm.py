@@ -279,4 +279,25 @@ def test_gemini_generate_uses_32k_for_gemini3_and_clamps_legacy_models():
     assert configs == [("gemini-3.5-flash-lite", 32768), ("gemini-2.0-flash", 8192)]
 
 
+def test_gemini_mixed_transient_and_404_preserves_retryability(monkeypatch):
+    from app.llm import ModelNotFoundError
+
+    client = _gemini(
+        monkeypatch,
+        RetryableError("Gemini HTTP 503"),
+        ModelNotFoundError("Gemini model unavailable (HTTP 404)"),
+        ('{"ok": 1}', 10, 5),
+        models=("transient", "missing"),
+    )
+    with pytest.raises(RetryableError, match="Gemini HTTP 503") as exc_info:
+        client.complete("p", json_schema={"type": "object"})
+    assert not isinstance(exc_info.value, ModelNotFoundError)
+    assert client.models == ["transient"]
+
+    res = client.complete("p", json_schema={"type": "object"})
+    assert res.text == '{"ok": 1}'
+    assert client.called == ["transient", "missing", "transient"]
+
+
+
 

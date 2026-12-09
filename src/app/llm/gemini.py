@@ -86,6 +86,7 @@ class GeminiClient(LLMClient):
             models = [m for m in all_models if start >= self._cooldown_until.get(m, 0.0)]
             if not models:
                 models = sorted(all_models, key=lambda m: self._cooldown_until.get(m, 0.0))
+        last_transient: RetryableError | None = None
         for model in models:
             last = model == models[-1]
             try:
@@ -94,15 +95,21 @@ class GeminiClient(LLMClient):
                     model, last, prompt, system, json_schema, max_tokens, temperature, pdf)
                 break
             except RetryableError as e:
-                if last:
-                    raise
                 if isinstance(e, ModelNotFoundError):  # missing model: skip permanently
                     with self._lock:
                         if model in self.models and len(self.models) > 1:
                             self.models.remove(model)
-                elif (e.retry_after or 0) > MAX_WAIT:  # temporary quota/backoff: cool down
-                    with self._lock:
-                        self._cooldown_until[model] = time.monotonic() + float(e.retry_after)
+                    if last:
+                        if last_transient is not None:
+                            raise last_transient from e
+                        raise
+                else:
+                    last_transient = e
+                    if last:
+                        raise
+                    if (e.retry_after or 0) > MAX_WAIT:  # temporary quota/backoff: cool down
+                        with self._lock:
+                            self._cooldown_until[model] = time.monotonic() + float(e.retry_after)
                 log.warning("provider=gemini model=%s unavailable (%s), trying the next model",
                             model, e)
         if json_schema is not None:
