@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -179,14 +180,25 @@ def extract_syllabus(llm: LLMClient, pages: list[str]) -> SyllabusDraft:
     parsed, dropped = parse_answer(answer, pages)
     if parsed.get("_input_type") == "program_curriculum" and len(parsed["program_courses"]) < 2:
         offline_courses, offline_edges = extract_program_courses(pages)
-        if len(offline_courses) >= 2:
-            parsed["program_courses"] = offline_courses
-            if not parsed["program_edges"]:
-                codes = {c["code"] for c in offline_courses}
-                parsed["program_edges"] = [
-                    edge for edge in offline_edges
-                    if {edge["parent_course_code"], edge["child_course_code"]} <= codes
-                ]
+        merged_courses = list(parsed["program_courses"])
+        seen_codes = {c["code"] for c in merged_courses}
+        for course in offline_courses:
+            if course["code"] in seen_codes:
+                continue
+            seen_codes.add(course["code"])
+            merged_courses.append(course)
+        if len(merged_courses) >= 2:
+            parsed["program_courses"] = merged_courses
+            codes = {c["code"] for c in merged_courses}
+            seen_edges = {
+                (e["parent_course_code"], e["child_course_code"])
+                for e in parsed["program_edges"]
+            }
+            for edge in offline_edges:
+                pair = (edge["parent_course_code"], edge["child_course_code"])
+                if pair not in seen_edges and {pair[0], pair[1]} <= codes:
+                    seen_edges.add(pair)
+                    parsed["program_edges"].append(edge)
     if not _has_syllabus_evidence(parsed, pages):
         raise NotASyllabus("the model found no schedule, weighted assessment or CLO code")
     input_type, confidence, guidance, reason = _classification_from_parsed(parsed, pages)
@@ -239,7 +251,7 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
     kept_courses = []
     seen_codes: set[str] = set()
     seen_titles: set[str] = set()
-    code_aliases: dict[str, str] = {}
+    alias_targets: dict[str, set[str]] = {}
     for raw in raw_courses:
         item = _cited(raw, _program_course, numbers)
         if not item:
@@ -276,7 +288,7 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
                 suffix += 1
             item["code"] = code
             if raw_code:
-                code_aliases[raw_code] = code
+                alias_targets.setdefault(raw_code, set()).add(code)
         elif item["code"] in seen_codes:
             continue
         seen_codes.add(item["code"])
@@ -286,6 +298,11 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
     parsed["program_courses"] = kept_courses
 
     codes = {course["code"] for course in kept_courses}
+    code_aliases = {
+        alias: next(iter(targets))
+        for alias, targets in alias_targets.items()
+        if len(targets) == 1 and alias not in codes
+    }
     raw_edges = data.get("program_edges") if isinstance(data.get("program_edges"), list) else []
     remapped_edges: list[dict[str, Any]] = []
     for raw in raw_edges:
@@ -349,10 +366,18 @@ def _has_syllabus_evidence(parsed: dict[str, Any], pages: list[str]) -> bool:
     has_codes = any(o["code"] for o in parsed["outcomes"])
     has_grading = sum(a["weight"] is not None for a in parsed["assessments"]) >= MIN_WEIGHTS
     is_multi_unit_or_gdpt = has_gdpt_plan or distinct_units(pages) >= 2
+    grounded_outcomes = sum(
+        _written(o["text"], pages[o["source_page"] - 1])
+        for o in parsed["outcomes"]
+    )
+    grounded_assessments = sum(
+        _written(a["title"], pages[a["source_page"] - 1])
+        for a in parsed["assessments"]
+    )
     has_gdpt_content = is_multi_unit_or_gdpt and (
-        len(parsed["outcomes"]) >= 2
-        or len(parsed["assessments"]) >= MIN_WEIGHTS
-        or (weeks >= 1 and (bool(parsed["outcomes"]) or bool(parsed["assessments"])))
+        grounded_outcomes >= 2
+        or grounded_assessments >= MIN_WEIGHTS
+        or (weeks >= 1 and (grounded_outcomes >= 1 or grounded_assessments >= 1))
     )
     if weeks == LECTURE_WEEKS:
         return has_codes or has_gdpt_content
@@ -478,9 +503,14 @@ def _program_edge(raw: Any) -> dict[str, Any] | None:
     }
 
 
+def _compact(value: str) -> str:
+    return re.sub(r"[\s|]+", "", unicodedata.normalize("NFKC", value)).casefold()
+
+
 def _written(value: str, page: str) -> bool:
-    """Whether ``value`` is on ``page``, ignoring case and line wrapping."""
-    return re.sub(r"\s+", "", value).casefold() in re.sub(r"\s+", "", page).casefold()
+    """Whether ``value`` is on ``page``, ignoring case, accents normalization, pipes, and line wrapping."""
+    needle = _compact(value)
+    return bool(needle) and needle in _compact(page)
 
 
 def _iso_date(value: Any) -> str | None:

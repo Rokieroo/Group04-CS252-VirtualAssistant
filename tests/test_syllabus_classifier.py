@@ -623,6 +623,7 @@ def test_gdpt_multi_grade_curriculum_accepts_synthesized_grade_titles_and_codes(
 
 def test_gdtx_single_grade_guide_without_clo_or_weights_is_accepted():
     from app.ingest import TextFormat
+    from app.syllabus import InvalidSyllabusResponse
 
     pages = TextFormat().read((SYLLABI / "13_k12_vat_ly_11_gdtx.txt").read_bytes())
     payload = json.dumps({
@@ -633,13 +634,13 @@ def test_gdtx_single_grade_guide_without_clo_or_weights_is_accepted():
         "guidance_message": "Đã nhận diện tài liệu theo chủ đề.",
         "course": {"code": None, "title": "VẬT LÍ", "credits": None, "term_start": None, "term_end": None, "language": "vi", "source_page": 1},
         "outcomes": [
-            {"code": None, "text": "Dao động", "bloom_level": "understand", "source_page": 3},
-            {"code": None, "text": "Sóng", "bloom_level": "apply", "source_page": 2},
+            {"code": None, "text": "CHỦ ĐỀ 3: ĐIỆN TRƯỜNG", "bloom_level": "understand", "source_page": 3},
+            {"code": None, "text": "SÓNG", "bloom_level": "apply", "source_page": 2},
         ],
         "weeks": [],
         "assessments": [
-            {"title": "Kiểm tra giữa kỳ", "kind": "midterm", "weight": None, "due_week": None, "due_date": None, "source_page": 9},
-            {"title": "Kiểm tra cuối kỳ", "kind": "final", "weight": None, "due_week": None, "due_date": None, "source_page": 9},
+            {"title": "kiểm tra giữa kỳ", "kind": "midterm", "weight": None, "due_week": None, "due_date": None, "source_page": 9},
+            {"title": "cuối kỳ", "kind": "final", "weight": None, "due_week": None, "due_date": None, "source_page": 9},
         ],
         "textbooks": [],
         "program_courses": [],
@@ -649,6 +650,29 @@ def test_gdtx_single_grade_guide_without_clo_or_weights_is_accepted():
     assert draft.input_type == "outcomes_or_topics"
     assert len(draft.parsed["outcomes"]) == 2
     assert len(draft.parsed["assessments"]) == 2
+
+    # Uncoded invented outcomes on a bare "GDPT 2018" page must NOT count as evidence.
+    bare_gdpt = ["GDPT 2018\nThông tin chung"]
+    invented_payload = json.dumps({
+        "document_kind": "syllabus",
+        "input_type": "outcomes_or_topics",
+        "confidence": 0.8,
+        "guidance_message": "x",
+        "course": {},
+        "outcomes": [
+            {"code": None, "text": "Invented outcome A", "bloom_level": "understand", "source_page": 1},
+            {"code": None, "text": "Invented outcome B", "bloom_level": "apply", "source_page": 1},
+        ],
+        "weeks": [],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [],
+        "program_edges": [],
+    })
+    with pytest.raises(NotASyllabus):
+        extract_syllabus(FakeLLM({"<document_text>": invented_payload}), bare_gdpt)
+    with pytest.raises((NotASyllabus, InvalidSyllabusResponse)):
+        preview_syllabus(bare_gdpt, FakeLLM({"<document_text>": invented_payload}))
 
     # A single-week lecture slide deck without GDPT heading or >= 2 units must still be rejected.
     slides = [
@@ -672,6 +696,171 @@ def test_gdtx_single_grade_guide_without_clo_or_weights_is_accepted():
     })
     with pytest.raises(NotASyllabus):
         extract_syllabus(FakeLLM({"<document_text>": slide_payload}), slides)
+
+
+def test_preview_and_api_gdtx_uncoded_outcomes_only_parity(client, headers, monkeypatch):
+    from app.ingest import TextFormat
+    from assistant.backend import routes_core
+
+    pages = TextFormat().read((SYLLABI / "13_k12_vat_ly_11_gdtx.txt").read_bytes())
+    payload = json.dumps({
+        "document_kind": "syllabus",
+        "input_type": "outcomes_or_topics",
+        "confidence": 0.9,
+        "classification_reason": "Single-grade GDTX physics guide with grounded uncoded outcomes.",
+        "guidance_message": "Đã nhận diện tài liệu theo chủ đề.",
+        "course": {"code": None, "title": "VẬT LÍ", "credits": None, "term_start": None, "term_end": None, "language": "vi", "source_page": 1},
+        "outcomes": [
+            {"code": None, "text": "DAO ĐỘNG", "bloom_level": "understand", "source_page": 2},
+            {"code": None, "text": "CHỦ ĐỀ 3: ĐIỆN TRƯỜNG", "bloom_level": "apply", "source_page": 3},
+        ],
+        "weeks": [],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [],
+        "program_edges": [],
+    }, ensure_ascii=False)
+
+    preview = preview_syllabus(pages, FakeLLM({"<document_text>": payload}))
+    assert preview.input_type == "outcomes_or_topics"
+    assert [(o["code"], o["text"]) for o in preview.parsed["outcomes"]] == [
+        ("", "DAO ĐỘNG"),
+        ("", "CHỦ ĐỀ 3: ĐIỆN TRƯỜNG"),
+    ]
+
+    course_id = client.post("/api/v1/courses", headers=headers, json={"title": "Vật lí 11"}).json()["id"]
+    monkeypatch.setattr(routes_core, "get_client", lambda: FakeLLM({"<document_text>": payload}))
+    resp = client.post(
+        f"/api/v1/courses/{course_id}/syllabus:parse",
+        headers=headers,
+        json={"text": "\n".join(pages), "use_llm": True},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert len(body["parsed"]["outcomes"]) == 2
+    assert all(isinstance(o["code"], str) for o in body["parsed"]["outcomes"])
+
+
+def test_preview_and_api_sparse_program_curriculum_fallback_parity(client, headers, monkeypatch):
+    from app.ingest import TextFormat
+    from app.syllabus import InvalidSyllabusResponse
+    from assistant.backend import routes_core
+
+    pages = TextFormat().read((SYLLABI / "30_k12_toan_gdpt2018_curriculum.txt").read_bytes())
+    sparse_program = json.dumps({
+        "document_kind": "program_curriculum",
+        "input_type": "program_curriculum",
+        "confidence": 0.9,
+        "guidance_message": "Đã nhận diện khung chương trình GDPT 2018.",
+        "course": {},
+        "outcomes": [],
+        "weeks": [],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [],
+        "program_edges": [],
+    }, ensure_ascii=False)
+
+    preview = preview_syllabus(pages, FakeLLM({"<document_text>": sparse_program}))
+    assert preview.input_type == "program_curriculum"
+    assert [c["code"] for c in preview.program_courses] == ["TOAN-10", "TOAN-11", "TOAN-12"]
+    assert [(e["parent_course_code"], e["child_course_code"]) for e in preview.program_edges] == [
+        ("TOAN-10", "TOAN-11"),
+        ("TOAN-11", "TOAN-12"),
+    ]
+
+    course_id = client.post("/api/v1/courses", headers=headers, json={"title": "Toán THPT"}).json()["id"]
+    monkeypatch.setattr(routes_core, "get_client", lambda: FakeLLM({"<document_text>": sparse_program}))
+    resp = client.post(
+        f"/api/v1/courses/{course_id}/syllabus:parse",
+        headers=headers,
+        json={"text": "\n".join(pages), "use_llm": True},
+    )
+    assert resp.status_code == 200, resp.text
+    assert [c["code"] for c in resp.json()["program_courses"]] == ["TOAN-10", "TOAN-11", "TOAN-12"]
+
+    # Unrecoverable pages with sparse program_curriculum still fail closed.
+    unrecoverable = ["CHƯƠNG TRÌNH ĐÀO TẠO\nGiới thiệu chung"]
+    with pytest.raises(InvalidSyllabusResponse):
+        preview_syllabus(unrecoverable, FakeLLM({"<document_text>": sparse_program}))
+
+
+def test_chemistry_both_accent_spellings_in_grade_grounding():
+    from app.syllabus.classifier import is_grade_title_grounded
+
+    assert is_grade_title_grounded("Hóa học lớp 12", "Hóa học\nLớp 12", ["Hóa học\nLớp 12"])
+    assert is_grade_title_grounded("Hoá học lớp 12", "Hoá học\nLớp 12", ["Hoá học\nLớp 12"])
+
+
+def test_program_recovery_merges_validated_model_courses_without_overwriting():
+    pages = [
+        (
+            "CHƯƠNG TRÌNH ĐÀO TẠO\n"
+            "- CSC10012: Cơ sở lập trình (4 TC)\n"
+            "- CSC10004: Cấu trúc dữ liệu (4 TC)\n"
+            "- CS100001: Algorithms (3 TC)\n"
+        )
+    ]
+    partial_model = json.dumps({
+        "document_kind": "program_curriculum",
+        "input_type": "program_curriculum",
+        "confidence": 0.92,
+        "guidance_message": "x",
+        "course": {},
+        "outcomes": [],
+        "weeks": [],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [
+            {"code": "CS100001", "title": "Algorithms", "credits": 3, "tier": 3, "source_page": 1},
+        ],
+        "program_edges": [],
+    })
+    draft = extract_syllabus(FakeLLM({"<document_text>": partial_model}), pages)
+    by_code = {c["code"]: c for c in draft.program_courses}
+    assert set(by_code) == {"CS100001", "CSC10012", "CSC10004"}
+    assert by_code["CS100001"]["tier"] == 3
+
+
+def test_code_aliases_do_not_override_retained_printed_course_code():
+    pages = [
+        (
+            "CHƯƠNG TRÌNH GIÁO DỤC PHỔ THÔNG MÔN TOÁN\n"
+            "- TOAN10: Toán đại cương (3 TC)\n"
+            "- CSC10012: Cơ sở lập trình (4 TC)\n"
+        ),
+        "Lớp 10: Đại số và Giải tích\n",
+    ]
+    payload = json.dumps({
+        "document_kind": "program_curriculum",
+        "input_type": "program_curriculum",
+        "confidence": 0.93,
+        "guidance_message": "x",
+        "course": {},
+        "outcomes": [],
+        "weeks": [],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [
+            {"code": "TOAN10", "title": "Toán đại cương", "credits": 3, "tier": 1, "source_page": 1},
+            {"code": "CSC10012", "title": "Cơ sở lập trình", "credits": 4, "tier": 1, "source_page": 1},
+            {"code": "TOAN10", "title": "Toán lớp 10", "credits": None, "tier": 1, "source_page": 2},
+        ],
+        "program_edges": [
+            {"parent_course_code": "TOAN10", "child_course_code": "CSC10012", "origin": "llm_inferred", "reason": "Keep printed code"},
+        ],
+    }, ensure_ascii=False)
+    draft = extract_syllabus(FakeLLM({"<document_text>": payload}), pages)
+    assert [c["code"] for c in draft.program_courses] == ["TOAN10", "CSC10012", "TOAN-10"]
+    assert draft.program_edges == [
+        {
+            "parent_course_code": "TOAN10",
+            "child_course_code": "CSC10012",
+            "origin": "llm_inferred",
+            "reason": "Keep printed code",
+        }
+    ]
+
 
 
 

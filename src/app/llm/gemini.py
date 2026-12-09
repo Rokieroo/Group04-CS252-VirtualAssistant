@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import threading
 import time
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 
-from app.llm.base import LLMClient, LLMResult, RetryableError
+from app.llm.base import LLMClient, LLMResult, ModelNotFoundError, RetryableError
 
 log = logging.getLogger("app.llm")
 
@@ -24,20 +27,20 @@ PRICES = {
     "gemini-1.5-flash": (0.075, 0.30),
 }
 
-__all__ = ["GeminiClient", "RetryableError"]
+__all__ = ["GeminiClient", "ModelNotFoundError", "RetryableError"]
 
 
-class _ModelNotFound(RetryableError):
-    """The next configured model may work, but retrying this one will not."""
+_ModelNotFound = ModelNotFoundError
 
 
-def _retry_after(error) -> float | None:
-    """Seconds from Gemini RetryInfo details or HTTP Retry-After header."""
+def _retry_after(error, *, now: datetime | None = None) -> float | None:
+    """Seconds from Gemini RetryInfo details or HTTP Retry-After header (numeric or HTTP-date)."""
     details = error.details.get("error", {}).get("details", []) if isinstance(error.details, dict) else []
     for detail in details:
         if str(detail.get("@type", "")).endswith("RetryInfo"):
             try:
-                return float(str(detail.get("retryDelay", "")).rstrip("s"))
+                delay = float(str(detail.get("retryDelay", "")).rstrip("s"))
+                return max(0.0, delay) if math.isfinite(delay) else None
             except ValueError:
                 return None
     response = getattr(error, "response", None)
@@ -45,10 +48,23 @@ def _retry_after(error) -> float | None:
     if headers is not None:
         raw = headers.get("retry-after") or headers.get("Retry-After")
         if raw is not None:
-            try:
-                return float(str(raw).strip())
-            except ValueError:
+            raw_str = str(raw).strip()
+            if not raw_str:
                 return None
+            try:
+                delay = float(raw_str)
+                return max(0.0, delay) if math.isfinite(delay) else None
+            except ValueError:
+                pass
+            try:
+                dt = parsedate_to_datetime(raw_str)
+            except (TypeError, ValueError, IndexError):
+                return None
+            if dt is not None:
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=UTC)
+                current = now if now is not None else datetime.now(UTC)
+                return max(0.0, (dt - current).total_seconds())
     return None
 
 
@@ -59,12 +75,17 @@ class GeminiClient(LLMClient):
         self.thinking = thinking  # e.g. "MINIMAL" for plain extraction; None = model default
         self._client = None  # created on first call so tests never need the SDK
         self._lock = threading.Lock()  # callers may share one client across threads
+        self._cooldown_until: dict[str, float] = {}
 
     def complete(self, prompt: str, *, system: str = "", json_schema: dict | None = None,
                  max_tokens: int = 1024, temperature: float = 0.2,
                  pdf: bytes | None = None) -> LLMResult:
         start = time.monotonic()
-        models = list(self.models)
+        with self._lock:
+            all_models = list(self.models)
+            models = [m for m in all_models if start >= self._cooldown_until.get(m, 0.0)]
+            if not models:
+                models = sorted(all_models, key=lambda m: self._cooldown_until.get(m, 0.0))
         for model in models:
             last = model == models[-1]
             try:
@@ -75,10 +96,13 @@ class GeminiClient(LLMClient):
             except RetryableError as e:
                 if last:
                     raise
-                if (e.retry_after or 0) > MAX_WAIT:  # daily quota: skip it for this client's life
+                if isinstance(e, ModelNotFoundError):  # missing model: skip permanently
                     with self._lock:
                         if model in self.models and len(self.models) > 1:
                             self.models.remove(model)
+                elif (e.retry_after or 0) > MAX_WAIT:  # temporary quota/backoff: cool down
+                    with self._lock:
+                        self._cooldown_until[model] = time.monotonic() + float(e.retry_after)
                 log.warning("provider=gemini model=%s unavailable (%s), trying the next model",
                             model, e)
         if json_schema is not None:

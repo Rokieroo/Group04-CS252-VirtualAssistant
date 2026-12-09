@@ -32,7 +32,7 @@ from dotenv import load_dotenv
 
 from app.concepts import comparison_key
 from app.ingest import detect_media_type, extract_pages
-from app.llm import RetryableError, get_client, is_live_client
+from app.llm import ModelNotFoundError, RetryableError, get_client, is_live_client
 from app.syllabus import INPUT_TYPES, NotASyllabus, extract_syllabus, preview_syllabus
 
 DATASET = ROOT / "eval" / "syllabus"
@@ -167,6 +167,8 @@ def _extract_with_retry(
     for attempt in range(max_retries + 1):
         try:
             return extract_syllabus(llm, pages)
+        except ModelNotFoundError:
+            raise
         except RetryableError as exc:
             if attempt >= max_retries or (exc.retry_after or 0.0) > 60.0:
                 raise

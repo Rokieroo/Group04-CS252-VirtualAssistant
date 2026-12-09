@@ -149,3 +149,19 @@ def test_extract_with_retry_handles_transient_429_and_skips_daily_quota(monkeypa
         run_syllabus._extract_with_retry(None, ["p"], max_retries=2, sleep_fn=slept.append)
     assert slept == []
 
+    from app.llm import ModelNotFoundError
+
+    calls_404 = 0
+
+    def missing_model(llm, pages):
+        nonlocal calls_404
+        calls_404 += 1
+        raise ModelNotFoundError("Gemini model unavailable (HTTP 404)")
+
+    monkeypatch.setattr(run_syllabus, "extract_syllabus", missing_model)
+    with pytest.raises(ModelNotFoundError):
+        run_syllabus._extract_with_retry(None, ["p"], max_retries=2, sleep_fn=slept.append)
+    assert calls_404 == 1
+    assert slept == []
+
+
