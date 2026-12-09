@@ -57,7 +57,7 @@ from app.syllabus.preview import Warning
 from .catalog_models import RoadmapEdge
 from .catalog_repository import refresh_node_sources
 from .dependencies import DB, LLM, CurrentUser
-from .gating_repository import compute_roadmap_stage_states
+from .gating_repository import compute_roadmap_stage_states, stage_task_statuses
 from .material_repository import enqueue_mapping
 from .models import (
     Assessment,
@@ -563,6 +563,7 @@ def _roadmap_payload(
     *,
     db=None,
     strict_edges: list[tuple[str, str]] | None = None,
+    task_statuses: dict[str, str] | None = None,
     gating_mode: str = "strict",
     provider: str = "offline",
     fallback_reason: str | None = None,
@@ -583,8 +584,12 @@ def _roadmap_payload(
         course = db.get(Course, roadmap.course_id)
         if course is not None:
             gating_mode = course.gating_mode
+    if task_statuses is None and db is not None:
+        # Completing a task moves Task.status, not the node: the workspace and graph
+        # count it, so roadmap responses must too.
+        task_statuses = stage_task_statuses(db, roadmap.user_id, [n.id for n in nodes])
     _, gate_locks, effective_statuses = compute_roadmap_stage_states(
-        sorted_nodes, edges or (), gating_mode=gating_mode
+        sorted_nodes, edges or (), task_statuses=task_statuses, gating_mode=gating_mode
     )
     return {
         "id": roadmap.id,
@@ -884,11 +889,15 @@ def list_course_roadmaps(course_id: str, db: DB, user: CurrentUser):
             )
         ):
             strict_edges[edge.roadmap_id].append((edge.parent_id, edge.child_id))
+    task_statuses = stage_task_statuses(
+        db, user.id, [node.id for rm_nodes in nodes.values() for node in rm_nodes]
+    )
     return [
         _roadmap_payload(
             roadmap,
             nodes[roadmap.id],
             strict_edges=strict_edges[roadmap.id],
+            task_statuses=task_statuses,
             gating_mode=course.gating_mode,
         )
         for roadmap in roadmaps

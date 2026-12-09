@@ -22,7 +22,7 @@ from app.roadmap import (
 from app.roadmap.program import _filter_cycle_free_edges
 
 from .catalog_models import RoadmapEdge
-from .gating_repository import compute_roadmap_stage_states
+from .gating_repository import canonical_progress_pct, compute_roadmap_stage_states
 from .models import (
     Assessment,
     Course,
@@ -186,7 +186,7 @@ def build_program_map(db, user: User, now: datetime) -> dict:
         roadmap = latest_roadmap_by_course.get(course.id)
         course_nodes = nodes_by_roadmap.get(roadmap.id, []) if roadmap is not None else []
         # The same stage statuses /roadmaps, /graph and /workspace show (#323).
-        _, _, stage_status = compute_roadmap_stage_states(
+        raw_status, _, stage_status = compute_roadmap_stage_states(
             course_nodes,
             strict_edges[roadmap.id] if roadmap is not None else [],
             task_statuses=task_status,
@@ -194,9 +194,11 @@ def build_program_map(db, user: User, now: datetime) -> dict:
         )
         # A learner's own topics stay out of the canonical syllabus progress (pathly-v1).
         custom = {node.id for node in course_nodes if node.origin == "user_custom"}
-        progress_pct, status = _course_progress_and_status(
+        _, status = _course_progress_and_status(
             {node_id: st for node_id, st in stage_status.items() if node_id not in custom}
         )
+        # Completion counts before the gate overlay, as the stage PATCH reports it.
+        progress_pct = canonical_progress_pct(course_nodes, raw_status)
         tier = tiers.get(course.id, 1)
         course_items.append(
             {

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from uuid import uuid4
 
+from fastapi import HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
@@ -27,12 +29,25 @@ THRESHOLD_PCT = 70
 TIME_LIMIT_SECONDS = 600
 
 
-def _node_passages(db, node: RoadmapNode, course_id: str) -> list[SourcePassage]:
+_GENERATION_LOCK_STRIPES = 64
+# Single flight per (learner, stage): one request generates while the others wait and
+# then serve its set. Reentrant so a retry inside the same request can take it again.
+_GENERATION_LOCKS: tuple[threading.RLock, ...] = tuple(
+    threading.RLock() for _ in range(_GENERATION_LOCK_STRIPES)
+)
+_GENERATION_ATTEMPTS = 2
+
+
+def _generation_lock(user_id: str, node_id: str) -> threading.RLock:
+    return _GENERATION_LOCKS[hash((user_id, node_id)) % _GENERATION_LOCK_STRIPES]
+
+
+def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[SourcePassage]:
     """Gather attached and course-local document passages ordered by relevance."""
     node_materials = list(
         db.execute(
             select(NodeMaterial.source_id, NodeMaterial.confidence)
-            .where(NodeMaterial.node_id == node.id)
+            .where(NodeMaterial.node_id == node_id)
             .order_by(NodeMaterial.confidence.desc(), NodeMaterial.source_id)
         )
     )
@@ -50,7 +65,7 @@ def _node_passages(db, node: RoadmapNode, course_id: str) -> list[SourcePassage]
             .order_by(Source.page.asc(), Source.file_name, Source.id)
         )
     )
-    topic_terms = {t.casefold() for t in _WORD_RE.findall(node.title or "")}
+    topic_terms = {t.casefold() for t in _WORD_RE.findall(node_title or "")}
 
     def _hits(src: Source) -> int:
         text_lower = (src.text or "").casefold()
@@ -144,6 +159,49 @@ def _cached_set_is_valid(db, existing: list[FormativeAssessment], course_id: str
     return True
 
 
+def _payload(node_id: str, title: str, provider: str, fallback_reason, rows) -> dict:
+    return {
+        "node_id": node_id,
+        "title": title,
+        "threshold_pct": THRESHOLD_PCT,
+        "time_limit_seconds": TIME_LIMIT_SECONDS,
+        "provider": provider,
+        "fallback_reason": fallback_reason,
+        "questions": [_serialize_question(row) for row in rows],
+    }
+
+
+def _cached_payload(node_id: str, title: str, existing, llm: LLMClient | None) -> dict:
+    provider = "llm" if existing[0].provider == "llm" else "offline"
+    fallback_reason = (
+        None
+        if provider == "llm"
+        else ("cached_offline" if can_invoke_llm(llm) else "not_configured")
+    )
+    return _payload(node_id, title, provider, fallback_reason, existing)
+
+
+def _sources_still_usable(db, questions, course_id: str, node_id: str) -> bool:
+    """Every cited source still exists in the course and was not rejected for the stage
+    while the questions were being generated."""
+    source_ids = {q.source_id for q in questions}
+    if None in source_ids:
+        return False
+    present = set(
+        db.scalars(select(Source.id).where(Source.course_id == course_id, Source.id.in_(source_ids)))
+    )
+    rejected = set(
+        db.scalars(
+            select(NodeMaterial.source_id).where(
+                NodeMaterial.node_id == node_id,
+                NodeMaterial.source_id.in_(source_ids),
+                NodeMaterial.confidence <= REJECTED,
+            )
+        )
+    )
+    return present == source_ids and not rejected
+
+
 def get_or_create_stage_assessment(
     db,
     node: RoadmapNode,
@@ -156,76 +214,68 @@ def get_or_create_stage_assessment(
     """Return existing or newly generated cited questions for a stage (never exposes keys).
 
     Only a full set (3-5 questions) is stored, so a stage either has its test or none.
+    Generation runs outside any database transaction: a provider call can take longer
+    than the database lock timeout, so the stale set is replaced only afterwards, in one
+    short write that deletes exactly the rows it read.
     """
-    existing = _stored_questions(db, node.id, user.id)
-    if existing and _cached_set_is_valid(db, existing, course.id, node.id):
-        provider = "llm" if existing[0].provider == "llm" else "offline"
-        fallback_reason = (
-            None
-            if provider == "llm"
-            else ("cached_offline" if can_invoke_llm(llm) else "not_configured")
-        )
-        return {
-            "node_id": node.id,
-            "title": node.title,
-            "threshold_pct": THRESHOLD_PCT,
-            "time_limit_seconds": TIME_LIMIT_SECONDS,
-            "provider": provider,
-            "fallback_reason": fallback_reason,
-            "questions": [_serialize_question(row) for row in existing],
-        }
-    if existing:
-        db.execute(
-            delete(FormativeAssessment).where(
-                FormativeAssessment.node_id == node.id,
-                FormativeAssessment.user_id == user.id,
+    node_id, title, user_id = node.id, node.title, user.id
+    course_id, language = course.id, course.language or "vi"
+    existing = _stored_questions(db, node_id, user_id)
+    if existing and _cached_set_is_valid(db, existing, course_id, node_id):
+        return _cached_payload(node_id, title, existing, llm)
+    # Release the connection before waiting: requests queued on the lock must not hold
+    # pool connections the generating request needs to store its set.
+    db.rollback()
+    with _generation_lock(user_id, node_id):
+        for attempt in range(_GENERATION_ATTEMPTS):
+            # Another request may have replaced the set while this one waited.
+            existing = _stored_questions(db, node_id, user_id)
+            if existing and _cached_set_is_valid(db, existing, course_id, node_id):
+                return _cached_payload(node_id, title, existing, llm)
+            stale_ids = [row.id for row in existing]
+            passages = _node_passages(db, node_id, title, course_id)
+            db.rollback()  # end the read transaction: hold no lock during generation
+            generated = generate_formative_questions(
+                title, passages, llm=llm, language=language, count=DEFAULT_QUESTION_COUNT
             )
-        )
-        db.flush()
-
-    passages = _node_passages(db, node, course.id)
-    generated = generate_formative_questions(
-        node.title,
-        passages,
-        llm=llm,
-        language=course.language or "vi",
-        count=DEFAULT_QUESTION_COUNT,
-    )
-
-    rows: list[FormativeAssessment] = []
-    for idx, q in enumerate(generated.questions):
-        row = FormativeAssessment(
-            id=str(uuid4()),
-            node_id=node.id,
-            user_id=user.id,
-            question_index=idx,
-            prompt=q.prompt,
-            choices_json=json.dumps(q.choices, ensure_ascii=False),
-            correct_index=q.correct_index,
-            origin=q.origin,
-            source_ref=q.source_ref,
-            source_id=q.source_id,
-            source_page=q.source_page,
-            quote=q.quote,
-            explanation=q.explanation,
-            provider=generated.provider,
-        )
-        db.add(row)
-        rows.append(row)
-    try:
-        db.commit()
-    except IntegrityError:  # a concurrent first fetch stored its set first: serve that one
-        db.rollback()
-        if not _stored_questions(db, node.id, user.id):
-            raise
-        return get_or_create_stage_assessment(db, node, roadmap, course, user, llm=llm)
-
-    return {
-        "node_id": node.id,
-        "title": node.title,
-        "threshold_pct": THRESHOLD_PCT,
-        "time_limit_seconds": TIME_LIMIT_SECONDS,
-        "provider": generated.provider,
-        "fallback_reason": generated.fallback_reason,
-        "questions": [_serialize_question(row) for row in rows],
-    }
+            if db.scalar(select(RoadmapNode.id).where(RoadmapNode.id == node_id)) is None:
+                db.rollback()  # archived or deleted while generating: nothing to store
+                raise HTTPException(404, "Roadmap node not found")
+            if generated.questions and not _sources_still_usable(
+                db, generated.questions, course_id, node_id
+            ):
+                # A cited source was replaced, deleted or rejected meanwhile: select the
+                # sources again rather than store citations that no longer resolve.
+                db.rollback()
+                continue
+            if stale_ids:
+                db.execute(delete(FormativeAssessment).where(FormativeAssessment.id.in_(stale_ids)))
+            rows = [
+                FormativeAssessment(
+                    id=str(uuid4()),
+                    node_id=node_id,
+                    user_id=user_id,
+                    question_index=idx,
+                    prompt=q.prompt,
+                    choices_json=json.dumps(q.choices, ensure_ascii=False),
+                    correct_index=q.correct_index,
+                    origin=q.origin,
+                    source_ref=q.source_ref,
+                    source_id=q.source_id,
+                    source_page=q.source_page,
+                    quote=q.quote,
+                    explanation=q.explanation,
+                    provider=generated.provider,
+                )
+                for idx, q in enumerate(generated.questions)
+            ]
+            db.add_all(rows)
+            try:
+                db.commit()
+            except IntegrityError:  # another process stored its set first: serve that one
+                db.rollback()
+                if not _stored_questions(db, node_id, user_id):
+                    raise
+                continue
+            return _payload(node_id, title, generated.provider, generated.fallback_reason, rows)
+    raise HTTPException(409, "assessment_sources_changed")

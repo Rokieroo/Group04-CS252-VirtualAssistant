@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.llm import (
     LLMClient,
@@ -448,6 +448,10 @@ def _call_llm_grounded(
     seen_prompts: set[str] = set()
     for item in raw_items:
         q = verify_grounded_question(item, passages)
+        if q is not None and q.origin != "ai_formative":
+            # ADR 004 Option B: a question the model wrote is AI formative whatever origin
+            # it claims; only verbatim catalog or learner exercises keep their own lanes.
+            q = replace(q, origin="ai_formative")
         if q is not None and q.prompt not in seen_prompts:
             verified.append(q)
             seen_prompts.add(q.prompt)

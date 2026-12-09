@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import threading
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from datetime import datetime
 from uuid import uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import select, update
 
+from app.materials import REVIEW
 from app.planner.fsrs import schedule_card_review
 from app.roadmap import (
     PASS_THRESHOLD_PCT,
@@ -22,6 +25,7 @@ from app.roadmap import (
 
 from .catalog_models import Item, NodeMaterial, RoadmapEdge
 from .catalog_repository import node_sources
+from .material_repository import REJECTED
 from .models import (
     Course,
     FormativeAssessment,
@@ -48,7 +52,48 @@ def _strict_edges_for_roadmap(db, roadmap_id: str) -> list[tuple[str, str]]:
     ]
 
 
-def _task_statuses(db, user_id: str, node_ids: list[str]) -> dict[str, str]:
+DONE_STATUSES = frozenset({"verified_passed", "self_marked"})
+_STAGE_LOCK_STRIPES = 64
+_STAGE_LOCKS: tuple[threading.Lock, ...] = tuple(
+    threading.Lock() for _ in range(_STAGE_LOCK_STRIPES)
+)
+
+
+@contextmanager
+def _stage_write_lock(db, node: RoadmapNode) -> Iterator[None]:
+    """Serialize one stage's read-decide-write: a process lock (SQLite has no row locks)
+    and the node row lock on PostgreSQL. The node is read again once the lock is held,
+    so a submission decides on what a concurrent one committed. Hold it until commit."""
+    node_id = node.id
+    # Release the connection before queueing on the stripe: a request waiting here must
+    # not hold a pool connection the request holding the stripe needs.
+    db.rollback()
+    with _STAGE_LOCKS[hash(node_id) % _STAGE_LOCK_STRIPES]:
+        locked = db.scalar(
+            select(RoadmapNode.id).where(RoadmapNode.id == node_id).with_for_update()
+        )
+        if locked is None:  # archived or deleted while this request waited
+            db.rollback()
+            raise HTTPException(404, "Roadmap node not found")
+        db.refresh(node)
+        yield
+
+
+def canonical_progress_pct(nodes: Sequence[RoadmapNode], raw_statuses: dict[str, str]) -> float:
+    """Course progress: completed canonical stages over all canonical stages.
+
+    Completion counts from the raw statuses, before the gate overlay: a completed stage
+    a new strict prerequisite locks keeps its credit (it stays locked for display).
+    A learner's own topics stay out of canonical progress (pathly-v1).
+    """
+    canonical = [node for node in nodes if node.origin != "user_custom"]
+    if not canonical:
+        return 0.0
+    done = sum(raw_statuses.get(node.id) in DONE_STATUSES for node in canonical)
+    return round(100.0 * done / len(canonical), 1)
+
+
+def stage_task_statuses(db, user_id: str, node_ids: list[str]) -> dict[str, str]:
     if not node_ids:
         return {}
     return dict(
@@ -79,12 +124,19 @@ def compute_roadmap_stage_states(
             task_status=tasks.get(node.id),
             mastery=best_mastery,
         )
-    locks = compute_gate_locks(
-        [n.id for n in nodes],
-        strict_edges,
-        raw_statuses,
-        gating_mode=gating_mode,
-    )
+    node_ids = [n.id for n in nodes]
+    # A placement-inferred prerequisite satisfies a strict gate like a tested one; an
+    # ordinary manual self-mark still does not (only for the parents it gates).
+    inferred = {
+        n.id for n in nodes if n.known == "inferred" and raw_statuses[n.id] == "self_marked"
+    }
+    gate_statuses = raw_statuses | {nid: "verified_passed" for nid in inferred}
+    locks = compute_gate_locks(node_ids, strict_edges, gate_statuses, gating_mode=gating_mode)
+    for nid in inferred:  # its own lock still follows its parents
+        locks[nid] = compute_gate_locks(
+            node_ids, strict_edges, gate_statuses | {nid: raw_statuses[nid]},
+            gating_mode=gating_mode,
+        )[nid]
     effective = {
         nid: effective_stage_status(raw_statuses[nid], gate_locked=locks[nid])
         for nid in raw_statuses
@@ -109,11 +161,16 @@ def update_stage_progress(
     now: datetime,
 ) -> dict:
     """Transition manual stage progress while enforcing gate locks and no-downgrade."""
+    with _stage_write_lock(db, node):
+        return _update_stage_progress(db, node, roadmap, course, user, requested_status, now)
+
+
+def _update_stage_progress(db, node, roadmap, course, user, requested_status, now) -> dict:
     nodes = list(
         db.scalars(select(RoadmapNode).where(RoadmapNode.roadmap_id == roadmap.id))
     )
     strict_edges = _strict_edges_for_roadmap(db, roadmap.id)
-    tasks = _task_statuses(db, user.id, [n.id for n in nodes])
+    tasks = stage_task_statuses(db, user.id, [n.id for n in nodes])
     raw_statuses, locks, _ = compute_roadmap_stage_states(
         nodes,
         strict_edges,
@@ -145,18 +202,16 @@ def update_stage_progress(
                 created_at=now,
             )
         )
-    db.commit()
-
-    canonical_nodes = [item for item in nodes if item.origin != "user_custom"]
-    done_count = sum(
-        1
-        for item in canonical_nodes
-        if (
-            (new_status if item.id == node.id else raw_statuses.get(item.id, item.status))
-            in {"verified_passed", "self_marked"}
-        )
+    raw_after, locks_after, effective_after = compute_roadmap_stage_states(
+        nodes, strict_edges, task_statuses=tasks, gating_mode=course.gating_mode
     )
-    progress_pct = round(100.0 * done_count / len(canonical_nodes), 1) if canonical_nodes else 0.0
+    # In soft mode a self-mark can open the stages it gates: record those unlocks too.
+    _record_unlocks(
+        db, nodes, locks, locks_after, effective_after, by_node_id=node.id, user_id=user.id,
+        now=now,
+    )
+    progress_pct = canonical_progress_pct(nodes, raw_after)  # before commit expires nodes
+    db.commit()
     return {
         "node_id": node.id,
         "status": new_status,
@@ -180,13 +235,29 @@ def _update_fsrs_cards_for_node(
     seen_item_ids = {card.item_id for card in existing_cards}
 
     # Also locate course items linked via node concept or attached materials.
+    # Only accepted attachments: a page the learner rejected keeps its row at confidence 0.
     source_ids = list(
-        db.scalars(select(NodeMaterial.source_id).where(NodeMaterial.node_id == node.id))
+        db.scalars(
+            select(NodeMaterial.source_id).where(
+                NodeMaterial.node_id == node.id, NodeMaterial.confidence >= REVIEW
+            )
+        )
+    )
+    # A page the learner rejected for this stage gives it no cards, whichever way its
+    # items are found; pages with no attachment row for the stage still count.
+    rejected_ids = set(
+        db.scalars(
+            select(NodeMaterial.source_id).where(
+                NodeMaterial.node_id == node.id, NodeMaterial.confidence <= REJECTED
+            )
+        )
     )
     candidate_items: list[Item] = []
     if node.concept_id:
         candidate_items.extend(
-            db.scalars(select(Item).where(Item.concept_id == node.concept_id))
+            item
+            for item in db.scalars(select(Item).where(Item.concept_id == node.concept_id))
+            if item.source_id not in rejected_ids
         )
     if source_ids:
         candidate_items.extend(
@@ -265,6 +336,47 @@ def _update_fsrs_cards_for_node(
         )
 
 
+def _record_unlocks(
+    db,
+    nodes: Sequence[RoadmapNode],
+    locks_before: dict[str, bool],
+    locks_after: dict[str, bool],
+    effective_after: dict[str, str],
+    *,
+    by_node_id: str,
+    user_id: str,
+    now: datetime,
+) -> list[str]:
+    """Audit every effective locked -> open transition ``by_node_id`` caused.
+
+    Generated stages persist ``available`` and are locked only by the gate overlay, so
+    the transition is read from the gate before and after, not from the stored status.
+    """
+    node_by_id = {n.id: n for n in nodes}
+    unlocked: list[str] = []
+    for nid, was_locked in locks_before.items():
+        if nid == by_node_id or not was_locked or locks_after.get(nid, True):
+            continue
+        unlocked.append(nid)
+        child = node_by_id.get(nid)
+        if child is None:
+            continue
+        if child.status == "locked":
+            child.status = "available"
+        db.add(
+            NodeStatusEvent(
+                id=str(uuid4()),
+                node_id=child.id,
+                user_id=user_id,
+                from_status="locked",
+                to_status=effective_after.get(nid, "available"),
+                reason=f"unlocked_by:{by_node_id}",
+                created_at=now,
+            )
+        )
+    return unlocked
+
+
 def _recommended_resources_for_submit(
     db,
     node: RoadmapNode,
@@ -323,11 +435,16 @@ def submit_stage_assessment(
     now: datetime,
 ) -> dict:
     """Grade stage quiz, update FSRS + gating state, unlock dependents, recommend level."""
+    with _stage_write_lock(db, node):
+        return _submit_stage_assessment(db, node, roadmap, course, user, answers, now)
+
+
+def _submit_stage_assessment(db, node, roadmap, course, user, answers, now) -> dict:
     nodes = list(
         db.scalars(select(RoadmapNode).where(RoadmapNode.roadmap_id == roadmap.id))
     )
     strict_edges = _strict_edges_for_roadmap(db, roadmap.id)
-    tasks = _task_statuses(db, user.id, [n.id for n in nodes])
+    tasks = stage_task_statuses(db, user.id, [n.id for n in nodes])
     raw_before, locks_before, _ = compute_roadmap_stage_states(
         nodes,
         strict_edges,
@@ -409,33 +526,16 @@ def submit_stage_assessment(
         db, user.id, node, score_pct=score_pct, passed=passed, now=now
     )
 
-    _, locks_after, _ = compute_roadmap_stage_states(
+    _, locks_after, effective_after = compute_roadmap_stage_states(
         nodes,
         strict_edges,
         task_statuses=tasks,
         gating_mode=course.gating_mode,
     )
-    unlocked_ids: list[str] = []
-    node_by_id = {n.id: n for n in nodes}
-    for nid, was_locked in locks_before.items():
-        if nid == node.id:
-            continue
-        if was_locked and not locks_after.get(nid, True):
-            unlocked_ids.append(nid)
-            child = node_by_id.get(nid)
-            if child is not None and child.status == "locked":
-                child.status = "available"
-                db.add(
-                    NodeStatusEvent(
-                        id=str(uuid4()),
-                        node_id=child.id,
-                        user_id=user.id,
-                        from_status="locked",
-                        to_status="available",
-                        reason=f"unlocked_by:{node.id}",
-                        created_at=now,
-                    )
-                )
+    unlocked_ids = _record_unlocks(
+        db, nodes, locks_before, locks_after, effective_after, by_node_id=node.id,
+        user_id=user.id, now=now,
+    )
 
     recommended_level = recommended_level_for_score(score_pct)
     # Invalidate active recommendation cache so next read reflects new proficiency level.

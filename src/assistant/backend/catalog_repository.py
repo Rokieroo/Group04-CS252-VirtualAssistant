@@ -343,11 +343,16 @@ def nodes_sources(
     *,
     limit: int = 5,
     limits_by_node: Mapping[str, int] | None = None,
+    catalog_limit: int | None = None,
     outcomes_by_course: Mapping[str, Sequence[str]] | None = None,
     target_proficiency_by_node: Mapping[str, str] | None = None,
     catalog=None,
 ):
-    """Bulk node-source matching across one or many courses/roadmaps in O(1) SQL (#276)."""
+    """Bulk node-source matching across one or many courses/roadmaps in O(1) SQL (#276).
+
+    ``catalog_limit`` gives every node its own catalog budget, whatever its uploads
+    (the Library lists uploads separately); by default uploads share ``limit``.
+    """
     if not nodes:
         return {}
     identifiers = [n.id for n in nodes]
@@ -462,7 +467,10 @@ def nodes_sources(
         )
         # A node with private material still gets up to 3 catalog sources for the
         # subjects that material does not cover, within ``node_limit`` items in all.
-        room = min(3, node_limit - len(private)) if private else node_limit
+        if catalog_limit is not None:
+            room = catalog_limit
+        else:
+            room = min(3, node_limit - len(private)) if private else node_limit
         ranked = catalog.index.match(context, limit=room, exclude=exclude)
         public = [
             {

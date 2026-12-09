@@ -9,12 +9,16 @@ from urllib.parse import urlsplit
 from sqlalchemy import func, select, update
 
 from app.catalog.proficiency import classify_proficiency_heuristic
+from app.catalog.sources import load_sources
+from app.materials import REVIEW
 from app.vetting.filters import content_failure
 from app.vetting.policy import default_policy
 
 from .catalog_models import NodeMaterial
 from .catalog_repository import nodes_sources, verified_resource_map
+from .material_repository import REJECTED
 from .models import (
+    CatalogCourse,
     Course,
     CourseTextbook,
     NodeResource,
@@ -30,6 +34,8 @@ from .models import (
 _LOGIN_MARKERS = ("login", "signin", "sign-in", "signup", "sign-up", "auth/", "paywall")
 _K12_BLOCKED_TOKENS = ("18+", "adult", "nsfw", "casino", "betting", "gambling", "porn", "erotic")
 _KIND_ORDER = {"user_material": 0, "textbook": 1, "external": 2}
+# Catalog sources per stage in the unified listing, on top of the stage's own uploads.
+_EXTERNAL_PER_NODE = 5
 
 
 def personal_states(db, node_id: str) -> dict[str, str]:
@@ -123,7 +129,8 @@ def _is_open_oer_url(url: str | None, user: User) -> bool:
     if any(marker in lower for marker in _LOGIN_MARKERS):
         return False
     policy = default_policy()
-    if policy.tier(url) == 0:
+    # The paywall list is separate from the tiers: check it on its own.
+    if policy.tier(url) == 0 or policy.is_paywalled(url) or policy.imitates_paywalled(url):
         return False
     if user.account_level == "k12":
         host = (urlsplit(url).hostname or "").casefold()
@@ -134,20 +141,126 @@ def _is_open_oer_url(url: str | None, user: User) -> bool:
     return True
 
 
-def _resource_is_k12_allowed(resource: Resource, user: User) -> bool:
+def _outside_k12_scope(resource: Resource, catalog_level: str | None) -> bool:
+    """A source the configured registry (or its catalog course) serves only to other
+    levels: what the matcher's audience filter keeps from a K-12 learner."""
+    if catalog_level is not None and catalog_level != "k12":
+        return True
+    provider = load_sources().provider_of(resource.canonical_url or resource.url)
+    return provider is not None and "k12" not in provider.levels
+
+
+def _resource_is_k12_allowed(
+    resource: Resource, user: User, *, catalog_level: str | None = None
+) -> bool:
     if resource.verification_status != "verified":
         return False
-    if resource.is_free is False:
+    # Free and registration-free must be stated, not assumed from a neutral URL.
+    if resource.is_free is not True:
         return False
     if not _is_open_oer_url(resource.canonical_url or resource.url, user):
         return False
     if user.account_level == "k12":
+        if _outside_k12_scope(resource, catalog_level):
+            return False
         title_lower = (resource.title or "").casefold()
         is_adult = any(tok in title_lower for tok in _K12_BLOCKED_TOKENS)
         doc = type("_Doc", (), {"text": title_lower, "lang": "vi", "adult": is_adult})()
         if content_failure(doc, type("_Learner", (), {"langs": ("vi", "en"), "k12": True})()):
             return False
     return True
+
+
+def _eligible_resources(db, user: User, now: datetime, resource_ids) -> dict[str, tuple]:
+    """``resource_id -> (Resource, url)`` for resources the Library may link to.
+
+    The shared catalog read gate (current checks, license, hash, canonical URL, domain
+    policy) runs on every candidate, saved associations included, so a resource whose
+    checks expired or failed is not served as verified; the free, paywall and K-12
+    rules follow.
+    """
+    readable = verified_resource_map(db, now, resource_ids)
+    if not readable:
+        return {}
+    out: dict[str, tuple] = {}
+    for res, catalog_level in db.execute(
+        select(Resource, CatalogCourse.level)
+        .outerjoin(CatalogCourse, CatalogCourse.id == Resource.catalog_course_id)
+        .where(Resource.id.in_(list(readable)))
+    ).all():
+        if _resource_is_k12_allowed(res, user, catalog_level=catalog_level):
+            out[res.id] = (res, readable[res.id])
+    return out
+
+
+def _external_associations(
+    db, user: User, now: datetime, course_ids: list[str]
+) -> dict[str, set[tuple[str, str]]]:
+    """``resource_id -> {(course_id, node_id)}``: every stage that shows the resource in
+    the Library, from the same sources GET /library reads."""
+    roadmaps = list(
+        db.scalars(
+            select(Roadmap).where(Roadmap.course_id.in_(course_ids), Roadmap.user_id == user.id)
+        )
+    )
+    if not roadmaps:
+        return {}
+    roadmap_course = {r.id: r.course_id for r in roadmaps}
+    nodes = list(
+        db.scalars(select(RoadmapNode).where(RoadmapNode.roadmap_id.in_(list(roadmap_course))))
+    )
+    if not nodes:
+        return {}
+    node_course = {n.id: roadmap_course[n.roadmap_id] for n in nodes}
+    node_ids = list(node_course)
+    found: dict[str, set[tuple[str, str]]] = defaultdict(set)
+    for nr in db.scalars(
+        select(NodeResource).where(
+            NodeResource.node_id.in_(node_ids),
+            NodeResource.status.notin_(("replaced", "removed")),
+        )
+    ):
+        found[nr.resource_id].add((node_course[nr.node_id], nr.node_id))
+    for rec in db.scalars(
+        select(Recommendation).where(
+            Recommendation.node_id.in_(node_ids),
+            Recommendation.user_id == user.id,
+            Recommendation.kind == "catalog",
+            Recommendation.dismissed_at.is_(None),
+        )
+    ):
+        if rec.resource_ref.startswith("catalog:"):
+            found[rec.resource_ref.removeprefix("catalog:")].add(
+                (node_course[rec.node_id], rec.node_id)
+            )
+    # Matched catalog candidates not yet saved on a stage. Uploads are listed on their
+    # own, so they must not take catalog slots: each stage gets a full catalog budget.
+    courses_by_id = {c.id: c for c in db.scalars(select(Course).where(Course.id.in_(course_ids)))}
+    matched = nodes_sources(
+        db,
+        nodes,
+        {n.id: courses_by_id[node_course[n.id]] for n in nodes},
+        now,
+        limit=_EXTERNAL_PER_NODE,
+        catalog_limit=_EXTERNAL_PER_NODE,
+    )
+    for nid, payload in matched.items():
+        for src in payload.get("sources") or ():
+            if src.get("kind") != "user_material" and src.get("id"):
+                found[src["id"]].add((node_course[nid], nid))
+    return found
+
+
+def _textbook_url(url: str | None, user: User) -> str | None:
+    """A textbook link only when it is openable for free; the entry itself stays."""
+    return url if url and _is_open_oer_url(url, user) else None
+
+
+def _access_rank(item: dict) -> int:
+    """Uploads first, then free openable sources, then entries without a link."""
+    if item["kind"] == "user_material":
+        return 0
+    return 1 if item.get("url") else 2
 
 
 def unified_library(
@@ -160,7 +273,7 @@ def unified_library(
     level: str | None = None,
     fmt: str | None = None,
 ) -> list[dict]:
-    """Return ordered unified library items: user_material -> textbook -> free open OER."""
+    """Return ordered unified library items: uploads -> free openable sources -> the rest."""
     if not course_ids:
         return []
 
@@ -209,7 +322,7 @@ def unified_library(
                 "title": tb.title,
                 "proficiency_level": prof,
                 "verified": True,
-                "url": tb.url,
+                "url": _textbook_url(tb.url, user),
                 "source_page": tb.source_page,
                 "pages": None,
                 "format": "book",
@@ -217,103 +330,28 @@ def unified_library(
         )
 
     # 3. Free open-OER verified external resources linked to user's roadmaps/courses
-    courses_by_id = {
-        c.id: c
-        for c in db.scalars(select(Course).where(Course.id.in_(course_ids)))
-    }
-    roadmaps = list(
-        db.scalars(
-            select(Roadmap).where(
-                Roadmap.course_id.in_(course_ids),
-                Roadmap.user_id == user.id,
-            )
+    associations = _external_associations(db, user, now, course_ids)
+    eligible = _eligible_resources(db, user, now, list(associations))
+    for res, url in sorted(eligible.values(), key=lambda pair: (pair[0].title, pair[0].id)):
+        prof = res.proficiency_level or classify_proficiency_heuristic(
+            res.title, url=res.canonical_url, fmt=res.format or res.kind
         )
-    )
-    roadmap_course = {r.id: r.course_id for r in roadmaps}
-    nodes = (
-        list(
-            db.scalars(
-                select(RoadmapNode).where(
-                    RoadmapNode.roadmap_id.in_([r.id for r in roadmaps])
-                )
+        res_fmt = res.format or res.kind or "article"
+        for cid in sorted({cid for cid, _ in associations[res.id]}):
+            items.append(
+                {
+                    "id": res.id,
+                    "course_id": cid,
+                    "kind": "external",
+                    "title": res.title,
+                    "proficiency_level": prof,
+                    "verified": True,
+                    "url": url,
+                    "source_page": None,
+                    "pages": None,
+                    "format": res_fmt,
+                }
             )
-        )
-        if roadmaps
-        else []
-    )
-    node_course = {n.id: roadmap_course[n.roadmap_id] for n in nodes}
-    node_ids = [n.id for n in nodes]
-
-    seen_external: set[tuple[str, str]] = set()
-    resource_to_courses: dict[str, set[str]] = defaultdict(set)
-
-    if node_ids:
-        for nr in db.scalars(
-            select(NodeResource).where(
-                NodeResource.node_id.in_(node_ids),
-                NodeResource.status.notin_(("replaced", "removed")),
-            )
-        ):
-            if nr.node_id in node_course:
-                resource_to_courses[nr.resource_id].add(node_course[nr.node_id])
-
-        for rec in db.scalars(
-            select(Recommendation).where(
-                Recommendation.node_id.in_(node_ids),
-                Recommendation.user_id == user.id,
-                Recommendation.kind == "catalog",
-                Recommendation.dismissed_at.is_(None),
-            )
-        ):
-            if rec.resource_ref.startswith("catalog:") and rec.node_id in node_course:
-                rid = rec.resource_ref.removeprefix("catalog:")
-                resource_to_courses[rid].add(node_course[rec.node_id])
-
-        # Also include matched catalog candidates not yet persisted on nodes
-        matched = nodes_sources(
-            db,
-            nodes,
-            {n.id: courses_by_id[node_course[n.id]] for n in nodes},
-            now,
-            limit=5,
-        )
-        for nid, payload in matched.items():
-            cid = node_course[nid]
-            for src in payload.get("sources") or ():
-                if src.get("kind") != "user_material" and src.get("id"):
-                    resource_to_courses[src["id"]].add(cid)
-
-    if resource_to_courses:
-        for res in db.scalars(
-            select(Resource)
-            .where(Resource.id.in_(list(resource_to_courses)))
-            .order_by(Resource.title, Resource.id)
-        ):
-            if not _resource_is_k12_allowed(res, user):
-                continue
-            prof = res.proficiency_level or classify_proficiency_heuristic(
-                res.title, url=res.canonical_url, fmt=res.format or res.kind
-            )
-            res_fmt = res.format or res.kind or "article"
-            for cid in sorted(resource_to_courses[res.id]):
-                pair = (cid, res.id)
-                if pair in seen_external:
-                    continue
-                seen_external.add(pair)
-                items.append(
-                    {
-                        "id": res.id,
-                        "course_id": cid,
-                        "kind": "external",
-                        "title": res.title,
-                        "proficiency_level": prof,
-                        "verified": True,
-                        "url": res.canonical_url or res.url,
-                        "source_page": None,
-                        "pages": None,
-                        "format": res_fmt,
-                    }
-                )
 
     filtered: list[dict] = []
     for item in items:
@@ -327,12 +365,30 @@ def unified_library(
 
     filtered.sort(
         key=lambda row: (
+            _access_rank(row),
             _KIND_ORDER.get(row["kind"], 9),
             row["title"].casefold(),
             row["id"],
         )
     )
     return filtered
+
+
+def _owned_node(db, user: User, node_id: str) -> tuple[RoadmapNode, str] | None:
+    row = db.execute(
+        select(RoadmapNode, Roadmap.course_id)
+        .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
+        .where(RoadmapNode.id == node_id, Roadmap.user_id == user.id)
+    ).first()
+    return (row[0], row[1]) if row is not None else None
+
+
+def _stamp(db, nodes, now: datetime) -> bool:
+    for n in nodes:
+        if n.material_opened_at is None:
+            n.material_opened_at = now
+    db.commit()
+    return True
 
 
 def open_library_item(
@@ -343,8 +399,12 @@ def open_library_item(
     *,
     node_id: str | None = None,
 ) -> bool:
-    """Record material_opened_at for the stage linked to an opened library item."""
-    # Always verify item exists and is accessible to user (Source, CourseTextbook, or catalog Resource).
+    """Record material_opened_at for the stage linked to an opened library item.
+
+    False when the item is not in the learner's Library or ``node_id`` is not a stage it
+    belongs to. Without ``node_id`` an upload or external resource opens every stage
+    that lists it; with one, only that stage.
+    """
     owned_src = db.scalar(
         select(Source)
         .join(Course, Course.id == Source.course_id)
@@ -359,60 +419,70 @@ def open_library_item(
             .where(CourseTextbook.id == item_id, Course.owner_id == user.id)
         )
     )
-    res = (
-        None
-        if (owned_src is not None or owned_tb is not None)
-        else db.get(Resource, item_id)
-    )
-    if owned_src is None and owned_tb is None and res is None:
+    target = _owned_node(db, user, node_id) if node_id is not None else None
+    if node_id is not None and target is None:
         return False
 
-    if node_id is not None:
-        node = db.scalar(
-            select(RoadmapNode)
-            .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
-            .where(RoadmapNode.id == node_id, Roadmap.user_id == user.id)
-        )
-        if node is None:
-            return False
-        if node.material_opened_at is None:
-            node.material_opened_at = now
-        db.commit()
-        return True
-
     if owned_src is not None:
-        target_nodes = list(
+        # GET lists one id per uploaded file: resolve every page of it.
+        page_ids = select(Source.id).where(
+            Source.course_id == owned_src.course_id,
+            Source.file_name == owned_src.file_name,
+            Source.kind == owned_src.kind,
+        )
+        if target is not None:
+            # A stage of the file's own course that has not rejected the file: every
+            # attachment of it there rejected (and none confirmed) refuses the open.
+            confidences = list(
+                db.scalars(
+                    select(NodeMaterial.confidence).where(
+                        NodeMaterial.node_id == target[0].id,
+                        NodeMaterial.source_id.in_(page_ids),
+                    )
+                )
+            )
+            if target[1] != owned_src.course_id or (
+                confidences and all(c <= REJECTED for c in confidences)
+            ):
+                return False
+            return _stamp(db, [target[0]], now)
+        # Without a stage: every stage the file is confirmed on (a rejected page keeps
+        # confidence 0).
+        return _stamp(
+            db,
             db.scalars(
                 select(RoadmapNode)
                 .join(NodeMaterial, NodeMaterial.node_id == RoadmapNode.id)
                 .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
                 .where(
-                    NodeMaterial.source_id == owned_src.id,
+                    NodeMaterial.source_id.in_(page_ids),
+                    NodeMaterial.confidence >= REVIEW,
                     Roadmap.user_id == user.id,
+                    Roadmap.course_id == owned_src.course_id,
                 )
-            )
+                .distinct()
+            ).all(),
+            now,
         )
-        for n in target_nodes:
-            if n.material_opened_at is None:
-                n.material_opened_at = now
-        db.commit()
-        return True
 
     if owned_tb is not None:
-        return True  # a textbook links to no stage; pass node_id to record its study
+        if target is None:
+            return True  # a textbook links to no stage; pass node_id to record its study
+        return target[1] == owned_tb.course_id and _stamp(db, [target[0]], now)
 
-    assert res is not None
-    node = db.scalar(
-        select(RoadmapNode)
-        .join(NodeResource, NodeResource.node_id == RoadmapNode.id)
-        .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
-        .where(
-            NodeResource.resource_id == res.id,
-            Roadmap.user_id == user.id,
-        )
-        .limit(1)
+    if db.get(Resource, item_id) is None:
+        return False
+    course_ids = list(db.scalars(select(Course.id).where(Course.owner_id == user.id)))
+    stages = (
+        _external_associations(db, user, now, course_ids).get(item_id, set())
+        if course_ids
+        else set()
     )
-    if node is not None and node.material_opened_at is None:
-        node.material_opened_at = now
-    db.commit()
-    return True
+    if not stages or not _eligible_resources(db, user, now, [item_id]):
+        return False  # not in the learner's Library
+    stage_ids = {nid for _, nid in stages}
+    if target is not None:
+        return target[0].id in stage_ids and _stamp(db, [target[0]], now)
+    # Like an upload, an open without a stage counts for every stage listing it.
+    nodes = [n for n in (_owned_node(db, user, nid) for nid in sorted(stage_ids)) if n]
+    return _stamp(db, [n[0] for n in nodes], now)
