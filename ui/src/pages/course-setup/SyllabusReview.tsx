@@ -42,6 +42,7 @@ function where(paths: string[], shown: SyllabusDraft["weeks"]) {
 }
 
 type Props = {
+  k12?: boolean;
   draft: SyllabusDraft;
   update: (change: Partial<SyllabusDraft>) => void;
   warnings: Warning[];
@@ -56,6 +57,7 @@ type Props = {
   onParseWithAi?: () => void;
 };
 export function SyllabusReview({
+  k12 = false,
   draft,
   update,
   warnings,
@@ -187,7 +189,7 @@ export function SyllabusReview({
             <Tab
               key={t.id}
               value={t.id}
-              label={t.label}
+              label={k12 ? ({ outcomes: "Mục tiêu", weeks: "Tuần và chủ đề", assessments: "Đánh giá", textbooks: "Sách giáo khoa" })[t.id] : t.label}
               id={`review-tab-${t.id}`}
               panelId="review-panel"
               onFocusCapture={() => setReviewTab(t.id)}
@@ -278,7 +280,7 @@ export function SyllabusReview({
                 {draft?.weeks.map((w, i) => (
                   <div className="core-row" key={i}>
                     <label>
-                      Week
+                      {k12 ? "Tuần" : "Week"}
                       <input
                         type="number"
                         min="1"
@@ -289,34 +291,36 @@ export function SyllabusReview({
                       />
                     </label>
                     <fieldset>
-                      <legend>Topics</legend>
+                      <legend>{k12 ? "Chủ đề" : "Topics"}</legend>
                       {w.topics.map((title, index) => {
                         const details = w.topics.map((_, j) => w.topic_details?.[j] ?? {});
                         const detail = details[index];
                         const custom = detail.origin === "user_custom";
                         return <div key={index}>
-                          <label>Topic {index + 1}
+                          <label>{k12 ? "Chủ đề" : "Topic"} {index + 1}
                             <input value={title} onChange={e => editRow("weeks", i, {
                               topics: w.topics.map((value, j) => j === index ? e.target.value : value),
                             })} />
                           </label>
-                          <small>{custom ? "Tự thêm" : detail.origin === "syllabus" ? "Syllabus gốc" : "Existing topic"}</small>
+                          <small>{custom ? (k12 ? "Tự thêm" : "Added by you")
+                            : detail.origin === "syllabus" ? (k12 ? "Syllabus gốc" : "Original syllabus")
+                            : (k12 ? "Chủ đề hiện có" : "Existing topic")}</small>
                           {custom ? <button onClick={() => editRow("weeks", i, {
                             topics: w.topics.filter((_, j) => j !== index),
                             topic_details: details.filter((_, j) => j !== index),
-                          })}>Remove topic {index + 1}</button> :
+                          })}>{k12 ? "Xóa chủ đề" : "Remove topic"} {index + 1}</button> :
                             <label><input type="checkbox" checked={!!detail.hidden} onChange={e => editRow("weeks", i, {
                               topic_details: details.map((d, j) => j === index ? { ...d, hidden: e.target.checked } : d),
-                            })} />Hide topic from weekly content</label>}
+                            })} />{k12 ? "Ẩn chủ đề trong tuần" : "Hide topic from weekly content"}</label>}
                         </div>;
                       })}
                       <button onClick={() => editRow("weeks", i, {
                         topics: [...w.topics, ""],
                         topic_details: [...w.topics.map((_, j) => w.topic_details?.[j] ?? {}), { origin: "user_custom" }],
-                      })}>Add topic</button>
+                      })}>{k12 ? "Thêm chủ đề" : "Add topic"}</button>
                     </fieldset>
                     <label>
-                      Readings (one per line)
+                      {k12 ? "Tài liệu đọc (mỗi dòng một mục)" : "Readings (one per line)"}
                       <textarea
                         value={(w.readings ?? []).join("\n")}
                         onChange={(e) =>
@@ -334,10 +338,10 @@ export function SyllabusReview({
                           editRow("weeks", i, { estimated: e.target.checked })
                         }
                       />
-                      Estimated week
+                      {k12 ? "Tuần dự kiến" : "Estimated week"}
                     </label>
                     {sourceChip(w.source_page)}
-                    <button disabled={w.topics.some((_, j) => w.topic_details?.[j]?.origin !== "user_custom")} onClick={() => removeRow("weeks", i)}>Delete</button>
+                    <button disabled={w.topics.some((_, j) => w.topic_details?.[j]?.origin !== "user_custom")} onClick={() => removeRow("weeks", i)}>{k12 ? "Xóa" : "Delete"}</button>
                   </div>
                 ))}
                 <button
@@ -351,7 +355,7 @@ export function SyllabusReview({
                     })
                   }
                 >
-                  + Add week
+                  {k12 ? "+ Thêm tuần" : "+ Add week"}
                 </button>
               </>
             )}

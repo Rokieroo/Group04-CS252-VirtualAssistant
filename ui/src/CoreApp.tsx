@@ -358,6 +358,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
         selectedCourse ||
         new URLSearchParams(location.search).has("kg_roadmap")) && (
         <CoreJourney
+          k12={k12}
           key={journeyVersion}
           page={page}
           go={go}

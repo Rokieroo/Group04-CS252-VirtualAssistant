@@ -36,11 +36,12 @@ const estimated: SyllabusDraft = {
   source_pages: { 1: "PH212" },
 };
 
-function Live({ initial }: { initial: SyllabusDraft }) {
+function Live({ initial, k12 }: { initial: SyllabusDraft; k12?: boolean }) {
   const [current, setCurrent] = useState(initial);
   const warnings = validateDraft(current);
   return (
     <SyllabusReview
+      k12={k12}
       draft={current}
       update={(change) => setCurrent((d) => ({ ...d, ...change, status: "draft" }))}
       warnings={warnings}
@@ -182,4 +183,17 @@ it("round-trips topic names, origins and hidden flags in confirmed syllabus meta
   const saved = restoreSavedSyllabus({ id: "s", syllabus_id: "s", course_id: "c", created_at: "",
     raw_text: JSON.stringify(parsed), learning_outcomes: [], assessments: [] });
   expect(saved.weeks).toEqual([week]);
+});
+
+it("uses school labels and protects original topics in the weekly editor", async () => {
+  render(<Live k12 initial={{ ...estimated, weeks: [{
+    week: 1, topics: ["A, B"], topic_details: [{ origin: "syllabus" }],
+  }] }} />);
+  await userEvent.click(screen.getByRole("tab", { name: "Tuần và chủ đề" }));
+  expect(screen.getByText("Syllabus gốc")).toBeTruthy();
+  expect(screen.queryByText("Xóa chủ đề 1")).toBeNull();
+  await userEvent.click(screen.getByText("Thêm chủ đề"));
+  expect(screen.getByText("Tự thêm")).toBeTruthy();
+  await userEvent.click(screen.getByText("Xóa chủ đề 2"));
+  expect(screen.getByDisplayValue("A, B")).toBeTruthy();
 });
