@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CourseWorkspaceView, WorkspaceBooks } from "./CourseWorkspaceView";
 import fixture from "../demo-data/pathly-v1-mock.json";
@@ -414,4 +414,17 @@ it("preserves an uncertain Apply when a known-topic write reloads the course", a
   await userEvent.click(await screen.findByRole("button", { name: "Retry apply" }));
   expect(await screen.findByText("Selected changes applied.")).toBeTruthy();
   expect(accept.mock.calls[1]).toEqual(accept.mock.calls[0]);
+});
+
+it("ignores a late retry after explicitly reloading the course", async () => {
+  let rejectRetry!: (error: Error) => void;
+  vi.spyOn(api, "acceptChanges").mockRejectedValueOnce(new BackendError(0, "network"))
+    .mockImplementationOnce(() => new Promise((_, reject) => { rejectRetry = reject; }));
+  await openSuggestions();
+  await userEvent.click(screen.getByText("Apply selected changes"));
+  await userEvent.click(await screen.findByText("Retry apply"));
+  await userEvent.click(screen.getByText("Reload course"));
+  await screen.findByText("Personalize roadmap");
+  await act(async () => rejectRetry(new BackendError(0, "late")));
+  expect(screen.queryByText("Retry apply")).toBeNull();
 });

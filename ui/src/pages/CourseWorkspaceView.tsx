@@ -44,6 +44,46 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
   const [version, reload] = useState(0);
   // Stage writes reload the workspace and remount the form. Keep the retry with its course.
   const [pending, setPending] = useState<AcceptRequest>();
+  const inFlight = useRef<symbol | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState("");
+  function refresh(message: string) {
+    inFlight.current = null;
+    setApplying(false);
+    setPending(undefined);
+    setApplyError("");
+    setNotice(message);
+    reload(v => v + 1);
+  }
+  async function submitApply(request: AcceptRequest) {
+    if (inFlight.current) return;
+    const owner = Symbol();
+    inFlight.current = owner;
+    setApplying(true);
+    setApplyError("");
+    try {
+      await acceptChanges(...request);
+      if (inFlight.current !== owner) return;
+      refresh(k12 ? "Đã áp dụng các thay đổi đã chọn." : "Selected changes applied.");
+    } catch (e) {
+      if (inFlight.current !== owner) return;
+      if (!(e instanceof BackendError) || !e.status || e.status >= 500 || e.status === 408) {
+        setPending(request);
+      } else if (e.status === 404 || e.status === 409) {
+        refresh(e.status === 404
+          ? (k12 ? "Đề xuất không còn khả dụng. Kiểm tra lộ trình trước khi yêu cầu lại." : "Proposal unavailable or expired. Check the roadmap before requesting new suggestions.")
+          : (k12 ? "Đề xuất đã thay đổi. Hãy kiểm tra lộ trình đã lưu." : "Proposal conflict. Check the saved roadmap before requesting new suggestions."));
+      } else {
+        setApplyError(k12 ? "Không thể áp dụng thay đổi. Hãy kiểm tra lộ trình." : e.message);
+      }
+    } finally {
+      if (inFlight.current === owner) {
+        inFlight.current = null;
+        setApplying(false);
+      }
+    }
+  }
+
   const [marking, setMarking] = useState(false);
   const [stageError, setStageError] = useState("");
   // Outlives the reload that unmounts the proposal form, so the receipt stays visible.
@@ -262,8 +302,10 @@ function CourseDetail({ courseId, preview, k12, back, library, mina, onMissing }
             course={data}
             preview={preview}
             pending={pending}
-            setPending={setPending}
-            refresh={(message) => { setPending(undefined); setNotice(message); reload((v) => v + 1); }}
+            applying={applying}
+            applyError={applyError}
+            submitApply={submitApply}
+            refresh={refresh}
             mina={mina}
           /> : <p>{k12 ? "Cần có lộ trình để cá nhân hóa." : "Personalization is available once a roadmap exists."}</p>}
         </>
@@ -308,7 +350,9 @@ function ProposalReview({
   preview,
   refresh,
   pending,
-  setPending,
+  applying,
+  applyError,
+  submitApply,
   mina,
 }: {
   k12: boolean;
@@ -316,7 +360,9 @@ function ProposalReview({
   course: CourseWorkspace;
   preview: boolean;
   pending?: AcceptRequest;
-  setPending: (request: AcceptRequest) => void;
+  applying: boolean;
+  applyError: string;
+  submitApply: (request: AcceptRequest) => Promise<void>;
   refresh: (notice: string) => void;
   mina?: Props["mina"];
 }) {
@@ -334,7 +380,7 @@ function ProposalReview({
     if (proposal && !original) setOriginal({ goal, hours, level });
     setError("");
   }
-  const locked = busy || Boolean(pending);
+  const locked = busy || applying || Boolean(pending);
   const uncertain = k12 ? "Chưa xác nhận được thay đổi. Hãy thử lại hoặc tải lại môn học để kiểm tra."
     : "Could not confirm whether the changes were saved. Retry or reload the course to check.";
   async function apply() {
@@ -344,24 +390,7 @@ function ProposalReview({
       if (!proposal || !chosen.length) return;
       request = [id, proposal.proposal_id, [...chosen], crypto.getRandomValues(new Uint32Array(4)).join("-")];
     }
-    setBusy(true);
-    setError("");
-    try {
-      await acceptChanges(...request);
-      refresh(k12 ? "Đã áp dụng các thay đổi đã chọn." : "Selected changes applied.");
-    } catch (e) {
-      if (!(e instanceof BackendError) || !e.status || e.status >= 500 || e.status === 408) {
-        setPending(request);
-      } else if (e.status === 404 || e.status === 409) {
-        refresh(e.status === 404
-          ? (k12 ? "Đề xuất không còn khả dụng. Kiểm tra lộ trình trước khi yêu cầu lại." : "Proposal unavailable or expired. Check the roadmap before requesting new suggestions.")
-          : (k12 ? "Đề xuất đã thay đổi. Hãy kiểm tra lộ trình đã lưu." : "Proposal conflict. Check the saved roadmap before requesting new suggestions."));
-      } else {
-        setError(k12 ? "Không thể áp dụng thay đổi. Hãy kiểm tra lộ trình." : e.message);
-      }
-    } finally {
-      setBusy(false);
-    }
+    await submitApply(request);
   }
 
   async function requestSuggestions() {
@@ -506,12 +535,12 @@ function ProposalReview({
       )}
       {pending && <div role="alert">
         <p>{uncertain}</p>
-        <button disabled={busy} onClick={() => void apply()}>{k12 ? "Thử áp dụng lại" : "Retry apply"}</button>
+        <button disabled={busy || applying} onClick={() => void apply()}>{k12 ? "Thử áp dụng lại" : "Retry apply"}</button>
         <button disabled={busy} onClick={() => refresh(k12 ? "Hãy kiểm tra các thay đổi đã lưu." : "Could not confirm whether the changes were saved. Check the reloaded course.")}>
           {k12 ? "Tải lại môn học" : "Reload course"}
         </button>
       </div>}
-      {error && <p role="alert">{error}</p>}
+      {(error || applyError) && <p role="alert">{error || applyError}</p>}
     </details>
   );
 }
