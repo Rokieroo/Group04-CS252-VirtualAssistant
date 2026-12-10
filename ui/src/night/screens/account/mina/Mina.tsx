@@ -249,6 +249,8 @@ export default function Mina() {
     mina.close();
     requestAnimationFrame(() => launcher.current?.focus({ preventScroll: true }));
   };
+  // Switching between the small chat and #chat closes the ⋯ menu.
+  useEffect(() => setMenuOpen(false), [docked]);
   // The ⋯ menu closes on a click outside it.
   useEffect(() => {
     if (!menuOpen) return;
