@@ -85,6 +85,8 @@ export default defineConfig({
         VITE_BACKEND_MODE: "api",
         VITE_API_URL: "http://127.0.0.1:5180",
         VITE_CACHE_DIR: "node_modules/.vite-e2e-backend",
+        // These suites cover the previous UI; the Night UI has its own spec.
+        VITE_UI: "classic",
       },
     },
   ],

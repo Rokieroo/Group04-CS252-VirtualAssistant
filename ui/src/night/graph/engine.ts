@@ -1,0 +1,426 @@
+/**
+ * The living graph: the learner's knowledge graph drawn behind every page.
+ *
+ * A small force simulation (repulsion, springs, gravity, bounds) in a 1440×900 SVG that is
+ * scaled to cover the window. It starts empty, grows node by node as documents are mapped,
+ * and has three moods, driven by classes on <body> (see night.css):
+ *   - background (default): dim, drifting slowly, ignores the cursor;
+ *   - `building`: bright, nodes lean toward the cursor, hover lights up neighbours;
+ *   - `exploring`: like building, and the learner can drag and click nodes (explore mode).
+ * DOM classes (.gx, .gl, s-*) match the prototype so the theme styles them.
+ */
+export type GKind = "hub" | "course" | "concept";
+/** Visual status; `toGStatus` maps API statuses onto these. */
+export type GStatus =
+  | "new"
+  | "done"
+  | "progress"
+  | "available"
+  | "locked"
+  | "review"
+  | "known"
+  | "ready"
+  | "needs"
+  | "built";
+
+export interface GNodeInput {
+  id: string;
+  label: string;
+  sub?: string;
+  kind?: GKind;
+  status?: GStatus;
+  r?: number;
+}
+export interface GLinkInput {
+  source: string;
+  target: string;
+  /** "spoke" (hub→child), "pre" (course prerequisite) or "" (concept prerequisite). */
+  cls?: string;
+}
+export interface GNode extends GNodeInput {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  ph: number;
+  g: SVGGElement;
+  pin?: { x: number; y: number };
+  drag?: { x: number; y: number };
+}
+interface GLink {
+  a: GNode;
+  b: GNode;
+  len: number;
+  cls: string;
+  el: SVGLineElement;
+}
+
+const NS = "http://www.w3.org/2000/svg";
+const W = 1440;
+const H = 900;
+
+/** Maps backend node/course statuses to graph colours. */
+export function toGStatus(status?: string | null, known?: unknown): GStatus {
+  if (known) return "known";
+  switch (status) {
+    case "mastered":
+    case "verified_passed":
+    case "done":
+      return "done";
+    case "in_progress":
+      return "progress";
+    case "self_marked":
+      return "known";
+    case "review_due":
+    case "needs_review":
+      return "review";
+    case "locked":
+      return "locked";
+    case "available":
+    case "not_started":
+      return "available";
+    default:
+      return "new";
+  }
+}
+
+const reducedMotion = () =>
+  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export class GraphEngine {
+  nodes: GNode[] = [];
+  private links: GLink[] = [];
+  private by = new Map<string, GNode>();
+  private alpha = 0;
+  private raf = 0;
+  private t = 0;
+  private mouse: { x: number; y: number } | null = null;
+  private hover: GNode | null = null;
+  private svg?: SVGSVGElement;
+  private linksEl?: SVGGElement;
+  private nodesEl?: SVGGElement;
+  private cursorEl?: SVGCircleElement;
+  private listeners = new Set<() => void>();
+  /** Highlights a node and its neighbours (e.g. while a course card is hovered). */
+  focusId: string | null = null;
+  mode: "empty" | "subject" | "curriculum" = "empty";
+
+  mount(host: HTMLElement) {
+    host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">
+      <defs><radialGradient id="hubG"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#cfc6ff" stop-opacity=".55"/><stop offset="1" stop-color="#7b61ff" stop-opacity="0"/></radialGradient></defs>
+      <circle id="gCursor" r="170" fill="url(#hubG)" opacity="0"/><g id="gLinks"></g><g id="gNodes"></g></svg>`;
+    this.svg = host.querySelector("svg")!;
+    this.linksEl = host.querySelector("#gLinks") as SVGGElement;
+    this.nodesEl = host.querySelector("#gNodes") as SVGGElement;
+    this.cursorEl = host.querySelector("#gCursor") as SVGCircleElement;
+    // Re-attach existing nodes after a remount.
+    this.nodes.forEach((n) => this.nodesEl!.appendChild(n.g));
+    this.links.forEach((l) => this.linksEl!.appendChild(l.el));
+    window.addEventListener("pointermove", this.onMove, { passive: true });
+    document.documentElement.addEventListener("pointerleave", this.onLeave);
+    this.heat(0.2);
+  }
+  unmount() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    window.removeEventListener("pointermove", this.onMove);
+    document.documentElement.removeEventListener("pointerleave", this.onLeave);
+  }
+  private onMove = (e: PointerEvent) => {
+    this.mouse = { x: e.clientX, y: e.clientY };
+  };
+  private onLeave = () => {
+    this.mouse = null;
+    this.heat(0.05);
+  };
+  /** Subscribe to structural changes (nodes added/removed). */
+  subscribe(fn: () => void) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+  private changed() {
+    this.listeners.forEach((fn) => fn());
+  }
+
+  get live() {
+    return document.body.classList.contains("building");
+  }
+  has(id: string) {
+    return this.by.has(id);
+  }
+  get(id: string) {
+    return this.by.get(id);
+  }
+
+  node(o: GNodeInput, near?: string): GNode {
+    const existing = this.by.get(o.id);
+    if (existing) return existing;
+    const p = near ? this.by.get(near) : undefined;
+    const a = Math.random() * Math.PI * 2;
+    const r = o.r ?? 4.5;
+    const g = document.createElementNS(NS, "g") as SVGGElement;
+    const n: GNode = {
+      ...o,
+      r,
+      vx: 0,
+      vy: 0,
+      ph: Math.random() * 6.28,
+      x: p ? p.x + Math.cos(a) * 26 : W / 2 + (Math.random() - 0.5) * 40,
+      y: p ? p.y + Math.sin(a) * 26 : H / 2 + (Math.random() - 0.5) * 40,
+      g,
+    };
+    g.setAttribute("class", `gx ${o.kind ?? "concept"}${o.status ? " s-" + o.status : ""}`);
+    g.dataset.id = o.id;
+    g.innerHTML =
+      (o.kind === "hub" ? `<circle class="glow" r="70" fill="url(#hubG)"/>` : `<circle class="halo" r="${r * 3}"/>`) +
+      `<circle class="dot" r="${r}"/><text class="lbl" y="${r + 14}" text-anchor="middle"></text>` +
+      (o.sub ? `<text class="lbl2" y="${r + 28}" text-anchor="middle"></text>` : "");
+    g.querySelector(".lbl")!.textContent = o.label;
+    if (o.sub) g.querySelector(".lbl2")!.textContent = o.sub;
+    this.nodesEl?.appendChild(g);
+    requestAnimationFrame(() => requestAnimationFrame(() => g.classList.add("in")));
+    this.nodes.push(n);
+    this.by.set(n.id, n);
+    this.changed();
+    return n;
+  }
+
+  link(source: string, target: string, cls = "") {
+    const a = this.by.get(source);
+    const b = this.by.get(target);
+    if (!a || !b || this.links.some((l) => l.a === a && l.b === b)) return;
+    const el = document.createElementNS(NS, "line") as SVGLineElement;
+    el.setAttribute("class", "gl " + cls);
+    this.linksEl?.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("in")));
+    const len = b.kind === "course" ? 250 : cls.includes("spoke") ? 170 : cls.includes("pre") ? 230 : 100;
+    this.links.push({ a, b, len, cls, el });
+  }
+
+  status(id: string, s: GStatus) {
+    const n = this.by.get(id);
+    if (!n || n.status === s) return;
+    n.status = s;
+    n.g.setAttribute("class", n.g.getAttribute("class")!.replace(/ s-\S+/g, "") + " s-" + s);
+  }
+
+  remove(id: string) {
+    const n = this.by.get(id);
+    if (!n) return;
+    n.g.remove();
+    this.links = this.links.filter((l) => {
+      const keep = l.a !== n && l.b !== n;
+      if (!keep) l.el.remove();
+      return keep;
+    });
+    this.nodes = this.nodes.filter((x) => x !== n);
+    this.by.delete(id);
+    this.changed();
+  }
+
+  clear() {
+    this.nodes.forEach((n) => n.g.remove());
+    this.links.forEach((l) => l.el.remove());
+    this.nodes = [];
+    this.links = [];
+    this.by.clear();
+    this.mode = "empty";
+    this.changed();
+  }
+
+  /**
+   * Make the graph match `nodes`/`links` without replaying any animation: missing nodes are
+   * added near a neighbour, extra ones removed, statuses and labels updated.
+   */
+  sync(nodes: GNodeInput[], links: GLinkInput[], mode: GraphEngine["mode"]) {
+    const want = new Set(nodes.map((n) => n.id));
+    [...this.by.keys()].forEach((id) => !want.has(id) && this.remove(id));
+    const neighbour = new Map<string, string>();
+    links.forEach((l) => {
+      if (!neighbour.has(l.target)) neighbour.set(l.target, l.source);
+    });
+    const fresh = nodes.filter((n) => !this.by.has(n.id));
+    nodes.forEach((n) => {
+      const ex = this.by.get(n.id);
+      if (ex) {
+        if (n.status) this.status(n.id, n.status);
+        if (n.label !== ex.label) {
+          ex.label = n.label;
+          ex.g.querySelector(".lbl")!.textContent = n.label;
+        }
+      } else this.node(n, neighbour.get(n.id));
+    });
+    links.forEach((l) => this.link(l.source, l.target, l.cls ?? ""));
+    this.links = this.links.filter((l) => {
+      const keep = links.some((x) => x.source === l.a.id && x.target === l.b.id);
+      if (!keep) l.el.remove();
+      return keep;
+    });
+    this.mode = nodes.length ? mode : "empty";
+    if (fresh.length) this.settle(fresh.length === nodes.length ? 400 : 120);
+    else this.heat(0.1);
+  }
+
+  heat(a = 0.6) {
+    this.alpha = Math.max(this.alpha, a);
+    if (!this.raf && this.svg) this.raf = requestAnimationFrame(this.tick);
+  }
+
+  settle(steps = 400) {
+    this.alpha = 1;
+    for (let i = 0; i < steps; i++) {
+      this.step();
+      this.alpha = Math.max(0.05, this.alpha * 0.992);
+    }
+    this.render();
+    this.heat(0.1);
+  }
+
+  /** Window coordinates → graph coordinates, and back. */
+  private frame() {
+    const R = this.svg!.getBoundingClientRect();
+    const s = Math.max(R.width / W, R.height / H) || 1;
+    return { R, s, ox: (R.width - W * s) / 2, oy: (R.height - H * s) / 2 };
+  }
+  fromClient(x: number, y: number) {
+    const { R, s, ox, oy } = this.frame();
+    return { x: (x - R.left - ox) / s, y: (y - R.top - oy) / s };
+  }
+  toClient(n: { x: number; y: number }) {
+    const { R, s, ox, oy } = this.frame();
+    return { x: R.left + ox + n.x * s, y: R.top + oy + n.y * s };
+  }
+  nearest(p: { x: number; y: number }, radius = 26) {
+    let best: GNode | null = null;
+    let bd = radius;
+    this.nodes.forEach((n) => {
+      const d = Math.hypot(n.x - p.x, n.y - p.y);
+      if (d < bd) {
+        bd = d;
+        best = n;
+      }
+    });
+    return best as GNode | null;
+  }
+
+  private step() {
+    const N = this.nodes;
+    const cx = W / 2;
+    const cy = H / 2;
+    const m = this.mouse && this.live ? this.fromClient(this.mouse.x, this.mouse.y) : null;
+    this.t++;
+    for (let i = 0; i < N.length; i++)
+      for (let j = i + 1; j < N.length; j++) {
+        const a = N[i];
+        const b = N[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        const d2 = dx * dx + dy * dy || 0.01;
+        if (d2 > 260000) continue;
+        const f = Math.min(9000 / d2, 8) * this.alpha;
+        const d = Math.sqrt(d2);
+        dx /= d;
+        dy /= d;
+        a.vx -= dx * f;
+        a.vy -= dy * f;
+        b.vx += dx * f;
+        b.vy += dy * f;
+      }
+    this.links.forEach((l) => {
+      const dx = l.b.x - l.a.x;
+      const dy = l.b.y - l.a.y;
+      const d = Math.hypot(dx, dy) || 0.01;
+      const f = (d - l.len) * 0.035 * this.alpha;
+      l.a.vx += (dx / d) * f;
+      l.a.vy += (dy / d) * f;
+      l.b.vx -= (dx / d) * f;
+      l.b.vy -= (dy / d) * f;
+    });
+    N.forEach((n) => {
+      if (n.drag) {
+        n.x = n.drag.x;
+        n.y = n.drag.y;
+        n.vx = n.vy = 0;
+        return;
+      }
+      n.vx += (cx - n.x) * 0.0011 * this.alpha;
+      n.vy += (cy - n.y) * 0.0028 * this.alpha;
+      if (n.kind === "hub" && this.mode !== "curriculum") {
+        n.vx += (cx - n.x) * 0.02;
+        n.vy += (cy - n.y) * 0.02;
+      }
+      if (n.pin) {
+        n.vx += (n.pin.x - n.x) * 0.05;
+        n.vy += (n.pin.y - n.y) * 0.05;
+      }
+      // Organic drift, always on (but tiny).
+      n.vx += Math.sin(this.t * 0.006 + n.ph) * 0.02;
+      n.vy += Math.cos(this.t * 0.0045 + n.ph * 1.7) * 0.02;
+      if (m) {
+        const dx = m.x - n.x;
+        const dy = m.y - n.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 170) {
+          const k = (1 - d / 170) * 0.05;
+          n.vx += dx * k * 0.35;
+          n.vy += dy * k * 0.35;
+        }
+      }
+      n.vx *= 0.82;
+      n.vy *= 0.82;
+      n.x = Math.max(70, Math.min(W - 70, n.x + n.vx));
+      n.y = Math.max(60, Math.min(H - 60, n.y + n.vy));
+    });
+  }
+
+  private render() {
+    this.nodes.forEach((n) => n.g.setAttribute("transform", `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`));
+    this.links.forEach((l) => {
+      l.el.setAttribute("x1", l.a.x.toFixed(1));
+      l.el.setAttribute("y1", l.a.y.toFixed(1));
+      l.el.setAttribute("x2", l.b.x.toFixed(1));
+      l.el.setAttribute("y2", l.b.y.toFixed(1));
+    });
+  }
+
+  private tick = () => {
+    this.raf = 0;
+    if (!this.svg) return;
+    const live = this.live;
+    const m = this.mouse ? this.fromClient(this.mouse.x, this.mouse.y) : null;
+    if (m && this.cursorEl) {
+      this.cursorEl.setAttribute("cx", String(m.x));
+      this.cursorEl.setAttribute("cy", String(m.y));
+      this.cursorEl.setAttribute("opacity", this.nodes.length ? ".05" : ".03");
+    } else this.cursorEl?.setAttribute("opacity", "0");
+    // Obsidian-style hover: the nearest node and its neighbours light up, the rest dim.
+    const best = m && live ? this.nearest(m, 30) : null;
+    const focus = best ?? (this.focusId ? this.by.get(this.focusId) ?? null : null);
+    if (focus !== this.hover) {
+      this.hover = focus;
+      const nb = new Set(focus ? [focus.id] : []);
+      if (focus)
+        this.links.forEach((l) => {
+          if (l.a === focus) nb.add(l.b.id);
+          if (l.b === focus) nb.add(l.a.id);
+        });
+      this.nodes.forEach((n) => {
+        n.g.classList.toggle("hl", !!focus && nb.has(n.id));
+        n.g.classList.toggle("dim", !!focus && !nb.has(n.id));
+      });
+      this.links.forEach((l) => l.el.classList.toggle("hl", !!focus && (l.a === focus || l.b === focus)));
+      document.body.classList.toggle("g-hover", !!focus);
+    }
+    for (let i = 0; i < (live ? 2 : 1); i++) this.step();
+    this.render();
+    this.alpha = Math.max(this.alpha * 0.992, live && m ? 0.12 : 0.04);
+    if (this.nodes.length && !reducedMotion() && !document.hidden) this.raf = requestAnimationFrame(this.tick);
+  };
+
+  /** Force a repaint of hover/focus state (after focusId changes). */
+  refocus() {
+    this.hover = undefined as unknown as null;
+    this.heat(0.15);
+  }
+}

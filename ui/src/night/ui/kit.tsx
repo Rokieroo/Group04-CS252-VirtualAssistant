@@ -1,0 +1,292 @@
+/**
+ * Night UI kit: small React wrappers over the theme classes in night.css. Prefer these to raw
+ * class names so the look stays consistent; a screen may still use theme classes directly
+ * (row, stack, grid g2, card tight, kicker, muted, faint, wiki, chip…).
+ */
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
+
+type BtnVariant = "primary" | "ghost" | "danger" | undefined;
+export function Button({
+  variant,
+  sm,
+  href,
+  className = "",
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; sm?: boolean; href?: string }) {
+  const cls = ["btn", variant, sm ? "sm" : "", className].filter(Boolean).join(" ");
+  if (href)
+    return (
+      <a className={cls} href={href} aria-disabled={rest.disabled || undefined}>
+        {children}
+      </a>
+    );
+  return (
+    <button type="button" className={cls} {...rest}>
+      {children}
+    </button>
+  );
+}
+
+export function IconButton({ label, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  return (
+    <button type="button" className="icon-btn" aria-label={label} title={label} {...rest}>
+      {children}
+    </button>
+  );
+}
+
+export type Tone = "teal" | "amber" | "red" | "mint" | "lav" | "cite" | "nosrc" | undefined;
+export function Chip({ tone, children, title }: { tone?: Tone; children: ReactNode; title?: string }) {
+  return (
+    <span className={`chip${tone ? " " + tone : ""}`} title={title}>
+      {children}
+    </span>
+  );
+}
+/** A citation chip, e.g. <Cite>Syllabus p.4</Cite>. */
+export const Cite = ({ children }: { children: ReactNode }) => <Chip tone="cite">{children}</Chip>;
+
+export const Kicker = ({ children }: { children: ReactNode }) => <div className="kicker">{children}</div>;
+/** A stage/concept name rendered as [[wikilink]]. */
+export const Wiki = ({ children }: { children: ReactNode }) => <span className="wiki">{children}</span>;
+
+export function Head({ title, sub, actions }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="head">
+      <div>
+        <h1>{title}</h1>
+        {sub && <p className="sub">{sub}</p>}
+      </div>
+      {actions && <div className="row">{actions}</div>}
+    </div>
+  );
+}
+
+export function Card({ tight, className = "", children, ...rest }: React.HTMLAttributes<HTMLDivElement> & { tight?: boolean }) {
+  return (
+    <div className={`card${tight ? " tight" : ""}${className ? " " + className : ""}`} {...rest}>
+      {children}
+    </div>
+  );
+}
+
+export function Alert({ tone, icon = "!", children, action }: { tone?: "red" | "teal"; icon?: ReactNode; children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className={`alert${tone ? " " + tone : ""}`} role={tone === "red" ? "alert" : "status"}>
+      <span aria-hidden="true">{icon}</span>
+      <div style={{ flex: 1 }}>{children}</div>
+      {action}
+    </div>
+  );
+}
+
+export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="empty">
+      <span className="serif">{title}</span>
+      {children && <p className="muted">{children}</p>}
+      {action}
+    </div>
+  );
+}
+
+export const Skeleton = ({ height = 120 }: { height?: number }) => <div className="skeleton" style={{ height }} aria-hidden="true" />;
+
+export function Bar({ value }: { value: number }) {
+  const pct = Math.max(0, Math.min(100, value * 100));
+  return (
+    <div className="bar" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+      <i style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+/** Segmented control (single choice). */
+export function Seg<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  tabs,
+}: {
+  options: readonly (readonly [T, ReactNode])[];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+  /** Render as a tablist (for view switches) instead of a radio group. */
+  tabs?: boolean;
+}) {
+  return (
+    <div className="seg" role={tabs ? "tablist" : "radiogroup"} aria-label={label}>
+      {options.map(([k, l]) => (
+        <button
+          key={k}
+          type="button"
+          role={tabs ? "tab" : "radio"}
+          aria-selected={tabs ? value === k : undefined}
+          aria-checked={tabs ? undefined : value === k}
+          aria-pressed={value === k}
+          onClick={() => onChange(k)}
+        >
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Underlined tabs with optional counts. */
+export function Tabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  label,
+}: {
+  tabs: readonly (readonly [T, ReactNode, number?])[];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="tabs" role="tablist" aria-label={label}>
+      {tabs.map(([k, l, n]) => (
+        <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => onChange(k)}>
+          {l}
+          {n !== undefined && <span className="count">{n}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Status of a concept/stage, coloured like the graph. */
+export type StatusTone = "done" | "progress" | "available" | "locked" | "review" | "known";
+export const STATUS_LABEL: Record<StatusTone, string> = {
+  done: "Done",
+  progress: "In progress",
+  available: "Available",
+  locked: "Locked",
+  review: "Needs review",
+  known: "Already known",
+};
+export function Status({ tone, label }: { tone: StatusTone; label?: string }) {
+  return (
+    <span className="legend">
+      <span className={`st-${tone}`}>
+        <i className="dot" />
+        {label ?? STATUS_LABEL[tone]}
+      </span>
+    </span>
+  );
+}
+export function Legend({ tones = Object.keys(STATUS_LABEL) as StatusTone[] }: { tones?: StatusTone[] }) {
+  return (
+    <div className="legend">
+      {tones.map((t) => (
+        <span key={t} className={`st-${t}`}>
+          <i className="dot" />
+          {STATUS_LABEL[t]}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** "⋯" menu for less-used actions. */
+export function More({ items, label = "More actions" }: { items: { label: string; run: () => void; disabled?: boolean }[]; label?: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  return (
+    <div className="more" ref={ref}>
+      <button type="button" className="icon-btn" aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        ⋯
+      </button>
+      <div className="menu" role="menu" id={id} hidden={!open}>
+        {items.map((it) => (
+          <button
+            key={it.label}
+            type="button"
+            role="menuitem"
+            disabled={it.disabled}
+            onClick={() => {
+              setOpen(false);
+              it.run();
+            }}
+          >
+            {it.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Modal dialog. Esc and the backdrop close it; focus moves into it and returns on close. */
+export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    const first = card.current?.querySelector<HTMLElement>("button.primary, input, select, textarea, button");
+    first?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      prev?.focus?.();
+    };
+  }, [onClose]);
+  return (
+    <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal-card" ref={card} role="dialog" aria-modal="true" aria-label={title} style={wide ? { width: "min(760px,100%)" } : undefined}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ---- toast ----
+const ToastCtx = createContext<(msg: string) => void>(() => {});
+export const useToast = () => useContext(ToastCtx);
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [msg, setMsg] = useState("");
+  const [show, setShow] = useState(false);
+  const t = useRef(0);
+  const toast = useCallback((m: string) => {
+    setMsg(m);
+    setShow(true);
+    clearTimeout(t.current);
+    t.current = window.setTimeout(() => setShow(false), 2400);
+  }, []);
+  return (
+    <ToastCtx.Provider value={toast}>
+      {children}
+      <div className={`toast${show ? " show" : ""}`} role="status" aria-live="polite">
+        {msg}
+      </div>
+    </ToastCtx.Provider>
+  );
+}

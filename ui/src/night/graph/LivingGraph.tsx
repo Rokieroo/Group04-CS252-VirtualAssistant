@@ -1,0 +1,387 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { GraphEngine, type GNode } from "./engine";
+
+/**
+ * Genesis: the graph builds itself node by node in front of the learner after an upload.
+ * `steps` add nodes and links, `after` sets statuses once everything is placed. Skipping still
+ * leaves the full graph behind.
+ */
+export interface GenesisOptions {
+  kicker: string;
+  title: string;
+  lines: string[];
+  steps: (() => void)[];
+  after?: (() => void)[];
+  doneTitle: string;
+  doneLine: string;
+  /** Milliseconds between steps (default 240; use ~520 for a handful of courses). */
+  gap?: number;
+  onDone?: () => void;
+}
+
+/** What explore mode shows for a node it can't describe by itself. */
+export interface NodeCard {
+  kicker: string;
+  title: string;
+  status?: { label: string; tone: string };
+  actions: { label: string; run: () => void }[];
+}
+export type Describe = (node: GNode) => NodeCard | null;
+
+interface LivingGraphApi {
+  engine: GraphEngine;
+  /** Number of nodes; re-renders consumers when the graph grows or empties. */
+  size: number;
+  genesis: (o: GenesisOptions) => { cancel: () => void };
+  building: boolean;
+  exploring: boolean;
+  setExploring: (on: boolean) => void;
+  /** Screens/app register how explore mode describes and opens a node. */
+  setDescribe: (fn: Describe | null) => void;
+  focus: (id: string | null) => void;
+}
+
+const Ctx = createContext<LivingGraphApi | null>(null);
+export function useLivingGraph() {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useLivingGraph outside <LivingGraphProvider>");
+  return v;
+}
+
+const reduce = () =>
+  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export function LivingGraphProvider({ children }: { children: ReactNode }) {
+  const engine = useMemo(() => new GraphEngine(), []);
+  const host = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState(0);
+  const [building, setBuilding] = useState(false);
+  const [exploring, setExploringState] = useState(false);
+  const [gn, setGn] = useState<null | { kicker: string; title: string; line: string; pct: number; done: boolean; out: boolean }>(null);
+  const describeRef = useRef<Describe | null>(null);
+  const skipRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    engine.mount(host.current!);
+    const off = engine.subscribe(() => setSize(engine.nodes.length));
+    return () => {
+      off();
+      engine.unmount();
+    };
+  }, [engine]);
+
+  useEffect(() => {
+    document.body.classList.toggle("building", building || exploring);
+    document.body.classList.toggle("exploring", exploring);
+    engine.heat(0.3);
+  }, [building, exploring, engine]);
+
+  const genesis = useCallback(
+    (o: GenesisOptions) => {
+      const T: number[] = [];
+      const sp = reduce() ? 0.25 : 1;
+      let t = 500 * sp;
+      let running = true;
+      const at = (dt: number, fn: () => void) => {
+        t += dt * sp;
+        T.push(window.setTimeout(fn, t));
+      };
+      const say = (i: number) =>
+        setGn((g) => g && { ...g, line: o.lines[Math.min(i, o.lines.length - 1)], pct: Math.min(100, ((i + 1) / o.lines.length) * 100) });
+      setExploringState(false);
+      setGn({ kicker: o.kicker, title: o.title, line: "Reading your file…", pct: 0, done: false, out: false });
+      setBuilding(true);
+      at(0, () => {
+        say(0);
+        engine.heat(1);
+      });
+      const gap = o.gap ?? 240;
+      o.steps.forEach((f, i) =>
+        at(i ? gap : 700, () => {
+          f();
+          engine.heat(0.9);
+          if (i === Math.floor(o.steps.length * 0.15)) say(1);
+          if (i === Math.floor(o.steps.length * 0.6)) say(2);
+        }),
+      );
+      at(500, () => say(o.lines.length - 2));
+      (o.after ?? []).forEach((f, i) => at(i ? 70 : 300, f));
+      at(400, () => say(o.lines.length - 1));
+      at(1200, () => setGn((g) => g && { ...g, title: o.doneTitle, line: o.doneLine, done: true }));
+      const finish = (cancel: boolean) => {
+        if (!running) return;
+        running = false;
+        T.forEach(clearTimeout);
+        o.steps.forEach((f) => f());
+        (o.after ?? []).forEach((f) => f());
+        engine.heat(0.6);
+        engine.focusId = null;
+        setBuilding(false);
+        setGn((g) => g && { ...g, out: true });
+        window.setTimeout(() => setGn((g) => (g?.out ? null : g)), 700);
+        if (!cancel) o.onDone?.();
+      };
+      skipRef.current = () => finish(false);
+      at(1300, () => finish(false));
+      return { cancel: () => finish(true) };
+    },
+    [engine],
+  );
+
+  const focus = useCallback(
+    (id: string | null) => {
+      engine.focusId = id;
+      engine.refocus();
+    },
+    [engine],
+  );
+
+  const setExploring = useCallback(
+    (on: boolean) => {
+      if (on && (!engine.nodes.length || gn)) return;
+      setExploringState(on);
+    },
+    [engine, gn],
+  );
+
+  const api = useMemo<LivingGraphApi>(
+    () => ({
+      engine,
+      size,
+      genesis,
+      building,
+      exploring,
+      setExploring,
+      setDescribe: (fn) => {
+        describeRef.current = fn;
+      },
+      focus,
+    }),
+    [engine, size, genesis, building, exploring, setExploring, focus],
+  );
+
+  useEffect(() => {
+    if (!gn || gn.done) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") skipRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [gn]);
+
+  return (
+    <Ctx.Provider value={api}>
+      <div className="backdrop" id="backdrop" ref={host} aria-hidden="true" />
+      {children}
+      {gn && (
+        <section className={`genesis on${gn.done ? " done" : ""}${gn.out ? " out" : ""}`} aria-live="polite">
+          <div className="gn-status">
+            <div className="kicker">{gn.kicker}</div>
+            <div className="gn-name">{gn.title}</div>
+            <div className="gn-line">{gn.line}</div>
+            <div className="bar">
+              <i style={{ width: `${gn.pct}%` }} />
+            </div>
+          </div>
+          <button type="button" className="btn sm gn-skip" onClick={() => skipRef.current()}>
+            Skip animation
+          </button>
+        </section>
+      )}
+      <ExploreLayer describe={describeRef} />
+    </Ctx.Provider>
+  );
+}
+
+/**
+ * Explore mode (#420): the page fades back and the learner can drag nodes into place (pinned
+ * for the session) and click one to open it. Esc, G or Done returns to the page as it was.
+ */
+function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null> }) {
+  const api = useContext(Ctx)!;
+  const { engine, exploring, setExploring } = api;
+  const [card, setCard] = useState<{ node: GNode; info: NodeCard } | null>(null);
+  const cardEl = useRef<HTMLDivElement>(null);
+  const doneEl = useRef<HTMLButtonElement>(null);
+
+  const open = useCallback(
+    (n: GNode | null) => {
+      if (!n) {
+        setCard(null);
+        engine.focusId = null;
+        engine.refocus();
+        return;
+      }
+      const info = describe.current?.(n) ?? { kicker: n.kind ?? "concept", title: n.label, actions: [] };
+      engine.focusId = n.id;
+      engine.refocus();
+      setCard({ node: n, info });
+    },
+    [engine, describe],
+  );
+
+  useEffect(() => {
+    if (!exploring) {
+      setCard(null);
+      return;
+    }
+    const t = window.setTimeout(() => doneEl.current?.focus({ preventScroll: true }), 50);
+    const bd = document.getElementById("backdrop")!;
+    let drag: { n: GNode; x0: number; y0: number; moved: boolean; id: number } | null = null;
+    const down = (e: PointerEvent) => {
+      const n = engine.nearest(engine.fromClient(e.clientX, e.clientY));
+      if (!n) return open(null);
+      drag = { n, x0: e.clientX, y0: e.clientY, moved: false, id: e.pointerId };
+      n.drag = { x: n.x, y: n.y };
+      bd.setPointerCapture(e.pointerId);
+      bd.classList.add("dragging");
+      engine.heat(0.3);
+    };
+    const move = (e: PointerEvent) => {
+      if (!drag) {
+        bd.classList.toggle("over-node", !!engine.nearest(engine.fromClient(e.clientX, e.clientY)));
+        return;
+      }
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) drag.moved = true;
+      const p = engine.fromClient(e.clientX, e.clientY);
+      drag.n.drag = { x: Math.max(70, Math.min(1370, p.x)), y: Math.max(60, Math.min(840, p.y)) };
+      engine.heat(0.25);
+    };
+    const up = () => {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      bd.classList.remove("dragging");
+      if (d.moved && d.n.drag) d.n.pin = { ...d.n.drag };
+      delete d.n.drag;
+      if (!d.moved) open(d.n);
+    };
+    bd.addEventListener("pointerdown", down);
+    bd.addEventListener("pointermove", move);
+    bd.addEventListener("pointerup", up);
+    bd.addEventListener("pointercancel", up);
+    return () => {
+      clearTimeout(t);
+      bd.removeEventListener("pointerdown", down);
+      bd.removeEventListener("pointermove", move);
+      bd.removeEventListener("pointerup", up);
+      bd.removeEventListener("pointercancel", up);
+      bd.classList.remove("dragging", "over-node");
+      engine.focusId = null;
+      engine.refocus();
+    };
+  }, [exploring, engine, open]);
+
+  // G toggles, Esc closes the card and then explore mode.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable;
+      if (e.key === "Escape" && exploring) {
+        e.stopImmediatePropagation();
+        if (card) open(null);
+        else setExploring(false);
+        return;
+      }
+      if ((e.key === "g" || e.key === "G") && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (document.querySelector(".modal:not([hidden]), [role=dialog][aria-modal=true]")) return;
+        if (!exploring && document.body.dataset.exploreOff === "true") return;
+        e.preventDefault();
+        setExploring(!exploring);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [exploring, card, open, setExploring]);
+
+  // Keep the card beside its node while the graph drifts.
+  useEffect(() => {
+    if (!card) return;
+    let raf = 0;
+    const place = () => {
+      const el = cardEl.current;
+      if (el) {
+        const p = engine.toClient(card.node);
+        const w = el.offsetWidth;
+        const h = el.offsetHeight;
+        let x = p.x + 18;
+        if (x + w > innerWidth - 16) x = p.x - w - 18;
+        const y = Math.max(16, Math.min(innerHeight - h - 80, p.y - h / 2));
+        el.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`;
+      }
+      raf = requestAnimationFrame(place);
+    };
+    place();
+    return () => cancelAnimationFrame(raf);
+  }, [card, engine]);
+
+  if (!exploring) return null;
+  return (
+    <>
+      <div className="gx-hint" role="status">
+        <span>
+          Drag to arrange · click a node to open it · <kbd>Esc</kbd> to go back
+        </span>
+        <button ref={doneEl} type="button" className="btn sm primary" onClick={() => setExploring(false)}>
+          Done
+        </button>
+      </div>
+      {card && (
+        <div className="card gx-card" ref={cardEl} role="dialog" aria-label={card.info.title}>
+          <div className="row between">
+            <span className="kicker">{card.info.kicker}</span>
+            <button type="button" className="icon-btn" aria-label="Close" onClick={() => open(null)}>
+              ✕
+            </button>
+          </div>
+          <div className="gx-title">{card.info.title}</div>
+          {card.info.status && (
+            <span className="legend">
+              <span className={`st-${card.info.status.tone}`}>
+                <i className="dot" />
+                {card.info.status.label}
+              </span>
+            </span>
+          )}
+          <div className="row" style={{ marginTop: 12, gap: 8 }}>
+            {card.info.actions.map((a, k) => (
+              <button
+                key={a.label}
+                type="button"
+                className={`btn sm${k === 0 ? " primary" : ""}`}
+                onClick={() => {
+                  setExploring(false);
+                  a.run();
+                }}
+              >
+                {a.label}
+              </button>
+            ))}
+            {card.node.pin && (
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => {
+                  delete card.node.pin;
+                  engine.heat(0.3);
+                  open(card.node);
+                }}
+              >
+                Unpin
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
