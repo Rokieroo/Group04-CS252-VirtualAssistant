@@ -271,15 +271,10 @@ def _candidates(parsed: dict[str, Any], pages: list[str], llm: LLMClient | None)
         found = matched_week_of(title)
         return found if found is not None else first
 
-    has_schedule = False
     for row in parsed.get("weeks", []):
         week, page = int(row.get("week") or 1), int(row.get("source_page") or 1)
         for topic in row.get("topics", []):
             for part in topic_parts(str(topic)):
-                # Only a real topic makes page mentions redundant; a schedule of
-                # "Orientation" alone keeps the page reader's concepts.
-                if not _is_admin_or_assessment(comparison_key(_clean_title(part))):
-                    has_schedule = True
                 yield part, week, page, [], "schedule", ""
     for outcome in parsed.get("outcomes", []):
         code = str(outcome.get("code") or "").upper()
@@ -290,9 +285,9 @@ def _candidates(parsed: dict[str, Any], pages: list[str], llm: LLMClient | None)
         for concept in extract_concepts(llm, pages):
             title = concept["title"]
             summary = str(concept.get("summary") or "").strip()
-            matched_week = matched_week_of(title) if has_schedule else None
+            matched_week = matched_week_of(title)
             week = matched_week if matched_week is not None else first
-            source_kind = "llm_page_matched" if (not has_schedule or matched_week is not None) else "llm_page_unmatched"
+            source_kind = "llm_page_matched" if matched_week is not None else "llm_page_unmatched"
             yield title, week, concept["source_pages"][0], [], source_kind, summary
 
 
@@ -348,6 +343,7 @@ def extract_course_concepts(
     """
     by_key: dict[str, dict[str, Any]] = {}
     page_spans: dict[int, list[tuple[str, str]]] = {}
+    has_grounded_schedule = False
     for raw, week, page, codes, source_kind, summary in _candidates(parsed, pages, llm):
         title = _clean_title(raw)
         key = comparison_key(title)
@@ -362,6 +358,10 @@ def extract_course_concepts(
         quote = _grounded_from_spans(title_words, spans)
         if quote is None:
             continue  # verify or drop
+        # Only a schedule topic that passes admin filtering, page bounds, and span
+        # grounding can treat unmatched page-window mentions as boilerplate.
+        if source_kind == "schedule":
+            has_grounded_schedule = True
         concept = {
             "title": title,
             "week": week,
@@ -376,7 +376,7 @@ def extract_course_concepts(
         same = _find_matching_concept(by_key, key, title_words, week=week, mention=mention)
         if same:
             _absorb(same, concept)
-        elif source_kind == "llm_page_unmatched":
+        elif source_kind == "llm_page_unmatched" and has_grounded_schedule:
             # In a structured weekly syllabus, unattached page-window mentions are almost
             # always boilerplate (course headers, policies, textbooks) rather than new topics.
             continue

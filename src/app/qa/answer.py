@@ -154,14 +154,14 @@ def answer_question(
     terms = set(tokenize_vi(question))
     if not hits or _coverage(terms, hits[0].text) < MIN_COVERAGE:
         return NOT_FOUND
-    client = llm if llm is not None else get_client()
-    if not can_invoke_llm(client):
-        return _extract(terms, hits[0], fallback_reason="not_configured")
     context = "\n\n".join(
         f"[source_id {hit.source_id}, page {hit.page}, file {hit.file_name}]\n{hit.text}"
         for hit in hits
     )
     try:
+        client = llm if llm is not None else get_client()
+        if not can_invoke_llm(client):
+            return _extract(terms, hits[0], fallback_reason="not_configured")
         reply = client.complete(
             f"{BLOCKS.wrap('document_text', context)}\n\nQuestion: {question.strip()}",
             system=SYSTEM,

@@ -619,3 +619,52 @@ def test_roadmap_generate_preserves_direct_and_reverse_candidates_around_copied_
         ]
     assert (by_title2["YNode"], by_title2["XNode"]) in saved
     assert user_id and course["id"]
+
+
+def test_ungrounded_schedule_topics_do_not_suppress_llm_page_concepts():
+    """Ungrounded/out-of-bounds schedule topics must not block valid LLM page concepts."""
+    page = "Week 1 covers Recursion and Dynamic Programming with grounded lecture exercises."
+    parsed = {
+        "weeks": [
+            {"week": 1, "topics": ["Ghost Syllabus Topic Not In Page"], "source_page": 1},
+            {"week": 2, "topics": ["Out Of Bounds Topic"], "source_page": 9},
+        ],
+        "outcomes": [],
+    }
+    handler = lambda _prompt, _opts: json.dumps(
+        {
+            "concepts": [
+                {
+                    "slug": "recursion",
+                    "title": "Recursion",
+                    "summary": "Recursive problem solving.",
+                    "bloom_level": "understand",
+                    "source_pages": [1],
+                },
+                {
+                    "slug": "dynamic-programming",
+                    "title": "Dynamic Programming",
+                    "summary": "Optimal substructure.",
+                    "bloom_level": "apply",
+                    "source_pages": [1],
+                },
+            ]
+        }
+    )
+    titles = [
+        c["title"]
+        for c in extract_course_concepts(parsed, [page], llm=_StubLiveLLM(handler))
+    ]
+    assert titles == ["Recursion", "Dynamic Programming"]
+
+    # Contrast: once a real schedule topic IS grounded, unmatched boilerplate still drops.
+    parsed_grounded = {
+        "weeks": [{"week": 1, "topics": ["Recursion"], "source_page": 1}],
+        "outcomes": [],
+    }
+    titles_grounded = [
+        c["title"]
+        for c in extract_course_concepts(parsed_grounded, [page], llm=_StubLiveLLM(handler))
+    ]
+    assert titles_grounded == ["Recursion"]
+

@@ -450,3 +450,27 @@ def test_archived_nodes_do_not_vote_on_the_term_start():
     ]
     tasks |= {f"f{i}": Task(due_at=term + WEEK * 12) for i in range(3)}
     assert _term_start(nodes[1:] + finals, tasks) == term + WEEK * 8
+
+
+def test_pre_term_due_date_returns_none_without_falling_back_to_topic_weeks():
+    assert (
+        resolve_week(
+            None,
+            due_date="2026-09-01",
+            term_start="2026-09-07",
+            topic_weeks=[1, 5, 12],
+            is_milestone=True,
+        )
+        is None
+    )
+    assert (
+        resolve_week(
+            None,
+            due_date="2026-09-07",
+            term_start="2026-09-07",
+            topic_weeks=[1, 5, 12],
+            is_milestone=True,
+        )
+        == 1
+    )
+
