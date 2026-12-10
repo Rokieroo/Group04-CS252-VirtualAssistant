@@ -58,10 +58,6 @@
 .study-companion .topbar > span {
   display: none;
 }
-.study-companion .course-name {
-  font-weight: 400;
-  font-size: 12px;
-}
 .study-companion .avatar {
   background: var(--color-avatar);
   box-shadow: none;

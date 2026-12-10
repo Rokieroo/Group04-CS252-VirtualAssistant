@@ -6,9 +6,7 @@ import "./features/appearance/study-ui.css";
 import { StudyTheme } from "./features/appearance/StudyTheme";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/inter/700.css";
+import "./features/appearance/fonts.css";
 import App from "./App";
 import {
   applyAppearance,
@@ -16,6 +14,7 @@ import {
 } from "./features/appearance/appearance";
 import "./styles.css";
 import "./features/appearance/appearance.css";
+import "./features/appearance/night.css";
 // Before the first render, so a saved accent/theme never flashes the default.
 applyAppearance(localAppearanceStore.load());
 createRoot(document.getElementById("root")!).render(

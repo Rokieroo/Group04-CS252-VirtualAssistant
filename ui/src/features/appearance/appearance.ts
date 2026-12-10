@@ -13,6 +13,7 @@ export const ACCENTS = [
   { id: "glower-cyan", label: "Glower Cyan" },
 ] as const;
 export const THEMES = [
+  { id: "night", label: "Night" },
   { id: "system", label: "Match device" },
   { id: "light", label: "Light" },
   { id: "dark", label: "Dark" },
@@ -37,7 +38,7 @@ export const glowOf = (accent: Accent) => GLOWS[accent];
 
 export const DEFAULT_APPEARANCE: Appearance = {
   accent: "violet",
-  theme: "system",
+  theme: "night",
 };
 const KEY = "pathly.appearance.v1";
 
