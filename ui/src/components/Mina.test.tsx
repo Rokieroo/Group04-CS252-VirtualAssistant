@@ -68,3 +68,17 @@ describe("Mina", () => {
     expect(onOpen).toHaveBeenCalledOnce();
   });
 });
+
+describe("Mina launcher position", () => {
+  it("comes back where it was when the chat closes", () => {
+    const first = render(<Mina onOpen={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Mina’s options" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop walking" }));
+    const saved = JSON.parse(localStorage.getItem("pathly.mina.launcher")!);
+    // Opening the chat unmounts the launcher; closing it mounts a new one.
+    first.unmount();
+    expect(JSON.parse(localStorage.getItem("pathly.mina.launcher")!)).toEqual(saved);
+    const again = render(<Mina onOpen={vi.fn()} />);
+    expect(again.container.querySelector(".mina-path")!.getAttribute("data-pose")).toBe("seated");
+  });
+});

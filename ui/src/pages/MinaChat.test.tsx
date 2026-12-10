@@ -203,7 +203,12 @@ describe("MinaChat", () => {
 
     const input = screen.getByLabelText("Message") as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: "Finished graph work" } });
-    fireEvent.change(screen.getByLabelText("Mood"), { target: { value: "happy" } });
+    // Mood lives in the options menu; Preferences moved to the app's Settings.
+    expect(screen.queryByLabelText("Mood", { selector: "select" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+    expect(screen.queryByRole("menuitem", { name: "Preferences" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Mood: Happy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     expect(await screen.findByText("Proud of you!")).toBeTruthy();
 
