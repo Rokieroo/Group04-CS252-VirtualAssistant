@@ -6,7 +6,7 @@ import { LivingGraphProvider, useLivingGraph } from "./graph/LivingGraph";
 import { href, navigate, useRoute, type Route, type RouteId } from "./router";
 import { SCREENS } from "./screens";
 import Mina from "./screens/account/mina/Mina";
-import { MinaProvider } from "./shell/mina";
+import { MinaProvider, useMina } from "./shell/mina";
 import { Shell } from "./shell/Shell";
 import { Alert, Button, ToastProvider } from "./ui/kit";
 
@@ -14,7 +14,7 @@ import { Alert, Button, ToastProvider } from "./ui/kit";
 const BARE: RouteId[] = ["signin", "start"];
 /** Screens where the background graph is not the course graph (or is hidden). */
 const OWN_GRAPH: RouteId[] = ["signin", "start", "upload", "program"];
-const NO_EXPLORE: RouteId[] = ["signin", "start", "upload", "graph"];
+const NO_EXPLORE: RouteId[] = ["signin", "start", "upload", "graph", "chat"];
 const STAFF: RouteId[] = ["catalog", "costs"];
 
 /** The Night UI (default). Data comes from src/api; see data/preview.ts for preview mode. */
@@ -39,6 +39,7 @@ function Router() {
   const app = useApp();
   const graph = useLivingGraph();
   const route = useRoute(EMPTY);
+  const { chatFrom } = useMina();
   const signedIn = Boolean(app.token);
   const noCourses = app.courses !== null && app.courses.length === 0;
 
@@ -46,11 +47,16 @@ function Router() {
   let id: RouteId = route.id;
   if (!signedIn) id = "signin";
   else if (id === "signin") id = noCourses ? "start" : "courses";
-  else if (noCourses && !["start", "upload", "settings", "catalog", "costs"].includes(id)) id = "start";
+  else if (noCourses && !["start", "upload", "settings", "chat", "catalog", "costs"].includes(id)) id = "start";
   if (STAFF.includes(id) && app.user && app.user.role !== "admin") id = "courses";
+  // #chat is only Mina: with her off, go back to where full screen was opened from.
+  const leaveChat = id === "chat" && app.companionMode === "off";
   useEffect(() => {
-    if (id !== route.id) navigate(id, undefined, true);
-  }, [id, route.id]);
+    if (leaveChat) {
+      history.replaceState(null, "", chatFrom);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    } else if (id !== route.id) navigate(id, undefined, true);
+  }, [id, route.id, leaveChat, chatFrom]);
 
   // The background is the learner's graph for the course in focus.
   // Depends on the engine and `building` only (not the whole graph API object, which changes

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useMina } from "../../shell/mina";
 import { renderNight } from "../../test/renderNight";
 import Catalog from "./Catalog";
+import ChatPage from "./ChatPage";
 import Costs from "./Costs";
 import Mina from "./mina/Mina";
 import Settings from "./Settings";
@@ -34,36 +35,38 @@ function minaApi(user: Record<string, unknown>, access: string, log: string[] = 
   };
 }
 
-async function openMina() {
-  fireEvent.click(await screen.findByRole("button", { name: "Open Mina" }));
-  return within(await screen.findByRole("group", { name: "Mina mode" }));
+/** Mina walks at the bottom: her options open the chat; modes live in the chat's ⋯ menu. */
+async function openMina(k12 = false) {
+  fireEvent.click(await screen.findByRole("button", { name: k12 ? "Tùy chọn Mina" : "Mina’s options" }));
+  fireEvent.click(await screen.findByRole("button", { name: k12 ? "Mở trò chuyện" : "Open chat" }));
+  fireEvent.click(await screen.findByRole("button", { name: k12 ? "Tùy chọn trò chuyện" : "Chat options" }));
+  return within(await screen.findByRole("group", { name: k12 ? "Chế độ của Mina" : "Mina mode" }));
 }
 
 it("hides girlfriend mode when the account is not allowed", async () => {
   renderNight(<Mina />, { api: minaApi({ ...adult, girlfriend_access: "hidden" }, "hidden") });
   const modes = await openMina();
-  expect(modes.getByRole("button", { name: /Study buddy/ })).toBeTruthy();
-  expect(modes.getByRole("button", { name: /Mentor/ })).toBeTruthy();
-  expect(modes.queryByRole("button", { name: /Girlfriend/ })).toBeNull();
+  expect(modes.getByRole("menuitemradio", { name: /Study buddy/ })).toBeTruthy();
+  expect(modes.getByRole("menuitemradio", { name: /Mentor/ })).toBeTruthy();
+  expect(modes.queryByRole("menuitemradio", { name: /Girlfriend/ })).toBeNull();
 });
 
 it("never shows girlfriend mode to K-12 or under-18 accounts, even if the server says available", async () => {
   const year = new Date().getFullYear();
   renderNight(<Mina />, { api: minaApi({ ...adult, birth_year: year - 16, girlfriend_access: "available" }, "available") });
   const modes = await openMina();
-  expect(modes.queryByRole("button", { name: /Girlfriend/ })).toBeNull();
+  expect(modes.queryByRole("menuitemradio", { name: /Girlfriend/ })).toBeNull();
   cleanup();
   renderNight(<Mina />, { api: minaApi({ ...adult, account_level: "k12", girlfriend_access: "available" }, "available") });
-  fireEvent.click(await screen.findByRole("button", { name: "Mở Mina" }));
-  const vi = within(await screen.findByRole("group", { name: "Chế độ của Mina" }));
-  expect(vi.getByRole("button", { name: /Bạn học/ })).toBeTruthy();
-  expect(vi.queryByRole("button", { name: /Girlfriend/ })).toBeNull();
+  const vi = await openMina(true);
+  expect(vi.getByRole("menuitemradio", { name: /Bạn học/ })).toBeTruthy();
+  expect(vi.queryByRole("menuitemradio", { name: /Girlfriend/ })).toBeNull();
 });
 
 it("shows girlfriend mode to a verified adult", async () => {
   renderNight(<Mina />, { api: minaApi({ ...adult, girlfriend_access: "available" }, "available") });
   const modes = await openMina();
-  expect(modes.getByRole("button", { name: /Girlfriend/ })).toBeTruthy();
+  expect(modes.getByRole("menuitemradio", { name: /Girlfriend/ })).toBeTruthy();
 });
 
 function Opener() {
@@ -89,12 +92,50 @@ it("sends a screen's prompt once per request", async () => {
   expect(sent).toEqual(["Explain merge sort"]);
   // Minimise and reopen from the launcher: nothing is sent again.
   fireEvent.click(screen.getAllByRole("button", { name: "Minimise Mina" })[0]);
-  fireEvent.click(await screen.findByRole("button", { name: "Open Mina" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
   await new Promise((r) => setTimeout(r, 50));
   expect(sent).toEqual(["Explain merge sort"]);
   // A new request with the same text is sent again.
   fireEvent.click(screen.getByRole("button", { name: "ask" }));
   await waitFor(() => expect(sent).toEqual(["Explain merge sort", "Explain merge sort"]));
+});
+
+it("keeps mood in the ⋯ menu and sends it with each message", async () => {
+  const bodies: unknown[] = [];
+  const api = minaApi({ ...adult, girlfriend_access: "hidden" }, "hidden");
+  renderNight(<Mina />, { api: (m, p, b) => (p === "/ai/chat" && bodies.push(b), api(m, p, b)) });
+  await openMina();
+  expect(screen.queryByRole("menuitem", { name: /Mina settings|Preferences/ })).toBeNull();
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Mood: Happy" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Message Mina" }), { target: { value: "hi" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(bodies).toHaveLength(1));
+  expect(bodies[0]).toMatchObject({ message: "hi", mood: "happy" });
+});
+
+it("goes full screen on #chat and back to the page it came from", async () => {
+  location.hash = "#library";
+  const view = renderNight(<Mina />, { api: minaApi({ ...adult, girlfriend_access: "hidden" }, "hidden") });
+  fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Full screen" }));
+  expect(location.hash).toBe("#chat");
+  // The #chat page docks the same panel: no minimise, a way back instead.
+  view.rerender(<></>);
+  cleanup();
+  renderNight(
+    <>
+      <Mina />
+      <ChatPage />
+    </>,
+    { route: "chat", api: minaApi({ ...adult, girlfriend_access: "hidden" }, "hidden") },
+  );
+  const panel = await screen.findByRole("region", { name: "Mina" });
+  expect(panel.getAttribute("data-docked")).toBe("true");
+  expect(panel.closest(".acc-dock")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Minimise Mina" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Back to the small chat" })).toBeTruthy();
 });
 
 it("saves study time and the weekly reminder, and applies the accent", async () => {

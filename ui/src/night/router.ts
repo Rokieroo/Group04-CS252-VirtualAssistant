@@ -19,6 +19,7 @@ export type RouteId =
   | "review"
   | "recap"
   | "settings"
+  | "chat"
   | "catalog"
   | "costs";
 
@@ -37,6 +38,7 @@ export const ROUTES: RouteId[] = [
   "review",
   "recap",
   "settings",
+  "chat",
   "catalog",
   "costs",
 ];
@@ -47,7 +49,7 @@ const ALIASES: Record<string, RouteId> = {
   sources: "library",
   workspace: "schedule",
   progress: "graph",
-  companion: "courses",
+  companion: "chat",
 };
 
 export interface Route {
