@@ -753,3 +753,39 @@ def test_edges_accepted_by_would_create_cycle_keep_the_graph_sortable(seed):
     assert len(topological_sort(nodes, edges)) == len(nodes)
     assert would_create_cycle(edges, "0", "0") == ["0", "0"]  # a self-edge is always a cycle
 
+
+@pytest.mark.parametrize("bad_answer", ["{", '{"edges": "not-a-list"}', "{}"])
+def test_propose_prerequisites_outcome_emits_invalid_json_warning(monkeypatch, caplog, bad_answer):
+    import logging
+
+    from app.roadmap.builder import propose_prerequisites_outcome
+
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    llm = FakeLLM({"candidates": bad_answer})
+    topics = [{"title": "Arrays", "week": 1}, {"title": "Trees", "week": 2}]
+
+    with caplog.at_level(logging.WARNING, logger="app.llm"):
+        edges, reason = propose_prerequisites_outcome(llm, topics)
+    assert edges == []
+    assert reason == "invalid_json"
+    assert "llm_fallback step=roadmap_edges reason=invalid_json" in caplog.text
+
+
+def test_propose_prerequisites_outcome_accepts_empty_edges_json(monkeypatch, caplog):
+    import logging
+
+    from app.roadmap.builder import propose_prerequisites_outcome
+
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    llm = FakeLLM({"candidates": json.dumps({"edges": []})})
+    topics = [{"title": "Arrays", "week": 1}, {"title": "Trees", "week": 2}]
+
+    with caplog.at_level(logging.WARNING, logger="app.llm"):
+        edges, reason = propose_prerequisites_outcome(llm, topics)
+    assert edges == []
+    assert reason is None
+    assert "llm_fallback" not in caplog.text
+
+

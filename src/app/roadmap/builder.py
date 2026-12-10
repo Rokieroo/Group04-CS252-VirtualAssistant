@@ -68,6 +68,7 @@ class Roadmap:
     removed_edges: list[Edge]
     # Strict edges below STRICT_CONFIDENCE: shown as suggestions, never enforced.
     suggested_edges: list[Edge] = field(default_factory=list)
+    prereq_fallback_reason: str | None = None
 
     @property
     def topics(self) -> list[NodeSpec]:
@@ -332,34 +333,28 @@ def _confidence(value: Any) -> float:
         return 0.0
 
 
-def parse_prerequisites(
+def _parse_prerequisites_checked(
     answer: str,
     valid_slugs: Iterable[str],
     *,
     aliases: dict[str, str] | None = None,
-) -> list[Edge]:
-    """Validate an LLM answer, dropping unknown topics, self-loops, and bidirectional ties.
-
-    Confidence is clamped to 0..1 here; the 0.6 threshold is a builder decision so
-    callers can inspect weaker proposals during review. ``aliases`` optionally maps
-    normalized titles/aliases to canonical slugs so edges referencing topic titles
-    instead of slugs are recovered cleanly.
-    """
+) -> tuple[list[Edge], bool]:
+    """Validate an LLM answer, returning ``(edges, valid_json)``."""
     try:
         data = json.loads(answer)
     except (TypeError, ValueError):
-        return []
+        return [], False
     if isinstance(data, dict):
-        rows = (
-            data.get("prerequisites")
-            or data.get("relationships")
-            or data.get("edges")
-            or []
+        rows = next(
+            (data[key] for key in ("prerequisites", "relationships", "edges") if data.get(key) is not None),
+            None,
         )
-    else:
+        if not isinstance(rows, list):
+            return [], False
+    elif isinstance(data, list):
         rows = data
-    if not isinstance(rows, list):
-        return []
+    else:
+        return [], False
 
     valid = set(valid_slugs)
     canonical = {slug: slug for slug in valid}
@@ -403,7 +398,23 @@ def parse_prerequisites(
         pair = (parent, child)
         if pair not in found or confidence > found[pair].confidence:
             found[pair] = edge
-    return list(found.values())
+    return list(found.values()), True
+
+
+def parse_prerequisites(
+    answer: str,
+    valid_slugs: Iterable[str],
+    *,
+    aliases: dict[str, str] | None = None,
+) -> list[Edge]:
+    """Validate an LLM answer, dropping unknown topics, self-loops, and bidirectional ties.
+
+    Confidence is clamped to 0..1 here; the 0.6 threshold is a builder decision so
+    callers can inspect weaker proposals during review. ``aliases`` optionally maps
+    normalized titles/aliases to canonical slugs so edges referencing topic titles
+    instead of slugs are recovered cleanly.
+    """
+    return _parse_prerequisites_checked(answer, valid_slugs, aliases=aliases)[0]
 
 
 def remove_transitive_edges(
@@ -623,7 +634,13 @@ def propose_prerequisites_outcome(
     order = {row["slug"]: idx for idx, row in enumerate(rows)}
     alias_map = _build_alias_map(rows)
 
-    edges = parse_prerequisites(answer, list(weeks), aliases=alias_map)
+    edges, valid_json = _parse_prerequisites_checked(answer, list(weeks), aliases=alias_map)
+    if not valid_json:
+        from app.llm.telemetry import warn_live_fallback
+
+        log.warning("roadmap: prerequisite response was invalid JSON")
+        warn_live_fallback("roadmap_edges", "invalid_json")
+        return [], "invalid_json"
     # 1. Drop backward edges from later weeks to earlier weeks.
     # The caller's cutoff applies first, so a weaker path cannot make a qualifying
     # direct edge look redundant in step 4.
@@ -810,10 +827,13 @@ def build_roadmap(
 
     nodes = topic_nodes + milestone_nodes
     edges = _soft_edges(topic_nodes)
-    proposed = list(prereq_edges) if prereq_edges is not None else (
+    prereq_fallback_reason: str | None = None
+    if prereq_edges is not None:
+        proposed = list(prereq_edges)
+    elif llm is not None:
         # Prompt rows keep the node ids plus the aliases and CLO codes that NodeSpec
         # drops, so an alias-only reply such as "BFS" still resolves.
-        propose_prerequisites(
+        proposed, prereq_fallback_reason = propose_prerequisites_outcome(
             llm,
             [
                 {
@@ -827,9 +847,8 @@ def build_roadmap(
                 for node, row in zip(topic_nodes, rows, strict=True)
             ],
         )
-        if llm is not None
-        else []
-    )
+    else:
+        proposed = []
     suggested_edges: list[Edge] = []
     for raw in proposed:
         edge = _coerce_edge(raw)
@@ -868,6 +887,7 @@ def build_roadmap(
         cycles=cycles,
         removed_edges=removed,
         suggested_edges=suggested_edges,
+        prereq_fallback_reason=prereq_fallback_reason,
     )
 
 

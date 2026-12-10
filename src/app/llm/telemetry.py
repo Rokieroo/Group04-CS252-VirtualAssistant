@@ -74,7 +74,7 @@ def classify_llm_error(exc: Exception) -> str:
     """Map an LLM/parsing exception into a stable machine-readable fallback_reason."""
     if isinstance(exc, RetryableError):
         message = str(exc).lower()
-        if exc.retry_after is not None or "429" in message or "quota" in message:
+        if "429" in message or "quota" in message or "rate limit" in message or "rate_limit" in message:
             return "provider_rate_limit"
         if "timeout" in message or "timed out" in message:
             return "provider_timeout"

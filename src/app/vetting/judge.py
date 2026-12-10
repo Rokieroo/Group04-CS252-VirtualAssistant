@@ -63,24 +63,31 @@ def _rubric(value: object) -> float:
     return min(RUBRIC_MAX, max(0.0, points)) / RUBRIC_MAX
 
 
-def parse_judgement(answer: str, page_text: str) -> Judgement:
-    """Validate the judge's JSON; the quote must appear in ``page_text`` once both have
-    their whitespace collapsed (extracted pages keep line breaks, the model's quote does not)."""
+def _decode_judgement(answer: str, page_text: str) -> tuple[Judgement, str | None]:
     try:
         data = json.loads(answer)
     except (json.JSONDecodeError, TypeError):
-        return FAILED
+        return FAILED, "invalid_json"
     if not isinstance(data, dict):
-        return FAILED
+        return FAILED, "invalid_json"
     quote = collapse(str(data.get("evidence_quote") or ""))
     grounded = len(quote) >= MIN_QUOTE_CHARS and quote in collapse(page_text)
-    return Judgement(
-        relevance=_rubric(data.get("relevance")) if grounded else 0.0,
-        level_fit=_rubric(data.get("level_fit")),
-        pedagogy=_rubric(data.get("pedagogy")),
-        evidence_quote=quote if grounded else "",
-        reason=collapse(str(data.get("reason") or ""))[:300],
+    return (
+        Judgement(
+            relevance=_rubric(data.get("relevance")) if grounded else 0.0,
+            level_fit=_rubric(data.get("level_fit")),
+            pedagogy=_rubric(data.get("pedagogy")),
+            evidence_quote=quote if grounded else "",
+            reason=collapse(str(data.get("reason") or ""))[:300],
+        ),
+        None,
     )
+
+
+def parse_judgement(answer: str, page_text: str) -> Judgement:
+    """Validate the judge's JSON; the quote must appear in ``page_text`` once both have
+    their whitespace collapsed (extracted pages keep line breaks, the model's quote does not)."""
+    return _decode_judgement(answer, page_text)[0]
 
 
 def _goal(title: str, outcomes: Sequence[str], level: str) -> str:
@@ -91,15 +98,15 @@ def _goal(title: str, outcomes: Sequence[str], level: str) -> str:
     return "\n".join(lines)
 
 
-def judge(
+def judge_outcome(
     llm: LLMClient,
     page_text: str,
     *,
     title: str,
     outcomes: Sequence[str] = (),
     level: str = "",
-) -> Judgement:
-    """Score one page against one node; any LLM failure scores 0 rather than raising."""
+) -> tuple[Judgement, str | None]:
+    """Score one page against one node and return ``(verdict, fallback_reason)``."""
     prompt = (
         BLOCKS.wrap("learning_goal", _goal(title, outcomes, level))
         + "\n"
@@ -115,6 +122,29 @@ def judge(
         ).text
     except (RetryableError, ValueError) as exc:
         log.warning("vetting: judge failed: %s", exc)
-        warn_live_fallback("vetting_judge", classify_llm_error(exc), error=type(exc).__name__)
-        return FAILED
-    return parse_judgement(answer, page_text)
+        reason = classify_llm_error(exc)
+        warn_live_fallback("vetting_judge", reason, error=type(exc).__name__)
+        return FAILED, reason
+    verdict, reason = _decode_judgement(answer, page_text)
+    if reason is not None:
+        log.warning("vetting: judge returned invalid JSON")
+        warn_live_fallback("vetting_judge", reason)
+    return verdict, reason
+
+
+def judge(
+    llm: LLMClient,
+    page_text: str,
+    *,
+    title: str,
+    outcomes: Sequence[str] = (),
+    level: str = "",
+) -> Judgement:
+    """Score one page against one node; any LLM failure scores 0 rather than raising."""
+    return judge_outcome(
+        llm,
+        page_text,
+        title=title,
+        outcomes=outcomes,
+        level=level,
+    )[0]

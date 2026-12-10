@@ -101,6 +101,7 @@ def test_telemetry_client_classification_and_error_taxonomy(monkeypatch, caplog)
     assert can_invoke_llm(live_stub)
 
     assert classify_llm_error(RetryableError("Gemini HTTP 429", retry_after=15.0)) == "provider_rate_limit"
+    assert classify_llm_error(RetryableError("Gemini HTTP 503", retry_after=15.0)) == "provider_unavailable"
     assert classify_llm_error(RetryableError("Gemini network error: ReadTimeout")) == "provider_timeout"
     assert classify_llm_error(RetryableError("Gemini HTTP 503")) == "provider_unavailable"
     assert classify_llm_error(ValueError("Gemini returned invalid JSON: bad")) == "invalid_json"
@@ -522,8 +523,8 @@ def test_eval_llm_audit_runs_offline_and_with_live_stub():
                     ]
                 }
             )
-        if "edges" in props:
-            return json.dumps({"edges": []})
+        if "prerequisites" in props or "edges" in props:
+            return json.dumps({"prerequisites": []})
         if "subjects" in props:
             return json.dumps({"subjects": ["ct.framing"], "confidence": 0.8})
         if "segments" in props:
@@ -587,4 +588,208 @@ def test_audit_taxonomy_probe_triggers_llm_with_1024_token_budget():
     assert captured["max_tokens"] == 1024
     assert [t.subject_id for t in resolved] == ["ds.trees", "ds.algorithms"]
     assert all(t.method == "llm" for t in resolved)
+
+
+def test_qa_answer_falls_back_when_get_client_raises(monkeypatch, caplog):
+    from app.qa import answer as qa_answer
+
+    pages = [
+        {
+            "id": "s1",
+            "page": 1,
+            "file_name": "Lecture.txt",
+            "text": "Problem framing identifies stakeholders including end users, staff, sponsors, and regulators.",
+        },
+        {
+            "id": "s2",
+            "page": 2,
+            "file_name": "Lecture.txt",
+            "text": "Course logistics: office hours, attendance policy, and weekly submission deadlines.",
+        },
+    ]
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "test-key-redacted")
+    monkeypatch.setattr(
+        qa_answer,
+        "get_client",
+        lambda: (_ for _ in ()).throw(RuntimeError("misconfigured credentials")),
+    )
+    with caplog.at_level(logging.WARNING, logger="app.llm"):
+        ans = answer_question("Which stakeholders does problem framing identify?", pages, llm=None)
+    assert ans.found
+    assert ans.provider == "offline"
+    assert ans.fallback_reason == "provider_unavailable"
+    assert "llm_fallback step=qa reason=provider_unavailable" in caplog.text
+
+
+def test_upload_source_reports_vision_failure_telemetry_instead_of_hardcoding_llm(
+    app, client, headers, monkeypatch
+):
+    from app.concepts.visual import read_visuals_with_status
+    from app.llm import get_vision_client
+
+    course = client.post("/api/v1/courses", headers=headers, json={"title": "Vision Check"}).json()["id"]
+    pdf_bytes = _blank_pdf_bytes()
+
+    # Initial upload with working vision stub stores a visual note.
+    good_vision = StubLiveLLM(lambda p, o: json.dumps({"pages": [{"page": 1, "notes": "Diagram A -> B"}]}))
+    app.dependency_overrides[get_vision_client] = lambda: good_vision
+    try:
+        ok = client.post(
+            f"/api/v1/courses/{course}/sources",
+            headers=headers,
+            files={"file": ("slides.pdf", pdf_bytes, "application/pdf")},
+        )
+    finally:
+        app.dependency_overrides.clear()
+    assert ok.status_code == 201
+    assert ok.json()["provider"] == "llm"
+
+    # Re-upload when vision fails with 503 -> provider="offline", fallback_reason="provider_unavailable".
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    failing_vision = StubLiveLLM(lambda p, o: (_ for _ in ()).throw(RetryableError("Gemini HTTP 503")))
+    app.dependency_overrides[get_vision_client] = lambda: failing_vision
+    try:
+        degraded = client.post(
+            f"/api/v1/courses/{course}/sources",
+            headers=headers,
+            files={"file": ("slides.pdf", pdf_bytes, "application/pdf")},
+        )
+    finally:
+        app.dependency_overrides.clear()
+    assert degraded.status_code == 201
+    assert degraded.json()["provider"] == "offline"
+    assert degraded.json()["fallback_reason"] == "provider_unavailable"
+
+    # Invalid JSON payload from vision also degrades cleanly to invalid_json while preserving notes.
+    bad_json_vision = StubLiveLLM(lambda p, o: "{")
+    notes, provider, reason = read_visuals_with_status(
+        bad_json_vision, pdf_bytes, 1, previous=["Diagram A -> B"]
+    )
+    assert notes == ["Diagram A -> B"]
+    assert provider == "offline"
+    assert reason == "invalid_json"
+
+
+def test_audit_reports_provider_failures_companion_usage_embeddings_and_qa_isolation(monkeypatch):
+    import httpx
+
+    from app.companion import ChatProvider, Companion
+    from app.qa import answer as qa_answer
+
+    syllabus = DEFAULT_SYLLABI[0]
+
+    # 1. FakeLLM in audit must NEVER fall through to global get_client() even when env has gemini key.
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setattr(
+        qa_answer,
+        "get_client",
+        lambda: (_ for _ in ()).throw(AssertionError("get_client leaked for FakeLLM")),
+    )
+    fake_rows = {r.step: r for r in audit_syllabus(syllabus, llm=FakeLLM())}
+    assert fake_rows["qa_ask"].provider == "offline"
+    assert fake_rows["qa_ask"].fallback_reason == "not_configured"
+    monkeypatch.undo()
+
+    # 2. Live provider raising 503 -> audit reports provider_unavailable (never not_configured/builder_not_wired).
+    err_rows = {
+        r.step: r
+        for r in audit_syllabus(
+            syllabus,
+            llm=StubLiveLLM(lambda p, o: (_ for _ in ()).throw(RetryableError("Gemini HTTP 503"))),
+        )
+    }
+    for step in ("concepts", "edges", "roadmap", "taxonomy", "material_matching", "resources_judge"):
+        assert err_rows[step].provider == "offline", step
+        assert err_rows[step].fallback_reason == "provider_unavailable", (step, err_rows[step])
+
+    # 3. Live provider returning malformed JSON -> audit reports invalid_json.
+    bad_json_rows = {
+        r.step: r for r in audit_syllabus(syllabus, llm=StubLiveLLM(lambda p, o: "{"))
+    }
+    for step in ("edges", "roadmap", "resources_judge", "material_matching"):
+        assert bad_json_rows[step].provider == "offline", step
+        assert bad_json_rows[step].fallback_reason == "invalid_json", (step, bad_json_rows[step])
+
+    # 4. Companion usage + embedding encoder telemetry in audit_syllabus + format_markdown.
+    def chat_handler(payload: dict) -> httpx.Response:
+        return httpx.Response(200, json=payload)
+
+    priced_transport = httpx.MockTransport(
+        lambda req: chat_handler(
+            {
+                "choices": [{"message": {"content": "Great momentum this week!"}}],
+                "usage": {"prompt_tokens": 1000, "completion_tokens": 500},
+            }
+        )
+    )
+    priced_comp = Companion(
+        ChatProvider("https://example.invalid/v1", "key", "gemini-2.5-flash", 5.0, priced_transport)
+    )
+
+    class _GoodEmbedding:
+        model = "test-emb-v1"
+
+        def __init__(self):
+            self.vecs = {}
+
+        def prepare(self, texts):
+            for t in texts:
+                self.vecs[t] = [1.0, 0.0]
+
+        def encode(self, value):
+            return self.vecs.get(value, [1.0, 0.0])
+
+    priced_rows = {
+        r.step: r
+        for r in audit_syllabus(
+            syllabus,
+            llm=FakeLLM(),
+            embedding=_GoodEmbedding(),
+            companion=priced_comp,
+        )
+    }
+    assert priced_rows["companion"].provider == "llm"
+    assert priced_rows["companion"].calls == 1
+    assert priced_rows["companion"].input_tokens == 1000
+    assert priced_rows["companion"].output_tokens == 500
+    assert priced_rows["companion"].cost_usd == 0.00045
+    assert priced_rows["embeddings"].provider == "llm"
+    assert priced_rows["embeddings"].calls >= 1
+    assert priced_rows["embeddings"].fallback_reason is None
+
+    # Companion without usage payload + failing embedding encoder.
+    no_usage_transport = httpx.MockTransport(
+        lambda req: chat_handler({"choices": [{"message": {"content": "Keep going!"}}]})
+    )
+    unmeasured_comp = Companion(
+        ChatProvider("https://example.invalid/v1", "key", "custom-model", 5.0, no_usage_transport)
+    )
+
+    class _FailingEmbedding:
+        model = "test-emb-v1"
+
+        def prepare(self, texts):
+            raise RuntimeError("embedding_unavailable")
+
+        def encode(self, value):
+            raise RuntimeError("embedding_unavailable")
+
+    unmeasured_rows = audit_syllabus(
+        syllabus,
+        llm=FakeLLM(),
+        embedding=_FailingEmbedding(),
+        companion=unmeasured_comp,
+    )
+    by_step = {r.step: r for r in unmeasured_rows}
+    assert by_step["companion"].provider == "llm"
+    assert by_step["companion"].input_tokens is None
+    assert by_step["companion"].output_tokens is None
+    assert by_step["companion"].cost_usd is None
+    assert "| n/a | n/a | n/a |" in format_markdown([by_step["companion"]])
+    assert by_step["embeddings"].provider == "offline"
+    assert by_step["embeddings"].fallback_reason == "provider_unavailable"
+
 

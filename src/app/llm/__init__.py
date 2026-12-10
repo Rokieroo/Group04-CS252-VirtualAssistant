@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 
-from app.llm.base import LLMClient, LLMResult, RetryableError
+from app.llm.base import LLMClient, LLMResult, ModelNotFoundError, RetryableError
 from app.llm.fake import FakeLLM
 from app.llm.metered import MeteredLLM
 from app.llm.telemetry import (
@@ -26,6 +26,7 @@ __all__ = [
     "LLMClient",
     "LLMResult",
     "MeteredLLM",
+    "ModelNotFoundError",
     "ProviderKind",
     "RetryableError",
     "can_invoke_llm",

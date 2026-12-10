@@ -112,10 +112,10 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
     }
   });
   d.outcomes.forEach((o, i) => {
-    if (!o.code.trim() || !o.description.trim())
+    if (!o.description.trim())
       add(
         "outcome_empty",
-        "Enter both code and description for the learning outcome.",
+        "Enter a description for the learning outcome.",
         `outcomes.${i}`,
       );
   });

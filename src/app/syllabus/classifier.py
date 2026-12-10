@@ -72,7 +72,7 @@ _NOT_COURSE_CODES = frozenset({
 })
 _NON_COURSE_CODE_RE = re.compile(r"^(?:PLO|CLO|CK|CS|CR|LO|SO)\d{1,2}$")
 _GRADE_COURSE = re.compile(
-    r"\b(?:toán|vật\s*l[ýí]|h[óo]a\s*học|sinh\s*học|tin\s*học|tiếng\s*anh|ngữ\s*văn|môn\s+\w+)?\s*"
+    r"\b(?:toán|vật\s*l[ýí]|(?:hóa|hoá)\s*học|sinh\s*học|tin\s*học|tiếng\s*anh|ngữ\s*văn|môn\s+\w+)?\s*"
     r"(?:lớp|grade)\s*(10|11|12)\b",
     re.IGNORECASE,
 )

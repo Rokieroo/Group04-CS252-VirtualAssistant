@@ -204,11 +204,64 @@ def test_gemini_generate_handles_api_errors_transport_errors_and_usage(monkeypat
         client._generate("gemini-2.5-flash", "p", "", None, 100, 0.0, None)
 
 
-def test_retry_after_falls_back_to_http_header():
+def test_retry_after_falls_back_to_http_header(monkeypatch):
+    from datetime import UTC, datetime
+
+    fixed_now = datetime(2026, 12, 10, 0, 0, 0, tzinfo=UTC)
     err = SimpleNamespace(details=None, response=SimpleNamespace(headers={"Retry-After": "12.5"}))
-    assert _retry_after(err) == 12.5
+    assert _retry_after(err, now=fixed_now) == 12.5
+
+    future_http_date = SimpleNamespace(
+        details=None,
+        response=SimpleNamespace(headers={"Retry-After": "Thu, 10 Dec 2026 00:00:30 GMT"}),
+    )
+    assert _retry_after(future_http_date, now=fixed_now) == 30.0
+
+    past_http_date = SimpleNamespace(
+        details=None,
+        response=SimpleNamespace(headers={"Retry-After": "Wed, 09 Dec 2026 23:59:50 GMT"}),
+    )
+    assert _retry_after(past_http_date, now=fixed_now) == 0.0
+
     bad = SimpleNamespace(details=None, response=SimpleNamespace(headers={"retry-after": "not-a-number"}))
-    assert _retry_after(bad) is None
+    assert _retry_after(bad, now=fixed_now) is None
+
+    slept: list[float] = []
+    client = GeminiClient("test-key", ["gemini-2.5-flash"])
+    attempts = 0
+
+    def fake_generate(*args):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise RetryableError("503", retry_after=_retry_after(future_http_date, now=fixed_now))
+        return "{}", 0, 0
+
+    monkeypatch.setattr(client, "_generate", fake_generate)
+    monkeypatch.setattr("app.llm.gemini.time.sleep", slept.append)
+    assert client.complete("p").text == "{}"
+    assert slept == [30.0]
+
+
+def test_gemini_temporary_cooldown_reinstates_model_after_expiry(monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr("app.llm.gemini.time.monotonic", lambda: clock[0])
+
+    backoff = RetryableError("503", retry_after=120.0)
+    client = _gemini(
+        monkeypatch,
+        backoff,
+        ("{}", 0, 0),
+        ("{}", 0, 0),
+        ("{}", 0, 0),
+        models=("first", "second"),
+    )
+    client.complete("p")
+    clock[0] = 150.0  # still inside 120s cooldown (expires at 220.0)
+    client.complete("p")
+    clock[0] = 225.0  # cooldown expired -> "first" is tried again
+    client.complete("p")
+    assert client.called == ["first", "second", "second", "first"]
 
 
 def test_gemini_generate_uses_32k_for_gemini3_and_clamps_legacy_models():
@@ -224,6 +277,27 @@ def test_gemini_generate_uses_32k_for_gemini3_and_clamps_legacy_models():
     client._generate("gemini-3.5-flash-lite", "p", "", None, 32768, 0.1, None)
     client._generate("gemini-2.0-flash", "p", "", None, 32768, 0.1, None)
     assert configs == [("gemini-3.5-flash-lite", 32768), ("gemini-2.0-flash", 8192)]
+
+
+def test_gemini_mixed_transient_and_404_preserves_retryability(monkeypatch):
+    from app.llm import ModelNotFoundError
+
+    client = _gemini(
+        monkeypatch,
+        RetryableError("Gemini HTTP 503"),
+        ModelNotFoundError("Gemini model unavailable (HTTP 404)"),
+        ('{"ok": 1}', 10, 5),
+        models=("transient", "missing"),
+    )
+    with pytest.raises(RetryableError, match="Gemini HTTP 503") as exc_info:
+        client.complete("p", json_schema={"type": "object"})
+    assert not isinstance(exc_info.value, ModelNotFoundError)
+    assert client.models == ["transient"]
+
+    res = client.complete("p", json_schema={"type": "object"})
+    assert res.text == '{"ok": 1}'
+    assert client.called == ["transient", "missing", "transient"]
+
 
 
 

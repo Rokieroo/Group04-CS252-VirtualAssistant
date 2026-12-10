@@ -352,3 +352,37 @@ it("keeps a parallel topic_details hidden flag for an object topic", async () =>
   const draft = await uploadSyllabus("Parsed text");
   expect(draft.weeks[0].topic_details?.[0]).toMatchObject({ origin: "syllabus", hidden: true, source_page: 3 });
 });
+
+it("allows confirming valid syllabi with grounded uncoded outcomes (#406)", async () => {
+  const uncodedPreview: Preview = {
+    ...preview,
+    warnings: [],
+    parsed: {
+      ...preview.parsed,
+      outcomes: [{ code: "", text: "Dao động điều hòa", source_page: 1 }],
+      assessments: [{ title: "Exam", weight: 100, due: "21/12/2026", source_page: 2 }],
+    },
+  };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(reply(uncodedPreview))
+    .mockResolvedValueOnce(reply({ id: "saved-uncoded" }));
+  vi.stubGlobal("fetch", fetch);
+
+  const uploaded = await uploadSyllabus("Pasted text");
+  expect(uploaded.outcomes).toEqual([
+    { code: "", text: "Dao động điều hòa", description: "Dao động điều hòa", source_page: 1 },
+  ]);
+  expect(validateDraft(uploaded).some((w) => w.blocking)).toBe(false);
+
+  const confirmed = await confirmSyllabus(uploaded);
+  expect(confirmed.status).toBe("confirmed");
+  expect(fetch.mock.calls[1][0]).toMatch(/\/courses\/owned-course\/syllabus$/);
+
+  expect(
+    validateDraft({
+      ...uploaded,
+      outcomes: [{ code: "", description: "   ", source_page: 1 }],
+    }).map((w) => w.code),
+  ).toContain("outcome_empty");
+});

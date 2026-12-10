@@ -30,7 +30,7 @@ class CitedRecord(Record):
 
 
 class CitedOutcome(CitedRecord):
-    code: StrictStr
+    code: StrictStr | None = None
     text: StrictStr
     bloom_level: StrictStr = "understand"
 

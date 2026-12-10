@@ -466,10 +466,15 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                 warn("ungrounded_field", "Content was not found on the source page.", path)
                 continue
             if section == "outcomes":
-                codes = {a.value for a in find_anchors([page]) if a.kind == "clo"}
-                if re.sub(r"\s+", "", row["code"]).upper() not in codes:
-                    warn("ungrounded_field", "CLO code was not found on the source page.", path)
-                    continue
+                code = (row.get("code") or "").strip()
+                if code:
+                    codes = {a.value for a in find_anchors([page]) if a.kind == "clo"}
+                    if re.sub(r"\s+", "", code).upper() not in codes:
+                        warn("ungrounded_field", "CLO code was not found on the source page.", path)
+                        continue
+                    row["code"] = code
+                else:
+                    row["code"] = ""
                 if row["bloom_level"] not in _BLOOM:
                     row["bloom_level"] = "understand"
             elif section == "weeks":
@@ -600,8 +605,9 @@ def validate_syllabus(data: dict, pages: list[str]) -> SyllabusPreview:
 class _CheckedClient(LLMClient):
     """Validate provider output before the shared extractor normalizes optional fields."""
 
-    def __init__(self, client: LLMClient):
+    def __init__(self, client: LLMClient, *, recoverable_program_courses: int = 0):
         self.client = client
+        self.recoverable_program_courses = recoverable_program_courses
 
     def complete(self, prompt: str, **kwargs):
         response = self.client.complete(prompt, **kwargs)
@@ -614,10 +620,15 @@ class _CheckedClient(LLMClient):
         } <= set(data):
             raise InvalidSyllabusResponse("Syllabus response must contain all five sections")
         kind = data.get("document_kind", "syllabus")
-        has_courses = isinstance(data.get("program_courses"), list) and len(data["program_courses"]) >= 2
+        is_program = kind == "program_curriculum" or data.get("input_type") == "program_curriculum"
+        raw_courses = data.get("program_courses")
+        raw_count = len(raw_courses) if isinstance(raw_courses, list) else 0
+        has_courses = raw_count >= 2 or (
+            is_program and (raw_count + self.recoverable_program_courses) >= 2
+        )
         if kind in VALID_SYLLABUS_KINDS and not (
             any(data[part] for part in ("outcomes", "weeks", "assessments"))
-            or (kind == "program_curriculum" and has_courses)
+            or (is_program and has_courses)
         ):
             raise InvalidSyllabusResponse("No syllabus fields were extracted")
         rows = [data["course"]] + [
@@ -649,7 +660,7 @@ def _preview_contract(parsed: dict) -> dict:
     return {
         "course": {key: {"value": value, "source_page": course["source_page"]}
                    for key, value in course.items() if key != "source_page" and value is not None},
-        "outcomes": [row for row in parsed["outcomes"] if row.get("code")],
+        "outcomes": [{**row, "code": row.get("code") or ""} for row in parsed["outcomes"]],
         "weeks": parsed["weeks"],
         "assessments": [
             {"title": row["title"], "kind": row["kind"], "weight": row["weight"],
@@ -711,7 +722,10 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
         program_edges = offline_edges if input_type == "program_curriculum" else []
     else:
         try:
-            model_draft = extract_with_llm(_CheckedClient(client), pages)
+            model_draft = extract_with_llm(
+                _CheckedClient(client, recoverable_program_courses=len(offline_courses)),
+                pages,
+            )
         except NotASyllabus:
             raise
         except ValueError:
