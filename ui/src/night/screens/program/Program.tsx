@@ -7,6 +7,7 @@ import type { SyllabusDraft } from "../../../api/core";
 import { syllabusError } from "../../../api/syllabus";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
+import { bindSession } from "../entry/pipeline";
 import { navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Chip, Empty, Skeleton, useToast } from "../../ui/kit";
@@ -76,7 +77,13 @@ function materialError(e: unknown, k12: boolean) {
  */
 export default function Program() {
   const app = useApp();
-  const { k12, setCourseId, reloadCourses } = app;
+  const { k12, setCourseId, reloadCourses, liveSession } = app;
+  // Binds an upload or build to the learner who started it, live even after this page unmounts:
+  // a reply that lands after sign-out keeps no draft, graph change or navigation for the next one.
+  const bindRun = useCallback(() => {
+    const started = liveSession();
+    return bindSession(() => liveSession() === started);
+  }, [liveSession]);
   const t = labels(k12);
   const toast = useToast();
   useCrumb([t.crumb]);
@@ -154,13 +161,16 @@ export default function Program() {
 
   const upload = useCallback(
     async (c: ProgramCourse, kind: "syllabus" | MatKind | "other", files: File[]) => {
+      const guard = bindRun();
       setFlag(c.id, kind);
       setErr(c.id, null);
       let added = 0;
       try {
         for (const file of kind === "syllabus" ? files.slice(0, 1) : files) {
+          guard.check();
           if (kind === "syllabus") {
             const draft = await addSyllabus(c.id, file);
+            if (!guard.ok()) return;
             // "Review syllabus" opens #syllabus/<id>, which reads the draft from this tab.
             keepDraft(c.id, draft);
             setDrafts((d) => ({ ...d, [c.id]: draft }));
@@ -168,6 +178,7 @@ export default function Program() {
             if (!c.roadmap_id) engine.status(courseNodeId(c.id), "ready");
           } else {
             const res = await addMaterial(c.id, c.title, file);
+            if (!guard.ok()) return;
             const name = res.file_name || file.name;
             const matKind = kind === "other" ? null : kind;
             if (matKind) saveHint(c.id, name, matKind);
@@ -188,21 +199,24 @@ export default function Program() {
               : `Added ${added} file${added === 1 ? "" : "s"} to ${courseName(c)}.`,
         );
       } catch (e) {
+        if (!guard.ok()) return;
         setErr(c.id, kind === "syllabus" ? syllabusError(e) : materialError(e, k12));
       } finally {
         setFlag(c.id, null);
       }
     },
-    [engine, k12, toast],
+    [engine, k12, toast, bindRun],
   );
 
   const build = useCallback(
     async (c: ProgramCourse) => {
+      const guard = bindRun();
       setFlag(c.id, "build");
       setErr(c.id, null);
       let animating = false;
       try {
         const res = await buildRoadmap(c.id, { draft: drafts[c.id], storedAs: mats[c.id]?.syllabus });
+        if (!guard.ok()) return;
         if (!res.ok) {
           if (res.draft) keepDraft(c.id, res.draft);
           toast(k12 ? "Đề cương cần được xem lại trước khi dựng." : "Check the syllabus before Pathly maps it.");
@@ -237,12 +251,13 @@ export default function Program() {
           },
         });
       } catch (e) {
+        if (!guard.ok()) return;
         setErr(c.id, syllabusError(e));
       } finally {
         if (!animating) setFlag(c.id, null);
       }
     },
-    [drafts, mats, engine, genesis, k12, reload, reloadCourses, toast],
+    [drafts, mats, engine, genesis, k12, reload, reloadCourses, toast, bindRun],
   );
 
   const edgeError = (e: unknown) =>

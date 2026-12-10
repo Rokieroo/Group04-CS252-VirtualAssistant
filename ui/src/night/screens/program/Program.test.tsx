@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { SESSION_ENDED } from "../../../api/backend";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useLivingGraph } from "../../graph/LivingGraph";
 import type { GraphEngine } from "../../graph/engine";
@@ -215,5 +216,37 @@ describe("Program screen", () => {
     expect(calls).not.toContain("GET /courses/crs_c/syllabus");
     await screen.findByRole("button", { name: "Skip animation" });
     expect((within(card("C202")).getByRole("button", { name: "Building · C202" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a syllabus upload or Build that finishes after sign-out keeps no draft and opens nothing", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let parses = 0;
+    const base = api([]);
+    renderNight(<Program />, {
+      route: "program",
+      api: async (m, p) => {
+        if (/syllabus:parse$/.test(p)) {
+          parses++;
+          await gate;
+          // Blocking warnings, so a Build would keep the draft and open the review page.
+          return { ...PARSE, parsed: { ...PARSE.parsed, weeks: [] } };
+        }
+        return base(m, p);
+      },
+    });
+    await screen.findByRole("heading", { name: /Tier 2 · Core/ });
+    await waitFor(() => expect(within(card("C202")).getByText("Needs materials")).toBeTruthy());
+    fireEvent.change(screen.getByTestId("file-crs_c-syllabus"), { target: { files: [new File(["x"], "C202_syllabus.pdf")] } });
+    fireEvent.click(await within(card("B201")).findByRole("button", { name: "Build roadmap · B201" }));
+    await waitFor(() => expect(parses).toBe(2));
+    act(() => void window.dispatchEvent(new Event(SESSION_ENDED)));
+    await act(async () => {
+      release();
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(sessionStorage.getItem("pathly.syllabusDraft.crs_c")).toBeNull();
+    expect(sessionStorage.getItem("pathly.syllabusDraft.crs_b")).toBeNull();
+    expect(window.location.hash).toBe("#program");
   });
 });
