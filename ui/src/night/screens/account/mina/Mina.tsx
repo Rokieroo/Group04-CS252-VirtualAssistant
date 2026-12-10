@@ -373,7 +373,7 @@ export default function Mina() {
         {status && !isOff && <p className="faint mono acc-menu-meta">{minutesLeft} {t("min left today", "phút còn lại hôm nay")}</p>}
         {!isOff && (
           <div role="group" aria-label={t("Mina mode", "Chế độ của Mina")}>
-            {modes.map((m) => menuItem(m.label, () => void switchMode(m.id), { checked: activeMode === m.id, disabled: modeBusy || Boolean(outgoing) }))}
+            {modes.map((m) => menuItem(m.id === "girlfriend" ? `${m.label} · ${m.sub}` : m.label, () => void switchMode(m.id), { checked: activeMode === m.id, disabled: modeBusy || Boolean(outgoing) }))}
           </div>
         )}
         {!isOff && (

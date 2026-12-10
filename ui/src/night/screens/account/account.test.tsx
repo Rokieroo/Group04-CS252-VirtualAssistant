@@ -63,6 +63,35 @@ it("never shows girlfriend mode to K-12 or under-18 accounts, even if the server
   expect(vi.queryByRole("menuitemradio", { name: /Girlfriend/ })).toBeNull();
 });
 
+it("offers girlfriend mode to an adult who still has to confirm their age", async () => {
+  const calls: string[] = [];
+  const user = { ...adult, girlfriend_access: "confirm" };
+  renderNight(<Mina />, {
+    api: (m, p, b) => {
+      calls.push(`${m} ${p}`);
+      // The server says "not allowed yet" until the age is confirmed.
+      if (p === "/ai/status") return { ...status("confirm"), girlfriend_mode_allowed: false };
+      if (m === "PATCH" && p === "/me") return { ...user, ...(b as object), girlfriend_access: "available" };
+      if (p === "/me/confirm-adult") return { ok: true };
+      return minaApi(user, "confirm")(m, p, b);
+    },
+  });
+  const modes = await openMina();
+  fireEvent.click(await modes.findByRole("menuitemradio", { name: /Girlfriend · 18\+ · confirm age/ }));
+  await waitFor(() => expect(calls).toContain("PATCH /me"));
+  expect(calls.indexOf("POST /me/confirm-adult")).toBeGreaterThan(-1);
+  expect(calls.indexOf("POST /me/confirm-adult")).toBeLessThan(calls.indexOf("PATCH /me"));
+});
+
+it("keeps girlfriend mode hidden from minors even when the status says confirm", async () => {
+  const year = new Date().getFullYear();
+  const api = minaApi({ ...adult, birth_year: year - 16, girlfriend_access: "confirm" }, "confirm");
+  renderNight(<Mina />, { api: (m, p, b) => (p === "/ai/status" ? { ...status("confirm"), girlfriend_mode_allowed: false } : api(m, p, b)) });
+  const modes = await openMina();
+  await modes.findByRole("menuitemradio", { name: /Study buddy/ });
+  expect(modes.queryByRole("menuitemradio", { name: /Girlfriend/ })).toBeNull();
+});
+
 it("shows girlfriend mode to a verified adult", async () => {
   renderNight(<Mina />, { api: minaApi({ ...adult, girlfriend_access: "available" }, "available") });
   const modes = await openMina();

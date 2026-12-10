@@ -7,8 +7,9 @@ export type ActiveMode = Exclude<CompanionMode, "off">;
 export type GirlfriendAccess = "hidden" | "locked" | "confirm" | "available";
 
 /**
- * Girlfriend mode is shown only to verified adults on university accounts: K-12, under 18,
- * no birth year or `girlfriend_mode_allowed === false` always hide it, and a status that says
+ * Girlfriend mode is shown only to adults on university accounts: K-12, under 18,
+ * no birth year or a profile with `girlfriend_mode_allowed === false` always hide it; an adult
+ * who still has to confirm their age sees it with that step. A status that says
  * hidden/locked wins over a stale profile.
  */
 export function girlfriendAccess(
@@ -16,7 +17,9 @@ export function girlfriendAccess(
   status?: Pick<CompanionStatus, "girlfriend_access"> & { girlfriend_mode_allowed?: boolean } | null,
 ): GirlfriendAccess {
   if (!user) return "hidden";
-  if (status && (status.girlfriend_access === "hidden" || status.girlfriend_access === "locked" || status.girlfriend_mode_allowed === false)) return "hidden";
+  if (status && (status.girlfriend_access === "hidden" || status.girlfriend_access === "locked")) return "hidden";
+  // `girlfriend_mode_allowed` is false until the adult confirms their age: "confirm" still offers it.
+  if (status && status.girlfriend_mode_allowed === false && status.girlfriend_access !== "confirm") return "hidden";
   return minaAccess(user);
 }
 export const canSeeGirlfriend = (a: GirlfriendAccess) => a === "confirm" || a === "available";
