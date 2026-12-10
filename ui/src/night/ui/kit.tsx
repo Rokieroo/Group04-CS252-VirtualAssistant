@@ -245,20 +245,44 @@ export function More({ items, label = "More actions" }: { items: { label: string
   );
 }
 
-/** Modal dialog. Esc and the backdrop close it; focus moves into it and returns on close. */
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Modal dialog. Esc and the backdrop close it; focus moves into it once, stays inside it (Tab
+ * wraps) and returns on close. `onClose` may be a new function on every render: it is read
+ * through a ref, so a parent re-render (e.g. typing in a field of the modal) does not move focus.
+ */
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const card = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const first = card.current?.querySelector<HTMLElement>("button.primary, input, select, textarea, button");
     first?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeRef.current();
+      else if (e.key === "Tab" && card.current) {
+        const list = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+        if (!list.length) return;
+        const a = list[0];
+        const z = list[list.length - 1];
+        const inside = card.current.contains(document.activeElement);
+        if (e.shiftKey && (document.activeElement === a || !inside)) {
+          e.preventDefault();
+          z.focus();
+        } else if (!e.shiftKey && (document.activeElement === z || !inside)) {
+          e.preventDefault();
+          a.focus();
+        }
+      }
+    };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
       prev?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal-card" ref={card} role="dialog" aria-modal="true" aria-label={title} style={wide ? { width: "min(760px,100%)" } : undefined}>
@@ -281,6 +305,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     clearTimeout(t.current);
     t.current = window.setTimeout(() => setShow(false), 2400);
   }, []);
+  useEffect(() => () => clearTimeout(t.current), []);
   return (
     <ToastCtx.Provider value={toast}>
       {children}

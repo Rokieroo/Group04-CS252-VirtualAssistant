@@ -29,7 +29,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* ---------- backdrop constellation ---------- */
 .backdrop{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.6;filter:blur(1.5px);transition:opacity .8s,filter .8s}
 .backdrop svg{width:100%;height:100%}
-.backdrop::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgb(255 255 255/.05) 1px,transparent 1px);background-size:28px 28px;mask-image:radial-gradient(ellipse at 60% 40%,#000 30%,transparent 80%)}
+/* Dot grid fading out from the centre. Painted as the backdrop's own background (under the graph)
+   with a --bg vignette instead of a mask-image layer over the graph: the mask was re-rastered on
+   every graph frame (~5× the raster cost). Same result on the uniform --bg body. */
+.backdrop{background:radial-gradient(ellipse at 60% 40%,transparent 30%,var(--bg) 80%),radial-gradient(rgb(255 255 255/.05) 1px,transparent 1px) 0 0/28px 28px}
 body[data-screen="roadmap"] .backdrop,body[data-screen="graph"] .backdrop{opacity:.25}
 body[data-screen="signin"] .backdrop{opacity:.85;filter:blur(1.5px)}
 .bk-link{stroke:rgb(255 255 255/.07);stroke-width:1}
@@ -492,6 +495,19 @@ body[data-screen="start"] .backdrop,body[data-screen="courses"] .backdrop,body[d
 body[data-screen="roadmap"] .backdrop,body[data-screen="graph"] .backdrop{opacity:.16}
 body.building .backdrop{opacity:1!important;filter:none!important;z-index:44}
 body.building .app{opacity:.05;filter:blur(8px)}
+/* Performance: while the page is faded back (genesis, explore) its glass panels are invisible, so
+   they stop re-blurring the moving graph on every frame. Explore mode finds nodes in JS
+   (engine.nearest), so the SVG's shapes are never hit-tested on pointer moves. */
+.backdrop svg{pointer-events:none}
+body.building .app *,body.gathering .app *{backdrop-filter:none}
+/* Large graphs (>80 nodes): hovering a node dims all the others; transitioning ~600 SVG elements
+   on every hover change, plus pulsing halos, redraws the whole SVG each frame. They switch at once
+   instead, and new nodes and links still fade in (an animation, so dimming does not replay it). */
+.backdrop svg.dense .gx,.backdrop svg.dense .gx *,.backdrop svg.dense .gl{transition:none}
+.backdrop svg.dense .gx.in{animation:gxIn .6s}
+.backdrop svg.dense .gl.in{animation:gxIn .8s}
+.backdrop svg.dense .gx[class*="s-"] .halo{animation:none}
+@keyframes gxIn{from{opacity:0}}
 .gl{stroke:rgb(207 198 255/.2);stroke-width:1;opacity:0;transition:opacity .8s,stroke .3s}
 .gl.in{opacity:1}
 .gl.spoke{stroke:rgb(207 198 255/.32);stroke-width:1.3}

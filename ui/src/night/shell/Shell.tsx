@@ -84,7 +84,7 @@ export function Shell({
       <div className="app" id="app">
         {!bare && (
           <aside className="rail" aria-label="Primary">
-            <a className="brand" href={href("courses")} title="Pathly · your courses">
+            <a className="brand" href={href("courses")} title={k12 ? "Pathly · khoá học của bạn" : "Pathly · your courses"}>
               <span aria-hidden="true">✦</span>
               <b className="sr">Pathly</b>
             </a>
@@ -138,13 +138,13 @@ export function Shell({
                   type="button"
                   className="btn sm gx-toggle"
                   aria-pressed={graph.exploring}
-                  title="Interact with your graph (G)"
+                  title={k12 ? "Tương tác với đồ thị của bạn (G)" : "Interact with your graph (G)"}
                   onClick={() => graph.setExploring(!graph.exploring)}
                 >
                   <span className="gx-spark" aria-hidden="true">
                     ✦
                   </span>{" "}
-                  Explore graph <kbd>G</kbd>
+                  {k12 ? "Khám phá đồ thị" : "Explore graph"} <kbd>G</kbd>
                 </button>
               )}
             </header>

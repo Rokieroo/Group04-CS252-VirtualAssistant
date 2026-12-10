@@ -51,11 +51,14 @@ function Router() {
   }, [id, route.id]);
 
   // The background is the learner's graph for the course in focus.
+  // Depends on the engine and `building` only (not the whole graph API object, which changes
+  // whenever the node count or explore mode changes), so it re-syncs when the data changes.
   const { course, graph: g } = app;
+  const { engine, building } = graph;
   useEffect(() => {
-    if (OWN_GRAPH.includes(id) || graph.building) return;
+    if (OWN_GRAPH.includes(id) || building) return;
     if (!course) {
-      if (noCourses) graph.engine.clear();
+      if (noCourses) engine.clear();
       return;
     }
     const hub = "hub:" + course.id;
@@ -72,27 +75,38 @@ function Router() {
       }
     });
     topics.filter((n) => !hasParent.has(n.id)).forEach((n) => links.push({ source: hub, target: n.id, cls: "spoke" }));
-    graph.engine.sync(nodes, links, "subject");
-  }, [id, course, g, graph, noCourses]);
+    engine.sync(nodes, links, "subject");
+  }, [id, course, g, engine, building, noCourses]);
 
   // Explore mode: what a background node is and where it leads.
   const nodesById = useMemo(() => new Map((g?.nodes ?? []).map((n) => [n.id, n])), [g]);
   const describeRef = useRef(nodesById);
   describeRef.current = nodesById;
+  const k12Ref = useRef(app.k12);
+  k12Ref.current = app.k12;
   useEffect(() => {
     graph.setDescribe((n) => {
-      if (n.kind === "hub") return { kicker: "Course", title: n.sub ? `${n.label} · ${n.sub}` : n.label, actions: [{ label: "Open roadmap", run: () => navigate("roadmap") }] };
+      const vi = k12Ref.current;
+      if (n.kind === "hub")
+        return {
+          kicker: vi ? "Môn học" : "Course",
+          title: n.sub ? `${n.label} · ${n.sub}` : n.label,
+          actions: [{ label: vi ? "Mở lộ trình" : "Open roadmap", run: () => navigate("roadmap") }],
+        };
       const node = describeRef.current.get(n.id);
       if (!node) return null;
       const tone = toGStatus(node.status, node.known);
-      const label = { done: "Done", progress: "In progress", available: "Available", locked: "Locked", review: "Needs review", known: "Already known" } as Record<string, string>;
+      const label: Record<string, string> = vi
+        ? { done: "Đã xong", progress: "Đang học", available: "Có thể học", locked: "Đang khoá", review: "Cần ôn lại", known: "Đã biết" }
+        : { done: "Done", progress: "In progress", available: "Available", locked: "Locked", review: "Needs review", known: "Already known" };
+      const week = node.resolved_week ?? node.week;
       return {
-        kicker: node.resolved_week ?? node.week ? `Week ${node.resolved_week ?? node.week} · concept` : "Concept",
+        kicker: week ? (vi ? `Tuần ${week} · khái niệm` : `Week ${week} · concept`) : vi ? "Khái niệm" : "Concept",
         title: node.title,
         status: label[tone] ? { label: label[tone], tone } : undefined,
         actions: [
-          ...(tone !== "locked" ? [{ label: "Open stage", run: () => navigate("stage", node.id) }] : []),
-          { label: "View in full graph", run: () => navigate("graph", node.id) },
+          ...(tone !== "locked" ? [{ label: vi ? "Mở chặng" : "Open stage", run: () => navigate("stage", node.id) }] : []),
+          { label: vi ? "Xem trong đồ thị đầy đủ" : "View in full graph", run: () => navigate("graph", node.id) },
         ],
       };
     });

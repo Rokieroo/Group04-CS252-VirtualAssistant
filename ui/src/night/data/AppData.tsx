@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CompanionMode, User } from "../../api";
 import { backendEnabled, call, session, SESSION_ENDED } from "../../api/backend";
 import { fetchRoadmapGraph, type RoadmapGraphResponse } from "../../api/graph";
@@ -126,19 +126,32 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Keyed on the course id, not the course object: reloadCourses() returns new objects for the
+  // same course, which used to refetch the roadmap and flash the loading state.
+  const courseKey = course?.id ?? null;
+  // Only the latest load may write: a slow reply for the previous course (after a course switch)
+  // or an older reload must not overwrite the current one.
+  const roadmapRun = useRef(0);
   const reloadRoadmap = useCallback(async () => {
-    if (!course) {
+    const run = ++roadmapRun.current;
+    if (!courseKey) {
       setRoadmap(null);
       setGraph(null);
       return;
     }
-    const list = await call<Roadmap[]>(`/courses/${encodeURIComponent(course.id)}/roadmaps`).catch(() => [] as Roadmap[]);
+    const list = await call<Roadmap[]>(`/courses/${encodeURIComponent(courseKey)}/roadmaps`).catch(() => [] as Roadmap[]);
+    if (run !== roadmapRun.current) return;
     const latest = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
     setRoadmap(latest);
-    setGraph(latest ? await fetchRoadmapGraph(latest.id).catch(() => null) : null);
-  }, [course]);
+    const next = latest ? await fetchRoadmapGraph(latest.id).catch(() => null) : null;
+    if (run !== roadmapRun.current) return;
+    setGraph(next);
+  }, [courseKey]);
   useEffect(() => {
+    // A new course: drop the previous course's roadmap and graph right away, so no screen (or
+    // the background graph) shows them under the new course while it loads.
     setRoadmap(undefined);
+    setGraph(null);
     void reloadRoadmap();
   }, [reloadRoadmap]);
 

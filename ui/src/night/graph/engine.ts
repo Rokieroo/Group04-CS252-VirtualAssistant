@@ -47,13 +47,21 @@ export interface GNode extends GNodeInput {
   g: SVGGElement;
   pin?: { x: number; y: number };
   drag?: { x: number; y: number };
+  /** Last transform written to the DOM (skips writes when the node has not moved). */
+  tf?: string;
 }
 interface GLink {
   a: GNode;
   b: GNode;
   len: number;
   cls: string;
+  /**
+   * A <line>: its x1/y1/x2/y2 are plain geometry attributes, so moving it needs no style recalc
+   * (a <path> `d` is a CSS property in Chromium and measured ~3× slower per frame).
+   */
   el: SVGLineElement;
+  /** Last x1/y1/x2/y2 written to the DOM. */
+  at?: string;
 }
 
 const NS = "http://www.w3.org/2000/svg";
@@ -85,8 +93,22 @@ export function toGStatus(status?: string | null, known?: unknown): GStatus {
   }
 }
 
-const reducedMotion = () =>
-  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/**
+ * Frame budget. While something moves (alpha above SETTLED, a drag, recent cursor in a live
+ * mood) the graph runs every frame. Once settled it only drifts: one update every IDLE_EVERY
+ * frames (~15 fps, ~10 fps past LARGE nodes; as many steps as frames skipped, so the drift keeps
+ * its speed). After IDLE_PAUSE ms
+ * without input it stops completely until the pointer moves or the graph is heated again.
+ */
+const SETTLED = 0.05;
+const IDLE_EVERY = 4;
+/** Large graphs (each frame writes ~1000 attributes) drift at ~10 fps. */
+const IDLE_EVERY_LARGE = 6;
+const LARGE = 80;
+const IDLE_PAUSE = 15000;
+const RECENT_MOVE = 1200;
+const linkKey = (a: string, b: string) => a + "\u0000" + b;
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 export class GraphEngine {
   nodes: GNode[] = [];
@@ -102,6 +124,20 @@ export class GraphEngine {
   private nodesEl?: SVGGElement;
   private cursorEl?: SVGCircleElement;
   private listeners = new Set<() => void>();
+  private frameListeners = new Set<() => void>();
+  private linkSet = new Set<string>();
+  private rect: { R: { left: number; top: number; width: number; height: number }; s: number; ox: number; oy: number } | null = null;
+  private mq: MediaQueryList | null = null;
+  private reduced = false;
+  private frameN = 0;
+  private lastMove = -Infinity;
+  private lastActive = 0;
+  private lastTick = 0;
+  private cursorAt = "";
+  private entering: Element[] = [];
+  private enterRaf = 0;
+  /** Frames actually simulated + rendered (for tests and profiling). */
+  frames = 0;
   /** Highlights a node and its neighbours (e.g. while a course card is hovered). */
   focusId: string | null = null;
   mode: "empty" | "subject" | "curriculum" = "empty";
@@ -117,29 +153,105 @@ export class GraphEngine {
     // Re-attach existing nodes after a remount.
     this.nodes.forEach((n) => this.nodesEl!.appendChild(n.g));
     this.links.forEach((l) => this.linksEl!.appendChild(l.el));
+    this.rect = null;
     window.addEventListener("pointermove", this.onMove, { passive: true });
+    window.addEventListener("pointerdown", this.onActivity, { passive: true });
+    window.addEventListener("wheel", this.onActivity, { passive: true });
+    window.addEventListener("keydown", this.onActivity, { passive: true });
+    window.addEventListener("resize", this.onResize);
+    document.addEventListener("visibilitychange", this.onVisibility);
     document.documentElement.addEventListener("pointerleave", this.onLeave);
+    if (typeof matchMedia === "function") {
+      this.mq = matchMedia("(prefers-reduced-motion: reduce)");
+      this.reduced = this.mq.matches;
+      this.mq.addEventListener?.("change", this.onMotionPref);
+    }
     this.heat(0.2);
   }
   unmount() {
     cancelAnimationFrame(this.raf);
+    cancelAnimationFrame(this.enterRaf);
     this.raf = 0;
+    this.enterRaf = 0;
+    this.entering.forEach((el) => el.classList.add("in"));
+    this.entering = [];
     window.removeEventListener("pointermove", this.onMove);
+    window.removeEventListener("pointerdown", this.onActivity);
+    window.removeEventListener("wheel", this.onActivity);
+    window.removeEventListener("keydown", this.onActivity);
+    window.removeEventListener("resize", this.onResize);
+    document.removeEventListener("visibilitychange", this.onVisibility);
     document.documentElement.removeEventListener("pointerleave", this.onLeave);
+    this.mq?.removeEventListener?.("change", this.onMotionPref);
+    this.mq = null;
   }
   private onMove = (e: PointerEvent) => {
     this.mouse = { x: e.clientX, y: e.clientY };
+    this.lastMove = this.lastActive = now();
+    // The cursor only matters in the live moods (and to resume a paused drift).
+    if (this.live || !this.raf) this.wake();
+  };
+  private onActivity = () => {
+    this.lastActive = now();
+    if (!this.raf) this.wake();
   };
   private onLeave = () => {
     this.mouse = null;
     this.heat(0.05);
   };
+  private onResize = () => {
+    this.rect = null;
+    this.frameListeners.forEach((fn) => fn());
+  };
+  private onVisibility = () => {
+    if (document.hidden) {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    } else {
+      this.lastActive = now();
+      this.wake();
+    }
+  };
+  private onMotionPref = (e: MediaQueryListEvent) => {
+    this.reduced = e.matches;
+    this.wake();
+  };
+  /** Called after every rendered frame (e.g. to keep a card beside its node). */
+  onFrame(fn: () => void) {
+    this.frameListeners.add(fn);
+    return () => {
+      this.frameListeners.delete(fn);
+    };
+  }
+  /** True while the animation loop is scheduled. */
+  get running() {
+    return this.raf !== 0;
+  }
+  private idleEvery() {
+    return this.nodes.length > LARGE ? IDLE_EVERY_LARGE : IDLE_EVERY;
+  }
+  private wake() {
+    if (!this.raf && this.svg && !(typeof document !== "undefined" && document.hidden)) this.raf = requestAnimationFrame(this.tick);
+  }
+  /** Adds `.in` two frames after the element is attached, so its fade-in transition runs. */
+  private enter(el: Element) {
+    this.entering.push(el);
+    if (this.enterRaf) return;
+    this.enterRaf = requestAnimationFrame(() => {
+      const batch = this.entering;
+      this.entering = [];
+      this.enterRaf = 0;
+      requestAnimationFrame(() => batch.forEach((x) => x.classList.add("in")));
+    });
+  }
   /** Subscribe to structural changes (nodes added/removed). */
   subscribe(fn: () => void) {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }
   private changed() {
+    // Large graphs drop the per-node hover transitions and pulses (see night.css `svg.dense`).
+    this.svg?.classList.toggle("dense", this.nodes.length > LARGE);
     this.listeners.forEach((fn) => fn());
   }
 
@@ -179,7 +291,7 @@ export class GraphEngine {
     g.querySelector(".lbl")!.textContent = o.label;
     if (o.sub) g.querySelector(".lbl2")!.textContent = o.sub;
     this.nodesEl?.appendChild(g);
-    requestAnimationFrame(() => requestAnimationFrame(() => g.classList.add("in")));
+    this.enter(g);
     this.nodes.push(n);
     this.by.set(n.id, n);
     this.changed();
@@ -189,13 +301,15 @@ export class GraphEngine {
   link(source: string, target: string, cls = "") {
     const a = this.by.get(source);
     const b = this.by.get(target);
-    if (!a || !b || this.links.some((l) => l.a === a && l.b === b)) return;
+    const key = linkKey(source, target);
+    if (!a || !b || this.linkSet.has(key)) return;
     const el = document.createElementNS(NS, "line") as SVGLineElement;
     el.setAttribute("class", "gl " + cls);
     this.linksEl?.appendChild(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("in")));
+    this.enter(el);
     const len = b.kind === "course" ? 250 : cls.includes("spoke") ? 170 : cls.includes("pre") ? 230 : 100;
     this.links.push({ a, b, len, cls, el });
+    this.linkSet.add(key);
   }
 
   status(id: string, s: GStatus) {
@@ -211,10 +325,14 @@ export class GraphEngine {
     n.g.remove();
     this.links = this.links.filter((l) => {
       const keep = l.a !== n && l.b !== n;
-      if (!keep) l.el.remove();
+      if (!keep) {
+        l.el.remove();
+        this.linkSet.delete(linkKey(l.a.id, l.b.id));
+      }
       return keep;
     });
     this.nodes = this.nodes.filter((x) => x !== n);
+    if (this.hover === n) this.hover = null;
     this.by.delete(id);
     this.changed();
   }
@@ -224,6 +342,8 @@ export class GraphEngine {
     this.links.forEach((l) => l.el.remove());
     this.nodes = [];
     this.links = [];
+    this.linkSet.clear();
+    this.hover = null;
     this.by.clear();
     this.mode = "empty";
     this.changed();
@@ -235,36 +355,57 @@ export class GraphEngine {
    */
   sync(nodes: GNodeInput[], links: GLinkInput[], mode: GraphEngine["mode"]) {
     const want = new Set(nodes.map((n) => n.id));
-    [...this.by.keys()].forEach((id) => !want.has(id) && this.remove(id));
+    const before = this.nodes.length + this.links.length;
+    let removed = 0;
+    [...this.by.keys()].forEach((id) => {
+      if (!want.has(id)) {
+        this.remove(id);
+        removed++;
+      }
+    });
     const neighbour = new Map<string, string>();
     links.forEach((l) => {
       if (!neighbour.has(l.target)) neighbour.set(l.target, l.source);
     });
     const fresh = nodes.filter((n) => !this.by.has(n.id));
+    let touched = false;
     nodes.forEach((n) => {
       const ex = this.by.get(n.id);
       if (ex) {
-        if (n.status) this.status(n.id, n.status);
+        if (n.status && n.status !== ex.status) {
+          this.status(n.id, n.status);
+          touched = true;
+        }
         if (n.label !== ex.label) {
           ex.label = n.label;
           ex.g.querySelector(".lbl")!.textContent = n.label;
+          touched = true;
         }
       } else this.node(n, neighbour.get(n.id));
     });
     links.forEach((l) => this.link(l.source, l.target, l.cls ?? ""));
+    const wantLinks = new Set(links.map((l) => linkKey(l.source, l.target)));
     this.links = this.links.filter((l) => {
-      const keep = links.some((x) => x.source === l.a.id && x.target === l.b.id);
-      if (!keep) l.el.remove();
+      const key = linkKey(l.a.id, l.b.id);
+      const keep = wantLinks.has(key);
+      if (!keep) {
+        l.el.remove();
+        this.linkSet.delete(key);
+        removed++;
+      }
       return keep;
     });
     this.mode = nodes.length ? mode : "empty";
-    if (fresh.length) this.settle(fresh.length === nodes.length ? 400 : 120);
-    else this.heat(0.1);
+    // With reduced motion there is no live animation to finish the layout, so settle it fully here.
+    if (fresh.length) this.settle(this.reduced || fresh.length === nodes.length ? 400 : 120);
+    // Nothing changed (a re-render with the same data): leave a settled graph alone.
+    else if (removed || touched || this.nodes.length + this.links.length !== before) this.heat(0.1);
   }
 
   heat(a = 0.6) {
     this.alpha = Math.max(this.alpha, a);
-    if (!this.raf && this.svg) this.raf = requestAnimationFrame(this.tick);
+    this.lastActive = now();
+    this.wake();
   }
 
   settle(steps = 400) {
@@ -277,11 +418,18 @@ export class GraphEngine {
     this.heat(0.1);
   }
 
-  /** Window coordinates → graph coordinates, and back. */
+  /**
+   * Window coordinates → graph coordinates, and back. The SVG is fixed to the viewport, so its
+   * box is measured once and again only after a resize: reading it every frame, after the
+   * frame's attribute writes, forced a synchronous style/layout pass.
+   */
   private frame() {
-    const R = this.svg!.getBoundingClientRect();
+    if (this.rect) return this.rect;
+    const R = this.svg ? this.svg.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
     const s = Math.max(R.width / W, R.height / H) || 1;
-    return { R, s, ox: (R.width - W * s) / 2, oy: (R.height - H * s) / 2 };
+    const f = { R: { left: R.left, top: R.top, width: R.width, height: R.height }, s, ox: (R.width - W * s) / 2, oy: (R.height - H * s) / 2 };
+    if (R.width > 0) this.rect = f;
+    return f;
   }
   fromClient(x: number, y: number) {
     const { R, s, ox, oy } = this.frame();
@@ -304,11 +452,11 @@ export class GraphEngine {
     return best as GNode | null;
   }
 
-  private step() {
+  private step(m: { x: number; y: number } | null = null) {
     const N = this.nodes;
     const cx = W / 2;
     const cy = H / 2;
-    const m = this.mouse && this.live ? this.fromClient(this.mouse.x, this.mouse.y) : null;
+    const drift = !this.reduced;
     this.t++;
     for (let i = 0; i < N.length; i++)
       for (let j = i + 1; j < N.length; j++) {
@@ -354,9 +502,11 @@ export class GraphEngine {
         n.vx += (n.pin.x - n.x) * 0.05;
         n.vy += (n.pin.y - n.y) * 0.05;
       }
-      // Organic drift, always on (but tiny).
-      n.vx += Math.sin(this.t * 0.006 + n.ph) * 0.02;
-      n.vy += Math.cos(this.t * 0.0045 + n.ph * 1.7) * 0.02;
+      // Organic drift, always on (but tiny); off for reduced motion.
+      if (drift) {
+        n.vx += Math.sin(this.t * 0.006 + n.ph) * 0.02;
+        n.vy += Math.cos(this.t * 0.0045 + n.ph * 1.7) * 0.02;
+      }
       if (m) {
         const dx = m.x - n.x;
         const dy = m.y - n.y;
@@ -374,28 +524,66 @@ export class GraphEngine {
     });
   }
 
+  /** Writes positions; attributes whose rounded value did not change are left alone. */
   private render() {
-    this.nodes.forEach((n) => n.g.setAttribute("transform", `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`));
-    this.links.forEach((l) => {
-      l.el.setAttribute("x1", l.a.x.toFixed(1));
-      l.el.setAttribute("y1", l.a.y.toFixed(1));
-      l.el.setAttribute("x2", l.b.x.toFixed(1));
-      l.el.setAttribute("y2", l.b.y.toFixed(1));
-    });
+    for (const n of this.nodes) {
+      const tf = `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`;
+      if (tf !== n.tf) {
+        n.tf = tf;
+        n.g.setAttribute("transform", tf);
+      }
+    }
+    for (const l of this.links) {
+      const x1 = l.a.x.toFixed(1);
+      const y1 = l.a.y.toFixed(1);
+      const x2 = l.b.x.toFixed(1);
+      const y2 = l.b.y.toFixed(1);
+      const at = x1 + " " + y1 + " " + x2 + " " + y2;
+      if (at === l.at) continue;
+      l.at = at;
+      l.el.setAttribute("x1", x1);
+      l.el.setAttribute("y1", y1);
+      l.el.setAttribute("x2", x2);
+      l.el.setAttribute("y2", y2);
+    }
   }
 
   private tick = () => {
     this.raf = 0;
-    if (!this.svg) return;
+    if (!this.svg || document.hidden) return;
+    const t = now();
     const live = this.live;
-    const m = this.mouse ? this.fromClient(this.mouse.x, this.mouse.y) : null;
-    if (m && this.cursorEl) {
-      this.cursorEl.setAttribute("cx", String(m.x));
-      this.cursorEl.setAttribute("cy", String(m.y));
-      this.cursorEl.setAttribute("opacity", this.nodes.length ? ".05" : ".03");
-    } else this.cursorEl?.setAttribute("opacity", "0");
+    const recent = live && !!this.mouse && t - this.lastMove < RECENT_MOVE;
+    const dragging = this.nodes.some((n) => n.drag);
+    const focusPending = this.hover === (undefined as unknown as null);
+    const active = this.alpha > SETTLED || dragging || recent || focusPending;
+    if (!active) {
+      // Settled: nothing to do while the tab idles, otherwise drift at a reduced frame rate.
+      if (this.reduced || !this.nodes.length || t - this.lastActive > IDLE_PAUSE) return;
+      if (++this.frameN % this.idleEvery()) {
+        this.raf = requestAnimationFrame(this.tick);
+        return;
+      }
+    }
+    this.frames++;
+    // Cool down by wall time, not frame count: on a slow machine (fewer frames per second) the
+    // graph settles in the same ~6 s instead of running hot for longer.
+    const dt = this.lastTick ? Math.min(t - this.lastTick, 100) : 16.7;
+    this.lastTick = t;
+    const m = live && this.mouse ? this.fromClient(this.mouse.x, this.mouse.y) : null;
+    // The cursor glow is only visible in the live moods (night.css hides it otherwise).
+    if (this.cursorEl) {
+      const op = m ? (this.nodes.length ? ".05" : ".03") : "0";
+      const at = m ? m.x.toFixed(0) + " " + m.y.toFixed(0) : this.cursorAt;
+      if (m && at !== this.cursorAt) {
+        this.cursorAt = at;
+        this.cursorEl.setAttribute("cx", m.x.toFixed(0));
+        this.cursorEl.setAttribute("cy", m.y.toFixed(0));
+      }
+      if (this.cursorEl.getAttribute("opacity") !== op) this.cursorEl.setAttribute("opacity", op);
+    }
     // Obsidian-style hover: the nearest node and its neighbours light up, the rest dim.
-    const best = m && live ? this.nearest(m, 30) : null;
+    const best = m ? this.nearest(m, 30) : null;
     const focus = best ?? (this.focusId ? this.by.get(this.focusId) ?? null : null);
     if (focus !== this.hover) {
       this.hover = focus;
@@ -412,10 +600,17 @@ export class GraphEngine {
       this.links.forEach((l) => l.el.classList.toggle("hl", !!focus && (l.a === focus || l.b === focus)));
       document.body.classList.toggle("g-hover", !!focus);
     }
-    for (let i = 0; i < (live ? 2 : 1); i++) this.step();
+    // Nodes lean toward the cursor in the live moods (never with reduced motion). A still cursor
+    // keeps its pull at the settled frame rate; only a moving one keeps the graph at full rate.
+    const pull = this.reduced ? null : m;
+    const steps = active ? (live ? 2 : 1) : this.idleEvery();
+    for (let i = 0; i < steps; i++) this.step(pull);
     this.render();
-    this.alpha = Math.max(this.alpha * 0.992, live && m ? 0.12 : 0.04);
-    if (this.nodes.length && !reducedMotion() && !document.hidden) this.raf = requestAnimationFrame(this.tick);
+    this.frameListeners.forEach((fn) => fn());
+    this.alpha = Math.max(this.alpha * Math.pow(0.992, active ? dt / 16.7 : 1), recent ? 0.12 : 0.04);
+    if (active) this.lastActive = t;
+    // Reduced motion: one frame per change (a drag, a hover, new data), no continuous loop.
+    if (this.nodes.length && !this.reduced) this.raf = requestAnimationFrame(this.tick);
   };
 
   /** Force a repaint of hover/focus state (after focusId changes). */

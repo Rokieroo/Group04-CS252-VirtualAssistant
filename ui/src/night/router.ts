@@ -55,13 +55,22 @@ export interface Route {
   arg?: string;
 }
 
+/** A malformed escape (`#stage/%E0%A4`) must not throw while rendering: keep it as typed. */
+function safeDecode(s: string) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 export function parseHash(hash: string): Route | null {
   const raw = hash.replace(/^#\/?/, "");
   if (!raw) return null;
   const [head, ...rest] = raw.split("/");
   const id = (ROUTES as string[]).includes(head) ? (head as RouteId) : ALIASES[head];
   if (!id) return null;
-  const arg = rest.length ? decodeURIComponent(rest.join("/")) : undefined;
+  const arg = rest.length ? safeDecode(rest.join("/")) : undefined;
   return { id, arg };
 }
 

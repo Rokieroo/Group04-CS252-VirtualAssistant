@@ -1,8 +1,10 @@
+import { useApp } from "../data/AppData";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -61,6 +63,9 @@ const reduce = () =>
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function LivingGraphProvider({ children }: { children: ReactNode }) {
+  const { k12 } = useApp();
+  const viRef = useRef(k12);
+  viRef.current = k12;
   const engine = useMemo(() => new GraphEngine(), []);
   const host = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(0);
@@ -69,6 +74,9 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
   const [gn, setGn] = useState<null | { kicker: string; title: string; line: string; pct: number; done: boolean; out: boolean }>(null);
   const describeRef = useRef<Describe | null>(null);
   const skipRef = useRef<() => void>(() => {});
+  // Read by setExploring, so the API object does not change on every genesis line.
+  const gnRef = useRef(gn);
+  gnRef.current = gn;
 
   useEffect(() => {
     engine.mount(host.current!);
@@ -98,7 +106,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
       const say = (i: number) =>
         setGn((g) => g && { ...g, line: o.lines[Math.min(i, o.lines.length - 1)], pct: Math.min(100, ((i + 1) / o.lines.length) * 100) });
       setExploringState(false);
-      setGn({ kicker: o.kicker, title: o.title, line: "Reading your file…", pct: 0, done: false, out: false });
+      setGn({ kicker: o.kicker, title: o.title, line: viRef.current ? "Đang đọc tệp của bạn…" : "Reading your file…", pct: 0, done: false, out: false });
       setBuilding(true);
       at(0, () => {
         say(0);
@@ -147,10 +155,10 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
 
   const setExploring = useCallback(
     (on: boolean) => {
-      if (on && (!engine.nodes.length || gn)) return;
+      if (on && (!engine.nodes.length || gnRef.current)) return;
       setExploringState(on);
     },
-    [engine, gn],
+    [engine],
   );
 
   const api = useMemo<LivingGraphApi>(
@@ -207,6 +215,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
  * for the session) and click one to open it. Esc, G or Done returns to the page as it was.
  */
 function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null> }) {
+  const vi = useApp().k12;
   const api = useContext(Ctx)!;
   const { engine, exploring, setExploring } = api;
   const [card, setCard] = useState<{ node: GNode; info: NodeCard } | null>(null);
@@ -303,25 +312,38 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
     return () => window.removeEventListener("keydown", onKey, true);
   }, [exploring, card, open, setExploring]);
 
-  // Keep the card beside its node while the graph drifts.
-  useEffect(() => {
-    if (!card) return;
-    let raf = 0;
+  // Keep the card beside its node while the graph drifts. It moves on the engine's own frames
+  // (no second rAF loop that runs while the graph is idle), and its size is measured once per
+  // card and on resize instead of every frame, after the graph's writes (a forced layout).
+  useLayoutEffect(() => {
+    const el = cardEl.current;
+    if (!card || !el) return;
+    let w = el.offsetWidth;
+    let h = el.offsetHeight;
+    let last = "";
     const place = () => {
-      const el = cardEl.current;
-      if (el) {
-        const p = engine.toClient(card.node);
-        const w = el.offsetWidth;
-        const h = el.offsetHeight;
-        let x = p.x + 18;
-        if (x + w > innerWidth - 16) x = p.x - w - 18;
-        const y = Math.max(16, Math.min(innerHeight - h - 80, p.y - h / 2));
-        el.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`;
-      }
-      raf = requestAnimationFrame(place);
+      const p = engine.toClient(card.node);
+      let x = p.x + 18;
+      if (x + w > innerWidth - 16) x = p.x - w - 18;
+      const y = Math.max(16, Math.min(innerHeight - h - 80, p.y - h / 2));
+      const tf = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`;
+      if (tf !== last) el.style.transform = last = tf;
     };
+    const ro =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(() => {
+            w = el.offsetWidth;
+            h = el.offsetHeight;
+            place();
+          })
+        : null;
+    ro?.observe(el);
     place();
-    return () => cancelAnimationFrame(raf);
+    const off = engine.onFrame(place);
+    return () => {
+      off();
+      ro?.disconnect();
+    };
   }, [card, engine]);
 
   if (!exploring) return null;
@@ -329,17 +351,18 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
     <>
       <div className="gx-hint" role="status">
         <span>
-          Drag to arrange · click a node to open it · <kbd>Esc</kbd> to go back
+          {vi ? "Kéo để sắp xếp · bấm vào một nút để mở · " : "Drag to arrange · click a node to open it · "}
+          <kbd>Esc</kbd> {vi ? "để quay lại" : "to go back"}
         </span>
         <button ref={doneEl} type="button" className="btn sm primary" onClick={() => setExploring(false)}>
-          Done
+          {vi ? "Xong" : "Done"}
         </button>
       </div>
       {card && (
         <div className="card gx-card" ref={cardEl} role="dialog" aria-label={card.info.title}>
           <div className="row between">
             <span className="kicker">{card.info.kicker}</span>
-            <button type="button" className="icon-btn" aria-label="Close" onClick={() => open(null)}>
+            <button type="button" className="icon-btn" aria-label={vi ? "Đóng" : "Close"} onClick={() => open(null)}>
               ✕
             </button>
           </div>
@@ -376,7 +399,7 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
                   open(card.node);
                 }}
               >
-                Unpin
+                {vi ? "Bỏ ghim" : "Unpin"}
               </button>
             )}
           </div>
