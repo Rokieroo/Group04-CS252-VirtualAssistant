@@ -152,6 +152,8 @@ export function useLaunch() {
 
   const playCourse = useCallback(
     (out: Extract<CourseOutcome, { status: "built" }>, kicker: string) => {
+      const started = sessionRef.current;
+      const sameSession = () => sessionRef.current === started;
       const { engine } = lg;
       const c = out.course;
       const hub = "hub:" + c.id;
@@ -184,6 +186,7 @@ export function useLaunch() {
         onDone: () => {
           cancelRef.current = null;
           void app.reloadCourses().then(() => {
+            if (!sameSession()) return;
             app.setCourseId(c.id);
             if (app.course?.id === c.id) void app.reloadRoadmap();
             setPending(c.id);
@@ -193,7 +196,9 @@ export function useLaunch() {
       // Leaving the page mid-animation: the course exists, so still list and select it.
       cancelRef.current = () => {
         g.cancel();
-        void app.reloadCourses().then(() => app.setCourseId(c.id));
+        void app.reloadCourses().then(() => {
+          if (sameSession()) app.setCourseId(c.id);
+        });
       };
     },
     [lg, app, vi, L.courseReady, L.courseNext],
@@ -201,6 +206,8 @@ export function useLaunch() {
 
   const playCurriculum = useCallback(
     (out: CurriculumOutcome, kicker: string) => {
+      const started = sessionRef.current;
+      const sameSession = () => sessionRef.current === started;
       const { engine } = lg;
       const { map } = out;
       engine.clear();
@@ -226,7 +233,9 @@ export function useLaunch() {
         doneLine: L.programNext,
         onDone: () => {
           cancelRef.current = null;
-          void app.reloadCourses().then(() => navigate("program"));
+          void app.reloadCourses().then(() => {
+            if (sameSession()) navigate("program");
+          });
         },
       });
       cancelRef.current = () => {
@@ -278,6 +287,8 @@ export function useLaunch() {
         if (out.status === "review") {
           toast(L.review);
           await app.reloadCourses();
+          // The session may have ended while the list reloaded: open nothing for the next learner.
+          if (!guard.ok()) return;
           app.setCourseId(out.course.id);
           // Name the course: the syllabus page must not open the previously selected one.
           navigate("syllabus", out.course.id);

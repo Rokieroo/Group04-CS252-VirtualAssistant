@@ -48,6 +48,22 @@ export function readDraft(courseId: string): SyllabusDraft | null {
   }
 }
 
+/**
+ * Forget every kept draft. Called when the session ends or changes, so the next learner in this
+ * tab can never open the previous learner's unconfirmed syllabus.
+ */
+export function clearDrafts() {
+  memory.clear();
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k?.startsWith("pathly.syllabusDraft.")) sessionStorage.removeItem(k);
+    }
+  } catch {
+    /* storage blocked */
+  }
+}
+
 /** Forget the kept draft (it was confirmed). */
 export function dropDraft(courseId: string) {
   memory.delete(courseId);

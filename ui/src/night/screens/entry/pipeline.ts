@@ -190,6 +190,8 @@ export async function runCoursePipeline(
 
   const blocking = validateDraft(draft).filter((w) => w.blocking);
   if (blocking.length) {
+    // A late reply from an ended session must not leave a draft behind for the next learner.
+    guard.check();
     // Falls back to memory when storage is full, so the syllabus page still finds the draft.
     keepDraft(course.id, draft);
     return { status: "review", course, draft, warnings: blocking };

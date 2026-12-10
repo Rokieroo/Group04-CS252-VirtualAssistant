@@ -164,6 +164,62 @@ it("a second genesis waits for the first and both completions fire", async () =>
   expect(screen.getByTestId("building").textContent).toBe("false");
 });
 
+function AbortProbe({ onStep, onDone }: { onStep: () => void; onDone: () => void }) {
+  const g = useLivingGraph();
+  return (
+    <div>
+      <span data-testid="building">{String(g.building)}</span>
+      <button
+        onClick={() =>
+          g.genesis({ kicker: "k", title: "Private build", lines: ["a", "b", "c"], steps: [onStep, onStep], doneTitle: "d", doneLine: "d", onDone })
+        }
+      >
+        build
+      </button>
+      <button onClick={() => g.abortGenesis()}>abort</button>
+    </div>
+  );
+}
+
+it("aborting genesis (session ended) stops its timers, hides the overlay and runs no step or callback", async () => {
+  vi.useFakeTimers();
+  const onStep = vi.fn();
+  const onDone = vi.fn();
+  renderNight(<AbortProbe onStep={onStep} onDone={onDone} />);
+  fireEvent.click(screen.getByText("build"));
+  fireEvent.click(screen.getByText("build")); // a queued second build is dropped too
+  expect(screen.getByText("Private build")).toBeTruthy();
+  fireEvent.click(screen.getByText("abort"));
+  act(() => void vi.advanceTimersByTime(20000));
+  expect(onStep).not.toHaveBeenCalled();
+  expect(onDone).not.toHaveBeenCalled();
+  expect(screen.queryByText("Private build")).toBeNull();
+  expect(screen.getByTestId("building").textContent).toBe("false");
+});
+
+it("a reloadRoadmap bound to the previous course neither publishes it nor cancels the new course's load", async () => {
+  let seen: ReturnType<typeof useApp> | null = null;
+  function Hold() {
+    seen = useApp();
+    return null;
+  }
+  const roadmaps: Record<string, unknown[]> = {
+    "/courses/a/roadmaps": [{ id: "ra", course_id: "a", title: "A map", created_at: "2026-01-01T00:00:00Z", nodes: [], edges: [] }],
+    "/courses/b/roadmaps": [{ id: "rb", course_id: "b", title: "B map", created_at: "2026-01-01T00:00:00Z", nodes: [], edges: [] }],
+  };
+  renderNight(<Hold />, {
+    api: (_m, p) => (p === "/courses" ? [{ id: "a", title: "A" }, { id: "b", title: "B" }] : roadmaps[p] ?? (p.endsWith("/graph") ? { nodes: [], edges: [] } : undefined)),
+  });
+  await waitFor(() => expect(seen!.courses?.length).toBe(2));
+  act(() => seen!.setCourseId("a"));
+  await waitFor(() => expect(seen!.roadmap?.id).toBe("ra"));
+  const stale = seen!.reloadRoadmap; // held by a screen for course A
+  act(() => seen!.setCourseId("b"));
+  await waitFor(() => expect(seen!.roadmap?.id).toBe("rb"));
+  await act(async () => void (await stale()));
+  expect(seen!.roadmap?.id).toBe("rb");
+});
+
 function DragProbe() {
   const g = useLivingGraph();
   return (

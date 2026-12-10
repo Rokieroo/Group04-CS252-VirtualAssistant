@@ -177,10 +177,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // Only the latest load may write: a slow reply for the previous course (after a course switch)
   // or an older reload must not overwrite the current one.
   const roadmapRun = useRef(0);
+  // The course a reload belongs to must still be the selected one: a screen holding an older
+  // reloadRoadmap (bound to the previous course) must neither publish that course's roadmap
+  // under the new selection nor cancel the new course's load.
+  const selectedRef = useRef(courseKey);
+  selectedRef.current = courseKey;
   const reloadRoadmap = useCallback(async () => {
+    if (selectedRef.current !== courseKey) return;
     const run = ++roadmapRun.current;
     const g = genRef.current;
-    const current = () => run === roadmapRun.current && g === genRef.current;
+    const current = () => run === roadmapRun.current && g === genRef.current && selectedRef.current === courseKey;
     if (!courseKey) {
       setRoadmap(null);
       setGraph(null);

@@ -77,8 +77,15 @@ export default function Roadmap({ arg }: { arg?: string }) {
   // A refresh belongs to the course it was started for: a dialog or proposal that finishes after
   // the learner switched course must not reload (and publish) the old course's roadmap and graph.
   const owner = course?.id;
-  const activeCourse = useRef(owner);
+  const activeCourse = useRef<string | undefined | null>(owner);
   activeCourse.current = owner;
+  // Unmounted (the learner left Roadmap): a refresh that finishes later belongs to no one.
+  useEffect(() => {
+    activeCourse.current = owner;
+    return () => {
+      activeCourse.current = null;
+    };
+  }, [owner]);
   const reloadAll = useCallback(() => {
     if (activeCourse.current !== owner) return;
     void reloadRoadmap();

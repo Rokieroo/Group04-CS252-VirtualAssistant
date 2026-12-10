@@ -44,6 +44,8 @@ interface LivingGraphApi {
   /** Number of nodes; re-renders consumers when the graph grows or empties. */
   size: number;
   genesis: (o: GenesisOptions) => { cancel: () => void };
+  /** Stop every build without finishing it (the session ended). */
+  abortGenesis: () => void;
   building: boolean;
   exploring: boolean;
   setExploring: (on: boolean) => void;
@@ -97,7 +99,13 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
   // runs (two course builds on the programme page) waits its turn instead of taking over: its
   // overlay, Skip action and completion callback all start once the first one has finished.
   const genesis = useMemo(() => {
-    type Job = { o: GenesisOptions; focus: string | null; state: "queued" | "running" | "done"; finish?: (cancel: boolean) => void };
+    type Job = {
+      o: GenesisOptions;
+      focus: string | null;
+      state: "queued" | "running" | "done";
+      finish?: (cancel: boolean) => void;
+      timers?: number[];
+    };
     const queue: Job[] = [];
     let active: Job | null = null;
     const complete = (o: GenesisOptions) => {
@@ -110,6 +118,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
       active = job;
       engine.focusId = job.focus;
       const T: number[] = [];
+      job.timers = T;
       const sp = reduce() ? 0.25 : 1;
       let t = 500 * sp;
       const at = (dt: number, fn: () => void) => {
@@ -159,7 +168,24 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
       skipRef.current = () => finish(false);
       at(1300, () => finish(false));
     };
-    return (o: GenesisOptions) => {
+    /**
+     * Drop every build at once (sign-out or an expired session): clear the running job's timers,
+     * empty the queue and hide the overlay without running any step or completion callback, so
+     * nothing of the previous learner's graph comes back after the engine is cleared.
+     */
+    const abort = () => {
+      queue.splice(0).forEach((j) => (j.state = "done"));
+      if (active) {
+        active.state = "done";
+        active.timers?.forEach(clearTimeout);
+        active = null;
+      }
+      skipRef.current = () => {};
+      engine.focusId = null;
+      setBuilding(false);
+      setGn(null);
+    };
+    const run = (o: GenesisOptions) => {
       const job: Job = { o, focus: engine.focusId, state: "queued" };
       if (active) queue.push(job);
       else start(job);
@@ -174,6 +200,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
         },
       };
     };
+    return { run, abort };
   }, [engine]);
 
   const focus = useCallback(
@@ -196,7 +223,8 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
     () => ({
       engine,
       size,
-      genesis,
+      genesis: genesis.run,
+      abortGenesis: genesis.abort,
       building,
       exploring,
       setExploring,
