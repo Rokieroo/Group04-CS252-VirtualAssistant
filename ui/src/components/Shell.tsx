@@ -76,7 +76,8 @@ export function Shell({
             onClick={() => setMenu(!menu)}
           />
           <nav className="crumb" aria-label="Breadcrumb">
-            <a href={`#${routeOf(home)}`} onClick={() => navigate(home)}>
+            {/* The breadcrumb's root is always Courses (the Library page), in the demo too. */}
+            <a href={`#${routeOf("Library")}`} onClick={() => navigate("Library")}>
               Pathly
             </a>
             {trail.map((segment, i) => (

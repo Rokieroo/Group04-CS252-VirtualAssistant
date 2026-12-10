@@ -161,7 +161,7 @@
     border: 1px solid var(--color-line);
     border-radius: 16px;
     background: var(--color-glass);
-    backdrop-filter: blur(14px);
+    /* No backdrop blur: the classic UI has a flat background, and the blur cost graph FPS. */
   }
 
   /* Primary: a white pill. Secondary: an outlined pill. Lit and gradient accents keep their own faces. */
@@ -234,7 +234,6 @@
   :root[data-theme="night"] .study-companion .sidebar {
     border-right: 1px solid var(--color-line);
     background: var(--color-nav-bg);
-    backdrop-filter: blur(12px);
   }
   :root[data-theme="night"] .study-companion .sidebar nav button {
     color: var(--color-muted);

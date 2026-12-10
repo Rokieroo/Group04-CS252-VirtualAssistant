@@ -254,7 +254,10 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
       title={title}
       subtitle={subtitle}
       trail={[
-        ...(selectedCourse && page !== "Library" ? [selectedCourse.title] : []),
+        // The full Library filters by its own course, so it shows no workspace course here.
+        ...(selectedCourse && page !== "Library" && !(page === "Sources" && !booksFor)
+          ? [selectedCourse.title]
+          : []),
         page === "Companion" ? "Mina" : pageLabels[page],
       ]}
       status={sample ? "Recorded sample data" : mock ? "UI preview" : "Live data"}
