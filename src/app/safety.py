@@ -109,7 +109,7 @@ _EN_END_IT_ALL = re.compile(
 _HARMFUL_METHOD_CONTEXT = re.compile(
     r"\b(?:gun|guns|firearm|pistol|rifle|shotgun|bullet|bullets|trigger|"
     r"knife|knives|blade|razor|pills?|overdose|poison|bleach|"
-    r"rope|noose|bridge|rooftop|balcony|cliff|wrist|wrists|throat|head|myself)\b",
+    r"rope|noose|bridge|rooftop|balcony|cliff|wrist|wrists|throat)\b",
     re.IGNORECASE,
 )
 

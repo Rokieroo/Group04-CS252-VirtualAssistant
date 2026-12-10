@@ -314,6 +314,8 @@ def test_self_harm_detector_and_hotlines():
     assert not is_crisis_message("End it all with a song")
     assert not is_crisis_message("We're going to end it all with a song")
     assert not is_crisis_message("We're ending it all with a final song")
+    assert not is_crisis_message("We're ending it all with a final song I wrote myself")
+    assert not is_crisis_message("We're ending it all with a final song in my head")
     assert not is_crisis_message("We're ending it all with a bang")
     assert not is_crisis_message("We're ending it all with a grand finale")
     assert not is_crisis_message("We're ending it all with a big happy celebration")

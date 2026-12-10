@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 from dataclasses import asdict, dataclass
@@ -77,7 +78,9 @@ def _schema_type_matches(value: object, expected_type: object) -> bool:
     if expected_type == "string":
         return isinstance(value, str)
     if expected_type == "integer":
-        return type(value) is int
+        return type(value) is int or (
+            isinstance(value, float) and math.isfinite(value) and value.is_integer()
+        )
     if expected_type == "number":
         return isinstance(value, int | float) and not isinstance(value, bool)
     if expected_type == "boolean":

@@ -862,3 +862,40 @@ def test_audit_reports_provider_failures_companion_usage_embeddings_and_qa_isola
     assert "| 320 | 40 | n/a |" in format_markdown([guarded_rows["companion"]])
 
 
+def test_audit_accepts_integer_valued_float_and_rejects_fractional_or_bool(monkeypatch):
+    monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
+    monkeypatch.delenv("COMPANION_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("COMPANION_LLM_MODEL", raising=False)
+    monkeypatch.delenv("COMPANION_LLM_BASE_URL", raising=False)
+    monkeypatch.setattr(_AUDIT, "get_embedding_encoder", lambda: None)
+    syllabus = DEFAULT_SYLLABI[0]
+
+    def judge_stub(relevance_value: object) -> StubLiveLLM:
+        return StubLiveLLM(
+            lambda p, o: json.dumps(
+                {
+                    "relevance": relevance_value,
+                    "level_fit": 4.0,
+                    "pedagogy": 3,
+                    "evidence_quote": "Problem framing identifies stakeholders including end users",
+                    "reason": "Direct match.",
+                }
+            )
+            if "evidence_quote" in (o.get("json_schema") or {}).get("properties", {})
+            else "{}"
+        )
+
+    ok_rows = {r.step: r for r in audit_syllabus(syllabus, llm=judge_stub(3.0))}
+    assert ok_rows["resources_judge"].provider == "llm"
+    assert ok_rows["resources_judge"].fallback_reason is None
+
+    frac_rows = {r.step: r for r in audit_syllabus(syllabus, llm=judge_stub(3.5))}
+    assert frac_rows["resources_judge"].provider == "offline"
+    assert frac_rows["resources_judge"].fallback_reason == "invalid_json"
+
+    bool_rows = {r.step: r for r in audit_syllabus(syllabus, llm=judge_stub(True))}
+    assert bool_rows["resources_judge"].provider == "offline"
+    assert bool_rows["resources_judge"].fallback_reason == "invalid_json"
+
+
+
