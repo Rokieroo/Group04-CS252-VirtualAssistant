@@ -23,6 +23,7 @@ import {
   type Activity,
   type ScheduleSnapshot,
 } from "./api";
+import { readStudyTime } from "../account/studyTime";
 import { useL, useOpenStage } from "./common";
 import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, parts, rangeLabel, stamp, weekDays } from "./when";
 
@@ -114,7 +115,9 @@ export default function Schedule() {
   const week = weekDays(monday);
   const freeMinutes = (data?.windows ?? [])
     .filter((w) => week.includes(parts(w.starts_at, tz).key))
-    .reduce((n, w) => n + Math.max(0, minutesBetween(w.starts_at, w.ends_at)), 0);
+    .reduce((n, w) => n + Math.max(0, minutesBetween(w.starts_at, w.ends_at)), 0)
+    // No free windows this week yet: show the budget set in Settings instead of 0.
+    || readStudyTime().weeklyHours * 60;
 
   const askMina = () => mina.open({ topic: "Schedule", prompt: MINA_PROMPT, courseId: course?.id });
 

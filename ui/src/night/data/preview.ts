@@ -70,16 +70,44 @@ async function previewTransport(input: string, init: RequestInit = {}): Promise<
       body = null;
     }
   }
+  const res = await answer(input, init, { method, path, body, url });
+  return method === "GET" && ROADMAP_READ.test(path) ? withStageStatus(res) : res;
+}
+
+async function answer(
+  input: string,
+  init: RequestInit,
+  req: { method: string; path: string; body: Record<string, unknown> | FormData | null; url: URL },
+): Promise<Response> {
   for (const r of routes) {
-    if (r.method !== method) continue;
-    const match = path.match(r.re);
+    if (r.method !== req.method) continue;
+    const match = req.path.match(r.re);
     if (!match) continue;
-    const res = await r.fn({ method, path, match, body, url });
+    const res = await r.fn({ ...req, match });
     if (res) return res;
   }
   // A fresh preview has no recorded course until the learner uploads one.
-  if (isFreshPreview() && method === "GET" && path === "/courses") return Response.json(previewState.read("courses", []));
+  if (isFreshPreview() && req.method === "GET" && req.path === "/courses") return Response.json(previewState.read("courses", []));
   return sampleRequest(input, init);
+}
+
+/** Roadmap and graph reads: they show the stage statuses the Stage page saved in this tab. */
+const ROADMAP_READ = /^\/(courses\/[^/]+\/roadmaps|roadmaps\/[^/]+(\/graph)?)$/;
+
+async function withStageStatus(res: Response): Promise<Response> {
+  const status = previewState.read<Record<string, string>>("stage.status", {});
+  if (!res.ok || Object.keys(status).length === 0) return res;
+  const data: unknown = await res.clone().json().catch(() => undefined);
+  if (data === undefined) return res;
+  const patch = (map: unknown) => {
+    const nodes = (map as { nodes?: { id: string; status?: string }[] } | null)?.nodes;
+    nodes?.forEach((n) => {
+      if (status[n.id]) n.status = status[n.id];
+    });
+  };
+  if (Array.isArray(data)) data.forEach(patch);
+  else patch(data);
+  return Response.json(data, { status: res.status, headers: res.headers });
 }
 
 export function installPreview() {

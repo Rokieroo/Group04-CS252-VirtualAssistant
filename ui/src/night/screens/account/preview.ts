@@ -1,5 +1,4 @@
 import type { AdminExercisePointer, CatalogReviewItem } from "../../../api/catalog";
-import { loadPathlyV1Mock } from "../../../api/pathlyV1Mock";
 import type { CatalogHealth, CostReport } from "../../../api/types";
 import { sampleRequest } from "../../../demo/sampleRequest";
 import { previewRoute, previewState } from "../../data/preview";
@@ -78,10 +77,6 @@ previewRoute("GET", /^\/ai\/status$/, () => {
       ],
     },
   });
-});
-previewRoute("GET", /^\/courses\/([^/]+)\/insights$/, ({ match }) => {
-  const sample = Object.values(loadPathlyV1Mock().insights)[0];
-  return sample ? Response.json({ ...sample, course_id: decodeURIComponent(match[1]) }) : undefined;
 });
 
 // ---- Staff: catalog ----

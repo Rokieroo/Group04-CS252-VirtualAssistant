@@ -163,3 +163,20 @@ it("edits syllabus topics without splitting on commas and confirms", async () =>
   fireEvent.click(screen.getByRole("tab", { name: /Textbooks/ }));
   expect(screen.getByText("p.7")).toBeTruthy();
 });
+
+it("opens the unconfirmed draft an upload left for review when the server has none", async () => {
+  sessionStorage.setItem(
+    "pathly.syllabusDraft.c1",
+    JSON.stringify({
+      course_id: "c1",
+      status: "draft",
+      weeks: [{ week: 1, topics: ["Graph search"], source_page: 3 }],
+      outcomes: [],
+      assessments: [],
+      textbooks: [],
+    }),
+  );
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
+  const topic = (await screen.findByLabelText("Week 1, topic 1")) as HTMLInputElement;
+  expect(topic.value).toBe("Graph search");
+});

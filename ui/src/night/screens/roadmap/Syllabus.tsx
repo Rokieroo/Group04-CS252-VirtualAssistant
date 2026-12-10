@@ -55,6 +55,21 @@ function cleanDraft(d: SyllabusDraft): SyllabusDraft {
 const Page = ({ n, S }: { n?: number | null; S: SyLabels }) =>
   n != null ? <Chip tone="cite">{S.page(n)}</Chip> : <Chip tone="nosrc">{S.noPage}</Chip>;
 
+/** Same key as entry/pipeline.ts and the classic CoreJourney (inlined to keep the PDF reader out). */
+const draftKey = (courseId: string) => "pathly.syllabusDraft." + courseId;
+
+/** The draft the uploader kept for review (see entry/pipeline.ts), when the server has none yet. */
+function pendingDraft(courseId: string): SyllabusDraft | null {
+  try {
+    const raw = sessionStorage.getItem(draftKey(courseId));
+    if (!raw) return null;
+    const draft = JSON.parse(raw) as SyllabusDraft;
+    return normalizeDraft({ ...draft, warnings: draft.warnings ?? [] });
+  } catch {
+    return null;
+  }
+}
+
 export default function Syllabus({ arg }: { arg?: string }) {
   const { course, courses, roadmap, graph, reloadRoadmap } = useApp();
   const S = useSyLabels();
@@ -67,7 +82,8 @@ export default function Syllabus({ arg }: { arg?: string }) {
     courseId
       ? () =>
           fetchSavedSyllabus(courseId).then(normalizeDraft, (e: unknown) => {
-            if (e instanceof BackendError && e.status === 404) return null;
+            // An upload that needs review leaves its unconfirmed draft in this tab, not on the server.
+            if (e instanceof BackendError && e.status === 404) return pendingDraft(courseId);
             throw e;
           })
       : null,
@@ -151,6 +167,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
     try {
       const next = await liveCoreService.confirm({ ...cleanDraft(draft), course_id: draft.course_id ?? courseId });
       setDraft(normalizeDraft(next));
+      sessionStorage.removeItem(draftKey(courseId));
       setEdited(new Set());
       setDone(true);
       toast(S.confirmed);
