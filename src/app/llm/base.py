@@ -21,6 +21,10 @@ class RetryableError(Exception):
         self.retry_after = retry_after
 
 
+class ModelNotFoundError(RetryableError):
+    """The requested model does not exist (HTTP 404); retrying it will not succeed."""
+
+
 class LLMClient(ABC):
     @abstractmethod
     def complete(self, prompt: str, *, system: str = "", json_schema: dict | None = None,
