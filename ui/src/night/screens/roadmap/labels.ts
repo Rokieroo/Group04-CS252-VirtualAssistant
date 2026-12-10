@@ -341,6 +341,15 @@ const syEn = {
   knownFailed: "Could not update the topic.",
   edited: "edited",
   retry: "Retry",
+  courseInfo: "Course information",
+  termStart: "Course start date",
+  termEnd: "Course end date",
+  estimated: "Estimated week",
+  estimatedWeek: (w: number) => `Week ${w} is an estimated week`,
+  build: "Build roadmap",
+  building: "Building…",
+  buildBody: "This course has no roadmap yet. Build it from the confirmed syllabus.",
+  buildFailed: "Could not build the roadmap.",
 };
 const syVi: typeof syEn = {
   ...syEn,
@@ -396,6 +405,15 @@ const syVi: typeof syEn = {
   knownFailed: "Không cập nhật được chủ đề.",
   edited: "đã sửa",
   retry: "Thử lại",
+  courseInfo: "Thông tin môn học",
+  termStart: "Ngày bắt đầu môn học",
+  termEnd: "Ngày kết thúc môn học",
+  estimated: "Tuần ước tính",
+  estimatedWeek: (w) => `Tuần ${w} là tuần ước tính`,
+  build: "Tạo lộ trình",
+  building: "Đang tạo…",
+  buildBody: "Môn này chưa có lộ trình. Tạo lộ trình từ đề cương đã xác nhận.",
+  buildFailed: "Không tạo được lộ trình.",
 };
 export type SyLabels = typeof syEn;
 export function useSyLabels(): SyLabels {

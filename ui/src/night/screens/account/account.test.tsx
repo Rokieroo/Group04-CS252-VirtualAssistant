@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useMina } from "../../shell/mina";
 import { renderNight } from "../../test/renderNight";
 import Catalog from "./Catalog";
@@ -155,6 +155,35 @@ it("saves Mina's personality from Settings", async () => {
   expect(modes.queryByRole("radio", { name: /Girlfriend/ })).toBeNull();
 });
 
+it("says study time is kept on this device only when the server ignores it, and fails when the browser can't store it", async () => {
+  renderNight(<Settings />, {
+    route: "settings",
+    api: (_m, p) => {
+      if (p === "/me") return adult;
+      if (p === "/courses") return [];
+      // The live endpoint drops weekly_hours / max_daily_minutes (#428).
+      if (p === "/me/learning-preferences") return { guide_enabled: true, weekly_reminder: true };
+      return undefined;
+    },
+  });
+  const weekly = await screen.findByRole("slider", { name: "Free hours per week" });
+  fireEvent.change(weekly, { target: { value: "10" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save study time" }));
+  expect(await screen.findByText(/saved on this device only/)).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem("pathly.night.studyTime")!)).toMatchObject({ weeklyHours: 10 });
+
+  const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  try {
+    fireEvent.change(weekly, { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save study time" }));
+    expect(await screen.findByText(/couldn't store your study time/)).toBeTruthy();
+  } finally {
+    setItem.mockRestore();
+  }
+});
+
 const queueItem = (id: string, title: string, fail = false) => ({
   id,
   title,
@@ -172,7 +201,9 @@ it("approves with V and rejects with R on the focused row", async () => {
     api: (m, p) => {
       if (p === "/me") return { ...adult, role: "admin" };
       if (p === "/courses") return [];
-      if (p === "/admin/catalog/review-queue") return { resources: [queueItem("a", "Alpha notes"), queueItem("b", "Beta video"), queueItem("c", "Mirror", true)] };
+      // Decided sources leave the server's queue.
+      if (p === "/admin/catalog/review-queue")
+        return { resources: [queueItem("a", "Alpha notes"), queueItem("b", "Beta video"), queueItem("c", "Mirror", true)].filter((r) => !calls.some((c) => c.includes(`/${r.id}:`))) };
       if (p === "/admin/catalog/health") return { days: 7, insufficient_nodes: 0, gaps: [], resources: { verified: 10, rejected: 2 }, connectors: [{ connector: "openstax", runs: 4, errors: 2, created: 0, last_run_at: null, last_error: "timeout" }], dead_links: 0, dead: [], gap_runs: [] };
       if (p === "/admin/catalog/exercise-pointers") return [];
       if (m === "POST" && p.startsWith("/admin/catalog/resources/")) {
@@ -198,6 +229,39 @@ it("approves with V and rejects with R on the focused row", async () => {
   expect(calls).toHaveLength(2);
   fireEvent.keyDown(mirror, { key: "r" });
   expect(await screen.findByText("Queue is clear")).toBeTruthy();
+});
+
+it("fetches the next batch of the review queue before saying it is clear", async () => {
+  const decided: string[] = [];
+  const queueCalls: string[] = [];
+  // The server sends at most `limit` rows: here a batch of one, with a second source behind it.
+  const waiting = [queueItem("a", "Alpha notes"), queueItem("b", "Beta video")];
+  renderNight(<Catalog />, {
+    route: "catalog",
+    api: (m, p) => {
+      if (p === "/me") return { ...adult, role: "admin" };
+      if (p === "/courses") return [];
+      if (p === "/admin/catalog/review-queue") {
+        queueCalls.push(p);
+        return { resources: waiting.filter((r) => !decided.includes(r.id)).slice(0, 1) };
+      }
+      if (p === "/admin/catalog/health") return { days: 7, insufficient_nodes: 0, gaps: [], resources: { verified: 0, rejected: 0 }, connectors: [], dead_links: 0, dead: [], gap_runs: [] };
+      if (p === "/admin/catalog/exercise-pointers") return [];
+      if (m === "POST" && p.startsWith("/admin/catalog/resources/")) {
+        decided.push(p.split("/").pop()!.split(":")[0]);
+        return { id: "x", verification_status: "ok", license: null };
+      }
+      return undefined;
+    },
+  });
+  const alpha = (await screen.findByText("Alpha notes")).closest("tr")!;
+  fireEvent.keyDown(alpha, { key: "r" });
+  const beta = (await screen.findByText("Beta video")).closest("tr")!;
+  expect(screen.queryByText("Queue is clear")).toBeNull();
+  fireEvent.keyDown(beta, { key: "r" });
+  expect(await screen.findByText("Queue is clear")).toBeTruthy();
+  expect(decided).toEqual(["a", "b"]);
+  expect(queueCalls).toHaveLength(3);
 });
 
 it("renders costs per day, feature and provider with catalog health", async () => {

@@ -110,7 +110,11 @@ function CatalogPage({ t }: { t: (en: string, vi: string) => string }) {
       if (verdict === "verify") await verifyCatalogResource(item.id, verifyReason, license[item.id] ?? item.license);
       else await rejectCatalogResource(item.id, rejectReason);
       focusNext.current = next?.id ?? null;
-      queue.setData((list) => (list ?? []).filter((i) => i.id !== item.id));
+      const left = items.filter((i) => i.id !== item.id);
+      queue.setData(left);
+      // The queue arrives in batches (limit 100): once this batch is done, ask for the next one
+      // and only call the queue clear when the server has nothing left.
+      if (!left.length) queue.reload();
       setDone((d) => (verdict === "verify" ? { ...d, verified: d.verified + 1 } : { ...d, rejected: d.rejected + 1 }));
       toast(verdict === "verify" ? t(`Approved and labelled "Verified": ${item.title}`, `Đã duyệt: ${item.title}`) : t(`Rejected: ${item.title}`, `Đã loại: ${item.title}`));
     } catch (e) {
@@ -210,7 +214,7 @@ function CatalogPage({ t }: { t: (en: string, vi: string) => string }) {
         <Alert tone="red" action={<Button sm onClick={retry}>{t("Retry", "Thử lại")}</Button>}>
           {t("Couldn't load the review queue.", "Không tải được hàng chờ duyệt.")} {queue.error}
         </Alert>
-      ) : !queue.data ? (
+      ) : !queue.data || (items.length === 0 && queue.loading) ? (
         <Skeleton height={240} />
       ) : items.length === 0 ? (
         <Empty title={t("Queue is clear", "Không còn nguồn chờ duyệt")}>{t("Nothing waiting for review.", "Không có gì cần duyệt.")}</Empty>

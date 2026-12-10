@@ -12,12 +12,13 @@
  * The backend answers each call only when it is done (no streaming), so callers get `step()`
  * after every call to show progress, then play the genesis animation from the result.
  */
-import { BackendError, call } from "../../../api/backend";
+import { BackendError, call, session } from "../../../api/backend";
 import { liveCoreService, type RoadmapDraft, type SyllabusDraft, type Warning } from "../../../api/core";
 import { readPages } from "../../../api/demoParser";
 import { syllabusError, validateDraft } from "../../../api/syllabus";
 import type { Level } from "../../../auth";
 import type { Course } from "../../data/AppData";
+import { keepDraft } from "./drafts";
 
 export type Kind = "auto" | "subject" | "curriculum";
 export const MAX_BYTES = 20 * 1024 * 1024;
@@ -98,8 +99,32 @@ export type CourseOutcome =
   | { status: "built"; course: Course; draft: SyllabusDraft; roadmap: RoadmapDraft; pages: number }
   | { status: "review"; course: Course; draft: SyllabusDraft; warnings: Warning[] };
 
-/** Where the classic syllabus review keeps an unconfirmed draft (CoreJourney's draftKey). */
-export const draftKey = (courseId: string) => "pathly.syllabusDraft." + courseId;
+export { draftKey } from "./drafts";
+
+/** The learner who started an upload signed out, or another learner signed in: nothing more is sent. */
+export class SessionChanged extends Error {
+  constructor() {
+    super("session_changed");
+  }
+}
+
+/**
+ * Binds a run to the session that started it. `check()` throws SessionChanged once the bearer
+ * token differs from the one at the start, or once `current()` (e.g. the app's session number)
+ * says false. Call it right before each request: call() reads the bearer synchronously when it
+ * starts, so nothing reaches the server under a successor's session.
+ */
+export function bindSession(current: () => boolean = () => true) {
+  const token = session.get();
+  const ok = () => session.get() === token && current();
+  return {
+    ok,
+    check() {
+      if (!ok()) throw new SessionChanged();
+    },
+  };
+}
+export type SessionGuard = ReturnType<typeof bindSession>;
 
 /**
  * Two inputs with the same key would create the same course, so a retry after a run that
@@ -117,9 +142,12 @@ export async function runCoursePipeline(
     level,
     existing,
     onCourse,
+    guard = bindSession(),
   }: {
     goals?: boolean;
     level: Level;
+    /** The session the run belongs to; checked before every request. */
+    guard?: SessionGuard;
     /** A course an earlier failed run created for this same input: reuse it. */
     existing?: Course | null;
     /** Called once the course exists, so a later failure can tell what was left behind. */
@@ -130,6 +158,7 @@ export async function runCoursePipeline(
   if (typeof input === "string") checkText(input);
   else checkFile(input);
   const { title, code } = courseNaming(input);
+  guard.check();
   const course =
     existing ??
     (await call<Course>("/courses", {
@@ -143,6 +172,7 @@ export async function runCoursePipeline(
     const body = new FormData();
     body.append("file", input);
     body.append("kind", "syllabus");
+    guard.check();
     const up = await call<{ file_name: string; pages: number; warning?: string | null }>(
       `/courses/${encodeURIComponent(course.id)}/sources`,
       { method: "POST", body },
@@ -154,23 +184,24 @@ export async function runCoursePipeline(
   step(0, typeof input === "string" ? undefined : `${pages} page${pages === 1 ? "" : "s"}`);
 
   // storedAs: parse the copy just stored instead of uploading the file a second time.
+  guard.check();
   const draft = await liveCoreService.upload(input, { courseId: course.id, goals, storedAs });
   step(1, `${draft.weeks.length} weeks · ${draft.outcomes.length} outcomes · ${draft.assessments.length} assessments`);
 
   const blocking = validateDraft(draft).filter((w) => w.blocking);
   if (blocking.length) {
-    try {
-      sessionStorage.setItem(draftKey(course.id), JSON.stringify(draft));
-    } catch {
-      /* storage blocked: the syllabus page parses again */
-    }
+    // Falls back to memory when storage is full, so the syllabus page still finds the draft.
+    keepDraft(course.id, draft);
     return { status: "review", course, draft, warnings: blocking };
   }
+  guard.check();
   const saved = await liveCoreService.confirm(draft);
   step(2);
+  guard.check();
   const generated = await liveCoreService.generate(saved.id, course.id);
   const topics = generated.nodes.filter((n) => n.type === "topic").length;
   step(3, `${topics} stage${topics === 1 ? "" : "s"}`);
+  guard.check();
   const roadmap = await liveCoreService.save(generated);
   step(4, `${roadmap.edges.length} link${roadmap.edges.length === 1 ? "" : "s"}`);
   return { status: "built", course, draft: saved, roadmap, pages };
@@ -184,7 +215,7 @@ export interface CurriculumOutcome {
 
 export async function runCurriculumPipeline(
   input: File | string,
-  { level }: { level: Level },
+  { level, guard = bindSession() }: { level: Level; guard?: SessionGuard },
   step: StepFn,
 ): Promise<CurriculumOutcome> {
   let pages: string[];
@@ -201,10 +232,15 @@ export async function runCurriculumPipeline(
       throw new BackendError(400, "invalid_file");
     }
   }
+  // Cutting the text would drop later courses and prerequisites and still report success.
+  const raw = pages.join("\n\n");
+  if (raw.length > MAX_PROGRAM_TEXT) throw new BackendError(422, "curriculum_too_long");
   step(0, `${pages.length} page${pages.length === 1 ? "" : "s"}`);
+  // Reading a large file takes a while: the learner may have signed out meanwhile.
+  guard.check();
   const map = await call<ProgramMap>("/program-map:import", {
     method: "POST",
-    body: JSON.stringify({ raw_text: pages.join("\n\n").slice(0, MAX_PROGRAM_TEXT), level }),
+    body: JSON.stringify({ raw_text: raw, level }),
   });
   if (!map.courses?.length) throw new BackendError(422, "no_courses");
   const edges = map.edges ?? [];
@@ -226,6 +262,10 @@ export function describeProblem(e: unknown, { vi = false, file, curriculum = fal
   const err = e instanceof BackendError ? e : null;
   const code = err?.code ?? "";
   const mb = file ? Math.max(21, Math.round(file.size / 1048576)) : null;
+  if (code === "curriculum_too_long")
+    return vi
+      ? { kind: "text", title: "Tài liệu có hơn 200.000 ký tự, quá dài để đọc một lần.", detail: "Hãy tải lên bản ngắn hơn, ví dụ chỉ danh sách môn học và điều kiện tiên quyết." }
+      : { kind: "text", title: "This document has more than 200,000 characters of text, too long to read at once.", detail: "Upload a shorter version, for example only the course list and prerequisites." };
   if (code === "file_too_large" || err?.status === 413)
     return vi
       ? { kind: "big", title: mb ? `Tệp nặng ${mb} MB. Giới hạn là 20 MB.` : "Tệp vượt quá 20 MB.", detail: "Hãy nén PDF, hoặc chỉ tải lên các trang đề cương." }

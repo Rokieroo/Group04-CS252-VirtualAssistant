@@ -74,10 +74,28 @@ export default function Roadmap({ arg }: { arg?: string }) {
   useEffect(() => setDismissed(dismissKey ? sessionStorage.getItem(dismissKey) === "1" : false), [dismissKey]);
 
   const reload = loaded.reload;
+  // A refresh belongs to the course it was started for: a dialog or proposal that finishes after
+  // the learner switched course must not reload (and publish) the old course's roadmap and graph.
+  const owner = course?.id;
+  const activeCourse = useRef(owner);
+  activeCourse.current = owner;
   const reloadAll = useCallback(() => {
+    if (activeCourse.current !== owner) return;
     void reloadRoadmap();
     reload();
-  }, [reloadRoadmap, reload]);
+  }, [owner, reloadRoadmap, reload]);
+  // Closing a dialog returns focus to the More trigger: the menu item that opened it is hidden.
+  const moreRef = useRef<HTMLSpanElement>(null);
+  const returnFocus = useRef(false);
+  const closeDialog = useCallback(() => {
+    returnFocus.current = true;
+    setDialog(null);
+  }, []);
+  useEffect(() => {
+    if (dialog || !returnFocus.current) return;
+    returnFocus.current = false;
+    moreRef.current?.querySelector<HTMLElement>("button")?.focus();
+  }, [dialog]);
 
   if (app.courses && !course)
     return (
@@ -168,7 +186,9 @@ export default function Roadmap({ arg }: { arg?: string }) {
                 {L.allDone}
               </Button>
             )}
-            <More label={L.more} items={moreItems} />
+            <span ref={moreRef} style={{ display: "contents" }}>
+              <More label={L.more} items={moreItems} />
+            </span>
           </>
         }
       />
@@ -309,10 +329,10 @@ export default function Roadmap({ arg }: { arg?: string }) {
       />
 
       {dialog === "placement" && roadmapId && (
-        <PlacementModal roadmapId={roadmapId} L={L} onClose={() => setDialog(null)} onFinished={reloadAll} />
+        <PlacementModal roadmapId={roadmapId} L={L} onClose={closeDialog} onFinished={reloadAll} />
       )}
       {dialog === "update" && roadmapId && (
-        <SyllabusUpdateModal roadmapId={roadmapId} L={L} onClose={() => setDialog(null)} onChanged={reloadAll} />
+        <SyllabusUpdateModal roadmapId={roadmapId} L={L} onClose={closeDialog} onChanged={reloadAll} />
       )}
     </div>
   );

@@ -78,8 +78,26 @@ function labels(vi: boolean) {
 }
 type Labels = ReturnType<typeof labels>;
 
+/**
+ * The course whose latest roadmap holds `nodeId`. /today lists stages from every course, but the
+ * stage page looks the node up in the selected course's roadmap. null when no course has it.
+ */
+async function stageCourse(nodeId: string, current: { courseId?: string; roadmap?: Roadmap | null }, courses: Course[]): Promise<string | null> {
+  if (current.courseId && current.roadmap?.nodes.some((n) => n.id === nodeId)) return current.courseId;
+  const others = courses.filter((c) => c.id !== current.courseId);
+  const found = await Promise.all(
+    others.map((c) =>
+      call<Roadmap[]>(`/courses/${encodeURIComponent(c.id)}/roadmaps`)
+        .then((list) => (latest(list)?.nodes.some((n) => n.id === nodeId) ? c.id : null))
+        .catch(() => null),
+    ),
+  );
+  return found.find(Boolean) ?? null;
+}
+
 /** Today card (#336): stages due, review cards due, upcoming milestones. */
 export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; milestones: RoadmapNode[] }) {
+  const { course, roadmap, courses, setCourseId } = useApp();
   const day = useAsync(() => call<Day>("/today"), []);
   const due = useAsync(() => fetchDueReviews(50), []);
   const stages = day.data ? [...(day.data.items ?? []), ...(day.data.deferred ?? [])].filter((a) => a.kind === "study" && a.node_id).slice(0, 3) : [];
@@ -96,7 +114,21 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
           </Alert>
         ) : stages.length ? (
           stages.map((a) => (
-            <a key={a.node_id!} className="today-item" href={href("stage", a.node_id!)}>
+            <a
+              key={a.node_id!}
+              className="today-item"
+              href={href("stage", a.node_id!)}
+              onClick={(e) => {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                const id = a.node_id!;
+                // Select the stage's own course first, or the stage page searches the wrong roadmap.
+                void stageCourse(id, { courseId: course?.id, roadmap }, courses ?? []).then((owner) => {
+                  if (owner && owner !== course?.id) setCourseId(owner);
+                  navigate("stage", id);
+                });
+              }}
+            >
               <i className="dot st-available" style={{ background: "var(--c)" }} aria-hidden="true" />
               <span className="wiki en-ellipsis">{a.title}</span>
               <span className="faint">

@@ -92,3 +92,34 @@ it("records one rating when two rating keys arrive before the re-render", async 
   await screen.findByText("What is a use case?");
   expect(posts).toHaveLength(1);
 });
+
+it("resolves a card's stage and source page from the course that owns it, not the selected one", async () => {
+  const rm = (id: string, course: string, nodes: [string, string][]) => ({
+    id,
+    roadmap_id: id,
+    course_id: course,
+    user_id: "u1",
+    title: course,
+    created_at: "2026-11-01T00:00:00Z",
+    nodes: nodes.map(([nid, title]) => ({ id: nid, roadmap_id: id, type: "topic", kind: "topic", title, week: 1, status: "available", gate_locked: false })),
+  });
+  renderNight(<Review />, {
+    route: "review",
+    api: (_m, path) => {
+      if (path === "/me") return { name: "Minh Anh", account_level: "university" };
+      if (path === "/courses") return [{ id: "c1", title: "Algorithms" }, { id: "c2", title: "Databases" }];
+      if (path === "/courses/c1/roadmaps") return [rm("r1", "c1", [["n1", "Merge sort"]])];
+      if (path === "/courses/c2/roadmaps") return [rm("r2", "c2", [["n9", "Normal forms"]])];
+      if (path === "/courses/c1/sources") return [{ id: "p1", file_name: "algo.pdf", kind: "material", page: 3, text: "Merging is linear." }];
+      if (path === "/courses/c2/sources") return [{ id: "p9", file_name: "db.pdf", kind: "material", page: 7, text: "3NF removes transitive dependencies." }];
+      if (path.startsWith("/reviews/due")) return [{ ...card("i9", ""), node_id: "n9", source_id: "p9" }];
+      return undefined;
+    },
+  });
+  expect(await screen.findByText(/Normal forms/, { selector: ".q" })).toBeTruthy();
+  fireEvent.keyDown(document, { key: " ", code: "Space" });
+  expect(await screen.findByText("3NF removes transitive dependencies.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "db.pdf · p.7" }));
+  expect(await screen.findByLabelText("db.pdf, page 7")).toBeTruthy();
+  expect(screen.queryByText("This source page could not be found.")).toBeNull();
+});

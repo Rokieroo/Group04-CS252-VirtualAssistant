@@ -85,7 +85,9 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
   const toast = useToast();
   const { id, setPicked, courses } = useCoursePick();
   const path = "/courses/" + encodeURIComponent(id);
-  const [inv, setInv] = useState<Inventory>();
+  // The inventory is tagged with its course so a stale one never vouches for another course's filenames.
+  const [loaded, setLoaded] = useState<{ path: string; data: Inventory }>();
+  const inv = loaded?.path === path ? loaded.data : undefined;
   const [error, setError] = useState("");
   const [rev, setRev] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -103,7 +105,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
     fileInventory(path)
       .then((data) => {
         if (!active || load !== loads.current) return;
-        setInv(data);
+        setLoaded({ path, data });
         onCount(data.files.length);
         if (data.files.some((f) => f.status === "running" || f.status === "queued")) timer = setTimeout(() => setRev((n) => n + 1), 3000);
       })
@@ -114,10 +116,15 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, rev]);
-  useEffect(() => setInv(undefined), [id]);
+  useEffect(() => setLoaded(undefined), [id]);
 
   async function send(files: File[]) {
     if (!files.length) return;
+    // Reserved syllabus filenames come from the inventory; without it an upload could overwrite a syllabus's pages.
+    if (!inv) {
+      setError(L("Your files are still loading. Try again once they appear.", "Tệp của bạn đang tải. Hãy thử lại khi chúng hiện ra."));
+      return;
+    }
     setError("");
     for (const file of files) {
       const name = replace ?? file.name;
@@ -161,7 +168,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
           {L("Your uploads rank first in every stage’s sources.", "Tài liệu bạn tải lên luôn được ưu tiên trong mỗi bước học.")}
         </span>
         <div className="row" style={{ marginLeft: "auto" }}>
-          <Button variant="primary" sm disabled={busy} onClick={() => { setReplace(undefined); input.current?.click(); }}>
+          <Button variant="primary" sm disabled={busy || !inv} onClick={() => { setReplace(undefined); input.current?.click(); }}>
             {busy ? L("Uploading…", "Đang tải lên…") : L("Upload materials", "Tải tài liệu lên")}
           </Button>
           <input

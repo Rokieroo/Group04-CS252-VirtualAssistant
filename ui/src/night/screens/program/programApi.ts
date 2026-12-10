@@ -9,6 +9,7 @@ import { liveCoreService, type SyllabusDraft } from "../../../api/core";
 import { fetchRoadmapGraph } from "../../../api/graph";
 import { uploadSyllabus } from "../../../api/syllabus";
 import type { Syllabus } from "../../../api/types";
+import { dropDraft, readDraft } from "../entry/drafts";
 
 export type CourseStatus =
   | "locked"
@@ -109,17 +110,8 @@ async function savedSyllabus(courseId: string): Promise<Syllabus | null> {
   }
 }
 
-/** Where the syllabus review page (roadmap/Syllabus.tsx) looks for an unconfirmed draft. */
-export const draftKey = (courseId: string) => "pathly.syllabusDraft." + courseId;
-
-/** Keep a draft for the review page, which reads it when the server has no syllabus yet. */
-export function keepDraft(courseId: string, draft: SyllabusDraft) {
-  try {
-    sessionStorage.setItem(draftKey(courseId), JSON.stringify(draft));
-  } catch {
-    /* storage blocked: the review page parses again */
-  }
-}
+// Unconfirmed drafts for the review page live in one place, shared with the uploader.
+export { draftKey, keepDraft } from "../entry/drafts";
 
 export type BuildResult =
   | { ok: true; roadmapId: string; sprout: Sprout }
@@ -127,14 +119,16 @@ export type BuildResult =
   | { ok: false; review: true; draft: SyllabusDraft | null };
 
 /**
- * Turn a course's syllabus into its roadmap. A syllabus uploaded in this session (`draft`)
- * wins, so "Replace" really replaces; else the confirmed syllabus; else a fresh parse of the
+ * Turn a course's syllabus into its roadmap. A syllabus uploaded in this session (`draft`, or
+ * the pending draft kept for review, which survives leaving the page) wins, so "Replace"
+ * really replaces; else the confirmed syllabus; else a fresh parse of the
  * stored syllabus file `storedAs`. A draft with blocking warnings goes to review instead.
  */
 export async function buildRoadmap(
   courseId: string,
-  { draft, storedAs }: { draft?: SyllabusDraft | null; storedAs?: string | null } = {},
+  { draft: given, storedAs }: { draft?: SyllabusDraft | null; storedAs?: string | null } = {},
 ): Promise<BuildResult> {
+  const draft = given ?? readDraft(courseId);
   let syllabusId = draft ? undefined : (await savedSyllabus(courseId))?.id;
   if (!syllabusId) {
     let d = draft ?? null;
@@ -145,11 +139,7 @@ export async function buildRoadmap(
     if (!d) return { ok: false, review: true, draft: null };
     try {
       syllabusId = (await liveCoreService.confirm(d)).id;
-      try {
-        sessionStorage.removeItem(draftKey(courseId));
-      } catch {
-        /* nothing kept */
-      }
+      dropDraft(courseId);
     } catch (e) {
       if (e instanceof Error && e.message === "has_blocking_warnings") return { ok: false, review: true, draft: d };
       throw e;

@@ -1,0 +1,220 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { installSampleTransport, SESSION_ENDED } from "../../api/backend";
+import { AppDataProvider, useApp } from "../data/AppData";
+import { LivingGraphProvider, useLivingGraph } from "../graph/LivingGraph";
+import NightApp from "../NightApp";
+import nightCss from "../theme/night.css?raw";
+import { renderNight } from "./renderNight";
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  localStorage.clear();
+  window.location.hash = "";
+});
+
+const deferred = <T,>() => {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+};
+const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+
+function Probe() {
+  const app = useApp();
+  return (
+    <div>
+      <span data-testid="courses">{app.courses === null ? "null" : app.courses.map((c) => c.title).join(",") || "empty"}</span>
+      <span data-testid="error">{app.coursesError ?? "-"}</span>
+      <span data-testid="session">{app.session}</span>
+      <button onClick={() => app.signOut()}>sign out</button>
+      <button onClick={() => app.setToken("token-b")}>sign in b</button>
+      <button onClick={() => void app.reloadCourses()}>reload courses</button>
+    </div>
+  );
+}
+
+it("a course reply from the previous session never lands in the next one", async () => {
+  const slowA = deferred<unknown>();
+  let who = "A";
+  renderNight(<Probe />, {
+    api: (_m, p) => {
+      if (p === "/me") return { name: who, account_level: "university" };
+      if (p === "/courses") return who === "A" ? slowA.promise : [{ id: "b", title: "B course" }];
+      return undefined;
+    },
+  });
+  const s0 = Number(screen.getByTestId("session").textContent);
+  fireEvent.click(screen.getByText("sign out"));
+  expect(Number(screen.getByTestId("session").textContent)).toBeGreaterThan(s0);
+  who = "B";
+  fireEvent.click(screen.getByText("sign in b"));
+  await waitFor(() => expect(screen.getByTestId("courses").textContent).toBe("B course"));
+  await act(async () => {
+    slowA.resolve([{ id: "a", title: "A secret course" }]);
+    await new Promise((r) => setTimeout(r, 20));
+  });
+  expect(screen.getByTestId("courses").textContent).toBe("B course");
+});
+
+it("session expiry drops the previous learner's courses and starts a new session", async () => {
+  renderNight(<Probe />, {
+    api: (_m, p) => (p === "/courses" ? [{ id: "a", title: "A course" }] : p === "/me" ? { name: "A" } : undefined),
+  });
+  await waitFor(() => expect(screen.getByTestId("courses").textContent).toBe("A course"));
+  const s0 = Number(screen.getByTestId("session").textContent);
+  act(() => void window.dispatchEvent(new Event(SESSION_ENDED)));
+  expect(screen.getByTestId("courses").textContent).toBe("null");
+  expect(Number(screen.getByTestId("session").textContent)).toBeGreaterThan(s0);
+});
+
+it("a failed course reload keeps the list and reports the error until a retry succeeds", async () => {
+  let fail = false;
+  renderNight(<Probe />, {
+    api: (_m, p) => {
+      if (p === "/courses") return fail ? Response.json({ detail: "boom" }, { status: 500 }) : [{ id: "a", title: "A course" }];
+      return p === "/me" ? { name: "A" } : undefined;
+    },
+  });
+  await waitFor(() => expect(screen.getByTestId("courses").textContent).toBe("A course"));
+  fail = true;
+  fireEvent.click(screen.getByText("reload courses"));
+  await waitFor(() => expect(screen.getByTestId("error").textContent).not.toBe("-"));
+  expect(screen.getByTestId("courses").textContent).toBe("A course");
+  fail = false;
+  fireEvent.click(screen.getByText("reload courses"));
+  await waitFor(() => expect(screen.getByTestId("error").textContent).toBe("-"));
+});
+
+const graphFor = (title: string) => ({ nodes: [{ id: "t1", type: "topic", title, status: "not_started" }], edges: [] });
+
+function app(api: (path: string) => unknown) {
+  installSampleTransport(async (url) => {
+    const path = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+    const out = await api(path);
+    if (out instanceof Response) return out;
+    return out === undefined ? Response.json({ detail: "not_found" }, { status: 404 }) : Response.json(out);
+  }, true);
+  if (typeof window.matchMedia !== "function")
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  return render(<NightApp />);
+}
+
+it("a failed first course load shows a retry instead of the upload page", async () => {
+  let fail = true;
+  window.location.hash = "#courses";
+  app((p) => {
+    if (p === "/me") return { name: "A", account_level: "university" };
+    if (p === "/courses") return fail ? Response.json({ detail: "boom" }, { status: 500 }) : [];
+    return undefined;
+  });
+  expect(await screen.findByText("Your courses could not be loaded.")).toBeTruthy();
+  await flush();
+  expect(window.location.hash).not.toContain("start");
+  fail = false;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.queryByText("Your courses could not be loaded.")).toBeNull());
+});
+
+it("signing out clears the previous learner's graph from the background", async () => {
+  window.location.hash = "#courses";
+  app((p) => {
+    if (p === "/me") return { name: "A", account_level: "university" };
+    if (p === "/courses") return [{ id: "a", title: "Private course" }];
+    if (p === "/courses/a/roadmaps") return [{ id: "r1", created_at: "2026-01-01T00:00:00Z", nodes: [], edges: [] }];
+    if (p === "/roadmaps/r1/graph") return graphFor("Private topic");
+    return undefined;
+  });
+  const backdrop = document.getElementById("backdrop")!;
+  await waitFor(() => expect(backdrop.textContent).toContain("Private topic"));
+  // Settings' sign-out goes through AppData.signOut; the session-ended event takes the same path.
+  act(() => void window.dispatchEvent(new Event(SESSION_ENDED)));
+  await waitFor(() => expect(backdrop.textContent).not.toContain("Private"));
+});
+
+function GraphProbe({ onDone }: { onDone: (k: string) => void }) {
+  const g = useLivingGraph();
+  const run = (k: string) =>
+    g.genesis({ kicker: k, title: `Build ${k}`, lines: ["a", "b", "c"], steps: [() => {}], doneTitle: "done", doneLine: "done", onDone: () => onDone(k) });
+  return (
+    <div>
+      <span data-testid="building">{String(g.building)}</span>
+      <button onClick={() => run("one")}>one</button>
+      <button onClick={() => run("two")}>two</button>
+    </div>
+  );
+}
+
+it("a second genesis waits for the first and both completions fire", async () => {
+  vi.useFakeTimers();
+  const done: string[] = [];
+  renderNight(<GraphProbe onDone={(k) => done.push(k)} />);
+  fireEvent.click(screen.getByText("one"));
+  fireEvent.click(screen.getByText("two"));
+  expect(screen.getByText("Build one")).toBeTruthy();
+  // The first build finishes; the second takes over the overlay and keeps `building` on.
+  act(() => void vi.advanceTimersByTime(5200));
+  expect(done).toEqual(["one"]);
+  expect(screen.getByText("Build two")).toBeTruthy();
+  expect(screen.getByTestId("building").textContent).toBe("true");
+  act(() => void vi.advanceTimersByTime(5200));
+  expect(done).toEqual(["one", "two"]);
+  expect(screen.getByTestId("building").textContent).toBe("false");
+});
+
+function DragProbe() {
+  const g = useLivingGraph();
+  return (
+    <div>
+      <button onClick={() => g.engine.sync([{ id: "n1", label: "Node", kind: "concept" }], [], "subject")}>seed</button>
+      <button onClick={() => g.setExploring(true)}>explore</button>
+      <button onClick={() => g.setExploring(false)}>close</button>
+      <span data-testid="drag">{String(Boolean(g.engine.nodes[0]?.drag))}</span>
+    </div>
+  );
+}
+
+it("closing Explore mid-drag ends the drag and releases the pointer", async () => {
+  let engine!: ReturnType<typeof useLivingGraph>["engine"];
+  function Grab() {
+    engine = useLivingGraph().engine;
+    return null;
+  }
+  // Without the Shell, which closes Explore when the screen does not allow it.
+  installSampleTransport(async () => Response.json({ detail: "not_found" }, { status: 404 }), true);
+  render(
+    <AppDataProvider>
+      <LivingGraphProvider>
+        <DragProbe />
+        <Grab />
+      </LivingGraphProvider>
+    </AppDataProvider>,
+  );
+  fireEvent.click(screen.getByText("seed"));
+  await waitFor(() => expect(engine.nodes.length).toBe(1));
+  fireEvent.click(screen.getByText("explore"));
+  await waitFor(() => expect(document.body.classList.contains("exploring")).toBe(true));
+  const bd = document.getElementById("backdrop")! as HTMLElement & Record<string, unknown>;
+  let captured = false;
+  bd.setPointerCapture = () => void (captured = true);
+  bd.hasPointerCapture = () => captured;
+  bd.releasePointerCapture = () => void (captured = false);
+  const node = engine.nodes[0];
+  vi.spyOn(engine, "fromClient").mockReturnValue({ x: 10, y: 10 });
+  vi.spyOn(engine, "nearest").mockReturnValue(node);
+  bd.dispatchEvent(Object.assign(new MouseEvent("pointerdown", { bubbles: true, clientX: 10, clientY: 10 }), { pointerId: 7 }));
+  expect(node.drag).toBeTruthy();
+  expect(captured).toBe(true);
+  fireEvent.click(screen.getByText("close"));
+  expect(node.drag).toBeUndefined();
+  expect(node.pin).toBeFalsy();
+  expect(captured).toBe(false);
+});
+
+it("tall modal content scrolls inside the viewport", () => {
+  const rule = nightCss.match(/\.modal-card\{[^}]*\}/)?.[0] ?? "";
+  expect(rule).toMatch(/max-height:calc\(100vh - 40px\)/);
+  expect(rule).toMatch(/overflow-y:auto/);
+});

@@ -41,11 +41,25 @@ export function savePreferences(patch: Partial<LearningPreferences>) {
   return call<LearningPreferences>("/me/learning-preferences", { method: "PATCH", body: JSON.stringify(patch) });
 }
 
-export async function saveStudyTime(t: StudyTime) {
+/** The browser refused to keep the budget (storage blocked or full). */
+export class StudyTimeStorageError extends Error {}
+
+/** Where a saved budget lives: the account (the server stored it) or only this browser. */
+export type StudyTimeSaved = { where: "account" | "device"; prefs: LearningPreferences | null };
+
+/**
+ * Save the budget. While the server ignores it (#428) the browser copy is what Schedule reads, so
+ * the local write decides success; the PATCH is best effort and only reports "account" when the
+ * server echoes the values back.
+ */
+export async function saveStudyTime(t: StudyTime): Promise<StudyTimeSaved> {
+  const minutes = Math.round(t.dailyHours * 60);
   try {
     localStorage.setItem(STUDY_TIME_KEY, JSON.stringify(t));
   } catch {
-    /* ignore */
+    throw new StudyTimeStorageError("This browser couldn't store your study time. Check that site storage is allowed, then try again.");
   }
-  return savePreferences({ weekly_hours: t.weeklyHours, max_daily_minutes: Math.round(t.dailyHours * 60) });
+  const prefs = await savePreferences({ weekly_hours: t.weeklyHours, max_daily_minutes: minutes }).catch(() => null);
+  const kept = prefs?.weekly_hours === t.weeklyHours && prefs?.max_daily_minutes === minutes;
+  return { where: kept ? "account" : "device", prefs };
 }

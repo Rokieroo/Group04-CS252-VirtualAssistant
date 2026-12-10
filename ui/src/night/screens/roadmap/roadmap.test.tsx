@@ -302,3 +302,139 @@ it("explains the proposal quota instead of a bare retry", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Get suggestions" }));
   expect(await screen.findByText(/asked for suggestions too often/)).toBeTruthy();
 });
+
+it("lets the learner fix estimated weeks, then builds the first roadmap from the confirmed syllabus", async () => {
+  sessionStorage.setItem(
+    "pathly.syllabusDraft.c1",
+    JSON.stringify({
+      course_id: "c1",
+      status: "draft",
+      weeks: [
+        { week: 1, topics: ["Graph search"], estimated: true },
+        { week: 2, topics: ["Shortest paths"], estimated: true },
+      ],
+      outcomes: [],
+      assessments: [],
+      textbooks: [],
+    }),
+  );
+  let built = false;
+  let posted: { parsed: { course: Record<string, { value: string }>; weeks: { estimated?: boolean }[] } } | null = null;
+  let generatedFrom: unknown = null;
+  const api = base((m, p, b) => {
+    if (p === "/courses/c1/roadmaps") return built ? [roadmap] : [];
+    if (m === "POST" && p === "/courses/c1/syllabus") {
+      posted = b as typeof posted;
+      return { id: "s9", course_id: "c1" };
+    }
+    if (m === "POST" && p === "/courses/c1/roadmap:generate") {
+      generatedFrom = b;
+      built = true;
+      return roadmap;
+    }
+    if (p === "/roadmaps/r1/edges") return [];
+    return undefined;
+  });
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  const confirmBtn = (await screen.findByRole("button", { name: "Confirm syllabus" })) as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(true);
+  // Untick one estimate, give term dates for the other.
+  fireEvent.click(screen.getByLabelText("Week 1 is an estimated week"));
+  fireEvent.change(screen.getByLabelText("Course start date"), { target: { value: "2025-01-06" } });
+  fireEvent.change(screen.getByLabelText("Course end date"), { target: { value: "2025-03-28" } });
+  await waitFor(() => expect(confirmBtn.disabled).toBe(false));
+  fireEvent.click(confirmBtn);
+
+  await waitFor(() => expect(posted).not.toBeNull());
+  expect(posted!.parsed.weeks.map((w) => w.estimated)).toEqual([false, true]);
+  expect(posted!.parsed.course.term_start.value).toBe("2025-01-06");
+  // No roadmap yet: a build action instead of a dead-end "Go to roadmap".
+  fireEvent.click(await screen.findByRole("button", { name: "Build roadmap" }));
+  await waitFor(() => expect(location.hash).toBe("#roadmap/c1"));
+  expect(generatedFrom).toEqual({ syllabus_id: "s9" });
+});
+
+it("locks syllabus edits while Confirm is saving", async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  const saved = {
+    id: "s1",
+    course_id: "c1",
+    created_at: "2024-01-01T00:00:00Z",
+    raw_text: JSON.stringify({ weeks: [{ week: 1, topics: ["Heaps"] }], outcomes: [], assessments: [], textbooks: [] }),
+    learning_outcomes: [],
+    assessments: [],
+  };
+  const api = base((m, p) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return saved;
+    if (m === "PUT" && p === "/courses/c1/syllabus/s1") return gate.then(() => saved);
+    return undefined;
+  });
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  const add = await screen.findByRole("button", { name: /Add topic/ });
+  expect(add.matches(":disabled")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Confirm syllabus" }));
+  await waitFor(() => expect(add.matches(":disabled")).toBe(true));
+  expect(screen.getByLabelText(/Hide Heaps/).matches(":disabled")).toBe(true);
+  release();
+  await waitFor(() => expect(add.matches(":disabled")).toBe(false));
+});
+
+it("gives the loading syllabus-update dialog a focus target and returns focus to More on close", async () => {
+  const api = base((_m, p) => (p === "/roadmaps/r1/syllabus-changes" ? new Promise(() => {}) : undefined));
+  renderNight(<Roadmap />, { route: "roadmap", api });
+  await screen.findByRole("heading", { name: "Algorithms" });
+  const more = screen.getByRole("button", { name: /More/ });
+  fireEvent.click(more);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Update syllabus" }));
+  const dialog = await screen.findByRole("dialog");
+  const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+  expect(document.activeElement).toBe(cancel);
+  fireEvent.click(cancel);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(document.activeElement).toBe(more);
+});
+
+it("does not refresh the old course when a syllabus update finishes after a course switch", async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  let c1Loads = 0;
+  function Switch() {
+    const { setCourseId } = useApp();
+    return (
+      <button type="button" onClick={() => setCourseId("c2")}>
+        switch
+      </button>
+    );
+  }
+  const change = { key: "k1", action: "add", kind: "topic", title: "Tries", week: 3, node_id: null, before_title: null, before_week: null };
+  const api = base((m, p) => {
+    if (p === "/courses") return [...courses, { id: "c2", title: "Networks", code: "CS200" }];
+    if (p === "/courses/c1/roadmaps") c1Loads++;
+    if (p === "/courses/c2/roadmaps") return [{ ...roadmap, id: "r2", roadmap_id: "r2", course_id: "c2", title: "Networks" }];
+    if (p === "/roadmaps/r2/graph") return { nodes: [], edges: [] };
+    if (p === "/courses/c2/workspace") return { ...workspace, roadmap_id: "r2", course_info: { id: "c2", title: "Networks", code: "CS200" }, stages: [stage("x1", "Routing", 1)] };
+    if (m === "GET" && p === "/roadmaps/r1/syllabus-changes")
+      return { roadmap_id: "r1", changes: [change], schedule: { moved: [], added: [], dropped: [] }, can_undo: false };
+    if (m === "POST" && p === "/roadmaps/r1/syllabus-changes:apply") return gate.then(() => ({ ok: true }));
+    return undefined;
+  });
+  renderNight(
+    <>
+      <Switch />
+      <Roadmap />
+    </>,
+    { route: "roadmap", api },
+  );
+  await screen.findByRole("heading", { name: "Algorithms" });
+  fireEvent.click(screen.getByRole("button", { name: /More/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Update syllabus" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Apply/ }));
+  fireEvent.click(screen.getByRole("button", { name: "switch" }));
+  expect(await screen.findByRole("heading", { name: "Networks" })).toBeTruthy();
+  const before = c1Loads;
+  release();
+  await new Promise((r) => setTimeout(r, 30));
+  expect(c1Loads).toBe(before);
+  expect(screen.getByRole("heading", { name: "Networks" })).toBeTruthy();
+});

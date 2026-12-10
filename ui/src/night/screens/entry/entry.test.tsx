@@ -267,4 +267,27 @@ describe("Courses", () => {
     fireEvent.click(screen.getByRole("button", { name: "Data Structures" }));
     expect(location.hash).toBe("#roadmap");
   });
+  it("selects the course that owns a stage due today before opening it", async () => {
+    localStorage.setItem("pathly.night.course", "c1");
+    const OTHER = { ...COURSE, id: "c2", title: "MTH101 · Calculus", code: "MTH101" };
+    const rm = (course: string, id: string, title: string) => [
+      { id: "rm-" + course, course_id: course, created_at: "2026-12-01", nodes: [{ id, type: "topic", title, status: "available", week: 1, due_at: null }] },
+    ];
+    renderNight(<Courses />, {
+      api: (_m, p) => {
+        if (p === "/me") return ME;
+        if (p === "/courses") return [COURSE, OTHER];
+        if (p === "/today")
+          return { day: "2026-12-10", total_minutes: 30, free_minutes: 60, items: [{ kind: "study", title: "Limits", minutes: 30, reason: "", node_id: "n9" }], deferred: [] };
+        if (p === "/reviews/due") return [];
+        if (p === "/courses/c1/roadmaps") return rm("c1", "n1", "Merge sort");
+        if (p === "/courses/c2/roadmaps") return rm("c2", "n9", "Limits");
+        if (p === "/availability") return [];
+      },
+    });
+    const today = await screen.findByRole("region", { name: "Today" });
+    fireEvent.click(await within(today).findByText("Limits"));
+    await waitFor(() => expect(location.hash).toBe("#stage/n9"));
+    expect(localStorage.getItem("pathly.night.course")).toBe("c2");
+  });
 });

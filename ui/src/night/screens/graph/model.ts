@@ -5,7 +5,7 @@
  */
 import type { RoadmapGraphNode, RoadmapGraphResponse } from "../../../api/graph";
 import { computeLocalSubgraph } from "../../../api/graph";
-import { toGStatus } from "../../graph/engine";
+import { stageTone } from "../roadmap/model";
 import type { StatusTone } from "../../ui/kit";
 
 export type Pt = { x: number; y: number };
@@ -73,20 +73,17 @@ function rng(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-/** The status tone a node is drawn with. */
+/**
+ * The status tone a node is drawn with: the same effective status the roadmap shows. The saved
+ * stage status (self-marked, verified, live gate lock) wins; the Task-derived `status` is the
+ * fallback for older servers that do not send stage_status.
+ */
 export function toneOf(n: RoadmapGraphNode & RawExtras): StatusTone {
-  const s = toGStatus(n.status, n.known);
   const gated = n.stage_status === "locked" || Boolean(n.gate_locked);
-  switch (s) {
-    case "done":
-    case "progress":
-    case "review":
-    case "known":
-    case "locked":
-      return s;
-    default:
-      return gated ? "locked" : "available";
-  }
+  const fromStage = n.stage_status ? stageTone(n.stage_status, n.known, gated) : null;
+  // A plain "available" stage status adds nothing: keep the Task's done/review/progress tone.
+  if (fromStage && fromStage !== "available") return fromStage;
+  return stageTone(n.status, n.known, gated);
 }
 
 /**

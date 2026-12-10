@@ -83,6 +83,11 @@ export type Hint = { level: number; content: string; refused: boolean; reason: s
 export const fetchHint = (nodeId: string, exerciseId: string, level: number) =>
   call<Hint>(`${node(nodeId)}/exercises/${encodeURIComponent(exerciseId)}/hints`, { method: "POST", body: JSON.stringify({ level }) });
 
+/** POST …/exercises/{id}/attempts (#115, #163): marks an answer against the source's key; level 3 needs one first. */
+export type AttemptResult = { id: string; exercise_id: string; correct: boolean | null };
+export const submitAttempt = (nodeId: string, exerciseId: string, response: string) =>
+  call<AttemptResult>(`${node(nodeId)}/exercises/${encodeURIComponent(exerciseId)}/attempts`, { method: "POST", body: JSON.stringify({ response }) });
+
 /**
  * ADR 004: an AI-written check question must quote its source and name the page. Catalog and
  * learner-material questions are verbatim copies and only need their reference.

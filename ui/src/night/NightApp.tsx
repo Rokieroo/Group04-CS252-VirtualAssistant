@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { AppDataProvider, useApp } from "./data/AppData";
 import { toGStatus, type GLinkInput, type GNodeInput } from "./graph/engine";
 import { LivingGraphProvider, useLivingGraph } from "./graph/LivingGraph";
@@ -7,7 +7,7 @@ import { SCREENS } from "./screens";
 import Mina from "./screens/account/mina/Mina";
 import { MinaProvider } from "./shell/mina";
 import { Shell } from "./shell/Shell";
-import { ToastProvider } from "./ui/kit";
+import { Alert, Button, ToastProvider } from "./ui/kit";
 
 /** Screens shown without rail/top bar. */
 const BARE: RouteId[] = ["signin", "start"];
@@ -55,8 +55,13 @@ function Router() {
   // whenever the node count or explore mode changes), so it re-syncs when the data changes.
   const { course, graph: g } = app;
   const { engine, building } = graph;
+  // Signed out (sign-out or an expired session): drop the previous learner's graph at once.
+  // The provider stays mounted behind the sign-in page, so its titles would otherwise remain.
   useEffect(() => {
-    if (OWN_GRAPH.includes(id) || building) return;
+    if (!signedIn) engine.clear();
+  }, [signedIn, engine]);
+  useEffect(() => {
+    if (!signedIn || OWN_GRAPH.includes(id) || building) return;
     if (!course) {
       if (noCourses) engine.clear();
       return;
@@ -76,7 +81,7 @@ function Router() {
     });
     topics.filter((n) => !hasParent.has(n.id)).forEach((n) => links.push({ source: hub, target: n.id, cls: "spoke" }));
     engine.sync(nodes, links, "subject");
-  }, [id, course, g, engine, building, noCourses]);
+  }, [signedIn, id, course, g, engine, building, noCourses]);
 
   // Explore mode: what a background node is and where it leads.
   const nodesById = useMemo(() => new Map((g?.nodes ?? []).map((n) => [n.id, n])), [g]);
@@ -127,6 +132,29 @@ function Router() {
   }, [id]);
 
   const Screen = SCREENS[id];
+  // A failed course load is not an empty account: say so and offer a retry instead of the
+  // upload page. With no list yet the screen waits behind the error; otherwise it keeps the
+  // list it has.
+  const [retrying, setRetrying] = useState(false);
+  const retry = () => {
+    setRetrying(true);
+    void app.reloadCourses().finally(() => setRetrying(false));
+  };
+  const loadError =
+    signedIn && app.coursesError && !BARE.includes(id) ? (
+      <Alert
+        tone="red"
+        action={
+          <Button sm onClick={retry} disabled={retrying}>
+            {app.k12 ? "Thử lại" : "Try again"}
+          </Button>
+        }
+      >
+        <strong>{app.k12 ? "Không tải được danh sách môn học." : "Your courses could not be loaded."}</strong>{" "}
+        {app.k12 ? "Kiểm tra kết nối rồi thử lại." : app.coursesError}
+      </Alert>
+    ) : null;
+  const blocked = loadError && app.courses === null;
   const exploreAllowed = signedIn && graph.size > 0 && !NO_EXPLORE.includes(id) && !graph.building;
   return (
     <Shell
@@ -136,9 +164,12 @@ function Router() {
       exploreAllowed={exploreAllowed}
       overlays={signedIn && !BARE.includes(id) && app.companionMode !== "off" ? <Mina /> : null}
     >
-      <Suspense fallback={<div className="skeleton" style={{ height: 160 }} aria-hidden="true" />}>
-        <Screen key={id + (route.arg ?? "")} arg={id === route.id ? route.arg : undefined} />
-      </Suspense>
+      {loadError}
+      {!blocked && (
+        <Suspense fallback={<div className="skeleton" style={{ height: 160 }} aria-hidden="true" />}>
+          <Screen key={id + (route.arg ?? "")} arg={id === route.id ? route.arg : undefined} />
+        </Suspense>
+      )}
     </Shell>
   );
 }

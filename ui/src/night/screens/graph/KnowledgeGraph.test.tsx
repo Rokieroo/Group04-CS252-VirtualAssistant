@@ -4,7 +4,7 @@ import { afterEach, expect, it, onTestFinished } from "vitest";
 import { useApp } from "../../data/AppData";
 import { renderNight } from "../../test/renderNight";
 import KnowledgeGraph from "./KnowledgeGraph";
-import { buildModel } from "./model";
+import { buildModel, toneOf } from "./model";
 import { useCamera } from "./useCamera";
 
 afterEach(cleanup);
@@ -223,4 +223,18 @@ it("returns one stable camera object across renders", () => {
   const first = result.current;
   rerender();
   expect(result.current).toBe(first);
+});
+
+it("draws the saved stage status: self-marked shows as known, gate locks win over the Task status", () => {
+  // A marked-as-studied stage keeps its Task pending (status not_started) but stage_status self_marked.
+  const tone = (extra: Record<string, unknown>) => toneOf({ ...node("x", "X", 1, "not_started"), ...extra } as never);
+  expect(tone({ stage_status: "self_marked" })).toBe("known");
+  expect(tone({ stage_status: "verified_passed" })).toBe("done");
+  expect(tone({ stage_status: "locked", gate_locked: true })).toBe("locked");
+  expect(tone({ stage_status: "in_progress", gate_locked: true })).toBe("locked");
+  expect(tone({ stage_status: "available", known: { source: "placement" } })).toBe("known");
+  // Older servers without stage_status: the Task status is the fallback.
+  expect(tone({})).toBe("available");
+  expect(toneOf(node("y", "Y", 1, "mastered") as never)).toBe("done");
+  expect(toneOf({ ...node("y", "Y", 1, "mastered"), stage_status: "available" } as never)).toBe("done");
 });

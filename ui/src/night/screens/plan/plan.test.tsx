@@ -96,6 +96,18 @@ it("uploads a material from My materials", async () => {
   expect((post?.body as FormData).get("kind")).toBe("material");
 });
 
+it("keeps material uploads off until the file inventory has loaded", async () => {
+  const calls: Call[] = [];
+  renderNight(<Library arg="mine" />, {
+    route: "library",
+    api: api(calls, (m, p) => (p === "/courses/c1/sources" && m === "GET" ? new Response("{}", { status: 500 }) : undefined)),
+  });
+  expect(await screen.findByText(/Could not load|500|error/i)).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Upload materials" }) as HTMLButtonElement).disabled).toBe(true);
+  await userEvent.upload(screen.getByLabelText("Upload materials", { selector: "input" }), new File(["x"], "syllabus.pdf", { type: "application/pdf" }));
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
+});
+
 function MinaProbe() {
   const { context, isOpen } = useMina();
   return <output aria-label="mina">{isOpen ? `${context.topic}|${context.prompt}` : "closed"}</output>;

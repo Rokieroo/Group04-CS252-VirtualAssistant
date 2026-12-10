@@ -1,5 +1,5 @@
 /** Roadmap dialogs: the placement test (UC-17, #166) and the syllabus update diff (#230). */
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { BackendError, errorMessage } from "../../../api/backend";
 import { answerPlacement, startPlacement, type PlacementState } from "../../../api/placement";
 import {
@@ -11,6 +11,20 @@ import {
 } from "../../../api/syllabusUpdate";
 import { Alert, Button, Chip, Modal, Skeleton } from "../../ui/kit";
 import type { Labels } from "./labels";
+
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Keep keyboard focus inside the dialog when its content swaps (loading → loaded): the control
+ * that had focus (e.g. Cancel while loading) can disappear, which drops focus to the page.
+ */
+function useFocusInside(anchor: RefObject<HTMLElement | null>, step: unknown) {
+  useEffect(() => {
+    const dialog = anchor.current?.closest<HTMLElement>('[role="dialog"]');
+    if (!dialog || dialog.contains(document.activeElement)) return;
+    dialog.querySelector<HTMLElement>(`button.primary:not([disabled]), ${FOCUSABLE}`)?.focus();
+  }, [anchor, step]);
+}
 
 // ---------------------------------------------------------------- placement
 export function PlacementModal({ roadmapId, L, onClose, onFinished }: { roadmapId: string; L: Labels; onClose: () => void; onFinished: () => void }) {
@@ -60,11 +74,14 @@ export function PlacementModal({ roadmapId, L, onClose, onFinished }: { roadmapI
 
   const last = state?.last_attempt;
   const q = state?.status === "active" ? state.question : null;
+  const top = useRef<HTMLSpanElement>(null);
+  useFocusInside(top, `${state?.status}:${state?.asked}:${Boolean(error)}:${busy && !state}`);
   const cite = (c: { location: string; citation: { institution: string | null; title: string; page: number | null } }) =>
     [c.location, c.citation.institution || c.citation.title, c.citation.page ? `p.${c.citation.page}` : ""].filter(Boolean).join(" · ");
 
   return (
     <Modal title={L.plTitle} onClose={onClose}>
+      <span ref={top} hidden />
       {error && (
         <Alert tone="red" action={!state ? <Button sm onClick={start}>{L.tryAgain}</Button> : undefined}>
           {error}
@@ -74,6 +91,12 @@ export function PlacementModal({ roadmapId, L, onClose, onFinished }: { roadmapI
         <div className="stack" role="status">
           <span className="muted">{L.plPreparing}</span>
           <Skeleton height={90} />
+          {/* A focus target while the first question loads (Esc also closes). */}
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <Button variant="ghost" sm onClick={onClose}>
+              {L.upCancel}
+            </Button>
+          </div>
         </div>
       )}
       {last && (
@@ -210,6 +233,8 @@ export function SyllabusUpdateModal({ roadmapId, L, onClose, onChanged }: { road
     }
   }
 
+  const top = useRef<HTMLHeadingElement>(null);
+  useFocusInside(top, `${Boolean(data)}:${Boolean(error)}:${applied}`);
   const total = data?.changes.length ?? 0;
   const all = total > 0 && picked.size === total;
   const sched = data?.schedule;
@@ -223,7 +248,7 @@ export function SyllabusUpdateModal({ roadmapId, L, onClose, onChanged }: { road
 
   return (
     <Modal title={L.upTitle} onClose={onClose} wide>
-      <h2>{L.upTitle}</h2>
+      <h2 ref={top}>{L.upTitle}</h2>
       {error && (
         <Alert tone="red" action={!data ? <Button sm onClick={() => setVersion((v) => v + 1)}>{L.tryAgain}</Button> : undefined}>
           {error}
@@ -248,6 +273,12 @@ export function SyllabusUpdateModal({ roadmapId, L, onClose, onChanged }: { road
           <div className="stack" role="status">
             <span className="muted">{L.upComparing}</span>
             <Skeleton height={100} />
+            {/* A focus target while the comparison loads (Esc also closes). */}
+            <div className="row" style={{ justifyContent: "flex-end" }}>
+              <Button variant="ghost" sm onClick={onClose}>
+                {L.upCancel}
+              </Button>
+            </div>
           </div>
         )
       ) : (

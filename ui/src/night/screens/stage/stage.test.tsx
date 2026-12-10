@@ -222,3 +222,43 @@ it("sends a thumbs-down on a ranked source to its recommendation and hides it, o
   expect(calls.some((c) => c.path.startsWith("/resources/"))).toBe(false);
 });
 
+
+it("records an exercise attempt before the solution, and a refused hint keeps the ladder in place", async () => {
+  let attempted = false;
+  const calls = setup((m, p, b) => {
+    if (p === "/roadmap-nodes/n1/exercises/e1/attempts" && m === "POST") {
+      attempted = true;
+      return { id: "a1", exercise_id: "e1", mode: "auto", correct: false };
+    }
+    if (p === "/roadmap-nodes/n1/exercises/e1/hints" && m === "POST") {
+      const level = (b as { level: number }).level;
+      if (level >= 3 && !attempted)
+        return { level: 1, content: "The source solution unlocks only after you attempt an answer first.", refused: true, reason: "attempt_first", citation: null };
+      return { level, content: level >= 3 ? "Source answer: O(n)" : `Hint level ${level}: think`, refused: false, reason: null, citation: null };
+    }
+    return undefined;
+  });
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  fireEvent.click(await screen.findByText(/What does the merge step cost\?/, { selector: ".faint" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hint · 1/3" }));
+  await screen.findByText("Hint level 1: think");
+  fireEvent.click(screen.getByRole("button", { name: "Hint · 2/3" }));
+  await screen.findByText("Hint level 2: think");
+
+  const solution = screen.getByRole("button", { name: "Show the source’s solution · 3/3" }) as HTMLButtonElement;
+  fireEvent.click(solution);
+  expect((await screen.findByTestId("hint-refusal")).textContent).toMatch(/attempt an answer first/);
+  // The refusal took no rung: the same step is still offered and enabled.
+  await waitFor(() => expect(solution.disabled).toBe(false));
+  expect(screen.getByRole("button", { name: "Show the source’s solution · 3/3" })).toBe(solution);
+
+  fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "O(log n)" } });
+  fireEvent.click(screen.getByRole("button", { name: "Submit answer" }));
+  expect(await screen.findByText("Not correct yet.")).toBeTruthy();
+  expect(calls.find((c) => c.path.endsWith("/attempts"))?.body).toEqual({ response: "O(log n)" });
+  expect(screen.queryByTestId("hint-refusal")).toBeNull();
+
+  fireEvent.click(solution);
+  expect(await screen.findByText("Source answer: O(n)")).toBeTruthy();
+  expect(calls.filter((c) => c.path.endsWith("/hints")).map((c) => (c.body as { level: number }).level)).toEqual([1, 2, 3, 3]);
+});

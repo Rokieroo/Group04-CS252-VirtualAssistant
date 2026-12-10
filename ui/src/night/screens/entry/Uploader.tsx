@@ -12,12 +12,14 @@ import { useLivingGraph } from "../../graph/LivingGraph";
 import { navigate } from "../../router";
 import { Alert, Button, Seg, useToast } from "../../ui/kit";
 import {
+  bindSession,
   describeProblem,
   detectKind,
   looksLikeCurriculum,
   runCoursePipeline,
   runCurriculumPipeline,
   namingKey,
+  SessionChanged,
   type CourseOutcome,
   type CurriculumOutcome,
   type Kind,
@@ -111,6 +113,13 @@ export function useLaunch() {
   // A course a failed run created (POST /courses worked, a later step did not): the next
   // run for the same input reuses it instead of adding a duplicate.
   const orphan = useRef<{ course: Course; key: string } | null>(null);
+  // The app's authentication generation, when AppData provides one (the bearer is compared too).
+  const sessionNow = (app as { session?: number }).session;
+  const sessionRef = useRef(sessionNow);
+  useEffect(() => {
+    if (sessionRef.current !== sessionNow) orphan.current = null; // another learner's course
+    sessionRef.current = sessionNow;
+  }, [sessionNow]);
 
   useEffect(() => {
     alive.current = true;
@@ -235,6 +244,10 @@ export function useLaunch() {
       const level: Level = app.user?.account_level ?? "university";
       let kind: "subject" | "curriculum" = chosen === "curriculum" ? "curriculum" : "subject";
       let created: Course | null = null;
+      // Bound to the learner who started it: nothing is sent once they sign out or another
+      // learner signs in, even while a large file is still being read.
+      const started = sessionRef.current;
+      const guard = bindSession(() => sessionRef.current === started);
       setRun({ phase: "running", kind, name, step: 0, notes: {} });
       try {
         if (goals) kind = "subject";
@@ -247,15 +260,17 @@ export function useLaunch() {
           setRun((r) => (r.phase === "running" ? { ...r, step: i + 1, notes: note ? { ...r.notes, [i]: note } : r.notes } : r));
         };
         if (kind === "curriculum") {
-          const out = await runCurriculumPipeline(input, { level }, step);
+          const out = await runCurriculumPipeline(input, { level, guard }, step);
+          if (!guard.ok()) return;
           // Left the page while the backend worked: the courses exist, so list them.
           if (alive.current) playCurriculum(out, name);
           else void app.reloadCourses();
           return;
         }
         const existing = orphan.current?.key === namingKey(input) ? orphan.current.course : null;
-        const out = await runCoursePipeline(input, { goals, level, existing, onCourse: (c) => (created = c) }, step);
+        const out = await runCoursePipeline(input, { goals, level, existing, guard, onCourse: (c) => (created = c) }, step);
         orphan.current = null;
+        if (!guard.ok()) return;
         if (!alive.current) {
           void app.reloadCourses();
           return;
@@ -270,6 +285,12 @@ export function useLaunch() {
         }
         playCourse(out, name);
       } catch (e) {
+        if (e instanceof SessionChanged || !guard.ok()) {
+          // The previous learner's run: keep nothing of it for the next one.
+          orphan.current = null;
+          if (alive.current) setRun({ phase: "idle" });
+          return;
+        }
         if (created) {
           // The course was created before the failure: keep it for a retry, and list it.
           orphan.current = { course: created, key: namingKey(input) };

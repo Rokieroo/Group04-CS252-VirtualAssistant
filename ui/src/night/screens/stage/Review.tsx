@@ -1,13 +1,14 @@
 import "./stage.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { errorMessage } from "../../../api/backend";
+import { call, errorMessage } from "../../../api/backend";
 import { fetchDueReviews, submitReview, type DueReviewCard } from "../../../api/reviews";
+import type { Roadmap } from "../../../api/types";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Empty, Skeleton, useToast } from "../../ui/kit";
-import { fetchCourseSources } from "./api";
+import { fetchCourseSources, type CourseSource } from "./api";
 import { useLabels } from "./labels";
 import { SourcePage, type SourceRef } from "./SourcePage";
 
@@ -20,11 +21,27 @@ const RATES = [
 
 const TYPE: Record<string, string> = { mcq: "Multiple choice", numeric: "Numeric", short: "Short answer", proof: "Proof", code: "Code" };
 
+/** What a review card needs from the course that owns it: stage titles and source pages. */
+type CourseIndex = { courseId?: string; titles: Map<string, string>; pages: CourseSource[] };
+
+const titlesOf = (roadmaps: (Roadmap | null | undefined)[]) => new Map(roadmaps.flatMap((r) => r?.nodes ?? []).map((n) => [n.id, n.title] as [string, string]));
+
+async function indexCourse(courseId: string): Promise<CourseIndex> {
+  const [roadmaps, pages] = await Promise.all([
+    call<Roadmap[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`).catch(() => [] as Roadmap[]),
+    fetchCourseSources(courseId).catch(() => [] as CourseSource[]),
+  ]);
+  return { courseId, titles: titlesOf(roadmaps), pages };
+}
+
+const owns = (ix: CourseIndex, card: DueReviewCard) =>
+  Boolean((card.node_id && ix.titles.has(card.node_id)) || (card.source_id && ix.pages.some((p) => p.id === card.source_id)));
+
 /** Review session (#review): FSRS cards due today. Space shows the answer, 1–4 rates it. */
 export default function Review() {
   const L = useLabels();
   const toast = useToast();
-  const { course, roadmap } = useApp();
+  const { course, courses, roadmap, setCourseId } = useApp();
   const due = useAsync<DueReviewCard[]>(() => fetchDueReviews(), []);
   const pages = useAsync(course ? () => fetchCourseSources(course.id).catch(() => []) : null, [course?.id]);
   const [index, setIndex] = useState(0);
@@ -39,8 +56,21 @@ export default function Review() {
   const card: DueReviewCard | undefined = cards[index];
   useCrumb([L.reviewCrumb(Math.max(0, cards.length - index))]);
 
-  const stageTitle = card?.node_id ? roadmap?.nodes.find((n) => n.id === card.node_id)?.title : undefined;
-  const page = useMemo(() => (card?.source_id ? (pages.data ?? []).find((p) => p.id === card.source_id) : undefined), [card, pages.data]);
+  // /reviews/due spans every course: a card may belong to a course other than the selected one.
+  // Look the other courses up only when a card is not found in the selected one.
+  const current = useMemo<CourseIndex>(() => ({ courseId: course?.id, titles: titlesOf([roadmap]), pages: pages.data ?? [] }), [course?.id, roadmap, pages.data]);
+  const currentReady = !course || (roadmap !== undefined && !pages.loading);
+  const elsewhere = Boolean(card && (card.node_id || card.source_id) && currentReady && !owns(current, card));
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    if (elsewhere) setWide(true);
+  }, [elsewhere]);
+  const otherIds = (courses ?? []).map((c) => c.id).filter((id) => id !== course?.id);
+  const others = useAsync<CourseIndex[]>(wide && otherIds.length ? () => Promise.all(otherIds.map(indexCourse)) : null, [wide, otherIds.join("|")]);
+  const owner = card && !owns(current, card) ? (others.data?.find((ix) => owns(ix, card)) ?? current) : current;
+
+  const stageTitle = card?.node_id ? owner.titles.get(card.node_id) : undefined;
+  const page = useMemo(() => (card?.source_id ? owner.pages.find((p) => p.id === card.source_id) : undefined), [card, owner]);
   // Cards without a verified quoted exercise (e.g. generated stages, #407) come with an empty
   // prompt and a placeholder type: show a recall card for the stage, never a blank question.
   const prompt = card?.prompt?.trim() ?? "";
@@ -127,7 +157,15 @@ export default function Review() {
           <div className="row">
             {prompt && <span className="chip">{TYPE[card.type] ?? card.type}</span>}
             {stageTitle && (
-              <a className="wiki st-wiki" style={{ fontSize: 12 }} href={href("stage", card.node_id!)}>
+              <a
+                className="wiki st-wiki"
+                style={{ fontSize: 12 }}
+                href={href("stage", card.node_id!)}
+                onClick={() => {
+                  // The stage screen reads the selected course's roadmap: open the card's own course.
+                  if (owner.courseId && owner.courseId !== course?.id) setCourseId(owner.courseId);
+                }}
+              >
                 {stageTitle}
               </a>
             )}
@@ -183,7 +221,7 @@ export default function Review() {
       <p className="faint" style={{ textAlign: "center", fontSize: 12, marginTop: 14 }}>
         {L.reviewFooter}
       </p>
-      {source && <SourcePage courseId={course?.id} source={source} onClose={() => setSource(null)} />}
+      {source && <SourcePage courseId={owner.courseId} source={source} onClose={() => setSource(null)} />}
     </div>
   );
 }

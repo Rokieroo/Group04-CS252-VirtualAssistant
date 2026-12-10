@@ -93,12 +93,25 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
     engine.heat(0.3);
   }, [building, exploring, engine]);
 
-  const genesis = useCallback(
-    (o: GenesisOptions) => {
+  // One genesis owns the overlay, the timers and `building` at a time. A second call while one
+  // runs (two course builds on the programme page) waits its turn instead of taking over: its
+  // overlay, Skip action and completion callback all start once the first one has finished.
+  const genesis = useMemo(() => {
+    type Job = { o: GenesisOptions; focus: string | null; state: "queued" | "running" | "done"; finish?: (cancel: boolean) => void };
+    const queue: Job[] = [];
+    let active: Job | null = null;
+    const complete = (o: GenesisOptions) => {
+      o.steps.forEach((f) => f());
+      (o.after ?? []).forEach((f) => f());
+    };
+    const start = (job: Job) => {
+      const { o } = job;
+      job.state = "running";
+      active = job;
+      engine.focusId = job.focus;
       const T: number[] = [];
       const sp = reduce() ? 0.25 : 1;
       let t = 500 * sp;
-      let running = true;
       const at = (dt: number, fn: () => void) => {
         t += dt * sp;
         T.push(window.setTimeout(fn, t));
@@ -126,24 +139,42 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
       at(400, () => say(o.lines.length - 1));
       at(1200, () => setGn((g) => g && { ...g, title: o.doneTitle, line: o.doneLine, done: true }));
       const finish = (cancel: boolean) => {
-        if (!running) return;
-        running = false;
+        if (job.state !== "running") return;
+        job.state = "done";
         T.forEach(clearTimeout);
-        o.steps.forEach((f) => f());
-        (o.after ?? []).forEach((f) => f());
+        complete(o);
         engine.heat(0.6);
         engine.focusId = null;
-        setBuilding(false);
-        setGn((g) => g && { ...g, out: true });
-        window.setTimeout(() => setGn((g) => (g?.out ? null : g)), 700);
+        active = null;
+        const next = queue.shift();
+        if (next) start(next);
+        else {
+          setBuilding(false);
+          setGn((g) => g && { ...g, out: true });
+          window.setTimeout(() => setGn((g) => (g?.out ? null : g)), 700);
+        }
         if (!cancel) o.onDone?.();
       };
+      job.finish = finish;
       skipRef.current = () => finish(false);
       at(1300, () => finish(false));
-      return { cancel: () => finish(true) };
-    },
-    [engine],
-  );
+    };
+    return (o: GenesisOptions) => {
+      const job: Job = { o, focus: engine.focusId, state: "queued" };
+      if (active) queue.push(job);
+      else start(job);
+      return {
+        cancel: () => {
+          if (job.state === "running") return job.finish?.(true);
+          if (job.state !== "queued") return;
+          // Cancelled while waiting: drop it from the queue, but leave its nodes behind.
+          job.state = "done";
+          queue.splice(queue.indexOf(job), 1);
+          complete(o);
+        },
+      };
+    };
+  }, [engine]);
 
   const focus = useCallback(
     (id: string | null) => {
@@ -284,6 +315,19 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
       bd.removeEventListener("pointermove", move);
       bd.removeEventListener("pointerup", up);
       bd.removeEventListener("pointercancel", up);
+      // Closed mid-drag (G, Esc): pointerup will never reach `up`, so end the drag here. The node
+      // returns to the simulation unpinned (only a completed drag pins) and the engine can idle.
+      if (drag) {
+        const d = drag;
+        drag = null;
+        delete d.n.drag;
+        try {
+          if (bd.hasPointerCapture?.(d.id)) bd.releasePointerCapture(d.id);
+        } catch {
+          /* the pointer is already gone */
+        }
+        engine.heat(0.3);
+      }
       bd.classList.remove("dragging", "over-node");
       engine.focusId = null;
       engine.refocus();

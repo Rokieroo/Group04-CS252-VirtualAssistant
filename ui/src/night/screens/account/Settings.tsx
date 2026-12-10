@@ -20,7 +20,7 @@ import {
   type Mood,
 } from "./companion";
 import "./preview";
-import { loadPreferences, readStudyTime, savePreferences, saveStudyTime, type StudyTime } from "./studyTime";
+import { loadPreferences, readStudyTime, savePreferences, saveStudyTime, StudyTimeStorageError, type StudyTime } from "./studyTime";
 
 /** #settings: study time, Mina, appearance and account (#419, #341). */
 export default function Settings() {
@@ -53,11 +53,19 @@ export default function Settings() {
     setTimeError("");
     try {
       const saved = await saveStudyTime(time);
-      prefs.setData({ ...(prefs.data ?? { guide_enabled: true, weekly_reminder: true }), ...saved });
+      if (saved.prefs) prefs.setData({ ...(prefs.data ?? { guide_enabled: true, weekly_reminder: true }), ...saved.prefs });
       markDirty(false);
-      toast(t("Study time saved.", "Đã lưu thời gian học."));
+      toast(
+        saved.where === "account"
+          ? t("Study time saved.", "Đã lưu thời gian học.")
+          : t("Study time saved on this device only. Your account can't store it yet.", "Đã lưu thời gian học trên thiết bị này. Tài khoản chưa lưu được mục này."),
+      );
     } catch (e) {
-      setTimeError(errorMessage(e, t("Couldn't save your study time. Try again.", "Chưa lưu được thời gian học. Thử lại nhé.")));
+      setTimeError(
+        e instanceof StudyTimeStorageError
+          ? t("This browser couldn't store your study time. Check that site storage is allowed, then try again.", "Trình duyệt không lưu được thời gian học. Hãy cho phép lưu trữ trang web rồi thử lại.")
+          : errorMessage(e, t("Couldn't save your study time. Try again.", "Chưa lưu được thời gian học. Thử lại nhé.")),
+      );
     } finally {
       setTimeBusy(false);
     }

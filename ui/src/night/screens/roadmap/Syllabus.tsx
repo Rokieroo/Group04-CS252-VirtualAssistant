@@ -7,15 +7,17 @@
 import "./preview";
 import "./roadmap.css";
 import { useEffect, useMemo, useState } from "react";
-import { BackendError } from "../../../api/backend";
+import { BackendError, call } from "../../../api/backend";
 import { liveCoreService, type SyllabusDraft, type TopicDetail } from "../../../api/core";
 import { setNodeKnown } from "../../../api/placement";
 import { fetchSavedSyllabus, syllabusError, validateDraft } from "../../../api/syllabus";
+import type { Roadmap } from "../../../api/types";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Chip, Empty, Head, Skeleton, Tabs, useToast } from "../../ui/kit";
+import { dropDraft, readDraft } from "../entry/drafts";
 import { useSyLabels, type SyLabels } from "./labels";
 
 type Tab = "clo" | "weeks" | "assess" | "books";
@@ -55,15 +57,11 @@ function cleanDraft(d: SyllabusDraft): SyllabusDraft {
 const Page = ({ n, S }: { n?: number | null; S: SyLabels }) =>
   n != null ? <Chip tone="cite">{S.page(n)}</Chip> : <Chip tone="nosrc">{S.noPage}</Chip>;
 
-/** Same key as entry/pipeline.ts and the classic CoreJourney (inlined to keep the PDF reader out). */
-const draftKey = (courseId: string) => "pathly.syllabusDraft." + courseId;
-
-/** The draft the uploader kept for review (see entry/pipeline.ts), when the server has none yet. */
+/** The draft the uploader kept for review (see entry/drafts.ts), when the server has none yet. */
 function pendingDraft(courseId: string): SyllabusDraft | null {
+  const draft = readDraft(courseId);
+  if (!draft) return null;
   try {
-    const raw = sessionStorage.getItem(draftKey(courseId));
-    if (!raw) return null;
-    const draft = JSON.parse(raw) as SyllabusDraft;
     return normalizeDraft({ ...draft, warnings: draft.warnings ?? [] });
   } catch {
     return null;
@@ -71,7 +69,7 @@ function pendingDraft(courseId: string): SyllabusDraft | null {
 }
 
 export default function Syllabus({ arg }: { arg?: string }) {
-  const { course, courses, roadmap, graph, reloadRoadmap } = useApp();
+  const { course, courses, roadmap, graph, reloadRoadmap, setCourseId } = useApp();
   const S = useSyLabels();
   const toast = useToast();
   const courseId = arg || course?.id || "";
@@ -100,6 +98,12 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [building, setBuilding] = useState(false);
+  // Does this course have a roadmap yet? A confirmed syllabus without one offers "Build roadmap".
+  const roadmaps = useAsync(
+    courseId ? () => call<Roadmap[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`) : null,
+    [courseId, roadmap?.id],
+  );
   useEffect(() => {
     if (saved.data !== undefined) {
       setDraft(saved.data);
@@ -173,7 +177,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
     try {
       const next = await liveCoreService.confirm({ ...cleanDraft(draft), course_id: draft.course_id ?? courseId });
       setDraft(normalizeDraft(next));
-      sessionStorage.removeItem(draftKey(courseId));
+      dropDraft(courseId);
       setEdited(new Set());
       setDone(true);
       toast(S.confirmed);
@@ -183,6 +187,36 @@ export default function Syllabus({ arg }: { arg?: string }) {
       setBusy(false);
     }
   }
+
+  /** First roadmap for a confirmed syllabus (the upload stopped for review before generating). */
+  async function build() {
+    if (!draft?.id || building) return;
+    setBuilding(true);
+    setError("");
+    try {
+      const generated = await liveCoreService.generate(draft.id, courseId);
+      await liveCoreService.save(generated);
+      if (course?.id === courseId) await reloadRoadmap();
+      else setCourseId(courseId); // selecting the course loads its new roadmap
+      navigate("roadmap", courseId);
+    } catch (e) {
+      setError(`${S.buildFailed} ${syllabusError(e)}`);
+      setBuilding(false);
+    }
+  }
+  const hasRoadmap = (roadmap != null && roadmap.course_id === courseId) || Boolean(roadmaps.data?.length);
+  const canBuild = draft.status === "confirmed" && Boolean(draft.id) && roadmaps.data !== undefined && !hasRoadmap;
+
+  // Estimated weeks need term dates (or an untick) before the validator lets Confirm through.
+  const term = (key: "term_start" | "term_end") => String(draft.course?.[key]?.value ?? "");
+  const setTerm = (key: "term_start" | "term_end", value: string) => {
+    const courseInfo = { ...(draft.course ?? {}) };
+    if (value) courseInfo[key] = { ...courseInfo[key], value };
+    else delete courseInfo[key];
+    mark(`course.${key}`);
+    update({ course: courseInfo });
+  };
+  const needsTerm = draft.weeks.some((w) => w.estimated) || blocking.some((w) => w.code === "term_order");
 
   const total = draft.assessments.reduce((n, a) => n + (Number(a.weight) || 0), 0);
   const weightsOff = draft.assessments.length > 0 && Math.abs(total - 100) > 1;
@@ -227,8 +261,21 @@ export default function Syllabus({ arg }: { arg?: string }) {
     ) : (
       <Empty title={S.noOutcomes} />
     );
+  const termRow = needsTerm && (
+    <div className="row sy-term" style={{ gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
+      <b>{S.courseInfo}</b>
+      {(["term_start", "term_end"] as const).map((key) => (
+        <label key={key} className={`row${ed(`course.${key}`)}`} style={{ gap: 6 }}>
+          {key === "term_start" ? S.termStart : S.termEnd}
+          <input type="date" style={{ width: "auto" }} value={term(key)} onChange={(e) => setTerm(key, e.target.value)} />
+        </label>
+      ))}
+    </div>
+  );
   if (tab === "weeks")
     body = draft.weeks.length ? (
+      <>
+      {termRow}
       <table>
         <thead>
           <tr>
@@ -242,7 +289,23 @@ export default function Syllabus({ arg }: { arg?: string }) {
             const details = detailsOf(w);
             return (
               <tr key={i}>
-                <td className="mono">W{w.week}</td>
+                <td className="mono">
+                  W{w.week}
+                  {(w.estimated || edited.has(`w.${i}.est`)) && (
+                    <label className="sy-check" style={{ display: "flex", fontFamily: "inherit" }}>
+                      <input
+                        type="checkbox"
+                        aria-label={S.estimatedWeek(w.week)}
+                        checked={Boolean(w.estimated)}
+                        onChange={(e) => {
+                          mark(`w.${i}.est`);
+                          editWeek(i, (x) => ({ ...x, estimated: e.target.checked }));
+                        }}
+                      />
+                      {S.estimated}
+                    </label>
+                  )}
+                </td>
                 <td>
                   <div className="sy-topics">
                     {w.topics.map((t, j) => {
@@ -325,8 +388,12 @@ export default function Syllabus({ arg }: { arg?: string }) {
           })}
         </tbody>
       </table>
+      </>
     ) : (
-      <Empty title={S.noWeeks} />
+      <>
+        {termRow}
+        <Empty title={S.noWeeks} />
+      </>
     );
   if (tab === "assess")
     body = draft.assessments.length ? (
@@ -455,7 +522,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
           <div className="stack sy-actions">
             <div className="row">
               <Button href={href("roadmap")}>{S.back}</Button>
-              <Button variant="primary" disabled={busy || blocking.length > 0} aria-describedby={blocking.length ? "sy-blocking" : undefined} onClick={() => void confirm()}>
+              <Button variant="primary" disabled={busy || building || blocking.length > 0} aria-describedby={blocking.length ? "sy-blocking" : undefined} onClick={() => void confirm()}>
                 {busy ? S.confirming : S.confirm}
               </Button>
             </div>
@@ -467,7 +534,22 @@ export default function Syllabus({ arg }: { arg?: string }) {
           </div>
         }
       />
-      {done && (
+      {canBuild && (
+        <div className="sy-warn">
+          <Alert
+            tone="teal"
+            icon="✓"
+            action={
+              <Button sm variant="primary" disabled={building} onClick={() => void build()}>
+                {building ? S.building : S.build}
+              </Button>
+            }
+          >
+            {done && <b>{S.confirmed}</b>} {S.buildBody}
+          </Alert>
+        </div>
+      )}
+      {done && !canBuild && (
         <div className="sy-warn">
           <Alert tone="teal" icon="✓" action={<Button sm onClick={() => navigate("roadmap", courseId)}>{S.openUpdate}</Button>}>
             <b>{S.confirmed}</b> {S.confirmedBody}
@@ -503,7 +585,12 @@ export default function Syllabus({ arg }: { arg?: string }) {
             ["books", S.textbooks, draft.textbooks.length],
           ]}
         />
-        <div role="tabpanel">{body}</div>
+        <div role="tabpanel">
+          {/* Edits wait while Confirm is saving: the reply replaces the draft. */}
+          <fieldset disabled={busy || building} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+            {body}
+          </fieldset>
+        </div>
       </div>
     </div>
   );

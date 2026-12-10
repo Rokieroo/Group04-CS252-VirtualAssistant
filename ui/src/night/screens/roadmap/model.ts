@@ -57,7 +57,11 @@ export interface RoadmapModel {
   lit: number;
 }
 
-function toTone(status: string | undefined, known: unknown, locked: boolean): StatusTone {
+/**
+ * The effective tone of a stage: known first, then its stage status; a live prerequisite lock
+ * hides "available"/"in progress". The knowledge graph uses the same rule (graph/model.ts).
+ */
+export function stageTone(status: string | null | undefined, known: unknown, locked: boolean): StatusTone {
   let tone: StatusTone;
   if (known) tone = "known";
   else
@@ -131,7 +135,7 @@ export function buildModel(
         title: s.title,
         // Older responses omit resolved_week. An explicit null means unscheduled.
         week: s.resolved_week === undefined ? s.week : s.resolved_week,
-        tone: toTone(s.status, known, s.gate_locked),
+        tone: stageTone(s.status, known, s.gate_locked),
         minutes: s.est_minutes ?? r?.est_minutes ?? r?.duration_minutes ?? g?.est_minutes ?? 60,
         origin: s.origin,
         known,

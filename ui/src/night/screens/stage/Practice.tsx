@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { errorMessage } from "../../../api/backend";
 import { fetchExercisePointers, fetchNodeExercises, type ExerciseCitation, type ExerciseItem } from "../../../api/exercises";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { Alert, Button, Card, Cite, Empty, Skeleton, useToast } from "../../ui/kit";
-import { domainOf, fetchAssessment, fetchHint, isGrounded, isHttp, submitAssessment, type AssessmentResult, type Hint, type StageAssessment } from "./api";
+import { domainOf, fetchAssessment, fetchHint, isGrounded, isHttp, submitAssessment, submitAttempt, type AssessmentResult, type Hint, type StageAssessment } from "./api";
 import { useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
 
@@ -18,17 +18,47 @@ export function citeLabel(c: ExerciseCitation | { title?: string | null; page?: 
 function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: ExerciseItem; nodeId: string; onOpenSource: (s: SourceRef) => void }) {
   const L = useLabels();
   const [hints, setHints] = useState<Hint[]>([]);
+  // A refusal (e.g. "attempt first") is shown on its own and never takes a rung of the ladder.
+  const [refusal, setRefusal] = useState<Hint | null>(null);
+  // A graded checkpoint never releases level 3, so asking again cannot succeed.
+  const [closed, setClosed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [response, setResponse] = useState("");
+  const [verdict, setVerdict] = useState<string | null>(null);
   const next = hints.length + 1;
   const ask = async () => {
     setBusy(true);
     setError(null);
     try {
       const h = await fetchHint(nodeId, item.id, next);
-      setHints((x) => [...x, h]);
+      if (h.refused) {
+        setRefusal(h);
+        if (h.reason === "graded") setClosed(true);
+      } else {
+        setRefusal(null);
+        setHints((x) => [...x, h]);
+      }
     } catch (e) {
       setError(errorMessage(e, "Could not load a hint."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  // Level 3 unlocks on the server only after an attempt (#163). Show the verdict only, never the key.
+  const attempt = async (e: FormEvent) => {
+    e.preventDefault();
+    const text = response.trim();
+    if (busy || !text) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await submitAttempt(nodeId, item.id, text);
+      setResponse("");
+      setVerdict(r.correct === null ? L.answerSaved : r.correct ? L.answerCorrect : L.answerWrong);
+      setRefusal((x) => (x?.reason === "attempt_first" ? null : x));
+    } catch (err) {
+      setError(errorMessage(err, "Could not save your answer."));
     } finally {
       setBusy(false);
     }
@@ -60,13 +90,29 @@ function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: Exerc
             <div className="kicker" style={{ color: "var(--lav)" }}>
               {h.level >= 3 ? L.solution : L.hintOf(h.level)}
             </div>
-            <div style={{ marginTop: 4 }}>{h.refused ? h.reason || h.content : h.content}</div>
+            <div style={{ marginTop: 4 }}>{h.content}</div>
             {h.citation && <span style={{ display: "inline-block", marginTop: 6 }}><Cite>{citeLabel(h.citation)}</Cite></span>}
           </div>
         ))}
+        {refusal && (
+          <div className="hint" data-testid="hint-refusal" role="status">
+            {refusal.content}
+          </div>
+        )}
+        <form className="row" style={{ flexWrap: "nowrap", marginTop: 12 }} onSubmit={(e) => void attempt(e)}>
+          <input type="text" value={response} onChange={(e) => setResponse(e.target.value)} placeholder={L.yourAnswer} aria-label={L.yourAnswer} autoComplete="off" maxLength={4000} disabled={busy} />
+          <Button sm type="submit" disabled={busy || !response.trim()}>
+            {L.submitAnswer}
+          </Button>
+        </form>
+        {verdict && (
+          <p className="faint" role="status" style={{ marginTop: 6 }}>
+            {verdict}
+          </p>
+        )}
         {error && <Alert tone="red">{error}</Alert>}
         <div className="row" style={{ marginTop: 12 }}>
-          <Button sm disabled={busy || next > 3} onClick={() => void ask()}>
+          <Button sm disabled={busy || closed || next > 3} onClick={() => void ask()}>
             {next >= 3 ? L.solution : L.hint}
             {next <= 3 ? ` · ${next}/3` : ""}
           </Button>

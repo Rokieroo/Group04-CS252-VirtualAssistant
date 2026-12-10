@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CompanionMode, User } from "../../api";
-import { backendEnabled, call, session, SESSION_ENDED } from "../../api/backend";
+import { backendEnabled, BackendError, call, session, SESSION_ENDED } from "../../api/backend";
 import { fetchRoadmapGraph, type RoadmapGraphResponse } from "../../api/graph";
 import type { Roadmap } from "../../api/types";
 
@@ -23,13 +23,21 @@ export interface AppData {
   /** live = real backend; preview = recorded sample data (no backend configured). */
   mode: "live" | "preview";
   token: string | null;
+  /**
+   * Authentication generation: changes on every sign-in, sign-out, token change and session
+   * expiry. Bind account-owned async work to it and drop results whose generation has passed.
+   */
+  session: number;
   setToken: (t: string | null) => void;
   signOut: () => void;
   user: User | null;
   k12: boolean;
   companionMode: CompanionMode | null;
   setUser: (u: User) => void;
+  /** null until the first successful load; a failed reload keeps the previous list. */
   courses: Course[] | null;
+  /** Why the last course load failed (null after a successful load); retry with reloadCourses. */
+  coursesError: string | null;
   reloadCourses: () => Promise<Course[]>;
   course: Course | null;
   setCourseId: (id: string | null) => void;
@@ -62,54 +70,91 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [token, setTokenState] = useState<string | null>(() => session.get() || null);
   const [user, setUser] = useState<User | null>(null);
   const [courses, setCourses] = useState<Course[] | null>(null);
+  const [coursesError, setCoursesError] = useState<string | null>(null);
   const [courseId, setCourseIdState] = useState<string | null>(readCourse);
   const [roadmap, setRoadmap] = useState<Roadmap | null | undefined>(undefined);
   const [graph, setGraph] = useState<RoadmapGraphResponse | null>(null);
 
-  const setToken = useCallback((t: string | null) => {
-    if (t) session.set(t);
-    setTokenState(t);
+  // Authentication generation. Every account-owned load captures it and drops its result once
+  // it has moved on, so a reply for the previous learner never lands in the next one's session.
+  const [gen, setGen] = useState(0);
+  const genRef = useRef(0);
+  const tokenRef = useRef(token);
+  const coursesRef = useRef(courses);
+  coursesRef.current = courses;
+  /** Start a new generation and drop everything the previous account owned. */
+  const resetAccount = useCallback(() => {
+    genRef.current += 1;
+    setGen(genRef.current);
+    setUser(null);
+    setCourses(null);
+    setCoursesError(null);
+    setRoadmap(undefined);
+    setGraph(null);
   }, []);
+
+  const setToken = useCallback(
+    (t: string | null) => {
+      if (t) session.set(t);
+      else session.clear();
+      if (t !== tokenRef.current) {
+        tokenRef.current = t;
+        resetAccount();
+      }
+      setTokenState(t);
+    },
+    [resetAccount],
+  );
 
   const signOut = useCallback(() => {
     if (token && mode === "live") void call("/auth/logout", { method: "POST" }).catch(() => {});
     session.clear();
+    tokenRef.current = null;
     setTokenState(null);
-    setUser(null);
-    setCourses(null);
-    setRoadmap(undefined);
-    setGraph(null);
-  }, [token, mode]);
+    resetAccount();
+  }, [token, mode, resetAccount]);
 
   useEffect(() => {
     const end = () => {
+      tokenRef.current = null;
       setTokenState(null);
-      setUser(null);
+      resetAccount();
     };
     window.addEventListener(SESSION_ENDED, end);
     return () => window.removeEventListener(SESSION_ENDED, end);
-  }, []);
+  }, [resetAccount]);
 
   useEffect(() => {
     if (!token) return;
     let on = true;
+    const g = genRef.current;
     call<User>("/me").then(
-      (u) => on && setUser(u),
+      (u) => on && g === genRef.current && setUser(u),
       () => {},
     );
     return () => {
       on = false;
     };
-  }, [token]);
+  }, [token, gen]);
 
   const reloadCourses = useCallback(async () => {
-    const list = await call<Course[]>("/courses").catch(() => [] as Course[]);
-    setCourses(list);
-    return list;
+    const g = genRef.current;
+    try {
+      const list = await call<Course[]>("/courses");
+      if (g !== genRef.current) return [];
+      setCourses(list);
+      setCoursesError(null);
+      return list;
+    } catch (e) {
+      if (g !== genRef.current) return [];
+      // Keep the list the learner already has: a failed load is not an empty account.
+      setCoursesError(e instanceof BackendError && e.status === 0 ? e.message : "The server could not send your course list.");
+      return coursesRef.current ?? [];
+    }
   }, []);
   useEffect(() => {
     if (token) void reloadCourses();
-  }, [token, reloadCourses]);
+  }, [token, gen, reloadCourses]);
 
   const course = useMemo(() => {
     if (!courses?.length) return null;
@@ -134,17 +179,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const roadmapRun = useRef(0);
   const reloadRoadmap = useCallback(async () => {
     const run = ++roadmapRun.current;
+    const g = genRef.current;
+    const current = () => run === roadmapRun.current && g === genRef.current;
     if (!courseKey) {
       setRoadmap(null);
       setGraph(null);
       return;
     }
     const list = await call<Roadmap[]>(`/courses/${encodeURIComponent(courseKey)}/roadmaps`).catch(() => [] as Roadmap[]);
-    if (run !== roadmapRun.current) return;
+    if (!current()) return;
     const latest = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
     setRoadmap(latest);
     const next = latest ? await fetchRoadmapGraph(latest.id).catch(() => null) : null;
-    if (run !== roadmapRun.current) return;
+    if (!current()) return;
     setGraph(next);
   }, [courseKey]);
   useEffect(() => {
@@ -159,6 +206,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     () => ({
       mode,
       token,
+      session: gen,
       setToken,
       signOut,
       user,
@@ -166,6 +214,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       companionMode: user ? (user.companion_mode ?? "buddy") : null,
       setUser,
       courses,
+      coursesError,
       reloadCourses,
       course,
       setCourseId,
@@ -173,7 +222,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       graph,
       reloadRoadmap,
     }),
-    [mode, token, setToken, signOut, user, courses, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap],
+    [mode, token, gen, setToken, signOut, user, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
