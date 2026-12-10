@@ -120,3 +120,6 @@ th.acc-num{text-align:right}
 .acc-menu{max-height:330px;overflow:auto;scrollbar-width:thin}
 .acc-menu button{padding:7px 12px}
 .mina.acc-mina:not([data-docked="true"]) .mina-body{min-height:250px}
+/* "Mina is an AI" sits centred right under the composer, no divider between them. */
+.mina.acc-mina .mina-foot{border-top:0;justify-content:center;padding:0 18px 10px}
+.mina.acc-mina .acc-compose{padding-bottom:6px}
