@@ -120,6 +120,10 @@ export function useLaunch() {
     if (sessionRef.current !== sessionNow) orphan.current = null; // another learner's course
     sessionRef.current = sessionNow;
   }, [sessionNow]);
+  // Read from the provider, so a continuation still sees a session change after this screen
+  // has unmounted (sessionRef stops updating then).
+  const liveSession = (app as { liveSession?: () => number }).liveSession;
+  const sessionAt = useCallback(() => (liveSession ? liveSession() : sessionRef.current), [liveSession]);
 
   useEffect(() => {
     alive.current = true;
@@ -152,8 +156,9 @@ export function useLaunch() {
 
   const playCourse = useCallback(
     (out: Extract<CourseOutcome, { status: "built" }>, kicker: string) => {
-      const started = sessionRef.current;
-      const sameSession = () => sessionRef.current === started;
+      const started = sessionAt();
+      const guard = bindSession(() => sessionAt() === started);
+      const sameSession = guard.ok;
       const { engine } = lg;
       const c = out.course;
       const hub = "hub:" + c.id;
@@ -201,13 +206,14 @@ export function useLaunch() {
         });
       };
     },
-    [lg, app, vi, L.courseReady, L.courseNext],
+    [lg, app, vi, L.courseReady, L.courseNext, sessionAt],
   );
 
   const playCurriculum = useCallback(
     (out: CurriculumOutcome, kicker: string) => {
-      const started = sessionRef.current;
-      const sameSession = () => sessionRef.current === started;
+      const started = sessionAt();
+      const guard = bindSession(() => sessionAt() === started);
+      const sameSession = guard.ok;
       const { engine } = lg;
       const { map } = out;
       engine.clear();
@@ -243,7 +249,7 @@ export function useLaunch() {
         void app.reloadCourses();
       };
     },
-    [lg, app, vi, L.programReady, L.programNext],
+    [lg, app, vi, L.programReady, L.programNext, sessionAt],
   );
 
   const launch = useCallback(
@@ -255,8 +261,8 @@ export function useLaunch() {
       let created: Course | null = null;
       // Bound to the learner who started it: nothing is sent once they sign out or another
       // learner signs in, even while a large file is still being read.
-      const started = sessionRef.current;
-      const guard = bindSession(() => sessionRef.current === started);
+      const started = sessionAt();
+      const guard = bindSession(() => sessionAt() === started);
       setRun({ phase: "running", kind, name, step: 0, notes: {} });
       try {
         if (goals) kind = "subject";
@@ -310,7 +316,7 @@ export function useLaunch() {
         if (alive.current) setRun({ phase: "error", problem: describeProblem(e, { vi, file, curriculum: kind === "curriculum" }) });
       }
     },
-    [app, vi, toast, L.review, playCourse, playCurriculum],
+    [app, vi, toast, L.review, playCourse, playCurriculum, sessionAt],
   );
 
   return { run, launch, reset: () => setRun({ phase: "idle" }), L };

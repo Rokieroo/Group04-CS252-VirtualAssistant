@@ -28,6 +28,11 @@ export interface AppData {
    * expiry. Bind account-owned async work to it and drop results whose generation has passed.
    */
   session: number;
+  /**
+   * The generation as it is now, read when called. Unlike `session` it stays current inside a
+   * continuation that outlives the screen that started it (the provider stays mounted).
+   */
+  liveSession: () => number;
   setToken: (t: string | null) => void;
   signOut: () => void;
   user: User | null;
@@ -83,6 +88,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const coursesRef = useRef(courses);
   coursesRef.current = courses;
   /** Start a new generation and drop everything the previous account owned. */
+  const liveSession = useCallback(() => genRef.current, []);
   const resetAccount = useCallback(() => {
     genRef.current += 1;
     setGen(genRef.current);
@@ -213,6 +219,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       mode,
       token,
       session: gen,
+      liveSession,
       setToken,
       signOut,
       user,
@@ -228,7 +235,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       graph,
       reloadRoadmap,
     }),
-    [mode, token, gen, setToken, signOut, user, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap],
+    [mode, token, gen, liveSession, setToken, signOut, user, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

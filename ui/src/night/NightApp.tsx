@@ -1,6 +1,6 @@
-import { clearDrafts } from "./screens/entry/drafts";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { AppDataProvider, useApp } from "./data/AppData";
+import { useEndSessionWork } from "./data/endSession";
 import { toGStatus, type GLinkInput, type GNodeInput } from "./graph/engine";
 import { LivingGraphProvider, useLivingGraph } from "./graph/LivingGraph";
 import { href, navigate, useRoute, type Route, type RouteId } from "./router";
@@ -32,6 +32,7 @@ export default function NightApp() {
   );
 }
 
+
 const EMPTY: Route = { id: "courses" };
 
 function Router() {
@@ -55,16 +56,8 @@ function Router() {
   // Depends on the engine and `building` only (not the whole graph API object, which changes
   // whenever the node count or explore mode changes), so it re-syncs when the data changes.
   const { course, graph: g } = app;
-  const { engine, building, abortGenesis } = graph;
-  // Signed out (sign-out or an expired session): drop the previous learner's graph at once.
-  // The provider stays mounted behind the sign-in page, so its titles would otherwise remain.
-  useEffect(() => {
-    if (!signedIn) {
-      abortGenesis(); // a running build must not re-add the previous learner's nodes
-      engine.clear();
-      clearDrafts(); // nor leave their unconfirmed syllabus for the next learner
-    }
-  }, [signedIn, engine, abortGenesis]);
+  const { engine, building } = graph;
+  useEndSessionWork();
   useEffect(() => {
     if (!signedIn || OWN_GRAPH.includes(id) || building) return;
     if (!course) {

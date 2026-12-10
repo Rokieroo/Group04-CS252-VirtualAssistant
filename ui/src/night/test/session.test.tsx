@@ -5,6 +5,10 @@ import { installSampleTransport, SESSION_ENDED } from "../../api/backend";
 import { AppDataProvider, useApp } from "../data/AppData";
 import { LivingGraphProvider, useLivingGraph } from "../graph/LivingGraph";
 import NightApp from "../NightApp";
+import { useEndSessionWork } from "../data/endSession";
+import { keepDraft, readDraft } from "../screens/entry/drafts";
+import type { SyllabusDraft } from "../../api/core";
+import { useState } from "react";
 import nightCss from "../theme/night.css?raw";
 import { renderNight } from "./renderNight";
 
@@ -273,4 +277,64 @@ it("tall modal content scrolls inside the viewport", () => {
   const rule = nightCss.match(/\.modal-card\{[^}]*\}/)?.[0] ?? "";
   expect(rule).toMatch(/max-height:calc\(100vh - 40px\)/);
   expect(rule).toMatch(/overflow-y:auto/);
+});
+
+it("liveSession still sees a session change after the screen that read it has unmounted", async () => {
+  let held: (() => number) | null = null;
+  function Reader() {
+    held = useApp().liveSession;
+    return null;
+  }
+  function Host() {
+    const [show, setShow] = useState(true);
+    return (
+      <>
+        {show && <Reader />}
+        <Probe />
+        <button onClick={() => setShow(false)}>leave</button>
+      </>
+    );
+  }
+  renderNight(<Host />, { api: (_m, p) => (p === "/me" ? { name: "A" } : p === "/courses" ? [] : undefined) });
+  const started = held!();
+  fireEvent.click(screen.getByText("leave"));
+  fireEvent.click(screen.getByText("sign in b"));
+  expect(held!()).toBeGreaterThan(started);
+});
+
+it("a new token without a sign-out ends the previous learner's build and drafts", async () => {
+  const draft = { weeks: [], outcomes: [], assessments: [], warnings: [] } as unknown as SyllabusDraft;
+  let building = () => false;
+  function Ends() {
+    useEndSessionWork();
+    const app = useApp();
+    const g = useLivingGraph();
+    building = () => g.building;
+    const build = () =>
+      g.genesis({ kicker: "k", title: "A build", lines: ["a"], steps: [() => {}, () => {}], doneTitle: "d", doneLine: "d", onDone: () => {} });
+    return (
+      <>
+        <button onClick={build}>build</button>
+        <button onClick={() => app.setToken("token-c")}>swap</button>
+      </>
+    );
+  }
+  render(
+    <AppDataProvider>
+      <LivingGraphProvider>
+        <Ends />
+        <Probe />
+      </LivingGraphProvider>
+    </AppDataProvider>,
+  );
+  fireEvent.click(screen.getByText("sign in b"));
+  await flush();
+  keepDraft("course-a", draft);
+  fireEvent.click(screen.getByText("build"));
+  expect(building()).toBe(true);
+  // Another learner's token replaces this one directly, with no signed-out state in between.
+  fireEvent.click(screen.getByText("swap"));
+  await flush();
+  expect(readDraft("course-a")).toBeNull();
+  expect(building()).toBe(false);
 });
