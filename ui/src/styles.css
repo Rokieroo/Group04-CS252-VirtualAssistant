@@ -89,7 +89,9 @@
   --duration-base: 220ms;
   --duration-slow: 320ms;
   color-scheme: light dark;
-  --font-body: Inter, Arial, sans-serif;
+  --font-body: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --font-serif: "Instrument Serif", Georgia, serif;
   --text-sm: 14px;
   --text-md: 16px;
   --text-lg: 20px;
@@ -396,9 +398,17 @@ main {
   padding: 0 19px;
   font-size: 15px;
 }
-.sidebar nav button span {
-  font-size: 21px;
+/* Line icons from navigation.ts; they follow the button's text colour. */
+.sidebar nav svg,
+.bottom-nav svg {
+  flex: none;
   width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 .sidebar nav button:hover:not(.active) {
   background: var(--color-nav-panel);
@@ -1547,8 +1557,20 @@ legend {
   }
 }
 /* Shell additions for #6: token-only. */
-.course-name {
-  font-size: var(--text-sm);
+/* Topbar breadcrumb: PATHLY / CS163 / ROADMAP. */
+.crumb {
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.crumb a {
+  color: inherit;
+  text-decoration: none;
+}
+.crumb a:hover,
+.crumb [aria-current="page"] {
   color: var(--color-text);
 }
 .bottom-nav {
@@ -1937,7 +1959,6 @@ legend {
   .study-companion .sidebar .workspace-label,.study-companion .sidebar .sidebar-bottom,.study-companion .sidebar > .goals { display:none; }
   .study-companion .sidebar nav { display:flex; gap:4px; justify-content:space-around; }
   .study-companion .sidebar nav button { width:auto; height:48px; min-width:44px; padding:4px 8px; font-size:12px; gap:4px; }
-  .study-companion .sidebar nav button span { width:auto; font-size:16px; }
   .study-companion .bottom-nav,.study-companion .mobile-menu { display:none; }
 }
 @media (orientation: landscape) {

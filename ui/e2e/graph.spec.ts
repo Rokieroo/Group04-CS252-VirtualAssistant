@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";
+import { navigate } from "./helpers";
 const nodes = [
   {
     id: "a",
@@ -1364,13 +1365,7 @@ test("switching between two roadmaps with equal node counts frames both cleanly"
   await expect(zoomBadge).not.toHaveText("100%");
   const wideZoomPct = parseInt((await zoomBadge.textContent()) || "0", 10);
 
-  const mobileMenu = page.getByRole("button", { name: "Toggle navigation" });
-  if (await mobileMenu.isVisible()) await mobileMenu.click();
-  await page
-    .locator("#workspace-navigation button")
-    .filter({ hasText: "Courses" })
-    .first()
-    .click();
+  await navigate(page, "Courses");
   await page.getByRole("button", { name: "Switch course", exact: true }).click();
   const compactCard = page.locator(".course-library-card").filter({ hasText: "Compact Course" });
   await compactCard.getByRole("button", { name: "Saved roadmaps" }).click();
