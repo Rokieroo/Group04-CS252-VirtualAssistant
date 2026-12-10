@@ -254,6 +254,32 @@ it("says study time is kept on this device only when the server ignores it, and 
   }
 });
 
+it("keeps girlfriend mode in Settings after switching modes back and forth", async () => {
+  let me: Record<string, unknown> = { ...adult, girlfriend_access: "available" };
+  renderNight(<Settings />, {
+    route: "settings",
+    api: (m, p, body) => {
+      if (p === "/me" && m === "PATCH") {
+        me = { ...me, ...(body as object) };
+        // Like the backend: PATCH /me answers without girlfriend_access.
+        const { girlfriend_access: _omit, ...answer } = me;
+        return answer;
+      }
+      if (p === "/me") return me;
+      if (p === "/courses") return [];
+      if (p === "/me/learning-preferences") return { guide_enabled: true, weekly_reminder: false };
+      return undefined;
+    },
+  });
+  const modes = within(await screen.findByRole("radiogroup", { name: "Mina's mode" }));
+  fireEvent.click(await modes.findByRole("radio", { name: "Girlfriend" }));
+  await waitFor(() => expect(modes.getByRole("radio", { name: "Girlfriend" }).getAttribute("aria-checked")).toBe("true"));
+  fireEvent.click(modes.getByRole("radio", { name: "Mentor" }));
+  await waitFor(() => expect(modes.getByRole("radio", { name: "Mentor" }).getAttribute("aria-checked")).toBe("true"));
+  fireEvent.click(modes.getByRole("radio", { name: "Girlfriend" }));
+  await waitFor(() => expect(me.companion_mode).toBe("girlfriend"));
+});
+
 const queueItem = (id: string, title: string, fail = false) => ({
   id,
   title,

@@ -83,9 +83,18 @@ export function saveMood(m: Mood) {
   window.dispatchEvent(new CustomEvent(MOOD_EVENT, { detail: m }));
 }
 
+/**
+ * PATCH /me answers without `girlfriend_access`; storing that answer as the user would hide
+ * girlfriend mode until the next reload, so read the full profile when the field is missing.
+ */
+async function patchMe(body: object) {
+  const saved = await call<User>("/me", { method: "PATCH", body: JSON.stringify(body) });
+  return saved.girlfriend_access === undefined ? call<User>("/me") : saved;
+}
+
 /** Switch Mina's mode (confirming age first when the backend asks for it). */
 export async function saveCompanionMode(next: CompanionMode, access: GirlfriendAccess) {
   if (next === "girlfriend" && access === "confirm") await call("/me/confirm-adult", { method: "POST" });
-  return call<User>("/me", { method: "PATCH", body: JSON.stringify({ companion_mode: next }) });
+  return patchMe({ companion_mode: next });
 }
-export const savePersonality = (p: Personality) => call<User>("/me", { method: "PATCH", body: JSON.stringify({ personality: p }) });
+export const savePersonality = (p: Personality) => patchMe({ personality: p });
