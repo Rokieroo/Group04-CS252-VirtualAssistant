@@ -1,0 +1,50 @@
+import { call } from "../../../api/backend";
+
+/**
+ * Study-time budget from Settings: free hours per week and the most hours in one day.
+ *
+ * Sent to PATCH /me/learning-preferences as `weekly_hours` and `max_daily_minutes`. The backend
+ * keeps only guide_enabled / weekly_reminder today, so the values are also kept in localStorage
+ * (`pathly.night.studyTime`) and `readStudyTime()` is what the Schedule screen should read.
+ */
+export interface LearningPreferences {
+  guide_enabled: boolean;
+  weekly_reminder: boolean;
+  weekly_hours?: number | null;
+  max_daily_minutes?: number | null;
+}
+export interface StudyTime {
+  weeklyHours: number;
+  dailyHours: number;
+}
+export const STUDY_TIME_KEY = "pathly.night.studyTime";
+export const DEFAULT_STUDY_TIME: StudyTime = { weeklyHours: 6, dailyHours: 2 };
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+export function readStudyTime(prefs?: LearningPreferences | null): StudyTime {
+  let local: Partial<StudyTime> = {};
+  try {
+    local = JSON.parse(localStorage.getItem(STUDY_TIME_KEY) || "{}");
+  } catch {
+    /* ignore */
+  }
+  const weekly = prefs?.weekly_hours ?? local.weeklyHours ?? DEFAULT_STUDY_TIME.weeklyHours;
+  const daily = prefs?.max_daily_minutes != null ? prefs.max_daily_minutes / 60 : (local.dailyHours ?? DEFAULT_STUDY_TIME.dailyHours);
+  return { weeklyHours: clamp(Number(weekly) || 6, 2, 30), dailyHours: clamp(Number(daily) || 2, 0.5, 8) };
+}
+
+export const loadPreferences = () => call<LearningPreferences>("/me/learning-preferences");
+
+export function savePreferences(patch: Partial<LearningPreferences>) {
+  return call<LearningPreferences>("/me/learning-preferences", { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export async function saveStudyTime(t: StudyTime) {
+  try {
+    localStorage.setItem(STUDY_TIME_KEY, JSON.stringify(t));
+  } catch {
+    /* ignore */
+  }
+  return savePreferences({ weekly_hours: t.weeklyHours, max_daily_minutes: Math.round(t.dailyHours * 60) });
+}

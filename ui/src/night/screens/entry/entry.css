@@ -1,0 +1,28 @@
+/* Entry screens (#336, #417): sign-in, first run, upload, courses home. Theme classes do most of it. */
+.si-error{color:var(--red,#ff8a8a);font-size:12.5px}
+.si-consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted)}
+.si-consent input{width:auto;margin-top:3px}
+.auth-card .field input[aria-invalid="true"]{border-color:var(--red,#ff8a8a)}
+
+.en-error-start{margin-top:12px;text-align:left}
+.en-progress{text-align:left}
+.en-goal{margin-top:4px}
+.en-goal-start{margin-top:14px}
+.en-goal-start .en-goal-form{text-align:left;margin-top:6px}
+.en-goal textarea{min-height:76px}
+
+.en-course{position:relative}
+.en-course h2{margin:0}
+.en-open{all:unset;cursor:pointer;font:inherit;color:inherit}
+.en-open::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.en-open:focus-visible{outline:none}
+.en-course:has(.en-open:focus-visible){outline:2px solid var(--lav);outline-offset:2px}
+.en-course .more{position:relative;z-index:2}
+.en-course .alert{position:relative;z-index:2}
+.en-ellipsis{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.en-hidden{margin-top:14px}
+.en-li{display:grid;min-width:0}
+.en-course{min-width:0}
+.today .today-item{min-width:0}
+.today .today-item .faint{white-space:nowrap}
+.today .today-item .en-ellipsis{flex:1}

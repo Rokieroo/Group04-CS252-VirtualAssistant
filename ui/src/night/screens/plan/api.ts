@@ -1,0 +1,287 @@
+/**
+ * Data for the Library, Schedule and Recap screens. Every call goes through `call()` from
+ * api/backend (bearer and preview transport handled there). Endpoints and fallbacks are the
+ * ones the classic screens use (ResourceLibrary, MyMaterials, WorkspaceBooks, Workspace,
+ * DailyPlan, CourseProgress, WeeklySummary); only the UI around them is new.
+ */
+import type { BusyBlock, Entry, Goal, Notification, Plan, PlanRequest, Report, Task, Window as FreeWindow } from "../../../api";
+import { BackendError, call } from "../../../api/backend";
+import { fetchCourseWorkspace } from "../../../api/courseWorkspace";
+import type { LibraryItem } from "../../../api/personalLibrary";
+import { fetchSavedSyllabus } from "../../../api/syllabus";
+import type { Roadmap } from "../../../api/types";
+
+const enc = encodeURIComponent;
+const json = (method: string, body?: unknown): RequestInit => ({ method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+
+// ------------------------------------------------------------------ Library
+
+export type ResourceKind = "user_material" | "textbook" | "external";
+/** An item of the unified Library (GET /library). */
+export interface Resource {
+  id: string;
+  course_id: string;
+  kind: ResourceKind | string;
+  title: string;
+  proficiency_level?: string | null;
+  url?: string | null;
+  pages?: number | null;
+  source_page?: number | null;
+  format?: string | null;
+}
+
+/** Course files and saved-syllabus textbooks, for servers without GET /library. */
+async function legacyResources(courseId: string, kind: string): Promise<Resource[]> {
+  const base = "/courses/" + enc(courseId);
+  const items: Resource[] = [];
+  if (!kind || kind === "user_material") {
+    const pages = await call<{ id: string; file_name: string; kind: string }[]>(base + "/sources");
+    const files = new Map<string, Resource>();
+    for (const page of pages) {
+      if (page.kind !== "material") continue;
+      const current = files.get(page.file_name);
+      if (current) current.pages = (current.pages ?? 0) + 1;
+      else files.set(page.file_name, { id: page.id, title: page.file_name, kind: "user_material", course_id: courseId, pages: 1 });
+    }
+    items.push(...files.values());
+  }
+  if (!kind || kind === "textbook") {
+    try {
+      const syllabus = await fetchSavedSyllabus(courseId);
+      items.push(
+        ...syllabus.textbooks.map((book, i) => ({ id: "book-" + i, course_id: courseId, kind: "textbook", title: book.title, source_page: book.source_page })),
+      );
+    } catch (error) {
+      if (!(error instanceof BackendError && error.status === 404)) throw error;
+    }
+  }
+  return items;
+}
+
+export interface LibraryResult {
+  items: Resource[];
+  /** The server has no unified Library; items come from course files and syllabi. */
+  legacy: boolean;
+}
+
+/** GET /library with the classic filters, falling back to per-course files on older servers. */
+export async function loadLibrary(f: { course: string; kind: string; level: string }, courseIds: string[]): Promise<LibraryResult> {
+  const query = new URLSearchParams();
+  if (f.course) query.set("course_id", f.course);
+  if (f.kind) query.set("kind", f.kind);
+  if (f.level) query.set("level", f.level);
+  try {
+    const result = await call<{ items: Resource[] }>(`/library${query.size ? "?" + query : ""}`);
+    if (!Array.isArray(result.items)) throw new Error("Resource catalog unavailable.");
+    return { items: result.items, legacy: false };
+  } catch (error) {
+    if (!(error instanceof BackendError && error.status === 404)) throw error;
+  }
+  if (f.level) return { items: [], legacy: true };
+  const ids = f.course ? [f.course] : courseIds;
+  const lists = await Promise.all(ids.map((id) => legacyResources(id, f.kind)));
+  return { items: lists.flat(), legacy: true };
+}
+
+/**
+ * Uploads first, keeping the server's access ranking within each tier (#413: a fresh upload
+ * must not push the learner's files below textbooks on older servers).
+ */
+export function uploadsFirst<T extends { kind: string }>(items: T[]): T[] {
+  return [...items].sort((a, b) => Number(b.kind === "user_material") - Number(a.kind === "user_material"));
+}
+
+/** Opening a resource still works on servers without the tracking route. */
+export function recordLibraryOpen(id: string) {
+  void call("/library/" + enc(id) + ":open", { method: "POST" }).catch(() => undefined);
+}
+
+export const safeUrl = (url?: string | null) => (url && /^https?:\/\//i.test(url) ? url : null);
+export function domainOf(url?: string | null) {
+  const u = safeUrl(url);
+  if (!u) return null;
+  try {
+    return new URL(u).host.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+export const fetchSaved = () => call<LibraryItem[]>("/me/library");
+
+export type Book = { id: string; title: string; url?: string | null; source_page?: number | null; authors?: string; required?: boolean };
+/** A course's textbooks: unified Library first, then the workspace, then the saved syllabus. */
+export async function loadCourseBooks(id: string): Promise<{ books: Book[]; fromSyllabus: boolean }> {
+  try {
+    const result = await call<{ items: Book[] }>(`/library?course_id=${enc(id)}&kind=textbook`);
+    return { books: result.items, fromSyllabus: false };
+  } catch (error) {
+    if (!(error instanceof BackendError && error.status === 404)) throw error;
+  }
+  try {
+    const workspace = await fetchCourseWorkspace(id);
+    return { books: workspace.textbooks, fromSyllabus: true };
+  } catch (error) {
+    if (!(error instanceof BackendError && error.status === 404)) throw error;
+  }
+  const syllabus = await fetchSavedSyllabus(id);
+  return { books: syllabus.textbooks.map((book, index) => ({
+      id: `${id}-${index}`,
+      title: book.title,
+      source_page: book.source_page,
+      authors: book.author || undefined,
+      required: book.required,
+    })),
+    fromSyllabus: true,
+  };
+}
+
+/** The latest roadmap of each course, for stage status and for finding a stage's course. */
+export async function latestRoadmaps(courseIds: string[]): Promise<Map<string, Roadmap>> {
+  const out = new Map<string, Roadmap>();
+  await Promise.all(
+    courseIds.map(async (id) => {
+      try {
+        const maps = await call<Roadmap[]>(`/courses/${enc(id)}/roadmaps`);
+        const latest = [...maps].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+        if (latest) out.set(id, latest);
+      } catch {
+        /* a course without a roadmap has no stage status */
+      }
+    }),
+  );
+  return out;
+}
+
+/** /today gives a node id but no course: find the course whose roadmap holds it. */
+export async function courseOfNode(nodeId: string, courseIds: string[]): Promise<string | null> {
+  const maps = await latestRoadmaps(courseIds);
+  for (const [course, map] of maps) if (map.nodes.some((n) => n.id === nodeId)) return course;
+  return null;
+}
+
+// ------------------------------------------------------------------ Schedule
+
+export interface ScheduleSnapshot {
+  tasks: Task[];
+  goals: Goal[];
+  windows: FreeWindow[];
+  blocks: BusyBlock[];
+  entries: Entry[];
+  notifications: Notification[];
+}
+export async function loadSchedule(): Promise<ScheduleSnapshot> {
+  const [tasks, goals, windows, blocks, entries, notifications] = await Promise.all([
+    call<Task[]>("/tasks?limit=500"),
+    call<Goal[]>("/goals"),
+    call<FreeWindow[]>("/availability"),
+    call<BusyBlock[]>("/busy-blocks"),
+    call<Entry[]>("/schedule"),
+    call<Notification[]>("/notifications"),
+  ]);
+  return { tasks, goals, windows, blocks, entries, notifications };
+}
+export const fetchNotifications = () => call<Notification[]>("/notifications");
+
+export type TaskInput = { title: string; duration_minutes: number; priority: number; due_at: string; goal_id: string | null };
+export const addTask = (t: TaskInput) => call<Task>("/tasks", json("POST", t));
+export const editTask = (id: string, change: Partial<Pick<Task, "title" | "priority" | "duration_minutes" | "status">>) =>
+  call<Task>(`/tasks/${enc(id)}`, json("PATCH", change));
+export const addGoal = (title: string, due_at?: string | null) => call<Goal>("/goals", json("POST", due_at === undefined ? { title } : { title, due_at }));
+export const editGoal = (id: string, title: string, due_at?: string | null) => call<Goal>(`/goals/${enc(id)}`, json("PATCH", { title, due_at }));
+export const putAvailability = (windows: { starts_at: string; ends_at: string }[]) => call("/availability", json("PUT", { windows }));
+export const addBusyBlock = (b: { title: string; starts_at: string; ends_at: string }) => call<BusyBlock>("/busy-blocks", json("POST", b));
+export const removeBusyBlock = (id: string) => call(`/busy-blocks/${enc(id)}`, { method: "DELETE" });
+export const replan = (r: PlanRequest, commit = false) => call<Plan>("/schedule/replan", json("POST", commit ? { ...r, commit: true } : r));
+export const checkIn = (id: string, status: "completed" | "missed", actual_minutes?: number) =>
+  call(`/schedule/${enc(id)}/check-in`, json("POST", status === "completed" ? { status, actual_minutes } : { status }));
+export const markRead = (id: string) => call(`/notifications/${enc(id)}/read`, { method: "POST" });
+
+export type Activity = { title: string; minutes: number; reason: string; kind: "review" | "study"; node_id?: string | null };
+export type Day = { day: string; timezone?: string; total_minutes: number; free_minutes: number; items: Activity[]; deferred: Activity[] };
+export async function fetchToday(): Promise<Day> {
+  const day = await call<Day>("/today");
+  if (!Array.isArray(day.items) || !Array.isArray(day.deferred)) throw new Error("Daily plan unavailable.");
+  return day;
+}
+
+export type Insight = {
+  course_id: string;
+  total_stages: number;
+  verified_passed_count: number;
+  self_marked_count: number;
+  last_test_score_pct: number | null;
+  message_vi: string;
+  tone: string;
+};
+export type ProgressRow = { id: string; title: string; insight?: Insight };
+export async function loadProgress(courses: { id: string; title: string }[]): Promise<ProgressRow[]> {
+  return Promise.all(
+    courses.map(async (course) => {
+      try {
+        const insight = await call<Insight>(`/courses/${enc(course.id)}/insights`);
+        if (insight.course_id !== course.id) return { id: course.id, title: course.title };
+        return { id: course.id, title: course.title, insight };
+      } catch {
+        return { id: course.id, title: course.title };
+      }
+    }),
+  );
+}
+/** Overall verified progress; each course's passes are clamped before summing. */
+export function overall(rows: ProgressRow[]) {
+  let total = 0;
+  let passed = 0;
+  for (const r of rows) {
+    const t = r.insight?.total_stages ?? 0;
+    total += t;
+    passed += Math.max(0, Math.min(r.insight?.verified_passed_count ?? 0, t));
+  }
+  return { total, passed };
+}
+
+// ------------------------------------------------------------------ Weekly
+
+export async function loadWeekly(): Promise<{ report: Report; goals: Goal[] }> {
+  const [report, goals] = await Promise.all([call<Report>("/reports/weekly"), call<Goal[]>("/goals")]);
+  return { report, goals };
+}
+export const setWeeklyReminder = (enabled: boolean) => call("/me/learning-preferences", json("PATCH", { weekly_reminder: enabled }));
+export const fetchReminder = () => call<{ reminder_due: boolean; seconds_to_change: number }>("/me/weekly-reminder");
+export const isEmptyWeek = (r: Report) => !r.total_tasks && !r.planned_minutes && !r.review_count && !r.completed_minutes && !r.completed_nodes;
+
+// ------------------------------------------------------------------ Uploads and prepared courses
+
+export type UploadResult = { file_name?: string; mapping_job_id?: string; warning?: string | null };
+/** POST /courses/{id}/sources as the classic My materials upload (kind=material). */
+export async function uploadMaterial(courseId: string, file: File, name = file.name): Promise<UploadResult> {
+  const form = new FormData();
+  form.append("file", file, name);
+  form.append("kind", "material");
+  try {
+    return await call<UploadResult>(`/courses/${enc(courseId)}/sources`, { method: "POST", body: form });
+  } catch (error) {
+    if (error instanceof BackendError) {
+      if (error.code === "file_too_large" || error.status === 413) throw new Error("File exceeds the 20 MB limit.");
+      if (error.status === 415) throw new Error("Unsupported file format.");
+    }
+    throw error;
+  }
+}
+
+/** Built-in prepared course (classic TutorialCourses). Enrollment is kept in this browser until a catalog contract lands. */
+export const PREPARED_KEY = "pathly.preview.tutorial-enrollment.v1";
+export function readEnrollment(): boolean {
+  try {
+    const value = JSON.parse(localStorage.getItem(PREPARED_KEY) || "null");
+    if (value && value.initialized === true && typeof value.enrolled === "boolean") return value.enrolled;
+  } catch {
+    /* storage unavailable */
+  }
+  return true;
+}
+export function writeEnrollment(enrolled: boolean) {
+  localStorage.setItem(PREPARED_KEY, JSON.stringify({ initialized: true, enrolled }));
+}
+
+export const fetchPreferences = () => call<{ weekly_reminder?: boolean; guide_enabled?: boolean }>("/me/learning-preferences");

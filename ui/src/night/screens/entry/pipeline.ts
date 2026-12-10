@@ -1,0 +1,233 @@
+/**
+ * The upload pipeline behind the first-run page and "Add a course" (#336, #417).
+ *
+ * One course: create the course → store the file as its syllabus source → parse a draft →
+ * confirm it → generate the roadmap → save its edges. This is the classic CoreJourney flow
+ * (liveCoreService) without the review step; a draft with blocking warnings stops before the
+ * confirm so the learner can fix it on the syllabus page.
+ *
+ * Whole curriculum: read the document's text in the browser (api/demoParser.readPages) and send
+ * it to POST /program-map:import, which extracts the courses and their prerequisites.
+ *
+ * The backend answers each call only when it is done (no streaming), so callers get `step()`
+ * after every call to show progress, then play the genesis animation from the result.
+ */
+import { BackendError, call } from "../../../api/backend";
+import { liveCoreService, type RoadmapDraft, type SyllabusDraft, type Warning } from "../../../api/core";
+import { readPages } from "../../../api/demoParser";
+import { syllabusError, validateDraft } from "../../../api/syllabus";
+import type { Level } from "../../../auth";
+import type { Course } from "../../data/AppData";
+
+export type Kind = "auto" | "subject" | "curriculum";
+export const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_TEXT = 120000;
+const MAX_PROGRAM_TEXT = 200000;
+
+/** A course on the program map, as POST /program-map:import and GET /program-map return it. */
+export interface ProgramCourse {
+  id: string;
+  roadmap_id?: string | null;
+  code?: string | null;
+  title: string;
+  tier?: number | null;
+  status?: string | null;
+  progress_pct?: number | null;
+  origin?: string | null;
+}
+export interface ProgramEdge {
+  parent_course_id: string;
+  child_course_id: string;
+  origin?: string;
+  reason?: string;
+}
+export interface ProgramMap {
+  track?: string;
+  tiers?: { tier: number; label: string }[];
+  courses: ProgramCourse[];
+  edges: ProgramEdge[];
+}
+
+export type StepFn = (index: number, note?: string) => void;
+
+/** Refuse what the backend would refuse before anything is sent. */
+export function checkFile(file: File) {
+  if (file.size > MAX_BYTES) throw new BackendError(413, "file_too_large");
+  if (!/\.(pdf|docx|txt)$/i.test(file.name)) throw new BackendError(415, "unsupported_type");
+  if (file.size === 0) throw new BackendError(400, "invalid_file");
+}
+
+export function checkText(text: string) {
+  if (!text.trim() || text.length > MAX_TEXT) throw new BackendError(422, "invalid_text");
+}
+
+const CURRICULUM_NAME = /curricul|program|programme|chuong.?trinh|chương.?trình|ctdt|ctđt|degree|khung/i;
+const CURRICULUM_WORDS = /curriculum|programme|program of study|study plan|chương trình|khung chương trình|tín chỉ|semester \d|học kỳ \d/i;
+
+/** True when a text reads like a degree plan: many different course codes and plan words. */
+export function looksLikeCurriculum(text: string) {
+  const codes = new Set((text.match(/\b[A-Z]{2,5}\s?\d{3,4}[A-Z]?\b/g) ?? []).map((c) => c.replace(/\s/g, "")));
+  return codes.size >= 6 && CURRICULUM_WORDS.test(text);
+}
+
+/** "Detect for me": the file name first, then (for a readable file) its text. */
+export async function detectKind(file: File, chosen: Kind): Promise<Exclude<Kind, "auto">> {
+  if (chosen !== "auto") return chosen;
+  if (CURRICULUM_NAME.test(file.name)) return "curriculum";
+  try {
+    const pages = await readPages(file);
+    return looksLikeCurriculum(pages.join("\n")) ? "curriculum" : "subject";
+  } catch {
+    // Unreadable here (scanned, unusual DOCX…): the server reads it as a syllabus and says why.
+    return "subject";
+  }
+}
+
+/** A title and code for a new course, from the file name or the pasted goals. */
+export function courseNaming(input: File | string): { title: string; code: string | null } {
+  if (typeof input === "string") {
+    const first = input.split("\n").map((l) => l.trim()).find(Boolean) ?? "My goal";
+    return { title: first.length > 80 ? first.slice(0, 78) + "…" : first, code: null };
+  }
+  const base = input.name.replace(/\.[^.]+$/, "").replace(/[_\-.]+/g, " ").replace(/\s+/g, " ").trim() || "New course";
+  const code = base.match(/\b([A-Za-z]{2,5}\s?\d{3,5}[A-Za-z]?)\b/)?.[1]?.replace(/\s/g, "").toUpperCase() ?? null;
+  return { title: base.length > 120 ? base.slice(0, 118) + "…" : base, code };
+}
+
+export type CourseOutcome =
+  | { status: "built"; course: Course; draft: SyllabusDraft; roadmap: RoadmapDraft; pages: number }
+  | { status: "review"; course: Course; draft: SyllabusDraft; warnings: Warning[] };
+
+/** Where the classic syllabus review keeps an unconfirmed draft (CoreJourney's draftKey). */
+export const draftKey = (courseId: string) => "pathly.syllabusDraft." + courseId;
+
+export async function runCoursePipeline(
+  input: File | string,
+  { goals = false, level }: { goals?: boolean; level: Level },
+  step: StepFn,
+): Promise<CourseOutcome> {
+  if (typeof input === "string") checkText(input);
+  else checkFile(input);
+  const { title, code } = courseNaming(input);
+  const course = await call<Course>("/courses", {
+    method: "POST",
+    body: JSON.stringify({ title, ...(code ? { code } : {}), level }),
+  });
+  let storedAs: string | undefined;
+  let pages = 1;
+  if (typeof input !== "string") {
+    const body = new FormData();
+    body.append("file", input);
+    body.append("kind", "syllabus");
+    const up = await call<{ file_name: string; pages: number; warning?: string | null }>(
+      `/courses/${encodeURIComponent(course.id)}/sources`,
+      { method: "POST", body },
+    );
+    if (up.warning === "scanned_pdf") throw new BackendError(422, "scanned_pdf");
+    storedAs = up.file_name;
+    pages = up.pages;
+  }
+  step(0, typeof input === "string" ? undefined : `${pages} page${pages === 1 ? "" : "s"}`);
+
+  // storedAs: parse the copy just stored instead of uploading the file a second time.
+  const draft = await liveCoreService.upload(input, { courseId: course.id, goals, storedAs });
+  step(1, `${draft.weeks.length} weeks · ${draft.outcomes.length} outcomes · ${draft.assessments.length} assessments`);
+
+  const blocking = validateDraft(draft).filter((w) => w.blocking);
+  if (blocking.length) {
+    try {
+      sessionStorage.setItem(draftKey(course.id), JSON.stringify(draft));
+    } catch {
+      /* storage blocked: the syllabus page parses again */
+    }
+    return { status: "review", course, draft, warnings: blocking };
+  }
+  const saved = await liveCoreService.confirm(draft);
+  step(2);
+  const generated = await liveCoreService.generate(saved.id, course.id);
+  const topics = generated.nodes.filter((n) => n.type === "topic").length;
+  step(3, `${topics} stage${topics === 1 ? "" : "s"}`);
+  const roadmap = await liveCoreService.save(generated);
+  step(4, `${roadmap.edges.length} link${roadmap.edges.length === 1 ? "" : "s"}`);
+  return { status: "built", course, draft: saved, roadmap, pages };
+}
+
+export interface CurriculumOutcome {
+  map: ProgramMap;
+  pages: number;
+  name: string;
+}
+
+export async function runCurriculumPipeline(
+  input: File | string,
+  { level }: { level: Level },
+  step: StepFn,
+): Promise<CurriculumOutcome> {
+  let pages: string[];
+  if (typeof input === "string") {
+    checkText(input);
+    pages = [input];
+  } else {
+    checkFile(input);
+    try {
+      pages = await readPages(input);
+    } catch (e) {
+      if (e instanceof BackendError) throw e;
+      // pdf.js/zip errors: the file is damaged or not what its name says.
+      throw new BackendError(400, "invalid_file");
+    }
+  }
+  step(0, `${pages.length} page${pages.length === 1 ? "" : "s"}`);
+  const map = await call<ProgramMap>("/program-map:import", {
+    method: "POST",
+    body: JSON.stringify({ raw_text: pages.join("\n\n").slice(0, MAX_PROGRAM_TEXT), level }),
+  });
+  if (!map.courses?.length) throw new BackendError(422, "no_courses");
+  step(1, `${map.courses.length} courses`);
+  step(2, `${map.edges.length} link${map.edges.length === 1 ? "" : "s"}`);
+  const name = typeof input === "string" ? "Your curriculum" : courseNaming(input).title;
+  return { map: { ...map, edges: map.edges ?? [] }, pages: pages.length, name };
+}
+
+export type ProblemKind = "big" | "type" | "corrupt" | "image" | "notsy" | "text" | "other";
+export interface Problem {
+  kind: ProblemKind;
+  title: string;
+  detail: string;
+}
+
+/** What went wrong, in the learner's words (prototype error states + syllabusError). */
+export function describeProblem(e: unknown, { vi = false, file, curriculum = false }: { vi?: boolean; file?: File; curriculum?: boolean } = {}): Problem {
+  const err = e instanceof BackendError ? e : null;
+  const code = err?.code ?? "";
+  const mb = file ? Math.max(21, Math.round(file.size / 1048576)) : null;
+  if (code === "file_too_large" || err?.status === 413)
+    return vi
+      ? { kind: "big", title: mb ? `Tệp nặng ${mb} MB. Giới hạn là 20 MB.` : "Tệp vượt quá 20 MB.", detail: "Hãy nén PDF, hoặc chỉ tải lên các trang đề cương." }
+      : { kind: "big", title: mb ? `This file is ${mb} MB. The limit is 20 MB.` : "This file is over 20 MB.", detail: "Try a compressed PDF, or upload only the syllabus pages." };
+  if (code === "unsupported_type" || code === "not_pdf" || err?.status === 415)
+    return vi
+      ? { kind: "type", title: "Pathly đọc được tệp PDF, DOCX hoặc TXT.", detail: "Hãy xuất tài liệu sang một trong các định dạng này, hoặc dán nội dung vào." }
+      : { kind: "type", title: "Pathly reads PDF, DOCX or TXT files.", detail: "Export the document to one of these, or paste the text instead." };
+  if (code === "invalid_pdf" || code === "invalid_file" || (err?.status === 400 && code !== "no_courses"))
+    return vi
+      ? { kind: "corrupt", title: "Không mở được tệp này.", detail: "Tệp có thể bị hỏng, có mật khẩu hoặc không đúng định dạng. Hãy xuất lại tệp, hoặc dán nội dung vào." }
+      : { kind: "corrupt", title: "We couldn’t open this file.", detail: "It may be damaged, password-protected or not really a PDF, DOCX or TXT. Try exporting it again, or paste the text instead." };
+  if (code === "scanned_pdf")
+    return vi
+      ? { kind: "image", title: "PDF này chỉ có ảnh chụp trang.", detail: "Pathly chưa đọc chữ trong ảnh. Hãy dán nội dung, hoặc tải bản DOCX." }
+      : { kind: "image", title: "This PDF only contains images of pages.", detail: "We don’t read text from page images yet. Paste the text, or upload the DOCX version." };
+  if (code === "not_a_syllabus" || code === "no_courses" || code === "invalid_syllabus")
+    return curriculum || code === "no_courses"
+      ? vi
+        ? { kind: "notsy", title: "Không tìm thấy môn học nào trong tài liệu này.", detail: "Hãy chọn đúng chương trình đào tạo, hoặc thử tải lên như đề cương một môn." }
+        : { kind: "notsy", title: "We found no courses in this document.", detail: "Check it is the curriculum, or upload it as one course syllabus instead." }
+      : vi
+        ? { kind: "notsy", title: "Tài liệu này không giống đề cương.", detail: "Không tìm thấy tuần học, mục tiêu hay bài kiểm tra. Hãy chọn đúng tài liệu, hoặc dán nội dung đề cương." }
+        : { kind: "notsy", title: "This doesn’t look like a syllabus.", detail: "We found no weeks, outcomes or assessments. Check it is the right document, or paste the syllabus text." };
+  if (code === "invalid_text")
+    return vi
+      ? { kind: "text", title: "Nội dung cần từ 1 đến 120.000 ký tự.", detail: "" }
+      : { kind: "text", title: "Text must be between 1 and 120,000 characters.", detail: "" };
+  return { kind: "other", title: syllabusError(e), detail: "" };
+}

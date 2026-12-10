@@ -280,7 +280,7 @@ tr.warn td{background:rgb(245 196 81/.04)}
 .side-entry .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;border:1px solid var(--line2);font-size:16px;flex:none}
 
 /* ---------- S7 schedule ---------- */
-.cal{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--glass)}
+.cal{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r);background:var(--glass)}
 .cal .hd{padding:10px;border-bottom:1px solid var(--line);font:500 11px var(--mono);letter-spacing:.08em;color:var(--faint);text-align:center}
 .cal .hd b{display:block;font:500 18px var(--sans);color:var(--text);letter-spacing:-.01em}
 .cal .hd.today b{color:var(--ink);background:var(--pill);border-radius:99px;width:30px;margin:2px auto 0}
@@ -557,8 +557,8 @@ body:not(.building) .gx .lbl{opacity:.55}
 .course-card .code{font:500 11px var(--mono);letter-spacing:.12em;color:var(--faint)}
 .new-card{min-height:170px}
 .guide{display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
-.today{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-.today .kicker{margin-bottom:8px}
+.card.today{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.card.today .kicker{margin-bottom:8px}
 .today-item{display:flex;align-items:center;gap:10px;padding:5px 0;text-decoration:none;font-size:14px}
 .today-item .faint{margin-left:auto;font-size:12.5px}
 a.today-item:hover .wiki,a.today-item:hover span:nth-child(2){color:var(--text);text-decoration:underline;text-underline-offset:3px}

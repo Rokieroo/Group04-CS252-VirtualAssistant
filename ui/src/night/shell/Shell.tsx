@@ -28,12 +28,16 @@ const NAV: Partial<Record<RouteId, string>> = {
   recap: "schedule",
   review: "schedule",
   settings: "settings",
+  catalog: "catalog",
+  costs: "costs",
 };
 
 const ICONS = {
   roadmap: "M3 5.5l4.5-2 5 2 4.5-2v11l-4.5 2-5-2-4.5 2z M7.5 3.5v11 M12.5 5.5v11",
   library: "M3.5 3.5h5v5h-5z M11.5 3.5h5v5h-5z M3.5 11.5h5v5h-5z M11.5 11.5h5v5h-5z",
   schedule: "M3.5 5h13v11.5h-13z M3.5 8.5h13 M7 3v3.5 M13 3v3.5",
+  catalog: "M4 3.5h12v13H4z M7 7h6 M7 10h6 M7 13h4",
+  costs: "M3.5 16.5h13 M5.5 13.5v-4 M9 13.5v-8 M12.5 13.5v-6 M16 13.5v-3",
 };
 
 export function Shell({
@@ -72,8 +76,8 @@ export function Shell({
   }, [exploreAllowed, graph]);
 
   const labels = k12
-    ? { roadmap: "Lộ trình", library: "Thư viện", schedule: "Lịch học", settings: "Cài đặt" }
-    : { roadmap: "Roadmap", library: "Library", schedule: "Schedule", settings: "Settings" };
+    ? { roadmap: "Lộ trình", library: "Thư viện", schedule: "Lịch học", settings: "Cài đặt", catalog: "Nguồn", costs: "Chi phí" }
+    : { roadmap: "Roadmap", library: "Library", schedule: "Schedule", settings: "Settings", catalog: "Catalog", costs: "Costs" };
 
   return (
     <CrumbCtx.Provider value={setCrumb}>
@@ -95,6 +99,15 @@ export function Shell({
               ))}
             </nav>
             <div className="rail-foot">
+              {user?.role === "admin" &&
+                (["catalog", "costs"] as const).map((k) => (
+                  <a key={k} href={href(k)} data-nav={k} title={labels[k]} aria-current={tab === k ? "page" : undefined}>
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path d={ICONS[k]} />
+                    </svg>
+                    <span>{labels[k]}</span>
+                  </a>
+                ))}
               <a href={href("settings")} data-nav="settings" title={labels.settings} aria-current={tab === "settings" ? "page" : undefined}>
                 <svg viewBox="0 0 20 20" aria-hidden="true">
                   <circle cx="10" cy="10" r="2.6" />

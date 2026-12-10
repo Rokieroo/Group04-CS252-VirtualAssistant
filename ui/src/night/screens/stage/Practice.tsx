@@ -1,0 +1,345 @@
+import { useState } from "react";
+import { errorMessage } from "../../../api/backend";
+import { fetchExercisePointers, fetchNodeExercises, type ExerciseCitation, type ExerciseItem } from "../../../api/exercises";
+import { useApp } from "../../data/AppData";
+import { useAsync } from "../../data/useAsync";
+import { Alert, Button, Card, Cite, Empty, Skeleton, useToast } from "../../ui/kit";
+import { fetchAssessment, fetchHint, isHttp, submitAssessment, type AssessmentResult, type Hint, type StageAssessment } from "./api";
+import { useLabels } from "./labels";
+import type { SourceRef } from "./SourcePage";
+
+const KIND: Record<ExerciseItem["type"], string> = { mcq: "Multiple choice", numeric: "Numeric", short: "Short answer", proof: "Proof", code: "Code" };
+
+export function citeLabel(c: ExerciseCitation | { title?: string | null; page?: number | null }): string {
+  return [c.title, c.page ? `p.${c.page}` : null].filter(Boolean).join(" · ");
+}
+
+/** One cited exercise with its three-step hint ladder (the last step shows the source’s solution). */
+function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: ExerciseItem; nodeId: string; onOpenSource: (s: SourceRef) => void }) {
+  const L = useLabels();
+  const [hints, setHints] = useState<Hint[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const next = hints.length + 1;
+  const ask = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const h = await fetchHint(nodeId, item.id, next);
+      setHints((x) => [...x, h]);
+    } catch (e) {
+      setError(errorMessage(e, "Could not load a hint."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const c = item.citation;
+  const open = () =>
+    isHttp(c.url) ? window.open(c.url, "_blank", "noopener") : c.source_id && onOpenSource({ sourceId: c.source_id, page: c.page, label: citeLabel(c), quote: item.prompt ?? undefined });
+  return (
+    <details className="st-ex" data-testid="exercise-row">
+      <summary className="pr-row">
+        <span className="mono faint">{n}</span>
+        <span style={{ flex: 1 }}>
+          {KIND[item.type] ?? item.type}
+          {item.prompt && <span className="faint"> · {item.prompt.length > 70 ? item.prompt.slice(0, 70) + "…" : item.prompt}</span>}
+        </span>
+        <Cite>{citeLabel(c)}</Cite>
+      </summary>
+      <div className="st-ex-body">
+        {item.prompt ? <p className="st-prompt">{item.prompt}</p> : <p className="muted">{L.open(c.title)}</p>}
+        {item.choices.length > 0 && (
+          <ol className="st-choices-list" type="A">
+            {item.choices.map((ch) => (
+              <li key={ch}>{ch}</li>
+            ))}
+          </ol>
+        )}
+        {hints.map((h) => (
+          <div className="hint" key={h.level}>
+            <div className="kicker" style={{ color: "var(--lav)" }}>
+              {h.level >= 3 ? L.solution : L.hintOf(h.level)}
+            </div>
+            <div style={{ marginTop: 4 }}>{h.refused ? h.reason || h.content : h.content}</div>
+            {h.citation && <span style={{ display: "inline-block", marginTop: 6 }}><Cite>{citeLabel(h.citation)}</Cite></span>}
+          </div>
+        ))}
+        {error && <Alert tone="red">{error}</Alert>}
+        <div className="row" style={{ marginTop: 12 }}>
+          <Button sm disabled={busy || next > 3} onClick={() => void ask()}>
+            {next >= 3 ? L.solution : L.hint}
+            {next <= 3 ? ` · ${next}/3` : ""}
+          </Button>
+          {(isHttp(c.url) || c.source_id) && (
+            <Button sm variant="ghost" onClick={open}>
+              {L.compare}
+            </Button>
+          )}
+        </div>
+      </div>
+    </details>
+  );
+}
+
+/** Stage check: questions copied from cited sources, graded on the server (≥ threshold passes). */
+function StageCheck({
+  nodeId,
+  onDone,
+  onExit,
+  onOpenSource,
+  onShowSources,
+}: {
+  nodeId: string;
+  onDone: (r: AssessmentResult) => void;
+  onExit: () => void;
+  onOpenSource: (s: SourceRef) => void;
+  onShowSources: () => void;
+}) {
+  const L = useLabels();
+  const { reloadRoadmap } = useApp();
+  const { data, error, loading, reload } = useAsync<StageAssessment>(() => fetchAssessment(nodeId), [nodeId]);
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [result, setResult] = useState<AssessmentResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  if (loading) return <Skeleton height={220} />;
+  if (error)
+    return (
+      <Alert tone="red" action={<Button sm onClick={reload}>{L.retry}</Button>}>
+        {error}
+      </Alert>
+    );
+  if (!data?.questions.length)
+    return (
+      <Empty title={L.noQuestions} action={<Button onClick={onExit}>{L.backToPractice}</Button>}>
+        {L.noQuestionsSub}
+      </Empty>
+    );
+
+  const all = data.questions.every((q) => answers[q.id] !== undefined);
+  const submit = async () => {
+    if (!all || busy) return;
+    setBusy(true);
+    setSubmitError(null);
+    try {
+      const r = await submitAssessment(
+        nodeId,
+        data.questions.map((q) => ({ question_id: q.id, selected_index: answers[q.id] })),
+      );
+      setResult(r);
+      onDone(r);
+      if (r.passed || r.score_pct >= (r.threshold_pct ?? 70)) void reloadRoadmap();
+    } catch (e) {
+      setSubmitError(errorMessage(e, "Could not submit your answers."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const again = () => {
+    setResult(null);
+    setAnswers({});
+    reload();
+  };
+
+  if (result) {
+    const passed = result.passed || result.score_pct >= (result.threshold_pct ?? 70);
+    return (
+      <div className="stack" data-testid="check-result">
+        <Card className="st-result">
+          <div className="kicker" style={{ color: passed ? "var(--teal)" : "var(--amber)" }}>
+            {L.check} · {result.score_pct}%
+          </div>
+          <h2 style={{ marginTop: 6 }}>{passed ? L.passed : L.failed}</h2>
+          <p className="muted">{passed ? L.passedSub : L.failedSub(result.threshold_pct ?? data.threshold_pct)}</p>
+          {(result.question_results ?? []).map((q, i) => (
+            <div className="solution" key={q.question_id} style={{ borderLeftColor: q.correct ? "var(--teal)" : "var(--red)" }}>
+              <div className="kicker" style={{ color: q.correct ? "var(--teal)" : "var(--red)" }}>
+                {L.questionOf(i + 1, data.questions.length)}
+              </div>
+              <div style={{ marginTop: 4 }}>{q.explanation}</div>
+              {q.quote && <p className="excerpt">“{q.quote}”</p>}
+              <Cite>{[q.source_ref, q.source_page ? `p.${q.source_page}` : null].filter(Boolean).join(" · ")}</Cite>
+            </div>
+          ))}
+          <div className="row" style={{ marginTop: 16 }}>
+            {passed ? (
+              <Button variant="primary" onClick={onExit}>
+                {L.backToPractice}
+              </Button>
+            ) : (
+              <>
+                <Button variant="primary" onClick={again}>
+                  {L.tryAgain}
+                </Button>
+                {!(result.recommended_resources ?? []).length && (
+                  <Button onClick={onShowSources} data-testid="basic-sources">
+                    {L.openSources}
+                  </Button>
+                )}
+                <Button variant="ghost" onClick={onExit}>
+                  {L.backToPractice}
+                </Button>
+              </>
+            )}
+          </div>
+        </Card>
+        {!passed && (result.recommended_resources ?? []).length > 0 && (
+          <section className="src-group" aria-label={L.basicSources} data-testid="basic-sources">
+            <h2 className="kicker st-group-title">{L.basicSources}</h2>
+            {(result.recommended_resources ?? []).map((r) => (
+              <div className="src st-basic" key={r.id}>
+                <div className="src-main">
+                  <b>{r.title}</b>
+                  <span className="faint src-meta">
+                    {r.format} · {r.proficiency_level}
+                    {r.verified ? " · verified" : ""}
+                  </span>
+                  {r.reason && <span className="faint" style={{ fontSize: 12.5 }}>{r.reason}</span>}
+                </div>
+                {isHttp(r.url) && (
+                  <a className="btn sm" href={r.url} target="_blank" rel="noreferrer">
+                    {L.open(new URL(r.url).hostname.replace(/^www\./, ""))}
+                  </a>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="stack">
+      <div className="row between">
+        <span className="kicker">
+          {L.check} · {data.questions.length} · ≥{data.threshold_pct}%
+        </span>
+        <Button sm variant="ghost" onClick={onExit}>
+          {L.backToPractice}
+        </Button>
+      </div>
+      {data.questions.map((q, i) => (
+        <fieldset className="card qcard st-q" key={q.id}>
+          <legend className="st-sr">{L.questionOf(i + 1, data.questions.length)}</legend>
+          <div className="row between">
+            <span className="kicker">{L.questionOf(i + 1, data.questions.length)}</span>
+            <button
+              type="button"
+              className="chip cite"
+              onClick={() => onOpenSource({ sourceId: q.source_id ?? null, page: q.source_page ?? null, label: [q.source_ref, q.source_page ? `p.${q.source_page}` : null].filter(Boolean).join(" · "), quote: q.quote })}
+            >
+              {[q.source_ref, q.source_page ? `p.${q.source_page}` : null].filter(Boolean).join(" · ")}
+            </button>
+          </div>
+          <div className="q">{q.prompt}</div>
+          <div className="stack" style={{ gap: 8 }}>
+            {q.choices.map((c, j) => (
+              <label key={j} className={`btn st-choice${answers[q.id] === j ? " on" : ""}`}>
+                <input type="radio" name={q.id} checked={answers[q.id] === j} onChange={() => setAnswers((a) => ({ ...a, [q.id]: j }))} />
+                <span className="mono faint">{"ABCDEFGH"[j]}</span> {c}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      {submitError && <Alert tone="red">{submitError}</Alert>}
+      <div className="row between">
+        <span className="faint" style={{ fontSize: 12.5 }}>{all ? L.practiceLine : L.answerAll}</span>
+        <Button variant="primary" disabled={!all || busy} onClick={() => void submit()}>
+          {busy ? L.submitting : L.submit}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Practice tab: cited exercises with hints, then the stage check. */
+export function Practice({
+  nodeId,
+  locked,
+  onResult,
+  onOpenSource,
+  onCount,
+  onShowSources,
+}: {
+  nodeId: string;
+  onShowSources: () => void;
+  locked: boolean;
+  onResult: (r: AssessmentResult) => void;
+  onOpenSource: (s: SourceRef) => void;
+  onCount?: (n: number) => void;
+}) {
+  const L = useLabels();
+  const toast = useToast();
+  const [checking, setChecking] = useState(false);
+  const ex = useAsync(
+    () =>
+      fetchNodeExercises(nodeId).then((r) => {
+        onCount?.(r.exercises.length);
+        return r;
+      }),
+    [nodeId],
+  );
+  const pointers = useAsync(() => fetchExercisePointers(nodeId).catch(() => []), [nodeId]);
+
+  if (checking) return <StageCheck nodeId={nodeId} onDone={onResult} onExit={() => setChecking(false)} onOpenSource={onOpenSource} onShowSources={onShowSources} />;
+
+  const items = ex.data?.exercises ?? [];
+  return (
+    <div className="stack">
+      <Card>
+        {ex.loading ? (
+          <div className="stack" aria-busy="true">
+            <Skeleton height={36} />
+            <Skeleton height={36} />
+          </div>
+        ) : ex.error ? (
+          <Alert tone="red" action={<Button sm onClick={ex.reload}>{L.retry}</Button>}>
+            {ex.error}
+          </Alert>
+        ) : items.length ? (
+          <div className="stack" style={{ gap: 0 }}>
+            {items.map((it, i) => (
+              <ExerciseRow key={it.id} n={i + 1} item={it} nodeId={nodeId} onOpenSource={onOpenSource} />
+            ))}
+          </div>
+        ) : (
+          <Empty title={L.noExercises}>{L.noExercisesSub}</Empty>
+        )}
+        <div className="row between" style={{ marginTop: 14 }}>
+          <span className="faint" style={{ fontSize: 12.5 }}>{L.practiceLine}</span>
+          <Button
+            variant="primary"
+            disabled={locked}
+            onClick={() => {
+              if (locked) return toast(L.locked);
+              setChecking(true);
+            }}
+          >
+            {L.startPractice}
+          </Button>
+        </div>
+      </Card>
+      {(pointers.data ?? []).length > 0 && (
+        <Card>
+          <div className="kicker">{L.pointers}</div>
+          {(pointers.data ?? []).map((p) => (
+            <div className="pr-row" key={p.id}>
+              <span style={{ flex: 1 }}>
+                {p.exercises} · {p.section}
+                <span className="faint"> · {p.provider}</span>
+              </span>
+              {isHttp(p.url) && (
+                <a className="btn sm ghost" href={p.url} target="_blank" rel="noreferrer">
+                  {L.open(p.provider)}
+                </a>
+              )}
+            </div>
+          ))}
+        </Card>
+      )}
+    </div>
+  );
+}

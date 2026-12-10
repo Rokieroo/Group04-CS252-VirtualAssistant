@@ -1,12 +1,174 @@
+import "./stage.css";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { errorMessage } from "../../../api/backend";
+import { fetchDueReviews, submitReview, type DueReviewCard } from "../../../api/reviews";
+import { useApp } from "../../data/AppData";
+import { useAsync } from "../../data/useAsync";
+import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
+import { Alert, Bar, Button, Empty, Skeleton, useToast } from "../../ui/kit";
+import { fetchCourseSources } from "./api";
+import { useLabels } from "./labels";
+import { SourcePage, type SourceRef } from "./SourcePage";
 
-/** Review — placeholder until #339 lands. */
-export default function Review({ arg }: { arg?: string }) {
-  useCrumb(["Review"]);
+const RATES = [
+  [1, "again"],
+  [2, "hard"],
+  [3, "good"],
+  [4, "easy"],
+] as const;
+
+const TYPE: Record<string, string> = { mcq: "Multiple choice", numeric: "Numeric", short: "Short answer", proof: "Proof", code: "Code" };
+
+/** Review session (#review): FSRS cards due today. Space shows the answer, 1–4 rates it. */
+export default function Review() {
+  const L = useLabels();
+  const toast = useToast();
+  const { course, roadmap } = useApp();
+  const due = useAsync<DueReviewCard[]>(() => fetchDueReviews(), []);
+  const pages = useAsync(course ? () => fetchCourseSources(course.id).catch(() => []) : null, [course?.id]);
+  const [index, setIndex] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [done, setDone] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [source, setSource] = useState<SourceRef | null>(null);
+
+  const cards = due.data ?? [];
+  const card: DueReviewCard | undefined = cards[index];
+  useCrumb([L.reviewCrumb(Math.max(0, cards.length - index))]);
+
+  const stageTitle = card?.node_id ? roadmap?.nodes.find((n) => n.id === card.node_id)?.title : undefined;
+  const page = useMemo(() => (card?.source_id ? (pages.data ?? []).find((p) => p.id === card.source_id) : undefined), [card, pages.data]);
+  const cite = page ? `${page.file_name} · p.${page.page}` : card?.source_id ? L.compare : null;
+
+  const rate = useCallback(
+    async (rating: number) => {
+      if (!card || busy) return;
+      setBusy(true);
+      try {
+        await submitReview(card.item_id, rating, card.node_id ?? undefined);
+        setDone((d) => d + 1);
+        setIndex((i) => i + 1);
+        setRevealed(false);
+      } catch (e) {
+        toast(errorMessage(e, "Could not save your rating. Try again."));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [card, busy, toast],
+  );
+
+  useEffect(() => {
+    if (!card || source) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!revealed && (e.key === " " || e.code === "Space")) {
+        e.preventDefault();
+        setRevealed(true);
+      } else if (revealed && "1234".includes(e.key) && e.key.length === 1) {
+        e.preventDefault();
+        void rate(Number(e.key));
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [card, revealed, rate, source]);
+
+  if (due.loading)
+    return (
+      <div className="review stack" aria-busy="true">
+        <Skeleton height={24} />
+        <Skeleton height={260} />
+      </div>
+    );
+  if (due.error)
+    return (
+      <div className="review">
+        <Alert tone="red" action={<Button sm onClick={due.reload}>{L.retry}</Button>}>
+          {due.error}
+        </Alert>
+      </div>
+    );
+  if (!card)
+    return (
+      <div className="review">
+        <div style={{ marginTop: 40 }}>
+          <Empty title={L.doneTitle} action={<Button variant="primary" href={href("roadmap")}>{L.backToRoadmap}</Button>}>
+            {L.doneSub(done)}
+          </Empty>
+        </div>
+      </div>
+    );
+
   return (
-    <div className="empty">
-      <span className="serif">Review</span>
-      <p className="muted">Coming soon{arg ? ` · ${arg}` : ""}</p>
+    <div className="review">
+      <div className="row between" style={{ marginBottom: 10 }}>
+        <span className="kicker">{L.cardOf(index + 1, cards.length)}</span>
+        <Button variant="ghost" sm href={href("roadmap")}>
+          {L.endSession}
+        </Button>
+      </div>
+      <div style={{ marginBottom: 20 }}>
+        <Bar value={index / cards.length} />
+      </div>
+      <article className="card qcard" aria-label={L.cardOf(index + 1, cards.length)}>
+        <div className="row between">
+          <div className="row">
+            <span className="chip">{TYPE[card.type] ?? card.type}</span>
+            {stageTitle && (
+              <a className="wiki st-wiki" style={{ fontSize: 12 }} href={href("stage", card.node_id!)}>
+                {stageTitle}
+              </a>
+            )}
+          </div>
+          {cite && <span className="chip cite">{cite}</span>}
+        </div>
+        <div className="q">{card.prompt}</div>
+        {card.choices && card.choices.length > 0 && (
+          <ol className="st-choices-list" type="A">
+            {card.choices.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ol>
+        )}
+        {!revealed ? (
+          <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
+            <Button variant="primary" onClick={() => setRevealed(true)}>
+              {L.reveal} <kbd className="st-kbd">{L.revealHint}</kbd>
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div className="solution">
+              <div className="kicker" style={{ color: "var(--teal)" }}>
+                {L.compare}
+              </div>
+              {page?.text ? <p className="st-page-snip">{page.text}</p> : null}
+              {card.source_id && (
+                <Button sm style={{ marginTop: 8 }} onClick={() => setSource({ sourceId: card.source_id, page: page?.page ?? null, label: cite ?? L.compare })}>
+                  {cite ?? L.compare}
+                </Button>
+              )}
+            </div>
+            <div className="rate" role="group" aria-label="Rate">
+              {RATES.map(([n, k]) => (
+                <button key={k} type="button" className={k} disabled={busy} onClick={() => void rate(n)} aria-keyshortcuts={String(n)}>
+                  <b>{L.rate[k]}</b>
+                  <small>{L.rateSub[k]}</small>
+                  <kbd>{n}</kbd>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </article>
+      <p className="faint" style={{ textAlign: "center", fontSize: 12, marginTop: 14 }}>
+        {L.reviewFooter}
+      </p>
+      {source && <SourcePage courseId={course?.id} source={source} onClose={() => setSource(null)} />}
     </div>
   );
 }

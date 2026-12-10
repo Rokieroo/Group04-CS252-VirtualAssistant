@@ -1,0 +1,136 @@
+import { call } from "../../../api/backend";
+import type { ExerciseCitation } from "../../../api/exercises";
+import type { RoadmapNode, Syllabus } from "../../../api/types";
+import type { StatusTone } from "../../ui/kit";
+
+/**
+ * Stage endpoints of docs/contracts/pathly-v1.md §5.1–5.2 that src/api has no wrapper for yet
+ * (manual progress, open tracking, stage check, Ask, hints). Kept here so the Night stage owns
+ * them; move to src/api when the classic panels adopt them.
+ */
+const node = (id: string) => `/roadmap-nodes/${encodeURIComponent(id)}`;
+
+export type StageProgress = { node_id: string; status: string; course_progress_pct: number };
+/** PATCH …/progress: "self_marked" (one-tap Mark as studied) or "in_progress" (undo). */
+export function setStageProgress(nodeId: string, status: "self_marked" | "in_progress") {
+  return call<StageProgress>(`${node(nodeId)}/progress`, { method: "PATCH", body: JSON.stringify({ status }) });
+}
+
+/** POST …/open logs that a material was opened; never blocks opening it. */
+export function recordOpen(nodeId: string) {
+  void call(`${node(nodeId)}/open`, { method: "POST" }).catch(() => undefined);
+}
+
+export type StageQuestion = {
+  id: string;
+  prompt: string;
+  choices: string[];
+  origin: "catalog" | "user_material" | "ai_formative";
+  source_id?: string | null;
+  location?: string;
+  source_ref: string;
+  source_page?: number | null;
+  quote: string;
+};
+export type StageAssessment = {
+  node_id: string;
+  title: string;
+  threshold_pct: number;
+  time_limit_seconds?: number;
+  questions: StageQuestion[];
+};
+export type QuestionResult = {
+  question_id: string;
+  correct: boolean;
+  selected_index: number;
+  correct_index: number;
+  explanation: string;
+  source_ref: string;
+  source_page?: number | null;
+  quote: string;
+};
+export type RecommendedResource = {
+  id: string;
+  title: string;
+  url: string;
+  format: string;
+  proficiency_level: string;
+  verified?: boolean;
+  reason: string;
+};
+export type AssessmentResult = {
+  score_pct: number;
+  best_test_score: number;
+  passed: boolean;
+  threshold_pct: number;
+  new_status: string;
+  unlocked_next_node_ids?: string[];
+  weak_topics?: string[];
+  recommended_level: string;
+  question_results?: QuestionResult[];
+  recommended_resources?: RecommendedResource[];
+};
+export const fetchAssessment = (nodeId: string) => call<StageAssessment>(`${node(nodeId)}/assessment`);
+export const submitAssessment = (nodeId: string, answers: { question_id: string; selected_index: number }[]) =>
+  call<AssessmentResult>(`${node(nodeId)}/assessment:submit`, { method: "POST", body: JSON.stringify({ answers }) });
+
+export type AskCitation = { source_id: string; page: number | null; quote: string; file_name: string | null };
+export type AskAnswer = { answer: string; found: boolean; citations: AskCitation[] };
+export const askStage = (nodeId: string, question: string) =>
+  call<AskAnswer>(`${node(nodeId)}/ask`, { method: "POST", body: JSON.stringify({ question }) });
+
+export type Hint = { level: number; content: string; refused: boolean; reason: string | null; citation: ExerciseCitation };
+export const fetchHint = (nodeId: string, exerciseId: string, level: number) =>
+  call<Hint>(`${node(nodeId)}/exercises/${encodeURIComponent(exerciseId)}/hints`, { method: "POST", body: JSON.stringify({ level }) });
+
+export const fetchSyllabus = (courseId: string) => call<Syllabus>(`/courses/${encodeURIComponent(courseId)}/syllabus`);
+
+export type CourseSource = { id: string; file_name: string; kind?: string; page: number; text?: string };
+export const fetchCourseSources = (courseId: string) => call<CourseSource[]>(`/courses/${encodeURIComponent(courseId)}/sources`);
+
+/** Attach every page of an uploaded file to this stage (POST …/materials). */
+export async function attachUpload(courseId: string, nodeId: string, fileName: string) {
+  const pages = (await fetchCourseSources(courseId)).filter((s) => s.file_name === fileName && (s.kind ?? "material") === "material");
+  for (const p of pages) await call(`${node(nodeId)}/materials`, { method: "POST", body: JSON.stringify({ source_id: p.id }) });
+  return pages.length;
+}
+
+/** A roadmap node's status as the graph colours it. */
+export function stageTone(status: RoadmapNode["status"] | string | undefined, gateLocked?: boolean): StatusTone {
+  switch (status) {
+    case "verified_passed":
+    case "done":
+    case "mastered":
+      return "done";
+    case "self_marked":
+      return "done";
+    case "in_progress":
+      return "progress";
+    case "needs_review":
+    case "review_due":
+      return "review";
+    case "locked":
+      return "locked";
+    default:
+      return gateLocked ? "locked" : "available";
+  }
+}
+
+/** The format group a source belongs to, for the filter chips. */
+export function formatGroup(format?: string | null): "Video" | "Article" | "Interactive" {
+  const f = (format || "").toLowerCase();
+  if (f.includes("video") || f.includes("lecture")) return "Video";
+  if (f.includes("interactive") || f.includes("exercise") || f.includes("course") || f.includes("quiz")) return "Interactive";
+  return "Article";
+}
+
+export function domainOf(url?: string | null): string {
+  if (!url) return "";
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+export const isHttp = (url?: string | null): url is string => Boolean(url && /^https?:\/\//i.test(url));

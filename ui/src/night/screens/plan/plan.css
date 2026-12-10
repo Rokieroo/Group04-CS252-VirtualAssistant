@@ -1,0 +1,37 @@
+/* Library, Schedule and Weekly recap (#340). Theme classes come from theme/night.css. */
+.pl-meta{font-size:12.5px;margin-top:2px}
+.pl-note{font-size:12.5px;margin:0 0 10px}
+.pl-hidden{opacity:.55}
+.pl-err{color:var(--red);font-size:12.5px;margin:6px 0 0}
+.pl-warn{color:var(--amber);font-size:12.5px;margin-top:4px}
+.pl-wiki{font-size:12px}
+.pl-notefield{display:block;width:100%;margin-top:6px;font:italic 14px var(--serif);color:#cfc9ec;background:none;border:0;padding:0;resize:vertical;min-height:22px}
+.pl-notefield:focus-visible{outline:1px solid var(--lav);outline-offset:3px;border-radius:4px}
+.pl-reader{white-space:pre-wrap;font-size:14px;line-height:1.6;max-height:60vh;overflow:auto;padding:14px;border:1px solid var(--line);border-radius:10px;background:rgb(0 0 0/.2)}
+.pl-bar{gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.pl-lessons{padding-left:20px;margin:0}
+.pl-lessons p{font-size:13px;margin:2px 0 0}
+.pl-alert{margin-bottom:16px;align-items:center}
+.pl-notes{gap:8px;margin-bottom:14px}
+.pl-deferred{display:flex;flex-direction:column;margin-top:6px}
+.pl-deferred .today-item{font-size:13px}
+button.sess.pl-sess{font:inherit;font-size:12px;text-align:left;cursor:pointer}
+button.sess.pl-sess:focus-visible{outline:2px solid var(--lav);outline-offset:1px}
+.sess.pl-class{border-color:var(--line2);color:var(--muted);background:rgb(255 255 255/.04)}
+.pl-progress{margin-top:12px}
+.pl-insight{margin-top:16px;padding:12px 14px;border:1px solid rgb(169 156 255/.25);border-radius:12px;background:rgb(169 156 255/.06)}
+.pl-insight p{margin:6px 0 4px;font:italic 16px/1.45 var(--serif);color:#dcd6ff}
+.pl-stats{margin:12px 0}
+.pl-stats .stat b{font-size:26px}
+.pl-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pl-kick{display:block;margin-bottom:8px}
+.pl-h1{display:block}
+.pl-nodes{margin:8px 0 0;padding-left:18px;font-size:13.5px;display:flex;flex-direction:column;gap:6px}
+.pl-reminder{display:flex;flex-direction:column;gap:6px}
+.pl-switch{appearance:none;width:38px;height:22px;border-radius:99px;background:rgb(255 255 255/.12);border:1px solid var(--line2);position:relative;cursor:pointer;flex:none;transition:background .15s}
+.pl-switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.pl-switch:checked{background:var(--violet)}
+.pl-switch:checked::after{transform:translateX(16px)}
+.pl-switch:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.pl-switch,.pl-switch::after{transition:none}}
+@media (max-width:900px){.pl-four{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -1,0 +1,176 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import snapshot from "../../../demo-data/course.json";
+import { renderNight } from "../../test/renderNight";
+import Courses from "./Courses";
+import SignIn from "./SignIn";
+import Start from "./Start";
+import Upload from "./Upload";
+import { genesisOrder } from "./Uploader";
+
+const rec = snapshot.responses as Record<string, unknown>;
+const COURSE = { id: "c1", title: "CS163 · Data Structures", code: "CS163", origin: "syllabus_import", level: "university" };
+const ROADMAP = rec["GET /roadmaps/00000000-0000-0000-0000-000000000143"] as { id: string; nodes: { id: string; type: string }[] };
+const EDGES = rec["GET /roadmaps/00000000-0000-0000-0000-000000000143/edges"];
+const SYLLABUS = rec["GET /courses/00000000-0000-0000-0000-00000000013a/syllabus"] as { raw_text: string };
+const ME = { id: "u1", name: "Minh Anh", email: "a@b.co", account_level: "university", role: "learner" };
+
+beforeEach(() => {
+  location.hash = "";
+  localStorage.clear();
+  sessionStorage.clear();
+});
+afterEach(cleanup);
+
+describe("SignIn", () => {
+  it("validates the form before sending, asks for parental consent under 18, then signs in", async () => {
+    const calls: string[] = [];
+    renderNight(<SignIn />, {
+      route: "signin",
+      api: (m, p) => {
+        calls.push(`${m} ${p}`);
+        if (p === "/auth/login") return { access_token: "t1" };
+        if (p === "/me") return ME;
+        if (p === "/courses") return [];
+      },
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Create account" }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "nope" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "short" } });
+    fireEvent.change(screen.getByLabelText("Birth year"), { target: { value: String(new Date().getUTCFullYear() - 15) } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText("Enter a valid email address.")).toBeTruthy();
+    expect(screen.getByText("Password must be at least 8 characters.")).toBeTruthy();
+    expect(screen.getByText(/parent or guardian must agree/)).toBeTruthy();
+    expect(screen.getByLabelText(/My parent or guardian agrees/)).toBeTruthy();
+    expect(calls.some((c) => c.includes("/auth/"))).toBe(false);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Sign in" }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@b.co" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "longenough" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(location.hash).toBe("#courses"));
+    expect(calls).toContain("POST /auth/login");
+  });
+
+  it("explains a wrong password", async () => {
+    renderNight(<SignIn />, {
+      route: "signin",
+      api: (_m, p) => (p === "/auth/login" ? Response.json({ detail: "Invalid email or password" }, { status: 401 }) : undefined),
+    });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@b.co" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "longenough" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("That email and password don’t match.")).toBeTruthy();
+  });
+});
+
+describe("Start", () => {
+  it("refuses a file over 20 MB without uploading it", async () => {
+    const calls: string[] = [];
+    renderNight(<Start />, { route: "start", api: (m, p) => void calls.push(`${m} ${p}`) });
+    const big = new File(["x"], "CS163_Syllabus.pdf", { type: "application/pdf" });
+    Object.defineProperty(big, "size", { value: 34 * 1024 * 1024 });
+    fireEvent.click(screen.getByRole("radio", { name: "One course" }));
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [big] } });
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("This file is 34 MB. The limit is 20 MB.");
+    expect(calls.filter((c) => c.startsWith("POST"))).toEqual([]);
+  });
+
+  it("maps the backend's not_a_syllabus to a readable message", async () => {
+    renderNight(<Start />, {
+      route: "start",
+      api: (m, p) => {
+        if (m === "POST" && p === "/courses") return COURSE;
+        if (p === "/courses/c1/sources") return { file_name: "notes.txt", pages: 1 };
+        if (p === "/courses/c1/syllabus:parse") return Response.json({ detail: "not_a_syllabus" }, { status: 422 });
+      },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "One course" }));
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["hello"], "notes.txt", { type: "text/plain" })] } });
+    expect(await screen.findByText("This doesn’t look like a syllabus.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "No syllabus? Start from a goal →" })).toBeTruthy();
+  });
+});
+
+describe("Upload", () => {
+  it("runs the pipeline, plays genesis and opens the new roadmap", async () => {
+    let created = false;
+    const roadmap = { ...ROADMAP, course_id: "c1" };
+    renderNight(<Upload />, {
+      route: "upload",
+      api: (m, p) => {
+        if (p === "/me") return ME;
+        if (m === "GET" && p === "/courses") return created ? [COURSE] : [{ ...COURSE, id: "c0", title: "Old" }];
+        if (m === "POST" && p === "/courses") {
+          created = true;
+          return COURSE;
+        }
+        if (p === "/courses/c1/sources") return { file_name: "CS163.txt", pages: 3 };
+        if (p === "/courses/c1/syllabus:parse")
+          return { parsed: JSON.parse(SYLLABUS.raw_text), warnings: [], pages: 3, status: "draft", source_pages: { 1: "x" } };
+        if (p === "/courses/c1/syllabus") return { id: "s1" };
+        if (p === "/courses/c1/roadmap:generate") return roadmap;
+        if (p === `/roadmaps/${roadmap.id}/edges`) return EDGES;
+        if (p === "/courses/c1/roadmaps") return [roadmap];
+        if (p === `/roadmaps/${roadmap.id}/graph`) return { nodes: roadmap.nodes, edges: [] };
+        if (p === "/courses/c0/roadmaps") return [];
+      },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "One course" }));
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1"], "CS163.txt", { type: "text/plain" })] } });
+    const skip = await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
+    act(() => fireEvent.click(skip));
+    await waitFor(() => expect(location.hash).toBe("#roadmap"), { timeout: 3000 });
+    expect(localStorage.getItem("pathly.night.course")).toBe("c1");
+  });
+
+  it("places prerequisites before what they unlock", () => {
+    const { order } = genesisOrder([{ id: "b" }, { id: "a" }, { id: "c" }], [
+      { parent_id: "a", child_id: "b" },
+      { parent_id: "b", child_id: "c" },
+    ]);
+    expect(order.map((n) => n.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("Courses", () => {
+  it("shows stages due, reviews due and upcoming milestones, and opens a course", async () => {
+    renderNight(<Courses />, {
+      api: (_m, p) => {
+        if (p === "/me") return ME;
+        if (p === "/courses") return [COURSE];
+        if (p === "/today")
+          return { day: "2026-12-10", total_minutes: 60, free_minutes: 60, items: [{ kind: "study", title: "Merge sort", minutes: 45, reason: "", node_id: "n1" }], deferred: [] };
+        if (p === "/reviews/due") return [{ item_id: "r1" }, { item_id: "r2" }];
+        if (p === "/courses/c1/roadmaps")
+          return [
+            {
+              id: "rm1",
+              course_id: "c1",
+              created_at: "2026-12-01",
+              nodes: [
+                { id: "n1", type: "topic", title: "Merge sort", status: "available", week: 4, due_at: null },
+                { id: "n0", type: "topic", title: "Arrays", status: "done", week: 1, due_at: null },
+                { id: "m1", type: "milestone", title: "Midterm · 30%", week: 7, due_at: "2099-01-21T00:00:00Z" },
+              ],
+            },
+          ];
+        if (p === "/availability") return [];
+      },
+    });
+    const today = await screen.findByRole("region", { name: "Today" });
+    expect(await within(today).findByText("Merge sort")).toBeTruthy();
+    expect(await within(today).findByText("2 cards")).toBeTruthy();
+    expect(await within(today).findByText("Midterm · 30%")).toBeTruthy();
+    expect(screen.getByText(/Getting started/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(screen.queryByText(/Getting started ·/)).toBeNull();
+    expect(localStorage.getItem("pathly.night.guide.hidden")).toBe("true");
+    expect(await screen.findByText("50%")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Data Structures" }));
+    expect(location.hash).toBe("#roadmap");
+  });
+});

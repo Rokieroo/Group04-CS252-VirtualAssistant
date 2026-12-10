@@ -1,0 +1,36 @@
+/* Programme roadmap (#337). Theme classes do most of the work: head, prog-bar, drop mini,
+   course-req, mats/mat, legend, chip, bar. Classes here are prefixed pg-. */
+.pg-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.pg .prog-bar{align-items:stretch}
+.pg-meter{display:flex;flex-direction:column;gap:10px;flex:1 1 380px;min-width:260px}
+.pg-meter .bar{height:6px}
+.pg-hint{font:500 11px var(--mono);letter-spacing:.02em}
+.pg .prog-bar .drop.mini{align-self:center}
+.pg-tier{margin-top:26px}
+.pg-tier-h{display:flex;align-items:baseline;gap:12px;margin:0 0 12px;font:inherit}
+.pg-count{font:500 11px var(--mono)}
+.pg-list{list-style:none;margin:0;padding:0}
+.pg-list>li{display:flex;min-width:0}
+.pg-card{flex:1;min-width:0}
+.pg-code{font-size:11px;letter-spacing:.12em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pg-title{font:500 18px/1.25 var(--sans);letter-spacing:-.01em;margin-top:8px}
+.pg-pre{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;margin-top:4px}
+.pg-pre-item{display:inline-flex;align-items:center;gap:2px}
+.pg-edge{cursor:help}
+.pg-edge:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
+.pg-lock{color:var(--amber)}
+.pg-x{width:22px;height:22px;font-size:10px}
+.pg-link{background:none;border:0;padding:0 2px;color:var(--lav);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgb(169 156 255/.4)}
+.pg-link:hover{color:var(--text)}
+.pg-link:focus-visible{outline:2px solid var(--lav);outline-offset:2px;border-radius:4px}
+.pg-add-pre{gap:8px;margin-top:8px}
+.pg-add-pre select{flex:1;min-width:0;min-height:30px;border-radius:8px;border:1px solid var(--line2);background:rgb(255 255 255/.03);color:var(--text);padding:0 8px;font:inherit;font-size:12.5px}
+.pg-add-pre select option{background:#14121f}
+.pg-progress{display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:12px}
+.pg-card .mats{margin-top:12px}
+.pg-card .mats:last-child{margin-bottom:0}
+.pg-wide{width:100%;margin-top:auto}
+.pg-actions{gap:8px;margin-top:auto;align-items:center}
+.pg-error{color:var(--red,#ff8a8a);font-size:12.5px;margin:0 0 10px}
+.pg-card:focus-within{border-color:rgb(169 156 255/.45)}
+@media (prefers-reduced-motion:reduce){.pg *{transition:none!important;scroll-behavior:auto!important}}

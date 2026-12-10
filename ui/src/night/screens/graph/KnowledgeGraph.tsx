@@ -1,12 +1,414 @@
+import "./preview";
+import "./graph.css";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { BackendError, call, errorMessage } from "../../../api/backend";
+import { fetchRoadmapGraph } from "../../../api/graph";
+import type { Roadmap } from "../../../api/types";
+import { createsCycle, type Prereq } from "../../../concepts";
+import { useApp, type Course } from "../../data/AppData";
+import { useAsync } from "../../data/useAsync";
+import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
+import { Alert, Button, Empty, IconButton, Legend, Seg, Skeleton, STATUS_LABEL, type StatusTone } from "../../ui/kit";
+import { copyFor, statusLabel } from "./copy";
+import { GraphSvg, paintGraph } from "./GraphSvg";
+import { ListView } from "./ListView";
+import { buildModel, defaultFocus, paintState, pathBetween, type Filter, type GraphBlock, type KNode, type Scope } from "./model";
+import { NodePanel, type PanelMsg } from "./NodePanel";
+import { useCamera } from "./useCamera";
 
-/** Knowledge graph — placeholder until #418 lands. */
+const enc = encodeURIComponent;
+const TONES = Object.keys(STATUS_LABEL) as StatusTone[];
+const blockLabel = (c: Course) => (c.code && !c.title.startsWith(c.code) ? `${c.code} · ${c.title}` : c.title);
+const latest = (list: Roadmap[]) => [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+const bare = (title: string) => title.replace(/[.\s]+$/, "");
+const prefersReduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** "All courses": every course's latest roadmap graph, the course in focus first. */
+async function loadAllBlocks(courses: Course[], firstId?: string): Promise<GraphBlock[]> {
+  const order = [...courses].sort((a, b) => Number(b.id === firstId) - Number(a.id === firstId));
+  const out = await Promise.all(
+    order.map(async (c): Promise<GraphBlock | Error | null> => {
+      try {
+        const head = latest(await call<Roadmap[]>(`/courses/${enc(c.id)}/roadmaps`));
+        if (!head) return null;
+        return { courseId: c.id, label: blockLabel(c), roadmapId: head.id, graph: await fetchRoadmapGraph(head.id) };
+      } catch (e) {
+        return e instanceof Error ? e : new Error(errorMessage(e));
+      }
+    }),
+  );
+  const blocks = out.filter((b): b is GraphBlock => !!b && !(b instanceof Error));
+  const failed = out.find((b): b is Error => b instanceof Error);
+  if (!blocks.length && failed) throw failed;
+  return blocks;
+}
+
+/** Knowledge graph (#graph, #graph/<nodeId>): every concept of the course by week, with its prerequisites. */
 export default function KnowledgeGraph({ arg }: { arg?: string }) {
-  useCrumb(["Knowledge graph"]);
+  const app = useApp();
+  const t = copyFor(app.k12);
+  const course = app.course;
+  useCrumb(course ? [course.code || course.title, t.crumb] : [t.crumb]);
+
+  const [scope, setScope] = useState<Scope>("course");
+  const [steps, setSteps] = useState(1);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [list, setList] = useState(false);
+  const [sel, setSel] = useState<string | null>(arg ?? null);
+  const [msg, setMsg] = useState<PanelMsg>(null);
+  const [cycle, setCycle] = useState<[string, string][] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+  const reduce = useMemo(prefersReduced, []);
+
+  // ---- data ----
+  const roadmapId = app.roadmap?.id;
+  const one = useAsync(roadmapId ? () => fetchRoadmapGraph(roadmapId) : null, [roadmapId]);
+  const coursesKey = (app.courses ?? []).map((c) => c.id).join(",");
+  const all = useAsync(
+    scope === "all" && app.courses?.length ? () => loadAllBlocks(app.courses ?? [], course?.id) : null,
+    [scope === "all", coursesKey, course?.id],
+  );
+  const courseBlocks = useMemo<GraphBlock[]>(
+    () => (course && roadmapId && one.data ? [{ courseId: course.id, label: blockLabel(course), roadmapId, graph: one.data }] : []),
+    [course, roadmapId, one.data],
+  );
+  const blocks = scope === "all" && all.data?.length ? all.data : courseBlocks;
+  const model = useMemo(() => buildModel(blocks), [blocks]);
+  const blocksKey = blocks.map((b) => b.roadmapId).join(",");
+  const view = useMemo(() => ({ sel, q, filter, scope, k: steps }), [sel, q, filter, scope, steps]);
+  const paint = useMemo(() => paintState(model, view), [model, view]);
+
+  // ---- refs for stable callbacks ----
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const vpRef = useRef<SVGGElement | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const pinRef = useRef<HTMLDivElement | null>(null);
+  const live = useRef({ sel, list, scope, model });
+  live.current = { sel, list, scope, model };
+  const pending = useRef<{ id: string; focus: boolean; was: boolean } | null>(null);
+
+  const ready = !list && model.nodes.length > 0;
+  const panelWidth = useCallback(
+    () => (live.current.sel && typeof window !== "undefined" && window.innerWidth > 900 ? panelRef.current?.offsetWidth || 380 : 0),
+    [],
+  );
+  const cam = useCamera({ svg: svgRef, vp: vpRef, canvas: canvasRef, panelWidth, reduce, ready });
+
+  const select = useCallback((id: string | null, focus = false) => {
+    const was = live.current.sel;
+    setSel(id);
+    setMsg(null);
+    setCycle(null);
+    setTick((n) => n + 1);
+    try {
+      history.replaceState(history.state, "", href("graph", id ?? undefined));
+    } catch {
+      /* sandboxed: the URL just does not follow */
+    }
+    if (live.current.list) {
+      if (id) {
+        setList(false);
+        pending.current = { id, focus: true, was: false };
+      }
+      return;
+    }
+    if (!id && live.current.scope === "local") setScope("course");
+    if (id) pending.current = { id, focus, was: !!was };
+  }, []);
+  const pick = useCallback((id: string) => select(id), [select]);
+  const k12 = app.k12;
+  const statusText = useCallback((id: string) => {
+    const n = live.current.model.byId.get(id);
+    return n ? statusLabel(n.tone, k12, STATUS_LABEL) : "";
+  }, [k12]);
+
+  // A selection that is not in the graph any more (other scope, stale link) is dropped.
+  useEffect(() => {
+    if (sel && model.nodes.length && !model.byId.has(sel) && !one.loading && !all.loading) setSel(null);
+  }, [sel, model, one.loading, all.loading]);
+
+  // Selection, search, filter and scope: classes in place, never a new svg.
+  useLayoutEffect(() => {
+    if (ready) paintGraph(vpRef.current, sel, paint.dim, paint.nb);
+  }, [ready, model, cycle, sel, paint]);
+
+  // Camera: restore after the svg mounts, glide into the fit the first time and when the graphs change.
+  const fitted = useRef("");
+  useLayoutEffect(() => {
+    if (!ready) return;
+    cam.apply();
+    if (fitted.current === blocksKey) return;
+    const first = !fitted.current;
+    fitted.current = blocksKey;
+    const pos = live.current.model.pos;
+    const go = () => {
+      const s = live.current.sel;
+      if (!first) return cam.fit(pos);
+      if (s && pos[s]) {
+        cam.t.current = cam.fitT(pos);
+        cam.apply();
+        cam.centerOn(pos[s]);
+      } else cam.intro(pos);
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(go);
+    else go();
+  }, [ready, blocksKey, cam]);
+
+  // Glide to a node the panel would cover (or that was asked for).
+  useEffect(() => {
+    const p = pending.current;
+    if (!p || !ready) return;
+    pending.current = null;
+    const pt = live.current.model.pos[p.id];
+    if (!p.focus && cam.inView(pt)) return;
+    const h = window.setTimeout(() => cam.centerOn(pt), p.was ? 0 : 60);
+    return () => window.clearTimeout(h);
+  }, [tick, ready, cam]);
+
+  // Panel content crossfades when it switches from one node to another.
+  const prevSel = useRef(sel);
+  useLayoutEffect(() => {
+    const was = prevSel.current;
+    prevSel.current = sel;
+    if (!sel || !was || was === sel) return;
+    if (panelRef.current) panelRef.current.scrollTop = 0;
+    const pin = pinRef.current;
+    if (!reduce && pin && typeof pin.animate === "function")
+      pin.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(.22,.8,.24,1)" });
+  }, [sel, reduce]);
+
+  // Keep the last node in the panel while it slides away.
+  const lastShown = useRef<KNode | null>(null);
+  const selNode = sel ? model.byId.get(sel) ?? null : null;
+  if (selNode) lastShown.current = selNode;
+  const shown = selNode ?? lastShown.current;
+
+  // ---- toolbar ----
+  const changeScope = (s: Scope) => {
+    if (s === scope) return;
+    setScope(s);
+    if (s === "local") {
+      if (!sel) {
+        const f = defaultFocus(model);
+        if (f) select(f, true);
+      } else {
+        pending.current = { id: sel, focus: true, was: true };
+        setTick((n) => n + 1);
+      }
+    }
+  };
+
+  // ---- prerequisite edits ----
+  const refresh = async () => {
+    await app.reloadRoadmap();
+    one.reload();
+    if (live.current.scope === "all") all.reload();
+  };
+  const loopMessage = (parent: KNode, child: KNode) => (
+    <>
+      <b>Blocked: that would create a loop.</b> {bare(child.title)} already leads to {bare(parent.title)}. The loop is shown in red.
+    </>
+  );
+  const addPrereq = async (parentId: string): Promise<boolean> => {
+    const child = sel ? model.byId.get(sel) : undefined;
+    const parent = model.byId.get(parentId);
+    if (!child || !parent) return false;
+    const edges = model.edges.filter((e) => e.roadmapId === child.roadmapId && e.kind !== "covers");
+    const prereqs: Prereq[] = edges.map((e) => ({ parent_id: e.a, child_id: e.b, kind: "strict", confidence: 1 }));
+    const refuse = (path?: [string, string][] | null) => {
+      setCycle([...(path ?? pathBetween(child.id, parent.id, edges) ?? []), [parent.id, child.id]]);
+      setMsg({ bad: true, text: loopMessage(parent, child) });
+      return false;
+    };
+    if (createsCycle(prereqs, parent.id, child.id)) return refuse();
+    setBusy(true);
+    setCycle(null);
+    try {
+      await call(`/roadmaps/${enc(child.roadmapId)}/graph/edges`, {
+        method: "POST",
+        body: JSON.stringify({ parent_id: parent.id, child_id: child.id, kind: "strict" }),
+      });
+      await refresh();
+      setMsg({ bad: false, text: `${bare(parent.title)} is now a prerequisite. The schedule will update after you confirm.` });
+      return true;
+    } catch (e) {
+      if (e instanceof BackendError && (e.status === 409 || e.detail?.code === "cycle")) {
+        const p = e.detail?.path;
+        return refuse(p && p.length > 1 ? (p.slice(1).map((id, i) => [p[i], id]) as [string, string][]) : null);
+      }
+      setMsg({ bad: true, text: errorMessage(e, "Could not add that prerequisite. Please try again.") });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const removePrereq = async (parentId: string) => {
+    const child = sel ? model.byId.get(sel) : undefined;
+    const parent = model.byId.get(parentId);
+    if (!child || !parent) return;
+    setBusy(true);
+    setCycle(null);
+    try {
+      await call(`/roadmaps/${enc(child.roadmapId)}/graph/edges/${enc(parent.id)}/${enc(child.id)}`, { method: "DELETE" });
+      await refresh();
+      setMsg({ bad: false, text: `Removed ${bare(parent.title)} as a prerequisite.` });
+    } catch (e) {
+      setMsg({ bad: true, text: errorMessage(e, "Could not remove that prerequisite. Please try again.") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ---- states before there is a graph ----
+  if (app.courses === null || (course && app.roadmap === undefined) || (roadmapId && one.loading && !one.data))
+    return (
+      <div className="kg-state" aria-busy="true">
+        <Skeleton height={44} />
+        <Skeleton height={420} />
+      </div>
+    );
+  if (!course)
+    return (
+      <div className="kg-state">
+        <Empty title={t.noCourse} action={<Button variant="primary" href="#upload">Add a course</Button>}>
+          Upload a syllabus and Pathly maps its concepts here.
+        </Empty>
+      </div>
+    );
+  if (!roadmapId)
+    return (
+      <div className="kg-state">
+        <Empty title={t.noRoadmap} action={<Button href="#roadmap">{t.back}</Button>}>
+          Build the roadmap for {course.code || course.title} first, then its knowledge graph appears here.
+        </Empty>
+      </div>
+    );
+  if (one.error && !one.data)
+    return (
+      <div className="kg-state">
+        <Alert tone="red" action={<Button sm onClick={one.reload}>Retry</Button>}>
+          Could not load the knowledge graph. {one.error}
+        </Alert>
+      </div>
+    );
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && sel) {
+      e.stopPropagation();
+      select(null);
+    }
+  };
+  const open = !!selNode;
+
   return (
-    <div className="empty">
-      <span className="serif">Knowledge graph</span>
-      <p className="muted">Coming soon{arg ? ` · ${arg}` : ""}</p>
+    <div className={`kg${open ? " has-sel" : ""}`} onKeyDown={onKey}>
+      <div className="kg-canvas" ref={canvasRef}>
+        <div className="kg-tools">
+          <a className="btn sm" href="#roadmap">
+            ← {t.back}
+          </a>
+          <input className="search" type="search" placeholder={t.search} aria-label={t.searchLabel} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Seg<Scope>
+            label={t.scope}
+            value={scope}
+            onChange={changeScope}
+            options={[
+              ["course", t.course],
+              ["all", t.all],
+              ["local", t.local],
+            ]}
+          />
+          {scope === "local" && (
+            <div className="kg-steps on">
+              <Seg<string>
+                label={t.stepsLabel}
+                value={String(steps)}
+                onChange={(v) => setSteps(Number(v))}
+                options={[1, 2, 3].map((n) => [String(n), t.steps(n)] as const)}
+              />
+            </div>
+          )}
+          <select className="kg-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label={t.filter}>
+            <option value="all">{t.allStatuses}</option>
+            {TONES.map((s) => (
+              <option key={s} value={s}>
+                {statusLabel(s, app.k12, STATUS_LABEL)}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="btn sm" aria-pressed={list} onClick={() => setList((v) => !v)}>
+            {list ? t.graphView : t.listView}
+          </button>
+          {scope === "all" && all.loading && <span className="chip">Loading every course…</span>}
+          {scope === "all" && all.error && (
+            <Button sm onClick={all.reload}>
+              Could not load all courses · Retry
+            </Button>
+          )}
+        </div>
+
+        {model.nodes.length === 0 ? (
+          <div className="kg-state">
+            <Empty title={t.empty}>Concepts appear here once the roadmap has been built from your syllabus.</Empty>
+          </div>
+        ) : list ? (
+          <ListView model={model} visible={(n) => !paint.dim.has(n.id)} sel={sel} k12={app.k12} t={t} onOpen={(id) => select(id, true)} />
+        ) : (
+          <GraphSvg
+            model={model}
+            cycle={cycle}
+            svgRef={svgRef}
+            vpRef={vpRef}
+            onPick={pick}
+            statusText={statusText}
+            reduce={reduce}
+            label={`${t.crumb}. Use List view for a keyboard and screen reader friendly table.`}
+          />
+        )}
+
+        {!list && model.nodes.length > 0 && (
+          <div className="kg-zoom">
+            <IconButton label={t.zoomIn} onClick={() => cam.zoomBy(1.25)}>
+              +
+            </IconButton>
+            <IconButton label={t.zoomOut} onClick={() => cam.zoomBy(0.8)}>
+              −
+            </IconButton>
+            <IconButton label={t.fit} onClick={() => cam.fit(model.pos)}>
+              ⤢
+            </IconButton>
+          </div>
+        )}
+        <div className="card tight kg-legend">
+          <Legend />
+          <div className="faint mono" style={{ fontSize: 10.5, marginTop: 8 }}>
+            {t.hint}
+          </div>
+        </div>
+      </div>
+      <aside className="kg-panel" ref={panelRef} aria-hidden={!open} inert={!open} aria-label={shown?.title ?? t.crumb}>
+        <div className="kg-pin" ref={pinRef}>
+          {shown && (
+            <NodePanel
+              key={shown.id}
+              node={shown}
+              model={model}
+              k12={app.k12}
+              t={t}
+              msg={msg}
+              busy={busy}
+              onOpen={(id) => select(id, true)}
+              onClose={() => select(null)}
+              onAdd={addPrereq}
+              onRemove={(id) => void removePrereq(id)}
+            />
+          )}
+        </div>
+      </aside>
     </div>
   );
 }

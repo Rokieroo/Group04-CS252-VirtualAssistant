@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { renderNight } from "../../test/renderNight";
+import Roadmap from "./Roadmap";
+import Syllabus from "./Syllabus";
+
+const me = { id: "u1", name: "Minh Anh", email: "m@example.com", account_level: "university" };
+const courses = [{ id: "c1", title: "Algorithms", code: "CS163" }];
+const roadmap = { id: "r1", roadmap_id: "r1", course_id: "c1", title: "Algorithms", created_at: "2024-01-01T00:00:00Z", nodes: [] };
+const stage = (id: string, title: string, week: number, status = "available") => ({
+  node_id: id,
+  title,
+  week,
+  resolved_week: week,
+  status,
+  gate_locked: false,
+  origin: "syllabus",
+  known: null,
+});
+const workspace = {
+  roadmap_id: "r1",
+  course_info: { id: "c1", title: "Algorithms", code: "CS163" },
+  outcomes: [{ code: "CLO1", text: "Analyse running time" }],
+  textbooks: [],
+  assessments: [
+    // An older server without resolved_week: the Final goes after the last topic week, never week 1.
+    { id: "a2", title: "Final exam", weight: 50 },
+    { id: "a1", title: "Midterm", resolved_week: 2, weight: 30 },
+  ],
+  edges: [{ parent_node_id: "n1", child_node_id: "n2", kind: "strict" }],
+  stages: [stage("n1", "Recursion", 1, "verified_passed"), stage("n2", "Merge sort", 2), stage("n3", "Hash tables", 3)],
+};
+const base = (extra: (m: string, p: string, b: unknown) => unknown = () => undefined) => (m: string, p: string, b: unknown) => {
+  const out = extra(m, p, b);
+  if (out !== undefined) return out;
+  if (p === "/me") return me;
+  if (p === "/courses") return courses;
+  if (p === "/courses/c1/roadmaps") return [roadmap];
+  if (p === "/roadmaps/r1/graph") return { nodes: [], edges: [] };
+  if (p === "/courses/c1/workspace") return workspace;
+  return undefined;
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
+afterEach(cleanup);
+
+it("places the Final last, renders both panes and switches views with tab semantics", async () => {
+  const { container } = renderNight(<Roadmap />, { route: "roadmap", api: base() });
+  expect(await screen.findByRole("heading", { name: "Algorithms" })).toBeTruthy();
+  expect(screen.getByText(/1 of 3 concepts lit/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: /Continue: Merge sort/ }).getAttribute("href")).toBe("#stage/n2");
+
+  const weeks = [...container.querySelectorAll(".journey .week")];
+  expect(weeks.at(-1)?.textContent).toMatch(/Final exam/);
+  expect(weeks.at(-1)?.textContent).toMatch(/WEEK 4/);
+  expect(weeks.findIndex((w) => /Midterm/.test(w.textContent ?? ""))).toBe(2);
+
+  const tabs = screen.getByRole("tablist", { name: "Roadmap view" });
+  const weeksTab = within(tabs).getByRole("tab", { name: "Weeks" });
+  const graphTab = within(tabs).getByRole("tab", { name: "Graph" });
+  expect(weeksTab.getAttribute("aria-selected")).toBe("true");
+  // Both panes are in the DOM; only the current one is shown.
+  const wPane = container.querySelector('[data-pane="weeks"]') as HTMLElement;
+  const gPane = container.querySelector('[data-pane="graph"]') as HTMLElement;
+  expect(wPane.hidden).toBe(false);
+  expect(gPane.hidden).toBe(true);
+  expect(gPane.querySelectorAll(".g-node")).toHaveLength(3);
+
+  fireEvent.click(graphTab);
+  expect(graphTab.getAttribute("aria-selected")).toBe("true");
+  expect(weeksTab.getAttribute("aria-selected")).toBe("false");
+  expect(gPane.hidden).toBe(false);
+  expect(wPane.hidden).toBe(true);
+  // Graph nodes are keyboard buttons that open the stage.
+  const node = within(gPane).getByRole("button", { name: /Merge sort/ });
+  fireEvent.keyDown(node, { key: "Enter" });
+  expect(location.hash).toBe("#stage/n2");
+});
+
+it("accepts a proposal and retries a lost Apply with the same idempotency key", async () => {
+  const accepts: { proposal_id: string; accepted_change_indices: number[]; idempotency_key: string }[] = [];
+  const api = base((m, p, b) => {
+    if (m === "POST" && p === "/courses/c1/roadmap:propose")
+      return {
+        proposal_id: "p1",
+        summary: "Two small changes.",
+        changes: [
+          { node_id: "n2", action: "adjust_minutes", reason: "Fits 5 h a week.", to_value: 45 },
+          { node_id: "n3", action: "skip_known", reason: "Already covered.", to_value: null },
+        ],
+      };
+    if (m === "POST" && p === "/courses/c1/roadmap:accept") {
+      accepts.push(b as (typeof accepts)[number]);
+      return accepts.length === 1 ? Response.json({ detail: "boom" }, { status: 503 }) : { applied: 1 };
+    }
+    return undefined;
+  });
+  renderNight(<Roadmap />, { route: "roadmap", api });
+  await screen.findByRole("heading", { name: "Algorithms" });
+  fireEvent.change(screen.getByLabelText("Learning goal"), { target: { value: "Ready for the midterm" } });
+  fireEvent.click(screen.getByRole("button", { name: "Get suggestions" }));
+  const change = await screen.findByRole("group", { name: "Merge sort" });
+  expect(within(change).getByText(/New study time · 45 min/)).toBeTruthy();
+  fireEvent.click(within(change).getByRole("button", { name: "Accept" }));
+  fireEvent.click(within(screen.getByRole("group", { name: "Hash tables" })).getByRole("button", { name: "Skip" }));
+  fireEvent.click(screen.getByRole("button", { name: "Apply 1 selected" }));
+
+  expect(await screen.findByText(/Could not confirm whether the changes were saved/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Retry apply" }));
+  await waitFor(() => expect(accepts).toHaveLength(2));
+  expect(accepts[0].accepted_change_indices).toEqual([0]);
+  expect(accepts[1].idempotency_key).toBe(accepts[0].idempotency_key);
+  expect((await screen.findAllByText("Selected changes applied.")).length).toBeGreaterThan(0);
+});
+
+it("edits syllabus topics without splitting on commas and confirms", async () => {
+  const parsed = {
+    weeks: [{ week: 1, topics: ["Orientation, Problem Framing, Solution Ladder"], source_page: 1 }],
+    outcomes: [{ code: "CLO1", description: "Frame problems", source_page: 2 }],
+    assessments: [],
+    textbooks: [{ title: "Intro to Algorithms", author: "Cormen", source_page: 7 }],
+  };
+  const saved = {
+    id: "s1",
+    syllabus_id: "s1",
+    course_id: "c1",
+    created_at: "2024-01-01T00:00:00Z",
+    raw_text: JSON.stringify(parsed),
+    learning_outcomes: [{ code: "CLO1", description: "Frame problems", source_page: 2 }],
+    assessments: [{ name: "Final", weight: 100, due_week: 1 }],
+  };
+  let put: { parsed: { weeks: { topics: string[]; topic_details?: { origin?: string }[] }[] } } | null = null;
+  const api = base((m, p, b) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return saved;
+    if (m === "PUT" && p === "/courses/c1/syllabus/s1") {
+      put = b as typeof put;
+      return { ...saved, id: "s1" };
+    }
+    return undefined;
+  });
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  const original = (await screen.findByLabelText("Week 1, topic 1")) as HTMLInputElement;
+  expect(original.value).toBe("Orientation, Problem Framing, Solution Ladder");
+  expect(original.readOnly).toBe(true);
+  expect(screen.getByLabelText(/Hide Orientation/)).toBeTruthy();
+  expect(screen.getByText("p.1")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: /Add topic/ }));
+  fireEvent.change(screen.getByLabelText("Week 1, topic 2"), { target: { value: "Heaps, priority queues" } });
+  expect(screen.getByText("Added by you")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Confirm syllabus" }));
+
+  await waitFor(() => expect(put).not.toBeNull());
+  const week = put!.parsed.weeks[0];
+  expect(week.topics).toEqual(["Orientation, Problem Framing, Solution Ladder", "Heaps, priority queues"]);
+  expect(week.topic_details?.[1]?.origin).toBe("user_custom");
+  expect((await screen.findAllByText("Syllabus saved.")).length).toBeGreaterThan(0);
+
+  fireEvent.click(screen.getByRole("tab", { name: /Textbooks/ }));
+  expect(screen.getByText("p.7")).toBeTruthy();
+});
