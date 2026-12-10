@@ -740,6 +740,30 @@ def test_preview_and_api_gdtx_uncoded_outcomes_only_parity(client, headers, monk
     assert len(body["parsed"]["outcomes"]) == 2
     assert all(isinstance(o["code"], str) for o in body["parsed"]["outcomes"])
 
+    # Saving explicit empty code="" preserves "" on the persisted outcome; omitted code keeps CLO1 default.
+    saved = client.post(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={
+            "raw_text": "\n".join(pages),
+            "learning_outcomes": [
+                {"code": "", "description": "DAO ĐỘNG"},
+                {"description": "CHỦ ĐỀ 3: ĐIỆN TRƯỜNG"},
+            ],
+        },
+    )
+    assert saved.status_code == 201, saved.text
+    assert [(o["code"], o["description"]) for o in saved.json()["learning_outcomes"]] == [
+        ("", "DAO ĐỘNG"),
+        ("CLO2", "CHỦ ĐỀ 3: ĐIỆN TRƯỜNG"),
+    ]
+    fetched = client.get(f"/api/v1/courses/{course_id}/syllabus", headers=headers)
+    assert fetched.status_code == 200, fetched.text
+    assert [(o["code"], o["description"]) for o in fetched.json()["learning_outcomes"]] == [
+        ("", "DAO ĐỘNG"),
+        ("CLO2", "CHỦ ĐỀ 3: ĐIỆN TRƯỜNG"),
+    ]
+
 
 def test_preview_and_api_sparse_program_curriculum_fallback_parity(client, headers, monkeypatch):
     from app.ingest import TextFormat
@@ -889,10 +913,18 @@ def test_program_recovery_guards_edges_on_fallback_code_collision():
     }, ensure_ascii=False)
     draft = extract_syllabus(FakeLLM({"<document_text>": partial_model}), pages)
     assert [(c["code"], c["title"]) for c in draft.program_courses] == [
-        ("CS101", "CŚ101"),
+        ("CS101-2", "CŚ101"),
+        ("CS101", "Intro to CS"),
         ("CS102", "Data Structures"),
     ]
-    assert draft.program_edges == []
+    assert draft.program_edges == [
+        {
+            "parent_course_code": "CS101",
+            "child_course_code": "CS102",
+            "origin": "curriculum_seed",
+            "reason": "Curriculum specifies CS101 before CS102.",
+        }
+    ]
 
 
 

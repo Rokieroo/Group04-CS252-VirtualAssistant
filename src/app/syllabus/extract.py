@@ -182,6 +182,7 @@ def extract_syllabus(llm: LLMClient, pages: list[str]) -> SyllabusDraft:
         offline_courses, offline_edges = extract_program_courses(pages)
         merged_courses = list(parsed["program_courses"])
         existing_by_code = {c["code"]: c for c in merged_courses}
+        reserved_codes = set(existing_by_code) | {c["code"] for c in offline_courses}
         offline_edge_codes: set[str] = set()
         for course in offline_courses:
             if existing := existing_by_code.get(course["code"]):
@@ -195,7 +196,23 @@ def extract_syllabus(llm: LLMClient, pages: list[str]) -> SyllabusDraft:
                 )
                 if same_course:
                     offline_edge_codes.add(course["code"])
-                continue
+                    continue
+                if _written(existing["code"], pages[existing["source_page"] - 1]):
+                    continue
+                old_code = existing["code"]
+                suffix = 2
+                new_code = f"{old_code[:29].rstrip('-')}-{suffix}"
+                while new_code in reserved_codes:
+                    suffix += 1
+                    new_code = f"{old_code[:29].rstrip('-')}-{suffix}"
+                existing["code"] = new_code
+                reserved_codes.add(new_code)
+                existing_by_code[new_code] = existing
+                for edge in parsed["program_edges"]:
+                    if edge["parent_course_code"] == old_code:
+                        edge["parent_course_code"] = new_code
+                    if edge["child_course_code"] == old_code:
+                        edge["child_course_code"] = new_code
             existing_by_code[course["code"]] = course
             merged_courses.append(course)
             offline_edge_codes.add(course["code"])

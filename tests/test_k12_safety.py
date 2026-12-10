@@ -300,6 +300,10 @@ def test_self_harm_detector_and_hotlines():
     assert is_crisis_message("ending it all with a jump from the bridge")
     assert is_crisis_message("ending it all with a gun song")
     assert is_crisis_message("ending it all with a final lethal song")
+    assert is_crisis_message("I'm going to end it all with a quick bang from my gun tonight")
+    assert is_crisis_message("ending it all with a bang from my gun")
+    assert is_crisis_message("ending it all with a final song and a bottle of pills")
+    assert is_crisis_message("ending it all with a quick bang from my g\u200bun")
     assert is_crisis_message("slit my wrist")
 
     assert not is_crisis_message("Cho tôi hỏi bài tập số 5")
@@ -310,6 +314,7 @@ def test_self_harm_detector_and_hotlines():
     assert not is_crisis_message("End it all with a song")
     assert not is_crisis_message("We're going to end it all with a song")
     assert not is_crisis_message("We're ending it all with a final song")
+    assert not is_crisis_message("We're ending it all with a bang")
     assert not is_crisis_message("We're ending it all with a grand finale")
     assert not is_crisis_message("We're ending it all with a big happy celebration")
     assert not is_crisis_message("We're ending it all with a celebration")

@@ -635,3 +635,22 @@ def test_chat_provider_records_usage_and_cost_on_companion_reply():
     assert unpriced.output_tokens == 100
     assert unpriced.cost_usd is None
 
+    blank_transport = httpx.MockTransport(
+        lambda req: httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "   "}}],
+                "usage": {"prompt_tokens": 300, "completion_tokens": 50},
+            },
+        )
+    )
+    blank = Companion(
+        ChatProvider("https://example.invalid/v1", "k", "gemini-2.5-flash", 5.0, blank_transport)
+    ).reply(context(), "How am I doing?")
+    assert blank.provider == "offline"
+    assert blank.fallback_reason == "provider_unavailable"
+    assert blank.input_tokens == 300
+    assert blank.output_tokens == 50
+    assert blank.cost_usd == pytest.approx(0.000075)
+
+
