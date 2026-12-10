@@ -96,8 +96,9 @@ function Router() {
         ],
       };
     });
-    return () => graph.setDescribe(null);
-  }, [graph]);
+    // Re-registered on every screen change, so a screen that sets its own describer
+    // (e.g. the programme roadmap) hands back to this one when it unmounts.
+  }, [graph, id]);
 
   // Keep focus where a keyboard user expects it after navigating.
   const last = useRef(id);
