@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useLivingGraph } from "../../graph/LivingGraph";
 import type { GraphEngine } from "../../graph/engine";
 import { renderNight } from "../../test/renderNight";
-import { blockers, courseState, groupByTier, matsFromSources } from "./model";
+import { blockers, courseState, dropKind, groupByTier, matsFromSources } from "./model";
 import Program from "./Program";
 import type { ProgramMap } from "./programApi";
 
@@ -97,6 +97,15 @@ describe("model", () => {
     expect(courseState(MAP.courses[3], matsFromSources([]))).toBe("needs");
     expect(blockers(MAP.courses[0], MAP).map((c) => c.code)).toEqual(["A101"]);
   });
+
+  it("routes a dropped file without a hint to the syllabus only when the course can take one", () => {
+    expect(dropKind("CS202_syllabus.pdf", true)).toBe("syllabus");
+    expect(dropKind("CS202_slides.pdf")).toBe("slides");
+    expect(dropKind("CS202.pdf")).toBe("syllabus");
+    // A course that already has its syllabus keeps it; images can never be a syllabus.
+    expect(dropKind("CS202_notes.pdf", true)).toBe("other");
+    expect(dropKind("CS202_board.png")).toBe("other");
+  });
 });
 
 describe("Program screen", () => {
@@ -162,5 +171,49 @@ describe("Program screen", () => {
     renderNight(<Program />, { route: "program", api: api([], { name: "Lan", account_level: "k12" }) });
     expect(await screen.findByRole("heading", { name: /Tầng 1 · Foundation/ })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Lộ trình của bạn" })).toBeTruthy();
+  });
+
+  it("keeps a draft with blocking warnings for the review page and opens it for that course", async () => {
+    const calls: string[] = [];
+    const base = api(calls);
+    renderNight(<Program />, {
+      route: "program",
+      api: (m, p) => (/syllabus:parse$/.test(p) ? { ...PARSE, parsed: { ...PARSE.parsed, weeks: [] }, file_name: "B201_outline.pdf" } : base(m, p)),
+    });
+    await screen.findByRole("heading", { name: /Tier 2 · Core/ });
+    const build = await within(card("B201")).findByRole("button", { name: "Build roadmap · B201" });
+    fireEvent.click(build);
+    await waitFor(() => expect(window.location.hash).toBe("#syllabus/crs_b"));
+    const kept = JSON.parse(sessionStorage.getItem("pathly.syllabusDraft.crs_b") ?? "null");
+    expect(kept?.file_name).toBe("B201_outline.pdf");
+    expect(calls).not.toContain("POST /courses/crs_b/syllabus");
+  });
+
+  it("builds from a syllabus uploaded now, not an older confirmed one, and keeps Build disabled while mapping", async () => {
+    const calls: string[] = [];
+    const base = api(calls);
+    renderNight(<Program />, {
+      route: "program",
+      api: (m, p) => {
+        if (p.startsWith("/courses/crs_c/syllabus") || p.includes("rm_c") || p.includes("roadmap:generate")) calls.push(`${m} ${p}`);
+        if (m === "POST" && p === "/courses/crs_c/syllabus") return Response.json({ id: "syl_new" }, { status: 201 });
+        if (p === "/courses/crs_c/syllabus") return { id: "syl_old" };
+        if (p === "/courses/crs_c/roadmap:generate") return Response.json({ id: "rm_c", course_id: "crs_c", nodes: [] }, { status: 201 });
+        if (p === "/roadmaps/rm_c/edges") return [];
+        return base(m, p);
+      },
+    });
+    await screen.findByRole("heading", { name: /Tier 2 · Core/ });
+    await waitFor(() => expect(within(card("C202")).getByText("Needs materials")).toBeTruthy());
+    fireEvent.change(screen.getByTestId("file-crs_c-syllabus"), { target: { files: [new File(["x"], "C202_syllabus.pdf")] } });
+    await waitFor(() => expect(within(card("C202")).getByText("Syllabus added")).toBeTruthy());
+    // "Review syllabus" opens #syllabus/<id>, which reads the draft from this tab.
+    expect(sessionStorage.getItem("pathly.syllabusDraft.crs_c")).not.toBeNull();
+    fireEvent.click(within(card("C202")).getByRole("button", { name: "Build roadmap · C202" }));
+    await waitFor(() => expect(calls).toContain("POST /courses/crs_c/roadmap:generate"));
+    expect(calls).toContain("POST /courses/crs_c/syllabus");
+    expect(calls).not.toContain("GET /courses/crs_c/syllabus");
+    await screen.findByRole("button", { name: "Skip animation" });
+    expect((within(card("C202")).getByRole("button", { name: "Building · C202" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -18,23 +18,33 @@ import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Card, Chip, Empty, Kicker, Skeleton, useToast, type Tone } from "../../ui/kit";
 import "./account.css";
-import { safeHost } from "./Costs";
+import { safeHost, StaffOnly } from "./Costs";
 import "./preview";
 
 const VERIFY_REASONS = ["Footer confirms an open licence", "Verified OER educational source", "Legitimate university publication", "Public domain academic notes"];
 const REJECT_REASONS = ["takedown", "paywalled / login required", "pirated or unauthorized mirror", "broken link / 404"];
+// The backend runs fetch / domain / license / metadata (app/catalog/verification.py CHECKS);
+// the older prototype names stay for recorded data.
 const CHECK_LABEL: Record<string, [string, string]> = {
+  fetch: ["Link", "Liên kết"],
+  domain: ["Domain", "Tên miền"],
+  license: ["Licence", "Giấy phép"],
+  metadata: ["Topic tags", "Nhãn chủ đề"],
   robots_and_domain: ["Domain", "Tên miền"],
   open_license: ["Licence", "Giấy phép"],
   link_alive: ["Link", "Liên kết"],
   prompt_injection: ["Injection scan", "Quét chèn lệnh"],
 };
-const REASONS: [string, string][] = [
-  ["all", "All reasons"],
-  ["license_unknown", "Unknown licence"],
-  ["unsure_labels", "Uncertain topic tags"],
-  ["robots", "Robots / domain rules"],
+// Review reason codes the checks write (license_unknown, uncertain_subjects, robots / manual_check_required).
+const REASONS: [string, string, string][] = [
+  ["all", "All reasons", "Tất cả lý do"],
+  ["license_unknown", "Unknown licence", "Chưa rõ giấy phép"],
+  ["uncertain_subjects", "Uncertain topic tags", "Nhãn chủ đề chưa chắc"],
+  ["robots", "Robots / manual check", "Robots / cần kiểm tra tay"],
 ];
+const REASON_MATCH: Record<string, string[]> = { robots: ["robots", "manual_check_required"], uncertain_subjects: ["uncertain_subjects", "unsure_labels"] };
+const hasReason = (item: CatalogReviewItem, reason: string) =>
+  item.checks.some((c) => c.result !== "pass" && (REASON_MATCH[reason] ?? [reason]).some((r) => (c.reason ?? "").includes(r)));
 
 const checkTone = (c: VerificationCheck): Tone => (c.result === "pass" ? "teal" : c.result === "fail" ? "red" : c.result === "skip" ? undefined : "amber");
 const checkMark = (c: VerificationCheck) => (c.result === "pass" ? "✓" : c.result === "fail" ? "✕" : c.result === "skip" ? "–" : "?");
@@ -44,8 +54,16 @@ const blocked = (item: CatalogReviewItem) => item.checks.some((c) => c.result ==
 export default function Catalog() {
   const { k12 } = useApp();
   const t = (en: string, vi: string) => (k12 ? vi : en);
-  const toast = useToast();
   useCrumb([t("Staff", "Nhân viên"), t("Catalog", "Kho học liệu")]);
+  return (
+    <StaffOnly>
+      <CatalogPage t={t} />
+    </StaffOnly>
+  );
+}
+
+function CatalogPage({ t }: { t: (en: string, vi: string) => string }) {
+  const toast = useToast();
 
   const queue = useAsync(() => fetchCatalogReviewQueue(), []);
   const health = useAsync(() => loadCatalogHealth(7), []);
@@ -65,7 +83,7 @@ export default function Catalog() {
   const providers = useMemo(() => Array.from(new Set(items.map((i) => i.provider))).filter(Boolean), [items]);
   const shown = items.filter((i) => {
     if (provider !== "all" && i.provider !== provider) return false;
-    if (reason !== "all" && !i.checks.some((c) => c.reason.includes(reason) || c.check.includes(reason))) return false;
+    if (reason !== "all" && !hasReason(i, reason)) return false;
     const q = search.trim().toLowerCase();
     return !q || i.title.toLowerCase().includes(q) || i.url.toLowerCase().includes(q);
   });
@@ -213,9 +231,9 @@ export default function Catalog() {
             <label className="field">
               <span>{t("Review reason", "Lý do cần duyệt")}</span>
               <select value={reason} onChange={(e) => setReason(e.target.value)}>
-                {REASONS.map(([v, l]) => (
+                {REASONS.map(([v, l, vi]) => (
                   <option key={v} value={v}>
-                    {l}
+                    {t(l, vi)}
                   </option>
                 ))}
               </select>

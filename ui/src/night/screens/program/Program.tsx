@@ -31,6 +31,7 @@ import {
   fetchProgramMap,
   fetchSources,
   fetchSprout,
+  keepDraft,
   proposePrereqs,
   removeCoursePrereq,
   type ProgramCourse,
@@ -38,6 +39,7 @@ import {
 } from "./programApi";
 import { courseNodeId, sproutSteps, useProgramGraph } from "./useProgramGraph";
 
+// Material kind is kept per browser until the upload API takes it (backend gap #429).
 const HINTS_KEY = "pathly.night.program.kinds";
 type Hints = Record<string, Record<string, MatKind>>;
 const readHints = (): Hints => {
@@ -67,7 +69,11 @@ function materialError(e: unknown, k12: boolean) {
   return syllabusError(e);
 }
 
-/** Your roadmap (#337): every course of the programme by tier, with what each still needs. */
+/**
+ * Your roadmap (#337): every course of the programme by tier, with what each still needs.
+ * The programme name, credits and semester need backend gap #426; edges from the goal-first
+ * diagnostic are not persisted yet (#407).
+ */
 export default function Program() {
   const app = useApp();
   const { k12, setCourseId, reloadCourses } = app;
@@ -147,7 +153,7 @@ export default function Program() {
   const setErr = (id: string, v: string | null) => setErrors((b) => ({ ...b, [id]: v }));
 
   const upload = useCallback(
-    async (c: ProgramCourse, kind: "syllabus" | MatKind, files: File[]) => {
+    async (c: ProgramCourse, kind: "syllabus" | MatKind | "other", files: File[]) => {
       setFlag(c.id, kind);
       setErr(c.id, null);
       let added = 0;
@@ -155,16 +161,19 @@ export default function Program() {
         for (const file of kind === "syllabus" ? files.slice(0, 1) : files) {
           if (kind === "syllabus") {
             const draft = await addSyllabus(c.id, file);
+            // "Review syllabus" opens #syllabus/<id>, which reads the draft from this tab.
+            keepDraft(c.id, draft);
             setDrafts((d) => ({ ...d, [c.id]: draft }));
             setMats((m) => ({ ...m, [c.id]: { syllabus: draft.file_name || file.name, files: m[c.id]?.files ?? [] } }));
             if (!c.roadmap_id) engine.status(courseNodeId(c.id), "ready");
           } else {
             const res = await addMaterial(c.id, c.title, file);
             const name = res.file_name || file.name;
-            saveHint(c.id, name, kind);
+            const matKind = kind === "other" ? null : kind;
+            if (matKind) saveHint(c.id, name, matKind);
             setMats((m) => {
               const cur = m[c.id] ?? { syllabus: null, files: [] };
-              return { ...m, [c.id]: { ...cur, files: [...cur.files.filter((f) => f.name !== name), { name, kind }] } };
+              return { ...m, [c.id]: { ...cur, files: [...cur.files.filter((f) => f.name !== name), { name, kind: matKind }] } };
             });
           }
           added++;
@@ -191,15 +200,24 @@ export default function Program() {
     async (c: ProgramCourse) => {
       setFlag(c.id, "build");
       setErr(c.id, null);
+      let animating = false;
       try {
         const res = await buildRoadmap(c.id, { draft: drafts[c.id], storedAs: mats[c.id]?.syllabus });
         if (!res.ok) {
+          if (res.draft) keepDraft(c.id, res.draft);
           toast(k12 ? "Đề cương cần được xem lại trước khi dựng." : "Check the syllabus before Pathly maps it.");
           navigate("syllabus", c.id);
           return;
         }
+        // The draft is confirmed now: a second Build must not confirm it again.
+        setDrafts((d) => {
+          const next = { ...d };
+          delete next[c.id];
+          return next;
+        });
         const id = courseNodeId(c.id);
         engine.focusId = id;
+        animating = true;
         genesis({
           kicker: mats[c.id]?.syllabus || courseName(c),
           title: c.code ? `${c.code} · ${c.title}` : c.title,
@@ -212,6 +230,8 @@ export default function Program() {
           doneLine: k12 ? `${res.sprout.topics.length} chủ đề` : `${res.sprout.topics.length} topics`,
           onDone: () => {
             setSprouts((x) => ({ ...x, [c.id]: res.sprout }));
+            // Build stays disabled until the map shows the course as built.
+            setFlag(c.id, null);
             reload();
             void reloadCourses();
           },
@@ -219,7 +239,7 @@ export default function Program() {
       } catch (e) {
         setErr(c.id, syllabusError(e));
       } finally {
-        setFlag(c.id, null);
+        if (!animating) setFlag(c.id, null);
       }
     },
     [drafts, mats, engine, genesis, k12, reload, reloadCourses, toast],
@@ -283,11 +303,11 @@ export default function Program() {
   const take = async (files: File[]) => {
     if (!map) return;
     const miss: string[] = [];
-    const plan = new Map<string, { c: ProgramCourse; kind: "syllabus" | MatKind; files: File[] }>();
+    const plan = new Map<string, { c: ProgramCourse; kind: "syllabus" | MatKind | "other"; files: File[] }>();
     files.forEach((f) => {
       const c = matchCourse(f.name, map.courses);
       if (!c) return miss.push(f.name);
-      const kind = dropKind(f.name);
+      const kind = dropKind(f.name, Boolean(mats[c.id]?.syllabus || c.roadmap_id || plan.has(c.id + "syllabus")));
       const key = c.id + kind;
       const p = plan.get(key) ?? { c, kind, files: [] };
       p.files.push(f);

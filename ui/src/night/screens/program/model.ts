@@ -43,10 +43,16 @@ export function matchCourse<T extends Pick<ProgramCourse, "code">>(name: string,
     .find((c) => flat.includes(c.code.toUpperCase().replace(/[^A-Z0-9]/g, "")));
 }
 
-/** Syllabus, or which optional material, a dropped file is. */
-export function dropKind(name: string): "syllabus" | MatKind {
+/**
+ * Syllabus, which optional material, or "other" material a dropped file is. A file with no
+ * hint in its name is the syllabus only when it can be one (PDF/DOCX/TXT) and the course has
+ * none yet, so a stray CS202_notes.pdf never replaces a syllabus already added.
+ */
+export function dropKind(name: string, hasSyllabus = false): "syllabus" | MatKind | "other" {
   if (/syllab|outline|de.?cuong/i.test(name)) return "syllabus";
-  return guessKind(name) ?? "syllabus";
+  const kind = guessKind(name);
+  if (kind) return kind;
+  return !hasSyllabus && /\.(pdf|docx|txt)$/i.test(name) ? "syllabus" : "other";
 }
 
 export interface TierGroup {

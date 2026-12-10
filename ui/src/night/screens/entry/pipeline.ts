@@ -101,18 +101,42 @@ export type CourseOutcome =
 /** Where the classic syllabus review keeps an unconfirmed draft (CoreJourney's draftKey). */
 export const draftKey = (courseId: string) => "pathly.syllabusDraft." + courseId;
 
+/**
+ * Two inputs with the same key would create the same course, so a retry after a run that
+ * failed once the course existed reuses that course instead of adding a duplicate.
+ */
+export function namingKey(input: File | string) {
+  const { title, code } = courseNaming(input);
+  return `${code ?? ""}\u0000${title}`;
+}
+
 export async function runCoursePipeline(
   input: File | string,
-  { goals = false, level }: { goals?: boolean; level: Level },
+  {
+    goals = false,
+    level,
+    existing,
+    onCourse,
+  }: {
+    goals?: boolean;
+    level: Level;
+    /** A course an earlier failed run created for this same input: reuse it. */
+    existing?: Course | null;
+    /** Called once the course exists, so a later failure can tell what was left behind. */
+    onCourse?: (course: Course) => void;
+  },
   step: StepFn,
 ): Promise<CourseOutcome> {
   if (typeof input === "string") checkText(input);
   else checkFile(input);
   const { title, code } = courseNaming(input);
-  const course = await call<Course>("/courses", {
-    method: "POST",
-    body: JSON.stringify({ title, ...(code ? { code } : {}), level }),
-  });
+  const course =
+    existing ??
+    (await call<Course>("/courses", {
+      method: "POST",
+      body: JSON.stringify({ title, ...(code ? { code } : {}), level }),
+    }));
+  onCourse?.(course);
   let storedAs: string | undefined;
   let pages = 1;
   if (typeof input !== "string") {
@@ -183,10 +207,11 @@ export async function runCurriculumPipeline(
     body: JSON.stringify({ raw_text: pages.join("\n\n").slice(0, MAX_PROGRAM_TEXT), level }),
   });
   if (!map.courses?.length) throw new BackendError(422, "no_courses");
+  const edges = map.edges ?? [];
   step(1, `${map.courses.length} courses`);
-  step(2, `${map.edges.length} link${map.edges.length === 1 ? "" : "s"}`);
+  step(2, `${edges.length} link${edges.length === 1 ? "" : "s"}`);
   const name = typeof input === "string" ? "Your curriculum" : courseNaming(input).title;
-  return { map: { ...map, edges: map.edges ?? [] }, pages: pages.length, name };
+  return { map: { ...map, edges }, pages: pages.length, name };
 }
 
 export type ProblemKind = "big" | "type" | "corrupt" | "image" | "notsy" | "text" | "other";

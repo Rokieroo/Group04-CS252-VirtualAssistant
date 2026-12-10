@@ -4,7 +4,7 @@
  * like the prototype's rmSwitch: the outgoing pane fades in place, each concept's dot flies
  * between its week row and its graph node, edges draw in and the height eases.
  */
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { navigate } from "../../router";
 import { Legend, STATUS_LABEL, Seg } from "../../ui/kit";
 import type { Labels } from "./labels";
@@ -101,7 +101,8 @@ function WeekCard({ group, open, onToggle, L, exams }: { group: Group; open: boo
 }
 
 // ---------------------------------------------------------------- graph
-export function RoadmapGraph({ model, svgRef }: { model: RoadmapModel; svgRef?: React.Ref<SVGSVGElement> }) {
+/** Memoised: week toggles and the morph's own state changes must not re-render every node. */
+export const RoadmapGraph = memo(function RoadmapGraph({ model, svgRef }: { model: RoadmapModel; svgRef?: React.Ref<SVGSVGElement> }) {
   const { stages, edges, exams, cycle, weekCount } = model;
   const cols = Math.max(1, weekCount);
   const laid = useMemo(() => stages.map((s) => (s.week == null ? { ...s, week: cols + 1 } : s)), [stages, cols]);
@@ -179,7 +180,7 @@ export function RoadmapGraph({ model, svgRef }: { model: RoadmapModel; svgRef?: 
       })}
     </svg>
   );
-}
+});
 
 // ---------------------------------------------------------------- views + morph
 export function RoadmapViews({ model, L, initial = "weeks", aside }: { model: RoadmapModel; L: Labels; initial?: View; aside?: ReactNode }) {
@@ -256,19 +257,27 @@ export function RoadmapViews({ model, L, initial = "weeks", aside }: { model: Ro
       stopAll();
       setLeaving(null);
     };
-    A(out, [{ opacity: 1 }, { opacity: 0, transform: "scale(.985)" }], { duration: 260, easing: "ease-out", fill: "forwards" });
+    // Every layout read happens before the first animation starts: reading a position after an
+    // animate() call forces a style recalculation per node, which adds up on 100+ node courses.
     const h1 = B.offsetHeight;
-    A(B, [{ minHeight: `${p.h0}px` }, { minHeight: `${h1}px` }], { duration: 560, easing: EASE });
     if (view === "graph") {
-      S.classList.add("rm-morph");
-      const vbw = S.viewBox.baseVal?.width || 1700;
+      const vbw = S.viewBox?.baseVal?.width || 1700;
       const k = S.getBoundingClientRect().width / vbw || 1;
-      S.querySelectorAll<SVGGElement>(".g-node").forEach((g) => {
-        const f = p.from[g.dataset.id ?? ""];
+      const nodes = [...S.querySelectorAll<SVGGElement>(".g-node")].map((g) => {
         const core = g.querySelector("circle.core");
+        return { g, core, t: core ? center(core) : null };
+      });
+      const lens = [...S.querySelectorAll<SVGPathElement>(".g-edge")].map((e) => ({
+        e,
+        L: e.classList.contains("cycle") || typeof e.getTotalLength !== "function" ? null : e.getTotalLength(),
+      }));
+      A(out, [{ opacity: 1 }, { opacity: 0, transform: "scale(.985)" }], { duration: 260, easing: "ease-out", fill: "forwards" });
+      A(B, [{ minHeight: `${p.h0}px` }, { minHeight: `${h1}px` }], { duration: 560, easing: EASE });
+      S.classList.add("rm-morph");
+      nodes.forEach(({ g, t }) => {
+        const f = p.from[g.dataset.id ?? ""];
         const dly = 60 + (Number(g.dataset.w || 1) - 1) * 32;
-        if (f && core) {
-          const t = center(core);
+        if (f && t) {
           A(g, [{ transform: `translate(${(f.x - t.x) / k}px,${(f.y - t.y) / k}px) scale(.55)`, opacity: 0.9 }, { transform: "none", opacity: 1 }], {
             duration: 720,
             delay: dly,
@@ -279,12 +288,11 @@ export function RoadmapViews({ model, L, initial = "weeks", aside }: { model: Ro
         const tx = g.querySelector("text");
         if (tx) A(tx, [{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: dly + 420, fill: "backwards" });
       });
-      S.querySelectorAll<SVGPathElement>(".g-edge").forEach((e, i) => {
-        if (e.classList.contains("cycle") || typeof e.getTotalLength !== "function") {
+      lens.forEach(({ e, L }, i) => {
+        if (L == null) {
           A(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 620, fill: "backwards" });
           return;
         }
-        const L = e.getTotalLength();
         A(e, [{ strokeDasharray: `${L} ${L}`, strokeDashoffset: L }, { strokeDasharray: `${L} ${L}`, strokeDashoffset: 0 }], {
           duration: 620,
           delay: 420 + i * 12,
@@ -296,13 +304,22 @@ export function RoadmapViews({ model, L, initial = "weeks", aside }: { model: Ro
       if (G.lastElementChild) A(G.lastElementChild, [{ opacity: 0 }, { opacity: 1 }], { duration: 360, delay: 640, fill: "backwards" });
       later(done, 1500);
     } else {
-      W.querySelectorAll<HTMLDetailsElement>(".week").forEach((w, i) => {
-        if (w.open) {
-          w.querySelectorAll<HTMLElement>(".stage").forEach((r) => {
-            const d = r.querySelector(".dot");
+      const weeks = [...W.querySelectorAll<HTMLDetailsElement>(".week")].map((w) => ({
+        w,
+        rows: w.open
+          ? [...w.querySelectorAll<HTMLElement>(".stage")].map((r) => {
+              const d = r.querySelector(".dot");
+              return { r, d, t: d ? center(d) : null };
+            })
+          : null,
+      }));
+      A(out, [{ opacity: 1 }, { opacity: 0, transform: "scale(.985)" }], { duration: 260, easing: "ease-out", fill: "forwards" });
+      A(B, [{ minHeight: `${p.h0}px` }, { minHeight: `${h1}px` }], { duration: 560, easing: EASE });
+      weeks.forEach(({ w, rows }, i) => {
+        if (rows) {
+          rows.forEach(({ r, d, t }) => {
             const f = p.from[r.dataset.cid ?? ""];
-            if (d && f) {
-              const t = center(d);
+            if (d && f && t) {
               A(d, [{ transform: `translate(${f.x - t.x}px,${f.y - t.y}px) scale(1.4)` }, { transform: "none" }], { duration: 680, delay: 40, easing: EASE, fill: "backwards" });
             }
             r.querySelectorAll(".wiki, .meta").forEach((x) =>
@@ -315,6 +332,9 @@ export function RoadmapViews({ model, L, initial = "weeks", aside }: { model: Ro
       });
       later(done, 900);
     }
+    // Like the prototype, the faded-out pane leaves as soon as its fade ends. Waiting until `done`
+    // cancelled the fade first, so the old pane flashed back at full opacity for a frame.
+    later(() => setLeaving(null), 280);
   }, [view, stopAll]);
 
   useLayoutEffect(() => () => stopAll(), [stopAll]);

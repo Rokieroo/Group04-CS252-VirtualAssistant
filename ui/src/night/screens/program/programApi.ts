@@ -3,7 +3,7 @@
  * learner-drawn course prerequisites (#322), plus the per-course material calls the cards use.
  * Everything goes through call() from api/backend, so the bearer and preview transport apply.
  */
-import { call } from "../../../api/backend";
+import { BackendError, call } from "../../../api/backend";
 import { uploadSource } from "../../../api/courses";
 import { liveCoreService, type SyllabusDraft } from "../../../api/core";
 import { fetchRoadmapGraph } from "../../../api/graph";
@@ -99,41 +99,59 @@ export const addSyllabus = (courseId: string, file: File) => uploadSyllabus(file
 /** Upload slides, a textbook or past exams; the backend maps them onto the roadmap in a job. */
 export const addMaterial = (courseId: string, title: string, file: File) => uploadSource(title, file, courseId);
 
-/** The course's confirmed syllabus, or null when it has none. */
+/** The course's confirmed syllabus, or null when it has none (404). Other errors are thrown. */
 async function savedSyllabus(courseId: string): Promise<Syllabus | null> {
   try {
     return await call<Syllabus>(`/courses/${enc(courseId)}/syllabus`);
+  } catch (e) {
+    if (e instanceof BackendError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** Where the syllabus review page (roadmap/Syllabus.tsx) looks for an unconfirmed draft. */
+export const draftKey = (courseId: string) => "pathly.syllabusDraft." + courseId;
+
+/** Keep a draft for the review page, which reads it when the server has no syllabus yet. */
+export function keepDraft(courseId: string, draft: SyllabusDraft) {
+  try {
+    sessionStorage.setItem(draftKey(courseId), JSON.stringify(draft));
   } catch {
-    return null;
+    /* storage blocked: the review page parses again */
   }
 }
 
 export type BuildResult =
   | { ok: true; roadmapId: string; sprout: Sprout }
   /** The parsed syllabus has problems the learner should fix on the review page first. */
-  | { ok: false; review: true };
+  | { ok: false; review: true; draft: SyllabusDraft | null };
 
 /**
- * Turn a course's syllabus into its roadmap: use the confirmed syllabus if there is one;
- * otherwise confirm `draft` (or a fresh parse of the stored syllabus file `storedAs`) when it
- * has no blocking warnings; then generate the roadmap.
+ * Turn a course's syllabus into its roadmap. A syllabus uploaded in this session (`draft`)
+ * wins, so "Replace" really replaces; else the confirmed syllabus; else a fresh parse of the
+ * stored syllabus file `storedAs`. A draft with blocking warnings goes to review instead.
  */
 export async function buildRoadmap(
   courseId: string,
   { draft, storedAs }: { draft?: SyllabusDraft | null; storedAs?: string | null } = {},
 ): Promise<BuildResult> {
-  let syllabusId = (await savedSyllabus(courseId))?.id;
+  let syllabusId = draft ? undefined : (await savedSyllabus(courseId))?.id;
   if (!syllabusId) {
     let d = draft ?? null;
     if (!d && storedAs) {
       // Parse the copy already stored on the server; the placeholder file is never uploaded.
       d = await uploadSyllabus(new File(["stored"], storedAs), { courseId, storedAs });
     }
-    if (!d) return { ok: false, review: true };
+    if (!d) return { ok: false, review: true, draft: null };
     try {
       syllabusId = (await liveCoreService.confirm(d)).id;
+      try {
+        sessionStorage.removeItem(draftKey(courseId));
+      } catch {
+        /* nothing kept */
+      }
     } catch (e) {
-      if (e instanceof Error && e.message === "has_blocking_warnings") return { ok: false, review: true };
+      if (e instanceof Error && e.message === "has_blocking_warnings") return { ok: false, review: true, draft: d };
       throw e;
     }
   }

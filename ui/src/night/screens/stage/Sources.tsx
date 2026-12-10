@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { errorMessage } from "../../../api/backend";
 import { pageRanges } from "../../../api/materials";
 import { editLibrary } from "../../../api/personalLibrary";
 import { sendResourceFeedback } from "../../../api/resources";
 import { Alert, Button, Empty, Skeleton, useToast } from "../../ui/kit";
-import { isHttp, recordOpen } from "./api";
+import { fetchRecommendations, isHttp, matchRecommendation, recordOpen, sendRecommendationEvent } from "./api";
 import { useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
 import type { SourceItem, StageSources } from "./useStageSources";
@@ -40,6 +40,7 @@ export function Sources({ nodeId, data, onOpenSource, onAddFiles }: { nodeId: st
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const [replaced, setReplaced] = useState(false);
   const [busy, setBusy] = useState(false);
+  const sending = useRef(new Set<string>());
 
   const searchAgain = async () => {
     setBusy(true);
@@ -52,9 +53,16 @@ export function Sources({ nodeId, data, onOpenSource, onAddFiles }: { nodeId: st
     }
   };
 
+  // Ranked sources have no feedback/pin route of their own yet (backend gap #432).
   const feedback = async (item: SourceItem, helpful: boolean, report = false) => {
+    // One answer per source: a second tap while the first is in flight (or after a thumbs-down)
+    // would record it twice and swap in two replacements.
+    if (sending.current.has(item.key) || leaving.has(item.key)) return;
+    sending.current.add(item.key);
     try {
-      const { replacement } = await sendResourceFeedback(item.id, { node_id: nodeId, helpful, ...(report ? { reason: "report" } : {}) });
+      const { replacement } = item.key.startsWith("r:")
+        ? await sendResourceFeedback(item.id, { node_id: nodeId, helpful, ...(report ? { reason: "report" } : {}) })
+        : await rankedFeedback(item, helpful);
       if (helpful) {
         setThumbs((t) => ({ ...t, [item.key]: "up" }));
         toast(L.thanks);
@@ -67,7 +75,22 @@ export function Sources({ nodeId, data, onOpenSource, onAddFiles }: { nodeId: st
       toast(report ? L.reported : replacement ? L.replaced : L.thanks);
     } catch (e) {
       toast(errorMessage(e, "Could not save feedback."));
+    } finally {
+      sending.current.delete(item.key);
     }
+  };
+
+  /**
+   * Ranked sources (GET /concepts/{id}/sources) are not NodeResource rows, so POST
+   * /resources/{id}/feedback 404s for them. Their answer goes to the node's recommendation row
+   * (#410), and a thumbs-down also hides the source on this stage so it is not offered again.
+   */
+  const rankedFeedback = async (item: SourceItem, helpful: boolean): Promise<{ replacement: null }> => {
+    const rec = matchRecommendation(await fetchRecommendations(nodeId).catch(() => []), item);
+    if (rec) await sendRecommendationEvent(rec.id, helpful ? "helpful" : "not_helpful");
+    if (!helpful) await editLibrary(nodeId, item.sourceKey, { state: "hidden" });
+    else if (!rec) throw new Error(L.feedbackUnavailable);
+    return { replacement: null };
   };
 
   const pin = async (item: SourceItem) => {

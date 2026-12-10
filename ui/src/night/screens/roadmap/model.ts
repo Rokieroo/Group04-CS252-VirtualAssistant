@@ -264,13 +264,28 @@ export function workspaceFromParts({
   const topics = nodes.filter((n) => n.type === "topic");
   const milestones = nodes.filter((n) => n.type === "milestone");
   const sAssess = syllabus?.assessments ?? [];
+  const termStart = typeof info.term_start === "string" && info.term_start ? info.term_start : undefined;
+  const topicWeeks = topics.flatMap((n) => {
+    const w = n.resolved_week === undefined ? n.week : n.resolved_week;
+    return w == null ? [] : [w];
+  });
+  // Servers without resolved_week: derive it like the backend (#412): due_week, else
+  // floor((due_date - term_start) / 7) + 1 (null when term_start is null), else the week after
+  // the last topic, else unscheduled. Never week 1 by default.
+  const resolve = (r: number | null | undefined, dueWeek: number | null | undefined, dueDate: string | null | undefined) =>
+    r !== undefined ? r : assessmentWeek({ due_week: dueWeek ?? null, due_date: dueDate ?? null }, topicWeeks, termStart);
   const assessments = milestones.length
     ? milestones.map((m) => {
         const a = sAssess.find((x) => x.name === m.title);
         return {
           id: m.id,
           title: m.title,
-          resolved_week: m.resolved_week === undefined ? (a?.resolved_week ?? m.week ?? null) : m.resolved_week,
+          // A dated milestone's own `week` can be stale after a term_start change (#408): its date wins.
+          resolved_week: resolve(
+            m.resolved_week !== undefined ? m.resolved_week : a?.resolved_week,
+            a?.due_week ?? (a?.due_date || m.due_at ? null : m.week),
+            a?.due_date ?? m.due_at,
+          ),
           weight: a?.weight,
           kind: a?.kind ?? null,
           source_page: a?.source_page ?? m.source_page ?? null,
@@ -279,7 +294,7 @@ export function workspaceFromParts({
     : sAssess.map((a, i) => ({
         id: a.id ?? `assessment-${i}`,
         title: a.name,
-        resolved_week: a.resolved_week === undefined ? (a.due_week ?? null) : a.resolved_week,
+        resolved_week: resolve(a.resolved_week, a.due_week, a.due_date),
         weight: a.weight,
         kind: a.kind ?? null,
         source_page: a.source_page ?? null,

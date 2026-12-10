@@ -55,7 +55,7 @@ export function ListView({
                     {n.title}
                   </button>
                 </td>
-                <td className="mono">W{n.week}</td>
+                <td className="mono">{n.week != null ? `W${n.week}` : "—"}</td>
                 <td>
                   <Status tone={n.tone} label={statusLabel(n.tone, k12, STATUS_LABEL)} />
                 </td>

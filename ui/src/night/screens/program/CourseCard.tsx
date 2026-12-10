@@ -180,6 +180,7 @@ export function CourseCard({
               empty={t.notYet}
               accept={ACCEPT_SYLLABUS}
               busy={busy === "syllabus"}
+              locked={Boolean(busy)}
               onFiles={(f) => actions.onUpload(course, "syllabus", f)}
             />
             {MAT_KINDS.map((k) => (
@@ -194,6 +195,7 @@ export function CourseCard({
                 accept={ACCEPT_MATERIAL}
                 multiple
                 busy={busy === k}
+                locked={Boolean(busy)}
                 onFiles={(f) => actions.onUpload(course, k, f)}
               />
             ))}
@@ -256,6 +258,7 @@ function MatRow({
   accept,
   multiple,
   busy,
+  locked,
   onFiles,
   t,
   course,
@@ -269,6 +272,8 @@ function MatRow({
   accept: string;
   multiple?: boolean;
   busy: boolean;
+  /** Another upload or a build runs on this card: one at a time. */
+  locked?: boolean;
   onFiles: (files: File[]) => void;
   t: Labels;
   course: ProgramCourse;
@@ -291,7 +296,7 @@ function MatRow({
       <button
         type="button"
         className={`btn sm${!value && required ? " primary" : ""}`}
-        disabled={busy}
+        disabled={busy || locked}
         aria-label={`${verb} ${label.toLowerCase()} · ${courseName(course)}`}
         onClick={() => input.current?.click()}
       >

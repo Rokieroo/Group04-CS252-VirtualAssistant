@@ -65,18 +65,21 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
 
   // ---- data ----
   const roadmapId = app.roadmap?.id;
-  const one = useAsync(roadmapId ? () => fetchRoadmapGraph(roadmapId) : null, [roadmapId]);
+  const one = useAsync(roadmapId ? () => fetchRoadmapGraph(roadmapId).then((graph) => ({ roadmapId, graph })) : null, [roadmapId]);
+  // useAsync keeps the last reply while the next loads: after a course switch that is the previous
+  // course's graph, which must never be drawn (or edited) under the new course's roadmap id.
+  const oneData = one.data && one.data.roadmapId === roadmapId ? one.data.graph : undefined;
   const coursesKey = (app.courses ?? []).map((c) => c.id).join(",");
   const all = useAsync(
     scope === "all" && app.courses?.length ? () => loadAllBlocks(app.courses ?? [], course?.id) : null,
     [scope === "all", coursesKey, course?.id],
   );
   const courseBlocks = useMemo<GraphBlock[]>(
-    () => (course && roadmapId && one.data ? [{ courseId: course.id, label: blockLabel(course), roadmapId, graph: one.data }] : []),
-    [course, roadmapId, one.data],
+    () => (course && roadmapId && oneData ? [{ courseId: course.id, label: blockLabel(course), roadmapId, graph: oneData }] : []),
+    [course, roadmapId, oneData],
   );
   const blocks = scope === "all" && all.data?.length ? all.data : courseBlocks;
-  const model = useMemo(() => buildModel(blocks), [blocks]);
+  const model = useMemo(() => buildModel(blocks, t.unscheduled), [blocks, t.unscheduled]);
   const blocksKey = blocks.map((b) => b.roadmapId).join(",");
   const view = useMemo(() => ({ sel, q, filter, scope, k: steps }), [sel, q, filter, scope, steps]);
   const paint = useMemo(() => paintState(model, view), [model, view]);
@@ -91,7 +94,12 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
   live.current = { sel, list, scope, model };
   const pending = useRef<{ id: string; focus: boolean; was: boolean } | null>(null);
 
-  const ready = !list && model.nodes.length > 0;
+  // The svg is on screen only once the states below (loading, no course, no roadmap, error) are
+  // past. `ready` must follow that: the svg element is replaced after a skeleton, and the camera
+  // re-attaches its wheel/drag listeners only when `ready` turns true again.
+  const loadingGraph = app.courses === null || (!!course && app.roadmap === undefined) || (!!roadmapId && !oneData && (one.loading || !one.error));
+  const showing = !!course && !!roadmapId && !loadingGraph && !(one.error && !oneData);
+  const ready = showing && !list && model.nodes.length > 0;
   const panelWidth = useCallback(
     () => (live.current.sel && typeof window !== "undefined" && window.innerWidth > 900 ? panelRef.current?.offsetWidth || 380 : 0),
     [],
@@ -210,7 +218,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
   };
   const loopMessage = (parent: KNode, child: KNode) => (
     <>
-      <b>Blocked: that would create a loop.</b> {bare(child.title)} already leads to {bare(parent.title)}. The loop is shown in red.
+      <b>{t.loopBlocked}</b> {t.loopBody(bare(child.title), bare(parent.title))}
     </>
   );
   const addPrereq = async (parentId: string): Promise<boolean> => {
@@ -233,7 +241,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
         body: JSON.stringify({ parent_id: parent.id, child_id: child.id, kind: "strict" }),
       });
       await refresh();
-      setMsg({ bad: false, text: `${bare(parent.title)} is now a prerequisite. The schedule will update after you confirm.` });
+      setMsg({ bad: false, text: t.prereqAdded(bare(parent.title)) });
       return true;
     } catch (e) {
       if (e instanceof BackendError && (e.status === 409 || e.detail?.code === "cycle")) {
@@ -255,7 +263,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     try {
       await call(`/roadmaps/${enc(child.roadmapId)}/graph/edges/${enc(parent.id)}/${enc(child.id)}`, { method: "DELETE" });
       await refresh();
-      setMsg({ bad: false, text: `Removed ${bare(parent.title)} as a prerequisite.` });
+      setMsg({ bad: false, text: t.prereqRemoved(bare(parent.title)) });
     } catch (e) {
       setMsg({ bad: true, text: errorMessage(e, "Could not remove that prerequisite. Please try again.") });
     } finally {
@@ -264,7 +272,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
   };
 
   // ---- states before there is a graph ----
-  if (app.courses === null || (course && app.roadmap === undefined) || (roadmapId && one.loading && !one.data))
+  if (loadingGraph)
     return (
       <div className="kg-state" aria-busy="true">
         <Skeleton height={44} />
@@ -274,7 +282,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
   if (!course)
     return (
       <div className="kg-state">
-        <Empty title={t.noCourse} action={<Button variant="primary" href="#upload">Add a course</Button>}>
+        <Empty title={t.noCourse} action={<Button variant="primary" href="#upload">{t.addCourse}</Button>}>
           Upload a syllabus and Pathly maps its concepts here.
         </Empty>
       </div>
@@ -287,10 +295,10 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
         </Empty>
       </div>
     );
-  if (one.error && !one.data)
+  if (one.error && !oneData)
     return (
       <div className="kg-state">
-        <Alert tone="red" action={<Button sm onClick={one.reload}>Retry</Button>}>
+        <Alert tone="red" action={<Button sm onClick={one.reload}>{t.retry}</Button>}>
           Could not load the knowledge graph. {one.error}
         </Alert>
       </div>
@@ -343,10 +351,10 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
           <button type="button" className="btn sm" aria-pressed={list} onClick={() => setList((v) => !v)}>
             {list ? t.graphView : t.listView}
           </button>
-          {scope === "all" && all.loading && <span className="chip">Loading every course…</span>}
+          {scope === "all" && all.loading && <span className="chip">{t.allLoading}</span>}
           {scope === "all" && all.error && (
             <Button sm onClick={all.reload}>
-              Could not load all courses · Retry
+              {t.allFailed}
             </Button>
           )}
         </div>

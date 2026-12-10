@@ -1,6 +1,6 @@
 /** Roadmap dialogs: the placement test (UC-17, #166) and the syllabus update diff (#230). */
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { errorMessage } from "../../../api/backend";
+import { BackendError, errorMessage } from "../../../api/backend";
 import { answerPlacement, startPlacement, type PlacementState } from "../../../api/placement";
 import {
   applySyllabusChanges,
@@ -156,6 +156,7 @@ export function SyllabusUpdateModal({ roadmapId, L, onClose, onChanged }: { road
   const [busy, setBusy] = useState(false);
   const [applied, setApplied] = useState<number | null>(null);
   const [version, setVersion] = useState(0);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     let live = true;
@@ -175,15 +176,21 @@ export function SyllabusUpdateModal({ roadmapId, L, onClose, onChanged }: { road
   }, [roadmapId, version, L.upFailed]);
 
   async function apply() {
-    if (!data || !picked.size) return;
+    if (!data || !picked.size || busy) return;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await applySyllabusChanges(roadmapId, data.changes.filter((c) => picked.has(c.key)).map((c) => c.key));
       setApplied(picked.size);
       onChanged();
     } catch (e) {
-      setError(errorMessage(e, L.upApplyFailed));
+      // 409 proposal_stale: the syllabus or roadmap moved on. Show the fresh list instead of an
+      // error the learner cannot act on.
+      if (e instanceof BackendError && e.status === 409) {
+        setVersion((v) => v + 1);
+        setNotice(L.upStale);
+      } else setError(errorMessage(e, L.upApplyFailed));
     } finally {
       setBusy(false);
     }
@@ -245,6 +252,9 @@ export function SyllabusUpdateModal({ roadmapId, L, onClose, onChanged }: { road
         )
       ) : (
         <>
+          {notice && (
+            <Alert>{notice}</Alert>
+          )}
           <p className="muted rm-up-intro">{total ? L.upIntro : L.upSame}</p>
           {total > 0 && (
             <div className="stack rm-diffs">

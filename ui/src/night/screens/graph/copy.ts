@@ -20,7 +20,8 @@ const EN = {
   zoomOut: "Zoom out",
   fit: "Fit",
   hint: "Drag to pan · scroll to zoom · dashed amber ring = no verified source yet",
-  week: (w: number) => `Week ${w}`,
+  week: (w: number | null) => (w == null ? "Unscheduled" : `Week ${w}`),
+  unscheduled: "Unscheduled",
   milestone: "Milestone",
   mastery: "Your mastery",
   learnFirst: "Learn first",
@@ -39,6 +40,14 @@ const EN = {
   noCourse: "No course yet",
   noRoadmap: "No roadmap yet",
   empty: "This roadmap has no concepts yet",
+  addCourse: "Add a course",
+  retry: "Retry",
+  allLoading: "Loading every course…",
+  allFailed: "Could not load all courses · Retry",
+  loopBlocked: "Blocked: that would create a loop.",
+  loopBody: (child: string, parent: string) => `${child} already leads to ${parent}. The loop is shown in red.`,
+  prereqAdded: (p: string) => `${p} is now a prerequisite. The schedule will update after you confirm.`,
+  prereqRemoved: (p: string) => `Removed ${p} as a prerequisite.`,
 };
 export type Copy = typeof EN;
 
@@ -62,7 +71,8 @@ const VI: Copy = {
   zoomOut: "Thu nhỏ",
   fit: "Vừa khung",
   hint: "Kéo để di chuyển · cuộn để phóng to · viền cam đứt = chưa có nguồn đã kiểm chứng",
-  week: (w: number) => `Tuần ${w}`,
+  week: (w: number | null) => (w == null ? "Chưa xếp lịch" : `Tuần ${w}`),
+  unscheduled: "Chưa xếp lịch",
   milestone: "Mốc kiểm tra",
   mastery: "Mức thành thạo",
   learnFirst: "Học trước",
@@ -81,6 +91,14 @@ const VI: Copy = {
   noCourse: "Chưa có môn học",
   noRoadmap: "Chưa có lộ trình",
   empty: "Lộ trình này chưa có khái niệm nào",
+  addCourse: "Thêm môn học",
+  retry: "Thử lại",
+  allLoading: "Đang tải mọi môn học…",
+  allFailed: "Không tải được tất cả môn học · Thử lại",
+  loopBlocked: "Không thể thêm: sẽ tạo thành vòng lặp.",
+  loopBody: (child: string, parent: string) => `${child} đã dẫn tới ${parent}. Vòng lặp được tô đỏ.`,
+  prereqAdded: (p: string) => `Đã thêm ${p} làm bài cần học trước. Lịch học sẽ cập nhật sau khi bạn xác nhận.`,
+  prereqRemoved: (p: string) => `Đã bỏ ${p} khỏi các bài cần học trước.`,
 };
 
 export const copyFor = (k12: boolean): Copy => (k12 ? VI : EN);

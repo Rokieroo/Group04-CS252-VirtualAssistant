@@ -4,7 +4,7 @@ import { fetchExercisePointers, fetchNodeExercises, type ExerciseCitation, type 
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { Alert, Button, Card, Cite, Empty, Skeleton, useToast } from "../../ui/kit";
-import { fetchAssessment, fetchHint, isHttp, submitAssessment, type AssessmentResult, type Hint, type StageAssessment } from "./api";
+import { domainOf, fetchAssessment, fetchHint, isGrounded, isHttp, submitAssessment, type AssessmentResult, type Hint, type StageAssessment } from "./api";
 import { useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
 
@@ -117,6 +117,14 @@ function StageCheck({
       </Empty>
     );
 
+  // ADR 004: never grade a learner on a question that does not quote its page.
+  if (!data.questions.every(isGrounded))
+    return (
+      <Empty title={L.ungrounded} action={<Button onClick={onExit}>{L.backToPractice}</Button>}>
+        {L.ungroundedSub}
+      </Empty>
+    );
+
   const all = data.questions.every((q) => answers[q.id] !== undefined);
   const submit = async () => {
     if (!all || busy) return;
@@ -129,7 +137,7 @@ function StageCheck({
       );
       setResult(r);
       onDone(r);
-      if (r.passed || r.score_pct >= (r.threshold_pct ?? 70)) void reloadRoadmap();
+      if (r.passed) void reloadRoadmap();
     } catch (e) {
       setSubmitError(errorMessage(e, "Could not submit your answers."));
     } finally {
@@ -143,7 +151,8 @@ function StageCheck({
   };
 
   if (result) {
-    const passed = result.passed || result.score_pct >= (result.threshold_pct ?? 70);
+    // The server grades and gates; its `passed` is the only verdict (pathly-v1 §5.2).
+    const passed = result.passed;
     return (
       <div className="stack" data-testid="check-result">
         <Card className="st-result">
@@ -199,7 +208,7 @@ function StageCheck({
                 </div>
                 {isHttp(r.url) && (
                   <a className="btn sm" href={r.url} target="_blank" rel="noreferrer">
-                    {L.open(new URL(r.url).hostname.replace(/^www\./, ""))}
+                    {L.open(domainOf(r.url) || "source")}
                   </a>
                 )}
               </div>

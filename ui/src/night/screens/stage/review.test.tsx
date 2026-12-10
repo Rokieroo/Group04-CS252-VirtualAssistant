@@ -74,3 +74,21 @@ it("shows a readable error with a retry", async () => {
   await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
   expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
 });
+
+it("shows a recall card, not a blank question, for a card without a quoted exercise (#407)", async () => {
+  // GET /reviews/due sends prompt "" and a placeholder type when no verified exercise backs it.
+  setup([{ ...card("g1", ""), type: "mcq", source_id: null }]);
+  expect(await screen.findByText("Recall what you studied for this card, then rate how well you remembered it.")).toBeTruthy();
+  expect(screen.queryByText("Multiple choice")).toBeNull();
+});
+
+it("records one rating when two rating keys arrive before the re-render", async () => {
+  const posts = setup([card("i1", "Identify the stakeholders."), card("i2", "What is a use case?")]);
+  await screen.findByText("Identify the stakeholders.");
+  fireEvent.keyDown(document, { key: " ", code: "Space" });
+  const good = await screen.findByRole("button", { name: /Good/ });
+  fireEvent.click(good);
+  fireEvent.click(good);
+  await screen.findByText("What is a use case?");
+  expect(posts).toHaveLength(1);
+});

@@ -66,6 +66,44 @@ describe("SignIn", () => {
   });
 });
 
+describe("SignIn edge cases", () => {
+  it("asks for a letter and a digit before registering, and shows a server 422 as a sentence", async () => {
+    const calls: string[] = [];
+    renderNight(<SignIn />, {
+      route: "signin",
+      api: (m, p) => {
+        calls.push(`${m} ${p}`);
+        if (p === "/auth/register") return Response.json({ detail: [{ msg: "Value error, Email domain is not allowed" }] }, { status: 422 });
+      },
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Create account" }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@b.co" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "onlyletters" } });
+    fireEvent.change(screen.getByLabelText("Birth year"), { target: { value: "1990" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText("Password needs at least one letter and one digit.")).toBeTruthy();
+    expect(calls.some((c) => c.includes("/auth/"))).toBe(false);
+
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "letters123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText("Email domain is not allowed")).toBeTruthy();
+  });
+
+  it("clears a sign-in failure when switching to Create account from the link", async () => {
+    renderNight(<SignIn />, {
+      route: "signin",
+      api: (_m, p) => (p === "/auth/login" ? Response.json({ detail: "Invalid email or password" }, { status: 401 }) : undefined),
+    });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@b.co" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "longenough1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("That email and password don’t match.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create an account" }));
+    expect(screen.queryByText("That email and password don’t match.")).toBeNull();
+    expect(screen.getByLabelText("Birth year")).toBeTruthy();
+  });
+});
+
 describe("Start", () => {
   it("refuses a file over 20 MB without uploading it", async () => {
     const calls: string[] = [];
@@ -92,6 +130,58 @@ describe("Start", () => {
     fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["hello"], "notes.txt", { type: "text/plain" })] } });
     expect(await screen.findByText("This doesn’t look like a syllabus.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "No syllabus? Start from a goal →" })).toBeTruthy();
+  });
+});
+
+describe("Upload pipeline failures", () => {
+  it("sends a draft with blocking warnings to review for the new course, not the selected one", async () => {
+    localStorage.setItem("pathly.night.course", "c0");
+    let created = false;
+    renderNight(<Upload />, {
+      route: "upload",
+      api: (m, p) => {
+        if (p === "/me") return ME;
+        if (m === "GET" && p === "/courses") return created ? [{ ...COURSE, id: "c0", title: "Old" }, COURSE] : [{ ...COURSE, id: "c0", title: "Old" }];
+        if (m === "POST" && p === "/courses") {
+          created = true;
+          return COURSE;
+        }
+        if (p === "/courses/c1/sources") return { file_name: "CS163.txt", pages: 1 };
+        if (p === "/courses/c1/syllabus:parse")
+          return { parsed: { course: {}, outcomes: [], weeks: [], assessments: [], textbooks: [] }, warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } };
+        if (/\/roadmaps$/.test(p)) return [];
+      },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "One course" }));
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1"], "CS163.txt", { type: "text/plain" })] } });
+    await waitFor(() => expect(location.hash).toBe("#syllabus/c1"));
+    expect(JSON.parse(sessionStorage.getItem("pathly.syllabusDraft.c1") ?? "null")?.file_name).toBe("CS163.txt");
+  });
+
+  it("lists a course created before a failed upload and reuses it on retry instead of adding another", async () => {
+    const calls: string[] = [];
+    let uploads = 0;
+    renderNight(<Start />, {
+      route: "start",
+      api: (m, p) => {
+        calls.push(`${m} ${p}`);
+        if (m === "GET" && p === "/courses") return calls.includes("POST /courses") ? [COURSE] : [];
+        if (m === "POST" && p === "/courses") return COURSE;
+        if (p === "/courses/c1/sources") return ++uploads === 1 ? Response.json({ detail: "busy" }, { status: 503 }) : { file_name: "CS163.txt", pages: 1 };
+        if (p === "/courses/c1/syllabus:parse") return Response.json({ detail: "not_a_syllabus" }, { status: 422 });
+        if (/\/roadmaps$/.test(p)) return [];
+      },
+    });
+    const file = () => new File(["Week 1"], "CS163.txt", { type: "text/plain" });
+    fireEvent.click(screen.getByRole("radio", { name: "One course" }));
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [file()] } });
+    await screen.findByRole("alert");
+    await waitFor(() => expect(calls.filter((c) => c === "GET /courses").length).toBeGreaterThan(1));
+    fireEvent.click(screen.getByRole("button", { name: "Try another file" }));
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [file()] } });
+    expect(await screen.findByText("This doesn’t look like a syllabus.")).toBeTruthy();
+    expect(calls.filter((c) => c === "POST /courses")).toHaveLength(1);
+    expect(uploads).toBe(2);
   });
 });
 
@@ -155,6 +245,7 @@ describe("Courses", () => {
                 { id: "n1", type: "topic", title: "Merge sort", status: "available", week: 4, due_at: null },
                 { id: "n0", type: "topic", title: "Arrays", status: "done", week: 1, due_at: null },
                 { id: "m1", type: "milestone", title: "Midterm · 30%", week: 7, due_at: "2099-01-21T00:00:00Z" },
+                { id: "m2", type: "milestone", title: "Final · 40%", week: 1, resolved_week: 15, due_at: null },
               ],
             },
           ];
@@ -165,6 +256,9 @@ describe("Courses", () => {
     expect(await within(today).findByText("Merge sort")).toBeTruthy();
     expect(await within(today).findByText("2 cards")).toBeTruthy();
     expect(await within(today).findByText("Midterm · 30%")).toBeTruthy();
+    // An undated Final sits at its resolved_week, never at the raw week 1.
+    expect(within(today).getByText("Week 15")).toBeTruthy();
+    expect(within(today).queryByText("Week 1")).toBeNull();
     expect(screen.getByText(/Getting started/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Hide" }));
     expect(screen.queryByText(/Getting started ·/)).toBeNull();

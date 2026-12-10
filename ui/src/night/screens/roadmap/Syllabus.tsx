@@ -76,16 +76,21 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const toast = useToast();
   const courseId = arg || course?.id || "";
   const courseLabel = courses?.find((c) => c.id === courseId);
-  useCrumb([courseLabel ? { label: courseLabel.code || courseLabel.title, href: "#roadmap" } : { label: "Roadmap", href: "#roadmap" }, S.title]);
+  useCrumb([courseLabel ? { label: courseLabel.code || courseLabel.title, href: href("roadmap", courseId) } : { label: "Roadmap", href: "#roadmap" }, S.title]);
 
   const saved = useAsync(
     courseId
       ? () =>
-          fetchSavedSyllabus(courseId).then(normalizeDraft, (e: unknown) => {
-            // An upload that needs review leaves its unconfirmed draft in this tab, not on the server.
-            if (e instanceof BackendError && e.status === 404) return pendingDraft(courseId);
-            throw e;
-          })
+          // An upload that needs review leaves its unconfirmed draft in this tab. It is newer than any
+          // confirmed syllabus on the server (e.g. a replaced syllabus), so it wins when present.
+          Promise.resolve(pendingDraft(courseId)).then(
+            (pending) =>
+              pending ??
+              fetchSavedSyllabus(courseId).then(normalizeDraft, (e: unknown) => {
+                if (e instanceof BackendError && e.status === 404) return null;
+                throw e;
+              }),
+          )
       : null,
     [courseId],
   );
@@ -100,6 +105,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
       setDraft(saved.data);
       setEdited(new Set());
       setDone(false);
+      setError("");
     }
   }, [saved.data]);
 
@@ -463,7 +469,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
       />
       {done && (
         <div className="sy-warn">
-          <Alert tone="teal" icon="✓" action={<Button sm onClick={() => navigate("roadmap")}>{S.openUpdate}</Button>}>
+          <Alert tone="teal" icon="✓" action={<Button sm onClick={() => navigate("roadmap", courseId)}>{S.openUpdate}</Button>}>
             <b>{S.confirmed}</b> {S.confirmedBody}
           </Alert>
         </div>

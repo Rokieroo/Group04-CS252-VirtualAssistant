@@ -270,6 +270,7 @@ export async function uploadMaterial(courseId: string, file: File, name = file.n
 }
 
 /** Built-in prepared course (classic TutorialCourses). Enrollment is kept in this browser until a catalog contract lands. */
+// Prepared-course enrolment is local until the API exists (backend gap #430).
 export const PREPARED_KEY = "pathly.preview.tutorial-enrollment.v1";
 export function readEnrollment(): boolean {
   try {

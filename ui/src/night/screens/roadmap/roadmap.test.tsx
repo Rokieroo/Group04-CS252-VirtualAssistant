@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { useApp } from "../../data/AppData";
 import { renderNight } from "../../test/renderNight";
+import { buildModel, workspaceFromParts } from "./model";
 import Roadmap from "./Roadmap";
 import Syllabus from "./Syllabus";
 
@@ -179,4 +181,124 @@ it("opens the unconfirmed draft an upload left for review when the server has no
   renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
   const topic = (await screen.findByLabelText("Week 1, topic 1")) as HTMLInputElement;
   expect(topic.value).toBe("Graph search");
+});
+
+it("never shows the previous course's workspace after a course switch", async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  function Switch() {
+    const { setCourseId } = useApp();
+    return (
+      <button type="button" onClick={() => setCourseId("c2")}>
+        switch
+      </button>
+    );
+  }
+  const api = base((_m, p) => {
+    if (p === "/courses") return [...courses, { id: "c2", title: "Networks", code: "CS200" }];
+    if (p === "/courses/c2/roadmaps") return [{ ...roadmap, id: "r2", roadmap_id: "r2", course_id: "c2", title: "Networks" }];
+    if (p === "/roadmaps/r2/graph") return { nodes: [], edges: [] };
+    if (p === "/courses/c2/workspace")
+      return gate.then(() => ({ ...workspace, roadmap_id: "r2", course_info: { id: "c2", title: "Networks", code: "CS200" }, stages: [stage("x1", "Routing", 1)] }));
+    return undefined;
+  });
+  renderNight(
+    <>
+      <Switch />
+      <Roadmap />
+    </>,
+    { route: "roadmap", api },
+  );
+  await screen.findByRole("heading", { name: "Algorithms" });
+  fireEvent.change(screen.getByLabelText("Learning goal"), { target: { value: "Ready for the midterm" } });
+  fireEvent.click(screen.getByRole("button", { name: "switch" }));
+  await new Promise((r) => setTimeout(r, 30));
+  expect(screen.queryByRole("heading", { name: "Algorithms" })).toBeNull();
+  expect(screen.queryByText("Merge sort")).toBeNull();
+  release();
+  expect(await screen.findByRole("heading", { name: "Networks" })).toBeTruthy();
+  // The proposal form starts empty for the new course.
+  expect((screen.getByLabelText("Learning goal") as HTMLInputElement).value).toBe("");
+});
+
+it("builds Midterm/Final weeks like the server when the workspace endpoint is missing", () => {
+  const ws = workspaceFromParts({
+    courseId: "c1",
+    roadmap: {
+      ...roadmap,
+      nodes: [
+        { id: "t1", type: "topic", title: "A", week: 1 },
+        { id: "t2", type: "topic", title: "B", week: 5 },
+      ],
+    } as never,
+    syllabus: {
+      course_info: { term_start: null },
+      assessments: [
+        { name: "Midterm", weight: 30, due_week: 3 },
+        // term_start=null: a dated Final cannot be placed, so it is unscheduled (#412), not week 1.
+        { name: "Final", weight: 50, due_week: null, due_date: "2026-12-18" },
+        { name: "Project", weight: 20, due_week: null },
+      ],
+    } as never,
+  });
+  const weeks = Object.fromEntries(ws.assessments.map((a) => [a.title, a.resolved_week]));
+  expect(weeks).toEqual({ Midterm: 3, Final: null, Project: 6 });
+  const model = buildModel(ws);
+  expect(model.groups.at(-1)).toMatchObject({ kind: "exam", exam: { title: "Final", week: null } });
+  // With a term start the date gives the week: floor(days / 7) + 1.
+  const dated = workspaceFromParts({
+    courseId: "c1",
+    roadmap: null,
+    syllabus: { course_info: { term_start: "2026-09-01" }, assessments: [{ name: "Final", weight: 50, due_week: null, due_date: "2026-12-18" }] } as never,
+  });
+  expect(dated.assessments[0].resolved_week).toBe(16);
+});
+
+it("morphs without leaving the old pane on screen and cleans up on rapid toggles and unmount", async () => {
+  const anims: { cancel: ReturnType<typeof vi.fn> }[] = [];
+  const proto = Element.prototype as unknown as { animate?: unknown };
+  const had = proto.animate;
+  proto.animate = function () {
+    const a = { cancel: vi.fn() };
+    anims.push(a);
+    return a;
+  };
+  onTestFinished(() => {
+    proto.animate = had;
+  });
+  const { container, unmount } = renderNight(<Roadmap />, { route: "roadmap", api: base() });
+  await screen.findByRole("heading", { name: "Algorithms" });
+  const wPane = container.querySelector('[data-pane="weeks"]') as HTMLElement;
+  const gPane = container.querySelector('[data-pane="graph"]') as HTMLElement;
+  const tabs = screen.getByRole("tablist", { name: "Roadmap view" });
+  fireEvent.click(within(tabs).getByRole("tab", { name: "Graph" }));
+  // The weeks pane fades out in place first...
+  expect(wPane.hidden).toBe(false);
+  expect(wPane.classList.contains("rm-leaving")).toBe(true);
+  expect(anims.length).toBeGreaterThan(3);
+  // ...and is gone once the fade ends, well before the node flights finish.
+  await waitFor(() => expect(wPane.hidden).toBe(true), { timeout: 600 });
+  expect(gPane.hidden).toBe(false);
+
+  // Rapid toggling: every switch cancels the previous flights and ends on the last view.
+  fireEvent.click(within(tabs).getByRole("tab", { name: "Weeks" }));
+  fireEvent.click(within(tabs).getByRole("tab", { name: "Graph" }));
+  fireEvent.click(within(tabs).getByRole("tab", { name: "Weeks" }));
+  await waitFor(() => expect(gPane.hidden).toBe(true), { timeout: 600 });
+  expect(wPane.hidden).toBe(false);
+  expect(wPane.classList.contains("rm-leaving")).toBe(false);
+
+  fireEvent.click(within(tabs).getByRole("tab", { name: "Graph" }));
+  const live = anims.slice(-5);
+  unmount();
+  live.forEach((a) => expect(a.cancel).toHaveBeenCalled());
+});
+
+it("explains the proposal quota instead of a bare retry", async () => {
+  const api = base((m, p) => (m === "POST" && p === "/courses/c1/roadmap:propose" ? Response.json({ detail: "rate_limited" }, { status: 429 }) : undefined));
+  renderNight(<Roadmap />, { route: "roadmap", api });
+  await screen.findByRole("heading", { name: "Algorithms" });
+  fireEvent.change(screen.getByLabelText("Learning goal"), { target: { value: "Ready for the midterm" } });
+  fireEvent.click(screen.getByRole("button", { name: "Get suggestions" }));
+  expect(await screen.findByText(/asked for suggestions too often/)).toBeTruthy();
 });

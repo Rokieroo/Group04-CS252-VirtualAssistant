@@ -24,7 +24,7 @@ import {
   type ScheduleSnapshot,
 } from "./api";
 import { readStudyTime } from "../account/studyTime";
-import { useL, useOpenStage } from "./common";
+import { useL, useNow, useOpenStage } from "./common";
 import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, parts, rangeLabel, stamp, weekDays } from "./when";
 
 const H0 = 7;
@@ -36,9 +36,18 @@ type Proposal = { request: PlanRequest; plan: Plan };
 const overlaps = (a: { starts_at: string; ends_at: string }, b: { starts_at: string; ends_at: string }) =>
   Date.parse(a.starts_at) < Date.parse(b.ends_at) && Date.parse(b.starts_at) < Date.parse(a.ends_at);
 const nowMinute = () => Math.floor(Date.now() / 60000) * 60000;
-function weekRequest(): PlanRequest {
+/** The next 7 days, capped by the study-time budget from Settings (readStudyTime). */
+/** PlanRequest.weekly_limit_minutes is in the backend schema but not yet in src/api's type. */
+export function weekRequest(): PlanRequest & { weekly_limit_minutes: number } {
   const start = nowMinute();
-  return { starts_at: new Date(start).toISOString(), ends_at: new Date(start + 7 * 86_400_000).toISOString(), max_session_minutes: 60, daily_limit_minutes: 180 };
+  const budget = readStudyTime();
+  return {
+    starts_at: new Date(start).toISOString(),
+    ends_at: new Date(start + 7 * 86_400_000).toISOString(),
+    max_session_minutes: 60,
+    daily_limit_minutes: Math.max(1, Math.min(1440, Math.round(budget.dailyHours * 60))),
+    weekly_limit_minutes: Math.max(25, Math.min(10080, Math.round(budget.weeklyHours * 60))),
+  };
 }
 
 /** Schedule (#340): today, the week/month calendar, progress, own tasks and replanning. */
@@ -54,8 +63,12 @@ export default function Schedule() {
   const weekly = useAsync(() => loadWeekly(), []);
   const progress = useAsync(courses ? () => loadProgress(courses) : null, [courses]);
   const [view, setView] = useState<"week" | "month">("week");
-  const todayKey = parts(Date.now(), tz).key;
-  const [monday, setMonday] = useState(() => mondayOf(todayKey));
+  const now = useNow();
+  const todayKey = parts(now, tz).key;
+  // Weeks from this week, not a fixed Monday: the learner's timezone arrives with /me after the
+  // first render, and "this week" moves on at midnight while the page stays open.
+  const [weekOffset, setWeekOffset] = useState(0);
+  const monday = addDays(mondayOf(todayKey), 7 * weekOffset);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -103,15 +116,15 @@ export default function Schedule() {
       reloadAll();
     }, L("New plan saved to your calendar.", "Đã lưu kế hoạch mới vào lịch."));
 
-  const missed = (data?.entries ?? []).filter((e) => e.status === "missed" && Date.parse(e.starts_at) > Date.now() - 7 * 86_400_000);
-  const expired = (data?.entries ?? []).filter((e) => e.status === "planned" && Date.parse(e.ends_at) < Date.now());
+  const missed = (data?.entries ?? []).filter((e) => e.status === "missed" && Date.parse(e.starts_at) > now - 7 * 86_400_000);
+  const expired = (data?.entries ?? []).filter((e) => e.status === "planned" && Date.parse(e.ends_at) < now);
   const behind = missed.length + expired.length;
   const conflicts = useMemo(() => {
     if (!data) return [];
     return data.entries
-      .filter((e) => e.status === "planned" && Date.parse(e.ends_at) > Date.now())
+      .filter((e) => e.status === "planned" && Date.parse(e.ends_at) > now)
       .flatMap((e) => data.blocks.filter((b) => overlaps(e, b)).map((b) => ({ entry: e, block: b })));
-  }, [data]);
+  }, [data, now]);
   const week = weekDays(monday);
   const freeMinutes = (data?.windows ?? [])
     .filter((w) => week.includes(parts(w.starts_at, tz).key))
@@ -193,15 +206,15 @@ export default function Schedule() {
         <>
           <div className="row between" style={{ marginBottom: 10 }}>
             <div className="row">
-              <IconButton label={L("Previous week", "Tuần trước")} onClick={() => setMonday(addDays(monday, -7))}>
+              <IconButton label={L("Previous week", "Tuần trước")} onClick={() => setWeekOffset((n) => n - 1)}>
                 ‹
               </IconButton>
               <b>{rangeLabel(week[0], week[6], k12)}</b>
-              <IconButton label={L("Next week", "Tuần sau")} onClick={() => setMonday(addDays(monday, 7))}>
+              <IconButton label={L("Next week", "Tuần sau")} onClick={() => setWeekOffset((n) => n + 1)}>
                 ›
               </IconButton>
-              {monday !== mondayOf(todayKey) && (
-                <Button sm variant="ghost" onClick={() => setMonday(mondayOf(todayKey))}>
+              {weekOffset !== 0 && (
+                <Button sm variant="ghost" onClick={() => setWeekOffset(0)}>
                   {L("This week", "Tuần này")}
                 </Button>
               )}
@@ -210,7 +223,7 @@ export default function Schedule() {
               {L("Select a session to check in · hatched = free time", "Chọn một phiên để điểm danh · vùng gạch = thời gian rảnh")}
             </span>
           </div>
-          <WeekCalendar days={week} todayKey={todayKey} data={data} proposal={proposal} taskName={taskName} onPick={setChecking} />
+          <WeekCalendar days={week} todayKey={todayKey} nowMs={now} data={data} proposal={proposal} taskName={taskName} onPick={setChecking} />
         </>
       ) : (
         <MonthCalendar todayKey={todayKey} data={data} taskName={taskName} />
@@ -397,6 +410,7 @@ function Notifications({ snap, onRead }: { snap?: ScheduleSnapshot; onRead: (id:
 function WeekCalendar({
   days,
   todayKey,
+  nowMs,
   data,
   proposal,
   taskName,
@@ -404,6 +418,7 @@ function WeekCalendar({
 }: {
   days: string[];
   todayKey: string;
+  nowMs: number;
   data: ScheduleSnapshot;
   proposal: Proposal | null;
   taskName: (id: string) => string;
@@ -424,8 +439,8 @@ function WeekCalendar({
     const bottom = Math.max(Math.min(h1, H0 + HOURS), top + 0.75);
     return { key: p.key, from: p.h, to: h1, style: { top: (top - H0) * PX + 2, height: (bottom - top) * PX - 4 } };
   };
-  const now = parts(Date.now(), tz);
-  const ws = days.map((d) => d);
+  const now = parts(nowMs, tz);
+  const ws = days;
   return (
     <div className="cal-wrap pl-cal" ref={wrap}>
       <div className="cal" role="grid" aria-label={L("Week calendar", "Lịch tuần")}>
@@ -461,7 +476,7 @@ function WeekCalendar({
             {data.entries.map((e) => {
               const p = place(e);
               if (p.key !== d) return null;
-              const late = e.status === "planned" && Date.parse(e.ends_at) < Date.now();
+              const late = e.status === "planned" && Date.parse(e.ends_at) < nowMs;
               const cls = e.status === "completed" ? "st-done" : e.status === "missed" || late ? "missed" : "st-available";
               const conflict = e.status === "planned" && data.blocks.some((b) => overlaps(e, b));
               const label = e.status === "completed" ? L("done", "xong") : e.status === "missed" ? L("missed", "đã lỡ") : late ? L("check in", "điểm danh") : "";
@@ -498,7 +513,10 @@ function MonthCalendar({ todayKey, data, taskName }: { todayKey: string; data: S
   const L = useL();
   const { user, k12 } = useApp();
   const tz = user?.timezone;
-  const [month, setMonth] = useState(todayKey.slice(0, 7));
+  // Months from this month, so the learner's timezone (loaded after mount) picks the start.
+  const [monthOffset, setMonthOffset] = useState(0);
+  const [ty, tm] = todayKey.split("-").map(Number);
+  const month = new Date(Date.UTC(ty, tm - 1 + monthOffset, 1)).toISOString().slice(0, 7);
   const first = month + "-01";
   const start = mondayOf(first);
   const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
@@ -508,11 +526,7 @@ function MonthCalendar({ todayKey, data, taskName }: { todayKey: string; data: S
   for (const e of data.entries) push(parts(e.starts_at, tz).key, { label: taskName(e.task_id) });
   for (const b of data.blocks) push(parts(b.starts_at, tz).key, { label: b.title, exam: true });
   for (const t of data.tasks) if (t.status !== "completed" && t.status !== "cancelled") push(parts(t.due_at, tz).key, { label: `${L("Due", "Hạn")}: ${t.title}`, exam: true });
-  const step = (n: number) => {
-    const [y, m] = month.split("-").map(Number);
-    const d = new Date(Date.UTC(y, m - 1 + n, 1));
-    setMonth(d.toISOString().slice(0, 7));
-  };
+  const step = (n: number) => setMonthOffset((o) => o + n);
   return (
     <>
       <div className="row" style={{ marginBottom: 10 }}>
@@ -607,11 +621,12 @@ function ProgressCard({ rows, focus }: { rows: ReturnType<typeof useAsync<Awaite
           </div>
         </>
       )}
+      {/* Insights come in Vietnamese only until the API adds English (backend gap #432). */}
       {insight?.message_vi && (
         <div className="pl-insight" role="note" aria-label={L("Mina's insight", "Nhận xét của Mina")}>
           <div className="row between">
             <span className="kicker">{L("Mina's insight", "Nhận xét của Mina")}</span>
-            <Chip tone={insight.tone === "nudge" ? "amber" : insight.tone === "praise" ? "teal" : "lav"}>{insight.tone}</Chip>
+            <Chip tone={insight.tone === "nudge" ? "amber" : insight.tone === "celebrate" ? "teal" : "lav"}>{toneLabel(insight.tone, L)}</Chip>
           </div>
           <p lang="vi">{insight.message_vi}</p>
           {!k12 && <p className="faint" style={{ fontSize: 11.5, margin: 0 }}>Mina writes this note in Vietnamese.</p>}
@@ -619,6 +634,14 @@ function ProgressCard({ rows, focus }: { rows: ReturnType<typeof useAsync<Awaite
       )}
     </section>
   );
+}
+
+/** CourseInsightsOut.tone is encourage | nudge | celebrate (pathly-v1 §5.5). */
+function toneLabel(tone: string, L: (en: string, vi: string) => string) {
+  if (tone === "nudge") return L("nudge", "nhắc nhẹ");
+  if (tone === "celebrate") return L("celebrate", "chúc mừng");
+  if (tone === "encourage") return L("encourage", "động viên");
+  return tone;
 }
 
 function WeeklyCard({ weekly }: { weekly: ReturnType<typeof useAsync<Awaited<ReturnType<typeof loadWeekly>>>> }) {
@@ -830,7 +853,7 @@ function CheckInModal({ entry, title, tz, onClose, onDone }: { entry: Entry; tit
         <div>
           <h3>{title}</h3>
           <p className="muted" style={{ fontSize: 13, margin: "4px 0 0" }}>
-            {stamp(entry.starts_at, tz, k12)} – {stamp(entry.ends_at, tz, k12).split(", ").pop()} · {entry.status === "completed" ? L(`${entry.actual_minutes} min recorded`, `đã ghi ${entry.actual_minutes} phút`) : entry.status}
+            {stamp(entry.starts_at, tz, k12)} – {stamp(entry.ends_at, tz, k12).split(", ").pop()} · {entry.status === "completed" ? L(`${entry.actual_minutes} min recorded`, `đã ghi ${entry.actual_minutes} phút`) : entry.status === "missed" ? L("missed", "đã lỡ") : entry.status === "planned" ? L("planned", "đã lên lịch") : entry.status}
           </p>
         </div>
         {entry.status === "planned" ? (

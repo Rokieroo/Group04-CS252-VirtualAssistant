@@ -38,8 +38,9 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
       try {
         if (mode === "preview") setPreviewFiles(nodeId, [...previewFiles(nodeId).filter((n) => n !== f.name), f.name]);
         else {
-          await uploadSource(course.title, f, course.id);
-          await attachUpload(course.id, nodeId, f.name);
+          // The server sanitises the file name; its pages are stored under the name it returns.
+          const up = await uploadSource(course.title, f, course.id);
+          await attachUpload(course.id, nodeId, up.file_name || f.name);
         }
         done++;
       } catch (e) {

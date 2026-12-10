@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { BackendError } from "../../../api/backend";
 import { loadCatalogHealth, loadCosts } from "../../../api/costs";
 import type { CatalogHealth, CostReport } from "../../../api/types";
@@ -22,11 +22,35 @@ function loadError(e: unknown, fallback: string) {
   return e instanceof Error && e.message ? e.message : fallback;
 }
 
+/** The catalog health route accepts at most 30 days (GET /admin/catalog/health, le=30). */
+export const HEALTH_MAX_DAYS = 30;
+
+/**
+ * Staff pages render (and call /admin/*) only once /me says the account is an admin. The
+ * router redirects non-staff too, but only after /me arrives; this keeps admin calls from
+ * firing for a learner while the profile loads.
+ */
+export function StaffOnly({ children }: { children: ReactNode }) {
+  const { user, k12 } = useApp();
+  if (!user) return <Skeleton height={240} />;
+  if (user.role !== "admin")
+    return <Empty title={k12 ? "Chỉ dành cho nhân viên" : "Staff only"}>{k12 ? "Tài khoản của bạn không mở được trang này." : "Your account can't open this page."}</Empty>;
+  return <>{children}</>;
+}
+
 /** #costs (staff): spend per day, per roadmap step and per provider, plus catalog health (#419). */
 export default function Costs() {
   const { k12 } = useApp();
   const t = (en: string, vi: string) => (k12 ? vi : en);
   useCrumb([t("Staff", "Nhân viên"), t("Costs", "Chi phí")]);
+  return (
+    <StaffOnly>
+      <CostsPage t={t} />
+    </StaffOnly>
+  );
+}
+
+function CostsPage({ t }: { t: T }) {
   const [days, setDays] = useState<Window>("7");
   const [err, setErr] = useState("");
   const report = useAsync(
@@ -53,7 +77,7 @@ export default function Costs() {
         <Alert tone="red" action={<Button sm onClick={() => report.reload()}>{t("Retry", "Thử lại")}</Button>}>
           {err || report.error}
         </Alert>
-      ) : !report.data ? (
+      ) : !report.data || report.data.days !== Number(days) ? (
         <div className="grid g3">
           <Skeleton height={110} />
           <Skeleton height={110} />
@@ -64,7 +88,7 @@ export default function Costs() {
       )}
 
       <h2 className="acc-h">{t("Catalog health", "Tình trạng kho học liệu")}</h2>
-      <HealthPanel days={Number(days)} t={t} />
+      <HealthPanel days={Math.min(Number(days), HEALTH_MAX_DAYS)} t={t} />
     </div>
   );
 }
@@ -155,8 +179,8 @@ function CostBody({ report, t }: { report: CostReport; t: T }) {
               </tr>
             </thead>
             <tbody>
-              {report.nodes.map((n) => (
-                <tr key={n.node_id}>
+              {report.nodes.map((n, i) => (
+                <tr key={n.node_id ?? `deleted-${i}`}>
                   <th scope="row" style={{ fontWeight: 400 }}>
                     <span className="wiki">{n.node_title}</span>
                   </th>
@@ -233,7 +257,7 @@ export function HealthPanel({ days, t }: { days: number; t: T }) {
       </Alert>
     );
   const h = health.data;
-  if (!h) return <Skeleton height={160} />;
+  if (!h || h.days !== days) return <Skeleton height={160} />;
   const res = h.resources;
   return (
     <div className="stack">

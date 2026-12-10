@@ -17,6 +17,7 @@ export interface StudyTime {
   weeklyHours: number;
   dailyHours: number;
 }
+// Backend gap #428: /me/learning-preferences does not store these yet.
 export const STUDY_TIME_KEY = "pathly.night.studyTime";
 export const DEFAULT_STUDY_TIME: StudyTime = { weeklyHours: 6, dailyHours: 2 };
 

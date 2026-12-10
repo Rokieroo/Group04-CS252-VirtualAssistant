@@ -83,6 +83,27 @@ export type Hint = { level: number; content: string; refused: boolean; reason: s
 export const fetchHint = (nodeId: string, exerciseId: string, level: number) =>
   call<Hint>(`${node(nodeId)}/exercises/${encodeURIComponent(exerciseId)}/hints`, { method: "POST", body: JSON.stringify({ level }) });
 
+/**
+ * ADR 004: an AI-written check question must quote its source and name the page. Catalog and
+ * learner-material questions are verbatim copies and only need their reference.
+ */
+export function isGrounded(q: StageQuestion): boolean {
+  if (!q.source_ref?.trim() || !q.quote?.trim()) return false;
+  return q.origin !== "ai_formative" || (typeof q.source_page === "number" && q.source_page >= 1);
+}
+
+export type Recommendation = { id: string; node_id: string; resource_ref: string; kind: string; url?: string | null; title?: string | null };
+/** GET …/recommendations (#410): the node's recommendation rows, to attach feedback to. */
+export const fetchRecommendations = (nodeId: string) =>
+  call<{ node_id: string; recommendations: Recommendation[] }>(`${node(nodeId)}/recommendations?limit=20`).then((r) => r.recommendations ?? []);
+export type RecommendationEvent = "shown" | "opened" | "helpful" | "not_helpful" | "pinned";
+export const sendRecommendationEvent = (id: string, event: RecommendationEvent) =>
+  call(`/recommendations/${encodeURIComponent(id)}/events`, { method: "POST", body: JSON.stringify({ event }) });
+/** The recommendation row behind a ranked source (catalog:/material: id, or the same URL). */
+export function matchRecommendation(recs: Recommendation[], source: { id: string; url: string | null }): Recommendation | undefined {
+  return recs.find((r) => r.resource_ref === `catalog:${source.id}` || r.resource_ref === `material:${source.id}`) ?? (source.url ? recs.find((r) => r.url === source.url) : undefined);
+}
+
 export const fetchSyllabus = (courseId: string) => call<Syllabus>(`/courses/${encodeURIComponent(courseId)}/syllabus`);
 
 export type CourseSource = { id: string; file_name: string; kind?: string; page: number; text?: string };

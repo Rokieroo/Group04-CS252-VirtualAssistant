@@ -144,3 +144,13 @@ export function SourceReader({
     </Modal>
   );
 }
+
+/** The current time, refreshed every `ms` (the calendar's now-line and today). Cleared on unmount. */
+export function useNow(ms = 60_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), ms);
+    return () => window.clearInterval(t);
+  }, [ms]);
+  return now;
+}

@@ -80,6 +80,7 @@ previewRoute("GET", /^\/ai\/status$/, () => {
 });
 
 // ---- Staff: catalog ----
+// Check names and reason codes as the backend writes them (app/catalog/verification.py).
 const check = (name: string, result: string, reason: string) => ({ check: name, result, reason, checked_at: "2026-12-09T06:00:00Z" });
 const QUEUE: CatalogReviewItem[] = [
   {
@@ -89,7 +90,7 @@ const QUEUE: CatalogReviewItem[] = [
     provider: "cmu",
     license: "CC-BY-NC-SA-4.0",
     verification_status: "pending",
-    checks: [check("robots_and_domain", "pass", "Allowed by robots.txt"), check("open_license", "pass", "license_found"), check("link_alive", "pass", "HTTP 200"), check("prompt_injection", "pass", "No injection text")],
+    checks: [check("domain", "pass", ""), check("fetch", "review", "robots"), check("license", "pass", ""), check("metadata", "pass", "")],
   },
   {
     id: "cat-2",
@@ -98,7 +99,7 @@ const QUEUE: CatalogReviewItem[] = [
     provider: "visualgo",
     license: null,
     verification_status: "pending",
-    checks: [check("robots_and_domain", "pass", "Allowed by robots.txt"), check("open_license", "review", "license_unknown"), check("link_alive", "pass", "HTTP 200"), check("prompt_injection", "pass", "No injection text")],
+    checks: [check("domain", "pass", ""), check("fetch", "pass", ""), check("license", "review", "license_unknown"), check("metadata", "pass", "")],
   },
   {
     id: "cat-3",
@@ -107,7 +108,7 @@ const QUEUE: CatalogReviewItem[] = [
     provider: "web",
     license: null,
     verification_status: "pending",
-    checks: [check("robots_and_domain", "fail", "Unknown mirror domain"), check("open_license", "fail", "license_unknown"), check("link_alive", "pass", "HTTP 200"), check("prompt_injection", "pass", "No injection text")],
+    checks: [check("domain", "fail", "impersonates:mit.edu"), check("fetch", "pass", ""), check("license", "review", "license_unknown"), check("metadata", "pass", "")],
   },
   {
     id: "cat-4",
@@ -116,7 +117,7 @@ const QUEUE: CatalogReviewItem[] = [
     provider: "youtube",
     license: "ALL-RIGHTS-RESERVED",
     verification_status: "pending",
-    checks: [check("robots_and_domain", "pass", "Allowed"), check("open_license", "pass", "Standard YouTube licence, link only"), check("link_alive", "pass", "HTTP 200"), check("prompt_injection", "warn", "Description asks to ignore instructions")],
+    checks: [check("domain", "pass", ""), check("fetch", "pass", ""), check("license", "pass", ""), check("metadata", "review", "uncertain_subjects")],
   },
 ];
 const queue = () => previewState.read<CatalogReviewItem[]>("catalog.queue", QUEUE);
@@ -165,6 +166,8 @@ previewRoute("DELETE", /^\/admin\/catalog\/exercise-pointers\/([^/]+)$/, ({ matc
 });
 
 previewRoute("GET", /^\/admin\/catalog\/health$/, ({ url }) => {
+  // Like the backend (Query le=30).
+  if (Number(url.searchParams.get("days") ?? 7) > 30) return Response.json({ detail: "days must be at most 30" }, { status: 422 });
   const d = decided();
   const health: CatalogHealth = {
     days: Number(url.searchParams.get("days") ?? 7),

@@ -88,7 +88,8 @@ export const Proposals = forwardRef<ProposalsHandle, { courseId: string; ws: Wor
     }));
 
     const title = ws.course_info.title;
-    const stageTitle = (c: Change) => ws.stages.find((s) => s.node_id === c.node_id)?.title;
+    // An added foundation lesson has no stage yet: the server names it in node_title.
+    const stageTitle = (c: Change) => ws.stages.find((s) => s.node_id === c.node_id)?.title ?? (c as Change & { node_title?: string | null }).node_title ?? undefined;
     const locked = busy || applying || Boolean(pending);
 
     function beginRevision() {
@@ -152,8 +153,9 @@ export const Proposals = forwardRef<ProposalsHandle, { courseId: string; ws: Wor
         setSkipped([]);
         setProposal(result);
         setChosen([]);
-      } catch {
-        setError(L.requestFailed);
+      } catch (e) {
+        // 429: the proposal quota (#410); say so instead of "try again", which would fail again.
+        setError(e instanceof BackendError && e.status === 429 ? L.quota : L.requestFailed);
       } finally {
         setBusy(false);
       }

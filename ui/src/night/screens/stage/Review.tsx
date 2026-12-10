@@ -1,5 +1,5 @@
 import "./stage.css";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage } from "../../../api/backend";
 import { fetchDueReviews, submitReview, type DueReviewCard } from "../../../api/reviews";
 import { useApp } from "../../data/AppData";
@@ -32,6 +32,8 @@ export default function Review() {
   const [done, setDone] = useState(0);
   const [busy, setBusy] = useState(false);
   const [source, setSource] = useState<SourceRef | null>(null);
+  // Two fast key presses arrive before `busy` re-renders: guard the rating synchronously.
+  const rateLock = useRef(false);
 
   const cards = due.data ?? [];
   const card: DueReviewCard | undefined = cards[index];
@@ -39,13 +41,18 @@ export default function Review() {
 
   const stageTitle = card?.node_id ? roadmap?.nodes.find((n) => n.id === card.node_id)?.title : undefined;
   const page = useMemo(() => (card?.source_id ? (pages.data ?? []).find((p) => p.id === card.source_id) : undefined), [card, pages.data]);
+  // Cards without a verified quoted exercise (e.g. generated stages, #407) come with an empty
+  // prompt and a placeholder type: show a recall card for the stage, never a blank question.
+  const prompt = card?.prompt?.trim() ?? "";
   const cite = page ? `${page.file_name} · p.${page.page}` : card?.source_id ? L.compare : null;
 
   const rate = useCallback(
     async (rating: number) => {
-      if (!card || busy) return;
+      if (!card || busy || rateLock.current) return;
+      rateLock.current = true;
       setBusy(true);
       try {
+        // No offline queue: ratings need reviewed_at + an idempotency key first (backend gap #431).
         await submitReview(card.item_id, rating, card.node_id ?? undefined);
         setDone((d) => d + 1);
         setIndex((i) => i + 1);
@@ -53,6 +60,7 @@ export default function Review() {
       } catch (e) {
         toast(errorMessage(e, "Could not save your rating. Try again."));
       } finally {
+        rateLock.current = false;
         setBusy(false);
       }
     },
@@ -117,7 +125,7 @@ export default function Review() {
       <article className="card qcard" aria-label={L.cardOf(index + 1, cards.length)}>
         <div className="row between">
           <div className="row">
-            <span className="chip">{TYPE[card.type] ?? card.type}</span>
+            {prompt && <span className="chip">{TYPE[card.type] ?? card.type}</span>}
             {stageTitle && (
               <a className="wiki st-wiki" style={{ fontSize: 12 }} href={href("stage", card.node_id!)}>
                 {stageTitle}
@@ -126,8 +134,15 @@ export default function Review() {
           </div>
           {cite && <span className="chip cite">{cite}</span>}
         </div>
-        <div className="q">{card.prompt}</div>
-        {card.choices && card.choices.length > 0 && (
+        {prompt ? (
+          <div className="q">{prompt}</div>
+        ) : (
+          <>
+            <div className="q">{stageTitle ? L.recallTitle(stageTitle) : L.recallNoStage}</div>
+            {stageTitle && <p className="muted">{L.recallBody}</p>}
+          </>
+        )}
+        {prompt && card.choices && card.choices.length > 0 && (
           <ol className="st-choices-list" type="A">
             {card.choices.map((c) => (
               <li key={c}>{c}</li>

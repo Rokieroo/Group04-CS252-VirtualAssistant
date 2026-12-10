@@ -7,6 +7,7 @@ import Catalog from "./Catalog";
 import Costs from "./Costs";
 import Mina from "./mina/Mina";
 import Settings from "./Settings";
+import { installSampleTransport } from "../../../api/backend";
 import { ACCENT_KEY } from "./accent";
 
 afterEach(cleanup);
@@ -230,7 +231,120 @@ it("renders costs per day, feature and provider with catalog health", async () =
 it("shows a readable error with retry when costs fail", async () => {
   renderNight(<Costs />, {
     route: "costs",
-    api: (_m, p) => (p === "/me" ? adult : p === "/courses" ? [] : p === "/admin/costs" ? Response.json({ detail: "boom" }, { status: 500 }) : undefined),
+    api: (_m, p) => (p === "/me" ? { ...adult, role: "admin" } : p === "/courses" ? [] : p === "/admin/costs" ? Response.json({ detail: "boom" }, { status: 500 }) : undefined),
   });
   expect(await screen.findAllByRole("button", { name: "Retry" })).toBeTruthy();
+});
+
+it("keeps girlfriend access after a PATCH /me that omits it, and restores the last mode when Mina comes back on", async () => {
+  const patches: unknown[] = [];
+  let me: Record<string, unknown> = { ...adult, companion_mode: "mentor", girlfriend_access: "available" };
+  renderNight(<Settings />, {
+    route: "settings",
+    api: (m, p, body) => {
+      if (p === "/me" && m === "PATCH") {
+        patches.push(body);
+        // UserOut: no girlfriend_access.
+        const { girlfriend_access: _drop, ...rest } = { ...me, ...(body as object) };
+        me = { ...me, ...(body as object) };
+        return rest;
+      }
+      if (p === "/me") return me;
+      if (p === "/courses") return [];
+      if (p === "/me/learning-preferences") return { guide_enabled: true, weekly_reminder: true };
+      return undefined;
+    },
+  });
+  const personality = within(await screen.findByRole("radiogroup", { name: "Mina's personality" }));
+  fireEvent.click(personality.getByRole("radio", { name: "Direct" }));
+  await waitFor(() => expect(patches).toContainEqual({ personality: "direct" }));
+  await waitFor(() => expect(within(screen.getByRole("radiogroup", { name: "Mina's mode" })).getByRole("radio", { name: /Girlfriend/ })).toBeTruthy());
+
+  const power = screen.getByRole("switch", { name: "Mina on" });
+  fireEvent.click(power);
+  await waitFor(() => expect(patches).toContainEqual({ companion_mode: "off" }));
+  await waitFor(() => expect(power.getAttribute("aria-checked")).toBe("false"));
+  fireEvent.click(power);
+  await waitFor(() => expect(patches[patches.length - 1]).toEqual({ companion_mode: "mentor" }));
+});
+
+it("does not call staff routes for a learner and shows a staff-only notice", async () => {
+  const calls: string[] = [];
+  const api = (_m: string, p: string) => {
+    if (p.startsWith("/admin/")) calls.push(p);
+    return p === "/me" ? adult : p === "/courses" ? [] : undefined;
+  };
+  renderNight(<Catalog />, { route: "catalog", api });
+  expect(await screen.findByText("Staff only")).toBeTruthy();
+  cleanup();
+  renderNight(<Costs />, { route: "costs", api });
+  expect(await screen.findByText("Staff only")).toBeTruthy();
+  await new Promise((r) => setTimeout(r, 20));
+  expect(calls).toEqual([]);
+});
+
+it("asks catalog health for at most 30 days when the 90-day cost window is picked", async () => {
+  const asked: string[] = [];
+  const cost = (days: number) => ({
+    days,
+    since: "2026-09-01T00:00:00Z",
+    totals: { searches: 0, cache_hits: 0, llm_calls: 0, llm_calls_today: 0, llm_cost_usd: 0, search_cost_usd: 0, cost_usd: 0, cost_per_search_usd: 0 },
+    nodes: [
+      { node_id: null, node_title: "Deleted A", searches: 1, cache_hits: 0, llm_calls: 0, llm_cost_usd: 0, search_cost_usd: 0, cost_usd: 0, last_search_at: "2026-12-09T00:00:00Z" },
+      { node_id: null, node_title: "Deleted B", searches: 1, cache_hits: 0, llm_calls: 0, llm_cost_usd: 0, search_cost_usd: 0, cost_usd: 0, last_search_at: "2026-12-09T00:00:00Z" },
+    ],
+    providers: [],
+    daily: [],
+    alerts: [],
+  });
+  const health = (days: number) => ({ days, insufficient_nodes: 0, gaps: [], resources: {}, connectors: [], dead_links: 0, dead: [], gap_runs: [] });
+  renderNight(<Costs />, {
+    route: "costs",
+    api: (_m, p) => (p === "/me" ? { ...adult, role: "admin" } : p === "/courses" ? [] : p === "/admin/costs" ? cost(7) : p === "/admin/catalog/health" ? health(7) : undefined),
+  });
+  expect(await screen.findByText("Connectors (last 7 days)")).toBeTruthy();
+  // renderNight drops the query string; read `days` with a transport of our own from here on.
+  installSampleTransport(async (url) => {
+    const u = new URL(url, "http://x");
+    const p = u.pathname.split("/api/v1")[1] ?? "";
+    const days = Number(u.searchParams.get("days"));
+    if (p.startsWith("/admin/")) asked.push(`${p}?days=${days}`);
+    if (p === "/admin/costs") return Response.json(cost(days));
+    if (p === "/admin/catalog/health") return days > 30 ? Response.json({ detail: "days must be <= 30" }, { status: 422 }) : Response.json(health(days));
+    return Response.json({ detail: "not_found" }, { status: 404 });
+  }, true);
+  fireEvent.click(await screen.findByRole("radio", { name: "90 days" }));
+  await waitFor(() => expect(asked).toContain("/admin/costs?days=90"));
+  expect(asked).toContain("/admin/catalog/health?days=30");
+  expect(asked).not.toContain("/admin/catalog/health?days=90");
+  expect(await screen.findByText("Connectors (last 30 days)")).toBeTruthy();
+  expect(screen.getByText("Deleted B")).toBeTruthy();
+});
+
+it("labels the backend's check names and filters by its review reason codes", async () => {
+  const item = (id: string, title: string, check: string, reason: string) => ({
+    id,
+    title,
+    url: `https://example.edu/${id}`,
+    provider: "web",
+    license: null,
+    verification_status: "pending",
+    checks: [{ check, result: "review", reason, checked_at: "2026-12-01T00:00:00Z" }],
+  });
+  renderNight(<Catalog />, {
+    route: "catalog",
+    api: (_m, p) => {
+      if (p === "/me") return { ...adult, role: "admin" };
+      if (p === "/courses") return [];
+      if (p === "/admin/catalog/review-queue") return { resources: [item("a", "Licence item", "license", "license_unknown"), item("b", "Tags item", "metadata", "uncertain_subjects")] };
+      if (p === "/admin/catalog/health") return { days: 7, insufficient_nodes: 0, gaps: [], resources: {}, connectors: [], dead_links: 0, dead: [], gap_runs: [] };
+      if (p === "/admin/catalog/exercise-pointers") return [];
+      return undefined;
+    },
+  });
+  expect(await screen.findByText("Licence item")).toBeTruthy();
+  expect(screen.getByText(/\? Topic tags/)).toBeTruthy();
+  fireEvent.change(screen.getByRole("combobox", { name: "Review reason" }), { target: { value: "uncertain_subjects" } });
+  await waitFor(() => expect(screen.queryByText("Licence item")).toBeNull());
+  expect(screen.getByText("Tags item")).toBeTruthy();
 });

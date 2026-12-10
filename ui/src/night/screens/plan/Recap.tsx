@@ -9,6 +9,7 @@ import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Empty, Head, Skeleton, useToast } from "../../ui/kit";
 import { addGoal, editGoal, fetchReminder, isEmptyWeek, loadWeekly, setWeeklyReminder } from "./api";
+import { useOpenStage } from "./common";
 import { addDays, dayLabel, minutesBetween, parts, rangeLabel } from "./when";
 
 /** Weekly recap (#340): what the week held, from GET /reports/weekly, plus the reminder setting. */
@@ -138,18 +139,36 @@ function headline(r: Report, L: Lx) {
   return L("A steady week. Here’s how it went.", "Một tuần ổn định. Đây là kết quả của bạn.");
 }
 
+/** Report stages can belong to any course: switch to the stage's course before opening it. */
 function NodeList({ nodes, L }: { nodes?: { id: string; title: string; roadmap_id: string }[]; L: Lx }) {
+  const openStage = useOpenStage();
+  const [error, setError] = useState("");
   if (!nodes?.length) return <p className="muted" style={{ fontSize: 12.5 }}>{L("Nothing here this week.", "Tuần này chưa có.")}</p>;
   return (
-    <ul className="pl-nodes">
-      {nodes.map((n) => (
-        <li key={n.id}>
-          <a className="wiki" href={href("stage", n.id)}>
-            {n.title}
-          </a>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="pl-nodes">
+        {nodes.map((n) => (
+          <li key={n.id}>
+            <a
+              className="wiki"
+              href={href("stage", n.id)}
+              onClick={(e) => {
+                e.preventDefault();
+                setError("");
+                void openStage(n.id).catch((err) => setError(errorMessage(err)));
+              }}
+            >
+              {n.title}
+            </a>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p role="alert" className="pl-err">
+          {error}
+        </p>
+      )}
+    </>
   );
 }
 

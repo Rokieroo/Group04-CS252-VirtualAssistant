@@ -179,3 +179,46 @@ it("uses Vietnamese labels for K-12 learners", async () => {
   expect(await screen.findByRole("button", { name: "Đánh dấu đã học" })).toBeTruthy();
   expect(screen.getByRole("tab", { name: /Luyện tập/ })).toBeTruthy();
 });
+
+it("trusts the server's passed flag over the score (no client-side pass)", async () => {
+  setup((m, p) =>
+    p === "/roadmap-nodes/n1/assessment:submit"
+      ? { score_pct: 80, best_test_score: 80, passed: false, threshold_pct: 70, new_status: "needs_review", recommended_level: "intermediate", question_results: [], recommended_resources: [] }
+      : undefined,
+  );
+  await takeCheck();
+  expect(await screen.findByRole("heading", { name: "Not yet" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Mastered" })).toBeNull();
+});
+
+it("refuses a stage check whose AI question has no source page or quote (ADR 004)", async () => {
+  const calls = setup((m, p) =>
+    p === "/roadmap-nodes/n1/assessment"
+      ? { node_id: "n1", title: "Merge sort", threshold_pct: 70, questions: [{ id: "q1", prompt: "Cost?", choices: ["O(1)", "O(n)"], origin: "ai_formative", source_ref: "Week4_slides.pdf", source_page: null, quote: "Merging takes linear time.", location: "" }] }
+      : undefined,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Start practice" }));
+  expect(await screen.findByText("This check is missing its source citations")).toBeTruthy();
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(calls.some((c) => c.path.endsWith("assessment:submit"))).toBe(false);
+});
+
+it("sends a thumbs-down on a ranked source to its recommendation and hides it, once", async () => {
+  const calls = setup((m, p) => {
+    if (p === "/roadmap-nodes/n1/recommendations") return { node_id: "n1", recommendations: [{ id: "rec-9", node_id: "n1", resource_ref: "catalog:s-ver", kind: "catalog", url: "https://ocw.mit.edu/x" }] };
+    if (m === "POST" && p === "/recommendations/rec-9/events") return { id: "e1", recommendation_id: "rec-9", event: "not_helpful", created_at: "2026-12-10T00:00:00Z" };
+    if (m === "PATCH" && p === "/concepts/n1/library") return new Response(null, { status: 204 });
+    return undefined;
+  });
+  const verified = await screen.findByRole("region", { name: "Verified sources" });
+  const down = within(verified).getByRole("button", { name: "Not helpful" });
+  fireEvent.click(down);
+  fireEvent.click(down);
+  await waitFor(() => expect(calls.some((c) => c.path === "/concepts/n1/library")).toBe(true));
+  await waitFor(() => expect(screen.queryByText("Merge sort and the recursion tree")).toBeNull());
+  expect(calls.filter((c) => c.path === "/recommendations/rec-9/events")).toEqual([{ method: "POST", path: "/recommendations/rec-9/events", body: { event: "not_helpful" } }]);
+  expect(calls.find((c) => c.path === "/concepts/n1/library")?.body).toEqual({ source_key: "s-ver", state: "hidden" });
+  expect(calls.some((c) => c.path.startsWith("/resources/"))).toBe(false);
+});
+

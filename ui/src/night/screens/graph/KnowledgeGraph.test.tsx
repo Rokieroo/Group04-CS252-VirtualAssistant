@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { cleanup, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, onTestFinished } from "vitest";
+import { useApp } from "../../data/AppData";
 import { renderNight } from "../../test/renderNight";
 import KnowledgeGraph from "./KnowledgeGraph";
+import { buildModel } from "./model";
+import { useCamera } from "./useCamera";
 
 afterEach(cleanup);
 
@@ -127,4 +130,97 @@ it("list view opens a node in the panel", async () => {
   await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Gamma" })).toBeTruthy());
   expect(container.querySelector(".kg svg")).toBeTruthy();
   expect(nodeEl(container, "c").classList.contains("sel")).toBe(true);
+});
+
+it("never draws the previous course's graph after a course switch, and pans the new svg", async () => {
+  const C2 = { id: "c2", title: "Networks", code: "CS200" };
+  let releaseR2: () => void = () => {};
+  const r2Ready = new Promise<void>((r) => (releaseR2 = r));
+  function Switch() {
+    const { setCourseId } = useApp();
+    return (
+      <button type="button" onClick={() => setCourseId("c2")}>
+        switch
+      </button>
+    );
+  }
+  // Reduced motion: camera moves snap, so a transform change below can only come from the wheel.
+  const mm = window.matchMedia;
+  window.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  onTestFinished(() => {
+    window.matchMedia = mm;
+  });
+  let r2Asked = 0;
+  const { container } = renderNight(
+    <>
+      <Switch />
+      <KnowledgeGraph />
+    </>,
+    {
+      route: "graph",
+      api: async (_m, path) => {
+        if (path === "/me") return { name: "Minh Anh", account_level: "university" };
+        if (path === "/courses") return [COURSE, C2];
+        if (path === "/courses/c1/roadmaps") return [{ id: "r1", course_id: "c1", title: "CS163", created_at: "2026-01-01", nodes: [] }];
+        if (path === "/courses/c2/roadmaps") return [{ id: "r2", course_id: "c2", title: "CS200", created_at: "2026-01-01", nodes: [] }];
+        if (path === "/roadmaps/r1/graph") return GRAPH;
+        if (path === "/roadmaps/r2/graph") {
+          r2Asked++;
+          await r2Ready;
+          return { nodes: [node("x", "Routing", 1, "available")], edges: [] };
+        }
+        return undefined;
+      },
+    },
+  );
+  await screen.findByRole("button", { name: /^Alpha,/ });
+  fireEvent.click(screen.getByRole("button", { name: "switch" }));
+  // While r2's graph loads, course c1's concepts must not be shown under c2.
+  // Both the app (background graph) and the screen are waiting for r2's graph now.
+  await waitFor(() => expect(r2Asked).toBe(2));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.queryByRole("button", { name: /^Alpha,/ })).toBeNull();
+  expect(container.querySelector(".kg-state[aria-busy]")).toBeTruthy();
+  releaseR2();
+  await screen.findByRole("button", { name: /^Routing,/ });
+  // The svg was replaced: wheel zoom must still reach the camera.
+  const vp = container.querySelector(".kg-vp")!;
+  await waitFor(() => expect(vp.getAttribute("transform")).toBeTruthy());
+  await new Promise((r) => setTimeout(r, 50));
+  const before = vp.getAttribute("transform");
+  fireEvent.wheel(container.querySelector(".kg svg")!, { deltaY: 400, clientX: 100, clientY: 100 });
+  await waitFor(() => expect(vp.getAttribute("transform")).not.toBe(before));
+});
+
+it("puts a milestone without a resolved week in an unscheduled column, never week 1", () => {
+  const model = buildModel(
+    [
+      {
+        courseId: "c1",
+        label: "CS163",
+        roadmapId: "r1",
+        graph: {
+          nodes: [node("a", "Alpha", 1, "available"), node("b", "Beta", 2, "available"), { ...node("f", "Final", 1, "not_started", "milestone"), resolved_week: null }],
+          edges: [],
+        },
+      },
+    ] as never,
+    "Unscheduled",
+  );
+  expect(model.byId.get("f")!.week).toBeNull();
+  expect(model.pos.f.x).toBeGreaterThan(model.pos.b.x + 100);
+  expect(model.weekLabels.map((l) => l.text)).toEqual(["W1", "W2", "Unscheduled"]);
+  // An older server without resolved_week: the milestone goes after the last topic week.
+  const old = buildModel([
+    { courseId: "c1", label: "CS163", roadmapId: "r1", graph: { nodes: [{ id: "a", title: "A", type: "topic", week: 3 }, { id: "m", title: "Final", type: "milestone" }], edges: [] } },
+  ] as never);
+  expect(old.byId.get("m")!.week).toBe(4);
+});
+
+it("returns one stable camera object across renders", () => {
+  const refs = { svg: { current: null }, vp: { current: null }, canvas: { current: null } };
+  const { result, rerender } = renderHook(() => useCamera({ ...refs, panelWidth: () => 0, reduce: true, ready: false }));
+  const first = result.current;
+  rerender();
+  expect(result.current).toBe(first);
 });

@@ -18,8 +18,15 @@ export function authFailure(e: unknown, mode: Mode): string {
     if (e.status === 429) return "Sign-in is paused after too many wrong passwords. Try again in 15 minutes.";
     if (e.status === 409) return "An account with this email already exists. Sign in instead.";
     if (e.status === 422 && /consent/i.test(e.code)) return "Under 18, a parent or guardian must agree before you register.";
+    // FastAPI validation messages arrive as "Value error, …"; show only the sentence.
+    if (e.status === 422) return e.code.replace(/(^|;\s*)Value error,\s*/g, "$1") || "Please check the form and try again.";
   }
   return errorMessage(e, "Sign-in failed. Please try again.");
+}
+
+/** What the server's Register schema also refuses: a password with no letter or no digit. */
+export function weakPassword(password: string) {
+  return !(/\p{L}/u.test(password) && /\d/.test(password));
 }
 
 /** Sign in / create account (#336): spec S1 checks from src/auth.ts. */
@@ -36,9 +43,18 @@ export default function SignIn() {
   const set = (key: keyof AuthForm, value: string | boolean) =>
     setForm((f) => (key === "email" || key === "birthYear" ? { ...f, [key]: value, parentalConsent: false } : { ...f, [key]: value }));
 
+  const switchMode = (m: Mode) => {
+    setMode(m);
+    setErrors({});
+    setFailure("");
+    setForm((f) => ({ ...f, parentalConsent: false }));
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     const found = validateAuth(form, mode);
+    if (up && !found.password && weakPassword(form.password)) found.password = "Password needs at least one letter and one digit.";
     setErrors(found);
     setFailure("");
     if (Object.keys(found).length) return;
@@ -97,12 +113,7 @@ export default function SignIn() {
               ["register", "Create account"],
             ]}
             value={mode}
-            onChange={(m) => {
-              setMode(m);
-              setErrors({});
-              setFailure("");
-              setForm((f) => ({ ...f, parentalConsent: false }));
-            }}
+            onChange={switchMode}
           />
         </div>
         {failure && (
@@ -160,7 +171,7 @@ export default function SignIn() {
           ) : (
             <p className="faint" style={{ fontSize: 12, margin: 0, textAlign: "center" }}>
               New to Pathly?{" "}
-              <button type="button" className="btn ghost sm" onClick={() => setMode("register")}>
+              <button type="button" className="btn ghost sm" onClick={() => switchMode("register")}>
                 Create an account
               </button>
             </p>

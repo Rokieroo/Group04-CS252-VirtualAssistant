@@ -125,7 +125,7 @@ function StageView({
 
   const onResult = useCallback(
     (r: AssessmentResult) => {
-      if (r.passed || r.score_pct >= (r.threshold_pct ?? 70)) {
+      if (r.passed) {
         setOverride(r.new_status || "verified_passed");
         toast(L.passedSub);
       } else if (r.new_status) setOverride(r.new_status);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 import { bounds, type Pt } from "./model";
 
 export type Cam = { x: number; y: number; k: number };
@@ -202,5 +202,10 @@ export function useCamera({
 
   useEffect(() => () => caf(frame.current), []);
 
-  return { t, apply, glide, fit, fitT, intro, inView, centerOn, zoomBy, stop };
+  // One stable object: effects that list the camera as a dependency must not re-run every render
+  // (that cancelled a pending centre-on glide whenever anything else re-rendered).
+  return useMemo(
+    () => ({ t, apply, glide, fit, fitT, intro, inView, centerOn, zoomBy, stop }),
+    [apply, glide, fit, fitT, intro, inView, centerOn, zoomBy, stop],
+  );
 }

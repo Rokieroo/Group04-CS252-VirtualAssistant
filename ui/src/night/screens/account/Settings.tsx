@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CompanionMode, Personality } from "../../../api";
+import type { CompanionMode, Personality, User } from "../../../api";
 import { errorMessage } from "../../../api/backend";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
@@ -91,14 +91,24 @@ export default function Settings() {
   const [mood, setMood] = useState<Mood>(readMood);
   const modes = modeOptions(k12, access);
 
+  // PATCH /me answers a UserOut without `girlfriend_access`: keep the profile's value so the
+  // Girlfriend option (and the mode itself) don't vanish after any save.
+  function keepProfile(saved: User): User {
+    const merged: User = { ...(user ?? {}), ...saved, girlfriend_access: saved.girlfriend_access ?? user?.girlfriend_access };
+    // The backend accepts companion_mode=girlfriend only once the adult is verified.
+    if (saved.companion_mode === "girlfriend") merged.girlfriend_access = "available";
+    return merged;
+  }
+
   async function chooseMode(next: CompanionMode) {
     if (minaBusy || next === mode) return;
     setMinaBusy(true);
     setMinaError("");
     try {
       const saved = await saveCompanionMode(next, access);
-      if (next !== "off") setLastMode(next as ActiveMode);
-      app.setUser(saved);
+      // Remember the mode being left, so turning Mina back on restores it.
+      setLastMode(next === "off" ? (mode === "off" ? lastMode : (mode as ActiveMode)) : (next as ActiveMode));
+      app.setUser(keepProfile(saved));
       toast(next === "off" ? t("Mina is off. Every study feature still works.", "Đã tắt Mina. Mọi tính năng học vẫn hoạt động.") : t("Mina updated.", "Đã cập nhật Mina."));
     } catch (e) {
       setMinaError(errorMessage(e, t("Couldn't update Mina's mode. Please try again.", "Chưa đổi được chế độ của Mina. Thử lại nhé.")));
@@ -111,7 +121,7 @@ export default function Settings() {
     setMinaBusy(true);
     setMinaError("");
     try {
-      app.setUser(await savePersonality(next));
+      app.setUser(keepProfile(await savePersonality(next)));
       toast(t("Personality saved.", "Đã lưu tính cách."));
     } catch (e) {
       setMinaError(errorMessage(e, t("Couldn't save. Select the personality again to retry.", "Chưa lưu được. Chọn lại để thử lại nhé.")));

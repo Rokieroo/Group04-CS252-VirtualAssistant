@@ -88,8 +88,8 @@ export function NodePanel({
       <p className="muted" style={{ margin: 0 }}>
         {node.summary ||
           (node.milestone
-            ? `${due && !Number.isNaN(due.getTime()) ? `Due ${due.toLocaleDateString(undefined, { month: "short", day: "numeric" })}. ` : ""}Placed at week ${node.week} from your syllabus.`
-            : `Week ${node.week} of ${node.courseLabel}${node.estMinutes ? `, about ${node.estMinutes} min of study` : ""}.`)}{" "}
+            ? `${due && !Number.isNaN(due.getTime()) ? `Due ${due.toLocaleDateString(undefined, { month: "short", day: "numeric" })}. ` : ""}${node.week != null ? `Placed at week ${node.week} from your syllabus.` : "Not scheduled yet: the syllabus gives no week or term start for it."}`
+            : `${node.week != null ? `Week ${node.week} of ` : "Unscheduled in "}${node.courseLabel}${node.estMinutes ? `, about ${node.estMinutes} min of study` : ""}.`)}{" "}
         <Cite>{cite}</Cite>
       </p>
       {!node.milestone && (

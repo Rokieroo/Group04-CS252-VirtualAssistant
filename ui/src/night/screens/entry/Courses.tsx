@@ -14,6 +14,7 @@ type Activity = { title: string; minutes: number; reason: string; kind: "review"
 type Day = { day: string; total_minutes: number; free_minutes: number; items: Activity[]; deferred: Activity[] };
 
 const GUIDE_KEY = "pathly.night.guide.hidden";
+// Hidden courses stay in this browser until the API can hide or delete a course (backend gap #427).
 const HIDDEN_KEY = "pathly.night.hiddenCourses";
 const readJSON = <T,>(key: string, fallback: T): T => {
   try {
@@ -32,6 +33,8 @@ const writeJSON = (key: string, v: unknown) => {
 };
 
 const DONE = new Set(["done", "self_marked", "verified_passed"]);
+/** Midterm/Final sit at `resolved_week` (pathly-v1, #408); `week` is only the fallback. */
+const milestoneWeek = (n: Pick<RoadmapNode, "week" | "resolved_week">) => n.resolved_week ?? n.week ?? null;
 const latest = (list: Roadmap[]) => [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
 const shortDate = (iso: string, vi: boolean) => new Date(iso).toLocaleDateString(vi ? "vi-VN" : "en-GB", { day: "numeric", month: "short" });
 
@@ -52,6 +55,7 @@ function labels(vi: boolean) {
     noMilestones: vi ? "Chưa có mốc nào." : "No milestones yet.",
     cards: (n: number) => (vi ? `${n} thẻ` : `${n} card${n === 1 ? "" : "s"}`),
     week: (n: number) => (vi ? `Tuần ${n}` : `Week ${n}`),
+    min: vi ? "phút" : "min",
     guide: vi ? "Bắt đầu" : "Getting started",
     of: (a: number, b: number) => (vi ? `${a} / ${b}` : `${a} of ${b}`),
     steps: vi ? ["Tải đề cương lên", "Xem bản đồ", "Đặt giờ rảnh", "Học một chặng"] : ["Upload a syllabus", "Check the map", "Set free time", "Study a stage"],
@@ -95,7 +99,9 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
             <a key={a.node_id!} className="today-item" href={href("stage", a.node_id!)}>
               <i className="dot st-available" style={{ background: "var(--c)" }} aria-hidden="true" />
               <span className="wiki en-ellipsis">{a.title}</span>
-              <span className="faint">{a.minutes} min</span>
+              <span className="faint">
+                {a.minutes} {L.min}
+              </span>
             </a>
           ))
         ) : (
@@ -114,7 +120,9 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
           <a className="today-item" href={href("review")}>
             <i className="dot" style={{ background: "var(--amber)" }} aria-hidden="true" />
             <span>{L.cards(due.data.length)}</span>
-            <span className="faint">~{reviewMinutes} min</span>
+            <span className="faint">
+              ~{reviewMinutes} {L.min}
+            </span>
           </a>
         ) : (
           <div className="today-item faint">{L.noReviews}</div>
@@ -126,7 +134,7 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
           milestones.slice(0, 3).map((m) => (
             <div key={m.id} className="today-item">
               <span className="en-ellipsis">{m.title}</span>
-              <span className="faint">{m.due_at ? shortDate(m.due_at, vi) : m.week ? L.week(m.week) : ""}</span>
+              <span className="faint">{m.due_at ? shortDate(m.due_at, vi) : milestoneWeek(m) ? L.week(milestoneWeek(m)!) : ""}</span>
             </div>
           ))
         ) : (
@@ -196,7 +204,7 @@ export default function Courses() {
   const roadmap = app.roadmap ?? null;
   const milestones = (roadmap?.nodes ?? [])
     .filter((n) => n.type === "milestone" && (!n.due_at || new Date(n.due_at).getTime() >= Date.now() - 864e5))
-    .sort((a, b) => (a.due_at ?? "9").localeCompare(b.due_at ?? "9") || (a.week ?? 99) - (b.week ?? 99));
+    .sort((a, b) => (a.due_at ?? "9").localeCompare(b.due_at ?? "9") || (milestoneWeek(a) ?? 99) - (milestoneWeek(b) ?? 99));
   const studied = (roadmap?.nodes ?? []).some((n) => DONE.has(n.status ?? "") || n.status === "in_progress");
   const windows = Array.isArray(avail.data) ? avail.data.length : 0;
   const guideDone = [Boolean(app.courses?.length), Boolean(roadmap), windows > 0, studied];

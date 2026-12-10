@@ -54,21 +54,30 @@ export default function Roadmap({ arg }: { arg?: string }) {
     if (arg && arg !== course?.id) setCourseId(arg);
   }, [arg, course?.id, setCourseId]);
 
-  const ws = useAsync(
-    course && roadmap !== undefined ? () => loadWorkspace(course.id, course.title, roadmap, graph) : null,
+  const loaded = useAsync(
+    course && roadmap !== undefined
+      ? () => loadWorkspace(course.id, course.title, roadmap, graph).then((w) => ({ courseId: course.id, w }))
+      : null,
     [course?.id, roadmap?.id, roadmap === undefined],
   );
-  const model = useMemo(() => (ws.data ? buildModel(ws.data, { graph, roadmap }) : null), [ws.data, graph, roadmap]);
+  // useAsync keeps the last reply while the next one loads. After a course switch that is the
+  // previous course's workspace: never show it (or send proposals for it) under the new course.
+  const fresh = loaded.data && loaded.data.courseId === course?.id ? loaded.data.w : undefined;
+  const ws = { data: fresh, error: loaded.error, reload: loaded.reload };
+  const model = useMemo(() => (fresh ? buildModel(fresh, { graph, roadmap }) : null), [fresh, graph, roadmap]);
   const [dialog, setDialog] = useState<"placement" | "update" | null>(null);
+  // A dialog opened for one course's roadmap must not stay open on the next course.
+  useEffect(() => setDialog(null), [course?.id]);
   const proposals = useRef<ProposalsHandle>(null);
   const dismissKey = roadmap ? `rm.mapped.dismissed.${roadmap.id}` : "";
   const [dismissed, setDismissed] = useState(() => (dismissKey ? sessionStorage.getItem(dismissKey) === "1" : false));
   useEffect(() => setDismissed(dismissKey ? sessionStorage.getItem(dismissKey) === "1" : false), [dismissKey]);
 
+  const reload = loaded.reload;
   const reloadAll = useCallback(() => {
     void reloadRoadmap();
-    ws.reload();
-  }, [reloadRoadmap, ws]);
+    reload();
+  }, [reloadRoadmap, reload]);
 
   if (app.courses && !course)
     return (
@@ -226,19 +235,19 @@ export default function Roadmap({ arg }: { arg?: string }) {
           <dl className="rm-info">
             {data.course_info.code && (
               <>
-                <dt className="faint">Code</dt>
+                <dt className="faint">{L.infoCode}</dt>
                 <dd className="mono">{data.course_info.code}</dd>
               </>
             )}
             {data.course_info.credits != null && (
               <>
-                <dt className="faint">Credits</dt>
+                <dt className="faint">{L.infoCredits}</dt>
                 <dd className="mono">{data.course_info.credits}</dd>
               </>
             )}
             {(data.course_info.term_start || data.course_info.term_end) && (
               <>
-                <dt className="faint">Term</dt>
+                <dt className="faint">{L.infoTerm}</dt>
                 <dd className="mono">
                   {data.course_info.term_start ?? "?"} → {data.course_info.term_end ?? "?"}
                 </dd>
@@ -287,6 +296,7 @@ export default function Roadmap({ arg }: { arg?: string }) {
       </div>
 
       <Proposals
+        key={`proposals:${course.id}`}
         ref={proposals}
         courseId={course.id}
         ws={data}

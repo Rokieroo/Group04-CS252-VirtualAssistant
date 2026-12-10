@@ -30,7 +30,8 @@ type RawExtras = {
 export interface KNode {
   id: string;
   title: string;
-  week: number;
+  /** null: unscheduled (drawn in a column after the last week). */
+  week: number | null;
   tone: StatusTone;
   milestone: boolean;
   mastery: number;
@@ -88,10 +89,22 @@ export function toneOf(n: RoadmapGraphNode & RawExtras): StatusTone {
   }
 }
 
-const weekOf = (n: RoadmapGraphNode) => Math.max(1, n.resolved_week ?? n.week ?? n.layer ?? 1);
+/**
+ * The week a node is drawn in, or null for the unscheduled column. An explicit resolved_week wins,
+ * null included: a Midterm/Final the server could not date (term_start=null, #408/#412) is
+ * unscheduled, never week 1 and never its possibly stale `week`. Older servers without
+ * resolved_week: a topic falls back to week, then layer; a milestone to its week, else after the
+ * last topic week (the contract's anti-"Final in Week 1" rule).
+ */
+function weekOf(n: RoadmapGraphNode, lastTopicWeek: number | null): number | null {
+  const pos = (w: number | null | undefined) => (w == null ? null : Math.max(1, w));
+  if (n.resolved_week !== undefined) return pos(n.resolved_week);
+  if (n.type === "milestone") return pos(n.week) ?? (lastTopicWeek == null ? null : lastTopicWeek + 1);
+  return pos(n.week ?? n.layer);
+}
 
 /** Build the model for one or more stacked roadmap graphs. */
-export function buildModel(blocks: GraphBlock[]): Model {
+export function buildModel(blocks: GraphBlock[], unscheduledLabel = "Unscheduled"): Model {
   const nodes: KNode[] = [];
   const edges: KEdge[] = [];
   const pos: Record<string, Pt> = {};
@@ -99,6 +112,11 @@ export function buildModel(blocks: GraphBlock[]): Model {
   const blockLabels: Model["blockLabels"] = [];
   let top = 0;
   for (const block of blocks) {
+    const topicWeeks = block.graph.nodes.flatMap((n) => {
+      const w = n.type === "milestone" ? null : weekOf(n, null);
+      return w == null ? [] : [w];
+    });
+    const lastTopicWeek = topicWeeks.length ? Math.max(...topicWeeks) : null;
     const local: KNode[] = block.graph.nodes.map((raw) => {
       const n = raw as RoadmapGraphNode & RawExtras;
       const tone = toneOf(n);
@@ -106,7 +124,7 @@ export function buildModel(blocks: GraphBlock[]): Model {
       return {
         id: n.id,
         title: n.title,
-        week: weekOf(n),
+        week: weekOf(n, lastTopicWeek),
         tone,
         milestone: n.type === "milestone",
         mastery: Math.max(0, Math.min(1, n.mastery ?? (tone === "done" || tone === "known" ? 1 : 0))),
@@ -126,8 +144,13 @@ export function buildModel(blocks: GraphBlock[]): Model {
         edges.push({ a: e.parent_id, b: e.child_id, kind: e.kind, roadmapId: block.roadmapId });
 
     // Week columns: topics first, milestones last, spread around the block's middle row.
+    const dated = local.flatMap((n) => (n.week == null ? [] : [n.week]));
+    const undatedCol = (dated.length ? Math.max(...dated) : 0) + 1;
     const cols = new Map<number, KNode[]>();
-    local.forEach((n) => cols.set(n.week, [...(cols.get(n.week) ?? []), n]));
+    local.forEach((n) => {
+      const c = n.week ?? undatedCol;
+      cols.set(c, [...(cols.get(c) ?? []), n]);
+    });
     const tallest = Math.max(1, ...[...cols.values()].map((c) => c.length));
     const mid = top + 90 + ((tallest - 1) * ROW) / 2 + 40;
     const r = rng(7);
@@ -139,7 +162,8 @@ export function buildModel(blocks: GraphBlock[]): Model {
           const off = i - (arr.length - 1) / 2;
           pos[n.id] = { x: X0 + (w - 1) * COL + (r() - 0.5) * 26, y: mid + off * ROW + (r() - 0.5) * 36 };
         });
-        weekLabels.push({ key: `${block.roadmapId}-w${w}`, x: X0 + (w - 1) * COL - 8, y: top + 40, text: `W${w}` });
+        const undated = arr.every((n) => n.week == null);
+        weekLabels.push({ key: `${block.roadmapId}-w${w}`, x: X0 + (w - 1) * COL - 8, y: top + 40, text: undated ? unscheduledLabel : `W${w}` });
       });
     if (blocks.length > 1) blockLabels.push({ key: block.roadmapId, x: 40, y: top + 12, text: block.label.toUpperCase() });
     nodes.push(...local);

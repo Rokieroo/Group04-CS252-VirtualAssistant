@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import type { Level } from "../../../auth";
-import { useApp } from "../../data/AppData";
+import { useApp, type Course } from "../../data/AppData";
 import { toGStatus } from "../../graph/engine";
 import { useLivingGraph } from "../../graph/LivingGraph";
 import { navigate } from "../../router";
@@ -17,6 +17,7 @@ import {
   looksLikeCurriculum,
   runCoursePipeline,
   runCurriculumPipeline,
+  namingKey,
   type CourseOutcome,
   type CurriculumOutcome,
   type Kind,
@@ -43,6 +44,7 @@ export function entryLabels(vi: boolean) {
     fileInput: vi ? "Tệp đề cương hoặc chương trình học" : "Syllabus or curriculum file",
     paste: vi ? "Hoặc dán nội dung" : "Or paste the text",
     pasteLabel: vi ? "Nội dung đề cương" : "Syllabus text",
+    pasteHint: vi ? "Tuần 1 — Mệnh đề và tập hợp…" : "Week 1 — Analysis of algorithms…",
     pasteGo: vi ? "Dựng bản đồ từ nội dung này" : "Map this text",
     noSy: vi ? "Không có đề cương? Bắt đầu từ một mục tiêu" : "No syllabus? Start from a goal",
     goalLabel: vi ? "Bạn muốn học gì, và đến mức nào?" : "What do you want to learn, and how far?",
@@ -106,6 +108,9 @@ export function useLaunch() {
   const [pending, setPending] = useState<string | null>(null);
   const alive = useRef(true);
   const cancelRef = useRef<(() => void) | null>(null);
+  // A course a failed run created (POST /courses worked, a later step did not): the next
+  // run for the same input reuses it instead of adding a duplicate.
+  const orphan = useRef<{ course: Course; key: string } | null>(null);
 
   useEffect(() => {
     alive.current = true;
@@ -176,7 +181,11 @@ export function useLaunch() {
           });
         },
       });
-      cancelRef.current = g.cancel;
+      // Leaving the page mid-animation: the course exists, so still list and select it.
+      cancelRef.current = () => {
+        g.cancel();
+        void app.reloadCourses().then(() => app.setCourseId(c.id));
+      };
     },
     [lg, app, vi, L.courseReady, L.courseNext],
   );
@@ -211,7 +220,10 @@ export function useLaunch() {
           void app.reloadCourses().then(() => navigate("program"));
         },
       });
-      cancelRef.current = g.cancel;
+      cancelRef.current = () => {
+        g.cancel();
+        void app.reloadCourses();
+      };
     },
     [lg, app, vi, L.programReady, L.programNext],
   );
@@ -222,6 +234,7 @@ export function useLaunch() {
       const name = file?.name ?? (goals ? (vi ? "Mục tiêu của bạn" : "Your goal") : vi ? "Nội dung đã dán" : "Pasted text");
       const level: Level = app.user?.account_level ?? "university";
       let kind: "subject" | "curriculum" = chosen === "curriculum" ? "curriculum" : "subject";
+      let created: Course | null = null;
       setRun({ phase: "running", kind, name, step: 0, notes: {} });
       try {
         if (goals) kind = "subject";
@@ -235,20 +248,33 @@ export function useLaunch() {
         };
         if (kind === "curriculum") {
           const out = await runCurriculumPipeline(input, { level }, step);
+          // Left the page while the backend worked: the courses exist, so list them.
           if (alive.current) playCurriculum(out, name);
+          else void app.reloadCourses();
           return;
         }
-        const out = await runCoursePipeline(input, { goals, level }, step);
-        if (!alive.current) return;
+        const existing = orphan.current?.key === namingKey(input) ? orphan.current.course : null;
+        const out = await runCoursePipeline(input, { goals, level, existing, onCourse: (c) => (created = c) }, step);
+        orphan.current = null;
+        if (!alive.current) {
+          void app.reloadCourses();
+          return;
+        }
         if (out.status === "review") {
           toast(L.review);
           await app.reloadCourses();
           app.setCourseId(out.course.id);
-          navigate("syllabus");
+          // Name the course: the syllabus page must not open the previously selected one.
+          navigate("syllabus", out.course.id);
           return;
         }
         playCourse(out, name);
       } catch (e) {
+        if (created) {
+          // The course was created before the failure: keep it for a retry, and list it.
+          orphan.current = { course: created, key: namingKey(input) };
+          void app.reloadCourses();
+        }
         if (alive.current) setRun({ phase: "error", problem: describeProblem(e, { vi, file, curriculum: kind === "curriculum" }) });
       }
     },
@@ -414,7 +440,7 @@ export function Uploader({ variant }: { variant: "start" | "page" }) {
           {L.paste}
         </summary>
         <div className="stack" style={{ marginTop: 10 }}>
-          <textarea aria-label={L.pasteLabel} value={text} onChange={(e) => setText(e.target.value)} placeholder="Week 1 — Analysis of algorithms…" maxLength={120000} />
+          <textarea aria-label={L.pasteLabel} value={text} onChange={(e) => setText(e.target.value)} placeholder={L.pasteHint} maxLength={120000} />
           <div>
             <Button sm onClick={() => text.trim() && !busy && void launch(text, kind)} disabled={!text.trim() || busy}>
               {L.pasteGo}
