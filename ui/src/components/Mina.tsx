@@ -19,7 +19,8 @@ type MinaRenderer = {
   loadMinaLiftRenderer: (canvas: HTMLCanvasElement) => Promise<DrawLift>;
 };
 
-const launcherSpeed = 0.65;
+// Walking pace; the gait frames advance with the same step, so feet never slide.
+const launcherSpeed = 0.5;
 const STORAGE_KEY = "pathly.mina.launcher";
 const moduleUrl = new URL(
   `${import.meta.env.BASE_URL}companion-motion/mina-renderer.js`, document.baseURI,
@@ -51,6 +52,15 @@ function writeStoredLauncher(pose: Pose, x: number) {
   }
 }
 
+// Where the launcher was when it last unmounted (opening the chat hides it), so
+// closing the chat puts Mina back exactly there, height included, for this visit.
+let lastLauncher: { pose: "walking" | "seated" | "standing"; x: number; lift: number } | null = null;
+
+function rememberedLauncher() {
+  // Cleared storage (a fresh visit, a test) also forgets the in-memory spot.
+  try { return localStorage.getItem(STORAGE_KEY) ? lastLauncher : null; } catch { return lastLauncher; }
+}
+
 export function Mina({
   onOpen, panelLauncher, k12 = false, hasSuggestion = false,
   typing = false,
@@ -63,7 +73,9 @@ export function Mina({
   typing?: boolean;
   mood?: string;
 }) {
-  const initialLauncher = useRef(onOpen ? readStoredLauncher() : { pose: "walking" as const, x: 50 - Math.cos(.4) * 45 });
+  const initialLauncher = useRef<{ pose: Pose; x: number; lift?: number }>(onOpen
+    ? rememberedLauncher() ?? readStoredLauncher()
+    : { pose: "walking" as const, x: 50 - Math.cos(.4) * 45 });
   const canvas = useRef<HTMLCanvasElement>(null);
   const localLauncher = useRef<HTMLButtonElement>(null);
   const launcher = panelLauncher ?? localLauncher;
@@ -73,7 +85,7 @@ export function Mina({
   const anchor = useRef<Point>(null);
   const press = useRef<Press>(null);
   const ignoreClick = useRef(false);
-  const placement = useRef({ x: initialLauncher.current.x, lift: 0 });
+  const placement = useRef({ x: initialLauncher.current.x, lift: initialLauncher.current.lift ?? 0 });
   const swing = useRef(0);
   const optionsId = useId();
   const [menu, setMenu] = useState(false);
@@ -81,6 +93,19 @@ export function Mina({
   const readPose = useEffectEvent(() => ({ menu, pose }));
   const [ready, setReady] = useState(false);
   const launcherMode = Boolean(onOpen);
+  const currentPose = useRef(pose);
+  useEffect(() => { currentPose.current = pose; }, [pose]);
+  useEffect(() => {
+    if (!launcherMode) return;
+    // A cancelled drag replaces placement.current, so read it at unmount time.
+    const where = placement;
+    return () => {
+      const spot = where.current;
+      const pose = currentPose.current === "dragging" ? "standing" : currentPose.current;
+      lastLauncher = { pose, x: spot.x, lift: spot.lift };
+      writeStoredLauncher(pose, spot.x);
+    };
+  }, [launcherMode]);
   useEffect(() => {
     const surface = canvas.current;
     if (!surface || typeof matchMedia !== "function") return;

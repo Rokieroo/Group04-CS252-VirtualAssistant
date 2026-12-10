@@ -2,6 +2,9 @@
 import { act, waitFor, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MinaPanel } from "./MinaPanel";
+import { MinaFrame } from "./frame";
+import { useContext } from "react";
+import { createPortal } from "react-dom";
 import { reviewPrompt } from "./suggestions";
 import type { CourseInsightsOut } from "../../api/pathlyV1Mock";
 import { minaAccess } from "./access";
@@ -39,7 +42,7 @@ it("keeps one conversation and draft through tab changes and minimizing", () => 
   view.rerender(panel("Library", false));
   expect(screen.queryByRole("textbox")).toBeNull();
   view.rerender(panel("Schedule", true));
-  expect(screen.getByText("Schedule")).toBeTruthy();
+  expect(screen.getByRole("complementary", { name: "Mina · Schedule" })).toBeTruthy();
   expect(screen.getByDisplayValue("review")).toBeTruthy();
 });
 
@@ -206,4 +209,45 @@ it("mounts one walking launcher with movement controls and chat in the options m
   fireEvent.click(screen.getByRole("button", { name: "Open chat" }));
   expect(onOpen).toHaveBeenCalledTimes(1);
   localStorage.removeItem("pathly.mina.launcher");
+});
+
+it("expands into the #chat page with the same conversation and drops the small-panel chrome", () => {
+  const onExpand = vi.fn();
+  const onCollapse = vi.fn();
+  const panel = (docked: boolean) =>
+    <MinaPanel context={{}} label="Roadmap" hidden={false} docked={docked}
+      onOpen={vi.fn()} onClose={vi.fn()} onExpand={onExpand} onCollapse={onCollapse}>
+      <textarea aria-label="Draft" />
+    </MinaPanel>;
+  const view = render(panel(false));
+  expect(screen.queryByText("Roadmap")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Draft"), { target: { value: "keep me" } });
+  fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
+  expect(onExpand).toHaveBeenCalledOnce();
+
+  view.rerender(panel(true));
+  const aside = document.getElementById("mina-panel")!;
+  expect(aside.dataset.docked).toBe("true");
+  expect(screen.getByDisplayValue("keep me")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Minimize Mina" })).toBeNull();
+  // Escape on the page never hides it.
+  fireEvent.keyDown(screen.getByLabelText("Draft"), { key: "Escape" });
+  expect(aside.hidden).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Back to the small chat" }));
+  expect(onCollapse).toHaveBeenCalledOnce();
+});
+
+it("lets the chat move its options into the small panel's title bar", () => {
+  function Probe() {
+    const frame = useContext(MinaFrame);
+    return frame.compact && frame.actions
+      ? createPortal(<button type="button">Chat options</button>, frame.actions) : null;
+  }
+  render(
+    <MinaPanel context={{}} label="Roadmap" hidden={false} onOpen={vi.fn()} onClose={vi.fn()} onExpand={vi.fn()}>
+      <Probe />
+    </MinaPanel>,
+  );
+  const header = document.querySelector("#mina-panel > header")!;
+  expect(header.contains(screen.getByRole("button", { name: "Chat options" }))).toBe(true);
 });

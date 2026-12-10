@@ -10,6 +10,7 @@ export type Page =
   | "Progress"
   | "AI Reporter"
   | "Companion"
+  | "Chat"
   | "Workspace"
   | "Costs"
   | "Catalog";
@@ -22,6 +23,7 @@ export const pages: Page[] = [
   "Progress",
   "AI Reporter",
   "Companion",
+  "Chat",
   "Workspace",
   "Costs",
   "Catalog",
@@ -36,6 +38,8 @@ export const pageLabels: Record<Page, string> = {
   Progress: "Mastery",
   "AI Reporter": "Ask",
   Companion: "Companion",
+  // Mina full screen (#chat): the floating chat expands into this page.
+  Chat: "Mina",
   Workspace: "Workspace",
   Costs: "Costs",
   Catalog: "Catalog",

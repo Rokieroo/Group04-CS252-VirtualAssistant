@@ -22,10 +22,14 @@ type Props = {
   ) => void | Promise<void>;
   emptyState?: ReactNode;
   headerActions?: ReactNode;
+  /** Drop the name/description bar, e.g. in the small floating chat. */
+  hideHeader?: boolean;
   banner?: ReactNode;
   footerNote?: ReactNode;
   starterPrompts?: string[];
   onMoodChange?: (mood: string) => void;
+  /** Mood chosen outside the composer (e.g. Mina's options menu); hides the picker. */
+  mood?: string;
 };
 
 export function CompanionThread({
@@ -41,17 +45,20 @@ export function CompanionThread({
   onSend,
   emptyState,
   headerActions,
+  hideHeader = false,
   banner,
   footerNote,
   starterPrompts,
   onMoodChange,
+  mood: outsideMood,
 }: Props) {
   const chatEnd = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const handledInitialRef = useRef<string | number | undefined>(undefined);
   // True while the composer holds a draft restored after a failed send, untouched.
   const restoredDraftRef = useRef(false);
-  const [mood, setMood] = useState("neutral");
+  const [pickedMood, setMood] = useState("neutral");
+  const mood = outsideMood ?? pickedMood;
   const [draftNotice, setDraftNotice] = useState("");
 
   useEffect(() => {
@@ -93,14 +100,14 @@ export function CompanionThread({
 
   return (
     <section className="card companion-thread">
-      <header className="companion-heading">
+      {!hideHeader && <header className="companion-heading">
         <span aria-hidden="true" className="companion-monogram">{name[0]}</span>
         <div className="companion-heading-title">
           <h3>{name}</h3>
           <p>{description}</p>
         </div>
         {headerActions && <div className="companion-header-actions">{headerActions}</div>}
-      </header>
+      </header>}
       {banner}
       <div className="workspace-chat" role="log" aria-label={`Conversation with ${name}`} aria-live="polite">
         {!messages.length && (
@@ -196,7 +203,7 @@ export function CompanionThread({
             }}
           />
           <div className="companion-compose-actions">
-            <label>
+            {outsideMood === undefined && <label>
               Mood
               <select
                 aria-label="Mood"
@@ -214,7 +221,7 @@ export function CompanionThread({
                 <option value="stressed">Stressed</option>
                 <option value="tired">Tired</option>
               </select>
-            </label>
+            </label>}
             <button className="companion-send" disabled={!canSend || pending}>Send message</button>
           </div>
           {draftNotice && <p className="companion-draft-notice" role="status">{draftNotice}</p>}

@@ -46,6 +46,7 @@ const headings: Partial<Record<Page, [string, string]>> = {
   ],
   Workspace: schedule,
   Companion: ["Mina", ""],
+  Chat: ["Mina", ""],
   // Admins only, opened at #costs; the backend refuses everyone else.
   Costs: [
     pageLabels.Costs,
@@ -85,7 +86,10 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   const [booksFor, setBooksFor] = useState<string | null>(null);
   // A kg_roadmap link restores a roadmap without a selected course; its owner is the context.
   const [journeyCourse, setJourneyCourse] = useState<string>();
-  const minaCourse = page === "Roadmap" ? detailId ?? selectedCourse?.id ?? journeyCourse
+  // Full-screen chat keeps the course it was opened from, and returns to that page.
+  const [chatFrom, setChatFrom] = useState<{ page: Page; course?: string }>({ page: "Library" });
+  const minaCourse = page === "Chat" ? chatFrom.course
+    : page === "Roadmap" ? detailId ?? selectedCourse?.id ?? journeyCourse
     : page === "Sources" ? booksFor ?? libraryCourse
     : page === "Library" && !showCourses ? selectedCourse?.id : undefined;
   // Keep the conversation mounted, but drop stale course hints on navigation.
@@ -103,12 +107,11 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     setMina(context.prompt ? { ...context, requestId: ++promptRequests.current } : context);
   };
   useEffect(() => {
-    if (page === "Companion") {
-      setMinaMinimized(false);
-      setMina({});
-      go("Library");
-    }
-  }, [page, go]);
+    // Old #companion links open the full-screen chat.
+    if (page === "Companion") go("Chat");
+    // #chat is only Mina: once she is off (or there is no backend) leave for the page it came from.
+    else if (page === "Chat" && (mock || companionMode === "off")) go(chatFrom.page);
+  }, [page, go, mock, companionMode, chatFrom.page]);
   // Course textbooks only after the workspace handoff; the Library tab itself stays the full Library.
   useEffect(() => {
     if (page !== "Sources" || booksFor) setLibraryCourse(undefined);
@@ -258,7 +261,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
         ...(selectedCourse && page !== "Library" && !(page === "Sources" && !booksFor)
           ? [selectedCourse.title]
           : []),
-        page === "Companion" ? "Mina" : pageLabels[page],
+        page === "Companion" || page === "Chat" ? "Mina" : pageLabels[page],
       ]}
       status={sample ? "Recorded sample data" : mock ? "UI preview" : "Live data"}
       onSettings={() => setSettings(true)}
@@ -295,6 +298,9 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           courseId={minaCourse} k12={k12}
           onSuggest={prompt => openMina({ ...mina, prompt })}
           label={pageLabels[page]} onClose={() => setMinaMinimized(true)}
+          docked={page === "Chat"}
+          onExpand={() => { setChatFrom({ page, course: minaCourse }); go("Chat"); }}
+          onCollapse={() => { setMinaMinimized(false); setMina(current => current ?? {}); go(chatFrom.page); }}
           onOpen={() => {
             setMinaMinimized(false);
             setMina(mina?.nodeId && mina.courseId === minaCourse ? mina :
@@ -304,7 +310,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
             activeNodeTitle={mina?.nodeId && mina.courseId === minaCourse ? mina.topic : undefined}
             refreshKey={minaRevision} token={token} initialMessage={mina?.prompt} initialMessageId={mina?.requestId}
             onUnauthorized={signOut} onProfileChange={updateMode}
-            onNavigate={go} onOpenSettings={() => setSettings(true)} />
+            onNavigate={go} />
         </MinaPanel>
       )}
       {switchSample && (
@@ -319,7 +325,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           )}
         </div>
       )}
-      {!mock && page !== "Schedule" && page !== "Workspace" && page !== "Companion" && <WeeklyReminder open={()=>go("Schedule")} />}
+      {!mock && page !== "Schedule" && page !== "Workspace" && page !== "Companion" && page !== "Chat" && <WeeklyReminder open={()=>go("Schedule")} />}
       {!mock && page === "Library" && (
         <>
           {selectedCourse && (
