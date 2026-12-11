@@ -55,7 +55,7 @@ _CONTENT_HEADING = re.compile(
     re.IGNORECASE,
 )
 _GOALS_HEADING = re.compile(
-    r"^\s*(?:(?:\d+[.)]\s*)?course\s+(?:goals|objectives))\s*$",
+    r"^\s*(?:[^\w\s]\s*)?(?:(?:\d+[.)]\s*)?course\s+(?:goals|objectives))\s*:?\s*$",
     re.IGNORECASE,
 )
 _GOALS_STOP = re.compile(
@@ -65,6 +65,7 @@ _GOALS_STOP = re.compile(
 )
 _CHAPTER_HEADER = re.compile(r"^\s*chapters?\s*$", re.IGNORECASE)
 _BULLET = re.compile(r"^[^\w\s]\s+(.+)$")
+_BULLET_MARK = re.compile(r"^[^\w\s]\s+")
 _SECTION_MARK = re.compile(r"^\s*[❖■◆]")
 _TITLE_TAIL = re.compile(r"\s*(?:\.{3,}|…{2,}).*$|\s+(?:CLO|CK|CS|CR)\s*\d.*$", re.IGNORECASE)
 _TABLE_WEIGHT = re.compile(r"^\d{1,2}\s+(\D{2,60}?)\s+(\d+(?:[.,]\d+)?)\s*%")
@@ -266,26 +267,54 @@ def _chapter_table_topics(pages: list[str]) -> list[tuple[str, int]]:
 
 
 def _goals_topics(pages: list[str]) -> list[tuple[str, int]]:
-    """Fallback for MIT OCW-style syllabi listing concise topics under Course Goals."""
+    """Fallback for MIT OCW-style syllabi listing concise topics under Course Goals.
+
+    The list is either plain lines (one topic each) or bullets, as in cleaned exports that nest
+    "+ topic" under "- Course Goals:". In a bulleted list only bullets start topics: plain lines
+    before the first bullet are introduction, and plain lines after one continue that bullet.
+    """
     rows: list[tuple[str, int]] = []
+    section: list[list] = []  # [text, page] per topic in the current goals section
+    bulleted = False
     in_goals = False
+
+    def close() -> None:
+        nonlocal section, bulleted
+        rows.extend((" ".join(t.split()), pg) for t, pg in section)
+        section, bulleted = [], False
+
     for page, content in enumerate(pages, 1):
         for raw in content.splitlines():
             text = raw.strip()
             if not text:
                 continue
             if _GOALS_HEADING.match(text):
+                close()
                 in_goals = True
                 continue
             if not in_goals:
                 continue
-            if _GOALS_STOP.match(text) or _NUMBERED_HEADING.match(text) or _SECTION_MARK.match(text):
+            mark = _BULLET_MARK.match(text)
+            body = text[mark.end():] if mark else text
+            # A peer heading ends the list; a bulleted one ("- Format:") must read as a heading,
+            # so a goal bullet such as "+ Assessment methods" is still a topic.
+            peer = _GOALS_STOP.match(text) or (mark and body.endswith(":") and _GOALS_STOP.match(body))
+            if peer or _NUMBERED_HEADING.match(text) or _SECTION_MARK.match(text):
+                close()
                 in_goals = False
                 continue
-            if text.endswith((":", ".")) or len(text) > 90:
+            if text.endswith((":", ".")) or len(text) > 90 or not re.search(r"[^\W\d_]{3,}", text):
                 continue
-            if re.search(r"[^\W\d_]{3,}", text):
-                rows.append((text.split("|")[0].strip(), page))
+            topic = body.split("|")[0].strip()
+            if mark:
+                if not bulleted:
+                    section, bulleted = [], True  # plain lines so far were the introduction
+                section.append([topic, page])
+            elif bulleted:
+                section[-1][0] += " " + topic  # a wrapped bullet's continuation
+            else:
+                section.append([topic, page])
+    close()
     return rows
 
 
