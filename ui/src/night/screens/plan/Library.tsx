@@ -85,6 +85,17 @@ function CoursePicker({ id, onChange, courses }: { id: string; onChange: (id: st
   );
 }
 
+// Python's str.strip() whitespace (str.isspace). Unlike String.prototype.trim it keeps U+FEFF.
+const PY_SPACE = "[\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
+const PY_STRIP = new RegExp(`^${PY_SPACE}+|${PY_SPACE}+$`, "g");
+
+/**
+ * The name the backend stores for an upload (app/ingest/base.py sanitize_file_name): the last
+ * path segment, with "\" read as "/", stripped. Re-uploading a stored name replaces its pages
+ * whatever their kind (routes_courses.py upload_source), so name checks compare these names.
+ */
+const backendFileName = (raw: string) => (raw.replace(/\\/g, "/").split("/").pop() ?? "").replace(PY_STRIP, "");
+
 const STATUS: Record<string, [string, string, "teal" | "amber" | "red" | undefined]> = {
   uploaded: ["Uploaded", "Đã tải lên", undefined],
   queued: ["Queued", "Đang chờ", "amber"],
@@ -140,9 +151,10 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
       return;
     }
     setError("");
+    let sent = false;
     for (const file of files) {
-      const name = replace ?? file.name;
-      if (inv?.reservedNames.includes(name)) {
+      const name = replace ?? backendFileName(file.name);
+      if (inv.reservedNames.some((n) => backendFileName(n) === name)) {
         setError(L("A syllabus uses this filename. Choose a different name.", "Đề cương đang dùng tên tệp này. Hãy chọn tên khác."));
         continue;
       }
@@ -150,8 +162,9 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
         setError(L("Choose a replacement with the same file format.", "Hãy chọn tệp thay thế cùng định dạng."));
         continue;
       }
-      if (!replace && inv?.files.some((f) => f.name === name) && !window.confirm(L(`Replace ${name} and its extracted exercises?`, `Thay ${name} và các bài tập đã trích xuất?`))) continue;
+      if (!replace && inv.files.some((f) => backendFileName(f.name) === name) && !window.confirm(L(`Replace ${name} and its extracted exercises?`, `Thay ${name} và các bài tập đã trích xuất?`))) continue;
       setBusy(true);
+      sent = true;
       try {
         const res = await uploadMaterial(id, file, name);
         rememberJob(path, name, res.mapping_job_id);
@@ -164,7 +177,8 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
       }
     }
     setReplace(undefined);
-    setRev((n) => n + 1);
+    // Reloading clears the message, so a rejected pick (nothing sent) keeps its reason on screen.
+    if (sent) setRev((n) => n + 1);
   }
 
   if (!courses.length)
@@ -258,10 +272,12 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
 function Textbooks({ onCount }: { onCount: (n: number) => void }) {
   const L = useL();
   const { id, setPicked, courses } = useCoursePick();
-  const books = useAsync(id ? () => loadCourseBooks(id) : null, [id]);
+  // Tagged with its course: useAsync keeps the previous course's books while the next one loads.
+  const books = useAsync(id ? () => loadCourseBooks(id).then((r) => ({ id, ...r })) : null, [id]);
+  const data = books.data?.id === id ? books.data : undefined;
   useEffect(() => {
-    if (books.data) onCount(books.data.books.length);
-  }, [books.data, onCount]);
+    if (data) onCount(data.books.length);
+  }, [data, onCount]);
   const course = courses.find((c) => c.id === id);
   if (!courses.length) return <Empty title={L("No courses yet", "Chưa có môn học")}>{L("Textbooks come from your syllabus.", "Sách giáo khoa lấy từ đề cương của bạn.")}</Empty>;
   return (
@@ -273,17 +289,17 @@ function Textbooks({ onCount }: { onCount: (n: number) => void }) {
         <Alert tone="red" action={<Button sm onClick={books.reload}>{L("Retry", "Thử lại")}</Button>}>
           {books.error}
         </Alert>
-      ) : !books.data ? (
+      ) : !data ? (
         <div role="status" aria-label={L("Loading textbooks…", "Đang tải sách…")}>
           <Skeleton height={120} />
         </div>
-      ) : !books.data.books.length ? (
-        <Empty title={L("No textbooks in this syllabus", "Đề cương chưa có sách giáo khoa")} action={<Button href={href("syllabus")}>{L("Review syllabus", "Xem đề cương")}</Button>}>
+      ) : !data.books.length ? (
+        <Empty title={L("No textbooks in this syllabus", "Đề cương chưa có sách giáo khoa")} action={<Button href={href("syllabus", id)}>{L("Review syllabus", "Xem đề cương")}</Button>}>
           {L("Add them when you review the syllabus and they show up here.", "Thêm sách khi xem lại đề cương, sách sẽ hiện ở đây.")}
         </Empty>
       ) : (
         <div className="card list" aria-label={L("Textbooks", "Sách giáo khoa")}>
-          {books.data.books.map((b) => (
+          {data.books.map((b) => (
             <div className="lib-row" key={b.id}>
               <div style={{ minWidth: 0 }}>
                 <b>{b.title}</b>

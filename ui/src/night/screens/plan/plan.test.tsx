@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderNight } from "../../test/renderNight";
 import { useMina } from "../../shell/mina";
 import Library from "./Library";
@@ -232,4 +232,95 @@ it("shows the week's summary cards on the recap", async () => {
   expect(screen.getByText("5.25 h")).toBeTruthy();
   expect(screen.getByText("4/5")).toBeTruthy();
   expect(screen.getByText("Recursion")).toBeTruthy();
+});
+
+it("compares upload names as the backend stores them before reserving or replacing", async () => {
+  const calls: Call[] = [];
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  try {
+    renderNight(<Library arg="mine" />, {
+      route: "library",
+      api: api(calls, (m, p) =>
+        p === "/courses/c1/sources" && m === "GET"
+          ? [
+              { id: "s1", file_name: "syllabus.pdf", page: 1, kind: "syllabus" },
+              { id: "p1", file_name: "notes.pdf", page: 1, kind: "material" },
+            ]
+          : undefined,
+      ),
+    });
+    await screen.findByText("notes.pdf");
+    const input = screen.getByLabelText("Upload materials", { selector: "input" });
+    // The backend strips the space and would delete the syllabus's pages.
+    await userEvent.upload(input, new File(["x"], " syllabus.pdf", { type: "application/pdf" }));
+    expect(await screen.findByText("A syllabus uses this filename. Choose a different name.")).toBeTruthy();
+    // A Windows path keeps only its base name, which is an existing upload: ask first.
+    await userEvent.upload(input, new File(["x"], "C:\\Users\\me\\ notes.pdf", { type: "application/pdf" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith("Replace notes.pdf and its extracted exercises?"));
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  } finally {
+    confirm.mockRestore();
+  }
+});
+
+it("shows only the picked course's textbooks and opens that course's syllabus", async () => {
+  let slow = false;
+  let answer: (r: Response) => void = () => {};
+  const two = [...COURSES, { id: "c2", title: "Operating Systems", code: "CS333" }];
+  renderNight(<Library arg="books" />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p === "/courses") return two;
+      if (p === "/library") return slow ? new Promise<Response>((r) => (answer = r)) : { items: [{ id: "tb1", title: "Introduction to Algorithms", source_page: 4 }] };
+      return undefined;
+    }),
+  });
+  expect(await screen.findByText("Introduction to Algorithms")).toBeTruthy();
+  slow = true;
+  fireEvent.change(screen.getByLabelText("Course"), { target: { value: "c2" } });
+  expect(await screen.findByRole("status", { name: "Loading textbooks…" })).toBeTruthy();
+  expect(screen.queryByText("Introduction to Algorithms")).toBeNull();
+  answer(Response.json({ items: [] }));
+  const review = await screen.findByRole("link", { name: "Review syllabus" });
+  expect(review.getAttribute("href")).toBe("#syllabus/c2");
+});
+
+const missedEntry = () => ({ id: "e1", task_id: "t1", starts_at: hours(-26), ends_at: hours(-25), status: "missed", actual_minutes: 0 });
+
+it("drops a proposed plan once a task changes", async () => {
+  const calls: Call[] = [];
+  renderNight(<Schedule />, { route: "schedule", api: scheduleApi({ "/schedule": [missedEntry()], "/tasks/t1": { status: "cancelled" } }, calls) });
+  fireEvent.click(await screen.findByRole("button", { name: "Propose a new plan" }));
+  expect(await screen.findByRole("status", { name: "Proposed plan" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel task" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "PATCH" && c.path === "/tasks/t1")).toBe(true));
+  await waitFor(() => expect(screen.queryByRole("status", { name: "Proposed plan" })).toBeNull());
+  expect(screen.queryByRole("button", { name: "Accept new plan" })).toBeNull();
+  expect(calls.some((c) => (c.body as { commit?: boolean } | null)?.commit)).toBe(false);
+});
+
+it("asks for a review when a refreshed plan changes a session's end", async () => {
+  const calls: Call[] = [];
+  const start = hours(30);
+  let replans = 0;
+  const over = {
+    "/schedule": [missedEntry()],
+    get "/schedule/replan"() {
+      replans += 1;
+      // Same task and start, but the refreshed session is shorter.
+      return { committed: false, expired_sessions: 0, entries: [{ task_id: "t1", starts_at: start, ends_at: replans === 1 ? hours(31) : hours(30.5) }], unscheduled: [] };
+    },
+  };
+  renderNight(<Schedule />, { route: "schedule", api: scheduleApi(over, calls) });
+  fireEvent.click(await screen.findByRole("button", { name: "Propose a new plan" }));
+  const accept = await screen.findByRole("button", { name: "Accept new plan" });
+  const later = Date.now() + 120_000;
+  const now = vi.spyOn(Date, "now").mockReturnValue(later);
+  try {
+    fireEvent.click(accept);
+    expect(await screen.findByText("Time has advanced. Review the refreshed plan before saving.")).toBeTruthy();
+  } finally {
+    now.mockRestore();
+  }
+  expect(calls.some((c) => (c.body as { commit?: boolean } | null)?.commit)).toBe(false);
 });
