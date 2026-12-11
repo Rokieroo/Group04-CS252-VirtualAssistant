@@ -76,6 +76,7 @@ export default function Roadmap({ arg }: { arg?: string }) {
   const reload = loaded.reload;
   // A refresh belongs to the course it was started for: a dialog or proposal that finishes after
   // the learner switched course must not reload (and publish) the old course's roadmap and graph.
+  // The screen-local workspace reload also needs the screen to still be mounted.
   const owner = course?.id;
   const activeCourse = useRef<string | undefined | null>(owner);
   activeCourse.current = owner;
@@ -87,9 +88,10 @@ export default function Roadmap({ arg }: { arg?: string }) {
     };
   }, [owner]);
   const reloadAll = useCallback(() => {
-    if (activeCourse.current !== owner) return;
+    // Shared data still refreshes after the learner left Roadmap: reloadRoadmap is bound to
+    // `owner`, and AppData refuses it once another course is selected.
     void reloadRoadmap();
-    reload();
+    if (activeCourse.current === owner) reload();
   }, [owner, reloadRoadmap, reload]);
   // Closing a dialog returns focus to the More trigger: the menu item that opened it is hidden.
   const moreRef = useRef<HTMLSpanElement>(null);

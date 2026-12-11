@@ -107,7 +107,8 @@ export const RoadmapGraph = memo(function RoadmapGraph({ model, L, svgRef }: { m
   const cols = Math.max(1, weekCount);
   const laid = useMemo(() => stages.map((s) => (s.week == null ? { ...s, week: cols + 1 } : s)), [stages, cols]);
   const pos = useMemo(() => layoutH(laid), [laid]);
-  const hasUndated = stages.some((s) => s.week == null);
+  // Unscheduled stages and exams (e.g. a Final with no week) both sit in the extra column after the last week.
+  const hasUndated = stages.some((s) => s.week == null) || exams.some((e) => e.week == null);
   const vb = viewBox(cols + (hasUndated ? 1 : 0));
   const byId = new Map(stages.map((s) => [s.id, s]));
   const cyc = new Set((cycle ?? []).map(([a, b]) => `${a}>${b}`));

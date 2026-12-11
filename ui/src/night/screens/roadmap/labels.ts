@@ -355,6 +355,7 @@ const syEn = {
   building: "Building…",
   buildBody: "This course has no roadmap yet. Build it from the confirmed syllabus.",
   buildFailed: "Could not build the roadmap.",
+  roadmapsFailed: "Could not check whether this course has a roadmap.",
 };
 const syVi: typeof syEn = {
   ...syEn,
@@ -419,6 +420,7 @@ const syVi: typeof syEn = {
   building: "Đang tạo…",
   buildBody: "Môn này chưa có lộ trình. Tạo lộ trình từ đề cương đã xác nhận.",
   buildFailed: "Không tạo được lộ trình.",
+  roadmapsFailed: "Không kiểm tra được môn này đã có lộ trình chưa.",
 };
 export type SyLabels = typeof syEn;
 export function useSyLabels(): SyLabels {
