@@ -99,9 +99,21 @@ class GeminiClient(LLMClient):
                     with self._lock:
                         if model in self.models and len(self.models) > 1:
                             self.models.remove(model)
+                        now_mono = time.monotonic()
+                        cooling = [
+                            self._cooldown_until[m] - now_mono
+                            for m in self.models
+                            if m != model and self._cooldown_until.get(m, 0.0) > now_mono
+                        ]
+                    remaining_cooldown = max(0.0, min(cooling)) if cooling else None
                     if last:
                         if last_transient is not None:
                             raise last_transient from e
+                        if remaining_cooldown is not None:
+                            raise RetryableError(
+                                f"Gemini model {model} not found; other models cooling down",
+                                retry_after=remaining_cooldown,
+                            ) from e
                         raise
                 else:
                     last_transient = e

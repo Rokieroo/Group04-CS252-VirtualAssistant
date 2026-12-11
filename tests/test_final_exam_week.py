@@ -474,3 +474,33 @@ def test_pre_term_due_date_returns_none_without_falling_back_to_topic_weeks():
         == 1
     )
 
+
+def test_build_roadmap_preserves_dated_milestone_order_when_due_before_now():
+    now = datetime(2030, 1, 7, 8, 0, tzinfo=UTC)
+    topics = [
+        {"title": "Intro", "week": 1},
+        {"title": "Trees", "week": 5},
+        {"title": "Graphs", "week": 12},
+    ]
+    milestones = [
+        {"title": "Diagnostic Check", "due_at": now - timedelta(days=1)},
+        {"title": "Midterm", "due_at": now + timedelta(days=42)},
+    ]
+    rm = build_roadmap(topics, milestones=milestones, now=now)
+    assert [m.title for m in rm.milestones] == ["Diagnostic Check", "Midterm"]
+    by_title = {m.title: m for m in rm.milestones}
+    assert by_title["Diagnostic Check"].covers == []
+    assert by_title["Midterm"].covers == ["intro", "trees"]
+
+    # Explicit term_start places the earlier dated milestone accurately into Week 1.
+    rm_term = build_roadmap(
+        topics,
+        milestones=milestones,
+        now=now,
+        term_start=now - timedelta(days=2),
+    )
+    by_term = {m.title: m for m in rm_term.milestones}
+    assert by_term["Diagnostic Check"].covers == ["intro"]
+    assert by_term["Midterm"].covers == ["trees"]
+
+

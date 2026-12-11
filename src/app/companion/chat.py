@@ -8,7 +8,7 @@ import json
 import logging
 import re
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from time import monotonic
 from typing import Literal
@@ -230,6 +230,7 @@ class ChatProvider:
                     )
                 response.raise_for_status()
                 payload = response.json()
+                self.last_usage = self._extract_usage(payload)
                 content = payload["choices"][0]["message"]["content"]
         except httpx.TimeoutException as exc:
             raise ProviderTimeout(type(exc).__name__) from exc
@@ -239,7 +240,6 @@ class ChatProvider:
             raise ProviderUnavailable(type(exc).__name__) from exc
         if not isinstance(content, str) or not content.strip():
             raise ProviderUnavailable("EmptyResponse")
-        self.last_usage = self._extract_usage(payload)
         return content.strip()
 
 
@@ -269,7 +269,17 @@ class Companion:
             logger.warning("Companion provider unavailable (%s)", exc)
             if require_live:
                 raise
-            return self._offline(context, "provider_unavailable", language=language)
+            offline = self._offline(context, "provider_unavailable", language=language)
+            usage = getattr(self.provider, "last_usage", None)
+            if isinstance(usage, tuple) and len(usage) == 3:
+                in_tok, out_tok, cost = usage
+                return replace(
+                    offline,
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    cost_usd=cost,
+                )
+            return offline
         usage = getattr(self.provider, "last_usage", None)
         if isinstance(usage, tuple) and len(usage) == 3:
             in_tok, out_tok, cost = usage
