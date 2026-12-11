@@ -9,6 +9,7 @@ import { BackendError } from "../../../api/backend";
 import { acceptChanges, proposeChanges, type Proposal } from "../../../api/courseWorkspace";
 import { useMina } from "../../shell/mina";
 import { Alert, Button, Card } from "../../ui/kit";
+import { scrollBehavior } from "../../ui/motion";
 import type { Labels } from "./labels";
 import type { Workspace } from "./model";
 
@@ -81,7 +82,7 @@ export const Proposals = forwardRef<ProposalsHandle, { courseId: string; ws: Wor
           setGoal(g.slice(0, 500));
         }
         requestAnimationFrame(() => {
-          box.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+          box.current?.scrollIntoView?.({ block: "nearest", behavior: scrollBehavior() });
           goalInput.current?.focus();
         });
       },

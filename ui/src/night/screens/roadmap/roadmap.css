@@ -52,7 +52,6 @@
 .rm-sched{margin-top:6px;font-size:13px;display:flex;flex-direction:column;gap:4px}
 .rm-up-foot{margin-top:18px}
 @media (max-width:900px){.rm-prop-form{grid-template-columns:1fr 1fr}.rm-blocks{grid-template-columns:1fr}}
-@media (prefers-reduced-motion:reduce){.rm-svg *{animation:none!important;transition:none!important}}
 
 /* syllabus check */
 .sy-tabs-card{padding-top:8px}
@@ -66,9 +65,10 @@
 .sy-foot{margin-top:12px}
 .sy-actions{align-items:flex-end;gap:6px}
 .sy-warn{margin-bottom:12px}
-.sy-num{width:80px!important;padding:6px 8px!important}
-.sy-cell{background:transparent!important;border-color:transparent!important;padding:6px 8px!important}
-.sy-cell:hover{background:rgb(255 255 255/.03)!important}
-.sy-cell:focus{border-color:var(--lav)!important;background:rgb(169 156 255/.07)!important}
+/* input…[type] outranks the theme's input[type=…] field rules. */
+input.sy-num[type]{width:80px;padding:6px 8px}
+input.sy-cell[type]{background:transparent;border-color:transparent;padding:6px 8px}
+input.sy-cell[type]:hover{background:rgb(255 255 255/.03)}
+input.sy-cell[type]:focus{border-color:var(--lav);background:rgb(169 156 255/.07)}
 .sy-topic input[readonly]{background:transparent;border-color:transparent;cursor:default}
 .sy-list{margin:6px 0 0;padding-left:18px;font-size:13px}

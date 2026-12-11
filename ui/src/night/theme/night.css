@@ -35,7 +35,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .backdrop{background:radial-gradient(ellipse at 60% 40%,transparent 30%,var(--bg) 80%),radial-gradient(rgb(255 255 255/.05) 1px,transparent 1px) 0 0/28px 28px}
 body[data-screen="roadmap"] .backdrop,body[data-screen="graph"] .backdrop{opacity:.25}
 body[data-screen="signin"] .backdrop{opacity:.85;filter:blur(1.5px)}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Reduced motion: no CSS animation, transition or smooth scrolling anywhere. `:not(#_#_)` matches
+   every element (no element has two ids) and outranks any class or id selector in these sheets, so
+   the rule wins without !important. element.animate(), rAF and scrollIntoView check the same
+   media query in JS (ui/motion.ts, graph/engine.ts). */
+@media (prefers-reduced-motion:reduce){:not(#_#_),:not(#_#_)::before,:not(#_#_)::after{animation:none;transition:none;scroll-behavior:auto}}
 
 /* ---------- shell ---------- */
 .app{position:relative;z-index:1;display:grid;grid-template-columns:76px 1fr;height:100vh}
@@ -428,7 +432,8 @@ body[data-screen="courses"] .backdrop,body[data-screen="upload"] .backdrop,body[
 .backdrop{opacity:.42;filter:none}
 body[data-screen="start"] .backdrop,body[data-screen="courses"] .backdrop,body[data-screen="upload"] .backdrop,body[data-screen="program"] .backdrop{opacity:.95;filter:none}
 body[data-screen="roadmap"] .backdrop,body[data-screen="graph"] .backdrop{opacity:.16}
-body.building .backdrop{opacity:1!important;filter:none!important;z-index:44}
+/* Later than every other .backdrop rule that can match while building (the calm ones below need :not(.building)). */
+body.building .backdrop{opacity:1;filter:none;z-index:44}
 body.building .app{opacity:.05;filter:blur(8px)}
 /* Performance: while the page is faded back (genesis, explore) its glass panels are invisible, so
    they stop re-blurring the moving graph on every frame. Explore mode finds nodes in JS
@@ -561,7 +566,7 @@ a.today-item:hover .wiki,a.today-item:hover span:nth-child(2){color:var(--text);
 
 /* roadmap Weeks/Graph morph */
 .rm-stage{position:relative}
-.rm-leaving{position:absolute!important;inset:0 0 auto 0;pointer-events:none;z-index:1}
+.rm-stage>.rm-leaving{position:absolute;inset:0 0 auto 0;pointer-events:none;z-index:1}
 #rmGraph .g-node{transform-box:fill-box;transform-origin:center}
 #rmGraph.rm-morph{overflow:visible}
 .rm-graph{overflow:hidden}

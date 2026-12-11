@@ -11,6 +11,7 @@ import { bindSession } from "../entry/pipeline";
 import { navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Chip, Empty, Skeleton, useToast } from "../../ui/kit";
+import { scrollBehavior } from "../../ui/motion";
 import { CourseCard, type CardActions } from "./CourseCard";
 import {
   courseName,
@@ -149,7 +150,7 @@ export default function Program() {
   );
   const focusCard = useCallback((c: ProgramCourse) => {
     const el = document.querySelector<HTMLElement>(`[data-course="${CSS.escape(c.id)}"]`);
-    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
     el?.querySelector<HTMLButtonElement>(".mat button:not([disabled])")?.focus({ preventScroll: true });
   }, []);
 
