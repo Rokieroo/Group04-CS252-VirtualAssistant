@@ -229,3 +229,20 @@ test.describe("explore mode on a narrow phone screen", () => {
     expect(errors).toEqual([]);
   });
 });
+
+for (const vp of [
+  { width: 1366, height: 768 },
+  { width: 1920, height: 1080 },
+]) {
+  test(`desktop screens fit cleanly at ${vp.width}x${vp.height} without horizontal overflow (#342)`, async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize(vp);
+    for (const [route, heading] of SCREENS) {
+      await page.goto(`/?staff=1#${route}`);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText(heading);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      expect(overflow, `route #${route} at ${vp.width}x${vp.height}`).toBe(false);
+    }
+    expect(errors).toEqual([]);
+  });
+}

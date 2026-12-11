@@ -204,16 +204,6 @@
   --accent-a: #00606c;
   --accent-b: #004550;
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    /* Infinite animations would otherwise flicker at 0.01ms per cycle. */
-    animation-iteration-count: 1 !important;
-  }
-}
 * {
   box-sizing: border-box;
 }
@@ -681,9 +671,12 @@ main {
   align-items: center;
   line-height: 1.1;
 }
-.green {
-  background: var(--color-success-bg) !important;
-  color: var(--color-success) !important;
+.green,
+.pill.green,
+.badge.green,
+.study-companion .green {
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 .amber,
 .amber .pill {
@@ -1951,8 +1944,8 @@ legend {
 .cost-table :is(th, td):first-child {
   text-align: left;
 }
-/* Navigation follows the shorter screen side: left in landscape, top in portrait. */
-@media (orientation: portrait) {
+/* Navigation follows screen width: left on wide screens, top on narrow viewports (#342). */
+@media (max-width: 760px) {
   .study-companion main { margin-left:0; padding:90px 20px 30px; }
   .study-companion .sidebar { width:100%; height:auto; min-height:64px; inset:0 0 auto 0; border-radius:0; padding:8px 16px; overflow:visible; transform:none; visibility:visible; pointer-events:auto; }
   .study-companion .sidebar .brand { display:none; }
@@ -1961,13 +1954,24 @@ legend {
   .study-companion .sidebar nav button { width:auto; height:48px; min-width:44px; padding:4px 8px; font-size:12px; gap:4px; }
   .study-companion .bottom-nav,.study-companion .mobile-menu { display:none; }
 }
-@media (orientation: landscape) {
+@media (min-width: 761px) {
   .study-companion .sidebar { width:246px; height:100vh; inset:0 auto 0 0; transform:none; visibility:visible; pointer-events:auto; }
   .study-companion main { margin-left:246px; padding:26px 42px 46px; }
   .study-companion .bottom-nav,.study-companion .mobile-menu { display:none; }
 }
-@media (orientation: portrait) and (max-width:430px) {
+@media (max-width: 430px) {
   .study-companion .sidebar nav button { font-size:10px; flex-direction:column; }
 }
 
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    scroll-behavior: auto;
+  }
 }
