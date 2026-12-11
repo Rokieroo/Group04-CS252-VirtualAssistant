@@ -438,3 +438,19 @@ it("does not refresh the old course when a syllabus update finishes after a cour
   expect(c1Loads).toBe(before);
   expect(screen.getByRole("heading", { name: "Networks" })).toBeTruthy();
 });
+
+it("uses Vietnamese labels for K-12 learners, including the graph legend and node names", async () => {
+  const api = base((_m, p) => (p === "/me" ? { ...me, account_level: "k12" } : undefined));
+  const { container } = renderNight(<Roadmap />, { route: "roadmap", api });
+  expect(await screen.findByRole("link", { name: /Học tiếp: Merge sort/ })).toBeTruthy();
+  const tabs = screen.getByRole("tablist", { name: "Kiểu xem lộ trình" });
+  expect(within(tabs).getByRole("tab", { name: "Tuần" })).toBeTruthy();
+  expect(container.querySelector(".journey .week .wk")?.textContent).toBe("TUẦN 1");
+  const gPane = container.querySelector('[data-pane="graph"]') as HTMLElement;
+  expect(within(gPane).getByRole("group", { name: "Đồ thị lộ trình", hidden: true })).toBeTruthy();
+  expect(within(gPane).getByRole("button", { name: "Merge sort, Có thể học", hidden: true })).toBeTruthy();
+  const legend = gPane.querySelector(".rm-legend")?.textContent ?? "";
+  expect(legend).toMatch(/Đã xong/);
+  expect(legend).not.toMatch(/Available/);
+  expect(screen.getByText(/Mục tiêu bài học \(1\)/)).toBeTruthy();
+});

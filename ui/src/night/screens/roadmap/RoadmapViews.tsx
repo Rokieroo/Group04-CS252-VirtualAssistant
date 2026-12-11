@@ -6,7 +6,7 @@
  */
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { navigate } from "../../router";
-import { Legend, STATUS_LABEL, Seg } from "../../ui/kit";
+import { Seg, type StatusTone } from "../../ui/kit";
 import type { Labels } from "./labels";
 import { COL, X0, curve, layoutH, short, viewBox, weekX, type Exam, type Group, type RoadmapModel, type Stage } from "./model";
 
@@ -87,7 +87,7 @@ function WeekCard({ group, open, onToggle, L, exams }: { group: Group; open: boo
           </>
         );
         return s.tone === "locked" ? (
-          <div key={s.id} className="stage st-locked" data-cid={s.id} aria-label={`${s.title}, ${STATUS_LABEL.locked}`}>
+          <div key={s.id} className="stage st-locked" data-cid={s.id} aria-label={`${s.title}, ${L.status.locked}`}>
             {inner}
           </div>
         ) : (
@@ -102,7 +102,7 @@ function WeekCard({ group, open, onToggle, L, exams }: { group: Group; open: boo
 
 // ---------------------------------------------------------------- graph
 /** Memoised: week toggles and the morph's own state changes must not re-render every node. */
-export const RoadmapGraph = memo(function RoadmapGraph({ model, svgRef }: { model: RoadmapModel; svgRef?: React.Ref<SVGSVGElement> }) {
+export const RoadmapGraph = memo(function RoadmapGraph({ model, L, svgRef }: { model: RoadmapModel; L: Labels; svgRef?: React.Ref<SVGSVGElement> }) {
   const { stages, edges, exams, cycle, weekCount } = model;
   const cols = Math.max(1, weekCount);
   const laid = useMemo(() => stages.map((s) => (s.week == null ? { ...s, week: cols + 1 } : s)), [stages, cols]);
@@ -124,7 +124,7 @@ export const RoadmapGraph = memo(function RoadmapGraph({ model, svgRef }: { mode
     }
   };
   return (
-    <svg ref={svgRef} id="rmGraph" className="rm-svg" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role="group" aria-label="Roadmap graph">
+    <svg ref={svgRef} id="rmGraph" className="rm-svg" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role="group" aria-label={L.graphLabel}>
       {weekNums.map((n) => (
         <text key={n} className="g-week" x={weekX(n) - 8} y={150}>
           W{n}
@@ -166,7 +166,7 @@ export const RoadmapGraph = memo(function RoadmapGraph({ model, svgRef }: { mode
             data-w={s.week ?? 0}
             tabIndex={0}
             role="button"
-            aria-label={`${s.title}, ${STATUS_LABEL[s.tone]}`}
+            aria-label={`${s.title}, ${L.status[s.tone]}`}
             onClick={() => openStage(s)}
             onKeyDown={onKey(s)}
           >
@@ -368,9 +368,17 @@ export function RoadmapViews({ model, L, initial = "weeks", aside }: { model: Ro
           ))}
         </div>
         <div className={`card rm-graph${leaving === "graph" ? " rm-leaving" : ""}`} ref={gr} hidden={!shown("graph")} aria-hidden={view !== "graph" || undefined} data-pane="graph">
-          <RoadmapGraph model={model} svgRef={svg} />
+          <RoadmapGraph model={model} L={L} svgRef={svg} />
           <div className="rm-legend">
-            <Legend />
+            {/* The kit's Legend is English-only; K-12 learners get the Vietnamese status names. */}
+            <div className="legend">
+              {(Object.keys(L.status) as StatusTone[]).map((t) => (
+                <span key={t} className={`st-${t}`}>
+                  <i className="dot" />
+                  {L.status[t]}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       </div>

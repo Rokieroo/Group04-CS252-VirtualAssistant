@@ -1,4 +1,5 @@
 import { useApp } from "../../data/AppData";
+import type { StatusTone } from "../../ui/kit";
 
 /** User-facing words for the course roadmap and syllabus check. K-12 learners get friendly Vietnamese. */
 const en = {
@@ -61,6 +62,8 @@ const en = {
   stageFailed: "Could not update the stage.",
   preview: "Preview: changes stay in this browser tab.",
   allDone: "Review the course",
+  graphLabel: "Roadmap graph",
+  status: { done: "Done", progress: "In progress", available: "Available", locked: "Locked", review: "Needs review", known: "Already known" } as Record<StatusTone, string>,
   // proposal panel
   propTitle: "Personalize this roadmap",
   propSub: "Pathly proposes changes; nothing changes until you accept them.",
@@ -203,6 +206,8 @@ const vi: typeof en = {
   stageFailed: "Không cập nhật được chặng.",
   preview: "Bản xem trước: thay đổi chỉ lưu trong tab này.",
   allDone: "Ôn lại môn học",
+  graphLabel: "Đồ thị lộ trình",
+  status: { done: "Đã xong", progress: "Đang học", available: "Có thể học", locked: "Đang khoá", review: "Cần ôn", known: "Đã biết" },
   propTitle: "Cá nhân hoá lộ trình",
   propSub: "Pathly đề xuất thay đổi; lộ trình chỉ đổi khi bạn chấp nhận.",
   hours: "Số giờ học mỗi tuần",
