@@ -162,8 +162,11 @@ def find_anchors(pages: list[str]) -> list[Anchor]:
 
 
 def _key(value: str) -> str:
-    # A table's cell boundary (" | " in extracted PDF text) is layout, not content (#291).
-    return " ".join(unicodedata.normalize("NFKC", value).replace("|", " ").casefold().split())
+    # A table's cell boundary (" | " in extracted PDF text) and heading separator
+    # punctuation (":" vs "." vs "-") are layout, not content (#291, #442).
+    folded = unicodedata.normalize("NFKC", value).replace("|", " ").casefold()
+    folded = re.sub(r"[:–—\-]+|(?<!\d)\.|(?<=\d)\.(?!\d)", " ", folded)
+    return " ".join(folded.split())
 
 
 def _contains(value: str, page: str) -> bool:

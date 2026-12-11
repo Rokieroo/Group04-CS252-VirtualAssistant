@@ -532,7 +532,11 @@ def _program_edge(raw: Any) -> dict[str, Any] | None:
 
 
 def _compact(value: str) -> str:
-    return re.sub(r"[\s|]+", "", unicodedata.normalize("NFKC", value)).casefold()
+    folded = unicodedata.normalize("NFKC", value).casefold()
+    # Ignore harmless heading/bullet separator differences (":" vs "." vs "-"),
+    # while preserving decimal points between two digits (e.g. "15.5", "18.06").
+    folded = re.sub(r"[:–—\-]+|(?<!\d)\.|(?<=\d)\.(?!\d)", "", folded)
+    return re.sub(r"[\s|]+", "", folded)
 
 
 def _written(value: str, page: str) -> bool:

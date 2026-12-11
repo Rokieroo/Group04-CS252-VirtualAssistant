@@ -952,3 +952,17 @@ def test_goals_topics_reads_nested_bullets_without_stopping_or_splitting():
         ("Systems of equations", 1),
         ("Row reduction", 1),
     ]
+
+
+def test_punctuation_tolerant_grounding_preserves_decimals():
+    from app.syllabus.extract import _written
+    from app.syllabus.preview import _contains
+
+    page = "- CHỦ ĐỀ 3. ĐIỆN TRƯỜNG (Trang 53)\nCourse Code: 18.06SC\nWeight: 155"
+    for checker in (_written, _contains):
+        assert checker("CHỦ ĐỀ 3: ĐIỆN TRƯỜNG", page)
+        assert checker("CHỦ ĐỀ 3 - ĐIỆN TRƯỜNG", page)
+        assert checker("18.06SC", page)
+        assert not checker("15.5", page)
+        assert not checker("Invented Topic", page)
+
