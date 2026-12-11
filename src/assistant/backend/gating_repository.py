@@ -29,12 +29,11 @@ from .catalog_models import (
     Concept,
     ExerciseAttempt,
     Item,
-    NodeExercise,
     NodeMaterial,
     RoadmapEdge,
 )
 from .catalog_repository import node_sources
-from .exercise_repository import pool_nodes
+from .exercise_repository import checkpoint_exercise_ids
 from .material_repository import REJECTED
 from .models import (
     Course,
@@ -71,22 +70,44 @@ _STAGE_LOCKS: tuple[threading.Lock, ...] = tuple(
 
 @contextmanager
 def _stage_write_lock(db, node: RoadmapNode) -> Iterator[None]:
-    """Serialize one stage's read-decide-write: a process lock (SQLite has no row locks)
-    and the node row lock on PostgreSQL. The node is read again once the lock is held,
-    so a submission decides on what a concurrent one committed. Hold it until commit."""
+    """Serialize one stage's read-decide-write across threads and processes.
+
+    On SQLite, a no-op UPDATE runs first in a fresh transaction to acquire the
+    database's RESERVED write lock across worker processes before any read
+    (avoiding deferred-read upgrade deadlocks and cross-process lost updates).
+    On PostgreSQL, ``SELECT ... FOR UPDATE`` takes the row lock. The node is
+    refreshed under the lock so decisions see the latest committed state.
+    """
     node_id = node.id
     # Release the connection before queueing on the stripe: a request waiting here must
     # not hold a pool connection the request holding the stripe needs.
     db.rollback()
     with _STAGE_LOCKS[hash(node_id) % _STAGE_LOCK_STRIPES]:
-        locked = db.scalar(
-            select(RoadmapNode.id).where(RoadmapNode.id == node_id).with_for_update()
-        )
-        if locked is None:  # archived or deleted while this request waited
-            db.rollback()
-            raise HTTPException(404, "Roadmap node not found")
+        if db.get_bind().dialect.name == "sqlite":
+            touched = db.execute(
+                update(RoadmapNode)
+                .where(
+                    RoadmapNode.id == node_id,
+                    RoadmapNode.archived_at.is_(None),
+                )
+                .values(status=RoadmapNode.status)
+            )
+            if touched.rowcount == 0:  # archived or deleted while this request waited
+                db.rollback()
+                raise HTTPException(404, "Roadmap node not found")
+        else:
+            locked = db.scalar(
+                select(RoadmapNode.id).where(RoadmapNode.id == node_id).with_for_update()
+            )
+            if locked is None:  # archived or deleted while this request waited
+                db.rollback()
+                raise HTTPException(404, "Roadmap node not found")
         db.refresh(node)
-        yield
+        try:
+            yield
+        except BaseException:
+            db.rollback()
+            raise
 
 
 def canonical_progress_pct(nodes: Sequence[RoadmapNode], raw_statuses: dict[str, str]) -> float:
@@ -262,19 +283,26 @@ def _update_fsrs_cards_for_node(
             )
         )
     )
+    non_formative = (Item.status != "formative") & (~Item.id.startswith("formative:"))
     candidate_items: list[Item] = []
     if node.concept_id:
         candidate_items.extend(
             item
-            for item in db.scalars(select(Item).where(Item.concept_id == node.concept_id))
+            for item in db.scalars(
+                select(Item).where(Item.concept_id == node.concept_id, non_formative)
+            )
             if item.source_id not in rejected_ids
         )
     if source_ids:
         candidate_items.extend(
-            db.scalars(select(Item).where(Item.source_id.in_(source_ids)))
+            db.scalars(select(Item).where(Item.source_id.in_(source_ids), non_formative))
         )
-    if not candidate_items and not existing_cards:
+    has_non_formative_existing = any(
+        not card.item_id.startswith("formative:") for card in existing_cards
+    )
+    if not candidate_items and not has_non_formative_existing:
         # A generated stage tested only by its formative questions still gets reviews (#407).
+        # Selected strictly by owning stage so cards never drift across stages sharing a concept.
         candidate_items = _formative_review_items(
             db, user_id, node, rejected_ids=rejected_ids
         )
@@ -428,51 +456,94 @@ def _formative_review_items(
 CHECKPOINT_REQUIRED_ANSWERS = 10  # exercise_repository.REQUIRED["checkpoint"]
 
 
-def sync_checkpoint_score(db, node: RoadmapNode, user_id: str, now: datetime) -> None:
+def sync_checkpoint_score(
+    db,
+    node: RoadmapNode,
+    user_id: str,
+    now: datetime,
+    *,
+    roadmap: Roadmap | None = None,
+    course: Course | None = None,
+) -> list[str]:
     """Carry checkpoint exercise attempts into the stage's test score and status (#407).
 
     Once every answer of a full checkpoint is in, its latest answers score the stage
     like an assessment submit: ``best_test_score`` only rises, and the status follows
-    the same 70% rule (a verified stage is never downgraded).
+    the same 70% rule (a verified stage is never downgraded). Uses the checkpoint
+    endpoint's pool/membership rules, respects effective prerequisite gates (locked
+    stages keep graded attempts without verification), and records downstream unlocks.
     """
-    pool = pool_nodes(db, node)
-    checkpoint_ids = set(
-        db.scalars(
-            select(NodeExercise.exercise_id).where(
-                NodeExercise.node_id.in_(pool), NodeExercise.role == "checkpoint"
-            )
-        )
-    )
+    checkpoint_ids = checkpoint_exercise_ids(db, node, user_id=user_id)
     if not checkpoint_ids:
-        return
+        return []
     latest: dict[str, bool] = {}
-    for exercise_id, correct in db.execute(
-        select(ExerciseAttempt.exercise_id, ExerciseAttempt.correct)
-        .where(
-            ExerciseAttempt.user_id == user_id,
-            ExerciseAttempt.node_id == node.id,
-            ExerciseAttempt.exercise_id.in_(checkpoint_ids),
-            ExerciseAttempt.correct.is_not(None),
+    sorted_ids = sorted(checkpoint_ids)
+    if len(sorted_ids) <= 500:
+        rows = db.execute(
+            select(ExerciseAttempt.exercise_id, ExerciseAttempt.correct)
+            .where(
+                ExerciseAttempt.user_id == user_id,
+                ExerciseAttempt.node_id == node.id,
+                ExerciseAttempt.exercise_id.in_(sorted_ids),
+                ExerciseAttempt.correct.is_not(None),
+            )
+            .order_by(ExerciseAttempt.created_at, ExerciseAttempt.id)
         )
-        .order_by(ExerciseAttempt.created_at, ExerciseAttempt.id)
-    ):
-        latest[exercise_id] = bool(correct)
+        for exercise_id, correct in rows:
+            latest[exercise_id] = bool(correct)
+    else:
+        for exercise_id, correct in db.execute(
+            select(ExerciseAttempt.exercise_id, ExerciseAttempt.correct)
+            .where(
+                ExerciseAttempt.user_id == user_id,
+                ExerciseAttempt.node_id == node.id,
+                ExerciseAttempt.correct.is_not(None),
+            )
+            .order_by(ExerciseAttempt.created_at, ExerciseAttempt.id)
+        ):
+            if exercise_id in checkpoint_ids:
+                latest[exercise_id] = bool(correct)
     if len(latest) < CHECKPOINT_REQUIRED_ANSWERS:
-        return
+        return []
+
+    if roadmap is None:
+        roadmap = db.get(Roadmap, node.roadmap_id)
+    if course is None and roadmap is not None:
+        course = db.get(Course, roadmap.course_id)
+    gating_mode = course.gating_mode if course is not None else "strict"
+    nodes = list(
+        db.scalars(select(RoadmapNode).where(RoadmapNode.roadmap_id == node.roadmap_id))
+    )
+    if not any(n.id == node.id for n in nodes):
+        nodes.append(node)
+    strict_edges = _strict_edges_for_roadmap(db, node.roadmap_id)
+    tasks = stage_task_statuses(db, user_id, [n.id for n in nodes])
+    raw_before, locks_before, _ = compute_roadmap_stage_states(
+        nodes,
+        strict_edges,
+        task_statuses=tasks,
+        gating_mode=gating_mode,
+    )
+    if locks_before.get(node.id, False):
+        return []
+
     score_pct = round(100.0 * sum(latest.values()) / len(latest), 1)
     node.best_test_score = (
-        max(node.best_test_score, score_pct) if node.best_test_score is not None else score_pct
+        max(node.best_test_score, score_pct)
+        if node.best_test_score is not None
+        else score_pct
     )
-    previous = node.status
-    new_status, passed = evaluate_assessment_outcome(score_pct, previous or "available")
-    if new_status != previous and previous != "locked":
+    prev_db = node.status
+    prev_status = raw_before.get(node.id, prev_db or "available")
+    new_status, passed = evaluate_assessment_outcome(score_pct, prev_status)
+    if new_status != prev_db:
         node.status = new_status
         db.add(
             NodeStatusEvent(
                 id=str(uuid4()),
                 node_id=node.id,
                 user_id=user_id,
-                from_status=previous,
+                from_status=prev_db,
                 to_status=new_status,
                 score_pct=score_pct,
                 passed=passed,
@@ -480,6 +551,23 @@ def sync_checkpoint_score(db, node: RoadmapNode, user_id: str, now: datetime) ->
                 created_at=now,
             )
         )
+
+    _, locks_after, effective_after = compute_roadmap_stage_states(
+        nodes,
+        strict_edges,
+        task_statuses=tasks,
+        gating_mode=gating_mode,
+    )
+    return _record_unlocks(
+        db,
+        nodes,
+        locks_before,
+        locks_after,
+        effective_after,
+        by_node_id=node.id,
+        user_id=user_id,
+        now=now,
+    )
 
 
 def _record_unlocks(
@@ -612,6 +700,13 @@ def _submit_stage_assessment(db, node, roadmap, course, user, answers, now) -> d
     )
     if not questions:
         raise HTTPException(404, "assessment_not_found")
+
+    current_ids = {q.id for q in questions}
+    submitted_ids = [a["question_id"] for a in answers]
+    # Stale ids (e.g. a tab opened before the file was replaced) must not score 0%.
+    # Unanswered questions still count as wrong, as the contract allows partial answers.
+    if len(submitted_ids) != len(set(submitted_ids)) or not set(submitted_ids) <= current_ids:
+        raise HTTPException(409, "assessment_changed")
 
     answer_map = {a["question_id"]: int(a["selected_index"]) for a in answers}
     correct_count = 0

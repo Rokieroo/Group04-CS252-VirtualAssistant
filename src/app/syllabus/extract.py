@@ -8,6 +8,7 @@ every extracted value.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -276,10 +277,9 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
         parsed[part] = kept
 
     raw_courses = data.get("program_courses") if isinstance(data.get("program_courses"), list) else []
-    kept_courses = []
-    seen_codes: set[str] = set()
-    seen_titles: set[str] = set()
-    alias_targets: dict[str, set[str]] = {}
+    validated_courses: list[tuple[dict[str, Any], str | None, str, str | None]] = []
+    printed_codes: set[str] = set()
+    base_title_keys: dict[str, set[str]] = {}
     for raw in raw_courses:
         item = _cited(raw, _program_course, numbers)
         if not item:
@@ -302,24 +302,41 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
             written_nums = {float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", page)}
             if float(item["credits"]) not in written_nums:
                 item["credits"] = None
-        norm_title = re.sub(r"\s+", " ", item["title"]).casefold()
+        norm_title = _normalized_title_key(item["title"])
+        base_code: str | None = None
         if item["code"] is None:
-            if norm_title in seen_titles:
-                continue
             base_code = fallback_course_code(item["title"], pages)
             if not base_code:
                 continue
-            code = base_code
-            suffix = 2
-            while code in seen_codes:
-                code = f"{base_code[:29].rstrip('-')}-{suffix}"
-                suffix += 1
+            base_title_keys.setdefault(base_code, set()).add(norm_title)
+        else:
+            printed_codes.add(item["code"])
+        validated_courses.append((item, raw_code, norm_title, base_code))
+
+    kept_courses = []
+    seen_codes: set[str] = set()
+    reserved_codes: set[str] = set(printed_codes)
+    seen_titles: set[str] = set()
+    alias_targets: dict[str, set[str]] = {}
+    for item, raw_code, norm_title, base_code in validated_courses:
+        if item["code"] is None:
+            if norm_title in seen_titles or not base_code:
+                continue
+            code = _stable_synthetic_code(
+                item["title"],
+                pages,
+                base_code,
+                norm_title,
+                reserved_codes,
+                force_hash=len(base_title_keys[base_code]) > 1,
+            )
             item["code"] = code
             if raw_code:
                 alias_targets.setdefault(raw_code, set()).add(code)
         elif item["code"] in seen_codes:
             continue
         seen_codes.add(item["code"])
+        reserved_codes.add(item["code"])
         seen_titles.add(norm_title)
         kept_courses.append(item)
     dropped += len(raw_courses) - len(kept_courses)
@@ -529,6 +546,52 @@ def _program_edge(raw: Any) -> dict[str, Any] | None:
         "origin": "llm_inferred",
         "reason": text(raw.get("reason")) or f"{parent.upper()} precedes {child.upper()}.",
     }
+
+
+_BARE_GRADE_TITLE = re.compile(
+    r"^\s*(?:(?:môn|chương\s+trình|thpt|gdpt|2018)\s+)*"
+    r"(?:(?:toán|vật\s*l[ýí]|(?:hóa|hoá)\s*học|sinh\s*học|tin\s*học|tiếng\s*anh|ngữ\s*văn)\s+)?"
+    r"(?:lớp|grade)\s*(?:10|11|12)"
+    r"(?:\s+(?:thpt|gdpt|2018))*\s*$",
+    re.IGNORECASE,
+)
+
+
+def _normalized_title_key(title: str) -> str:
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", title)).strip().casefold()
+
+
+def _is_lossy_fallback_code(title: str, pages: list[str]) -> bool:
+    """True when ``fallback_course_code`` drops distinguishing words from ``title``."""
+    if grade_course_code(title, pages):
+        return not _BARE_GRADE_TITLE.match(title)
+    folded = unicodedata.normalize("NFKD", title.replace("đ", "d").replace("Đ", "D"))
+    ascii_text = "".join(ch for ch in folded if unicodedata.category(ch) != "Mn")
+    full_slug = re.sub(r"[^A-Z0-9]+", "-", ascii_text.upper()).strip("-")
+    return len(full_slug) > 32
+
+
+def _stable_synthetic_code(
+    title: str,
+    pages: list[str],
+    base_code: str,
+    norm_title: str,
+    reserved_codes: set[str],
+    *,
+    force_hash: bool = False,
+) -> str:
+    """Derive a stable synthetic course code per printed title without sequential -2/-3 drift."""
+    if not force_hash and base_code not in reserved_codes and not _is_lossy_fallback_code(title, pages):
+        return base_code
+    prefix = base_code[:25].rstrip("-") or "COURSE"
+    attempt = 1
+    while True:
+        seed = norm_title if attempt == 1 else f"{norm_title}#{attempt}"
+        digest = hashlib.sha1(seed.encode("utf-8")).hexdigest()[:6].upper()
+        candidate = f"{prefix}-{digest}"
+        if candidate not in reserved_codes:
+            return candidate
+        attempt += 1
 
 
 def _compact(value: str) -> str:

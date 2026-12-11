@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import timedelta
 from pathlib import Path
 
@@ -11,7 +13,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, text
 
 from alembic import command
-from assistant.backend import gating_repository
+from app.catalog.exercises import quote_hash
+from assistant.backend import gating_repository, routes_learning
 from assistant.backend.catalog_models import (
     Concept,
     Exercise,
@@ -253,21 +256,52 @@ def test_attempt_route_acquires_stage_write_lock(app, client, monkeypatch):
     headers = _headers(client, "cp-lock@example.com")
     course_id, node_id = _stage(client, headers)
     entered: list[str] = []
+    events: list[tuple[str, bool]] = []
+    lock_held = False
     real_lock = gating_repository._stage_write_lock
+    real_record = routes_learning.record_attempt
+    real_sync = routes_learning.sync_checkpoint_score
 
     from contextlib import contextmanager
 
     @contextmanager
     def recording_lock(db, node):
+        nonlocal lock_held
         entered.append(node.id)
         with real_lock(db, node):
-            yield
+            lock_held = True
+            real_commit = db.commit
+
+            def tracked_commit():
+                events.append(("commit", lock_held))
+                return real_commit()
+
+            db.commit = tracked_commit
+            try:
+                yield
+            finally:
+                db.commit = real_commit
+                lock_held = False
+
+    def tracked_record(*args, **kwargs):
+        events.append(("record_attempt", lock_held))
+        return real_record(*args, **kwargs)
+
+    def tracked_sync(*args, **kwargs):
+        events.append(("sync_checkpoint_score", lock_held))
+        return real_sync(*args, **kwargs)
 
     monkeypatch.setattr("assistant.backend.routes_learning._stage_write_lock", recording_lock)
+    monkeypatch.setattr("assistant.backend.routes_learning.record_attempt", tracked_record)
+    monkeypatch.setattr("assistant.backend.routes_learning.sync_checkpoint_score", tracked_sync)
 
+    source_text = "Exercise 1: Q0?\nA. Choice A\nB. Choice B\nAnswer: A\n"
+    choices = ["Choice A", "Choice B"]
     with app.state.database.sessions() as db:
         user_id = db.scalar(select(Roadmap.user_id).join(RoadmapNode).where(RoadmapNode.id == node_id))
-        src = Source(course_id=course_id, file_name="cp.txt", page=1, text="Q0? A", kind="material")
+        src = Source(
+            course_id=course_id, file_name="cp.txt", page=1, text=source_text, kind="material"
+        )
         db.add(src)
         db.flush()
         ex = Exercise(
@@ -278,12 +312,12 @@ def test_attempt_route_acquires_stage_write_lock(app, client, monkeypatch):
             owner_id=user_id,
             type="mcq",
             prompt="Q0?",
-            choices='["A","B"]',
+            choices=json.dumps(choices),
             answer="A",
-            location="p.1",
-            quote_hash="qh-lock-0",
-            source_hash="sh-lock-0",
-            license="user",
+            location="Exercise 1:",
+            quote_hash=quote_hash("Q0?", choices, "A"),
+            source_hash=hashlib.sha256(source_text.encode()).hexdigest(),
+            license="private",
         )
         db.add(ex)
         db.flush()
@@ -295,8 +329,15 @@ def test_attempt_route_acquires_stage_write_lock(app, client, monkeypatch):
         headers=headers,
         json={"response": "A"},
     )
-    assert resp.status_code in (201, 404), resp.text
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["correct"] is True
     assert entered == [node_id]
+    assert events == [
+        ("record_attempt", True),
+        ("sync_checkpoint_score", True),
+        ("commit", True),
+    ]
+    assert lock_held is False
 
 
 def test_milestone_sync_checkpoint_score_counts_inherited_topic_exercises(app, client, clock):

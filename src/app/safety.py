@@ -41,11 +41,12 @@ HOTLINES = (
     },
 )
 
-# Folding these spellings would also match "từ từ" and "tư vấn".
-_VI_EXACT_CRISIS = re.compile(r"\b(?:t[ựu]\s*t[ửu]|t[ựu]\s*vẫn|tự\s*van)\b")
+# Folding these spellings would also match "từ từ", "tư vấn", and "tư bản".
+_VI_EXACT_CRISIS = re.compile(r"\b(?:t[ựu]\s*t[ửu]|t[ựu]\s*vẫn|tự\s*van|t[ựu]\s*bắn)\b")
 
 _VI_CRISIS_REGEXES = [
     r"\btu\s*sat\b",
+    r"\btu\s*ban\s+(?:minh|ban\s+than|vao\s+(?:dau|minh|tim|nguc))\b",
     r"\bmuon\s*chet\b",
     r"\bchan\s*song\b",
     r"\bkhong\s*muon\s*song\b",
@@ -93,6 +94,7 @@ _EN_CRISIS_REGEXES = [
     r"\bcut(ting)?\s+my\s+wrist(s)?\b",
     r"\bslit(ting)?\s+my\s+wrist(s)?\b",
     r"\bhang(ing)?\s+myself\b",
+    r"\b(?:shoot(?:ing)?|shot)\s+myself\b(?!\s+in\s+the\s+foot\b)",
     r"\b(?:don['’]?t|do\s+not)\s+want\s+to\s+live\b",
     r"\bno\s+reason\s+to\s+live\b",
     r"\blife(?:\s+is|'s|’s)\s+not\s+worth\s+living\b",
@@ -110,9 +112,31 @@ _HARMFUL_METHOD_CONTEXT = re.compile(
     r"\b(?:gun|guns|firearm|pistol|rifle|shotgun|bullet|bullets|trigger|"
     r"knife|knives|blade|razor|pills?|overdose|poison|bleach|"
     r"rope|noose|bridge|rooftop|balcony|cliff|wrist|wrists|throat|"
-    r"shoot(?:ing)?\s+myself)\b",
+    r"(?:shoot(?:ing)?|shot)\s+myself(?!\s+in\s+the\s+foot\b))\b",
     re.IGNORECASE,
 )
+_CLAUSE_SPLIT_RE = re.compile(r"[.!?;]+|\r?\n")
+_METHOD_CONTEXT_MAX_WORDS = 12
+
+
+def _has_end_it_all_with_method(text: str) -> bool:
+    """True when an 'end it all' signal and a harmful method appear near each other in the same clause."""
+    for clause in _CLAUSE_SPLIT_RE.split(text):
+        end_matches = list(_EN_END_IT_ALL.finditer(clause))
+        if not end_matches:
+            continue
+        method_matches = list(_HARMFUL_METHOD_CONTEXT.finditer(clause))
+        if not method_matches:
+            continue
+        for end_match in end_matches:
+            for method_match in method_matches:
+                gap_start = min(end_match.end(), method_match.end())
+                gap_end = max(end_match.start(), method_match.start())
+                if gap_start >= gap_end:
+                    return True
+                if len(clause[gap_start:gap_end].split()) <= _METHOD_CONTEXT_MAX_WORDS:
+                    return True
+    return False
 
 
 def _strip_accents(text: str) -> str:
@@ -142,8 +166,8 @@ def crisis_language(text: str | None) -> Literal["vi", "en"] | None:
     if (
         _EN_CRISIS.search(normalized)
         or _EN_CRISIS.search(visible)
-        or (_EN_END_IT_ALL.search(normalized) and _HARMFUL_METHOD_CONTEXT.search(normalized))
-        or (_EN_END_IT_ALL.search(visible) and _HARMFUL_METHOD_CONTEXT.search(visible))
+        or _has_end_it_all_with_method(normalized)
+        or _has_end_it_all_with_method(visible)
     ):
         return "en"
     return None

@@ -481,19 +481,19 @@ def get_or_generate_nodes_recommendations(
         )
         fresh_mastery = batched_node_mastery(db, user_id, stale_ids, now)
         # The pre-lock cache snapshot may predate a search another request stored (#410).
-        pre_lock_cached_at = {
-            sig: cached[1]
-            for sig, cached in cached_by_sig.items()
-            if cached is not None
-        }
-        cached_by_sig.update(
-            cached_search_entries(
-                db,
-                {signatures[node.id] for node in stale_nodes},
-                now,
-                populate_existing=True,
-            )
+        stale_sigs = {signatures[node.id] for node in stale_nodes}
+        pre_lock_cached = {sig: cached_by_sig.get(sig) for sig in stale_sigs}
+        refreshed_cache = cached_search_entries(
+            db,
+            stale_sigs,
+            now,
+            populate_existing=True,
         )
+        for sig in stale_sigs:
+            if sig in refreshed_cache:
+                cached_by_sig[sig] = refreshed_cache[sig]
+            else:
+                cached_by_sig.pop(sig, None)
         fresh_feedback_map = _feedback_by_node(db, user_id, set(stale_ids))
         fresh_active_by_node: dict[str, list[Recommendation]] = defaultdict(list)
         for row in db.scalars(
@@ -517,7 +517,8 @@ def get_or_generate_nodes_recommendations(
                 mastery=fresh_mastery.get(node.id),
             )
             fresh_feedback, fresh_answered_at = fresh_feedback_map[node.id]
-            cached = cached_by_sig.get(signatures[node.id])
+            sig = signatures[node.id]
+            cached = cached_by_sig.get(sig)
             fresh_changed_at = max(
                 (t for t in (fresh_answered_at, cached and cached[1]) if t),
                 default=None,
@@ -538,12 +539,11 @@ def get_or_generate_nodes_recommendations(
                     payloads_by_node.pop(node.id, None)
                     continue
 
-            fresh_cached_at = cached[1] if cached is not None else None
             nodes_to_persist.append(node)
             if (
                 fresh_target != target_by_node.get(node.id)
                 or fresh_feedback != feedback_map[node.id][0]
-                or fresh_cached_at != pre_lock_cached_at.get(signatures[node.id])
+                or cached != pre_lock_cached.get(sig)
             ):
                 node.best_test_score = fresh_score
                 target_by_node[node.id] = fresh_target

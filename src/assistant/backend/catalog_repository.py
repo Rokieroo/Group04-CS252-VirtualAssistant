@@ -335,26 +335,75 @@ def _syllabus_context_by_course(
     return outcomes, textbooks
 
 
-_ELIGIBLE_MATCH_ROUNDS = 4
+_FILTER_CHUNK = 200  # keeps SQLite IN(...) queries well below its bind parameter limit
 
 
-def _match_eligible(catalog, context, room: int, exclude: set, catalog_filter) -> list:
-    """Top ``room`` catalog matches, skipping candidates ``catalog_filter`` rejects."""
+def _apply_filter_chunked(catalog_filter, ids: Sequence[str]) -> set[str]:
+    allowed: set[str] = set()
+    for offset in range(0, len(ids), _FILTER_CHUNK):
+        allowed.update(catalog_filter(list(ids[offset : offset + _FILTER_CHUNK])))
+    return allowed
+
+
+def _match_eligible(catalog, context, room: int, exclude, catalog_filter) -> list:
+    """Top ``room`` catalog matches, skipping candidates ``catalog_filter`` rejects.
+
+    For a ``CatalogIndex`` with full audience/subject context, eligibility runs on the
+    node's audience+subject pool before ``match`` so rejected candidates cannot crowd out
+    eligible ones inside the matcher's candidate window or domain cap. Otherwise batches
+    widen until ``room`` eligible matches are collected or the candidate pool is exhausted.
+    """
     if catalog_filter is None or room <= 0:
         return catalog.index.match(context, limit=room, exclude=exclude)
-    picked: list = []
+
     seen = set(exclude)
-    for _ in range(_ELIGIBLE_MATCH_ROUNDS):
-        batch = catalog.index.match(context, limit=room * 4, exclude=seen)
+    index = getattr(catalog, "index", None)
+    if (
+        isinstance(index, CatalogIndex)
+        and context.get("title")
+        and context.get("language")
+        and context.get("level")
+    ):
+        subjects = context.get("subjects") or ()
+        if not subjects:
+            return []
+        language = context["language"]
+        level = context["level"]
+        pool_ids = [
+            r["id"]
+            for r in index.rows
+            if r["id"] not in seen
+            and r.get("lang") == language
+            and r.get("level") == level
+            and any(s in r.get("subjects", ()) for s in subjects)
+        ]
+        if not pool_ids:
+            return []
+        allowed = _apply_filter_chunked(catalog_filter, pool_ids)
+        if not allowed:
+            return []
+        ineligible = {rid for rid in pool_ids if rid not in allowed}
+        return index.match(context, limit=room, exclude=seen | ineligible)
+
+    picked: list = []
+    batch_limit = min(room * 4, _FILTER_CHUNK)
+    while len(picked) < room:
+        batch = catalog.index.match(context, limit=batch_limit, exclude=seen)
         if not batch:
             break
-        allowed = catalog_filter([r["id"] for r in batch])
-        for r in batch:
-            seen.add(r["id"])
-            if r["id"] in allowed:
-                picked.append(r)
-        if len(picked) >= room:
+        fresh = [r for r in batch if r["id"] not in seen]
+        if not fresh:
             break
+        allowed = _apply_filter_chunked(catalog_filter, [r["id"] for r in fresh])
+        for r in fresh:
+            rid = r["id"]
+            seen.add(rid)
+            if rid in allowed:
+                picked.append(r)
+                if len(picked) >= room:
+                    break
+        if batch_limit < _FILTER_CHUNK:
+            batch_limit = min(batch_limit * 2, _FILTER_CHUNK)
     return picked[:room]
 
 
@@ -462,6 +511,19 @@ def nodes_sources(
     ):
         rejected[row.node_id].add(row.resource_id)
     catalog = verified_catalog(db, now) if catalog is None else catalog
+    active_filter = catalog_filter
+    if catalog_filter is not None:
+        eligibility_cache: dict[str, bool] = {}
+
+        def _memoized_filter(ids: list[str]) -> set[str]:
+            missing = [rid for rid in dict.fromkeys(ids) if rid not in eligibility_cache]
+            if missing:
+                allowed_missing = _apply_filter_chunked(catalog_filter, missing)
+                for rid in missing:
+                    eligibility_cache[rid] = rid in allowed_missing
+            return {rid for rid in ids if eligibility_cache.get(rid, False)}
+
+        active_filter = _memoized_filter
     result = {}
     for node in nodes:
         course = courses_by_node[node.id]
@@ -498,7 +560,7 @@ def nodes_sources(
             room = catalog_limit
         else:
             room = min(3, node_limit - len(private)) if private else node_limit
-        ranked = _match_eligible(catalog, context, room, exclude, catalog_filter)
+        ranked = _match_eligible(catalog, context, room, exclude, active_filter)
         public = [
             {
                 k: r.get(k)

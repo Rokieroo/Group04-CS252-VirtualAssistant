@@ -159,7 +159,22 @@ def invalidate_future(
     db.execute(query)
 
 
-def make_plan(db: Session, user: User, data: PlanRequest, now: datetime):
+def make_plan(
+    db: Session,
+    user: User,
+    data: PlanRequest,
+    now: datetime,
+    *,
+    persist: bool | None = None,
+    commit: bool | None = None,
+):
+    """Build a schedule proposal; optionally persist and commit it.
+
+    By default ``data.commit`` controls both session persistence and transaction
+    commit so existing callers keep their exact behavior. Callers that participate
+    in a larger transaction can pass ``persist=True, commit=False`` to flush the
+    new sessions and notifications without committing early.
+    """
     # PostgreSQL serializes plans, check-ins and task edits on the same user row.
     db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
     windows = db.scalars(
@@ -242,7 +257,9 @@ def make_plan(db: Session, user: User, data: PlanRequest, now: datetime):
         },
         from_attributes=True,
     )
-    if data.commit:
+    should_persist = data.commit if persist is None else persist
+    should_commit = should_persist if commit is None else (should_persist and commit)
+    if should_persist:
         if expired_ids:
             db.execute(
                 update(ScheduleEntry)
@@ -272,8 +289,11 @@ def make_plan(db: Session, user: User, data: PlanRequest, now: datetime):
                 message="Your schedule has been updated. Review the new plan.",
             )
         )
-        db.commit()
-        plan.committed = True
+        if should_commit:
+            db.commit()
+            plan.committed = True
+        else:
+            db.flush()
     return plan
 
 
@@ -374,14 +394,16 @@ def schedule_roadmap(
     weekly_minutes: int = 10080,
     *,
     commit: bool = True,
+    persist: bool | None = None,
     term_start: datetime | None = None,
 ) -> tuple[list[Task], list[ScheduleEntry], PlanOut]:
     """Give each node one task (reused on later calls), then plan through make_plan so
     sessions fit availability minus busy blocks and existing sessions (spec 10.4).
 
     A new task is due at the end of its node's week counted from ``term_start``
-    (default ``now``). With ``commit`` False the plan is only proposed in
-    ``plan.entries``; nothing is saved."""
+    (default ``now``). ``persist`` defaults to ``commit``: with both False the plan is
+    only proposed in ``plan.entries``; with ``persist=True, commit=False`` the sessions
+    are flushed inside the caller's transaction without committing."""
     existing = {
         task.roadmap_node_id: task
         for task in db.scalars(
@@ -429,6 +451,7 @@ def schedule_roadmap(
         start = start.replace(second=0, microsecond=0) + timedelta(minutes=1)
     latest_due = max(task.due_at for task in tasks).replace(second=0, microsecond=0)
     shortest, longest = ROADMAP_SESSION_MINUTES
+    should_persist = commit if persist is None else persist
     request = PlanRequest(
         starts_at=start,
         ends_at=min(
@@ -438,9 +461,9 @@ def schedule_roadmap(
         max_session_minutes=longest,
         daily_limit_minutes=max_daily_minutes,
         weekly_limit_minutes=weekly_minutes,
-        commit=commit,
+        commit=should_persist,
     )
-    plan = make_plan(db, user, request, now)
+    plan = make_plan(db, user, request, now, persist=should_persist, commit=commit)
     task_ids = {task.id for task in tasks}
     sessions = db.scalars(
         select(ScheduleEntry)
@@ -812,8 +835,10 @@ def _course_insight_facts(
     node_titles = {n.id: n.title for n in canonical}
     last_test_score_pct: int | None = None
     last_test_stage_title: str | None = None
-    if attempts:
-        latest_node_id = attempts[-1].node_id
+    exercise_at: datetime | None = None
+    latest_gradable = next((a for a in reversed(attempts) if a.correct is not None), None)
+    if latest_gradable is not None:
+        latest_node_id = latest_gradable.node_id
         latest_by_exercise: dict[str, object] = {}
         for a in attempts_by_node.get(latest_node_id or "", []):
             if a.correct is not None:
@@ -824,9 +849,20 @@ def _course_insight_facts(
                 sum(1 for a in latest_group if a.correct) * 100 / len(latest_group)
             )
             last_test_stage_title = node_titles.get(latest_node_id or "")
-    if last_test_score_pct is None and metric_node_ids:
+            exercise_at = latest_gradable.created_at
+            if exercise_at is not None:
+                exercise_at = (
+                    exercise_at.replace(tzinfo=UTC)
+                    if exercise_at.tzinfo is None
+                    else exercise_at.astimezone(UTC)
+                )
+    if metric_node_ids:
         latest_event = db.execute(
-            select(NodeStatusEvent.node_id, NodeStatusEvent.score_pct)
+            select(
+                NodeStatusEvent.node_id,
+                NodeStatusEvent.score_pct,
+                NodeStatusEvent.created_at,
+            )
             .where(
                 NodeStatusEvent.user_id == user.id,
                 NodeStatusEvent.node_id.in_(metric_node_ids),
@@ -836,8 +872,16 @@ def _course_insight_facts(
             .limit(1)
         ).first()
         if latest_event is not None:
-            last_test_stage_title = node_titles.get(latest_event.node_id)
-            last_test_score_pct = round(latest_event.score_pct)
+            event_at = latest_event.created_at
+            if event_at is not None:
+                event_at = (
+                    event_at.replace(tzinfo=UTC)
+                    if event_at.tzinfo is None
+                    else event_at.astimezone(UTC)
+                )
+            if exercise_at is None or (event_at is not None and event_at > exercise_at):
+                last_test_stage_title = node_titles.get(latest_event.node_id)
+                last_test_score_pct = round(latest_event.score_pct)
 
     avg_hours = (
         round(sum(study_to_test_hours) / len(study_to_test_hours), 1)

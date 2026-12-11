@@ -64,39 +64,37 @@ def get_due_reviews(
 ):
     """Retrieve review cards due for the current user (issue #162, UC-11)."""
     now = request.app.state.now()
-    cards = list(
-        db.scalars(
-            select(ReviewCard)
+    # Keep schedule-only formative cards and items backed by unverified/rejected
+    # exercises out of the learner-facing queue BEFORE applying LIMIT, while preserving
+    # them in review_cards for internal FSRS scheduling and keeping legacy #115 uncited
+    # items (non-formative, exercise_id IS NULL) blanked rather than exposing raw text.
+    rows = list(
+        db.execute(
+            select(ReviewCard, Item, Exercise)
+            .join(Item, Item.id == ReviewCard.item_id)
+            .outerjoin(
+                Exercise,
+                (Exercise.id == Item.exercise_id)
+                & (Exercise.verification_status == "verified"),
+            )
             .where(
                 ReviewCard.user_id == user.id,
                 ReviewCard.due_at <= now,
+                Item.status != "formative",
+                ~Item.id.startswith("formative:"),
+                (Item.exercise_id.is_(None)) | (Exercise.id.is_not(None)),
             )
-            .order_by(ReviewCard.due_at)
+            .order_by(ReviewCard.due_at, ReviewCard.item_id)
             .limit(limit)
-        )
+        ).all()
     )
-    if not cards:
+    if not rows:
         return []
 
-    item_ids = [c.item_id for c in cards]
-    items, cited = {}, {}
-    for item, exercise in db.execute(
-        select(Item, Exercise)
-        .outerjoin(
-            Exercise,
-            (Exercise.id == Item.exercise_id) & (Exercise.verification_status == "verified"),
-        )
-        .where(Item.id.in_(item_ids))
-    ):
-        items[item.id] = item
-        if exercise is not None:
-            cited[item.id] = exercise
-
     results: list[ReviewCardOut] = []
-    for c in cards:
-        exercise = cited.get(c.item_id)
-        # No verified quoted exercise behind it: schedule the card, never show its text.
-        item = items.get(c.item_id) if exercise else None
+    for c, raw_item, exercise in rows:
+        # No verified quoted exercise behind it: keep legacy schedule, never show its text.
+        item = raw_item if exercise else None
         choices_raw = item.choices if item else None
         choices: list[str] | None = None
         if choices_raw:
