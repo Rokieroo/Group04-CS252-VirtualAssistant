@@ -22,7 +22,7 @@ export default function Start() {
   return (
     <div className={goal ? "start en-start-goal" : "start"}>
       <div className="start-inner">
-        <div className="brand" style={{ margin: "0 auto 22px" }} aria-hidden="true">
+        <div className="brand" style={{ margin: goal ? "0 auto 14px" : "0 auto 22px" }} aria-hidden="true">
           ✦
         </div>
         <h1>{title}</h1>

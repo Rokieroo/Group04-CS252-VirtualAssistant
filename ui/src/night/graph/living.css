@@ -8,4 +8,4 @@
 /* Explore mode, keyboard: one invisible button per node; the focused one shows as a ring on its node. */
 .gx-keys{position:fixed;inset:0;z-index:45;pointer-events:none}
 .gx-key{position:fixed;left:0;top:0;width:30px;height:30px;min-height:0;margin:0;padding:0;border-radius:50%;border:2px solid var(--text);background:transparent;opacity:0;pointer-events:none;will-change:transform}
-.gx-key:focus-visible{opacity:1;outline:none;border-radius:50%;box-shadow:0 0 0 5px rgb(169 156 255/.35)}
+.gx-key:focus-visible{opacity:1;outline:none;border-radius:50%;box-shadow:0 0 0 5px color-mix(in srgb,var(--lav) 35%,transparent)}

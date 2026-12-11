@@ -44,18 +44,16 @@
 .en-q:lang(vi){font-family:var(--sans);font-size:18px}
 .en-choices{gap:8px}
 .en-choice{justify-content:flex-start;gap:12px;border-radius:12px;text-align:left;white-space:normal;height:auto;min-height:40px;padding-top:8px;padding-bottom:8px}
-.en-choice[aria-checked="true"]{border-color:var(--lav);background:rgb(169 156 255/.1);box-shadow:0 0 0 3px rgb(169 156 255/.12)}
+.en-choice[aria-checked="true"]{border-color:var(--lav);background:color-mix(in srgb,var(--lav) 10%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--lav) 12%,transparent)}
 .en-cite summary{cursor:pointer;list-style:none;display:inline-flex}
 .en-cite summary::-webkit-details-marker{display:none}
 .en-cite summary:focus-visible{outline:2px solid var(--lav);outline-offset:2px;border-radius:99px}
 .en-cite .excerpt{margin:10px 0 0}
-@media (prefers-reduced-motion:reduce){.en-gate *{transition:none!important}}
 .en-gate-alt{margin-top:6px}
-.en-link{background:none;border:0;padding:0;color:var(--lav);font:inherit;font-size:12.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgb(169 156 255/.4)}
+.en-link{background:none;border:0;padding:0;color:var(--lav);font:inherit;font-size:12.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--lav) 40%,transparent)}
 .en-link:hover{color:var(--text)}
 .en-link:focus-visible{outline:2px solid var(--lav);outline-offset:2px;border-radius:4px}
 /* The gate is taller than the upload box: a smaller heading keeps the first question in view. */
 .en-start-goal .start-inner{width:min(600px,100%)}
 .en-start-goal .start-inner h1{font-size:clamp(30px,3vw,40px)}
-.en-start-goal .start-inner .brand{margin-bottom:14px!important}
 .en-start-goal .en-gate-big{margin-top:22px}
