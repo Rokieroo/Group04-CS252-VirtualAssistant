@@ -1,0 +1,258 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, onTestFinished } from "vitest";
+import { useApp } from "../../data/AppData";
+import { renderNight } from "../../test/renderNight";
+import KnowledgeGraph from "./KnowledgeGraph";
+import { buildModel, toneOf } from "./model";
+import { useCamera } from "./useCamera";
+
+afterEach(cleanup);
+
+const COURSE = { id: "c1", title: "Data Structures", code: "CS163" };
+const node = (id: string, title: string, week: number, status: string, type = "topic") => ({
+  id,
+  title,
+  type,
+  week,
+  resolved_week: week,
+  status,
+  source_pages: [3],
+  sources_status: "sufficient",
+});
+const GRAPH = {
+  nodes: [
+    node("a", "Alpha", 1, "mastered"),
+    node("b", "Beta", 2, "in_progress"),
+    node("c", "Gamma", 3, "available"),
+    node("d", "Delta", 4, "locked"),
+    node("m", "Midterm", 4, "not_started", "milestone"),
+  ],
+  edges: [
+    { parent_id: "a", child_id: "b", kind: "strict", origin: "llm", confidence: 1 },
+    { parent_id: "b", child_id: "c", kind: "strict", origin: "llm", confidence: 1 },
+    { parent_id: "c", child_id: "d", kind: "strict", origin: "llm", confidence: 1 },
+    { parent_id: "c", child_id: "m", kind: "covers", origin: "milestone_covers", confidence: 1 },
+  ],
+};
+
+function setup(arg?: string) {
+  const calls: string[] = [];
+  const view = renderNight(<KnowledgeGraph arg={arg} />, {
+    route: "graph",
+    api: (method, path) => {
+      calls.push(`${method} ${path}`);
+      if (path === "/me") return { name: "Minh Anh", account_level: "university" };
+      if (path === "/courses") return [COURSE];
+      if (path === "/courses/c1/roadmaps") return [{ id: "r1", course_id: "c1", title: "CS163", created_at: "2026-01-01", nodes: [] }];
+      if (path === "/roadmaps/r1/graph") return GRAPH;
+      if (method === "POST" && path === "/roadmaps/r1/graph/edges") return { parent_id: "x", child_id: "y", kind: "strict" };
+      if (path.endsWith("/resources")) return { resources: [] };
+      if (path.endsWith("/sources")) return { sources: [] };
+      return undefined;
+    },
+  });
+  return { ...view, calls };
+}
+
+const nodeEl = (c: HTMLElement, id: string) => c.querySelector<SVGGElement>(`.g-node[data-id="${id}"]`)!;
+const panel = (c: HTMLElement) => c.querySelector<HTMLElement>(".kg-panel")!;
+
+it("selecting a node opens the panel without remounting the svg", async () => {
+  const { container } = setup();
+  const alpha = await screen.findByRole("button", { name: /^Alpha,/ });
+  const svg = container.querySelector(".kg svg");
+  fireEvent.click(alpha);
+  await waitFor(() => expect(container.querySelector(".kg.has-sel")).toBeTruthy());
+  expect(within(panel(container)).getByRole("heading", { name: "Alpha" })).toBeTruthy();
+  expect(container.querySelector(".kg svg")).toBe(svg);
+  expect(nodeEl(container, "a").classList.contains("sel")).toBe(true);
+  expect(nodeEl(container, "b").classList.contains("nb")).toBe(true);
+  expect(nodeEl(container, "d").classList.contains("quiet")).toBe(true);
+  // Switching nodes keeps the same svg too.
+  fireEvent.click(nodeEl(container, "c"));
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Gamma" })).toBeTruthy());
+  expect(container.querySelector(".kg svg")).toBe(svg);
+  expect(nodeEl(container, "a").classList.contains("sel")).toBe(false);
+});
+
+it("Learn first / Learn next move the selection in place, keep focus in the panel, and Esc closes it", async () => {
+  const { container } = setup("b");
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Beta" })).toBeTruthy());
+  const svg = container.querySelector(".kg svg");
+  const p = within(panel(container));
+  fireEvent.click(p.getByRole("link", { name: "Gamma" })); // under Learn next
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Gamma" })).toBeTruthy());
+  expect(nodeEl(container, "c").classList.contains("sel")).toBe(true);
+  expect(container.querySelector(".kg svg")).toBe(svg);
+  // The clicked link left with Beta's panel: focus stays in the panel, so Esc still reaches it.
+  expect(document.activeElement).toBe(panel(container));
+  fireEvent.click(within(panel(container)).getByRole("link", { name: "Beta" })); // under Learn first
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Beta" })).toBeTruthy());
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await waitFor(() => expect(container.querySelector(".kg.has-sel")).toBeNull());
+  expect(container.querySelector(".kg svg")).toBe(svg);
+});
+
+it("search and the status filter dim what does not match", async () => {
+  const { container } = setup();
+  await screen.findByRole("button", { name: /^Alpha,/ });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search concepts" }), { target: { value: "gam" } });
+  expect(nodeEl(container, "c").classList.contains("dim")).toBe(false);
+  expect(nodeEl(container, "a").classList.contains("dim")).toBe(true);
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search concepts" }), { target: { value: "" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Filter by status" }), { target: { value: "done" } });
+  expect(nodeEl(container, "a").classList.contains("dim")).toBe(false);
+  expect(nodeEl(container, "b").classList.contains("dim")).toBe(true);
+  expect(container.querySelector('.g-edge[data-e="b>c"]')!.classList.contains("dim")).toBe(true);
+});
+
+it("local graph limits the view to the chosen number of steps", async () => {
+  const { container } = setup("a");
+  await screen.findByRole("button", { name: /^Alpha,/ });
+  fireEvent.click(screen.getByRole("radio", { name: "Local graph" }));
+  await waitFor(() => expect(nodeEl(container, "c").classList.contains("dim")).toBe(true));
+  expect(nodeEl(container, "b").classList.contains("dim")).toBe(false);
+  fireEvent.click(screen.getByRole("radio", { name: "2 steps" }));
+  expect(nodeEl(container, "c").classList.contains("dim")).toBe(false);
+  expect(nodeEl(container, "d").classList.contains("dim")).toBe(true);
+});
+
+it("refuses a prerequisite that would create a loop and draws it in red", async () => {
+  const { container, calls } = setup("a");
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Alpha" })).toBeTruthy());
+  const p = within(panel(container));
+  fireEvent.change(p.getByRole("combobox", { name: "Add a prerequisite…" }), { target: { value: "c" } });
+  fireEvent.click(p.getByRole("button", { name: "Add" }));
+  expect(await p.findByText(/Blocked: that would create a loop/)).toBeTruthy();
+  expect(container.querySelectorAll(".g-edge.cycle").length).toBe(3);
+  expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+});
+
+it("adds a valid prerequisite through the graph edges endpoint", async () => {
+  const { container, calls } = setup("d");
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Delta" })).toBeTruthy());
+  const p = within(panel(container));
+  fireEvent.change(p.getByRole("combobox", { name: "Add a prerequisite…" }), { target: { value: "a" } });
+  fireEvent.click(p.getByRole("button", { name: "Add" }));
+  expect(await p.findByText(/Alpha is now a prerequisite/)).toBeTruthy();
+  expect(calls).toContain("POST /roadmaps/r1/graph/edges");
+});
+
+it("list view opens a node in the panel", async () => {
+  const { container } = setup();
+  await screen.findByRole("button", { name: /^Alpha,/ });
+  fireEvent.click(screen.getByRole("button", { name: "List view" }));
+  expect(container.querySelector(".kg svg")).toBeNull();
+  fireEvent.click(within(container.querySelector(".kg-list")!).getByRole("button", { name: "Gamma" }));
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Gamma" })).toBeTruthy());
+  expect(container.querySelector(".kg svg")).toBeTruthy();
+  expect(nodeEl(container, "c").classList.contains("sel")).toBe(true);
+});
+
+it("never draws the previous course's graph after a course switch, and pans the new svg", async () => {
+  const C2 = { id: "c2", title: "Networks", code: "CS200" };
+  let releaseR2: () => void = () => {};
+  const r2Ready = new Promise<void>((r) => (releaseR2 = r));
+  function Switch() {
+    const { setCourseId } = useApp();
+    return (
+      <button type="button" onClick={() => setCourseId("c2")}>
+        switch
+      </button>
+    );
+  }
+  // Reduced motion: camera moves snap, so a transform change below can only come from the wheel.
+  const mm = window.matchMedia;
+  window.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  onTestFinished(() => {
+    window.matchMedia = mm;
+  });
+  let r2Asked = 0;
+  const { container } = renderNight(
+    <>
+      <Switch />
+      <KnowledgeGraph />
+    </>,
+    {
+      route: "graph",
+      api: async (_m, path) => {
+        if (path === "/me") return { name: "Minh Anh", account_level: "university" };
+        if (path === "/courses") return [COURSE, C2];
+        if (path === "/courses/c1/roadmaps") return [{ id: "r1", course_id: "c1", title: "CS163", created_at: "2026-01-01", nodes: [] }];
+        if (path === "/courses/c2/roadmaps") return [{ id: "r2", course_id: "c2", title: "CS200", created_at: "2026-01-01", nodes: [] }];
+        if (path === "/roadmaps/r1/graph") return GRAPH;
+        if (path === "/roadmaps/r2/graph") {
+          r2Asked++;
+          await r2Ready;
+          return { nodes: [node("x", "Routing", 1, "available")], edges: [] };
+        }
+        return undefined;
+      },
+    },
+  );
+  await screen.findByRole("button", { name: /^Alpha,/ });
+  fireEvent.click(screen.getByRole("button", { name: "switch" }));
+  // While r2's graph loads, course c1's concepts must not be shown under c2.
+  // Both the app (background graph) and the screen are waiting for r2's graph now.
+  await waitFor(() => expect(r2Asked).toBe(2));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.queryByRole("button", { name: /^Alpha,/ })).toBeNull();
+  expect(container.querySelector(".kg-state[aria-busy]")).toBeTruthy();
+  releaseR2();
+  await screen.findByRole("button", { name: /^Routing,/ });
+  // The svg was replaced: wheel zoom must still reach the camera.
+  const vp = container.querySelector(".kg-vp")!;
+  await waitFor(() => expect(vp.getAttribute("transform")).toBeTruthy());
+  await new Promise((r) => setTimeout(r, 50));
+  const before = vp.getAttribute("transform");
+  fireEvent.wheel(container.querySelector(".kg svg")!, { deltaY: 400, clientX: 100, clientY: 100 });
+  await waitFor(() => expect(vp.getAttribute("transform")).not.toBe(before));
+});
+
+it("puts a milestone without a resolved week in an unscheduled column, never week 1", () => {
+  const model = buildModel(
+    [
+      {
+        courseId: "c1",
+        label: "CS163",
+        roadmapId: "r1",
+        graph: {
+          nodes: [node("a", "Alpha", 1, "available"), node("b", "Beta", 2, "available"), { ...node("f", "Final", 1, "not_started", "milestone"), resolved_week: null }],
+          edges: [],
+        },
+      },
+    ] as never,
+    "Unscheduled",
+  );
+  expect(model.byId.get("f")!.week).toBeNull();
+  expect(model.pos.f.x).toBeGreaterThan(model.pos.b.x + 100);
+  expect(model.weekLabels.map((l) => l.text)).toEqual(["W1", "W2", "Unscheduled"]);
+  // An older server without resolved_week: the milestone goes after the last topic week.
+  const old = buildModel([
+    { courseId: "c1", label: "CS163", roadmapId: "r1", graph: { nodes: [{ id: "a", title: "A", type: "topic", week: 3 }, { id: "m", title: "Final", type: "milestone" }], edges: [] } },
+  ] as never);
+  expect(old.byId.get("m")!.week).toBe(4);
+});
+
+it("returns one stable camera object across renders", () => {
+  const refs = { svg: { current: null }, vp: { current: null }, canvas: { current: null } };
+  const { result, rerender } = renderHook(() => useCamera({ ...refs, panelWidth: () => 0, reduce: true, ready: false }));
+  const first = result.current;
+  rerender();
+  expect(result.current).toBe(first);
+});
+
+it("draws the saved stage status: self-marked shows as known, gate locks win over the Task status", () => {
+  // A marked-as-studied stage keeps its Task pending (status not_started) but stage_status self_marked.
+  const tone = (extra: Record<string, unknown>) => toneOf({ ...node("x", "X", 1, "not_started"), ...extra } as never);
+  expect(tone({ stage_status: "self_marked" })).toBe("known");
+  expect(tone({ stage_status: "verified_passed" })).toBe("done");
+  expect(tone({ stage_status: "locked", gate_locked: true })).toBe("locked");
+  expect(tone({ stage_status: "in_progress", gate_locked: true })).toBe("locked");
+  expect(tone({ stage_status: "available", known: { source: "placement" } })).toBe("known");
+  // Older servers without stage_status: the Task status is the fallback.
+  expect(tone({})).toBe("available");
+  expect(toneOf(node("y", "Y", 1, "mastered") as never)).toBe("done");
+  expect(toneOf({ ...node("y", "Y", 1, "mastered"), stage_status: "available" } as never)).toBe("done");
+});

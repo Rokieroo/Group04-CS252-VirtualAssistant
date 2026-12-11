@@ -1,0 +1,61 @@
+import { call } from "./backend";
+
+/**
+ * Self-study onboarding (#330, pathly-v1 §2): goal → self level → cited diagnostic → programme map.
+ * The start call never returns answer keys; grading happens on submit.
+ */
+export type SelfLevel = "basic" | "intermediate" | "advanced";
+export type Track = "it_cs" | "k12_vn";
+
+export interface DiagnosticQuestion {
+  id: string;
+  course_code: string;
+  topic: string;
+  prompt: string;
+  choices: string[];
+  origin: "catalog" | "user_material" | "ai_formative" | string;
+  source_id?: string;
+  location?: string;
+  source_ref: string;
+  source_page: number | null;
+  quote: string;
+}
+
+export interface DiagnosticStart {
+  diagnostic_id: string;
+  track: Track;
+  provider: "llm" | "offline";
+  fallback_reason?: string | null;
+  questions: DiagnosticQuestion[];
+}
+
+export interface DiagnosticAnswer {
+  question_id: string;
+  selected_index: number | null;
+  unsure: boolean;
+}
+
+export interface DiagnosticResult<Map> {
+  diagnostic_summary: {
+    score_pct: number;
+    skill_bands: { area: string; level: SelfLevel; score_pct: number }[];
+  };
+  program_map: Map;
+}
+
+export function startDiagnostic(body: {
+  track?: Track;
+  goal_text: string;
+  self_level: SelfLevel;
+  weekly_hours?: number;
+  target_deadline?: string | null;
+}): Promise<DiagnosticStart> {
+  return call("/onboarding/diagnostic:start", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function submitDiagnostic<Map>(diagnosticId: string, answers: DiagnosticAnswer[]): Promise<DiagnosticResult<Map>> {
+  return call(`/onboarding/diagnostic/${encodeURIComponent(diagnosticId)}:submit`, {
+    method: "POST",
+    body: JSON.stringify({ answers }),
+  });
+}

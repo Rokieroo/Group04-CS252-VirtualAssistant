@@ -1,0 +1,27 @@
+/* Knowledge graph page (#graph). The .kg / .g-node / .g-edge styles live in the theme. */
+.kg-state{display:flex;flex-direction:column;gap:16px;padding:32px;max-width:960px;margin:0 auto}
+.kg .kg-filter{width:auto;padding:7px 10px}
+.kg-steps{display:flex}
+.kg .g-week.kg-block{fill:var(--muted);letter-spacing:.14em}
+.kg .g-edge.kg-would-be{opacity:1}
+.kg-list .kg-list-open{padding:0;text-align:left}
+.kg-list tr[aria-current="true"] td{background:rgb(255 255 255/.03)}
+.kg .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.kg .g-node:focus{outline:none}
+.kg .g-node:focus-visible circle.halo{opacity:.5;stroke:var(--text);stroke-width:1.5}
+@media (prefers-reduced-motion:reduce){
+  .kg .kg-panel,.kg.has-sel .kg-panel,.kg .kg-tools,.kg .kg-legend,.kg .g-node,.kg .g-node circle,.kg .g-node text,.kg .g-edge{transition:none}
+  .kg-steps.on{animation:none}
+}
+.kg.has-sel .kg-list{right:404px}
+.kg .kg-panel{padding-bottom:96px}
+@media (max-width:900px){.kg.has-sel .kg-list{right:24px}}
+/* Opening or closing the panel changes no layout (#418): the toolbar always keeps clear of the
+   panel's column (its search box shrinks before anything wraps), and the legend moves aside with
+   a transform, so nothing re-flows while the panel slides. */
+.kg .kg-tools,.kg.has-sel .kg-tools{right:404px;transition:none}
+.kg .kg-tools .search{flex:1 1 150px;width:auto;max-width:240px;min-width:0}
+.kg .kg-legend,.kg.has-sel .kg-legend{right:104px;transition:transform .5s cubic-bezier(.22,.8,.24,1)}
+.kg.has-sel .kg-legend{transform:translateX(-300px)}
+.kg-panel:focus{outline:none}
+@media (max-width:900px){.kg .kg-tools,.kg.has-sel .kg-tools{right:24px}.kg.has-sel .kg-legend{transform:none}}

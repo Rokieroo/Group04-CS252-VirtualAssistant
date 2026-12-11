@@ -1,0 +1,305 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { renderNight } from "../../test/renderNight";
+import Stage from "./Stage";
+
+afterEach(cleanup);
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+const node = (id: string, title: string, week: number, status = "available") => ({
+  id,
+  roadmap_id: "r1",
+  type: "topic",
+  kind: "topic",
+  title,
+  week,
+  resolved_week: week,
+  source_page: 2,
+  duration_minutes: 60,
+  est_minutes: 60,
+  due_at: null,
+  covers: [],
+  status,
+  gate_locked: false,
+});
+const ROADMAP = {
+  id: "r1",
+  roadmap_id: "r1",
+  course_id: "c1",
+  user_id: "u1",
+  title: "CS163",
+  created_at: "2026-11-01T00:00:00Z",
+  nodes: [node("n0", "Recursion", 3, "verified_passed"), node("n1", "Merge sort", 4), node("n2", "Dynamic programming", 5, "locked")],
+};
+const GRAPH = {
+  nodes: ROADMAP.nodes.map((n) => ({ id: n.id, title: n.title, type: "topic", week: n.week, outcome_ids: n.id === "n1" ? ["o1"] : [] })),
+  edges: [
+    { parent_id: "n0", child_id: "n1", kind: "strict", origin: "llm", confidence: 1 },
+    { parent_id: "n1", child_id: "n2", kind: "strict", origin: "llm", confidence: 1 },
+  ],
+};
+const SOURCES = {
+  node_id: "n1",
+  status: "ready",
+  sources: [
+    { kind: "user_material", id: "s-own", title: "Week4_slides.pdf", url: null, source_id: "p1", pages: [6, 7], provider: "user", format: "document", verification_status: "private", personal_state: "none", score: 0.95, reason: "Your material" },
+    { kind: "catalog", id: "s-ver", title: "Merge sort and the recursion tree", url: "https://ocw.mit.edu/x", provider: "MIT", format: "video", verification_status: "verified", personal_state: "none", score: 0.92, reason: "Matches the outcome" },
+    { kind: "web", id: "s-web", title: "Merge sort in 5 minutes", url: "https://youtube.com/x", provider: "web", format: "video", verification_status: "unverified", personal_state: "none", score: 0.64, reason: "Popular" },
+  ],
+};
+
+type Call = { method: string; path: string; body: unknown };
+function setup(over: (m: string, p: string, b: unknown) => unknown = () => undefined) {
+  const calls: Call[] = [];
+  renderNight(<Stage arg="n1" />, {
+    route: "stage",
+    api: (method, path, body) => {
+      calls.push({ method, path, body });
+      const o = over(method, path, body);
+      if (o !== undefined) return o;
+      if (path === "/me") return { name: "Minh Anh", account_level: "university", companion_mode: "buddy" };
+      if (path === "/courses") return [{ id: "c1", title: "Algorithms", code: "CS163" }];
+      if (path === "/courses/c1/roadmaps") return [ROADMAP];
+      if (path === "/roadmaps/r1/graph") return GRAPH;
+      if (path === "/courses/c1/syllabus") return { learning_outcomes: [{ id: "o1", code: "CLO 2", description: "Apply divide and conquer", source_page: 2 }], assessments: [] };
+      if (path === "/concepts/n1/sources") return SOURCES;
+      if (path === "/roadmap-nodes/n1/resources") return { status: "ready", resources: [], gaps: [] };
+      if (path === "/roadmap-nodes/n1/exercises")
+        return { node_id: "n1", count: 1, exercises: [{ id: "e1", type: "short", prompt: "What does the merge step cost?", choices: [], citation: { source_id: "p1", resource_id: null, title: "Week4_slides.pdf", page: 12, url: null, institution: null, license: "private" } }] };
+      if (path === "/roadmap-nodes/n1/exercise-pointers") return { pointers: [] };
+      if (path === "/roadmap-nodes/n1/materials") return { node_id: "n1", files: [{ file_name: "Week4_slides.pdf", status: "attached", pages: [{ source_id: "p1", page: 6, confidence: 1, method: "manual" }] }] };
+      if (path === "/roadmap-nodes/n1/progress") return { node_id: "n1", status: (body as { status: string }).status, course_progress_pct: 30 };
+      if (path === "/roadmap-nodes/n1/assessment")
+        return {
+          node_id: "n1",
+          title: "Merge sort",
+          threshold_pct: 70,
+          questions: [{ id: "q1", prompt: "What does merging two sorted runs cost?", choices: ["O(1)", "O(n)", "O(n²)"], origin: "user_material", source_ref: "Week4_slides.pdf", source_page: 12, quote: "Merging takes linear time." }],
+        };
+      return undefined;
+    },
+  });
+  return calls;
+}
+
+it("groups sources into your files, verified sources and unverified suggestions", async () => {
+  setup();
+  const own = await screen.findByRole("region", { name: "From your files" });
+  expect(within(own).getByText("Week4_slides.pdf")).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "Verified sources" })).getByText("Merge sort and the recursion tree")).toBeTruthy();
+  const other = screen.getByRole("region", { name: "Other suggestions" });
+  expect(within(other).getByText("Merge sort in 5 minutes")).toBeTruthy();
+  expect(within(other).getByText("Not verified yet")).toBeTruthy();
+  // header, goals and learn first / next
+  expect(screen.getByRole("heading", { level: 1, name: "Merge sort" })).toBeTruthy();
+  expect(await screen.findByText("Apply divide and conquer")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Recursion" }).getAttribute("href")).toBe("#stage/n0");
+  expect(screen.getByRole("link", { name: "Dynamic programming" })).toBeTruthy();
+});
+
+it("marks the stage as studied and undoes it through the progress endpoint", async () => {
+  const calls = setup();
+  fireEvent.click(await screen.findByRole("button", { name: "Mark as studied" }));
+  const undo = await screen.findByRole("button", { name: "✓ Studied · undo" });
+  expect(calls.find((c) => c.method === "PATCH")).toMatchObject({ path: "/roadmap-nodes/n1/progress", body: { status: "self_marked" } });
+  fireEvent.click(undo);
+  await screen.findByRole("button", { name: "Mark as studied" });
+  expect(calls.filter((c) => c.method === "PATCH").at(-1)).toMatchObject({ body: { status: "in_progress" } });
+});
+
+async function takeCheck() {
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  expect(await screen.findByText("Every item is copied from a cited source. Pathly never writes questions.")).toBeTruthy();
+  expect((await screen.findAllByText("Week4_slides.pdf · p.12")).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: "Start practice" }));
+  fireEvent.click(await screen.findByRole("radio", { name: /O\(n\)$/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Submit answers" }));
+}
+
+it("a passed stage check shows Mastered and reloads the roadmap", async () => {
+  const calls = setup((m, p) =>
+    p === "/roadmap-nodes/n1/assessment:submit"
+      ? { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 70, new_status: "verified_passed", recommended_level: "intermediate", question_results: [], recommended_resources: [] }
+      : undefined,
+  );
+  await takeCheck();
+  await screen.findByRole("heading", { name: "Mastered" });
+  const submit = calls.find((c) => c.path === "/roadmap-nodes/n1/assessment:submit");
+  expect(submit?.body).toEqual({ answers: [{ question_id: "q1", selected_index: 1 }] });
+  await waitFor(() => expect(calls.filter((c) => c.path === "/courses/c1/roadmaps").length).toBeGreaterThan(1));
+});
+
+it("a failed stage check shows basic sources and Try again", async () => {
+  setup((m, p) =>
+    p === "/roadmap-nodes/n1/assessment:submit"
+      ? {
+          score_pct: 0,
+          best_test_score: 0,
+          passed: false,
+          threshold_pct: 70,
+          new_status: "needs_review",
+          recommended_level: "basic",
+          question_results: [],
+          recommended_resources: [{ id: "b1", title: "Sorting, visualised", url: "https://visualgo.net/sorting", format: "article", proficiency_level: "basic", verified: true, reason: "Start here" }],
+        }
+      : undefined,
+  );
+  await takeCheck();
+  await screen.findByRole("heading", { name: "Not yet" });
+  expect(within(screen.getByTestId("basic-sources")).getByText("Sorting, visualised")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+});
+
+it("the Ask drawer shows a cited answer and Esc returns focus", async () => {
+  const calls = setup((m, p) =>
+    p === "/roadmap-nodes/n1/ask"
+      ? { answer: "Merging is linear.", found: true, citations: [{ source_id: "p1", page: 12, quote: "Merging takes linear time.", file_name: "Week4_slides.pdf" }] }
+      : undefined,
+  );
+  const open = await screen.findByRole("button", { name: "Ask" });
+  open.focus();
+  fireEvent.click(open);
+  const drawer = await screen.findByRole("dialog", { name: /Ask: Merge sort/ });
+  fireEvent.change(within(drawer).getByRole("textbox"), { target: { value: "Why is merge linear?" } });
+  fireEvent.click(within(drawer).getByRole("button", { name: "Ask" }));
+  expect(await within(drawer).findByText("Merging is linear.")).toBeTruthy();
+  expect(within(drawer).getByRole("button", { name: "Week4_slides.pdf · p.12" })).toBeTruthy();
+  expect(calls.find((c) => c.path === "/roadmap-nodes/n1/ask")?.body).toEqual({ question: "Why is merge linear?" });
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Ask: Merge sort/ })).toBeNull());
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ask" }));
+});
+
+it("uses Vietnamese labels for K-12 learners", async () => {
+  setup((m, p) => (p === "/me" ? { name: "Lan", account_level: "k12" } : undefined));
+  expect(await screen.findByRole("button", { name: "Đánh dấu đã học" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: /Luyện tập/ })).toBeTruthy();
+});
+
+it("trusts the server's passed flag over the score (no client-side pass)", async () => {
+  setup((m, p) =>
+    p === "/roadmap-nodes/n1/assessment:submit"
+      ? { score_pct: 80, best_test_score: 80, passed: false, threshold_pct: 70, new_status: "needs_review", recommended_level: "intermediate", question_results: [], recommended_resources: [] }
+      : undefined,
+  );
+  await takeCheck();
+  expect(await screen.findByRole("heading", { name: "Not yet" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Mastered" })).toBeNull();
+});
+
+it("refuses a stage check whose AI question has no source page or quote (ADR 004)", async () => {
+  const calls = setup((m, p) =>
+    p === "/roadmap-nodes/n1/assessment"
+      ? { node_id: "n1", title: "Merge sort", threshold_pct: 70, questions: [{ id: "q1", prompt: "Cost?", choices: ["O(1)", "O(n)"], origin: "ai_formative", source_ref: "Week4_slides.pdf", source_page: null, quote: "Merging takes linear time.", location: "" }] }
+      : undefined,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Start practice" }));
+  expect(await screen.findByText("This check is missing its source citations")).toBeTruthy();
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(calls.some((c) => c.path.endsWith("assessment:submit"))).toBe(false);
+});
+
+it("sends a thumbs-down on a ranked source to its recommendation and hides it, once", async () => {
+  const calls = setup((m, p) => {
+    if (p === "/roadmap-nodes/n1/recommendations") return { node_id: "n1", recommendations: [{ id: "rec-9", node_id: "n1", resource_ref: "catalog:s-ver", kind: "catalog", url: "https://ocw.mit.edu/x" }] };
+    if (m === "POST" && p === "/recommendations/rec-9/events") return { id: "e1", recommendation_id: "rec-9", event: "not_helpful", created_at: "2026-12-10T00:00:00Z" };
+    if (m === "PATCH" && p === "/concepts/n1/library") return new Response(null, { status: 204 });
+    return undefined;
+  });
+  const verified = await screen.findByRole("region", { name: "Verified sources" });
+  const down = within(verified).getByRole("button", { name: "Not helpful" });
+  fireEvent.click(down);
+  fireEvent.click(down);
+  await waitFor(() => expect(calls.some((c) => c.path === "/concepts/n1/library")).toBe(true));
+  await waitFor(() => expect(screen.queryByText("Merge sort and the recursion tree")).toBeNull());
+  expect(calls.filter((c) => c.path === "/recommendations/rec-9/events")).toEqual([{ method: "POST", path: "/recommendations/rec-9/events", body: { event: "not_helpful" } }]);
+  expect(calls.find((c) => c.path === "/concepts/n1/library")?.body).toEqual({ source_key: "s-ver", state: "hidden" });
+  expect(calls.some((c) => c.path.startsWith("/resources/"))).toBe(false);
+});
+
+
+it("records an exercise attempt before the solution, and a refused hint keeps the ladder in place", async () => {
+  let attempted = false;
+  const calls = setup((m, p, b) => {
+    if (p === "/roadmap-nodes/n1/exercises/e1/attempts" && m === "POST") {
+      attempted = true;
+      return { id: "a1", exercise_id: "e1", mode: "auto", correct: false };
+    }
+    if (p === "/roadmap-nodes/n1/exercises/e1/hints" && m === "POST") {
+      const level = (b as { level: number }).level;
+      if (level >= 3 && !attempted)
+        return { level: 1, content: "The source solution unlocks only after you attempt an answer first.", refused: true, reason: "attempt_first", citation: null };
+      return { level, content: level >= 3 ? "Source answer: O(n)" : `Hint level ${level}: think`, refused: false, reason: null, citation: null };
+    }
+    return undefined;
+  });
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  fireEvent.click(await screen.findByText(/What does the merge step cost\?/, { selector: ".faint" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hint · 1/3" }));
+  await screen.findByText("Hint level 1: think");
+  fireEvent.click(screen.getByRole("button", { name: "Hint · 2/3" }));
+  await screen.findByText("Hint level 2: think");
+
+  const solution = screen.getByRole("button", { name: "Show the source’s solution · 3/3" }) as HTMLButtonElement;
+  fireEvent.click(solution);
+  expect((await screen.findByTestId("hint-refusal")).textContent).toMatch(/attempt an answer first/);
+  // The refusal took no rung: the same step is still offered and enabled.
+  await waitFor(() => expect(solution.disabled).toBe(false));
+  expect(screen.getByRole("button", { name: "Show the source’s solution · 3/3" })).toBe(solution);
+
+  fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "O(log n)" } });
+  fireEvent.click(screen.getByRole("button", { name: "Submit answer" }));
+  expect(await screen.findByText("Not correct yet.")).toBeTruthy();
+  expect(calls.find((c) => c.path.endsWith("/attempts"))?.body).toEqual({ response: "O(log n)" });
+  expect(screen.queryByTestId("hint-refusal")).toBeNull();
+
+  fireEvent.click(solution);
+  expect(await screen.findByText("Source answer: O(n)")).toBeTruthy();
+  expect(calls.filter((c) => c.path.endsWith("/hints")).map((c) => (c.body as { level: number }).level)).toEqual([1, 2, 3, 3]);
+});
+
+it("fails then passes the stage check on the UI: each result refreshes the roadmap and the pass names the unlocked stage", async () => {
+  let tries = 0;
+  const calls = setup((m, p) => {
+    if (p === "/courses/c1/sources") return [{ id: "p1", file_name: "Week4_slides.pdf", kind: "material", page: 12, text: "Merging takes linear time." }];
+    if (p !== "/roadmap-nodes/n1/assessment:submit") return undefined;
+    tries++;
+    return tries === 1
+      ? { score_pct: 0, best_test_score: 0, passed: false, threshold_pct: 70, new_status: "needs_review", recommended_level: "basic", question_results: [], recommended_resources: [] }
+      : { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 70, new_status: "verified_passed", unlocked_next_node_ids: ["n2"], recommended_level: "intermediate", question_results: [], recommended_resources: [] };
+  });
+  const reloads = () => calls.filter((c) => c.path === "/courses/c1/roadmaps").length;
+  await takeCheck();
+  await screen.findByRole("heading", { name: "Not yet" });
+  // A failed check changes the stage too (needs review): the roadmap reloads without a page reload.
+  const afterFail = reloads();
+  await waitFor(() => expect(reloads()).toBeGreaterThan(1));
+
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  // The question's citation opens the cited page and logs the open.
+  fireEvent.click(await screen.findByRole("button", { name: "Week4_slides.pdf · p.12" }));
+  expect(await screen.findByRole("dialog", { name: "Week4_slides.pdf · p.12" })).toBeTruthy();
+  await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/roadmap-nodes/n1/open")).toBe(true));
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Week4_slides.pdf · p.12" })).toBeNull());
+
+  fireEvent.click(await screen.findByRole("radio", { name: /O\(n\)$/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Submit answers" }));
+  await screen.findByRole("heading", { name: "Mastered" });
+  expect(within(screen.getByTestId("unlocked")).getByRole("link", { name: "Dynamic programming" }).getAttribute("href")).toBe("#stage/n2");
+  await waitFor(() => expect(reloads()).toBeGreaterThan(Math.max(afterFail, 2)));
+});
+
+it("uses Vietnamese filter chips and exercise kinds for K-12 learners", async () => {
+  setup((m, p) => (p === "/me" ? { name: "Lan", account_level: "k12" } : undefined));
+  const filters = await screen.findByRole("group", { name: "Lọc theo dạng" });
+  expect(within(filters).getByRole("button", { name: "Tất cả" })).toBeTruthy();
+  expect(within(filters).getByRole("button", { name: "Bài viết" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: /Luyện tập/ }));
+  expect(await screen.findByText(/Trả lời ngắn/)).toBeTruthy();
+});

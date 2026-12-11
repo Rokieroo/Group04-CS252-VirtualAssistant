@@ -1,0 +1,543 @@
+import { useApp } from "../data/AppData";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { GraphEngine, type GNode } from "./engine";
+import "./living.css";
+
+/**
+ * Genesis: the graph builds itself node by node in front of the learner after an upload.
+ * `steps` add nodes and links, `after` sets statuses once everything is placed. Skipping still
+ * leaves the full graph behind.
+ */
+export interface GenesisOptions {
+  kicker: string;
+  title: string;
+  lines: string[];
+  steps: (() => void)[];
+  after?: (() => void)[];
+  doneTitle: string;
+  doneLine: string;
+  /** Milliseconds between steps (default 240; use ~520 for a handful of courses). */
+  gap?: number;
+  onDone?: () => void;
+}
+
+/** What explore mode shows for a node it can't describe by itself. */
+export interface NodeCard {
+  kicker: string;
+  title: string;
+  status?: { label: string; tone: string };
+  actions: { label: string; run: () => void }[];
+}
+export type Describe = (node: GNode) => NodeCard | null;
+
+interface LivingGraphApi {
+  engine: GraphEngine;
+  /** Number of nodes; re-renders consumers when the graph grows or empties. */
+  size: number;
+  genesis: (o: GenesisOptions) => { cancel: () => void };
+  /** Stop every build without finishing it (the session ended). */
+  abortGenesis: () => void;
+  building: boolean;
+  exploring: boolean;
+  setExploring: (on: boolean) => void;
+  /** Screens/app register how explore mode describes and opens a node. */
+  setDescribe: (fn: Describe | null) => void;
+  focus: (id: string | null) => void;
+}
+
+const Ctx = createContext<LivingGraphApi | null>(null);
+export function useLivingGraph() {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useLivingGraph outside <LivingGraphProvider>");
+  return v;
+}
+
+const reduce = () =>
+  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export function LivingGraphProvider({ children }: { children: ReactNode }) {
+  const { k12 } = useApp();
+  const viRef = useRef(k12);
+  viRef.current = k12;
+  const engine = useMemo(() => new GraphEngine(), []);
+  const host = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState(0);
+  const [building, setBuilding] = useState(false);
+  const [exploring, setExploringState] = useState(false);
+  const [gn, setGn] = useState<null | { kicker: string; title: string; line: string; pct: number; done: boolean; out: boolean }>(null);
+  const describeRef = useRef<Describe | null>(null);
+  const skipRef = useRef<() => void>(() => {});
+  // Read by setExploring, so the API object does not change on every genesis line.
+  const gnRef = useRef(gn);
+  gnRef.current = gn;
+
+  useEffect(() => {
+    engine.mount(host.current!);
+    const off = engine.subscribe(() => setSize(engine.nodes.length));
+    return () => {
+      off();
+      engine.unmount();
+    };
+  }, [engine]);
+
+  useEffect(() => {
+    document.body.classList.toggle("building", building || exploring);
+    document.body.classList.toggle("exploring", exploring);
+    engine.heat(0.3);
+  }, [building, exploring, engine]);
+
+  // One genesis owns the overlay, the timers and `building` at a time. A second call while one
+  // runs (two course builds on the programme page) waits its turn instead of taking over: its
+  // overlay, Skip action and completion callback all start once the first one has finished.
+  const genesis = useMemo(() => {
+    type Job = {
+      o: GenesisOptions;
+      focus: string | null;
+      state: "queued" | "running" | "done";
+      finish?: (cancel: boolean) => void;
+      timers?: number[];
+    };
+    const queue: Job[] = [];
+    let active: Job | null = null;
+    const complete = (o: GenesisOptions) => {
+      o.steps.forEach((f) => f());
+      (o.after ?? []).forEach((f) => f());
+    };
+    const start = (job: Job) => {
+      const { o } = job;
+      job.state = "running";
+      active = job;
+      engine.focusId = job.focus;
+      const T: number[] = [];
+      job.timers = T;
+      const sp = reduce() ? 0.25 : 1;
+      let t = 500 * sp;
+      const at = (dt: number, fn: () => void) => {
+        t += dt * sp;
+        T.push(window.setTimeout(fn, t));
+      };
+      const say = (i: number) =>
+        setGn((g) => g && { ...g, line: o.lines[Math.min(i, o.lines.length - 1)], pct: Math.min(100, ((i + 1) / o.lines.length) * 100) });
+      setExploringState(false);
+      setGn({ kicker: o.kicker, title: o.title, line: viRef.current ? "Đang đọc tệp của bạn…" : "Reading your file…", pct: 0, done: false, out: false });
+      setBuilding(true);
+      at(0, () => {
+        say(0);
+        engine.heat(1);
+      });
+      const gap = o.gap ?? 240;
+      o.steps.forEach((f, i) =>
+        at(i ? gap : 700, () => {
+          f();
+          engine.heat(0.9);
+          if (i === Math.floor(o.steps.length * 0.15)) say(1);
+          if (i === Math.floor(o.steps.length * 0.6)) say(2);
+        }),
+      );
+      at(500, () => say(o.lines.length - 2));
+      (o.after ?? []).forEach((f, i) => at(i ? 70 : 300, f));
+      at(400, () => say(o.lines.length - 1));
+      at(1200, () => setGn((g) => g && { ...g, title: o.doneTitle, line: o.doneLine, done: true }));
+      const finish = (cancel: boolean) => {
+        if (job.state !== "running") return;
+        job.state = "done";
+        T.forEach(clearTimeout);
+        complete(o);
+        engine.heat(0.6);
+        engine.focusId = null;
+        active = null;
+        const next = queue.shift();
+        if (next) start(next);
+        else {
+          setBuilding(false);
+          setGn((g) => g && { ...g, out: true });
+          window.setTimeout(() => setGn((g) => (g?.out ? null : g)), 700);
+        }
+        if (!cancel) o.onDone?.();
+      };
+      job.finish = finish;
+      skipRef.current = () => finish(false);
+      at(1300, () => finish(false));
+    };
+    /**
+     * Drop every build at once (sign-out or an expired session): clear the running job's timers,
+     * empty the queue and hide the overlay without running any step or completion callback, so
+     * nothing of the previous learner's graph comes back after the engine is cleared.
+     */
+    const abort = () => {
+      queue.splice(0).forEach((j) => (j.state = "done"));
+      if (active) {
+        active.state = "done";
+        active.timers?.forEach(clearTimeout);
+        active = null;
+      }
+      skipRef.current = () => {};
+      engine.focusId = null;
+      setBuilding(false);
+      setGn(null);
+    };
+    const run = (o: GenesisOptions) => {
+      const job: Job = { o, focus: engine.focusId, state: "queued" };
+      if (active) queue.push(job);
+      else start(job);
+      return {
+        cancel: () => {
+          if (job.state === "running") return job.finish?.(true);
+          if (job.state !== "queued") return;
+          // Cancelled while waiting: drop it from the queue, but leave its nodes behind.
+          job.state = "done";
+          queue.splice(queue.indexOf(job), 1);
+          complete(o);
+        },
+      };
+    };
+    return { run, abort };
+  }, [engine]);
+
+  const focus = useCallback(
+    (id: string | null) => {
+      engine.focusId = id;
+      engine.refocus();
+    },
+    [engine],
+  );
+
+  const setExploring = useCallback(
+    (on: boolean) => {
+      if (on && (!engine.nodes.length || gnRef.current)) return;
+      setExploringState(on);
+    },
+    [engine],
+  );
+
+  const api = useMemo<LivingGraphApi>(
+    () => ({
+      engine,
+      size,
+      genesis: genesis.run,
+      abortGenesis: genesis.abort,
+      building,
+      exploring,
+      setExploring,
+      setDescribe: (fn) => {
+        describeRef.current = fn;
+      },
+      focus,
+    }),
+    [engine, size, genesis, building, exploring, setExploring, focus],
+  );
+
+  useEffect(() => {
+    if (!gn || gn.done) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") skipRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [gn]);
+
+  return (
+    <Ctx.Provider value={api}>
+      <div className="backdrop" id="backdrop" ref={host} aria-hidden="true" />
+      {children}
+      {gn && (
+        <section className={`genesis on${gn.done ? " done" : ""}${gn.out ? " out" : ""}`} aria-live="polite">
+          <div className="gn-status">
+            <div className="kicker">{gn.kicker}</div>
+            <div className="gn-name">{gn.title}</div>
+            <div className="gn-line">{gn.line}</div>
+            <div className="bar">
+              <i style={{ width: `${gn.pct}%` }} />
+            </div>
+          </div>
+          <button type="button" className="btn sm gn-skip" aria-keyshortcuts="Escape" onClick={() => skipRef.current()}>
+            {k12 ? "Bỏ qua hoạt cảnh" : "Skip animation"} <kbd aria-hidden="true">Esc</kbd>
+          </button>
+        </section>
+      )}
+      <ExploreLayer describe={describeRef} />
+    </Ctx.Provider>
+  );
+}
+
+/**
+ * Explore mode (#420): the page fades back and the learner can drag nodes into place (pinned
+ * for the session) and click one to open it. Esc, G or Done returns to the page as it was.
+ */
+function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null> }) {
+  const vi = useApp().k12;
+  const api = useContext(Ctx)!;
+  const { engine, exploring, setExploring } = api;
+  const [card, setCard] = useState<{ node: GNode; info: NodeCard; keys: boolean } | null>(null);
+  const cardEl = useRef<HTMLDivElement>(null);
+  const doneEl = useRef<HTMLButtonElement>(null);
+  const keysEl = useRef<HTMLDivElement>(null);
+  /** The node whose keyboard stand-in has focus (its ring follows the node). */
+  const keyed = useRef<{ n: GNode; el: HTMLElement } | null>(null);
+  const cardRef = useRef(card);
+  cardRef.current = card;
+
+  const keyFor = (id: string) => keysEl.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`) ?? null;
+  const open = useCallback(
+    (n: GNode | null, keys = false) => {
+      if (!n) {
+        // A card opened from the keyboard hands focus back to its node.
+        const was = cardRef.current;
+        setCard(null);
+        engine.focusId = keyed.current?.n.id ?? null;
+        engine.refocus();
+        if (was?.keys) keyFor(was.node.id)?.focus({ preventScroll: true });
+        return;
+      }
+      const info = describe.current?.(n) ?? { kicker: n.kind ?? "concept", title: n.label, actions: [] };
+      engine.focusId = n.id;
+      engine.refocus();
+      setCard({ node: n, info, keys });
+    },
+    [engine, describe],
+  );
+
+  useEffect(() => {
+    if (!exploring) {
+      setCard(null);
+      return;
+    }
+    // The page behind is out of reach while exploring (keyboard included) and gets its focus back after.
+    const back = document.activeElement as HTMLElement | null;
+    const page = document.getElementById("app");
+    page?.setAttribute("inert", "");
+    const t = window.setTimeout(() => doneEl.current?.focus({ preventScroll: true }), 50);
+    // The focused node's ring follows the node on the engine's own frames.
+    const offRing = engine.onFrame(() => keyed.current && ring(engine, keyed.current));
+    const bd = document.getElementById("backdrop")!;
+    let drag: { n: GNode; x0: number; y0: number; moved: boolean; id: number } | null = null;
+    const down = (e: PointerEvent) => {
+      const n = engine.nearest(engine.fromClient(e.clientX, e.clientY));
+      if (!n) return open(null);
+      drag = { n, x0: e.clientX, y0: e.clientY, moved: false, id: e.pointerId };
+      n.drag = { x: n.x, y: n.y };
+      bd.setPointerCapture(e.pointerId);
+      bd.classList.add("dragging");
+      engine.heat(0.3);
+    };
+    const move = (e: PointerEvent) => {
+      if (!drag) {
+        bd.classList.toggle("over-node", !!engine.nearest(engine.fromClient(e.clientX, e.clientY)));
+        return;
+      }
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) drag.moved = true;
+      const p = engine.fromClient(e.clientX, e.clientY);
+      drag.n.drag = { x: Math.max(70, Math.min(1370, p.x)), y: Math.max(60, Math.min(840, p.y)) };
+      engine.heat(0.25);
+    };
+    const up = () => {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      bd.classList.remove("dragging");
+      if (d.moved && d.n.drag) d.n.pin = { ...d.n.drag };
+      d.n.drag = undefined;
+      if (!d.moved) open(d.n);
+    };
+    bd.addEventListener("pointerdown", down);
+    bd.addEventListener("pointermove", move);
+    bd.addEventListener("pointerup", up);
+    bd.addEventListener("pointercancel", up);
+    return () => {
+      clearTimeout(t);
+      offRing();
+      keyed.current = null;
+      page?.removeAttribute("inert");
+      if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true });
+      bd.removeEventListener("pointerdown", down);
+      bd.removeEventListener("pointermove", move);
+      bd.removeEventListener("pointerup", up);
+      bd.removeEventListener("pointercancel", up);
+      // Closed mid-drag (G, Esc): pointerup will never reach `up`, so end the drag here. The node
+      // returns to the simulation unpinned (only a completed drag pins) and the engine can idle.
+      if (drag) {
+        const d = drag;
+        drag = null;
+        d.n.drag = undefined;
+        try {
+          if (bd.hasPointerCapture?.(d.id)) bd.releasePointerCapture(d.id);
+        } catch {
+          /* the pointer is already gone */
+        }
+        engine.heat(0.3);
+      }
+      bd.classList.remove("dragging", "over-node");
+      engine.focusId = null;
+      engine.refocus();
+    };
+  }, [exploring, engine, open]);
+
+  // G toggles, Esc closes the card and then explore mode.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable;
+      if (e.key === "Escape" && exploring) {
+        e.stopImmediatePropagation();
+        if (card) open(null);
+        else setExploring(false);
+        return;
+      }
+      if ((e.key === "g" || e.key === "G") && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (document.querySelector(".modal:not([hidden]), [role=dialog][aria-modal=true]")) return;
+        if (!exploring && document.body.dataset.exploreOff === "true") return;
+        e.preventDefault();
+        setExploring(!exploring);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [exploring, card, open, setExploring]);
+
+  useEffect(() => {
+    const el = cardEl.current;
+    if (card?.keys && el) (el.querySelector<HTMLElement>(".gx-actions button") ?? el.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
+  }, [card]);
+
+  // Keep the card beside its node while the graph drifts. It moves on the engine's own frames
+  // (no second rAF loop that runs while the graph is idle), and its size is measured once per
+  // card and on resize instead of every frame, after the graph's writes (a forced layout).
+  useLayoutEffect(() => {
+    const el = cardEl.current;
+    if (!card || !el) return;
+    let w = el.offsetWidth;
+    let h = el.offsetHeight;
+    let last = "";
+    const place = () => {
+      const p = engine.toClient(card.node);
+      let x = p.x + 18;
+      if (x + w > innerWidth - 16) x = p.x - w - 18;
+      const y = Math.max(16, Math.min(innerHeight - h - 80, p.y - h / 2));
+      const tf = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`;
+      if (tf !== last) el.style.transform = last = tf;
+    };
+    const ro =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(() => {
+            w = el.offsetWidth;
+            h = el.offsetHeight;
+            place();
+          })
+        : null;
+    ro?.observe(el);
+    place();
+    const off = engine.onFrame(place);
+    return () => {
+      off();
+      ro?.disconnect();
+    };
+  }, [card, engine]);
+
+  if (!exploring) return null;
+  const nameOf = (n: GNode) => {
+    const info = describe.current?.(n);
+    return [info?.title ?? n.label, info?.status?.label, info?.kicker].filter(Boolean).join(", ");
+  };
+  return (
+    <>
+      <div className="gx-hint" role="status">
+        <span>
+          {vi ? "Kéo để sắp xếp · bấm vào một nút để mở · " : "Drag to arrange · click a node to open it · "}
+          <kbd>Esc</kbd> {vi ? "để quay lại" : "to go back"}
+        </span>
+        <button ref={doneEl} type="button" className="btn sm primary" onClick={() => setExploring(false)}>
+          {vi ? "Xong" : "Done"}
+        </button>
+      </div>
+      {/* Keyboard: Tab walks the nodes (a ring follows the focused one), Enter opens its card. */}
+      <div className="gx-keys" ref={keysEl} role="group" aria-label={vi ? "Các nút của đồ thị" : "Graph nodes"}>
+        {engine.nodes.map((n) => (
+          <button
+            key={n.id}
+            type="button"
+            className="gx-key"
+            data-id={n.id}
+            aria-label={nameOf(n)}
+            onFocus={(e) => {
+              keyed.current = { n, el: e.currentTarget };
+              ring(engine, keyed.current);
+              engine.focusId = n.id;
+              engine.refocus();
+            }}
+            onBlur={() => {
+              if (keyed.current?.n !== n) return;
+              keyed.current = null;
+              engine.focusId = cardRef.current?.node.id ?? null;
+              engine.refocus();
+            }}
+            onClick={() => open(n, true)}
+          />
+        ))}
+      </div>
+      {card && (
+        <div className="card gx-card" ref={cardEl} role="dialog" aria-label={card.info.title}>
+          <div className="row between">
+            <span className="kicker">{card.info.kicker}</span>
+            <button type="button" className="icon-btn" aria-label={vi ? "Đóng" : "Close"} onClick={() => open(null)}>
+              ✕
+            </button>
+          </div>
+          <div className="gx-title">{card.info.title}</div>
+          {card.info.status && (
+            <span className="legend">
+              <span className={`st-${card.info.status.tone}`}>
+                <i className="dot" />
+                {card.info.status.label}
+              </span>
+            </span>
+          )}
+          <div className="row gx-actions" style={{ marginTop: 12, gap: 8 }}>
+            {card.info.actions.map((a, k) => (
+              <button
+                key={a.label}
+                type="button"
+                className={`btn sm${k === 0 ? " primary" : ""}`}
+                onClick={() => {
+                  setExploring(false);
+                  a.run();
+                }}
+              >
+                {a.label}
+              </button>
+            ))}
+            {card.node.pin && (
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => {
+                  card.node.pin = undefined;
+                  engine.heat(0.3);
+                  open(card.node);
+                }}
+              >
+                {vi ? "Bỏ ghim" : "Unpin"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Put a node's keyboard ring (its focusable stand-in) over the node. */
+function ring(engine: GraphEngine, k: { n: GNode; el: HTMLElement }) {
+  const p = engine.toClient(k.n);
+  const tf = `translate(${(p.x - 15).toFixed(0)}px,${(p.y - 15).toFixed(0)}px)`;
+  if (k.el.style.transform !== tf) k.el.style.transform = tf;
+}

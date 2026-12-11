@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { programGraph } from "../screens/program/useProgramGraph";
+import type { ProgramMap } from "../screens/program/programApi";
+import { buildSteps, courseGraph, courseHubId, genesisOrder, weekNodeId } from "./data";
+import { GraphEngine } from "./engine";
+
+const COURSE = { id: "c1", title: "CS163 · Data Structures", code: "CS163" };
+const topic = (id: string, week: number, status = "not_started", extra: Record<string, unknown> = {}) => ({
+  id,
+  title: `Topic ${id}`,
+  type: "topic",
+  week,
+  resolved_week: week,
+  status,
+  ...extra,
+});
+
+describe("course graph → living graph", () => {
+  it("draws the hub, every concept with its status colour and the prerequisites", () => {
+    const { nodes, links } = courseGraph(
+      COURSE,
+      [topic("a", 1, "mastered"), topic("b", 2, "in_progress"), topic("c", 3, "locked"), { ...topic("m", 3), type: "milestone" }],
+      [
+        { parent_id: "a", child_id: "b", kind: "strict" },
+        { parent_id: "b", child_id: "c", kind: "soft" },
+        { parent_id: "c", child_id: "m", kind: "covers" },
+      ],
+    );
+    expect(nodes.map((n) => [n.id, n.kind ?? "concept", n.status])).toEqual([
+      ["hub:c1", "hub", undefined],
+      ["a", "concept", "done"],
+      ["b", "concept", "progress"],
+      ["c", "concept", "locked"],
+    ]);
+    expect(nodes[0]).toMatchObject({ label: "CS163", sub: "Data Structures" });
+    // Only the root hangs off the hub; covers edges and milestones stay out of the background.
+    expect(links).toEqual([
+      { source: "hub:c1", target: "a", cls: "spoke" },
+      { source: "a", target: "b" },
+      { source: "b", target: "c" },
+    ]);
+  });
+
+  it("marks an already-known concept as known and a fresh build as new", () => {
+    const known = courseGraph(COURSE, [topic("a", 1, "available", { known: { source: "placement" } })], []);
+    expect(known.nodes[1].status).toBe("known");
+    const fresh = courseGraph(COURSE, [topic("a", 1, "mastered")], [], { fresh: true });
+    expect(fresh.nodes[1].status).toBe("new");
+  });
+
+  it("groups a week with several concepts under a week node (hub → week → concept)", () => {
+    const { nodes, links } = courseGraph(COURSE, [topic("a", 1), topic("b", 2), topic("c", 2), topic("d", 3)], [{ parent_id: "a", child_id: "c" }], {
+      vi: true,
+    });
+    const w2 = weekNodeId("c1", 2);
+    expect(nodes.map((n) => n.id)).toEqual(["hub:c1", "a", w2, "b", "c", "d"]);
+    expect(nodes.find((n) => n.id === w2)).toMatchObject({ kind: "week", label: "Tuần 2" });
+    expect(links).toEqual([
+      { source: "hub:c1", target: "a", cls: "spoke" },
+      { source: "hub:c1", target: w2, cls: "spoke" },
+      { source: w2, target: "b", cls: "week" },
+      { source: "a", target: "c" },
+      { source: w2, target: "c", cls: "week" },
+      { source: "hub:c1", target: "d", cls: "spoke" },
+    ]);
+  });
+
+  it("orders concepts by week, prerequisites first, and survives a loop", () => {
+    const list = [{ id: "w1" }, { id: "w2" }, { id: "w3" }, { id: "w4" }];
+    expect(genesisOrder(list, [{ parent_id: "w4", child_id: "w2" }]).order.map((t) => t.id)).toEqual(["w1", "w3", "w4", "w2"]);
+    expect(genesisOrder(list.slice(0, 2), [{ parent_id: "w1", child_id: "w2" }, { parent_id: "w2", child_id: "w1" }]).order).toHaveLength(2);
+  });
+
+  it("genesis steps build exactly the graph the background syncs afterwards", () => {
+    const g = courseGraph(COURSE, [topic("a", 1), topic("b", 2), topic("c", 2), topic("d", 3)], [
+      { parent_id: "a", child_id: "b" },
+      { parent_id: "b", child_id: "d" },
+    ]);
+    const built = new GraphEngine();
+    built.node(g.nodes[0]);
+    buildSteps(built, g.nodes.slice(1), g.links).forEach((step) => step());
+    const synced = new GraphEngine();
+    synced.sync(g.nodes, g.links, "subject");
+    const shape = (e: GraphEngine) => ({
+      nodes: e.nodes.map((n) => n.id).sort(),
+      links: (e as unknown as { links: { a: { id: string }; b: { id: string } }[] }).links.map((l) => `${l.a.id}>${l.b.id}`).sort(),
+    });
+    expect(shape(built)).toEqual(shape(synced));
+    expect(built.get("b")).toBeTruthy();
+    expect(built.has(courseHubId("c1"))).toBe(true);
+  });
+});
+
+describe("programme map → living graph", () => {
+  const map = {
+    courses: [
+      { id: "p1", code: "CS101", title: "Intro", roadmap_id: "r1" },
+      { id: "p2", code: "CS202", title: "Algorithms", roadmap_id: null },
+    ],
+    edges: [
+      { parent_course_id: "p1", child_course_id: "p2" },
+      { parent_course_id: "p1", child_course_id: "gone" },
+    ],
+  } as unknown as ProgramMap;
+
+  it("draws the programme hub, one node per course and the course prerequisites", () => {
+    const { nodes, links } = programGraph(map, { p1: "built", p2: "needs" }, {}, "Your programme");
+    expect(nodes.map((n) => [n.id, n.kind, n.status])).toEqual([
+      ["prog", "hub", undefined],
+      ["c:p1", "course", "built"],
+      ["c:p2", "course", "needs"],
+    ]);
+    expect(links).toEqual([
+      { source: "prog", target: "c:p1", cls: "spoke" },
+      { source: "prog", target: "c:p2", cls: "spoke" },
+      { source: "c:p1", target: "c:p2", cls: "pre" },
+    ]);
+  });
+
+  it("sprouts the topics of mapped courses only", () => {
+    const sprout = { topics: [{ id: "t1", title: "Loops" }, { id: "t2", title: "Recursion" }], links: [{ parent: "t1", child: "t2" }] };
+    const { nodes, links } = programGraph(map, { p1: "built", p2: "needs" }, { p1: sprout, p2: sprout }, "P");
+    expect(nodes.filter((n) => n.id.startsWith("t:")).map((n) => n.id)).toEqual(["t:p1:t1", "t:p1:t2"]);
+    expect(links).toContainEqual({ source: "c:p1", target: "t:p1:t1" });
+    expect(links).toContainEqual({ source: "t:p1:t1", target: "t:p1:t2" });
+  });
+});

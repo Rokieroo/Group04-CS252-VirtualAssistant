@@ -1,0 +1,35 @@
+/* Stage, Ask and Review: only what the theme does not already have. */
+.st-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.st-group-title{margin:0;font-weight:inherit}
+.src.st-leaving{opacity:.3;transition:opacity .25s}
+
+.st-ex>summary{list-style:none;cursor:pointer}
+.st-ex>summary::-webkit-details-marker{display:none}
+.st-ex:first-child>summary{border-top:0}
+.st-ex[open]>summary{color:var(--text)}
+.st-ex-body{padding:4px 0 14px 28px}
+.st-prompt{font:400 18px/1.4 var(--serif);margin:4px 0 10px;white-space:pre-wrap}
+.st-choices-list{margin:0 0 6px;padding-left:22px;display:grid;gap:4px;color:var(--muted)}
+
+.st-q{border:1px solid var(--line);margin:0;min-width:0}
+.st-choice{justify-content:flex-start;border-radius:12px;text-align:left;cursor:pointer;gap:10px}
+.st-choice input{position:absolute;opacity:0;pointer-events:none}
+.st-choice.on{border-color:var(--lav);color:var(--text);background:color-mix(in srgb,var(--lav) 8%,transparent)}
+.st-choice:focus-within{outline:2px solid var(--lav);outline-offset:2px}
+.st-result h2{margin:0}
+.st-basic{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.st-basic .src-main{flex:1;display:flex;flex-direction:column;gap:2px}
+
+.st-ask input[type=text]{flex:1;min-width:0}
+.st-ask .msg-a .chip{cursor:pointer}
+
+.st-page{white-space:pre-wrap;max-height:56vh;overflow:auto;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:rgb(0 0 0/.25);line-height:1.6}
+.st-page:focus-visible{outline:2px solid var(--lav)}
+.st-mark{background:color-mix(in srgb,var(--lav) 28%,transparent);color:var(--text);border-radius:3px;padding:0 2px}
+.st-page-snip{white-space:pre-wrap;margin:6px 0 0;color:var(--muted);line-height:1.55;max-height:200px;overflow:auto}
+.st-kbd{font:500 10px var(--mono);border:1px solid rgb(255 255 255/.35);border-radius:4px;padding:0 4px;margin-left:6px;opacity:.8}
+
+@media (prefers-reduced-motion:reduce){.src.st-leaving{transition:none}}
+.st-wiki{display:inline-block;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.st-unlocked{gap:8px;margin:4px 0 6px}
+.st-offline{margin-bottom:14px}

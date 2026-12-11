@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { Shell } from "./Shell";
@@ -9,12 +9,12 @@ afterEach(cleanup);
 function renderShell(go = vi.fn(), onSettings = vi.fn()) {
   render(
     <Shell
-      page="Library"
+      page="Roadmap"
       home="Library"
       go={go}
-      title="Courses"
+      title="Roadmap"
       subtitle=""
-      course="CS252"
+      trail={["CS252", "Roadmap"]}
       status="Live data"
       onSettings={onSettings}
       sidebar={<button>English foundations</button>}
@@ -35,24 +35,32 @@ it("closes the phone drawer after a tap on a sidebar extra, not only on menu ite
   expect(drawer().className).not.toContain("open");
 });
 
-it("lists the core loop then Settings in both navigations", async () => {
+it("lists the three primary tabs then Settings in both navigations", async () => {
   const { go, onSettings } = renderShell();
   for (const name of ["Main navigation", "Main navigation (mobile)"]) {
     const items = screen.getByRole("navigation", { name }).querySelectorAll("button");
     expect([...items].map((b) => b.textContent)).toEqual([
-      "▣Courses",
-      "◇Roadmap",
-      "▤Schedule",
-      "❒Library",
-      "⚙Settings",
+      "Roadmap",
+      "Library",
+      "Schedule",
+      "Settings",
     ]);
   }
   await userEvent.click(
     screen.getByRole("navigation", { name: "Main navigation" }).querySelectorAll("button")[1],
   );
-  expect(go).toHaveBeenCalledWith("Roadmap");
+  expect(go).toHaveBeenCalledWith("Sources");
   await userEvent.click(
-    screen.getByRole("navigation", { name: "Main navigation (mobile)" }).querySelectorAll("button")[4],
+    screen.getByRole("navigation", { name: "Main navigation (mobile)" }).querySelectorAll("button")[3],
   );
   expect(onSettings).toHaveBeenCalled();
+});
+
+it("shows a Pathly breadcrumb whose first segment opens Courses", async () => {
+  const { go } = renderShell();
+  const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+  expect(crumb.textContent).toBe("Pathly / CS252 / Roadmap");
+  expect(crumb.querySelector('[aria-current="page"]')?.textContent).toContain("Roadmap");
+  await userEvent.click(within(crumb).getByRole("link", { name: "Pathly" }));
+  expect(go).toHaveBeenCalledWith("Library");
 });

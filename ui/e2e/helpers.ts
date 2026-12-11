@@ -11,6 +11,14 @@ export async function signIn(page: Page) {
 }
 
 export async function navigate(page: Page, name: string) {
+  // Courses is not a tab: the breadcrumb's first segment opens it (#415).
+  if (name === "Courses") {
+    await page
+      .getByRole("navigation", { name: "Breadcrumb", exact: true })
+      .getByRole("link", { name: "Pathly", exact: true })
+      .click();
+    return;
+  }
   const mobile = page.getByRole("navigation", {
     name: "Main navigation (mobile)",
     exact: true,

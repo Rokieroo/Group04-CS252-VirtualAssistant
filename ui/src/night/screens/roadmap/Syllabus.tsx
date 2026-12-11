@@ -1,0 +1,597 @@
+/**
+ * Syllabus check (#338, `#syllabus/<courseId>`): reopen the saved syllabus and fix it. Tabs
+ * Outcomes · Weeks & topics · Assessments · Textbooks, each row with its page chip. Topics are
+ * one title each (never split on commas); topics from the original syllabus are only hidden or
+ * marked known, topics the learner added can be renamed or removed. Confirm saves it back.
+ */
+import "./preview";
+import "./roadmap.css";
+import { useEffect, useMemo, useState } from "react";
+import { BackendError, call } from "../../../api/backend";
+import { liveCoreService, type SyllabusDraft, type TopicDetail } from "../../../api/core";
+import { setNodeKnown } from "../../../api/placement";
+import { fetchSavedSyllabus, syllabusError, validateDraft } from "../../../api/syllabus";
+import type { Roadmap } from "../../../api/types";
+import { useApp } from "../../data/AppData";
+import { useAsync } from "../../data/useAsync";
+import { href, navigate } from "../../router";
+import { useCrumb } from "../../shell/Shell";
+import { Alert, Button, Chip, Empty, Head, Skeleton, Tabs, useToast } from "../../ui/kit";
+import { dropDraft, readDraft } from "../entry/drafts";
+import { useSyLabels, type SyLabels } from "./labels";
+
+type Tab = "clo" | "weeks" | "assess" | "books";
+
+/** Saved weeks may carry topic objects ({ title, origin, … }); keep one title per topic. */
+export function normalizeDraft(d: SyllabusDraft): SyllabusDraft {
+  return {
+    ...d,
+    weeks: d.weeks.map((w) => {
+      const raw = w.topics as unknown[];
+      const topics = raw.map((t) => (typeof t === "string" ? t : String((t as { title?: unknown })?.title ?? "")));
+      const details: TopicDetail[] = raw.map((t, j) => {
+        const fromObj = t && typeof t === "object" ? (t as TopicDetail) : {};
+        const d0 = w.topic_details?.[j] ?? {};
+        const out: TopicDetail = { ...d0 };
+        if (fromObj.origin && !out.origin) out.origin = fromObj.origin;
+        if (fromObj.hidden && out.hidden === undefined) out.hidden = fromObj.hidden;
+        if (fromObj.source_page != null && out.source_page == null) out.source_page = fromObj.source_page;
+        return out;
+      });
+      return { ...w, topics, topic_details: details };
+    }),
+  };
+}
+
+/** Drop empty topics the learner added but never named, keeping topic_details aligned. */
+function cleanDraft(d: SyllabusDraft): SyllabusDraft {
+  return {
+    ...d,
+    weeks: d.weeks.map((w) => {
+      const keep = w.topics.map((t, j) => Boolean(t.trim()) || w.topic_details?.[j]?.origin !== "user_custom");
+      return { ...w, topics: w.topics.filter((_, j) => keep[j]), topic_details: (w.topic_details ?? []).filter((_, j) => keep[j]) };
+    }),
+  };
+}
+
+const Page = ({ n, S }: { n?: number | null; S: SyLabels }) =>
+  n != null ? <Chip tone="cite">{S.page(n)}</Chip> : <Chip tone="nosrc">{S.noPage}</Chip>;
+
+/** The draft the uploader kept for review (see entry/drafts.ts), when the server has none yet. */
+function pendingDraft(courseId: string): SyllabusDraft | null {
+  const draft = readDraft(courseId);
+  if (!draft) return null;
+  try {
+    return normalizeDraft({ ...draft, warnings: draft.warnings ?? [] });
+  } catch {
+    return null;
+  }
+}
+
+export default function Syllabus({ arg }: { arg?: string }) {
+  const { course, courses, roadmap, graph, reloadRoadmap, setCourseId } = useApp();
+  const S = useSyLabels();
+  const toast = useToast();
+  const courseId = arg || course?.id || "";
+  const courseLabel = courses?.find((c) => c.id === courseId);
+  useCrumb([courseLabel ? { label: courseLabel.code || courseLabel.title, href: href("roadmap", courseId) } : { label: "Roadmap", href: "#roadmap" }, S.title]);
+
+  const saved = useAsync(
+    courseId
+      ? () =>
+          // An upload that needs review leaves its unconfirmed draft in this tab. It is newer than any
+          // confirmed syllabus on the server (e.g. a replaced syllabus), so it wins when present.
+          Promise.resolve(pendingDraft(courseId)).then(
+            (pending) =>
+              pending ??
+              fetchSavedSyllabus(courseId).then(normalizeDraft, (e: unknown) => {
+                if (e instanceof BackendError && e.status === 404) return null;
+                throw e;
+              }),
+          )
+      : null,
+    [courseId],
+  );
+  const [draft, setDraft] = useState<SyllabusDraft | null>(null);
+  const [edited, setEdited] = useState<Set<string>>(new Set());
+  const [tab, setTab] = useState<Tab>("weeks");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const [building, setBuilding] = useState(false);
+  // Does this course have a roadmap yet? A confirmed syllabus without one offers "Build roadmap".
+  const roadmaps = useAsync(
+    courseId ? () => call<Roadmap[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`) : null,
+    [courseId, roadmap?.id],
+  );
+  useEffect(() => {
+    if (saved.data !== undefined) {
+      setDraft(saved.data);
+      setEdited(new Set());
+      setDone(false);
+      setError("");
+    }
+  }, [saved.data]);
+
+  const warnings = useMemo(() => (draft ? validateDraft(draft) : []), [draft]);
+  const blocking = warnings.filter((w) => w.blocking);
+
+  // Topics of the roadmap by title, so an original topic can be marked known.
+  const stageByTitle = useMemo(() => {
+    const m = new Map<string, { id: string; known: boolean }>();
+    const known = new Map((graph?.nodes ?? []).map((n) => [n.id, Boolean(n.known)]));
+    if (roadmap && roadmap.course_id === courseId)
+      roadmap.nodes.filter((n) => n.type === "topic").forEach((n) => m.set(n.title.trim().toLocaleLowerCase(), { id: n.id, known: known.get(n.id) ?? false }));
+    return m;
+  }, [roadmap, graph, courseId]);
+  const [knownOverride, setKnownOverride] = useState<Record<string, boolean>>({});
+
+  if (!courseId) return <Empty title={S.noCourse} action={<Button href={href("courses")}>{S.back}</Button>} />;
+  if (saved.error)
+    return (
+      <div className="stack">
+        <Head title={S.title} />
+        <Alert tone="red" action={<Button sm onClick={saved.reload}>{S.retry}</Button>}>
+          <b>{S.loadFailed}</b> {saved.error}
+        </Alert>
+      </div>
+    );
+  if (saved.loading || saved.data === undefined)
+    return (
+      <div className="stack" aria-busy="true">
+        <Skeleton height={64} />
+        <Skeleton height={320} />
+      </div>
+    );
+  if (!draft)
+    return (
+      <Empty title={S.noSyllabus} action={<Button variant="primary" href={href("upload")}>{S.upload}</Button>}>
+        {S.noSyllabusBody}
+      </Empty>
+    );
+
+  const mark = (key: string) => setEdited((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
+  const update = (patch: Partial<SyllabusDraft>) => {
+    setDraft((d) => (d ? { ...d, ...patch, status: "draft" } : d));
+    setDone(false);
+  };
+  const editWeek = (i: number, fn: (w: SyllabusDraft["weeks"][number]) => SyllabusDraft["weeks"][number]) =>
+    update({ weeks: draft.weeks.map((w, j) => (j === i ? fn(w) : w)) });
+  const detailsOf = (w: SyllabusDraft["weeks"][number]) => w.topics.map((_, j) => w.topic_details?.[j] ?? {});
+
+  async function toggleKnown(id: string, value: boolean) {
+    setKnownOverride((k) => ({ ...k, [id]: value }));
+    try {
+      await setNodeKnown(id, value);
+      void reloadRoadmap();
+    } catch {
+      setKnownOverride((k) => ({ ...k, [id]: !value }));
+      toast(S.knownFailed);
+    }
+  }
+
+  async function confirm() {
+    if (!draft || blocking.length) return;
+    setBusy(true);
+    setError("");
+    try {
+      const next = await liveCoreService.confirm({ ...cleanDraft(draft), course_id: draft.course_id ?? courseId });
+      setDraft(normalizeDraft(next));
+      dropDraft(courseId);
+      setEdited(new Set());
+      setDone(true);
+      toast(S.confirmed);
+    } catch (e) {
+      setError(syllabusError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** First roadmap for a confirmed syllabus (the upload stopped for review before generating). */
+  async function build() {
+    if (!draft?.id || building) return;
+    setBuilding(true);
+    setError("");
+    try {
+      const generated = await liveCoreService.generate(draft.id, courseId);
+      await liveCoreService.save(generated);
+      if (course?.id === courseId) await reloadRoadmap();
+      else setCourseId(courseId); // selecting the course loads its new roadmap
+      navigate("roadmap", courseId);
+    } catch (e) {
+      setError(`${S.buildFailed} ${syllabusError(e)}`);
+      setBuilding(false);
+    }
+  }
+  const hasRoadmap = (roadmap != null && roadmap.course_id === courseId) || Boolean(roadmaps.data?.length);
+  const canBuild = draft.status === "confirmed" && Boolean(draft.id) && roadmaps.data !== undefined && !hasRoadmap;
+
+  // Estimated weeks need term dates (or an untick) before the validator lets Confirm through.
+  const term = (key: "term_start" | "term_end") => String(draft.course?.[key]?.value ?? "");
+  const setTerm = (key: "term_start" | "term_end", value: string) => {
+    const courseInfo = { ...(draft.course ?? {}) };
+    if (value) courseInfo[key] = { ...courseInfo[key], value };
+    else delete courseInfo[key];
+    mark(`course.${key}`);
+    update({ course: courseInfo });
+  };
+  const needsTerm = draft.weeks.some((w) => w.estimated) || blocking.some((w) => w.code === "term_order");
+
+  const total = draft.assessments.reduce((n, a) => n + (Number(a.weight) || 0), 0);
+  const weightsOff = draft.assessments.length > 0 && Math.abs(total - 100) > 1;
+  const ed = (k: string) => (edited.has(k) ? " edited" : "");
+
+  let body = null;
+  if (tab === "clo")
+    body = draft.outcomes.length ? (
+      <table>
+        <thead>
+          <tr>
+            <th style={{ width: 90 }}>{S.code}</th>
+            <th>{S.outcome}</th>
+            <th style={{ width: 110 }}>{S.source}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {draft.outcomes.map((o, i) => (
+            <tr key={i}>
+              <td className="mono" style={{ color: "var(--lav)" }}>
+                {o.code}
+              </td>
+              <td className={ed(`clo.${i}`)}>
+                <input
+                  type="text"
+                  className="sy-cell"
+                  aria-label={`${S.outcome} ${o.code}`}
+                  value={o.description}
+                  onChange={(e) => {
+                    mark(`clo.${i}`);
+                    update({ outcomes: draft.outcomes.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)) });
+                  }}
+                />
+              </td>
+              <td>
+                <Page n={o.source_page} S={S} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    ) : (
+      <Empty title={S.noOutcomes} />
+    );
+  const termRow = needsTerm && (
+    <div className="row sy-term" style={{ gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
+      <b>{S.courseInfo}</b>
+      {(["term_start", "term_end"] as const).map((key) => (
+        <label key={key} className={`row${ed(`course.${key}`)}`} style={{ gap: 6 }}>
+          {key === "term_start" ? S.termStart : S.termEnd}
+          <input type="date" style={{ width: "auto" }} value={term(key)} onChange={(e) => setTerm(key, e.target.value)} />
+        </label>
+      ))}
+    </div>
+  );
+  if (tab === "weeks")
+    body = draft.weeks.length ? (
+      <>
+      {termRow}
+      <table>
+        <thead>
+          <tr>
+            <th style={{ width: 70 }}>{S.week}</th>
+            <th>{S.topics}</th>
+            <th style={{ width: 110 }}>{S.source}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {draft.weeks.map((w, i) => {
+            const details = detailsOf(w);
+            return (
+              <tr key={i}>
+                <td className="mono">
+                  W{w.week}
+                  {(w.estimated || edited.has(`w.${i}.est`)) && (
+                    <label className="sy-check" style={{ display: "flex", fontFamily: "inherit" }}>
+                      <input
+                        type="checkbox"
+                        aria-label={S.estimatedWeek(w.week)}
+                        checked={Boolean(w.estimated)}
+                        onChange={(e) => {
+                          mark(`w.${i}.est`);
+                          editWeek(i, (x) => ({ ...x, estimated: e.target.checked }));
+                        }}
+                      />
+                      {S.estimated}
+                    </label>
+                  )}
+                </td>
+                <td>
+                  <div className="sy-topics">
+                    {w.topics.map((t, j) => {
+                      const d = details[j];
+                      const custom = d.origin === "user_custom";
+                      const stage = !custom ? stageByTitle.get(t.trim().toLocaleLowerCase()) : undefined;
+                      const isKnown = stage ? (knownOverride[stage.id] ?? stage.known) : false;
+                      const k = `w.${i}.${j}`;
+                      return (
+                        <div key={j} className={`sy-topic${d.hidden ? " hidden" : ""}${ed(k)}`}>
+                          <input
+                            type="text"
+                            aria-label={S.topicLabel(w.week, j + 1)}
+                            value={t}
+                            readOnly={!custom}
+                            title={custom ? undefined : S.original}
+                            onChange={(e) => {
+                              mark(k);
+                              const value = e.target.value; // one title; commas stay inside it
+                              editWeek(i, (x) => ({ ...x, topics: x.topics.map((v, n) => (n === j ? value : v)) }));
+                            }}
+                          />
+                          <Chip tone={custom ? "lav" : undefined}>{custom ? S.custom : d.origin === "syllabus" ? S.original : S.existing}</Chip>
+                          {custom ? (
+                            <Button
+                              sm
+                              variant="ghost"
+                              aria-label={S.removeTopic(t)}
+                              onClick={() =>
+                                editWeek(i, (x) => ({
+                                  ...x,
+                                  topics: x.topics.filter((_, n) => n !== j),
+                                  topic_details: detailsOf(x).filter((_, n) => n !== j),
+                                }))
+                              }
+                            >
+                              {S.remove}
+                            </Button>
+                          ) : (
+                            <span className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+                              <label className="sy-check">
+                                <input
+                                  type="checkbox"
+                                  aria-label={S.hideTopic(t)}
+                                  checked={Boolean(d.hidden)}
+                                  onChange={(e) => {
+                                    mark(k);
+                                    editWeek(i, (x) => ({ ...x, topic_details: detailsOf(x).map((v, n) => (n === j ? { ...v, hidden: e.target.checked } : v)) }));
+                                  }}
+                                />
+                                {S.hide}
+                              </label>
+                              {stage && (
+                                <label className="sy-check">
+                                  <input type="checkbox" aria-label={S.markKnownTopic(t)} checked={isKnown} onChange={(e) => void toggleKnown(stage.id, e.target.checked)} />
+                                  {S.markKnown}
+                                </label>
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                    <div>
+                      <Button
+                        sm
+                        variant="ghost"
+                        onClick={() => editWeek(i, (x) => ({ ...x, topics: [...x.topics, ""], topic_details: [...detailsOf(x), { origin: "user_custom" }] }))}
+                      >
+                        + {S.addTopic}
+                      </Button>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <Page n={w.source_page} S={S} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      </>
+    ) : (
+      <>
+        {termRow}
+        <Empty title={S.noWeeks} />
+      </>
+    );
+  if (tab === "assess")
+    body = draft.assessments.length ? (
+      <>
+        <div className="sy-warn">
+          {weightsOff ? (
+            <Alert>
+              <b>{S.weightsOff(total)}</b>
+            </Alert>
+          ) : (
+            <Alert tone="teal" icon="✓">
+              {S.weightsOk}
+            </Alert>
+          )}
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>{S.assessment}</th>
+              <th style={{ width: 110 }}>{S.week}</th>
+              <th style={{ width: 130 }}>{S.weight}</th>
+              <th style={{ width: 110 }}>{S.source}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {draft.assessments.map((a, i) => (
+              <tr key={i} className={ed(`a.${i}`).trim()}>
+                <td>
+                  <input
+                    type="text"
+                    className="sy-cell"
+                    aria-label={`${S.assessment} ${i + 1}`}
+                    value={a.name}
+                    onChange={(e) => {
+                      mark(`a.${i}`);
+                      update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) });
+                    }}
+                  />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    className="sy-num"
+                    min={1}
+                    max={52}
+                    aria-label={`${S.week} · ${a.name}`}
+                    value={a.due_week ?? ""}
+                    onChange={(e) => {
+                      mark(`a.${i}`);
+                      const v = e.target.value === "" ? null : Number(e.target.value);
+                      update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, due_week: v, resolved_week: v } : x)) });
+                    }}
+                  />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    className="sy-num"
+                    min={0}
+                    max={100}
+                    aria-label={`${S.weight} · ${a.name}`}
+                    value={a.weight}
+                    onChange={(e) => {
+                      mark(`a.${i}`);
+                      update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, weight: Number(e.target.value) } : x)) });
+                    }}
+                  />{" "}
+                  %
+                </td>
+                <td>
+                  <Page n={a.source_page} S={S} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </>
+    ) : (
+      <Empty title={S.noAssessments} />
+    );
+  if (tab === "books")
+    body = draft.textbooks.length ? (
+      <table>
+        <thead>
+          <tr>
+            <th>{S.textbook}</th>
+            <th style={{ width: 220 }}>{S.author}</th>
+            <th style={{ width: 120 }}>{S.role}</th>
+            <th style={{ width: 110 }}>{S.source}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {draft.textbooks.map((b, i) => (
+            <tr key={i} className={ed(`b.${i}`).trim()}>
+              <td>
+                <input
+                  type="text"
+                  className="sy-cell"
+                  aria-label={`${S.textbook} ${i + 1}`}
+                  value={b.title}
+                  onChange={(e) => {
+                    mark(`b.${i}`);
+                    update({ textbooks: draft.textbooks.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) });
+                  }}
+                />
+              </td>
+              <td className="muted">{b.author}</td>
+              <td>{b.required === false ? S.recommended : S.required}</td>
+              <td>
+                <Page n={b.source_page} S={S} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    ) : (
+      <Empty title={S.noTextbooks} />
+    );
+
+  return (
+    <div className="sy">
+      <Head
+        title={S.title}
+        sub={S.sub}
+        actions={
+          <div className="stack sy-actions">
+            <div className="row">
+              <Button href={href("roadmap")}>{S.back}</Button>
+              <Button variant="primary" disabled={busy || building || blocking.length > 0} aria-describedby={blocking.length ? "sy-blocking" : undefined} onClick={() => void confirm()}>
+                {busy ? S.confirming : S.confirm}
+              </Button>
+            </div>
+            {weightsOff && tab !== "assess" && (
+              <Button sm variant="ghost" onClick={() => setTab("assess")}>
+                {S.weightsOff(total)} →
+              </Button>
+            )}
+          </div>
+        }
+      />
+      {canBuild && (
+        <div className="sy-warn">
+          <Alert
+            tone="teal"
+            icon="✓"
+            action={
+              <Button sm variant="primary" disabled={building} onClick={() => void build()}>
+                {building ? S.building : S.build}
+              </Button>
+            }
+          >
+            {done && <b>{S.confirmed}</b>} {S.buildBody}
+          </Alert>
+        </div>
+      )}
+      {done && !canBuild && (
+        <div className="sy-warn">
+          <Alert tone="teal" icon="✓" action={<Button sm onClick={() => navigate("roadmap", courseId)}>{S.openUpdate}</Button>}>
+            <b>{S.confirmed}</b> {S.confirmedBody}
+          </Alert>
+        </div>
+      )}
+      {error && (
+        <div className="sy-warn">
+          <Alert tone="red">{error}</Alert>
+        </div>
+      )}
+      {blocking.length > 0 && (
+        <div className="sy-warn" id="sy-blocking">
+          <Alert>
+            <b>{S.blocking}</b>
+            <ul className="sy-list">
+              {blocking.map((w) => (
+                <li key={`${w.code}:${w.path}`}>{w.message}</li>
+              ))}
+            </ul>
+          </Alert>
+        </div>
+      )}
+      <div className="card sy-tabs-card">
+        <Tabs
+          label={S.tabsLabel}
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            ["clo", S.outcomes, draft.outcomes.length],
+            ["weeks", S.weeks, draft.weeks.length],
+            ["assess", S.assessments, draft.assessments.length],
+            ["books", S.textbooks, draft.textbooks.length],
+          ]}
+        />
+        <div role="tabpanel">
+          {/* Edits wait while Confirm is saving: the reply replaces the draft. */}
+          <fieldset disabled={busy || building} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+            {body}
+          </fieldset>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -44,6 +44,10 @@ export interface CitedQuestion {
   prompt: string;
   choices: string[];
   origin: QuestionOrigin;
+  /** As served by the API (DiagnosticQuestionOut / StageQuestionOut). */
+  source_id: string | null;
+  /** "p.<page>", or the source reference when there is no page. */
+  location: string;
   source_ref: string;
   source_page: number | null;
   quote: string;

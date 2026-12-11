@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { nav, pageLabels, routeOf, type Page } from "../navigation";
+import { nav, pageLabels, routeOf, settingsIcon, type Page } from "../navigation";
+
+const NavIcon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 20 20" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
 
 type Items = {
   page: Page;
@@ -18,12 +24,12 @@ export function NavItems({ page, go, onSettings }: Items) {
           className={page === p ? "active" : ""}
           onClick={() => go(p)}
         >
-          <span aria-hidden="true">{icon}</span>
+          <NavIcon d={icon} />
           {pageLabels[p]}
         </button>
       ))}
       <button onClick={onSettings}>
-        <span aria-hidden="true">⚙</span>
+        <NavIcon d={settingsIcon} />
         Settings
       </button>
     </>
@@ -58,7 +64,7 @@ export function Navigation({
         className="brand"
         onClick={() => items.go(home)}
       >
-        <span>✦</span> {home === "Library" ? "StudyCompanion" : "pathly"}
+        <span aria-hidden="true">✦</span> <b>Pathly</b>
       </a>
       <div className="workspace-label">YOUR WORKSPACE</div>
       <nav aria-label="Main navigation">

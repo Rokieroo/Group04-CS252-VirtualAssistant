@@ -4,8 +4,8 @@
 @layer study-app {
   :root,
   [data-astryx-theme="neutral"] {
-    --font-family-body: Inter, Arial, sans-serif;
-    --font-family-heading: Inter, Arial, sans-serif;
+    --font-family-body: var(--font-body);
+    --font-family-heading: var(--font-body);
     --study-radius: 12px;
   }
   [hidden] {
@@ -213,11 +213,6 @@
     margin-bottom: 24px;
     font-size: 13px;
   }
-  .study-companion .course-name {
-    font-size: 13px;
-    color: var(--color-text);
-    overflow-wrap: anywhere;
-  }
   .study-companion .page-heading h1 {
     font-size: clamp(24px, 2.5vw, 30px);
     letter-spacing: -0.6px;
@@ -285,7 +280,7 @@
   .study-icon-button {
     min-height: 44px;
     height: auto;
-    font-family: Inter, Arial, sans-serif;
+    font-family: var(--font-body);
     font-size: 14px;
   }
   .study-icon-button {
@@ -674,7 +669,7 @@
     }
     .study-companion .sidebar nav {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 4px;
     }
     .study-companion .sidebar nav button {
@@ -688,10 +683,6 @@
       font-size: 11px;
       /* `anywhere` split labels mid-word ("Course/s", #292); break only a word that cannot fit. */
       overflow-wrap: break-word;
-    }
-    .study-companion .sidebar nav button span {
-      width: auto;
-      font-size: 16px;
     }
     .study-companion .bottom-nav,
     .study-companion .mobile-menu {

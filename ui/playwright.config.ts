@@ -37,6 +37,15 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:5179" },
     },
     {
+      name: "night",
+      testMatch: /night\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1440, height: 900 },
+        baseURL: "http://127.0.0.1:5181",
+      },
+    },
+    {
       name: "backend-ui",
       testMatch: /(concepts|syllabus|graph|courses|root)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:5180" },
@@ -85,6 +94,20 @@ export default defineConfig({
         VITE_BACKEND_MODE: "api",
         VITE_API_URL: "http://127.0.0.1:5180",
         VITE_CACHE_DIR: "node_modules/.vite-e2e-backend",
+        // These suites cover the previous UI; the Night UI has its own spec.
+        VITE_UI: "classic",
+      },
+    },
+    {
+      // The Night UI in preview mode: no backend, recorded sample data.
+      command:
+        "npx --no-install vite --host 127.0.0.1 --port 5181 --strictPort",
+      url: "http://127.0.0.1:5181",
+      reuseExistingServer: false,
+      env: {
+        VITE_BACKEND_MODE: "",
+        VITE_UI: "night",
+        VITE_CACHE_DIR: "node_modules/.vite-e2e-night",
       },
     },
   ],
