@@ -222,21 +222,33 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
   };
 
   // ---- prerequisite edits ----
-  /** Re-read another course's retained graph; false when that read failed. */
   // Each re-read of a retained graph gets a number: an older reply (a Retry overtaken by a later
   // edit's refresh) is dropped instead of bringing back a removed edge.
   const localReads = useRef(0);
+  type ReadResult = "ok" | "failed" | "stale";
+  const latestRead = useRef<Promise<ReadResult>>(Promise.resolve("ok"));
   /** Re-read another course's retained graph: "ok", "failed", or "stale" when a newer read took over. */
-  const refreshLocal = async (roadmapId: string): Promise<"ok" | "failed" | "stale"> => {
+  const refreshLocal = (roadmapId: string): Promise<ReadResult> => {
     const n = ++localReads.current;
-    try {
-      const graph = await fetchRoadmapGraph(roadmapId);
-      if (n !== localReads.current) return "stale";
-      setLocalBlock((b) => (b && b.roadmapId === roadmapId ? { ...b, graph } : b));
-      return "ok";
-    } catch {
-      return n !== localReads.current ? "stale" : "failed";
-    }
+    const read = (async (): Promise<ReadResult> => {
+      try {
+        const graph = await fetchRoadmapGraph(roadmapId);
+        if (n !== localReads.current) return "stale";
+        setLocalBlock((b) => (b && b.roadmapId === roadmapId ? { ...b, graph } : b));
+        return "ok";
+      } catch {
+        return n !== localReads.current ? "stale" : "failed";
+      }
+    })();
+    latestRead.current = read;
+    return read;
+  };
+  /** The outcome of the newest read: a read overtaken by another (a Retry) follows that one, so
+   *  an edit is reported as refreshed only when the graph on screen really is fresh. */
+  const settledRead = async (first: Promise<ReadResult>): Promise<"ok" | "failed"> => {
+    let r = await first;
+    while (r === "stale") r = await latestRead.current;
+    return r;
   };
   /** After a committed edit. False when the retained graph could not be re-read (the edit stands). */
   const refresh = async () => {
@@ -244,7 +256,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     one.reload();
     if (live.current.scope === "all") all.reload();
     const lb = live.current.scope === "local" ? localRef.current : null;
-    return lb ? (await refreshLocal(lb.roadmapId)) !== "failed" : true;
+    return lb ? (await settledRead(refreshLocal(lb.roadmapId))) === "ok" : true;
   };
   /** The edit is saved but the retained graph is stale: say so and offer a re-read, not a repeat. */
   const staleMessage = (roadmapId: string, childId: string): PanelMsg => {

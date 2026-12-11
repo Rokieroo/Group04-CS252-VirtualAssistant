@@ -50,6 +50,9 @@ export interface AppData {
   roadmap: Roadmap | null | undefined;
   graph: RoadmapGraphResponse | null;
   reloadRoadmap: () => Promise<void>;
+  /** Reload the shared roadmap only if this course is still the selected one (never selects it).
+   *  Safe to call from a screen that has since unmounted. */
+  reloadRoadmapIfSelected: (courseId: string) => Promise<void>;
   /** Why the last roadmap load failed (null after a successful one); the last roadmap is kept. */
   roadmapError: string | null;
 }
@@ -261,6 +264,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     graphFor.current = next ? latest.id : null;
     setGraph(next);
   }, [courseKey]);
+  const reloadRef = useRef(reloadRoadmap);
+  reloadRef.current = reloadRoadmap;
+  const reloadRoadmapIfSelected = useCallback(
+    async (courseId: string) => (selectedRef.current === courseId ? reloadRef.current() : undefined),
+    [],
+  );
   useEffect(() => {
     // A new course: drop the previous course's roadmap and graph right away, so no screen (or
     // the background graph) shows them under the new course while it loads.
@@ -291,9 +300,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       roadmap,
       graph,
       reloadRoadmap,
+      reloadRoadmapIfSelected,
       roadmapError,
     }),
-    [mode, token, gen, liveSession, setToken, signOut, user, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap, roadmapError],
+    [mode, token, gen, liveSession, setToken, signOut, user, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap, reloadRoadmapIfSelected, roadmapError],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

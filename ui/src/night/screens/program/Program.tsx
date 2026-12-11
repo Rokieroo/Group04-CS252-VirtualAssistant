@@ -109,7 +109,9 @@ export default function Program() {
   const recovered = (c: ProgramCourse, roadmapId: string) => {
     setBuilt((b) => ({ ...b, [c.id]: roadmapId }));
     reload();
-    if (appRef.current.course?.id === c.id) void appRef.current.reloadRoadmap();
+    // Asked of the provider, which outlives this screen: the learner may have left Program and
+    // opened this course while the build was running.
+    void appRef.current.reloadRoadmapIfSelected(c.id);
   };
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [proposing, setProposing] = useState(false);
