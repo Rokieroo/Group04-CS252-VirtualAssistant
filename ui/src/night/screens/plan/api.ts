@@ -109,6 +109,12 @@ export function domainOf(url?: string | null) {
 
 export const fetchSaved = () => call<LibraryItem[]>("/me/library");
 
+/** How many files the learner uploaded to a course (distinct material file names), for the tab count. */
+export async function countMaterials(courseId: string): Promise<number> {
+  const pages = await call<{ file_name: string; kind: string }[]>(`/courses/${enc(courseId)}/sources`);
+  return new Set(pages.filter((p) => p.kind === "material").map((p) => p.file_name)).size;
+}
+
 export type Book = { id: string; title: string; url?: string | null; source_page?: number | null; authors?: string; required?: boolean };
 /** A course's textbooks: unified Library first, then the workspace, then the saved syllabus. */
 export async function loadCourseBooks(id: string): Promise<{ books: Book[]; fromSyllabus: boolean }> {

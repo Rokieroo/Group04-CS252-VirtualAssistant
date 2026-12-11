@@ -162,3 +162,74 @@ it("shows the first-week empty state on the recap", async () => {
   expect(screen.getByText("Your recap starts next Sunday")).toBeTruthy();
   expect((screen.getByRole("switch", { name: "Weekly recap reminder" }) as HTMLInputElement).checked).toBe(true);
 });
+
+it("shows a count on every Library tab before it is opened", async () => {
+  renderNight(<Library />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p === "/courses/c1/sources")
+        return [
+          { id: "p1", file_name: "Week06_Slides.pdf", page: 1, kind: "material" },
+          { id: "p2", file_name: "Week06_Slides.pdf", page: 2, kind: "material" },
+          { id: "p3", file_name: "Notes.docx", page: 1, kind: "material" },
+          { id: "p4", file_name: "syllabus.pdf", page: 1, kind: "syllabus" },
+        ];
+      if (p === "/library") return { items: RESOURCES };
+      return undefined;
+    }),
+  });
+  const tabs = await screen.findByRole("tablist", { name: "Library sections" });
+  await waitFor(() => expect(within(tabs).getByRole("tab", { name: /My materials/ }).textContent).toContain("2"));
+  // GET /library?kind=textbook answers the whole list here; every textbook-kind item counts.
+  await waitFor(() => expect(within(tabs).getByRole("tab", { name: /Textbooks/ }).textContent).toMatch(/\d/));
+});
+
+const hours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+function scheduleApi(over: Record<string, unknown>, calls: Call[] = []) {
+  const task = { id: "t1", owner_id: "u1", assignee_id: "u1", goal_id: null, team_id: null, title: "Quicksort", description: "", duration_minutes: 90, completed_minutes: 0, priority: 2, due_at: hours(96), status: "pending" };
+  return api(calls, (m, p) => {
+    if (p in over) return over[p];
+    if (p === "/tasks") return [task];
+    if (["/goals", "/availability", "/busy-blocks", "/schedule", "/notifications"].includes(p)) return [];
+    if (p === "/today") return { day: "2026-12-10", total_minutes: 30, free_minutes: 120, items: [], deferred: [{ title: "Heaps", minutes: 45, reason: "no time", kind: "study", node_id: null }] };
+    if (p === "/reports/weekly") return REPORT;
+    if (m === "POST" && p === "/schedule/replan") return { committed: false, expired_sessions: 0, entries: [{ task_id: "t1", starts_at: hours(30), ends_at: hours(31) }], unscheduled: [] };
+    return undefined;
+  });
+}
+
+it("offers a new plan after missed sessions and shows today's deferred work", async () => {
+  const calls: Call[] = [];
+  const missed = { id: "e1", task_id: "t1", starts_at: hours(-26), ends_at: hours(-25), status: "missed", actual_minutes: 0 };
+  renderNight(<Schedule />, { route: "schedule", api: scheduleApi({ "/schedule": [missed], "/me/learning-preferences": { guide_enabled: true, weekly_reminder: true, weekly_hours: 12, max_daily_minutes: 120 } }, calls) });
+  const strip = await screen.findByLabelText("Daily plan");
+  expect(within(strip).getByText(/Deferred/).textContent).toContain("1");
+  expect(await screen.findByText("You missed 1 session.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Propose a new plan" }));
+  expect(await screen.findByRole("status", { name: "Proposed plan" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Accept new plan" })).toBeTruthy();
+  // The plan uses the account's study budget once the server keeps it (#428).
+  const replan = calls.find((c) => c.path === "/schedule/replan");
+  expect(replan?.body).toMatchObject({ daily_limit_minutes: 120, weekly_limit_minutes: 720 });
+  expect(screen.getByRole("link", { name: /Free time: 12 h\/week/ }).getAttribute("href")).toBe("#settings");
+});
+
+it("warns when a planned session overlaps a busy block", async () => {
+  const entry = { id: "e2", task_id: "t1", starts_at: hours(5), ends_at: hours(6), status: "planned", actual_minutes: 0 };
+  const block = { id: "b1", title: "Lab 3 group call", starts_at: hours(5.5), ends_at: hours(7) };
+  renderNight(<Schedule />, { route: "schedule", api: scheduleApi({ "/schedule": [entry], "/busy-blocks": [block] }) });
+  expect(await screen.findByText(/overlaps “Lab 3 group call”/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Find a new time" })).toBeTruthy();
+});
+
+it("shows the week's summary cards on the recap", async () => {
+  const week = { ...REPORT, total_tasks: 5, completed_tasks: 4, planned_minutes: 390, completed_minutes: 315, missed_sessions: 1, completion_percent: 80, review_count: 6, completed_nodes: 4, overdue_nodes: 1, review_nodes: [{ id: "n5", title: "Recursion", roadmap_id: "r1" }] };
+  renderNight(<Recap />, {
+    route: "recap",
+    api: api([], (_m, p) => (p === "/reports/weekly" ? week : p === "/goals" ? [] : p === "/schedule" ? [] : p === "/me/weekly-reminder" ? { reminder_due: false, seconds_to_change: 10 } : undefined)),
+  });
+  expect(await screen.findByText("Week in review")).toBeTruthy();
+  expect(screen.getByText("5.25 h")).toBeTruthy();
+  expect(screen.getByText("4/5")).toBeTruthy();
+  expect(screen.getByText("Recursion")).toBeTruthy();
+});

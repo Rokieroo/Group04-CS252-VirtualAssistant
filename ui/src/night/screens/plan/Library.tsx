@@ -8,7 +8,7 @@ import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Chip, Empty, Head, Modal, Skeleton, Tabs, useToast } from "../../ui/kit";
-import { loadCourseBooks, readEnrollment, uploadMaterial, writeEnrollment } from "./api";
+import { countMaterials, loadCourseBooks, readEnrollment, uploadMaterial, writeEnrollment } from "./api";
 import { SourceReader, useL } from "./common";
 import { LibrarySaved } from "./LibrarySaved";
 
@@ -25,6 +25,20 @@ export default function Library({ arg }: { arg?: string }) {
   const onSaved = useCallback((n: number) => count("saved")(n), [count]);
   const onMine = useCallback((n: number) => count("mine")(n), [count]);
   const onBooks = useCallback((n: number) => count("books")(n), [count]);
+  // Every tab shows its count from the start, as in the design: the course in focus is counted
+  // up front; a tab that loads its own list then keeps its count current.
+  const { courses, course } = useApp();
+  const first = course?.id || courses?.[0]?.id || "";
+  useEffect(() => {
+    if (!first) return;
+    let live = true;
+    const keep = (t: Tab) => (n: number) => live && setCounts((c) => (c[t] === undefined ? { ...c, [t]: n } : c));
+    countMaterials(first).then(keep("mine"), () => undefined);
+    loadCourseBooks(first).then((r) => keep("books")(r.books.length), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [first]);
   return (
     <>
       <Head title={L("Library", "Thư viện")} sub={L("Everything you saved, uploaded or enrolled in.", "Mọi tài liệu bạn đã lưu, tải lên hoặc đăng ký.")} />

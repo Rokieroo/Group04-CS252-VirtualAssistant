@@ -23,7 +23,7 @@ import {
   type Activity,
   type ScheduleSnapshot,
 } from "./api";
-import { readStudyTime } from "../account/studyTime";
+import { loadPreferences, readStudyTime, type LearningPreferences } from "../account/studyTime";
 import { useL, useNow, useOpenStage } from "./common";
 import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, parts, rangeLabel, stamp, weekDays } from "./when";
 
@@ -36,11 +36,14 @@ type Proposal = { request: PlanRequest; plan: Plan };
 const overlaps = (a: { starts_at: string; ends_at: string }, b: { starts_at: string; ends_at: string }) =>
   Date.parse(a.starts_at) < Date.parse(b.ends_at) && Date.parse(b.starts_at) < Date.parse(a.ends_at);
 const nowMinute = () => Math.floor(Date.now() / 60000) * 60000;
-/** The next 7 days, capped by the study-time budget from Settings (readStudyTime). */
-/** PlanRequest.weekly_limit_minutes is in the backend schema but not yet in src/api's type. */
-export function weekRequest(): PlanRequest & { weekly_limit_minutes: number } {
+/**
+ * The next 7 days, capped by the study-time budget from Settings (readStudyTime): the account's
+ * value once the server keeps it (#428), otherwise this device's copy.
+ * PlanRequest.weekly_limit_minutes is in the backend schema but not yet in src/api's type.
+ */
+export function weekRequest(prefs?: LearningPreferences | null): PlanRequest & { weekly_limit_minutes: number } {
   const start = nowMinute();
-  const budget = readStudyTime();
+  const budget = readStudyTime(prefs);
   return {
     starts_at: new Date(start).toISOString(),
     ends_at: new Date(start + 7 * 86_400_000).toISOString(),
@@ -62,6 +65,9 @@ export default function Schedule() {
   const today = useAsync(() => fetchToday(), []);
   const weekly = useAsync(() => loadWeekly(), []);
   const progress = useAsync(courses ? () => loadProgress(courses) : null, [courses]);
+  // The Settings budget; a server without preferences leaves the device copy in charge.
+  const prefs = useAsync(() => loadPreferences().catch(() => null), []);
+  const budget = readStudyTime(prefs.data);
   const [view, setView] = useState<"week" | "month">("week");
   const now = useNow();
   const todayKey = parts(now, tz).key;
@@ -96,7 +102,7 @@ export default function Schedule() {
   }
   const preview = () =>
     act(async () => {
-      const request = weekRequest();
+      const request = weekRequest(prefs.data);
       setProposal({ request, plan: await replan(request) });
     });
   const accept = () =>
@@ -130,7 +136,7 @@ export default function Schedule() {
     .filter((w) => week.includes(parts(w.starts_at, tz).key))
     .reduce((n, w) => n + Math.max(0, minutesBetween(w.starts_at, w.ends_at)), 0)
     // No free windows this week yet: show the budget set in Settings instead of 0.
-    || readStudyTime().weeklyHours * 60;
+    || budget.weeklyHours * 60;
 
   const askMina = () => mina.open({ topic: "Schedule", prompt: MINA_PROMPT, courseId: course?.id });
 
