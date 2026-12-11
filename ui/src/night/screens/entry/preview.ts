@@ -94,3 +94,34 @@ previewRoute("GET", /^\/courses\/(crs_[^/]+)\/roadmaps$/, ({ match }) => {
   }));
   return Response.json([{ id: rm, roadmap_id: rm, course_id: c.id, user_id: "u", title: c.title, created_at: "2026-11-01T00:00:00Z", nodes }]);
 });
+
+/**
+ * The self-study gate (#330): questions from the contract mock, then the mock programme map,
+ * scored against the mock answer key. A goal containing "offline" shows the error state.
+ */
+previewRoute("POST", /^\/onboarding\/diagnostic:start$/, ({ body }) => {
+  const goal = String((body as { goal_text?: string } | null)?.goal_text ?? "");
+  if (/offline/i.test(goal)) return Response.json({ detail: "diagnostic_unavailable" }, { status: 503 });
+  return Response.json(mock.diagnostic);
+});
+
+previewRoute("POST", /^\/onboarding\/diagnostic\/[^/]+:submit$/, ({ body }) => {
+  const answers = ((body as { answers?: { question_id: string; selected_index: number | null }[] } | null)?.answers ?? []);
+  const key = mock.mock_answer_key as Record<string, number>;
+  const right = answers.filter((a) => key[a.question_id] === a.selected_index).length;
+  const score = answers.length ? Math.round((right / answers.length) * 1000) / 10 : 0;
+  const map = mock.program_map as unknown as ProgramMap;
+  addPreviewCourses(
+    map.courses.map((c) => ({ id: c.id, title: c.code ? `${c.code} · ${c.title}` : c.title, code: c.code ?? null, origin: "curriculum_seed", level: "university" })),
+  );
+  return Response.json({
+    diagnostic_summary: {
+      score_pct: score,
+      skill_bands: [
+        { area: "Programming Basics", level: score >= 50 ? "intermediate" : "basic", score_pct: score },
+        { area: "Data Structures", level: "basic", score_pct: Math.max(0, score - 20) },
+      ],
+    },
+    program_map: map,
+  });
+});

@@ -26,3 +26,36 @@
 .today .today-item{min-width:0}
 .today .today-item .faint{white-space:nowrap}
 .today .today-item .en-ellipsis{flex:1}
+
+/* Self-study gate (#330): goal → level → entry test, in the upload box's place. */
+.en-gate{text-align:left;gap:16px}
+.en-gate-big{margin-top:30px;padding:26px 28px;background:rgb(16 14 28/.55);backdrop-filter:blur(8px)}
+.en-gate-steps{margin-bottom:12px}
+.en-gate-h{margin:0;font:500 20px/1.3 var(--sans);letter-spacing:-.01em}
+.en-gate-h:focus,.en-q:focus{outline:none}
+.en-gate-h:focus-visible,.en-q:focus-visible{outline:2px solid var(--lav);outline-offset:4px;border-radius:6px}
+.en-gate textarea{min-height:84px}
+.en-gate-foot{gap:8px;justify-content:flex-end}
+.en-gate-back{display:flex;justify-content:center}
+.en-gate-intro{margin:0;font-size:13px}
+.en-levels{display:grid;gap:8px}
+.en-levels .level{color:var(--text);font:inherit;transition:border-color .2s,background-color .2s}
+.en-q{margin:2px 0 0;font:400 21px/1.35 var(--serif)}
+.en-q:lang(vi){font-family:var(--sans);font-size:18px}
+.en-choices{gap:8px}
+.en-choice{justify-content:flex-start;gap:12px;border-radius:12px;text-align:left;white-space:normal;height:auto;min-height:40px;padding-top:8px;padding-bottom:8px}
+.en-choice[aria-checked="true"]{border-color:var(--lav);background:rgb(169 156 255/.1);box-shadow:0 0 0 3px rgb(169 156 255/.12)}
+.en-cite summary{cursor:pointer;list-style:none;display:inline-flex}
+.en-cite summary::-webkit-details-marker{display:none}
+.en-cite summary:focus-visible{outline:2px solid var(--lav);outline-offset:2px;border-radius:99px}
+.en-cite .excerpt{margin:10px 0 0}
+@media (prefers-reduced-motion:reduce){.en-gate *{transition:none!important}}
+.en-gate-alt{margin-top:6px}
+.en-link{background:none;border:0;padding:0;color:var(--lav);font:inherit;font-size:12.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgb(169 156 255/.4)}
+.en-link:hover{color:var(--text)}
+.en-link:focus-visible{outline:2px solid var(--lav);outline-offset:2px;border-radius:4px}
+/* The gate is taller than the upload box: a smaller heading keeps the first question in view. */
+.en-start-goal .start-inner{width:min(600px,100%)}
+.en-start-goal .start-inner h1{font-size:clamp(30px,3vw,40px)}
+.en-start-goal .start-inner .brand{margin-bottom:14px!important}
+.en-start-goal .en-gate-big{margin-top:22px}

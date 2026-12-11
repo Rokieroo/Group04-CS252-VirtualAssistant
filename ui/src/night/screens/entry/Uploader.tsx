@@ -4,13 +4,14 @@
  * secondary "start from a goal" path. It runs the real pipeline (pipeline.ts), then plays the
  * genesis animation from the result and opens the new roadmap (or the program map).
  */
-import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import type { Level } from "../../../auth";
 import { useApp, type Course } from "../../data/AppData";
 import { toGStatus } from "../../graph/engine";
 import { useLivingGraph } from "../../graph/LivingGraph";
 import { navigate } from "../../router";
 import { Alert, Button, Seg, useToast } from "../../ui/kit";
+import { GoalGate, type GoalResult } from "./GoalGate";
 import {
   bindSession,
   describeProblem,
@@ -49,10 +50,6 @@ export function entryLabels(vi: boolean) {
     pasteHint: vi ? "Tuần 1 — Mệnh đề và tập hợp…" : "Week 1 — Analysis of algorithms…",
     pasteGo: vi ? "Dựng bản đồ từ nội dung này" : "Map this text",
     noSy: vi ? "Không có đề cương? Bắt đầu từ một mục tiêu" : "No syllabus? Start from a goal",
-    goalLabel: vi ? "Bạn muốn học gì, và đến mức nào?" : "What do you want to learn, and how far?",
-    goalHint: vi ? "Ví dụ: Lập trình Python cơ bản trong 8 tuần, để làm phân tích dữ liệu." : "e.g. Python basics in 8 weeks, enough for data analysis.",
-    goalGo: vi ? "Dựng lộ trình" : "Build my path",
-    cancel: vi ? "Huỷ" : "Cancel",
     tryAgain: vi ? "Thử tệp khác" : "Try another file",
     working: vi ? "Đang xử lý…" : "Working…",
     stepsCourse: vi
@@ -210,7 +207,7 @@ export function useLaunch() {
   );
 
   const playCurriculum = useCallback(
-    (out: CurriculumOutcome, kicker: string) => {
+    (out: CurriculumOutcome, kicker: string, custom?: string[]) => {
       const started = sessionAt();
       const guard = bindSession(() => sessionAt() === started);
       const sameSession = guard.ok;
@@ -218,16 +215,17 @@ export function useLaunch() {
       const { map } = out;
       engine.clear();
       engine.mode = "curriculum";
-      engine.node({ id: "prog", kind: "hub", label: map.track && map.track !== "it_cs" ? map.track : out.name, sub: vi ? `${map.courses.length} môn` : `${map.courses.length} courses`, r: 7 });
+      // The track id (it_cs, k12_vn) is not a name: the hub shows the document or goal name.
+      engine.node({ id: "prog", kind: "hub", label: short(out.name), sub: vi ? `${map.courses.length} môn` : `${map.courses.length} courses`, r: 7 });
       const steps = map.courses.map((c) => () => {
         engine.node({ id: "c:" + c.id, kind: "course", label: c.code || short(c.title), sub: c.code ? short(c.title) : undefined, r: 7, status: c.roadmap_id ? "built" : "needs" }, "prog");
         engine.link("prog", "c:" + c.id, "spoke");
         map.edges.filter((e) => e.child_course_id === c.id).forEach((e) => engine.link("c:" + e.parent_course_id, "c:" + c.id, "pre"));
       });
       const built = map.courses.filter((c) => c.roadmap_id).length;
-      const lines = vi
+      const lines = custom ?? (vi
         ? [`Đọc ${out.pages} trang`, `Tìm thấy ${map.courses.length} môn học`, "Nối điều kiện tiên quyết giữa các môn", `${built} môn đã có lộ trình · ${map.courses.length - built} môn cần đề cương`]
-        : [`Reading ${out.pages} page${out.pages === 1 ? "" : "s"}`, `Found ${map.courses.length} courses`, "Linking course prerequisites", `${built} mapped · ${map.courses.length - built} still need a syllabus`];
+        : [`Reading ${out.pages} page${out.pages === 1 ? "" : "s"}`, `Found ${map.courses.length} courses`, "Linking course prerequisites", `${built} mapped · ${map.courses.length - built} still need a syllabus`]);
       setRun({ phase: "genesis" });
       const g = lg.genesis({
         kicker,
@@ -319,7 +317,24 @@ export function useLaunch() {
     [app, vi, toast, L.review, playCourse, playCurriculum, sessionAt],
   );
 
-  return { run, launch, reset: () => setRun({ phase: "idle" }), L };
+  /** The self-study gate's result (#330): the seeded programme, played like a curriculum. */
+  const playGoal = useCallback(
+    (res: GoalResult) => {
+      const map = { ...res.program_map, edges: res.program_map.edges ?? [] };
+      const n = map.courses.length;
+      const score = Math.round(res.diagnostic_summary?.score_pct ?? 0);
+      const bands = (res.diagnostic_summary?.skill_bands ?? []).slice(0, 2);
+      const level = (l: string) => (vi ? ({ basic: "cơ bản", intermediate: "trung bình", advanced: "nâng cao" } as Record<string, string>)[l] ?? l : l);
+      const lines = vi
+        ? [`Điểm bài kiểm tra: ${score}%`, ...bands.map((b) => `${b.area} · ${level(b.level)}`), `Xếp ${n} môn theo tầng`, "Nối điều kiện tiên quyết giữa các môn"]
+        : [`Entry test score: ${score}%`, ...bands.map((b) => `${b.area} · ${level(b.level)}`), `Laying out ${n} course${n === 1 ? "" : "s"} by tier`, "Linking course prerequisites"];
+      const name = vi ? "Lộ trình của bạn" : "Your roadmap";
+      playCurriculum({ map, pages: 0, name }, vi ? "Từ mục tiêu của bạn" : "From your goal", lines);
+    },
+    [playCurriculum, vi],
+  );
+
+  return { run, launch, playGoal, reset: () => setRun({ phase: "idle" }), L };
 }
 
 /** Pipeline steps while the backend works (prototype `.pipeline`). */
@@ -348,16 +363,19 @@ function Progress({ run, steps }: { run: Extract<Run, { phase: "running" }>; ste
   );
 }
 
-export function Uploader({ variant }: { variant: "start" | "page" }) {
-  const { run, launch, reset, L } = useLaunch();
+export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; onGoalMode?: (open: boolean) => void }) {
+  const { run, launch, playGoal, reset, L } = useLaunch();
   const [kind, setKind] = useState<Kind>("auto");
   const [over, setOver] = useState(false);
-  const [goalOpen, setGoalOpen] = useState(false);
-  const [goal, setGoal] = useState("");
+  const [goalOpen, setGoalOpenState] = useState(false);
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const busy = run.phase === "running" || run.phase === "genesis";
   const big = variant === "start";
+  const setGoalOpen = (v: boolean) => {
+    setGoalOpenState(v);
+    onGoalMode?.(v);
+  };
 
   const take = (f: File | undefined) => {
     if (!f || busy) return;
@@ -367,10 +385,6 @@ export function Uploader({ variant }: { variant: "start" | "page" }) {
     e.preventDefault();
     setOver(false);
     take(e.dataTransfer.files[0]);
-  };
-  const onGoal = (e: FormEvent) => {
-    e.preventDefault();
-    if (goal.trim() && !busy) void launch(goal.trim(), "subject", { goals: true });
   };
 
   const seg = <Seg label={L.kindLabel} options={L.kinds} value={kind} onChange={setKind} />;
@@ -425,33 +439,34 @@ export function Uploader({ variant }: { variant: "start" | "page" }) {
         </Alert>
       </div>
     ) : null;
-  const goalPath = (
+  // The self-study gate (#330) replaces the upload box while it is open; the link stays secondary.
+  const gate = (
+    <GoalGate
+      big={big}
+      disabled={busy}
+      onCancel={() => setGoalOpen(false)}
+      onDone={(res) => playGoal(res)}
+      onFallback={(goal) => {
+        setGoalOpen(false);
+        void launch(goal, "subject", { goals: true });
+      }}
+    />
+  );
+  const goalLink = (
     <div className={big ? "en-goal en-goal-start" : "en-goal"}>
-      {!goalOpen ? (
-        <Button variant="ghost" sm onClick={() => setGoalOpen(true)} disabled={busy}>
-          {L.noSy} →
-        </Button>
-      ) : (
-        <form className="stack en-goal-form" onSubmit={onGoal}>
-          <label className="field">
-            {L.goalLabel}
-            <textarea value={goal} onChange={(e) => setGoal(e.target.value)} placeholder={L.goalHint} rows={3} maxLength={120000} />
-          </label>
-          <div className="row" style={{ gap: 8, justifyContent: big ? "center" : "flex-start" }}>
-            <Button variant="primary" sm type="submit" disabled={!goal.trim() || busy}>
-              {L.goalGo}
-            </Button>
-            <Button variant="ghost" sm onClick={() => setGoalOpen(false)}>
-              {L.cancel}
-            </Button>
-          </div>
-        </form>
-      )}
+      <Button variant="ghost" sm onClick={() => setGoalOpen(true)} disabled={busy}>
+        {L.noSy} →
+      </Button>
     </div>
   );
 
   if (big)
-    return (
+    return goalOpen && run.phase !== "running" ? (
+      <>
+        {error}
+        {gate}
+      </>
+    ) : (
       <>
         {drop}
         {error}
@@ -461,10 +476,17 @@ export function Uploader({ variant }: { variant: "start" | "page" }) {
           </span>
           {seg}
         </div>
-        {goalPath}
+        {goalLink}
       </>
     );
 
+  if (goalOpen && run.phase !== "running")
+    return (
+      <div className="stack">
+        {error}
+        {gate}
+      </div>
+    );
   return (
     <div className="card stack">
       <div className="field">
@@ -486,7 +508,7 @@ export function Uploader({ variant }: { variant: "start" | "page" }) {
           </div>
         </div>
       </details>
-      {goalPath}
+      {goalLink}
     </div>
   );
 }
