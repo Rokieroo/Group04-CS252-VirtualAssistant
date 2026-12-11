@@ -16,7 +16,8 @@
 .acc-mina-bar h3{margin:0}
 .mina.acc-mina .mina-body{padding-top:6px}
 @media (max-width:720px){.mina.acc-mina:not([data-docked="true"]){bottom:76px;max-height:calc(100dvh - 250px)}}
-@media (min-width:1100px){body:has(#mina-panel:not([hidden],[data-docked="true"])) .main{margin-right:464px}}
+/* Room for the open panel inside the page, so its scrollbar stays at the window edge, right of the chat. */
+@media (min-width:1100px){body:has(#mina-panel:not([hidden],[data-docked="true"])) #view{padding-right:484px}}
 
 /* #chat: the same panel, full screen beside the rail; Mina sits on the right, looking at the chat. */
 body[data-screen="chat"] #view{padding-bottom:22px}
