@@ -90,6 +90,8 @@ describe("model", () => {
       [3, "Advanced", ["D401"]],
     ]);
     expect(groupByTier({ tiers: [], courses: MAP.courses }, true)[0].label).toBe("Nền tảng");
+    expect(groupByTier(MAP, true).map((t) => t.label)).toEqual(["Nền tảng", "Cốt lõi", "Chuyên sâu"]);
+    expect(groupByTier({ ...MAP, tiers: [{ tier: 1, label: "Toán 11" }] }, true)[0].label).toBe("Toán 11");
   });
 
   it("derives needs / ready / built and who blocks a locked course", () => {
@@ -170,7 +172,9 @@ describe("Program screen", () => {
 
   it("uses Vietnamese labels for K-12 learners", async () => {
     renderNight(<Program />, { route: "program", api: api([], { name: "Lan", account_level: "k12" }) });
-    expect(await screen.findByRole("heading", { name: /Tầng 1 · Foundation/ })).toBeTruthy();
+    // The track's English tier names are shown in Vietnamese too.
+    expect(await screen.findByRole("heading", { name: /Tầng 1 · Nền tảng/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Tầng 3 · Chuyên sâu/ })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Lộ trình của bạn" })).toBeTruthy();
   });
 

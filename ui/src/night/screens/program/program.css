@@ -33,3 +33,6 @@
 .pg-actions{gap:8px;margin-top:auto;align-items:center}
 .pg-error{color:var(--red,#ff8a8a);font-size:12.5px;margin:0 0 10px}
 .pg-card:focus-within{border-color:color-mix(in srgb,var(--lav) 45%,transparent)}
+/* Code line and state chip share one row; the code line truncates instead of pushing the chip down. */
+.pg-card>.row.between:first-child{flex-wrap:nowrap}
+.pg-card>.row.between:first-child .chip{flex:none}

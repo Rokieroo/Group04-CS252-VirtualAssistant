@@ -50,8 +50,11 @@ export function programGraph(
   states: Record<string, CourseState>,
   sprouts: Record<string, Sprout>,
   hubLabel: string,
+  k12 = false,
 ) {
-  const nodes: GNodeInput[] = [{ id: HUB_ID, kind: "hub", label: hubLabel, sub: `${map.courses.length} courses`, r: 7 }];
+  const n = map.courses.length;
+  const sub = k12 ? `${n} môn` : `${n} course${n === 1 ? "" : "s"}`;
+  const nodes: GNodeInput[] = [{ id: HUB_ID, kind: "hub", label: hubLabel, sub, r: 7 }];
   const links: GLinkInput[] = [];
   const ids = new Set(map.courses.map((c) => c.id));
   map.courses.forEach((c) => {
@@ -95,9 +98,9 @@ export function useProgramGraph({
 
   useEffect(() => {
     if (!map || building) return;
-    const { nodes, links } = programGraph(map, states, sprouts, hubLabel);
+    const { nodes, links } = programGraph(map, states, sprouts, hubLabel, k12);
     engine.sync(nodes, links, "curriculum");
-  }, [map, states, sprouts, building, engine, hubLabel]);
+  }, [map, states, sprouts, building, engine, hubLabel, k12]);
 
   // Clear the highlight when leaving the page.
   useEffect(() => () => focus(null), [focus]);

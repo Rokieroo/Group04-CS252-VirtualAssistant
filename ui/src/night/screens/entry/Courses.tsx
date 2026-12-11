@@ -6,7 +6,7 @@ import { useApp, type Course } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
-import { Alert, Bar, Button, Empty, More, Skeleton } from "../../ui/kit";
+import { Alert, Bar, Button, Empty, More, Skeleton, useToast } from "../../ui/kit";
 import "./preview";
 import "./entry.css";
 
@@ -178,7 +178,7 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
 }
 
 function CourseCard({ course, L, onHide }: { course: Course; L: Labels; onHide: () => void }) {
-  const { setCourseId } = useApp();
+  const { setCourseId, k12 } = useApp();
   const rm = useAsync(() => call<Roadmap[]>(`/courses/${encodeURIComponent(course.id)}/roadmaps`).then(latest), [course.id]);
   const topics = rm.data?.nodes.filter((n) => n.type === "topic") ?? [];
   const done = topics.filter((n) => DONE.has(n.status ?? "")).length;
@@ -188,7 +188,7 @@ function CourseCard({ course, L, onHide }: { course: Course; L: Labels; onHide: 
     setCourseId(course.id);
     navigate("roadmap");
   };
-  const code = course.code || (course.level === "k12" ? "K-12" : "COURSE");
+  const code = course.code || (course.level === "k12" ? "K-12" : k12 ? "MÔN HỌC" : "COURSE");
   const title = course.code ? course.title.replace(/^.*?·\s*/, "") : course.title;
   return (
     <div className="card hover course-card en-course">
@@ -227,6 +227,7 @@ export default function Courses() {
   const app = useApp();
   const vi = app.k12;
   const L = labels(vi);
+  const toast = useToast();
   useCrumb([L.courses]);
   const [guideHidden, setGuideHidden] = useState(() => readJSON(GUIDE_KEY, false));
   const [hidden, setHidden] = useState<string[]>(() => readJSON(HIDDEN_KEY, []));
@@ -304,7 +305,14 @@ export default function Courses() {
         <div className="grid g3" style={{ marginTop: 16 }} aria-label={L.courses} role="list">
           {visible.map((c) => (
             <div role="listitem" key={c.id} className="en-li">
-              <CourseCard course={c} L={L} onHide={() => setHiddenList([...hidden, c.id])} />
+              <CourseCard
+                course={c}
+                L={L}
+                onHide={() => {
+                  setHiddenList([...hidden, c.id]);
+                  toast(L.hiddenToast);
+                }}
+              />
             </div>
           ))}
           <div role="listitem" className="en-li">

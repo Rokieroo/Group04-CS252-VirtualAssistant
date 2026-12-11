@@ -23,6 +23,7 @@ const NAV: Partial<Record<RouteId, string>> = {
   stage: "roadmap",
   graph: "roadmap",
   courses: "roadmap",
+  upload: "roadmap",
   library: "library",
   schedule: "schedule",
   recap: "schedule",

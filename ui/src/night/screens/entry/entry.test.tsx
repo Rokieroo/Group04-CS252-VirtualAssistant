@@ -267,6 +267,32 @@ describe("Courses", () => {
     fireEvent.click(screen.getByRole("button", { name: "Data Structures" }));
     expect(location.hash).toBe("#roadmap");
   });
+  it("hides a course from the ⋯ menu, says so, and shows it again; the guide can be reopened", async () => {
+    renderNight(<Courses />, {
+      api: (_m, p) => {
+        if (p === "/me") return ME;
+        if (p === "/courses") return [COURSE];
+        if (p === "/today") return { day: "2026-12-10", total_minutes: 0, free_minutes: 0, items: [], deferred: [] };
+        if (p === "/reviews/due") return [];
+        if (p === "/courses/c1/roadmaps") return [];
+        if (p === "/availability") return [];
+      },
+    });
+    const menu = await screen.findByRole("button", { name: "Open roadmap: CS163 · Data Structures" });
+    fireEvent.click(menu);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Hide" }));
+    expect(screen.queryByRole("button", { name: "Data Structures" })).toBeNull();
+    expect(screen.getByText("Course hidden.")).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem("pathly.night.hiddenCourses") || "[]")).toEqual(["c1"]);
+    fireEvent.click(screen.getByRole("button", { name: "1 hidden course" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(await screen.findByRole("button", { name: "Data Structures" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(screen.queryByText(/Getting started ·/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show getting started" }));
+    expect(screen.getByText(/Getting started ·/)).toBeTruthy();
+  });
   it("selects the course that owns a stage due today before opening it", async () => {
     localStorage.setItem("pathly.night.course", "c1");
     const OTHER = { ...COURSE, id: "c2", title: "MTH101 · Calculus", code: "MTH101" };

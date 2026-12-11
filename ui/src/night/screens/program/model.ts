@@ -61,9 +61,12 @@ export interface TierGroup {
   courses: ProgramCourse[];
 }
 
+const EN_TIERS: Record<string, string> = { foundation: "Nền tảng", core: "Cốt lõi", advanced: "Chuyên sâu" };
+
 /** Courses grouped by tier, lowest first; tiers with no course are left out. */
 export function groupByTier(map: Pick<ProgramMap, "tiers" | "courses">, k12 = false): TierGroup[] {
-  const labels = new Map(map.tiers.map((t) => [t.tier, t.label]));
+  // K-12 learners read Vietnamese: the track's default English tier names are translated.
+  const labels = new Map(map.tiers.map((t) => [t.tier, (k12 && EN_TIERS[t.label.trim().toLowerCase()]) || t.label]));
   const tiers = [...new Set(map.courses.map((c) => c.tier || 1))].sort((a, b) => a - b);
   return tiers.map((tier) => ({
     tier,
