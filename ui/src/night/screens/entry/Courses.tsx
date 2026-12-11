@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { call } from "../../../api/backend";
 import { fetchDueReviews } from "../../../api/reviews";
 import type { Roadmap, RoadmapNode } from "../../../api/types";
@@ -7,6 +7,7 @@ import { useAsync } from "../../data/useAsync";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Empty, More, Skeleton, useToast } from "../../ui/kit";
+import { bindSession } from "./pipeline";
 import "./preview";
 import "./entry.css";
 
@@ -65,6 +66,7 @@ function labels(vi: boolean) {
     open: vi ? "Mở lộ trình" : "Open roadmap",
     next: vi ? "Tiếp theo" : "Next",
     allDone: vi ? "Đã xong mọi chặng" : "Every stage done",
+    lockedRest: vi ? "Các chặng còn lại đang khoá" : "The remaining stages are locked",
     noRoadmap: vi ? "Chưa có lộ trình" : "No roadmap yet",
     newCourse: vi ? "Môn mới" : "New course",
     newSub: vi ? "Đề cương hoặc chương trình học" : "Syllabus or curriculum",
@@ -79,28 +81,67 @@ function labels(vi: boolean) {
 type Labels = ReturnType<typeof labels>;
 
 /**
- * The course whose latest roadmap holds `nodeId`. /today lists stages from every course, but the
- * stage page looks the node up in the selected course's roadmap. null when no course has it.
+ * The course whose latest roadmap holds each of `nodeIds`. /today lists stages from every course,
+ * but the stage page looks the node up in the selected course's roadmap. null when no course has it.
  */
-async function stageCourse(nodeId: string, current: { courseId?: string; roadmap?: Roadmap | null }, courses: Course[]): Promise<string | null> {
-  if (current.courseId && current.roadmap?.nodes.some((n) => n.id === nodeId)) return current.courseId;
-  const others = courses.filter((c) => c.id !== current.courseId);
-  const found = await Promise.all(
-    others.map((c) =>
-      call<Roadmap[]>(`/courses/${encodeURIComponent(c.id)}/roadmaps`)
-        .then((list) => (latest(list)?.nodes.some((n) => n.id === nodeId) ? c.id : null))
-        .catch(() => null),
-    ),
-  );
-  return found.find(Boolean) ?? null;
+async function stageCourses(
+  nodeIds: string[],
+  current: { courseId?: string; roadmap?: Roadmap | null },
+  courses: Course[],
+): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
+  const rest: string[] = [];
+  for (const id of nodeIds) {
+    if (current.courseId && current.roadmap?.nodes.some((n) => n.id === id)) out[id] = current.courseId;
+    else rest.push(id);
+  }
+  if (rest.length) {
+    const others = courses.filter((c) => c.id !== current.courseId);
+    const lists = await Promise.all(
+      others.map((c) =>
+        call<Roadmap[]>(`/courses/${encodeURIComponent(c.id)}/roadmaps`)
+          .then((list) => ({ id: c.id, nodes: new Set((latest(list)?.nodes ?? []).map((n) => n.id)) }))
+          .catch(() => null),
+      ),
+    );
+    for (const id of rest) out[id] = lists.find((l) => l?.nodes.has(id))?.id ?? null;
+  }
+  return out;
+}
+
+/**
+ * A stage link that opens in its own course: a new tab (Ctrl/Cmd/Shift-click) reads `?course=`
+ * at start-up instead of the course stored for this browser.
+ */
+function stageHref(nodeId: string, owner: string | null | undefined) {
+  if (!owner) return href("stage", nodeId);
+  const u = new URL(location.href);
+  u.searchParams.set("course", owner);
+  return `${u.pathname}${u.search}${href("stage", nodeId)}`;
 }
 
 /** Today card (#336): stages due, review cards due, upcoming milestones. */
 export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; milestones: RoadmapNode[] }) {
-  const { course, roadmap, courses, setCourseId } = useApp();
+  const { course, roadmap, courses, setCourseId, liveSession } = useApp();
   const day = useAsync(() => call<Day>("/today"), []);
   const due = useAsync(() => fetchDueReviews(50), []);
   const stages = day.data ? [...(day.data.items ?? []), ...(day.data.deferred ?? [])].filter((a) => a.kind === "study" && a.node_id).slice(0, 3) : [];
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  // Each stage's own course, looked up ahead so a plain click opens it at once and a link
+  // opened in a new tab carries it.
+  const stageIds = stages.map((a) => a.node_id!);
+  const idsKey = stageIds.join("\u0000");
+  const owners = useAsync(
+    () => (stageIds.length ? stageCourses(stageIds, { courseId: course?.id, roadmap }, courses ?? []) : Promise.resolve({} as Record<string, string | null>)),
+    [idsKey, course?.id, roadmap, courses],
+  );
+  const ownerOf = (id: string) => (!owners.loading && owners.data && id in owners.data ? owners.data[id] : undefined);
   const reviewMinutes = Math.max(1, Math.round((due.data?.length ?? 0) * 1));
   return (
     <section className="card today" aria-label={L.today}>
@@ -117,15 +158,25 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
             <a
               key={a.node_id!}
               className="today-item"
-              href={href("stage", a.node_id!)}
+              href={stageHref(a.node_id!, ownerOf(a.node_id!))}
               onClick={(e) => {
+                // A new tab or window follows the link, which names the owner course once known.
                 if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                 e.preventDefault();
                 const id = a.node_id!;
                 // Select the stage's own course first, or the stage page searches the wrong roadmap.
-                void stageCourse(id, { courseId: course?.id, roadmap }, courses ?? []).then((owner) => {
+                const go = (owner: string | null) => {
                   if (owner && owner !== course?.id) setCourseId(owner);
                   navigate("stage", id);
+                };
+                const known = ownerOf(id);
+                if (known !== undefined) return go(known);
+                // Still looking: drop the answer once the learner has left this screen or the
+                // session has changed, so it never pulls them back or selects a stale course.
+                const started = liveSession();
+                const guard = bindSession(() => alive.current && liveSession() === started);
+                void stageCourses([id], { courseId: course?.id, roadmap }, courses ?? []).then((found) => {
+                  if (guard.ok()) go(found[id] ?? null);
                 });
               }}
             >
@@ -177,13 +228,25 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
   );
 }
 
-function CourseCard({ course, L, onHide }: { course: Course; L: Labels; onHide: () => void }) {
+/**
+ * Course progress as the backend reports it (GET /program-map `progress_pct`). Without it, the
+ * same rule from the roadmap: every canonical stage (topics and milestones, not the learner's
+ * own topics) counts.
+ */
+function localProgress(nodes: RoadmapNode[]) {
+  const canonical = nodes.filter((n) => n.origin !== "user_custom");
+  if (!canonical.length) return 0;
+  return (100 * canonical.filter((n) => DONE.has(n.status ?? "")).length) / canonical.length;
+}
+
+function CourseCard({ course, L, onHide, progress }: { course: Course; L: Labels; onHide: () => void; progress?: number }) {
   const { setCourseId, k12 } = useApp();
   const rm = useAsync(() => call<Roadmap[]>(`/courses/${encodeURIComponent(course.id)}/roadmaps`).then(latest), [course.id]);
-  const topics = rm.data?.nodes.filter((n) => n.type === "topic") ?? [];
-  const done = topics.filter((n) => DONE.has(n.status ?? "")).length;
-  const pct = topics.length ? Math.round((done / topics.length) * 100) : 0;
-  const next = topics.find((n) => !DONE.has(n.status ?? "") && n.status !== "locked");
+  const nodes = rm.data?.nodes ?? [];
+  const pct = rm.data ? Math.round(progress ?? localProgress(nodes)) : 0;
+  const isOpen = (n: RoadmapNode) => !DONE.has(n.status ?? "") && n.status !== "locked";
+  const stagesLeft = nodes.filter((n) => (n.type === "topic" || n.type === "milestone") && !DONE.has(n.status ?? ""));
+  const next = stagesLeft.find((n) => n.type === "topic" && isOpen(n)) ?? stagesLeft.find(isOpen);
   const open = () => {
     setCourseId(course.id);
     navigate("roadmap");
@@ -211,7 +274,7 @@ function CourseCard({ course, L, onHide }: { course: Course; L: Labels; onHide: 
         <>
           <Bar value={pct / 100} />
           <div className="row between" style={{ fontSize: 13, flexWrap: "nowrap" }}>
-            <span className="muted en-ellipsis">{!rm.data ? L.noRoadmap : next ? `${L.next}: ${next.title}` : L.allDone}</span>
+            <span className="muted en-ellipsis">{!rm.data ? L.noRoadmap : next ? `${L.next}: ${next.title}` : stagesLeft.length ? L.lockedRest : L.allDone}</span>
             <span className="mono" style={{ fontSize: 12 }}>
               {pct}%
             </span>
@@ -233,6 +296,15 @@ export default function Courses() {
   const [hidden, setHidden] = useState<string[]>(() => readJSON(HIDDEN_KEY, []));
   const [showHidden, setShowHidden] = useState(false);
   const avail = useAsync(() => call<unknown[]>("/availability").catch(() => [] as unknown[]), []);
+  // Canonical course progress (#323): completed canonical stages over all of them, counted
+  // before the gate overlay. Reloaded with the course list.
+  const progress = useAsync(
+    () =>
+      call<{ courses?: { id: string; progress_pct?: number | null }[] }>("/program-map")
+        .then((m) => new Map((m.courses ?? []).flatMap((c) => (typeof c.progress_pct === "number" ? [[c.id, c.progress_pct] as const] : []))))
+        .catch(() => new Map<string, number>()),
+    [app.courses],
+  );
 
   const roadmap = app.roadmap ?? null;
   const milestones = (roadmap?.nodes ?? [])
@@ -308,6 +380,7 @@ export default function Courses() {
               <CourseCard
                 course={c}
                 L={L}
+                progress={progress.data?.get(c.id)}
                 onHide={() => {
                   setHiddenList([...hidden, c.id]);
                   toast(L.hiddenToast);

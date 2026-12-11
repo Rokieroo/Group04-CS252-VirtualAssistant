@@ -18,6 +18,7 @@ import { readPages } from "../../../api/demoParser";
 import { syllabusError, validateDraft } from "../../../api/syllabus";
 import type { Level } from "../../../auth";
 import type { Course } from "../../data/AppData";
+import { generateRoadmap } from "../../data/generate";
 import { keepDraft } from "./drafts";
 
 export type Kind = "auto" | "subject" | "curriculum";
@@ -135,6 +136,37 @@ export function namingKey(input: File | string) {
   return `${code ?? ""}\u0000${title}`;
 }
 
+const bytesOf = (f: Blob): Promise<ArrayBuffer> =>
+  typeof f.arrayBuffer === "function"
+    ? f.arrayBuffer()
+    : new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result as ArrayBuffer);
+        r.onerror = () => reject(r.error);
+        r.readAsArrayBuffer(f);
+      });
+
+/**
+ * True when `b` is the same input as `a`: the same pasted text, or the same document (the same
+ * File, or a file with the same name and the same bytes). A derived title is not enough: two
+ * different documents named "syllabus.pdf" must not resume the same failed import.
+ */
+export async function sameInput(a: File | string, b: File | string): Promise<boolean> {
+  if (a === b) return true;
+  if (typeof a === "string" || typeof b === "string") return false;
+  if (a.name !== b.name || a.size !== b.size || a.type !== b.type) return false;
+  try {
+    const [x, y] = await Promise.all([bytesOf(a), bytesOf(b)]);
+    const u = new Uint8Array(x);
+    const v = new Uint8Array(y);
+    if (u.length !== v.length) return false;
+    for (let i = 0; i < u.length; i++) if (u[i] !== v[i]) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function runCoursePipeline(
   input: File | string,
   {
@@ -200,11 +232,17 @@ export async function runCoursePipeline(
   const saved = await liveCoreService.confirm(draft);
   step(2);
   guard.check();
-  const generated = await liveCoreService.generate(saved.id, course.id);
+  // The server commits the roadmap before it answers: a failed edges read afterwards is not a
+  // failed build (a retry would generate a second roadmap).
+  const { roadmap: generated, edgesRead } = await generateRoadmap(saved.id, course.id);
   const topics = generated.nodes.filter((n) => n.type === "topic").length;
   step(3, `${topics} stage${topics === 1 ? "" : "s"}`);
-  guard.check();
-  const roadmap = await liveCoreService.save(generated);
+  // Without the stored edges, save() would DELETE every stored edge missing from the empty list.
+  let roadmap = generated;
+  if (edgesRead) {
+    guard.check();
+    roadmap = await liveCoreService.save(generated);
+  }
   step(4, `${roadmap.edges.length} link${roadmap.edges.length === 1 ? "" : "s"}`);
   return { status: "built", course, draft: saved, roadmap, pages };
 }
