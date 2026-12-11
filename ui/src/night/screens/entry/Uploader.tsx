@@ -14,12 +14,13 @@ import { Alert, Button, Seg, useToast } from "../../ui/kit";
 import { GoalGate, type GoalResult } from "./GoalGate";
 import {
   bindSession,
+  checkFile,
   describeProblem,
   detectKind,
   looksLikeCurriculum,
   runCoursePipeline,
   runCurriculumPipeline,
-  namingKey,
+  sameInput,
   SessionChanged,
   type CourseOutcome,
   type CurriculumOutcome,
@@ -51,6 +52,10 @@ export function entryLabels(vi: boolean) {
     pasteGo: vi ? "Dựng bản đồ từ nội dung này" : "Map this text",
     noSy: vi ? "Không có đề cương? Bắt đầu từ một mục tiêu" : "No syllabus? Start from a goal",
     tryAgain: vi ? "Thử tệp khác" : "Try another file",
+    retry: vi ? "Thử lại" : "Retry",
+    listFailed: vi
+      ? { kind: "other" as const, title: "Môn học đã được tạo nhưng chưa tải được danh sách môn.", detail: "Hãy thử lại để mở lộ trình." }
+      : { kind: "other" as const, title: "Your course was created, but the course list did not load.", detail: "Retry to open its roadmap." },
     working: vi ? "Đang xử lý…" : "Working…",
     stepsCourse: vi
       ? ["Lưu tệp", "Tìm tuần học, mục tiêu và bài kiểm tra", "Xác nhận đề cương", "Dựng lộ trình", "Nối các điều kiện tiên quyết"]
@@ -70,7 +75,8 @@ type Run =
   | { phase: "idle" }
   | { phase: "running"; kind: "subject" | "curriculum"; name: string; step: number; notes: Record<number, string> }
   | { phase: "genesis" }
-  | { phase: "error"; problem: Problem };
+  /** `retry` resumes this run (the same input, or the same finished course); a new file starts over. */
+  | { phase: "error"; problem: Problem; retry?: () => void };
 
 const short = (t: string) => (t.length > 38 ? t.slice(0, 36) + "…" : t);
 
@@ -87,9 +93,11 @@ export function useLaunch() {
   const [pending, setPending] = useState<string | null>(null);
   const alive = useRef(true);
   const cancelRef = useRef<(() => void) | null>(null);
-  // A course a failed run created (POST /courses worked, a later step did not): the next
-  // run for the same input reuses it instead of adding a duplicate.
-  const orphan = useRef<{ course: Course; key: string } | null>(null);
+  // A course a failed run created (POST /courses worked, a later step did not): retrying that
+  // run, or running the same document or text again, reuses it instead of adding a duplicate.
+  // It is bound to the input itself, not its derived name: another file called "syllabus.pdf"
+  // starts a new course.
+  const orphan = useRef<{ course: Course; input: File | string; goals: boolean } | null>(null);
   // The app's authentication generation, when AppData provides one (the bearer is compared too).
   const sessionNow = (app as { session?: number }).session;
   const sessionRef = useRef(sessionNow);
@@ -163,12 +171,29 @@ export function useLaunch() {
         doneLine: L.courseNext,
         onDone: () => {
           cancelRef.current = null;
-          void app.reloadCourses().then(() => {
-            if (!sameSession()) return;
-            app.setCourseId(c.id);
-            if (app.course?.id === c.id) void app.reloadRoadmap();
-            setPending(c.id);
-          });
+          const open = () => {
+            void app.reloadCourses().then((list) => {
+              // Signed out, or left the screen meanwhile: keep the refreshed list, change nothing else.
+              if (!sameSession() || !alive.current) return;
+              if (!list.some((x) => x.id === c.id)) {
+                // The list did not load (or lacks the course): leave the busy state so the
+                // learner can retry instead of waiting on a course that is not listed.
+                setRun({
+                  phase: "error",
+                  problem: L.listFailed,
+                  retry: () => {
+                    setRun({ phase: "genesis" });
+                    open();
+                  },
+                });
+                return;
+              }
+              app.setCourseId(c.id);
+              if (app.course?.id === c.id) void app.reloadRoadmap();
+              setPending(c.id);
+            });
+          };
+          open();
         },
       });
       // Leaving the page mid-animation: the course exists, so still list and select it.
@@ -179,7 +204,7 @@ export function useLaunch() {
         });
       };
     },
-    [lg, app, vi, L.courseReady, L.courseNext, sessionAt],
+    [lg, app, vi, L.courseReady, L.courseNext, L.listFailed, sessionAt],
   );
 
   const playCurriculum = useCallback(
@@ -214,7 +239,8 @@ export function useLaunch() {
         onDone: () => {
           cancelRef.current = null;
           void app.reloadCourses().then(() => {
-            if (sameSession()) navigate("program");
+            // Left for another screen meanwhile: the list is refreshed, the destination stays theirs.
+            if (sameSession() && alive.current) navigate("program");
           });
         },
       });
@@ -227,7 +253,7 @@ export function useLaunch() {
   );
 
   const launch = useCallback(
-    async (input: File | string, chosen: Kind, { goals = false }: { goals?: boolean } = {}) => {
+    async function launch(input: File | string, chosen: Kind, { goals = false }: { goals?: boolean } = {}): Promise<void> {
       const file = typeof input === "string" ? undefined : input;
       const name = file?.name ?? (goals ? (vi ? "Mục tiêu của bạn" : "Your goal") : vi ? "Nội dung đã dán" : "Pasted text");
       const level: Level = app.user?.account_level ?? "university";
@@ -240,7 +266,11 @@ export function useLaunch() {
       setRun({ phase: "running", kind, name, step: 0, notes: {} });
       try {
         if (goals) kind = "subject";
-        else if (file) kind = await detectKind(file, chosen);
+        else if (file) {
+          // Refuse a file the pipeline would refuse before reading it to detect its kind.
+          checkFile(file);
+          kind = await detectKind(file, chosen);
+        }
         else if (chosen === "auto" && looksLikeCurriculum(input as string)) kind = "curriculum";
         if (!alive.current) return;
         setRun({ phase: "running", kind, name, step: 0, notes: {} });
@@ -256,7 +286,9 @@ export function useLaunch() {
           else void app.reloadCourses();
           return;
         }
-        const existing = orphan.current?.key === namingKey(input) ? orphan.current.course : null;
+        const left = orphan.current;
+        const existing = left && left.goals === goals && (await sameInput(left.input, input)) ? left.course : null;
+        if (!alive.current) return;
         const out = await runCoursePipeline(input, { goals, level, existing, guard, onCourse: (c) => (created = c) }, step);
         orphan.current = null;
         if (!guard.ok()) return;
@@ -267,8 +299,9 @@ export function useLaunch() {
         if (out.status === "review") {
           toast(L.review);
           await app.reloadCourses();
-          // The session may have ended while the list reloaded: open nothing for the next learner.
-          if (!guard.ok()) return;
+          // The session may have ended, or the learner left this screen, while the list
+          // reloaded: keep the refreshed list, but do not replace where they are now.
+          if (!guard.ok() || !alive.current) return;
           app.setCourseId(out.course.id);
           // Name the course: the syllabus page must not open the previously selected one.
           navigate("syllabus", out.course.id);
@@ -282,12 +315,15 @@ export function useLaunch() {
           if (alive.current) setRun({ phase: "idle" });
           return;
         }
+        let retry: (() => void) | undefined;
         if (created) {
-          // The course was created before the failure: keep it for a retry, and list it.
-          orphan.current = { course: created, key: namingKey(input) };
+          // The course was created before the failure: keep it for a retry of this same
+          // input, and list it.
+          orphan.current = { course: created, input, goals };
+          retry = () => void launch(input, chosen, { goals });
           void app.reloadCourses();
         }
-        if (alive.current) setRun({ phase: "error", problem: describeProblem(e, { vi, file, curriculum: kind === "curriculum" }) });
+        if (alive.current) setRun({ phase: "error", problem: describeProblem(e, { vi, file, curriculum: kind === "curriculum" }), retry });
       }
     },
     [app, vi, toast, L.review, playCourse, playCurriculum, sessionAt],
@@ -404,7 +440,25 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
   const error =
     run.phase === "error" ? (
       <div className={big ? "en-error-start" : undefined}>
-        <Alert tone="red" action={<Button sm onClick={reset}>{L.tryAgain}</Button>}>
+        <Alert
+          tone="red"
+          action={
+            run.retry ? (
+              <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                <Button sm onClick={run.retry}>
+                  {L.retry}
+                </Button>
+                <Button sm onClick={reset}>
+                  {L.tryAgain}
+                </Button>
+              </div>
+            ) : (
+              <Button sm onClick={reset}>
+                {L.tryAgain}
+              </Button>
+            )
+          }
+        >
           <b>{run.problem.title}</b>
           {run.problem.detail && (
             <>

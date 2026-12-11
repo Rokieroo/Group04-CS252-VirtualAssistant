@@ -132,6 +132,10 @@ export class GraphEngine {
   private rect: { R: { left: number; top: number; width: number; height: number }; s: number; ox: number; oy: number } | null = null;
   private mq: MediaQueryList | null = null;
   private reduced = false;
+  /** Explore mode shows the whole graph (meet) instead of filling the screen (slice). */
+  private fit = false;
+  private settleJob = 0;
+  private settleTimer = 0;
   private frameN = 0;
   private lastMove = -Infinity;
   private lastActive = 0;
@@ -173,6 +177,8 @@ export class GraphEngine {
   }
   unmount() {
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.settleTimer);
+    this.settleJob++;
     cancelAnimationFrame(this.enterRaf);
     this.raf = 0;
     this.enterRaf = 0;
@@ -369,6 +375,7 @@ export class GraphEngine {
   sync(nodes: GNodeInput[], links: GLinkInput[], mode: GraphEngine["mode"]) {
     const want = new Set(nodes.map((n) => n.id));
     const before = this.nodes.length + this.links.length;
+    const linksBefore = this.links.length;
     let removed = 0;
     [...this.by.keys()].forEach((id) => {
       if (!want.has(id)) {
@@ -394,6 +401,22 @@ export class GraphEngine {
           ex.g.querySelector(".lbl")!.textContent = n.label;
           touched = true;
         }
+        // The second line (a hub's course count) can change, appear or go; position and pin stay.
+        if ((n.sub ?? undefined) !== (ex.sub ?? undefined)) {
+          ex.sub = n.sub;
+          let el = ex.g.querySelector<SVGTextElement>(".lbl2");
+          if (n.sub) {
+            if (!el) {
+              el = document.createElementNS(NS, "text") as SVGTextElement;
+              el.setAttribute("class", "lbl2");
+              el.setAttribute("y", String(ex.r + 28));
+              el.setAttribute("text-anchor", "middle");
+              ex.g.appendChild(el);
+            }
+            el.textContent = n.sub;
+          } else el?.remove();
+          touched = true;
+        }
       } else this.node(n, neighbour.get(n.id));
     });
     links.forEach((l) => this.link(l.source, l.target, l.cls ?? ""));
@@ -408,7 +431,15 @@ export class GraphEngine {
       }
       return keep;
     });
-    this.mode = nodes.length ? mode : "empty";
+    const nextMode = nodes.length ? mode : "empty";
+    if (nextMode !== this.mode) {
+      this.mode = nextMode;
+      // Consumers (the rail's Roadmap link) follow the mode even when the node count is unchanged.
+      this.changed();
+    }
+    // New or removed links around the focused node must light up on the next frame, which only
+    // re-highlights when the focus changes: drop the cached focus.
+    if (fresh.length || removed || this.links.length !== linksBefore) this.hover = undefined as unknown as null;
     // With reduced motion there is no live animation to finish the layout, so settle it fully here.
     if (fresh.length) this.settle(this.reduced || fresh.length === nodes.length ? 400 : 120);
     // Nothing changed (a re-render with the same data): leave a settled graph alone.
@@ -424,18 +455,39 @@ export class GraphEngine {
   /**
    * Run the layout ahead of time so a graph appears already spread out. Bounded by a time budget
    * (a 200-node graph took ~150 ms for 400 steps, one long frame): whatever is left settles in
-   * the live animation. With reduced motion there is no live animation, so it runs to the end.
+   * the live animation. With reduced motion there is no live animation, so the rest runs in
+   * budgeted chunks between frames and only the final layout is drawn.
    */
   settle(steps = 400) {
+    const job = ++this.settleJob;
     this.alpha = 1;
+    let left = this.settleFor(steps);
+    if (!left || !this.reduced) {
+      this.render();
+      this.heat(0.1);
+      return;
+    }
+    const more = () => {
+      // A newer settle (or an unmount) took over.
+      if (job !== this.settleJob || !this.svg) return;
+      left = this.settleFor(left);
+      if (left) this.settleTimer = window.setTimeout(more, 0);
+      else {
+        this.render();
+        this.heat(0.1);
+      }
+    };
+    this.settleTimer = window.setTimeout(more, 0);
+  }
+  /** Up to `steps` layout steps within SETTLE_BUDGET ms; returns how many are left. */
+  private settleFor(steps: number) {
     const t0 = now();
     for (let i = 0; i < steps; i++) {
       this.step();
       this.alpha = Math.max(0.05, this.alpha * 0.992);
-      if (!this.reduced && i % 20 === 19 && now() - t0 > SETTLE_BUDGET) break;
+      if (i % 20 === 19 && now() - t0 > SETTLE_BUDGET) return steps - i - 1;
     }
-    this.render();
-    this.heat(0.1);
+    return 0;
   }
 
   /**
@@ -446,10 +498,21 @@ export class GraphEngine {
   private frame() {
     if (this.rect) return this.rect;
     const R = this.svg ? this.svg.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
-    const s = Math.max(R.width / W, R.height / H) || 1;
+    const s = (this.fit ? Math.min(R.width / W, R.height / H) : Math.max(R.width / W, R.height / H)) || 1;
     const f = { R: { left: R.left, top: R.top, width: R.width, height: R.height }, s, ox: (R.width - W * s) / 2, oy: (R.height - H * s) / 2 };
     if (R.width > 0) this.rect = f;
     return f;
+  }
+  /**
+   * Fit the whole graph in the viewport (explore mode, so every node can be reached on a phone)
+   * or fill the screen with it (the backdrop). Drawing and hit testing switch together.
+   */
+  setFit(on: boolean) {
+    if (this.fit === on) return;
+    this.fit = on;
+    this.svg?.setAttribute("preserveAspectRatio", on ? "xMidYMid meet" : "xMidYMid slice");
+    this.rect = null;
+    this.render();
   }
   fromClient(x: number, y: number) {
     const { R, s, ox, oy } = this.frame();

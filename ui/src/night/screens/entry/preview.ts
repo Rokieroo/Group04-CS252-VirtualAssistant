@@ -7,10 +7,13 @@
  * File names can trigger the error states: "scan" → image-only PDF, "notsy" → not a syllabus,
  * "broken" → damaged file.
  */
+import { call } from "../../../api/backend";
+import type { RoadmapNode } from "../../../api/types";
 import mock from "../../../demo-data/pathly-v1-mock.json";
 import { sampleRequest } from "../../../demo/sampleRequest";
 import type { Course } from "../../data/AppData";
 import { isFreshPreview, previewRoute, previewState } from "../../data/preview";
+import { previewProgramMap } from "../program/preview";
 import type { ProgramMap } from "./pipeline";
 
 export const SAMPLE_COURSE = "00000000-0000-0000-0000-00000000013a";
@@ -21,12 +24,21 @@ const S = SAMPLE_COURSE.replace(/-/g, "\\-");
 const recorded = async <T,>(path: string): Promise<T> => (await sampleRequest("/api/v1" + path)).json() as Promise<T>;
 const fail = (status: number, detail: string) => Response.json({ detail }, { status });
 
-/** The courses GET /courses returns in a fresh preview. */
+/**
+ * Courses an upload, a curriculum import or the goal gate added. GET /courses lists them in
+ * every preview: alone in a fresh one, after the recorded courses otherwise.
+ */
 function addPreviewCourses(list: Course[]) {
-  if (!isFreshPreview()) return;
   const now = previewState.read<Course[]>("courses", []);
   previewState.write("courses", [...now, ...list.filter((c) => !now.some((x) => x.id === c.id))]);
 }
+
+previewRoute("GET", /^\/courses$/, async () => {
+  const added = previewState.read<Course[]>("courses", []);
+  if (isFreshPreview()) return Response.json(added);
+  const base = await recorded<Course[]>("/courses");
+  return Response.json([...base, ...added.filter((c) => !base.some((x) => x.id === c.id))]);
+});
 
 previewRoute("POST", /^\/auth\/(login|register)$/, () => Response.json({ access_token: "sample-session", token_type: "bearer" }));
 
@@ -74,25 +86,34 @@ previewRoute("POST", /^\/program-map:import$/, () => {
   return Response.json(map, { status: 201 });
 });
 
-/** Course cards on #courses for the curriculum's courses: a small roadmap shaped by progress_pct. */
-previewRoute("GET", /^\/courses\/(crs_[^/]+)\/roadmaps$/, ({ match }) => {
-  const c = (mock.program_map as unknown as ProgramMap).courses.find((x) => x.id === match[1]);
+/**
+ * Course cards on #courses for the curriculum's courses: the course's current roadmap (the one
+ * the programme preview generated, once it has), with the nodes its graph route serves, shaped
+ * by progress_pct.
+ */
+previewRoute("GET", /^\/courses\/(crs_[^/]+)\/roadmaps$/, async ({ match }) => {
+  const c = previewProgramMap().courses.find((x) => x.id === match[1]);
   if (!c?.roadmap_id) return Response.json([]);
   const rm = c.roadmap_id;
-  const done = Math.round(((c.progress_pct ?? 0) / 100) * 5);
-  const nodes = Array.from({ length: 5 }, (_, i) => ({
-    id: `${rm}_n${i + 1}`,
+  const graph = await call<{ nodes: RoadmapNode[] }>(`/roadmaps/${encodeURIComponent(rm)}/graph`).catch(() => null);
+  const base = graph?.nodes.length
+    ? graph.nodes
+    : Array.from({ length: 5 }, (_, i) => ({ id: `${rm}_n${i + 1}`, title: `${c.code || c.title} · week ${i + 1}`, week: i + 1 }));
+  const done = Math.round(((c.progress_pct ?? 0) / 100) * base.length);
+  const nodes = base.map((n, i) => ({
+    id: n.id,
     roadmap_id: rm,
     type: "topic",
     kind: "topic",
-    title: `${c.code ?? c.title} · week ${i + 1}`,
-    week: i + 1,
+    title: n.title,
+    week: n.week ?? i + 1,
     duration_minutes: 90,
     due_at: null,
     covers: [],
     status: i < done ? "done" : i === done ? "available" : "locked",
   }));
-  return Response.json([{ id: rm, roadmap_id: rm, course_id: c.id, user_id: "u", title: c.title, created_at: "2026-11-01T00:00:00Z", nodes }]);
+  const created = rm.startsWith("rm_preview_") ? new Date().toISOString() : "2026-11-01T00:00:00Z";
+  return Response.json([{ id: rm, roadmap_id: rm, course_id: c.id, user_id: "u", title: c.title, created_at: created, nodes }]);
 });
 
 /**

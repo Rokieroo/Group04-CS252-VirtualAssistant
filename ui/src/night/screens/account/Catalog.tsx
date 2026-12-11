@@ -78,8 +78,13 @@ function CatalogPage({ t }: { t: (en: string, vi: string) => string }) {
   const [done, setDone] = useState({ verified: 0, rejected: 0 });
   const rows = useRef(new Map<string, HTMLTableRowElement>());
   const focusNext = useRef<string | null>(null);
+  // The batch ran out and the next one is loading: focus its first row when it arrives.
+  const focusFirst = useRef(false);
 
   const items = useMemo(() => queue.data ?? [], [queue.data]);
+  // The queue as last rendered: a refresh ("Retry now") can land while a decision is pending.
+  const latest = useRef(items);
+  latest.current = items;
   const providers = useMemo(() => Array.from(new Set(items.map((i) => i.provider))).filter(Boolean), [items]);
   const shown = items.filter((i) => {
     if (provider !== "all" && i.provider !== provider) return false;
@@ -91,10 +96,17 @@ function CatalogPage({ t }: { t: (en: string, vi: string) => string }) {
   // After a decision, keep the keyboard on the next row.
   useEffect(() => {
     const id = focusNext.current;
-    if (!id) return;
-    focusNext.current = null;
-    rows.current.get(id)?.focus();
-  }, [shown]);
+    if (id) {
+      focusNext.current = null;
+      rows.current.get(id)?.focus();
+      return;
+    }
+    if (!focusFirst.current) return;
+    if (shown.length) {
+      focusFirst.current = false;
+      rows.current.get(shown[0].id)?.focus();
+    } else if (!queue.loading) focusFirst.current = false;
+  }, [shown, queue.loading]);
 
   async function decide(item: CatalogReviewItem, verdict: "verify" | "reject") {
     if (busy) return;
@@ -109,12 +121,17 @@ function CatalogPage({ t }: { t: (en: string, vi: string) => string }) {
     try {
       if (verdict === "verify") await verifyCatalogResource(item.id, verifyReason, license[item.id] ?? item.license);
       else await rejectCatalogResource(item.id, rejectReason);
-      focusNext.current = next?.id ?? null;
-      const left = items.filter((i) => i.id !== item.id);
+      // Remove it from the queue as it is now, keeping rows a refresh brought in meanwhile.
+      const left = latest.current.filter((i) => i.id !== item.id);
+      const after = next && left.some((i) => i.id === next.id) ? next.id : null;
+      focusNext.current = after;
       queue.setData(left);
       // The queue arrives in batches (limit 100): once this batch is done, ask for the next one
       // and only call the queue clear when the server has nothing left.
-      if (!left.length) queue.reload();
+      if (!left.length) {
+        focusFirst.current = true;
+        queue.reload();
+      }
       setDone((d) => (verdict === "verify" ? { ...d, verified: d.verified + 1 } : { ...d, rejected: d.rejected + 1 }));
       toast(verdict === "verify" ? t(`Approved and labelled "Verified": ${item.title}`, `Đã duyệt: ${item.title}`) : t(`Rejected: ${item.title}`, `Đã loại: ${item.title}`));
     } catch (e) {

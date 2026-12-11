@@ -85,6 +85,20 @@ function CoursePicker({ id, onChange, courses }: { id: string; onChange: (id: st
   );
 }
 
+// Python's str.strip() whitespace (str.isspace). Unlike String.prototype.trim it keeps U+FEFF.
+const PY_SPACE = "[\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
+const PY_STRIP = new RegExp(`^${PY_SPACE}+|${PY_SPACE}+$`, "g");
+
+/**
+ * The name the backend stores for an upload (app/ingest/base.py sanitize_file_name): the last
+ * path segment, with "\" read as "/", stripped. Re-uploading a stored name replaces its pages
+ * whatever their kind (routes_courses.py upload_source), so name checks compare these names.
+ */
+const backendFileName = (raw: string) => (raw.replace(/\\/g, "/").split("/").pop() ?? "").replace(PY_STRIP, "");
+/** The filename a browser actually sends in multipart/form-data: it percent-escapes LF, CR and
+ *  '"' (WHATWG form encoding), and the backend stores those escapes as-is. */
+const wireFileName = (picked: string) => picked.replace(/\n/g, "%0A").replace(/\r/g, "%0D").replace(/"/g, "%22");
+
 const STATUS: Record<string, [string, string, "teal" | "amber" | "red" | undefined]> = {
   uploaded: ["Uploaded", "Đã tải lên", undefined],
   queued: ["Queued", "Đang chờ", "amber"],
@@ -103,6 +117,8 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
   const [loaded, setLoaded] = useState<{ path: string; data: Inventory }>();
   const inv = loaded?.path === path ? loaded.data : undefined;
   const [error, setError] = useState("");
+  /** Messages from the last upload batch (rejected picks, failures, scan warnings). */
+  const [notice, setNotice] = useState<string[]>([]);
   const [rev, setRev] = useState(0);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState<string>();
@@ -110,6 +126,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const loads = useRef(0);
 
+  useEffect(() => setNotice([]), [path]);
   useEffect(() => {
     if (!id) return;
     let active = true;
@@ -136,35 +153,44 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
     if (!files.length) return;
     // Reserved syllabus filenames come from the inventory; without it an upload could overwrite a syllabus's pages.
     if (!inv) {
-      setError(L("Your files are still loading. Try again once they appear.", "Tệp của bạn đang tải. Hãy thử lại khi chúng hiện ra."));
+      setNotice([L("Your files are still loading. Try again once they appear.", "Tệp của bạn đang tải. Hãy thử lại khi chúng hiện ra.")]);
       return;
     }
-    setError("");
+    // This batch's own messages: kept apart from the file list's load error, which every reload
+    // (including the one after a successful upload) clears.
+    const msgs: string[] = [];
+    setNotice([]);
+    let sent = false;
     for (const file of files) {
+      // The selected name goes to the server as-is (its own checks need it); the backend-normalized
+      // key is only for comparing against stored names.
       const name = replace ?? file.name;
-      if (inv?.reservedNames.includes(name)) {
-        setError(L("A syllabus uses this filename. Choose a different name.", "Đề cương đang dùng tên tệp này. Hãy chọn tên khác."));
+      const key = backendFileName(wireFileName(name));
+      if (inv.reservedNames.some((n) => backendFileName(n) === key)) {
+        msgs.push(L("A syllabus uses this filename. Choose a different name.", "Đề cương đang dùng tên tệp này. Hãy chọn tên khác."));
         continue;
       }
       if (replace && file.name.split(".").pop()?.toLowerCase() !== replace.split(".").pop()?.toLowerCase()) {
-        setError(L("Choose a replacement with the same file format.", "Hãy chọn tệp thay thế cùng định dạng."));
+        msgs.push(L("Choose a replacement with the same file format.", "Hãy chọn tệp thay thế cùng định dạng."));
         continue;
       }
-      if (!replace && inv?.files.some((f) => f.name === name) && !window.confirm(L(`Replace ${name} and its extracted exercises?`, `Thay ${name} và các bài tập đã trích xuất?`))) continue;
+      if (!replace && inv.files.some((f) => backendFileName(f.name) === key) && !window.confirm(L(`Replace ${key} and its extracted exercises?`, `Thay ${key} và các bài tập đã trích xuất?`))) continue;
       setBusy(true);
+      sent = true;
       try {
         const res = await uploadMaterial(id, file, name);
-        rememberJob(path, name, res.mapping_job_id);
+        rememberJob(path, key, res.mapping_job_id);
         toast(L("Uploaded. Pathly is indexing it page by page.", "Đã tải lên. Pathly đang lập chỉ mục từng trang."));
-        if (res.warning === "scanned_pdf") setError(L("The scan has little readable text. Check the extracted pages.", "Bản quét có ít chữ đọc được. Hãy kiểm tra các trang đã trích xuất."));
+        if (res.warning === "scanned_pdf") msgs.push(L("The scan has little readable text. Check the extracted pages.", "Bản quét có ít chữ đọc được. Hãy kiểm tra các trang đã trích xuất."));
       } catch (e) {
-        setError(errorMessage(e, L("Upload failed. Check the file and retry.", "Tải lên thất bại. Kiểm tra tệp và thử lại.")));
+        msgs.push(errorMessage(e, L("Upload failed. Check the file and retry.", "Tải lên thất bại. Kiểm tra tệp và thử lại.")));
       } finally {
         setBusy(false);
       }
     }
     setReplace(undefined);
-    setRev((n) => n + 1);
+    setNotice(msgs);
+    if (sent) setRev((n) => n + 1);
   }
 
   if (!courses.length)
@@ -200,6 +226,13 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
           />
         </div>
       </div>
+      {notice.length > 0 && (
+        <Alert tone="red">
+          {notice.map((m, i) => (
+            <div key={i}>{m}</div>
+          ))}
+        </Alert>
+      )}
       {error && (
         <Alert tone="red" action={<Button sm onClick={() => { setError(""); setRev((n) => n + 1); }}>{L("Refresh files", "Tải lại tệp")}</Button>}>
           {error}
@@ -258,10 +291,12 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
 function Textbooks({ onCount }: { onCount: (n: number) => void }) {
   const L = useL();
   const { id, setPicked, courses } = useCoursePick();
-  const books = useAsync(id ? () => loadCourseBooks(id) : null, [id]);
+  // Tagged with its course: useAsync keeps the previous course's books while the next one loads.
+  const books = useAsync(id ? () => loadCourseBooks(id).then((r) => ({ id, ...r })) : null, [id]);
+  const data = books.data?.id === id ? books.data : undefined;
   useEffect(() => {
-    if (books.data) onCount(books.data.books.length);
-  }, [books.data, onCount]);
+    if (data) onCount(data.books.length);
+  }, [data, onCount]);
   const course = courses.find((c) => c.id === id);
   if (!courses.length) return <Empty title={L("No courses yet", "Chưa có môn học")}>{L("Textbooks come from your syllabus.", "Sách giáo khoa lấy từ đề cương của bạn.")}</Empty>;
   return (
@@ -273,17 +308,17 @@ function Textbooks({ onCount }: { onCount: (n: number) => void }) {
         <Alert tone="red" action={<Button sm onClick={books.reload}>{L("Retry", "Thử lại")}</Button>}>
           {books.error}
         </Alert>
-      ) : !books.data ? (
+      ) : !data ? (
         <div role="status" aria-label={L("Loading textbooks…", "Đang tải sách…")}>
           <Skeleton height={120} />
         </div>
-      ) : !books.data.books.length ? (
-        <Empty title={L("No textbooks in this syllabus", "Đề cương chưa có sách giáo khoa")} action={<Button href={href("syllabus")}>{L("Review syllabus", "Xem đề cương")}</Button>}>
+      ) : !data.books.length ? (
+        <Empty title={L("No textbooks in this syllabus", "Đề cương chưa có sách giáo khoa")} action={<Button href={href("syllabus", id)}>{L("Review syllabus", "Xem đề cương")}</Button>}>
           {L("Add them when you review the syllabus and they show up here.", "Thêm sách khi xem lại đề cương, sách sẽ hiện ở đây.")}
         </Empty>
       ) : (
         <div className="card list" aria-label={L("Textbooks", "Sách giáo khoa")}>
-          {books.data.books.map((b) => (
+          {data.books.map((b) => (
             <div className="lib-row" key={b.id}>
               <div style={{ minWidth: 0 }}>
                 <b>{b.title}</b>

@@ -44,6 +44,8 @@ interface LivingGraphApi {
   engine: GraphEngine;
   /** Number of nodes; re-renders consumers when the graph grows or empties. */
   size: number;
+  /** The engine's mode, published so consumers re-render when a sync changes it. */
+  mode: GraphEngine["mode"];
   genesis: (o: GenesisOptions) => { cancel: () => void };
   /** Stop every build without finishing it (the session ended). */
   abortGenesis: () => void;
@@ -72,6 +74,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
   const engine = useMemo(() => new GraphEngine(), []);
   const host = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(0);
+  const [mode, setMode] = useState<GraphEngine["mode"]>(engine.mode);
   const [building, setBuilding] = useState(false);
   const [exploring, setExploringState] = useState(false);
   const [gn, setGn] = useState<null | { kicker: string; title: string; line: string; pct: number; done: boolean; out: boolean }>(null);
@@ -83,7 +86,10 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     engine.mount(host.current!);
-    const off = engine.subscribe(() => setSize(engine.nodes.length));
+    const off = engine.subscribe(() => {
+      setSize(engine.nodes.length);
+      setMode(engine.mode);
+    });
     return () => {
       off();
       engine.unmount();
@@ -224,6 +230,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
     () => ({
       engine,
       size,
+      mode,
       genesis: genesis.run,
       abortGenesis: genesis.abort,
       building,
@@ -234,7 +241,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
       },
       focus,
     }),
-    [engine, size, genesis, building, exploring, setExploring, focus],
+    [engine, size, mode, genesis, building, exploring, setExploring, focus],
   );
 
   useEffect(() => {
@@ -316,12 +323,16 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
     const back = document.activeElement as HTMLElement | null;
     const page = document.getElementById("app");
     page?.setAttribute("inert", "");
+    // Every node within reach, also on a phone: drawing and hit testing switch to fit-to-view.
+    engine.setFit(true);
     const t = window.setTimeout(() => doneEl.current?.focus({ preventScroll: true }), 50);
     // The focused node's ring follows the node on the engine's own frames.
     const offRing = engine.onFrame(() => keyed.current && ring(engine, keyed.current));
     const bd = document.getElementById("backdrop")!;
     let drag: { n: GNode; x0: number; y0: number; moved: boolean; id: number } | null = null;
     const down = (e: PointerEvent) => {
+      // One pointer owns a drag: a second touch while one node is held is ignored.
+      if (drag) return;
       const n = engine.nearest(engine.fromClient(e.clientX, e.clientY));
       if (!n) return open(null);
       drag = { n, x0: e.clientX, y0: e.clientY, moved: false, id: e.pointerId };
@@ -335,13 +346,14 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
         bd.classList.toggle("over-node", !!engine.nearest(engine.fromClient(e.clientX, e.clientY)));
         return;
       }
+      if (e.pointerId !== drag.id) return;
       if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) drag.moved = true;
       const p = engine.fromClient(e.clientX, e.clientY);
       drag.n.drag = { x: Math.max(70, Math.min(1370, p.x)), y: Math.max(60, Math.min(840, p.y)) };
       engine.heat(0.25);
     };
-    const up = () => {
-      if (!drag) return;
+    const up = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
       const d = drag;
       drag = null;
       bd.classList.remove("dragging");
@@ -349,10 +361,20 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
       d.n.drag = undefined;
       if (!d.moved) open(d.n);
     };
+    // The browser took the pointer away (a scroll, a system gesture): drop the drag without
+    // pinning the node or opening its card; an earlier pin stays as it was.
+    const cancel = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag;
+      drag = null;
+      bd.classList.remove("dragging");
+      d.n.drag = undefined;
+      engine.heat(0.3);
+    };
     bd.addEventListener("pointerdown", down);
     bd.addEventListener("pointermove", move);
     bd.addEventListener("pointerup", up);
-    bd.addEventListener("pointercancel", up);
+    bd.addEventListener("pointercancel", cancel);
     return () => {
       clearTimeout(t);
       offRing();
@@ -362,7 +384,8 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
       bd.removeEventListener("pointerdown", down);
       bd.removeEventListener("pointermove", move);
       bd.removeEventListener("pointerup", up);
-      bd.removeEventListener("pointercancel", up);
+      bd.removeEventListener("pointercancel", cancel);
+      engine.setFit(false);
       // Closed mid-drag (G, Esc): pointerup will never reach `up`, so end the drag here. The node
       // returns to the simulation unpinned (only a completed drag pins) and the engine can idle.
       if (drag) {
@@ -422,6 +445,8 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
       const p = engine.toClient(card.node);
       let x = p.x + 18;
       if (x + w > innerWidth - 16) x = p.x - w - 18;
+      // Neither side has room on a narrow screen: keep the card on screen.
+      x = Math.max(16, Math.min(innerWidth - w - 16, x));
       const y = Math.max(16, Math.min(innerHeight - h - 80, p.y - h / 2));
       const tf = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`;
       if (tf !== last) el.style.transform = last = tf;
@@ -509,7 +534,9 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
                 className={`btn sm${k === 0 ? " primary" : ""}`}
                 onClick={() => {
                   setExploring(false);
-                  a.run();
+                  // After explore mode has let go of the page (inert, focus restore), so an action
+                  // that moves focus (Add syllabus focuses a card's button) keeps it.
+                  window.setTimeout(a.run, 0);
                 }}
               >
                 {a.label}

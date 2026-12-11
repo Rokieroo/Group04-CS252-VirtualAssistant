@@ -34,13 +34,32 @@ export function guessKind(name: string): MatKind | null {
   return null;
 }
 
-/** Which course a dropped file belongs to, by course code in its name (CS202_syllabus.pdf). */
+/** A pattern for a whole course code in a file name: CS202 matches "CS 202" or "cs-202", never "CS2020". */
+function codePattern(code: string): RegExp | null {
+  const chars = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!chars) return null;
+  const body = [...chars].join("[\\s_.-]?");
+  // A code must not continue a longer run of the same kind: no letter before a leading letter,
+  // no digit before a leading digit or after a trailing digit (a letter after it is fine: CS202syllabus).
+  const before = /[A-Z]/.test(chars[0]) ? "(?<![A-Z0-9])" : "(?<![0-9])";
+  const after = /[0-9]/.test(chars[chars.length - 1]) ? "(?![0-9])" : "(?![A-Z0-9])";
+  return new RegExp(before + body + after);
+}
+
+/**
+ * Which course a dropped file belongs to, by the complete course code in its name
+ * (CS202_syllabus.pdf). The longest matching code wins; a tie between two courses is
+ * ambiguous and returns undefined, so the file is reported instead of guessed.
+ */
 export function matchCourse<T extends Pick<ProgramCourse, "code">>(name: string, courses: T[]): T | undefined {
-  const flat = name.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return [...courses]
-    .filter((c) => c.code)
-    .sort((a, b) => b.code.length - a.code.length)
-    .find((c) => flat.includes(c.code.toUpperCase().replace(/[^A-Z0-9]/g, "")));
+  const upper = name.toUpperCase();
+  const hits = courses
+    .map((c) => ({ c, len: c.code ? c.code.replace(/[^A-Za-z0-9]/g, "").length : 0, re: c.code ? codePattern(c.code) : null }))
+    .filter((h) => h.re?.test(upper))
+    .sort((a, b) => b.len - a.len);
+  if (!hits.length) return undefined;
+  if (hits.length > 1 && hits[1].len === hits[0].len) return undefined;
+  return hits[0].c;
 }
 
 /**

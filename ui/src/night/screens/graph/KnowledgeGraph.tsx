@@ -78,7 +78,16 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     () => (course && roadmapId && oneData ? [{ courseId: course.id, label: blockLabel(course), roadmapId, graph: oneData }] : []),
     [course, roadmapId, oneData],
   );
-  const blocks = scope === "all" && all.data?.length ? all.data : courseBlocks;
+  // Local graph around a node of another course (picked in All courses) keeps that course's graph.
+  const [localBlock, setLocalBlock] = useState<GraphBlock | null>(null);
+  // Read when an edit finishes: Local graph may have been entered while it ran.
+  const localRef = useRef(localBlock);
+  localRef.current = localBlock;
+  useEffect(() => {
+    if (scope !== "local") setLocalBlock(null);
+  }, [scope]);
+  const blocks =
+    scope === "all" && all.data?.length ? all.data : scope === "local" && localBlock && localBlock.courseId !== course?.id ? [localBlock] : courseBlocks;
   const model = useMemo(() => buildModel(blocks, t.unscheduled), [blocks, t.unscheduled]);
   const blocksKey = blocks.map((b) => b.roadmapId).join(",");
   const view = useMemo(() => ({ sel, q, filter, scope, k: steps }), [sel, q, filter, scope, steps]);
@@ -204,6 +213,8 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
         const f = defaultFocus(model);
         if (f) select(f, true);
       } else {
+        const n = model.byId.get(sel);
+        setLocalBlock(n && n.courseId !== course?.id ? blocks.find((b) => b.roadmapId === n.roadmapId) ?? null : null);
         pending.current = { id: sel, focus: true, was: true };
         setTick((n) => n + 1);
       }
@@ -211,11 +222,66 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
   };
 
   // ---- prerequisite edits ----
+  // Each re-read of a retained graph gets a number: an older reply (a Retry overtaken by a later
+  // edit's refresh) is dropped instead of bringing back a removed edge.
+  const localReads = useRef(0);
+  type ReadResult = "ok" | "failed" | "stale";
+  const latestRead = useRef<Promise<ReadResult>>(Promise.resolve("ok"));
+  /** Re-read another course's retained graph: "ok", "failed", or "stale" when a newer read took over. */
+  const refreshLocal = (roadmapId: string): Promise<ReadResult> => {
+    const n = ++localReads.current;
+    const read = (async (): Promise<ReadResult> => {
+      try {
+        const graph = await fetchRoadmapGraph(roadmapId);
+        if (n !== localReads.current) return "stale";
+        setLocalBlock((b) => (b && b.roadmapId === roadmapId ? { ...b, graph } : b));
+        return "ok";
+      } catch {
+        return n !== localReads.current ? "stale" : "failed";
+      }
+    })();
+    latestRead.current = read;
+    return read;
+  };
+  /** The outcome of the newest read: a read overtaken by another (a Retry) follows that one, so
+   *  an edit is reported as refreshed only when the graph on screen really is fresh. */
+  const settledRead = async (first: Promise<ReadResult>): Promise<"ok" | "failed"> => {
+    let r = await first;
+    while (r === "stale") r = await latestRead.current;
+    return r;
+  };
+  /** After a committed edit. False when the retained graph could not be re-read (the edit stands). */
   const refresh = async () => {
     await app.reloadRoadmap();
     one.reload();
     if (live.current.scope === "all") all.reload();
+    const lb = live.current.scope === "local" ? localRef.current : null;
+    return lb ? (await settledRead(refreshLocal(lb.roadmapId))) === "ok" : true;
   };
+  /** The edit is saved but the retained graph is stale: say so and offer a re-read, not a repeat. */
+  const staleMessage = (roadmapId: string, childId: string): PanelMsg => {
+    const mine: PanelMsg = {
+    bad: true,
+    text: (
+      <>
+        {app.k12 ? "Đã lưu, nhưng không tải lại được đồ thị." : "Saved, but the graph could not be refreshed."}{" "}
+        <button
+          type="button"
+          className="btn sm"
+          onClick={async () => {
+            // Only this Retry's own success clears the message; a newer read owns any newer feedback.
+            if ((await refreshLocal(roadmapId)) === "ok" && stillOn(childId)) setMsg((m) => (m === mine ? null : m));
+          }}
+        >
+          {t.retry}
+        </button>
+      </>
+    ),
+    };
+    return mine;
+  };
+  // Feedback belongs to the node that was edited: once another node is open, keep the edit but drop its message.
+  const stillOn = (id: string) => live.current.sel === id;
   const loopMessage = (parent: KNode, child: KNode) => (
     <>
       <b>{t.loopBlocked}</b> {t.loopBody(bare(child.title), bare(parent.title))}
@@ -240,10 +306,12 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
         method: "POST",
         body: JSON.stringify({ parent_id: parent.id, child_id: child.id, kind: "strict" }),
       });
-      await refresh();
-      setMsg({ bad: false, text: t.prereqAdded(bare(parent.title)) });
+      const fresh = await refresh();
+      if (stillOn(child.id))
+        setMsg(fresh ? { bad: false, text: t.prereqAdded(bare(parent.title)) } : staleMessage(localRef.current?.roadmapId ?? child.roadmapId, child.id));
       return true;
     } catch (e) {
+      if (!stillOn(child.id)) return false;
       if (e instanceof BackendError && (e.status === 409 || e.detail?.code === "cycle")) {
         const p = e.detail?.path;
         return refuse(p && p.length > 1 ? (p.slice(1).map((id, i) => [p[i], id]) as [string, string][]) : null);
@@ -262,10 +330,11 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     setCycle(null);
     try {
       await call(`/roadmaps/${enc(child.roadmapId)}/graph/edges/${enc(parent.id)}/${enc(child.id)}`, { method: "DELETE" });
-      await refresh();
-      setMsg({ bad: false, text: t.prereqRemoved(bare(parent.title)) });
+      const fresh = await refresh();
+      if (stillOn(child.id))
+        setMsg(fresh ? { bad: false, text: t.prereqRemoved(bare(parent.title)) } : staleMessage(localRef.current?.roadmapId ?? child.roadmapId, child.id));
     } catch (e) {
-      setMsg({ bad: true, text: errorMessage(e, "Could not remove that prerequisite. Please try again.") });
+      if (stillOn(child.id)) setMsg({ bad: true, text: errorMessage(e, "Could not remove that prerequisite. Please try again.") });
     } finally {
       setBusy(false);
     }
@@ -416,6 +485,10 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
                 panelRef.current?.focus({ preventScroll: true });
               }}
               onClose={() => select(null)}
+              onStage={(n) => {
+                // Stage looks the node up in the selected course's roadmap: select its course first.
+                if (n.courseId !== course?.id) app.setCourseId(n.courseId);
+              }}
               onAdd={addPrereq}
               onRemove={(id) => void removePrereq(id)}
             />

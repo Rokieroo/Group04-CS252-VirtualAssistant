@@ -6,13 +6,14 @@
  */
 import "./preview";
 import "./roadmap.css";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BackendError, call } from "../../../api/backend";
 import { liveCoreService, type SyllabusDraft, type TopicDetail } from "../../../api/core";
 import { setNodeKnown } from "../../../api/placement";
 import { fetchSavedSyllabus, syllabusError, validateDraft } from "../../../api/syllabus";
 import type { Roadmap } from "../../../api/types";
 import { useApp } from "../../data/AppData";
+import { generateRoadmap } from "../../data/generate";
 import { useAsync } from "../../data/useAsync";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -69,7 +70,7 @@ function pendingDraft(courseId: string): SyllabusDraft | null {
 }
 
 export default function Syllabus({ arg }: { arg?: string }) {
-  const { course, courses, roadmap, graph, reloadRoadmap, setCourseId } = useApp();
+  const { course, courses, roadmap, graph, reloadRoadmap, setCourseId, liveSession } = useApp();
   const S = useSyLabels();
   const toast = useToast();
   const courseId = arg || course?.id || "";
@@ -100,10 +101,18 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const [done, setDone] = useState(false);
   const [building, setBuilding] = useState(false);
   // Does this course have a roadmap yet? A confirmed syllabus without one offers "Build roadmap".
-  const roadmaps = useAsync(
-    courseId ? () => call<Roadmap[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`) : null,
-    [courseId, roadmap?.id],
-  );
+  const roadmapsPath = `/courses/${encodeURIComponent(courseId)}/roadmaps`;
+  const roadmaps = useAsync(courseId ? () => call<Roadmap[]>(roadmapsPath) : null, [courseId, roadmap?.id]);
+  // A build outlives the screen: once the learner left it (or this course), it must not navigate.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const activeCourse = useRef(courseId);
+  activeCourse.current = courseId;
   useEffect(() => {
     if (saved.data !== undefined) {
       setDraft(saved.data);
@@ -191,21 +200,50 @@ export default function Syllabus({ arg }: { arg?: string }) {
   /** First roadmap for a confirmed syllabus (the upload stopped for review before generating). */
   async function build() {
     if (!draft?.id || building) return;
+    const g = liveSession();
+    const owns = () => mounted.current && activeCourse.current === courseId && liveSession() === g;
     setBuilding(true);
     setError("");
+    let committed = false;
     try {
-      const generated = await liveCoreService.generate(draft.id, courseId);
-      await liveCoreService.save(generated);
-      if (course?.id === courseId) await reloadRoadmap();
-      else setCourseId(courseId); // selecting the course loads its new roadmap
-      navigate("roadmap", courseId);
+      const { roadmap: generated, edgesRead } = await generateRoadmap(draft.id, courseId);
+      committed = true;
+      // save() deletes every stored edge missing from its list: only with the edges actually read.
+      if (edgesRead) await liveCoreService.save(generated);
     } catch (e) {
-      setError(`${S.buildFailed} ${syllabusError(e)}`);
-      setBuilding(false);
+      // Once committed, the roadmap exists: a failed edge re-sync is not a failed build. A failed
+      // POST may still have committed (a lost reply): ask the server before offering Build again,
+      // so a retry never generates a second roadmap.
+      if (!committed) {
+        const list = await call<Roadmap[]>(roadmapsPath).catch(() => null);
+        if (liveSession() !== g) return;
+        committed = Boolean(list?.length);
+        if (!committed) {
+          setBuilding(false);
+          if (!owns()) return;
+          setError(`${S.buildFailed} ${syllabusError(e)}`);
+          // Build comes back only after a successful empty list; a failed check offers its retry.
+          if (list) roadmaps.setData(list);
+          else roadmaps.reload();
+          return;
+        }
+      }
     }
+    if (liveSession() !== g) return;
+    // AppData refuses this refresh once another course is selected, so it is safe after leaving.
+    if (course?.id === courseId) await reloadRoadmap();
+    if (!owns()) {
+      setBuilding(false);
+      return;
+    }
+    if (course?.id !== courseId) setCourseId(courseId); // selecting the course loads its new roadmap
+    navigate("roadmap", courseId);
   }
   const hasRoadmap = (roadmap != null && roadmap.course_id === courseId) || Boolean(roadmaps.data?.length);
-  const canBuild = draft.status === "confirmed" && Boolean(draft.id) && roadmaps.data !== undefined && !hasRoadmap;
+  const confirmedSyllabus = draft.status === "confirmed" && Boolean(draft.id);
+  const canBuild = confirmedSyllabus && roadmaps.data !== undefined && !roadmaps.loading && !roadmaps.error && !hasRoadmap;
+  // Without the roadmap list there is no telling whether Build is safe: say so and offer a retry.
+  const roadmapsFailed = confirmedSyllabus && !hasRoadmap && Boolean(roadmaps.error) && !roadmaps.loading;
 
   // Estimated weeks need term dates (or an untick) before the validator lets Confirm through.
   const term = (key: "term_start" | "term_end") => String(draft.course?.[key]?.value ?? "");
@@ -549,7 +587,14 @@ export default function Syllabus({ arg }: { arg?: string }) {
           </Alert>
         </div>
       )}
-      {done && !canBuild && (
+      {roadmapsFailed && (
+        <div className="sy-warn">
+          <Alert tone="red" action={<Button sm onClick={roadmaps.reload}>{S.retry}</Button>}>
+            <b>{S.roadmapsFailed}</b> {roadmaps.error}
+          </Alert>
+        </div>
+      )}
+      {done && !canBuild && !roadmapsFailed && (
         <div className="sy-warn">
           <Alert tone="teal" icon="✓" action={<Button sm onClick={() => navigate("roadmap", courseId)}>{S.openUpdate}</Button>}>
             <b>{S.confirmed}</b> {S.confirmedBody}

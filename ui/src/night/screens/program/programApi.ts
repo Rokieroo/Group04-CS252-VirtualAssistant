@@ -7,9 +7,14 @@ import { BackendError, call } from "../../../api/backend";
 import { uploadSource } from "../../../api/courses";
 import { liveCoreService, type SyllabusDraft } from "../../../api/core";
 import { fetchRoadmapGraph } from "../../../api/graph";
-import { uploadSyllabus } from "../../../api/syllabus";
+import { checkSyllabusInput, uploadSyllabus } from "../../../api/syllabus";
 import type { Syllabus } from "../../../api/types";
+import { generateRoadmap } from "../../data/generate";
 import { dropDraft, readDraft } from "../entry/drafts";
+
+/** Checked before every request after the first, so a run never continues under another session. */
+type Guard = { check(): void };
+const noGuard: Guard = { check() {} };
 
 export type CourseStatus =
   | "locked"
@@ -94,8 +99,19 @@ export const removeCoursePrereq = (courseId: string, parentId: string) =>
 
 export const fetchSources = (courseId: string) => call<SourcePage[]>(`/courses/${enc(courseId)}/sources`);
 
-/** Upload a syllabus file to the course and parse it into a draft (nothing is confirmed yet). */
-export const addSyllabus = (courseId: string, file: File) => uploadSyllabus(file, { courseId });
+/**
+ * Upload a syllabus file to the course and parse it into a draft (nothing is confirmed yet).
+ * The file is stored first and the stored copy parsed, so the guard runs between the two.
+ */
+export async function addSyllabus(courseId: string, file: File, guard: Guard = noGuard): Promise<SyllabusDraft> {
+  checkSyllabusInput(file);
+  const body = new FormData();
+  body.append("file", file);
+  body.append("kind", "syllabus");
+  const up = await call<{ file_name: string }>(`/courses/${enc(courseId)}/sources`, { method: "POST", body });
+  guard.check();
+  return uploadSyllabus(new File(["stored"], up.file_name), { courseId, storedAs: up.file_name });
+}
 
 /** Upload slides, a textbook or past exams; the backend maps them onto the roadmap in a job. */
 export const addMaterial = (courseId: string, title: string, file: File) => uploadSource(title, file, courseId);
@@ -114,7 +130,11 @@ async function savedSyllabus(courseId: string): Promise<Syllabus | null> {
 export { draftKey, keepDraft } from "../entry/drafts";
 
 export type BuildResult =
-  | { ok: true; roadmapId: string; sprout: Sprout }
+  /**
+   * `edgesRead` is false when the roadmap was committed but its links could not be read: the
+   * sprout then has topics without links and must be replaced by a later graph read.
+   */
+  | { ok: true; roadmapId: string; sprout: Sprout; edgesRead: boolean }
   /** The parsed syllabus has problems the learner should fix on the review page first. */
   | { ok: false; review: true; draft: SyllabusDraft | null };
 
@@ -126,32 +146,62 @@ export type BuildResult =
  */
 export async function buildRoadmap(
   courseId: string,
-  { draft: given, storedAs }: { draft?: SyllabusDraft | null; storedAs?: string | null } = {},
+  {
+    draft: given,
+    storedAs,
+    guard = noGuard,
+    onConfirmed,
+    syllabusId: confirmed,
+  }: {
+    /** A syllabus this screen already confirmed for a Build that then failed: retry from it. */
+    syllabusId?: string | null;
+    draft?: SyllabusDraft | null;
+    storedAs?: string | null;
+    guard?: Guard;
+    /** Runs as soon as the draft is confirmed, so a retry after a failed generate never confirms it again. */
+    onConfirmed?: (syllabusId: string) => void;
+  } = {},
 ): Promise<BuildResult> {
+  // A draft is always newer than an earlier confirmed syllabus (confirming drops the draft).
   const draft = given ?? readDraft(courseId);
-  let syllabusId = draft ? undefined : (await savedSyllabus(courseId))?.id;
+  let syllabusId = draft ? undefined : confirmed || (await savedSyllabus(courseId))?.id;
   if (!syllabusId) {
     let d = draft ?? null;
     if (!d && storedAs) {
+      guard.check();
       // Parse the copy already stored on the server; the placeholder file is never uploaded.
       d = await uploadSyllabus(new File(["stored"], storedAs), { courseId, storedAs });
     }
     if (!d) return { ok: false, review: true, draft: null };
     try {
+      guard.check();
       syllabusId = (await liveCoreService.confirm(d)).id;
       dropDraft(courseId);
+      onConfirmed?.(syllabusId);
     } catch (e) {
       if (e instanceof Error && e.message === "has_blocking_warnings") return { ok: false, review: true, draft: d };
       throw e;
     }
   }
-  const roadmap = await liveCoreService.generate(syllabusId, courseId);
+  guard.check();
+  const { roadmap, edgesRead } = await generateRoadmap(syllabusId, courseId);
   const topics = roadmap.nodes.filter((n) => n.type === "topic").map((n) => ({ id: n.id, title: n.title }));
   const ids = new Set(topics.map((t) => t.id));
   const links = roadmap.edges
     .filter((e) => ids.has(e.parent_id) && ids.has(e.child_id))
     .map((e) => ({ parent: e.parent_id, child: e.child_id }));
-  return { ok: true, roadmapId: roadmap.id, sprout: { topics, links } };
+  return { ok: true, roadmapId: roadmap.id, sprout: { topics, links }, edgesRead };
+}
+
+/**
+ * The course's newest roadmap id, or null when the server confirms it has none. Throws when
+ * the list can't be read. Used after a failed build: the POST may have committed a roadmap
+ * whose reply was lost, and Build must not generate a second one.
+ */
+export async function committedRoadmap(courseId: string): Promise<string | null> {
+  const list = await call<{ id: string; created_at?: string }[]>(`/courses/${enc(courseId)}/roadmaps`);
+  const latest = [...list].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))[0];
+  return latest?.id ?? null;
 }
 
 /** Topics of a mapped course, for the background graph. */

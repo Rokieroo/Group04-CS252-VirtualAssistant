@@ -190,3 +190,39 @@ test("explore mode: drag a node, open a stage from its card, and return to the p
   await expect(page.locator("body")).not.toHaveClass(/exploring/);
   expect(errors).toEqual([]);
 });
+
+test.describe("explore mode on a narrow phone screen", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("explore mode on a phone: Tab shows the node's focus ring on screen and Enter opens its card on screen", async ({ page }) => {
+    const errors = trackErrors(page);
+    const inView = async (el: import("@playwright/test").Locator) => {
+      const b = await el.boundingBox();
+      return Boolean(b && b.width > 0 && b.x >= 0 && b.y >= 0 && b.x + b.width <= 390 && b.y + b.height <= 844);
+    };
+    await page.goto("/#roadmap");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Problem Framing/);
+    await expect(backdropNodes(page).first()).toBeAttached();
+    await page.keyboard.press("g");
+    await expect(page.locator("body")).toHaveClass(/exploring/);
+    const done = page.getByRole("button", { name: "Done" });
+    await expect(done).toBeFocused();
+    // Tab from Done walks every node. The whole graph is fitted to the viewport, so each
+    // node's focus ring shows on screen, not just the ones near the middle.
+    const keys = await page.locator(".gx-key").count();
+    expect(keys).toBeGreaterThan(3);
+    const key = page.locator(".gx-key:focus");
+    for (let i = 0; i < keys; i++) {
+      await page.keyboard.press("Tab");
+      await expect(key).toHaveCount(1);
+      await expect(key).toHaveCSS("opacity", "1");
+      await expect.poll(() => inView(key), { message: `node ${i + 1} of ${keys} is on screen` }).toBe(true);
+    }
+    await expect(key).toHaveAttribute("aria-label", /concept|stage|Week/i);
+    await page.keyboard.press("Enter");
+    const card = page.locator(".gx-card");
+    await expect(card).toBeVisible();
+    await expect.poll(() => inView(card)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+});
