@@ -48,16 +48,21 @@ it("reveals with Space and rates with keys 1–4, then shows the end of the sess
   expect(await screen.findByText("Identify the stakeholders.")).toBeTruthy();
   expect(screen.getByText("Card 1 of 2")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Good/ })).toBeNull();
-  fireEvent.keyDown(document, { key: " ", code: "Space" });
-  expect(await screen.findByRole("button", { name: /Good/ })).toBeTruthy();
+  // The key listener attaches in an effect after the card paints; Space is idempotent once shown.
+  await waitFor(() => {
+    fireEvent.keyDown(document, { key: " ", code: "Space" });
+    expect(screen.getByRole("button", { name: /Good/ })).toBeTruthy();
+  });
   fireEvent.keyDown(document, { key: "3" });
   expect(await screen.findByText("What is a use case?")).toBeTruthy();
   expect(posts[0]).toEqual({ path: "/reviews/i1", body: { rating: 3, node_id: "n1" } });
   // Rating keys do nothing before the answer is shown.
   fireEvent.keyDown(document, { key: "1" });
   expect(posts).toHaveLength(1);
-  fireEvent.keyDown(document, { key: " ", code: "Space" });
-  await screen.findByRole("button", { name: /Again/ });
+  await waitFor(() => {
+    fireEvent.keyDown(document, { key: " ", code: "Space" });
+    expect(screen.getByRole("button", { name: /Again/ })).toBeTruthy();
+  });
   fireEvent.keyDown(document, { key: "1" });
   expect(await screen.findByText("That’s everything due today")).toBeTruthy();
   expect(posts[1]).toEqual({ path: "/reviews/i2", body: { rating: 1, node_id: "n1" } });
