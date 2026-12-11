@@ -111,16 +111,18 @@ function Router() {
   }, [graph, id]);
 
   // Keep focus where a keyboard user expects it after navigating.
-  const last = useRef(id);
+  // The whole route counts: #stage/a → #stage/b remounts the screen and drops the focused link.
+  const where = id + (route.arg ?? "");
+  const last = useRef(where);
   useEffect(() => {
-    if (last.current === id) return;
-    last.current = id;
+    if (last.current === where) return;
+    last.current = where;
     const v = document.getElementById("view");
     if (v) {
       v.scrollTop = 0;
       v.focus({ preventScroll: true });
     }
-  }, [id]);
+  }, [where]);
 
   const Screen = SCREENS[id];
   // A failed course load is not an empty account: say so and offer a retry instead of the
@@ -131,8 +133,10 @@ function Router() {
     setRetrying(true);
     void app.reloadCourses().finally(() => setRetrying(false));
   };
+  // The blank upload page hides the shell, but a learner with no course yet must still see a
+  // failed load (after a first upload) and its retry instead of a silently stuck page.
   const loadError =
-    signedIn && app.coursesError && !BARE.includes(id) ? (
+    signedIn && app.coursesError && (!BARE.includes(id) || (id === "start" && noCourses)) ? (
       <Alert
         tone="red"
         action={
@@ -146,16 +150,31 @@ function Router() {
       </Alert>
     ) : null;
   const blocked = loadError && app.courses === null;
+  const roadmapError =
+    signedIn && !loadError && app.roadmapError && !BARE.includes(id) ? (
+      <Alert
+        tone="red"
+        action={
+          <Button sm onClick={() => void app.reloadRoadmap()}>
+            {app.k12 ? "Thử lại" : "Try again"}
+          </Button>
+        }
+      >
+        <strong>{app.k12 ? "Không tải lại được lộ trình." : "Your roadmap could not be refreshed."}</strong>{" "}
+        {app.k12 ? "Đang hiển thị bản đã tải trước đó." : app.roadmapError}
+      </Alert>
+    ) : null;
   const exploreAllowed = signedIn && graph.size > 0 && !NO_EXPLORE.includes(id) && !graph.building;
   return (
     <Shell
       route={id}
       bare={BARE.includes(id)}
-      roadmapHref={href(graph.engine.mode === "curriculum" ? "program" : "roadmap")}
+      roadmapHref={href(graph.mode === "curriculum" ? "program" : "roadmap")}
       exploreAllowed={exploreAllowed}
       overlays={signedIn && !BARE.includes(id) && app.companionMode !== "off" ? <Mina /> : null}
     >
       {loadError}
+      {roadmapError}
       {!blocked && (
         <Suspense fallback={<div className="skeleton" style={{ height: 160 }} aria-hidden="true" />}>
           <Screen key={id + (route.arg ?? "")} arg={id === route.id ? route.arg : undefined} />

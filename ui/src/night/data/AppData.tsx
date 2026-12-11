@@ -50,6 +50,8 @@ export interface AppData {
   roadmap: Roadmap | null | undefined;
   graph: RoadmapGraphResponse | null;
   reloadRoadmap: () => Promise<void>;
+  /** Why the last roadmap load failed (null after a successful one); the last roadmap is kept. */
+  roadmapError: string | null;
 }
 
 const Ctx = createContext<AppData | null>(null);
@@ -78,6 +80,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [coursesError, setCoursesError] = useState<string | null>(null);
   const [courseId, setCourseIdState] = useState<string | null>(readCourse);
   const [roadmap, setRoadmap] = useState<Roadmap | null | undefined>(undefined);
+  const [roadmapError, setRoadmapError] = useState<string | null>(null);
   const [graph, setGraph] = useState<RoadmapGraphResponse | null>(null);
 
   // Authentication generation. Every account-owned load captures it and drops its result once
@@ -96,6 +99,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     setCourses(null);
     setCoursesError(null);
     setRoadmap(undefined);
+    setRoadmapError(null);
     setGraph(null);
   }, []);
 
@@ -143,16 +147,22 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     };
   }, [token, gen]);
 
+  // Overlapping loads (start-up, an upload, a retry, a build) have no order on the wire: only the
+  // latest one may write, so an older reply never drops a course that was just created.
+  const coursesRun = useRef(0);
   const reloadCourses = useCallback(async () => {
     const g = genRef.current;
+    const run = ++coursesRun.current;
     try {
       const list = await call<Course[]>("/courses");
       if (g !== genRef.current) return [];
+      if (run !== coursesRun.current) return list;
       setCourses(list);
       setCoursesError(null);
       return list;
     } catch (e) {
       if (g !== genRef.current) return [];
+      if (run !== coursesRun.current) return coursesRef.current ?? [];
       // Keep the list the learner already has: a failed load is not an empty account.
       setCoursesError(e instanceof BackendError && e.status === 0 ? e.message : "The server could not send your course list.");
       return coursesRef.current ?? [];
@@ -198,8 +208,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setGraph(null);
       return;
     }
-    const list = await call<Roadmap[]>(`/courses/${encodeURIComponent(courseKey)}/roadmaps`).catch(() => [] as Roadmap[]);
+    let list: Roadmap[];
+    try {
+      list = await call<Roadmap[]>(`/courses/${encodeURIComponent(courseKey)}/roadmaps`);
+    } catch (e) {
+      if (!current()) return;
+      // A failed refresh is not "no roadmap": keep the one on screen (a stage result, a progress
+      // update) and say so. Only a first load with nothing to keep falls back to null.
+      setRoadmapError(e instanceof BackendError && e.status === 0 ? e.message : "The server could not send your roadmap.");
+      setRoadmap((r) => (r === undefined ? null : r));
+      return;
+    }
     if (!current()) return;
+    setRoadmapError(null);
     const latest = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
     setRoadmap(latest);
     const next = latest ? await fetchRoadmapGraph(latest.id).catch(() => null) : null;
@@ -211,6 +232,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     // the background graph) shows them under the new course while it loads.
     setRoadmap(undefined);
     setGraph(null);
+    setRoadmapError(null);
     void reloadRoadmap();
   }, [reloadRoadmap]);
 
@@ -234,8 +256,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       roadmap,
       graph,
       reloadRoadmap,
+      roadmapError,
     }),
-    [mode, token, gen, liveSession, setToken, signOut, user, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap],
+    [mode, token, gen, liveSession, setToken, signOut, user, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap, roadmapError],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
