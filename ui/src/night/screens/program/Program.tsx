@@ -102,11 +102,15 @@ export default function Program() {
   // Courses whose last build failed in a way that may have committed a roadmap anyway: the next
   // Build checks the server's list before it may generate again.
   const unsure = useRef(new Set<string>());
+  // The syllabus a failed Build already confirmed, per course: the retry generates from that one,
+  // not from a newer syllabus confirmed elsewhere in the meantime.
+  const confirmedFor = useRef(new Map<string, string>());
   const appRef = useRef(app);
   appRef.current = app;
   /** A roadmap found on the server after a failed Build: show it as built, and refresh the shared
    *  roadmap when this course is the selected one (selecting it again would not reload it). */
   const recovered = (c: ProgramCourse, roadmapId: string) => {
+    confirmedFor.current.delete(c.id);
     setBuilt((b) => ({ ...b, [c.id]: roadmapId }));
     reload();
     // Asked of the provider, which outlives this screen: the learner may have left Program and
@@ -289,8 +293,12 @@ export default function Program() {
         const res = await buildRoadmap(c.id, {
           draft: drafts[c.id],
           storedAs: mats[c.id]?.syllabus,
+          syllabusId: confirmedFor.current.get(c.id),
           guard,
-          onConfirmed: () => guard.ok() && retire(),
+          onConfirmed: (id) => {
+            confirmedFor.current.set(c.id, id);
+            if (guard.ok()) retire();
+          },
         });
         if (!guard.ok()) return;
         if (!res.ok) {
@@ -300,6 +308,7 @@ export default function Program() {
           return;
         }
         retire();
+        confirmedFor.current.delete(c.id);
         setBuilt((b) => ({ ...b, [c.id]: res.roadmapId }));
         const id = courseNodeId(c.id);
         engine.focusId = id;

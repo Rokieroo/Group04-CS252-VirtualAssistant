@@ -95,6 +95,9 @@ const PY_STRIP = new RegExp(`^${PY_SPACE}+|${PY_SPACE}+$`, "g");
  * whatever their kind (routes_courses.py upload_source), so name checks compare these names.
  */
 const backendFileName = (raw: string) => (raw.replace(/\\/g, "/").split("/").pop() ?? "").replace(PY_STRIP, "");
+/** The filename a browser actually sends in multipart/form-data: it percent-escapes LF, CR and
+ *  '"' (WHATWG form encoding), and the backend stores those escapes as-is. */
+const wireFileName = (picked: string) => picked.replace(/\n/g, "%0A").replace(/\r/g, "%0D").replace(/"/g, "%22");
 
 const STATUS: Record<string, [string, string, "teal" | "amber" | "red" | undefined]> = {
   uploaded: ["Uploaded", "Đã tải lên", undefined],
@@ -156,7 +159,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
       // The selected name goes to the server as-is (its own checks need it); the backend-normalized
       // key is only for comparing against stored names.
       const name = replace ?? file.name;
-      const key = backendFileName(name);
+      const key = backendFileName(wireFileName(name));
       if (inv.reservedNames.some((n) => backendFileName(n) === key)) {
         setError(L("A syllabus uses this filename. Choose a different name.", "Đề cương đang dùng tên tệp này. Hãy chọn tên khác."));
         continue;

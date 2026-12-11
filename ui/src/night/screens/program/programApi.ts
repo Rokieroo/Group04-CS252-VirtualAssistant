@@ -151,7 +151,10 @@ export async function buildRoadmap(
     storedAs,
     guard = noGuard,
     onConfirmed,
+    syllabusId: confirmed,
   }: {
+    /** A syllabus this screen already confirmed for a Build that then failed: retry from it. */
+    syllabusId?: string | null;
     draft?: SyllabusDraft | null;
     storedAs?: string | null;
     guard?: Guard;
@@ -159,8 +162,9 @@ export async function buildRoadmap(
     onConfirmed?: (syllabusId: string) => void;
   } = {},
 ): Promise<BuildResult> {
+  // A draft is always newer than an earlier confirmed syllabus (confirming drops the draft).
   const draft = given ?? readDraft(courseId);
-  let syllabusId = draft ? undefined : (await savedSyllabus(courseId))?.id;
+  let syllabusId = draft ? undefined : confirmed || (await savedSyllabus(courseId))?.id;
   if (!syllabusId) {
     let d = draft ?? null;
     if (!d && storedAs) {
