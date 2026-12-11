@@ -44,7 +44,7 @@ from .roadmap_repository import (
     node_resolved_weeks,
     ordered_nodes,
 )
-from .syllabus_repository import latest_syllabus
+from .syllabus_repository import _term_start, latest_syllabus
 
 
 def batched_node_mastery(
@@ -233,7 +233,11 @@ def build_program_map(db, user: User, now: datetime) -> dict:
         )
     )
     for course, roadmap, raw_nodes, tier, status, stage_status in course_nodes_for_pick:
-        term_start = term_start_by_course.get(course.id) or roadmap.created_at
+        term_start = (
+            term_start_by_course.get(course.id)
+            or _schedule_term_start(db, user.id, raw_nodes)
+            or roadmap.created_at
+        )
         resolved = node_resolved_weeks(raw_nodes, term_start=term_start)
         sorted_nodes = ordered_nodes(raw_nodes, resolved)
         pending = [
@@ -281,6 +285,22 @@ def build_program_map(db, user: User, now: datetime) -> dict:
             for edge in prereqs
         ],
     }
+
+
+def _schedule_term_start(db, user_id: str, nodes: list[RoadmapNode]) -> datetime | None:
+    """The moment the learner's task deadlines count from, when no syllabus term start
+    is known: a better anchor than the roadmap's creation time (#408)."""
+    node_ids = [node.id for node in nodes]
+    if not node_ids:
+        return None
+    tasks = {
+        task.roadmap_node_id: task
+        for task in db.scalars(
+            select(Task).where(Task.owner_id == user_id, Task.roadmap_node_id.in_(node_ids))
+        )
+        if task.roadmap_node_id
+    }
+    return _term_start(nodes, tasks) if tasks else None
 
 
 def _course_info_payload(course: Course, info: CourseInfo | None) -> dict:
@@ -369,7 +389,11 @@ def build_course_workspace(
         else []
     )
     syllabus_term_start = info.term_start if info is not None else None
-    term_start = syllabus_term_start or (roadmap.created_at if roadmap is not None else None)
+    term_start = syllabus_term_start or (
+        (_schedule_term_start(db, user.id, nodes) or roadmap.created_at)
+        if roadmap is not None
+        else None
+    )
     assessment_items = [
         {
             "id": row.id,
@@ -409,6 +433,14 @@ def build_course_workspace(
     }
     matched_milestone_ids: set[str] = set()
     for node in nodes:
+        if node.type == "milestone" and node.week is not None and node.due_at is None:
+            # A dated assessment's stage follows its date from the current term start,
+            # even if its stored week predates a term-start change (#408).
+            matched = assessment_week_by_title.get(node.title.strip().lower())
+            if matched is not None and matched[1] is not None and matched[0] is not None:
+                resolved_weeks[node.id] = matched[0]
+                matched_milestone_ids.add(node.id)
+            continue
         if node.type == "milestone" and node.week is None and node.due_at is None:
             matched = assessment_week_by_title.get(node.title.strip().lower())
             if matched is not None:

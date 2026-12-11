@@ -323,6 +323,22 @@ CREATE TABLE IF NOT EXISTS roadmap_proposals (
     PRIMARY KEY (user_id, course_id, proposal_id)
 );
 
+-- A started onboarding diagnostic, shared by every worker (#407).
+CREATE TABLE IF NOT EXISTS diagnostic_sessions (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    diagnostic_id VARCHAR(100) NOT NULL,
+    track TEXT NOT NULL,
+    session TEXT NOT NULL,
+    answers TEXT,
+    result TEXT,
+    created_at TIMESTAMP NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    submitted_at TIMESTAMP,
+    PRIMARY KEY (user_id, diagnostic_id)
+);
+
+CREATE INDEX IF NOT EXISTS ix_diagnostic_sessions_expires_at ON diagnostic_sessions (expires_at);
+
 -- The roadmap, graph and schedule before the latest syllabus update, for its undo (#230).
 CREATE TABLE IF NOT EXISTS roadmap_undo (
     roadmap_id  VARCHAR(36) PRIMARY KEY REFERENCES roadmaps(id) ON DELETE CASCADE,
@@ -851,7 +867,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0032_rec_target_proficiency'
+SELECT '0033_diagnostic_sessions'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (

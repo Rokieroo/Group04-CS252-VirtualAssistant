@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import threading
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import asdict
@@ -11,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.orm import Session
 
 from app.llm import LLMClient
@@ -62,6 +63,41 @@ def _as_utc(dt: datetime) -> datetime:
     return dt.astimezone(UTC)
 
 
+# SQLite has no advisory locks, so a per-learner process lock stands in for
+# pg_advisory_xact_lock: it is held from admission until the session's outer
+# transaction ends, exactly like the PostgreSQL lock (#410).
+_LOCAL_PROPOSE_LOCKS: dict[str, threading.Lock] = {}
+_LOCAL_PROPOSE_LOCKS_GUARD = threading.Lock()
+_LOCAL_PROPOSE_LOCK_TIMEOUT_SECONDS = 60
+_HELD_PROPOSE_LOCKS_KEY = "_held_roadmap_propose_locks"
+
+
+def _hold_local_propose_lock(db: Session, user_id: str) -> None:
+    held: dict[str, threading.Lock] = db.info.setdefault(_HELD_PROPOSE_LOCKS_KEY, {})
+    if user_id in held:  # this transaction already holds it
+        return
+    with _LOCAL_PROPOSE_LOCKS_GUARD:
+        lock = _LOCAL_PROPOSE_LOCKS.setdefault(user_id, threading.Lock())
+    if not lock.acquire(timeout=_LOCAL_PROPOSE_LOCK_TIMEOUT_SECONDS):
+        raise HTTPException(
+            429,
+            "Another roadmap proposal is still being prepared. Please try again shortly.",
+            headers={"Retry-After": "5"},
+        )
+    held[user_id] = lock
+    if not event.contains(db, "after_transaction_end", _release_local_propose_locks):
+        event.listen(db, "after_transaction_end", _release_local_propose_locks)
+
+
+def _release_local_propose_locks(session: Session, transaction) -> None:
+    """Release this session's proposal locks once its outermost transaction ends."""
+    if transaction.parent is not None:
+        return  # a savepoint or inner transaction ended; keep the locks
+    held: dict[str, threading.Lock] = session.info.get(_HELD_PROPOSE_LOCKS_KEY) or {}
+    while held:
+        _, lock = held.popitem()
+        lock.release()
+
 def _enforce_propose_rate_limit(
     db: Session,
     user_id: str,
@@ -84,6 +120,8 @@ def _enforce_propose_rate_limit(
                 )
             )
         )
+    else:
+        _hold_local_propose_lock(db, user_id)
     admitted_at = now if now is not None else (now_fn() if now_fn is not None else utcnow())
     now_utc = _as_utc(admitted_at)
     day_cutoff = now_utc - timedelta(days=1)

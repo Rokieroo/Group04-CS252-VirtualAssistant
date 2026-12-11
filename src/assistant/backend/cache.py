@@ -114,15 +114,24 @@ def cached_search_entry(
 
 
 def cached_search_entries(
-    db: Session, signatures: Collection[str], now: datetime
+    db: Session,
+    signatures: Collection[str],
+    now: datetime,
+    *,
+    populate_existing: bool = False,
 ) -> dict[str, tuple[Any, datetime]]:
-    """Non-expired search cache entries for ``signatures`` loaded in one query."""
+    """Non-expired search cache entries for ``signatures`` loaded in one query.
+
+    ``populate_existing`` re-reads rows already in the session, for callers that must
+    see what other transactions committed (e.g. after taking a lock).
+    """
     keys = set(signatures)
     if not keys:
         return {}
-    entries = db.scalars(
-        select(SearchCacheEntry).where(SearchCacheEntry.signature.in_(keys))
-    ).all()
+    query = select(SearchCacheEntry).where(SearchCacheEntry.signature.in_(keys))
+    if populate_existing:
+        query = query.execution_options(populate_existing=True)
+    entries = db.scalars(query).all()
     return {
         entry.signature: (json.loads(entry.payload), entry.expires_at - SEARCH_TTL)
         for entry in entries
