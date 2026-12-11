@@ -8,6 +8,8 @@ import Costs from "./Costs";
 import Mina from "./mina/Mina";
 import Settings from "./Settings";
 import { installSampleTransport } from "../../../api/backend";
+import { fetchCatalogReviewQueue, rejectCatalogResource } from "../../../api/catalog";
+import { installPreview, previewState } from "../../data/preview";
 import { ACCENT_KEY } from "./accent";
 
 afterEach(cleanup);
@@ -258,6 +260,8 @@ it("fetches the next batch of the review queue before saying it is clear", async
   fireEvent.keyDown(alpha, { key: "r" });
   const beta = (await screen.findByText("Beta video")).closest("tr")!;
   expect(screen.queryByText("Queue is clear")).toBeNull();
+  // The keyboard lands on the next batch's first row, so V/R keep working.
+  await waitFor(() => expect(document.activeElement).toBe(beta));
   fireEvent.keyDown(beta, { key: "r" });
   expect(await screen.findByText("Queue is clear")).toBeTruthy();
   expect(decided).toEqual(["a", "b"]);
@@ -450,4 +454,80 @@ it("shows the AI share of each roadmap step's spend", async () => {
   const row = within(table).getByText("Merge sort").closest("tr")!;
   expect(within(row).getByText("$0.75")).toBeTruthy();
   expect(within(row).getByText("$1.25")).toBeTruthy();
+});
+
+const quietHealth = { days: 7, insufficient_nodes: 0, gaps: [], resources: { verified: 0, rejected: 0 }, connectors: [{ connector: "openstax", runs: 4, errors: 1, created: 0, last_run_at: null, last_error: "timeout" }], dead_links: 0, dead: [], gap_runs: [] };
+
+it("keeps rows a refresh brought in while a decision was pending", async () => {
+  let refreshed = false;
+  let answer: (r: Response) => void = () => {};
+  renderNight(<Catalog />, {
+    route: "catalog",
+    api: (m, p) => {
+      if (p === "/me") return { ...adult, role: "admin" };
+      if (p === "/courses") return [];
+      if (p === "/admin/catalog/review-queue")
+        return { resources: [queueItem("a", "Alpha notes"), queueItem("b", "Beta video"), ...(refreshed ? [queueItem("c", "Gamma slides")] : [])] };
+      if (p === "/admin/catalog/health") return quietHealth;
+      if (p === "/admin/catalog/exercise-pointers") return [];
+      if (m === "POST" && p === "/admin/catalog/resources/a:reject") return new Promise<Response>((r) => (answer = r));
+      return undefined;
+    },
+  });
+  const alpha = (await screen.findByText("Alpha notes")).closest("tr")!;
+  fireEvent.keyDown(alpha, { key: "r" });
+  refreshed = true;
+  fireEvent.click(screen.getByRole("button", { name: "Retry now" }));
+  expect(await screen.findByText("Gamma slides")).toBeTruthy();
+  answer(Response.json({ id: "a", verification_status: "rejected", license: null }));
+  await waitFor(() => expect(screen.queryByText("Alpha notes")).toBeNull());
+  expect(screen.getByText("Beta video")).toBeTruthy();
+  expect(screen.getByText("Gamma slides")).toBeTruthy();
+});
+
+it("keeps preview catalog decisions when session storage refuses writes", async () => {
+  previewState.reset();
+  installPreview();
+  const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  try {
+    expect((await fetchCatalogReviewQueue()).map((i) => i.id)).toContain("cat-2");
+    await rejectCatalogResource("cat-2", "takedown");
+    expect((await fetchCatalogReviewQueue()).map((i) => i.id)).not.toContain("cat-2");
+  } finally {
+    setItem.mockRestore();
+    previewState.reset();
+    installSampleTransport();
+  }
+});
+
+it("keeps a study-time edit made while the save was pending", async () => {
+  const patches: unknown[] = [];
+  let fail: (r: Response) => void = () => {};
+  renderNight(<Settings />, {
+    route: "settings",
+    api: (m, p, body) => {
+      if (p === "/me") return adult;
+      if (p === "/courses") return [];
+      if (p === "/me/learning-preferences") {
+        if (m === "PATCH") {
+          patches.push(body);
+          return new Promise<Response>((r) => (fail = r));
+        }
+        return { guide_enabled: true, weekly_reminder: true };
+      }
+      return undefined;
+    },
+  });
+  const weekly = await screen.findByRole("slider", { name: "Free hours per week" });
+  fireEvent.change(weekly, { target: { value: "10" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save study time" }));
+  await waitFor(() => expect(patches).toHaveLength(1));
+  fireEvent.change(weekly, { target: { value: "12" } });
+  fail(Response.json({ detail: "server_error" }, { status: 500 }));
+  expect(await screen.findByText(/saved on this device only/)).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem("pathly.night.studyTime")!)).toMatchObject({ weeklyHours: 10 });
+  expect((weekly as HTMLInputElement).value).toBe("12");
+  await waitFor(() => expect((screen.getByRole("button", { name: "Save study time" }) as HTMLButtonElement).disabled).toBe(false));
 });

@@ -47,14 +47,23 @@ export default function Settings() {
   useEffect(() => {
     if (prefs.data && !dirtyRef.current) setTime(readStudyTime(prefs.data));
   }, [prefs.data]);
+  // The sliders as last rendered, to tell whether the learner moved one while a save was pending.
+  const timeRef = useRef(time);
+  timeRef.current = time;
 
   async function saveTime() {
+    const snapshot = time;
     setTimeBusy(true);
     setTimeError("");
     try {
-      const saved = await saveStudyTime(time);
-      if (saved.prefs) prefs.setData({ ...(prefs.data ?? { guide_enabled: true, weekly_reminder: true }), ...saved.prefs });
-      markDirty(false);
+      const saved = await saveStudyTime(snapshot);
+      // A newer edit stays unsaved (and Save stays on) unless it is back at the saved values.
+      const current = timeRef.current;
+      if (current.weeklyHours === snapshot.weeklyHours && current.dailyHours === snapshot.dailyHours) markDirty(false);
+      if (saved.prefs) {
+        const echoed = saved.prefs;
+        prefs.setData((d) => ({ ...(d ?? { guide_enabled: true, weekly_reminder: true }), ...echoed }));
+      }
       toast(
         saved.where === "account"
           ? t("Study time saved.", "Đã lưu thời gian học.")
