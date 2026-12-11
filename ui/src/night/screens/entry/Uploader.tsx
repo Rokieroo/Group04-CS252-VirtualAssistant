@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import type { Level } from "../../../auth";
 import { useApp, type Course } from "../../data/AppData";
-import { toGStatus } from "../../graph/engine";
+import { buildSteps, conceptStatus, courseGraph } from "../../graph/data";
 import { useLivingGraph } from "../../graph/LivingGraph";
 import { navigate } from "../../router";
 import { Alert, Button, Seg, useToast } from "../../ui/kit";
@@ -74,27 +74,7 @@ type Run =
 
 const short = (t: string) => (t.length > 38 ? t.slice(0, 36) + "…" : t);
 
-/** Topics ordered so every prerequisite is placed before what it unlocks (week order otherwise). */
-export function genesisOrder<T extends { id: string }>(topics: T[], edges: { parent_id: string; child_id: string }[]) {
-  const ids = new Set(topics.map((t) => t.id));
-  const parents = new Map<string, string[]>();
-  edges.forEach((e) => {
-    if (ids.has(e.parent_id) && ids.has(e.child_id)) parents.set(e.child_id, [...(parents.get(e.child_id) ?? []), e.parent_id]);
-  });
-  const placed = new Set<string>();
-  const out: T[] = [];
-  let rest = [...topics];
-  while (rest.length) {
-    const ready = rest.filter((t) => (parents.get(t.id) ?? []).every((p) => placed.has(p)));
-    const take = ready.length ? ready : [rest[0]]; // a loop: place it anyway
-    take.forEach((t) => {
-      placed.add(t.id);
-      out.push(t);
-    });
-    rest = rest.filter((t) => !placed.has(t.id));
-  }
-  return { order: out, parents };
-}
+export { genesisOrder } from "../../graph/data";
 
 /** Runs the pipeline, plays genesis and opens the result. */
 export function useLaunch() {
@@ -158,19 +138,15 @@ export function useLaunch() {
       const sameSession = guard.ok;
       const { engine } = lg;
       const c = out.course;
-      const hub = "hub:" + c.id;
       const topics = out.roadmap.nodes.filter((n) => n.type === "topic");
-      const { order, parents } = genesisOrder(topics, out.roadmap.edges);
+      // The same nodes the background syncs afterwards, built in prerequisite order:
+      // course hub → week (when a week has several concepts) → concept.
+      const { nodes, links: glinks } = courseGraph(c, topics, out.roadmap.edges, { vi, fresh: true });
       engine.clear();
       engine.mode = "subject";
-      engine.node({ id: hub, kind: "hub", label: c.code || short(c.title), sub: c.code ? short(c.title.replace(/^.*?·\s*/, "")) : undefined, r: 7 });
-      const steps = order.map((n) => () => {
-        const ps = parents.get(n.id) ?? [];
-        engine.node({ id: n.id, label: short(n.title), status: "new" }, ps[0] ?? hub);
-        if (ps.length) ps.forEach((p) => engine.link(p, n.id));
-        else engine.link(hub, n.id, "spoke");
-      });
-      const after = order.map((n) => () => engine.status(n.id, toGStatus(n.status, (n as { known?: unknown }).known)));
+      engine.node(nodes[0]);
+      const steps = buildSteps(engine, nodes.slice(1), glinks);
+      const after = topics.map((n) => () => engine.status(n.id, conceptStatus(n)));
       const d = out.draft;
       const links = out.roadmap.edges.length;
       const lines = vi

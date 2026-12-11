@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { AppDataProvider, useApp } from "./data/AppData";
 import { useEndSessionWork } from "./data/endSession";
-import { toGStatus, type GLinkInput, type GNodeInput } from "./graph/engine";
+import { conceptStatus, courseGraph } from "./graph/data";
 import { LivingGraphProvider, useLivingGraph } from "./graph/LivingGraph";
 import { href, navigate, useRoute, type Route, type RouteId } from "./router";
 import { SCREENS } from "./screens";
@@ -64,22 +64,9 @@ function Router() {
       if (noCourses) engine.clear();
       return;
     }
-    const hub = "hub:" + course.id;
-    const nodes: GNodeInput[] = [{ id: hub, kind: "hub", label: course.code || course.title, sub: course.code ? course.title.replace(/^.*?·\s*/, "") : undefined, r: 7 }];
-    const links: GLinkInput[] = [];
-    const topics = (g?.nodes ?? []).filter((n) => n.type === "topic");
-    const ids = new Set(topics.map((n) => n.id));
-    topics.forEach((n) => nodes.push({ id: n.id, label: n.title.length > 38 ? n.title.slice(0, 36) + "…" : n.title, status: toGStatus(n.status, n.known) }));
-    const hasParent = new Set<string>();
-    (g?.edges ?? []).forEach((e) => {
-      if (ids.has(e.parent_id) && ids.has(e.child_id) && e.kind !== "covers") {
-        links.push({ source: e.parent_id, target: e.child_id });
-        hasParent.add(e.child_id);
-      }
-    });
-    topics.filter((n) => !hasParent.has(n.id)).forEach((n) => links.push({ source: hub, target: n.id, cls: "spoke" }));
+    const { nodes, links } = courseGraph(course, g?.nodes ?? [], g?.edges ?? [], { vi: app.k12 });
     engine.sync(nodes, links, "subject");
-  }, [signedIn, id, course, g, engine, building, noCourses]);
+  }, [signedIn, id, course, g, engine, building, noCourses, app.k12]);
 
   // Explore mode: what a background node is and where it leads.
   const nodesById = useMemo(() => new Map((g?.nodes ?? []).map((n) => [n.id, n])), [g]);
@@ -96,9 +83,15 @@ function Router() {
           title: n.sub ? `${n.label} · ${n.sub}` : n.label,
           actions: [{ label: vi ? "Mở lộ trình" : "Open roadmap", run: () => navigate("roadmap") }],
         };
+      if (n.kind === "week")
+        return {
+          kicker: vi ? "Tuần học" : "Week",
+          title: n.label,
+          actions: [{ label: vi ? "Mở lộ trình" : "Open roadmap", run: () => navigate("roadmap") }],
+        };
       const node = describeRef.current.get(n.id);
       if (!node) return null;
-      const tone = toGStatus(node.status, node.known);
+      const tone = conceptStatus(node);
       const label: Record<string, string> = vi
         ? { done: "Đã xong", progress: "Đang học", available: "Có thể học", locked: "Đang khoá", review: "Cần ôn lại", known: "Đã biết" }
         : { done: "Done", progress: "In progress", available: "Available", locked: "Locked", review: "Needs review", known: "Already known" };
