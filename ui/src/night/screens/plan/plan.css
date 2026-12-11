@@ -19,7 +19,7 @@ button.sess.pl-sess{font:inherit;font-size:12px;text-align:left;cursor:pointer}
 button.sess.pl-sess:focus-visible{outline:2px solid var(--lav);outline-offset:1px}
 .sess.pl-class{border-color:var(--line2);color:var(--muted);background:rgb(255 255 255/.04)}
 .pl-progress{margin-top:12px}
-.pl-insight{margin-top:16px;padding:12px 14px;border:1px solid rgb(169 156 255/.25);border-radius:12px;background:rgb(169 156 255/.06)}
+.pl-insight{margin-top:16px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--lav) 25%,transparent);border-radius:12px;background:color-mix(in srgb,var(--lav) 6%,transparent)}
 .pl-insight p{margin:6px 0 4px;font:italic 16px/1.45 var(--serif);color:#dcd6ff}
 .pl-stats{margin:12px 0}
 .pl-stats .stat b{font-size:26px}

@@ -17,7 +17,7 @@
 .acc-chip{cursor:pointer}
 .chip.acc-chip[aria-pressed="true"],.acc-starters .chip:hover{background:var(--pill);color:var(--ink);border-color:transparent}
 .acc-suggest{align-items:flex-start}
-.acc-suggest-btn{background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer;font:inherit;text-decoration:underline;text-decoration-color:rgb(169 156 255/.4);text-underline-offset:3px}
+.acc-suggest-btn{background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer;font:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--lav) 40%,transparent);text-underline-offset:3px}
 .acc-suggest-btn:hover{color:var(--text)}
 .acc-compose{padding:10px 14px;border-top:1px solid var(--line);flex-wrap:nowrap;align-items:flex-end}
 .acc-compose{display:flex;gap:8px}
@@ -32,7 +32,7 @@
 .acc-set .set-row > label.field,.acc-set .set-row > .acc-wide{justify-self:stretch}
 .acc-hint{font-size:12.5px}
 .acc-side{position:sticky;top:0}
-.acc-theme{border-color:var(--lav);background:rgb(169 156 255/.06)}
+.acc-theme{border-color:var(--lav);background:color-mix(in srgb,var(--lav) 6%,transparent)}
 .acc-dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 12px;margin:14px 0 0;font-size:13.5px}
 .acc-dl dt{color:var(--faint);font:500 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;padding-top:3px}
 .acc-dl dd{margin:0;overflow-wrap:anywhere}
@@ -47,7 +47,7 @@
 .acc-table{overflow-x:auto}
 .acc-table td,.acc-table th{vertical-align:middle}
 .acc-q tr[tabindex]{outline:none}
-.acc-q tr[tabindex]:focus-visible td{background:rgb(169 156 255/.07)}
+.acc-q tr[tabindex]:focus-visible td{background:color-mix(in srgb,var(--lav) 7%,transparent)}
 .acc-q tr[tabindex]:focus-visible td:first-child{box-shadow:inset 2px 0 0 var(--lav)}
 .acc-q tr[aria-selected="true"] td{background:rgb(255 255 255/.02)}
 .acc-q select{min-width:150px;padding:6px 8px;font-size:12px}

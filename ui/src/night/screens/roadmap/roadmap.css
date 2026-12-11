@@ -69,6 +69,6 @@
 input.sy-num[type]{width:80px;padding:6px 8px}
 input.sy-cell[type]{background:transparent;border-color:transparent;padding:6px 8px}
 input.sy-cell[type]:hover{background:rgb(255 255 255/.03)}
-input.sy-cell[type]:focus{border-color:var(--lav);background:rgb(169 156 255/.07)}
+input.sy-cell[type]:focus{border-color:var(--lav);background:color-mix(in srgb,var(--lav) 7%,transparent)}
 .sy-topic input[readonly]{background:transparent;border-color:transparent;cursor:default}
 .sy-list{margin:6px 0 0;padding-left:18px;font-size:13px}

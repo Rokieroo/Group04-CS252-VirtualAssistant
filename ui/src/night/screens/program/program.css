@@ -20,7 +20,7 @@
 .pg-edge:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
 .pg-lock{color:var(--amber)}
 .pg-x{width:22px;height:22px;font-size:10px}
-.pg-link{background:none;border:0;padding:0 2px;color:var(--lav);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgb(169 156 255/.4)}
+.pg-link{background:none;border:0;padding:0 2px;color:var(--lav);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--lav) 40%,transparent)}
 .pg-link:hover{color:var(--text)}
 .pg-link:focus-visible{outline:2px solid var(--lav);outline-offset:2px;border-radius:4px}
 .pg-add-pre{gap:8px;margin-top:8px}
@@ -32,4 +32,4 @@
 .pg-wide{width:100%;margin-top:auto}
 .pg-actions{gap:8px;margin-top:auto;align-items:center}
 .pg-error{color:var(--red,#ff8a8a);font-size:12.5px;margin:0 0 10px}
-.pg-card:focus-within{border-color:rgb(169 156 255/.45)}
+.pg-card:focus-within{border-color:color-mix(in srgb,var(--lav) 45%,transparent)}
