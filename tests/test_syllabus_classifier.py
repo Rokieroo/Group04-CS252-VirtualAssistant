@@ -930,3 +930,25 @@ def test_program_recovery_guards_edges_on_fallback_code_collision():
 
 
 
+
+
+def test_goals_topics_reads_nested_bullets_without_stopping_or_splitting():
+    from app.syllabus.preview import _goals_topics
+
+    # A goal bullet that names a section word is still a topic; only a peer heading ends the list.
+    assert _goals_topics(["Course Goals\n+ Matrices\n+ Assessment methods\n+ Eigenvalues\nGrading\nx"]) == [
+        ("Matrices", 1),
+        ("Assessment methods", 1),
+        ("Eigenvalues", 1),
+    ]
+    # Introductory text is dropped and a wrapped bullet stays one topic.
+    nested = (
+        "- Course Goals:\nYou will learn\n+ Explain representations of data\nand their properties\n"
+        "+ Analyze algorithms\n- Format:\nOrganized in units"
+    )
+    assert _goals_topics([nested]) == [("Explain representations of data and their properties", 1), ("Analyze algorithms", 1)]
+    # Plain one-topic-per-line lists keep working.
+    assert _goals_topics(["Course Goals\nSystems of equations\nRow reduction\nFormat\nx"]) == [
+        ("Systems of equations", 1),
+        ("Row reduction", 1),
+    ]
