@@ -102,6 +102,15 @@ export default function Program() {
   // Courses whose last build failed in a way that may have committed a roadmap anyway: the next
   // Build checks the server's list before it may generate again.
   const unsure = useRef(new Set<string>());
+  const appRef = useRef(app);
+  appRef.current = app;
+  /** A roadmap found on the server after a failed Build: show it as built, and refresh the shared
+   *  roadmap when this course is the selected one (selecting it again would not reload it). */
+  const recovered = (c: ProgramCourse, roadmapId: string) => {
+    setBuilt((b) => ({ ...b, [c.id]: roadmapId }));
+    reload();
+    if (appRef.current.course?.id === c.id) void appRef.current.reloadRoadmap();
+  };
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [proposing, setProposing] = useState(false);
   const [over, setOver] = useState(false);
@@ -271,8 +280,7 @@ export default function Program() {
           if (!guard.ok()) return;
           unsure.current.delete(c.id);
           if (existing) {
-            setBuilt((b) => ({ ...b, [c.id]: existing }));
-            reload();
+            recovered(c, existing);
             return;
           }
         }
@@ -327,8 +335,7 @@ export default function Program() {
         }
         if (!guard.ok()) return;
         if (existing) {
-          setBuilt((b) => ({ ...b, [c.id]: existing }));
-          reload();
+          recovered(c, existing);
           toast(k12 ? `${courseName(c)} đã được dựng.` : `${courseName(c)} was mapped after all.`);
         } else if (existing === undefined) {
           unsure.current.add(c.id);
@@ -338,7 +345,13 @@ export default function Program() {
               k12 ? "Không kiểm tra được lộ trình đã được tạo chưa: bấm Dựng để kiểm tra lại trước." : "Pathly couldn’t check whether a roadmap was made, so Build checks again first."
             }`,
           );
-        } else setErr(c.id, syllabusError(e));
+        } else {
+          // Empty now, but a generate whose reply was lost may still commit later: the next Build
+          // checks the list again right before generating. (Only the server can rule a duplicate
+          // out completely; see the review thread on #435.)
+          unsure.current.add(c.id);
+          setErr(c.id, syllabusError(e));
+        }
       } finally {
         if (!animating) {
           locks.current.delete(c.id);

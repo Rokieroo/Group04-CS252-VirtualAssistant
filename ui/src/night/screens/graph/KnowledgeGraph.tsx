@@ -223,13 +223,19 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
 
   // ---- prerequisite edits ----
   /** Re-read another course's retained graph; false when that read failed. */
-  const refreshLocal = async (roadmapId: string) => {
+  // Each re-read of a retained graph gets a number: an older reply (a Retry overtaken by a later
+  // edit's refresh) is dropped instead of bringing back a removed edge.
+  const localReads = useRef(0);
+  /** Re-read another course's retained graph: "ok", "failed", or "stale" when a newer read took over. */
+  const refreshLocal = async (roadmapId: string): Promise<"ok" | "failed" | "stale"> => {
+    const n = ++localReads.current;
     try {
       const graph = await fetchRoadmapGraph(roadmapId);
+      if (n !== localReads.current) return "stale";
       setLocalBlock((b) => (b && b.roadmapId === roadmapId ? { ...b, graph } : b));
-      return true;
+      return "ok";
     } catch {
-      return false;
+      return n !== localReads.current ? "stale" : "failed";
     }
   };
   /** After a committed edit. False when the retained graph could not be re-read (the edit stands). */
@@ -238,10 +244,11 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     one.reload();
     if (live.current.scope === "all") all.reload();
     const lb = live.current.scope === "local" ? localRef.current : null;
-    return lb ? refreshLocal(lb.roadmapId) : true;
+    return lb ? (await refreshLocal(lb.roadmapId)) !== "failed" : true;
   };
   /** The edit is saved but the retained graph is stale: say so and offer a re-read, not a repeat. */
-  const staleMessage = (roadmapId: string, childId: string): PanelMsg => ({
+  const staleMessage = (roadmapId: string, childId: string): PanelMsg => {
+    const mine: PanelMsg = {
     bad: true,
     text: (
       <>
@@ -250,14 +257,17 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
           type="button"
           className="btn sm"
           onClick={async () => {
-            if ((await refreshLocal(roadmapId)) && stillOn(childId)) setMsg(null);
+            // Only this Retry's own success clears the message; a newer read owns any newer feedback.
+            if ((await refreshLocal(roadmapId)) === "ok" && stillOn(childId)) setMsg((m) => (m === mine ? null : m));
           }}
         >
           {t.retry}
         </button>
       </>
     ),
-  });
+    };
+    return mine;
+  };
   // Feedback belongs to the node that was edited: once another node is open, keep the edit but drop its message.
   const stillOn = (id: string) => live.current.sel === id;
   const loopMessage = (parent: KNode, child: KNode) => (

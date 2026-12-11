@@ -96,6 +96,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [roadmap, setRoadmap] = useState<Roadmap | null | undefined>(undefined);
   const [roadmapError, setRoadmapError] = useState<string | null>(null);
   const [graph, setGraph] = useState<RoadmapGraphResponse | null>(null);
+  /** The roadmap id the published graph was read for (null when no graph is published). */
+  const graphFor = useRef<string | null>(null);
 
   // Authentication generation. Every account-owned load captures it and drops its result once
   // it has moved on, so a reply for the previous learner never lands in the next one's session.
@@ -114,6 +116,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     setCoursesError(null);
     setRoadmap(undefined);
     setRoadmapError(null);
+    graphFor.current = null;
     setGraph(null);
   }, []);
 
@@ -226,6 +229,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     const current = () => run === roadmapRun.current && g === genRef.current && selectedRef.current === courseKey;
     if (!courseKey) {
       setRoadmap(null);
+      graphFor.current = null;
       setGraph(null);
       return;
     }
@@ -241,17 +245,27 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (!current()) return;
-    setRoadmapError(null);
     const latest = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+    setRoadmapError(null);
     setRoadmap(latest);
-    const next = latest ? await fetchRoadmapGraph(latest.id).catch(() => null) : null;
+    // The graph always belongs to the roadmap beside it: a different (newer) roadmap drops the
+    // older roadmap's graph in the same update, so a refresh that is superseded or whose graph
+    // read fails never leaves a new roadmap paired with an old graph.
+    if (graphFor.current !== (latest?.id ?? null)) {
+      graphFor.current = null;
+      setGraph(null);
+    }
+    if (!latest) return;
+    const next = await fetchRoadmapGraph(latest.id).catch(() => null);
     if (!current()) return;
+    graphFor.current = next ? latest.id : null;
     setGraph(next);
   }, [courseKey]);
   useEffect(() => {
     // A new course: drop the previous course's roadmap and graph right away, so no screen (or
     // the background graph) shows them under the new course while it loads.
     setRoadmap(undefined);
+    graphFor.current = null;
     setGraph(null);
     setRoadmapError(null);
     void reloadRoadmap();
