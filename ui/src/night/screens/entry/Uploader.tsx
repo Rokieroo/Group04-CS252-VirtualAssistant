@@ -17,6 +17,8 @@ import {
   checkFile,
   describeProblem,
   detectKind,
+  detectLevelMismatch,
+  findDuplicateCourse,
   looksLikeCurriculum,
   runCoursePipeline,
   runCurriculumPipeline,
@@ -68,6 +70,23 @@ export function entryLabels(vi: boolean) {
     courseNext: vi ? "Đang mở lộ trình" : "Opening your roadmap",
     programReady: vi ? "Lộ trình của bạn đã sẵn sàng" : "Your roadmap is ready",
     programNext: vi ? "Tiếp theo: thêm tài liệu cho từng môn" : "Next: add materials for each course",
+    analyze: vi ? "Phân tích & tạo lộ trình" : "Analyze & build",
+    analyzeAnyway: vi ? "Vẫn tạo môn mới" : "Create new anyway",
+    changeFile: vi ? "Đổi tệp" : "Change file",
+    removeFile: vi ? "Xóa tệp" : "Remove",
+    stagedReady: vi ? "Tệp đã đính kèm · sẵn sàng phân tích" : "Attached · ready to analyze",
+    duplicateTitle: (t: string) => (vi ? `Môn “${t}” đã tồn tại.` : `“${t}” already exists.`),
+    duplicateBody: vi
+      ? "Bạn có thể cập nhật đề cương cho môn này hoặc mở lại để tránh tạo khóa học trùng."
+      : "Update that course’s syllabus instead, or open it to avoid creating a duplicate course.",
+    updateExisting: vi ? "Cập nhật môn đã có" : "Update existing",
+    openExisting: vi ? "Mở môn đã có" : "Open existing",
+    mismatchK12: vi
+      ? "Tệp này có dấu hiệu giống đề cương Đại học, trong khi tài khoản của bạn đang ở bậc Phổ thông (K-12). Bạn vẫn có thể tiếp tục; bộ lọc an toàn K-12 vẫn luôn được giữ."
+      : "This looks like a university syllabus while your account is K-12. You can still continue; K-12 safety filters remain active.",
+    mismatchUni: vi
+      ? "Tệp này có dấu hiệu giống chương trình Phổ thông (THPT/GDTX), trong khi tài khoản của bạn đang ở bậc Đại học. Bạn vẫn có thể tiếp tục tải lên."
+      : "This looks like a high-school (K-12) syllabus while your account is University. You can still continue.",
   };
 }
 
@@ -79,6 +98,9 @@ type Run =
   | { phase: "error"; problem: Problem; retry?: () => void };
 
 const short = (t: string) => (t.length > 38 ? t.slice(0, 36) + "…" : t);
+
+const formatSize = (bytes: number) =>
+  bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 
 export { genesisOrder } from "../../graph/data";
 
@@ -253,7 +275,11 @@ export function useLaunch() {
   );
 
   const launch = useCallback(
-    async function launch(input: File | string, chosen: Kind, { goals = false }: { goals?: boolean } = {}): Promise<void> {
+    async function launch(
+      input: File | string,
+      chosen: Kind,
+      { goals = false, existing: reuse = null }: { goals?: boolean; existing?: Course | null } = {},
+    ): Promise<void> {
       const file = typeof input === "string" ? undefined : input;
       const name = file?.name ?? (goals ? (vi ? "Mục tiêu của bạn" : "Your goal") : vi ? "Nội dung đã dán" : "Pasted text");
       const level: Level = app.user?.account_level ?? "university";
@@ -287,7 +313,7 @@ export function useLaunch() {
           return;
         }
         const left = orphan.current;
-        const existing = left && left.goals === goals && (await sameInput(left.input, input)) ? left.course : null;
+        const existing = reuse ?? (left && left.goals === goals && (await sameInput(left.input, input)) ? left.course : null);
         if (!alive.current) return;
         const out = await runCoursePipeline(input, { goals, level, existing, guard, onCourse: (c) => (created = c) }, step);
         orphan.current = null;
@@ -320,7 +346,7 @@ export function useLaunch() {
           // The course was created before the failure: keep it for a retry of this same
           // input, and list it.
           orphan.current = { course: created, input, goals };
-          retry = () => void launch(input, chosen, { goals });
+          retry = () => void launch(input, chosen, { goals, existing: reuse });
           void app.reloadCourses();
         }
         if (alive.current) setRun({ phase: "error", problem: describeProblem(e, { vi, file, curriculum: kind === "curriculum" }), retry });
@@ -346,7 +372,7 @@ export function useLaunch() {
     [playCurriculum, vi],
   );
 
-  return { run, launch, playGoal, reset: () => setRun({ phase: "idle" }), L };
+  return { run, launch, playGoal, fail: (problem: Problem) => setRun({ phase: "error", problem }), reset: () => setRun({ phase: "idle" }), L };
 }
 
 /** Pipeline steps while the backend works (prototype `.pipeline`). */
@@ -376,14 +402,18 @@ function Progress({ run, steps }: { run: Extract<Run, { phase: "running" }>; ste
 }
 
 export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; onGoalMode?: (open: boolean) => void }) {
-  const { run, launch, playGoal, reset, L } = useLaunch();
+  const { user, courses } = useApp();
+  const { run, launch, playGoal, fail, reset, L } = useLaunch();
   const [kind, setKind] = useState<Kind>("auto");
   const [over, setOver] = useState(false);
   const [goalOpen, setGoalOpenState] = useState(false);
   const [text, setText] = useState("");
+  const [staged, setStaged] = useState<File | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const busy = run.phase === "running" || run.phase === "genesis";
   const big = variant === "start";
+  const level: Level = user?.account_level ?? "university";
+  const vi = level === "k12";
   const setGoalOpen = (v: boolean) => {
     setGoalOpenState(v);
     onGoalMode?.(v);
@@ -391,50 +421,125 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
 
   const take = (f: File | undefined) => {
     if (!f || busy) return;
-    void launch(f, kind);
+    try {
+      checkFile(f);
+    } catch (e) {
+      setStaged(null);
+      fail(describeProblem(e, { vi, file: f, curriculum: kind === "curriculum" }));
+      return;
+    }
+    reset();
+    setStaged(f);
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setOver(false);
     take(e.dataTransfer.files[0]);
   };
+  const duplicate = staged && kind !== "curriculum" ? findDuplicateCourse(courses, staged) : null;
+  const mismatch = staged ? detectLevelMismatch(level, staged) : null;
+  const pasteDuplicate = text.trim() && kind !== "curriculum" ? findDuplicateCourse(courses, text) : null;
+  const pasteMismatch = text.trim() ? detectLevelMismatch(level, text) : null;
 
   const seg = <Seg label={L.kindLabel} options={L.kinds} value={kind} onChange={setKind} />;
+  const stagedWarnings = (dup: Course | null, mm: "k12_uploaded_uni" | "uni_uploaded_k12" | null, onUpdate: () => void) => (
+    <>
+      {dup && (
+        <Alert
+          action={
+            <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+              <Button sm variant="primary" onClick={onUpdate}>
+                {L.updateExisting}
+              </Button>
+              <Button sm onClick={() => navigate("syllabus", dup.id)}>
+                {L.openExisting}
+              </Button>
+            </div>
+          }
+        >
+          <b>{L.duplicateTitle(dup.title)}</b> {L.duplicateBody}
+        </Alert>
+      )}
+      {mm && <Alert>{mm === "k12_uploaded_uni" ? L.mismatchK12 : L.mismatchUni}</Alert>}
+    </>
+  );
   const drop =
     run.phase === "running" ? (
       <Progress run={run} steps={run.kind === "curriculum" ? L.stepsCurriculum : L.stepsCourse} />
     ) : (
-      <div
-        className={`drop${big ? " big" : ""}${over ? " over" : ""}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={onDrop}
-      >
-        <div className="glyph" aria-hidden="true">
-          ↥
-        </div>
-        <b>{big ? L.dropBig : L.dropPage}</b>
-        <p className="muted" style={{ margin: big ? "4px 0 16px" : "4px 0 14px", fontSize: 13 }}>
-          {L.formats}
-        </p>
-        <Button variant="primary" onClick={() => input.current?.click()} disabled={busy}>
-          {L.choose}
-        </Button>
-        <input
-          ref={input}
-          type="file"
-          accept=".pdf,.docx,.txt"
-          hidden
-          aria-label={L.fileInput}
-          data-testid="entry-file"
-          onChange={(e) => {
-            take(e.target.files?.[0]);
-            e.target.value = "";
+      <div className="stack">
+        <div
+          className={`drop${big ? " big" : ""}${over ? " over" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
           }}
-        />
+          onDragLeave={() => setOver(false)}
+          onDrop={onDrop}
+        >
+          {staged ? (
+            <div className="en-staged stack">
+              <span className="kicker">{L.stagedReady}</span>
+              <div>
+                <b>{staged.name}</b>{" "}
+                <span className="mono faint" style={{ fontSize: 12 }}>
+                  · {formatSize(staged.size)}
+                </span>
+              </div>
+              <div className="row" style={{ justifyContent: "center" }}>
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    const f = staged;
+                    setStaged(null);
+                    void launch(f, kind);
+                  }}
+                >
+                  {duplicate ? L.analyzeAnyway : L.analyze}
+                </Button>
+                <Button sm onClick={() => input.current?.click()} disabled={busy}>
+                  {L.changeFile}
+                </Button>
+                <Button sm variant="ghost" onClick={() => setStaged(null)} disabled={busy}>
+                  {L.removeFile}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="glyph" aria-hidden="true">
+                ↥
+              </div>
+              <b>{big ? L.dropBig : L.dropPage}</b>
+              <p className="muted" style={{ margin: big ? "4px 0 16px" : "4px 0 14px", fontSize: 13 }}>
+                {L.formats}
+              </p>
+              <Button variant="primary" onClick={() => input.current?.click()} disabled={busy}>
+                {L.choose}
+              </Button>
+            </>
+          )}
+          <input
+            ref={input}
+            type="file"
+            accept=".pdf,.docx,.txt"
+            hidden
+            aria-label={L.fileInput}
+            data-testid="entry-file"
+            onChange={(e) => {
+              take(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </div>
+        {staged &&
+          stagedWarnings(duplicate, mismatch, () => {
+            if (!duplicate) return;
+            const f = staged;
+            setStaged(null);
+            void launch(f, kind, { existing: duplicate });
+          })}
       </div>
     );
   const error =
@@ -531,9 +636,13 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
         </summary>
         <div className="stack" style={{ marginTop: 10 }}>
           <textarea aria-label={L.pasteLabel} value={text} onChange={(e) => setText(e.target.value)} placeholder={L.pasteHint} maxLength={120000} />
+          {stagedWarnings(pasteDuplicate, pasteMismatch, () => {
+            if (!pasteDuplicate || !text.trim() || busy) return;
+            void launch(text, kind, { existing: pasteDuplicate });
+          })}
           <div>
             <Button sm onClick={() => text.trim() && !busy && void launch(text, kind)} disabled={!text.trim() || busy}>
-              {L.pasteGo}
+              {pasteDuplicate ? L.analyzeAnyway : L.pasteGo}
             </Button>
           </div>
         </div>

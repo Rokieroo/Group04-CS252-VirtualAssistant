@@ -129,6 +129,11 @@ function pendingDraft(courseId: string): SyllabusDraft | null {
   }
 }
 
+/** Module-level registry so navigating away and back keeps an in-flight roadmap build locked (#443). */
+const activeBuilds = new Map<string, Promise<void>>();
+const buildListeners = new Set<() => void>();
+const notifyBuilds = () => buildListeners.forEach((fn) => fn());
+
 export default function Syllabus({ arg }: { arg?: string }) {
   const { course, courses, roadmap, graph, reloadRoadmap, setCourseId, liveSession } = useApp();
   const S = useSyLabels();
@@ -160,7 +165,16 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
-  const [building, setBuilding] = useState(false);
+  const buildKey = `${liveSession()}:${courseId}`;
+  const [building, setBuilding] = useState(() => activeBuilds.has(buildKey));
+  useEffect(() => {
+    const sync = () => setBuilding(activeBuilds.has(buildKey));
+    sync();
+    buildListeners.add(sync);
+    return () => {
+      buildListeners.delete(sync);
+    };
+  }, [buildKey]);
   const courseInfoRef = useRef<HTMLDetailsElement>(null);
   const tabsCardRef = useRef<HTMLDivElement>(null);
   // Does this course have a roadmap yet? A confirmed syllabus without one offers "Build roadmap".
@@ -295,49 +309,55 @@ export default function Syllabus({ arg }: { arg?: string }) {
 
   /** First roadmap for a confirmed syllabus (the upload stopped for review before generating). */
   async function build() {
-    if (!draft?.id || building) return;
+    if (!draft?.id || building || activeBuilds.has(buildKey)) return;
     const g = liveSession();
+    const key = `${g}:${courseId}`;
     const owns = () => mounted.current && activeCourse.current === courseId && liveSession() === g;
-    setBuilding(true);
     setError("");
-    let committed = false;
-    try {
-      const { roadmap: generated, edgesRead } = await generateRoadmap(draft.id, courseId);
-      committed = true;
-      // save() deletes every stored edge missing from its list: only with the edges actually read.
-      if (edgesRead) await liveCoreService.save(generated);
-    } catch (e) {
-      // Once committed, the roadmap exists: a failed edge re-sync is not a failed build. A failed
-      // POST may still have committed (a lost reply): ask the server before offering Build again,
-      // so a retry never generates a second roadmap.
-      if (!committed) {
-        const list = await call<Roadmap[]>(roadmapsPath).catch(() => null);
-        if (liveSession() !== g) return;
-        committed = Boolean(list?.length);
+    const task = (async () => {
+      let committed = false;
+      try {
+        const { roadmap: generated, edgesRead } = await generateRoadmap(draft.id, courseId);
+        committed = true;
+        // save() deletes every stored edge missing from its list: only with the edges actually read.
+        if (edgesRead) await liveCoreService.save(generated);
+      } catch (e) {
+        // Once committed, the roadmap exists: a failed edge re-sync is not a failed build. A failed
+        // POST may still have committed (a lost reply): ask the server before offering Build again,
+        // so a retry never generates a second roadmap.
         if (!committed) {
-          setBuilding(false);
-          if (!owns()) return;
-          setError(`${S.buildFailed} ${syllabusError(e)}`);
-          // Build comes back only after a successful empty list; a failed check offers its retry.
-          if (list) roadmaps.setData(list);
-          else roadmaps.reload();
-          return;
+          const list = await call<Roadmap[]>(roadmapsPath).catch(() => null);
+          if (liveSession() !== g) return;
+          committed = Boolean(list?.length);
+          if (!committed) {
+            if (!owns()) return;
+            setError(`${S.buildFailed} ${syllabusError(e)}`);
+            // Build comes back only after a successful empty list; a failed check offers its retry.
+            if (list) roadmaps.setData(list);
+            else roadmaps.reload();
+            return;
+          }
         }
       }
+      if (liveSession() !== g) return;
+      // AppData refuses this refresh once another course is selected, so it is safe after leaving.
+      if (course?.id === courseId) await reloadRoadmap();
+      if (!owns()) return;
+      if (course?.id !== courseId) setCourseId(courseId); // selecting the course loads its new roadmap
+      navigate("roadmap", courseId);
+    })();
+    activeBuilds.set(key, task);
+    notifyBuilds();
+    try {
+      await task;
+    } finally {
+      activeBuilds.delete(key);
+      notifyBuilds();
     }
-    if (liveSession() !== g) return;
-    // AppData refuses this refresh once another course is selected, so it is safe after leaving.
-    if (course?.id === courseId) await reloadRoadmap();
-    if (!owns()) {
-      setBuilding(false);
-      return;
-    }
-    if (course?.id !== courseId) setCourseId(courseId); // selecting the course loads its new roadmap
-    navigate("roadmap", courseId);
   }
   const hasRoadmap = (roadmap != null && roadmap.course_id === courseId) || Boolean(roadmaps.data?.length);
   const confirmedSyllabus = draft.status === "confirmed" && Boolean(draft.id);
-  const canBuild = confirmedSyllabus && roadmaps.data !== undefined && !roadmaps.loading && !roadmaps.error && !hasRoadmap;
+  const canBuild = confirmedSyllabus && !hasRoadmap && (building || (roadmaps.data !== undefined && !roadmaps.loading && !roadmaps.error));
   // Without the roadmap list there is no telling whether Build is safe: say so and offer a retry.
   const roadmapsFailed = confirmedSyllabus && !hasRoadmap && Boolean(roadmaps.error) && !roadmaps.loading;
 
@@ -388,6 +408,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
                       type="text"
                       className="sy-cell mono"
                       aria-label={`${S.code} ${i + 1}`}
+                      placeholder={String(i + 1)}
                       value={o.code}
                       onChange={(e) => {
                         mark(`clo.${i}`);
@@ -434,12 +455,65 @@ export default function Syllabus({ arg }: { arg?: string }) {
         </div>
       </>
     );
-  if (tab === "weeks")
+  if (tab === "weeks") {
+    const estIdx = draft.weeks.reduce<number[]>((acc, w, i) => ((w.estimated || edited.has(`w.${i}.est`)) ? [...acc, i] : acc), []);
+    const estChecked = estIdx.filter((i) => Boolean(draft.weeks[i].estimated)).length;
+    const hideTargets = draft.weeks.flatMap((w, i) =>
+      detailsOf(w)
+        .map((d, j) => (d.origin !== "user_custom" ? ([i, j, Boolean(d.hidden)] as const) : null))
+        .filter((x): x is readonly [number, number, boolean] => x !== null),
+    );
+    const hiddenCount = hideTargets.filter((x) => x[2]).length;
     body = (
       <>
         {draft.weeks.length ? (
           <>
             <p className="faint sy-protected-hint">{S.protectedHint}</p>
+            {(estIdx.length > 0 || hideTargets.length > 0) && (
+              <div className="sy-bulk">
+                {estIdx.length > 0 && (
+                  <label className="sy-check">
+                    <input
+                      type="checkbox"
+                      checked={estChecked === estIdx.length}
+                      ref={(el) => {
+                        if (el) el.indeterminate = estChecked > 0 && estChecked < estIdx.length;
+                      }}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        const set = new Set(estIdx);
+                        setEdited((prev) => new Set([...prev, ...estIdx.map((i) => `w.${i}.est`)]));
+                        update({ weeks: draft.weeks.map((w, i) => (set.has(i) ? { ...w, estimated: next } : w)) });
+                      }}
+                    />
+                    {S.selectAllEstimated}
+                  </label>
+                )}
+                {hideTargets.length > 0 && (
+                  <label className="sy-check">
+                    <input
+                      type="checkbox"
+                      checked={hiddenCount === hideTargets.length}
+                      ref={(el) => {
+                        if (el) el.indeterminate = hiddenCount > 0 && hiddenCount < hideTargets.length;
+                      }}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        const marks = hideTargets.map(([i, j]) => `w.${i}.${j}`);
+                        setEdited((prev) => new Set([...prev, ...marks]));
+                        update({
+                          weeks: draft.weeks.map((w) => ({
+                            ...w,
+                            topic_details: detailsOf(w).map((d) => (d.origin !== "user_custom" ? { ...d, hidden: next } : d)),
+                          })),
+                        });
+                      }}
+                    />
+                    {S.selectAllHide}
+                  </label>
+                )}
+              </div>
+            )}
             <table>
               <thead>
                 <tr>
@@ -574,6 +648,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
         </div>
       </>
     );
+  }
   if (tab === "assess")
     body = (
       <>
