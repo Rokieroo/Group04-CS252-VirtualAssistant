@@ -1,5 +1,5 @@
 // Guards for the Night stylesheets (#342, #415): no !important, no orientation queries, one
-// reduced-motion rule that reaches pseudo-elements.
+// reduced-motion rule that reaches pseudo-elements, and accent-aware tints.
 import { afterEach, expect, it, vi } from "vitest";
 import { prefersReducedMotion, scrollBehavior } from "../ui/motion";
 
@@ -36,6 +36,11 @@ it("switches off CSS motion, including on ::before/::after, for reduced motion",
   expect(body).toMatch(/animation:none/);
   expect(body).toMatch(/transition:none/);
   expect(body).toMatch(/scroll-behavior:auto/);
+});
+
+it("tints the theme with the accent tokens, not fixed violet", () => {
+  const fixed = theme().split("\n").filter((l) => /rgb\((169 156 255|123 97 255)\//.test(l) && !/^\s*\.(brand|mina)/.test(l));
+  expect(fixed).toEqual([]);
 });
 
 it("scrolls without animation when reduced motion is on", () => {
