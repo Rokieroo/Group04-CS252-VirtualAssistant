@@ -27,6 +27,8 @@ describe("pathly-v1 mock contract (#315)", () => {
       expect(q.source_ref.length).toBeGreaterThan(0);
       expect(q.source_page).toBeGreaterThan(0);
       expect(q.quote.length).toBeGreaterThan(0);
+      expect(q.location).toBe(`p.${q.source_page}`);
+      expect(q.source_id).toBeTruthy();
       expect(["catalog", "user_material", "ai_formative"]).toContain(q.origin);
       expect(mock.mock_answer_key[q.id]).toBeGreaterThanOrEqual(0);
       expect(mock.mock_answer_key[q.id]).toBeLessThan(q.choices.length);
