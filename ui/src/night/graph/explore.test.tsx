@@ -110,7 +110,8 @@ it("Tab reaches every node, Enter opens its card, Esc returns to the node", asyn
   expect(exploring()).toBe(true);
   fireEvent.click(trees);
   fireEvent.click(await screen.findByRole("button", { name: "Open stage" }));
-  expect(opened).toEqual(["b"]);
+  // The action runs once explore mode has released focus (next task).
+  await waitFor(() => expect(opened).toEqual(["b"]));
   expect(exploring()).toBe(false); // an action leaves explore mode
 });
 

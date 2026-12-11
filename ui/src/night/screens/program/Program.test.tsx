@@ -196,14 +196,18 @@ describe("Program screen", () => {
 
   it("builds from a syllabus uploaded now, not an older confirmed one, and keeps Build disabled while mapping", async () => {
     const calls: string[] = [];
+    const generateBodies: unknown[] = [];
     const base = api(calls);
     renderNight(<Program />, {
       route: "program",
-      api: (m, p) => {
+      api: (m, p, body) => {
         if (p.startsWith("/courses/crs_c/syllabus") || p.includes("rm_c") || p.includes("roadmap:generate")) calls.push(`${m} ${p}`);
         if (m === "POST" && p === "/courses/crs_c/syllabus") return Response.json({ id: "syl_new" }, { status: 201 });
         if (p === "/courses/crs_c/syllabus") return { id: "syl_old" };
-        if (p === "/courses/crs_c/roadmap:generate") return Response.json({ id: "rm_c", course_id: "crs_c", nodes: [] }, { status: 201 });
+        if (p === "/courses/crs_c/roadmap:generate") {
+          generateBodies.push(body);
+          return Response.json({ id: "rm_c", course_id: "crs_c", nodes: [] }, { status: 201 });
+        }
         if (p === "/roadmaps/rm_c/edges") return [];
         return base(m, p);
       },
@@ -218,8 +222,12 @@ describe("Program screen", () => {
     await waitFor(() => expect(calls).toContain("POST /courses/crs_c/roadmap:generate"));
     expect(calls).toContain("POST /courses/crs_c/syllabus");
     expect(calls).not.toContain("GET /courses/crs_c/syllabus");
+    // Generation uses the syllabus confirmed just now, never the older one.
+    expect(generateBodies).toEqual([expect.objectContaining({ syllabus_id: "syl_new" })]);
     await screen.findByRole("button", { name: "Skip animation" });
-    expect((within(card("C202")).getByRole("button", { name: "Building · C202" }) as HTMLButtonElement).disabled).toBe(true);
+    // The roadmap is committed: Build is gone for good (no second generate), Open roadmap replaces it.
+    expect(within(card("C202")).queryByRole("button", { name: /^Build(ing)? .*C202/ })).toBeNull();
+    expect(within(card("C202")).getByRole("button", { name: "Open roadmap · C202" })).toBeTruthy();
   });
 
   it("a syllabus upload or Build that finishes after sign-out keeps no draft and opens nothing", async () => {

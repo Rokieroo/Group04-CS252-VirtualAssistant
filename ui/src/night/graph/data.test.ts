@@ -86,6 +86,23 @@ describe("course graph → living graph", () => {
       nodes: e.nodes.map((n) => n.id).sort(),
       links: (e as unknown as { links: { a: { id: string }; b: { id: string } }[] }).links.map((l) => `${l.a.id}>${l.b.id}`).sort(),
     });
+    // The engine itself must render the expected edges (endpoints and classes), not just the
+    // same ones on both paths: week 2 has two concepts, so it gets a week node.
+    const w2 = weekNodeId("c1", 2);
+    const edges = (e: GraphEngine) =>
+      (e as unknown as { links: { a: { id: string }; b: { id: string }; el: SVGElement }[] }).links
+        .map((l) => [l.a.id, l.b.id, l.el.getAttribute("class")?.trim()])
+        .sort((x, y) => `${x[0]}>${x[1]}`.localeCompare(`${y[0]}>${y[1]}`));
+    expect(edges(synced)).toEqual(
+      [
+        ["a", "b", "gl"],
+        ["b", "d", "gl"],
+        ["hub:c1", "a", "gl spoke"],
+        ["hub:c1", w2, "gl spoke"],
+        [w2, "b", "gl week"],
+        [w2, "c", "gl week"],
+      ].sort((x, y) => `${x[0]}>${x[1]}`.localeCompare(`${y[0]}>${y[1]}`)),
+    );
     expect(shape(built)).toEqual(shape(synced));
     expect(built.get("b")).toBeTruthy();
     expect(built.has(courseHubId("c1"))).toBe(true);
