@@ -25,6 +25,7 @@ from app.llm.blocks import BLOCKS
 from app.roadmap.duration import allocate_durations, weekly_minutes
 from app.roadmap.graph import Edge, find_cycles, node_key, topological_sort
 from app.roadmap.nodes import NodeSpec, decode_covers, resolve_week
+from app.roadmap.prereq_rules import infer_prerequisites
 from app.syllabus import AssessmentItem
 from app.syllabus.parse import integer, text
 
@@ -760,6 +761,7 @@ def build_roadmap(
     credits: float = 3,
     weekly_budget: int | None = None,
     prereq_edges: Iterable[Any] | None = None,
+    use_canonical_rules: bool = True,
     now: datetime | None = None,
     term_start: datetime | None = None,
     review_bonus: float = 0.20,
@@ -847,25 +849,52 @@ def build_roadmap(
     prereq_fallback_reason: str | None = None
     if prereq_edges is not None:
         proposed = list(prereq_edges)
-    elif llm is not None:
-        # Prompt rows keep the node ids plus the aliases and CLO codes that NodeSpec
-        # drops, so an alias-only reply such as "BFS" still resolves.
-        proposed, prereq_fallback_reason = propose_prerequisites_outcome(
-            llm,
-            [
-                {
-                    "id": node.id,
-                    "title": node.title,
-                    "week": node.week,
-                    "summary": row.get("summary") or "",
-                    "aliases": row["aliases"],
-                    "clo_codes": row["clo_codes"],
-                }
-                for node, row in zip(topic_nodes, rows, strict=True)
-            ],
-        )
     else:
-        proposed = []
+        prompt_rows = [
+            {
+                "id": node.id,
+                "title": node.title,
+                "week": node.week,
+                "summary": row.get("summary") or "",
+                "aliases": row["aliases"],
+                "clo_codes": row["clo_codes"],
+            }
+            for node, row in zip(topic_nodes, rows, strict=True)
+        ]
+        rule_edges = (
+            infer_prerequisites(
+                prompt_rows,
+                min_confidence=STRICT_CONFIDENCE,
+                reconcile_graph=False,
+            )
+            if use_canonical_rules
+            else []
+        )
+        llm_edges: list[Edge] = []
+        if llm is not None:
+            # Prompt rows keep the node ids plus the aliases and CLO codes that NodeSpec
+            # drops, so an alias-only reply such as "BFS" still resolves.
+            llm_edges, prereq_fallback_reason = propose_prerequisites_outcome(
+                llm,
+                prompt_rows,
+                reconcile_graph=False,
+            )
+        combined: dict[tuple[str, str], Edge] = {}
+        for edge in (*rule_edges, *llm_edges):
+            pair = (edge.parent, edge.child)
+            existing = combined.get(pair)
+            if existing is None or edge.confidence > existing.confidence:
+                combined[pair] = edge
+        if combined:
+            weeks_map = {node.id: (node.week or 1) for node in topic_nodes}
+            order_map = {node.id: idx for idx, node in enumerate(topic_nodes)}
+            reconciled = _resolve_bidirectional_edges(
+                list(combined.values()), weeks_map, order_map
+            )
+            reconciled = _drop_strict_cycles(reconciled, list(weeks_map))
+            proposed = remove_transitive_edges(reconciled, min_confidence=STRICT_CONFIDENCE)
+        else:
+            proposed = []
     suggested_edges: list[Edge] = []
     for raw in proposed:
         edge = _coerce_edge(raw)
