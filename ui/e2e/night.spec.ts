@@ -111,6 +111,7 @@ test("a syllabus upload builds the course graph node by node, then opens its roa
   await expect(backdropNodes(page)).toHaveCount(0); // no documents: an empty background
   await page.getByRole("radio", { name: "One course" }).click();
   await page.getByTestId("entry-file").setInputFiles({ name: "CS163_syllabus.txt", mimeType: "text/plain", buffer: Buffer.from("CS163 syllabus\nWeek 1 Arrays\n") });
+  await page.getByRole("button", { name: "Analyze & build" }).click();
   const overlay = page.locator(".genesis");
   await expect(overlay).toBeVisible();
   await expect(overlay.getByRole("button", { name: "Skip animation" })).toBeVisible();
@@ -129,6 +130,7 @@ test("a curriculum upload builds the programme graph, then opens the programme r
   await page.goto("/?fresh=1");
   await page.getByRole("radio", { name: "Whole curriculum" }).click();
   await page.getByTestId("entry-file").setInputFiles({ name: "curriculum.txt", mimeType: "text/plain", buffer: Buffer.from("BSc Computer Science\nCS161\nCS162\n") });
+  await page.getByRole("button", { name: "Analyze & build" }).click();
   await expect(page.locator(".genesis")).toBeVisible();
   await expect(page.locator("#backdrop .gx.hub")).toHaveCount(1);
   await expect.poll(() => page.locator("#backdrop .gx.course").count()).toBeGreaterThan(1);
@@ -144,6 +146,7 @@ test("leaving the page during a build cancels it cleanly (#417)", async ({ page 
   await page.goto("/?fresh=1");
   await page.getByRole("radio", { name: "One course" }).click();
   await page.getByTestId("entry-file").setInputFiles({ name: "CS163_syllabus.txt", mimeType: "text/plain", buffer: Buffer.from("CS163 syllabus\n") });
+  await page.getByRole("button", { name: "Analyze & build" }).click();
   await expect(page.locator(".genesis")).toBeVisible();
   await page.evaluate(() => (location.hash = "#settings"));
   await expect(page.locator(".genesis")).toHaveCount(0, { timeout: 3000 });

@@ -136,6 +136,7 @@ describe("Start", () => {
     });
     fireEvent.click(screen.getByRole("radio", { name: "One course" }));
     fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["hello"], "notes.txt", { type: "text/plain" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze & build" }));
     expect(await screen.findByText("This doesn’t look like a syllabus.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "No syllabus? Start from a goal →" })).toBeTruthy();
   });
@@ -162,6 +163,7 @@ describe("Upload pipeline failures", () => {
     });
     fireEvent.click(screen.getByRole("radio", { name: "One course" }));
     fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1"], "CS163.txt", { type: "text/plain" })] } });
+    fireEvent.click(screen.getByRole("button", { name: /Analyze & build|Create new anyway/ }));
     await waitFor(() => expect(location.hash).toBe("#syllabus/c1"));
     expect(JSON.parse(sessionStorage.getItem("pathly.syllabusDraft.c1") ?? "null")?.file_name).toBe("CS163.txt");
   });
@@ -183,10 +185,12 @@ describe("Upload pipeline failures", () => {
     const file = () => new File(["Week 1"], "CS163.txt", { type: "text/plain" });
     fireEvent.click(screen.getByRole("radio", { name: "One course" }));
     fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [file()] } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze & build" }));
     await screen.findByRole("alert");
     await waitFor(() => expect(calls.filter((c) => c === "GET /courses").length).toBeGreaterThan(1));
     fireEvent.click(screen.getByRole("button", { name: "Try another file" }));
     fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [file()] } });
+    fireEvent.click(screen.getByRole("button", { name: /Analyze & build|Create new anyway/ }));
     expect(await screen.findByText("This doesn’t look like a syllabus.")).toBeTruthy();
     expect(calls.filter((c) => c === "POST /courses")).toHaveLength(1);
     expect(uploads).toBe(2);
@@ -219,6 +223,7 @@ describe("Upload", () => {
     });
     fireEvent.click(screen.getByRole("radio", { name: "One course" }));
     fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1"], "CS163.txt", { type: "text/plain" })] } });
+    fireEvent.click(screen.getByRole("button", { name: /Analyze & build|Create new anyway/ }));
     const skip = await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
     act(() => fireEvent.click(skip));
     await waitFor(() => expect(location.hash).toBe("#roadmap"), { timeout: 3000 });
@@ -373,6 +378,7 @@ describe("Uploader checks and continuations", () => {
     });
     fireEvent.click(screen.getByRole("radio", { name: "One course" }));
     fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1"], "CS163.txt", { type: "text/plain" })] } });
+    fireEvent.click(screen.getByRole("button", { name: /Analyze & build|Create new anyway/ }));
     await waitFor(() => expect(created).toBe(true));
     // The draft needs review: the uploader now waits on the course list.
     await waitFor(() => expect(sessionStorage.getItem("pathly.syllabusDraft.c1")).not.toBeNull());
@@ -416,6 +422,7 @@ describe("Uploader checks and continuations", () => {
     });
     fireEvent.click(screen.getByRole("radio", { name: "One course" }));
     fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1"], "CS163.txt", { type: "text/plain" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze & build" }));
     const skip = await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
     act(() => fireEvent.click(skip));
     expect(await screen.findByText("Your course was created, but the course list did not load.", undefined, { timeout: 3000 })).toBeTruthy();
@@ -442,6 +449,7 @@ describe("Uploader checks and continuations", () => {
     });
     fireEvent.click(screen.getByRole("radio", { name: "One course" }));
     fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1 · first"], "syllabus.txt", { type: "text/plain" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze & build" }));
     await screen.findByRole("alert");
     // Retry resumes the same run: same course.
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -451,6 +459,7 @@ describe("Uploader checks and continuations", () => {
     // A different document that happens to share the name is a new import.
     fireEvent.click(screen.getByRole("button", { name: "Try another file" }));
     fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1 · other"], "syllabus.txt", { type: "text/plain" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze & build" }));
     await waitFor(() => expect(calls.filter((c) => c === "POST /courses")).toHaveLength(2));
     await waitFor(() => expect(calls).toContain("POST /courses/c2/sources"));
   });
@@ -556,5 +565,55 @@ describe("Course cards and Today stages", () => {
     });
     expect(location.hash).toBe("#settings");
     expect(localStorage.getItem("pathly.night.course")).toBe("c1");
+  });
+});
+
+describe("Staged upload, duplicates, and level warning (#443)", () => {
+  it("stages an attached file so the learner can remove it before uploading", async () => {
+    const calls: string[] = [];
+    renderNight(<Start />, { route: "start", api: (m, p) => { calls.push(`${m} ${p}`); return p === "/courses" ? [] : undefined; } });
+    fireEvent.click(screen.getByRole("radio", { name: "One course" }));
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1"], "CS201.txt", { type: "text/plain" })] } });
+    expect(await screen.findByText("CS201.txt")).toBeTruthy();
+    expect(calls.some((c) => c.startsWith("POST"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(screen.queryByText("CS201.txt")).toBeNull();
+    expect(screen.getByRole("button", { name: "Choose a file" })).toBeTruthy();
+  });
+
+  it("warns on duplicate syllabus upload and can update the existing course instead of creating a new one", async () => {
+    const calls: string[] = [];
+    renderNight(<Upload />, {
+      route: "upload",
+      api: (m, p) => {
+        calls.push(`${m} ${p}`);
+        if (p === "/me") return ME;
+        if (m === "GET" && p === "/courses") return [COURSE];
+        if (p === "/courses/c1/sources") return { file_name: "CS163.txt", pages: 1 };
+        if (p === "/courses/c1/syllabus:parse")
+          return { parsed: { course: {}, outcomes: [], weeks: [], assessments: [], textbooks: [] }, warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } };
+        if (/\/roadmaps$/.test(p)) return [];
+      },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "One course" }));
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1"], "CS163.txt", { type: "text/plain" })] } });
+    expect(await screen.findByText(/already exists\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Update existing" }));
+    await waitFor(() => expect(location.hash).toBe("#syllabus/c1"));
+    expect(calls.filter((c) => c === "POST /courses")).toHaveLength(0);
+    expect(calls).toContain("POST /courses/c1/sources");
+  });
+
+  it("shows a soft non-blocking warning when a K-12 learner stages a university syllabus", async () => {
+    renderNight(<Upload />, {
+      route: "upload",
+      api: (_m, p) => {
+        if (p === "/me") return { ...ME, account_level: "k12" };
+        if (p === "/courses") return [];
+      },
+    });
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1"], "University_CS301.txt", { type: "text/plain" })] } });
+    expect(await screen.findByText(/đề cương Đại học/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Phân tích & tạo lộ trình" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

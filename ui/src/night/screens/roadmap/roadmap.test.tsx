@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { useApp } from "../../data/AppData";
@@ -756,4 +756,95 @@ it("supports adding, editing, and removing rows across all 5 syllabus blocks", a
   expect(posted!.parsed.weeks).toHaveLength(2);
   expect(posted!.parsed.assessments).toHaveLength(2);
   expect(posted!.parsed.textbooks).toMatchObject([{ title: "Algorithms", authors: "Sedgewick", required: false }]);
+});
+
+it("keeps Building… locked across unmount/remount and avoids duplicate generate requests (#443)", async () => {
+  let releases: Array<() => void> = [];
+  let generateCount = 0;
+  const confirmed = {
+    id: "s1",
+    course_id: "c1",
+    status: "confirmed",
+    created_at: "2026-01-01T00:00:00Z",
+    raw_text: JSON.stringify({
+      course: { code: { value: "CS163" }, title: { value: "Algorithms" } },
+      outcomes: [],
+      weeks: [{ week: 1, topics: ["Big-O"] }],
+      assessments: [],
+      textbooks: [],
+    }),
+    learning_outcomes: [],
+    assessments: [],
+  };
+  const api = base((m, p) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return confirmed;
+    if (m === "GET" && p === "/courses/c1/roadmaps") return [];
+    if (m === "POST" && p === "/courses/c1/roadmap:generate") {
+      generateCount++;
+      return new Promise((resolve) => {
+        releases.push(() => resolve({ id: "rm1", course_id: "c1", created_at: "2026-01-01", nodes: [], edges: [] }));
+      });
+    }
+    return undefined;
+  });
+
+  const first = renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  const buildBtn = await screen.findByRole("button", { name: "Build roadmap" });
+  fireEvent.click(buildBtn);
+  expect((screen.getByRole("button", { name: "Building…" }) as HTMLButtonElement).disabled).toBe(true);
+  first.unmount();
+
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  await screen.findByDisplayValue("Big-O");
+  expect((screen.getByRole("button", { name: "Building…" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "Confirm syllabus" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(generateCount).toBe(1);
+
+  await act(async () => {
+    releases.forEach((r) => r());
+    await new Promise((r) => setTimeout(r, 20));
+  });
+});
+
+it("supports Select all toggles for Estimated week & Hide and 1..n Outcome # fallback (#443)", async () => {
+  const saved = {
+    id: "s1",
+    course_id: "c1",
+    created_at: "2026-01-01T00:00:00Z",
+    raw_text: JSON.stringify({
+      course: { code: { value: "CS163" }, title: { value: "Algorithms" } },
+      outcomes: [{ code: "", description: "Reason about complexity" }, { code: "CLO2", description: "Sort arrays" }],
+      weeks: [
+        { week: 1, estimated: true, topics: ["Big-O", "Recurrences"] },
+        { week: 2, estimated: false, topics: ["Heaps"] },
+      ],
+      assessments: [],
+      textbooks: [],
+    }),
+    learning_outcomes: [{ code: "", description: "Reason about complexity" }, { code: "CLO2", description: "Sort arrays" }],
+    assessments: [],
+  };
+  const api = base((m, p) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return saved;
+    return undefined;
+  });
+
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  await screen.findByDisplayValue("Big-O");
+
+  const hideAll = screen.getByLabelText("Hide all syllabus topics") as HTMLInputElement;
+  expect(hideAll.checked).toBe(false);
+  fireEvent.click(hideAll);
+  expect((screen.getByLabelText("Hide Big-O") as HTMLInputElement).checked).toBe(true);
+  expect((screen.getByLabelText("Hide Heaps") as HTMLInputElement).checked).toBe(true);
+
+  const estAll = screen.getByLabelText("Select all estimated weeks") as HTMLInputElement;
+  expect(estAll.checked).toBe(true);
+  fireEvent.click(estAll);
+  expect((screen.getByLabelText("Week 1 is an estimated week") as HTMLInputElement).checked).toBe(false);
+
+  const tabs = screen.getByRole("tablist", { name: "Syllabus sections" });
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Outcomes/ }));
+  expect((screen.getByLabelText("# 1") as HTMLInputElement).placeholder).toBe("1");
+  expect((screen.getByLabelText("# 2") as HTMLInputElement).value).toBe("CLO2");
 });

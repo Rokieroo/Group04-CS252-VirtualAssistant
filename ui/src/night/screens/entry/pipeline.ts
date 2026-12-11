@@ -96,6 +96,34 @@ export function courseNaming(input: File | string): { title: string; code: strin
   return { title: base.length > 120 ? base.slice(0, 118) + "…" : base, code };
 }
 
+/** Finds an existing course with the same derived code or title before creating a duplicate (#443). */
+export function findDuplicateCourse(courses: Course[] | null | undefined, input: File | string): Course | null {
+  if (!courses?.length) return null;
+  const { title, code } = courseNaming(input);
+  const normTitle = title.trim().toLocaleLowerCase();
+  const normCode = code?.replace(/\s+/g, "").toUpperCase() ?? null;
+  return (
+    courses.find((c) => {
+      const cCode = c.code?.replace(/\s+/g, "").toUpperCase();
+      if (normCode && cCode && normCode === cCode) return true;
+      return Boolean(normTitle && c.title.trim().toLocaleLowerCase() === normTitle);
+    }) ?? null
+  );
+}
+
+const K12_CUE = /\b(thpt|gdtx|lớp\s*(?:10|11|12)|lop\s*(?:10|11|12)|toán\s*(?:10|11|12)|toan\s*(?:10|11|12)|vật\s*l[ýí]\s*(?:10|11|12)|hóa\s*học\s*(?:10|11|12)|ngữ\s*văn\s*(?:10|11|12)|tiếng\s*anh\s*(?:10|11|12)|trung\s*học\s*phổ\s*thông)\b/i;
+const UNI_CUE = /\b(university|đại\s*học|dai\s*hoc|tín\s*chỉ|credits?|clo\s*\d|[A-Z]{2,5}\s?\d{3,4}[A-Z]?)\b/i;
+
+/** Returns a soft warning key when the file/text clearly looks meant for the other account level (#443). */
+export function detectLevelMismatch(accountLevel: Level, input: File | string): "k12_uploaded_uni" | "uni_uploaded_k12" | null {
+  const sample = typeof input === "string" ? input : input.name.replace(/[_\-.]+/g, " ");
+  const looksK12 = K12_CUE.test(sample);
+  const looksUni = UNI_CUE.test(sample);
+  if (accountLevel === "k12" && looksUni && !looksK12) return "k12_uploaded_uni";
+  if (accountLevel !== "k12" && looksK12 && !looksUni) return "uni_uploaded_k12";
+  return null;
+}
+
 export type CourseOutcome =
   | { status: "built"; course: Course; draft: SyllabusDraft; roadmap: RoadmapDraft; pages: number }
   | { status: "review"; course: Course; draft: SyllabusDraft; warnings: Warning[] };
