@@ -164,7 +164,7 @@ function CostBody({ report, t }: { report: CostReport; t: T }) {
 
       <Card className="acc-section acc-table">
         {/* The API attributes spend to source searches only, per roadmap step; LLM spend of other
-            features (syllabus parsing, Ask, Mina) is not recorded yet. */}
+            features (syllabus parsing, Ask, Mina) is not recorded yet (#433). */}
         <h2>{t("Per roadmap step", "Theo chặng học")}</h2>
         {report.nodes.length === 0 ? (
           <Empty title={t("No searches yet", "Chưa có lượt tìm")} />
