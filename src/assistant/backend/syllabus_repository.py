@@ -78,13 +78,16 @@ def latest_syllabus(db, course_id: str) -> Syllabus | None:
     ).first()
 
 
-def sync_dated_milestone_weeks(db, course_id: str, term_start: str | None) -> list[RoadmapNode]:
+def sync_dated_milestone_weeks(
+    db, course_id: str, term_start: str | None, now: datetime | None = None
+) -> list[RoadmapNode]:
     """Move each dated milestone stage to the week its assessment date now gives.
 
     A dated assessment's stage was placed from the term start of its time; when the
     term start changes the stage must follow, as its ``resolved_week`` does (#408).
     Only an unambiguous title match of a live syllabus milestone without its own
-    deadline is moved; returns the moved nodes.
+    deadline is moved; recomputes ``covers``, retimes tasks, and replans affected
+    roadmaps; returns the moved nodes.
     """
     syllabus = latest_syllabus(db, course_id)
     if syllabus is None or not term_start:
@@ -96,7 +99,7 @@ def sync_dated_milestone_weeks(db, course_id: str, term_start: str | None) -> li
         counts[key] += 1
         if row.due_week is None and row.due_date:
             weeks_by_title[key] = resolve_week(None, due_date=row.due_date, term_start=term_start)
-    moved: list[RoadmapNode] = []
+    moves_by_roadmap: dict[str, list[tuple[str, int]]] = {}
     for node in db.scalars(
         select(RoadmapNode)
         .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
@@ -111,8 +114,44 @@ def sync_dated_milestone_weeks(db, course_id: str, term_start: str | None) -> li
         key = (node.title or "").strip().casefold()
         week = weeks_by_title.get(key)
         if counts[key] == 1 and week is not None and node.week != week:
-            node.week = week
-            moved.append(node)
+            moves_by_roadmap.setdefault(node.roadmap_id, []).append((node.id, week))
+    if not moves_by_roadmap:
+        return []
+
+    moved: list[RoadmapNode] = []
+    replan_at = now or datetime.now(UTC)
+    for roadmap_id in sorted(moves_by_roadmap):
+        roadmap = db.get(Roadmap, roadmap_id)
+        if roadmap is None:
+            continue
+        # Match the lock order used by apply_changes/replan: Roadmap -> User -> RoadmapNode.
+        db.execute(update(Roadmap).where(Roadmap.id == roadmap.id).values(title=Roadmap.title))
+        all_nodes = _all_nodes(db, roadmap.id)
+        node_by_id = {n.id: n for n in all_nodes}
+        user = db.get(User, roadmap.user_id)
+        tasks = _tasks(db, user, list(node_by_id)) if user is not None else {}
+        term = _term_start(all_nodes, tasks) if tasks else None
+
+        moved_in_roadmap: list[RoadmapNode] = []
+        for node_id, week in moves_by_roadmap[roadmap_id]:
+            node = node_by_id.get(node_id)
+            if node is not None:
+                node.week = week
+                moved_in_roadmap.append(node)
+                moved.append(node)
+
+        live = [n for n in all_nodes if n.archived_at is None]
+        for milestone_id, topic_ids in milestone_covers(live).items():
+            node_by_id[milestone_id].covers = json.dumps(topic_ids)
+
+        if term is not None and tasks and user is not None:
+            topic_weeks = _topic_weeks(live)
+            for node in moved_in_roadmap:
+                if task := tasks.get(node.id):
+                    task.due_at = term + WEEK * task_week(node, topic_weeks)
+                    invalidate_future(db, user.id, replan_at, task.id)
+            db.flush()
+            replan(db, user, roadmap, replan_at, commit=True)
     return moved
 
 

@@ -153,3 +153,123 @@ def test_up_next_term_start_comes_from_the_task_deadlines(app, client):
         db.commit()
         assert _schedule_term_start(db, user_id, [db.get(RoadmapNode, node_id)]) == T
         assert _schedule_term_start(db, user_id, []) is None
+
+
+def test_dated_milestone_move_recomputes_covers_and_retimes_scheduled_task(app, client):
+    import json
+
+    from assistant.backend.models import ScheduleEntry
+
+    headers = _auth(client, "ci-retime@example.com")
+    course_id = _course(client, headers)
+    resp = client.post(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={
+            "raw_text": "Week 1: Intro\nWeek 9: Trees\nWeek 10: Graphs\n",
+            "course_info": {"title": "Algorithms", "term_start": "2030-01-07"},
+            "assessments": [{"name": "Final Exam", "kind": "final", "due_date": "2030-03-18"}],
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    rm = client.post(f"/api/v1/courses/{course_id}/roadmap:generate", headers=headers, json={}).json()
+    roadmap_id = rm["id"]
+    days = [datetime(2030, 1, 7) + timedelta(days=d) for d in range(90)]
+    avail = client.put(
+        "/api/v1/availability",
+        headers=headers,
+        json={
+            "windows": [
+                {"starts_at": f"{d:%Y-%m-%d}T09:00:00+07:00", "ends_at": f"{d:%Y-%m-%d}T21:00:00+07:00"}
+                for d in days
+            ]
+        },
+    )
+    assert avail.status_code == 200, avail.text
+    sched = client.post(
+        f"/api/v1/roadmaps/{roadmap_id}:schedule",
+        headers=headers,
+        json={"max_daily_minutes": 120},
+    )
+    assert sched.status_code in (200, 201), sched.text
+
+    with app.state.database.sessions() as db:
+        nodes = {
+            n.title: n
+            for n in db.scalars(select(RoadmapNode).where(RoadmapNode.roadmap_id == roadmap_id))
+        }
+        final_node = nodes["Final Exam"]
+        w9_id = nodes["Trees"].id
+        w10_id = nodes["Graphs"].id
+        assert final_node.week == 11
+        covers_before = set(json.loads(final_node.covers or "[]"))
+        assert w9_id in covers_before and w10_id in covers_before
+        initial_due = db.scalar(select(Task.due_at).where(Task.roadmap_node_id == final_node.id))
+        assert initial_due is not None
+
+    resp = client.put(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={"course_info": {"title": "Algorithms", "term_start": "2030-01-21"}},
+    )
+    assert resp.status_code == 200, resp.text
+
+    with app.state.database.sessions() as db:
+        final_node = db.scalar(
+            select(RoadmapNode).where(
+                RoadmapNode.roadmap_id == roadmap_id, RoadmapNode.title == "Final Exam"
+            )
+        )
+        assert final_node.week == 9
+        covers_after = set(json.loads(final_node.covers or "[]"))
+        assert w9_id in covers_after
+        assert w10_id not in covers_after
+        task = db.scalar(select(Task).where(Task.roadmap_node_id == final_node.id))
+        assert task.due_at == initial_due - 2 * WEEK
+        sessions = db.scalars(
+            select(ScheduleEntry).where(
+                ScheduleEntry.task_id == task.id, ScheduleEntry.status == "planned"
+            )
+        ).all()
+        assert sessions
+        assert all(s.ends_at <= task.due_at for s in sessions)
+
+
+def test_saving_older_syllabus_preserves_omitted_parsed_course_fields(app, client):
+    import json
+
+    headers = _auth(client, "ci-omit@example.com")
+    course_id = _course(client, headers)
+    raw = json.dumps(
+        {
+            "weeks": [{"week": 1, "topics": ["Sorting"]}],
+            "course": {
+                "code": {"value": "CS201"},
+                "credits": {"value": 3.0},
+                "title": {"value": "Old Title"},
+            },
+        }
+    )
+    old_id = client.post(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={"raw_text": raw},
+    ).json()["id"]
+    new_id = _syllabus(client, headers, course_id, "2027-01-04")
+    with app.state.database.sessions() as db:
+        db.get(Syllabus, old_id).created_at = T - WEEK
+        db.get(Syllabus, new_id).created_at = T
+        db.commit()
+
+    resp = client.put(
+        f"/api/v1/courses/{course_id}/syllabus/{old_id}",
+        headers=headers,
+        json={"course_info": {"title": "Algorithms", "term_start": "2025-01-06"}},
+    )
+    assert resp.status_code == 200, resp.text
+    with app.state.database.sessions() as db:
+        doc = json.loads(db.get(Syllabus, old_id).raw_text)
+        assert doc["course"]["code"]["value"] == "CS201"
+        assert doc["course"]["credits"]["value"] == 3.0
+        assert doc["course"]["title"]["value"] == "Algorithms"
+        assert doc["course"]["term_start"]["value"] == "2025-01-06"

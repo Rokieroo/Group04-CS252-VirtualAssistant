@@ -481,6 +481,11 @@ def get_or_generate_nodes_recommendations(
         )
         fresh_mastery = batched_node_mastery(db, user_id, stale_ids, now)
         # The pre-lock cache snapshot may predate a search another request stored (#410).
+        pre_lock_cached_at = {
+            sig: cached[1]
+            for sig, cached in cached_by_sig.items()
+            if cached is not None
+        }
         cached_by_sig.update(
             cached_search_entries(
                 db,
@@ -533,10 +538,12 @@ def get_or_generate_nodes_recommendations(
                     payloads_by_node.pop(node.id, None)
                     continue
 
+            fresh_cached_at = cached[1] if cached is not None else None
             nodes_to_persist.append(node)
             if (
                 fresh_target != target_by_node.get(node.id)
                 or fresh_feedback != feedback_map[node.id][0]
+                or fresh_cached_at != pre_lock_cached_at.get(signatures[node.id])
             ):
                 node.best_test_score = fresh_score
                 target_by_node[node.id] = fresh_target

@@ -9,8 +9,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from dataclasses import asdict
-from datetime import timedelta
-from types import SimpleNamespace
+from datetime import datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -222,7 +221,12 @@ def _course_syllabus(db, course_id: str, syllabus_id: str) -> Syllabus:
 
 
 def _save_syllabus(
-    db, course_id: str, data: SyllabusIn | None, syllabus: Syllabus | None = None
+    db,
+    course_id: str,
+    data: SyllabusIn | None,
+    syllabus: Syllabus | None = None,
+    *,
+    now: datetime | None = None,
 ) -> dict:
     """Create or partially update a syllabus; omitted parts keep what is stored."""
     data = data or SyllabusIn()
@@ -334,33 +338,42 @@ def _save_syllabus(
         )
     if info is not None and writes_course_info and info.term_start != previous_term_start:
         db.flush()
-        sync_dated_milestone_weeks(db, course_id, info.term_start)
+        sync_dated_milestone_weeks(db, course_id, info.term_start, now=now)
     if "parsed" not in data.model_fields_set:
+        submitted_ci_fields = (
+            data.course_info.model_fields_set if data.course_info is not None else None
+        )
         _sync_parsed_rows(
             syllabus,
             outcome_rows if parts.outcomes is not None else None,
             assessment_rows if parts.assessments is not None else None,
-            _parsed_course_info(info, blocks.course_info, writes_course_info),
+            _parsed_course_info(
+                info, blocks.course_info, writes_course_info, submitted_ci_fields
+            ),
             blocks.textbooks,
         )
     db.commit()
     return _syllabus_payload(db, syllabus)
 
 
-def _parsed_course_info(info, ci, writes_course_info: bool):
+def _parsed_course_info(
+    info,
+    ci,
+    writes_course_info: bool,
+    submitted_fields: set[str] | None = None,
+):
     """The course block to keep in the syllabus's parsed copy: the stored row, or for an
-    older syllabus (which may not write course_info) its own submitted values."""
+    older syllabus (which may not write course_info) only its own submitted fields."""
     if ci is None:
         return None
     if writes_course_info:
         return info
-    return SimpleNamespace(
-        **{
-            key: getattr(ci, key, None)
-            for key in ("code", "title", "credits", "language", "term_start", "term_end",
-                        "description")
-        }
-    )
+    fields = submitted_fields or set()
+    return {
+        key: getattr(ci, key, None)
+        for key in ("code", "title", "credits", "language", "term_start", "term_end", "description")
+        if key in fields
+    }
 
 
 def _sync_parsed_rows(syllabus: Syllabus, outcomes, assessments, info, textbooks) -> None:
@@ -388,7 +401,12 @@ def _sync_parsed_rows(syllabus: Syllabus, outcomes, assessments, info, textbooks
     if info is not None:
         course = doc.get("course") if isinstance(doc.get("course"), dict) else {}
         for key in ("code", "title", "credits", "language", "term_start", "term_end", "description"):
-            value = getattr(info, key)
+            if isinstance(info, dict):
+                if key not in info:
+                    continue
+                value = info[key]
+            else:
+                value = getattr(info, key)
             old = course.get(key)
             if value is None or value == "":
                 course.pop(key, None)
@@ -524,15 +542,23 @@ def get_syllabus(course_id: str, db: DB, user: CurrentUser):
     "/courses/{course_id}/syllabus", response_model=SyllabusOut, status_code=201
 )
 def create_syllabus(
-    course_id: str, db: DB, user: CurrentUser, data: SyllabusIn | None = None
+    course_id: str,
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+    data: SyllabusIn | None = None,
 ):
     owned_course(db, course_id, user.id)
-    return _save_syllabus(db, course_id, data)
+    return _save_syllabus(db, course_id, data, now=request.app.state.now())
 
 
 @router.put("/courses/{course_id}/syllabus", response_model=SyllabusOut)
 def update_syllabus(
-    course_id: str, db: DB, user: CurrentUser, data: SyllabusIn | None = None
+    course_id: str,
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+    data: SyllabusIn | None = None,
 ):
     """Updates ``syllabus_id`` from the body, else the latest syllabus (or creates one)."""
     owned_course(db, course_id, user.id)
@@ -540,13 +566,14 @@ def update_syllabus(
         syllabus = _course_syllabus(db, course_id, data.syllabus_id)
     else:
         syllabus = latest_syllabus(db, course_id)
-    return _save_syllabus(db, course_id, data, syllabus)
+    return _save_syllabus(db, course_id, data, syllabus, now=request.app.state.now())
 
 
 @router.put("/courses/{course_id}/syllabus/{syllabus_id}", response_model=SyllabusOut)
 def update_syllabus_by_id(
     course_id: str,
     syllabus_id: str,
+    request: Request,
     db: DB,
     user: CurrentUser,
     data: SyllabusIn | None = None,
@@ -554,7 +581,7 @@ def update_syllabus_by_id(
     """Spec 8.2's path; the course-scoped PUT above does the same for the latest one."""
     owned_course(db, course_id, user.id)
     syllabus = _course_syllabus(db, course_id, syllabus_id)
-    return _save_syllabus(db, course_id, data, syllabus)
+    return _save_syllabus(db, course_id, data, syllabus, now=request.app.state.now())
 
 
 # --- Roadmap -----------------------------------------------------------------

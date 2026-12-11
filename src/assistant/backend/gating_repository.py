@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.concepts.normalize import slugify
 from app.materials import REVIEW
@@ -33,6 +34,7 @@ from .catalog_models import (
     RoadmapEdge,
 )
 from .catalog_repository import node_sources
+from .exercise_repository import pool_nodes
 from .material_repository import REJECTED
 from .models import (
     Course,
@@ -273,7 +275,9 @@ def _update_fsrs_cards_for_node(
         )
     if not candidate_items and not existing_cards:
         # A generated stage tested only by its formative questions still gets reviews (#407).
-        candidate_items = _formative_review_items(db, user_id, node)
+        candidate_items = _formative_review_items(
+            db, user_id, node, rejected_ids=rejected_ids
+        )
 
     for item in candidate_items:
         if item.id in seen_item_ids:
@@ -347,7 +351,9 @@ def _update_fsrs_cards_for_node(
         )
 
 
-def _formative_review_items(db, user_id: str, node: RoadmapNode) -> list[Item]:
+def _formative_review_items(
+    db, user_id: str, node: RoadmapNode, *, rejected_ids: set[str] | None = None
+) -> list[Item]:
     """Review items for a stage whose only questions are its formative ones (#407).
 
     Each cited question becomes an item under the stage's concept (created for the
@@ -355,6 +361,14 @@ def _formative_review_items(db, user_id: str, node: RoadmapNode) -> list[Item]:
     shows an item's text without a verified quoted exercise behind it (ADR 004), so
     these items only carry the schedule. A question without a cited source is skipped.
     """
+    if rejected_ids is None:
+        rejected_ids = set(
+            db.scalars(
+                select(NodeMaterial.source_id).where(
+                    NodeMaterial.node_id == node.id, NodeMaterial.confidence <= REJECTED
+                )
+            )
+        )
     questions = [
         q
         for q in db.scalars(
@@ -362,7 +376,7 @@ def _formative_review_items(db, user_id: str, node: RoadmapNode) -> list[Item]:
             .where(FormativeAssessment.node_id == node.id, FormativeAssessment.user_id == user_id)
             .order_by(FormativeAssessment.question_index, FormativeAssessment.id)
         )
-        if q.source_id
+        if q.source_id and q.source_id not in rejected_ids
     ]
     if not questions:
         return []
@@ -373,9 +387,21 @@ def _formative_review_items(db, user_id: str, node: RoadmapNode) -> list[Item]:
             select(Concept).where(Concept.course_id == course_id, Concept.slug == slug)
         )
         if concept is None:
-            concept = Concept(course_id=course_id, slug=slug, title=node.title, confirmed=1)
-            db.add(concept)
-            db.flush()
+            try:
+                with db.begin_nested():
+                    concept = Concept(
+                        course_id=course_id, slug=slug, title=node.title, confirmed=1
+                    )
+                    db.add(concept)
+                    db.flush()
+            except IntegrityError:
+                concept = db.scalar(
+                    select(Concept).where(
+                        Concept.course_id == course_id, Concept.slug == slug
+                    )
+                )
+                if concept is None:
+                    raise
         node.concept_id = concept.id
     items: list[Item] = []
     for q in questions:
@@ -409,10 +435,11 @@ def sync_checkpoint_score(db, node: RoadmapNode, user_id: str, now: datetime) ->
     like an assessment submit: ``best_test_score`` only rises, and the status follows
     the same 70% rule (a verified stage is never downgraded).
     """
+    pool = pool_nodes(db, node)
     checkpoint_ids = set(
         db.scalars(
             select(NodeExercise.exercise_id).where(
-                NodeExercise.node_id == node.id, NodeExercise.role == "checkpoint"
+                NodeExercise.node_id.in_(pool), NodeExercise.role == "checkpoint"
             )
         )
     )

@@ -93,3 +93,59 @@ def test_not_helpful_keeps_the_first_dismissal_time(app, client, clock):
         assert db.get(Recommendation, rec_id).dismissed_at.replace(tzinfo=None) == now.replace(
             tzinfo=None
         )
+
+
+def test_recommendations_rebuild_when_search_cache_updates_before_lock(app, client, clock, monkeypatch):
+    from assistant.backend import recommendations_repository as rec_repo
+    from assistant.backend.models import Roadmap, RoadmapNode
+
+    headers = _learner(client, "rec-cache-race@example.com")
+    _, node_id = _course_with_stage(client, headers)
+    now = clock[0]
+
+    calls = 0
+    real_cached = rec_repo.cached_search_entries
+
+    def fake_cached(db, sigs, at, *, populate_existing=False):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return {}
+        return {
+            sig: (
+                {
+                    "status": "ready",
+                    "resources": [
+                        {
+                            "url": "https://ocw.mit.edu/courses/sorting",
+                            "title": "MIT OCW Sorting",
+                            "provider": "tavily",
+                            "format": "reading",
+                            "lang": "en",
+                            "domain": "ocw.mit.edu",
+                            "is_free": True,
+                            "minutes": 20,
+                            "score": 0.95,
+                            "breakdown": {"relevance": 0.95},
+                            "reason": "Verified lecture notes",
+                            "evidence_quote": "Sorting algorithms",
+                            "content_hash": "hash-sorting",
+                            "excerpt": "Sorting algorithms overview",
+                            "pinned": False,
+                        }
+                    ],
+                    "reserve": [],
+                },
+                at - timedelta(minutes=1),
+            )
+            for sig in sigs
+        }
+
+    monkeypatch.setattr(rec_repo, "cached_search_entries", fake_cached)
+    with app.state.database.sessions() as db:
+        node = db.get(RoadmapNode, node_id)
+        user_id = db.get(Roadmap, node.roadmap_id).user_id
+        recs = rec_repo.get_or_generate_nodes_recommendations(db, [node], user_id, now)
+        db.commit()
+        assert any(r.kind == "external" for r in recs[node.id])
+    assert real_cached is not None

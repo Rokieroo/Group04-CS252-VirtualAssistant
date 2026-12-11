@@ -57,6 +57,7 @@ from .models import (
     Course,
     Goal,
     Membership,
+    NodeStatusEvent,
     Notification,
     Roadmap,
     RoadmapNode,
@@ -823,15 +824,20 @@ def _course_insight_facts(
                 sum(1 for a in latest_group if a.correct) * 100 / len(latest_group)
             )
             last_test_stage_title = node_titles.get(latest_node_id or "")
-    if last_test_score_pct is None:
-        scored = [
-            (nid, p["best_test_score"])
-            for nid, p in progress_by_node.items()
-            if p.get("best_test_score") is not None
-        ] or [(n.id, n.best_test_score) for n in canonical if n.best_test_score is not None]
-        if scored:
-            last_test_stage_title = node_titles.get(scored[-1][0])
-            last_test_score_pct = int(scored[-1][1])
+    if last_test_score_pct is None and metric_node_ids:
+        latest_event = db.execute(
+            select(NodeStatusEvent.node_id, NodeStatusEvent.score_pct)
+            .where(
+                NodeStatusEvent.user_id == user.id,
+                NodeStatusEvent.node_id.in_(metric_node_ids),
+                NodeStatusEvent.score_pct.is_not(None),
+            )
+            .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
+            .limit(1)
+        ).first()
+        if latest_event is not None:
+            last_test_stage_title = node_titles.get(latest_event.node_id)
+            last_test_score_pct = round(latest_event.score_pct)
 
     avg_hours = (
         round(sum(study_to_test_hours) / len(study_to_test_hours), 1)
@@ -932,7 +938,7 @@ def _today_agenda(db: Session, user: User, now: datetime, limit: int = 5) -> lis
     zone = ZoneInfo(user.timezone)
     local_date = now.astimezone(zone).date()
     day_start = datetime.combine(local_date, time.min, zone).astimezone(UTC)
-    day_end = day_start + timedelta(days=1)
+    day_end = datetime.combine(local_date + timedelta(days=1), time.min, zone).astimezone(UTC)
     rows = db.execute(
         select(ScheduleEntry.starts_at, ScheduleEntry.ends_at, ScheduleEntry.status, Task.title)
         .join(Task, Task.id == ScheduleEntry.task_id)

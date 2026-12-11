@@ -10,6 +10,7 @@ from assistant.backend.catalog_models import Exercise, ExerciseAttempt, NodeExer
 from assistant.backend.models import (
     ChatMessage,
     Course,
+    NodeStatusEvent,
     Roadmap,
     RoadmapNode,
     Source,
@@ -213,3 +214,55 @@ def test_failed_insight_read_does_not_break_chat_turn(app, clock, monkeypatch):
         with app.state.database.sessions() as db:
             stored = db.query(ChatMessage).filter(ChatMessage.user_id == user_id).count()
         assert stored == 2
+
+
+def test_last_test_score_falls_back_to_latest_node_status_event_not_best_score(app, clock):
+    now = clock[0]
+    with TestClient(app) as client:
+        _, user_id = _register(client, "event_fallback@example.com")
+        with app.state.database.sessions() as db:
+            _course(
+                db,
+                user_id,
+                "ev",
+                [
+                    {"id": "nd-ev-1", "type": "topic", "title": "Arrays", "week": 1, "best_test_score": 95},
+                    {"id": "nd-ev-2", "type": "topic", "title": "Trees", "week": 2, "best_test_score": 90},
+                ],
+            )
+            db.commit()
+        # No ExerciseAttempt and no NodeStatusEvent -> do not fall back to historical best_test_score
+        ins_empty = _insight(app, user_id, "crs-ev", now)
+        assert ins_empty.last_test_score_pct is None
+
+        with app.state.database.sessions() as db:
+            db.add_all(
+                [
+                    NodeStatusEvent(
+                        id="ev-1",
+                        node_id="nd-ev-1",
+                        user_id=user_id,
+                        from_status="available",
+                        to_status="verified_passed",
+                        score_pct=95.0,
+                        passed=True,
+                        reason="checkpoint_attempts",
+                        created_at=now - timedelta(hours=2),
+                    ),
+                    NodeStatusEvent(
+                        id="ev-2",
+                        node_id="nd-ev-2",
+                        user_id=user_id,
+                        from_status="available",
+                        to_status="in_progress",
+                        score_pct=55.0,
+                        passed=False,
+                        reason="checkpoint_attempts",
+                        created_at=now - timedelta(hours=1),
+                    ),
+                ]
+            )
+            db.commit()
+        ins_ev = _insight(app, user_id, "crs-ev", now)
+        assert ins_ev.last_test_score_pct == 55
+        assert "Trees" in ins_ev.message_vi

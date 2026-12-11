@@ -126,3 +126,61 @@ def test_offline_note_marks_finished_sessions_and_handles_no_snapshot():
 def test_study_prompt_presents_mina_as_pathly_companion():
     assert SYSTEM_PROMPT.startswith("You are Mina, Pathly's AI study companion.")
     assert "You are Pathly," not in SYSTEM_PROMPT
+
+
+def test_today_agenda_is_dst_safe_on_fall_back_day(app):
+    from datetime import UTC, datetime
+
+    with TestClient(app) as client:
+        _, user_id = _register(client, "mina_dst@example.com")
+        now_dst = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
+        with app.state.database.sessions() as db:
+            user = db.get(User, user_id)
+            user.timezone = "America/New_York"
+            db.add(Course(id="crs-dst", owner_id=user_id, title="DST Course"))
+            db.flush()
+            db.add(Roadmap(id="rm-dst", course_id="crs-dst", user_id=user_id, title="DST"))
+            db.flush()
+            db.add(RoadmapNode(id="nd-dst", roadmap_id="rm-dst", type="topic", title="Graphs", week=1, duration_minutes=60))
+            db.flush()
+            db.add(
+                Task(
+                    id="task-dst",
+                    owner_id=user_id,
+                    assignee_id=user_id,
+                    title="Late Graphs",
+                    roadmap_node_id="nd-dst",
+                    duration_minutes=30,
+                    status="pending",
+                    due_at=now_dst + timedelta(days=2),
+                )
+            )
+            db.flush()
+            # 2026-11-01 23:30-05:00 = 2026-11-02 04:30 UTC (still Nov 1 in America/New_York)
+            db.add(
+                ScheduleEntry(
+                    id="se-dst-in",
+                    user_id=user_id,
+                    task_id="task-dst",
+                    starts_at=datetime(2026, 11, 2, 4, 30, tzinfo=UTC),
+                    ends_at=datetime(2026, 11, 2, 5, 0, tzinfo=UTC),
+                    status="planned",
+                )
+            )
+            # 2026-11-02 00:15-05:00 = 2026-11-02 05:15 UTC (Nov 2 in America/New_York)
+            db.add(
+                ScheduleEntry(
+                    id="se-dst-out",
+                    user_id=user_id,
+                    task_id="task-dst",
+                    starts_at=datetime(2026, 11, 2, 5, 15, tzinfo=UTC),
+                    ends_at=datetime(2026, 11, 2, 5, 45, tzinfo=UTC),
+                    status="planned",
+                )
+            )
+            db.commit()
+        with app.state.database.sessions() as db:
+            agenda = services._today_agenda(db, db.get(User, user_id), now_dst)
+        assert agenda == [
+            {"title": "Late Graphs", "local_time": "23:30", "minutes": 30, "status": "planned"}
+        ]
