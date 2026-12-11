@@ -1,0 +1,11 @@
+/* Living graph pieces that are not in the shared theme (night.css). */
+.gn-skip kbd{font:500 10.5px var(--mono);padding:1px 6px;border-radius:6px;border:1px solid var(--line);color:var(--faint);background:rgb(255 255 255/.03)}
+/* Week nodes group the concepts of a busy week (hub → week → concept). */
+.gx.week .dot{fill:var(--bg);stroke:rgb(207 198 255/.55);stroke-width:1.2}
+.gx.week .halo{opacity:0}
+.gx.week .lbl{fill:var(--faint);font:500 9.5px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.gl.week{stroke:rgb(207 198 255/.14);stroke-dasharray:2 3}
+/* Explore mode, keyboard: one invisible button per node; the focused one shows as a ring on its node. */
+.gx-keys{position:fixed;inset:0;z-index:45;pointer-events:none}
+.gx-key{position:fixed;left:0;top:0;width:30px;height:30px;min-height:0;margin:0;padding:0;border-radius:50%;border:2px solid var(--text);background:transparent;opacity:0;pointer-events:none;will-change:transform}
+.gx-key:focus-visible{opacity:1;outline:none;border-radius:50%;box-shadow:0 0 0 5px rgb(169 156 255/.35)}

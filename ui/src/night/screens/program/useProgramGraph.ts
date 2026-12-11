@@ -83,6 +83,7 @@ export function useProgramGraph({
   k12,
   onOpen,
   onAddMaterials,
+  onShow,
 }: {
   map: ProgramMap | undefined;
   states: Record<string, CourseState>;
@@ -91,6 +92,8 @@ export function useProgramGraph({
   k12: boolean;
   onOpen: (c: ProgramCourse) => void;
   onAddMaterials: (c: ProgramCourse) => void;
+  /** Open a mapped course's stage or knowledge graph (explore mode's card). */
+  onShow?: (c: ProgramCourse, route: "stage" | "graph", nodeId?: string) => void;
 }) {
   const graph = useLivingGraph();
   const { engine, building, setDescribe, focus } = graph;
@@ -105,11 +108,11 @@ export function useProgramGraph({
   // Clear the highlight when leaving the page.
   useEffect(() => () => focus(null), [focus]);
 
-  const ref = useRef({ map, states, t, onOpen, onAddMaterials });
-  ref.current = { map, states, t, onOpen, onAddMaterials };
+  const ref = useRef({ map, states, t, onOpen, onAddMaterials, onShow });
+  ref.current = { map, states, t, onOpen, onAddMaterials, onShow };
   useEffect(() => {
     const describe: Describe = (n) => {
-      const { map: m, states: st, t: tt, onOpen: open, onAddMaterials: add } = ref.current;
+      const { map: m, states: st, t: tt, onOpen: open, onAddMaterials: add, onShow: show } = ref.current;
       if (!m) return null;
       if (n.id === HUB_ID)
         return { kicker: k12 ? "Chương trình" : "Programme", title: `${n.label} · ${n.sub ?? ""}`.replace(/ · $/, ""), actions: [] };
@@ -121,9 +124,27 @@ export function useProgramGraph({
         s === "built"
           ? [{ label: tt.open, run: () => open(c) }, { label: tt.upload, run: () => add(c) }]
           : [{ label: s === "needs" ? tt.addSyllabus : tt.upload, run: () => add(c) }];
+      const full = k12 ? "Xem trong đồ thị đầy đủ" : "View in full graph";
       if (n.kind === "course")
-        return { kicker: `${courseName(c)} · ${k12 ? "môn học" : "course"}`, title: c.title, status: { label: tt.state[s], tone: s }, actions };
-      return { kicker: `${courseName(c)} · ${k12 ? "chủ đề" : "topic"}`, title: n.label, actions: actions.slice(0, 1) };
+        return {
+          kicker: `${courseName(c)} · ${k12 ? "môn học" : "course"}`,
+          title: c.title,
+          status: { label: tt.state[s], tone: s },
+          actions: s === "built" && show ? [actions[0], { label: full, run: () => show(c, "graph") }] : actions,
+        };
+      // A topic of a mapped course: open its stage, or find it in the course's knowledge graph.
+      const topicId = n.id.split(":").slice(2).join(":");
+      return {
+        kicker: `${courseName(c)} · ${k12 ? "chủ đề" : "topic"}`,
+        title: n.label,
+        actions:
+          s === "built" && show && topicId
+            ? [
+                { label: k12 ? "Mở chặng" : "Open stage", run: () => show(c, "stage", topicId) },
+                { label: full, run: () => show(c, "graph", topicId) },
+              ]
+            : actions.slice(0, 1),
+      };
     };
     // NightApp re-registers its own describer after every graph change; ours goes in after it.
     setDescribe(describe);

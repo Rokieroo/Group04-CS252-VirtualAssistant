@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { GraphEngine, type GNode } from "./engine";
+import "./living.css";
 
 /**
  * Genesis: the graph builds itself node by node in front of the learner after an upload.
@@ -259,8 +260,8 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
               <i style={{ width: `${gn.pct}%` }} />
             </div>
           </div>
-          <button type="button" className="btn sm gn-skip" onClick={() => skipRef.current()}>
-            Skip animation
+          <button type="button" className="btn sm gn-skip" aria-keyshortcuts="Escape" onClick={() => skipRef.current()}>
+            {k12 ? "Bỏ qua hoạt cảnh" : "Skip animation"} <kbd aria-hidden="true">Esc</kbd>
           </button>
         </section>
       )}
@@ -277,22 +278,31 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
   const vi = useApp().k12;
   const api = useContext(Ctx)!;
   const { engine, exploring, setExploring } = api;
-  const [card, setCard] = useState<{ node: GNode; info: NodeCard } | null>(null);
+  const [card, setCard] = useState<{ node: GNode; info: NodeCard; keys: boolean } | null>(null);
   const cardEl = useRef<HTMLDivElement>(null);
   const doneEl = useRef<HTMLButtonElement>(null);
+  const keysEl = useRef<HTMLDivElement>(null);
+  /** The node whose keyboard stand-in has focus (its ring follows the node). */
+  const keyed = useRef<{ n: GNode; el: HTMLElement } | null>(null);
+  const cardRef = useRef(card);
+  cardRef.current = card;
 
+  const keyFor = (id: string) => keysEl.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`) ?? null;
   const open = useCallback(
-    (n: GNode | null) => {
+    (n: GNode | null, keys = false) => {
       if (!n) {
+        // A card opened from the keyboard hands focus back to its node.
+        const was = cardRef.current;
         setCard(null);
-        engine.focusId = null;
+        engine.focusId = keyed.current?.n.id ?? null;
         engine.refocus();
+        if (was?.keys) keyFor(was.node.id)?.focus({ preventScroll: true });
         return;
       }
       const info = describe.current?.(n) ?? { kicker: n.kind ?? "concept", title: n.label, actions: [] };
       engine.focusId = n.id;
       engine.refocus();
-      setCard({ node: n, info });
+      setCard({ node: n, info, keys });
     },
     [engine, describe],
   );
@@ -302,7 +312,13 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
       setCard(null);
       return;
     }
+    // The page behind is out of reach while exploring (keyboard included) and gets its focus back after.
+    const back = document.activeElement as HTMLElement | null;
+    const page = document.getElementById("app");
+    page?.setAttribute("inert", "");
     const t = window.setTimeout(() => doneEl.current?.focus({ preventScroll: true }), 50);
+    // The focused node's ring follows the node on the engine's own frames.
+    const offRing = engine.onFrame(() => keyed.current && ring(engine, keyed.current));
     const bd = document.getElementById("backdrop")!;
     let drag: { n: GNode; x0: number; y0: number; moved: boolean; id: number } | null = null;
     const down = (e: PointerEvent) => {
@@ -330,7 +346,7 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
       drag = null;
       bd.classList.remove("dragging");
       if (d.moved && d.n.drag) d.n.pin = { ...d.n.drag };
-      delete d.n.drag;
+      d.n.drag = undefined;
       if (!d.moved) open(d.n);
     };
     bd.addEventListener("pointerdown", down);
@@ -339,6 +355,10 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
     bd.addEventListener("pointercancel", up);
     return () => {
       clearTimeout(t);
+      offRing();
+      keyed.current = null;
+      page?.removeAttribute("inert");
+      if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true });
       bd.removeEventListener("pointerdown", down);
       bd.removeEventListener("pointermove", move);
       bd.removeEventListener("pointerup", up);
@@ -348,7 +368,7 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
       if (drag) {
         const d = drag;
         drag = null;
-        delete d.n.drag;
+        d.n.drag = undefined;
         try {
           if (bd.hasPointerCapture?.(d.id)) bd.releasePointerCapture(d.id);
         } catch {
@@ -383,6 +403,11 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [exploring, card, open, setExploring]);
+
+  useEffect(() => {
+    const el = cardEl.current;
+    if (card?.keys && el) (el.querySelector<HTMLElement>(".gx-actions button") ?? el.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
+  }, [card]);
 
   // Keep the card beside its node while the graph drifts. It moves on the engine's own frames
   // (no second rAF loop that runs while the graph is idle), and its size is measured once per
@@ -419,6 +444,10 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
   }, [card, engine]);
 
   if (!exploring) return null;
+  const nameOf = (n: GNode) => {
+    const info = describe.current?.(n);
+    return [info?.title ?? n.label, info?.status?.label, info?.kicker].filter(Boolean).join(", ");
+  };
   return (
     <>
       <div className="gx-hint" role="status">
@@ -429,6 +458,31 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
         <button ref={doneEl} type="button" className="btn sm primary" onClick={() => setExploring(false)}>
           {vi ? "Xong" : "Done"}
         </button>
+      </div>
+      {/* Keyboard: Tab walks the nodes (a ring follows the focused one), Enter opens its card. */}
+      <div className="gx-keys" ref={keysEl} role="group" aria-label={vi ? "Các nút của đồ thị" : "Graph nodes"}>
+        {engine.nodes.map((n) => (
+          <button
+            key={n.id}
+            type="button"
+            className="gx-key"
+            data-id={n.id}
+            aria-label={nameOf(n)}
+            onFocus={(e) => {
+              keyed.current = { n, el: e.currentTarget };
+              ring(engine, keyed.current);
+              engine.focusId = n.id;
+              engine.refocus();
+            }}
+            onBlur={() => {
+              if (keyed.current?.n !== n) return;
+              keyed.current = null;
+              engine.focusId = cardRef.current?.node.id ?? null;
+              engine.refocus();
+            }}
+            onClick={() => open(n, true)}
+          />
+        ))}
       </div>
       {card && (
         <div className="card gx-card" ref={cardEl} role="dialog" aria-label={card.info.title}>
@@ -447,7 +501,7 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
               </span>
             </span>
           )}
-          <div className="row" style={{ marginTop: 12, gap: 8 }}>
+          <div className="row gx-actions" style={{ marginTop: 12, gap: 8 }}>
             {card.info.actions.map((a, k) => (
               <button
                 key={a.label}
@@ -466,7 +520,7 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
                 type="button"
                 className="btn ghost sm"
                 onClick={() => {
-                  delete card.node.pin;
+                  card.node.pin = undefined;
                   engine.heat(0.3);
                   open(card.node);
                 }}
@@ -479,4 +533,11 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
       )}
     </>
   );
+}
+
+/** Put a node's keyboard ring (its focusable stand-in) over the node. */
+function ring(engine: GraphEngine, k: { n: GNode; el: HTMLElement }) {
+  const p = engine.toClient(k.n);
+  const tf = `translate(${(p.x - 15).toFixed(0)}px,${(p.y - 15).toFixed(0)}px)`;
+  if (k.el.style.transform !== tf) k.el.style.transform = tf;
 }

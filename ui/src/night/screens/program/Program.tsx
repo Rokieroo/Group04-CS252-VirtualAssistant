@@ -154,7 +154,14 @@ export default function Program() {
     el?.querySelector<HTMLButtonElement>(".mat button:not([disabled])")?.focus({ preventScroll: true });
   }, []);
 
-  const graph = useProgramGraph({ map, states, sprouts, t, k12, onOpen: open, onAddMaterials: focusCard });
+  const show = useCallback(
+    (c: ProgramCourse, route: "stage" | "graph", nodeId?: string) => {
+      setCourseId(c.id);
+      navigate(route, nodeId);
+    },
+    [setCourseId],
+  );
+  const graph = useProgramGraph({ map, states, sprouts, t, k12, onOpen: open, onAddMaterials: focusCard, onShow: show });
   const { engine, genesis, focus } = graph;
 
   const setFlag = (id: string, v: string | null) => setBusy((b) => ({ ...b, [id]: v }));
