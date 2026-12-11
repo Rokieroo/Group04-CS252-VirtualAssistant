@@ -153,8 +153,11 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
     setError("");
     let sent = false;
     for (const file of files) {
-      const name = replace ?? backendFileName(file.name);
-      if (inv.reservedNames.some((n) => backendFileName(n) === name)) {
+      // The selected name goes to the server as-is (its own checks need it); the backend-normalized
+      // key is only for comparing against stored names.
+      const name = replace ?? file.name;
+      const key = backendFileName(name);
+      if (inv.reservedNames.some((n) => backendFileName(n) === key)) {
         setError(L("A syllabus uses this filename. Choose a different name.", "Đề cương đang dùng tên tệp này. Hãy chọn tên khác."));
         continue;
       }
@@ -162,12 +165,12 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
         setError(L("Choose a replacement with the same file format.", "Hãy chọn tệp thay thế cùng định dạng."));
         continue;
       }
-      if (!replace && inv.files.some((f) => backendFileName(f.name) === name) && !window.confirm(L(`Replace ${name} and its extracted exercises?`, `Thay ${name} và các bài tập đã trích xuất?`))) continue;
+      if (!replace && inv.files.some((f) => backendFileName(f.name) === key) && !window.confirm(L(`Replace ${key} and its extracted exercises?`, `Thay ${key} và các bài tập đã trích xuất?`))) continue;
       setBusy(true);
       sent = true;
       try {
         const res = await uploadMaterial(id, file, name);
-        rememberJob(path, name, res.mapping_job_id);
+        rememberJob(path, key, res.mapping_job_id);
         toast(L("Uploaded. Pathly is indexing it page by page.", "Đã tải lên. Pathly đang lập chỉ mục từng trang."));
         if (res.warning === "scanned_pdf") setError(L("The scan has little readable text. Check the extracted pages.", "Bản quét có ít chữ đọc được. Hãy kiểm tra các trang đã trích xuất."));
       } catch (e) {
