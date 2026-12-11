@@ -55,16 +55,17 @@ _CONTENT_HEADING = re.compile(
     re.IGNORECASE,
 )
 _GOALS_HEADING = re.compile(
-    r"^\s*(?:(?:\d+[.)]\s*)?course\s+(?:goals|objectives))\s*$",
+    r"^\s*(?:[^\w\s]\s*)?(?:(?:\d+[.)]\s*)?course\s+(?:goals|objectives))\s*:?\s*$",
     re.IGNORECASE,
 )
 _GOALS_STOP = re.compile(
-    r"^\s*(?:format|prerequisites?|meet\s+the\s+team|grading|assessment|textbooks?|"
+    r"^\s*(?:[^\w\s«]\s*)?(?:format|prerequisites?|meet\s+the\s+team|grading|assessment|textbooks?|"
     r"resources?|schedule|«\s*previous)\b",
     re.IGNORECASE,
 )
 _CHAPTER_HEADER = re.compile(r"^\s*chapters?\s*$", re.IGNORECASE)
 _BULLET = re.compile(r"^[^\w\s]\s+(.+)$")
+_BULLET_MARK = re.compile(r"^[^\w\s]\s+")
 _SECTION_MARK = re.compile(r"^\s*[❖■◆]")
 _TITLE_TAIL = re.compile(r"\s*(?:\.{3,}|…{2,}).*$|\s+(?:CLO|CK|CS|CR)\s*\d.*$", re.IGNORECASE)
 _TABLE_WEIGHT = re.compile(r"^\d{1,2}\s+(\D{2,60}?)\s+(\d+(?:[.,]\d+)?)\s*%")
@@ -285,7 +286,8 @@ def _goals_topics(pages: list[str]) -> list[tuple[str, int]]:
             if text.endswith((":", ".")) or len(text) > 90:
                 continue
             if re.search(r"[^\W\d_]{3,}", text):
-                rows.append((text.split("|")[0].strip(), page))
+                # Cleaned exports nest the list as "- Course Goals:" then "+ topic" bullets.
+                rows.append((_BULLET_MARK.sub("", text).split("|")[0].strip(), page))
     return rows
 
 
