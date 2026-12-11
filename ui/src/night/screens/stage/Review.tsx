@@ -19,17 +19,24 @@ const RATES = [
   [4, "easy"],
 ] as const;
 
-/** What a review card needs from the course that owns it: stage titles and source pages. */
-type CourseIndex = { courseId?: string; titles: Map<string, string>; pages: CourseSource[] };
+/**
+ * What a review card needs from the course that owns it: stage titles and source pages.
+ * `titles` spans every roadmap of the course (older roadmaps keep their nodes and review cards);
+ * `linkable` holds only the latest roadmap's nodes, the one the stage route opens.
+ */
+type CourseIndex = { courseId?: string; titles: Map<string, string>; linkable: Set<string>; pages: CourseSource[] };
 
 const titlesOf = (roadmaps: (Roadmap | null | undefined)[]) => new Map(roadmaps.flatMap((r) => r?.nodes ?? []).map((n) => [n.id, n.title] as [string, string]));
+/** The roadmap AppData loads for a course: its newest. */
+const latestOf = (roadmaps: Roadmap[]) => [...roadmaps].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
 
+/** A failed roadmap lookup rejects, so the screen can say so and retry it. Missing pages only drop a citation label. */
 async function indexCourse(courseId: string): Promise<CourseIndex> {
   const [roadmaps, pages] = await Promise.all([
-    call<Roadmap[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`).catch(() => [] as Roadmap[]),
+    call<Roadmap[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`),
     fetchCourseSources(courseId).catch(() => [] as CourseSource[]),
   ]);
-  return { courseId, titles: titlesOf(roadmaps), pages };
+  return { courseId, titles: titlesOf(roadmaps), linkable: new Set(latestOf(roadmaps)?.nodes.map((n) => n.id) ?? []), pages };
 }
 
 const owns = (ix: CourseIndex, card: DueReviewCard) =>
@@ -68,7 +75,10 @@ export default function Review() {
 
   // /reviews/due spans every course: a card may belong to a course other than the selected one.
   // Look the other courses up only when a card is not found in the selected one.
-  const current = useMemo<CourseIndex>(() => ({ courseId: course?.id, titles: titlesOf([roadmap]), pages: pages.data ?? [] }), [course?.id, roadmap, pages.data]);
+  const current = useMemo<CourseIndex>(
+    () => ({ courseId: course?.id, titles: titlesOf([roadmap]), linkable: new Set(roadmap?.nodes.map((n) => n.id) ?? []), pages: pages.data ?? [] }),
+    [course?.id, roadmap, pages.data],
+  );
   const currentReady = !course || (roadmap !== undefined && !pages.loading);
   const elsewhere = Boolean(card && (card.node_id || card.source_id) && currentReady && !owns(current, card));
   const [wide, setWide] = useState(false);
@@ -80,6 +90,10 @@ export default function Review() {
   const owner = card && !owns(current, card) ? (others.data?.find((ix) => owns(ix, card)) ?? current) : current;
 
   const stageTitle = card?.node_id ? owner.titles.get(card.node_id) : undefined;
+  // A node of an older roadmap keeps its title as context, but the stage route cannot open it.
+  const stageLink = Boolean(stageTitle && card?.node_id && owner.linkable.has(card.node_id));
+  // The other courses could not be looked up and the card is not in the selected one.
+  const lookupFailed = Boolean(elsewhere && others.error && owner === current);
   const page = useMemo(() => (card?.source_id ? owner.pages.find((p) => p.id === card.source_id) : undefined), [card, owner]);
   // Cards without a verified quoted exercise (e.g. generated stages, #407) come with an empty
   // prompt and a placeholder type: show a recall card for the stage, never a blank question.
@@ -163,6 +177,20 @@ export default function Review() {
           </Alert>
         </div>
       )}
+      {lookupFailed && (
+        <div style={{ marginBottom: 12 }}>
+          <Alert
+            tone="red"
+            action={
+              <Button sm onClick={others.reload}>
+                {L.retry}
+              </Button>
+            }
+          >
+            {L.lookupFailed} {others.error}
+          </Alert>
+        </div>
+      )}
       <div className="row between" style={{ marginBottom: 10 }}>
         <span className="kicker">{L.cardOf(index + 1, cards.length)}</span>
         <Button variant="ghost" sm href={href("roadmap")}>
@@ -176,7 +204,12 @@ export default function Review() {
         <div className="row between">
           <div className="row">
             {prompt && <span className="chip">{L.kinds[card.type] ?? card.type}</span>}
-            {stageTitle && (
+            {stageTitle && !stageLink && (
+              <span className="chip" style={{ fontSize: 12 }}>
+                {stageTitle}
+              </span>
+            )}
+            {stageTitle && stageLink && (
               <a
                 className="wiki st-wiki"
                 style={{ fontSize: 12 }}

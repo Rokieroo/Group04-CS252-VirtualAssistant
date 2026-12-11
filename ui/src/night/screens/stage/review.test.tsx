@@ -163,3 +163,57 @@ it("shows the offline state when the browser goes offline", async () => {
   fireEvent(window, new Event("offline"));
   expect(await screen.findByText("You’re offline.")).toBeTruthy();
 });
+
+const roadmapOf = (id: string, course: string, created: string, nodes: [string, string][]) => ({
+  id,
+  roadmap_id: id,
+  course_id: course,
+  user_id: "u1",
+  title: course,
+  created_at: created,
+  nodes: nodes.map(([nid, title]) => ({ id: nid, roadmap_id: id, type: "topic", kind: "topic", title, week: 1, status: "available", gate_locked: false })),
+});
+
+it("keeps a failed lookup of the other courses retryable instead of treating it as empty", async () => {
+  let fail = true;
+  renderNight(<Review />, {
+    route: "review",
+    api: (_m, path) => {
+      if (path === "/me") return { name: "Minh Anh", account_level: "university" };
+      if (path === "/courses") return [{ id: "c1", title: "Algorithms" }, { id: "c2", title: "Databases" }];
+      if (path === "/courses/c1/roadmaps") return [roadmapOf("r1", "c1", "2026-11-01T00:00:00Z", [["n1", "Merge sort"]])];
+      if (path === "/courses/c2/roadmaps") return fail ? Response.json({ detail: "Server unavailable" }, { status: 503 }) : [roadmapOf("r2", "c2", "2026-11-01T00:00:00Z", [["n9", "Normal forms"]])];
+      if (path.startsWith("/reviews/due")) return [{ ...card("i9", ""), node_id: "n9", source_id: null }];
+      return undefined;
+    },
+  });
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(/Could not load this card’s stage from your other courses/);
+  fail = false;
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText(/Normal forms/, { selector: ".q" })).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("names a stage from an older roadmap without linking to a stage the route cannot open", async () => {
+  renderNight(<Review />, {
+    route: "review",
+    api: (_m, path) => {
+      if (path === "/me") return { name: "Minh Anh", account_level: "university" };
+      if (path === "/courses") return [{ id: "c1", title: "Algorithms" }, { id: "c2", title: "Databases" }];
+      if (path === "/courses/c1/roadmaps") return [roadmapOf("r1", "c1", "2026-11-01T00:00:00Z", [["n1", "Merge sort"]])];
+      if (path === "/courses/c2/roadmaps")
+        return [roadmapOf("r2old", "c2", "2026-10-01T00:00:00Z", [["n8", "Keys and indexes"]]), roadmapOf("r2", "c2", "2026-11-01T00:00:00Z", [["n9", "Normal forms"]])];
+      if (path.startsWith("/reviews/due")) return [{ ...card("i8", ""), node_id: "n8", source_id: null }, { ...card("i9", ""), node_id: "n9", source_id: null }];
+      if (path.startsWith("/reviews/")) return { item_id: path.split("/")[2], rating: 3 };
+      return undefined;
+    },
+  });
+  expect(await screen.findByText(/Keys and indexes/, { selector: ".q" })).toBeTruthy();
+  expect(screen.getByText("Keys and indexes", { selector: ".chip" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Keys and indexes" })).toBeNull();
+  fireEvent.keyDown(document, { key: " ", code: "Space" });
+  fireEvent.keyDown(document, { key: "3" });
+  expect(await screen.findByText(/Normal forms/, { selector: ".q" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Normal forms" }).getAttribute("href")).toBe("#stage/n9");
+});
