@@ -326,6 +326,8 @@ export default function Program() {
           onDone: () => {
             locks.current.delete(c.id);
             if (!guard.ok()) return;
+            // The shared roadmap loads per course, and selecting the same course again does not reload it.
+            void appRef.current.reloadRoadmapIfSelected(c.id);
             // A sprout without its links is not kept: the graph read after the map refresh replaces it.
             if (res.edgesRead) setSprouts((x) => ({ ...x, [c.id]: res.sprout }));
             // The course counts as built from `built` until the map refresh agrees.
@@ -347,7 +349,9 @@ export default function Program() {
         if (!guard.ok()) return;
         if (existing) {
           recovered(c, existing);
-          toast(k12 ? `${courseName(c)} đã được dựng.` : `${courseName(c)} was mapped after all.`);
+          // The server shows a roadmap for this course, not which attempt (this tab or another)
+          // made it: say what is true without claiming this Build succeeded.
+          toast(k12 ? `${courseName(c)} đã có lộ trình. Hãy mở để kiểm tra.` : `${courseName(c)} already has a roadmap. Open it to check.`);
         } else if (existing === undefined) {
           unsure.current.add(c.id);
           setErr(
