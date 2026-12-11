@@ -256,3 +256,114 @@ it("draws the saved stage status: self-marked shows as known, gate locks win ove
   expect(toneOf(node("y", "Y", 1, "mastered") as never)).toBe("done");
   expect(toneOf({ ...node("y", "Y", 1, "mastered"), stage_status: "available" } as never)).toBe("done");
 });
+
+function twoCourses(extra: (method: string, path: string) => unknown = () => undefined) {
+  localStorage.clear(); // an earlier test leaves another course selected
+  const C2 = { id: "c2", title: "Networks", code: "CS200" };
+  function Probe() {
+    return <output data-testid="course">{useApp().course?.id ?? ""}</output>;
+  }
+  const view = renderNight(
+    <>
+      <Probe />
+      <KnowledgeGraph />
+    </>,
+    {
+      route: "graph",
+      api: async (method, path) => {
+        const out = await extra(method, path);
+        if (out !== undefined) return out;
+        if (path === "/me") return { name: "Minh Anh", account_level: "university" };
+        if (path === "/courses") return [COURSE, C2];
+        if (path === "/courses/c1/roadmaps") return [{ id: "r1", course_id: "c1", title: "CS163", created_at: "2026-01-01", nodes: [] }];
+        if (path === "/courses/c2/roadmaps") return [{ id: "r2", course_id: "c2", title: "CS200", created_at: "2026-01-01", nodes: [] }];
+        if (path === "/roadmaps/r1/graph") return GRAPH;
+        if (path === "/roadmaps/r2/graph")
+          return {
+            nodes: [node("x", "Routing", 1, "available"), node("y", "Switching", 2, "available"), node("z", "Queues", 3, "available")],
+            edges: [
+              { parent_id: "x", child_id: "y", kind: "strict", origin: "llm", confidence: 1 },
+              { parent_id: "y", child_id: "z", kind: "strict", origin: "llm", confidence: 1 },
+            ],
+          };
+        if (path.endsWith("/resources")) return { resources: [] };
+        if (path.endsWith("/sources")) return { sources: [] };
+        return undefined;
+      },
+    },
+  );
+  return view;
+}
+
+it("selects the other course before opening a stage picked in All courses", async () => {
+  const { container } = twoCourses();
+  await screen.findByRole("button", { name: /^Alpha,/ });
+  expect(screen.getByTestId("course").textContent).toBe("c1");
+  fireEvent.click(screen.getByRole("radio", { name: "All courses" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Routing,/ }));
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Routing" })).toBeTruthy());
+  fireEvent.click(within(panel(container)).getByRole("link", { name: "Open stage" }));
+  await waitFor(() => expect(screen.getByTestId("course").textContent).toBe("c2"));
+});
+
+it("keeps the current course when opening one of its own stages from All courses", async () => {
+  const { container } = twoCourses();
+  await screen.findByRole("button", { name: /^Alpha,/ });
+  fireEvent.click(screen.getByRole("radio", { name: "All courses" }));
+  await screen.findByRole("button", { name: /^Routing,/ });
+  fireEvent.click(screen.getByRole("button", { name: /^Gamma,/ }));
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Gamma" })).toBeTruthy());
+  fireEvent.click(within(panel(container)).getByRole("link", { name: "Open stage" }));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.getByTestId("course").textContent).toBe("c1");
+});
+
+it("Local graph around another course's node keeps that course's graph", async () => {
+  const { container } = twoCourses();
+  await screen.findByRole("button", { name: /^Alpha,/ });
+  fireEvent.click(screen.getByRole("radio", { name: "All courses" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Routing,/ }));
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Routing" })).toBeTruthy());
+  fireEvent.click(screen.getByRole("radio", { name: "Local graph" }));
+  await new Promise((r) => setTimeout(r, 20));
+  // Still Routing's course, neighbourhood-filtered around it; the selected course's graph is not swapped in.
+  expect(within(panel(container)).getByRole("heading", { name: "Routing" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Alpha,/ })).toBeNull();
+  await waitFor(() => expect(nodeEl(container, "x").classList.contains("sel")).toBe(true));
+  expect(nodeEl(container, "y").classList.contains("dim")).toBe(false);
+  expect(nodeEl(container, "z").classList.contains("dim")).toBe(true);
+});
+
+it("drops edit feedback that finishes after another node was opened", async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  let posted = 0;
+  const { container } = renderNight(<KnowledgeGraph arg="d" />, {
+    route: "graph",
+    api: async (method, path) => {
+      if (path === "/me") return { name: "Minh Anh", account_level: "university" };
+      if (path === "/courses") return [COURSE];
+      if (path === "/courses/c1/roadmaps") return [{ id: "r1", course_id: "c1", title: "CS163", created_at: "2026-01-01", nodes: [] }];
+      if (path === "/roadmaps/r1/graph") return GRAPH;
+      if (method === "POST" && path === "/roadmaps/r1/graph/edges") {
+        posted++;
+        await gate;
+        return { parent_id: "a", child_id: "d", kind: "strict" };
+      }
+      if (path.endsWith("/resources")) return { resources: [] };
+      if (path.endsWith("/sources")) return { sources: [] };
+      return undefined;
+    },
+  });
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Delta" })).toBeTruthy());
+  const p = within(panel(container));
+  fireEvent.change(p.getByRole("combobox", { name: "Add a prerequisite…" }), { target: { value: "a" } });
+  fireEvent.click(p.getByRole("button", { name: "Add" }));
+  await waitFor(() => expect(posted).toBe(1));
+  fireEvent.click(p.getByRole("link", { name: "Gamma" })); // under Learn first
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Gamma" })).toBeTruthy());
+  release();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(within(panel(container)).getByRole("heading", { name: "Gamma" })).toBeTruthy();
+  expect(within(panel(container)).queryByText(/is now a prerequisite/)).toBeNull();
+});

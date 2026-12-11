@@ -78,7 +78,13 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     () => (course && roadmapId && oneData ? [{ courseId: course.id, label: blockLabel(course), roadmapId, graph: oneData }] : []),
     [course, roadmapId, oneData],
   );
-  const blocks = scope === "all" && all.data?.length ? all.data : courseBlocks;
+  // Local graph around a node of another course (picked in All courses) keeps that course's graph.
+  const [localBlock, setLocalBlock] = useState<GraphBlock | null>(null);
+  useEffect(() => {
+    if (scope !== "local") setLocalBlock(null);
+  }, [scope]);
+  const blocks =
+    scope === "all" && all.data?.length ? all.data : scope === "local" && localBlock && localBlock.courseId !== course?.id ? [localBlock] : courseBlocks;
   const model = useMemo(() => buildModel(blocks, t.unscheduled), [blocks, t.unscheduled]);
   const blocksKey = blocks.map((b) => b.roadmapId).join(",");
   const view = useMemo(() => ({ sel, q, filter, scope, k: steps }), [sel, q, filter, scope, steps]);
@@ -204,6 +210,8 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
         const f = defaultFocus(model);
         if (f) select(f, true);
       } else {
+        const n = model.byId.get(sel);
+        setLocalBlock(n && n.courseId !== course?.id ? blocks.find((b) => b.roadmapId === n.roadmapId) ?? null : null);
         pending.current = { id: sel, focus: true, was: true };
         setTick((n) => n + 1);
       }
@@ -215,7 +223,15 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     await app.reloadRoadmap();
     one.reload();
     if (live.current.scope === "all") all.reload();
+    const lb = live.current.scope === "local" ? localBlock : null;
+    if (lb)
+      await fetchRoadmapGraph(lb.roadmapId).then(
+        (graph) => setLocalBlock((b) => (b && b.roadmapId === lb.roadmapId ? { ...b, graph } : b)),
+        () => {},
+      );
   };
+  // Feedback belongs to the node that was edited: once another node is open, keep the edit but drop its message.
+  const stillOn = (id: string) => live.current.sel === id;
   const loopMessage = (parent: KNode, child: KNode) => (
     <>
       <b>{t.loopBlocked}</b> {t.loopBody(bare(child.title), bare(parent.title))}
@@ -241,9 +257,10 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
         body: JSON.stringify({ parent_id: parent.id, child_id: child.id, kind: "strict" }),
       });
       await refresh();
-      setMsg({ bad: false, text: t.prereqAdded(bare(parent.title)) });
+      if (stillOn(child.id)) setMsg({ bad: false, text: t.prereqAdded(bare(parent.title)) });
       return true;
     } catch (e) {
+      if (!stillOn(child.id)) return false;
       if (e instanceof BackendError && (e.status === 409 || e.detail?.code === "cycle")) {
         const p = e.detail?.path;
         return refuse(p && p.length > 1 ? (p.slice(1).map((id, i) => [p[i], id]) as [string, string][]) : null);
@@ -263,9 +280,9 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     try {
       await call(`/roadmaps/${enc(child.roadmapId)}/graph/edges/${enc(parent.id)}/${enc(child.id)}`, { method: "DELETE" });
       await refresh();
-      setMsg({ bad: false, text: t.prereqRemoved(bare(parent.title)) });
+      if (stillOn(child.id)) setMsg({ bad: false, text: t.prereqRemoved(bare(parent.title)) });
     } catch (e) {
-      setMsg({ bad: true, text: errorMessage(e, "Could not remove that prerequisite. Please try again.") });
+      if (stillOn(child.id)) setMsg({ bad: true, text: errorMessage(e, "Could not remove that prerequisite. Please try again.") });
     } finally {
       setBusy(false);
     }
@@ -416,6 +433,10 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
                 panelRef.current?.focus({ preventScroll: true });
               }}
               onClose={() => select(null)}
+              onStage={(n) => {
+                // Stage looks the node up in the selected course's roadmap: select its course first.
+                if (n.courseId !== course?.id) app.setCourseId(n.courseId);
+              }}
               onAdd={addPrereq}
               onRemove={(id) => void removePrereq(id)}
             />
