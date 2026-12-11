@@ -76,6 +76,24 @@ it("selecting a node opens the panel without remounting the svg", async () => {
   expect(nodeEl(container, "a").classList.contains("sel")).toBe(false);
 });
 
+it("Learn first / Learn next move the selection in place, keep focus in the panel, and Esc closes it", async () => {
+  const { container } = setup("b");
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Beta" })).toBeTruthy());
+  const svg = container.querySelector(".kg svg");
+  const p = within(panel(container));
+  fireEvent.click(p.getByRole("link", { name: "Gamma" })); // under Learn next
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Gamma" })).toBeTruthy());
+  expect(nodeEl(container, "c").classList.contains("sel")).toBe(true);
+  expect(container.querySelector(".kg svg")).toBe(svg);
+  // The clicked link left with Beta's panel: focus stays in the panel, so Esc still reaches it.
+  expect(document.activeElement).toBe(panel(container));
+  fireEvent.click(within(panel(container)).getByRole("link", { name: "Beta" })); // under Learn first
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Beta" })).toBeTruthy());
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await waitFor(() => expect(container.querySelector(".kg.has-sel")).toBeNull());
+  expect(container.querySelector(".kg svg")).toBe(svg);
+});
+
 it("search and the status filter dim what does not match", async () => {
   const { container } = setup();
   await screen.findByRole("button", { name: /^Alpha,/ });

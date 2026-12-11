@@ -398,7 +398,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
           </div>
         </div>
       </div>
-      <aside className="kg-panel" ref={panelRef} aria-hidden={!open} inert={!open} aria-label={shown?.title ?? t.crumb}>
+      <aside className="kg-panel" ref={panelRef} tabIndex={-1} aria-hidden={!open} inert={!open} aria-label={shown?.title ?? t.crumb}>
         <div className="kg-pin" ref={pinRef}>
           {shown && (
             <NodePanel
@@ -409,7 +409,12 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
               t={t}
               msg={msg}
               busy={busy}
-              onOpen={(id) => select(id, true)}
+              onOpen={(id) => {
+                select(id, true);
+                // The link that was clicked goes away with the old node's panel: keep focus in the
+                // panel (Esc still closes it, Tab continues from the top).
+                panelRef.current?.focus({ preventScroll: true });
+              }}
               onClose={() => select(null)}
               onAdd={addPrereq}
               onRemove={(id) => void removePrereq(id)}

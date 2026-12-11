@@ -16,3 +16,12 @@
 .kg.has-sel .kg-list{right:404px}
 .kg .kg-panel{padding-bottom:96px}
 @media (max-width:900px){.kg.has-sel .kg-list{right:24px}}
+/* Opening or closing the panel changes no layout (#418): the toolbar always keeps clear of the
+   panel's column (its search box shrinks before anything wraps), and the legend moves aside with
+   a transform, so nothing re-flows while the panel slides. */
+.kg .kg-tools,.kg.has-sel .kg-tools{right:404px;transition:none}
+.kg .kg-tools .search{flex:1 1 150px;width:auto;max-width:240px;min-width:0}
+.kg .kg-legend,.kg.has-sel .kg-legend{right:104px;transition:transform .5s cubic-bezier(.22,.8,.24,1)}
+.kg.has-sel .kg-legend{transform:translateX(-300px)}
+.kg-panel:focus{outline:none}
+@media (max-width:900px){.kg .kg-tools,.kg.has-sel .kg-tools{right:24px}.kg.has-sel .kg-legend{transform:none}}
