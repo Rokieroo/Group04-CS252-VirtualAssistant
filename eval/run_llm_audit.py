@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 from dataclasses import asdict, dataclass
@@ -63,6 +64,48 @@ class StepAudit:
     notes: str = ""
 
 
+def _schema_type_matches(value: object, expected_type: object) -> bool:
+    if expected_type is None:
+        return True
+    if isinstance(expected_type, list):
+        return any(_schema_type_matches(value, t) for t in expected_type)
+    if expected_type == "null":
+        return value is None
+    if expected_type == "array":
+        return isinstance(value, list)
+    if expected_type == "object":
+        return isinstance(value, dict)
+    if expected_type == "string":
+        return isinstance(value, str)
+    if expected_type == "integer":
+        return type(value) is int or (
+            isinstance(value, float) and math.isfinite(value) and value.is_integer()
+        )
+    if expected_type == "number":
+        return isinstance(value, int | float) and not isinstance(value, bool)
+    if expected_type == "boolean":
+        return isinstance(value, bool)
+    return True
+
+
+def _matches_schema_shape(parsed: object, schema: dict) -> bool:
+    kind = schema.get("type")
+    if kind == "object":
+        if not isinstance(parsed, dict):
+            return False
+        props = schema.get("properties") or {}
+        for key in schema.get("required") or ():
+            if key not in parsed:
+                return False
+            prop = props.get(key)
+            if isinstance(prop, dict) and not _schema_type_matches(parsed[key], prop.get("type")):
+                return False
+        return True
+    if kind == "array":
+        return isinstance(parsed, list)
+    return isinstance(parsed, dict | list)
+
+
 class _AuditMeter(MeteredLLM):
     """Tracks failed provider attempts and JSON decode outcomes alongside MeteredLLM usage."""
 
@@ -80,13 +123,14 @@ class _AuditMeter(MeteredLLM):
         except Exception as exc:
             self.last_error = exc
             raise
-        if options.get("json_schema") is not None:
+        schema = options.get("json_schema")
+        if schema is not None:
             try:
                 parsed = json.loads(result.text)
             except (ValueError, TypeError):
                 self.invalid_json_calls += 1
             else:
-                if isinstance(parsed, dict | list):
+                if _matches_schema_shape(parsed, schema):
                     self.valid_json_calls += 1
                 else:
                     self.invalid_json_calls += 1
@@ -188,7 +232,7 @@ def audit_syllabus(
                 name,
                 "parse+classify",
                 draft.provider,
-                meter.calls,
+                meter.attempts,
                 meter.input_tokens,
                 meter.output_tokens,
                 round(meter.cost_usd, 6),
@@ -203,7 +247,7 @@ def audit_syllabus(
                 name,
                 "parse+classify",
                 "offline",
-                meter.calls,
+                meter.attempts,
                 meter.input_tokens,
                 meter.output_tokens,
                 round(meter.cost_usd, 6),
@@ -224,7 +268,7 @@ def audit_syllabus(
             name,
             "concepts",
             concepts_provider,
-            meter.calls,
+            meter.attempts,
             meter.input_tokens,
             meter.output_tokens,
             round(meter.cost_usd, 6),
@@ -253,7 +297,7 @@ def audit_syllabus(
             name,
             "edges",
             edges_provider,
-            meter.calls,
+            meter.attempts,
             meter.input_tokens,
             meter.output_tokens,
             round(meter.cost_usd, 6),
@@ -276,7 +320,7 @@ def audit_syllabus(
             name,
             "roadmap",
             rm_provider,
-            meter.calls,
+            meter.attempts,
             meter.input_tokens,
             meter.output_tokens,
             round(meter.cost_usd, 6),
@@ -308,7 +352,7 @@ def audit_syllabus(
             name,
             "taxonomy",
             tax_provider,
-            meter.calls,
+            meter.attempts,
             meter.input_tokens,
             meter.output_tokens,
             round(meter.cost_usd, 6),
@@ -334,7 +378,7 @@ def audit_syllabus(
             name,
             "material_matching",
             mat_provider,
-            meter.calls,
+            meter.attempts,
             meter.input_tokens,
             meter.output_tokens,
             round(meter.cost_usd, 6),
@@ -352,6 +396,8 @@ def audit_syllabus(
             meter, sample_page, title=topics[0]["title"], level="university"
         )
         judge_note = f"relevance={verdict.relevance:.2f}"
+        if judge_reason is None and meter.invalid_json_calls > 0 and meter.valid_json_calls == 0:
+            judge_reason = "invalid_json"
         if judge_reason is None and meter.calls > 0:
             judge_provider, judge_fallback = "llm", None
         else:
@@ -367,7 +413,7 @@ def audit_syllabus(
             name,
             "resources_judge",
             judge_provider,
-            meter.calls,
+            meter.attempts,
             meter.input_tokens,
             meter.output_tokens,
             round(meter.cost_usd, 6),
@@ -403,7 +449,7 @@ def audit_syllabus(
             name,
             "qa_ask",
             qa.provider,
-            meter.calls,
+            meter.attempts,
             meter.input_tokens,
             meter.output_tokens,
             round(meter.cost_usd, 6),
@@ -464,17 +510,16 @@ def audit_syllabus(
         "mina_scope",
         "mina_greeting",
     }
-    if reply.provider == "llm":
+    if reply.provider == "llm" or provider_attempted:
         comp_calls = 1
         comp_in = reply.input_tokens
         comp_out = reply.output_tokens
         comp_cost = round(reply.cost_usd, 6) if reply.cost_usd is not None else None
     else:
-        has_usage = reply.input_tokens is not None or reply.output_tokens is not None
-        comp_calls = 1 if (has_usage or provider_attempted) else 0
-        comp_in = reply.input_tokens if reply.input_tokens is not None else 0
-        comp_out = reply.output_tokens if reply.output_tokens is not None else 0
-        comp_cost = round(reply.cost_usd, 6) if reply.cost_usd is not None else 0.0
+        comp_calls = 0
+        comp_in = 0
+        comp_out = 0
+        comp_cost = 0.0
     results.append(
         StepAudit(
             name,

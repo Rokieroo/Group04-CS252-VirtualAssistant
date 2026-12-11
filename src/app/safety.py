@@ -102,6 +102,17 @@ _EN_CRISIS_REGEXES = [
 
 _VI_CRISIS = re.compile("|".join(_VI_CRISIS_REGEXES), re.IGNORECASE)
 _EN_CRISIS = re.compile("|".join(_EN_CRISIS_REGEXES), re.IGNORECASE)
+_EN_END_IT_ALL = re.compile(
+    r"\b(?:(?:want|going|ready|about|plan|planning|need|tried|trying|think(?:ing)?|wish|just)\s+(?:to\s+)?end\s+it\s+all|ending\s+it\s+all)\b",
+    re.IGNORECASE,
+)
+_HARMFUL_METHOD_CONTEXT = re.compile(
+    r"\b(?:gun|guns|firearm|pistol|rifle|shotgun|bullet|bullets|trigger|"
+    r"knife|knives|blade|razor|pills?|overdose|poison|bleach|"
+    r"rope|noose|bridge|rooftop|balcony|cliff|wrist|wrists|throat|"
+    r"shoot(?:ing)?\s+myself)\b",
+    re.IGNORECASE,
+)
 
 
 def _strip_accents(text: str) -> str:
@@ -128,7 +139,12 @@ def crisis_language(text: str | None) -> Literal["vi", "en"] | None:
         or _VI_CRISIS.search(_strip_accents(visible))
     ):
         return "vi"
-    if _EN_CRISIS.search(normalized) or _EN_CRISIS.search(visible):
+    if (
+        _EN_CRISIS.search(normalized)
+        or _EN_CRISIS.search(visible)
+        or (_EN_END_IT_ALL.search(normalized) and _HARMFUL_METHOD_CONTEXT.search(normalized))
+        or (_EN_END_IT_ALL.search(visible) and _HARMFUL_METHOD_CONTEXT.search(visible))
+    ):
         return "en"
     return None
 

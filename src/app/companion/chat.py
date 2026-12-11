@@ -8,7 +8,7 @@ import json
 import logging
 import re
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from time import monotonic
 from typing import Literal
@@ -63,6 +63,42 @@ def _reply_language(message: str, account_level: str) -> MinaLanguage:
     if account_level == "k12" and not _ENGLISH_HINT_WORD.search((message or "").casefold()):
         return "vi"
     return "en"
+
+
+def _progress_note(snapshot: dict | None, language: MinaLanguage) -> str:
+    """Live course progress and today's sessions for the offline reply (leading space)."""
+    if not snapshot:
+        return ""
+    parts: list[str] = []
+    score = snapshot.get("last_test_score_pct")
+    insight_vi = snapshot.get("insight_message_vi")
+    if language == "vi":
+        if insight_vi:
+            parts.append(str(insight_vi))
+        if score is not None and (not insight_vi or f"{score}%" not in str(insight_vi)):
+            parts.append(f"Điểm bài test gần nhất: {score}%.")
+    else:
+        total = snapshot.get("total_stages")
+        if total:
+            stage = snapshot.get("active_stage_title")
+            parts.append(
+                f"Course progress: {snapshot.get('verified_passed_count', 0)}/{total} stages "
+                f"passed by test, now on Week {snapshot.get('current_week', 1)}"
+                + (f" ({stage})." if stage else ".")
+            )
+        if score is not None:
+            parts.append(f"Latest test score: {score}%.")
+    today = snapshot.get("today") or []
+    if today:
+        done = " (đã xong)" if language == "vi" else " (done)"
+        word = "lúc" if language == "vi" else "at"
+        items = ", ".join(
+            f"{item['title']} {word} {item['local_time']}"
+            + (done if item.get("status") == "completed" else "")
+            for item in today[:3]
+        )
+        parts.append(f"Hôm nay: {items}." if language == "vi" else f"Today: {items}.")
+    return (" " + " ".join(parts)) if parts else ""
 
 
 @dataclass(frozen=True)
@@ -230,6 +266,7 @@ class ChatProvider:
                     )
                 response.raise_for_status()
                 payload = response.json()
+                self.last_usage = self._extract_usage(payload)
                 content = payload["choices"][0]["message"]["content"]
         except httpx.TimeoutException as exc:
             raise ProviderTimeout(type(exc).__name__) from exc
@@ -239,7 +276,6 @@ class ChatProvider:
             raise ProviderUnavailable(type(exc).__name__) from exc
         if not isinstance(content, str) or not content.strip():
             raise ProviderUnavailable("EmptyResponse")
-        self.last_usage = self._extract_usage(payload)
         return content.strip()
 
 
@@ -269,7 +305,17 @@ class Companion:
             logger.warning("Companion provider unavailable (%s)", exc)
             if require_live:
                 raise
-            return self._offline(context, "provider_unavailable", language=language)
+            offline = self._offline(context, "provider_unavailable", language=language)
+            usage = getattr(self.provider, "last_usage", None)
+            if isinstance(usage, tuple) and len(usage) == 3:
+                in_tok, out_tok, cost = usage
+                return replace(
+                    offline,
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    cost_usd=cost,
+                )
+            return offline
         usage = getattr(self.provider, "last_usage", None)
         if isinstance(usage, tuple) and len(usage) == 3:
             in_tok, out_tok, cost = usage
@@ -365,11 +411,7 @@ class Companion:
                 if session
                 else "Hãy thêm giờ rảnh để xem lịch học gợi ý phù hợp với bạn."
             )
-            score_note = ""
-            if context.context_snapshot and context.context_snapshot.get("last_test_score_pct") is not None:
-                score_note = (
-                    f" Điểm bài test gần nhất: {context.context_snapshot['last_test_score_pct']}%."
-                )
+            score_note = _progress_note(context.context_snapshot, "vi")
             return CompanionReply(
                 f"[Chế độ offline] {opening} {mood}Tuần này bạn đã học "
                 f"{progress['completed_minutes']} phút và hoàn thành {progress['completed_tasks']}/"
@@ -390,9 +432,7 @@ class Companion:
             if session
             else "Add your available hours to preview a study plan that fits your schedule."
         )
-        score_note = ""
-        if context.context_snapshot and context.context_snapshot.get("last_test_score_pct") is not None:
-            score_note = f" Latest test score: {context.context_snapshot['last_test_score_pct']}%."
+        score_note = _progress_note(context.context_snapshot, "en")
         return CompanionReply(
             f"[Offline mode] {opening} {mood}This week you completed "
             f"{progress['completed_minutes']} minutes and {progress['completed_tasks']}/"

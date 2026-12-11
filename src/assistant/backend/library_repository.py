@@ -243,6 +243,8 @@ def _external_associations(
         now,
         limit=_EXTERNAL_PER_NODE,
         catalog_limit=_EXTERNAL_PER_NODE,
+        # Free/paywall/K-12 rules apply before the per-stage cap, not after (#410).
+        catalog_filter=lambda ids: set(_eligible_resources(db, user, now, ids)),
     )
     for nid, payload in matched.items():
         for src in payload.get("sources") or ():

@@ -299,5 +299,45 @@ def test_gemini_mixed_transient_and_404_preserves_retryability(monkeypatch):
     assert client.called == ["transient", "missing", "transient"]
 
 
+def test_gemini_404_raises_retryable_while_another_model_cools_down(monkeypatch):
+    from app.llm import ModelNotFoundError
+
+    clock = [100.0]
+    monkeypatch.setattr("app.llm.gemini.time.monotonic", lambda: clock[0])
+
+    client = _gemini(
+        monkeypatch,
+        RetryableError("503", retry_after=120.0),
+        ('{"ok": 1}', 1, 1),
+        ModelNotFoundError("Gemini model unavailable (HTTP 404)"),
+        ('{"ok": 2}', 1, 1),
+        models=("cooling", "failing404"),
+    )
+    # First call puts "cooling" into a 120s cooldown and succeeds on "failing404".
+    assert client.complete("p").text == '{"ok": 1}'
+
+    # At t=219s "cooling" still has 1s left; "failing404" is the sole non-cooling candidate and 404s.
+    clock[0] = 219.0
+    with pytest.raises(RetryableError) as exc_info:
+        client.complete("p")
+    assert not isinstance(exc_info.value, ModelNotFoundError)
+    assert exc_info.value.retry_after == pytest.approx(1.0)
+    assert client.models == ["cooling"]
+
+    # After cooldown expires, "cooling" recovers on the next call.
+    clock[0] = 221.0
+    assert client.complete("p").text == '{"ok": 2}'
+
+    # Without any retained cooling model, a 404 still raises ModelNotFoundError.
+    terminal = _gemini(
+        monkeypatch,
+        ModelNotFoundError("Gemini model unavailable (HTTP 404)"),
+        models=("only404",),
+    )
+    with pytest.raises(ModelNotFoundError):
+        terminal.complete("p")
+
+
+
 
 

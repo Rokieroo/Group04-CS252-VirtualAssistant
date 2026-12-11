@@ -68,7 +68,7 @@ def _decode_judgement(answer: str, page_text: str) -> tuple[Judgement, str | Non
         data = json.loads(answer)
     except (json.JSONDecodeError, TypeError):
         return FAILED, "invalid_json"
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or not any(k in data for k in ("relevance", "level_fit", "pedagogy")):
         return FAILED, "invalid_json"
     quote = collapse(str(data.get("evidence_quote") or ""))
     grounded = len(quote) >= MIN_QUOTE_CHARS and quote in collapse(page_text)

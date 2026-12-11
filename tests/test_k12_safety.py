@@ -24,6 +24,7 @@ from app.safety import (
     HOTLINES,
     SAFE_REDACTION_MESSAGE,
     build_crisis_reply,
+    crisis_language,
     is_crisis_message,
     redact_crisis_content,
 )
@@ -300,6 +301,10 @@ def test_self_harm_detector_and_hotlines():
     assert is_crisis_message("ending it all with a jump from the bridge")
     assert is_crisis_message("ending it all with a gun song")
     assert is_crisis_message("ending it all with a final lethal song")
+    assert is_crisis_message("I'm going to end it all with a quick bang from my gun tonight")
+    assert is_crisis_message("ending it all with a bang from my gun")
+    assert is_crisis_message("ending it all with a final song and a bottle of pills")
+    assert is_crisis_message("ending it all with a quick bang from my g\u200bun")
     assert is_crisis_message("slit my wrist")
 
     assert not is_crisis_message("Cho tôi hỏi bài tập số 5")
@@ -310,6 +315,9 @@ def test_self_harm_detector_and_hotlines():
     assert not is_crisis_message("End it all with a song")
     assert not is_crisis_message("We're going to end it all with a song")
     assert not is_crisis_message("We're ending it all with a final song")
+    assert not is_crisis_message("We're ending it all with a final song I wrote myself")
+    assert not is_crisis_message("We're ending it all with a final song in my head")
+    assert not is_crisis_message("We're ending it all with a bang")
     assert not is_crisis_message("We're ending it all with a grand finale")
     assert not is_crisis_message("We're ending it all with a big happy celebration")
     assert not is_crisis_message("We're ending it all with a celebration")
@@ -327,6 +335,15 @@ def test_self_harm_detector_and_hotlines():
     )
     assert redact_crisis_content("End it all with a song") == "End it all with a song"
     assert len(HOTLINES) == 3
+
+
+def test_crisis_language_explicit_self_shooting_regression():
+    """Explicit self-shooting bypasses benign 'bang' exclusion without matching benign 'myself' songs."""
+    assert crisis_language("I'm ending it all with a bang by shooting myself") == "en"
+    assert crisis_language("I want to end it all with a bang and shoot myself") == "en"
+    assert crisis_language("We're ending it all with a final song I wrote myself") is None
+    assert crisis_language("End it all with a song") is None
+    assert crisis_language("We're ending it all with a bang") is None
 
 
 def test_age_based_source_filtering():

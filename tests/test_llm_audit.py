@@ -454,7 +454,12 @@ def test_taxonomy_wires_live_llm_into_node_and_page_tagging(app, client, headers
     assert "ct.framing" in page_subjects
 
 
-def test_eval_llm_audit_runs_offline_and_with_live_stub():
+def test_eval_llm_audit_runs_offline_and_with_live_stub(monkeypatch):
+    monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
+    monkeypatch.delenv("COMPANION_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("COMPANION_LLM_MODEL", raising=False)
+    monkeypatch.delenv("COMPANION_LLM_BASE_URL", raising=False)
+    monkeypatch.setattr(_AUDIT, "get_embedding_encoder", lambda: None)
     syllabus = DEFAULT_SYLLABI[0]
     assert isinstance(syllabus, Path) and syllabus.exists()
 
@@ -680,20 +685,30 @@ def test_audit_reports_provider_failures_companion_usage_embeddings_and_qa_isola
 
     syllabus = DEFAULT_SYLLABI[0]
 
-    # 1. FakeLLM in audit must NEVER fall through to global get_client() even when env has gemini key.
-    monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.setenv("LLM_API_KEY", "test-key")
-    monkeypatch.setattr(
-        qa_answer,
-        "get_client",
-        lambda: (_ for _ in ()).throw(AssertionError("get_client leaked for FakeLLM")),
-    )
-    fake_rows = {r.step: r for r in audit_syllabus(syllabus, llm=FakeLLM())}
-    assert fake_rows["qa_ask"].provider == "offline"
-    assert fake_rows["qa_ask"].fallback_reason == "not_configured"
-    monkeypatch.undo()
+    # 1. FakeLLM in audit must NEVER fall through to global get_client() even when env has gemini key,
+    # and ambient embedding / companion env vars must be isolated in this test.
+    monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
+    monkeypatch.delenv("COMPANION_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("COMPANION_LLM_MODEL", raising=False)
+    monkeypatch.delenv("COMPANION_LLM_BASE_URL", raising=False)
+    monkeypatch.setattr(_AUDIT, "get_embedding_encoder", lambda: None)
 
-    # 2. Live provider raising 503 -> audit reports provider_unavailable (never not_configured/builder_not_wired).
+    with monkeypatch.context() as mp:
+        mp.setenv("LLM_PROVIDER", "gemini")
+        mp.setenv("LLM_API_KEY", "test-key")
+        mp.setenv("EMBEDDING_MODEL", "gemini-embedding-001")
+        mp.setattr(
+            qa_answer,
+            "get_client",
+            lambda: (_ for _ in ()).throw(AssertionError("get_client leaked for FakeLLM")),
+        )
+        fake_rows = {r.step: r for r in audit_syllabus(syllabus, llm=FakeLLM())}
+        assert fake_rows["qa_ask"].provider == "offline"
+        assert fake_rows["qa_ask"].fallback_reason == "not_configured"
+        assert fake_rows["companion"].provider == "offline"
+        assert fake_rows["embeddings"].provider == "offline"
+
+    # 2. Live provider raising 503 -> audit reports attempts as calls>=1 and provider_unavailable.
     err_rows = {
         r.step: r
         for r in audit_syllabus(
@@ -703,15 +718,45 @@ def test_audit_reports_provider_failures_companion_usage_embeddings_and_qa_isola
     }
     for step in ("concepts", "edges", "roadmap", "taxonomy", "material_matching", "resources_judge"):
         assert err_rows[step].provider == "offline", step
+        assert err_rows[step].calls >= 1, (step, err_rows[step])
+        assert err_rows[step].input_tokens == 0, step
+        assert err_rows[step].output_tokens == 0, step
+        assert err_rows[step].cost_usd == 0.0, step
         assert err_rows[step].fallback_reason == "provider_unavailable", (step, err_rows[step])
 
-    # 3. Live provider returning malformed JSON -> audit reports invalid_json.
+    # 3. Live provider returning malformed JSON or missing required schema keys (`{}`) -> invalid_json.
     bad_json_rows = {
         r.step: r for r in audit_syllabus(syllabus, llm=StubLiveLLM(lambda p, o: "{"))
     }
     for step in ("edges", "roadmap", "resources_judge", "material_matching"):
         assert bad_json_rows[step].provider == "offline", step
         assert bad_json_rows[step].fallback_reason == "invalid_json", (step, bad_json_rows[step])
+
+    empty_obj_rows = {
+        r.step: r for r in audit_syllabus(syllabus, llm=StubLiveLLM(lambda p, o: "{}"))
+    }
+    for step in ("concepts", "edges", "roadmap", "material_matching", "resources_judge"):
+        assert empty_obj_rows[step].provider == "offline", step
+        assert empty_obj_rows[step].fallback_reason == "invalid_json", (step, empty_obj_rows[step])
+
+    # Valid empty lists (`concepts: []` / `segments: []`) still count as valid LLM execution.
+    empty_valid = audit_syllabus(
+        syllabus,
+        llm=StubLiveLLM(
+            lambda p, o: json.dumps(
+                {"concepts": []}
+                if "concepts" in (o.get("json_schema") or {}).get("properties", {})
+                else {"segments": []}
+                if "segments" in (o.get("json_schema") or {}).get("properties", {})
+                else {}
+            )
+        ),
+    )
+    empty_valid_by_step = {r.step: r for r in empty_valid}
+    assert empty_valid_by_step["concepts"].provider == "llm"
+    assert empty_valid_by_step["concepts"].fallback_reason is None
+    assert empty_valid_by_step["material_matching"].provider == "llm"
+    assert empty_valid_by_step["material_matching"].fallback_reason is None
 
     # 4. Companion usage + embedding encoder telemetry in audit_syllabus + format_markdown.
     def chat_handler(payload: dict) -> httpx.Response:
@@ -791,5 +836,66 @@ def test_audit_reports_provider_failures_companion_usage_embeddings_and_qa_isola
     assert "| n/a | n/a | n/a |" in format_markdown([by_step["companion"]])
     assert by_step["embeddings"].provider == "offline"
     assert by_step["embeddings"].fallback_reason == "provider_unavailable"
+
+    # Attempted Companion call rejected by safety guard preserves tokens & keeps unpriced cost_usd=None.
+    guarded_transport = httpx.MockTransport(
+        lambda req: chat_handler(
+            {
+                "choices": [{"message": {"content": "I am a real human girl, not a bot."}}],
+                "usage": {"prompt_tokens": 320, "completion_tokens": 40},
+            }
+        )
+    )
+    guarded_comp = Companion(
+        ChatProvider("https://example.invalid/v1", "key", "custom-model", 5.0, guarded_transport)
+    )
+    guarded_rows = {
+        r.step: r
+        for r in audit_syllabus(syllabus, llm=FakeLLM(), companion=guarded_comp)
+    }
+    assert guarded_rows["companion"].provider == "offline"
+    assert guarded_rows["companion"].fallback_reason == "mina_identity"
+    assert guarded_rows["companion"].calls == 1
+    assert guarded_rows["companion"].input_tokens == 320
+    assert guarded_rows["companion"].output_tokens == 40
+    assert guarded_rows["companion"].cost_usd is None
+    assert "| 320 | 40 | n/a |" in format_markdown([guarded_rows["companion"]])
+
+
+def test_audit_accepts_integer_valued_float_and_rejects_fractional_or_bool(monkeypatch):
+    monkeypatch.delenv("EMBEDDING_MODEL", raising=False)
+    monkeypatch.delenv("COMPANION_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("COMPANION_LLM_MODEL", raising=False)
+    monkeypatch.delenv("COMPANION_LLM_BASE_URL", raising=False)
+    monkeypatch.setattr(_AUDIT, "get_embedding_encoder", lambda: None)
+    syllabus = DEFAULT_SYLLABI[0]
+
+    def judge_stub(relevance_value: object) -> StubLiveLLM:
+        return StubLiveLLM(
+            lambda p, o: json.dumps(
+                {
+                    "relevance": relevance_value,
+                    "level_fit": 4.0,
+                    "pedagogy": 3,
+                    "evidence_quote": "Problem framing identifies stakeholders including end users",
+                    "reason": "Direct match.",
+                }
+            )
+            if "evidence_quote" in (o.get("json_schema") or {}).get("properties", {})
+            else "{}"
+        )
+
+    ok_rows = {r.step: r for r in audit_syllabus(syllabus, llm=judge_stub(3.0))}
+    assert ok_rows["resources_judge"].provider == "llm"
+    assert ok_rows["resources_judge"].fallback_reason is None
+
+    frac_rows = {r.step: r for r in audit_syllabus(syllabus, llm=judge_stub(3.5))}
+    assert frac_rows["resources_judge"].provider == "offline"
+    assert frac_rows["resources_judge"].fallback_reason == "invalid_json"
+
+    bool_rows = {r.step: r for r in audit_syllabus(syllabus, llm=judge_stub(True))}
+    assert bool_rows["resources_judge"].provider == "offline"
+    assert bool_rows["resources_judge"].fallback_reason == "invalid_json"
+
 
 

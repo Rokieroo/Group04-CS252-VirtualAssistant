@@ -1,12 +1,18 @@
-"""Storage and session lifecycle for self-study onboarding diagnostic (#330)."""
+"""Storage and session lifecycle for self-study onboarding diagnostic (#330).
+
+Sessions live in ``diagnostic_sessions`` so that start and submit may be served by
+different workers (#407); the stored result makes a repeated submit idempotent.
+"""
 from __future__ import annotations
 
+import json
 import threading
-import time
-from collections import OrderedDict
+from dataclasses import asdict
+from datetime import timedelta
 from typing import Any
 
 from fastapi import HTTPException
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.llm import LLMClient
@@ -15,49 +21,68 @@ from app.onboarding import (
     grade_diagnostic_session,
     start_diagnostic_session,
 )
+from app.onboarding.diagnostic import DiagnosticQuestion
 
-from .models import Course, Roadmap, RoadmapNode, User
+from .models import (
+    Course,
+    CoursePrereq,
+    DiagnosticSessionRow,
+    Roadmap,
+    RoadmapNode,
+    User,
+    utcnow,
+)
 
-_SESSION_TTL_SECONDS = 24 * 3600
-_SESSION_MAX_ENTRIES = 512
+_SESSION_TTL = timedelta(hours=24)
 _SUBMIT_LOCK_STRIPES = 64
-_DIAGNOSTICS: OrderedDict[tuple[str, str], tuple[float, DiagnosticSession]] = OrderedDict()
-_SUBMITTED_RESULTS: OrderedDict[tuple[str, str], tuple[float, dict[str, Any]]] = OrderedDict()
+# In-process serialization in front of the row lock (SQLite has no row locks).
 _SUBMIT_LOCKS: tuple[threading.Lock, ...] = tuple(
     threading.Lock() for _ in range(_SUBMIT_LOCK_STRIPES)
 )
-_DIAGNOSTICS_LOCK = threading.Lock()
 
 
-def _store_session(user_id: str, session: DiagnosticSession) -> None:
-    key = (user_id, session.diagnostic_id)
-    now_mono = time.monotonic()
-    with _DIAGNOSTICS_LOCK:
-        expired = [
-            k
-            for k, (created_at, _) in _DIAGNOSTICS.items()
-            if now_mono - created_at > _SESSION_TTL_SECONDS
-        ]
-        for k in expired:
-            del _DIAGNOSTICS[k]
-        _DIAGNOSTICS[key] = (now_mono, session)
-        _DIAGNOSTICS.move_to_end(key)
-        while len(_DIAGNOSTICS) > _SESSION_MAX_ENTRIES:
-            _DIAGNOSTICS.popitem(last=False)
+def _encode_session(session: DiagnosticSession) -> str:
+    return json.dumps(asdict(session), ensure_ascii=False)
 
 
-def _get_session(user_id: str, diagnostic_id: str) -> DiagnosticSession | None:
-    key = (user_id, diagnostic_id)
-    now_mono = time.monotonic()
-    with _DIAGNOSTICS_LOCK:
-        entry = _DIAGNOSTICS.get(key)
-        if entry is None:
-            return None
-        created_at, session = entry
-        if now_mono - created_at > _SESSION_TTL_SECONDS:
-            del _DIAGNOSTICS[key]
-            return None
-        return session
+def _decode_session(payload: str) -> DiagnosticSession:
+    data = json.loads(payload)
+    data["mapped_course_ids"] = tuple(data["mapped_course_ids"])
+    data["questions"] = tuple(
+        DiagnosticQuestion(**{**q, "choices": tuple(q["choices"])}) for q in data["questions"]
+    )
+    return DiagnosticSession(**data)
+
+
+def _store_session(db: Session, user_id: str, session: DiagnosticSession) -> None:
+    now = utcnow()
+    # The learner's expired, never-submitted sessions go as a new one starts.
+    db.execute(
+        delete(DiagnosticSessionRow).where(
+            DiagnosticSessionRow.user_id == user_id,
+            DiagnosticSessionRow.expires_at <= now,
+            DiagnosticSessionRow.submitted_at.is_(None),
+        )
+    )
+    db.add(
+        DiagnosticSessionRow(
+            user_id=user_id,
+            diagnostic_id=session.diagnostic_id,
+            track=session.track,
+            session=_encode_session(session),
+            created_at=now,
+            expires_at=now + _SESSION_TTL,
+        )
+    )
+    db.commit()
+
+
+def _get_session(user_id: str, diagnostic_id: str, db: Session) -> DiagnosticSession | None:
+    """The learner's unexpired session (another learner's is never found)."""
+    row = db.get(DiagnosticSessionRow, (user_id, diagnostic_id))
+    if row is None or (row.submitted_at is None and row.expires_at <= utcnow()):
+        return None
+    return _decode_session(row.session)
 
 
 def start_onboarding_diagnostic(
@@ -69,6 +94,7 @@ def start_onboarding_diagnostic(
     weekly_hours: float,
     target_deadline: str | None,
     llm: LLMClient | None = None,
+    db: Session,
 ) -> dict[str, Any]:
     """Start a 5-8 question cited diagnostic session without leaking answer keys."""
     resolved_track = track or ("k12_vn" if user.account_level == "k12" else "it_cs")
@@ -80,7 +106,7 @@ def start_onboarding_diagnostic(
         target_deadline=target_deadline,
         llm=llm,
     )
-    _store_session(user.id, session)
+    _store_session(db, user.id, session)
     return {
         "diagnostic_id": session.diagnostic_id,
         "track": session.track,
@@ -94,28 +120,6 @@ def _get_submit_lock(key: tuple[str, str]) -> threading.Lock:
     return _SUBMIT_LOCKS[hash(key) % _SUBMIT_LOCK_STRIPES]
 
 
-def _get_submitted_result(key: tuple[str, str]) -> dict[str, Any] | None:
-    now_mono = time.monotonic()
-    with _DIAGNOSTICS_LOCK:
-        entry = _SUBMITTED_RESULTS.get(key)
-        if entry is None:
-            return None
-        created_at, result = entry
-        if now_mono - created_at > _SESSION_TTL_SECONDS:
-            del _SUBMITTED_RESULTS[key]
-            return None
-        return result
-
-
-def _store_submitted_result(key: tuple[str, str], result: dict[str, Any]) -> None:
-    now_mono = time.monotonic()
-    with _DIAGNOSTICS_LOCK:
-        _SUBMITTED_RESULTS[key] = (now_mono, result)
-        _SUBMITTED_RESULTS.move_to_end(key)
-        while len(_SUBMITTED_RESULTS) > _SESSION_MAX_ENTRIES:
-            _SUBMITTED_RESULTS.popitem(last=False)
-
-
 def submit_onboarding_diagnostic(
     db: Session,
     user: User,
@@ -125,13 +129,18 @@ def submit_onboarding_diagnostic(
     """Grade diagnostic answers, persist seeded courses/roadmaps, and return ProgramMapOut."""
     key = (user.id, diagnostic_id)
     with _get_submit_lock(key):
-        existing = _get_submitted_result(key)
-        if existing is not None:
-            return existing
-
-        session = _get_session(user.id, diagnostic_id)
-        if session is None:
+        row = _lock_session_row(db, user.id, diagnostic_id)
+        if row is None:
+            db.rollback()
             raise HTTPException(404, "Diagnostic session not found")
+        if row.result is not None:
+            result = json.loads(row.result)
+            db.rollback()
+            return result
+        if row.expires_at <= utcnow():
+            db.rollback()
+            raise HTTPException(404, "Diagnostic session not found")
+        session = _decode_session(row.session)
 
         graded = grade_diagnostic_session(session, answers)
         program_map = graded["program_map"]
@@ -192,6 +201,8 @@ def submit_onboarding_diagnostic(
             entry["id"] = course.id
             entry["roadmap_id"] = roadmap.id
 
+        seen_edges: set[tuple[str, str]] = set()
+        created = set(id_remap.values())
         for edge in program_map["edges"]:
             edge["parent_course_id"] = id_remap.get(
                 edge["parent_course_id"], edge["parent_course_id"]
@@ -199,6 +210,20 @@ def submit_onboarding_diagnostic(
             edge["child_course_id"] = id_remap.get(
                 edge["child_course_id"], edge["child_course_id"]
             )
+            pair = (edge["parent_course_id"], edge["child_course_id"])
+            # The program map's prerequisite edges are kept, between created courses only.
+            if pair[0] in created and pair[1] in created and pair[0] != pair[1] and (
+                pair not in seen_edges
+            ):
+                seen_edges.add(pair)
+                db.add(
+                    CoursePrereq(
+                        parent_course_id=pair[0],
+                        child_course_id=pair[1],
+                        reason=str(edge.get("reason") or ""),
+                        origin="curriculum_seed",
+                    )
+                )
 
         if program_map["up_next"] is not None:
             old_cid = program_map["up_next"]["course_id"]
@@ -209,7 +234,6 @@ def submit_onboarding_diagnostic(
             if new_cid in first_node_by_course:
                 program_map["up_next"]["node_id"] = first_node_by_course[new_cid]
 
-        db.commit()
         result = {
             "diagnostic_summary": graded["diagnostic_summary"],
             "program_map": {
@@ -233,5 +257,24 @@ def submit_onboarding_diagnostic(
                 "edges": program_map["edges"],
             },
         }
-        _store_submitted_result(key, result)
+        row.answers = json.dumps(answers, ensure_ascii=False)
+        row.result = json.dumps(result, ensure_ascii=False)
+        row.submitted_at = utcnow()
+        db.commit()
         return result
+
+
+def _lock_session_row(db: Session, user_id: str, diagnostic_id: str) -> DiagnosticSessionRow | None:
+    """The session row, write-locked until commit so concurrent submits on any worker
+    grade it once: a row lock on PostgreSQL, the database write lock on SQLite."""
+    match = (
+        DiagnosticSessionRow.user_id == user_id,
+        DiagnosticSessionRow.diagnostic_id == diagnostic_id,
+    )
+    db.execute(update(DiagnosticSessionRow).where(*match).values(track=DiagnosticSessionRow.track))
+    return db.scalar(
+        select(DiagnosticSessionRow)
+        .where(*match)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )

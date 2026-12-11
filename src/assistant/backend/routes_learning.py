@@ -34,7 +34,11 @@ from .exercise_repository import (
     review_exercise,
     visible_exercise,
 )
-from .gating_repository import compute_roadmap_stage_states
+from .gating_repository import (
+    _stage_write_lock,
+    compute_roadmap_stage_states,
+    sync_checkpoint_score,
+)
 from .library_repository import edit_library, library_items, personal_states
 from .material_repository import decide, node_materials
 from .models import (
@@ -370,52 +374,54 @@ def attempt(
 ):
     """Mark an answer against the source's own key; no model writes or judges one."""
     node, roadmap, course = _node(db, node_id, user.id)
-    prev_gradable = list(
-        db.scalars(
-            select(ExerciseAttempt.correct).where(
-                ExerciseAttempt.user_id == user.id,
-                ExerciseAttempt.node_id == node.id,
-                ExerciseAttempt.correct.is_not(None),
-            )
-        )
-    )
-    prev_pct = (
-        round(sum(1 for ok in prev_gradable if ok) * 100 / len(prev_gradable))
-        if prev_gradable
-        else None
-    )
-    try:
-        result = record_attempt(
-            db,
-            node,
-            roadmap,
-            course,
-            request.app.state.now(),
-            exercise_id,
-            user.id,
-            body.response,
-        )
-    except LookupError:
-        raise HTTPException(404, "Exercise not found") from None
-    if result.get("correct") is not None:
-        new_gradable = [*prev_gradable, bool(result["correct"])]
-        new_pct = round(sum(1 for ok in new_gradable if ok) * 100 / len(new_gradable))
-        if should_repropose_after_score(prev_pct, new_pct):
-            title = node.title if len(node.title) <= 120 else node.title[:119] + "…"
-            msg = (
-                f"Test score ({new_pct}%) on “{title}” suggests reviewing a new "
-                "personalized roadmap proposal."
-            )
-            exists = db.scalar(
-                select(Notification.id).where(
-                    Notification.user_id == user.id,
-                    Notification.message == msg,
-                    Notification.read.is_(False),
+    with _stage_write_lock(db, node):
+        prev_gradable = list(
+            db.scalars(
+                select(ExerciseAttempt.correct).where(
+                    ExerciseAttempt.user_id == user.id,
+                    ExerciseAttempt.node_id == node.id,
+                    ExerciseAttempt.correct.is_not(None),
                 )
             )
-            if exists is None:
-                db.add(Notification(user_id=user.id, message=msg))
-    db.commit()
+        )
+        prev_pct = (
+            round(sum(1 for ok in prev_gradable if ok) * 100 / len(prev_gradable))
+            if prev_gradable
+            else None
+        )
+        try:
+            result = record_attempt(
+                db,
+                node,
+                roadmap,
+                course,
+                request.app.state.now(),
+                exercise_id,
+                user.id,
+                body.response,
+            )
+        except LookupError:
+            raise HTTPException(404, "Exercise not found") from None
+        if result.get("correct") is not None:
+            sync_checkpoint_score(db, node, user.id, request.app.state.now())
+            new_gradable = [*prev_gradable, bool(result["correct"])]
+            new_pct = round(sum(1 for ok in new_gradable if ok) * 100 / len(new_gradable))
+            if should_repropose_after_score(prev_pct, new_pct):
+                title = node.title if len(node.title) <= 120 else node.title[:119] + "…"
+                msg = (
+                    f"Test score ({new_pct}%) on “{title}” suggests reviewing a new "
+                    "personalized roadmap proposal."
+                )
+                exists = db.scalar(
+                    select(Notification.id).where(
+                        Notification.user_id == user.id,
+                        Notification.message == msg,
+                        Notification.read.is_(False),
+                    )
+                )
+                if exists is None:
+                    db.add(Notification(user_id=user.id, message=msg))
+        db.commit()
     return result
 
 

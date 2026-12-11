@@ -238,27 +238,33 @@ def _resolve_topic(value: Any, by_id: dict[str, NodeSpec]) -> list[str]:
     ]
 
 
+def _milestone_sort_key(item: dict[str, Any]) -> tuple[int, int, float, int]:
+    """Chronological milestone order: pre-term dated -> weeked/resolved -> truly undated."""
+    eff_week = item.get("week") if item.get("week") is not None else item.get("resolved_week")
+    if eff_week is not None:
+        return (1, int(eff_week), 0.0, int(item["index"]))
+    due_at = item.get("due_at")
+    if due_at is not None:
+        return (0, 0, due_at.timestamp(), int(item["index"]))
+    return (2, 0, 0.0, int(item["index"]))
+
+
 def _assign_covers(
     topics: list[NodeSpec], milestones: list[dict[str, Any]]
 ) -> dict[str, list[str]]:
     by_id = {topic.id: topic for topic in topics}
     ids = list(by_id)
     covered: dict[str, list[str]] = {}
+    assigned: set[str] = set()
     previous_week = 0
 
-    def _effective_week(item: dict[str, Any]) -> int | None:
-        return item.get("week") if item.get("week") is not None else item.get("resolved_week")
-
-    for milestone in sorted(
-        milestones,
-        key=lambda item: (
-            _effective_week(item) is None,
-            _effective_week(item) or 0,
-            item["index"],
-        ),
-    ):
+    for milestone in sorted(milestones, key=_milestone_sort_key):
         explicit = milestone["covers"]
-        eff_week = _effective_week(milestone)
+        eff_week = (
+            milestone.get("week")
+            if milestone.get("week") is not None
+            else milestone.get("resolved_week")
+        )
         if explicit:
             found: list[str] = []
             for value in explicit:
@@ -266,20 +272,35 @@ def _assign_covers(
                     if topic_id not in found:
                         found.append(topic_id)
             covered[milestone["id"]] = found
+            assigned.update(found)
+        elif eff_week is None and milestone.get("due_at") is not None:
+            found = [
+                topic.id
+                for topic in topics
+                if topic.id not in assigned
+                and topic.due_at is not None
+                and topic.due_at <= milestone["due_at"]
+            ]
+            covered[milestone["id"]] = found
+            assigned.update(found)
         elif eff_week is None:
             if previous_week > 0:
-                covered[milestone["id"]] = [
+                found = [
                     topic.id for topic in topics
-                    if topic.week is None or topic.week > previous_week
+                    if topic.id not in assigned
+                    and (topic.week is None or topic.week > previous_week)
                 ]
             else:
-                covered[milestone["id"]] = ids[:]
+                found = [topic_id for topic_id in ids if topic_id not in assigned]
+            covered[milestone["id"]] = found
         else:
             found = [
                 topic.id for topic in topics
-                if previous_week < (topic.week or 1) <= eff_week
+                if topic.id not in assigned
+                and previous_week < (topic.week or 1) <= eff_week
             ]
             covered[milestone["id"]] = found
+            assigned.update(found)
             previous_week = max(previous_week, eff_week)
         if eff_week is not None:
             previous_week = max(previous_week, eff_week)
@@ -740,6 +761,7 @@ def build_roadmap(
     weekly_budget: int | None = None,
     prereq_edges: Iterable[Any] | None = None,
     now: datetime | None = None,
+    term_start: datetime | None = None,
     review_bonus: float = 0.20,
     milestone_buffer_days: int = 0,
 ) -> Roadmap:
@@ -754,6 +776,7 @@ def build_roadmap(
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
     moment = moment.astimezone(UTC)
+    effective_term_start = _as_datetime(term_start) or moment
 
     rows = _topic_rows(topics)
     used_ids: set[str] = set()
@@ -782,7 +805,7 @@ def build_roadmap(
         item["resolved_week"] = resolve_week(
             item["week"],
             due_date=item["due_at"],
-            term_start=moment,
+            term_start=effective_term_start,
             topic_weeks=topic_weeks,
             is_milestone=True,
         )
@@ -792,13 +815,7 @@ def build_roadmap(
     covers = _assign_covers(topic_nodes, milestone_rows)
     milestone_nodes: list[NodeSpec] = []
 
-    def _m_week(row: dict[str, Any]) -> int | None:
-        return row["week"] if row["week"] is not None else row["resolved_week"]
-
-    for item in sorted(
-        milestone_rows,
-        key=lambda row: (_m_week(row) is None, _m_week(row) or 0, row["index"]),
-    ):
+    for item in sorted(milestone_rows, key=_milestone_sort_key):
         due_at = item["due_at"] or _due_at_for(
             item["week"], moment, resolved_week=item["resolved_week"]
         )

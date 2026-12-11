@@ -252,7 +252,8 @@ def test_basic_learner_keeps_verified_passed_tier2_and_submit_is_idempotent(app)
         start_body = start.json()
         assert all(q["source_id"] and q["location"] for q in start_body["questions"])
 
-        session = _get_session(uid, start_body["diagnostic_id"])
+        with app.state.database.sessions() as db:
+            session = _get_session(uid, start_body["diagnostic_id"], db)
         assert session is not None
         answers = [
             {"question_id": q.id, "selected_index": q.correct_index, "unsure": False}

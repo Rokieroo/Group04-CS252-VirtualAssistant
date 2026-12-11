@@ -968,12 +968,9 @@ def test_concurrent_proposals_cannot_both_pass_the_last_quota_slot(app, monkeypa
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
 
-    import pytest
-
     from assistant.backend import routes_core
 
-    if app.state.database.engine.dialect.name != "postgresql":
-        pytest.skip("the per-learner admission lock is PostgreSQL-only")
+    # PostgreSQL uses an advisory lock; SQLite a per-learner process lock (#410).
     reached, release = Event(), Event()
     calls: list[int] = []
 

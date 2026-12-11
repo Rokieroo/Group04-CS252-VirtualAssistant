@@ -151,11 +151,13 @@ def _rows(items: list, key: str) -> list[tuple[int, dict]]:
 def _outcomes(items: list) -> list[Outcome]:
     outcomes = []
     for index, row in _rows(items, "description"):
-        code = text(row.get("code"))
+        raw_code = row.get("code")
+        code = text(raw_code)
+        explicit_empty = isinstance(raw_code, str) and not code
         description = text(row.get("description") or row.get("text") or row.get("title"))
         if code or description:
             outcomes.append(Outcome(
-                code=code or f"CLO{index}",
+                code="" if explicit_empty else (code or f"CLO{index}"),
                 description=description or code,
                 bloom_level=text(row.get("bloom_level")) or "understand",
             ))

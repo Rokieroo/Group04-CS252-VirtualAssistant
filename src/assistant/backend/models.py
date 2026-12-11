@@ -399,6 +399,25 @@ class RoadmapProposal(Base):
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+class DiagnosticSessionRow(Base):
+    """A started onboarding diagnostic, shared by every worker (#407): the generated
+    questions with their answer keys, then the submitted answers and the result that
+    makes a repeated submit idempotent."""
+
+    __tablename__ = "diagnostic_sessions"
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    diagnostic_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    track: Mapped[str] = mapped_column(Text)
+    session: Mapped[str] = mapped_column(Text)
+    answers: Mapped[str | None] = mapped_column(Text, nullable=True)
+    result: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
 @event.listens_for(Session, "do_orm_execute")
 def _hide_archived_nodes(state):
     """Every ORM read skips archived nodes, so no query has to remember to; a
