@@ -9,7 +9,8 @@
  *   - `exploring`: like building, and the learner can drag and click nodes (explore mode).
  * DOM classes (.gx, .gl, s-*) match the prototype so the theme styles them.
  */
-export type GKind = "hub" | "course" | "concept";
+/** `week` groups the concepts of one week when it has several (see data.ts). */
+export type GKind = "hub" | "course" | "concept" | "week";
 /** Visual status; `toGStatus` maps API statuses onto these. */
 export type GStatus =
   | "new"
@@ -107,6 +108,8 @@ const IDLE_EVERY_LARGE = 6;
 const LARGE = 80;
 const IDLE_PAUSE = 15000;
 const RECENT_MOVE = 1200;
+/** Milliseconds `settle` may block the main thread before handing over to the animation. */
+const SETTLE_BUDGET = 24;
 const linkKey = (a: string, b: string) => a + "\u0000" + b;
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
@@ -272,15 +275,25 @@ export class GraphEngine {
     const a = Math.random() * Math.PI * 2;
     const r = o.r ?? 4.5;
     const g = document.createElementNS(NS, "g") as SVGGElement;
+    // Every node gets the same properties in the same order (no spread of the input, no
+    // `delete` later): one hidden class keeps the O(n²) force loop monomorphic, which measured
+    // several times faster than nodes shaped by whichever optional fields their input had.
     const n: GNode = {
-      ...o,
-      r,
-      vx: 0,
-      vy: 0,
-      ph: Math.random() * 6.28,
+      id: o.id,
+      label: o.label,
+      sub: o.sub,
+      kind: o.kind,
+      status: o.status,
       x: p ? p.x + Math.cos(a) * 26 : W / 2 + (Math.random() - 0.5) * 40,
       y: p ? p.y + Math.sin(a) * 26 : H / 2 + (Math.random() - 0.5) * 40,
+      vx: 0,
+      vy: 0,
+      r,
+      ph: Math.random() * 6.28,
       g,
+      pin: undefined,
+      drag: undefined,
+      tf: undefined,
     };
     g.setAttribute("class", `gx ${o.kind ?? "concept"}${o.status ? " s-" + o.status : ""}`);
     g.dataset.id = o.id;
@@ -408,11 +421,18 @@ export class GraphEngine {
     this.wake();
   }
 
+  /**
+   * Run the layout ahead of time so a graph appears already spread out. Bounded by a time budget
+   * (a 200-node graph took ~150 ms for 400 steps, one long frame): whatever is left settles in
+   * the live animation. With reduced motion there is no live animation, so it runs to the end.
+   */
   settle(steps = 400) {
     this.alpha = 1;
+    const t0 = now();
     for (let i = 0; i < steps; i++) {
       this.step();
       this.alpha = Math.max(0.05, this.alpha * 0.992);
+      if (!this.reduced && i % 20 === 19 && now() - t0 > SETTLE_BUDGET) break;
     }
     this.render();
     this.heat(0.1);
