@@ -13,7 +13,7 @@
   --text:#eeecf8; --muted:#a19db8; --faint:#8b87a6;
   --lav:#a99cff; --violet:#7b61ff; --teal:#5ee6c1; --mint:#8be08f; --amber:#f5c451; --red:#ff7a8a;
   --pill:#f4f2ff; --ink:#0d0b17; --locked:#3d3954;
-  --sans:'Geist',ui-sans-serif,system-ui,sans-serif; --mono:'Geist Mono',ui-monospace,monospace; --serif:'Instrument Serif',Georgia,serif;
+  --sans:'Geist',ui-sans-serif,system-ui,sans-serif; --mono:'Geist Mono',ui-monospace,monospace; --serif:'Newsreader',Georgia,serif;
   --r:16px; --r-sm:10px;
   color-scheme:dark;
 }
@@ -54,7 +54,7 @@ body[data-screen="signin"] .backdrop{opacity:.85;filter:blur(1.5px)}
 .rail-foot a{width:calc(100% - 16px)}
 .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#24203a;border:1px solid var(--line2);font:500 11px var(--mono);color:var(--muted)}
 .main{display:flex;flex-direction:column;min-width:0;height:100vh}
-.topbar{display:flex;align-items:center;justify-content:space-between;padding:18px 36px 0;flex:none}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:18px 36px 0;flex:none}
 .crumb{font:500 11px var(--mono);letter-spacing:.14em;color:var(--faint);text-transform:uppercase}
 .crumb a{text-decoration:none}.crumb a:hover{color:var(--text)}
 #view{flex:1;overflow:auto;padding:22px 36px 120px;outline:none;scrollbar-width:thin;scrollbar-color:#2a2640 transparent}
@@ -501,6 +501,7 @@ body[data-screen="start"] .rail,body[data-screen="start"] .topbar,body[data-scre
 body:not(.building) .backdrop{opacity:.3}
 body:not(.building)[data-screen="courses"] .backdrop,body:not(.building)[data-screen="upload"] .backdrop,body:not(.building)[data-screen="program"] .backdrop,body:not(.building)[data-screen="signin"] .backdrop{opacity:.5}
 body:not(.building)[data-screen="roadmap"] .backdrop,body:not(.building)[data-screen="graph"] .backdrop{opacity:.14}
+body:not(.building)[data-screen="syllabus"] .backdrop{opacity:0}
 body:not(.building) .gx .halo,body:not(.building) .gx[class*="s-"] .halo{opacity:.05;animation:none}
 body:not(.building) .gx.hub .glow{opacity:.25;animation:none}
 body:not(.building) .gx .dot{filter:none}

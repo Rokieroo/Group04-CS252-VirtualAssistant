@@ -338,3 +338,58 @@ it("a new token without a sign-out ends the previous learner's build and drafts"
   expect(readDraft("course-a")).toBeNull();
   expect(building()).toBe(false);
 });
+
+it("restores live session tokens across tabs via localStorage and exposes topbar Sign out (#441)", async () => {
+  vi.stubEnv("VITE_BACKEND_MODE", "api");
+  vi.resetModules();
+  try {
+    const backend = await import("../../api/backend");
+    backend.installSampleTransport(undefined, false);
+    backend.session.set("tok-multi-tab");
+    expect(sessionStorage.getItem("pathly.session")).toBe("tok-multi-tab");
+    expect(localStorage.getItem("pathly.session")).toBe("tok-multi-tab");
+    // Simulate Ctrl+Shift+Click opening a new tab where sessionStorage starts empty.
+    sessionStorage.clear();
+    expect(backend.session.get()).toBe("tok-multi-tab");
+    expect(sessionStorage.getItem("pathly.session")).toBe("tok-multi-tab");
+
+    const { AppDataProvider: LiveProvider, useApp: useLiveApp } = await import("../data/AppData");
+    const { LivingGraphProvider: LiveGraph } = await import("../graph/LivingGraph");
+    const { Shell: LiveShell } = await import("../shell/Shell");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const p = new URL(String(url), "http://x").pathname.split("/api/v1")[1] ?? "";
+        if (p === "/me") return Response.json({ name: "Minh Anh", account_level: "k12" });
+        if (p === "/courses") return Response.json([]);
+        if (p === "/auth/logout") return new Response(null, { status: 204 });
+        return Response.json({ detail: "not_found" }, { status: 404 });
+      }),
+    );
+    function Status() {
+      const app = useLiveApp();
+      return <span data-testid="tok">{app.token ?? "none"}</span>;
+    }
+    render(
+      <LiveProvider>
+        <LiveGraph>
+          <LiveShell route="library" roadmapHref="#courses" exploreAllowed={false}>
+            <Status />
+          </LiveShell>
+        </LiveGraph>
+      </LiveProvider>,
+    );
+    await waitFor(() => expect(document.documentElement.lang).toBe("vi"));
+    const signOutBtn = await screen.findByRole("button", { name: "Đăng xuất" });
+    fireEvent.click(signOutBtn);
+    await waitFor(() => expect(screen.getByTestId("tok").textContent).toBe("none"));
+    expect(localStorage.getItem("pathly.session")).toBeNull();
+  } finally {
+    sessionStorage.clear();
+    localStorage.clear();
+    document.documentElement.lang = "en";
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});

@@ -324,3 +324,16 @@ it("asks for a review when a refreshed plan changes a session's end", async () =
   }
   expect(calls.some((c) => (c.body as { commit?: boolean } | null)?.commit)).toBe(false);
 });
+
+it("links Open your roadmap in an empty Library to the courses overview instead of a single unbuilt course (#441)", async () => {
+  renderNight(<Library />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p === "/library") return { items: [] };
+      if (p === "/me/library") return [];
+      return undefined;
+    }),
+  });
+  const link = await screen.findByRole("link", { name: "Open your roadmap" });
+  expect(link.getAttribute("href")).toBe("#courses");
+});

@@ -142,4 +142,34 @@ describe("programme map → living graph", () => {
     expect(links).toContainEqual({ source: "c:p1", target: "t:p1:t1" });
     expect(links).toContainEqual({ source: "t:p1:t1", target: "t:p1:t2" });
   });
+
+  it("fits the SVG viewBox to dense 35-week graphs in explore mode without clipping nodes (#441)", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const engine = new GraphEngine();
+    engine.mount(host);
+    const svg = host.querySelector("svg")!;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1440, height: 900, right: 1440, bottom: 900, x: 0, y: 0, toJSON() {} });
+    const topics = Array.from({ length: 70 }, (_, i) => topic(`t${i + 1}`, Math.floor(i / 2) + 1));
+    const { nodes, links } = courseGraph({ id: "math11", title: "Toán 11", code: "TOAN11" }, topics, [], { vi: true });
+    engine.sync(nodes, links, "subject");
+    engine.setFit(true);
+    engine.settle(400);
+    const [vx, vy, vw, vh] = (svg.getAttribute("viewBox") ?? "0 0 0 0").split(" ").map(Number);
+    expect(vw).toBeGreaterThan(1440);
+    expect(vh).toBeGreaterThan(900);
+    for (const n of engine.nodes) {
+      expect(n.x).toBeGreaterThan(vx);
+      expect(n.x).toBeLessThan(vx + vw);
+      expect(n.y).toBeGreaterThan(vy);
+      expect(n.y).toBeLessThan(vy + vh);
+      const client = engine.toClient(n);
+      expect(client.x).toBeGreaterThan(20);
+      expect(client.x).toBeLessThan(1420);
+      expect(client.y).toBeGreaterThan(20);
+      expect(client.y).toBeLessThan(880);
+    }
+    engine.unmount();
+    host.remove();
+  });
 });

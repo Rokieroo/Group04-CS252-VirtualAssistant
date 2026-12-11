@@ -150,9 +150,31 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setTokenState(null);
       resetAccount();
     };
+    const onStorage = (e: StorageEvent) => {
+      if (mode !== "live" || e.key !== "pathly.session") return;
+      const next = e.newValue || null;
+      if (next === tokenRef.current) return;
+      if (next) {
+        session.set(next);
+        tokenRef.current = next;
+        resetAccount();
+        setTokenState(next);
+      } else {
+        session.clear();
+        end();
+      }
+    };
     window.addEventListener(SESSION_ENDED, end);
-    return () => window.removeEventListener(SESSION_ENDED, end);
-  }, [resetAccount]);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(SESSION_ENDED, end);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [mode, resetAccount]);
+
+  useEffect(() => {
+    document.documentElement.lang = user?.account_level === "k12" ? "vi" : "en";
+  }, [user?.account_level]);
 
   useEffect(() => {
     if (!token) return;

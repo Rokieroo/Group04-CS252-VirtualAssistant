@@ -21,7 +21,7 @@
     "@astryxdesign/theme-neutral": "0.7.16",
     "@fontsource/geist": "^5.3.1",
     "@fontsource/geist-mono": "^5.3.1",
-    "@fontsource/instrument-serif": "^5.3.1",
+    "@fontsource/newsreader": "^5.3.1",
     "@stylexjs/stylex": "^0.19.2",
     "pdfjs-dist": "6.4.299",
     "react": "^19.2.0",

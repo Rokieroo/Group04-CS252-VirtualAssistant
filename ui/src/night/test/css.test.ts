@@ -50,3 +50,9 @@ it("scrolls without animation when reduced motion is on", () => {
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q }));
   expect(scrollBehavior()).toBe("smooth");
 });
+
+it("uses Newsreader for Vietnamese serif support and hides the backdrop on syllabus review (#441)", () => {
+  expect(theme()).toContain("--serif:'Newsreader',Georgia,serif");
+  expect(theme()).not.toContain("Instrument Serif");
+  expect(theme()).toContain('body:not(.building)[data-screen="syllabus"] .backdrop{opacity:0}');
+});
