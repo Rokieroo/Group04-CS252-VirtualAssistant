@@ -412,3 +412,42 @@ it("labels the backend's check names and filters by its review reason codes", as
   await waitFor(() => expect(screen.queryByText("Licence item")).toBeNull());
   expect(screen.getByText("Tags item")).toBeTruthy();
 });
+
+it("lists Catalog and Costs in the rail for staff only", async () => {
+  const api = (role: string) => (_m: string, p: string) => (p === "/me" ? { ...adult, role } : p === "/courses" ? [] : p === "/me/learning-preferences" ? { guide_enabled: true, weekly_reminder: true } : undefined);
+  renderNight(<Settings />, { route: "settings", api: api("student") });
+  const rail = await screen.findByRole("complementary", { name: "Primary" });
+  await screen.findByText("Minh Anh");
+  expect(rail.querySelector('[data-nav="catalog"]')).toBeNull();
+  expect(rail.querySelector('[data-nav="costs"]')).toBeNull();
+  cleanup();
+  renderNight(<Settings />, { route: "settings", api: api("admin") });
+  const staffRail = await screen.findByRole("complementary", { name: "Primary" });
+  await waitFor(() => expect(staffRail.querySelector('[data-nav="catalog"]')?.getAttribute("href")).toBe("#catalog"));
+  expect(staffRail.querySelector('[data-nav="costs"]')?.getAttribute("href")).toBe("#costs");
+});
+
+it("shows the AI share of each roadmap step's spend", async () => {
+  renderNight(<Costs />, {
+    route: "costs",
+    api: (_m, p) => {
+      if (p === "/me") return { ...adult, role: "admin" };
+      if (p === "/courses") return [];
+      if (p === "/admin/costs")
+        return {
+          days: 7,
+          since: "2026-12-04T00:00:00Z",
+          totals: { searches: 1, cache_hits: 0, llm_calls: 2, llm_calls_today: 0, llm_cost_usd: 0.75, search_cost_usd: 0.5, cost_usd: 1.25, cost_per_search_usd: 1.25 },
+          nodes: [{ node_id: "n1", node_title: "Merge sort", searches: 1, cache_hits: 0, llm_calls: 2, llm_cost_usd: 0.75, search_cost_usd: 0.5, cost_usd: 1.25, last_search_at: "2026-12-09T00:00:00Z" }],
+          providers: [],
+          daily: [],
+          alerts: [],
+        };
+      return undefined;
+    },
+  });
+  const table = (await screen.findByRole("heading", { name: "Per roadmap step" })).parentElement!;
+  const row = within(table).getByText("Merge sort").closest("tr")!;
+  expect(within(row).getByText("$0.75")).toBeTruthy();
+  expect(within(row).getByText("$1.25")).toBeTruthy();
+});

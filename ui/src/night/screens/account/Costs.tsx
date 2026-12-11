@@ -163,7 +163,9 @@ function CostBody({ report, t }: { report: CostReport; t: T }) {
       </Card>
 
       <Card className="acc-section acc-table">
-        <h2>{t("Per feature (roadmap step)", "Theo tính năng (chặng học)")}</h2>
+        {/* The API attributes spend to source searches only, per roadmap step; LLM spend of other
+            features (syllabus parsing, Ask, Mina) is not recorded yet. */}
+        <h2>{t("Per roadmap step", "Theo chặng học")}</h2>
         {report.nodes.length === 0 ? (
           <Empty title={t("No searches yet", "Chưa có lượt tìm")} />
         ) : (
@@ -174,7 +176,8 @@ function CostBody({ report, t }: { report: CostReport; t: T }) {
                 <th scope="col" className="acc-num">{t("Searches", "Lượt tìm")}</th>
                 <th scope="col" className="acc-num">{t("From cache", "Từ bộ nhớ đệm")}</th>
                 <th scope="col" className="acc-num">{t("AI calls", "Lượt AI")}</th>
-                <th scope="col" className="acc-num">{t("Cost", "Chi phí")}</th>
+                <th scope="col" className="acc-num">{t("AI cost", "Chi phí AI")}</th>
+                <th scope="col" className="acc-num">{t("Total", "Tổng")}</th>
                 <th scope="col" className="acc-share">{t("Share", "Tỉ lệ")}</th>
               </tr>
             </thead>
@@ -187,6 +190,7 @@ function CostBody({ report, t }: { report: CostReport; t: T }) {
                   <td className="acc-num">{num(n.searches)}</td>
                   <td className="acc-num">{num(n.cache_hits)}</td>
                   <td className="acc-num">{num(n.llm_calls)}</td>
+                  <td className="acc-num">{usd(n.llm_cost_usd)}</td>
                   <td className="acc-num">{usd(n.cost_usd)}</td>
                   <td className="acc-share">
                     <Bar value={nodeTotal ? n.cost_usd / nodeTotal : 0} />
