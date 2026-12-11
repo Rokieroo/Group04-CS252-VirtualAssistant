@@ -262,3 +262,44 @@ it("records an exercise attempt before the solution, and a refused hint keeps th
   expect(await screen.findByText("Source answer: O(n)")).toBeTruthy();
   expect(calls.filter((c) => c.path.endsWith("/hints")).map((c) => (c.body as { level: number }).level)).toEqual([1, 2, 3, 3]);
 });
+
+it("fails then passes the stage check on the UI: each result refreshes the roadmap and the pass names the unlocked stage", async () => {
+  let tries = 0;
+  const calls = setup((m, p) => {
+    if (p === "/courses/c1/sources") return [{ id: "p1", file_name: "Week4_slides.pdf", kind: "material", page: 12, text: "Merging takes linear time." }];
+    if (p !== "/roadmap-nodes/n1/assessment:submit") return undefined;
+    tries++;
+    return tries === 1
+      ? { score_pct: 0, best_test_score: 0, passed: false, threshold_pct: 70, new_status: "needs_review", recommended_level: "basic", question_results: [], recommended_resources: [] }
+      : { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 70, new_status: "verified_passed", unlocked_next_node_ids: ["n2"], recommended_level: "intermediate", question_results: [], recommended_resources: [] };
+  });
+  const reloads = () => calls.filter((c) => c.path === "/courses/c1/roadmaps").length;
+  await takeCheck();
+  await screen.findByRole("heading", { name: "Not yet" });
+  // A failed check changes the stage too (needs review): the roadmap reloads without a page reload.
+  const afterFail = reloads();
+  await waitFor(() => expect(reloads()).toBeGreaterThan(1));
+
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  // The question's citation opens the cited page and logs the open.
+  fireEvent.click(await screen.findByRole("button", { name: "Week4_slides.pdf · p.12" }));
+  expect(await screen.findByRole("dialog", { name: "Week4_slides.pdf · p.12" })).toBeTruthy();
+  await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/roadmap-nodes/n1/open")).toBe(true));
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Week4_slides.pdf · p.12" })).toBeNull());
+
+  fireEvent.click(await screen.findByRole("radio", { name: /O\(n\)$/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Submit answers" }));
+  await screen.findByRole("heading", { name: "Mastered" });
+  expect(within(screen.getByTestId("unlocked")).getByRole("link", { name: "Dynamic programming" }).getAttribute("href")).toBe("#stage/n2");
+  await waitFor(() => expect(reloads()).toBeGreaterThan(Math.max(afterFail, 2)));
+});
+
+it("uses Vietnamese filter chips and exercise kinds for K-12 learners", async () => {
+  setup((m, p) => (p === "/me" ? { name: "Lan", account_level: "k12" } : undefined));
+  const filters = await screen.findByRole("group", { name: "Lọc theo dạng" });
+  expect(within(filters).getByRole("button", { name: "Tất cả" })).toBeTruthy();
+  expect(within(filters).getByRole("button", { name: "Bài viết" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: /Luyện tập/ }));
+  expect(await screen.findByText(/Trả lời ngắn/)).toBeTruthy();
+});

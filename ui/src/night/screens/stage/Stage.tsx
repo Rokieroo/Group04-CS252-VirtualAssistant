@@ -12,7 +12,7 @@ import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { useMina } from "../../shell/mina";
 import { Button, Card, Cite, Empty, Skeleton, Tabs, useToast } from "../../ui/kit";
-import { fetchSyllabus, setStageProgress, stageTone, type AssessmentResult } from "./api";
+import { fetchSyllabus, recordOpen, setStageProgress, stageTone, type AssessmentResult } from "./api";
 import { AskDrawer } from "./AskDrawer";
 import { useLabels } from "./labels";
 import { MyFiles } from "./MyFiles";
@@ -74,6 +74,15 @@ function StageView({
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [source, setSource] = useState<SourceRef | null>(null);
+  // Every material opened on this stage (a source, an exercise's or a question's page, an Ask
+  // citation) is logged with POST …/open; the log never blocks opening it.
+  const openSource = useCallback(
+    (s: SourceRef) => {
+      recordOpen(node.id);
+      setSource(s);
+    },
+    [node.id],
+  );
   const [exCount, setExCount] = useState<number | null>(null);
   const [fileCount, setFileCount] = useState<number | null>(null);
 
@@ -203,9 +212,9 @@ function StageView({
             ]}
           />
           <div role="tabpanel" aria-label={L.tabs[tab]}>
-            {tab === "sources" && <Sources nodeId={node.id} data={sources} onOpenSource={setSource} onAddFiles={() => setTab("files")} />}
+            {tab === "sources" && <Sources nodeId={node.id} data={sources} onOpenSource={openSource} onAddFiles={() => setTab("files")} />}
             {tab === "practice" && (
-              <Practice nodeId={node.id} locked={locked} onResult={onResult} onOpenSource={setSource} onCount={setExCount} onShowSources={() => setTab("sources")} />
+              <Practice nodeId={node.id} locked={locked} onResult={onResult} onOpenSource={openSource} onCount={setExCount} onShowSources={() => setTab("sources")} />
             )}
             {tab === "files" && <MyFiles nodeId={node.id} onCount={setFileCount} onChanged={sources.reload} />}
           </div>
@@ -242,7 +251,7 @@ function StageView({
           fileCount={sources.ownCount}
           suggestions={suggestions}
           onClose={() => setAsking(false)}
-          onOpenSource={setSource}
+          onOpenSource={openSource}
         />
       )}
       {source && <SourcePage courseId={courseId} source={source} onClose={() => setSource(null)} />}

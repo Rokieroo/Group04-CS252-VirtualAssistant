@@ -31,3 +31,5 @@
 
 @media (prefers-reduced-motion:reduce){.src.st-leaving{transition:none}}
 .st-wiki{display:inline-block;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.st-unlocked{gap:8px;margin:4px 0 6px}
+.st-offline{margin-bottom:14px}

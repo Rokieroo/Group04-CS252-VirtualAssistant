@@ -4,11 +4,10 @@ import { fetchExercisePointers, fetchNodeExercises, type ExerciseCitation, type 
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { Alert, Button, Card, Cite, Empty, Skeleton, useToast } from "../../ui/kit";
-import { domainOf, fetchAssessment, fetchHint, isGrounded, isHttp, submitAssessment, submitAttempt, type AssessmentResult, type Hint, type StageAssessment } from "./api";
+import { href } from "../../router";
+import { domainOf, fetchAssessment, fetchHint, isGrounded, isHttp, recordOpen, submitAssessment, submitAttempt, type AssessmentResult, type Hint, type StageAssessment } from "./api";
 import { useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
-
-const KIND: Record<ExerciseItem["type"], string> = { mcq: "Multiple choice", numeric: "Numeric", short: "Short answer", proof: "Proof", code: "Code" };
 
 export function citeLabel(c: ExerciseCitation | { title?: string | null; page?: number | null }): string {
   return [c.title, c.page ? `p.${c.page}` : null].filter(Boolean).join(" · ");
@@ -64,14 +63,21 @@ function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: Exerc
     }
   };
   const c = item.citation;
-  const open = () =>
-    isHttp(c.url) ? window.open(c.url, "_blank", "noopener") : c.source_id && onOpenSource({ sourceId: c.source_id, page: c.page, label: citeLabel(c), quote: item.prompt ?? undefined });
+  const open = () => {
+    // A stored page opens through onOpenSource, which logs the open itself.
+    if (!isHttp(c.url)) {
+      if (c.source_id) onOpenSource({ sourceId: c.source_id, page: c.page, label: citeLabel(c), quote: item.prompt ?? undefined });
+      return;
+    }
+    recordOpen(nodeId);
+    window.open(c.url, "_blank", "noopener");
+  };
   return (
     <details className="st-ex" data-testid="exercise-row">
       <summary className="pr-row">
         <span className="mono faint">{n}</span>
         <span style={{ flex: 1 }}>
-          {KIND[item.type] ?? item.type}
+          {L.kinds[item.type] ?? item.type}
           {item.prompt && <span className="faint"> · {item.prompt.length > 70 ? item.prompt.slice(0, 70) + "…" : item.prompt}</span>}
         </span>
         <Cite>{citeLabel(c)}</Cite>
@@ -142,7 +148,7 @@ function StageCheck({
   onShowSources: () => void;
 }) {
   const L = useLabels();
-  const { reloadRoadmap } = useApp();
+  const { reloadRoadmap, roadmap } = useApp();
   const { data, error, loading, reload } = useAsync<StageAssessment>(() => fetchAssessment(nodeId), [nodeId]);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [result, setResult] = useState<AssessmentResult | null>(null);
@@ -183,7 +189,9 @@ function StageCheck({
       );
       setResult(r);
       onDone(r);
-      if (r.passed) void reloadRoadmap();
+      // Pass or fail, the stage's status changed on the server (passed / needs review): refresh
+      // the roadmap and graph so the roadmap, Learn next and the background graph follow at once.
+      void reloadRoadmap();
     } catch (e) {
       setSubmitError(errorMessage(e, "Could not submit your answers."));
     } finally {
@@ -199,6 +207,10 @@ function StageCheck({
   if (result) {
     // The server grades and gates; its `passed` is the only verdict (pathly-v1 §5.2).
     const passed = result.passed;
+    const unlocked = (result.unlocked_next_node_ids ?? []).flatMap((id) => {
+      const n = roadmap?.nodes.find((x) => x.id === id);
+      return n ? [n] : [];
+    });
     return (
       <div className="stack" data-testid="check-result">
         <Card className="st-result">
@@ -207,6 +219,18 @@ function StageCheck({
           </div>
           <h2 style={{ marginTop: 6 }}>{passed ? L.passed : L.failed}</h2>
           <p className="muted">{passed ? L.passedSub : L.failedSub(result.threshold_pct ?? data.threshold_pct)}</p>
+          {passed && unlocked.length > 0 && (
+            <div className="row st-unlocked" data-testid="unlocked">
+              <span className="kicker" style={{ color: "var(--teal)" }}>
+                {L.unlocked}
+              </span>
+              {unlocked.map((n) => (
+                <a key={n.id} className="wiki" href={href("stage", n.id)}>
+                  {n.title}
+                </a>
+              ))}
+            </div>
+          )}
           {(result.question_results ?? []).map((q, i) => (
             <div className="solution" key={q.question_id} style={{ borderLeftColor: q.correct ? "var(--teal)" : "var(--red)" }}>
               <div className="kicker" style={{ color: q.correct ? "var(--teal)" : "var(--red)" }}>
@@ -248,12 +272,12 @@ function StageCheck({
                   <b>{r.title}</b>
                   <span className="faint src-meta">
                     {r.format} · {r.proficiency_level}
-                    {r.verified ? " · verified" : ""}
+                    {r.verified ? ` · ${L.verifiedTag}` : ""}
                   </span>
                   {r.reason && <span className="faint" style={{ fontSize: 12.5 }}>{r.reason}</span>}
                 </div>
                 {isHttp(r.url) && (
-                  <a className="btn sm" href={r.url} target="_blank" rel="noreferrer">
+                  <a className="btn sm" href={r.url} target="_blank" rel="noreferrer" onClick={() => recordOpen(nodeId)} onAuxClick={() => recordOpen(nodeId)}>
                     {L.open(domainOf(r.url) || "source")}
                   </a>
                 )}
@@ -387,7 +411,7 @@ export function Practice({
                 <span className="faint"> · {p.provider}</span>
               </span>
               {isHttp(p.url) && (
-                <a className="btn sm ghost" href={p.url} target="_blank" rel="noreferrer">
+                <a className="btn sm ghost" href={p.url} target="_blank" rel="noreferrer" onClick={() => recordOpen(nodeId)} onAuxClick={() => recordOpen(nodeId)}>
                   {L.open(p.provider)}
                 </a>
               )}

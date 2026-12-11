@@ -154,7 +154,7 @@ export function Sources({ nodeId, data, onOpenSource, onAddFiles }: { nodeId: st
 
   const row = (r: SourceItem) => {
     const own = r.group === "own";
-    const meta = [own ? "your upload" : null, r.format, r.minutes ? `${r.minutes} min` : null, r.lang, r.pinned ? "pinned" : null].filter(Boolean);
+    const meta = [own ? L.yourUpload : null, r.format, r.minutes ? L.min(r.minutes) : null, r.lang, r.pinned ? L.pinned : null].filter(Boolean);
     return (
       <details key={r.key} className={`src${r.pinned ? " pinned" : ""}${leaving.has(r.key) ? " st-leaving" : ""}`} data-testid="source-row">
         <summary>
@@ -204,7 +204,7 @@ export function Sources({ nodeId, data, onOpenSource, onAddFiles }: { nodeId: st
           <div className="why">
             {!own && r.reason && <div>· {r.reason}</div>}
             {r.institution && <div>· {r.institution}</div>}
-            {r.license && !own && <div>· License: {r.license}</div>}
+            {r.license && !own && <div>· {L.license}: {r.license}</div>}
             {r.group === "other" && <div>· {L.notVerified}</div>}
           </div>
           <div className="res-actions">
@@ -219,7 +219,6 @@ export function Sources({ nodeId, data, onOpenSource, onAddFiles }: { nodeId: st
                   key={p ?? "doc"}
                   sm
                   onClick={() => {
-                    recordOpen(nodeId);
                     onOpenSource({ sourceId: r.sourceId, page: p ?? null, label: p ? `${r.title} · p.${p}` : r.title });
                   }}
                 >
@@ -273,7 +272,7 @@ export function Sources({ nodeId, data, onOpenSource, onAddFiles }: { nodeId: st
         <div className="row" style={{ gap: 6 }} role="group" aria-label={L.filterLabel}>
           {FILTERS.map((f) => (
             <button key={f} type="button" className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {f === "My files" ? L.tabs.files : f}
+              {f === "My files" ? L.tabs.files : L.filters[f]}
             </button>
           ))}
         </div>
@@ -284,7 +283,7 @@ export function Sources({ nodeId, data, onOpenSource, onAddFiles }: { nodeId: st
       {group(L.fromFiles, shown.filter((r) => r.group === "own"))}
       {group(L.verified, shown.filter((r) => r.group === "verified"))}
       {group(L.other, shown.filter((r) => r.group === "other"), L.notVerified)}
-      {!shown.length && <div className="empty">{L.noFilter(filter === "All" ? "" : filter)}</div>}
+      {!shown.length && <div className="empty">{L.noFilter(filter === "All" ? "" : filter === "My files" ? L.tabs.files : L.filters[filter])}</div>}
     </div>
   );
 }
