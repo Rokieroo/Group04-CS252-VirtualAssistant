@@ -99,3 +99,94 @@ test("programme roadmap: tiers, real progress, and an action on every card", asy
   await page.locator('article[data-course="crs_cs163"]').getByRole("button", { name: /^Open roadmap/ }).click();
   await expect(page).toHaveURL(/#roadmap$/);
 });
+
+// ---- the living graph (#416, #417, #420) ----
+
+const backdropNodes = (page: Page) => page.locator("#backdrop .gx");
+
+test("a syllabus upload builds the course graph node by node, then opens its roadmap (#417)", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/?fresh=1");
+  await expect(page).toHaveURL(/#start$/);
+  await expect(backdropNodes(page)).toHaveCount(0); // no documents: an empty background
+  await page.getByRole("radio", { name: "One course" }).click();
+  await page.getByTestId("entry-file").setInputFiles({ name: "CS163_syllabus.txt", mimeType: "text/plain", buffer: Buffer.from("CS163 syllabus\nWeek 1 Arrays\n") });
+  const overlay = page.locator(".genesis");
+  await expect(overlay).toBeVisible();
+  await expect(overlay.getByRole("button", { name: "Skip animation" })).toBeVisible();
+  // The graph grows while the overlay narrates: the hub first, then the concepts.
+  await expect(page.locator("#backdrop .gx.hub")).toHaveCount(1);
+  await expect.poll(() => backdropNodes(page).count()).toBeGreaterThan(3);
+  await expect(page).toHaveURL(/#roadmap$/, { timeout: 20000 });
+  await expect(overlay).toHaveCount(0);
+  // The roadmap's background is the graph the build left behind: hub + 10 week stages.
+  await expect(backdropNodes(page)).toHaveCount(11);
+  expect(errors).toEqual([]);
+});
+
+test("a curriculum upload builds the programme graph, then opens the programme roadmap (#417)", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/?fresh=1");
+  await page.getByRole("radio", { name: "Whole curriculum" }).click();
+  await page.getByTestId("entry-file").setInputFiles({ name: "curriculum.txt", mimeType: "text/plain", buffer: Buffer.from("BSc Computer Science\nCS161\nCS162\n") });
+  await expect(page.locator(".genesis")).toBeVisible();
+  await expect(page.locator("#backdrop .gx.hub")).toHaveCount(1);
+  await expect.poll(() => page.locator("#backdrop .gx.course").count()).toBeGreaterThan(1);
+  // Esc skips the rest of the build and still leaves the whole programme behind.
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/#program$/, { timeout: 10000 });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/Your roadmap/);
+  await expect.poll(() => page.locator("#backdrop .gx.course").count()).toBeGreaterThan(3);
+  expect(errors).toEqual([]);
+});
+
+test("leaving the page during a build cancels it cleanly (#417)", async ({ page }) => {
+  await page.goto("/?fresh=1");
+  await page.getByRole("radio", { name: "One course" }).click();
+  await page.getByTestId("entry-file").setInputFiles({ name: "CS163_syllabus.txt", mimeType: "text/plain", buffer: Buffer.from("CS163 syllabus\n") });
+  await expect(page.locator(".genesis")).toBeVisible();
+  await page.evaluate(() => (location.hash = "#settings"));
+  await expect(page.locator(".genesis")).toHaveCount(0, { timeout: 3000 });
+  await page.waitForTimeout(4000);
+  await expect(page).toHaveURL(/#settings$/); // the finished build does not pull the learner back
+});
+
+test("explore mode: drag a node, open a stage from its card, and return to the page as it was (#420)", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/#library");
+  const search = page.getByLabel("Search resources");
+  await search.fill("graph");
+  await expect(backdropNodes(page)).toHaveCount(11);
+  // On: the topbar button (or G); the page fades back and is out of reach.
+  await page.getByRole("button", { name: /Explore graph/ }).click();
+  await expect(page.locator("body")).toHaveClass(/exploring/);
+  await expect(page.getByText("Drag to arrange · click a node to open it")).toBeVisible();
+  await page.waitForTimeout(600);
+  // Drag a node: it follows the pointer and stays pinned where it was dropped.
+  const dot = page.locator("#backdrop .gx.concept .dot").nth(2);
+  const a = (await dot.boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 140, a.y + 80, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const b = (await dot.boundingBox())!;
+  expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeGreaterThan(60);
+  // Esc leaves; the page is back as it was.
+  await page.keyboard.press("Escape");
+  await expect(page.locator("body")).not.toHaveClass(/exploring/);
+  await expect(search).toHaveValue("graph");
+  // G turns it on again; the keyboard reaches the nodes; Enter opens the card, Open stage leaves.
+  await page.keyboard.press("g");
+  await expect(page.locator("body")).toHaveClass(/exploring/);
+  const node = page.getByRole("group", { name: "Graph nodes" }).getByRole("button", { name: /^Orientation, Problem Framing/ });
+  await node.focus();
+  await page.keyboard.press("Enter");
+  const card = page.getByRole("dialog", { name: /Orientation, Problem Framing/ });
+  await expect(card).toBeVisible();
+  await expect(card.getByRole("button", { name: "View in full graph" })).toBeVisible();
+  await card.getByRole("button", { name: "Open stage" }).click();
+  await expect(page).toHaveURL(/#stage\//);
+  await expect(page.locator("body")).not.toHaveClass(/exploring/);
+  expect(errors).toEqual([]);
+});
