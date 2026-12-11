@@ -132,7 +132,9 @@ function StageView({
     const seq = ++writes.current;
     try {
       const r = await setStageProgress(node.id, next);
-      if (seq !== writes.current) return;
+      // A newer write (or a stage check) has the say on screen, but this one still reached the
+      // server and may have changed the stage: re-read the roadmap instead of using its reply.
+      if (seq !== writes.current) return void reloadRoadmap();
       setOverride(r.status || next);
       toast(next === "self_marked" ? L.markedToast : L.undoneToast);
       void reloadRoadmap();

@@ -24,18 +24,30 @@ const RATES = [
  * `titles` spans every roadmap of the course (older roadmaps keep their nodes and review cards);
  * `linkable` holds only the latest roadmap's nodes, the one the stage route opens.
  */
-type CourseIndex = { courseId?: string; titles: Map<string, string>; linkable: Set<string>; pages: CourseSource[] };
+type CourseIndex = {
+  courseId?: string;
+  titles: Map<string, string>;
+  linkable: Set<string>;
+  pages: CourseSource[];
+  /** The course's roadmaps could not be read: its titles are missing, so offer a retry. */
+  failed?: boolean;
+};
 
 const titlesOf = (roadmaps: (Roadmap | null | undefined)[]) => new Map(roadmaps.flatMap((r) => r?.nodes ?? []).map((n) => [n.id, n.title] as [string, string]));
 /** The roadmap AppData loads for a course: its newest. */
 const latestOf = (roadmaps: Roadmap[]) => [...roadmaps].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
 
-/** A failed roadmap lookup rejects, so the screen can say so and retry it. Missing pages only drop a citation label. */
+/**
+ * Each course settles on its own: a failed roadmap lookup marks the index `failed` (the screen
+ * says so and retries) but keeps the pages that did load, and never discards another course's
+ * index. Missing pages only drop a citation label.
+ */
 async function indexCourse(courseId: string): Promise<CourseIndex> {
   const [roadmaps, pages] = await Promise.all([
-    call<Roadmap[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`),
+    call<Roadmap[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`).catch(() => null),
     fetchCourseSources(courseId).catch(() => [] as CourseSource[]),
   ]);
+  if (!roadmaps) return { courseId, titles: new Map(), linkable: new Set(), pages, failed: true };
   return { courseId, titles: titlesOf(roadmaps), linkable: new Set(latestOf(roadmaps)?.nodes.map((n) => n.id) ?? []), pages };
 }
 
@@ -93,7 +105,7 @@ export default function Review() {
   // A node of an older roadmap keeps its title as context, but the stage route cannot open it.
   const stageLink = Boolean(stageTitle && card?.node_id && owner.linkable.has(card.node_id));
   // The other courses could not be looked up and the card is not in the selected one.
-  const lookupFailed = Boolean(elsewhere && others.error && owner === current);
+  const lookupFailed = Boolean(elsewhere && (owner === current ? others.error || others.data?.some((ix) => ix.failed) : owner.failed));
   const page = useMemo(() => (card?.source_id ? owner.pages.find((p) => p.id === card.source_id) : undefined), [card, owner]);
   // Cards without a verified quoted exercise (e.g. generated stages, #407) come with an empty
   // prompt and a placeholder type: show a recall card for the stage, never a blank question.

@@ -30,6 +30,7 @@ import {
   addMaterial,
   addSyllabus,
   buildRoadmap,
+  committedRoadmap,
   fetchProgramMap,
   fetchSources,
   fetchSprout,
@@ -98,6 +99,9 @@ export default function Program() {
   const [built, setBuilt] = useState<Record<string, string>>({});
   // One operation per course at a time, whether it started on a card or from the bulk picker.
   const locks = useRef(new Set<string>());
+  // Courses whose last build failed in a way that may have committed a roadmap anyway: the next
+  // Build checks the server's list before it may generate again.
+  const unsure = useRef(new Set<string>());
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [proposing, setProposing] = useState(false);
   const [over, setOver] = useState(false);
@@ -262,6 +266,16 @@ export default function Program() {
           return next;
         });
       try {
+        if (unsure.current.has(c.id)) {
+          const existing = await committedRoadmap(c.id);
+          if (!guard.ok()) return;
+          unsure.current.delete(c.id);
+          if (existing) {
+            setBuilt((b) => ({ ...b, [c.id]: existing }));
+            reload();
+            return;
+          }
+        }
         const res = await buildRoadmap(c.id, {
           draft: drafts[c.id],
           storedAs: mats[c.id]?.syllabus,
@@ -293,7 +307,8 @@ export default function Program() {
           onDone: () => {
             locks.current.delete(c.id);
             if (!guard.ok()) return;
-            setSprouts((x) => ({ ...x, [c.id]: res.sprout }));
+            // A sprout without its links is not kept: the graph read after the map refresh replaces it.
+            if (res.edgesRead) setSprouts((x) => ({ ...x, [c.id]: res.sprout }));
             // The course counts as built from `built` until the map refresh agrees.
             setFlag(c.id, null);
             reload();
@@ -302,7 +317,28 @@ export default function Program() {
         });
       } catch (e) {
         if (!guard.ok()) return;
-        setErr(c.id, syllabusError(e));
+        // The generate POST may have committed before its reply was lost: ask the server before
+        // Build is offered again, so a retry never makes a second roadmap.
+        let existing: string | null | undefined;
+        try {
+          existing = await committedRoadmap(c.id);
+        } catch {
+          existing = undefined;
+        }
+        if (!guard.ok()) return;
+        if (existing) {
+          setBuilt((b) => ({ ...b, [c.id]: existing }));
+          reload();
+          toast(k12 ? `${courseName(c)} đã được dựng.` : `${courseName(c)} was mapped after all.`);
+        } else if (existing === undefined) {
+          unsure.current.add(c.id);
+          setErr(
+            c.id,
+            `${syllabusError(e)} ${
+              k12 ? "Không kiểm tra được lộ trình đã được tạo chưa: bấm Dựng để kiểm tra lại trước." : "Pathly couldn’t check whether a roadmap was made, so Build checks again first."
+            }`,
+          );
+        } else setErr(c.id, syllabusError(e));
       } finally {
         if (!animating) {
           locks.current.delete(c.id);

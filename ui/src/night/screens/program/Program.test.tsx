@@ -230,6 +230,41 @@ describe("Program screen", () => {
     expect(within(card("C202")).getByRole("button", { name: "Open roadmap · C202" })).toBeTruthy();
   });
 
+  it("a Build whose reply was lost checks the server before offering Build again", async () => {
+    const calls: string[] = [];
+    let listOk = false;
+    let committed = false;
+    const base = api(calls);
+    renderNight(<Program />, {
+      route: "program",
+      api: (m, p) => {
+        if (p.startsWith("/courses/crs_c/") && p !== "/courses/crs_c/sources") calls.push(`${m} ${p}`);
+        if (m === "POST" && p === "/courses/crs_c/syllabus") return Response.json({ id: "syl_new" }, { status: 201 });
+        if (p === "/courses/crs_c/roadmap:generate") {
+          // The server commits the roadmap, but the reply never arrives.
+          committed = true;
+          return Response.json({ detail: "gateway_timeout" }, { status: 504 });
+        }
+        if (p === "/courses/crs_c/roadmaps")
+          return listOk ? (committed ? [{ id: "rm_c", created_at: "2026-12-11T00:00:00Z" }] : []) : Response.json({ detail: "down" }, { status: 503 });
+        return base(m, p);
+      },
+    });
+    await screen.findByRole("heading", { name: /Tier 2 · Core/ });
+    await waitFor(() => expect(within(card("C202")).getByText("Needs materials")).toBeTruthy());
+    fireEvent.change(screen.getByTestId("file-crs_c-syllabus"), { target: { files: [new File(["x"], "C202_syllabus.pdf")] } });
+    await waitFor(() => expect(within(card("C202")).getByText("Syllabus added")).toBeTruthy());
+    fireEvent.click(within(card("C202")).getByRole("button", { name: "Build roadmap · C202" }));
+    // The list can't be read either: Build stays, but it checks first and says so.
+    await waitFor(() => expect(within(card("C202")).getByRole("alert").textContent).toMatch(/checks again first/));
+    expect(calls.filter((c) => c === "POST /courses/crs_c/roadmap:generate")).toHaveLength(1);
+    listOk = true;
+    fireEvent.click(within(card("C202")).getByRole("button", { name: "Build roadmap · C202" }));
+    // The check finds the committed roadmap: no second generate, the card opens it instead.
+    await waitFor(() => expect(within(card("C202")).getByRole("button", { name: "Open roadmap · C202" })).toBeTruthy());
+    expect(calls.filter((c) => c === "POST /courses/crs_c/roadmap:generate")).toHaveLength(1);
+  });
+
   it("a syllabus upload or Build that finishes after sign-out keeps no draft and opens nothing", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));

@@ -63,8 +63,22 @@ export function useApp() {
 
 const COURSE_KEY = "pathly.night.course";
 const readCourse = () => {
-  const q = new URLSearchParams(location.search).get("course");
-  if (q) return q;
+  const params = new URLSearchParams(location.search);
+  const q = params.get("course");
+  if (q) {
+    // A link that opened this tab in its own course (?course=): apply it once, then take it out of
+    // the address and store it like any selection, so a refresh after picking another course
+    // keeps that one instead of jumping back.
+    params.delete("course");
+    const search = params.toString();
+    try {
+      history.replaceState(history.state, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
+      localStorage.setItem(COURSE_KEY, q);
+    } catch {
+      /* the selection still applies to this tab */
+    }
+    return q;
+  }
   try {
     return localStorage.getItem(COURSE_KEY);
   } catch {
@@ -149,24 +163,31 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   // Overlapping loads (start-up, an upload, a retry, a build) have no order on the wire: only the
   // latest one may write, so an older reply never drops a course that was just created.
+  // A superseded load hands back the latest load's result (the list that is, or will be,
+  // committed), so a caller never acts on a list the provider did not keep.
   const coursesRun = useRef(0);
-  const reloadCourses = useCallback(async () => {
+  const latestCourses = useRef<Promise<Course[]> | null>(null);
+  const reloadCourses = useCallback((): Promise<Course[]> => {
     const g = genRef.current;
     const run = ++coursesRun.current;
-    try {
-      const list = await call<Course[]>("/courses");
-      if (g !== genRef.current) return [];
-      if (run !== coursesRun.current) return list;
-      setCourses(list);
-      setCoursesError(null);
-      return list;
-    } catch (e) {
-      if (g !== genRef.current) return [];
-      if (run !== coursesRun.current) return coursesRef.current ?? [];
-      // Keep the list the learner already has: a failed load is not an empty account.
-      setCoursesError(e instanceof BackendError && e.status === 0 ? e.message : "The server could not send your course list.");
-      return coursesRef.current ?? [];
-    }
+    const p = (async () => {
+      try {
+        const list = await call<Course[]>("/courses");
+        if (g !== genRef.current) return [];
+        if (run !== coursesRun.current) return latestCourses.current ?? coursesRef.current ?? [];
+        setCourses(list);
+        setCoursesError(null);
+        return list;
+      } catch (e) {
+        if (g !== genRef.current) return [];
+        if (run !== coursesRun.current) return latestCourses.current ?? coursesRef.current ?? [];
+        // Keep the list the learner already has: a failed load is not an empty account.
+        setCoursesError(e instanceof BackendError && e.status === 0 ? e.message : "The server could not send your course list.");
+        return coursesRef.current ?? [];
+      }
+    })();
+    latestCourses.current = p;
+    return p;
   }, []);
   useEffect(() => {
     if (token) void reloadCourses();

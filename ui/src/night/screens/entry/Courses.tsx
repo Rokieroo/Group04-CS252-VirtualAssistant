@@ -170,7 +170,8 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
                   navigate("stage", id);
                 };
                 const known = ownerOf(id);
-                if (known !== undefined) return go(known);
+                // Only a known owner takes the fast path; an unresolved one (a failed lookup) is looked up again.
+                if (known) return go(known);
                 // Still looking: drop the answer once the learner has left this screen or the
                 // session has changed, so it never pulls them back or selects a stale course.
                 const started = liveSession();

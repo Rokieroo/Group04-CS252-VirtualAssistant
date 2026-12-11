@@ -130,8 +130,11 @@ async function savedSyllabus(courseId: string): Promise<Syllabus | null> {
 export { draftKey, keepDraft } from "../entry/drafts";
 
 export type BuildResult =
-  /** `sprout` is empty when the roadmap was committed but its links could not be read. */
-  | { ok: true; roadmapId: string; sprout: Sprout }
+  /**
+   * `edgesRead` is false when the roadmap was committed but its links could not be read: the
+   * sprout then has topics without links and must be replaced by a later graph read.
+   */
+  | { ok: true; roadmapId: string; sprout: Sprout; edgesRead: boolean }
   /** The parsed syllabus has problems the learner should fix on the review page first. */
   | { ok: false; review: true; draft: SyllabusDraft | null };
 
@@ -177,13 +180,24 @@ export async function buildRoadmap(
     }
   }
   guard.check();
-  const { roadmap } = await generateRoadmap(syllabusId, courseId);
+  const { roadmap, edgesRead } = await generateRoadmap(syllabusId, courseId);
   const topics = roadmap.nodes.filter((n) => n.type === "topic").map((n) => ({ id: n.id, title: n.title }));
   const ids = new Set(topics.map((t) => t.id));
   const links = roadmap.edges
     .filter((e) => ids.has(e.parent_id) && ids.has(e.child_id))
     .map((e) => ({ parent: e.parent_id, child: e.child_id }));
-  return { ok: true, roadmapId: roadmap.id, sprout: { topics, links } };
+  return { ok: true, roadmapId: roadmap.id, sprout: { topics, links }, edgesRead };
+}
+
+/**
+ * The course's newest roadmap id, or null when the server confirms it has none. Throws when
+ * the list can't be read. Used after a failed build: the POST may have committed a roadmap
+ * whose reply was lost, and Build must not generate a second one.
+ */
+export async function committedRoadmap(courseId: string): Promise<string | null> {
+  const list = await call<{ id: string; created_at?: string }[]>(`/courses/${enc(courseId)}/roadmaps`);
+  const latest = [...list].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))[0];
+  return latest?.id ?? null;
 }
 
 /** Topics of a mapped course, for the background graph. */
