@@ -72,3 +72,12 @@ input.sy-cell[type]:hover{background:rgb(255 255 255/.03)}
 input.sy-cell[type]:focus{border-color:var(--lav);background:color-mix(in srgb,var(--lav) 7%,transparent)}
 .sy-topic input[readonly]{background:transparent;border-color:transparent;cursor:default}
 .sy-list{margin:6px 0 0;padding-left:18px;font-size:13px}
+.sy-course-info{margin-bottom:14px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--glass)}
+.sy-course-info summary{cursor:pointer;font-weight:600;list-style-position:inside}
+.sy-course-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+.sy-course-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.sy-warn-item{margin-top:6px}
+.sy-warn-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px}
+.sy-table-foot{margin-top:12px;display:flex;justify-content:flex-start}
+.sy-hint{margin:8px 0 0;font-size:12.5px}
+.sy-protected-hint{margin:0 0 10px;font-size:12.5px}

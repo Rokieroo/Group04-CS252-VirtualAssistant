@@ -648,3 +648,112 @@ it("still refreshes the shared roadmap when a syllabus update finishes after lea
   release();
   await waitFor(() => expect(c1Loads).toBe(before + 1));
 });
+
+it("hides raw backend grounding logs, groups repeated week warnings, jumps to sections, and unlocks Confirm", async () => {
+  sessionStorage.setItem(
+    "pathly.syllabusDraft.c1",
+    JSON.stringify({
+      course_id: "c1",
+      status: "draft",
+      weeks: [
+        { week: 1, topics: ["Intro"], estimated: true },
+        { week: 2, topics: ["Arrays"], estimated: true },
+        { week: 3, topics: ["Trees"], estimated: true },
+        { week: 4, topics: ["Graphs"], estimated: true },
+      ],
+      outcomes: [],
+      assessments: [{ name: "Final", weight: 100, due_week: 4 }],
+      textbooks: [],
+      warnings: [
+        { code: "missing_source", message: "Dropped 6 value(s) not found on the cited source page", blocking: true, path: "" },
+        { code: "ungrounded_field", message: "Field was not found on the source page.", blocking: true, path: "assessments.0.weight" },
+      ],
+    }),
+  );
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
+  const confirmBtn = (await screen.findByRole("button", { name: "Confirm syllabus" })) as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(true);
+  // Raw backend log lines must not leak into the blocker panel.
+  expect(screen.queryByText(/Dropped 6 value\(s\)/)).toBeNull();
+  expect(screen.queryByText(/Field was not found on the source page\./)).toBeNull();
+  // Repeated estimated-week warnings group into one Weeks 1–4 entry.
+  expect(screen.getAllByText(/Weeks 1–4:/)).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "Go to Assessments" }));
+  expect(await screen.findByDisplayValue("Final")).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText("Course start date"), { target: { value: "2026-09-01" } });
+  fireEvent.change(screen.getByLabelText("Course end date"), { target: { value: "2026-12-20" } });
+  const acks = screen.getAllByLabelText("I checked the source page and verified these values.");
+  expect(acks).toHaveLength(2);
+  acks.forEach((box) => fireEvent.click(box));
+
+  await waitFor(() => expect(confirmBtn.disabled).toBe(false));
+});
+
+it("supports adding, editing, and removing rows across all 5 syllabus blocks", async () => {
+  let posted: {
+    parsed: {
+      course: Record<string, { value: string }>;
+      outcomes: { code: string; text: string }[];
+      weeks: { week: number; topics: unknown[] }[];
+      assessments: { title: string; weight: number; due_week: number | null }[];
+      textbooks: { title: string; authors: string; required: boolean }[];
+    };
+  } | null = null;
+  const saved = {
+    id: "s1",
+    course_id: "c1",
+    created_at: "2026-01-01T00:00:00Z",
+    raw_text: JSON.stringify({
+      course: { code: { value: "CS163" }, title: { value: "Algorithms" } },
+      outcomes: [{ code: "CLO1", description: "Analyse" }],
+      weeks: [{ week: 1, topics: ["Big-O"] }],
+      assessments: [{ name: "Exam", weight: 100, due_week: 1 }],
+      textbooks: [{ title: "CLRS", author: "Cormen", required: true }],
+    }),
+    learning_outcomes: [{ code: "CLO1", description: "Analyse" }],
+    assessments: [{ name: "Exam", weight: 100, due_week: 1 }],
+  };
+  const api = base((m, p, b) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return saved;
+    if (m === "PUT" && p === "/courses/c1/syllabus/s1") {
+      posted = b as typeof posted;
+      return saved;
+    }
+    return undefined;
+  });
+
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  await screen.findByDisplayValue("Big-O");
+
+  fireEvent.change(screen.getByLabelText("Credits"), { target: { value: "4" } });
+  fireEvent.click(screen.getByRole("button", { name: "+ Add week" }));
+  fireEvent.change(screen.getByLabelText("Week 2, topic 1"), { target: { value: "Hashing" } });
+
+  const tabs = screen.getByRole("tablist", { name: "Syllabus sections" });
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Outcomes/ }));
+  fireEvent.click(screen.getByRole("button", { name: "+ Add outcome" }));
+  fireEvent.change(screen.getByLabelText("Outcome CLO2"), { target: { value: "Design hash tables" } });
+
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Assessments/ }));
+  fireEvent.change(screen.getByLabelText("Weight · Exam"), { target: { value: "40" } });
+  fireEvent.click(screen.getByRole("button", { name: "+ Add assessment" }));
+  fireEvent.change(screen.getByLabelText("Assessment 2"), { target: { value: "Final" } });
+  fireEvent.change(screen.getByLabelText("Weight · Final"), { target: { value: "60" } });
+
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Textbooks/ }));
+  fireEvent.click(screen.getByRole("button", { name: "+ Add textbook" }));
+  fireEvent.change(screen.getByLabelText("Textbook 2"), { target: { value: "Algorithms" } });
+  fireEvent.change(screen.getByLabelText("Author 2"), { target: { value: "Sedgewick" } });
+  fireEvent.change(screen.getByLabelText("Role 2"), { target: { value: "recommended" } });
+  fireEvent.click(screen.getByRole("button", { name: "Remove CLRS" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Confirm syllabus" }));
+  await waitFor(() => expect(posted).not.toBeNull());
+  expect(posted!.parsed.course.credits.value).toBe("4");
+  expect(posted!.parsed.outcomes).toHaveLength(2);
+  expect(posted!.parsed.weeks).toHaveLength(2);
+  expect(posted!.parsed.assessments).toHaveLength(2);
+  expect(posted!.parsed.textbooks).toMatchObject([{ title: "Algorithms", authors: "Sedgewick", required: false }]);
+});
