@@ -34,30 +34,69 @@ export const session = {
     if (sampleTransport) return "";
     if (memoryToken !== undefined) return memoryToken;
     try {
-      return sessionStorage.getItem(SESSION) || "";
+      const s = typeof sessionStorage !== "undefined" ? sessionStorage.getItem(SESSION) : null;
+      if (s) return s;
     } catch {
-      return "";
+      /* ignore */
     }
+    try {
+      const l = typeof localStorage !== "undefined" ? localStorage.getItem(SESSION) : null;
+      if (l) {
+        try {
+          if (typeof sessionStorage !== "undefined") sessionStorage.setItem(SESSION, l);
+        } catch {
+          /* ignore */
+        }
+        return l;
+      }
+    } catch {
+      /* ignore */
+    }
+    return "";
   },
   set(token: string) {
     if (sampleTransport) return;
     memoryToken = token;
+    let sessionStored = false;
     try {
-      sessionStorage.setItem(SESSION, token);
-      memoryToken = undefined;
+      if (typeof sessionStorage !== "undefined") {
+        sessionStorage.setItem(SESSION, token);
+        sessionStored = true;
+      }
     } catch {
       /* memory-only session */
     }
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(SESSION, token);
+        if (typeof sessionStorage === "undefined") sessionStored = true;
+      }
+    } catch {
+      /* ignore */
+    }
+    if (sessionStored) memoryToken = undefined;
   },
   clear() {
     if (sampleTransport) return;
     memoryToken = "";
+    let sessionCleared = false;
     try {
-      sessionStorage.removeItem(SESSION);
-      memoryToken = undefined;
+      if (typeof sessionStorage !== "undefined") {
+        sessionStorage.removeItem(SESSION);
+        sessionCleared = true;
+      }
     } catch {
       /* memory-only session */
     }
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.removeItem(SESSION);
+        if (typeof sessionStorage === "undefined") sessionCleared = true;
+      }
+    } catch {
+      /* ignore */
+    }
+    if (sessionCleared) memoryToken = undefined;
   },
 };
 

@@ -801,7 +801,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
               </Button>
             }
           >
-            {done && <b>{S.confirmed}</b>} {S.buildBody}
+            {done && !building && <b>{S.confirmed}</b>} {building ? S.buildingBody : S.buildBody}
           </Alert>
         </div>
       )}

@@ -349,7 +349,7 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
       if (e.pointerId !== drag.id) return;
       if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) drag.moved = true;
       const p = engine.fromClient(e.clientX, e.clientY);
-      drag.n.drag = { x: Math.max(70, Math.min(1370, p.x)), y: Math.max(60, Math.min(840, p.y)) };
+      drag.n.drag = engine.clamp(p);
       engine.heat(0.25);
     };
     const up = (e: PointerEvent) => {

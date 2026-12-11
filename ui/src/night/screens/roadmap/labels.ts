@@ -375,6 +375,7 @@ const syEn = {
   build: "Build roadmap",
   building: "Building…",
   buildBody: "This course has no roadmap yet. Build it from the confirmed syllabus.",
+  buildingBody: "Building your roadmap from the confirmed syllabus…",
   buildFailed: "Could not build the roadmap.",
   roadmapsFailed: "Could not check whether this course has a roadmap.",
 };
@@ -461,6 +462,7 @@ const syVi: typeof syEn = {
   build: "Tạo lộ trình",
   building: "Đang tạo…",
   buildBody: "Môn này chưa có lộ trình. Tạo lộ trình từ đề cương đã xác nhận.",
+  buildingBody: "Đang dựng lộ trình học từ đề cương đã xác nhận…",
   buildFailed: "Không tạo được lộ trình.",
   roadmapsFailed: "Không kiểm tra được môn này đã có lộ trình chưa.",
 };

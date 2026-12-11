@@ -163,7 +163,7 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
         total || q || course || kind || level || status !== "all" ? (
           <Empty title={L("No saved source matches", "Không có tài liệu nào khớp bộ lọc")}>{L("Try another filter or search.", "Thử bộ lọc hoặc từ khoá khác.")}</Empty>
         ) : (
-          <Empty title={L("Nothing saved yet", "Chưa lưu tài liệu nào")} action={<Button variant="primary" href={href("roadmap")}>{L("Open your roadmap", "Mở lộ trình")}</Button>}>
+          <Empty title={L("Nothing saved yet", "Chưa lưu tài liệu nào")} action={<Button variant="primary" href={href("courses")}>{L("Open your roadmap", "Mở lộ trình")}</Button>}>
             {L("Pin a source on any stage and it shows up here. Uploads appear here too.", "Ghim tài liệu ở một bước học để thấy ở đây. Tài liệu bạn tải lên cũng hiện ở đây.")}
           </Empty>
         )

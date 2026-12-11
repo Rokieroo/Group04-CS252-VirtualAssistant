@@ -130,6 +130,9 @@ export class GraphEngine {
   private frameListeners = new Set<() => void>();
   private linkSet = new Set<string>();
   private rect: { R: { left: number; top: number; width: number; height: number }; s: number; ox: number; oy: number } | null = null;
+  private box: { left: number; top: number; width: number; height: number } | null = null;
+  private vb = { x: 0, y: 0, w: W, h: H };
+  private vbKey = `0 0 ${W} ${H}`;
   private mq: MediaQueryList | null = null;
   private reduced = false;
   /** Explore mode shows the whole graph (meet) instead of filling the screen (slice). */
@@ -161,6 +164,8 @@ export class GraphEngine {
     this.nodes.forEach((n) => this.nodesEl!.appendChild(n.g));
     this.links.forEach((l) => this.linksEl!.appendChild(l.el));
     this.rect = null;
+    this.box = null;
+    this.syncViewBox(true);
     window.addEventListener("pointermove", this.onMove, { passive: true });
     window.addEventListener("pointerdown", this.onActivity, { passive: true });
     window.addEventListener("wheel", this.onActivity, { passive: true });
@@ -209,6 +214,7 @@ export class GraphEngine {
     this.heat(0.05);
   };
   private onResize = () => {
+    this.box = null;
     this.rect = null;
     this.frameListeners.forEach((fn) => fn());
   };
@@ -495,12 +501,69 @@ export class GraphEngine {
    * box is measured once and again only after a resize: reading it every frame, after the
    * frame's attribute writes, forced a synchronous style/layout pass.
    */
+  /** Simulation space scales gently with node count so large (35+ week) courses do not crowd. */
+  bounds() {
+    const scale = this.nodes.length > 24 ? Math.min(2.6, Math.sqrt(this.nodes.length / 24)) : 1;
+    const hw = (W / 2 - 96) * scale;
+    const hh = (H / 2 - 88) * scale;
+    return { minX: W / 2 - hw, maxX: W / 2 + hw, minY: H / 2 - hh, maxY: H / 2 + hh };
+  }
+  clamp(p: { x: number; y: number }) {
+    const lim = this.bounds();
+    return { x: Math.max(lim.minX, Math.min(lim.maxX, p.x)), y: Math.max(lim.minY, Math.min(lim.maxY, p.y)) };
+  }
+  private syncViewBox(force = false) {
+    if (!this.svg) return;
+    const defaultKey = `0 0 ${W} ${H}`;
+    if (!this.fit || !this.nodes.length) {
+      if (this.vbKey !== defaultKey) {
+        this.vb = { x: 0, y: 0, w: W, h: H };
+        this.vbKey = defaultKey;
+        this.svg.setAttribute("viewBox", defaultKey);
+        this.rect = null;
+      }
+      return;
+    }
+    if (!force && this.nodes.some((n) => n.drag)) return;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const n of this.nodes) {
+      if (n.x < minX) minX = n.x;
+      if (n.x > maxX) maxX = n.x;
+      if (n.y < minY) minY = n.y;
+      if (n.y > maxY) maxY = n.y;
+    }
+    minX -= 110;
+    maxX += 110;
+    minY -= 92;
+    maxY += 96;
+    const nw = Math.max(W, Math.round(maxX - minX));
+    const nh = Math.max(H, Math.round(maxY - minY));
+    const nx = Math.round((minX + maxX) / 2 - nw / 2);
+    const ny = Math.round((minY + maxY) / 2 - nh / 2);
+    const cur = this.vb;
+    if (!force && this.vbKey !== defaultKey && Math.abs(nx - cur.x) <= 8 && Math.abs(ny - cur.y) <= 8 && Math.abs(nw - cur.w) <= 8 && Math.abs(nh - cur.h) <= 8) return;
+    this.vb = { x: nx, y: ny, w: nw, h: nh };
+    this.vbKey = `${nx} ${ny} ${nw} ${nh}`;
+    this.svg.setAttribute("viewBox", this.vbKey);
+    this.rect = null;
+  }
+
   private frame() {
     if (this.rect) return this.rect;
-    const R = this.svg ? this.svg.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
-    const s = (this.fit ? Math.min(R.width / W, R.height / H) : Math.max(R.width / W, R.height / H)) || 1;
-    const f = { R: { left: R.left, top: R.top, width: R.width, height: R.height }, s, ox: (R.width - W * s) / 2, oy: (R.height - H * s) / 2 };
-    if (R.width > 0) this.rect = f;
+    if (!this.box) {
+      const r = this.svg ? this.svg.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+      const clean = { left: r.left, top: r.top, width: r.width, height: r.height };
+      if (r.width > 0) this.box = clean;
+      else return { R: clean, s: 1, ox: 0, oy: 0 };
+    }
+    const R = this.box;
+    const { w, h } = this.vb;
+    const s = (this.fit ? Math.min(R.width / w, R.height / h) : Math.max(R.width / w, R.height / h)) || 1;
+    const f = { R, s, ox: (R.width - w * s) / 2, oy: (R.height - h * s) / 2 };
+    this.rect = f;
     return f;
   }
   /**
@@ -511,20 +574,21 @@ export class GraphEngine {
     if (this.fit === on) return;
     this.fit = on;
     this.svg?.setAttribute("preserveAspectRatio", on ? "xMidYMid meet" : "xMidYMid slice");
-    this.rect = null;
+    this.syncViewBox(true);
     this.render();
+    this.frameListeners.forEach((fn) => fn());
   }
   fromClient(x: number, y: number) {
     const { R, s, ox, oy } = this.frame();
-    return { x: (x - R.left - ox) / s, y: (y - R.top - oy) / s };
+    return { x: this.vb.x + (x - R.left - ox) / s, y: this.vb.y + (y - R.top - oy) / s };
   }
   toClient(n: { x: number; y: number }) {
     const { R, s, ox, oy } = this.frame();
-    return { x: R.left + ox + n.x * s, y: R.top + oy + n.y * s };
+    return { x: R.left + ox + (n.x - this.vb.x) * s, y: R.top + oy + (n.y - this.vb.y) * s };
   }
   nearest(p: { x: number; y: number }, radius = 26) {
     let best: GNode | null = null;
-    let bd = radius;
+    let bd = radius * Math.max(1, this.vb.w / W);
     this.nodes.forEach((n) => {
       const d = Math.hypot(n.x - p.x, n.y - p.y);
       if (d < bd) {
@@ -540,6 +604,10 @@ export class GraphEngine {
     const cx = W / 2;
     const cy = H / 2;
     const drift = !this.reduced;
+    const lim = this.bounds();
+    const scale = N.length > 24 ? Math.min(2.4, Math.sqrt(N.length / 24)) : 1;
+    const gScale = 1 / scale;
+    const cutoff = N.length > 24 ? 520000 : 260000;
     this.t++;
     for (let i = 0; i < N.length; i++)
       for (let j = i + 1; j < N.length; j++) {
@@ -548,7 +616,13 @@ export class GraphEngine {
         let dx = b.x - a.x;
         let dy = b.y - a.y;
         const d2 = dx * dx + dy * dy || 0.01;
-        if (d2 > 260000) continue;
+        if (d2 > cutoff) continue;
+        if (Math.abs(dx) < 112 && Math.abs(dy) < 34) {
+          const lf = (1 - Math.abs(dy) / 34) * 0.45 * this.alpha;
+          const sy = dy >= 0 ? 1 : -1;
+          a.vy -= sy * lf;
+          b.vy += sy * lf;
+        }
         const f = Math.min(9000 / d2, 8) * this.alpha;
         const d = Math.sqrt(d2);
         dx /= d;
@@ -562,7 +636,7 @@ export class GraphEngine {
       const dx = l.b.x - l.a.x;
       const dy = l.b.y - l.a.y;
       const d = Math.hypot(dx, dy) || 0.01;
-      const f = (d - l.len) * 0.035 * this.alpha;
+      const f = (d - l.len * scale) * 0.035 * this.alpha;
       l.a.vx += (dx / d) * f;
       l.a.vy += (dy / d) * f;
       l.b.vx -= (dx / d) * f;
@@ -575,8 +649,8 @@ export class GraphEngine {
         n.vx = n.vy = 0;
         return;
       }
-      n.vx += (cx - n.x) * 0.0011 * this.alpha;
-      n.vy += (cy - n.y) * 0.0028 * this.alpha;
+      n.vx += (cx - n.x) * 0.0011 * gScale * this.alpha;
+      n.vy += (cy - n.y) * 0.0028 * gScale * this.alpha;
       if (n.kind === "hub" && this.mode !== "curriculum") {
         n.vx += (cx - n.x) * 0.02;
         n.vy += (cy - n.y) * 0.02;
@@ -602,13 +676,14 @@ export class GraphEngine {
       }
       n.vx *= 0.82;
       n.vy *= 0.82;
-      n.x = Math.max(70, Math.min(W - 70, n.x + n.vx));
-      n.y = Math.max(60, Math.min(H - 60, n.y + n.vy));
+      n.x = Math.max(lim.minX, Math.min(lim.maxX, n.x + n.vx));
+      n.y = Math.max(lim.minY, Math.min(lim.maxY, n.y + n.vy));
     });
   }
 
   /** Writes positions; attributes whose rounded value did not change are left alone. */
   private render() {
+    this.syncViewBox();
     for (const n of this.nodes) {
       const tf = `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`;
       if (tf !== n.tf) {
