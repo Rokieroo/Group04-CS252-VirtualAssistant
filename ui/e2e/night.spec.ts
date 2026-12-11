@@ -58,3 +58,44 @@ test("schedule shows the free time budget from Settings", async ({ page }) => {
   await page.goto("/#schedule");
   await expect(page.getByText(/Free time: [1-9][\d.]* h\/week/)).toBeVisible();
 });
+
+test("the rail has only the three tabs and Settings", async ({ page }) => {
+  await page.goto("/#courses");
+  const rail = page.getByRole("complementary", { name: "Primary" });
+  await expect(rail.locator("nav a")).toHaveText([/Roadmap/, /Library/, /Schedule/]);
+  await expect(rail.getByRole("link", { name: /Settings/ })).toBeVisible();
+});
+
+test("self-study gate: goal → level → cited entry test → your roadmap", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/?fresh=1");
+  await expect(page).toHaveURL(/#start$/);
+  await page.getByRole("button", { name: /Start from a goal/ }).click();
+  await page.getByLabel("Your goal").fill("Strong CS fundamentals for backend work");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("radio", { name: /Some experience/ }).click();
+  await page.getByRole("button", { name: "Start the test" }).click();
+  await expect(page.getByText(/Source: .+ · p\.\d+/)).toBeVisible();
+  await page.locator(".en-choice").nth(1).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Not sure" }).click();
+  await page.getByRole("button", { name: "See my roadmap" }).click();
+  await page.getByRole("button", { name: "Skip animation" }).click();
+  await expect(page).toHaveURL(/#program$/, { timeout: 15000 });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your roadmap");
+  expect(errors).toEqual([]);
+});
+
+test("programme roadmap: tiers, real progress, and an action on every card", async ({ page }) => {
+  await page.goto("/#program");
+  await expect(page.getByRole("heading", { name: /Tier 1 · Foundation/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Tier 2 · Core/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Tier 3 · Advanced/ })).toBeVisible();
+  const cards = page.locator("article[data-course]");
+  await expect(cards).toHaveCount(4);
+  for (const card of await cards.all()) await expect(card.locator("button:not([disabled])").first()).toBeVisible();
+  const locked = page.locator('article[data-course="crs_cs205"]');
+  await expect(locked).toContainText(/Locked · take CS163 first/);
+  await page.locator('article[data-course="crs_cs163"]').getByRole("button", { name: /^Open roadmap/ }).click();
+  await expect(page).toHaveURL(/#roadmap$/);
+});
