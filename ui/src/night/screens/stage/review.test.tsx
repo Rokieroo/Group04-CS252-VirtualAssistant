@@ -123,3 +123,43 @@ it("resolves a card's stage and source page from the course that owns it, not th
   expect(await screen.findByLabelText("db.pdf, page 7")).toBeTruthy();
   expect(screen.queryByText("This source page could not be found.")).toBeNull();
 });
+
+it("shows the offline state when a rating cannot reach the server, keeps the card, and clears it back online", async () => {
+  let down = true;
+  const posts: string[] = [];
+  renderNight(<Review />, {
+    route: "review",
+    api: (method, path) => {
+      if (path === "/me") return { name: "Minh Anh", account_level: "university" };
+      if (path === "/courses") return [];
+      if (path.startsWith("/reviews/due")) return [card("i1", "Identify the stakeholders."), card("i2", "What is a use case?")];
+      if (method === "POST" && path.startsWith("/reviews/")) {
+        if (down) throw new TypeError("Failed to fetch");
+        posts.push(path);
+        return { item_id: "i1", rating: 3 };
+      }
+      return undefined;
+    },
+  });
+  expect(await screen.findByText("Identify the stakeholders.")).toBeTruthy();
+  expect(screen.queryByText("You’re offline.")).toBeNull();
+  fireEvent.keyDown(document, { key: " ", code: "Space" });
+  fireEvent.click(await screen.findByRole("button", { name: /Good/ }));
+  expect(await screen.findByText("You’re offline.")).toBeTruthy();
+  // The card stays: nothing was saved, so the learner rates it again once back online.
+  expect(screen.getByText("Identify the stakeholders.")).toBeTruthy();
+  expect(screen.getByText("Card 1 of 2")).toBeTruthy();
+  down = false;
+  fireEvent(window, new Event("online"));
+  await waitFor(() => expect(screen.queryByText("You’re offline.")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: /Good/ }));
+  expect(await screen.findByText("What is a use case?")).toBeTruthy();
+  expect(posts).toEqual(["/reviews/i1"]);
+});
+
+it("shows the offline state when the browser goes offline", async () => {
+  setup([card("i1", "Identify the stakeholders.")]);
+  expect(await screen.findByText("Identify the stakeholders.")).toBeTruthy();
+  fireEvent(window, new Event("offline"));
+  expect(await screen.findByText("You’re offline.")).toBeTruthy();
+});

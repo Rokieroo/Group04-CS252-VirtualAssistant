@@ -1,6 +1,6 @@
 import "./stage.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { call, errorMessage } from "../../../api/backend";
+import { BackendError, call, errorMessage } from "../../../api/backend";
 import { fetchDueReviews, submitReview, type DueReviewCard } from "../../../api/reviews";
 import type { Roadmap } from "../../../api/types";
 import { useApp } from "../../data/AppData";
@@ -18,8 +18,6 @@ const RATES = [
   [3, "good"],
   [4, "easy"],
 ] as const;
-
-const TYPE: Record<string, string> = { mcq: "Multiple choice", numeric: "Numeric", short: "Short answer", proof: "Proof", code: "Code" };
 
 /** What a review card needs from the course that owns it: stage titles and source pages. */
 type CourseIndex = { courseId?: string; titles: Map<string, string>; pages: CourseSource[] };
@@ -51,6 +49,18 @@ export default function Review() {
   const [source, setSource] = useState<SourceRef | null>(null);
   // Two fast key presses arrive before `busy` re-renders: guard the rating synchronously.
   const rateLock = useRef(false);
+  // Offline: the browser says so, or a rating could not reach the server. Back online clears it.
+  const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
+  useEffect(() => {
+    const on = () => setOffline(false);
+    const off = () => setOffline(true);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
 
   const cards = due.data ?? [];
   const card: DueReviewCard | undefined = cards[index];
@@ -84,11 +94,14 @@ export default function Review() {
       try {
         // No offline queue: ratings need reviewed_at + an idempotency key first (backend gap #431).
         await submitReview(card.item_id, rating, card.node_id ?? undefined);
+        setOffline(false);
         setDone((d) => d + 1);
         setIndex((i) => i + 1);
         setRevealed(false);
       } catch (e) {
-        toast(errorMessage(e, "Could not save your rating. Try again."));
+        // Unreachable: keep the card and show the offline state instead of a bare error.
+        if (e instanceof BackendError && e.status === 0) setOffline(true);
+        else toast(errorMessage(e, "Could not save your rating. Try again."));
       } finally {
         rateLock.current = false;
         setBusy(false);
@@ -143,6 +156,13 @@ export default function Review() {
 
   return (
     <div className="review">
+      {offline && (
+        <div className="st-offline">
+          <Alert icon="⚡">
+            <b>{L.offline}</b> {L.offlineSub}
+          </Alert>
+        </div>
+      )}
       <div className="row between" style={{ marginBottom: 10 }}>
         <span className="kicker">{L.cardOf(index + 1, cards.length)}</span>
         <Button variant="ghost" sm href={href("roadmap")}>
@@ -155,7 +175,7 @@ export default function Review() {
       <article className="card qcard" aria-label={L.cardOf(index + 1, cards.length)}>
         <div className="row between">
           <div className="row">
-            {prompt && <span className="chip">{TYPE[card.type] ?? card.type}</span>}
+            {prompt && <span className="chip">{L.kinds[card.type] ?? card.type}</span>}
             {stageTitle && (
               <a
                 className="wiki st-wiki"
