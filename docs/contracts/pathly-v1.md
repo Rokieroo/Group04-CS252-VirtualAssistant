@@ -6,7 +6,7 @@
 - **Key Decisions Locked:**
   - **ADR-004 Option B:** AI-authored formative questions (`origin = "ai_formative"`) are permitted in diagnostic & stage tests **only** when every question carries verifiable `source_ref` + `quote` + `source_page` (`source_page >= 1` is mandatory for all paginated documents — `user_material` and PDF/slide/book `ai_formative`; `source_page: null` is permitted only for verified non-paginated HTML `catalog` resources that still provide `source_ref` + verbatim `quote`, matching `db/schema.sql`'s `ck_exercise_source`).
   - **Anti-Cheat Rule (No Leaked Answers):** Question-fetch endpoints (`POST /api/v1/onboarding/diagnostic:start`, `GET /api/v1/roadmap-nodes/{node_id}/assessment`) **MUST NEVER** return `correct_index`, answer keys, or solution hints. Grading, `correct_index`, and cited `explanation` are returned only in `:submit` responses.
-  - **Anti-"Final Exam in Week 1" Rule:** Assessments with `due_week: null` MUST appear at their `resolved_week` — derived from `due_date` when set, or `max(topic_week) + 1` when no `due_date` is set; if the syllabus also has no topic weeks, `resolved_week` MUST be `null` (placed in an unscheduled/undated bucket) — consistently across the API, Timeline, and Graph. Neither backend nor frontend may default an unweeked assessment to Week `1`.
+  - **Anti-"Final Exam in Week 1" Rule:** The API, Timeline and Graph MUST use the same `resolved_week`. An explicit `due_week` takes precedence. Otherwise, when both dates are known, use `floor((due_date - term_start).days / 7) + 1` for dates on or after term start. A date before term start gives `resolved_week: null` (unscheduled), even with topic weeks. If `term_start` or `due_date` is null, use `max(topic_week) + 1`, or `null` if there are no topic weeks. Neither backend nor frontend may default an unweeked assessment to Week `1`.
   - **Gating Threshold:** `gating_pass_threshold = 70` (percentage).
   - **Opaque IDs:** All entity IDs (`course_id`, `roadmap_id`, `node_id`, `syllabus_id`, `proposal_id`) are opaque strings (UUIDs in PostgreSQL/SQLite, prefixed strings in mock JSON). Frontend MUST NOT parse prefixes like `crs_`, `rm_`, or `nd_`.
   - **Gating & Progress Edge-Case Rules (`PTH-12`):**
@@ -218,7 +218,7 @@ Both `university` (IT/CS) and `k12` (THPT Việt Nam) share the exact same layou
       "weight": 50,
       "due_week": null,
       "due_date": "2026-12-18",
-      "resolved_week": 13,
+      "resolved_week": 16,
       "source_page": 3
     }
   ],
@@ -340,7 +340,7 @@ When a learner uploads a multi-course curriculum table (e.g. university degree f
   ],
   "assessments": [
     { "id": "as_mid", "title": "Midterm Exam", "kind": "midterm", "weight": 30, "due_week": 8, "resolved_week": 8, "source_page": 3 },
-    { "id": "as_fin", "title": "Final Exam", "kind": "final", "weight": 50, "due_week": null, "due_date": "2026-12-18", "resolved_week": 13, "source_page": 3 }
+    { "id": "as_fin", "title": "Final Exam", "kind": "final", "weight": 50, "due_week": null, "due_date": "2026-12-18", "resolved_week": 16, "source_page": 3 }
   ],
   "stages": [
     {
