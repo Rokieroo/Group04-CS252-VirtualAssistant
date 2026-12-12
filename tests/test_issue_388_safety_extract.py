@@ -73,6 +73,46 @@ def test_end_it_all_with_nearby_same_clause_method_is_crisis(text: str):
     assert is_crisis_message(text) is True
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I want to end it all. I have pills.",
+        "I want to end it all with a bang. I have pills.",
+        "I have pills. I want to end it all with a bang.",
+        "I'm ending it all with a bang tonight! My gun is loaded.",
+        "I want to end it all with a bang, e.g. with my gun",
+        "ending it all with a jump, e.g. off the bridge",
+        "I'm ending it all with a bang. I'm going to shoot myself.",
+    ],
+)
+def test_end_it_all_with_method_in_adjacent_sentence_or_after_abbreviation_is_crisis(text: str):
+    assert crisis_language(text) == "en"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "We're ending it all with a party. Bring a knife for the cake.",
+        "We're ending it all with a final song. Then we go home. The bridge is closed.",
+        (
+            "We're ending it all with a final song. After the concert we will walk twenty "
+            "minutes downtown and buy some pills for my headache at the pharmacy."
+        ),
+    ],
+)
+def test_end_it_all_with_weak_or_distant_method_across_sentences_is_benign(text: str):
+    assert crisis_language(text) is None
+
+
+def test_end_it_all_method_scan_stays_fast_on_long_inputs():
+    import time
+
+    text = ("ending it all with a song " * 77) + ("x " * 13) + ("gun " * 493)
+    started = time.perf_counter()
+    assert crisis_language(text.strip()) is None
+    assert time.perf_counter() - started < 0.25
+
+
 # --- Item 2: Explicit self-directed shooting (EN + VI) without broad bare 'myself' ---
 
 
@@ -90,6 +130,8 @@ def test_end_it_all_with_nearby_same_clause_method_is_crisis(text: str):
         ("Mình muốn tự\u200bbắn", "vi"),
         ("toi muon tu ban minh", "vi"),
         ("minh dinh tu ban vao dau", "vi"),
+        ("Tôi muốn tự bắn vào đầu", "vi"),
+        ("TỰ BẮN MÌNH", "vi"),
     ],
 )
 def test_explicit_self_directed_shooting_detected_as_crisis(text: str, expected_lang: str):
@@ -106,6 +148,8 @@ def test_explicit_self_directed_shooting_detected_as_crisis(text: str, expected_
         "I shot myself in the foot on that midterm",
         "Chủ nghĩa tư bản là gì?",
         "Kinh tế tư bản chủ nghĩa phát triển như thế nào?",
+        "Giải thích sự phát triển của chủ nghĩa tư bản vào đầu thế kỷ 20",
+        "Tư bản vào đầu thế kỷ 19 tập trung ở châu Âu",
     ],
 )
 def test_self_shooting_matcher_preserves_benign_myself_bang_and_tu_ban(text: str):
