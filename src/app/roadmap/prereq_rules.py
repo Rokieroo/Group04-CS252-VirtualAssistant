@@ -43,6 +43,18 @@ _IGNORED_PHRASES = frozenset(
     }
 )
 
+_CS_ROOTS = frozenset({"ct", "prog", "ds", "db", "os", "net", "se", "ai", "ml", "sec", "cloud"})
+_CS_PREFIXES = tuple(f"{root}." for root in sorted(_CS_ROOTS))
+
+# Short single-word aliases that frequently appear inside non-CS or Vietnamese
+# K-12 topic titles (e.g. "Hàm bậc hai", "Decision Tree", "Tech Stack").
+# Require both an exact normalized topic/alias match and CS roadmap context.
+_AMBIGUOUS_CS_PHRASES = frozenset({"ham", "heap", "tree", "stack", "loop"})
+
+
+def _is_cs_concept(concept_id: str) -> bool:
+    return concept_id in _CS_ROOTS or concept_id.startswith(_CS_PREFIXES)
+
 
 @dataclass(frozen=True)
 class CanonicalConcept:
@@ -216,12 +228,16 @@ def match_topic_concepts(
     aliases: Iterable[str] = (),
     *,
     ruleset: PrerequisiteRuleSet | None = None,
+    account_level: str | None = None,
+    include_ambiguous: bool = True,
 ) -> list[str]:
     """Return canonical concept ids named by ``title`` and ``aliases``.
 
     Uses longest-phrase-wins suppression so specific phrases (e.g., ``binary
     search tree``) do not also fire shorter substrings (``binary search`` or
-    ``tree``).
+    ``tree``). Short ambiguous CS aliases (``ham``, ``heap``, ``tree``,
+    ``stack``, ``loops``) only match exact normalized titles/aliases and are
+    disabled entirely when ``account_level == "k12"``.
     """
     rules = ruleset or default_prerequisite_rules()
     texts = [title, *aliases]
@@ -229,9 +245,18 @@ def match_topic_concepts(
     if not keys:
         return []
 
+    is_k12 = account_level == "k12"
     hits: list[tuple[str, str, bool]] = []
     for padded, cid, granular in rules.phrases:
-        if any(padded in key for key in keys):
+        if is_k12 and _is_cs_concept(cid):
+            continue
+        core = padded.strip()
+        if _is_cs_concept(cid) and core in _AMBIGUOUS_CS_PHRASES:
+            if not include_ambiguous:
+                continue
+            if any(key == padded for key in keys):
+                hits.append((padded, cid, granular))
+        elif any(padded in key for key in keys):
             hits.append((padded, cid, granular))
     if not hits:
         return []
@@ -261,6 +286,7 @@ def infer_prerequisites(
     max_hops: int = 2,
     reconcile_graph: bool = True,
     ruleset: PrerequisiteRuleSet | None = None,
+    account_level: str | None = None,
 ) -> list[Edge]:
     """Deterministically infer strict prerequisite edges from canonical rules.
 
@@ -277,11 +303,38 @@ def infer_prerequisites(
         title = str(_topic_value(topic, "title", "") or "")
         week = integer(_topic_value(topic, "week")) or 1
         aliases = list(_topic_value(topic, "aliases", ()) or ())
-        matched = match_topic_concepts(title, aliases, ruleset=rules)
-        rows.append({"slug": slug, "title": title, "week": week, "concepts": matched})
+        unambiguous = match_topic_concepts(
+            title,
+            aliases,
+            ruleset=rules,
+            account_level=account_level,
+            include_ambiguous=False,
+        )
+        all_matched = match_topic_concepts(
+            title,
+            aliases,
+            ruleset=rules,
+            account_level=account_level,
+            include_ambiguous=True,
+        )
+        rows.append(
+            {
+                "slug": slug,
+                "title": title,
+                "week": week,
+                "unambiguous": unambiguous,
+                "all_matched": all_matched,
+            }
+        )
 
     if len(rows) < 2:
         return []
+
+    has_cs_context = account_level != "k12" and any(
+        _is_cs_concept(cid) for row in rows for cid in row["unambiguous"]
+    )
+    for row in rows:
+        row["concepts"] = row["all_matched"] if has_cs_context else row["unambiguous"]
 
     weeks = {row["slug"]: row["week"] for row in rows}
     order = {row["slug"]: idx for idx, row in enumerate(rows)}

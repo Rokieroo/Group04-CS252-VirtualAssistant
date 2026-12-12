@@ -762,6 +762,7 @@ def build_roadmap(
     weekly_budget: int | None = None,
     prereq_edges: Iterable[Any] | None = None,
     use_canonical_rules: bool = True,
+    account_level: str | None = None,
     now: datetime | None = None,
     term_start: datetime | None = None,
     review_bonus: float = 0.20,
@@ -866,6 +867,7 @@ def build_roadmap(
                 prompt_rows,
                 min_confidence=STRICT_CONFIDENCE,
                 reconcile_graph=False,
+                account_level=account_level,
             )
             if use_canonical_rules
             else []

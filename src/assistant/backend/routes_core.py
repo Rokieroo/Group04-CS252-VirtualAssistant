@@ -852,11 +852,17 @@ def generate_roadmap(
             # Always project deterministic canonical prerequisite rules offline for
             # syllabus-derived roadmaps (#438), while preserving exact caller-supplied
             # node fixtures when `data.nodes` is provided explicitly.
+            effective_level = (
+                "k12"
+                if user.account_level == "k12" or course.level == "k12"
+                else user.account_level
+            )
             canonical_edges = (
                 infer_prerequisites(
                     topic_candidates,
                     min_confidence=STRICT_CONFIDENCE,
                     reconcile_graph=False,
+                    account_level=effective_level,
                 )
                 if not data.nodes and syllabus is not None
                 else []

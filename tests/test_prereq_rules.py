@@ -262,3 +262,169 @@ def test_api_roadmap_generate_persists_canonical_strict_edges_offline(client, he
     assert (id_by_title["Pointers and Dynamic Memory"], id_by_title["Linked Lists"]) in strict_pairs
     assert (id_by_title["Recursion"], id_by_title["Binary Trees"]) in strict_pairs
     assert (id_by_title["Binary Trees"], id_by_title["Binary Search Trees"]) in strict_pairs
+
+
+def test_short_cs_aliases_gated_in_k12_and_non_cs_roadmaps():
+    # Substring occurrences of short aliases never match CS concepts
+    assert match_topic_concepts("Hàm bậc hai") == []
+    assert "ds.trees-core" not in match_topic_concepts("Probability Tree")
+    assert match_topic_concepts("Family Tree") == []
+    assert match_topic_concepts("Tech Stack") == []
+    assert match_topic_concepts("Feedback Loops") == []
+    assert match_topic_concepts("Compost Heap") == []
+
+    # Even exact short aliases are suppressed in K-12 or non-CS roadmaps without CS context
+    assert match_topic_concepts("Hàm", account_level="k12") == []
+    assert match_topic_concepts("Stacks", account_level="k12") == []
+    assert (
+        infer_prerequisites(
+            [
+                {"slug": "quad", "title": "Hàm bậc hai", "week": 1},
+                {"slug": "rec", "title": "Đệ quy", "week": 2},
+            ],
+            account_level="k12",
+        )
+        == []
+    )
+    assert (
+        infer_prerequisites(
+            [
+                {"slug": "loops", "title": "Loops", "week": 1},
+                {"slug": "history", "title": "Modern History", "week": 2},
+            ]
+        )
+        == []
+    )
+
+    # In a CS roadmap with unambiguous CS context, exact short titles still link
+    cs_edges = infer_prerequisites(
+        [
+            {"slug": "vars", "title": "Variables and Data Types", "week": 1},
+            {"slug": "loops", "title": "Loops", "week": 2},
+            {"slug": "stacks", "title": "Stacks", "week": 3},
+            {"slug": "dfs", "title": "Depth-First Search", "week": 4},
+        ]
+    )
+    assert {
+        ("vars", "loops"),
+        ("stacks", "dfs"),
+    }.issubset({(e.parent, e.child) for e in cs_edges})
+
+
+def test_api_k12_vietnamese_roadmap_gates_cs_and_keeps_k12_edges(client):
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "An",
+            "email": "an-k12@example.com",
+            "password": "correct-horse-123",
+            "birth_year": 2009,
+            "account_level": "k12",
+        },
+    )
+    assert reg.status_code == 201, reg.text
+    k12_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    course_res = client.post(
+        "/api/v1/courses",
+        headers=k12_headers,
+        json={"title": "Toán 12", "language": "vi", "level": "k12"},
+    )
+    assert course_res.status_code == 201, course_res.text
+    course_id = course_res.json()["id"]
+
+    syl_res = client.post(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=k12_headers,
+        json={
+            "raw_text": (
+                "Week 1: Hàm bậc hai\n"
+                "Week 2: Giới hạn của hàm số\n"
+                "Week 3: Đạo hàm và ứng dụng\n"
+                "Week 4: Nguyên hàm và tích phân"
+            ),
+        },
+    )
+    assert syl_res.status_code == 201, syl_res.text
+    syllabus_id = syl_res.json()["id"]
+
+    gen_res = client.post(
+        f"/api/v1/courses/{course_id}/roadmap:generate",
+        headers=k12_headers,
+        json={"syllabus_id": syllabus_id},
+    )
+    assert gen_res.status_code == 201, gen_res.text
+    graph_res = client.get(f"/api/v1/roadmaps/{gen_res.json()['id']}/graph", headers=k12_headers)
+    assert graph_res.status_code == 200, graph_res.text
+    graph = graph_res.json()
+
+    id_by_title = {n["title"]: n["id"] for n in graph["nodes"]}
+    strict_pairs = {(e["parent"], e["child"]) for e in graph["edges"] if e["kind"] == "strict"}
+    assert (id_by_title["Giới hạn của hàm số"], id_by_title["Đạo hàm và ứng dụng"]) in strict_pairs
+    assert (id_by_title["Đạo hàm và ứng dụng"], id_by_title["Nguyên hàm và tích phân"]) in strict_pairs
+    # "Hàm bậc hai" must NOT match prog.functions or receive CS edges
+    quad_id = id_by_title["Hàm bậc hai"]
+    assert all(quad_id not in pair for pair in strict_pairs)
+
+
+def test_api_roadmap_generate_explicit_nodes_skips_canonical_rules(client, headers):
+    course_res = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "DSA", "language": "en", "level": "university"},
+    )
+    assert course_res.status_code == 201, course_res.text
+    course_id = course_res.json()["id"]
+
+    client.post(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={"raw_text": "Week 1: Recursion\nWeek 2: Binary Trees"},
+    )
+
+    gen_res = client.post(
+        f"/api/v1/courses/{course_id}/roadmap:generate",
+        headers=headers,
+        json={
+            "nodes": [
+                {"title": "Recursion", "week": 1, "kind": "topic"},
+                {"title": "Binary Trees", "week": 2, "kind": "topic"},
+            ]
+        },
+    )
+    assert gen_res.status_code == 201, gen_res.text
+    graph = client.get(f"/api/v1/roadmaps/{gen_res.json()['id']}/graph", headers=headers).json()
+    assert [e for e in graph["edges"] if e["kind"] == "strict"] == []
+
+
+def test_api_roadmap_generate_propagates_db_persistence_error(client, headers, monkeypatch):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from assistant.backend import routes_core
+
+    course_res = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "DSA", "language": "en", "level": "university"},
+    )
+    assert course_res.status_code == 201, course_res.text
+    course_id = course_res.json()["id"]
+
+    syl_res = client.post(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={"raw_text": "Week 1: Recursion\nWeek 2: Binary Trees"},
+    )
+    assert syl_res.status_code == 201, syl_res.text
+
+    def _boom(*_args, **_kwargs):
+        raise SQLAlchemyError("simulated_db_failure")
+
+    monkeypatch.setattr(routes_core, "persist_built_edges", _boom)
+
+    with pytest.raises(SQLAlchemyError, match="simulated_db_failure"):
+        client.post(
+            f"/api/v1/courses/{course_id}/roadmap:generate",
+            headers=headers,
+            json={"syllabus_id": syl_res.json()["id"]},
+        )
