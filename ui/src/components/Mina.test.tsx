@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Mina } from "./Mina";
+import { Mina, resetLauncherMemory } from "./Mina";
 
 beforeEach(() => {
   localStorage.clear();
+  resetLauncherMemory();
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
     addEventListener: vi.fn(),

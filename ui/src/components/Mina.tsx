@@ -56,6 +56,11 @@ function writeStoredLauncher(pose: Pose, x: number) {
 // closing the chat puts Mina back exactly there, height included, for this visit.
 let lastLauncher: { pose: "walking" | "seated" | "standing"; x: number; lift: number } | null = null;
 
+/** Tests: forget the in-memory launcher spot so one test's Mina never moves the next one's. */
+export function resetLauncherMemory() {
+  lastLauncher = null;
+}
+
 function rememberedLauncher() {
   // Cleared storage (a fresh visit, a test) also forgets the in-memory spot.
   try { return localStorage.getItem(STORAGE_KEY) ? lastLauncher : null; } catch { return lastLauncher; }
