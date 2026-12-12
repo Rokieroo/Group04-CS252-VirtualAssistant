@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from conftest import register
 
 from app.llm import FakeLLM, get_client
@@ -799,3 +800,99 @@ def test_propose_course_prerequisites_scopes_before_cycle_reconciliation():
     )
     pairs = [(e["parent_course_id"], e["child_course_id"]) for e in accepted]
     assert pairs == [("c-b", "c-n"), ("c-n", "c-a")]
+
+
+@pytest.mark.parametrize("new_synthetic_code", ["CS101-2", "CS101-A1B2C3"])
+@pytest.mark.parametrize("printed_first", [False, True])
+def test_reimport_reconciles_displaced_synthetic_code(
+    client,
+    new_synthetic_code: str,
+    printed_first: bool,
+):
+    email = f"reconcile-{new_synthetic_code.lower()}-{int(printed_first)}@example.com"
+    headers = _auth(client, email)
+
+    first = client.post(
+        "/api/v1/program-map:import",
+        headers=headers,
+        json={
+            "courses": [{"code": "CS101", "title": "CŚ101"}],
+            "edges": [],
+            "auto_link_prereqs": False,
+        },
+    )
+    assert first.status_code == 201, first.text
+    orig_id = next(c["id"] for c in first.json()["courses"] if c["title"] == "CŚ101")
+
+    courses = [
+        {"code": new_synthetic_code, "title": "CŚ101"},
+        {"code": "CS101", "title": "Intro to CS"},
+        {"code": "CS102", "title": "Data Structures"},
+    ]
+    if printed_first:
+        courses = [courses[1], courses[0], courses[2]]
+
+    revised_payload = {
+        "courses": courses,
+        "edges": [
+            {"parent_course_code": "CS101", "child_course_code": "CS102"},
+        ],
+        "auto_link_prereqs": False,
+    }
+    second = client.post("/api/v1/program-map:import", headers=headers, json=revised_payload)
+    assert second.status_code == 201, second.text
+    body = second.json()
+    assert len(body["courses"]) == 3
+
+    by_title = {c["title"]: c for c in body["courses"]}
+    assert by_title["CŚ101"]["id"] == orig_id
+    assert by_title["CŚ101"]["code"] == new_synthetic_code
+    assert by_title["Intro to CS"]["id"] != orig_id
+    assert by_title["Intro to CS"]["code"] == "CS101"
+
+    pairs = {(e["parent_course_id"], e["child_course_id"]) for e in body["edges"]}
+    assert (by_title["Intro to CS"]["id"], by_title["Data Structures"]["id"]) in pairs
+    assert (orig_id, by_title["Data Structures"]["id"]) not in pairs
+
+    # Re-importing the exact same revised payload must remain idempotent.
+    third = client.post("/api/v1/program-map:import", headers=headers, json=revised_payload)
+    assert third.status_code == 201, third.text
+    third_body = third.json()
+    assert len(third_body["courses"]) == 3
+    third_by_title = {c["title"]: c for c in third_body["courses"]}
+    assert third_by_title["CŚ101"]["id"] == orig_id
+    assert third_by_title["CŚ101"]["code"] == new_synthetic_code
+    assert third_by_title["Intro to CS"]["id"] == by_title["Intro to CS"]["id"]
+    assert {(e["parent_course_id"], e["child_course_id"]) for e in third_body["edges"]} == pairs
+
+
+def test_reimport_does_not_migrate_printed_course_code(client):
+    headers = _auth(client, "no-migrate-printed@example.com")
+    first = client.post(
+        "/api/v1/program-map:import",
+        headers=headers,
+        json={
+            "courses": [{"code": "CS101", "title": "Intro to CS"}],
+            "edges": [],
+            "auto_link_prereqs": False,
+        },
+    )
+    assert first.status_code == 201, first.text
+    orig_id = first.json()["courses"][0]["id"]
+
+    second = client.post(
+        "/api/v1/program-map:import",
+        headers=headers,
+        json={
+            "courses": [
+                {"code": "CS101-2", "title": "Intro to CS"},
+                {"code": "CS101", "title": "Other Course"},
+            ],
+            "edges": [],
+            "auto_link_prereqs": False,
+        },
+    )
+    assert second.status_code == 201, second.text
+    by_id = {c["id"]: c for c in second.json()["courses"]}
+    # Printed course CS101 is not a synthetic code for "Intro to CS", so it keeps CS101.
+    assert by_id[orig_id]["code"] == "CS101"

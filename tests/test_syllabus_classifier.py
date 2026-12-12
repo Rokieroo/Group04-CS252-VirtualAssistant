@@ -927,9 +927,41 @@ def test_program_recovery_guards_edges_on_fallback_code_collision():
     ]
 
 
-
-
-
+def test_program_recovery_deduplicates_printed_course_code_without_suffixing():
+    pages = [
+        (
+            "CHƯƠNG TRÌNH ĐÀO TẠO\n"
+            "- CS101: Introduction to CS (3 TC)\n"
+            "- CS102: Data Structures (4 TC)\n"
+            "Prior-course: CS101\n"
+        ),
+    ]
+    partial_model = json.dumps({
+        "document_kind": "program_curriculum",
+        "input_type": "program_curriculum",
+        "confidence": 0.91,
+        "guidance_message": "x",
+        "course": {},
+        "outcomes": [],
+        "weeks": [],
+        "assessments": [],
+        "textbooks": [],
+        "program_courses": [
+            {"code": "CS101", "title": "CS101: Introduction to CS", "credits": 3, "tier": 1, "source_page": 1},
+        ],
+        "program_edges": [],
+    }, ensure_ascii=False)
+    draft = extract_syllabus(FakeLLM({"<document_text>": partial_model}), pages)
+    codes = [c["code"] for c in draft.program_courses]
+    assert codes == ["CS101", "CS102"]
+    assert draft.program_edges == [
+        {
+            "parent_course_code": "CS101",
+            "child_course_code": "CS102",
+            "origin": "curriculum_seed",
+            "reason": "Curriculum specifies CS101 before CS102.",
+        }
+    ]
 
 
 def test_goals_topics_reads_nested_bullets_without_stopping_or_splitting():

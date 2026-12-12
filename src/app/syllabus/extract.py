@@ -8,7 +8,6 @@ every extracted value.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import re
@@ -41,6 +40,11 @@ from app.syllabus.classifier import (
 )
 from app.syllabus.parse import integer, text
 from app.syllabus.schema import MAX_WEEK
+from app.syllabus.synthetic_codes import (
+    next_suffixed_code,
+    normalized_title_key,
+    stable_synthetic_code,
+)
 
 log = logging.getLogger("app.syllabus")
 
@@ -207,14 +211,8 @@ def extract_syllabus(llm: LLMClient, pages: list[str]) -> SyllabusDraft:
                 if same_course:
                     offline_edge_codes.add(course["code"])
                     continue
-                if _written(existing["code"], pages[existing["source_page"] - 1]):
-                    continue
                 old_code = existing["code"]
-                suffix = 2
-                new_code = f"{old_code[:29].rstrip('-')}-{suffix}"
-                while new_code in reserved_codes:
-                    suffix += 1
-                    new_code = f"{old_code[:29].rstrip('-')}-{suffix}"
+                new_code = next_suffixed_code(old_code, reserved_codes)
                 existing["code"] = new_code
                 reserved_codes.add(new_code)
                 existing_by_code[new_code] = existing
@@ -317,7 +315,7 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
             written_nums = {float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", page)}
             if float(item["credits"]) not in written_nums:
                 item["credits"] = None
-        norm_title = _normalized_title_key(item["title"])
+        norm_title = normalized_title_key(item["title"])
         base_code: str | None = None
         if item["code"] is None:
             base_code = fallback_course_code(item["title"], pages)
@@ -336,12 +334,11 @@ def parse_answer(answer: str, pages: list[str]) -> tuple[dict[str, Any], int]:
         if item["code"] is None:
             if norm_title in seen_titles or not base_code:
                 continue
-            code = _stable_synthetic_code(
+            code = stable_synthetic_code(
                 item["title"],
-                pages,
-                base_code,
-                norm_title,
-                reserved_codes,
+                base_code=base_code,
+                is_grade_code=bool(grade_course_code(item["title"], pages)),
+                reserved_codes=reserved_codes,
             )
             item["code"] = code
             if raw_code:
@@ -559,76 +556,6 @@ def _program_edge(raw: Any) -> dict[str, Any] | None:
         "origin": "llm_inferred",
         "reason": text(raw.get("reason")) or f"{parent.upper()} precedes {child.upper()}.",
     }
-
-
-_BARE_GRADE_TITLE = re.compile(
-    r"^\s*(?:(?:môn|chương\s+trình|thpt|gdpt|2018)\s+)*"
-    r"(?:(?:toán|vật\s*l[ýí]|(?:hóa|hoá)\s*học|sinh\s*học|tin\s*học|tiếng\s*anh|ngữ\s*văn)\s+)?"
-    r"(?:lớp|grade)\s*(?:10|11|12)"
-    r"(?:\s+(?:thpt|gdpt|2018))*\s*$",
-    re.IGNORECASE,
-)
-
-
-def _normalized_title_key(title: str) -> str:
-    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", title)).strip().casefold()
-
-
-# Vietnamese tone and letter marks (grave, acute, tilde, hook, dot below, circumflex,
-# breve, horn). Folding only these keeps "Toán rời rạc" readable as TOAN-ROI-RAC.
-_VIETNAMESE_MARKS = frozenset("\u0300\u0301\u0303\u0309\u0323\u0302\u0306\u031b")
-_PLAIN_TITLE = re.compile(r"[A-Za-z0-9]+(?: [A-Za-z0-9]+)*")
-
-
-def _folds_cleanly_to_base(title: str) -> bool:
-    """True when ``title`` is plain words whose only lost detail is Vietnamese accents.
-
-    Titles with punctuation ("Data-Science") or other marks ("CŠ101") could share a base
-    code with a plainer sibling, so they always get a title hash instead.
-    """
-    decomposed = unicodedata.normalize("NFD", title.replace("đ", "d").replace("Đ", "D"))
-    folded = "".join(ch for ch in decomposed if ch not in _VIETNAMESE_MARKS)
-    return bool(_PLAIN_TITLE.fullmatch(re.sub(r"\s+", " ", folded).strip()))
-
-
-def _is_lossy_fallback_code(title: str, pages: list[str]) -> bool:
-    """True when ``fallback_course_code`` drops distinguishing words from ``title``."""
-    if grade_course_code(title, pages):
-        return not _BARE_GRADE_TITLE.match(title)
-    folded = unicodedata.normalize("NFKD", title.replace("đ", "d").replace("Đ", "D"))
-    ascii_text = "".join(ch for ch in folded if unicodedata.category(ch) != "Mn")
-    full_slug = re.sub(r"[^A-Z0-9]+", "-", ascii_text.upper()).strip("-")
-    return len(full_slug) > 32
-
-
-def _stable_synthetic_code(
-    title: str,
-    pages: list[str],
-    base_code: str,
-    norm_title: str,
-    reserved_codes: set[str],
-) -> str:
-    """Derive a stable synthetic course code per printed title without sequential -2/-3 drift.
-
-    Whether a title keeps the readable base code depends only on the title itself (and on a
-    printed code already owning the base), never on how many other titles fold to the same
-    base, so adding or removing a sibling title does not change this title's code.
-    """
-    if (
-        base_code not in reserved_codes
-        and _folds_cleanly_to_base(title)
-        and not _is_lossy_fallback_code(title, pages)
-    ):
-        return base_code
-    prefix = base_code[:25].rstrip("-") or "COURSE"
-    attempt = 1
-    while True:
-        seed = norm_title if attempt == 1 else f"{norm_title}#{attempt}"
-        digest = hashlib.sha1(seed.encode("utf-8")).hexdigest()[:6].upper()
-        candidate = f"{prefix}-{digest}"
-        if candidate not in reserved_codes:
-            return candidate
-        attempt += 1
 
 
 def _title_match_key(title: str) -> str:

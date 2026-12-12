@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime
 
 from sqlalchemy import select
 
-from app.concepts.normalize import comparison_key, slugify
+from app.concepts.normalize import comparison_key
 from app.llm import LLMClient
 from app.planner.fsrs import compute_node_mastery
 from app.roadmap import (
@@ -22,6 +20,10 @@ from app.roadmap import (
     week_topics,
 )
 from app.roadmap.program import _filter_cycle_free_edges
+from app.syllabus.synthetic_codes import (
+    is_generated_course_code,
+    legacy_arrow_course_code,
+)
 
 from .catalog_models import RoadmapEdge
 from .gating_repository import canonical_progress_pct, compute_roadmap_stage_states
@@ -645,36 +647,55 @@ def propose_and_save_course_prereqs(
     }
 
 
-def _is_generated_code_for(title: str, code: str | None) -> bool:
-    """True when ``code`` is a synthetic code the extractor derives from ``title``.
+def _reconcile_displaced_synthetic_courses(
+    db,
+    raw_courses: list[dict],
+    by_code: dict[str, Course],
+    by_title: dict[str, Course],
+) -> None:
+    """Migrate a stored synthetic course to its new synthetic code when another course claims its old code.
 
-    Covers every scheme it has used: the accent-folded slug (cut at 32 characters), the
-    slug prefix plus a 6-character title hash, the older ``-2``/``-3`` suffixes, the
-    arrow-chain code, and K-12 grade codes such as TOAN-10 or TOAN-10-1A2B3C. A printed
-    curriculum code (CS402) does not fit these unless it spells the title itself.
+    Runs before the main upsert loop so incoming course order never matters and the displaced
+    base code is freed before the claiming printed course is inserted.
     """
-    code = (code or "").strip().upper()
-    if not code:
-        return False
-    folded = unicodedata.normalize("NFKD", title.replace("đ", "d").replace("Đ", "D"))
-    ascii_text = "".join(ch for ch in folded if unicodedata.category(ch) != "Mn")
-    slug = re.sub(r"[^A-Z0-9]+", "-", ascii_text.upper()).strip("-")
-    if not slug:
-        return False
-    if code == slug[:32].rstrip("-"):
-        return True
-    if re.fullmatch(re.escape(slug[:25].rstrip("-")) + r"-[0-9A-F]{6}", code):
-        return True
-    if re.fullmatch(re.escape(slug[:29].rstrip("-")) + r"-\d+", code):
-        return True
-    legacy = slugify(title).replace("-", "").upper()[:16]
-    if legacy and code == legacy:
-        return True
-    grade = re.search(r"(?:lớp|grade)\s*(10|11|12)\b", title, re.IGNORECASE)
-    return bool(
-        grade
-        and re.fullmatch(r"[A-Z]+(?:-[A-Z]+)*-" + grade.group(1) + r"(?:-[0-9A-F]{6})?", code)
-    )
+    incoming_titles_by_code: dict[str, set[str]] = defaultdict(set)
+    for item in raw_courses:
+        code_key = str(item.get("code") or "").strip().casefold()
+        title_key = comparison_key(str(item.get("title") or "").strip())
+        if code_key and title_key:
+            incoming_titles_by_code[code_key].add(title_key)
+
+    migrated = False
+    for item in raw_courses:
+        code = str(item.get("code") or "").strip()
+        title = str(item.get("title") or "").strip()
+        if not code or not title or code.casefold() in by_code:
+            continue
+        existing = by_title.get(title.casefold())
+        if existing is None or not existing.code:
+            continue
+        old_code_key = existing.code.strip().casefold()
+        if old_code_key == code.casefold() or by_code.get(old_code_key) is not existing:
+            continue
+        if not (
+            is_generated_course_code(title, existing.code)
+            and is_generated_course_code(title, code)
+        ):
+            continue
+        title_key = comparison_key(title)
+        claiming_titles = incoming_titles_by_code.get(old_code_key, ())
+        if not title_key or not any(other != title_key for other in claiming_titles):
+            continue
+        existing.code = code
+        info = db.get(CourseInfo, existing.id)
+        if info is not None and (info.code or "").strip().casefold() == old_code_key:
+            info.code = code
+        by_code.pop(old_code_key, None)
+        by_code[code.casefold()] = existing
+        migrated = True
+
+    if migrated:
+        db.flush()
 
 
 def import_program_curriculum(
@@ -720,6 +741,8 @@ def import_program_curriculum(
         default_level = "university"
     default_lang = str(payload.get("language") or "vi")
 
+    _reconcile_displaced_synthetic_courses(db, raw_courses, by_code, by_title)
+
     imported_courses: list[Course] = []
     for item in raw_courses:
         code = str(item.get("code") or "").strip()
@@ -736,7 +759,7 @@ def import_program_curriculum(
                     code and same_title.code and same_title.code.casefold() != code.casefold()
                 ):
                     course = same_title
-                elif _is_generated_code_for(title, code) and _is_generated_code_for(
+                elif is_generated_course_code(title, code) and is_generated_course_code(
                     title, same_title.code
                 ):
                     # Both codes were derived from this title by the syllabus extractor
@@ -747,7 +770,7 @@ def import_program_curriculum(
                 elif item.get("synthetic"):
                     # Only a generated arrow-chain code may take over an older generated
                     # code; an explicit curriculum code (CS402) never claims another course.
-                    legacy_code = slugify(title).replace("-", "").upper()[:16]
+                    legacy_code = legacy_arrow_course_code(title)
                     if legacy_code and same_title.code.strip().casefold() == legacy_code.casefold():
                         course = same_title
                         by_code[code.casefold()] = same_title
@@ -757,7 +780,7 @@ def import_program_curriculum(
                 candidates = by_norm_title.get(norm_key, []) if norm_key else []
                 if len(candidates) == 1:
                     cand = candidates[0]
-                    legacy_code = slugify(title).replace("-", "").upper()[:16]
+                    legacy_code = legacy_arrow_course_code(title)
                     cand_code = (cand.code or "").strip()
                     if not cand_code or (
                         legacy_code and cand_code.casefold() == legacy_code.casefold()
