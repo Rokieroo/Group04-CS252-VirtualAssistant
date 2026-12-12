@@ -1044,3 +1044,27 @@ def test_insights_compares_exercise_attempt_and_assessment_event_timestamps(app,
         snap = services._live_context_snapshot(db, user, "crs-ts", None, t0 + timedelta(hours=3))
         assert snap["last_test_score_pct"] == 0
         assert snap["last_test_stage_title"] == "Graphs"
+
+    # A later checkpoint reconciliation event re-scores old answers on Trees; it is not a
+    # newer test, so the Graphs exercise result still stands.
+    with app.state.database.sessions() as db:
+        db.add(
+            NodeStatusEvent(
+                id="ev-ts-2",
+                node_id="nd-ts-2",
+                user_id=user_id,
+                from_status="available",
+                to_status="verified_passed",
+                score_pct=100.0,
+                passed=True,
+                reason="checkpoint_attempts",
+                created_at=t0 + timedelta(hours=4),
+            )
+        )
+        db.commit()
+
+    with app.state.database.sessions() as db:
+        user = db.get(User, user_id)
+        ins_reconciled = services.course_insights(db, user, "crs-ts", t0 + timedelta(hours=5))
+        assert ins_reconciled.last_test_score_pct == 0
+        assert "Graphs" in ins_reconciled.message_vi
