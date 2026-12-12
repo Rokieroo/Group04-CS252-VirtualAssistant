@@ -39,7 +39,7 @@ function Router() {
   const app = useApp();
   const graph = useLivingGraph();
   const route = useRoute(EMPTY);
-  const { chatFrom } = useMina();
+  const { leaveChat: leaveChatPage } = useMina();
   const signedIn = Boolean(app.token);
   const noCourses = app.courses !== null && app.courses.length === 0;
 
@@ -52,11 +52,9 @@ function Router() {
   // #chat is only Mina: with her off, go back to where full screen was opened from.
   const leaveChat = id === "chat" && app.companionMode === "off";
   useEffect(() => {
-    if (leaveChat) {
-      history.replaceState(null, "", chatFrom);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    } else if (id !== route.id) navigate(id, undefined, true);
-  }, [id, route.id, leaveChat, chatFrom]);
+    if (leaveChat) leaveChatPage();
+    else if (id !== route.id) navigate(id, undefined, true);
+  }, [id, route.id, leaveChat, leaveChatPage]);
 
   // The background is the learner's graph for the course in focus.
   // Depends on the engine and `building` only (not the whole graph API object, which changes
