@@ -1,0 +1,85 @@
+/* Roadmap + syllabus check (#338). Theme classes do most of the work; these fill the gaps. */
+.rm-bar{margin-bottom:14px;gap:12px}
+.rm-wkmeta,.rm-min{font-size:11.5px;white-space:nowrap}
+.rm-exam-row{grid-template-columns:1fr auto;cursor:default}
+.rm-exam-row:hover{background:transparent}
+.rm-graph{padding:0;overflow:hidden}
+.rm-svg{width:100%;height:auto;display:block}
+.rm-svg.rm-morph{overflow:visible}
+.rm-svg .g-node{transform-box:fill-box;transform-origin:center}
+.rm-svg .g-node:focus-visible{outline:none}
+.rm-svg .g-node:focus-visible circle.halo{opacity:.55}
+.rm-svg .g-node:focus-visible text{fill:var(--text)}
+.rm-exam-line{stroke:rgb(245 196 81/.25);stroke-dasharray:3 5;fill:none}
+.rm-legend{padding:12px 16px;border-top:1px solid var(--line)}
+.rm-cite{margin-left:auto}
+.rm-outcomes .clo span:nth-child(2){flex:1}
+.rm-blocks{margin-top:18px;align-items:start}
+.rm-block summary{cursor:pointer;list-style:none;font-weight:500}
+.rm-block summary::-webkit-details-marker{display:none}
+.rm-block summary::before{content:"▸ ";color:var(--faint)}
+.rm-block[open] summary::before{content:"▾ "}
+.rm-block-row{padding:8px 0;border-top:1px solid var(--line);font-size:13px;gap:8px}
+.rm-block-row:first-of-type{border-top:0}
+.rm-info{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 0;font-size:13px}
+.rm-info dd{margin:0}
+.rm-desc{font-size:13px}
+.rm-prop{margin-top:18px}
+.rm-prop>summary{cursor:pointer;list-style:none;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.rm-prop>summary::-webkit-details-marker{display:none}
+.rm-prop>summary::before{content:"✦";color:var(--lav)}
+.rm-prop-title{font-weight:500}
+.rm-prop-sub{font-size:12.5px}
+.rm-prop-body{margin-top:14px}
+.rm-prop-form{display:grid;grid-template-columns:110px minmax(0,1fr) 160px auto;gap:12px;align-items:end}
+.rm-prop-summary{font-size:18px;margin:0}
+.rm-change{display:flex;flex-direction:column;gap:6px}
+.rm-change.on{border-color:rgb(94 230 193/.4)}
+.rm-change.skipped{opacity:.55}
+.rm-reason{font-size:13px}
+.rm-change-act{gap:6px}
+.rm-q{margin:10px 0 14px;font:400 22px/1.3 var(--serif)}
+.rm-q-topic{margin:10px 0 0;font-size:12.5px}
+.rm-choices{gap:8px}
+.rm-choice{justify-content:flex-start;border-radius:12px;text-align:left}
+.rm-q-foot{margin-top:14px}
+.rm-last{font-size:13.5px;margin:0 0 12px}
+.rm-last.ok b{color:var(--teal)}.rm-last.no b{color:var(--amber)}
+.rm-up-intro{margin:6px 0 14px}
+.rm-diffs{gap:8px}
+.rm-diff,.rm-diff-all{display:flex;gap:10px;align-items:center;cursor:pointer;font-size:13.5px}
+.rm-diff input,.rm-diff-all input{accent-color:var(--lav)}
+.rm-sched{margin-top:6px;font-size:13px;display:flex;flex-direction:column;gap:4px}
+.rm-up-foot{margin-top:18px}
+@media (max-width:900px){.rm-prop-form{grid-template-columns:1fr 1fr}.rm-blocks{grid-template-columns:1fr}}
+
+/* syllabus check */
+.sy-tabs-card{padding-top:8px}
+.sy-topics{display:flex;flex-direction:column;gap:6px}
+.sy-topic{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.sy-topic input[type=text]{padding:7px 10px}
+.sy-topic.hidden input[type=text]{opacity:.5;text-decoration:line-through}
+.sy-topic .chip{font-size:10px}
+.sy-check{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--muted);white-space:nowrap;cursor:pointer}
+.sy-check input{accent-color:var(--lav)}
+.sy-foot{margin-top:12px}
+.sy-actions{align-items:flex-end;gap:6px}
+.sy-warn{margin-bottom:12px}
+/* input…[type] outranks the theme's input[type=…] field rules. */
+input.sy-num[type]{width:80px;padding:6px 8px}
+input.sy-cell[type]{background:transparent;border-color:transparent;padding:6px 8px}
+input.sy-cell[type]:hover{background:rgb(255 255 255/.03)}
+input.sy-cell[type]:focus{border-color:var(--lav);background:color-mix(in srgb,var(--lav) 7%,transparent)}
+.sy-topic input[readonly]{background:transparent;border-color:transparent;cursor:default}
+.sy-list{margin:6px 0 0;padding-left:18px;font-size:13px}
+.sy-course-info{margin-bottom:14px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--glass)}
+.sy-course-info summary{cursor:pointer;font-weight:600;list-style-position:inside}
+.sy-course-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+.sy-course-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.sy-warn-item{margin-top:6px}
+.sy-warn-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px}
+.sy-table-foot{margin-top:12px;display:flex;justify-content:flex-start}
+.sy-hint{margin:8px 0 0;font-size:12.5px}
+.sy-protected-hint{margin:0 0 10px;font-size:12.5px}
+.sy-bulk{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 10px}
+input.sy-cell::placeholder{color:var(--muted);opacity:1}

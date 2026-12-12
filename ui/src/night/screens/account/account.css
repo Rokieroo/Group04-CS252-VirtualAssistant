@@ -1,0 +1,77 @@
+/* Account area: Mina launcher/panel, Settings, staff Catalog and Costs. Reuses night.css classes. */
+
+/* ---- Mina ---- */
+.mina-launcher.acc-launcher{width:56px;height:56px}
+.mina-launcher.acc-launcher[hidden]{display:none}
+.mina.acc-mina{width:min(380px,calc(100vw - 32px))}
+.mina-orb.acc-orb{width:56px;height:56px;flex:none}
+.acc-mina-sub{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc-mina-body{position:relative}
+.acc-mina-topic{font-size:12px}
+.acc-log{display:flex;flex-direction:column;gap:10px}
+.acc-log .bubble{white-space:pre-wrap;overflow-wrap:anywhere;max-width:92%}
+.acc-log .bubble.typing{display:inline-flex;align-items:center;width:max-content}
+.acc-mina-note{font-size:11.5px;margin:6px 0 0}
+.acc-starters{gap:6px}
+.acc-starters .chip{cursor:pointer;white-space:normal;text-align:left;font-size:11.5px}
+.acc-chip{cursor:pointer}
+.chip.acc-chip[aria-pressed="true"],.acc-starters .chip:hover{background:var(--pill);color:var(--ink);border-color:transparent}
+.acc-suggest{align-items:flex-start}
+.acc-suggest-btn{background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer;font:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--lav) 40%,transparent);text-underline-offset:3px}
+.acc-suggest-btn:hover{color:var(--text)}
+.acc-compose{padding:10px 14px;border-top:1px solid var(--line);flex-wrap:nowrap;align-items:flex-end}
+.acc-compose{display:flex;gap:8px}
+.acc-compose textarea{flex:1;min-width:0;width:auto;min-height:40px;max-height:120px;resize:none;line-height:1.4}
+.acc-compose .btn{min-height:40px}
+.mode[disabled]{opacity:.5;cursor:default}
+
+/* ---- Settings ---- */
+.acc-set{grid-template-columns:minmax(0,1fr) 300px;align-items:start}
+.acc-set .set-row .field{justify-self:stretch}
+.acc-set .set-row > :last-child{justify-self:end}
+.acc-set .set-row > label.field,.acc-set .set-row > .acc-wide{justify-self:stretch}
+.acc-hint{font-size:12.5px}
+.acc-side{position:sticky;top:0}
+.acc-theme{border-color:var(--lav);background:color-mix(in srgb,var(--lav) 6%,transparent)}
+.acc-dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 12px;margin:14px 0 0;font-size:13.5px}
+.acc-dl dt{color:var(--faint);font:500 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;padding-top:3px}
+.acc-dl dd{margin:0;overflow-wrap:anywhere}
+@media (max-width:1100px){.acc-set{grid-template-columns:1fr}.acc-side{position:static}}
+
+/* ---- Catalog ---- */
+.acc-totals{gap:8px;margin-bottom:14px}
+.acc-totals .acc-keys{margin-left:auto;font-size:11px}
+.acc-filters{gap:10px;margin-bottom:14px;align-items:flex-end}
+.acc-filters label.field{min-width:160px}
+.acc-filters label.field.grow{flex:1;min-width:220px}
+.acc-table{overflow-x:auto}
+.acc-table td,.acc-table th{vertical-align:middle}
+.acc-q tr[tabindex]{outline:none}
+.acc-q tr[tabindex]:focus-visible td{background:color-mix(in srgb,var(--lav) 7%,transparent)}
+.acc-q tr[tabindex]:focus-visible td:first-child{box-shadow:inset 2px 0 0 var(--lav)}
+.acc-q tr[aria-selected="true"] td{background:rgb(255 255 255/.02)}
+.acc-q select{min-width:150px;padding:6px 8px;font-size:12px}
+.acc-checks{gap:4px}
+.acc-title{font-weight:500;color:var(--text);text-decoration:none}
+.acc-title:hover{text-decoration:underline}
+.acc-reasons{gap:12px;margin-bottom:14px}
+.acc-reasons label.field{flex:1;min-width:240px}
+.acc-pointers li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.acc-pointers li:first-child{border-top:0}
+.acc-pointers ul{list-style:none;margin:0 0 14px;padding:0}
+.acc-check{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)}
+
+/* ---- Costs ---- */
+.acc-num{text-align:right;font-family:var(--mono);white-space:nowrap}
+th.acc-num{text-align:right}
+.acc-share{width:26%}
+.acc-share .bar{margin-top:6px}
+.acc-section{margin-top:16px}
+.acc-section > h2{margin-bottom:12px}
+.acc-h{margin:34px 0 14px}
+
+/* ---- shared ---- */
+.acc-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.acc-set .set-row .seg{justify-self:end;flex-wrap:wrap}
+.acc-pointers .field input,.acc-pointers .field select{width:100%}
+@media (prefers-reduced-motion:reduce){.acc-mina,.acc-launcher,.acc-orb{animation:none;transition:none}}

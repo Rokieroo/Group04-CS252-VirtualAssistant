@@ -1,0 +1,308 @@
+/* Night graph (Figma UI v2 §6), the default theme. Order: shared concept-status colours, night tokens
+ * (mapped onto the app's --color-* and Astryx's variables), the primitives later screens compose, then
+ * the shell. Accents keep working: the ink, focus ring and rail highlight come from --accent-a, and the
+ * lit/gradient accents in appearance.css keep their own primary buttons. Motion follows the global
+ * prefers-reduced-motion rule in styles.css. */
+@layer study-app {
+  /* Concept status colours for every theme: deep tones on light themes, the night palette on dark ones. */
+  :root {
+    --status-done: light-dark(#0f7f62, #5ee6c1);
+    --status-progress: light-dark(#202936, #ffffff);
+    --status-available: light-dark(#5b4bd1, #a99cff);
+    --status-locked: light-dark(#8a87a0, #3d3954);
+    --status-review: light-dark(#8a6300, #f5c451);
+    --status-known: light-dark(#2f7d34, #8be08f);
+  }
+
+  :root[data-theme="night"],
+  :root[data-theme="night"] .study-companion {
+    color-scheme: dark;
+    --color-bg: #0b0a12;
+    --color-surface: #13111d;
+    --color-surface-alt: #1a1727;
+    --color-glass: rgb(20 18 32 / 0.72);
+    --color-text: #eeecf8;
+    --color-muted: #a19db8;
+    --color-line: rgb(255 255 255 / 0.08);
+    --color-line-strong: rgb(255 255 255 / 0.15);
+    --color-ink: var(--color-text);
+    --color-success: #5ee6c1;
+    --color-success-bg: rgb(94 230 193 / 0.06);
+    --color-warning: #f5c451;
+    --color-warning-ink: #f5c451;
+    --color-warning-bg: rgb(245 196 81 / 0.06);
+    --color-danger: #ff7a8a;
+    --color-danger-bg: rgb(255 122 138 / 0.07);
+    --color-nav-bg: rgb(11 10 18 / 0.6);
+    --color-field-face: rgb(255 255 255 / 0.03);
+    --color-pill: #f4f2ff;
+    --color-on-pill: #0d0b17;
+    --glow-pill: 0 0 0 1px rgb(255 255 255 / 0.4), 0 6px 28px rgb(169 156 255 / 0.28);
+    background: var(--color-bg);
+  }
+
+  /* Astryx controls read these on their theme root. */
+  :root[data-theme="night"] [data-astryx-theme] {
+    --color-background-body: var(--color-bg);
+    --color-background-surface: var(--color-surface);
+    --color-background-card: var(--color-surface);
+    --color-background-popover: var(--color-surface-alt);
+    --color-background-muted: var(--color-surface-alt);
+    --color-text-primary: var(--color-text);
+    --color-text-secondary: var(--color-muted);
+    --color-text-accent: var(--color-primary-ink);
+    --color-accent: var(--color-primary-ink);
+    --color-on-accent: var(--color-on-pill);
+    --color-border: var(--color-line-strong);
+    --color-success: #5ee6c1;
+    --color-warning: #f5c451;
+    --color-error: #ff7a8a;
+    --font-family-code: var(--font-mono);
+  }
+
+  /* ── Primitives (theme-agnostic class names; the night tokens give them the prototype look) ── */
+
+  .kicker {
+    font: 500 10.5px/1.4 var(--font-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  /* A stage name, written [[Linked lists]]. The brackets are decoration, not part of the name. */
+  .wikilink {
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+  .wikilink::before,
+  .wikilink::after {
+    color: var(--color-muted);
+  }
+  .wikilink::before {
+    content: "[[ ";
+    content: "[[ " / "";
+  }
+  .wikilink::after {
+    content: " ]]";
+    content: " ]]" / "";
+  }
+
+  /* <span class="status-chip" data-status="review">Review</span> */
+  .status-chip {
+    --status: var(--color-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border: 1px solid color-mix(in srgb, var(--status) 40%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--status) 6%, transparent);
+    color: var(--status);
+    font: 500 11px/1.4 var(--font-mono);
+    white-space: nowrap;
+  }
+  .status-chip::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--status);
+  }
+  .status-chip[data-status="done"] { --status: var(--status-done); }
+  .status-chip[data-status="progress"] { --status: var(--status-progress); }
+  .status-chip[data-status="available"] { --status: var(--status-available); }
+  .status-chip[data-status="review"] { --status: var(--status-review); }
+  .status-chip[data-status="known"] { --status: var(--status-known); }
+  /* The locked dot is deliberately dim, so the label keeps the readable muted ink. */
+  .status-chip[data-status="locked"]::before {
+    background: var(--status-locked);
+    box-shadow: inset 0 0 0 1px var(--color-muted);
+  }
+
+  /* <div class="alert" data-tone="success|warning|danger" role="status">…</div> */
+  .alert {
+    --tone: var(--color-warning);
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--tone) 32%, transparent);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--tone) 7%, transparent);
+    color: var(--color-text);
+  }
+  .alert[data-tone="success"] { --tone: var(--color-success); }
+  .alert[data-tone="danger"] { --tone: var(--color-danger); }
+
+  /* Ghost: a borderless secondary action. */
+  .button.ghost {
+    background: transparent;
+    color: var(--color-muted);
+  }
+  .button.ghost:hover {
+    color: var(--color-text);
+  }
+
+  /* ── Night look for the existing controls ── */
+
+  :root[data-theme="night"] .page-heading h1 {
+    font-weight: 500;
+    font-size: clamp(30px, 3.4vw, 42px);
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+  }
+  :root[data-theme="night"] .page-heading p {
+    font: italic 400 20px/1.3 var(--font-serif);
+    color: var(--color-primary-ink);
+  }
+
+  /* Glass card. */
+  :root[data-theme="night"] .card {
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    background: var(--color-glass);
+    /* No backdrop blur: the classic UI has a flat background, and the blur cost graph FPS. */
+  }
+
+  /* Primary: a white pill. Secondary: an outlined pill. Lit and gradient accents keep their own faces. */
+  :root[data-theme="night"]:not([data-gradient]):not([data-glow])
+    :is(.button.primary, .primary-action, .auth-submit, .study-button.study-primary) {
+    border-radius: 999px;
+    background: var(--color-pill);
+    color: var(--color-on-pill);
+    box-shadow: var(--glow-pill);
+    transition: box-shadow var(--duration-fast) var(--ease-standard);
+  }
+  :root[data-theme="night"]:not([data-gradient]):not([data-glow])
+    :is(.button.primary, .primary-action, .auth-submit)::before,
+  :root[data-theme="night"]:not([data-gradient]):not([data-glow])
+    :is(.button.primary, .primary-action, .auth-submit)::after {
+    content: none;
+  }
+  :root[data-theme="night"]:not([data-gradient]):not([data-glow])
+    :is(.button.primary, .primary-action, .auth-submit, .study-button.study-primary):hover {
+    box-shadow: 0 0 0 1px #fff, 0 8px 36px rgb(169 156 255 / 0.45);
+  }
+  :root[data-theme="night"] :is(.button:not(.primary):not(.ghost), .study-button:not(.study-primary)) {
+    border: 1px solid var(--color-line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-text);
+  }
+
+  /* Segmented control: the chosen option becomes the white pill. */
+  :root[data-theme="night"] .segmented {
+    padding: 3px;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.02);
+  }
+  :root[data-theme="night"] .segmented label {
+    border-radius: 999px;
+    color: var(--color-muted);
+  }
+  :root[data-theme="night"] .segmented label:has(input:checked) {
+    background: var(--color-pill);
+    color: var(--color-on-pill);
+  }
+
+  :root[data-theme="night"] dialog {
+    border: 1px solid var(--color-line-strong);
+    border-radius: 20px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
+  }
+  :root[data-theme="night"] dialog::backdrop {
+    background: rgb(5 4 10 / 0.6);
+    backdrop-filter: blur(4px);
+  }
+
+  /* ⋯ menus: any role="menu" popover, such as Mina's chat options. */
+  :root[data-theme="night"] [role="menu"] {
+    border: 1px solid var(--color-line-strong);
+    border-radius: 12px;
+    background: var(--color-surface);
+    box-shadow: 0 20px 50px rgb(0 0 0 / 0.5);
+  }
+  :root[data-theme="night"] [role^="menuitem"]:is(:hover, :focus-visible) {
+    background: rgb(255 255 255 / 0.06);
+  }
+
+  /* ── Shell: a 76px icon rail on wide screens; phones keep the top tab bar from study-ui.css ── */
+
+  :root[data-theme="night"] .study-companion .sidebar {
+    border-right: 1px solid var(--color-line);
+    background: var(--color-nav-bg);
+  }
+  :root[data-theme="night"] .study-companion .sidebar nav button {
+    color: var(--color-muted);
+  }
+  :root[data-theme="night"] .study-companion .sidebar nav button:hover {
+    background: rgb(255 255 255 / 0.04);
+    color: var(--color-text);
+  }
+  :root[data-theme="night"]:not([data-glow]) .study-companion .sidebar nav button[aria-current="page"] {
+    border: 0;
+    background: color-mix(in srgb, var(--color-primary-ink) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary-ink) 25%, transparent);
+    color: var(--color-text);
+  }
+
+  @media (min-width: 761px) {
+    :root[data-theme="night"] .study-companion main {
+      margin-left: 76px;
+    }
+    :root[data-theme="night"] .study-companion .sidebar {
+      width: 76px;
+      padding: 16px 0;
+      align-items: center;
+    }
+    :root[data-theme="night"] .study-companion .sidebar .brand {
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      margin-bottom: 14px;
+      border-radius: 12px;
+      background: linear-gradient(140deg, #8f7bff, #5b3fe0);
+      box-shadow: 0 0 24px rgb(123 97 255 / 0.55);
+    }
+    :root[data-theme="night"] .study-companion .sidebar .brand > span {
+      width: auto;
+      height: auto;
+      background: none;
+      color: #fff;
+      font-size: 18px;
+    }
+    :root[data-theme="night"] .study-companion .sidebar :is(.brand b, .workspace-label) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    :root[data-theme="night"] .study-companion .sidebar nav {
+      width: 100%;
+      padding-top: 14px;
+      border-top: 1px solid var(--color-line);
+    }
+    :root[data-theme="night"] .study-companion .sidebar nav button {
+      width: calc(100% - 16px);
+      min-height: 0;
+      margin: 0 8px;
+      padding: 9px 0;
+      flex-direction: column;
+      gap: 4px;
+      border-radius: 12px;
+      font-size: 10.5px;
+      letter-spacing: 0.02em;
+    }
+    /* The account button keeps its name for assistive tech but shows only the avatar. */
+    :root[data-theme="night"] .study-companion .sidebar-bottom .account {
+      justify-content: center;
+      font-size: 0;
+    }
+  }
+}

@@ -253,7 +253,13 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
       go={(next) => { setBooksFor(null); go(next); }}
       title={title}
       subtitle={subtitle}
-      course={`StudyCompanion / ${page === "Companion" ? "Mina" : pageLabels[page]}`}
+      trail={[
+        // The full Library filters by its own course, so it shows no workspace course here.
+        ...(selectedCourse && page !== "Library" && !(page === "Sources" && !booksFor)
+          ? [selectedCourse.title]
+          : []),
+        page === "Companion" ? "Mina" : pageLabels[page],
+      ]}
       status={sample ? "Recorded sample data" : mock ? "UI preview" : "Live data"}
       onSettings={() => setSettings(true)}
       overlays={

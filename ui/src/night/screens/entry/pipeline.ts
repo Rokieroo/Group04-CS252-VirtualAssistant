@@ -1,0 +1,366 @@
+/**
+ * The upload pipeline behind the first-run page and "Add a course" (#336, #417).
+ *
+ * One course: create the course → store the file as its syllabus source → parse a draft →
+ * confirm it → generate the roadmap → save its edges. This is the classic CoreJourney flow
+ * (liveCoreService) without the review step; a draft with blocking warnings stops before the
+ * confirm so the learner can fix it on the syllabus page.
+ *
+ * Whole curriculum: read the document's text in the browser (api/demoParser.readPages) and send
+ * it to POST /program-map:import, which extracts the courses and their prerequisites.
+ *
+ * The backend answers each call only when it is done (no streaming), so callers get `step()`
+ * after every call to show progress, then play the genesis animation from the result.
+ */
+import { BackendError, call, session } from "../../../api/backend";
+import { liveCoreService, type RoadmapDraft, type SyllabusDraft, type Warning } from "../../../api/core";
+import { readPages } from "../../../api/demoParser";
+import { syllabusError, validateDraft } from "../../../api/syllabus";
+import type { Level } from "../../../auth";
+import type { Course } from "../../data/AppData";
+import { generateRoadmap } from "../../data/generate";
+import { keepDraft } from "./drafts";
+
+export type Kind = "auto" | "subject" | "curriculum";
+export const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_TEXT = 120000;
+const MAX_PROGRAM_TEXT = 200000;
+
+/** A course on the program map, as POST /program-map:import and GET /program-map return it. */
+export interface ProgramCourse {
+  id: string;
+  roadmap_id?: string | null;
+  code?: string | null;
+  title: string;
+  tier?: number | null;
+  status?: string | null;
+  progress_pct?: number | null;
+  origin?: string | null;
+}
+export interface ProgramEdge {
+  parent_course_id: string;
+  child_course_id: string;
+  origin?: string;
+  reason?: string;
+}
+export interface ProgramMap {
+  track?: string;
+  tiers?: { tier: number; label: string }[];
+  courses: ProgramCourse[];
+  edges: ProgramEdge[];
+}
+
+export type StepFn = (index: number, note?: string) => void;
+
+/** Refuse what the backend would refuse before anything is sent. */
+export function checkFile(file: File) {
+  if (file.size > MAX_BYTES) throw new BackendError(413, "file_too_large");
+  if (!/\.(pdf|docx|txt)$/i.test(file.name)) throw new BackendError(415, "unsupported_type");
+  if (file.size === 0) throw new BackendError(400, "invalid_file");
+}
+
+export function checkText(text: string) {
+  if (!text.trim() || text.length > MAX_TEXT) throw new BackendError(422, "invalid_text");
+}
+
+const CURRICULUM_NAME = /curricul|program|programme|chuong.?trinh|chương.?trình|ctdt|ctđt|degree|khung/i;
+const CURRICULUM_WORDS = /curriculum|programme|program of study|study plan|chương trình|khung chương trình|tín chỉ|semester \d|học kỳ \d/i;
+
+/** True when a text reads like a degree plan: many different course codes and plan words. */
+export function looksLikeCurriculum(text: string) {
+  const codes = new Set((text.match(/\b[A-Z]{2,5}\s?\d{3,4}[A-Z]?\b/g) ?? []).map((c) => c.replace(/\s/g, "")));
+  return codes.size >= 6 && CURRICULUM_WORDS.test(text);
+}
+
+/** "Detect for me": the file name first, then (for a readable file) its text. */
+export async function detectKind(file: File, chosen: Kind): Promise<Exclude<Kind, "auto">> {
+  if (chosen !== "auto") return chosen;
+  if (CURRICULUM_NAME.test(file.name)) return "curriculum";
+  try {
+    const pages = await readPages(file);
+    return looksLikeCurriculum(pages.join("\n")) ? "curriculum" : "subject";
+  } catch {
+    // Unreadable here (scanned, unusual DOCX…): the server reads it as a syllabus and says why.
+    return "subject";
+  }
+}
+
+/** A title and code for a new course, from the file name or the pasted goals. */
+export function courseNaming(input: File | string): { title: string; code: string | null } {
+  if (typeof input === "string") {
+    const first = input.split("\n").map((l) => l.trim()).find(Boolean) ?? "My goal";
+    return { title: first.length > 80 ? first.slice(0, 78) + "…" : first, code: null };
+  }
+  const base = input.name.replace(/\.[^.]+$/, "").replace(/[_\-.]+/g, " ").replace(/\s+/g, " ").trim() || "New course";
+  const code = base.match(/\b([A-Za-z]{2,5}\s?\d{3,5}[A-Za-z]?)\b/)?.[1]?.replace(/\s/g, "").toUpperCase() ?? null;
+  return { title: base.length > 120 ? base.slice(0, 118) + "…" : base, code };
+}
+
+/** Finds an existing course with the same derived code or title before creating a duplicate (#443). */
+export function findDuplicateCourse(courses: Course[] | null | undefined, input: File | string): Course | null {
+  if (!courses?.length) return null;
+  const { title, code } = courseNaming(input);
+  const normTitle = title.trim().toLocaleLowerCase();
+  const normCode = code?.replace(/\s+/g, "").toUpperCase() ?? null;
+  return (
+    courses.find((c) => {
+      const cCode = c.code?.replace(/\s+/g, "").toUpperCase();
+      if (normCode && cCode && normCode === cCode) return true;
+      return Boolean(normTitle && c.title.trim().toLocaleLowerCase() === normTitle);
+    }) ?? null
+  );
+}
+
+const K12_CUE = /\b(thpt|gdtx|lớp\s*(?:10|11|12)|lop\s*(?:10|11|12)|toán\s*(?:10|11|12)|toan\s*(?:10|11|12)|vật\s*l[ýí]\s*(?:10|11|12)|hóa\s*học\s*(?:10|11|12)|ngữ\s*văn\s*(?:10|11|12)|tiếng\s*anh\s*(?:10|11|12)|trung\s*học\s*phổ\s*thông)\b/i;
+const UNI_CUE = /\b(university|đại\s*học|dai\s*hoc|tín\s*chỉ|credits?|clo\s*\d|[A-Z]{2,5}\s?\d{3,4}[A-Z]?)\b/i;
+
+/** Returns a soft warning key when the file/text clearly looks meant for the other account level (#443). */
+export function detectLevelMismatch(accountLevel: Level, input: File | string): "k12_uploaded_uni" | "uni_uploaded_k12" | null {
+  const sample = typeof input === "string" ? input : input.name.replace(/[_\-.]+/g, " ");
+  const looksK12 = K12_CUE.test(sample);
+  const looksUni = UNI_CUE.test(sample);
+  if (accountLevel === "k12" && looksUni && !looksK12) return "k12_uploaded_uni";
+  if (accountLevel !== "k12" && looksK12 && !looksUni) return "uni_uploaded_k12";
+  return null;
+}
+
+export type CourseOutcome =
+  | { status: "built"; course: Course; draft: SyllabusDraft; roadmap: RoadmapDraft; pages: number }
+  | { status: "review"; course: Course; draft: SyllabusDraft; warnings: Warning[] };
+
+export { draftKey } from "./drafts";
+
+/** The learner who started an upload signed out, or another learner signed in: nothing more is sent. */
+export class SessionChanged extends Error {
+  constructor() {
+    super("session_changed");
+  }
+}
+
+/**
+ * Binds a run to the session that started it. `check()` throws SessionChanged once the bearer
+ * token differs from the one at the start, or once `current()` (e.g. the app's session number)
+ * says false. Call it right before each request: call() reads the bearer synchronously when it
+ * starts, so nothing reaches the server under a successor's session.
+ */
+export function bindSession(current: () => boolean = () => true) {
+  const token = session.get();
+  const ok = () => session.get() === token && current();
+  return {
+    ok,
+    check() {
+      if (!ok()) throw new SessionChanged();
+    },
+  };
+}
+export type SessionGuard = ReturnType<typeof bindSession>;
+
+/**
+ * Two inputs with the same key would create the same course, so a retry after a run that
+ * failed once the course existed reuses that course instead of adding a duplicate.
+ */
+export function namingKey(input: File | string) {
+  const { title, code } = courseNaming(input);
+  return `${code ?? ""}\u0000${title}`;
+}
+
+const bytesOf = (f: Blob): Promise<ArrayBuffer> =>
+  typeof f.arrayBuffer === "function"
+    ? f.arrayBuffer()
+    : new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result as ArrayBuffer);
+        r.onerror = () => reject(r.error);
+        r.readAsArrayBuffer(f);
+      });
+
+/**
+ * True when `b` is the same input as `a`: the same pasted text, or the same document (the same
+ * File, or a file with the same name and the same bytes). A derived title is not enough: two
+ * different documents named "syllabus.pdf" must not resume the same failed import.
+ */
+export async function sameInput(a: File | string, b: File | string): Promise<boolean> {
+  if (a === b) return true;
+  if (typeof a === "string" || typeof b === "string") return false;
+  if (a.name !== b.name || a.size !== b.size || a.type !== b.type) return false;
+  try {
+    const [x, y] = await Promise.all([bytesOf(a), bytesOf(b)]);
+    const u = new Uint8Array(x);
+    const v = new Uint8Array(y);
+    if (u.length !== v.length) return false;
+    for (let i = 0; i < u.length; i++) if (u[i] !== v[i]) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function runCoursePipeline(
+  input: File | string,
+  {
+    goals = false,
+    level,
+    existing,
+    onCourse,
+    guard = bindSession(),
+  }: {
+    goals?: boolean;
+    level: Level;
+    /** The session the run belongs to; checked before every request. */
+    guard?: SessionGuard;
+    /** A course an earlier failed run created for this same input: reuse it. */
+    existing?: Course | null;
+    /** Called once the course exists, so a later failure can tell what was left behind. */
+    onCourse?: (course: Course) => void;
+  },
+  step: StepFn,
+): Promise<CourseOutcome> {
+  if (typeof input === "string") checkText(input);
+  else checkFile(input);
+  const { title, code } = courseNaming(input);
+  guard.check();
+  const course =
+    existing ??
+    (await call<Course>("/courses", {
+      method: "POST",
+      body: JSON.stringify({ title, ...(code ? { code } : {}), level }),
+    }));
+  onCourse?.(course);
+  let storedAs: string | undefined;
+  let pages = 1;
+  if (typeof input !== "string") {
+    const body = new FormData();
+    body.append("file", input);
+    body.append("kind", "syllabus");
+    guard.check();
+    const up = await call<{ file_name: string; pages: number; warning?: string | null }>(
+      `/courses/${encodeURIComponent(course.id)}/sources`,
+      { method: "POST", body },
+    );
+    if (up.warning === "scanned_pdf") throw new BackendError(422, "scanned_pdf");
+    storedAs = up.file_name;
+    pages = up.pages;
+  }
+  step(0, typeof input === "string" ? undefined : `${pages} page${pages === 1 ? "" : "s"}`);
+
+  // storedAs: parse the copy just stored instead of uploading the file a second time.
+  guard.check();
+  const draft = await liveCoreService.upload(input, { courseId: course.id, goals, storedAs });
+  step(1, `${draft.weeks.length} weeks · ${draft.outcomes.length} outcomes · ${draft.assessments.length} assessments`);
+
+  const blocking = validateDraft(draft).filter((w) => w.blocking);
+  if (blocking.length) {
+    // A late reply from an ended session must not leave a draft behind for the next learner.
+    guard.check();
+    // Falls back to memory when storage is full, so the syllabus page still finds the draft.
+    keepDraft(course.id, draft);
+    return { status: "review", course, draft, warnings: blocking };
+  }
+  guard.check();
+  const saved = await liveCoreService.confirm(draft);
+  step(2);
+  guard.check();
+  // The server commits the roadmap before it answers: a failed edges read afterwards is not a
+  // failed build (a retry would generate a second roadmap).
+  const { roadmap: generated, edgesRead } = await generateRoadmap(saved.id, course.id);
+  const topics = generated.nodes.filter((n) => n.type === "topic").length;
+  step(3, `${topics} stage${topics === 1 ? "" : "s"}`);
+  // Without the stored edges, save() would DELETE every stored edge missing from the empty list.
+  let roadmap = generated;
+  if (edgesRead) {
+    guard.check();
+    roadmap = await liveCoreService.save(generated);
+  }
+  step(4, `${roadmap.edges.length} link${roadmap.edges.length === 1 ? "" : "s"}`);
+  return { status: "built", course, draft: saved, roadmap, pages };
+}
+
+export interface CurriculumOutcome {
+  map: ProgramMap;
+  pages: number;
+  name: string;
+}
+
+export async function runCurriculumPipeline(
+  input: File | string,
+  { level, guard = bindSession() }: { level: Level; guard?: SessionGuard },
+  step: StepFn,
+): Promise<CurriculumOutcome> {
+  let pages: string[];
+  if (typeof input === "string") {
+    checkText(input);
+    pages = [input];
+  } else {
+    checkFile(input);
+    try {
+      pages = await readPages(input);
+    } catch (e) {
+      if (e instanceof BackendError) throw e;
+      // pdf.js/zip errors: the file is damaged or not what its name says.
+      throw new BackendError(400, "invalid_file");
+    }
+  }
+  // Cutting the text would drop later courses and prerequisites and still report success.
+  const raw = pages.join("\n\n");
+  if (raw.length > MAX_PROGRAM_TEXT) throw new BackendError(422, "curriculum_too_long");
+  step(0, `${pages.length} page${pages.length === 1 ? "" : "s"}`);
+  // Reading a large file takes a while: the learner may have signed out meanwhile.
+  guard.check();
+  const map = await call<ProgramMap>("/program-map:import", {
+    method: "POST",
+    body: JSON.stringify({ raw_text: raw, level }),
+  });
+  if (!map.courses?.length) throw new BackendError(422, "no_courses");
+  const edges = map.edges ?? [];
+  step(1, `${map.courses.length} courses`);
+  step(2, `${edges.length} link${edges.length === 1 ? "" : "s"}`);
+  const name = typeof input === "string" ? "Your curriculum" : courseNaming(input).title;
+  return { map: { ...map, edges }, pages: pages.length, name };
+}
+
+export type ProblemKind = "big" | "type" | "corrupt" | "image" | "notsy" | "text" | "other";
+export interface Problem {
+  kind: ProblemKind;
+  title: string;
+  detail: string;
+}
+
+/** What went wrong, in the learner's words (prototype error states + syllabusError). */
+export function describeProblem(e: unknown, { vi = false, file, curriculum = false }: { vi?: boolean; file?: File; curriculum?: boolean } = {}): Problem {
+  const err = e instanceof BackendError ? e : null;
+  const code = err?.code ?? "";
+  const mb = file ? Math.max(21, Math.round(file.size / 1048576)) : null;
+  if (code === "curriculum_too_long")
+    return vi
+      ? { kind: "text", title: "Tài liệu có hơn 200.000 ký tự, quá dài để đọc một lần.", detail: "Hãy tải lên bản ngắn hơn, ví dụ chỉ danh sách môn học và điều kiện tiên quyết." }
+      : { kind: "text", title: "This document has more than 200,000 characters of text, too long to read at once.", detail: "Upload a shorter version, for example only the course list and prerequisites." };
+  if (code === "file_too_large" || err?.status === 413)
+    return vi
+      ? { kind: "big", title: mb ? `Tệp nặng ${mb} MB. Giới hạn là 20 MB.` : "Tệp vượt quá 20 MB.", detail: "Hãy nén PDF, hoặc chỉ tải lên các trang đề cương." }
+      : { kind: "big", title: mb ? `This file is ${mb} MB. The limit is 20 MB.` : "This file is over 20 MB.", detail: "Try a compressed PDF, or upload only the syllabus pages." };
+  if (code === "unsupported_type" || code === "not_pdf" || err?.status === 415)
+    return vi
+      ? { kind: "type", title: "Pathly đọc được tệp PDF, DOCX hoặc TXT.", detail: "Hãy xuất tài liệu sang một trong các định dạng này, hoặc dán nội dung vào." }
+      : { kind: "type", title: "Pathly reads PDF, DOCX or TXT files.", detail: "Export the document to one of these, or paste the text instead." };
+  if (code === "invalid_pdf" || code === "invalid_file" || (err?.status === 400 && code !== "no_courses"))
+    return vi
+      ? { kind: "corrupt", title: "Không mở được tệp này.", detail: "Tệp có thể bị hỏng, có mật khẩu hoặc không đúng định dạng. Hãy xuất lại tệp, hoặc dán nội dung vào." }
+      : { kind: "corrupt", title: "We couldn’t open this file.", detail: "It may be damaged, password-protected or not really a PDF, DOCX or TXT. Try exporting it again, or paste the text instead." };
+  if (code === "scanned_pdf")
+    return vi
+      ? { kind: "image", title: "PDF này chỉ có ảnh chụp trang.", detail: "Pathly chưa đọc chữ trong ảnh. Hãy dán nội dung, hoặc tải bản DOCX." }
+      : { kind: "image", title: "This PDF only contains images of pages.", detail: "We don’t read text from page images yet. Paste the text, or upload the DOCX version." };
+  if (code === "not_a_syllabus" || code === "no_courses" || code === "invalid_syllabus")
+    return curriculum || code === "no_courses"
+      ? vi
+        ? { kind: "notsy", title: "Không tìm thấy môn học nào trong tài liệu này.", detail: "Hãy chọn đúng chương trình đào tạo, hoặc thử tải lên như đề cương một môn." }
+        : { kind: "notsy", title: "We found no courses in this document.", detail: "Check it is the curriculum, or upload it as one course syllabus instead." }
+      : vi
+        ? { kind: "notsy", title: "Tài liệu này không giống đề cương.", detail: "Không tìm thấy tuần học, mục tiêu hay bài kiểm tra. Hãy chọn đúng tài liệu, hoặc dán nội dung đề cương." }
+        : { kind: "notsy", title: "This doesn’t look like a syllabus.", detail: "We found no weeks, outcomes or assessments. Check it is the right document, or paste the syllabus text." };
+  if (code === "invalid_text")
+    return vi
+      ? { kind: "text", title: "Nội dung cần từ 1 đến 120.000 ký tự.", detail: "" }
+      : { kind: "text", title: "Text must be between 1 and 120,000 characters.", detail: "" };
+  return { kind: "other", title: syllabusError(e), detail: "" };
+}

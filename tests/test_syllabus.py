@@ -564,3 +564,174 @@ def test_offline_reads_apcs_bulleted_course_information():
     course = extract_syllabus([text], None).parsed["course"]
     assert {k: v["value"] for k, v in course.items()} == {
         "code": "PH212", "title": "General Physics II", "credits": "4"}
+
+
+@pytest.mark.parametrize(
+    ("name", "pasted", "expected_weeks"),
+    [
+        (
+            "word_tab_table",
+            (
+                "COURSE SYLLABUS\r\n"
+                "Course\tDatabase Systems and Architecture\r\n"
+                "Course Code\tCS102\r\n"
+                "Credits\t3\r\n"
+                "CLO1\tDesign entity-relationship (ER) models\tPLO1\tI\r\n"
+                "CLO2\tFormulate complex SQL queries\tPLO2\tR\r\n"
+                "Week 1\tIntroduction to Data Models\r\n"
+                "Week 2\tRelational Algebra\r\n"
+                "Week 3\tBasic SQL\r\n"
+                "No.\tAssessment\tWeight (%)\tDue\r\n"
+                "1\tPractical Lab Exercises\t25\tWeek 1\r\n"
+                "2\tMidterm Written Exam\t25\tWeek 2\r\n"
+                "3\tFinal Exam\t50\tWeek 3\r\n"
+            ),
+            [1, 2, 3],
+        ),
+        (
+            "word_bullets_and_tabs",
+            (
+                "COURSE SYLLABUS\r\n"
+                "Course:\tDatabase Systems and Architecture\r\n"
+                "Course Code:\tCS102\r\n"
+                "Credits:\t3 (Lecture: 2, Lab: 1)\r\n"
+                "2.\tCOURSE LEARNING OUTCOMES (CLO)\r\n"
+                "\uf0b7\tCLO1: Design entity-relationship (ER) models.\r\n"
+                "\uf0b7\tCLO2: Formulate complex SQL queries.\r\n"
+                "3.\tWEEKLY SCHEDULE\r\n"
+                "\uf0b7\tWeek 1: Introduction to Data Models.\r\n"
+                "\uf0b7\tWeek 2: Relational Algebra.\r\n"
+                "\uf0b7\tWeek 3: Basic SQL.\r\n"
+                "4.\tASSESSMENT SCHEME\r\n"
+                "\uf0b7\tPractical Lab Exercises: 25% (due week 1).\r\n"
+                "\uf0b7\tMidterm Written Exam: 25% (due week 2).\r\n"
+                "\uf0b7\tFinal Exam: 50% (due week 3).\r\n"
+            ),
+            [1, 2, 3],
+        ),
+        (
+            "word_numbered_schedule_and_percent_table",
+            (
+                "COURSE SYLLABUS\r\n"
+                "Course Code:\tCS102\r\n"
+                "Course Title:\tDatabase Systems and Architecture\r\n"
+                "Credits:\t3\r\n"
+                "CLO1:\tDesign entity-relationship (ER) models.\r\n"
+                "CLO2:\tFormulate complex SQL queries.\r\n"
+                "Week\tTopic\tReading\r\n"
+                "1\tIntroduction to Data Models\tCh. 1\r\n"
+                "2\tRelational Algebra\tCh. 2\r\n"
+                "3\tBasic SQL\tCh. 3\r\n"
+                "Assessment\tWeight\tDue\r\n"
+                "Practical Lab Exercises\t25%\tWeek 1\r\n"
+                "Midterm Written Exam\t25%\tWeek 2\r\n"
+                "Final Exam\t50%\tWeek 3\r\n"
+            ),
+            [1, 2, 3],
+        ),
+        (
+            "word_vertical_stacked_cells",
+            (
+                "COURSE SYLLABUS\n"
+                "Course:\n"
+                "Database Systems and Architecture\n"
+                "Course Code:\n"
+                "CS102\n"
+                "Credits:\n"
+                "3\n\n"
+                "2. COURSE LEARNING OUTCOMES\n"
+                "CLO1\n"
+                "Design entity-relationship (ER) models.\n"
+                "CLO2\n"
+                "Formulate complex SQL queries.\n\n"
+                "3. WEEKLY SCHEDULE\n"
+                "Week 1\n"
+                "Introduction to Data Models.\n"
+                "Week 2\n"
+                "Relational Algebra.\n"
+                "Week 3\n"
+                "Basic SQL.\n\n"
+                "4. ASSESSMENT SCHEME\n"
+                "Practical Lab Exercises\n"
+                "25%\n"
+                "Week 1\n"
+                "Midterm Written Exam\n"
+                "25%\n"
+                "Week 2\n"
+                "Final Exam\n"
+                "50%\n"
+                "Week 3\n"
+            ),
+            [1, 2, 3],
+        ),
+        (
+            "word_invisible_chars_and_en_dash",
+            (
+                "\ufeffCOURSE SYLLABUS\r\n"
+                "Course:\u00a0Database Systems and Architecture\r\n"
+                "Course\u00a0Code:\u00a0CS102\r\n"
+                "Credits:\u00a03\r\n"
+                "\u2013\u00a0CLO1:\u00a0Design\u200b ER models.\r\n"
+                "\u2013\u00a0CLO2:\u00a0Formulate SQL queries.\r\n"
+                "\u2013\u00a0Week\u200b 1:\u00a0Introduction to Data Models.\r\n"
+                "\u2013\u00a0Week\u200b 2:\u00a0Relational Algebra.\r\n"
+                "\u2013\u00a0Week\u200b 3:\u00a0Basic SQL.\r\n"
+                "\u2013\u00a0Practical Lab Exercises:\u00a025% (due week 1).\r\n"
+                "\u2013\u00a0Midterm Written Exam:\u00a025% (due week 2).\r\n"
+                "\u2013\u00a0Final Exam:\u00a050% (due week 3).\r\n"
+            ),
+            [1, 2, 3],
+        ),
+    ],
+)
+def test_pasted_docx_variants_extract_all_sections_without_blocking_warnings(
+    client, headers, name, pasted, expected_weeks
+):
+    from app.ingest import TextFormat
+
+    draft = extract_syllabus(TextFormat().read(pasted.encode("utf-8")), None)
+    assert draft.can_confirm, (name, draft.warnings)
+    assert draft.parsed["course"]["code"]["value"] == "CS102"
+    assert draft.parsed["course"]["title"]["value"] == "Database Systems and Architecture"
+    assert draft.parsed["course"]["credits"]["value"] == "3"
+    assert [o["code"] for o in draft.parsed["outcomes"]] == ["CLO1", "CLO2"]
+    assert [w["week"] for w in draft.parsed["weeks"]] == expected_weeks
+    assert sum(a["weight"] for a in draft.parsed["assessments"]) == pytest.approx(100.0)
+    assert [a.get("due") for a in draft.parsed["assessments"]] == ["week 1", "week 2", "week 3"]
+
+    course_id = client.post("/api/v1/courses", headers=headers, json={"title": name}).json()["id"]
+    resp = client.post(
+        f"/api/v1/courses/{course_id}/syllabus:parse",
+        headers=headers,
+        json={"text": pasted},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["can_confirm"] is True
+    assert len(body["parsed"]["outcomes"]) == 2
+    assert len(body["parsed"]["weeks"]) == 3
+    assert len(body["parsed"]["assessments"]) == 3
+
+
+def test_pasted_repo_docx_text_matches_direct_docx_upload(client, headers):
+    from app.ingest import detect_media_type, extract_pages
+
+    docx_path = SYLLABI / "02_cs102_database_systems.docx"
+    raw_bytes = docx_path.read_bytes()
+    docx_pages = extract_pages(raw_bytes, detect_media_type(docx_path.name, raw_bytes))
+    direct_draft = extract_syllabus(docx_pages, None)
+
+    pasted_text = docx_pages[0].replace("\n", "\r\n").replace("- CLO", "\uf0b7\tCLO")
+    course_id = client.post("/api/v1/courses", headers=headers, json={"title": "CS102 Paste"}).json()["id"]
+    resp = client.post(
+        f"/api/v1/courses/{course_id}/syllabus:parse",
+        headers=headers,
+        json={"text": pasted_text},
+    )
+    assert resp.status_code == 200, resp.text
+    pasted_parsed = resp.json()["parsed"]
+    assert pasted_parsed["course"] == direct_draft.parsed["course"]
+    assert len(pasted_parsed["outcomes"]) == len(direct_draft.parsed["outcomes"])
+    assert len(pasted_parsed["weeks"]) == len(direct_draft.parsed["weeks"])
+    assert len(pasted_parsed["assessments"]) == len(direct_draft.parsed["assessments"])
+

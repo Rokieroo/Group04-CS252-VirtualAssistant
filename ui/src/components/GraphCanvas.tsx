@@ -278,9 +278,9 @@ const EDGE_LABEL: Record<string, string> = {
 };
 const COLUMN_WIDTH = 180;
 const ROW_HEIGHT = 85;
-const FONT_STACK = 'Inter, "Segoe UI", Arial, sans-serif';
-const HEADER_FONT = '600 10.5px Inter, "Segoe UI", Arial, sans-serif';
-const TAG_FONT = '500 11px Inter, "Segoe UI", Arial, sans-serif';
+const FONT_STACK = 'Geist, "Segoe UI", Arial, sans-serif';
+const HEADER_FONT = `600 10.5px ${FONT_STACK}`;
+const TAG_FONT = `500 11px ${FONT_STACK}`;
 const MAX_ZOOM = 3.0;
 const DEFAULT_MIN_ZOOM = 0.2;
 const FIT_MIN_ZOOM_FLOOR = 0.05;

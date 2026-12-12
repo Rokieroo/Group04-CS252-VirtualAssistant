@@ -16,17 +16,16 @@ afterEach(() => {
 });
 
 describe("main navigation", () => {
-  it("is the core loop: Courses, Roadmap, Schedule, Library (spec 1.2)", () => {
+  it("is the three primary tabs: Roadmap, Library, Schedule", () => {
     expect(nav.map(({ page }) => pageLabels[page])).toEqual([
-      "Courses",
       "Roadmap",
-      "Schedule",
       "Library",
+      "Schedule",
     ]);
   });
 
-  it("keeps supplementary pages reachable by route but out of the menu", () => {
-    for (const page of ["Progress", "AI Reporter", "Companion"] as Page[]) {
+  it("keeps Courses and supplementary pages reachable by route but out of the menu", () => {
+    for (const page of ["Library", "Progress", "AI Reporter", "Companion"] as Page[]) {
       expect(nav.some((item) => item.page === page)).toBe(false);
       expect(pageFromHash(`#${routeOf(page)}`, "Home")).toBe(page);
     }

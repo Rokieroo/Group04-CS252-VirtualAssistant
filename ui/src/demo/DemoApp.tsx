@@ -238,7 +238,7 @@ export default function DemoApp() {
       go={go}
       title={title}
       subtitle={subtitle}
-      course={currentCourse.name}
+      trail={[currentCourse.name, pageLabels[page]]}
       status={
         checkSetup.error
           ? "Check configuration error"

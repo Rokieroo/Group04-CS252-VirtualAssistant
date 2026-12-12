@@ -36,6 +36,8 @@
         "prompt": "What is the worst-case time complexity of binary search on a sorted array of n elements?",
         "choices": ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
         "origin": "ai_formative",
+        "source_id": "src_clrs",
+        "location": "p.27",
         "source_ref": "Cormen et al., Introduction to Algorithms (CLRS) §2.3",
         "source_page": 27,
         "quote": "Binary search halves the remaining subarray on each comparison, taking Theta(lg n) worst-case time."
@@ -47,6 +49,8 @@
         "prompt": "Which collision resolution strategy stores all elements directly inside the hash table array?",
         "choices": ["Separate chaining", "Open addressing", "Adjacency lists", "Topological sort"],
         "origin": "ai_formative",
+        "source_id": "src_clrs",
+        "location": "p.270",
         "source_ref": "Cormen et al., Introduction to Algorithms (CLRS) §11.4",
         "source_page": 270,
         "quote": "In open addressing, all elements occupy the hash table itself."
@@ -437,6 +441,8 @@
         "prompt": "In separate chaining, what is the expected lookup time under uniform hashing with load factor alpha = n / m?",
         "choices": ["O(1)", "Theta(1 + alpha)", "Theta(log n)", "Theta(n)"],
         "origin": "ai_formative",
+        "source_id": "src_clrs",
+        "location": "p.259",
         "source_ref": "CLRS §11.2 · Lecture 6 slides",
         "source_page": 259,
         "quote": "In a hash table in which collisions are resolved by chaining, an unsuccessful search takes expected time Theta(1 + alpha)."
@@ -446,6 +452,8 @@
         "prompt": "Which probe sequence avoids primary clustering while still probing linearly through offsets?",
         "choices": ["Linear probing", "Double hashing", "Direct addressing", "Bubble sort"],
         "origin": "catalog",
+        "source_id": "src_clrs",
+        "location": "p.272",
         "source_ref": "CLRS §11.4",
         "source_page": 272,
         "quote": "Double hashing uses a hash function of the form h(k, i) = (h1(k) + i * h2(k)) mod m."

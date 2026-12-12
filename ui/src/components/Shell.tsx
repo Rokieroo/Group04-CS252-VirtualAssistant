@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { Page } from "../navigation";
+import { pageLabels, routeOf, type Page } from "../navigation";
 import { today } from "../time";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -12,7 +12,8 @@ type Props = {
   go: (page: Page) => void;
   title: string;
   subtitle: string;
-  course: string;
+  /** Breadcrumb segments after "Pathly", e.g. ["CS163", "Roadmap"]; defaults to the page label. */
+  trail?: string[];
   /** The mode badge in the topbar, e.g. "Demo mode". */
   status: string;
   onSettings: () => void;
@@ -32,7 +33,7 @@ export function Shell({
   go,
   title,
   subtitle,
-  course,
+  trail = [pageLabels[page]],
   status,
   onSettings,
   actions,
@@ -74,7 +75,18 @@ export function Shell({
             aria-expanded={menu}
             onClick={() => setMenu(!menu)}
           />
-          <strong className="course-name">{course}</strong>
+          <nav className="crumb" aria-label="Breadcrumb">
+            {/* The breadcrumb's root is always Courses (the Library page), in the demo too. */}
+            <a href={`#${routeOf("Library")}`} onClick={() => navigate("Library")}>
+              Pathly
+            </a>
+            {trail.map((segment, i) => (
+              <span key={i} aria-current={i === trail.length - 1 ? "page" : undefined}>
+                {" / "}
+                {segment}
+              </span>
+            ))}
+          </nav>
           <span>
             {today().toLocaleDateString("en-US", {
               weekday: "long",

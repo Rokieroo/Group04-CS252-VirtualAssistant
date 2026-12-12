@@ -1,0 +1,653 @@
+/**
+ * The one uploader of the app (#336, #417), shared by the first-run page (#start) and
+ * "Add a course" (#upload): drop box, kind switch, error states, paste text, and the
+ * secondary "start from a goal" path. It runs the real pipeline (pipeline.ts), then plays the
+ * genesis animation from the result and opens the new roadmap (or the program map).
+ */
+import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import type { Level } from "../../../auth";
+import { useApp, type Course } from "../../data/AppData";
+import { buildSteps, conceptStatus, courseGraph } from "../../graph/data";
+import { useLivingGraph } from "../../graph/LivingGraph";
+import { navigate } from "../../router";
+import { Alert, Button, Seg, useToast } from "../../ui/kit";
+import { GoalGate, type GoalResult } from "./GoalGate";
+import {
+  bindSession,
+  checkFile,
+  describeProblem,
+  detectKind,
+  detectLevelMismatch,
+  findDuplicateCourse,
+  looksLikeCurriculum,
+  runCoursePipeline,
+  runCurriculumPipeline,
+  sameInput,
+  SessionChanged,
+  type CourseOutcome,
+  type CurriculumOutcome,
+  type Kind,
+  type Problem,
+  type StepFn,
+} from "./pipeline";
+import "./preview";
+import "./entry.css";
+
+export function entryLabels(vi: boolean) {
+  return {
+    kinds: [
+      ["auto", vi ? "Tự nhận diện" : "Detect for me"],
+      ["subject", vi ? "Một môn" : "One course"],
+      ["curriculum", vi ? "Cả chương trình" : "Whole curriculum"],
+    ] as const,
+    kindLabel: vi ? "Loại tài liệu" : "Document kind",
+    itIs: vi ? "Đây là" : "It is a",
+    what: vi ? "Bạn đang tải lên gì?" : "What are you uploading?",
+    dropBig: vi ? "Thả đề cương hoặc chương trình học vào đây" : "Drop a syllabus or curriculum",
+    dropPage: vi ? "Thả đề cương vào đây" : "Drop your syllabus here",
+    formats: vi ? "PDF, DOCX hoặc TXT · tối đa 20 MB" : "PDF, DOCX or TXT · up to 20 MB",
+    choose: vi ? "Chọn tệp" : "Choose a file",
+    fileInput: vi ? "Tệp đề cương hoặc chương trình học" : "Syllabus or curriculum file",
+    paste: vi ? "Hoặc dán nội dung" : "Or paste the text",
+    pasteLabel: vi ? "Nội dung đề cương" : "Syllabus text",
+    pasteHint: vi ? "Tuần 1 — Mệnh đề và tập hợp…" : "Week 1 — Analysis of algorithms…",
+    pasteGo: vi ? "Dựng bản đồ từ nội dung này" : "Map this text",
+    noSy: vi ? "Không có đề cương? Bắt đầu từ một mục tiêu" : "No syllabus? Start from a goal",
+    tryAgain: vi ? "Thử tệp khác" : "Try another file",
+    retry: vi ? "Thử lại" : "Retry",
+    listFailed: vi
+      ? { kind: "other" as const, title: "Môn học đã được tạo nhưng chưa tải được danh sách môn.", detail: "Hãy thử lại để mở lộ trình." }
+      : { kind: "other" as const, title: "Your course was created, but the course list did not load.", detail: "Retry to open its roadmap." },
+    working: vi ? "Đang xử lý…" : "Working…",
+    stepsCourse: vi
+      ? ["Lưu tệp", "Tìm tuần học, mục tiêu và bài kiểm tra", "Xác nhận đề cương", "Dựng lộ trình", "Nối các điều kiện tiên quyết"]
+      : ["Store the file", "Find weeks, outcomes and assessments", "Confirm the syllabus", "Build the roadmap", "Link prerequisites"],
+    stepsCurriculum: vi
+      ? ["Đọc từng trang", "Tìm các môn học", "Nối điều kiện tiên quyết giữa các môn"]
+      : ["Read the pages", "Find the courses", "Link course prerequisites"],
+    review: vi ? "Đề cương cần bạn kiểm tra trước khi dựng bản đồ." : "Check the syllabus before we build the map.",
+    courseReady: vi ? "Bản đồ môn học đã sẵn sàng" : "Your course map is ready",
+    courseNext: vi ? "Đang mở lộ trình" : "Opening your roadmap",
+    programReady: vi ? "Lộ trình của bạn đã sẵn sàng" : "Your roadmap is ready",
+    programNext: vi ? "Tiếp theo: thêm tài liệu cho từng môn" : "Next: add materials for each course",
+    analyze: vi ? "Phân tích & tạo lộ trình" : "Analyze & build",
+    analyzeAnyway: vi ? "Vẫn tạo môn mới" : "Create new anyway",
+    changeFile: vi ? "Đổi tệp" : "Change file",
+    removeFile: vi ? "Xóa tệp" : "Remove",
+    stagedReady: vi ? "Tệp đã đính kèm · sẵn sàng phân tích" : "Attached · ready to analyze",
+    duplicateTitle: (t: string) => (vi ? `Môn “${t}” đã tồn tại.` : `“${t}” already exists.`),
+    duplicateBody: vi
+      ? "Bạn có thể cập nhật đề cương cho môn này hoặc mở lại để tránh tạo khóa học trùng."
+      : "Update that course’s syllabus instead, or open it to avoid creating a duplicate course.",
+    updateExisting: vi ? "Cập nhật môn đã có" : "Update existing",
+    openExisting: vi ? "Mở môn đã có" : "Open existing",
+    mismatchK12: vi
+      ? "Tệp này có dấu hiệu giống đề cương Đại học, trong khi tài khoản của bạn đang ở bậc Phổ thông (K-12). Bạn vẫn có thể tiếp tục; bộ lọc an toàn K-12 vẫn luôn được giữ."
+      : "This looks like a university syllabus while your account is K-12. You can still continue; K-12 safety filters remain active.",
+    mismatchUni: vi
+      ? "Tệp này có dấu hiệu giống chương trình Phổ thông (THPT/GDTX), trong khi tài khoản của bạn đang ở bậc Đại học. Bạn vẫn có thể tiếp tục tải lên."
+      : "This looks like a high-school (K-12) syllabus while your account is University. You can still continue.",
+  };
+}
+
+type Run =
+  | { phase: "idle" }
+  | { phase: "running"; kind: "subject" | "curriculum"; name: string; step: number; notes: Record<number, string> }
+  | { phase: "genesis" }
+  /** `retry` resumes this run (the same input, or the same finished course); a new file starts over. */
+  | { phase: "error"; problem: Problem; retry?: () => void };
+
+const short = (t: string) => (t.length > 38 ? t.slice(0, 36) + "…" : t);
+
+const formatSize = (bytes: number) =>
+  bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+
+export { genesisOrder } from "../../graph/data";
+
+/** Runs the pipeline, plays genesis and opens the result. */
+export function useLaunch() {
+  const app = useApp();
+  const lg = useLivingGraph();
+  const toast = useToast();
+  const vi = app.k12;
+  const L = entryLabels(vi);
+  const [run, setRun] = useState<Run>({ phase: "idle" });
+  const [pending, setPending] = useState<string | null>(null);
+  const alive = useRef(true);
+  const cancelRef = useRef<(() => void) | null>(null);
+  // A course a failed run created (POST /courses worked, a later step did not): retrying that
+  // run, or running the same document or text again, reuses it instead of adding a duplicate.
+  // It is bound to the input itself, not its derived name: another file called "syllabus.pdf"
+  // starts a new course.
+  const orphan = useRef<{ course: Course; input: File | string; goals: boolean } | null>(null);
+  // The app's authentication generation, when AppData provides one (the bearer is compared too).
+  const sessionNow = (app as { session?: number }).session;
+  const sessionRef = useRef(sessionNow);
+  useEffect(() => {
+    if (sessionRef.current !== sessionNow) orphan.current = null; // another learner's course
+    sessionRef.current = sessionNow;
+  }, [sessionNow]);
+  // Read from the provider, so a continuation still sees a session change after this screen
+  // has unmounted (sessionRef stops updating then).
+  const liveSession = (app as { liveSession?: () => number }).liveSession;
+  const sessionAt = useCallback(() => (liveSession ? liveSession() : sessionRef.current), [liveSession]);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      cancelRef.current?.();
+    };
+  }, []);
+
+  // Open the roadmap once the new course's roadmap and graph are loaded, so the background
+  // keeps the nodes genesis just placed (with a fallback if loading is slow).
+  const { course, roadmap, graph } = app;
+  useEffect(() => {
+    if (!pending) return;
+    const ready =
+      course?.id === pending &&
+      roadmap !== undefined &&
+      (roadmap === null || Boolean(graph?.nodes.some((n) => roadmap.nodes.some((m) => m.id === n.id))));
+    if (ready) {
+      setPending(null);
+      navigate("roadmap");
+      return;
+    }
+    const t = window.setTimeout(() => {
+      setPending(null);
+      navigate("roadmap");
+    }, 4000);
+    return () => window.clearTimeout(t);
+  }, [pending, course, roadmap, graph]);
+
+  const playCourse = useCallback(
+    (out: Extract<CourseOutcome, { status: "built" }>, kicker: string) => {
+      const started = sessionAt();
+      const guard = bindSession(() => sessionAt() === started);
+      const sameSession = guard.ok;
+      const { engine } = lg;
+      const c = out.course;
+      const topics = out.roadmap.nodes.filter((n) => n.type === "topic");
+      // The same nodes the background syncs afterwards, built in prerequisite order:
+      // course hub → week (when a week has several concepts) → concept.
+      const { nodes, links: glinks } = courseGraph(c, topics, out.roadmap.edges, { vi, fresh: true });
+      engine.clear();
+      engine.mode = "subject";
+      engine.node(nodes[0]);
+      const steps = buildSteps(engine, nodes.slice(1), glinks);
+      const after = topics.map((n) => () => engine.status(n.id, conceptStatus(n)));
+      const d = out.draft;
+      const links = out.roadmap.edges.length;
+      const lines = vi
+        ? [`Đọc ${out.pages} trang`, `Tìm thấy ${d.weeks.length} tuần · ${d.outcomes.length} mục tiêu · ${d.assessments.length} bài kiểm tra`, `Dựng ${topics.length} chặng`, `Nối ${links} điều kiện tiên quyết`, "Xếp các chặng vào thời gian rảnh"]
+        : [`Reading ${out.pages} page${out.pages === 1 ? "" : "s"}`, `Found ${d.weeks.length} weeks · ${d.outcomes.length} outcomes · ${d.assessments.length} assessments`, `Mapping ${topics.length} stages`, `Linking ${links} prerequisites`, "Placing stages into your free time"];
+      setRun({ phase: "genesis" });
+      const g = lg.genesis({
+        kicker,
+        title: c.title,
+        lines,
+        steps,
+        after,
+        doneTitle: L.courseReady,
+        doneLine: L.courseNext,
+        onDone: () => {
+          cancelRef.current = null;
+          const open = () => {
+            void app.reloadCourses().then((list) => {
+              // Signed out, or left the screen meanwhile: keep the refreshed list, change nothing else.
+              if (!sameSession() || !alive.current) return;
+              if (!list.some((x) => x.id === c.id)) {
+                // The list did not load (or lacks the course): leave the busy state so the
+                // learner can retry instead of waiting on a course that is not listed.
+                setRun({
+                  phase: "error",
+                  problem: L.listFailed,
+                  retry: () => {
+                    setRun({ phase: "genesis" });
+                    open();
+                  },
+                });
+                return;
+              }
+              app.setCourseId(c.id);
+              if (app.course?.id === c.id) void app.reloadRoadmap();
+              setPending(c.id);
+            });
+          };
+          open();
+        },
+      });
+      // Leaving the page mid-animation: the course exists, so still list and select it.
+      cancelRef.current = () => {
+        g.cancel();
+        void app.reloadCourses().then(() => {
+          if (sameSession()) app.setCourseId(c.id);
+        });
+      };
+    },
+    [lg, app, vi, L.courseReady, L.courseNext, L.listFailed, sessionAt],
+  );
+
+  const playCurriculum = useCallback(
+    (out: CurriculumOutcome, kicker: string, custom?: string[]) => {
+      const started = sessionAt();
+      const guard = bindSession(() => sessionAt() === started);
+      const sameSession = guard.ok;
+      const { engine } = lg;
+      const { map } = out;
+      engine.clear();
+      engine.mode = "curriculum";
+      // The track id (it_cs, k12_vn) is not a name: the hub shows the document or goal name.
+      engine.node({ id: "prog", kind: "hub", label: short(out.name), sub: vi ? `${map.courses.length} môn` : `${map.courses.length} courses`, r: 7 });
+      const steps = map.courses.map((c) => () => {
+        engine.node({ id: "c:" + c.id, kind: "course", label: c.code || short(c.title), sub: c.code ? short(c.title) : undefined, r: 7, status: c.roadmap_id ? "built" : "needs" }, "prog");
+        engine.link("prog", "c:" + c.id, "spoke");
+        map.edges.filter((e) => e.child_course_id === c.id).forEach((e) => engine.link("c:" + e.parent_course_id, "c:" + c.id, "pre"));
+      });
+      const built = map.courses.filter((c) => c.roadmap_id).length;
+      const lines = custom ?? (vi
+        ? [`Đọc ${out.pages} trang`, `Tìm thấy ${map.courses.length} môn học`, "Nối điều kiện tiên quyết giữa các môn", `${built} môn đã có lộ trình · ${map.courses.length - built} môn cần đề cương`]
+        : [`Reading ${out.pages} page${out.pages === 1 ? "" : "s"}`, `Found ${map.courses.length} courses`, "Linking course prerequisites", `${built} mapped · ${map.courses.length - built} still need a syllabus`]);
+      setRun({ phase: "genesis" });
+      const g = lg.genesis({
+        kicker,
+        title: out.name,
+        lines,
+        steps,
+        gap: 520,
+        doneTitle: L.programReady,
+        doneLine: L.programNext,
+        onDone: () => {
+          cancelRef.current = null;
+          void app.reloadCourses().then(() => {
+            // Left for another screen meanwhile: the list is refreshed, the destination stays theirs.
+            if (sameSession() && alive.current) navigate("program");
+          });
+        },
+      });
+      cancelRef.current = () => {
+        g.cancel();
+        void app.reloadCourses();
+      };
+    },
+    [lg, app, vi, L.programReady, L.programNext, sessionAt],
+  );
+
+  const launch = useCallback(
+    async function launch(
+      input: File | string,
+      chosen: Kind,
+      { goals = false, existing: reuse = null }: { goals?: boolean; existing?: Course | null } = {},
+    ): Promise<void> {
+      const file = typeof input === "string" ? undefined : input;
+      const name = file?.name ?? (goals ? (vi ? "Mục tiêu của bạn" : "Your goal") : vi ? "Nội dung đã dán" : "Pasted text");
+      const level: Level = app.user?.account_level ?? "university";
+      let kind: "subject" | "curriculum" = chosen === "curriculum" ? "curriculum" : "subject";
+      let created: Course | null = null;
+      // Bound to the learner who started it: nothing is sent once they sign out or another
+      // learner signs in, even while a large file is still being read.
+      const started = sessionAt();
+      const guard = bindSession(() => sessionAt() === started);
+      setRun({ phase: "running", kind, name, step: 0, notes: {} });
+      try {
+        if (goals) kind = "subject";
+        else if (file) {
+          // Refuse a file the pipeline would refuse before reading it to detect its kind.
+          checkFile(file);
+          kind = await detectKind(file, chosen);
+        }
+        else if (chosen === "auto" && looksLikeCurriculum(input as string)) kind = "curriculum";
+        if (!alive.current) return;
+        setRun({ phase: "running", kind, name, step: 0, notes: {} });
+        const step: StepFn = (i, note) => {
+          if (!alive.current) return;
+          setRun((r) => (r.phase === "running" ? { ...r, step: i + 1, notes: note ? { ...r.notes, [i]: note } : r.notes } : r));
+        };
+        if (kind === "curriculum") {
+          const out = await runCurriculumPipeline(input, { level, guard }, step);
+          if (!guard.ok()) return;
+          // Left the page while the backend worked: the courses exist, so list them.
+          if (alive.current) playCurriculum(out, name);
+          else void app.reloadCourses();
+          return;
+        }
+        const left = orphan.current;
+        const existing = reuse ?? (left && left.goals === goals && (await sameInput(left.input, input)) ? left.course : null);
+        if (!alive.current) return;
+        const out = await runCoursePipeline(input, { goals, level, existing, guard, onCourse: (c) => (created = c) }, step);
+        orphan.current = null;
+        if (!guard.ok()) return;
+        if (!alive.current) {
+          void app.reloadCourses();
+          return;
+        }
+        if (out.status === "review") {
+          toast(L.review);
+          await app.reloadCourses();
+          // The session may have ended, or the learner left this screen, while the list
+          // reloaded: keep the refreshed list, but do not replace where they are now.
+          if (!guard.ok() || !alive.current) return;
+          app.setCourseId(out.course.id);
+          // Name the course: the syllabus page must not open the previously selected one.
+          navigate("syllabus", out.course.id);
+          return;
+        }
+        playCourse(out, name);
+      } catch (e) {
+        if (e instanceof SessionChanged || !guard.ok()) {
+          // The previous learner's run: keep nothing of it for the next one.
+          orphan.current = null;
+          if (alive.current) setRun({ phase: "idle" });
+          return;
+        }
+        let retry: (() => void) | undefined;
+        if (created) {
+          // The course was created before the failure: keep it for a retry of this same
+          // input, and list it.
+          orphan.current = { course: created, input, goals };
+          retry = () => void launch(input, chosen, { goals, existing: reuse });
+          void app.reloadCourses();
+        }
+        if (alive.current) setRun({ phase: "error", problem: describeProblem(e, { vi, file, curriculum: kind === "curriculum" }), retry });
+      }
+    },
+    [app, vi, toast, L.review, playCourse, playCurriculum, sessionAt],
+  );
+
+  /** The self-study gate's result (#330): the seeded programme, played like a curriculum. */
+  const playGoal = useCallback(
+    (res: GoalResult) => {
+      const map = { ...res.program_map, edges: res.program_map.edges ?? [] };
+      const n = map.courses.length;
+      const score = Math.round(res.diagnostic_summary?.score_pct ?? 0);
+      const bands = (res.diagnostic_summary?.skill_bands ?? []).slice(0, 2);
+      const level = (l: string) => (vi ? ({ basic: "cơ bản", intermediate: "trung bình", advanced: "nâng cao" } as Record<string, string>)[l] ?? l : l);
+      const lines = vi
+        ? [`Điểm bài kiểm tra: ${score}%`, ...bands.map((b) => `${b.area} · ${level(b.level)}`), `Xếp ${n} môn theo tầng`, "Nối điều kiện tiên quyết giữa các môn"]
+        : [`Entry test score: ${score}%`, ...bands.map((b) => `${b.area} · ${level(b.level)}`), `Laying out ${n} course${n === 1 ? "" : "s"} by tier`, "Linking course prerequisites"];
+      const name = vi ? "Lộ trình của bạn" : "Your roadmap";
+      playCurriculum({ map, pages: 0, name }, vi ? "Từ mục tiêu của bạn" : "From your goal", lines);
+    },
+    [playCurriculum, vi],
+  );
+
+  return { run, launch, playGoal, fail: (problem: Problem) => setRun({ phase: "error", problem }), reset: () => setRun({ phase: "idle" }), L };
+}
+
+/** Pipeline steps while the backend works (prototype `.pipeline`). */
+function Progress({ run, steps }: { run: Extract<Run, { phase: "running" }>; steps: string[] }) {
+  return (
+    <div className="card tight en-progress" role="status" aria-live="polite">
+      <div className="row between">
+        <div>
+          <b>{run.name}</b>
+        </div>
+        <span className="chip lav">≈ 30 s</span>
+      </div>
+      <hr className="hr" />
+      <div className="pipeline">
+        {steps.map((t, i) => (
+          <div key={t} className={`pipe${i < run.step ? " done" : i === run.step ? " now" : ""}`}>
+            <span className="n">{i < run.step ? "✓" : i + 1}</span>
+            <span>{t}</span>
+            <span className="mono faint" style={{ fontSize: 11 }}>
+              {i < run.step ? run.notes[i] ?? "" : ""}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; onGoalMode?: (open: boolean) => void }) {
+  const { user, courses } = useApp();
+  const { run, launch, playGoal, fail, reset, L } = useLaunch();
+  const [kind, setKind] = useState<Kind>("auto");
+  const [over, setOver] = useState(false);
+  const [goalOpen, setGoalOpenState] = useState(false);
+  const [text, setText] = useState("");
+  const [staged, setStaged] = useState<File | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const busy = run.phase === "running" || run.phase === "genesis";
+  const big = variant === "start";
+  const level: Level = user?.account_level ?? "university";
+  const vi = level === "k12";
+  const setGoalOpen = (v: boolean) => {
+    setGoalOpenState(v);
+    onGoalMode?.(v);
+  };
+
+  const take = (f: File | undefined) => {
+    if (!f || busy) return;
+    try {
+      checkFile(f);
+    } catch (e) {
+      setStaged(null);
+      fail(describeProblem(e, { vi, file: f, curriculum: kind === "curriculum" }));
+      return;
+    }
+    reset();
+    setStaged(f);
+  };
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setOver(false);
+    take(e.dataTransfer.files[0]);
+  };
+  const duplicate = staged && kind !== "curriculum" ? findDuplicateCourse(courses, staged) : null;
+  const mismatch = staged ? detectLevelMismatch(level, staged) : null;
+  const pasteDuplicate = text.trim() && kind !== "curriculum" ? findDuplicateCourse(courses, text) : null;
+  const pasteMismatch = text.trim() ? detectLevelMismatch(level, text) : null;
+
+  const seg = <Seg label={L.kindLabel} options={L.kinds} value={kind} onChange={setKind} />;
+  const stagedWarnings = (dup: Course | null, mm: "k12_uploaded_uni" | "uni_uploaded_k12" | null, onUpdate: () => void) => (
+    <>
+      {dup && (
+        <Alert
+          action={
+            <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+              <Button sm variant="primary" onClick={onUpdate}>
+                {L.updateExisting}
+              </Button>
+              <Button sm onClick={() => navigate("syllabus", dup.id)}>
+                {L.openExisting}
+              </Button>
+            </div>
+          }
+        >
+          <b>{L.duplicateTitle(dup.title)}</b> {L.duplicateBody}
+        </Alert>
+      )}
+      {mm && <Alert>{mm === "k12_uploaded_uni" ? L.mismatchK12 : L.mismatchUni}</Alert>}
+    </>
+  );
+  const drop =
+    run.phase === "running" ? (
+      <Progress run={run} steps={run.kind === "curriculum" ? L.stepsCurriculum : L.stepsCourse} />
+    ) : (
+      <div className="stack">
+        <div
+          className={`drop${big ? " big" : ""}${over ? " over" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={onDrop}
+        >
+          {staged ? (
+            <div className="en-staged stack">
+              <span className="kicker">{L.stagedReady}</span>
+              <div>
+                <b>{staged.name}</b>{" "}
+                <span className="mono faint" style={{ fontSize: 12 }}>
+                  · {formatSize(staged.size)}
+                </span>
+              </div>
+              <div className="row" style={{ justifyContent: "center" }}>
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    const f = staged;
+                    setStaged(null);
+                    void launch(f, kind);
+                  }}
+                >
+                  {duplicate ? L.analyzeAnyway : L.analyze}
+                </Button>
+                <Button sm onClick={() => input.current?.click()} disabled={busy}>
+                  {L.changeFile}
+                </Button>
+                <Button sm variant="ghost" onClick={() => setStaged(null)} disabled={busy}>
+                  {L.removeFile}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="glyph" aria-hidden="true">
+                ↥
+              </div>
+              <b>{big ? L.dropBig : L.dropPage}</b>
+              <p className="muted" style={{ margin: big ? "4px 0 16px" : "4px 0 14px", fontSize: 13 }}>
+                {L.formats}
+              </p>
+              <Button variant="primary" onClick={() => input.current?.click()} disabled={busy}>
+                {L.choose}
+              </Button>
+            </>
+          )}
+          <input
+            ref={input}
+            type="file"
+            accept=".pdf,.docx,.txt"
+            hidden
+            aria-label={L.fileInput}
+            data-testid="entry-file"
+            onChange={(e) => {
+              take(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </div>
+        {staged &&
+          stagedWarnings(duplicate, mismatch, () => {
+            if (!duplicate) return;
+            const f = staged;
+            setStaged(null);
+            void launch(f, kind, { existing: duplicate });
+          })}
+      </div>
+    );
+  const error =
+    run.phase === "error" ? (
+      <div className={big ? "en-error-start" : undefined}>
+        <Alert
+          tone="red"
+          action={
+            run.retry ? (
+              <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                <Button sm onClick={run.retry}>
+                  {L.retry}
+                </Button>
+                <Button sm onClick={reset}>
+                  {L.tryAgain}
+                </Button>
+              </div>
+            ) : (
+              <Button sm onClick={reset}>
+                {L.tryAgain}
+              </Button>
+            )
+          }
+        >
+          <b>{run.problem.title}</b>
+          {run.problem.detail && (
+            <>
+              <br />
+              {run.problem.detail}
+            </>
+          )}
+        </Alert>
+      </div>
+    ) : null;
+  // The self-study gate (#330) replaces the upload box while it is open; the link stays secondary.
+  const gate = (
+    <GoalGate
+      big={big}
+      disabled={busy}
+      onCancel={() => setGoalOpen(false)}
+      onDone={(res) => playGoal(res)}
+      onFallback={(goal) => {
+        setGoalOpen(false);
+        void launch(goal, "subject", { goals: true });
+      }}
+    />
+  );
+  const goalLink = (
+    <div className={big ? "en-goal en-goal-start" : "en-goal"}>
+      <Button variant="ghost" sm onClick={() => setGoalOpen(true)} disabled={busy}>
+        {L.noSy} →
+      </Button>
+    </div>
+  );
+
+  if (big)
+    return goalOpen && run.phase !== "running" ? (
+      <>
+        {error}
+        {gate}
+      </>
+    ) : (
+      <>
+        {drop}
+        {error}
+        <div className="row" style={{ justifyContent: "center", marginTop: 18 }}>
+          <span className="faint" style={{ fontSize: 12.5 }}>
+            {L.itIs}
+          </span>
+          {seg}
+        </div>
+        {goalLink}
+      </>
+    );
+
+  if (goalOpen && run.phase !== "running")
+    return (
+      <div className="stack">
+        {error}
+        {gate}
+      </div>
+    );
+  return (
+    <div className="card stack">
+      <div className="field">
+        {L.what}
+        {seg}
+      </div>
+      {drop}
+      {error}
+      <details>
+        <summary className="muted" style={{ cursor: "pointer" }}>
+          {L.paste}
+        </summary>
+        <div className="stack" style={{ marginTop: 10 }}>
+          <textarea aria-label={L.pasteLabel} value={text} onChange={(e) => setText(e.target.value)} placeholder={L.pasteHint} maxLength={120000} />
+          {stagedWarnings(pasteDuplicate, pasteMismatch, () => {
+            if (!pasteDuplicate || !text.trim() || busy) return;
+            void launch(text, kind, { existing: pasteDuplicate });
+          })}
+          <div>
+            <Button sm onClick={() => text.trim() && !busy && void launch(text, kind)} disabled={!text.trim() || busy}>
+              {pasteDuplicate ? L.analyzeAnyway : L.pasteGo}
+            </Button>
+          </div>
+        </div>
+      </details>
+      {goalLink}
+    </div>
+  );
+}

@@ -29,7 +29,11 @@ from app.syllabus.classifier import (
     default_guidance_message,
     extract_program_courses,
 )
-from app.syllabus.extract import VALID_SYLLABUS_KINDS, NotASyllabus
+from app.syllabus.extract import (
+    _HEADING_SEPARATOR_RE,
+    VALID_SYLLABUS_KINDS,
+    NotASyllabus,
+)
 from app.syllabus.extract import extract_syllabus as extract_with_llm
 from app.syllabus.schema import MAX_WEEK, ParsedSyllabus
 
@@ -39,14 +43,19 @@ _DATE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b")
 _PERCENT = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
 # CK ("chuẩn kiến thức") is how VNU-HUS syllabi number their course outcomes.
 _CLO = re.compile(r"\b(?:CLO|CK)\s*\d+\b", re.IGNORECASE)
+_LEADING_BULLET = r"(?:[-−–—•*·▪◦●○\uf0b7\uf02d\uf0a7]\s*)?"
 _WEEK_LINE = re.compile(
-    r"^\s*(?:[-•*]\s*)?(?:week|tuần)\s*(\d{1,2})\s*[:|.\-–]\s*(.+)$", re.IGNORECASE
+    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(\d{{1,2}})\s*[:|.\-–]\s*(.+)$", re.IGNORECASE
+)
+_LONE_WEEK_LINE = re.compile(
+    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(\d{{1,2}})\s*[:|.\-–]?\s*$", re.IGNORECASE
 )
 # Any leading symbol is a bullet: PDF text keeps Wingdings glyphs such as U+F02D.
 _CLO_LINE = re.compile(r"^[^\w]*((?:CLO|CK)\s*\d+)\s*[:|.\-–]\s*(.+)$", re.IGNORECASE)
+_LONE_CLO_LINE = re.compile(r"^[^\w]*((?:CLO|CK)\s*\d+)\s*[:|.\-–]?\s*$", re.IGNORECASE)
 # Real syllabi without week numbers still list their units in teaching order.
 _UNIT_LINE = re.compile(
-    r"^\s*(?:[-•*]\s*)?(chương|chapter|chủ\s*đề|lecture|session|unit|bài)"
+    rf"^\s*{_LEADING_BULLET}(chương|chapter|chủ\s*đề|lecture|session|unit|bài)"
     r"\s+(\d{1,2}[a-z]?(?:-[a-z]+)?|[ivxlc]+)\s*[.:)\-–]\s*(.+)$",
     re.IGNORECASE,
 )
@@ -55,7 +64,7 @@ _CONTENT_HEADING = re.compile(
     re.IGNORECASE,
 )
 _GOALS_HEADING = re.compile(
-    r"^\s*(?:(?:\d+[.)]\s*)?course\s+(?:goals|objectives))\s*$",
+    r"^\s*(?:[^\w\s]\s*)?(?:(?:\d+[.)]\s*)?course\s+(?:goals|objectives))\s*:?\s*$",
     re.IGNORECASE,
 )
 _GOALS_STOP = re.compile(
@@ -65,6 +74,7 @@ _GOALS_STOP = re.compile(
 )
 _CHAPTER_HEADER = re.compile(r"^\s*chapters?\s*$", re.IGNORECASE)
 _BULLET = re.compile(r"^[^\w\s]\s+(.+)$")
+_BULLET_MARK = re.compile(r"^[^\w\s]\s+")
 _SECTION_MARK = re.compile(r"^\s*[❖■◆]")
 _TITLE_TAIL = re.compile(r"\s*(?:\.{3,}|…{2,}).*$|\s+(?:CLO|CK|CS|CR)\s*\d.*$", re.IGNORECASE)
 _TABLE_WEIGHT = re.compile(r"^\d{1,2}\s+(\D{2,60}?)\s+(\d+(?:[.,]\d+)?)\s*%")
@@ -77,8 +87,29 @@ _CLO_NOISE = re.compile(r"^(?:PLO\s*\d+(?:\s*[,;]\s*PLO\s*\d+)*[,;]?|[IRMTU])$",
 # A grading table names "Weight (%)" in a header cell and puts bare numbers in its rows.
 _WEIGHT_CELL = re.compile(r"weight|tỉ trọng|trọng số", re.IGNORECASE)
 _NUMBER = re.compile(r"\d{1,3}(?:[.,]\d+)?")
+_WEIGHT_VALUE = re.compile(r"(\d{1,3}(?:[.,]\d+)?)\s*%?")
 _ROW_NUMBER = re.compile(r"^(?:no\.?|stt|tt|số\s*tt|#)$", re.IGNORECASE)
 _NUMBERED_HEADING = re.compile(r"^\d+(?:\.\d+)*\.?\s+\D")
+_SCHEDULE_WEEK_COL = re.compile(r"^(?:week|tuần|buổi|session)$", re.IGNORECASE)
+_SCHEDULE_TOPIC_COL = re.compile(
+    r"topic|content|subject|module|nội\s+dung|chủ\s+đề|bài\s+học",
+    re.IGNORECASE,
+)
+_SCHEDULE_WEEK_CELL = re.compile(
+    r"^(?:(?:week|tuần|buổi|session)\s*)?(\d{1,2})(?:\s*[-–—]\s*\d{1,2})?$",
+    re.IGNORECASE,
+)
+_LONE_DUE = re.compile(
+    r"^(?:due\s+)?(?:(?:week|tuần)\s*(\d{1,2})|(\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}))\.?$",
+    re.IGNORECASE,
+)
+_LONE_COURSE_LABELS = {
+    "code": re.compile(r"^(?:course code|course id|mã (?:môn|học phần|ngành))(?:\s*\([^)]*\))?\s*[:：]?$", re.IGNORECASE),
+    "title": re.compile(r"^(?:course title|course|tên (?:môn|học phần|ngành)|môn(?:\s+học)?)(?:\s*\([^)]*\))?\s*[:：]?$", re.IGNORECASE),
+    "credits": re.compile(r"^(?:(?:number of )?credits|tín chỉ|số tín chỉ|khối lượng|workload)(?:\s*\([^)]*\))?\s*[:：]?$", re.IGNORECASE),
+    "term_start": re.compile(r"^(?:term start|ngày bắt đầu)(?:\s*\([^)]*\))?\s*[:：]?$", re.IGNORECASE),
+    "term_end": re.compile(r"^(?:term end|ngày kết thúc)(?:\s*\([^)]*\))?\s*[:：]?$", re.IGNORECASE),
+}
 _BLOOM = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
 _KINDS = {"quiz", "midterm", "final", "project", "homework", "other"}
 _MAX_CHARS = 120_000
@@ -161,8 +192,11 @@ def find_anchors(pages: list[str]) -> list[Anchor]:
 
 
 def _key(value: str) -> str:
-    # A table's cell boundary (" | " in extracted PDF text) is layout, not content (#291).
-    return " ".join(unicodedata.normalize("NFKC", value).replace("|", " ").casefold().split())
+    # A table's cell boundary (" | " in extracted PDF text) and heading separator
+    # punctuation (":" vs "." vs "-") are layout, not content (#291, #442).
+    folded = unicodedata.normalize("NFKC", value).replace("|", " ").casefold()
+    folded = _HEADING_SEPARATOR_RE.sub(" ", folded)
+    return " ".join(folded.split())
 
 
 def _contains(value: str, page: str) -> bool:
@@ -220,8 +254,10 @@ def _grading_rows(pages: list[str]) -> list[tuple[int, str, str, str]]:
                                  if re.search(r"[^\W\d_]{3,}", cell) and not _ROW_NUMBER.match(cell)), 0)
             elif len(cells) == 1 and _NUMBERED_HEADING.match(line.strip()):
                 column = None
-            elif column is not None and len(cells) > column and _NUMBER.fullmatch(cells[column]):
-                title, weight = re.sub(r"^\d+[.)]\s*", "", cells[title_at]), cells[column]
+            elif column is not None and len(cells) > column and (
+                weight_match := _WEIGHT_VALUE.fullmatch(cells[column])
+            ):
+                title, weight = re.sub(r"^\d+[.)]\s*", "", cells[title_at]), weight_match.group(1)
                 if re.search(r"[^\W\d_]", title) and float(weight.replace(",", ".")) <= 100:
                     rest = " | ".join(c for i, c in enumerate(cells) if i not in {title_at, column})
                     rows.append((page, title, weight, rest))
@@ -229,6 +265,45 @@ def _grading_rows(pages: list[str]) -> list[tuple[int, str, str, str]]:
                     if total >= 100 - 1e-6:  # a grading table adds up to 100%
                         column = None
     return rows
+
+
+def _schedule_table_weeks(pages: list[str]) -> list[dict]:
+    """Extract numbered weekly schedule rows from pipe-delimited tables."""
+    weeks: list[dict] = []
+    week_col: int | None = None
+    topic_col: int | None = None
+    for page, content in enumerate(pages, 1):
+        for line in content.splitlines():
+            cells = [cell.strip() for cell in line.split("|")]
+            if len(cells) > 1 and not any(_WEIGHT_CELL.search(cell) for cell in cells):
+                w_idx = next((i for i, cell in enumerate(cells) if _SCHEDULE_WEEK_COL.match(cell)), None)
+                t_idx = next(
+                    (
+                        i
+                        for i, cell in enumerate(cells)
+                        if i != w_idx and _SCHEDULE_TOPIC_COL.search(cell)
+                    ),
+                    None,
+                )
+                if w_idx is not None and t_idx is not None:
+                    week_col, topic_col = w_idx, t_idx
+                    continue
+            if week_col is not None and any(_WEIGHT_CELL.search(cell) for cell in cells):
+                week_col = topic_col = None
+                continue
+            if len(cells) == 1 and _NUMBERED_HEADING.match(line.strip()):
+                week_col = topic_col = None
+                continue
+            if week_col is not None and topic_col is not None and len(cells) > max(week_col, topic_col):
+                w_match = _SCHEDULE_WEEK_CELL.fullmatch(cells[week_col])
+                topic = cells[topic_col].strip()
+                if w_match and re.search(r"[^\W\d_]{3,}", topic):
+                    week_num = int(w_match.group(1))
+                    if 1 <= week_num <= MAX_WEEK:
+                        weeks.append(
+                            {"week": week_num, "topics": [topic], "source_page": page}
+                        )
+    return weeks
 
 
 def _chapter_table_topics(pages: list[str]) -> list[tuple[str, int]]:
@@ -266,26 +341,54 @@ def _chapter_table_topics(pages: list[str]) -> list[tuple[str, int]]:
 
 
 def _goals_topics(pages: list[str]) -> list[tuple[str, int]]:
-    """Fallback for MIT OCW-style syllabi listing concise topics under Course Goals."""
+    """Fallback for MIT OCW-style syllabi listing concise topics under Course Goals.
+
+    The list is either plain lines (one topic each) or bullets, as in cleaned exports that nest
+    "+ topic" under "- Course Goals:". In a bulleted list only bullets start topics: plain lines
+    before the first bullet are introduction, and plain lines after one continue that bullet.
+    """
     rows: list[tuple[str, int]] = []
+    section: list[list] = []  # [text, page] per topic in the current goals section
+    bulleted = False
     in_goals = False
+
+    def close() -> None:
+        nonlocal section, bulleted
+        rows.extend((" ".join(t.split()), pg) for t, pg in section)
+        section, bulleted = [], False
+
     for page, content in enumerate(pages, 1):
         for raw in content.splitlines():
             text = raw.strip()
             if not text:
                 continue
             if _GOALS_HEADING.match(text):
+                close()
                 in_goals = True
                 continue
             if not in_goals:
                 continue
-            if _GOALS_STOP.match(text) or _NUMBERED_HEADING.match(text) or _SECTION_MARK.match(text):
+            mark = _BULLET_MARK.match(text)
+            body = text[mark.end():] if mark else text
+            # A peer heading ends the list; a bulleted one ("- Format:") must read as a heading,
+            # so a goal bullet such as "+ Assessment methods" is still a topic.
+            peer = _GOALS_STOP.match(text) or (mark and body.endswith(":") and _GOALS_STOP.match(body))
+            if peer or _NUMBERED_HEADING.match(text) or _SECTION_MARK.match(text):
+                close()
                 in_goals = False
                 continue
-            if text.endswith((":", ".")) or len(text) > 90:
+            if text.endswith((":", ".")) or len(text) > 90 or not re.search(r"[^\W\d_]{3,}", text):
                 continue
-            if re.search(r"[^\W\d_]{3,}", text):
-                rows.append((text.split("|")[0].strip(), page))
+            topic = body.split("|")[0].strip()
+            if mark:
+                if not bulleted:
+                    section, bulleted = [], True  # plain lines so far were the introduction
+                section.append([topic, page])
+            elif bulleted:
+                section[-1][0] += " " + topic  # a wrapped bullet's continuation
+            else:
+                section.append([topic, page])
+    close()
     return rows
 
 
@@ -356,6 +459,19 @@ def _estimated_weeks(pages: list[str]) -> list[dict]:
             for week, (title, page) in enumerate(rows[:MAX_WEEK], 1)]
 
 
+def _is_structural_line(line: str) -> bool:
+    return bool(
+        _NUMBERED_HEADING.match(line)
+        or _SECTION_MARK.match(line)
+        or _CLO_LINE.match(line)
+        or _LONE_CLO_LINE.match(line)
+        or _WEEK_LINE.match(line)
+        or _LONE_WEEK_LINE.match(line)
+        or _LONE_WEIGHT.match(line)
+        or any(pattern.fullmatch(line) for pattern in _LONE_COURSE_LABELS.values())
+    )
+
+
 def _line_extract(pages: list[str]) -> dict:
     """Conservative offline fallback for explicitly labelled lines; no invented rows."""
     data = {"course": {}, "outcomes": [], "weeks": [], "assessments": [], "textbooks": []}
@@ -370,17 +486,102 @@ def _line_extract(pages: list[str]) -> dict:
     }
     data["assessments"] = [_assessment(title, weight, rest, page)
                            for page, title, weight, rest in _grading_rows(pages)]
+    seen_assessments = {
+        (a["source_page"], _key(a["title"]), a["weight"]) for a in data["assessments"]
+    }
+
+    def add_assessment(item: dict) -> dict:
+        sig = (item["source_page"], _key(item["title"]), item["weight"])
+        if sig not in seen_assessments:
+            seen_assessments.add(sig)
+            data["assessments"].append(item)
+            return item
+        return next(
+            existing
+            for existing in data["assessments"]
+            if (existing["source_page"], _key(existing["title"]), existing["weight"]) == sig
+        )
+
     for page, content in enumerate(pages, 1):
         label = None  # a grading table's row name, when its weight sits on a later line
+        pending_course_field: str | None = None
+        pending_week: int | None = None
+        pending_clo: str | None = None
+        last_vertical_assessment: dict | None = None
         for line in content.splitlines():
             line = line.strip()
-            field_line = re.sub(r"^[-−–•*]\s*", "", line)  # "− Course ID : PH212"
+            if not line:
+                continue
+            field_line = re.sub(rf"^\s*{_LEADING_BULLET}", "", line)  # "− Course ID : PH212"
+
+            if last_vertical_assessment is not None:
+                if due_match := _LONE_DUE.fullmatch(line):
+                    if last_vertical_assessment.get("due") is None:
+                        last_vertical_assessment["due"] = (
+                            f"week {int(due_match.group(1))}"
+                            if due_match.group(1)
+                            else due_match.group(2)
+                        )
+                    last_vertical_assessment = None
+                    label = None
+                    continue
+                last_vertical_assessment = None
+
+            if pending_course_field is not None:
+                field = pending_course_field
+                pending_course_field = None
+                if not _is_structural_line(field_line) and not SYLLABUS_HEADING.search(field_line):
+                    value = field_line.split("|")[0].strip()
+                    if field == "credits":
+                        cm = re.match(r"(\d+(?:[.,]\d+)?)", value)
+                        value = cm.group(1) if cm else ""
+                    if value and field not in data["course"]:
+                        data["course"][field] = {"value": value, "source_page": page}
+                        label = None
+                        continue
+
+            if pending_week is not None:
+                week_num = pending_week
+                if not _is_structural_line(field_line) and not SYLLABUS_HEADING.search(field_line):
+                    topic = field_line.split("|")[0].strip()
+                    if topic:
+                        data["weeks"].append({"week": week_num, "topics": [topic], "source_page": page})
+                        pending_week = None
+                        label = None
+                        continue
+                pending_week = None
+
+            if pending_clo is not None:
+                clo_code = pending_clo
+                if _CLO_NOISE.match(line):
+                    continue
+                pending_clo = None
+                if not _is_structural_line(field_line) and not SYLLABUS_HEADING.search(field_line):
+                    cells = [cell.strip() for cell in line.split("|")]
+                    text = " ".join(cell for cell in cells if cell and not _CLO_NOISE.match(cell))
+                    if text and all(o["code"] != clo_code for o in data["outcomes"]):
+                        data["outcomes"].append({"code": clo_code, "text": text, "source_page": page})
+                        label = None
+                        continue
+
+            matched_course = False
             for field, pattern in labels.items():
                 match = re.fullmatch(pattern + (r".*" if field == "credits" else ""), field_line,
                                      re.IGNORECASE)
                 if match and field not in data["course"]:
                     value = next(group for group in match.groups() if group).strip()
                     data["course"][field] = {"value": value, "source_page": page}
+                    matched_course = True
+            if not matched_course and "|" not in field_line:
+                for field, lone_pattern in _LONE_COURSE_LABELS.items():
+                    if field not in data["course"] and lone_pattern.fullmatch(field_line):
+                        pending_course_field = field
+                        label = None
+                        matched_course = True
+                        break
+            if matched_course and "|" not in field_line and pending_course_field is not None:
+                continue
+
             if match := _CLO_LINE.match(line):
                 code = match.group(1).replace(" ", "").upper()
                 cells = [cell.strip() for cell in match.group(2).split("|")]
@@ -388,24 +589,40 @@ def _line_extract(pages: list[str]) -> dict:
                 # A CLO is defined once; later rows cite it in other tables (#291).
                 if text and all(o["code"] != code for o in data["outcomes"]):
                     data["outcomes"].append({"code": code, "text": text, "source_page": page})
+            elif match := _LONE_CLO_LINE.match(line):
+                pending_clo = match.group(1).replace(" ", "").upper()
+                label = None
+                continue
+            elif match := _LONE_WEEK_LINE.match(line):
+                week_num = int(match.group(1))
+                if 1 <= week_num <= MAX_WEEK:
+                    pending_week = week_num
+                label = None
+                continue
             else:
                 week_match = _WEEK_LINE.match(line)
                 if week_match:
+                    remainder = week_match.group(2).strip()
+                    topic_cell = next((c.strip() for c in remainder.split("|") if c.strip()), remainder)
                     data["weeks"].append({"week": int(week_match.group(1)),
-                                          "topics": [week_match.group(2).strip()], "source_page": page})
+                                          "topics": [topic_cell], "source_page": page})
                 assess_line = week_match.group(2).strip() if week_match else line
-                if match := re.match(r"^[-•*]?\s*(.+?)\s*[:|]\s*(\d+(?:[.,]\d+)?)\s*%(.*)$", assess_line):
+                if match := re.match(
+                    rf"^\s*{_LEADING_BULLET}(.+?)\s*[:|]\s*(\d+(?:[.,]\d+)?)\s*%(.*)$",
+                    assess_line,
+                ):
                     if not week_match or _ASSESSMENT_HINT.search(match.group(1)):
-                        data["assessments"].append(_assessment(*match.groups(), page))
+                        add_assessment(_assessment(*match.groups(), page))
                 elif not week_match and (match := _TABLE_WEIGHT.match(line)):  # "2 Giữa kỳ 20 % ..."
-                    data["assessments"].append(
-                        _assessment(match.group(1), match.group(2), line[match.end():], page))
+                    add_assessment(_assessment(match.group(1), match.group(2), line[match.end():], page))
                 elif not week_match and (match := _LONE_WEIGHT.match(line)) and label:  # "Midterm" ... "30%"
-                    data["assessments"].append(_assessment(label, match.group(1), "", page))
+                    last_vertical_assessment = add_assessment(_assessment(label, match.group(1), "", page))
                     label = None
                     continue
-            if re.search(r"\w", line):
-                label = line if len(line) <= 80 and not _LONE_WEIGHT.match(line) else None
+            if re.search(r"\w", field_line):
+                label = field_line if len(field_line) <= 80 and not _LONE_WEIGHT.match(line) else None
+    if not data["weeks"]:
+        data["weeks"] = _schedule_table_weeks(pages)
     if not data["weeks"]:
         data["weeks"] = _estimated_weeks(pages)
     code = data["course"].get("code", {}).get("value")
@@ -426,6 +643,7 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
         raise InvalidSyllabusResponse("Syllabus JSON does not match the schema") from None
     warnings: list[Warning] = []
     graded = _grading_rows(pages)
+    schedule_table_weeks = {(row["source_page"], row["week"]) for row in _schedule_table_weeks(pages)}
 
     def warn(code, message, path, blocking=True):
         warnings.append(Warning(code, message, blocking, path))
@@ -478,7 +696,9 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                 if row["bloom_level"] not in _BLOOM:
                     row["bloom_level"] = "understand"
             elif section == "weeks":
-                numbers = {int(m.group(1)) for m in _WEEK.finditer(page)}
+                numbers = {int(m.group(1)) for m in _WEEK.finditer(page)} | {
+                    wk for sp, wk in schedule_table_weeks if sp == row["source_page"]
+                }
                 if not row["estimated"] and row["week"] not in numbers:
                     warn("ungrounded_field", "Week number was not found on the source page.", path)
                     continue
