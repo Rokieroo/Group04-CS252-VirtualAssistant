@@ -834,8 +834,8 @@ def test_schedule_only_formative_cards_stay_out_of_due_reviews_before_limit(
 
 
 def test_stage_write_lock_acquires_sqlite_write_reservation_before_read(app, client):
-    """On SQLite, _stage_write_lock issues a write reservation UPDATE before any SELECT refresh
-    so concurrent worker processes serialize cleanly, and rolls back on exception."""
+    """_stage_write_lock takes its write lock before any read and rolls back on exception:
+    on SQLite a write-reservation UPDATE, on PostgreSQL the roadmap then the node row lock."""
     headers = _headers(client, "sqlite-lock@example.com")
     course = client.post(
         "/api/v1/courses",
@@ -857,6 +857,7 @@ def test_stage_write_lock_acquires_sqlite_write_reservation_before_read(app, cli
     with app.state.database.sessions() as db:
         node = db.get(RoadmapNode, node_id)
         engine = db.get_bind()
+        dialect = engine.dialect.name
         event.listen(engine, "before_cursor_execute", _capture)
         try:
             with pytest.raises(RuntimeError, match="abort"), _stage_write_lock(db, node):
@@ -866,7 +867,16 @@ def test_stage_write_lock_acquires_sqlite_write_reservation_before_read(app, cli
         assert not db.in_transaction()
 
     assert statements, "expected SQL statements under _stage_write_lock"
-    assert statements[0].upper().startswith("UPDATE ROADMAP_NODES"), statements
+    if dialect == "sqlite":
+        # The write reservation comes before any read.
+        assert statements[0].upper().startswith("UPDATE ROADMAP_NODES"), statements
+    else:
+        # PostgreSQL: the roadmap row lock, then the node row lock, before the refresh.
+        first, second = (" ".join(s.upper().split()) for s in statements[:2])
+        assert first.startswith("SELECT ROADMAPS.ID"), statements
+        assert first.endswith("FOR NO KEY UPDATE"), statements
+        assert second.startswith("SELECT ROADMAP_NODES.ID"), statements
+        assert second.endswith("FOR UPDATE"), statements
 
 
 # --- Items F & G: Prerequisite gate check and downstream unlock on checkpoint -------------

@@ -70,19 +70,27 @@ _STAGE_LOCKS: tuple[threading.Lock, ...] = tuple(
 
 @contextmanager
 def _stage_write_lock(db, node: RoadmapNode) -> Iterator[None]:
-    """Serialize one stage's read-decide-write across threads and processes.
+    """Serialize gate-changing writes on one roadmap across threads and processes.
+
+    Gate state (locks before, unlocks after) spans the whole roadmap, so two stages of
+    the same roadmap must not be decided concurrently: a child with two prerequisites
+    passed at once would otherwise record no ``unlocked_by:`` event.
 
     On SQLite, a no-op UPDATE runs first in a fresh transaction to acquire the
     database's RESERVED write lock across worker processes before any read
     (avoiding deferred-read upgrade deadlocks and cross-process lost updates).
-    On PostgreSQL, ``SELECT ... FOR UPDATE`` takes the row lock. The node is
-    refreshed under the lock so decisions see the latest committed state.
+    On PostgreSQL, the roadmap row is locked first (``FOR NO KEY UPDATE``, the same
+    lock a syllabus save's roadmap UPDATE takes, so stage writes and syllabus saves
+    queue on the roadmap before either locks a node or the learner), then the node
+    ``FOR UPDATE``. The node is refreshed under the lock so decisions see the latest
+    committed state.
     """
     node_id = node.id
+    roadmap_id = node.roadmap_id
     # Release the connection before queueing on the stripe: a request waiting here must
     # not hold a pool connection the request holding the stripe needs.
     db.rollback()
-    with _STAGE_LOCKS[hash(node_id) % _STAGE_LOCK_STRIPES]:
+    with _STAGE_LOCKS[hash(roadmap_id) % _STAGE_LOCK_STRIPES]:
         if db.get_bind().dialect.name == "sqlite":
             touched = db.execute(
                 update(RoadmapNode)
@@ -96,6 +104,11 @@ def _stage_write_lock(db, node: RoadmapNode) -> Iterator[None]:
                 db.rollback()
                 raise HTTPException(404, "Roadmap node not found")
         else:
+            db.scalar(
+                select(Roadmap.id)
+                .where(Roadmap.id == roadmap_id)
+                .with_for_update(key_share=True)
+            )
             locked = db.scalar(
                 select(RoadmapNode.id).where(RoadmapNode.id == node_id).with_for_update()
             )
