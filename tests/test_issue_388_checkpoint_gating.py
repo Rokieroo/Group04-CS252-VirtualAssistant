@@ -14,7 +14,7 @@ from uuid import uuid4
 import pytest
 from alembic.config import Config
 from conftest import register
-from sqlalchemy import event, select, text
+from sqlalchemy import create_engine, event, select, text
 
 from alembic import command
 from app.catalog.exercises import quote_hash, store_private
@@ -47,9 +47,9 @@ from assistant.backend.models import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _load_migration_0033():
-    path = ROOT / "alembic" / "versions" / "0033_diagnostic_sessions.py"
-    spec = importlib.util.spec_from_file_location("migration_0033_test", path)
+def _load_migration_0034():
+    path = ROOT / "alembic" / "versions" / "0034_checkpoint_score_backfill.py"
+    spec = importlib.util.spec_from_file_location("migration_0034_test", path)
     module = importlib.util.module_from_spec(spec)
     assert spec is not None and spec.loader is not None
     spec.loader.exec_module(module)
@@ -517,18 +517,27 @@ def test_checkpoint_scoring_excludes_practice_only_ineligible_and_uncovered(
         db.rollback()
 
 
-# --- Item B: Migration 0033 backfill ------------------------------------------------------
+# --- Item B: Migration 0034 score repair ----------------------------------------------------
 
 
-def test_migration_0033_backfill_inherited_subject_max_score_and_conditional_update(
+def test_migration_0034_backfill_inherited_subject_max_score_and_conditional_update(
     monkeypatch,
 ):
-    """B(1,2,3,5): Backfill handles subject matches, preserves peak historical score,
+    """B(1,2,3,5): The repair handles subject matches, preserves peak historical score,
     raises lower existing scores (60->80), never replaces higher scores (90), and works
     across chunked IN-lists on an in-memory DB."""
-    m0033 = _load_migration_0033()
+    m0034 = _load_migration_0034()
     # Force multi-chunk execution on small test fixtures to prove chunking correctness.
-    monkeypatch.setattr(m0033, "_IN_CHUNK_SIZE", 2)
+    monkeypatch.setattr(m0034, "_IN_CHUNK_SIZE", 2)
+    chunk_lengths: list[int] = []
+    real_chunks = m0034._chunks
+
+    def recording_chunks(items, size=None):
+        for chunk in real_chunks(items, size):
+            chunk_lengths.append(len(chunk))
+            yield chunk
+
+    monkeypatch.setattr(m0034, "_chunks", recording_chunks)
 
     db_inst = Database("sqlite://")
     db_inst.create_schema()
@@ -601,7 +610,7 @@ def test_migration_0033_backfill_inherited_subject_max_score_and_conditional_upd
                         "VALUES (:id, 'catalog', 'res33', 'mcq', :p, '[\"A\",\"B\"]', 'A', "
                         "'P', 1, 'understand', :qh, 'ch33', 'CC-BY-4.0', 'verified')"
                     ),
-                    {"id": f"e33-{i}", "p": f"Q{i}", "qh": f"qh33-{i}"},
+                    {"id": f"e33-{i}", "p": f"Q{i}", "qh": quote_hash(f"Q{i}", ["A", "B"], "A")},
                 )
                 conn.execute(
                     text(
@@ -655,7 +664,7 @@ def test_migration_0033_backfill_inherited_subject_max_score_and_conditional_upd
                         },
                     )
 
-            m0033._backfill_best_test_score(conn)
+            m0034._backfill_best_test_score(conn)
 
             scores = dict(
                 conn.execute(
@@ -666,20 +675,139 @@ def test_migration_0033_backfill_inherited_subject_max_score_and_conditional_upd
                 ).all()
             )
             assert scores == {"m33-null": 90.0, "m33-raise": 80.0, "m33-keep": 90.0}
+            # Every candidate query really ran in several chunks of two.
+            assert chunk_lengths and max(chunk_lengths) == 2
+            assert chunk_lengths.count(2) > 1
     finally:
         db_inst.engine.dispose()
 
 
-def test_migration_0033_offline_sql_mode_skips_backfill_without_crashing(capsys):
-    """B(4): `alembic upgrade ... --sql` must emit DDL + a clear comment without crashing."""
+def test_migration_0034_offline_sql_mode_skips_backfill_without_crashing(capsys):
+    """B(4): `alembic upgrade ... --sql` must emit DDL + a clear comment without crashing,
+    telling an operator what to run before and after applying the SQL."""
     # No ini file: alembic/env.py would otherwise run logging.fileConfig, which disables
     # every existing logger and breaks caplog-based tests that run later in the session.
     cfg = Config()
     cfg.set_main_option("script_location", str(ROOT / "alembic"))
-    command.upgrade(cfg, "0032_rec_target_proficiency:0033_diagnostic_sessions", sql=True)
+    command.upgrade(cfg, "0032_rec_target_proficiency:0034_checkpoint_score_backfill", sql=True)
     sql = capsys.readouterr().out
     assert "CREATE TABLE diagnostic_sessions" in sql
     assert "Skipped roadmap_nodes.best_test_score data backfill in offline SQL mode" in sql
+    assert "Skipped roadmap_nodes.best_test_score repair (0034) in offline SQL mode" in sql
+    assert "Before applying this SQL" in sql
+    assert "After applying it" in sql
+
+
+def test_migration_0034_repairs_db_at_0033_and_skips_gate_locked_stages(tmp_path):
+    """A database already at 0033 gets the repair on `upgrade head`: a subject-matched
+    checkpoint is scored, while a stage its unfinished prerequisite locks keeps its
+    graded attempts without a (passing) score."""
+    db_path = tmp_path / "m0034.db"
+    url = f"sqlite:///{db_path.as_posix()}"
+    cfg = Config()
+    cfg.set_main_option("script_location", str(ROOT / "alembic"))
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "0033_diagnostic_sessions")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO users (id, email, password_hash, name, account_level, created_at) "
+                "VALUES ('u34', 'u34@example.com', 'h', 'U34', 'university', '2026-01-01 00:00:00')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO courses (id, owner_id, title, code, language, created_at) "
+                "VALUES ('c34', 'u34', 'CS', 'CS34', 'en', '2026-01-01 00:00:00')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO roadmaps (id, course_id, user_id, title, created_at) "
+                "VALUES ('r34', 'c34', 'u34', 'RM34', '2026-01-01 00:00:00')"
+            )
+        )
+        # open -> its own subject match scores it; locked is behind an unfinished parent.
+        for nid, title in [("parent", "Arrays"), ("open", "Sorting"), ("locked", "Trees")]:
+            conn.execute(
+                text(
+                    "INSERT INTO roadmap_nodes (id, roadmap_id, title, type, week, status, position) "
+                    "VALUES (:id, 'r34', :title, 'topic', 1, 'available', 0)"
+                ),
+                {"id": nid, "title": title},
+            )
+        conn.execute(
+            text(
+                "INSERT INTO roadmap_edges (roadmap_id, parent_id, child_id, kind, origin, "
+                "confidence, reason, created_at) VALUES ('r34', 'parent', 'locked', "
+                "'strict', 'llm', 1.0, '', '2026-01-01 00:00:00')"
+            )
+        )
+        conn.execute(
+            text("INSERT INTO subjects (id, slug, name) VALUES ('s34', 'subj-34', 'Subj 34')")
+        )
+        conn.execute(
+            text(
+                "INSERT INTO resources "
+                "(id, url, canonical_url, title, license, content_hash, verification_status, "
+                "failed_checks) VALUES ('res34', 'https://ocw.mit.edu/34', "
+                "'https://ocw.mit.edu/34', 'R34', 'CC-BY-4.0', 'ch34', 'verified', 0)"
+            )
+        )
+        for nid in ("open", "locked"):
+            conn.execute(
+                text(
+                    "INSERT INTO node_subjects (node_id, subject_id, confidence, method) "
+                    "VALUES (:nid, 's34', 0.85, 'rule')"
+                ),
+                {"nid": nid},
+            )
+        for i in range(10):
+            conn.execute(
+                text(
+                    "INSERT INTO exercises (id, origin, resource_id, type, prompt, choices, answer, "
+                    "location, difficulty, bloom_level, quote_hash, source_hash, license, "
+                    "verification_status) VALUES (:id, 'catalog', 'res34', 'mcq', :p, "
+                    "'[\"A\",\"B\"]', 'A', 'P', 1, 'understand', :qh, 'ch34', 'CC-BY-4.0', "
+                    "'verified')"
+                ),
+                {"id": f"e34-{i}", "p": f"Q{i}", "qh": quote_hash(f"Q{i}", ["A", "B"], "A")},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO exercise_subjects (exercise_id, subject_id) VALUES (:eid, 's34')"
+                ),
+                {"eid": f"e34-{i}"},
+            )
+            for nid in ("open", "locked"):
+                conn.execute(
+                    text(
+                        "INSERT INTO exercise_attempts (id, user_id, exercise_id, node_id, "
+                        "response, correct, created_at) VALUES (:id, 'u34', :eid, :nid, 'A', 1, "
+                        ":ts)"
+                    ),
+                    {
+                        "id": f"a34-{nid}-{i}",
+                        "eid": f"e34-{i}",
+                        "nid": nid,
+                        "ts": f"2026-01-01 00:00:{i:02d}",
+                    },
+                )
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        scores = dict(
+            conn.execute(text("SELECT id, best_test_score FROM roadmap_nodes")).all()
+        )
+        graded = conn.execute(
+            text("SELECT COUNT(*) FROM exercise_attempts WHERE node_id = 'locked'")
+        ).scalar()
+    engine.dispose()
+    assert scores == {"parent": None, "open": 100.0, "locked": None}
+    assert graded == 10
 
 
 # --- Item C: Formative cards stay attached to owning stage --------------------------------
