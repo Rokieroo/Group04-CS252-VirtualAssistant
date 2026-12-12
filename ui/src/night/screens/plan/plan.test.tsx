@@ -3,10 +3,9 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderNight } from "../../test/renderNight";
-import { useMina } from "../../shell/mina";
 import Library from "./Library";
 import Recap from "./Recap";
-import Schedule, { MINA_PROMPT } from "./Schedule";
+import Schedule from "./Schedule";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -108,19 +107,11 @@ it("keeps material uploads off until the file inventory has loaded", async () =>
   expect(calls.some((c) => c.method === "POST")).toBe(false);
 });
 
-function MinaProbe() {
-  const { context, isOpen } = useMina();
-  return <output aria-label="mina">{isOpen ? `${context.topic}|${context.prompt}` : "closed"}</output>;
-}
-
-it("adds an own task and asks Mina to rearrange the day", async () => {
+it("adds an own task", async () => {
   const calls: Call[] = [];
   const tasks: unknown[] = [];
   renderNight(
-    <>
-      <Schedule />
-      <MinaProbe />
-    </>,
+    <Schedule />,
     {
       route: "schedule",
       api: api(calls, (m, p, b) => {
@@ -148,9 +139,6 @@ it("adds an own task and asks Mina to rearrange the day", async () => {
   const post = calls.find((c) => c.method === "POST" && c.path === "/tasks");
   expect(post?.body).toMatchObject({ title: "Lab 3 report", duration_minutes: 90, priority: 2, goal_id: null });
 
-  await user.click(screen.getByRole("button", { name: "Ask Mina to rearrange" }));
-  expect(screen.getByLabelText("mina").textContent).toBe(`Schedule|${MINA_PROMPT}`);
-  expect(MINA_PROMPT).toBe("Nhờ Mina sắp xếp lại lịch học hôm nay.");
 });
 
 it("shows the first-week empty state on the recap", async () => {

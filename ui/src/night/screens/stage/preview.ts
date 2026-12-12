@@ -38,43 +38,51 @@ previewRoute("PATCH", re("/progress"), ({ match, body }) => {
 
 previewRoute("POST", re("/open"), () => new Response(null, { status: 204 }));
 
-/** One question copied from the sample's own file (Practice.txt, page 1). */
+/** Four questions, one of each kind, all copied from the sample's own file (Practice.txt, page 1). */
 const QUOTE = "To identify the stakeholders in a problem statement, list the end users, operational staff, project sponsors, and regulators affected by the system.";
-const CHOICES = [
-  "Only the development team",
-  "End users, operational staff, project sponsors, and regulators",
-  "Only the project sponsor",
-  "Competitors of the client",
+const SOURCE = { origin: "user_material" as const, source_id: "00000000-0000-0000-0000-000000000152", source_ref: "Practice.txt", source_page: 1, quote: QUOTE };
+const QUESTIONS: StageAssessment["questions"] = [
+  {
+    id: "pv_q1",
+    kind: "multiple_choice",
+    prompt: "Who are the stakeholders to list when you frame a problem statement?",
+    choices: ["Only the development team", "End users, operational staff, project sponsors, and regulators", "Only the project sponsor", "Competitors of the client"],
+    ...SOURCE,
+  },
+  { id: "pv_q2", kind: "true_false", prompt: "Regulators can be stakeholders of a system even if they never use it.", choices: ["True", "False"], ...SOURCE },
+  { id: "pv_q3", kind: "fill_blank", prompt: "List the end users, operational staff, project sponsors, and ____ affected by the system.", choices: [], ...SOURCE },
+  { id: "pv_q4", kind: "short_answer", prompt: "In your own words: why list every stakeholder before you design a solution?", choices: [], ...SOURCE },
 ];
-const CORRECT = 1;
+const norm = (t: string) => t.trim().toLowerCase().replace(/[.!?,;:]+$/, "");
+/**
+ * Preview grading only. The real server grades fill-in and written answers (planned contract,
+ * see QuestionKind in api.ts); here a written answer counts when it names who is affected.
+ */
+function grade(q: (typeof QUESTIONS)[number], a: { selected_index?: number; answer_text?: string } | undefined) {
+  if (q.id === "pv_q1") return { correct: a?.selected_index === 1, selected_index: a?.selected_index ?? -1, correct_index: 1, explanation: "The source lists four groups affected by the system." };
+  if (q.id === "pv_q2") return { correct: a?.selected_index === 0, selected_index: a?.selected_index ?? -1, correct_index: 0, explanation: "Regulators are named among the groups affected by the system." };
+  const text = a?.answer_text ?? "";
+  if (q.id === "pv_q3")
+    return { correct: norm(text) === "regulators" || norm(text) === "regulator", answer_text: text, expected_answer: "regulators", explanation: "The fourth group in the list is the regulators." };
+  const named = /(user|staff|sponsor|regulator|affect|everyone|need)/i.test(text) && text.trim().length >= 15;
+  return {
+    correct: named,
+    answer_text: text,
+    expected_answer: "So the solution serves everyone it affects: end users, staff, sponsors and regulators.",
+    explanation: "The page asks you to list everyone affected before designing, so no group's needs are missed.",
+  };
+}
 
 previewRoute("GET", re("/assessment"), ({ match }) => {
-  const out: StageAssessment = {
-    node_id: id(match),
-    title: "Stage check",
-    threshold_pct: 70,
-    time_limit_seconds: 600,
-    questions: [
-      {
-        id: "pv_q1",
-        prompt: "Who are the stakeholders to list when you frame a problem statement?",
-        choices: CHOICES,
-        origin: "user_material",
-        source_id: "00000000-0000-0000-0000-000000000152",
-        source_ref: "Practice.txt",
-        source_page: 1,
-        quote: QUOTE,
-      },
-    ],
-  };
+  const out: StageAssessment = { node_id: id(match), title: "Stage check", threshold_pct: 70, time_limit_seconds: 600, questions: QUESTIONS };
   return Response.json(out);
 });
 
 previewRoute("POST", re("/assessment:submit"), ({ match, body }) => {
-  const answers = ((body as Record<string, unknown> | null)?.answers ?? []) as { question_id: string; selected_index: number }[];
-  const picked = answers.find((a) => a.question_id === "pv_q1")?.selected_index ?? -1;
-  const passed = picked === CORRECT;
-  const score = passed ? 100 : 0;
+  const answers = ((body as Record<string, unknown> | null)?.answers ?? []) as { question_id: string; selected_index?: number; answer_text?: string }[];
+  const results = QUESTIONS.map((q) => ({ question_id: q.id, source_ref: "Practice.txt", source_page: 1, quote: QUOTE, ...grade(q, answers.find((x) => x.question_id === q.id)) }));
+  const score = Math.round((results.filter((r) => r.correct).length / QUESTIONS.length) * 100);
+  const passed = score >= 70;
   if (passed) setPreviewStatus(id(match), "verified_passed");
   const out: AssessmentResult = {
     score_pct: score,
@@ -85,18 +93,7 @@ previewRoute("POST", re("/assessment:submit"), ({ match, body }) => {
     unlocked_next_node_ids: [],
     weak_topics: passed ? [] : ["Problem framing"],
     recommended_level: passed ? "intermediate" : "basic",
-    question_results: [
-      {
-        question_id: "pv_q1",
-        correct: passed,
-        selected_index: picked,
-        correct_index: CORRECT,
-        explanation: "The source lists four groups affected by the system.",
-        source_ref: "Practice.txt",
-        source_page: 1,
-        quote: QUOTE,
-      },
-    ],
+    question_results: results,
     recommended_resources: [],
   };
   return Response.json(out);

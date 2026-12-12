@@ -24,7 +24,7 @@
 .rm-info{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 0;font-size:13px}
 .rm-info dd{margin:0}
 .rm-desc{font-size:13px}
-.rm-prop{margin-top:18px}
+.rm-prop{margin:18px 0}
 .rm-prop>summary{cursor:pointer;list-style:none;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
 .rm-prop>summary::-webkit-details-marker{display:none}
 .rm-prop>summary::before{content:"✦";color:var(--lav)}
@@ -62,7 +62,10 @@
 .sy-topic .chip{font-size:10px}
 .sy-check{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--muted);white-space:nowrap;cursor:pointer}
 .sy-check input{accent-color:var(--lav)}
-.sy-foot{margin-top:12px}
+.sy-check-block{display:flex;font-family:inherit}
+.sy-review{margin-top:4px}
+.sy-topic-opts{gap:10px;flex-wrap:nowrap}
+.sy-foot{margin-top:10px}
 .sy-actions{align-items:flex-end;gap:6px}
 .sy-warn{margin-bottom:12px}
 /* input…[type] outranks the theme's input[type=…] field rules. */
@@ -83,3 +86,44 @@ input.sy-cell[type]:focus{border-color:var(--lav);background:color-mix(in srgb,v
 .sy-protected-hint{margin:0 0 10px;font-size:12.5px}
 .sy-bulk{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 10px}
 input.sy-cell::placeholder{color:var(--muted);opacity:1}
+.sy-list li+li{margin-top:4px}
+.sy-review{flex-basis:100%}
+.rm-course{width:auto;max-width:260px}
+
+/* Graph roadmap: picking a node lights it and its links, dims the rest and opens the preview. */
+.rm-svg .g-node,.rm-svg .g-edge{transition:opacity .25s ease,stroke .25s ease}
+.rm-svg .g-node circle.halo{transform-box:fill-box;transform-origin:center;transition:opacity .2s ease}
+.rm-svg .g-node:hover circle.halo{opacity:.35}
+.rm-svg.rm-focus .g-edge:not(.hot){opacity:.25}
+.rm-svg .g-node.sel circle.halo{animation:rmSelPulse 1.6s ease-in-out infinite}
+/* Lit links flow from the prerequisite to what it unlocks. */
+.rm-svg .g-edge.hot:not(.cycle){stroke-dasharray:6 6;animation:rmFlow .9s linear infinite}
+@keyframes rmSelPulse{50%{transform:scale(1.35);opacity:.15}}
+@keyframes rmFlow{to{stroke-dashoffset:-12}}
+
+/* Stage preview panel (StagePeek): slides in, leaves faster than it came. */
+.rm-peek{width:380px;max-width:100vw;animation:rmPeekIn .28s cubic-bezier(.22,.8,.24,1)}
+.rm-peek.closing{animation:rmPeekOut .17s ease-in forwards;pointer-events:none}
+.rm-peek h2:focus{outline:none}
+.rm-peek-meta{font-size:12px;margin-top:4px}
+.rm-peek-swap{animation:rmPeekSwap .24s cubic-bezier(.22,.8,.24,1)}
+.rm-peek-rel{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.rm-peek-link,.rm-peek-src{animation:rmPeekRow .3s cubic-bezier(.22,.8,.24,1) backwards;animation-delay:calc(var(--i,0) * 45ms + 80ms)}
+.rm-peek-link{display:flex;gap:10px;align-items:center;min-height:40px;text-align:left;background:transparent;border:1px solid transparent;border-radius:10px;padding:8px 10px;color:var(--text);font:inherit;font-size:14px;cursor:pointer;transition:background .15s,border-color .15s}
+.rm-peek-link:hover,.rm-peek-link:focus-visible{background:rgb(255 255 255/.04);border-color:var(--line)}
+.rm-peek-link .dot{background:var(--c)}
+.rm-peek-src{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:13.5px}
+.rm-peek-src .faint{font-size:12px}
+.rm-peek-none{margin:8px 0 0;font-size:13px}
+@keyframes rmPeekIn{from{opacity:0;transform:translateX(32px)}}
+@keyframes rmPeekOut{to{opacity:0;transform:translateX(24px)}}
+@keyframes rmPeekSwap{from{opacity:0;transform:translateY(6px)}}
+@keyframes rmPeekRow{from{opacity:0;transform:translateX(10px)}}
+@media (prefers-reduced-motion:reduce){
+  .rm-peek,.rm-peek.closing,.rm-peek-swap,.rm-peek-link,.rm-peek-src,.rm-svg .g-node.sel circle.halo,.rm-svg .g-edge.hot{animation:none}
+}
+/* Weeks view: the row whose preview is open stays marked while the panel is up. */
+.rm-weeks .stage{transition:background .2s ease,box-shadow .2s ease}
+.rm-weeks .stage.sel{background:color-mix(in srgb,var(--lav) 9%,transparent);box-shadow:inset 2px 0 var(--lav)}
+.rm-weeks .stage.st-locked[role=button]{cursor:pointer}
+.rm-weeks .stage[role=button]:focus-visible{outline:2px solid var(--lav);outline-offset:-2px}

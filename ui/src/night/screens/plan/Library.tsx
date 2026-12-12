@@ -249,7 +249,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
           {L("Upload slides, notes or past exams. Pathly links each page to the right stage.", "Tải slide, ghi chú hoặc đề thi cũ lên. Pathly gắn từng trang vào đúng bước học.")}
         </Empty>
       ) : (
-        <div className="card list" aria-label={L("My materials", "Tài liệu của tôi")}>
+        <div className="lib-grid" aria-label={L("My materials", "Tài liệu của tôi")}>
           {inv.files.map((f) => {
             const [en, vi, tone] = STATUS[f.status] ?? [f.status, f.status, undefined];
             const stages = [...new Set(f.pages.flatMap((p) => p.links.filter((l) => !l.needs_review).map((l) => l.node_id)))].map(title).filter(Boolean);
@@ -317,7 +317,7 @@ function Textbooks({ onCount }: { onCount: (n: number) => void }) {
           {L("Add them when you review the syllabus and they show up here.", "Thêm sách khi xem lại đề cương, sách sẽ hiện ở đây.")}
         </Empty>
       ) : (
-        <div className="card list" aria-label={L("Textbooks", "Sách giáo khoa")}>
+        <div className="lib-grid" aria-label={L("Textbooks", "Sách giáo khoa")}>
           {data.books.map((b) => (
             <div className="lib-row" key={b.id}>
               <div style={{ minWidth: 0 }}>

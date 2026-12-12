@@ -26,7 +26,8 @@ const NAV: Partial<Record<RouteId, string>> = {
   upload: "roadmap",
   library: "library",
   schedule: "schedule",
-  recap: "schedule",
+  recap: "insights",
+  insights: "insights",
   review: "schedule",
   settings: "settings",
   catalog: "catalog",
@@ -37,6 +38,7 @@ const ICONS = {
   roadmap: "M3 5.5l4.5-2 5 2 4.5-2v11l-4.5 2-5-2-4.5 2z M7.5 3.5v11 M12.5 5.5v11",
   library: "M3.5 3.5h5v5h-5z M11.5 3.5h5v5h-5z M3.5 11.5h5v5h-5z M11.5 11.5h5v5h-5z",
   schedule: "M3.5 5h13v11.5h-13z M3.5 8.5h13 M7 3v3.5 M13 3v3.5",
+  insights: "M3.5 16.5h13 M4.5 13l4-4.5 3 2.5 4.5-5.5 M13 5.5h3v3",
   catalog: "M4 3.5h12v13H4z M7 7h6 M7 10h6 M7 13h4",
   costs: "M3.5 16.5h13 M5.5 13.5v-4 M9 13.5v-8 M12.5 13.5v-6 M16 13.5v-3",
 };
@@ -77,8 +79,8 @@ export function Shell({
   }, [exploreAllowed, graph]);
 
   const labels = k12
-    ? { roadmap: "Lộ trình", library: "Thư viện", schedule: "Lịch học", settings: "Cài đặt", catalog: "Nguồn", costs: "Chi phí" }
-    : { roadmap: "Roadmap", library: "Library", schedule: "Schedule", settings: "Settings", catalog: "Catalog", costs: "Costs" };
+    ? { roadmap: "Lộ trình", library: "Thư viện", schedule: "Lịch học", insights: "Phân tích", settings: "Cài đặt", catalog: "Nguồn", costs: "Chi phí" }
+    : { roadmap: "Roadmap", library: "Library", schedule: "Schedule", insights: "Insights", settings: "Settings", catalog: "Catalog", costs: "Costs" };
 
   return (
     <CrumbCtx.Provider value={setCrumb}>
@@ -90,7 +92,7 @@ export function Shell({
               <b className="sr">Pathly</b>
             </a>
             <nav>
-              {(["roadmap", "library", "schedule"] as const).map((k) => (
+              {(["roadmap", "library", "schedule", "insights"] as const).map((k) => (
                 <a key={k} href={k === "roadmap" ? roadmapHref : href(k)} data-nav={k} aria-current={tab === k ? "page" : undefined}>
                   <svg viewBox="0 0 20 20" aria-hidden="true">
                     <path d={ICONS[k]} />
@@ -141,13 +143,13 @@ export function Shell({
                       type="button"
                       className="btn sm gx-toggle"
                       aria-pressed={graph.exploring}
-                      title={k12 ? "Tương tác với đồ thị của bạn (G)" : "Interact with your graph (G)"}
+                      title={k12 ? "Tương tác với bản đồ kiến thức (G)" : "Interact with your knowledge map (G)"}
                       onClick={() => graph.setExploring(!graph.exploring)}
                     >
                       <span className="gx-spark" aria-hidden="true">
                         ✦
                       </span>{" "}
-                      {k12 ? "Khám phá đồ thị" : "Explore graph"} <kbd>G</kbd>
+                      {k12 ? "Bản đồ kiến thức" : "Knowledge map"} <kbd>G</kbd>
                     </button>
                   )}
                   {mode === "live" && Boolean(token) && (

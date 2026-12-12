@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { errorMessage } from "../../../api/backend";
 import { fetchExercisePointers, fetchNodeExercises, type ExerciseCitation, type ExerciseItem } from "../../../api/exercises";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { Alert, Button, Card, Cite, Empty, Skeleton, useToast } from "../../ui/kit";
 import { href } from "../../router";
-import { domainOf, fetchAssessment, fetchHint, isGrounded, isHttp, recordOpen, submitAssessment, submitAttempt, type AssessmentResult, type Hint, type StageAssessment } from "./api";
+import { BLANK, domainOf, fetchAssessment, fetchHint, isGrounded, isHttp, kindOf, recordOpen, submitAssessment, submitAttempt, type AssessmentResult, type Hint, type StageAnswer, type StageAssessment, type StageQuestion } from "./api";
 import { useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
 
@@ -150,7 +150,8 @@ function StageCheck({
   const L = useLabels();
   const { reloadRoadmap, roadmap } = useApp();
   const { data, error, loading, reload } = useAsync<StageAssessment>(() => fetchAssessment(nodeId), [nodeId]);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  // A choice index for multiple choice / true-false, the learner's text for fill-in and written answers.
+  const [answers, setAnswers] = useState<Record<string, number | string>>({});
   const [result, setResult] = useState<AssessmentResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -177,7 +178,11 @@ function StageCheck({
       </Empty>
     );
 
-  const all = data.questions.every((q) => answers[q.id] !== undefined);
+  const answered = (q: StageQuestion) => {
+    const a = answers[q.id];
+    return typeof a === "number" || (typeof a === "string" && a.trim().length > 0);
+  };
+  const all = data.questions.every(answered);
   const submit = async () => {
     if (!all || busy) return;
     setBusy(true);
@@ -185,7 +190,10 @@ function StageCheck({
     try {
       const r = await submitAssessment(
         nodeId,
-        data.questions.map((q) => ({ question_id: q.id, selected_index: answers[q.id] })),
+        data.questions.map((q): StageAnswer => {
+          const a = answers[q.id];
+          return typeof a === "number" ? { question_id: q.id, selected_index: a } : { question_id: q.id, answer_text: String(a).trim() };
+        }),
       );
       setResult(r);
       onDone(r);
@@ -236,6 +244,16 @@ function StageCheck({
               <div className="kicker" style={{ color: q.correct ? "var(--teal)" : "var(--red)" }}>
                 {L.questionOf(i + 1, data.questions.length)}
               </div>
+              {q.answer_text != null && (
+                <div className="st-answer">
+                  <span className="faint">{L.answerWas}</span> {q.answer_text}
+                </div>
+              )}
+              {q.expected_answer && !q.correct && (
+                <div className="st-answer">
+                  <span className="faint">{L.accepted}</span> {q.expected_answer}
+                </div>
+              )}
               <div style={{ marginTop: 4 }}>{q.explanation}</div>
               {q.quote && <p className="excerpt">“{q.quote}”</p>}
               <Cite>{[q.source_ref, q.source_page ? `p.${q.source_page}` : null].filter(Boolean).join(" · ")}</Cite>
@@ -300,10 +318,13 @@ function StageCheck({
         </Button>
       </div>
       {data.questions.map((q, i) => (
-        <fieldset className="card qcard st-q" key={q.id}>
+        <fieldset className="card qcard st-q" key={q.id} data-kind={kindOf(q)}>
           <legend className="st-sr">{L.questionOf(i + 1, data.questions.length)}</legend>
           <div className="row between">
-            <span className="kicker">{L.questionOf(i + 1, data.questions.length)}</span>
+            <span className="row st-qhead">
+              <span className="kicker">{L.questionOf(i + 1, data.questions.length)}</span>
+              <span className="chip st-kind">{L.qKinds[kindOf(q)]}</span>
+            </span>
             <button
               type="button"
               className="chip cite"
@@ -312,15 +333,7 @@ function StageCheck({
               {[q.source_ref, q.source_page ? `p.${q.source_page}` : null].filter(Boolean).join(" · ")}
             </button>
           </div>
-          <div className="q">{q.prompt}</div>
-          <div className="stack" style={{ gap: 8 }}>
-            {q.choices.map((c, j) => (
-              <label key={j} className={`btn st-choice${answers[q.id] === j ? " on" : ""}`}>
-                <input type="radio" name={q.id} checked={answers[q.id] === j} onChange={() => setAnswers((a) => ({ ...a, [q.id]: j }))} />
-                <span className="mono faint">{"ABCDEFGH"[j]}</span> {c}
-              </label>
-            ))}
-          </div>
+          <QuestionInput q={q} value={answers[q.id]} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
         </fieldset>
       ))}
       {submitError && <Alert tone="red">{submitError}</Alert>}
@@ -334,6 +347,48 @@ function StageCheck({
   );
 }
 
+/** One question's prompt and answer field, by kind. */
+function QuestionInput({ q, value, onChange }: { q: StageQuestion; value: number | string | undefined; onChange: (v: number | string) => void }) {
+  const L = useLabels();
+  const kind = kindOf(q);
+  const text = typeof value === "string" ? value : "";
+  if (kind === "fill_blank") {
+    const [before, after] = BLANK.test(q.prompt) ? q.prompt.split(BLANK, 2) : [q.prompt, ""];
+    return (
+      <div className="q st-fill">
+        {before}
+        <input type="text" className="st-blank" aria-label={L.blankLabel} value={text} maxLength={120} autoComplete="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} />
+        {after}
+      </div>
+    );
+  }
+  if (kind === "short_answer")
+    return (
+      <>
+        <div className="q">{q.prompt}</div>
+        <textarea className="st-written" rows={3} maxLength={600} aria-label={L.writtenLabel} aria-describedby={`${q.id}-hint`} value={text} onChange={(e) => onChange(e.target.value)} />
+        <div className="row between faint st-written-foot" id={`${q.id}-hint`}>
+          <span>{L.writtenHint}</span>
+          <span className="mono">{text.length}/600</span>
+        </div>
+      </>
+    );
+  const tf = kind === "true_false";
+  return (
+    <>
+      <div className="q">{q.prompt}</div>
+      <div className={tf ? "st-tf" : "stack"} style={tf ? undefined : { gap: 8 }}>
+        {q.choices.map((c, j) => (
+          <label key={j} className={`btn st-choice${value === j ? " on" : ""}`}>
+            <input type="radio" name={q.id} checked={value === j} onChange={() => onChange(j)} />
+            {!tf && <span className="mono faint">{"ABCDEFGH"[j]}</span>} {tf ? L.tf(c) : c}
+          </label>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /** Practice tab: cited exercises with hints, then the stage check. */
 export function Practice({
   nodeId,
@@ -342,17 +397,23 @@ export function Practice({
   onOpenSource,
   onCount,
   onShowSources,
+  startCheck,
 }: {
   nodeId: string;
   onShowSources: () => void;
   locked: boolean;
+  /** Bumped by the stage header's "Test me": opens the stage check straight away. */
+  startCheck?: number;
   onResult: (r: AssessmentResult) => void;
   onOpenSource: (s: SourceRef) => void;
   onCount?: (n: number) => void;
 }) {
   const L = useLabels();
   const toast = useToast();
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState(() => Boolean(startCheck) && !locked);
+  useEffect(() => {
+    if (startCheck && !locked) setChecking(true);
+  }, [startCheck, locked]);
   const ex = useAsync(
     () =>
       fetchNodeExercises(nodeId).then((r) => {

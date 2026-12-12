@@ -15,6 +15,7 @@ export type RouteId =
   | "stage"
   | "graph"
   | "schedule"
+  | "insights"
   | "library"
   | "review"
   | "recap"
@@ -34,6 +35,7 @@ export const ROUTES: RouteId[] = [
   "stage",
   "graph",
   "schedule",
+  "insights",
   "library",
   "review",
   "recap",

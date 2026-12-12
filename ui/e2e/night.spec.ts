@@ -16,6 +16,7 @@ const SCREENS = [
   ["roadmap", /Problem Framing/],
   ["program", /Your roadmap/],
   ["schedule", /Schedule/],
+  ["insights", /Insights/],
   ["library", /Library/],
   ["settings", /Settings/],
   ["catalog", /Catalog review/],
@@ -44,10 +45,19 @@ test("marking a stage studied shows on the roadmap graph", async ({ page }) => {
   await page.getByRole("tab", { name: "Graph" }).or(page.getByRole("button", { name: "Graph", exact: true })).first().click();
   const node = page.locator("#rmGraph [role=button]").first();
   const before = await node.getAttribute("aria-label");
+  // A node opens its preview; Open stage moves on to the stage page.
   await node.click();
+  await page.getByRole("dialog", { name: /Stage preview/ }).getByRole("link", { name: /Open stage/ }).click();
   await expect(page).toHaveURL(/#stage\//);
-  await page.getByRole("button", { name: "Mark as studied" }).click();
-  await expect(page.getByRole("button", { name: /Studied · undo/ })).toBeVisible();
+  // Mark as studied stays locked until the stage check passes: Test me, answer the four kinds.
+  await expect(page.getByRole("button", { name: "Mark as studied" })).toBeDisabled();
+  await page.getByRole("button", { name: "Test me" }).click();
+  await page.getByRole("radio", { name: /End users, operational staff/ }).click();
+  await page.getByRole("radio", { name: "True" }).click();
+  await page.getByRole("textbox", { name: "Fill in the blank" }).fill("regulators");
+  await page.getByRole("textbox", { name: "Your answer" }).fill("So the solution serves every user and regulator it affects.");
+  await page.getByRole("button", { name: "Submit answers" }).click();
+  await expect(page.getByRole("heading", { name: "Mastered" })).toBeVisible();
   await page.goto("/#roadmap");
   await page.getByRole("tab", { name: "Graph" }).or(page.getByRole("button", { name: "Graph", exact: true })).first().click();
   await expect(page.locator("#rmGraph [role=button]").first()).not.toHaveAttribute("aria-label", before!);
@@ -59,10 +69,10 @@ test("schedule shows the free time budget from Settings", async ({ page }) => {
   await expect(page.getByText(/Free time: [1-9][\d.]* h\/week/)).toBeVisible();
 });
 
-test("the rail has only the three tabs and Settings", async ({ page }) => {
+test("the rail has only the four tabs and Settings", async ({ page }) => {
   await page.goto("/#courses");
   const rail = page.getByRole("complementary", { name: "Primary" });
-  await expect(rail.locator("nav a")).toHaveText([/Roadmap/, /Library/, /Schedule/]);
+  await expect(rail.locator("nav a")).toHaveText([/Roadmap/, /Library/, /Schedule/, /Insights/]);
   await expect(rail.getByRole("link", { name: /Settings/ })).toBeVisible();
 });
 
@@ -161,7 +171,7 @@ test("explore mode: drag a node, open a stage from its card, and return to the p
   await search.fill("graph");
   await expect(backdropNodes(page)).toHaveCount(11);
   // On: the topbar button (or G); the page fades back and is out of reach.
-  await page.getByRole("button", { name: /Explore graph/ }).click();
+  await page.getByRole("button", { name: /Knowledge map/ }).click();
   await expect(page.locator("body")).toHaveClass(/exploring/);
   await expect(page.getByText("Drag to arrange · click a node to open it")).toBeVisible();
   await page.waitForTimeout(600);

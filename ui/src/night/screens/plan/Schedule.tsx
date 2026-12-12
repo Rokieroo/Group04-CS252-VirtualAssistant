@@ -7,18 +7,14 @@ import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
-import { useMina } from "../../shell/mina";
-import { Alert, Bar, Button, Chip, Empty, Head, IconButton, Modal, Seg, Skeleton, useToast } from "../../ui/kit";
+import { Alert, Button, Empty, Head, IconButton, Modal, Seg, Skeleton, useToast } from "../../ui/kit";
 import {
   addTask,
   checkIn,
   editTask,
   fetchToday,
-  loadProgress,
   loadSchedule,
-  loadWeekly,
   markRead,
-  overall,
   replan,
   type Activity,
   type ScheduleSnapshot,
@@ -30,7 +26,6 @@ import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, p
 const H0 = 7;
 const HOURS = 16;
 const PX = 44;
-export const MINA_PROMPT = "Nhờ Mina sắp xếp lại lịch học hôm nay.";
 
 type Proposal = { request: PlanRequest; plan: Plan };
 const overlaps = (a: { starts_at: string; ends_at: string }, b: { starts_at: string; ends_at: string }) =>
@@ -62,13 +57,10 @@ export default function Schedule() {
   const L = useL();
   useCrumb([L("Schedule", "Lịch học")]);
   const { user, courses, course, k12 } = useApp();
-  const mina = useMina();
   const toast = useToast();
   const tz = user?.timezone;
   const snap = useAsync(() => loadSchedule(), []);
   const today = useAsync(() => fetchToday(), []);
-  const weekly = useAsync(() => loadWeekly(), []);
-  const progress = useAsync(courses ? () => loadProgress(courses) : null, [courses]);
   // The Settings budget; a server without preferences leaves the device copy in charge.
   const prefs = useAsync(() => loadPreferences().catch(() => null), []);
   const budget = readStudyTime(prefs.data);
@@ -97,7 +89,6 @@ export default function Schedule() {
   const reloadAll = () => {
     snap.reload();
     today.reload();
-    weekly.reload();
   };
   async function act(fn: () => Promise<unknown>, message?: string) {
     setBusy(true);
@@ -153,7 +144,6 @@ export default function Schedule() {
     // No free windows this week yet: show the budget set in Settings instead of 0.
     || budget.weeklyHours * 60;
 
-  const askMina = () => mina.open({ topic: "Schedule", prompt: MINA_PROMPT, courseId: course?.id });
 
   return (
     <>
@@ -175,7 +165,6 @@ export default function Schedule() {
             <Button href={href("settings")}>
               {L("Free time", "Thời gian rảnh")}: {Math.round((freeMinutes / 60) * 10) / 10} h/{L("week", "tuần")}
             </Button>
-            <Button onClick={askMina}>{L("Ask Mina to rearrange", "Nhờ Mina sắp xếp lại")}</Button>
           </>
         }
       />
@@ -249,10 +238,6 @@ export default function Schedule() {
       ) : (
         <MonthCalendar todayKey={todayKey} data={data} taskName={taskName} />
       )}
-      <div className="grid g2" style={{ marginTop: 16 }}>
-        <ProgressCard rows={progress} focus={course?.id} />
-        <WeeklyCard weekly={weekly} />
-      </div>
       {data && (
         <TasksCard
           tasks={data.tasks}
@@ -587,131 +572,6 @@ function MonthCalendar({ todayKey, data, taskName }: { todayKey: string; data: S
         })}
       </div>
     </>
-  );
-}
-
-function ProgressCard({ rows, focus }: { rows: ReturnType<typeof useAsync<Awaited<ReturnType<typeof loadProgress>>>>; focus?: string }) {
-  const L = useL();
-  const { k12 } = useApp();
-  if (rows.error)
-    return (
-      <div className="card">
-        <Alert tone="red" action={<Button sm onClick={rows.reload}>{L("Retry progress", "Thử lại tiến độ")}</Button>}>
-          {rows.error}
-        </Alert>
-      </div>
-    );
-  if (!rows.data) return <Skeleton height={200} />;
-  const all = overall(rows.data);
-  const insight = (rows.data.find((r) => r.id === focus && r.insight) ?? rows.data.find((r) => r.insight))?.insight;
-  return (
-    <section className="card" aria-label={L("Course progress", "Tiến độ học tập")}>
-      <div className="row between">
-        <h3>{L("Course progress", "Tiến độ học tập")}</h3>
-        <span className="faint mono" style={{ fontSize: 11 }}>
-          {L("verified", "đã xác thực")} · {all.passed}/{all.total} {L("stages", "bước học")}
-        </span>
-      </div>
-      {!rows.data.length ? (
-        <p className="muted">{L("No courses yet.", "Chưa có môn học nào.")}</p>
-      ) : (
-        <>
-          <div className="pl-progress" aria-label={L("Overall progress", "Tiến độ tổng")}>
-            <Bar value={all.total ? all.passed / all.total : 0} />
-          </div>
-          <div className="stack" style={{ gap: 10, marginTop: 12 }}>
-            {rows.data.map((r) => {
-              const t = r.insight?.total_stages ?? 0;
-              const p = Math.max(0, Math.min(r.insight?.verified_passed_count ?? 0, t));
-              return (
-                <div key={r.id}>
-                  <div className="row between" style={{ fontSize: 13 }}>
-                    <span>{r.title}</span>
-                    <span className="faint mono" style={{ fontSize: 11 }}>
-                      {r.insight ? `${p}/${t}` : L("Insight unavailable", "Chưa tải được nhận xét")}
-                    </span>
-                  </div>
-                  {r.insight && (
-                    <>
-                      <Bar value={t ? p / t : 0} />
-                      <div className="faint" style={{ fontSize: 12 }}>
-                        {r.insight.self_marked_count} {L("self-marked", "tự đánh dấu")}
-                        {r.insight.last_test_score_pct != null && ` · ${L("Last test", "Bài kiểm tra gần nhất")} ${r.insight.last_test_score_pct}%`}
-                      </div>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
-      {/* Insights come in Vietnamese only until the API adds English (backend gap #432). */}
-      {insight?.message_vi && (
-        <div className="pl-insight" role="note" aria-label={L("Mina's insight", "Nhận xét của Mina")}>
-          <div className="row between">
-            <span className="kicker">{L("Mina's insight", "Nhận xét của Mina")}</span>
-            <Chip tone={insight.tone === "nudge" ? "amber" : insight.tone === "celebrate" ? "teal" : "lav"}>{toneLabel(insight.tone, L)}</Chip>
-          </div>
-          <p lang="vi">{insight.message_vi}</p>
-          {!k12 && <p className="faint" style={{ fontSize: 11.5, margin: 0 }}>Mina writes this note in Vietnamese.</p>}
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** CourseInsightsOut.tone is encourage | nudge | celebrate (pathly-v1 §5.5). */
-function toneLabel(tone: string, L: (en: string, vi: string) => string) {
-  if (tone === "nudge") return L("nudge", "nhắc nhẹ");
-  if (tone === "celebrate") return L("celebrate", "chúc mừng");
-  if (tone === "encourage") return L("encourage", "động viên");
-  return tone;
-}
-
-function WeeklyCard({ weekly }: { weekly: ReturnType<typeof useAsync<Awaited<ReturnType<typeof loadWeekly>>>> }) {
-  const L = useL();
-  if (weekly.error)
-    return (
-      <div className="card">
-        <Alert tone="red" action={<Button sm onClick={weekly.reload}>{L("Retry weekly summary", "Thử lại tổng kết tuần")}</Button>}>
-          {weekly.error}
-        </Alert>
-      </div>
-    );
-  if (!weekly.data) return <Skeleton height={200} />;
-  const r = weekly.data.report;
-  return (
-    <section className="card" aria-label={L("This week's progress", "Tiến độ tuần này")}>
-      <div className="row between">
-        <h3>{L("This week", "Tuần này")}</h3>
-        <a href={href("recap")} className="faint" style={{ fontSize: 12.5 }}>
-          {L("Weekly recap →", "Tổng kết tuần →")}
-        </a>
-      </div>
-      <div className="grid g3 pl-stats">
-        <div className="stat">
-          <span className="kicker">{L("Tasks", "Nhiệm vụ")}</span>
-          <b>
-            {r.completed_tasks}/{r.total_tasks}
-          </b>
-          <span className="muted" style={{ fontSize: 12 }}>{L("due this week, done", "đến hạn tuần này đã xong")}</span>
-        </div>
-        <div className="stat">
-          <span className="kicker">{L("Studied", "Đã học")}</span>
-          <b>{r.completed_minutes}m</b>
-          <span className="muted" style={{ fontSize: 12 }}>
-            {L(`of ${r.planned_minutes} min planned`, `trên ${r.planned_minutes} phút dự kiến`)}
-          </span>
-        </div>
-        <div className="stat">
-          <span className="kicker">{L("Missed", "Đã lỡ")}</span>
-          <b style={r.missed_sessions ? { color: "var(--amber)" } : undefined}>{r.missed_sessions}</b>
-          <span className="muted" style={{ fontSize: 12 }}>{L("sessions", "phiên học")}</span>
-        </div>
-      </div>
-      <Bar value={r.planned_minutes ? r.completed_minutes / r.planned_minutes : 0} />
-    </section>
   );
 }
 

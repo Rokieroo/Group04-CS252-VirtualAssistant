@@ -232,6 +232,49 @@ describe("#56 warning resolution", () => {
       }).some((w) => w.blocking),
     ).toBe(true);
   });
+  it("clears offline_unreadable once the learner manually enters syllabus content", () => {
+    const empty = {
+      ...valid(),
+      weeks: [],
+      outcomes: [],
+      assessments: [],
+      warnings: [
+        {
+          code: "offline_unreadable",
+          message: "No weeks, outcomes or assessments could be read without the AI parser; parse with AI or enter them.",
+          blocking: true,
+          path: "weeks",
+        },
+      ],
+    };
+    expect(validateDraft(empty).map((w) => w.code)).toContain("offline_unreadable");
+    expect(validateDraft(empty).some((w) => w.blocking)).toBe(true);
+
+    // Entering an outcome clears offline_unreadable, while weeks_empty still blocks until a week is added.
+    const outcomeOnly = {
+      ...empty,
+      outcomes: [{ code: "CLO1", description: "Solve linear systems" }],
+    };
+    expect(validateDraft(outcomeOnly).map((w) => w.code)).not.toContain("offline_unreadable");
+    expect(validateDraft(outcomeOnly).map((w) => w.code)).toContain("weeks_empty");
+
+    // Entering a valid study week unblocks confirmation completely.
+    const withWeek = {
+      ...empty,
+      weeks: [{ week: 1, topics: ["Vectors and matrices"] }],
+    };
+    expect(validateDraft(withWeek).some((w) => w.blocking)).toBe(false);
+
+    // Hiding a duplicate original topic clears duplicate_topic so read-only syllabus topics don't deadlock confirmation.
+    const hiddenDup = {
+      ...valid(),
+      weeks: [
+        { week: 1, topics: ["Sorting"], topic_details: [{ origin: "syllabus" as const }] },
+        { week: 2, topics: ["Sorting"], topic_details: [{ origin: "syllabus" as const, hidden: true }] },
+      ],
+    };
+    expect(validateDraft(hiddenDup).map((w) => w.code)).not.toContain("duplicate_topic");
+  });
   it("rechecks week ordering, duplicate topics, estimated weeks and assessment dates", () => {
     expect(
       validateDraft({

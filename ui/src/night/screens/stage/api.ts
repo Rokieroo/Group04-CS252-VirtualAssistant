@@ -21,9 +21,23 @@ export function recordOpen(nodeId: string) {
   void call(`${node(nodeId)}/open`, { method: "POST" }).catch(() => undefined);
 }
 
+/**
+ * Question kinds the stage check can render. The backend sends only multiple choice today
+ * (true/false works as a two-choice question); fill_blank and short_answer are the UI side of a
+ * planned contract: their answers go back as `answer_text` and the server grades them.
+ */
+export type QuestionKind = "multiple_choice" | "true_false" | "fill_blank" | "short_answer";
+/** Marks the blank in a fill_blank prompt, e.g. "Merging two halves takes ____ time." */
+export const BLANK = /_{3,}/;
+export const kindOf = (q: { kind?: QuestionKind | null; choices?: string[] }): QuestionKind =>
+  q.kind ?? (q.choices?.length === 2 && /^true$/i.test(q.choices[0]) && /^false$/i.test(q.choices[1]) ? "true_false" : "multiple_choice");
+
 export type StageQuestion = {
   id: string;
+  /** Absent: multiple choice. */
+  kind?: QuestionKind | null;
   prompt: string;
+  /** Empty for fill_blank and short_answer. */
   choices: string[];
   origin: "catalog" | "user_material" | "ai_formative";
   source_id?: string | null;
@@ -42,8 +56,11 @@ export type StageAssessment = {
 export type QuestionResult = {
   question_id: string;
   correct: boolean;
-  selected_index: number;
-  correct_index: number;
+  selected_index?: number | null;
+  correct_index?: number | null;
+  /** fill_blank / short_answer: what the learner wrote and what the source accepts. */
+  answer_text?: string | null;
+  expected_answer?: string | null;
   explanation: string;
   source_ref: string;
   source_page?: number | null;
@@ -71,13 +88,10 @@ export type AssessmentResult = {
   recommended_resources?: RecommendedResource[];
 };
 export const fetchAssessment = (nodeId: string) => call<StageAssessment>(`${node(nodeId)}/assessment`);
-export const submitAssessment = (nodeId: string, answers: { question_id: string; selected_index: number }[]) =>
+export type StageAnswer = { question_id: string; selected_index: number } | { question_id: string; answer_text: string };
+export const submitAssessment = (nodeId: string, answers: StageAnswer[]) =>
   call<AssessmentResult>(`${node(nodeId)}/assessment:submit`, { method: "POST", body: JSON.stringify({ answers }) });
 
-export type AskCitation = { source_id: string; page: number | null; quote: string; file_name: string | null };
-export type AskAnswer = { answer: string; found: boolean; citations: AskCitation[] };
-export const askStage = (nodeId: string, question: string) =>
-  call<AskAnswer>(`${node(nodeId)}/ask`, { method: "POST", body: JSON.stringify({ question }) });
 
 export type Hint = { level: number; content: string; refused: boolean; reason: string | null; citation: ExerciseCitation };
 export const fetchHint = (nodeId: string, exerciseId: string, level: number) =>

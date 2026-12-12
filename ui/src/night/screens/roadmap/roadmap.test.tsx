@@ -67,23 +67,27 @@ it("places the Final last, renders both panes and switches views with tab semant
   const tabs = screen.getByRole("tablist", { name: "Roadmap view" });
   const weeksTab = within(tabs).getByRole("tab", { name: "Weeks" });
   const graphTab = within(tabs).getByRole("tab", { name: "Graph" });
-  expect(weeksTab.getAttribute("aria-selected")).toBe("true");
+  expect(graphTab.getAttribute("aria-selected")).toBe("true");
   // Both panes are in the DOM; only the current one is shown.
   const wPane = container.querySelector('[data-pane="weeks"]') as HTMLElement;
   const gPane = container.querySelector('[data-pane="graph"]') as HTMLElement;
+  expect(gPane.hidden).toBe(false);
+  expect(wPane.hidden).toBe(true);
+  expect(gPane.querySelectorAll(".g-node")).toHaveLength(3);
+
+  fireEvent.click(weeksTab);
+  expect(weeksTab.getAttribute("aria-selected")).toBe("true");
+  expect(graphTab.getAttribute("aria-selected")).toBe("false");
   expect(wPane.hidden).toBe(false);
   expect(gPane.hidden).toBe(true);
-  expect(gPane.querySelectorAll(".g-node")).toHaveLength(3);
 
   fireEvent.click(graphTab);
   expect(graphTab.getAttribute("aria-selected")).toBe("true");
-  expect(weeksTab.getAttribute("aria-selected")).toBe("false");
-  expect(gPane.hidden).toBe(false);
-  expect(wPane.hidden).toBe(true);
-  // Graph nodes are keyboard buttons that open the stage.
+  // Graph nodes are keyboard buttons that open the stage preview drawer.
   const node = within(gPane).getByRole("button", { name: /Merge sort/ });
   fireEvent.keyDown(node, { key: "Enter" });
-  expect(location.hash).toBe("#stage/n2");
+  const peek = await screen.findByRole("dialog", { name: /Merge sort/ });
+  expect(within(peek).getByRole("link", { name: /Open stage/ }).getAttribute("href")).toBe("#stage/n2");
 });
 
 it("accepts a proposal and retries a lost Apply with the same idempotency key", async () => {
@@ -274,24 +278,24 @@ it("morphs without leaving the old pane on screen and cleans up on rapid toggles
   const wPane = container.querySelector('[data-pane="weeks"]') as HTMLElement;
   const gPane = container.querySelector('[data-pane="graph"]') as HTMLElement;
   const tabs = screen.getByRole("tablist", { name: "Roadmap view" });
-  fireEvent.click(within(tabs).getByRole("tab", { name: "Graph" }));
-  // The weeks pane fades out in place first...
-  expect(wPane.hidden).toBe(false);
-  expect(wPane.classList.contains("rm-leaving")).toBe(true);
+  fireEvent.click(within(tabs).getByRole("tab", { name: "Weeks" }));
+  // The graph pane fades out in place first...
+  expect(gPane.hidden).toBe(false);
+  expect(gPane.classList.contains("rm-leaving")).toBe(true);
   expect(anims.length).toBeGreaterThan(3);
   // ...and is gone once the fade ends, well before the node flights finish.
-  await waitFor(() => expect(wPane.hidden).toBe(true), { timeout: 600 });
-  expect(gPane.hidden).toBe(false);
-
-  // Rapid toggling: every switch cancels the previous flights and ends on the last view.
-  fireEvent.click(within(tabs).getByRole("tab", { name: "Weeks" }));
-  fireEvent.click(within(tabs).getByRole("tab", { name: "Graph" }));
-  fireEvent.click(within(tabs).getByRole("tab", { name: "Weeks" }));
   await waitFor(() => expect(gPane.hidden).toBe(true), { timeout: 600 });
   expect(wPane.hidden).toBe(false);
-  expect(wPane.classList.contains("rm-leaving")).toBe(false);
 
+  // Rapid toggling: every switch cancels the previous flights and ends on the last view.
   fireEvent.click(within(tabs).getByRole("tab", { name: "Graph" }));
+  fireEvent.click(within(tabs).getByRole("tab", { name: "Weeks" }));
+  fireEvent.click(within(tabs).getByRole("tab", { name: "Graph" }));
+  await waitFor(() => expect(wPane.hidden).toBe(true), { timeout: 600 });
+  expect(gPane.hidden).toBe(false);
+  expect(gPane.classList.contains("rm-leaving")).toBe(false);
+
+  fireEvent.click(within(tabs).getByRole("tab", { name: "Weeks" }));
   const live = anims.slice(-5);
   unmount();
   live.forEach((a) => expect(a.cancel).toHaveBeenCalled());
@@ -389,7 +393,7 @@ it("gives the loading syllabus-update dialog a focus target and returns focus to
   await screen.findByRole("heading", { name: "Algorithms" });
   const more = screen.getByRole("button", { name: /More/ });
   fireEvent.click(more);
-  fireEvent.click(screen.getByRole("menuitem", { name: "Update syllabus" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Apply syllabus changes" }));
   const dialog = await screen.findByRole("dialog");
   const cancel = within(dialog).getByRole("button", { name: "Cancel" });
   expect(document.activeElement).toBe(cancel);
@@ -431,7 +435,7 @@ it("does not refresh the old course when a syllabus update finishes after a cour
   );
   await screen.findByRole("heading", { name: "Algorithms" });
   fireEvent.click(screen.getByRole("button", { name: /More/ }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Update syllabus" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Apply syllabus changes" }));
   fireEvent.click(await screen.findByRole("button", { name: /Apply/ }));
   fireEvent.click(screen.getByRole("button", { name: "switch" }));
   expect(await screen.findByRole("heading", { name: "Networks" })).toBeTruthy();
@@ -640,7 +644,7 @@ it("still refreshes the shared roadmap when a syllabus update finishes after lea
   renderNight(<Leave />, { route: "roadmap", api });
   await screen.findByRole("heading", { name: "Algorithms" });
   fireEvent.click(screen.getByRole("button", { name: /More/ }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Update syllabus" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Apply syllabus changes" }));
   fireEvent.click(await screen.findByRole("button", { name: /Apply/ }));
   fireEvent.click(screen.getByRole("button", { name: "leave" }));
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Algorithms" })).toBeNull());

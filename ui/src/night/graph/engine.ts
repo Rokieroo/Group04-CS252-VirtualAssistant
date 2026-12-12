@@ -5,7 +5,7 @@
  * scaled to cover the window. It starts empty, grows node by node as documents are mapped,
  * and has three moods, driven by classes on <body> (see night.css):
  *   - background (default): dim, drifting slowly, ignores the cursor;
- *   - `building`: bright, nodes lean toward the cursor, hover lights up neighbours;
+ *   - `building`: bright, hover lights up neighbours (nodes never move toward the cursor);
  *   - `exploring`: like building, and the learner can drag and click nodes (explore mode).
  * DOM classes (.gx, .gl, s-*) match the prototype so the theme styles them.
  */
@@ -599,7 +599,7 @@ export class GraphEngine {
     return best as GNode | null;
   }
 
-  private step(m: { x: number; y: number } | null = null) {
+  private step() {
     const N = this.nodes;
     const cx = W / 2;
     const cy = H / 2;
@@ -663,16 +663,6 @@ export class GraphEngine {
       if (drift) {
         n.vx += Math.sin(this.t * 0.006 + n.ph) * 0.02;
         n.vy += Math.cos(this.t * 0.0045 + n.ph * 1.7) * 0.02;
-      }
-      if (m) {
-        const dx = m.x - n.x;
-        const dy = m.y - n.y;
-        const d = Math.hypot(dx, dy);
-        if (d < 170) {
-          const k = (1 - d / 170) * 0.05;
-          n.vx += dx * k * 0.35;
-          n.vy += dy * k * 0.35;
-        }
       }
       n.vx *= 0.82;
       n.vy *= 0.82;
@@ -758,14 +748,12 @@ export class GraphEngine {
       this.links.forEach((l) => l.el.classList.toggle("hl", !!focus && (l.a === focus || l.b === focus)));
       document.body.classList.toggle("g-hover", !!focus);
     }
-    // Nodes lean toward the cursor in the live moods (never with reduced motion). A still cursor
-    // keeps its pull at the settled frame rate; only a moving one keeps the graph at full rate.
-    const pull = this.reduced ? null : m;
+    // The cursor only lights nodes up; it no longer pulls them, so a moving cursor leaves the layout still.
     const steps = active ? (live ? 2 : 1) : this.idleEvery();
-    for (let i = 0; i < steps; i++) this.step(pull);
+    for (let i = 0; i < steps; i++) this.step();
     this.render();
     this.frameListeners.forEach((fn) => fn());
-    this.alpha = Math.max(this.alpha * Math.pow(0.992, active ? dt / 16.7 : 1), recent ? 0.12 : 0.04);
+    this.alpha = Math.max(this.alpha * Math.pow(0.992, active ? dt / 16.7 : 1), 0.04);
     if (active) this.lastActive = t;
     // Reduced motion: one frame per change (a drag, a hover, new data), no continuous loop.
     if (this.nodes.length && !this.reduced) this.raf = requestAnimationFrame(this.tick);

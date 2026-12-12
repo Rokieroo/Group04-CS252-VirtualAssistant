@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderNight } from "../../test/renderNight";
 import { STUDY_TIME_KEY } from "../account/studyTime";
@@ -47,20 +47,6 @@ it("starts the week in the learner's timezone once /me arrives", async () => {
   expect(screen.getByText("Dec 7 – 13, 2026")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "This week" }));
   expect(screen.getByText("Dec 14 – 20, 2026")).toBeTruthy();
-});
-
-it("labels the celebrate insight tone from the contract", async () => {
-  renderNight(<Schedule />, {
-    route: "schedule",
-    api: scheduleApi({ id: "u1", name: "A", timezone: "UTC", account_level: "university" }, (_m, p) =>
-      p === "/courses/c1/insights"
-        ? { course_id: "c1", current_week: 3, total_stages: 4, verified_passed_count: 4, self_marked_count: 0, remaining_to_pass_stage: 0, avg_study_to_test_hours: null, last_test_score_pct: 90, tone: "celebrate", message_vi: "Tuyệt vời!" }
-        : undefined,
-    ),
-  });
-  const note = await screen.findByRole("note", { name: "Mina's insight" });
-  const chip = within(note).getByText("celebrate");
-  expect(chip.className).toContain("teal");
 });
 
 it("plans the week within the study-time budget from Settings", () => {

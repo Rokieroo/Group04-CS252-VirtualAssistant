@@ -105,14 +105,17 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
           placeholder={L("Search saved sources and notes", "Tìm tài liệu và ghi chú")}
           aria-label={L("Search resources", "Tìm tài liệu")}
         />
-        <select value={course} onChange={(e) => setCourse(e.target.value)} aria-label={L("Course", "Môn học")}>
-          <option value="">{L("All courses", "Tất cả môn học")}</option>
-          {(courses ?? []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.code || c.title}
-            </option>
-          ))}
-        </select>
+        {/* Only filters that can narrow anything: one course needs no course picker. */}
+        {((courses?.length ?? 0) > 1 || course) && (
+          <select value={course} onChange={(e) => setCourse(e.target.value)} aria-label={L("Course", "Môn học")}>
+            <option value="">{L("All courses", "Tất cả môn học")}</option>
+            {(courses ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.code || c.title}
+              </option>
+            ))}
+          </select>
+        )}
         <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={L("Resource type", "Loại tài liệu")}>
           <option value="">{L("All types", "Tất cả loại")}</option>
           {types.map(([k, l]) => (
@@ -121,12 +124,15 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
             </option>
           ))}
         </select>
-        <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label={L("Proficiency", "Trình độ")}>
-          <option value="">{L("All levels", "Tất cả trình độ")}</option>
-          <option value="basic">{L("Basic", "Cơ bản")}</option>
-          <option value="intermediate">{L("Intermediate", "Trung bình")}</option>
-          <option value="advanced">{L("Advanced", "Nâng cao")}</option>
-        </select>
+        {/* The legacy Library cannot filter by level, so do not offer it there. */}
+        {(!lib.data?.legacy || level) && (
+          <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label={L("Proficiency", "Trình độ")}>
+            <option value="">{L("All levels", "Tất cả trình độ")}</option>
+            <option value="basic">{L("Basic", "Cơ bản")}</option>
+            <option value="intermediate">{L("Intermediate", "Trung bình")}</option>
+            <option value="advanced">{L("Advanced", "Nâng cao")}</option>
+          </select>
+        )}
         <Seg
           label={L("Status", "Trạng thái")}
           value={status}
@@ -168,7 +174,7 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
           </Empty>
         )
       ) : (
-        <div className="card list" aria-label={L("Saved sources", "Tài liệu đã lưu")}>
+        <div className="lib-grid" aria-label={L("Saved sources", "Tài liệu đã lưu")}>
           {rows.map((r) =>
             r.kind === "res" ? (
               <ResourceRow
@@ -241,7 +247,7 @@ function ResourceRow({ item, course, typeLabel, track, onRead }: { item: Resourc
             ))}
         </div>
       </div>
-      <div className="row" style={{ gap: 6, flexWrap: "nowrap", alignSelf: "start" }}>
+      <div className="row lib-actions">
         {item.source_page != null && <Chip tone="cite">{L(`Syllabus p.${item.source_page}`, `Đề cương tr.${item.source_page}`)}</Chip>}
         {own && (
           <Button sm onClick={onRead}>
@@ -322,7 +328,7 @@ function SavedRow({
           </p>
         )}
       </div>
-      <div className="row" style={{ gap: 6, flexWrap: "nowrap", alignSelf: "start" }}>
+      <div className="row lib-actions">
         {studied ? <Chip tone="teal">✓ {L("Studied", "Đã học")}</Chip> : null}
         {item.page != null && (
           <Button sm variant="ghost" onClick={onRead}>

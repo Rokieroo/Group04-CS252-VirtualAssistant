@@ -88,6 +88,14 @@ function setup(over: (m: string, p: string, b: unknown) => unknown = () => undef
   return calls;
 }
 
+it("shows Course / Roadmap / stage in the breadcrumb", async () => {
+  setup();
+  await screen.findByRole("heading", { name: "Merge sort" });
+  const crumb = document.getElementById("crumb")!;
+  await waitFor(() => expect(crumb.textContent).toMatch(/CS163.*Roadmap.*Merge sort/));
+  expect(within(crumb).getByRole("link", { name: "Roadmap" }).getAttribute("href")).toBe("#roadmap");
+});
+
 it("groups sources into your files, verified sources and unverified suggestions", async () => {
   setup();
   const own = await screen.findByRole("region", { name: "From your files" });
@@ -103,8 +111,30 @@ it("groups sources into your files, verified sources and unverified suggestions"
   expect(screen.getByRole("link", { name: "Dynamic programming" })).toBeTruthy();
 });
 
-it("marks the stage as studied and undoes it through the progress endpoint", async () => {
-  const calls = setup();
+it("keeps Mark as studied locked until a stage check passes; Test me opens the check", async () => {
+  setup((m, p) =>
+    p === "/roadmap-nodes/n1/assessment:submit"
+      ? { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 70, new_status: "verified_passed", recommended_level: "intermediate", question_results: [], recommended_resources: [] }
+      : undefined,
+  );
+  const mark = (await screen.findByRole("button", { name: "Mark as studied" })) as HTMLButtonElement;
+  expect(mark.disabled).toBe(true);
+  expect(screen.getByText(/Pass the stage check \(70% or more\) to unlock Mark as studied/)).toBeTruthy();
+  // Test me jumps straight into the stage check on the Practice tab.
+  fireEvent.click(screen.getByRole("button", { name: "Test me" }));
+  expect(screen.getByRole("tab", { name: /Practice/ }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(await screen.findByRole("radio", { name: /O\(n\)$/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Submit answers" }));
+  await screen.findByRole("heading", { name: "Mastered" });
+  expect(screen.queryByText(/to unlock Mark as studied/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Test me" })).toBeNull();
+});
+
+it("marks the stage as studied once a check passed before, and undoes it through the progress endpoint", async () => {
+  // A stage whose best check already passed (≥70%) but went back to review: Mark as studied is open.
+  const calls = setup((_m, p) =>
+    p === "/courses/c1/roadmaps" ? [{ ...ROADMAP, nodes: ROADMAP.nodes.map((n) => (n.id === "n1" ? { ...n, best_test_score: 80 } : n)) }] : undefined,
+  );
   fireEvent.click(await screen.findByRole("button", { name: "Mark as studied" }));
   const undo = await screen.findByRole("button", { name: "✓ Studied · undo" });
   expect(calls.find((c) => c.method === "PATCH")).toMatchObject({ path: "/roadmap-nodes/n1/progress", body: { status: "self_marked" } });
@@ -121,6 +151,63 @@ async function takeCheck() {
   fireEvent.click(await screen.findByRole("radio", { name: /O\(n\)$/ }));
   fireEvent.click(screen.getByRole("button", { name: "Submit answers" }));
 }
+
+it("asks varied question kinds and sends a choice index or the learner's text for each", async () => {
+  const src = { origin: "user_material", source_ref: "Week4_slides.pdf", source_page: 12, quote: "Merging takes linear time.", location: "" };
+  const calls = setup((m, p) =>
+    p === "/roadmap-nodes/n1/assessment"
+      ? {
+          node_id: "n1",
+          title: "Merge sort",
+          threshold_pct: 70,
+          questions: [
+            { id: "a", kind: "multiple_choice", prompt: "Cost of merging?", choices: ["O(1)", "O(n)"], ...src },
+            { id: "b", kind: "true_false", prompt: "Merging is linear.", choices: ["True", "False"], ...src },
+            { id: "c", kind: "fill_blank", prompt: "Merging takes ____ time.", choices: [], ...src },
+            { id: "d", kind: "short_answer", prompt: "Why is merging linear?", choices: [], ...src },
+          ],
+        }
+      : p === "/roadmap-nodes/n1/assessment:submit"
+        ? {
+            score_pct: 75,
+            best_test_score: 75,
+            passed: true,
+            threshold_pct: 70,
+            new_status: "verified_passed",
+            recommended_level: "intermediate",
+            question_results: [{ question_id: "c", correct: false, answer_text: "constant", expected_answer: "linear", explanation: "Each element is visited once.", source_ref: "Week4_slides.pdf", source_page: 12, quote: "Merging takes linear time." }],
+            recommended_resources: [],
+          }
+        : undefined,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Test me" }));
+  expect(await screen.findByText("Multiple choice")).toBeTruthy();
+  expect(screen.getByText("True / false")).toBeTruthy();
+  expect(screen.getByText("Written answer")).toBeTruthy();
+  const submit = screen.getByRole("button", { name: "Submit answers" }) as HTMLButtonElement;
+  fireEvent.click(screen.getByRole("radio", { name: /O\(n\)$/ }));
+  fireEvent.click(screen.getByRole("radio", { name: "True" }));
+  // The blank sits inside the sentence.
+  const blank = screen.getByRole("textbox", { name: "Fill in the blank" });
+  expect(blank.closest(".st-fill")?.textContent).toMatch(/Merging takes\s*time\./);
+  fireEvent.change(blank, { target: { value: "  constant " } });
+  expect(submit.disabled).toBe(true);
+  fireEvent.change(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: "Each element is copied once." } });
+  expect(submit.disabled).toBe(false);
+  fireEvent.click(submit);
+  await screen.findByRole("heading", { name: "Mastered" });
+  expect(calls.find((c) => c.path === "/roadmap-nodes/n1/assessment:submit")?.body).toEqual({
+    answers: [
+      { question_id: "a", selected_index: 1 },
+      { question_id: "b", selected_index: 0 },
+      { question_id: "c", answer_text: "constant" },
+      { question_id: "d", answer_text: "Each element is copied once." },
+    ],
+  });
+  // A wrong written answer shows what was written and what the source accepts.
+  expect(screen.getByText("constant")).toBeTruthy();
+  expect(screen.getByText("linear")).toBeTruthy();
+});
 
 it("a passed stage check shows Mastered and reloads the roadmap", async () => {
   const calls = setup((m, p) =>
@@ -154,26 +241,6 @@ it("a failed stage check shows basic sources and Try again", async () => {
   await screen.findByRole("heading", { name: "Not yet" });
   expect(within(screen.getByTestId("basic-sources")).getByText("Sorting, visualised")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-});
-
-it("the Ask drawer shows a cited answer and Esc returns focus", async () => {
-  const calls = setup((m, p) =>
-    p === "/roadmap-nodes/n1/ask"
-      ? { answer: "Merging is linear.", found: true, citations: [{ source_id: "p1", page: 12, quote: "Merging takes linear time.", file_name: "Week4_slides.pdf" }] }
-      : undefined,
-  );
-  const open = await screen.findByRole("button", { name: "Ask" });
-  open.focus();
-  fireEvent.click(open);
-  const drawer = await screen.findByRole("dialog", { name: /Ask: Merge sort/ });
-  fireEvent.change(within(drawer).getByRole("textbox"), { target: { value: "Why is merge linear?" } });
-  fireEvent.click(within(drawer).getByRole("button", { name: "Ask" }));
-  expect(await within(drawer).findByText("Merging is linear.")).toBeTruthy();
-  expect(within(drawer).getByRole("button", { name: "Week4_slides.pdf · p.12" })).toBeTruthy();
-  expect(calls.find((c) => c.path === "/roadmap-nodes/n1/ask")?.body).toEqual({ question: "Why is merge linear?" });
-  fireEvent.keyDown(document, { key: "Escape" });
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Ask: Merge sort/ })).toBeNull());
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ask" }));
 });
 
 it("uses Vietnamese labels for K-12 learners", async () => {

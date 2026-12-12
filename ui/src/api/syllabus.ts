@@ -61,9 +61,12 @@ const recalculated = new Set([
   "unverified_estimate",
 ]);
 export function validateDraft(d: SyllabusDraft): Warning[] {
+  const hasEnteredContent =
+    d.weeks.length > 0 || d.outcomes.length > 0 || d.assessments.length > 0;
   const result = d.warnings.filter(
     (w) =>
       !recalculated.has(w.code) &&
+      !(w.code === "offline_unreadable" && hasEnteredContent) &&
       !(
         manuallyReviewable.has(w.code) &&
         d.reviewed_warnings?.includes(warningKey(w))
@@ -104,12 +107,13 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
   d.weeks.forEach((w, i) => {
     if (!w.topics.some((t) => t.trim()))
       add("empty_week", "Each week needs at least one topic.", `weeks.${i}`);
-    for (const t of w.topics.filter((t) => t.trim())) {
+    w.topics.forEach((t, j) => {
+      if (!t.trim() || w.topic_details?.[j]?.hidden) return;
       const k = t.trim().toLocaleLowerCase();
       if (seen.has(k) && seen.get(k) !== w.week)
         add("duplicate_topic", `Topic ${t} appears in multiple weeks.`, `weeks.${i}`);
       seen.set(k, w.week);
-    }
+    });
   });
   d.outcomes.forEach((o, i) => {
     if (!o.description.trim())
