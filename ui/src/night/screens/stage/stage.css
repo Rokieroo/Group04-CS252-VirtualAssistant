@@ -12,8 +12,8 @@
 .st-choices-list{margin:0 0 6px;padding-left:22px;display:grid;gap:4px;color:var(--muted)}
 
 .st-q{border:1px solid var(--line);margin:0;min-width:0}
-.st-choice{justify-content:flex-start;border-radius:12px;text-align:left;cursor:pointer;gap:10px}
-.st-choice input{position:absolute;opacity:0;pointer-events:none}
+.st-choice{position:relative;justify-content:flex-start;border-radius:12px;text-align:left;cursor:pointer;gap:10px}
+.st-choice input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .st-choice.on{border-color:var(--lav);color:var(--text);background:color-mix(in srgb,var(--lav) 8%,transparent)}
 .st-choice:focus-within{outline:2px solid var(--lav);outline-offset:2px}
 .st-result h2{margin:0}
