@@ -1,0 +1,920 @@
+version: '1.0'
+note: >
+  Deterministic, bilingual (English + Vietnamese) prerequisite rules for IT/CS
+  and Vietnam K-12 roadmaps. Every subject_id and subject-level edge endpoint
+  maps onto data/catalog/subjects.yaml; fine-grained intra-course concepts live
+  under `concepts` and must form a strict DAG (verified by tests).
+
+concepts:
+  # --- Programming Fundamentals & OOP (prog.*) ---
+  - id: prog.variables
+    subject_id: prog.basics
+    name: Variables and data types
+    name_vi: Biến và kiểu dữ liệu
+    aliases:
+      - variables
+      - data types
+      - expressions and operators
+      - input output
+      - bien va kieu du lieu
+      - kieu du lieu
+      - bieu thuc
+
+  - id: prog.control-flow
+    subject_id: prog.basics
+    name: Control flow and loops
+    name_vi: Cấu trúc điều khiển và vòng lặp
+    aliases:
+      - control flow
+      - branching and loops
+      - conditionals
+      - loops
+      - re nhanh va vong lap
+      - cau truc re nhanh
+      - vong lap
+
+  - id: prog.functions
+    subject_id: prog.basics
+    name: Functions and modularization
+    name_vi: Hàm và lập trình hướng cấu trúc
+    aliases:
+      - functions
+      - subroutines
+      - parameter passing
+      - ham
+      - ham va tham so
+
+  - id: prog.arrays-strings
+    subject_id: prog.basics
+    name: Arrays and strings
+    name_vi: Mảng và chuỗi
+    aliases:
+      - arrays
+      - one dimensional arrays
+      - two dimensional arrays
+      - strings
+      - mang mot chieu
+      - mang hai chieu
+      - mang va chuoi
+      - chuoi ky tu
+
+  - id: prog.pointers
+    subject_id: prog.systems
+    name: Pointers and dynamic memory
+    name_vi: Con trỏ và cấp phát động
+    aliases:
+      - pointers
+      - dynamic memory allocation
+      - memory addresses
+      - con tro
+      - cap phat dong
+      - con tro va cap phat dong
+
+  - id: prog.structs
+    subject_id: prog.basics
+    name: Structs and records
+    name_vi: Kiểu cấu trúc
+    aliases:
+      - structs
+      - structures
+      - records
+      - kieu cau truc
+      - cau truc du lieu co ban
+
+  - id: prog.recursion
+    subject_id: prog.basics
+    name: Recursion
+    name_vi: Đệ quy
+    aliases:
+      - recursive functions
+      - base case
+      - de quy
+      - ham de quy
+
+  - id: prog.file-io
+    subject_id: prog.basics
+    name: File input and output
+    name_vi: Xử lý tệp
+    aliases:
+      - file io
+      - file handling
+      - xu ly tep
+      - doc ghi tep
+      - tap tin
+
+  - id: prog.classes
+    subject_id: prog.oop
+    name: Classes and objects
+    name_vi: Lớp và đối tượng
+    aliases:
+      - classes
+      - objects
+      - encapsulation
+      - constructors
+      - lop va doi tuong
+      - dong goi
+
+  - id: prog.inheritance
+    subject_id: prog.oop
+    name: Inheritance and polymorphism
+    name_vi: Kế thừa và đa hình
+    aliases:
+      - inheritance
+      - polymorphism
+      - abstract classes
+      - interfaces
+      - ke thua
+      - da hinh
+      - ke thua va da hinh
+
+  - id: prog.generics
+    subject_id: prog.oop
+    name: Generics and templates
+    name_vi: Khuôn mẫu và kiểu tổng quát
+    aliases:
+      - generics
+      - templates
+      - generic programming
+      - khuon mau
+
+  - id: prog.design-patterns
+    subject_id: prog.oop
+    name: Design patterns
+    name_vi: Mẫu thiết kế
+    aliases:
+      - software design patterns
+      - solid principles
+      - mau thiet ke
+
+  # --- Data Structures & Algorithms (ds.*) ---
+  - id: ds.complexity
+    subject_id: ds.algorithms
+    name: Algorithm complexity analysis
+    name_vi: Phân tích độ phức tạp thuật toán
+    aliases:
+      - complexity analysis
+      - big o notation
+      - asymptotic analysis
+      - time and space complexity
+      - phan tich do phuc tap
+      - do phuc tap thuat toan
+
+  - id: ds.linked-lists
+    subject_id: ds.lists
+    name: Linked lists
+    name_vi: Danh sách liên kết
+    aliases:
+      - singly linked list
+      - doubly linked list
+      - danh sach lien ket
+      - danh sach lien ket don
+      - danh sach lien ket doi
+
+  - id: ds.stacks
+    subject_id: ds.lists
+    name: Stacks
+    name_vi: Ngăn xếp
+    aliases:
+      - stack
+      - lifo
+      - ngan xep
+
+  - id: ds.queues
+    subject_id: ds.lists
+    name: Queues
+    name_vi: Hàng đợi
+    aliases:
+      - queue
+      - fifo
+      - circular queue
+      - hang doi
+
+  - id: ds.searching
+    subject_id: ds.algorithms
+    name: Searching algorithms
+    name_vi: Thuật toán tìm kiếm
+    aliases:
+      - binary search
+      - linear search
+      - searching
+      - tim kiem nhi phan
+      - tim kiem tuan tu
+      - thuat toan tim kiem
+
+  - id: ds.sorting
+    subject_id: ds.algorithms
+    name: Sorting algorithms
+    name_vi: Thuật toán sắp xếp
+    aliases:
+      - sorting
+      - quicksort
+      - mergesort
+      - heapsort
+      - insertion sort
+      - sap xep
+      - thuat toan sap xep
+
+  - id: ds.hash-tables
+    subject_id: ds.lists
+    name: Hash tables
+    name_vi: Bảng băm
+    aliases:
+      - hashing
+      - hash map
+      - collision resolution
+      - bang bam
+      - ham bam
+
+  - id: ds.trees-core
+    subject_id: ds.trees
+    name: Trees and binary trees
+    name_vi: Cây và cây nhị phân
+    aliases:
+      - trees
+      - binary trees
+      - tree traversal
+      - cay nhi phan
+      - duyet cay
+
+  - id: ds.bst
+    subject_id: ds.trees
+    name: Binary search trees and balanced trees
+    name_vi: Cây nhị phân tìm kiếm và cây cân bằng
+    aliases:
+      - binary search tree
+      - avl tree
+      - red black tree
+      - b tree
+      - balanced search trees
+      - cay nhi phan tim kiem
+      - cay avl
+      - cay can bang
+
+  - id: ds.heaps
+    subject_id: ds.trees
+    name: Heaps and priority queues
+    name_vi: Heap và hàng đợi ưu tiên
+    aliases:
+      - binary heap
+      - priority queue
+      - min heap
+      - max heap
+      - hang doi uu tien
+      - cay heap
+
+  - id: ds.graphs-core
+    subject_id: ds.trees
+    name: Graphs and graph representation
+    name_vi: Đồ thị và biểu diễn đồ thị
+    aliases:
+      - graphs
+      - graph theory
+      - adjacency list
+      - adjacency matrix
+      - do thi
+      - bieu dien do thi
+
+  - id: ds.bfs
+    subject_id: ds.trees
+    name: Breadth-first search
+    name_vi: Tìm kiếm theo chiều rộng
+    aliases:
+      - bfs
+      - breadth first traversal
+      - tim kiem theo chieu rong
+
+  - id: ds.dfs
+    subject_id: ds.trees
+    name: Depth-first search
+    name_vi: Tìm kiếm theo chiều sâu
+    aliases:
+      - dfs
+      - depth first traversal
+      - topological sort
+      - strongly connected components
+      - tim kiem theo chieu sau
+      - sap xep topo
+
+  - id: ds.shortest-paths
+    subject_id: ds.algorithms
+    name: Shortest path algorithms
+    name_vi: Thuật toán đường đi ngắn nhất
+    aliases:
+      - shortest paths
+      - dijkstra
+      - bellman ford
+      - floyd warshall
+      - duong di ngan nhat
+
+  - id: ds.mst
+    subject_id: ds.algorithms
+    name: Minimum spanning trees
+    name_vi: Cây khung nhỏ nhất
+    aliases:
+      - minimum spanning tree
+      - prim algorithm
+      - kruskal algorithm
+      - union find
+      - disjoint set
+      - cay khung nho nhat
+
+  - id: ds.divide-conquer
+    subject_id: ds.algorithms
+    name: Divide and conquer
+    name_vi: Chia để trị
+    aliases:
+      - master theorem
+      - recurrence relations
+      - chia de tri
+
+  - id: ds.greedy
+    subject_id: ds.algorithms
+    name: Greedy algorithms
+    name_vi: Thuật toán tham lam
+    aliases:
+      - greedy
+      - huffman coding
+      - thuat toan tham lam
+
+  - id: ds.backtracking
+    subject_id: ds.algorithms
+    name: Backtracking and branch and bound
+    name_vi: Quay lui và nhánh cận
+    aliases:
+      - backtracking
+      - branch and bound
+      - quay lui
+      - nhanh can
+
+  - id: ds.dp
+    subject_id: ds.algorithms
+    name: Dynamic programming
+    name_vi: Quy hoạch động
+    aliases:
+      - memoization
+      - knapsack
+      - longest common subsequence
+      - quy hoach dong
+
+  # --- Databases (db.*) ---
+  - id: db.er-modeling
+    subject_id: db.design
+    name: Entity-relationship modeling
+    name_vi: Mô hình thực thể kết hợp
+    aliases:
+      - er model
+      - er diagram
+      - entity relationship
+      - mo hinh er
+      - mo hinh thuc the ket hop
+
+  - id: db.relational-model
+    subject_id: db.design
+    name: Relational model and algebra
+    name_vi: Mô hình quan hệ và đại số quan hệ
+    aliases:
+      - relational model
+      - relational algebra
+      - mo hinh quan he
+      - dai so quan he
+
+  - id: db.normalization
+    subject_id: db.design
+    name: Database normalization
+    name_vi: Chuẩn hóa cơ sở dữ liệu
+    aliases:
+      - functional dependencies
+      - normal forms
+      - bcnf
+      - chuan hoa co so du lieu
+      - phu thuoc ham
+
+  - id: db.indexing
+    subject_id: db.transactions
+    name: Indexing and query optimization
+    name_vi: Chỉ mục và tối ưu truy vấn
+    aliases:
+      - database indexing
+      - b+ tree index
+      - query optimization
+      - query execution plan
+      - chi muc
+      - toi uu hoa truy van
+
+  # --- Operating Systems (os.*) ---
+  - id: os.threads
+    subject_id: os.process
+    name: Threads and concurrency
+    name_vi: Luồng và xử lý đồng thời
+    aliases:
+      - multithreading
+      - threads
+      - luong va dong thoi
+      - da luong
+
+  - id: os.scheduling
+    subject_id: os.process
+    name: CPU scheduling
+    name_vi: Định thời CPU
+    aliases:
+      - process scheduling
+      - round robin
+      - dinh thoi cpu
+      - lap lich tien trinh
+
+  - id: os.synchronization
+    subject_id: os.process
+    name: Synchronization and deadlocks
+    name_vi: Đồng bộ hóa và tắc nghẽn
+    aliases:
+      - mutex
+      - semaphores
+      - deadlocks
+      - critical section
+      - dong bo hoa
+      - tac nghen
+
+  # --- Computer Networks (net.*) ---
+  - id: net.network-layer
+    subject_id: net.protocols
+    name: Network layer and routing
+    name_vi: Tầng mạng và định tuyến
+    aliases:
+      - ip addressing
+      - subnetting
+      - routing algorithms
+      - tang mang
+      - dinh tuyen
+
+  - id: net.transport
+    subject_id: net.protocols
+    name: Transport layer protocols
+    name_vi: Tầng giao vận
+    aliases:
+      - tcp and udp
+      - congestion control
+      - reliable data transfer
+      - tang giao van
+
+  - id: net.application
+    subject_id: net.protocols
+    name: Application layer protocols
+    name_vi: Tầng ứng dụng
+    aliases:
+      - http and dns
+      - socket programming
+      - tang ung dung
+
+  # --- Vietnam K-12 Calculus & Functions (k12.*) ---
+  - id: k12.limits
+    subject_id: k12.functions
+    name: Limits and continuity
+    name_vi: Giới hạn và hàm số liên tục
+    aliases:
+      - limits
+      - continuity
+      - gioi han cua day so
+      - gioi han cua ham so
+      - ham so lien tuc
+
+  - id: k12.derivatives
+    subject_id: k12.functions
+    name: Derivatives and applications
+    name_vi: Đạo hàm và ứng dụng
+    aliases:
+      - derivatives
+      - differentiation
+      - dao ham
+      - ung dung dao ham
+
+  - id: k12.integrals
+    subject_id: k12.functions
+    name: Antiderivatives and integrals
+    name_vi: Nguyên hàm và tích phân
+    aliases:
+      - antiderivatives
+      - integrals
+      - integration
+      - nguyen ham
+      - tich phan
+
+edges:
+  # --- Computational Thinking (CS252 / CSC10014) ---
+  - parent: ct.framing
+    child: ct.ladder
+    confidence: 0.90
+    reason: Solution ladder selects the simplest tier after framing the problem
+  - parent: ct.framing
+    child: ct.requirements
+    confidence: 0.92
+    reason: Requirements specify constraints derived from the framed problem
+  - parent: ct.requirements
+    child: ct.decomposition
+    confidence: 0.88
+    reason: Task decomposition breaks functional requirements into subtasks
+  - parent: ct.requirements
+    child: ct.use-cases
+    confidence: 0.90
+    reason: Use cases formalize actor interactions from elicited requirements
+  - parent: ct.decomposition
+    child: ct.pipelines
+    confidence: 0.85
+    reason: Success pipelines connect decomposed tasks into an executable workflow
+  - parent: ct.use-cases
+    child: ct.architecture
+    confidence: 0.88
+    reason: System architecture organizes components to satisfy core use cases
+  - parent: ct.requirements
+    child: ct.architecture
+    confidence: 0.88
+    reason: Architecture decisions satisfy functional and non-functional requirements
+  - parent: ct.pipelines
+    child: ct.evaluation
+    confidence: 0.88
+    reason: Evaluation benchmarks measure the reliability of the built pipeline
+  - parent: ct.architecture
+    child: ct.retrieval
+    confidence: 0.82
+    reason: Retrieval components integrate into the overall system architecture
+  - parent: ct.architecture
+    child: ct.performance
+    confidence: 0.85
+    reason: Performance optimization targets bottlenecks in the designed architecture
+  - parent: ct.architecture
+    child: ct.deployment
+    confidence: 0.85
+    reason: Deployment packages and serves the architected system components
+  - parent: ct.evaluation
+    child: ct.deployment
+    confidence: 0.82
+    reason: Evaluation verifies quality thresholds before deployment
+  - parent: ct.deployment
+    child: ct.project
+    confidence: 0.80
+    reason: Final project presentation demonstrates the deployed system
+
+  # --- Programming Fundamentals -> OOP & Systems ---
+  - parent: prog.variables
+    child: prog.control-flow
+    confidence: 0.95
+    reason: Branching and loops evaluate expressions built from variables and types
+  - parent: prog.control-flow
+    child: prog.functions
+    confidence: 0.92
+    reason: Functions encapsulate structured control flow into reusable routines
+  - parent: prog.control-flow
+    child: prog.arrays-strings
+    confidence: 0.92
+    reason: Iterating over arrays and strings relies on loops and indexing
+  - parent: prog.functions
+    child: prog.recursion
+    confidence: 0.95
+    reason: Recursion is a function invoking itself toward a base case
+  - parent: prog.arrays-strings
+    child: prog.pointers
+    confidence: 0.90
+    reason: Pointer arithmetic builds directly on contiguous array memory
+  - parent: prog.variables
+    child: prog.structs
+    confidence: 0.88
+    reason: Structs aggregate primitive variables into composite records
+  - parent: prog.arrays-strings
+    child: prog.file-io
+    confidence: 0.82
+    reason: File processing parses buffered strings and structured records
+  - parent: prog.structs
+    child: prog.classes
+    confidence: 0.90
+    reason: Classes extend structs by binding methods and encapsulation to data
+  - parent: prog.functions
+    child: prog.classes
+    confidence: 0.88
+    reason: Methods apply function design inside class definitions
+  - parent: prog.classes
+    child: prog.inheritance
+    confidence: 0.95
+    reason: Inheritance and polymorphism build hierarchies of classes and interfaces
+  - parent: prog.classes
+    child: prog.generics
+    confidence: 0.85
+    reason: Generics parameterize classes and algorithms over abstract types
+  - parent: prog.inheritance
+    child: prog.design-patterns
+    confidence: 0.90
+    reason: Object-oriented design patterns rely on polymorphism and interfaces
+  - parent: prog.basics
+    child: prog.oop
+    confidence: 0.92
+    reason: Object-oriented programming builds on fundamental control flow and functions
+  - parent: prog.basics
+    child: prog.systems
+    confidence: 0.90
+    reason: Systems programming extends core programming with low-level memory control
+
+  # --- Data Structures & Algorithms ---
+  - parent: prog.pointers
+    child: ds.linked-lists
+    confidence: 0.95
+    reason: Linked lists connect nodes dynamically via pointers or references
+  - parent: prog.structs
+    child: ds.linked-lists
+    confidence: 0.88
+    reason: Each linked-list node is a struct holding data and link fields
+  - parent: prog.arrays-strings
+    child: ds.stacks
+    confidence: 0.88
+    reason: Stacks are commonly implemented over arrays or linked lists
+  - parent: ds.linked-lists
+    child: ds.stacks
+    confidence: 0.85
+    reason: Linked lists provide a dynamic backing structure for stacks
+  - parent: prog.arrays-strings
+    child: ds.queues
+    confidence: 0.88
+    reason: Queues are commonly implemented over circular arrays or linked lists
+  - parent: ds.linked-lists
+    child: ds.queues
+    confidence: 0.85
+    reason: Linked lists support constant-time enqueue and dequeue operations
+  - parent: prog.arrays-strings
+    child: ds.searching
+    confidence: 0.90
+    reason: Linear and binary search scan or bisect indexed arrays
+  - parent: ds.complexity
+    child: ds.searching
+    confidence: 0.85
+    reason: Big-O analysis compares linear O(n) against binary O(log n) search
+  - parent: prog.arrays-strings
+    child: ds.sorting
+    confidence: 0.90
+    reason: Sorting rearranges elements within indexed arrays
+  - parent: ds.complexity
+    child: ds.sorting
+    confidence: 0.90
+    reason: Complexity analysis distinguishes quadratic and O(n log n) sorts
+  - parent: prog.arrays-strings
+    child: ds.hash-tables
+    confidence: 0.85
+    reason: Hash tables map hashed keys into backing bucket arrays
+  - parent: ds.linked-lists
+    child: ds.hash-tables
+    confidence: 0.82
+    reason: Separate chaining resolves hash collisions using linked lists
+  - parent: prog.recursion
+    child: ds.trees-core
+    confidence: 0.92
+    reason: Tree structures and traversals are defined recursively
+  - parent: ds.linked-lists
+    child: ds.trees-core
+    confidence: 0.85
+    reason: Trees generalize node-and-pointer structures to branching children
+  - parent: ds.trees-core
+    child: ds.bst
+    confidence: 0.95
+    reason: Binary search trees and balanced trees add ordering invariants to binary trees
+  - parent: ds.trees-core
+    child: ds.heaps
+    confidence: 0.90
+    reason: Binary heaps are complete binary trees maintaining the heap property
+  - parent: ds.trees-core
+    child: ds.graphs-core
+    confidence: 0.85
+    reason: Graphs generalize trees by permitting arbitrary connections and cycles
+  - parent: ds.graphs-core
+    child: ds.bfs
+    confidence: 0.95
+    reason: Breadth-first search traverses graph vertices level by level
+  - parent: ds.queues
+    child: ds.bfs
+    confidence: 0.95
+    reason: BFS manages its frontier using a FIFO queue
+  - parent: ds.graphs-core
+    child: ds.dfs
+    confidence: 0.95
+    reason: Depth-first search explores graph paths recursively before backtracking
+  - parent: ds.stacks
+    child: ds.dfs
+    confidence: 0.88
+    reason: DFS relies on an explicit stack or the call stack
+  - parent: prog.recursion
+    child: ds.dfs
+    confidence: 0.88
+    reason: Recursive DFS explores unvisited neighbors via call-stack backtracking
+  - parent: ds.bfs
+    child: ds.shortest-paths
+    confidence: 0.92
+    reason: Weighted shortest-path algorithms generalize unweighted BFS distance relaxation
+  - parent: ds.heaps
+    child: ds.shortest-paths
+    confidence: 0.88
+    reason: Dijkstra's algorithm extracts the minimum-distance vertex with a priority queue
+  - parent: ds.graphs-core
+    child: ds.mst
+    confidence: 0.92
+    reason: Minimum spanning trees connect weighted undirected graphs at minimum cost
+  - parent: ds.greedy
+    child: ds.mst
+    confidence: 0.88
+    reason: Prim's and Kruskal's algorithms are greedy cut-property methods
+  - parent: ds.heaps
+    child: ds.mst
+    confidence: 0.82
+    reason: Prim's algorithm selects the lightest crossing edge using a min-heap
+  - parent: prog.recursion
+    child: ds.divide-conquer
+    confidence: 0.92
+    reason: Divide-and-conquer decomposes problems into recursive subproblems
+  - parent: ds.complexity
+    child: ds.divide-conquer
+    confidence: 0.85
+    reason: Recurrence relations and the Master Theorem quantify divide-and-conquer cost
+  - parent: prog.recursion
+    child: ds.backtracking
+    confidence: 0.92
+    reason: Backtracking explores decision trees via recursive state rollback
+  - parent: prog.recursion
+    child: ds.dp
+    confidence: 0.92
+    reason: Dynamic programming caches overlapping recursive subproblems
+  - parent: ds.complexity
+    child: ds.dp
+    confidence: 0.85
+    reason: DP replaces exponential recursion with polynomial state transitions
+  - parent: ds.lists
+    child: ds.trees
+    confidence: 0.88
+    reason: Hierarchical and graph structures build on linear structures
+  - parent: ds.lists
+    child: ds.algorithms
+    confidence: 0.85
+    reason: Core searching and sorting algorithms operate over linear structures
+
+  # --- Databases (db.*) ---
+  - parent: db.er-modeling
+    child: db.relational-model
+    confidence: 0.92
+    reason: Conceptual ER schemas translate into relational tables and keys
+  - parent: db.relational-model
+    child: db.sql
+    confidence: 0.92
+    reason: SQL queries express relational algebra operations over tables
+  - parent: db.relational-model
+    child: db.normalization
+    confidence: 0.90
+    reason: Normalization refines relational schemas using functional dependencies
+  - parent: db.design
+    child: db.sql
+    confidence: 0.88
+    reason: Querying depends on understanding tables, keys, and schema relationships
+  - parent: db.sql
+    child: db.indexing
+    confidence: 0.88
+    reason: Indexes accelerate relational query plans written in SQL
+  - parent: db.sql
+    child: db.transactions
+    confidence: 0.90
+    reason: Transactions coordinate concurrent SQL reads and writes under ACID guarantees
+  - parent: db.indexing
+    child: db.transactions
+    confidence: 0.80
+    reason: Concurrency control and recovery protect both table and index structures
+
+  # --- Operating Systems (os.*) ---
+  - parent: os.process
+    child: os.threads
+    confidence: 0.92
+    reason: Threads are lightweight execution units sharing a process address space
+  - parent: os.process
+    child: os.scheduling
+    confidence: 0.92
+    reason: CPU scheduling multiplexes ready processes and threads onto cores
+  - parent: os.threads
+    child: os.synchronization
+    confidence: 0.95
+    reason: Concurrent threads require locks, semaphores, and deadlock prevention
+  - parent: os.process
+    child: os.memory
+    confidence: 0.88
+    reason: Virtual memory isolates each process's address space
+  - parent: os.memory
+    child: os.files
+    confidence: 0.82
+    reason: File systems coordinate persistent storage with OS buffer caches
+
+  # --- Computer Networks (net.*) ---
+  - parent: net.link
+    child: net.network-layer
+    confidence: 0.90
+    reason: Network-layer IP packets are encapsulated inside link-layer frames
+  - parent: net.network-layer
+    child: net.transport
+    confidence: 0.92
+    reason: Transport protocols (TCP/UDP) build end-to-end delivery atop IP routing
+  - parent: net.transport
+    child: net.application
+    confidence: 0.90
+    reason: Application protocols (HTTP, DNS) run over transport-layer sockets
+  - parent: net.link
+    child: net.protocols
+    confidence: 0.88
+    reason: Higher-layer protocols operate over link-layer framing and addressing
+
+  # --- Software Engineering, AI, ML, Security & Cloud ---
+  - parent: se.process
+    child: se.testing
+    confidence: 0.85
+    reason: Software testing verifies deliverables across the development lifecycle
+  - parent: ds.graphs-core
+    child: ai.search
+    confidence: 0.90
+    reason: AI search explores state-space graphs using uninformed and heuristic strategies
+  - parent: math.linear
+    child: ml.supervised
+    confidence: 0.88
+    reason: Regression and classification formulations rely on vector and matrix operations
+  - parent: math.probability
+    child: ml.supervised
+    confidence: 0.88
+    reason: Probabilistic modeling and loss functions underpin supervised learning
+  - parent: math.calculus
+    child: ml.supervised
+    confidence: 0.85
+    reason: Gradient descent optimizes supervised models using partial derivatives
+  - parent: ml.supervised
+    child: ml.neural
+    confidence: 0.92
+    reason: Neural networks generalize linear supervised models via layered backpropagation
+  - parent: ml.supervised
+    child: ml.clustering
+    confidence: 0.80
+    reason: Unsupervised clustering extends feature representations and distance metrics
+  - parent: ml.neural
+    child: ai.nlp
+    confidence: 0.85
+    reason: Modern NLP models build on neural sequence and attention architectures
+  - parent: math.discrete
+    child: sec.crypto
+    confidence: 0.90
+    reason: Cryptographic algorithms rely on modular arithmetic and number theory
+  - parent: sec.crypto
+    child: sec.access
+    confidence: 0.85
+    reason: Authentication and access control enforce identity using cryptographic primitives
+  - parent: os.process
+    child: cloud.virtual
+    confidence: 0.88
+    reason: Virtualization and containers isolate OS processes and kernel namespaces
+  - parent: cloud.virtual
+    child: cloud.distributed
+    confidence: 0.85
+    reason: Distributed systems orchestrate replicated workloads across virtualized nodes
+  - parent: cloud.distributed
+    child: cloud.services
+    confidence: 0.85
+    reason: Cloud-native services rely on distributed scaling and fault tolerance
+
+  # --- Mathematics & Vietnam K-12 ---
+  - parent: math.algebra
+    child: math.linear
+    confidence: 0.88
+    reason: Linear algebra generalizes algebraic equations to vector spaces and matrices
+  - parent: math.algebra
+    child: math.calculus
+    confidence: 0.90
+    reason: Limits and derivatives manipulate algebraic functions and inequalities
+  - parent: math.calculus
+    child: math.optimization
+    confidence: 0.90
+    reason: Continuous optimization uses gradients and Hessians to locate extrema
+  - parent: math.calculus
+    child: math.numerical
+    confidence: 0.88
+    reason: Numerical methods approximate derivatives, integrals, and differential equations
+  - parent: math.discrete
+    child: math.probability
+    confidence: 0.88
+    reason: Combinatorics and counting principles form the basis of discrete probability
+  - parent: math.probability
+    child: math.stats
+    confidence: 0.92
+    reason: Statistical inference builds on probability distributions and sampling theory
+  - parent: k12.functions
+    child: k12.limits
+    confidence: 0.92
+    reason: Function limits study behavior of algebraic and trigonometric functions
+  - parent: k12.limits
+    child: k12.derivatives
+    confidence: 0.95
+    reason: Derivatives are defined as the limit of the difference quotient
+  - parent: k12.derivatives
+    child: k12.integrals
+    confidence: 0.95
+    reason: Antiderivatives and integration invert differentiation
+  - parent: k12.functions
+    child: k12.probability
+    confidence: 0.82
+    reason: High school probability builds on algebraic counting and function notation
+  - parent: k12.oscillations
+    child: k12.electricity
+    confidence: 0.85
+    reason: Alternating current circuits model sinusoidal oscillations and phase
