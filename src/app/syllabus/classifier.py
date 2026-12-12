@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from itertools import pairwise
 from typing import Literal
 
+from app.syllabus.synthetic_codes import COURSE_CODE_MAX_LEN, course_title_slug
+
 InputType = Literal["detailed_weekly", "outcomes_or_topics", "program_curriculum"]
 INPUT_TYPES: tuple[InputType, ...] = (
     "detailed_weekly",
@@ -205,10 +207,7 @@ def fallback_course_code(title: str, pages: list[str]) -> str | None:
     """Deterministic course identifier when the source prints no course code."""
     if code := grade_course_code(title, pages):
         return code
-    folded = unicodedata.normalize("NFKD", title.replace("đ", "d").replace("Đ", "D"))
-    ascii_text = "".join(ch for ch in folded if unicodedata.category(ch) != "Mn")
-    slug = re.sub(r"[^A-Z0-9]+", "-", ascii_text.upper()).strip("-")
-    return slug[:32].rstrip("-") or None
+    return course_title_slug(title)[:COURSE_CODE_MAX_LEN].rstrip("-") or None
 
 
 def extract_program_courses(pages: list[str]) -> tuple[list[dict], list[dict]]:
