@@ -23,6 +23,7 @@ from .models import (
     Task,
     User,
 )
+from .routes_reviews import visible_due_cards
 from .schemas import (
     AvailabilityPut,
     BusyCreate,
@@ -251,9 +252,7 @@ def weekly_report(
     ).order_by(RoadmapNode.due_at)
     reviews = nodes.where(
         RoadmapNode.id.in_(
-            select(ReviewCard.node_id).where(
-                ReviewCard.user_id == user.id, ReviewCard.due_at <= now
-            )
+            visible_due_cards(select(ReviewCard.node_id), user.id, now)
         )
     ).order_by(RoadmapNode.title)
     return {

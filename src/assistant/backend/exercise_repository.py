@@ -180,13 +180,22 @@ def pool_nodes(db, node):
 
 
 def _candidate_ids(db, node_ids, roles):
-    linked = set(
-        db.scalars(
-            select(NodeExercise.exercise_id).where(
-                NodeExercise.node_id.in_(node_ids), NodeExercise.role.in_(roles)
-            )
+    explicit_checkpoint: set[str] = set()
+    explicit_practice: set[str] = set()
+    for exercise_id, role in db.execute(
+        select(NodeExercise.exercise_id, NodeExercise.role).where(
+            NodeExercise.node_id.in_(node_ids)
         )
-    )
+    ):
+        if role == "checkpoint":
+            explicit_checkpoint.add(exercise_id)
+        elif role == "practice":
+            explicit_practice.add(exercise_id)
+    linked: set[str] = set()
+    if "checkpoint" in roles:
+        linked |= explicit_checkpoint
+    if "practice" in roles:
+        linked |= explicit_practice
     linked.update(
         db.scalars(
             select(ExerciseSubject.exercise_id).where(
@@ -199,7 +208,90 @@ def _candidate_ids(db, node_ids, roles):
         )
     )
     linked.update(_material_exercise_ids(db, node_ids))
+    if "practice" not in roles:
+        # Exercises explicitly pinned as practice-only in this pool never count as checkpoint.
+        linked -= explicit_practice - explicit_checkpoint
     return linked
+
+
+def checkpoint_exercise_ids(db, node, *, user_id=None):
+    """IDs of verified, auto-gradable exercises eligible for ``node``'s checkpoint.
+
+    Shares the checkpoint endpoint's pool/membership rules (``pool_nodes`` +
+    ``_candidate_ids(..., ("checkpoint",))``): explicit ``checkpoint`` links on
+    the node or its covered topics, subject matches (confidence >= 0.6), and
+    attached material quotes (confidence >= REVIEW), while excluding practice-only
+    links, rejected/unverified exercises, broken catalog resources, other learners'
+    private material, and non-auto-gradable exercises.
+
+    Like the listing, a quote counts only while its evidence still holds: the stored
+    quote is intact (``quote_hash``) and its source is unchanged since it was quoted
+    (a catalog resource's ``content_hash``, or the learner's page text). A question that
+    changed upstream gets a new exercise; the old one's answers cannot count here.
+    """
+    candidates = sorted(_candidate_ids(db, pool_nodes(db, node), ("checkpoint",)))
+    if not candidates:
+        return set()
+    eligible: set[str] = set()
+    for start in range(0, len(candidates), 500):
+        chunk = candidates[start : start + 500]
+        rows = db.execute(
+            select(
+                Exercise.id,
+                Exercise.origin,
+                Exercise.owner_id,
+                Exercise.type,
+                Exercise.prompt,
+                Exercise.answer,
+                Resource.verification_status,
+                Resource.failed_checks,
+                Exercise.choices,
+                Exercise.quote_hash,
+                Exercise.source_hash,
+                Resource.content_hash,
+                Source.text,
+            )
+            .outerjoin(Resource, Resource.id == Exercise.resource_id)
+            .outerjoin(Source, Source.id == Exercise.source_id)
+            .where(
+                Exercise.id.in_(chunk),
+                Exercise.verification_status == VERIFIED,
+                Exercise.prompt.is_not(None),
+            )
+        )
+        for (
+            exercise_id,
+            origin,
+            owner_id,
+            kind,
+            prompt,
+            answer,
+            res_status,
+            failed_checks,
+            choices,
+            stored_quote_hash,
+            source_hash,
+            resource_hash,
+            source_text,
+        ) in rows:
+            if origin == "user_material":
+                if user_id is not None and owner_id != user_id:
+                    continue
+                if source_text is None or _sha256(source_text) != source_hash:
+                    continue
+            elif origin == "catalog":
+                if res_status != "verified" or (failed_checks or 0) >= 2:
+                    continue
+                if resource_hash is None or resource_hash != source_hash:
+                    continue
+            else:
+                continue
+            if prompt is None or not gradable(kind, answer):
+                continue
+            if quote_hash(prompt, json.loads(choices or "[]"), answer) != stored_quote_hash:
+                continue
+            eligible.add(exercise_id)
+    return eligible
 
 
 def _material_exercise_ids(db, node_ids):

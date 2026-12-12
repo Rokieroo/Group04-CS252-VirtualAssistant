@@ -476,6 +476,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     due_at             TIMESTAMP NOT NULL,
     status             VARCHAR(16) NOT NULL,
     roadmap_node_id    VARCHAR(36) CONSTRAINT fk_tasks_roadmap_node_id REFERENCES roadmap_nodes(id) ON DELETE SET NULL,
+    planned_due_at     TIMESTAMP,
     CHECK (completed_minutes >= 0 AND completed_minutes <= duration_minutes)
 );
 
@@ -867,7 +868,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0033_diagnostic_sessions'
+SELECT '0035_task_planned_due_at'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (

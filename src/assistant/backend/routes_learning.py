@@ -375,6 +375,7 @@ def attempt(
     """Mark an answer against the source's own key; no model writes or judges one."""
     node, roadmap, course = _node(db, node_id, user.id)
     with _stage_write_lock(db, node):
+        now = request.app.state.now()
         prev_gradable = list(
             db.scalars(
                 select(ExerciseAttempt.correct).where(
@@ -395,7 +396,7 @@ def attempt(
                 node,
                 roadmap,
                 course,
-                request.app.state.now(),
+                now,
                 exercise_id,
                 user.id,
                 body.response,
@@ -403,7 +404,9 @@ def attempt(
         except LookupError:
             raise HTTPException(404, "Exercise not found") from None
         if result.get("correct") is not None:
-            sync_checkpoint_score(db, node, user.id, request.app.state.now())
+            sync_checkpoint_score(
+                db, node, user.id, now, roadmap=roadmap, course=course
+            )
             new_gradable = [*prev_gradable, bool(result["correct"])]
             new_pct = round(sum(1 for ok in new_gradable if ok) * 100 / len(new_gradable))
             if should_repropose_after_score(prev_pct, new_pct):

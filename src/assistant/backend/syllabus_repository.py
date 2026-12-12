@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -26,6 +27,7 @@ from app.roadmap.update import NodeChange, milestone_covers, propose
 from .catalog_models import RoadmapEdge
 from .models import (
     Assessment,
+    Course,
     CourseInfo,
     LearningOutcome,
     Roadmap,
@@ -79,15 +81,32 @@ def latest_syllabus(db, course_id: str) -> Syllabus | None:
 
 
 def sync_dated_milestone_weeks(
-    db, course_id: str, term_start: str | None, now: datetime | None = None
+    db,
+    course_id: str,
+    term_start: str | None,
+    now: datetime | None = None,
+    *,
+    source_refreshes: list[tuple[str, list[str]]] | None = None,
 ) -> list[RoadmapNode]:
     """Move each dated milestone stage to the week its assessment date now gives.
 
     A dated assessment's stage was placed from the term start of its time; when the
     term start changes the stage must follow, as its ``resolved_week`` does (#408).
     Only an unambiguous title match of a live syllabus milestone without its own
-    deadline is moved; recomputes ``covers``, retimes tasks, and replans affected
-    roadmaps; returns the moved nodes.
+    deadline is moved; recomputes ``covers``, retimes milestone tasks whose deadline
+    the planner still owns (``planned_due_at``) while preserving learner-edited ones,
+    and replans the existing tasks of affected roadmaps inside the caller's transaction
+    without committing early or recreating tasks the learner deleted.
+
+    Source metadata for stages whose coverage changed is refreshed only when the
+    caller passes no ``source_refreshes`` list. With one, ``(roadmap_id, node_ids)``
+    pairs are appended so the caller can refresh them after committing, keeping live
+    taxonomy and model calls out of this locked transaction.
+
+    Locks follow the backend-wide order Roadmap -> User -> RoadmapNode. Stage writes
+    from exercise submissions take the same Roadmap row first
+    (``gating_repository._stage_write_lock``), so a save holding the User cannot wait
+    on a milestone that a submission locked while that submission waits on the User.
     """
     syllabus = latest_syllabus(db, course_id)
     if syllabus is None or not term_start:
@@ -99,9 +118,9 @@ def sync_dated_milestone_weeks(
         counts[key] += 1
         if row.due_week is None and row.due_date:
             weeks_by_title[key] = resolve_week(None, due_date=row.due_date, term_start=term_start)
-    moves_by_roadmap: dict[str, list[tuple[str, int]]] = {}
-    for node in db.scalars(
-        select(RoadmapNode)
+    target_roadmap_ids: set[str] = set()
+    for roadmap_id, title, current_week in db.execute(
+        select(RoadmapNode.roadmap_id, RoadmapNode.title, RoadmapNode.week)
         .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
         .where(
             Roadmap.course_id == course_id,
@@ -111,48 +130,138 @@ def sync_dated_milestone_weeks(
             RoadmapNode.origin != "user_custom",
         )
     ):
-        key = (node.title or "").strip().casefold()
+        key = (title or "").strip().casefold()
         week = weeks_by_title.get(key)
-        if counts[key] == 1 and week is not None and node.week != week:
-            moves_by_roadmap.setdefault(node.roadmap_id, []).append((node.id, week))
-    if not moves_by_roadmap:
+        if counts[key] == 1 and week is not None and current_week != week:
+            target_roadmap_ids.add(roadmap_id)
+    if not target_roadmap_ids:
         return []
 
-    moved: list[RoadmapNode] = []
-    replan_at = now or datetime.now(UTC)
-    for roadmap_id in sorted(moves_by_roadmap):
-        roadmap = db.get(Roadmap, roadmap_id)
-        if roadmap is None:
-            continue
-        # Match the lock order used by apply_changes/replan: Roadmap -> User -> RoadmapNode.
-        db.execute(update(Roadmap).where(Roadmap.id == roadmap.id).values(title=Roadmap.title))
-        all_nodes = _all_nodes(db, roadmap.id)
-        node_by_id = {n.id: n for n in all_nodes}
-        user = db.get(User, roadmap.user_id)
-        tasks = _tasks(db, user, list(node_by_id)) if user is not None else {}
-        term = _term_start(all_nodes, tasks) if tasks else None
+    # Lock in the global order used across the backend: all target Roadmaps first
+    # (in sorted id order), then all target Users (in sorted id order), before reading
+    # mutable scheduling state or writing nodes, tasks, or schedule entries.
+    roadmaps_by_id: dict[str, Roadmap] = {}
+    for roadmap_id in sorted(target_roadmap_ids):
+        db.execute(update(Roadmap).where(Roadmap.id == roadmap_id).values(title=Roadmap.title))
+        roadmap = db.scalar(
+            select(Roadmap)
+            .where(Roadmap.id == roadmap_id)
+            .execution_options(populate_existing=True)
+        )
+        if roadmap is not None:
+            roadmaps_by_id[roadmap_id] = roadmap
+    if not roadmaps_by_id:
+        return []
 
+    users_by_id: dict[str, User] = {}
+    for user_id in sorted({roadmap.user_id for roadmap in roadmaps_by_id.values()}):
+        user = db.scalar(
+            select(User)
+            .where(User.id == user_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if user is not None:
+            users_by_id[user_id] = user
+
+    moved: list[RoadmapNode] = []
+    roadmaps_to_replan: list[tuple[User, Roadmap]] = []
+    replan_at = now or datetime.now(UTC)
+    course: Course | None = None
+
+    for roadmap in roadmaps_by_id.values():
+        all_nodes = _all_nodes(db, roadmap.id, populate_existing=True)
+        node_by_id = {n.id: n for n in all_nodes}
         moved_in_roadmap: list[RoadmapNode] = []
-        for node_id, week in moves_by_roadmap[roadmap_id]:
-            node = node_by_id.get(node_id)
-            if node is not None:
-                node.week = week
+        new_weeks: dict[str, int] = {}
+        for node in all_nodes:
+            if (
+                node.type != "milestone"
+                or node.archived_at is not None
+                or node.due_at is not None
+                or node.origin == "user_custom"
+            ):
+                continue
+            key = (node.title or "").strip().casefold()
+            week = weeks_by_title.get(key)
+            if counts[key] == 1 and week is not None and node.week != week:
                 moved_in_roadmap.append(node)
-                moved.append(node)
+                new_weeks[node.id] = week
+        if not moved_in_roadmap:
+            continue
+
+        before = _matched_on(all_nodes)
+        user = users_by_id.get(roadmap.user_id)
+        tasks = (
+            _tasks(db, user, list(node_by_id), populate_existing=True)
+            if user is not None
+            else {}
+        )
+        # The term is read from the deadlines the planner gave, so learner edits (even
+        # the same shift on every task) cannot move it.
+        term = _term_start(all_nodes, _planner_deadlines(tasks)) if tasks else None
+
+        for node in moved_in_roadmap:
+            node.week = new_weeks[node.id]
+            moved.append(node)
 
         live = [n for n in all_nodes if n.archived_at is None]
         for milestone_id, topic_ids in milestone_covers(live).items():
             node_by_id[milestone_id].covers = json.dumps(topic_ids)
 
-        if term is not None and tasks and user is not None:
-            topic_weeks = _topic_weeks(live)
-            for node in moved_in_roadmap:
-                if task := tasks.get(node.id):
-                    task.due_at = term + WEEK * task_week(node, topic_weeks)
-                    invalidate_future(db, user.id, replan_at, task.id)
+        db.flush()
+
+        if rematch := _rematch(all_nodes, before):
+            if source_refreshes is not None:
+                source_refreshes.append((roadmap.id, [node.id for node in rematch]))
+            else:
+                if course is None:
+                    course = db.get(Course, course_id)
+                if course is not None:
+                    from .catalog_repository import refresh_node_sources
+
+                    refresh_node_sources(db, rematch, roadmap, course, replan_at)
+
+        if tasks and user is not None:
+            if term is not None:
+                topic_weeks = _topic_weeks(live)
+                for node in moved_in_roadmap:
+                    task = tasks.get(node.id)
+                    if task is None or not _planner_owns_deadline(task):
+                        continue
+                    new_due = term + WEEK * task_week(node, topic_weeks)
+                    if task.due_at != new_due:
+                        task.due_at = new_due
+                        task.planned_due_at = new_due
+                        invalidate_future(db, user.id, replan_at, task.id)
             db.flush()
-            replan(db, user, roadmap, replan_at, commit=True)
+            roadmaps_to_replan.append((user, roadmap))
+
+    for user, roadmap in roadmaps_to_replan:
+        replan(db, user, roadmap, replan_at, commit=False, persist=True, create_missing=False)
     return moved
+
+
+@dataclass(frozen=True)
+class _PlannerDeadline:
+    due_at: datetime
+    created_at: datetime | None
+
+
+def _planner_deadlines(tasks: dict[str, Task]) -> dict[str, _PlannerDeadline]:
+    """Each task's planner deadline where one is stored, else its current deadline."""
+    return {
+        node_id: _PlannerDeadline(task.planned_due_at or task.due_at, task.created_at)
+        for node_id, task in tasks.items()
+    }
+
+
+def _planner_owns_deadline(task: Task) -> bool:
+    """True when the task still has the deadline the planner gave it. Tasks from before
+    ``planned_due_at`` existed have no such record, so their deadline is left alone."""
+    return task.planned_due_at is not None and _as_utc(task.due_at) == _as_utc(
+        task.planned_due_at
+    )
 
 
 def syllabus_children(db, syllabus_id: str):
@@ -305,7 +414,9 @@ def apply_changes(
         ]
         topic_weeks = _topic_weeks(live)
         for node in retimed:
-            tasks[node.id].due_at = term + WEEK * task_week(node, topic_weeks)
+            new_due = term + WEEK * task_week(node, topic_weeks)
+            tasks[node.id].due_at = new_due
+            tasks[node.id].planned_due_at = new_due
     for milestone_id, topic_ids in milestone_covers(live).items():
         nodes[milestone_id].covers = json.dumps(topic_ids)
     # Week order follows the new weeks; edges to archived nodes go with them.
@@ -324,16 +435,31 @@ def apply_changes(
     return _rematch(nodes.values(), before)
 
 
-def replan(db, user: User, roadmap: Roadmap, now: datetime, *, commit: bool) -> PlanOut | None:
+def replan(
+    db,
+    user: User,
+    roadmap: Roadmap,
+    now: datetime,
+    *,
+    commit: bool,
+    persist: bool | None = None,
+    create_missing: bool = True,
+) -> PlanOut | None:
     """Plan the rest of the term again from ``now`` (past sessions are never touched);
-    None for a roadmap that was never scheduled. Committing commits the transaction."""
+    None for a roadmap that was never scheduled. ``create_missing=False`` replans only
+    the tasks that exist, so a task the learner deleted stays deleted.
+
+    ``persist`` defaults to ``commit``: ``commit=True`` persists and commits,
+    ``commit=False`` previews only, and ``persist=True, commit=False`` flushes the
+    new sessions inside the caller's transaction without committing it."""
     nodes = list(db.scalars(select(RoadmapNode).where(RoadmapNode.roadmap_id == roadmap.id)))
     tasks = _tasks(db, user, [node.id for node in nodes])
     if not tasks:
         return None
     _, _, plan = schedule_roadmap(
         db, user, roadmap, nodes, REPLAN_DAILY_MINUTES, None, now,
-        commit=commit, term_start=_term_start(nodes, tasks),
+        commit=commit, persist=persist, term_start=_term_start(nodes, tasks),
+        create_missing=create_missing,
     )
     return plan
 
@@ -415,24 +541,31 @@ def _rematch(nodes, before: dict[str, tuple]) -> list[RoadmapNode]:
     ]
 
 
-def _all_nodes(db, roadmap_id: str) -> list[RoadmapNode]:
+def _all_nodes(db, roadmap_id: str, *, populate_existing: bool = False) -> list[RoadmapNode]:
     """Archived nodes included: only an update or its undo touches them."""
     return list(
         db.scalars(
             select(RoadmapNode)
             .where(RoadmapNode.roadmap_id == roadmap_id)
             .order_by(RoadmapNode.week.asc().nulls_last(), RoadmapNode.id)
-            .execution_options(include_archived=True)
+            .execution_options(
+                include_archived=True,
+                populate_existing=populate_existing,
+            )
         )
     )
 
 
-def _tasks(db, user: User, node_ids: list[str]) -> dict[str, Task]:
+def _tasks(
+    db, user: User, node_ids: list[str], *, populate_existing: bool = False
+) -> dict[str, Task]:
     """Node id -> the learner's task studying it."""
     return {
         task.roadmap_node_id: task
         for task in db.scalars(
-            select(Task).where(Task.owner_id == user.id, Task.roadmap_node_id.in_(node_ids))
+            select(Task)
+            .where(Task.owner_id == user.id, Task.roadmap_node_id.in_(node_ids))
+            .execution_options(populate_existing=populate_existing)
         )
     }
 

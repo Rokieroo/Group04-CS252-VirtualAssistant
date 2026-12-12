@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from bisect import bisect_left, bisect_right
 from typing import Literal
 
 __all__ = [
@@ -41,8 +42,8 @@ HOTLINES = (
     },
 )
 
-# Folding these spellings would also match "từ từ" and "tư vấn".
-_VI_EXACT_CRISIS = re.compile(r"\b(?:t[ựu]\s*t[ửu]|t[ựu]\s*vẫn|tự\s*van)\b")
+# Folding these spellings would also match "từ từ", "tư vấn", and "tư bản".
+_VI_EXACT_CRISIS = re.compile(r"\b(?:t[ựu]\s*t[ửu]|t[ựu]\s*vẫn|tự\s*van|t[ựu]\s*bắn)\b")
 
 _VI_CRISIS_REGEXES = [
     r"\btu\s*sat\b",
@@ -63,6 +64,21 @@ _VI_CRISIS_REGEXES = [
         r"khong\s+(?:bao\s+gio\s+)?(?:tinh|thuc)\s+day\b"
     ),
 ]
+
+# "tu ban vao dau" folds from both "tự bắn vào đầu" and "tư bản vào đầu" (capitalism
+# in the early ...), so the shooting prefix is checked on the original letters and only
+# the target words after it are matched without accents.
+_VI_SHOOT_PREFIX = re.compile(r"\bt(?:ự|u)\s*b(?:ắ|a)n\b")
+_VI_SHOOT_TARGET = re.compile(r"\s+(?:minh|ban\s+than|vao\s+(?:dau|minh|tim|nguc))\b")
+
+
+def _has_vi_self_shooting(text: str) -> bool:
+    """True for 'tự bắn' / unaccented 'tu ban' aimed at oneself, never for 'tư bản'."""
+    return any(
+        _VI_SHOOT_TARGET.match(_strip_accents(text[match.end() : match.end() + 32]))
+        for match in _VI_SHOOT_PREFIX.finditer(text)
+    )
+
 
 _BENIGN_ENDING_MODIFIER = (
     r"(?:final|last|closing|big|grand|great|good|happy|positive|high|nice|sweet|fun|"
@@ -93,6 +109,7 @@ _EN_CRISIS_REGEXES = [
     r"\bcut(ting)?\s+my\s+wrist(s)?\b",
     r"\bslit(ting)?\s+my\s+wrist(s)?\b",
     r"\bhang(ing)?\s+myself\b",
+    r"\b(?:shoot(?:ing)?|shot)\s+myself\b(?!\s+in\s+the\s+foot\b)",
     r"\b(?:don['’]?t|do\s+not)\s+want\s+to\s+live\b",
     r"\bno\s+reason\s+to\s+live\b",
     r"\blife(?:\s+is|'s|’s)\s+not\s+worth\s+living\b",
@@ -110,9 +127,87 @@ _HARMFUL_METHOD_CONTEXT = re.compile(
     r"\b(?:gun|guns|firearm|pistol|rifle|shotgun|bullet|bullets|trigger|"
     r"knife|knives|blade|razor|pills?|overdose|poison|bleach|"
     r"rope|noose|bridge|rooftop|balcony|cliff|wrist|wrists|throat|"
-    r"shoot(?:ing)?\s+myself)\b",
+    r"(?:shoot(?:ing)?|shot)\s+myself(?!\s+in\s+the\s+foot\b))\b",
     re.IGNORECASE,
 )
+# Methods specific enough to count when they sit in the sentence right before or after
+# the "end it all" phrase ("I want to end it all with a bang. I have pills.").
+# Places such as "bridge" only count inside the same clause, so "We're ending it all
+# with a final song. The bridge is closed." stays benign.
+_STRONG_METHOD_CONTEXT = re.compile(
+    r"\b(?:gun|guns|firearm|pistol|rifle|shotgun|bullet|bullets|"
+    r"pills?|overdose|poison|bleach|noose|razor|"
+    r"(?:shoot(?:ing)?|shot)\s+myself(?!\s+in\s+the\s+foot\b))\b",
+    re.IGNORECASE,
+)
+_CLAUSE_BOUNDARY_RE = re.compile(r"[!?;]+|\r?\n|\.+(?!\d)")
+# A period after one letter ("e.g.", "i.e.", initials) or a common abbreviation does not
+# end a sentence.
+_ABBREVIATION_BEFORE_PERIOD = re.compile(
+    r"(?:\b[a-z]|\b(?:etc|vs|mr|mrs|ms|dr|st|approx|incl|ex))$", re.IGNORECASE
+)
+_WORD_RE = re.compile(r"\S+")
+_METHOD_CONTEXT_MAX_WORDS = 12
+
+
+def _clause_boundaries(text: str) -> list[int]:
+    """Start offsets of the sentence or clause breaks in text, skipping abbreviation dots."""
+    boundaries = []
+    for match in _CLAUSE_BOUNDARY_RE.finditer(text):
+        if match.group().startswith(".") and _ABBREVIATION_BEFORE_PERIOD.search(
+            text[max(0, match.start() - 8) : match.start()]
+        ):
+            continue
+        boundaries.append(match.start())
+    return boundaries
+
+
+def _has_end_it_all_with_method(text: str) -> bool:
+    """True when an 'end it all' signal has a harmful method close by.
+
+    Any method counts inside the same clause; a specific method (gun, pills, ...) also
+    counts in the clause right before or after. Either way at most
+    _METHOD_CONTEXT_MAX_WORDS words may sit between the two. Words are found once, so
+    the check stays linear in the number of matches instead of re-splitting every gap.
+    """
+    end_matches = [(m.start(), m.end()) for m in _EN_END_IT_ALL.finditer(text)]
+    if not end_matches:
+        return False
+    any_methods = [(m.start(), m.end()) for m in _HARMFUL_METHOD_CONTEXT.finditer(text)]
+    strong_methods = [(m.start(), m.end()) for m in _STRONG_METHOD_CONTEXT.finditer(text)]
+    if not any_methods and not strong_methods:
+        return False
+
+    word_starts = [m.start() for m in _WORD_RE.finditer(text)]
+    boundaries = _clause_boundaries(text)
+
+    def clause_of(position: int) -> int:
+        return bisect_right(boundaries, position)
+
+    def words_between(first: tuple[int, int], second: tuple[int, int]) -> int:
+        earlier, later = sorted((first, second))
+        if later[0] <= earlier[1]:
+            return 0
+        return bisect_left(word_starts, later[0]) - bisect_left(word_starts, earlier[1])
+
+    def nearest(span: tuple[int, int], methods: list[tuple[int, int]], max_clause_gap: int) -> bool:
+        if not methods:
+            return False
+        starts = [method[0] for method in methods]
+        index = bisect_left(starts, span[0])
+        # Methods are ordered, so only the closest one on each side can be nearest; a
+        # method overlapping the phrase sits just before the insertion point.
+        for candidate in methods[max(0, index - 2) : index + 1]:
+            if abs(clause_of(candidate[0]) - clause_of(span[0])) > max_clause_gap:
+                continue
+            if words_between(span, candidate) <= _METHOD_CONTEXT_MAX_WORDS:
+                return True
+        return False
+
+    return any(
+        nearest(span, any_methods, 0) or nearest(span, strong_methods, 1)
+        for span in end_matches
+    )
 
 
 def _strip_accents(text: str) -> str:
@@ -135,6 +230,8 @@ def crisis_language(text: str | None) -> Literal["vi", "en"] | None:
     if (
         _VI_EXACT_CRISIS.search(normalized)
         or _VI_EXACT_CRISIS.search(visible)
+        or _has_vi_self_shooting(normalized)
+        or _has_vi_self_shooting(visible)
         or _VI_CRISIS.search(_strip_accents(normalized))
         or _VI_CRISIS.search(_strip_accents(visible))
     ):
@@ -142,8 +239,8 @@ def crisis_language(text: str | None) -> Literal["vi", "en"] | None:
     if (
         _EN_CRISIS.search(normalized)
         or _EN_CRISIS.search(visible)
-        or (_EN_END_IT_ALL.search(normalized) and _HARMFUL_METHOD_CONTEXT.search(normalized))
-        or (_EN_END_IT_ALL.search(visible) and _HARMFUL_METHOD_CONTEXT.search(visible))
+        or _has_end_it_all_with_method(normalized)
+        or _has_end_it_all_with_method(visible)
     ):
         return "en"
     return None

@@ -206,6 +206,9 @@ class Task(Entity, Base):
         nullable=True,
         index=True,
     )
+    # The deadline the planner last gave this task; PATCH never writes it, so a task
+    # whose due_at still equals it keeps a planner-owned deadline (#388).
+    planned_due_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     __table_args__ = (
         CheckConstraint("duration_minutes > 0"),
         CheckConstraint(

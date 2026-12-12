@@ -7,9 +7,10 @@ app.roadmap, and scheduling goes through services.schedule_roadmap to the shared
 from __future__ import annotations
 
 import json
+import logging
 from collections import defaultdict
 from dataclasses import asdict
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -132,6 +133,8 @@ from .syllabus_repository import (
     undo,
 )
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(tags=["Syllabus and roadmap"])
 
 
@@ -231,6 +234,7 @@ def _save_syllabus(
 ) -> dict:
     """Create or partially update a syllabus; omitted parts keep what is stored."""
     data = data or SyllabusIn()
+    source_refreshes: list[tuple[str, list[str]]] = []
     payload = data.model_dump()
     parts = parse_syllabus(payload, data.model_fields_set)
     blocks = parse_five_blocks(payload, data.model_fields_set)
@@ -339,7 +343,9 @@ def _save_syllabus(
         )
     if info is not None and writes_course_info and info.term_start != previous_term_start:
         db.flush()
-        sync_dated_milestone_weeks(db, course_id, info.term_start, now=now)
+        sync_dated_milestone_weeks(
+            db, course_id, info.term_start, now=now, source_refreshes=source_refreshes
+        )
     if "parsed" not in data.model_fields_set:
         submitted_ci_fields = (
             data.course_info.model_fields_set if data.course_info is not None else None
@@ -354,7 +360,45 @@ def _save_syllabus(
             blocks.textbooks,
         )
     db.commit()
+    _refresh_sources_after_save(db, course_id, source_refreshes, now)
     return _syllabus_payload(db, syllabus)
+
+
+def _refresh_sources_after_save(
+    db, course_id: str, refreshes: list[tuple[str, list[str]]], now: datetime | None
+) -> None:
+    """Re-select sources for stages whose coverage a committed syllabus save changed.
+
+    This runs after the save commits so live taxonomy and model calls never hold the
+    save's locks. Each stage is read again, so the refresh uses the coverage that is
+    stored now; a failure leaves the saved syllabus as it is and the stage's sources
+    are picked up again on its next refresh.
+    """
+    if not refreshes:
+        return
+    course = db.get(Course, course_id)
+    if course is None:
+        return
+    at = now or datetime.now(UTC)
+    for roadmap_id, node_ids in refreshes:
+        roadmap = db.get(Roadmap, roadmap_id)
+        nodes = list(
+            db.scalars(
+                select(RoadmapNode).where(
+                    RoadmapNode.roadmap_id == roadmap_id,
+                    RoadmapNode.id.in_(node_ids),
+                    RoadmapNode.archived_at.is_(None),
+                )
+            )
+        )
+        if roadmap is None or not nodes:
+            continue
+        try:
+            refresh_node_sources(db, nodes, roadmap, course, at)
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception("Source refresh after syllabus save failed for roadmap %s", roadmap_id)
 
 
 def _parsed_course_info(
@@ -1204,6 +1248,13 @@ def replan_roadmap(
     for node in nodes:
         task = existing.get(node.id)
         if task is None:
+            due = task_due_at(
+                node.due_at,
+                node.week,
+                now,
+                resolved_week=resolved.get(node.id),
+                fallback_week=fallback_task_week(node, topic_weeks),
+            )
             task = Task(
                 owner_id=user.id,
                 assignee_id=user.id,
@@ -1211,13 +1262,8 @@ def replan_roadmap(
                 description=f"Roadmap: {roadmap.title}",
                 duration_minutes=max(1, node.duration_minutes or 60),
                 priority=2,
-                due_at=task_due_at(
-                    node.due_at,
-                    node.week,
-                    now,
-                    resolved_week=resolved.get(node.id),
-                    fallback_week=fallback_task_week(node, topic_weeks),
-                ),
+                due_at=due,
+                planned_due_at=due,
                 roadmap_node_id=node.id,
             )
             db.add(task)

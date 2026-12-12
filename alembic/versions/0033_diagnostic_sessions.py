@@ -12,7 +12,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 
-from alembic import op
+from alembic import context, op
 
 revision: str = "0033_diagnostic_sessions"
 down_revision: str | None = "0032_rec_target_proficiency"
@@ -45,6 +45,12 @@ def upgrade() -> None:
     op.create_index(
         "ix_diagnostic_sessions_expires_at", "diagnostic_sessions", ["expires_at"]
     )
+    if context.is_offline_mode():
+        # ``--sql`` has no rows to read; 0034 repairs the scores (see its comment).
+        op.execute(
+            "-- Skipped roadmap_nodes.best_test_score data backfill in offline SQL mode"
+        )
+        return
     _backfill_best_test_score()
 
 
