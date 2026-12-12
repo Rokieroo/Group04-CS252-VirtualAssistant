@@ -864,21 +864,24 @@ def _course_insight_facts(
                     else exercise_at.astimezone(UTC)
                 )
     if metric_node_ids:
+        event_filters = [
+            NodeStatusEvent.user_id == user.id,
+            NodeStatusEvent.node_id.in_(metric_node_ids),
+            NodeStatusEvent.score_pct.is_not(None),
+        ]
+        if exercise_at is not None:
+            # A checkpoint reconciliation re-scores exercise answers the comparison
+            # above already reads; stamped with the time of whatever request
+            # triggered it, it would pass for a newer test (#388). With no exercise
+            # result to compare against, it stays the fallback score (#409).
+            event_filters.append(NodeStatusEvent.reason != "checkpoint_attempts")
         latest_event = db.execute(
             select(
                 NodeStatusEvent.node_id,
                 NodeStatusEvent.score_pct,
                 NodeStatusEvent.created_at,
             )
-            .where(
-                NodeStatusEvent.user_id == user.id,
-                NodeStatusEvent.node_id.in_(metric_node_ids),
-                NodeStatusEvent.score_pct.is_not(None),
-                # A checkpoint reconciliation re-scores exercise answers the comparison
-                # above already reads; stamped with the time of whatever request
-                # triggered it, it would pass for a newer test (#388).
-                NodeStatusEvent.reason != "checkpoint_attempts",
-            )
+            .where(*event_filters)
             .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
             .limit(1)
         ).first()
