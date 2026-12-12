@@ -48,12 +48,7 @@ function labels(vi: boolean) {
     },
     recap: vi ? "Tổng kết tuần" : "Weekly recap",
     today: vi ? "Hôm nay" : "Today",
-    stagesDue: vi ? "Chặng đến hạn" : "Stages due",
-    reviews: vi ? "Thẻ ôn tập" : "Reviews due",
-    upcoming: vi ? "Sắp tới" : "Coming up",
     nothingDue: vi ? "Không có chặng nào hôm nay." : "Nothing due today.",
-    noReviews: vi ? "Không có thẻ nào." : "No cards due.",
-    noMilestones: vi ? "Chưa có mốc nào." : "No milestones yet.",
     cards: (n: number) => (vi ? `${n} thẻ` : `${n} card${n === 1 ? "" : "s"}`),
     week: (n: number) => (vi ? `Tuần ${n}` : `Week ${n}`),
     min: vi ? "phút" : "min",
@@ -61,9 +56,9 @@ function labels(vi: boolean) {
     of: (a: number, b: number) => (vi ? `${a} / ${b}` : `${a} of ${b}`),
     steps: vi ? ["Tải đề cương lên", "Xem bản đồ", "Đặt giờ rảnh", "Học một chặng"] : ["Upload a syllabus", "Check the map", "Set free time", "Study a stage"],
     hide: vi ? "Ẩn" : "Hide",
-    showGuide: vi ? "Xem lại hướng dẫn" : "Show getting started",
     courses: vi ? "Môn học của bạn" : "Your courses",
     open: vi ? "Mở lộ trình" : "Open roadmap",
+    options: vi ? "Tuỳ chọn môn học" : "Course options",
     next: vi ? "Tiếp theo" : "Next",
     allDone: vi ? "Đã xong mọi chặng" : "Every stage done",
     lockedRest: vi ? "Các chặng còn lại đang khoá" : "The remaining stages are locked",
@@ -143,18 +138,28 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
   );
   const ownerOf = (id: string) => (!owners.loading && owners.data && id in owners.data ? owners.data[id] : undefined);
   const reviewMinutes = Math.max(1, Math.round((due.data?.length ?? 0) * 1));
+  const loading = day.loading || due.loading;
+  const empty = !stages.length && !due.data?.length && !milestones.length;
   return (
     <section className="card today" aria-label={L.today}>
-      <div>
-        <div className="kicker">{L.stagesDue}</div>
-        {day.loading ? (
-          <Skeleton height={28} />
-        ) : day.error ? (
-          <Alert tone="red" action={<Button sm onClick={day.reload}>{L.retry}</Button>}>
-            {day.error}
-          </Alert>
-        ) : stages.length ? (
-          stages.map((a) => (
+      <div className="kicker">{L.today}</div>
+      {day.error && (
+        <Alert tone="red" action={<Button sm onClick={day.reload}>{L.retry}</Button>}>
+          {day.error}
+        </Alert>
+      )}
+      {due.error && (
+        <Alert tone="red" action={<Button sm onClick={due.reload}>{L.retry}</Button>}>
+          {due.error}
+        </Alert>
+      )}
+      {loading ? (
+        <Skeleton height={28} />
+      ) : empty ? (
+        <div className="today-item faint">{L.nothingDue}</div>
+      ) : (
+        <>
+          {stages.map((a) => (
             <a
               key={a.node_id!}
               className="today-item"
@@ -187,44 +192,26 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
                 {a.minutes} {L.min}
               </span>
             </a>
-          ))
-        ) : (
-          <div className="today-item faint">{L.nothingDue}</div>
-        )}
-      </div>
-      <div>
-        <div className="kicker">{L.reviews}</div>
-        {due.loading ? (
-          <Skeleton height={28} />
-        ) : due.error ? (
-          <Alert tone="red" action={<Button sm onClick={due.reload}>{L.retry}</Button>}>
-            {due.error}
-          </Alert>
-        ) : due.data?.length ? (
-          <a className="today-item" href={href("review")}>
-            <i className="dot" style={{ background: "var(--amber)" }} aria-hidden="true" />
-            <span>{L.cards(due.data.length)}</span>
-            <span className="faint">
-              ~{reviewMinutes} {L.min}
-            </span>
-          </a>
-        ) : (
-          <div className="today-item faint">{L.noReviews}</div>
-        )}
-      </div>
-      <div>
-        <div className="kicker">{L.upcoming}</div>
-        {milestones.length ? (
-          milestones.slice(0, 3).map((m) => (
+          ))}
+          {Boolean(due.data?.length) && (
+            <a className="today-item" href={href("review")}>
+              <i className="dot" style={{ background: "var(--amber)" }} aria-hidden="true" />
+              <span>{L.cards(due.data!.length)}</span>
+              <span className="faint">
+                ~{reviewMinutes} {L.min}
+              </span>
+            </a>
+          )}
+          {/* The next two deadlines; the roadmap lists the rest. */}
+          {milestones.slice(0, 2).map((m) => (
             <div key={m.id} className="today-item">
+              <i className="dot today-due" aria-hidden="true" />
               <span className="en-ellipsis">{m.title}</span>
               <span className="faint">{m.due_at ? shortDate(m.due_at, vi) : milestoneWeek(m) ? L.week(milestoneWeek(m)!) : ""}</span>
             </div>
-          ))
-        ) : (
-          <div className="today-item faint">{L.noMilestones}</div>
-        )}
-      </div>
+          ))}
+        </>
+      )}
     </section>
   );
 }
@@ -258,7 +245,7 @@ function CourseCard({ course, L, onHide, progress }: { course: Course; L: Labels
     <div className="card hover course-card en-course">
       <div className="row between" style={{ flexWrap: "nowrap" }}>
         <span className="code">{code}</span>
-        <More label={`${L.open}: ${course.title}`} items={[{ label: L.open, run: open }, { label: L.hide, run: onHide }]} />
+        <More label={`${L.options}: ${course.title}`} items={[{ label: L.hide, run: onHide }]} />
       </div>
       <h2>
         <button type="button" className="en-open" onClick={open}>
@@ -337,14 +324,7 @@ export default function Courses() {
         <div>
           <h1>{L.title(vi ? name : (app.user?.name ?? ""))}</h1>
         </div>
-        <div className="row">
-          {guideHidden && guideCount < 4 && (
-            <Button variant="ghost" sm onClick={() => setGuide(false)}>
-              {L.showGuide}
-            </Button>
-          )}
-          <Button href={href("recap")}>{L.recap}</Button>
-        </div>
+        <Button href={href("recap")}>{L.recap}</Button>
       </div>
       {!guideHidden && guideCount < 4 && (
         <div className="card tight guide" aria-label={L.guide}>

@@ -577,7 +577,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
                                     editWeek(i, (x) => ({ ...x, topics: x.topics.map((v, n) => (n === j ? value : v)) }));
                                   }}
                                 />
-                                <Chip tone={custom ? "lav" : undefined}>{custom ? S.custom : d.origin === "syllabus" ? S.original : S.existing}</Chip>
+                                <Chip tone={custom ? "lav" : undefined}>{custom ? S.custom : S.original}</Chip>
                                 {custom ? (
                                   <Button
                                     sm

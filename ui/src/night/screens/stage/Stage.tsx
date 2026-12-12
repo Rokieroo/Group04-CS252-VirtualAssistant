@@ -10,10 +10,8 @@ import { useAsync } from "../../data/useAsync";
 import { useLivingGraph } from "../../graph/LivingGraph";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
-import { useMina } from "../../shell/mina";
 import { Button, Card, Cite, Empty, Skeleton, Tabs, useToast } from "../../ui/kit";
 import { fetchSyllabus, recordOpen, setStageProgress, stageTone, type AssessmentResult } from "./api";
-import { AskDrawer } from "./AskDrawer";
 import { useLabels } from "./labels";
 import { MyFiles } from "./MyFiles";
 import { Practice } from "./Practice";
@@ -24,17 +22,19 @@ import { useStageSources } from "./useStageSources";
 
 type Tab = "sources" | "practice" | "files";
 const STUDIED = new Set(["self_marked", "done"]);
+/** The server's pass mark (PASS_THRESHOLD_PCT in src/app/roadmap/gating.py); a check result carries the live value. */
+const PASS_PCT = 70;
 
 /** Stage page (#stage/<roadmapNodeId>): what to study, practice and your files for one stage. */
 export default function Stage({ arg }: { arg?: string }) {
   const L = useLabels();
-  const { roadmap, graph, course, mode, companionMode, reloadRoadmap } = useApp();
+  const { roadmap, graph, course, mode, reloadRoadmap } = useApp();
   const nodes = useMemo(() => (roadmap?.nodes ?? []).filter((n) => n.type !== "milestone"), [roadmap]);
   const node: RoadmapNode | undefined = useMemo(
     () => (arg ? roadmap?.nodes.find((n) => n.id === arg) : nodes.find((n) => n.status !== "verified_passed" && n.status !== "locked") ?? nodes[0]),
     [arg, roadmap, nodes],
   );
-  useCrumb([{ label: course?.code || course?.title || "Roadmap", href: href("roadmap") }, node?.title ?? L.stage]);
+  useCrumb([...(course ? [course.code || course.title] : []), { label: L.roadmap, href: href("roadmap") }, node?.title ?? L.stage]);
 
   if (roadmap === undefined)
     return (
@@ -45,7 +45,7 @@ export default function Stage({ arg }: { arg?: string }) {
     );
   if (!roadmap) return <Empty title={L.noRoadmap} action={<Button variant="primary" href={href("roadmap")}>{L.backRoadmap}</Button>} />;
   if (!node) return <Empty title={L.notFoundStage} action={<Button variant="primary" href={href("roadmap")}>{L.backRoadmap}</Button>} />;
-  return <StageView key={node.id} node={node} all={roadmap.nodes} graph={graph} courseId={course?.id} preview={mode === "preview"} mina={Boolean(companionMode && companionMode !== "off")} reloadRoadmap={reloadRoadmap} />;
+  return <StageView key={node.id} node={node} all={roadmap.nodes} graph={graph} courseId={course?.id} preview={mode === "preview"} reloadRoadmap={reloadRoadmap} />;
 }
 
 function StageView({
@@ -54,7 +54,6 @@ function StageView({
   graph,
   courseId,
   preview,
-  mina,
   reloadRoadmap,
 }: {
   node: RoadmapNode;
@@ -62,17 +61,14 @@ function StageView({
   graph: ReturnType<typeof useApp>["graph"];
   courseId?: string;
   preview: boolean;
-  mina: boolean;
   reloadRoadmap: () => Promise<void>;
 }) {
   const L = useLabels();
   const toast = useToast();
-  const minaApi = useMina();
   const living = useLivingGraph();
   const [tab, setTab] = useState<Tab>("sources");
   const [override, setOverride] = useState<string | undefined>(() => (preview ? previewStatus(node.id) : undefined));
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
   const [source, setSource] = useState<SourceRef | null>(null);
   // Every material opened on this stage (a source, an exercise's or a question's page, an Ask
   // citation) is logged with POST …/open; the log never blocks opening it.
@@ -107,6 +103,13 @@ function StageView({
   }, [node.status, preview]);
 
   const status = override ?? node.status;
+  // Mark as studied unlocks once a stage check passed: now (the server's verdict) or before (best score).
+  const [checkPassed, setCheckPassed] = useState(() => (node.best_test_score ?? -1) >= PASS_PCT);
+  const [checkStart, setCheckStart] = useState(0);
+  const testMe = () => {
+    setTab("practice");
+    setCheckStart((n) => n + 1);
+  };
   const tone = stageTone(status, node.gate_locked);
   const locked = status === "locked" || Boolean(node.gate_locked && !STUDIED.has(status ?? "") && status !== "verified_passed");
   const week = node.resolved_week ?? node.week;
@@ -125,7 +128,6 @@ function StageView({
   const exList = exercises.data?.exercises ?? [];
   const practiceN = exCount ?? exList.length;
   const filesN = fileCount ?? (files.data ?? []).filter((f) => f.status === "attached").length;
-  const suggestions = useMemo(() => exList.map((e) => e.prompt).filter((p): p is string => Boolean(p && p.length < 90)), [exList]);
 
   const mark = async (next: "self_marked" | "in_progress") => {
     setBusy(true);
@@ -149,6 +151,7 @@ function StageView({
     (r: AssessmentResult) => {
       writes.current++;
       if (r.passed) {
+        setCheckPassed(true);
         setOverride(r.new_status || "verified_passed");
         toast(L.passedSub);
       } else if (r.new_status) setOverride(r.new_status);
@@ -177,11 +180,25 @@ function StageView({
       <Button disabled={busy} onClick={() => void mark("in_progress")}>
         {L.studiedUndo}
       </Button>
-    ) : (
+    ) : checkPassed ? (
       <Button variant="primary" disabled={busy} onClick={() => void mark("self_marked")}>
         {L.markStudied}
       </Button>
+    ) : (
+      <>
+        <Button variant="primary" onClick={testMe}>
+          {L.testMe}
+        </Button>
+        <Button disabled aria-describedby="st-gate" title={L.markGate(PASS_PCT)}>
+          <svg className="st-lock" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
+            <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+          </svg>
+          {L.markStudied}
+        </Button>
+      </>
     );
+  const gated = status !== "verified_passed" && !locked && !STUDIED.has(status ?? "") && !checkPassed;
 
   return (
     <>
@@ -201,16 +218,13 @@ function StageView({
             {L.sub(week ?? null)} {node.source_page ? <Cite>{L.syllabusPage(node.source_page)}</Cite> : null}
           </p>
         </div>
-        <div className="row">
-          <Button onClick={() => setAsking(true)} aria-haspopup="dialog" aria-expanded={asking}>
-            {L.ask}
-          </Button>
-          {mina && (
-            <Button variant="ghost" onClick={() => minaApi.open({ courseId, nodeId: node.id, topic: node.title })}>
-              {L.askMina}
-            </Button>
+        <div className="stack st-actions">
+          <div className="row">{action}</div>
+          {gated && (
+            <p id="st-gate" className="faint st-gate">
+              {L.markGate(PASS_PCT)}
+            </p>
           )}
-          {action}
         </div>
       </div>
       <div className="split">
@@ -228,7 +242,7 @@ function StageView({
           <div role="tabpanel" aria-label={L.tabs[tab]}>
             {tab === "sources" && <Sources nodeId={node.id} data={sources} onOpenSource={openSource} onAddFiles={() => setTab("files")} />}
             {tab === "practice" && (
-              <Practice nodeId={node.id} locked={locked} onResult={onResult} onOpenSource={openSource} onCount={setExCount} onShowSources={() => setTab("sources")} />
+              <Practice nodeId={node.id} locked={locked} startCheck={checkStart} onResult={onResult} onOpenSource={openSource} onCount={setExCount} onShowSources={() => setTab("sources")} />
             )}
             {tab === "files" && <MyFiles nodeId={node.id} onCount={setFileCount} onChanged={sources.reload} />}
           </div>
@@ -257,17 +271,6 @@ function StageView({
           </Card>
         </aside>
       </div>
-      {asking && (
-        <AskDrawer
-          nodeId={node.id}
-          title={node.title}
-          sourceCount={sources.items.filter((s) => s.group !== "own").length}
-          fileCount={sources.ownCount}
-          suggestions={suggestions}
-          onClose={() => setAsking(false)}
-          onOpenSource={openSource}
-        />
-      )}
       {source && <SourcePage courseId={courseId} source={source} onClose={() => setSource(null)} />}
     </>
   );

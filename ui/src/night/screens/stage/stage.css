@@ -12,16 +12,14 @@
 .st-choices-list{margin:0 0 6px;padding-left:22px;display:grid;gap:4px;color:var(--muted)}
 
 .st-q{border:1px solid var(--line);margin:0;min-width:0}
-.st-choice{justify-content:flex-start;border-radius:12px;text-align:left;cursor:pointer;gap:10px}
-.st-choice input{position:absolute;opacity:0;pointer-events:none}
+.st-choice{position:relative;justify-content:flex-start;border-radius:12px;text-align:left;cursor:pointer;gap:10px}
+.st-choice input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .st-choice.on{border-color:var(--lav);color:var(--text);background:color-mix(in srgb,var(--lav) 8%,transparent)}
 .st-choice:focus-within{outline:2px solid var(--lav);outline-offset:2px}
 .st-result h2{margin:0}
 .st-basic{display:flex;align-items:center;gap:12px;padding:12px 14px}
 .st-basic .src-main{flex:1;display:flex;flex-direction:column;gap:2px}
 
-.st-ask input[type=text]{flex:1;min-width:0}
-.st-ask .msg-a .chip{cursor:pointer}
 
 .st-page{white-space:pre-wrap;max-height:56vh;overflow:auto;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:rgb(0 0 0/.25);line-height:1.6}
 .st-page:focus-visible{outline:2px solid var(--lav)}
@@ -33,3 +31,20 @@
 .st-wiki{display:inline-block;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 .st-unlocked{gap:8px;margin:4px 0 6px}
 .st-offline{margin-bottom:14px}
+
+/* Mark as studied waits for a passed stage check ("Test me"). */
+.st-actions{align-items:flex-end;gap:6px}
+.st-gate{font-size:12px;margin:0;max-width:300px;text-align:right}
+.st-lock{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;margin-right:6px;vertical-align:-2px}
+
+/* Stage check question kinds */
+.st-qhead{gap:8px}
+.st-kind{font-size:10.5px}
+.st-tf{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.st-tf .st-choice{justify-content:center;min-height:44px}
+.st-fill{line-height:2.1}
+.st-blank{display:inline-block;width:min(220px,60%);margin:0 6px;padding:4px 10px;border:0;border-bottom:2px solid var(--lav);border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--lav) 8%,transparent);font:inherit;color:var(--text);vertical-align:baseline}
+.st-blank:focus{outline:none;background:color-mix(in srgb,var(--lav) 14%,transparent)}
+.st-written{width:100%;min-height:84px;resize:vertical;font:inherit}
+.st-written-foot{font-size:12px;margin-top:6px;gap:12px}
+.st-answer{font-size:13.5px;margin-top:4px}

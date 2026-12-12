@@ -161,6 +161,16 @@ it("does not offer Parse with AI for other warnings or without a handler", () =>
   expect(screen.queryByRole("button", { name: "Parse with AI" })).toBeNull();
 });
 
+it("enables Confirm syllabus after manually adding a week and topic to an offline_unreadable draft", async () => {
+  render(<Live initial={draft} />);
+  const confirm = screen.getByRole("button", { name: "Confirm syllabus" });
+  expect(confirm).toHaveProperty("disabled", true);
+  await userEvent.click(screen.getByRole("tab", { name: "Weeks & topics" }));
+  await userEvent.click(screen.getByRole("button", { name: "+ Add week" }));
+  await userEvent.type(screen.getByLabelText("Topic 1"), "Vectors and linear combinations");
+  expect(confirm).toHaveProperty("disabled", false);
+});
+
 it("keeps punctuation in one topic and protects the containing week", async () => {
   render(<Live initial={{ ...estimated, weeks: [{ week: 1, topics: ["Trees"], topic_details: [{ origin: "syllabus" }] }] }} />);
   await userEvent.click(screen.getByRole("tab", { name: "Weeks & topics" }));

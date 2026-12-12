@@ -73,7 +73,6 @@ h3{font:500 15px/1.3 var(--sans);margin:0}
 .serif{font-family:var(--serif);font-style:italic}
 .mono{font-family:var(--mono)}
 .wiki{font-family:var(--mono);font-size:13px}
-.wiki::before{content:"[[ ";color:var(--faint)}.wiki::after{content:" ]]";color:var(--faint)}
 
 /* ---------- surfaces ---------- */
 .card{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:20px;backdrop-filter:blur(14px)}
@@ -173,8 +172,9 @@ button.chip[aria-pressed="true"]{color:var(--ink);background:var(--pill);border-
 @keyframes pulse{50%{box-shadow:0 0 2px rgb(255 255 255/.2)}}
 
 /* ---------- S4 review ---------- */
-.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow-x:auto}
-.tabs button{border:0;background:transparent;color:var(--muted);padding:10px 14px;cursor:pointer;font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+/* The rule is an inset shadow, not a border, so the 2px underline needs no negative margin: that 1px overflow drew a stray vertical scrollbar on Windows. */
+.tabs{display:flex;gap:4px;box-shadow:inset 0 -1px var(--line);margin-bottom:18px;overflow:auto hidden;scrollbar-width:none}
+.tabs button{border:0;background:transparent;color:var(--muted);padding:10px 14px;cursor:pointer;font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
 .tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--lav)}
 .tabs .count{font:500 10px var(--mono);color:var(--faint);margin-left:6px}
 table{width:100%;border-collapse:collapse}
@@ -502,6 +502,8 @@ body:not(.building) .backdrop{opacity:.3}
 body:not(.building)[data-screen="courses"] .backdrop,body:not(.building)[data-screen="upload"] .backdrop,body:not(.building)[data-screen="program"] .backdrop,body:not(.building)[data-screen="signin"] .backdrop{opacity:.5}
 body:not(.building)[data-screen="roadmap"] .backdrop,body:not(.building)[data-screen="graph"] .backdrop{opacity:.14}
 body:not(.building)[data-screen="syllabus"] .backdrop{opacity:0}
+/* Behind working screens the graph is ambience: its labels read through cards as noise, so only dots and links stay. Explore mode shows them again. */
+body:not(.building):not(.exploring):not([data-screen="graph"]):not([data-screen="program"]):not([data-screen="upload"]):not([data-screen="start"]):not([data-screen="signin"]) .backdrop :is(.lbl,.lbl2){opacity:0}
 body:not(.building) .gx .halo,body:not(.building) .gx[class*="s-"] .halo{opacity:.05;animation:none}
 body:not(.building) .gx.hub .glow{opacity:.25;animation:none}
 body:not(.building) .gx .dot{filter:none}
@@ -517,8 +519,8 @@ body:not(.building) .gx .lbl{opacity:.55}
 .course-card .code{font:500 11px var(--mono);letter-spacing:.12em;color:var(--faint)}
 .new-card{min-height:170px}
 .guide{display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
-.card.today{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-.card.today .kicker{margin-bottom:8px}
+.card.today .kicker{margin-bottom:6px}
+.today-due{background:transparent;border:1.5px solid var(--amber)}
 .today-item{display:flex;align-items:center;gap:10px;padding:5px 0;text-decoration:none;font-size:14px}
 .today-item .faint{margin-left:auto;font-size:12.5px}
 a.today-item:hover .wiki,a.today-item:hover span:nth-child(2){color:var(--text);text-decoration:underline;text-underline-offset:3px}
@@ -567,6 +569,7 @@ a.today-item:hover .wiki,a.today-item:hover span:nth-child(2){color:var(--text);
 .swatch{width:30px;height:30px;border-radius:50%;border:2px solid transparent;background:var(--sw);cursor:pointer;box-shadow:0 0 0 1px var(--line2)}
 .swatch[aria-pressed="true"]{border-color:var(--bg);box-shadow:0 0 0 2px var(--sw)}
 @media (max-width:900px){.card.today{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}}
+
 
 /* roadmap Weeks/Graph morph */
 .rm-stage{position:relative}

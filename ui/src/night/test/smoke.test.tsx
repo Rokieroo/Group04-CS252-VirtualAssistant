@@ -14,9 +14,9 @@ it("renders a screen inside the Night shell with the three tabs", async () => {
   expect(await screen.findByTitle("Minh Anh")).toBeTruthy();
 });
 
-it("has exactly three tabs, and Add a course belongs to the Roadmap tab", () => {
+it("has exactly four tabs (Insights after Schedule), and Add a course belongs to the Roadmap tab", () => {
   renderNight(<p>upload</p>, { route: "upload", api: (_m, p) => (p === "/courses" ? [] : undefined) });
   const nav = screen.getByRole("complementary", { name: "Primary" }).querySelector("nav")!;
-  expect([...nav.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Roadmap", "Library", "Schedule"]);
+  expect([...nav.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Roadmap", "Library", "Schedule", "Insights"]);
   expect(screen.getByRole("link", { name: /Roadmap/ }).getAttribute("aria-current")).toBe("page");
 });

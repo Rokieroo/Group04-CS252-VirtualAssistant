@@ -1,0 +1,85 @@
+/* Insights (#insights): progress, performance and estimated grades. */
+.in-top{margin-bottom:28px}
+.in-h{font-size:20px;margin:0 0 12px}
+.in-courses{gap:16px}
+.in-course{animation:inUp .38s cubic-bezier(.22,.8,.24,1) backwards;animation-delay:calc(var(--i,0) * 70ms)}
+.in-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px}
+.in-stats .stat b{font-size:26px}
+.in-stats .stat .muted{font-size:12px}
+.in-grade b{color:var(--lav)}
+.in-block{margin-top:20px}
+.in-block>.kicker{margin-bottom:8px}
+.in-row{display:grid;grid-template-columns:minmax(0,1.2fr) 110px minmax(0,2fr) 48px;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px;animation:inUp .32s cubic-bezier(.22,.8,.24,1) backwards;animation-delay:calc(var(--i,0) * 50ms + 120ms)}
+.in-row:first-of-type{border-top:0}
+.in-row-meta{font-size:11.5px}
+.in-row-val{text-align:right;font-size:12.5px}
+.in-row-none{grid-column:3 / 5;font-size:12.5px}
+.in-row .bar i,.in-stats .bar i{animation:inFill .7s cubic-bezier(.22,.8,.24,1) backwards;animation-delay:.15s;transform-origin:left}
+.in-weak{gap:6px}
+.in-weak .chip{text-decoration:none}
+.in-note{font-size:11.5px;margin:18px 0 0}
+@keyframes inUp{from{opacity:0;transform:translateY(8px)}}
+@keyframes inFill{from{transform:scaleX(0)}}
+@media (max-width:900px){.in-stats{grid-template-columns:1fr 1fr}.in-row{grid-template-columns:minmax(0,1fr) auto}.in-row .bar,.in-row-none{grid-column:1 / -1}}
+@media (prefers-reduced-motion:reduce){.in-course,.in-row,.in-row .bar i,.in-stats .bar i{animation:none}}
+
+/* Charts row and course browser */
+.in-charts{margin-bottom:28px;align-items:stretch}
+.in-chart-head{align-items:flex-start;gap:12px;margin-bottom:14px}
+.in-chart-head h3{margin:0}
+.in-chart-sub{font-size:12px;margin:2px 0 0}
+.in-legend{gap:10px;font-size:12px;flex-wrap:wrap;justify-content:flex-end}
+.in-key{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.in-sw{width:10px;height:10px;border-radius:3px;background:var(--c,var(--lav));flex:none}
+.in-sw-mastery{--c:var(--lav)}
+.in-sw-tick{width:2px;height:12px;border-radius:1px;background:var(--text)}
+/* Status colours follow the roadmap legend; known stages are folded into Done (teal and mint are too close to tell apart). */
+.in-st-done{--c:var(--teal)}.in-st-review{--c:var(--amber)}.in-st-progress{--c:#eeecf8}.in-st-available{--c:var(--lav)}.in-st-locked{--c:var(--locked)}
+.in-st-locked .in-sw,.in-seg.in-st-locked{box-shadow:inset 0 0 0 1px #5a5574}
+.in-plot{position:relative}
+.in-hrow{display:grid;grid-template-columns:minmax(64px,110px) minmax(0,1fr) 40px;gap:12px;align-items:center;min-height:30px;animation:inUp .32s cubic-bezier(.22,.8,.24,1) backwards;animation-delay:calc(var(--i,0) * 60ms + 80ms)}
+.in-hlabel{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-hval{font-size:12px;text-align:right}
+.in-stack{display:flex;gap:2px;height:12px}
+.in-seg{display:block;min-width:4px;height:100%;background:var(--c);border-radius:2px;outline:none;transform-origin:left;animation:inFill .6s cubic-bezier(.22,.8,.24,1) backwards;animation-delay:.2s;transition:filter .15s}
+.in-seg:first-child{border-radius:4px 2px 2px 4px}.in-seg:last-child{border-radius:2px 4px 4px 2px}.in-seg:only-child{border-radius:4px}
+.in-seg:hover,.in-seg:focus-visible,.in-bar:hover,.in-bar:focus-visible,.in-colbar:hover,.in-colbar:focus-visible{filter:brightness(1.18)}
+.in-seg:focus-visible,.in-bar:focus-visible,.in-colbar:focus-visible,.in-tick:focus-visible,.in-exam:focus-visible{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--lav)}
+.in-track{position:relative;height:12px;border-radius:4px;background:rgb(255 255 255/.05)}
+.in-bar{display:block;height:100%;border-radius:4px;background:var(--lav);outline:none;transform-origin:left;animation:inFill .7s cubic-bezier(.22,.8,.24,1) backwards;animation-delay:.2s;transition:filter .15s}
+/* The grade tick's hit area is wider than its 2px mark. */
+.in-tick{position:absolute;top:-4px;bottom:-4px;width:14px;margin-left:-7px;outline:none;cursor:default}
+.in-tick::after{content:"";position:absolute;left:6px;top:0;bottom:0;width:2px;border-radius:1px;background:var(--text);box-shadow:0 0 0 2px var(--bg)}
+.in-cols-wrap{padding-left:40px}
+.in-ygrid{position:absolute;left:0;right:0;top:0;bottom:22px;pointer-events:none}
+.in-ygrid span{position:absolute;left:0;width:100%;border-top:1px dashed rgb(255 255 255/.06);font:500 10px var(--mono);color:var(--faint);line-height:0;padding-top:0}
+.in-cols{display:flex;align-items:flex-end;gap:6px;height:170px}
+.in-col{flex:1;min-width:14px;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%}
+.in-col-plot{position:relative;flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.in-colbar{display:block;width:min(70%,28px);background:var(--lav);border-radius:4px 4px 0 0;outline:none;transform-origin:bottom;animation:inGrow .6s cubic-bezier(.22,.8,.24,1) backwards;animation-delay:calc(var(--i,0) * 35ms + 150ms);transition:filter .15s}
+.in-exam{position:absolute;top:-2px;left:50%;width:10px;height:10px;margin-left:-5px;background:var(--amber);transform:rotate(45deg);border-radius:2px;outline:none;box-shadow:0 0 0 2px var(--bg)}
+.in-exam::before{content:"";position:absolute;inset:-8px}
+.in-col-label{font-size:10.5px;height:16px}
+.in-tip{position:absolute;z-index:5;transform:translate(-50%,calc(-100% - 10px));pointer-events:none;background:rgb(14 12 24/.96);border:1px solid var(--line2);border-radius:8px;padding:6px 9px;display:flex;flex-direction:column;gap:1px;white-space:nowrap;box-shadow:0 8px 24px rgb(0 0 0/.4)}
+.in-tip b{font-size:13px;color:var(--text)}
+.in-tip span{font-size:11.5px;color:var(--muted)}
+.in-screen .tabs{margin:4px 0 14px}
+@keyframes inGrow{from{transform:scaleY(0)}}
+@media (prefers-reduced-motion:reduce){.in-hrow,.in-seg,.in-bar,.in-colbar{animation:none}}
+.in-course .in-chart{background:transparent;border:0;padding:0;backdrop-filter:none}
+
+/* Course bar: pick a course, its analytics open on their own page. */
+.in-pick-hint{font-size:13px;margin:-4px 0 12px}
+.in-picker{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px;margin-bottom:20px}
+.in-picker a{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 16px;border:1px solid var(--line);border-radius:999px;background:var(--glass);backdrop-filter:blur(14px);text-decoration:none;color:var(--text);white-space:nowrap;flex:none;transition:border-color .15s,background .15s,transform .15s;animation:inUp .3s cubic-bezier(.22,.8,.24,1) backwards;animation-delay:calc(var(--i,0) * 40ms)}
+.in-picker a:hover{border-color:var(--line2);transform:translateY(-1px)}
+.in-picker a:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
+.in-picker a[aria-current="page"]{border-color:color-mix(in srgb,var(--lav) 60%,transparent);background:color-mix(in srgb,var(--lav) 12%,transparent)}
+.in-pick-code{font-size:11.5px;color:var(--lav)}
+.in-pick-title{font-size:14px}
+.in-pick-go{color:var(--faint);transition:transform .15s}
+.in-picker a:hover .in-pick-go{transform:translateX(2px);color:var(--text)}
+.in-picker a[aria-current="page"] .in-pick-go{display:none}
+.in-detail{gap:16px}
+.in-detail .in-charts{margin-bottom:0}
+@media (prefers-reduced-motion:reduce){.in-picker a{animation:none}}

@@ -35,3 +35,9 @@ button.sess.pl-sess:focus-visible{outline:2px solid var(--lav);outline-offset:1p
 .pl-switch:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.pl-switch,.pl-switch::after{transition:none}}
 @media (max-width:900px){.pl-four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Library items are blocks (cards in a grid), not rows of a list. */
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;align-items:stretch}
+.lib-grid>.lib-row,.lib-grid>.lib-row:first-child{grid-template-columns:minmax(0,1fr);align-content:space-between;gap:12px;padding:16px;background:var(--glass);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(14px)}
+.lib-grid>.lib-row:hover{border-color:var(--line2)}
+.lib-actions{gap:6px}

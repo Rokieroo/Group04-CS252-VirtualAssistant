@@ -60,7 +60,7 @@ afterEach(() => {
 
 it("the topbar button and G turn explore mode on and off; Esc and Done leave it", async () => {
   renderExplore();
-  const toggle = await screen.findByRole("button", { name: /Explore graph/ });
+  const toggle = await screen.findByRole("button", { name: /Knowledge map/ });
   fireEvent.click(toggle);
   expect(exploring()).toBe(true);
   expect(document.body.classList.contains("building")).toBe(true); // the graph lights up
@@ -81,7 +81,7 @@ it("the topbar button and G turn explore mode on and off; Esc and Done leave it"
 
 it("G does nothing while typing, and the page keeps what was typed", async () => {
   renderExplore();
-  await screen.findByRole("button", { name: /Explore graph/ });
+  await screen.findByRole("button", { name: /Knowledge map/ });
   const input = screen.getByLabelText("Page filter") as HTMLInputElement;
   fireEvent.change(input, { target: { value: "graphs" } });
   key("g", input);
@@ -95,7 +95,7 @@ it("G does nothing while typing, and the page keeps what was typed", async () =>
 it("Tab reaches every node, Enter opens its card, Esc returns to the node", async () => {
   const opened: string[] = [];
   renderExplore(opened);
-  fireEvent.click(await screen.findByRole("button", { name: /Explore graph/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Knowledge map/ }));
   const nodes = within(screen.getByRole("group", { name: "Graph nodes" }));
   expect(nodes.map((b) => b.getAttribute("aria-label"))).toEqual(["CS163", "Arrays, Available, Week 1 · concept", "Trees, Available, Week 1 · concept"]);
   const trees = nodes[2];
@@ -117,7 +117,7 @@ it("Tab reaches every node, Enter opens its card, Esc returns to the node", asyn
 
 it("Done takes focus when explore mode opens, but not from a node or card the learner already reached", async () => {
   renderExplore();
-  const toggle = await screen.findByRole("button", { name: /Explore graph/ });
+  const toggle = await screen.findByRole("button", { name: /Knowledge map/ });
   fireEvent.click(toggle);
   await waitFor(() => expect(document.activeElement?.textContent).toBe("Done"));
   key("Escape");

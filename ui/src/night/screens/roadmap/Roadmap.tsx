@@ -43,6 +43,30 @@ export async function loadWorkspace(
   return workspaceFromParts({ courseId, title, roadmap, edges, syllabus, graph });
 }
 
+/** Flip between each course's roadmap in place (only shown with more than one course). */
+function CourseSwitch({ label }: { label: string }) {
+  const { course, courses, setCourseId } = useApp();
+  if (!course || !courses || courses.length < 2) return null;
+  return (
+    <select
+      className="rm-course"
+      aria-label={label}
+      value={course.id}
+      onChange={(e) => {
+        setCourseId(e.target.value);
+        // The hash may pin the old course (#roadmap/<id>); replace it so Back is not a course switch.
+        navigate("roadmap", e.target.value, true);
+      }}
+    >
+      {courses.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.code ? `${c.code} · ${c.title.replace(/^.*?·\s*/, "")}` : c.title}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export default function Roadmap({ arg }: { arg?: string }) {
   const app = useApp();
   const { course, roadmap, graph, k12, setCourseId, reloadRoadmap } = app;
@@ -136,7 +160,7 @@ export default function Roadmap({ arg }: { arg?: string }) {
   if (!data.roadmap_id && !model.stages.length)
     return (
       <div className="stack">
-        <Head title={title} />
+        <Head title={title} actions={<CourseSwitch label={L.course} />} />
         <Empty title={L.noRoadmap} action={<Button variant="primary" href={href("syllabus", course.id)}>{L.checkSyllabus}</Button>}>
           {L.noRoadmapBody}
         </Empty>
@@ -172,11 +196,9 @@ export default function Roadmap({ arg }: { arg?: string }) {
   );
 
   const moreItems = [
-    { label: L.openGraph, run: () => navigate("graph") },
     { label: L.placement, run: () => setDialog("placement"), disabled: !roadmapId },
     { label: L.updateSyllabus, run: () => setDialog("update"), disabled: !roadmapId },
     { label: L.checkSyllabus, run: () => navigate("syllabus", course.id) },
-    { label: L.personalize, run: () => proposals.current?.open() },
   ];
 
   return (
@@ -186,6 +208,7 @@ export default function Roadmap({ arg }: { arg?: string }) {
         sub={<span className="serif">{L.sub(model.current, model.weekCount, model.lit, model.stages.length)}</span>}
         actions={
           <>
+            <CourseSwitch label={L.course} />
             {next ? (
               <Button variant="primary" href={href("stage", next.id)}>
                 {L.continue(short(next.title, 48))}
@@ -255,8 +278,6 @@ export default function Roadmap({ arg }: { arg?: string }) {
           </Alert>
         </div>
       )}
-
-      {model.stages.length ? <RoadmapViews key={course.id} model={model} L={L} aside={outcomes} /> : <><div className="row rm-bar" style={{ justifyContent: "flex-end" }}>{outcomes}</div><Empty title={L.noStages} /></>}
 
       <div className="grid g3 rm-blocks">
         <details className="card tight rm-block">
@@ -336,6 +357,8 @@ export default function Roadmap({ arg }: { arg?: string }) {
           reloadAll();
         }}
       />
+
+      {model.stages.length ? <RoadmapViews key={course.id} model={model} L={L} aside={outcomes} /> : <><div className="row rm-bar" style={{ justifyContent: "flex-end" }}>{outcomes}</div><Empty title={L.noStages} /></>}
 
       {dialog === "placement" && roadmapId && (
         <PlacementModal roadmapId={roadmapId} L={L} onClose={closeDialog} onFinished={reloadAll} />

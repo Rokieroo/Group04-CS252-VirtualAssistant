@@ -4,9 +4,10 @@
  * like the prototype's rmSwitch: the outgoing pane fades in place, each concept's dot flies
  * between its week row and its graph node, edges draw in and the height eases.
  */
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { navigate } from "../../router";
 import { Seg, type StatusTone } from "../../ui/kit";
+import { StagePeek } from "./StagePeek";
 import type { Labels } from "./labels";
 import { COL, X0, curve, layoutH, short, viewBox, weekX, type Exam, type Group, type RoadmapModel, type Stage } from "./model";
 
@@ -31,7 +32,25 @@ function openStage(s: Stage) {
 }
 
 // ---------------------------------------------------------------- weeks
-function WeekCard({ group, open, onToggle, L, exams }: { group: Group; open: boolean; onToggle: (o: boolean) => void; L: Labels; exams: Exam[] }) {
+function WeekCard({
+  group,
+  open,
+  onToggle,
+  L,
+  exams,
+  selected,
+  onPick,
+}: {
+  group: Group;
+  open: boolean;
+  onToggle: (o: boolean) => void;
+  L: Labels;
+  exams: Exam[];
+  /** The stage whose preview is open. */
+  selected?: string | null;
+  /** Opens the stage's preview; a modified click still follows the link (new tab etc.). */
+  onPick?: (id: string) => void;
+}) {
   if (group.kind === "exam") {
     const e = group.exam;
     const prev = exams.filter((x) => x.week != null && e.week != null && x.week < e.week).map((x) => x.week as number);
@@ -86,12 +105,42 @@ function WeekCard({ group, open, onToggle, L, exams }: { group: Group; open: boo
             </span>
           </>
         );
+        const sel = s.id === selected ? " sel" : "";
+        // A locked stage previews too: the panel says what to learn first.
         return s.tone === "locked" ? (
-          <div key={s.id} className="stage st-locked" data-cid={s.id} aria-label={`${s.title}, ${L.status.locked}`}>
+          <div
+            key={s.id}
+            className={`stage st-locked${sel}`}
+            data-cid={s.id}
+            aria-label={`${s.title}, ${L.status.locked}`}
+            {...(onPick && {
+              role: "button",
+              tabIndex: 0,
+              "aria-pressed": s.id === selected,
+              onClick: () => onPick(s.id),
+              onKeyDown: (e: KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onPick(s.id);
+                }
+              },
+            })}
+          >
             {inner}
           </div>
         ) : (
-          <a key={s.id} className={`stage st-${s.tone}`} data-cid={s.id} href={`#stage/${encodeURIComponent(s.id)}`}>
+          <a
+            key={s.id}
+            className={`stage st-${s.tone}${sel}`}
+            data-cid={s.id}
+            href={`#stage/${encodeURIComponent(s.id)}`}
+            aria-current={s.id === selected || undefined}
+            onClick={(e) => {
+              if (!onPick || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              onPick(s.id);
+            }}
+          >
             {inner}
           </a>
         );
@@ -102,7 +151,21 @@ function WeekCard({ group, open, onToggle, L, exams }: { group: Group; open: boo
 
 // ---------------------------------------------------------------- graph
 /** Memoised: week toggles and the morph's own state changes must not re-render every node. */
-export const RoadmapGraph = memo(function RoadmapGraph({ model, L, svgRef }: { model: RoadmapModel; L: Labels; svgRef?: React.Ref<SVGSVGElement> }) {
+export const RoadmapGraph = memo(function RoadmapGraph({
+  model,
+  L,
+  svgRef,
+  selected,
+  onSelect,
+}: {
+  model: RoadmapModel;
+  L: Labels;
+  svgRef?: React.Ref<SVGSVGElement>;
+  /** The node whose preview is open: it and its links stay lit, the rest dims. */
+  selected?: string | null;
+  /** Without it a node opens its stage directly. */
+  onSelect?: (id: string) => void;
+}) {
   const { stages, edges, exams, cycle, weekCount } = model;
   const cols = Math.max(1, weekCount);
   const laid = useMemo(() => stages.map((s) => (s.week == null ? { ...s, week: cols + 1 } : s)), [stages, cols]);
@@ -118,14 +181,21 @@ export const RoadmapGraph = memo(function RoadmapGraph({ model, L, svgRef }: { m
   };
   const allEdges = [...edges, ...[...cyc].map((k) => k.split(">") as [string, string]).filter(([a, b]) => !edges.some((e) => e[0] === a && e[1] === b))];
   const weekNums = [...new Set(stages.flatMap((s) => (s.week != null ? [s.week] : [])))];
+  const pick = (s: Stage) => (onSelect ? onSelect(s.id) : openStage(s));
   const onKey = (s: Stage) => (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      openStage(s);
+      pick(s);
     }
   };
+  const near = new Set(selected ? [selected] : []);
+  if (selected)
+    allEdges.forEach(([a, b]) => {
+      if (a === selected) near.add(b);
+      if (b === selected) near.add(a);
+    });
   return (
-    <svg ref={svgRef} id="rmGraph" className="rm-svg" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role="group" aria-label={L.graphLabel}>
+    <svg ref={svgRef} id="rmGraph" className={`rm-svg${selected ? " rm-focus" : ""}`} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role="group" aria-label={L.graphLabel}>
       {weekNums.map((n) => (
         <text key={n} className="g-week" x={weekX(n) - 8} y={150}>
           W{n}
@@ -149,7 +219,7 @@ export const RoadmapGraph = memo(function RoadmapGraph({ model, L, svgRef }: { m
         pos[a] && pos[b] ? (
           <path
             key={`${a}>${b}`}
-            className={`g-edge${lit(a, b) ? " lit" : ""}${cyc.has(`${a}>${b}`) ? " cycle" : ""}`}
+            className={`g-edge${lit(a, b) ? " lit" : ""}${cyc.has(`${a}>${b}`) ? " cycle" : ""}${selected && (a === selected || b === selected) ? " hot" : ""}`}
             data-e={`${a}>${b}`}
             d={curve(pos[a], pos[b])}
           />
@@ -162,13 +232,14 @@ export const RoadmapGraph = memo(function RoadmapGraph({ model, L, svgRef }: { m
         return (
           <g
             key={s.id}
-            className={`g-node st-${s.tone}`}
+            className={`g-node st-${s.tone}${s.id === selected ? " sel" : selected && !near.has(s.id) ? " dim" : ""}`}
             data-id={s.id}
             data-w={s.week ?? 0}
             tabIndex={0}
             role="button"
             aria-label={`${s.title}, ${L.status[s.tone]}`}
-            onClick={() => openStage(s)}
+            aria-pressed={onSelect ? s.id === selected : undefined}
+            onClick={() => pick(s)}
             onKeyDown={onKey(s)}
           >
             <circle className="halo" cx={p.x} cy={p.y} r={r * 2.4} />
@@ -184,9 +255,46 @@ export const RoadmapGraph = memo(function RoadmapGraph({ model, L, svgRef }: { m
 });
 
 // ---------------------------------------------------------------- views + morph
-export function RoadmapViews({ model, L, initial = "weeks", aside }: { model: RoadmapModel; L: Labels; initial?: View; aside?: ReactNode }) {
+export function RoadmapViews({
+  model,
+  L,
+  initial = "graph",
+  aside,
+}: {
+  model: RoadmapModel;
+  L: Labels;
+  initial?: View;
+  aside?: ReactNode;
+}) {
   const [view, setView] = useState<View>(initial);
   const [leaving, setLeaving] = useState<View | null>(null);
+  const [peek, setPeek] = useState<string | null>(null);
+  const [peekClosing, setPeekClosing] = useState(false);
+  const peekTimer = useRef(0);
+  const closePeek = useCallback(() => {
+    const id = peek;
+    if (!id) return;
+    // Exit is quicker than entry; without motion it closes at once.
+    setPeekClosing(true);
+    peekTimer.current = window.setTimeout(() => {
+      setPeek(null);
+      setPeekClosing(false);
+      // Focus goes back to whatever opened the preview: the graph node or the week row.
+      const back = view === "graph" ? svg.current?.querySelector<SVGGElement>(`.g-node[data-id="${sel(id)}"]`) : wk.current?.querySelector<HTMLElement>(`.stage[data-cid="${sel(id)}"]`);
+      back?.focus();
+    }, canAnimate() ? 170 : 0);
+  }, [peek, view]);
+  const selectNode = useCallback(
+    (id: string) => {
+      if (id === peek && !peekClosing) return closePeek();
+      window.clearTimeout(peekTimer.current);
+      setPeekClosing(false);
+      setPeek(id);
+    },
+    [peek, peekClosing, closePeek],
+  );
+  useEffect(() => () => window.clearTimeout(peekTimer.current), []);
+  const peekStage = peek ? model.stages.find((s) => s.id === peek) : undefined;
   const [open, setOpen] = useState<Set<string>>(() => {
     const now = model.groups.find((g) => g.kind === "week" && g.state === "now");
     const first = model.groups.find((g) => g.kind === "week");
@@ -214,6 +322,7 @@ export function RoadmapViews({ model, L, initial = "weeks", aside }: { model: Ro
 
   function switchTo(to: View) {
     if (to === view) return;
+    setPeek(null);
     stopAll();
     run.current++;
     if (!canAnimate() || !box.current || !wk.current || !svg.current) {
@@ -344,7 +453,7 @@ export function RoadmapViews({ model, L, initial = "weeks", aside }: { model: Ro
   return (
     <>
       <div className="row between rm-bar">
-        <Seg tabs label={L.viewLabel} value={view} onChange={switchTo} options={[["weeks", L.weeks], ["graph", L.graph]] as const} />
+        <Seg tabs label={L.viewLabel} value={view} onChange={switchTo} options={[["graph", L.graph], ["weeks", L.weeks]] as const} />
         {aside}
       </div>
       <div className="rm-stage" ref={box}>
@@ -355,6 +464,8 @@ export function RoadmapViews({ model, L, initial = "weeks", aside }: { model: Ro
               group={g}
               L={L}
               exams={model.exams}
+              selected={peek}
+              onPick={selectNode}
               open={open.has(keyOf(g))}
               onToggle={(o) =>
                 setOpen((prev) => {
@@ -369,7 +480,7 @@ export function RoadmapViews({ model, L, initial = "weeks", aside }: { model: Ro
           ))}
         </div>
         <div className={`card rm-graph${leaving === "graph" ? " rm-leaving" : ""}`} ref={gr} hidden={!shown("graph")} aria-hidden={view !== "graph" || undefined} data-pane="graph">
-          <RoadmapGraph model={model} L={L} svgRef={svg} />
+          <RoadmapGraph model={model} L={L} svgRef={svg} selected={peek} onSelect={selectNode} />
           <div className="rm-legend">
             {/* The kit's Legend is English-only; K-12 learners get the Vietnamese status names. */}
             <div className="legend">
@@ -383,6 +494,9 @@ export function RoadmapViews({ model, L, initial = "weeks", aside }: { model: Ro
           </div>
         </div>
       </div>
+      {peekStage && (
+        <StagePeek stage={peekStage} model={model} L={L} closing={peekClosing} onPick={selectNode} onClose={closePeek} />
+      )}
     </>
   );
 }
