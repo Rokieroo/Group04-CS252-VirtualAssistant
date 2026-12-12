@@ -966,3 +966,17 @@ def test_punctuation_tolerant_grounding_preserves_decimals():
         assert not checker("15.5", page)
         assert not checker("Invented Topic", page)
 
+
+def test_numeric_and_hyphenated_code_grounding_preserves_digit_hyphens():
+    from app.syllabus.extract import _written
+    from app.syllabus.preview import _contains
+
+    for checker in (_written, _contains):
+        assert not checker("1012", "Weeks 10-12: Graph Algorithms")
+        assert not checker("10-12", "Code 1012")
+        assert not checker("-5", "Offset: 5")
+        assert not checker("CS101", "Course: CS-101")
+        assert checker("10-12", "Weeks 10-12: Graph Algorithms")
+        assert checker("CS-101", "Course: CS-101")
+        assert checker("-5", "Offset: -5")
+
