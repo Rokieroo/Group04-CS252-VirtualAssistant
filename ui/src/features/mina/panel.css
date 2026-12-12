@@ -25,9 +25,16 @@
 
 /* Floating chat: Mina sits on top of the panel and leans on its top edge. */
 #mina-panel[data-docked="false"] {
-  /* Visible overflow lets her stand outside the box; leave her room under the viewport top. */
-  overflow: visible; max-height: none;
+  /* Visible overflow lets her stand outside the box. On short screens the panel stops under
+     her head and the conversation scrolls inside it, so the header controls stay on screen. */
+  --mina-head: 176px;
+  overflow: visible; display: flex; flex-direction: column;
+  max-height: max(220px, calc(100dvh - 24px - var(--mina-head)));
 }
+#mina-panel[data-docked="false"] > header, #mina-panel[data-docked="false"] > .mina-suggestion-row { flex: none; }
+/* Mina is positioned against the panel, so this scroller does not clip her. */
+#mina-panel[data-docked="false"] > .live-workspace { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#mina-panel[data-docked="false"] .companion-compose textarea { max-height: 30dvh; }
 #mina-panel[data-docked="false"] .companion-sidebar {
   /* Her flat sleeves end exactly on the panel's top border, near its left corner. */
   position: absolute; bottom: calc(100% + 1px); left: 28px;
@@ -39,7 +46,9 @@
   margin: 0; border: 0; border-radius: 0 0 20px 20px; background: transparent; box-shadow: none;
 }
 #mina-panel[data-docked="false"] .workspace-chat {
-  min-height: 160px; max-height: min(52dvh, calc(100dvh - 360px)); padding: 12px; overflow-wrap: anywhere;
+  /* Never let the max fall under the min: on short screens both shrink together. */
+  min-height: min(160px, max(80px, calc(100dvh - 360px)));
+  max-height: max(80px, min(52dvh, calc(100dvh - 360px))); padding: 12px; overflow-wrap: anywhere;
 }
 #mina-panel[data-docked="false"] .companion-compose { padding: 12px; }
 
@@ -56,6 +65,7 @@
 }
 @media (max-width: 760px) {
   .study-companion .mina-path, #mina-panel[data-docked="false"] { bottom: 80px; }
+  #mina-panel[data-docked="false"] { max-height: max(220px, calc(100dvh - 92px - var(--mina-head))); }
 }
 .mina-notice { position: absolute; top: 1px; right: 1px; width: 12px; height: 12px; border-radius: 50%; background: #ffd166; border: 2px solid var(--color-surface); }
 #mina-panel .mina-suggestion { margin: 4px 12px 10px; text-align: left; padding: 10px 12px; border-radius: 12px; background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-line); cursor: pointer; white-space: normal; overflow-wrap: anywhere; }
