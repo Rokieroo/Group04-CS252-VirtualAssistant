@@ -4,7 +4,7 @@ import { SourcePageDialog } from "./course-setup/SourcePageDialog";
 import { Button } from "../components/Button";
 import { pageLabels, type Page } from "../navigation";
 import { call, errorMessage } from "../api/backend";
-import { editLibrary, type LibraryItem } from "../api/personalLibrary";
+import { editLibrary, savedKind, type LibraryItem } from "../api/personalLibrary";
 
 function SavedItem({
   item,
@@ -110,11 +110,13 @@ export function SourcesPage({
   live = false,
   courseId,
   titleSearch = "",
+  resourceKind,
 }: {
   go: (page: Page) => void;
   live?: boolean;
   courseId?: string;
   titleSearch?: string;
+  resourceKind?: string;
 }) {
   const [items, setItems] = useState<LibraryItem[] | null>(null),
     [error, setError] = useState(""),
@@ -146,6 +148,7 @@ export function SourcesPage({
     );
   const visible = items?.filter(
     (i) =>
+      (!resourceKind || savedKind(i) === resourceKind) &&
       (!courseId || i.course_id === courseId) &&
       i.title.toLocaleLowerCase().includes(titleSearch.trim().toLocaleLowerCase()) &&
       (!filter || filter === i.state) &&
