@@ -115,6 +115,23 @@ it("Tab reaches every node, Enter opens its card, Esc returns to the node", asyn
   expect(exploring()).toBe(false); // an action leaves explore mode
 });
 
+it("Done takes focus when explore mode opens, but not from a node or card the learner already reached", async () => {
+  renderExplore();
+  const toggle = await screen.findByRole("button", { name: /Explore graph/ });
+  fireEvent.click(toggle);
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("Done"));
+  key("Escape");
+  fireEvent.click(toggle);
+  const trees = within(screen.getByRole("group", { name: "Graph nodes" }))[2];
+  act(() => trees.focus()); // before Done's focus would land
+  await act(() => new Promise((r) => setTimeout(r, 80)));
+  expect(document.activeElement).toBe(trees);
+  fireEvent.click(trees); // Enter on the node still opens its card
+  expect(await screen.findByRole("dialog", { name: "Trees" })).toBeTruthy();
+  await act(() => new Promise((r) => setTimeout(r, 80)));
+  expect(document.activeElement?.textContent).toBe("Open stage");
+});
+
 function within(group: HTMLElement) {
   return [...group.querySelectorAll<HTMLButtonElement>("button")];
 }

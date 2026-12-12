@@ -325,7 +325,12 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
     page?.setAttribute("inert", "");
     // Every node within reach, also on a phone: drawing and hit testing switch to fit-to-view.
     engine.setFit(true);
-    const t = window.setTimeout(() => doneEl.current?.focus({ preventScroll: true }), 50);
+    // Done takes focus unless the learner already moved it to a node or a card in that time.
+    const t = window.setTimeout(() => {
+      const now = document.activeElement;
+      if (now && (keysEl.current?.contains(now) || cardEl.current?.contains(now))) return;
+      doneEl.current?.focus({ preventScroll: true });
+    }, 50);
     // The focused node's ring follows the node on the engine's own frames.
     const offRing = engine.onFrame(() => keyed.current && ring(engine, keyed.current));
     const bd = document.getElementById("backdrop")!;
