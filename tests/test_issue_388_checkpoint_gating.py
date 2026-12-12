@@ -1038,6 +1038,16 @@ def test_schedule_only_formative_cards_stay_out_of_due_reviews_before_limit(
     due_all = client.get("/api/v1/reviews/due?limit=50", headers=headers).json()
     assert [c["item_id"] for c in due_all] == [verified_item_id]
 
+    # The weekly summary lists the stage for its one shown card, and drops it once only
+    # hidden formative and rejected cards are left.
+    weekly = client.get("/api/v1/reports/weekly", headers=headers).json()
+    assert [n["id"] for n in weekly["review_nodes"]] == [node_id]
+    with app.state.database.sessions() as db:
+        db.delete(db.get(ReviewCard, (user_id, verified_item_id)))
+        db.commit()
+    weekly = client.get("/api/v1/reports/weekly", headers=headers).json()
+    assert weekly["review_nodes"] == []
+
     # Internal scheduling still sees the formative schedule-only cards in review_cards.
     with app.state.database.sessions() as db:
         stored_formative = list(

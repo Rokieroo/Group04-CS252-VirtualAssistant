@@ -18,6 +18,27 @@ from .schemas import ReviewCardOut, ReviewResultOut, ReviewSubmitIn
 router = APIRouter(tags=["FSRS Spaced Repetition Reviews"])
 
 
+def visible_due_cards(query, user_id: str, now):
+    """Restrict ``query`` to the due cards a learner is shown: no schedule-only
+    formative cards and no items backed by an unverified or rejected exercise.
+    The weekly summary uses the same rule so it never lists a card the queue hides."""
+    return (
+        query.select_from(ReviewCard)
+        .join(Item, Item.id == ReviewCard.item_id)
+        .outerjoin(
+            Exercise,
+            (Exercise.id == Item.exercise_id) & (Exercise.verification_status == "verified"),
+        )
+        .where(
+            ReviewCard.user_id == user_id,
+            ReviewCard.due_at <= now,
+            Item.status != "formative",
+            ~Item.id.startswith("formative:"),
+            (Item.exercise_id.is_(None)) | (Exercise.id.is_not(None)),
+        )
+    )
+
+
 def _resolve_user_node_id(
     db: DB,
     user_id: str,
@@ -70,20 +91,7 @@ def get_due_reviews(
     # items (non-formative, exercise_id IS NULL) blanked rather than exposing raw text.
     rows = list(
         db.execute(
-            select(ReviewCard, Item, Exercise)
-            .join(Item, Item.id == ReviewCard.item_id)
-            .outerjoin(
-                Exercise,
-                (Exercise.id == Item.exercise_id)
-                & (Exercise.verification_status == "verified"),
-            )
-            .where(
-                ReviewCard.user_id == user.id,
-                ReviewCard.due_at <= now,
-                Item.status != "formative",
-                ~Item.id.startswith("formative:"),
-                (Item.exercise_id.is_(None)) | (Exercise.id.is_not(None)),
-            )
+            visible_due_cards(select(ReviewCard, Item, Exercise), user.id, now)
             .order_by(ReviewCard.due_at, ReviewCard.item_id)
             .limit(limit)
         ).all()
