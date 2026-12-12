@@ -80,7 +80,7 @@ def check_resolved_weeks(data: dict) -> None:
         elif item["due_date"] is not None and term_start is not None:
             # Week 1 starts on term_start, as app.roadmap.resolve_week counts it.
             days = (date.fromisoformat(item["due_date"]) - date.fromisoformat(term_start)).days
-            assert item["resolved_week"] == days // 7 + 1
+            assert item["resolved_week"] == (days // 7 + 1 if days >= 0 else None)
         else:
             expected = (max_week + 1) if max_week is not None else None
             assert item["resolved_week"] == expected
@@ -97,6 +97,29 @@ def _record(weeks, term_start, due_date, resolved):
         "course_info": {"term_start": term_start},
         "assessments": [{"due_week": None, "due_date": due_date, "resolved_week": resolved}],
     }
+
+
+@pytest.mark.parametrize(("due_date", "resolved"), [
+    ("2025-08-24", None),
+    ("2025-08-31", None),
+    ("2025-09-01", 1),
+    ("2025-09-07", 1),
+    ("2025-09-08", 2),
+])
+def test_term_boundary(due_date, resolved):
+    check_resolved_weeks(_record([10], "2025-09-01", due_date, resolved))
+
+
+@pytest.mark.parametrize("resolved", [-1, 0, 1, 11])
+def test_pre_term_date_is_unscheduled(resolved):
+    with pytest.raises(AssertionError):
+        check_resolved_weeks(_record([10], "2025-09-01", "2025-08-31", resolved))
+
+
+def test_explicit_week_precedes_pre_term_date():
+    record = _record([10], "2025-09-01", "2025-08-31", 4)
+    record["assessments"][0]["due_week"] = 4
+    check_resolved_weeks(record)
 
 
 @pytest.mark.parametrize(("record", "valid"), [
