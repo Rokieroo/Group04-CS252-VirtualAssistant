@@ -29,7 +29,11 @@ from app.syllabus.classifier import (
     default_guidance_message,
     extract_program_courses,
 )
-from app.syllabus.extract import VALID_SYLLABUS_KINDS, NotASyllabus
+from app.syllabus.extract import (
+    _HEADING_SEPARATOR_RE,
+    VALID_SYLLABUS_KINDS,
+    NotASyllabus,
+)
 from app.syllabus.extract import extract_syllabus as extract_with_llm
 from app.syllabus.schema import MAX_WEEK, ParsedSyllabus
 
@@ -188,8 +192,11 @@ def find_anchors(pages: list[str]) -> list[Anchor]:
 
 
 def _key(value: str) -> str:
-    # A table's cell boundary (" | " in extracted PDF text) is layout, not content (#291).
-    return " ".join(unicodedata.normalize("NFKC", value).replace("|", " ").casefold().split())
+    # A table's cell boundary (" | " in extracted PDF text) and heading separator
+    # punctuation (":" vs "." vs "-") are layout, not content (#291, #442).
+    folded = unicodedata.normalize("NFKC", value).replace("|", " ").casefold()
+    folded = _HEADING_SEPARATOR_RE.sub(" ", folded)
+    return " ".join(folded.split())
 
 
 def _contains(value: str, page: str) -> bool:

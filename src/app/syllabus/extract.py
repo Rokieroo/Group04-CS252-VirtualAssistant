@@ -531,8 +531,18 @@ def _program_edge(raw: Any) -> dict[str, Any] | None:
     }
 
 
+# Ignore harmless heading/bullet separator differences (":" vs "." vs "-"),
+# while preserving decimal points between digits ("15.5", "18.06") and
+# hyphens/dashes adjacent to digits ("10-12", "CS-101", "-5").
+_HEADING_SEPARATOR_RE = re.compile(
+    r":+|(?<![\d–—-])[–—-]+(?![\d–—-])|(?<!\d)\.|(?<=\d)\.(?!\d)"
+)
+
+
 def _compact(value: str) -> str:
-    return re.sub(r"[\s|]+", "", unicodedata.normalize("NFKC", value)).casefold()
+    folded = unicodedata.normalize("NFKC", value).casefold()
+    folded = _HEADING_SEPARATOR_RE.sub("", folded)
+    return re.sub(r"[\s|]+", "", folded)
 
 
 def _written(value: str, page: str) -> bool:
