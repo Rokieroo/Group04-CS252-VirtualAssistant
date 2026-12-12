@@ -21,6 +21,7 @@ export const SCREENS: Record<RouteId, Screen> = {
   schedule: lazy(() => import("./plan/Schedule")),
   recap: lazy(() => import("./plan/Recap")),
   settings: lazy(() => import("./account/Settings")),
+  chat: lazy(() => import("./account/ChatPage")),
   catalog: lazy(() => import("./account/Catalog")),
   costs: lazy(() => import("./account/Costs")),
 };

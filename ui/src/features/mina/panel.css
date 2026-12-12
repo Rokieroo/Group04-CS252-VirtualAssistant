@@ -1,45 +1,78 @@
 #mina-panel[hidden] { display: none; }
 .study-companion .mina-path { z-index: 12; }
-.study-companion .mina-launcher {
-  width: 54px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  background: transparent;
-  border: 0;
-}
-.study-companion .mina-launcher canvas { width: 44px; }
-.study-companion .mina-menu { bottom: calc(var(--mina-lift, 0px) + 60px); }
+/* The walking launcher keeps the original mina.css size (85-130px). */
 #mina-panel {
-  position: fixed; right: 12px; bottom: 12px; z-index: 12; width: min(368px, 94vw);
+  position: fixed; right: 12px; bottom: 12px; z-index: 12; width: min(440px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
   border: 1px solid var(--color-line); border-radius: 20px;
   color: var(--color-text); background: var(--color-surface); box-shadow: 0 8px 36px #16154524;
 }
 #mina-panel > header {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  position: sticky; top: 0; z-index: 2; padding: 6px 12px 6px 18px; background: var(--color-surface);
+  display: flex; align-items: center; justify-content: flex-end; gap: 2px;
+  position: relative; z-index: 3; padding: 6px 8px 0;
 }
-#mina-panel > header strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#mina-panel > header button { border: 0; background: transparent; color: inherit; font-size: 22px; width: 36px; height: 36px; cursor: pointer; }
-#mina-panel .companion-layout { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-#mina-panel .companion-sidebar { grid-template-columns: 64px minmax(0, 1fr); align-items: center; padding: 6px; }
-#mina-panel .mina-portrait { width: 60px; }
-#mina-panel .workspace-chat { min-height: 120px; max-height: 32dvh; padding: 12px; overflow-wrap: anywhere; }
+#mina-panel .mina-panel-slot { display: contents; }
+#mina-panel > header > button, #mina-panel > header .companion-menu-btn {
+  border: 0; border-radius: 10px; background: transparent; color: inherit;
+  font-size: 20px; width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; cursor: pointer;
+}
+#mina-panel > header > button:is(:hover, :focus-visible), #mina-panel > header .companion-menu-btn:is(:hover, :focus-visible) { background: var(--color-tint); color: var(--color-primary-ink); }
+#mina-panel .mina-title-actions { display: contents; border: 0; margin: 0; padding: 0; }
+#mina-panel .companion-menu-popover { z-index: 5; }
+#mina-panel .live-workspace { padding: 0; }
 #mina-panel .companion-empty { margin: 8px; }
-#mina-panel .companion-compose { padding: 12px; }
 #mina-panel .companion-compose-actions { flex-wrap: wrap; gap: 6px; }
-#mina-panel .companion-heading { padding: 12px; }
+
+/* Floating chat: Mina sits on top of the panel and leans on its top edge. */
+#mina-panel[data-docked="false"] {
+  /* Visible overflow lets her stand outside the box. On short screens the panel stops under
+     her head and the conversation scrolls inside it, so the header controls stay on screen. */
+  --mina-head: 176px;
+  overflow: visible; display: flex; flex-direction: column;
+  max-height: max(220px, calc(100dvh - 24px - var(--mina-head)));
+}
+#mina-panel[data-docked="false"] > header, #mina-panel[data-docked="false"] > .mina-suggestion-row { flex: none; }
+/* Mina is positioned against the panel, so this scroller does not clip her. */
+#mina-panel[data-docked="false"] > .live-workspace { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#mina-panel[data-docked="false"] .companion-compose textarea { max-height: 30dvh; }
+#mina-panel[data-docked="false"] .companion-sidebar {
+  /* Her flat sleeves end exactly on the panel's top border, near its left corner. */
+  position: absolute; bottom: calc(100% + 1px); left: 28px;
+  display: block; padding: 0; z-index: 2; pointer-events: none;
+}
+#mina-panel[data-docked="false"] .mina-portrait { width: 128px; }
+#mina-panel[data-docked="false"] .companion-layout { display: block; }
+#mina-panel[data-docked="false"] .companion-thread {
+  margin: 0; border: 0; border-radius: 0 0 20px 20px; background: transparent; box-shadow: none;
+}
+#mina-panel[data-docked="false"] .workspace-chat {
+  /* Never let the max fall under the min: on short screens both shrink together. */
+  min-height: min(160px, max(80px, calc(100dvh - 360px)));
+  max-height: max(80px, min(52dvh, calc(100dvh - 360px))); padding: 12px; overflow-wrap: anywhere;
+}
+#mina-panel[data-docked="false"] .companion-compose { padding: 12px; }
+
+/* #chat: the original full Mina page, beside the main navigation. */
+#mina-panel[data-docked="true"] {
+  position: static; width: auto; max-height: none; overflow: visible;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+#mina-panel[data-docked="true"] > header { padding: 0 0 8px; }
+#mina-panel[data-docked="true"] .companion-sidebar { gap: 0; position: sticky; top: 16px; }
+#mina-panel[data-docked="true"] .workspace-chat { max-height: max(320px, calc(100dvh - 360px)); min-height: 320px; }
 @media (min-width: 1100px) {
-  .app.study-companion main:has(#mina-panel:not([hidden])) { margin-right: 392px; min-width: 0; }
+  .app.study-companion main:has(#mina-panel:not([hidden], [data-docked="true"])) { margin-right: 464px; min-width: 0; }
 }
 @media (max-width: 760px) {
-  .study-companion .mina-path, #mina-panel { bottom: 80px; }
-  #mina-panel { max-height: calc(100dvh - 100px); }
+  .study-companion .mina-path, #mina-panel[data-docked="false"] { bottom: 80px; }
+  #mina-panel[data-docked="false"] { max-height: max(220px, calc(100dvh - 92px - var(--mina-head))); }
 }
 .mina-notice { position: absolute; top: 1px; right: 1px; width: 12px; height: 12px; border-radius: 50%; background: #ffd166; border: 2px solid var(--color-surface); }
 #mina-panel .mina-suggestion { margin: 4px 12px 10px; text-align: left; padding: 10px 12px; border-radius: 12px; background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-line); cursor: pointer; white-space: normal; overflow-wrap: anywhere; }
 #mina-panel .mina-suggestion-row { display: flex; align-items: center; padding-right: 8px; }
 #mina-panel .mina-suggestion-row .mina-suggestion { flex: 1; min-width: 0; margin-right: 4px; }
 #mina-panel .mina-dismiss { width: 36px; height: 36px; font-size: 20px; background: transparent; color: inherit; border: 0; cursor: pointer; }
+#mina-panel .companion-scenes-drawer { padding-block: 0; }
+#mina-panel .companion-scenes-drawer summary { min-height: 44px; align-content: center; }
+#mina-panel .companion-scenes-drawer[open] { padding-bottom: 12px; }
+#mina-panel .companion-compose-actions .companion-send { margin-left: auto; }

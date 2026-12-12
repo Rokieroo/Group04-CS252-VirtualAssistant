@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import type { ChatReply, CompanionStatus, CompanionTrigger, Message, User } from "../../../../api";
 import { call, errorMessage } from "../../../../api/backend";
+import { Mina as MinaSprite } from "../../../../components/Mina";
+import { focusFirstMenuItem, moveMenuFocus } from "../../../../features/mina/menuKeys";
 import { useStudySuggestion } from "../../../../features/mina/suggestions";
 import { useApp } from "../../../data/AppData";
 import { useLivingGraph } from "../../../graph/LivingGraph";
 import { navigate, ROUTES, type RouteId } from "../../../router";
 import { useMina, type MinaContext } from "../../../shell/mina";
-import { Alert, More, Skeleton, Wiki } from "../../../ui/kit";
+import { Alert, Skeleton, Wiki } from "../../../ui/kit";
 import "../account.css";
 import { applySavedAccent } from "../accent";
 import {
@@ -68,8 +71,10 @@ export default function Mina() {
   const { k12 } = app;
   const t = (en: string, vi: string) => (k12 ? vi : en);
 
-  const hidden = graph.building || graph.exploring;
-  const open = mina.isOpen && !hidden;
+  // #chat hands Mina a dock: the same panel then fills the page beside the rail.
+  const docked = Boolean(mina.dock);
+  const hidden = !docked && (graph.building || graph.exploring);
+  const open = docked || (mina.isOpen && !hidden);
 
   const [started, setStarted] = useState(false);
   const [profile, setProfile] = useState<User | null>(null);
@@ -85,7 +90,8 @@ export default function Mina() {
   const [modeBusy, setModeBusy] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [dismissedKinds, setDismissedKinds] = useState<Set<string>>(() => new Set());
-  const [dropped, setDropped] = useState<MinaContext | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuWrap = useRef<HTMLDivElement>(null);
 
   const alive = useRef(true);
   const sending = useRef(false);
@@ -103,8 +109,8 @@ export default function Mina() {
     };
   }, []);
 
-  // The topic a screen opened Mina with; "Close" drops it, "Minimise" keeps it.
-  const ctx = mina.context === dropped ? {} : mina.context;
+  // The topic a screen opened Mina with; minimising keeps it.
+  const ctx: MinaContext = mina.context;
   const courseId = ctx.courseId ?? app.course?.id;
   const activeNodeTitle = ctx.nodeId ? ctx.topic : undefined;
 
@@ -244,9 +250,26 @@ export default function Mina() {
     mina.close();
     requestAnimationFrame(() => launcher.current?.focus({ preventScroll: true }));
   };
-  const closePanel = () => {
-    setDropped(mina.context);
-    minimise();
+  // Switching between the small chat and #chat closes the ⋯ menu.
+  useEffect(() => setMenuOpen(false), [docked]);
+  // The ⋯ menu closes on a click outside it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    focusFirstMenuItem(menuWrap.current?.querySelector('[role="menu"]'));
+    const away = (e: MouseEvent) => {
+      if (!menuWrap.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [menuOpen]);
+
+  const expand = () => {
+    if (!location.hash.startsWith("#chat")) mina.setChatFrom(location.hash || "#courses");
+    navigate("chat");
+  };
+  const collapse = () => {
+    mina.open(ctx);
+    location.hash = mina.chatFrom;
   };
   const toggle = () => {
     if (mina.isOpen) return minimise();
@@ -319,307 +342,321 @@ export default function Mina() {
   const scenes = status?.unlocks?.scenes ?? [];
   const nextScene = scenes.find((s) => !s.unlocked);
 
-  return (
-    <>
+  // The ⋯ menu: mode, mood and chat actions (Settings keeps personality and defaults).
+  const menuItem = (label: string, run: () => void, opts: { checked?: boolean; disabled?: boolean } = {}) => (
+    <button
+      key={label}
+      type="button"
+      role={opts.checked === undefined ? "menuitem" : "menuitemradio"}
+      aria-checked={opts.checked}
+      disabled={opts.disabled}
+      className={opts.checked ? "acc-menu-on" : undefined}
+      onClick={() => {
+        setMenuOpen(false);
+        run();
+      }}
+    >
+      <span>{label}</span>
+      {opts.checked && <span aria-hidden="true">✓</span>}
+    </button>
+  );
+  const options = ready && (
+    <div className="more" ref={menuWrap}>
       <button
-        ref={launcher}
         type="button"
-        className="mina-launcher acc-launcher"
-        hidden={hidden}
-        aria-expanded={open}
-        aria-controls="mina-panel"
-        aria-label={open ? t("Minimise Mina", "Thu nhỏ Mina") : t("Open Mina", "Mở Mina")}
-        title="Mina"
-        onClick={toggle}
+        className="icon-btn"
+        aria-label={t("Chat options", "Tùy chọn trò chuyện")}
+        title={t("Chat options", "Tùy chọn trò chuyện")}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen((o) => !o)}
       >
-        <span className="mina-orb small" aria-hidden="true" />
-        {(showSuggestion || Boolean(suggestion && !started)) && !open && <span className="badge" aria-hidden="true" />}
+        ⋯
       </button>
-      <section
-        className="mina acc-mina"
-        id="mina-panel"
-        aria-label="Mina"
-        hidden={!open}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && !e.defaultPrevented && !e.currentTarget.querySelector('[role="menu"]:not([hidden])')) {
-            e.stopPropagation();
-            minimise();
+      <div className="menu acc-menu" role="menu" aria-label={t("Chat options", "Tùy chọn trò chuyện")} hidden={!menuOpen}
+        onKeyDown={moveMenuFocus}>
+        {status && !isOff && <p className="faint mono acc-menu-meta">{minutesLeft} {t("min left today", "phút còn lại hôm nay")}</p>}
+        {!isOff && (
+          <div role="group" aria-label={t("Mina mode", "Chế độ của Mina")}>
+            {modes.map((m) => menuItem(m.id === "girlfriend" ? `${m.label} · ${m.sub}` : m.label, () => void switchMode(m.id), { checked: activeMode === m.id, disabled: modeBusy || Boolean(outgoing) }))}
+          </div>
+        )}
+        {!isOff && (
+          <div role="group" aria-label={t("Your mood", "Tâm trạng của bạn")}>
+            {MOODS.map((m) => menuItem(`${t("Mood", "Tâm trạng")}: ${k12 ? m.vi : m.label}`, () => chooseMood(m.id), { checked: mood === m.id }))}
+          </div>
+        )}
+        <div role="group">
+          {!isOff && menuItem(t("Clear conversation", "Xóa cuộc trò chuyện"), () => setConfirmClear(true), { disabled: !messages.length })}
+          {!isOff && menuItem(t("Turn off Mina", "Tắt Mina"), () => void switchMode("off"), { disabled: modeBusy || Boolean(outgoing) })}
+        </div>
+      </div>
+    </div>
+  );
+
+  const panel = (
+    <section
+      className="mina acc-mina"
+      id="mina-panel"
+      aria-label="Mina"
+      data-docked={docked}
+      hidden={!open}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        if (menuOpen) {
+          e.stopPropagation();
+          // The menu hides with focus inside it: give focus back to the ⋯ button.
+          if (menuWrap.current?.contains(document.activeElement)) {
+            menuWrap.current.querySelector<HTMLElement>(".icon-btn")?.focus();
           }
-        }}
-      >
-        <div className="mina-top">
-          <span className="mina-orb acc-orb" aria-hidden="true" />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="row between" style={{ flexWrap: "nowrap" }}>
-              <h3>Mina</h3>
-              <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-                {ready && !isOff && (
-                  <More
-                    label={t("Chat options", "Tùy chọn trò chuyện")}
-                    items={[
-                      { label: t("Clear conversation", "Xóa cuộc trò chuyện"), run: () => setConfirmClear(true), disabled: !messages.length },
-                      { label: t("Mina settings", "Cài đặt Mina"), run: () => navigate("settings") },
-                    ]}
-                  />
-                )}
-                <button type="button" className="icon-btn" aria-label={t("Minimise Mina", "Thu nhỏ Mina")} title={t("Minimise", "Thu nhỏ")} onClick={minimise}>
-                  −
-                </button>
-                <button type="button" className="icon-btn" aria-label={t("Close Mina", "Đóng Mina")} title={t("Close", "Đóng")} onClick={closePanel}>
-                  ✕
-                </button>
-              </div>
+          setMenuOpen(false);
+          return;
+        }
+        if (!docked) {
+          e.stopPropagation();
+          minimise();
+        }
+      }}
+    >
+      {/* Mina leans on the panel's top edge; on #chat she sits above the scenes instead. */}
+      <aside className="acc-mina-side" aria-hidden={!docked || undefined}>
+        <MinaSprite typing={Boolean(outgoing)} mood={mood} />
+        {docked && ready && !isOff && scenes.length > 0 && (
+          <div className="acc-scenes">
+            <div className="row between" style={{ marginBottom: 8 }}>
+              <span className="kicker">{t("Hangouts", "Điểm hẹn")}</span>
+              <span className="faint mono" style={{ fontSize: 10.5 }}>
+                {status!.unlocks.unlocked_count}/{status!.unlocks.total_scenes}
+              </span>
             </div>
+            <div className="scenes">
+              {scenes.map((s) => (
+                <div key={s.id} className={`scene ${s.unlocked ? "open" : s === nextScene ? "next" : "lock"}`} title={s.description}>
+                  <b>{s.title}</b>
+                  {s.unlocked ? (
+                    <span className="faint">{t("Unlocked", "Đã mở")}</span>
+                  ) : s === nextScene ? (
+                    <span className="muted">
+                      {status!.unlocks.next_unlock_nodes_remaining} {t("stages to go", "chặng nữa")}
+                    </span>
+                  ) : (
+                    <span>{s.description}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </aside>
+
+      <div className="acc-mina-bar">
+        {docked && (
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h3>Mina</h3>
             <div className="faint mono acc-mina-sub">
               {t("AI study companion", "Bạn đồng hành học tập AI")} · {modeName}
             </div>
           </div>
-        </div>
+        )}
+        {options}
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={docked ? t("Back to the small chat", "Thu về khung nhỏ") : t("Full screen", "Mở toàn màn hình")}
+          title={docked ? t("Back to the small chat", "Thu về khung nhỏ") : t("Full screen", "Mở toàn màn hình")}
+          onClick={docked ? collapse : expand}
+        >
+          {docked ? "⤡" : "⤢"}
+        </button>
+        {!docked && (
+          <button type="button" className="icon-btn" aria-label={t("Minimise Mina", "Thu nhỏ Mina")} title={t("Minimise", "Thu nhỏ")} onClick={minimise}>
+            −
+          </button>
+        )}
+      </div>
 
-        {started && (
-          <div className="mina-body acc-mina-body" ref={body}>
-            {ctx.topic && (
-              <div className="faint acc-mina-topic">
-                {t("About", "Về")} <Wiki>{ctx.topic}</Wiki>
-              </div>
-            )}
-            {loadError && (
-              <Alert
-                tone="red"
-                action={
-                  <button type="button" className="btn sm" onClick={() => void load()}>
-                    {t("Retry", "Thử lại")}
+      {started && (
+        <div className="mina-body acc-mina-body" ref={body}>
+          {ctx.topic && (
+            <div className="faint acc-mina-topic">
+              {t("About", "Về")} <Wiki>{ctx.topic}</Wiki>
+            </div>
+          )}
+          {loadError && (
+            <Alert
+              tone="red"
+              action={
+                <button type="button" className="btn sm" onClick={() => void load()}>
+                  {t("Retry", "Thử lại")}
+                </button>
+              }
+            >
+              {loadError}
+            </Alert>
+          )}
+          {visibleTrigger && !isOff && ready && (
+            <Alert tone="teal" icon="✦">
+              <b>{visibleTrigger.title}</b>
+              <div>{visibleTrigger.message}</div>
+              <div className="row" style={{ gap: 6, marginTop: 8 }}>
+                {ctaRoute(visibleTrigger.cta_page) && (
+                  <button type="button" className="btn sm" onClick={() => navigate(ctaRoute(visibleTrigger.cta_page)!)}>
+                    {t("Open", "Mở")} {visibleTrigger.cta_page}
                   </button>
-                }
-              >
-                {loadError}
-              </Alert>
-            )}
-            {visibleTrigger && !isOff && ready && (
-              <Alert tone="teal" icon="✦">
-                <b>{visibleTrigger.title}</b>
-                <div>{visibleTrigger.message}</div>
-                <div className="row" style={{ gap: 6, marginTop: 8 }}>
-                  {ctaRoute(visibleTrigger.cta_page) && (
-                    <button type="button" className="btn sm" onClick={() => navigate(ctaRoute(visibleTrigger.cta_page)!)}>
-                      {t("Open", "Mở")} {visibleTrigger.cta_page}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn sm ghost"
-                    onClick={() => {
-                      dismissTrigger(visibleTrigger.kind);
-                      setDismissedKinds((p) => new Set(p).add(visibleTrigger.kind));
-                    }}
-                  >
-                    {t("Dismiss", "Bỏ qua")}
-                  </button>
-                </div>
-              </Alert>
-            )}
-            {showSuggestion && (
-              <div className="alert lav acc-suggest">
-                <span aria-hidden="true">✦</span>
-                <div style={{ flex: 1 }}>
-                  <div className="kicker" style={{ marginBottom: 4 }}>
-                    {t("Suggestion", "Gợi ý")}
-                  </div>
-                  <button
-                    type="button"
-                    className="acc-suggest-btn"
-                    disabled={Boolean(outgoing)}
-                    onClick={() => {
-                      void send(suggestion);
-                      dismissSuggestion();
-                    }}
-                  >
-                    {suggestion}
-                  </button>
-                </div>
-                <button type="button" className="icon-btn" aria-label={t("Dismiss suggestion", "Bỏ qua gợi ý")} onClick={dismissSuggestion}>
-                  ✕
+                )}
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  onClick={() => {
+                    dismissTrigger(visibleTrigger.kind);
+                    setDismissedKinds((p) => new Set(p).add(visibleTrigger.kind));
+                  }}
+                >
+                  {t("Dismiss", "Bỏ qua")}
                 </button>
               </div>
-            )}
-
-            <div className="acc-log" role="log" aria-label={t("Conversation with Mina", "Trò chuyện với Mina")} aria-live="polite">
-              {loading && !messages.length && (
-                <>
-                  <Skeleton height={44} />
-                  <Skeleton height={32} />
-                </>
-              )}
-              {ready && isOff && (
-                <div className="bubble">
-                  <b>{t("Mina is paused", "Mina đang tạm nghỉ")}</b>
-                  <div className="muted">{t("Your roadmap and tools keep working. Turn her back on any time.", "Lộ trình và công cụ vẫn chạy bình thường. Bật lại Mina bất cứ lúc nào.")}</div>
-                  <div className="row" style={{ gap: 6, marginTop: 8 }}>
-                    <button type="button" className="btn sm primary" disabled={modeBusy} onClick={() => void switchMode("buddy")}>
-                      {t("Turn on · Study buddy", "Bật lại · Bạn học")}
-                    </button>
-                  </div>
+            </Alert>
+          )}
+          {showSuggestion && (
+            <div className="alert lav acc-suggest">
+              <span aria-hidden="true">✦</span>
+              <div style={{ flex: 1 }}>
+                <div className="kicker" style={{ marginBottom: 4 }}>
+                  {t("Suggestion", "Gợi ý")}
                 </div>
-              )}
-              {ready && !isOff && !messages.length && !outgoing && (
-                <>
-                  <div className="bubble">
-                    {activeMode === "mentor"
-                      ? t(`Hello${firstName ? " " + firstName : ""}. What would you like to plan today?`, `Chào ${firstName || "bạn"}. Hôm nay mình lên kế hoạch gì nào?`)
-                      : t(`Hi ${firstName || "there"}! What are we studying today?`, `Chào ${firstName || "bạn"}! Hôm nay mình học gì nào?`)}
-                  </div>
-                  {canSend && (
-                    <div className="row acc-starters" aria-label={t("Conversation starters", "Gợi ý mở đầu")}>
-                      {STARTERS[activeMode][k12 ? "vi" : "en"].map((p) => (
-                        <button key={p} type="button" className="chip" onClick={() => void send(p)}>
-                          {p}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-              {messages.map((m) => (
-                <div key={m.id} className={`bubble${m.role === "user" ? " me" : ""}`}>
-                  <span className="sr">{m.role === "user" ? t("You", "Bạn") : "Mina"}: </span>
-                  {m.content}
-                </div>
-              ))}
-              {outgoing && (
-                <>
-                  <div className="bubble me">
-                    <span className="sr">{t("You", "Bạn")}: </span>
-                    {outgoing.content}
-                  </div>
-                  <div className="bubble typing" role="status" aria-label={t("Mina is typing", "Mina đang trả lời")}>
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-                </>
-              )}
-              <div ref={end} />
+                <button
+                  type="button"
+                  className="acc-suggest-btn"
+                  disabled={Boolean(outgoing)}
+                  onClick={() => {
+                    void send(suggestion);
+                    dismissSuggestion();
+                  }}
+                >
+                  {suggestion}
+                </button>
+              </div>
+              <button type="button" className="icon-btn" aria-label={t("Dismiss suggestion", "Bỏ qua gợi ý")} onClick={dismissSuggestion}>
+                ✕
+              </button>
             </div>
+          )}
 
-            {notice && <p className="faint acc-mina-note">{notice}</p>}
-            {error && (
-              <Alert tone="red">
-                {error}
-              </Alert>
+          <div className="acc-log" role="log" aria-label={t("Conversation with Mina", "Trò chuyện với Mina")} aria-live="polite">
+            {loading && !messages.length && (
+              <>
+                <Skeleton height={44} />
+                <Skeleton height={32} />
+              </>
             )}
-            {confirmClear && (
-              <Alert
-                tone="red"
-                action={
-                  <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-                    <button type="button" className="btn sm" onClick={() => setConfirmClear(false)}>
-                      {t("Cancel", "Hủy")}
-                    </button>
-                    <button type="button" className="btn sm danger" onClick={() => void clearConversation()}>
-                      {t("Clear", "Xóa")}
-                    </button>
+            {ready && isOff && (
+              <div className="bubble">
+                <b>{t("Mina is paused", "Mina đang tạm nghỉ")}</b>
+                <div className="muted">{t("Your roadmap and tools keep working. Turn her back on any time.", "Lộ trình và công cụ vẫn chạy bình thường. Bật lại Mina bất cứ lúc nào.")}</div>
+                <div className="row" style={{ gap: 6, marginTop: 8 }}>
+                  <button type="button" className="btn sm primary" disabled={modeBusy} onClick={() => void switchMode("buddy")}>
+                    {t("Turn on · Study buddy", "Bật lại · Bạn học")}
+                  </button>
+                </div>
+              </div>
+            )}
+            {ready && !isOff && !messages.length && !outgoing && (
+              <>
+                <div className="bubble">
+                  {activeMode === "mentor"
+                    ? t(`Hello${firstName ? " " + firstName : ""}. What would you like to plan today?`, `Chào ${firstName || "bạn"}. Hôm nay mình lên kế hoạch gì nào?`)
+                    : t(`Hi ${firstName || "there"}! What are we studying today?`, `Chào ${firstName || "bạn"}! Hôm nay mình học gì nào?`)}
+                </div>
+                {canSend && (
+                  <div className="row acc-starters" aria-label={t("Conversation starters", "Gợi ý mở đầu")}>
+                    {STARTERS[activeMode][k12 ? "vi" : "en"].map((p) => (
+                      <button key={p} type="button" className="chip" onClick={() => void send(p)}>
+                        {p}
+                      </button>
+                    ))}
                   </div>
-                }
-              >
-                {t("Clear this conversation?", "Xóa cuộc trò chuyện này?")}
-              </Alert>
+                )}
+              </>
             )}
-            {limitReached && !isOff && (
-              <Alert>{t("You've reached today's chat time with Mina. Take a breather and come back tomorrow.", "Hôm nay bạn đã trò chuyện đủ giờ với Mina. Nghỉ ngơi rồi mai gặp lại nhé.")}</Alert>
-            )}
-
-            {ready && !isOff && (
-              <div>
-                <div className="kicker" style={{ marginBottom: 8 }}>
-                  {t("Mode", "Chế độ")}
-                </div>
-                <div className="modes" role="group" aria-label={t("Mina mode", "Chế độ của Mina")} style={modes.length === 2 ? { gridTemplateColumns: "repeat(2,1fr)" } : undefined}>
-                  {modes.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className="mode"
-                      aria-pressed={activeMode === m.id}
-                      disabled={modeBusy || Boolean(outgoing)}
-                      onClick={() => void switchMode(m.id)}
-                    >
-                      <b>{m.label}</b>
-                      <span className="faint">{m.sub}</span>
-                    </button>
-                  ))}
-                </div>
-                {k12 && <p className="faint acc-mina-note">Tài khoản phổ thông dùng được chế độ Bạn học hoặc Người hướng dẫn.</p>}
-                <div className="row" style={{ gap: 6, marginTop: 10 }} role="group" aria-label={t("Your mood", "Tâm trạng của bạn")}>
-                  <span className="faint" style={{ fontSize: 12 }}>
-                    {t("Mood", "Tâm trạng")}
-                  </span>
-                  {MOODS.map((m) => (
-                    <button key={m.id} type="button" className="chip acc-chip" aria-pressed={mood === m.id} onClick={() => chooseMood(m.id)}>
-                      {k12 ? m.vi : m.label}
-                    </button>
-                  ))}
-                </div>
+            {messages.map((m) => (
+              <div key={m.id} className={`bubble${m.role === "user" ? " me" : ""}`}>
+                <span className="sr">{m.role === "user" ? t("You", "Bạn") : "Mina"}: </span>
+                {m.content}
               </div>
-            )}
-
-            {ready && !isOff && scenes.length > 0 && (
-              <div>
-                <div className="row between" style={{ marginBottom: 8 }}>
-                  <span className="kicker">{t("Hangouts", "Điểm hẹn")}</span>
-                  <span className="faint mono" style={{ fontSize: 10.5 }}>
-                    {status!.unlocks.unlocked_count}/{status!.unlocks.total_scenes} {t("UNLOCKED BY STUDYING", "MỞ KHÓA KHI HỌC")}
-                  </span>
+            ))}
+            {outgoing && (
+              <>
+                <div className="bubble me">
+                  <span className="sr">{t("You", "Bạn")}: </span>
+                  {outgoing.content}
                 </div>
-                <div className="scenes">
-                  {scenes.slice(0, 3).map((s) => (
-                    <div key={s.id} className={`scene ${s.unlocked ? "open" : s === nextScene ? "next" : "lock"}`} title={s.description}>
-                      <b>{s.title}</b>
-                      {s.unlocked ? (
-                        <span className="faint">{t("Unlocked", "Đã mở")}</span>
-                      ) : s === nextScene ? (
-                        <span className="muted">
-                          {status!.unlocks.next_unlock_nodes_remaining} {t("stages to go", "chặng nữa")}
-                        </span>
-                      ) : (
-                        <span>{s.description}</span>
-                      )}
-                    </div>
-                  ))}
+                <div className="bubble typing" role="status" aria-label={t("Mina is typing", "Mina đang trả lời")}>
+                  <span />
+                  <span />
+                  <span />
                 </div>
-              </div>
+              </>
             )}
+            <div ref={end} />
           </div>
-        )}
 
-        {ready && !isOff && (
-          <form className="row acc-compose" onSubmit={(e) => void submit(e)}>
-            <textarea
-              ref={input}
-              rows={1}
-              name="message"
-              aria-label={t("Message Mina", "Nhắn cho Mina")}
-              placeholder={t("Message Mina…", "Nhắn cho Mina…")}
-              value={draft}
-              maxLength={4000}
-              disabled={!canSend}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={onComposerKey}
-            />
-            <button type="submit" className="btn sm primary" disabled={!canSend || Boolean(outgoing) || !draft.trim()}>
-              {t("Send", "Gửi")}
-            </button>
-          </form>
-        )}
-        <div className="mina-foot">
-          <span>
-            {t("Mina is an AI", "Mina là AI")}
-            {minutesLeft !== null && !isOff ? ` · ${minutesLeft} ${t("min left today", "phút còn lại hôm nay")}` : ""}
-          </span>
-          <a href="#settings" style={{ color: "var(--muted)" }}>
-            {t("Turn off", "Tắt")}
-          </a>
+          {notice && <p className="faint acc-mina-note">{notice}</p>}
+          {error && <Alert tone="red">{error}</Alert>}
+          {confirmClear && (
+            <Alert
+              tone="red"
+              action={
+                <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                  <button type="button" className="btn sm" onClick={() => setConfirmClear(false)}>
+                    {t("Cancel", "Hủy")}
+                  </button>
+                  <button type="button" className="btn sm danger" onClick={() => void clearConversation()}>
+                    {t("Clear", "Xóa")}
+                  </button>
+                </div>
+              }
+            >
+              {t("Clear this conversation?", "Xóa cuộc trò chuyện này?")}
+            </Alert>
+          )}
+          {limitReached && !isOff && (
+            <Alert>{t("You've reached today's chat time with Mina. Take a breather and come back tomorrow.", "Hôm nay bạn đã trò chuyện đủ giờ với Mina. Nghỉ ngơi rồi mai gặp lại nhé.")}</Alert>
+          )}
+          {k12 && ready && !isOff && <p className="faint acc-mina-note">Tài khoản phổ thông dùng được chế độ Bạn học hoặc Người hướng dẫn.</p>}
         </div>
-      </section>
+      )}
+
+      {ready && !isOff && (
+        <form className="row acc-compose" onSubmit={(e) => void submit(e)}>
+          <textarea
+            ref={input}
+            rows={1}
+            name="message"
+            aria-label={t("Message Mina", "Nhắn cho Mina")}
+            placeholder={t("Message Mina…", "Nhắn cho Mina…")}
+            value={draft}
+            maxLength={4000}
+            disabled={!canSend}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={onComposerKey}
+          />
+          <button type="submit" className="btn sm primary" disabled={!canSend || Boolean(outgoing) || !draft.trim()}>
+            {t("Send", "Gửi")}
+          </button>
+        </form>
+      )}
+      <div className="mina-foot">
+        <span>{t("Mina is an AI", "Mina là AI")}</span>
+      </div>
+    </section>
+  );
+
+  return (
+    <>
+      {!hidden && !open && (
+        <MinaSprite onOpen={toggle} panelLauncher={launcher} k12={k12} hasSuggestion={Boolean(suggestion) && !open} />
+      )}
+      {docked && mina.dock ? createPortal(panel, mina.dock) : panel}
     </>
   );
 }

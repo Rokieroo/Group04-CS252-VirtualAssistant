@@ -7,8 +7,9 @@ export type ActiveMode = Exclude<CompanionMode, "off">;
 export type GirlfriendAccess = "hidden" | "locked" | "confirm" | "available";
 
 /**
- * Girlfriend mode is shown only to verified adults on university accounts: K-12, under 18,
- * no birth year or `girlfriend_mode_allowed === false` always hide it, and a status that says
+ * Girlfriend mode is shown only to adults on university accounts: K-12, under 18,
+ * no birth year or a profile with `girlfriend_mode_allowed === false` always hide it; an adult
+ * who still has to confirm their age sees it with that step. A status that says
  * hidden/locked wins over a stale profile.
  */
 export function girlfriendAccess(
@@ -16,7 +17,9 @@ export function girlfriendAccess(
   status?: Pick<CompanionStatus, "girlfriend_access"> & { girlfriend_mode_allowed?: boolean } | null,
 ): GirlfriendAccess {
   if (!user) return "hidden";
-  if (status && (status.girlfriend_access === "hidden" || status.girlfriend_access === "locked" || status.girlfriend_mode_allowed === false)) return "hidden";
+  if (status && (status.girlfriend_access === "hidden" || status.girlfriend_access === "locked")) return "hidden";
+  // `girlfriend_mode_allowed` is false until the adult confirms their age: "confirm" still offers it.
+  if (status && status.girlfriend_mode_allowed === false && status.girlfriend_access !== "confirm") return "hidden";
   return minaAccess(user);
 }
 export const canSeeGirlfriend = (a: GirlfriendAccess) => a === "confirm" || a === "available";
@@ -80,9 +83,18 @@ export function saveMood(m: Mood) {
   window.dispatchEvent(new CustomEvent(MOOD_EVENT, { detail: m }));
 }
 
+/**
+ * PATCH /me answers without `girlfriend_access`; storing that answer as the user would hide
+ * girlfriend mode until the next reload, so read the full profile when the field is missing.
+ */
+async function patchMe(body: object) {
+  const saved = await call<User>("/me", { method: "PATCH", body: JSON.stringify(body) });
+  return saved.girlfriend_access === undefined ? call<User>("/me") : saved;
+}
+
 /** Switch Mina's mode (confirming age first when the backend asks for it). */
 export async function saveCompanionMode(next: CompanionMode, access: GirlfriendAccess) {
   if (next === "girlfriend" && access === "confirm") await call("/me/confirm-adult", { method: "POST" });
-  return call<User>("/me", { method: "PATCH", body: JSON.stringify({ companion_mode: next }) });
+  return patchMe({ companion_mode: next });
 }
-export const savePersonality = (p: Personality) => call<User>("/me", { method: "PATCH", body: JSON.stringify({ personality: p }) });
+export const savePersonality = (p: Personality) => patchMe({ personality: p });

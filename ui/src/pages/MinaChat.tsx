@@ -1,5 +1,8 @@
 import { minaAccess } from "../features/mina/access";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { MinaFrame } from "../features/mina/frame";
+import { focusFirstMenuItem, moveMenuFocus } from "../features/mina/menuKeys";
 import {
   ApiClient,
   type ChatReply,
@@ -20,6 +23,15 @@ const MODE_LABELS: Record<Exclude<CompanionMode, "off">, { label: string; descri
   mentor: { label: "Mentor", description: "Calm study habits mentor" },
   girlfriend: { label: "Girlfriend", description: "AI virtual girlfriend (18+)" },
 };
+
+// Settings live in the app's Settings dialog; the chat menu keeps mode, mood and chat actions.
+// K-12 accounts read the Vietnamese labels.
+const MOODS = [
+  ["neutral", "Neutral", "Bình thường"],
+  ["happy", "Happy", "Vui"],
+  ["stressed", "Stressed", "Căng thẳng"],
+  ["tired", "Tired", "Mệt"],
+] as const;
 
 const PERSONALITY_LABELS: Record<Personality, string> = {
   warm: "Warm",
@@ -75,7 +87,6 @@ export function MinaChat({
   onUnauthorized,
   onProfileChange,
   onNavigate,
-  onOpenSettings,
 }: {
   initialMessage?: string;
   initialMessageId?: number;
@@ -86,7 +97,6 @@ export function MinaChat({
   onUnauthorized: () => void;
   onProfileChange?: (user: User) => void;
   onNavigate?: (page: Page) => void;
-  onOpenSettings?: () => void;
 }) {
   const api = useMemo(() => new ApiClient(token, onUnauthorized), [token, onUnauthorized]);
   const [user, setUser] = useState<User>();
@@ -96,6 +106,8 @@ export function MinaChat({
   const [mood, setMood] = useState("neutral");
   const [pending, setPending] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  // In the small floating chat the options sit in the panel title bar instead.
+  const frame = useContext(MinaFrame);
   const [confirmClear, setConfirmClear] = useState(false);
   const [dismissedKinds, setDismissedKinds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState("");
@@ -211,10 +223,15 @@ export function MinaChat({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        // Focus was inside the menu, which unmounts: give it back to the ⋯ button.
+        if (menuWrapRef.current?.contains(document.activeElement)) {
+          menuWrapRef.current.querySelector<HTMLElement>(".companion-menu-btn")?.focus();
+        }
         setMenuOpen(false);
         setConfirmClear(false);
       }
     };
+    focusFirstMenuItem(menuWrapRef.current?.querySelector('[role="menu"]'));
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
@@ -223,6 +240,7 @@ export function MinaChat({
     };
   }, [menuOpen]);
 
+  const k12 = user?.account_level === "k12";
   const access = status?.girlfriend_access === "locked" || status?.girlfriend_access === "hidden"
     ? "hidden" : minaAccess(user);
   const activeMode = user?.companion_mode === "girlfriend" && access !== "available"
@@ -306,7 +324,7 @@ export function MinaChat({
         ⋯
       </button>
       {menuOpen && (
-        <div className="companion-menu-popover" role="menu" aria-label="Chat options">
+        <div className="companion-menu-popover" role="menu" aria-label="Chat options" onKeyDown={moveMenuFocus}>
           {status && !isOff && (
             <p className={dailyLimitReached ? "companion-menu-meta warning" : "companion-menu-meta"}>
               {status.daily_minutes_used} / {status.daily_limit_minutes} min today
@@ -341,21 +359,26 @@ export function MinaChat({
               </button>
             )}
           </div>
-          {(onOpenSettings || (!isOff && messages.length > 0) || !isOff) && (
-            <div className="companion-menu-section">
-              {onOpenSettings && (
+          {!isOff && (
+            <div className="companion-menu-section" role="group" aria-label={k12 ? "Tâm trạng" : "Mood"}>
+              {MOODS.map(([value, label, vi]) => (
                 <button
+                  key={value}
                   type="button"
-                  role="menuitem"
-                  className="companion-menu-item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onOpenSettings();
-                  }}
+                  role="menuitemradio"
+                  aria-checked={mood === value}
+                  className={mood === value ? "companion-menu-item active" : "companion-menu-item"}
+                  disabled={Boolean(outgoing)}
+                  onClick={() => setMood(value)}
                 >
-                  Preferences
+                  <span>{k12 ? `Tâm trạng: ${vi}` : `Mood: ${label}`}</span>
+                  {mood === value && <span aria-hidden="true">✓</span>}
                 </button>
-              )}
+              ))}
+            </div>
+          )}
+          {!isOff && (
+            <div className="companion-menu-section">
               {!isOff && messages.length > 0 && (
                 confirmClear ? (
                   <div className="companion-clear-confirm">
@@ -479,6 +502,12 @@ export function MinaChat({
 
   return (
     <div className="live-workspace companion-active">
+      {frame.compact && frame.actions && headerActions && !syncFailed && createPortal(
+        <fieldset className="companion-active mina-title-actions" disabled={pending && !outgoing}>
+          {headerActions}
+        </fieldset>,
+        frame.actions,
+      )}
       {error && <div role="alert" className="workspace-error">{error}</div>}
       {pending && !outgoing && <p role="status">{user ? "Working…" : "Opening Mina’s chat…"}</p>}
       <fieldset disabled={pending && !outgoing}>
@@ -497,10 +526,11 @@ export function MinaChat({
               canSend={canSend}
               showComposerWhenDisabled={syncFailed}
               pending={pending || Boolean(outgoing)}
-              headerActions={syncFailed ? undefined : headerActions}
+              hideHeader={frame.compact}
+              headerActions={syncFailed || frame.compact ? undefined : headerActions}
               banner={banner}
               starterPrompts={!isOff ? STARTER_PROMPTS[activeMode] : undefined}
-              onMoodChange={setMood}
+              mood={mood}
               onSend={(message, selectedMood, reset, restore, retry) =>
                 run(async () => {
                   const sendEpoch = historyEpochRef.current;
@@ -558,7 +588,7 @@ export function MinaChat({
             />
             <aside className="companion-sidebar">
               <Mina typing={Boolean(outgoing)} mood={mood} />
-              {status?.unlocks && !isOff && (
+              {status?.unlocks && !isOff && !frame.compact && (
                 <details className="companion-scenes-drawer">
                   <summary>
                     Scenes · {status.unlocks.unlocked_count}/{status.unlocks.total_scenes} unlocked

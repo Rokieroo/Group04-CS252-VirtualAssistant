@@ -60,7 +60,8 @@ test("Mina follows course selection and preserves the draft across tabs", async 
     await expect.poll(async () => {
       const main = await page.locator("main").boundingBox();
       const box = await panel.boundingBox();
-      return Boolean(main && box && box.width <= 380 && main.x + main.width <= box.x);
+      // The floating chat is capped at 440px and the main column makes room beside it.
+      return Boolean(main && box && box.width <= 440 && main.x + main.width <= box.x);
     }).toBe(true);
   };
   await checkLayout();

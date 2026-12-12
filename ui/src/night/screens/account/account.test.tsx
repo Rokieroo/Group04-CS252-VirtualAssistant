@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useMina } from "../../shell/mina";
 import { renderNight } from "../../test/renderNight";
 import Catalog from "./Catalog";
+import ChatPage from "./ChatPage";
 import Costs from "./Costs";
 import Mina from "./mina/Mina";
 import Settings from "./Settings";
@@ -36,36 +37,75 @@ function minaApi(user: Record<string, unknown>, access: string, log: string[] = 
   };
 }
 
-async function openMina() {
-  fireEvent.click(await screen.findByRole("button", { name: "Open Mina" }));
-  return within(await screen.findByRole("group", { name: "Mina mode" }));
+/** Mina walks at the bottom: her options open the chat; modes live in the chat's ⋯ menu. */
+async function openMina(k12 = false) {
+  fireEvent.click(await screen.findByRole("button", { name: k12 ? "Tùy chọn Mina" : "Mina’s options" }));
+  fireEvent.click(await screen.findByRole("button", { name: k12 ? "Mở trò chuyện" : "Open chat" }));
+  fireEvent.click(await screen.findByRole("button", { name: k12 ? "Tùy chọn trò chuyện" : "Chat options" }));
+  return within(await screen.findByRole("group", { name: k12 ? "Chế độ của Mina" : "Mina mode" }));
 }
 
 it("hides girlfriend mode when the account is not allowed", async () => {
   renderNight(<Mina />, { api: minaApi({ ...adult, girlfriend_access: "hidden" }, "hidden") });
   const modes = await openMina();
-  expect(modes.getByRole("button", { name: /Study buddy/ })).toBeTruthy();
-  expect(modes.getByRole("button", { name: /Mentor/ })).toBeTruthy();
-  expect(modes.queryByRole("button", { name: /Girlfriend/ })).toBeNull();
+  expect(modes.getByRole("menuitemradio", { name: /Study buddy/ })).toBeTruthy();
+  expect(modes.getByRole("menuitemradio", { name: /Mentor/ })).toBeTruthy();
+  expect(modes.queryByRole("menuitemradio", { name: /Girlfriend/ })).toBeNull();
 });
 
 it("never shows girlfriend mode to K-12 or under-18 accounts, even if the server says available", async () => {
   const year = new Date().getFullYear();
   renderNight(<Mina />, { api: minaApi({ ...adult, birth_year: year - 16, girlfriend_access: "available" }, "available") });
   const modes = await openMina();
-  expect(modes.queryByRole("button", { name: /Girlfriend/ })).toBeNull();
+  expect(modes.queryByRole("menuitemradio", { name: /Girlfriend/ })).toBeNull();
   cleanup();
   renderNight(<Mina />, { api: minaApi({ ...adult, account_level: "k12", girlfriend_access: "available" }, "available") });
-  fireEvent.click(await screen.findByRole("button", { name: "Mở Mina" }));
-  const vi = within(await screen.findByRole("group", { name: "Chế độ của Mina" }));
-  expect(vi.getByRole("button", { name: /Bạn học/ })).toBeTruthy();
-  expect(vi.queryByRole("button", { name: /Girlfriend/ })).toBeNull();
+  const vi = await openMina(true);
+  expect(vi.getByRole("menuitemradio", { name: /Bạn học/ })).toBeTruthy();
+  expect(vi.queryByRole("menuitemradio", { name: /Girlfriend/ })).toBeNull();
+});
+
+it("offers girlfriend mode to an adult who still has to confirm their age", async () => {
+  const calls: string[] = [];
+  const user = { ...adult, girlfriend_access: "confirm" };
+  renderNight(<Mina />, {
+    api: (m, p, b) => {
+      calls.push(`${m} ${p}`);
+      // The server says "not allowed yet" until the age is confirmed.
+      if (p === "/ai/status") return { ...status("confirm"), girlfriend_mode_allowed: false };
+      if (m === "PATCH" && p === "/me") return { ...user, ...(b as object), girlfriend_access: "available" };
+      if (p === "/me/confirm-adult") return { ok: true };
+      return minaApi(user, "confirm")(m, p, b);
+    },
+  });
+  const modes = await openMina();
+  fireEvent.click(await modes.findByRole("menuitemradio", { name: /Girlfriend · 18\+ · confirm age/ }));
+  await waitFor(() => expect(calls).toContain("PATCH /me"));
+  expect(calls.indexOf("POST /me/confirm-adult")).toBeGreaterThan(-1);
+  expect(calls.indexOf("POST /me/confirm-adult")).toBeLessThan(calls.indexOf("PATCH /me"));
+});
+
+it("keeps girlfriend mode hidden from minors even when the status says confirm", async () => {
+  const year = new Date().getFullYear();
+  const api = minaApi({ ...adult, birth_year: year - 16, girlfriend_access: "confirm" }, "confirm");
+  renderNight(<Mina />, { api: (m, p, b) => (p === "/ai/status" ? { ...status("confirm"), girlfriend_mode_allowed: false } : api(m, p, b)) });
+  const modes = await openMina();
+  await modes.findByRole("menuitemradio", { name: /Study buddy/ });
+  expect(modes.queryByRole("menuitemradio", { name: /Girlfriend/ })).toBeNull();
+});
+
+it("keeps girlfriend mode hidden from K-12 accounts even when the status says confirm", async () => {
+  const api = minaApi({ ...adult, account_level: "k12", girlfriend_access: "confirm" }, "confirm");
+  renderNight(<Mina />, { api: (m, p, b) => (p === "/ai/status" ? { ...status("confirm"), girlfriend_mode_allowed: false } : api(m, p, b)) });
+  const modes = await openMina(true);
+  expect(modes.getAllByRole("menuitemradio").length).toBeGreaterThan(0);
+  expect(modes.queryByRole("menuitemradio", { name: /Girlfriend|Bạn gái/ })).toBeNull();
 });
 
 it("shows girlfriend mode to a verified adult", async () => {
   renderNight(<Mina />, { api: minaApi({ ...adult, girlfriend_access: "available" }, "available") });
   const modes = await openMina();
-  expect(modes.getByRole("button", { name: /Girlfriend/ })).toBeTruthy();
+  expect(modes.getByRole("menuitemradio", { name: /Girlfriend/ })).toBeTruthy();
 });
 
 function Opener() {
@@ -91,12 +131,50 @@ it("sends a screen's prompt once per request", async () => {
   expect(sent).toEqual(["Explain merge sort"]);
   // Minimise and reopen from the launcher: nothing is sent again.
   fireEvent.click(screen.getAllByRole("button", { name: "Minimise Mina" })[0]);
-  fireEvent.click(await screen.findByRole("button", { name: "Open Mina" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
   await new Promise((r) => setTimeout(r, 50));
   expect(sent).toEqual(["Explain merge sort"]);
   // A new request with the same text is sent again.
   fireEvent.click(screen.getByRole("button", { name: "ask" }));
   await waitFor(() => expect(sent).toEqual(["Explain merge sort", "Explain merge sort"]));
+});
+
+it("keeps mood in the ⋯ menu and sends it with each message", async () => {
+  const bodies: unknown[] = [];
+  const api = minaApi({ ...adult, girlfriend_access: "hidden" }, "hidden");
+  renderNight(<Mina />, { api: (m, p, b) => (p === "/ai/chat" && bodies.push(b), api(m, p, b)) });
+  await openMina();
+  expect(screen.queryByRole("menuitem", { name: /Mina settings|Preferences/ })).toBeNull();
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Mood: Happy" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Message Mina" }), { target: { value: "hi" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(bodies).toHaveLength(1));
+  expect(bodies[0]).toMatchObject({ message: "hi", mood: "happy" });
+});
+
+it("goes full screen on #chat and back to the page it came from", async () => {
+  location.hash = "#library";
+  const view = renderNight(<Mina />, { api: minaApi({ ...adult, girlfriend_access: "hidden" }, "hidden") });
+  fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Full screen" }));
+  expect(location.hash).toBe("#chat");
+  // The #chat page docks the same panel: no minimise, a way back instead.
+  view.rerender(<></>);
+  cleanup();
+  renderNight(
+    <>
+      <Mina />
+      <ChatPage />
+    </>,
+    { route: "chat", api: minaApi({ ...adult, girlfriend_access: "hidden" }, "hidden") },
+  );
+  const panel = await screen.findByRole("region", { name: "Mina" });
+  expect(panel.getAttribute("data-docked")).toBe("true");
+  expect(panel.closest(".acc-dock")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Minimise Mina" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Back to the small chat" })).toBeTruthy();
 });
 
 it("saves study time and the weekly reminder, and applies the accent", async () => {
@@ -184,6 +262,32 @@ it("says study time is kept on this device only when the server ignores it, and 
   } finally {
     setItem.mockRestore();
   }
+});
+
+it("keeps girlfriend mode in Settings after switching modes back and forth", async () => {
+  let me: Record<string, unknown> = { ...adult, girlfriend_access: "available" };
+  renderNight(<Settings />, {
+    route: "settings",
+    api: (m, p, body) => {
+      if (p === "/me" && m === "PATCH") {
+        me = { ...me, ...(body as object) };
+        // Like the backend: PATCH /me answers without girlfriend_access.
+        const { girlfriend_access: _omit, ...answer } = me;
+        return answer;
+      }
+      if (p === "/me") return me;
+      if (p === "/courses") return [];
+      if (p === "/me/learning-preferences") return { guide_enabled: true, weekly_reminder: false };
+      return undefined;
+    },
+  });
+  const modes = within(await screen.findByRole("radiogroup", { name: "Mina's mode" }));
+  fireEvent.click(await modes.findByRole("radio", { name: "Girlfriend" }));
+  await waitFor(() => expect(modes.getByRole("radio", { name: "Girlfriend" }).getAttribute("aria-checked")).toBe("true"));
+  fireEvent.click(modes.getByRole("radio", { name: "Mentor" }));
+  await waitFor(() => expect(modes.getByRole("radio", { name: "Mentor" }).getAttribute("aria-checked")).toBe("true"));
+  fireEvent.click(modes.getByRole("radio", { name: "Girlfriend" }));
+  await waitFor(() => expect(me.companion_mode).toBe("girlfriend"));
 });
 
 const queueItem = (id: string, title: string, fail = false) => ({

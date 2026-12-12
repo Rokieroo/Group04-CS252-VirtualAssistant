@@ -1,10 +1,50 @@
 /* Account area: Mina launcher/panel, Settings, staff Catalog and Costs. Reuses night.css classes. */
 
 /* ---- Mina ---- */
-.mina-launcher.acc-launcher{width:56px;height:56px}
-.mina-launcher.acc-launcher[hidden]{display:none}
-.mina.acc-mina{width:min(380px,calc(100vw - 32px))}
-.mina-orb.acc-orb{width:56px;height:56px;flex:none}
+/* The walking sprite (components/Mina) reuses .mina-launcher: undo Night's orb launcher. */
+.mina-path{z-index:30;--color-surface:rgb(20 18 32/.98);--color-text:var(--text);--color-line:var(--line2);--color-tint:rgb(169 156 255/.12);--color-primary-ink:var(--lav);--shadow-md:0 20px 50px rgb(0 0 0/.5)}
+.mina-path .mina-launcher{position:absolute;right:auto;top:auto;bottom:var(--mina-lift,0px);z-index:auto;width:clamp(85px,11vw,130px);height:auto;display:block;border:0;border-radius:14px;background:transparent;box-shadow:none}
+.mina-path .mina-launcher[hidden]{display:none}
+@media (max-width:720px){.mina-path{bottom:76px}}
+
+/* Floating panel: Mina leans on its top edge, the chat fills the frame. */
+.mina.acc-mina{right:16px;bottom:16px;width:min(440px,calc(100vw - 32px));overflow:visible;max-height:calc(100dvh - 190px)}
+.acc-mina-side{position:absolute;bottom:calc(100% + 1px);left:28px;pointer-events:none;z-index:2}
+.acc-mina-side .mina-portrait{width:128px;margin:0}
+.acc-mina-bar{position:relative;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:2px;padding:8px 10px 0;flex:none}
+.acc-mina-bar .icon-btn{width:36px;height:36px;font-size:17px}
+.acc-mina-bar h3{margin:0}
+.mina.acc-mina .mina-body{padding-top:6px}
+@media (max-width:720px){.mina.acc-mina:not([data-docked="true"]){bottom:76px;max-height:calc(100dvh - 250px)}}
+
+/* #chat: the same panel, full screen beside the rail; Mina sits on the right, looking at the chat. */
+body[data-screen="chat"] #view{padding-bottom:22px}
+.acc-dock{height:calc(100dvh - 82px);min-height:420px}
+.mina.acc-mina[data-docked="true"]{position:static;width:auto;height:100%;max-height:none;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) 260px;grid-template-rows:auto minmax(0,1fr) auto auto;box-shadow:0 20px 60px rgb(0 0 0/.35)}
+.mina.acc-mina[data-docked="true"] > :not(.acc-mina-side){grid-column:1}
+.mina.acc-mina[data-docked="true"] .acc-mina-side{position:static;grid-column:2;grid-row:1/-1;display:flex;flex-direction:column;gap:18px;padding:22px 18px;border-left:1px solid var(--line);overflow:auto;pointer-events:auto;background:radial-gradient(ellipse at 70% 0,rgb(123 97 255/.18),transparent 70%)}
+.mina.acc-mina[data-docked="true"] .acc-mina-side .mina-portrait{width:100%;max-width:220px;margin:0 auto}
+.mina.acc-mina[data-docked="true"] .acc-mina-bar{padding:16px 18px 14px;border-bottom:1px solid var(--line);gap:6px}
+.mina.acc-mina[data-docked="true"] .mina-body{padding:18px 24px}
+.mina.acc-mina[data-docked="true"] .acc-log .bubble{max-width:min(720px,85%);font-size:14.5px}
+.acc-scenes .scenes{grid-template-columns:1fr 1fr}
+.acc-scenes .scene{aspect-ratio:auto;min-height:86px;justify-content:flex-start;gap:4px}
+@media (max-width:720px){
+  body[data-screen="chat"] #view{padding-bottom:16px}
+  .acc-dock{height:calc(100dvh - 132px)}
+  .mina.acc-mina[data-docked="true"]{grid-template-columns:1fr}
+  .mina.acc-mina[data-docked="true"] > :not(.acc-mina-side){grid-column:1}
+  .mina.acc-mina[data-docked="true"] .acc-mina-side{display:none}
+}
+
+/* ⋯ menu: mode, mood, chat actions. */
+.acc-menu{min-width:230px}
+.acc-menu [role="group"] + [role="group"]{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.acc-menu [role="group"]{display:flex;flex-direction:column}
+.acc-menu button{display:flex;justify-content:space-between;gap:10px}
+.acc-menu button[disabled]{opacity:.45;cursor:default}
+.acc-menu .acc-menu-on{color:var(--lav)}
+.acc-menu-meta{margin:4px 12px 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
 .acc-mina-sub{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .acc-mina-body{position:relative}
 .acc-mina-topic{font-size:12px}
@@ -75,3 +115,10 @@ th.acc-num{text-align:right}
 .acc-set .set-row .seg{justify-self:end;flex-wrap:wrap}
 .acc-pointers .field input,.acc-pointers .field select{width:100%}
 @media (prefers-reduced-motion:reduce){.acc-mina,.acc-launcher,.acc-orb{animation:none;transition:none}}
+/* Keep the ⋯ menu inside a short floating panel. */
+.acc-menu{max-height:330px;overflow:auto;scrollbar-width:thin}
+.acc-menu button{padding:7px 12px}
+.mina.acc-mina:not([data-docked="true"]) .mina-body{min-height:250px}
+/* "Mina is an AI" sits centred right under the composer, no divider between them. */
+.mina.acc-mina .mina-foot{border-top:0;justify-content:center;padding:0 18px 10px}
+.mina.acc-mina .acc-compose{padding-bottom:6px}

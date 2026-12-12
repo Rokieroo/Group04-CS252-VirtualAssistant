@@ -56,10 +56,29 @@ function drawSprite(pen, sprite, scale, bottom, direction) {
   pen.restore();
 }
 
+// The chin-rest drawing ends in a purple desk; the portrait stops just above it so
+// Mina's arms rest on whatever sits under the canvas (the chat card's top edge).
+const DESK_TOP = 498;
+const blinkArtwork = new Image();
+blinkArtwork.src = new URL("./mina-portrait-blink.png", import.meta.url).href;
+// Same trimmed box as the open-eyed portrait above the desk; only the eyes differ.
+const blinkReady = blinkArtwork.decode().then(() => blinkArtwork, () => null);
+const BLINK_EVERY = 4300;
+const BLINK_LENGTH = 130;
+// With reduced motion she neither blinks nor breathes, even if a caller keeps the clock running.
+const stillMotion = () =>
+  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 export async function loadMinaRenderer(canvas) {
   const pen = canvas.getContext("2d");
   if (!pen) throw new Error("Mina needs a canvas context");
   const sprites = await spritesReady;
+  const blinkImage = await blinkReady;
+  const chinRest = { ...sprites[3], height: Math.min(sprites[3].height, DESK_TOP) };
+  const blinking = blinkImage && blinkImage.naturalWidth === chinRest.width &&
+    blinkImage.naturalHeight === chinRest.height
+    ? { image: blinkImage, left: 0, top: 0, width: chinRest.width, height: chinRest.height }
+    : null;
   const walking = sprites.slice(0, 3);
   const walkScale = Math.min(
     203 / Math.max(...walking.map(sprite => sprite.width)),
@@ -78,10 +97,15 @@ export async function loadMinaRenderer(canvas) {
       const baseline = 287 - 2.8 * footfall * stride;
       drawSprite(pen, sprites[gait[phase]], walkScale, baseline, facing < 0 ? -1 : 1);
     } else {
-      const portrait = sprites[3];
-      const scale = Math.min(223 / portrait.width, 244 / portrait.height);
-      const breathing = Math.sin(time / 650) * .004 * rest;
-      drawSprite(pen, portrait, scale * (.98 + rest * .02 + breathing), mix(285, 277, rest), -1);
+      const scale = Math.min(236 / chinRest.width, 300 / chinRest.height);
+      const still = stillMotion();
+      const breathing = still ? 0 : Math.sin(time / 650) * .004 * rest;
+      // A quick blink every few seconds, with an occasional double blink.
+      const cycle = time % (BLINK_EVERY * 3);
+      const blink = blinking && !still && time > 0 && [BLINK_EVERY, BLINK_EVERY * 2, BLINK_EVERY * 3 - 260]
+        .some(at => cycle > at - BLINK_LENGTH && cycle <= at);
+      // Scale from the bottom edge so breathing never lifts the arms off the card.
+      drawSprite(pen, blink ? blinking : chinRest, scale * (.98 + rest * .02 + breathing), 320, -1);
     }
   }
 
