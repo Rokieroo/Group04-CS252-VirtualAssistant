@@ -7,10 +7,14 @@ import { prefersReducedMotion, scrollBehavior } from "../ui/motion";
 type Fs = { readdirSync(dir: URL, o: { recursive: true }): string[]; readFileSync(file: URL, enc: "utf8"): string };
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: "node:fs"): Fs } }).process.getBuiltinModule("node:fs");
 const ROOT = new URL("../", import.meta.url);
-const sheets = fs
-  .readdirSync(ROOT, { recursive: true })
-  .filter((f) => f.endsWith(".css"))
-  .map((f) => ({ path: f.replace(/\\/g, "/"), text: fs.readFileSync(new URL(f.replace(/\\/g, "/"), ROOT), "utf8").replace(/\/\*[\s\S]*?\*\//g, "") }));
+const SRC_ROOT = new URL("../../", import.meta.url);
+const readSheets = (base: URL) =>
+  fs
+    .readdirSync(base, { recursive: true })
+    .filter((f) => f.endsWith(".css"))
+    .map((f) => ({ path: f.replace(/\\/g, "/"), text: fs.readFileSync(new URL(f.replace(/\\/g, "/"), base), "utf8").replace(/\/\*[\s\S]*?\*\//g, "") }));
+const sheets = readSheets(ROOT);
+const allSheets = readSheets(SRC_ROOT);
 const theme = () => sheets.find((s) => s.path.endsWith("theme/night.css"))!.text;
 
 afterEach(() => vi.unstubAllGlobals());
@@ -20,8 +24,9 @@ it("finds the Night stylesheets", () => {
   expect(sheets.length).toBeGreaterThan(3);
 });
 
-it("uses no !important and no orientation media queries", () => {
-  for (const s of sheets) {
+it("uses no !important and no orientation media queries anywhere in ui/src (#342)", () => {
+  expect(allSheets.length).toBeGreaterThan(sheets.length);
+  for (const s of allSheets) {
     expect(s.text, s.path).not.toMatch(/!\s*important/);
     expect(s.text, s.path).not.toMatch(/orientation\s*:/);
   }

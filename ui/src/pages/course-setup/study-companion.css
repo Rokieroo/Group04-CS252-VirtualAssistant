@@ -236,12 +236,13 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
+button.core-week,
 .core-week {
   display: flex;
   align-items: center;
   gap: 12px;
   text-align: left;
-  padding: 14px !important;
+  padding: 14px;
   background: var(--color-surface-alt);
   border: 1px solid var(--color-line);
 }
@@ -308,12 +309,13 @@
   padding-left: 16px;
   margin: 0;
 }
+.core-week .core-milestone,
 .core-milestone {
   background: var(--color-warning-bg);
-  color: var(--color-warning-ink) !important;
+  color: var(--color-warning-ink);
   padding: 6px 10px;
   border-radius: 16px;
-  margin-bottom: 8px !important;
+  margin-bottom: 8px;
 }
 .core-week-detail {
   border-top: 1px solid var(--color-line);
@@ -363,7 +365,7 @@
   flex: 1 1 100%;
   margin: 0;
 }
-@media (orientation: landscape) {
+@media (min-width: 761px) {
   .study-companion .sidebar {
     width: 240px;
   }
@@ -372,7 +374,7 @@
     padding: 30px 40px;
   }
 }
-@media (orientation: portrait) {
+@media (max-width: 760px) {
   .study-companion .sidebar {
     padding: 8px;
   }

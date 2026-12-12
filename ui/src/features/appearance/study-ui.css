@@ -1,15 +1,16 @@
 /* Product adaptations over Astryx's built neutral theme. Keep status colours semantic.
  * Hierarchy follows the reviewed Unslop audit (Damir Sokolovsky, CC BY 4.0).
  */
+/* Unlayered [hidden] outranks @layer rules without !important (#342). */
+[hidden] {
+  display: none;
+}
 @layer study-app {
   :root,
   [data-astryx-theme="neutral"] {
     --font-family-body: var(--font-body);
     --font-family-heading: var(--font-body);
     --study-radius: 12px;
-  }
-  [hidden] {
-    display: none !important;
   }
   .study-companion {
     --color-bg: light-dark(#f5f6f8, #10151e);
