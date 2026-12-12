@@ -384,3 +384,126 @@ def test_reimporting_revised_preview_into_program_map_matches_by_title_stable_co
                 first_by_title["Introduction to Computer Science Fundamentals III"][0],
             ),
         }
+
+
+def test_synthetic_code_stays_when_a_colliding_sibling_title_is_removed():
+    pages_v1 = ["PROGRAM CURRICULUM\n- Data Science\n- Data-Science\n- Algorithms\n"]
+    raw_v1 = _program_payload(
+        [
+            {"code": None, "title": "Data Science", "tier": 1, "source_page": 1},
+            {"code": None, "title": "Data-Science", "tier": 1, "source_page": 1},
+            {"code": None, "title": "Algorithms", "tier": 1, "source_page": 1},
+        ]
+    )
+    parsed_v1, _ = parse_answer(raw_v1, pages_v1)
+    codes_v1 = {c["title"]: c["code"] for c in parsed_v1["program_courses"]}
+    assert len(set(codes_v1.values())) == 3
+    assert codes_v1["Data Science"] == "DATA-SCIENCE"
+
+    pages_v2 = ["PROGRAM CURRICULUM\n- Data Science\n- Algorithms\n"]
+    raw_v2 = _program_payload(
+        [
+            {"code": None, "title": "Data Science", "tier": 1, "source_page": 1},
+            {"code": None, "title": "Algorithms", "tier": 1, "source_page": 1},
+        ]
+    )
+    parsed_v2, _ = parse_answer(raw_v2, pages_v2)
+    codes_v2 = {c["title"]: c["code"] for c in parsed_v2["program_courses"]}
+    assert codes_v2["Data Science"] == codes_v1["Data Science"]
+
+    # The punctuated sibling keeps its own code whether or not the plain title is listed.
+    raw_v3 = _program_payload([{"code": None, "title": "Data-Science", "tier": 1, "source_page": 1}])
+    parsed_v3, _ = parse_answer(raw_v3, pages_v1)
+    assert parsed_v3["program_courses"][0]["code"] == codes_v1["Data-Science"]
+
+
+def test_offline_grade_course_merges_with_the_model_hashed_code():
+    pages = ["CHƯƠNG TRÌNH GIÁO DỤC PHỔ THÔNG MÔN TOÁN\n- Toán lớp 10 - Hình học\n- Toán lớp 11\n"]
+    payload = _program_payload(
+        [{"code": None, "title": "Toán lớp 10 - Hình học", "tier": 1, "source_page": 1}]
+    )
+    draft = extract_syllabus(FakeLLM({"<document_text>": payload}), pages)
+
+    titles = [course["title"].lstrip("- ") for course in draft.program_courses]
+    assert titles.count("Toán lớp 10 - Hình học") == 1
+    codes = {course["code"] for course in draft.program_courses}
+    hashed = next(c["code"] for c in draft.program_courses if "Hình học" in c["title"])
+    assert hashed != "TOAN-10" and "TOAN-10" not in codes
+    assert all(
+        {edge["parent_course_code"], edge["child_course_code"]} <= codes
+        for edge in draft.program_edges
+    )
+
+
+def test_reimport_keeps_courses_saved_under_earlier_synthetic_codes(app, client, clock):
+    with app.state.database.sessions() as db:
+        user = User(
+            email="issue388_legacy_codes@example.com",
+            name="Legacy Codes",
+            password_hash="x",
+            account_level="university",
+        )
+        db.add(user)
+        db.flush()
+        legacy = {
+            # Truncated fallback code saved before title hashes existed.
+            "Introduction to Computer Science Fundamentals I": "INTRODUCTION-TO-COMPUTER-SCIENCE",
+            # Sequential suffix code saved for a colliding punctuated title.
+            "Data-Science": "DATA-SCIENCE-2",
+            # A printed code must never be claimed by a title match.
+            "Intro to CS": "CS101",
+        }
+        for title, code in legacy.items():
+            db.add(
+                Course(
+                    owner_id=user.id,
+                    title=title,
+                    code=code,
+                    origin="curriculum_seed",
+                    level="university",
+                    language="en",
+                )
+            )
+        db.commit()
+        before = {c.title: c.id for c in db.scalars(select(Course).where(Course.owner_id == user.id))}
+
+        pages = [
+            (
+                "PROGRAM CURRICULUM\n- Introduction to Computer Science Fundamentals I\n"
+                "- Data-Science\n- CS102: Intro to CS\n"
+            )
+        ]
+        payload = _program_payload(
+            [
+                {
+                    "code": None,
+                    "title": "Introduction to Computer Science Fundamentals I",
+                    "tier": 1,
+                    "source_page": 1,
+                },
+                {"code": None, "title": "Data-Science", "tier": 1, "source_page": 1},
+                {"code": "CS102", "title": "Intro to CS", "tier": 1, "source_page": 1},
+            ]
+        )
+        parsed, _ = parse_answer(payload, pages)
+        new_codes = {c["title"]: c["code"] for c in parsed["program_courses"]}
+        assert new_codes["Introduction to Computer Science Fundamentals I"] != legacy[
+            "Introduction to Computer Science Fundamentals I"
+        ]
+        assert new_codes["Data-Science"] != legacy["Data-Science"]
+
+        import_program_curriculum(
+            db,
+            user,
+            {"courses": parsed["program_courses"], "edges": [], "auto_link_prereqs": False},
+            clock[0],
+        )
+        after = list(db.scalars(select(Course).where(Course.owner_id == user.id)))
+        ids_by_title: dict[str, list[str]] = {}
+        for course in after:
+            ids_by_title.setdefault(course.title, []).append(course.id)
+        assert ids_by_title["Introduction to Computer Science Fundamentals I"] == [
+            before["Introduction to Computer Science Fundamentals I"]
+        ]
+        assert ids_by_title["Data-Science"] == [before["Data-Science"]]
+        assert len(ids_by_title["Intro to CS"]) == 2

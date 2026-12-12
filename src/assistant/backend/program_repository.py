@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime
 
@@ -643,6 +645,38 @@ def propose_and_save_course_prereqs(
     }
 
 
+def _is_generated_code_for(title: str, code: str | None) -> bool:
+    """True when ``code`` is a synthetic code the extractor derives from ``title``.
+
+    Covers every scheme it has used: the accent-folded slug (cut at 32 characters), the
+    slug prefix plus a 6-character title hash, the older ``-2``/``-3`` suffixes, the
+    arrow-chain code, and K-12 grade codes such as TOAN-10 or TOAN-10-1A2B3C. A printed
+    curriculum code (CS402) does not fit these unless it spells the title itself.
+    """
+    code = (code or "").strip().upper()
+    if not code:
+        return False
+    folded = unicodedata.normalize("NFKD", title.replace("đ", "d").replace("Đ", "D"))
+    ascii_text = "".join(ch for ch in folded if unicodedata.category(ch) != "Mn")
+    slug = re.sub(r"[^A-Z0-9]+", "-", ascii_text.upper()).strip("-")
+    if not slug:
+        return False
+    if code == slug[:32].rstrip("-"):
+        return True
+    if re.fullmatch(re.escape(slug[:25].rstrip("-")) + r"-[0-9A-F]{6}", code):
+        return True
+    if re.fullmatch(re.escape(slug[:29].rstrip("-")) + r"-\d+", code):
+        return True
+    legacy = slugify(title).replace("-", "").upper()[:16]
+    if legacy and code == legacy:
+        return True
+    grade = re.search(r"(?:lớp|grade)\s*(10|11|12)\b", title, re.IGNORECASE)
+    return bool(
+        grade
+        and re.fullmatch(r"[A-Z]+(?:-[A-Z]+)*-" + grade.group(1) + r"(?:-[0-9A-F]{6})?", code)
+    )
+
+
 def import_program_curriculum(
     db,
     user: User,
@@ -702,6 +736,14 @@ def import_program_curriculum(
                     code and same_title.code and same_title.code.casefold() != code.casefold()
                 ):
                     course = same_title
+                elif _is_generated_code_for(title, code) and _is_generated_code_for(
+                    title, same_title.code
+                ):
+                    # Both codes were derived from this title by the syllabus extractor
+                    # (the readable base, a truncated base, a title hash or a -2 suffix), so
+                    # a re-import under a newer code scheme keeps the existing course.
+                    course = same_title
+                    by_code[code.casefold()] = same_title
                 elif item.get("synthetic"):
                     # Only a generated arrow-chain code may take over an older generated
                     # code; an explicit curriculum code (CS402) never claims another course.
