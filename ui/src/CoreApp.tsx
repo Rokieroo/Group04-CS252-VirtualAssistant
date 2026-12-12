@@ -64,6 +64,9 @@ const available = Object.keys(headings) as Page[];
 export default function CoreApp({ mock = false, sample = false, switchSample }: { mock?: boolean; sample?: boolean; switchSample?: () => void }) {
   const [token, setToken] = useState(() => session.get() || null);
   const [companionMode, setCompanionMode] = useState<CompanionMode | null>(null);
+  // A failed /me leaves companionMode null; #chat then offers a retry instead of a blank page.
+  const [profileFailed, setProfileFailed] = useState(false);
+  const [profileAttempt, retryProfile] = useState(0);
   const [page, go] = useHashPage("Library", available);
   const [settings, setSettings] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<OwnedCourse | null>(
@@ -86,14 +89,25 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   const [booksFor, setBooksFor] = useState<string | null>(null);
   // A kg_roadmap link restores a roadmap without a selected course; its owner is the context.
   const [journeyCourse, setJourneyCourse] = useState<string>();
-  // Full-screen chat keeps the course it was opened from, and returns to that page.
-  const [chatFrom, setChatFrom] = useState<{ page: Page; course?: string }>({ page: "Library" });
+  // Full-screen chat keeps the course it was opened from, and returns to that page
+  // with the Sources view (course textbooks or the Library's course) it had.
+  const [chatFrom, setChatFrom] = useState<{
+    page: Page; course?: string; booksFor?: string | null; libraryCourse?: string;
+  }>({ page: "Library" });
+  // The Library's course to reopen after #chat ("" is all courses); null opens the workspace course.
+  const [restoreLibrary, setRestoreLibrary] = useState<string | null>(null);
+  // Expanding to #chat or collapsing back is the same conversation: keep its node and topic.
+  const keepMinaContext = useRef(false);
   const minaCourse = page === "Chat" ? chatFrom.course
     : page === "Roadmap" ? detailId ?? selectedCourse?.id ?? journeyCourse
     : page === "Sources" ? booksFor ?? libraryCourse
     : page === "Library" && !showCourses ? selectedCourse?.id : undefined;
   // Keep the conversation mounted, but drop stale course hints on navigation.
   useEffect(() => {
+    if (keepMinaContext.current) {
+      keepMinaContext.current = false;
+      return;
+    }
     setMina(current => (current && Object.keys(current).length > 0 ? {} : current));
   }, [page, detailId, minaCourse]);
   const [minaRevision, refreshMina] = useState(0);
@@ -115,7 +129,10 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   // Course textbooks only after the workspace handoff; the Library tab itself stays the full Library.
   useEffect(() => {
     if (page !== "Sources" || booksFor) setLibraryCourse(undefined);
-    if (page !== "Sources") setBooksFor(null);
+    if (page !== "Sources") {
+      setBooksFor(null);
+      setRestoreLibrary(null);
+    }
   }, [page, booksFor]);
   // An Apply whose outcome is unknown stays flagged after a fallback until the learner dismisses it.
   const [carried, setCarried] = useState("");
@@ -193,16 +210,19 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   useEffect(() => {
     if (mock || !token) return;
     let active = true;
+    setProfileFailed(false);
     void new ApiClient(token).request<User>("/api/v1/me")
       .then(({ companion_mode, account_level }) => {
         if (active) setAccountLevel(account_level);
         if (active) setCompanionMode(companion_mode ?? "buddy");
       })
       .catch(() => {
-        if (active) setCompanionMode(null);
+        if (!active) return;
+        setCompanionMode(null);
+        setProfileFailed(true);
       });
     return () => { active = false; };
-  }, [mock, token]);
+  }, [mock, token, profileAttempt]);
 
   const signOut = useCallback(() => {
     if (sample && switchSample) {
@@ -227,6 +247,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     setJourneyVersion((v) => v + 1);
     setSettings(false);
     setCompanionMode(null);
+    setProfileFailed(false);
     setAccountLevel("university");
     setToken(null);
   }, [sample, switchSample]);
@@ -299,8 +320,21 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
           onSuggest={prompt => openMina({ ...mina, prompt })}
           label={pageLabels[page]} onClose={() => setMinaMinimized(true)}
           docked={page === "Chat"}
-          onExpand={() => { setChatFrom({ page, course: minaCourse }); go("Chat"); }}
-          onCollapse={() => { setMinaMinimized(false); setMina(current => current ?? {}); go(chatFrom.page); }}
+          onExpand={() => {
+            keepMinaContext.current = true;
+            setChatFrom({ page, course: minaCourse, booksFor, libraryCourse: libraryCourse ?? "" });
+            go("Chat");
+          }}
+          onCollapse={() => {
+            keepMinaContext.current = true;
+            setMinaMinimized(false);
+            setMina(current => current ?? {});
+            if (chatFrom.page === "Sources") {
+              setBooksFor(chatFrom.booksFor ?? null);
+              setRestoreLibrary(chatFrom.libraryCourse ?? null);
+            }
+            go(chatFrom.page);
+          }}
           onOpen={() => {
             setMinaMinimized(false);
             setMina(mina?.nodeId && mina.courseId === minaCourse ? mina :
@@ -312,6 +346,15 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
             onUnauthorized={signOut} onProfileChange={updateMode}
             onNavigate={go} />
         </MinaPanel>
+      )}
+      {page === "Chat" && !mock && profileFailed && (
+        <section className="card core-panel" role="alert">
+          <p>Mina could not load your profile, so the chat is not open yet.</p>
+          <div className="core-actions">
+            <button type="button" onClick={() => retryProfile(n => n + 1)}>Try again</button>
+            <button type="button" onClick={() => go(chatFrom.page)}>Back</button>
+          </div>
+        </section>
       )}
       {switchSample && (
         <div className="core-actions">
@@ -387,7 +430,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
         />
       )}
       {page === "Home" && <TodayPage go={go} livePlan={!mock} k12={k12} />}
-      {page === "Sources" && !booksFor && <ResourceLibrary key={token ?? "preview"} initialCourse={selectedCourse?.id} onCourseChange={setLibraryCourse}
+      {page === "Sources" && !booksFor && <ResourceLibrary key={token ?? "preview"} initialCourse={restoreLibrary ?? selectedCourse?.id} onCourseChange={setLibraryCourse}
         preview={mock} sample={sample} k12={k12} revision={libraryRevision} uploadOpen={uploadVisible} go={go} showUpload={course => {
           if (course && course.id !== selectedCourse?.id) selectCourse(course, undefined, true);
           setUploadVisible(Boolean(course));
