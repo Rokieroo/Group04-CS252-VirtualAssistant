@@ -185,6 +185,10 @@ def test_formative_only_stage_submit_schedules_fsrs_reviews(app, client):
         assert len(again) == len(cards)
 
 
+# The quoted page's text is "cp"; a quote counts only while that page is unchanged.
+_CP_HASH = hashlib.sha256(b"cp").hexdigest()
+
+
 def _checkpoint(db, node_id, user_id, course_id, now, correct_flags):
     src = Source(course_id=course_id, file_name="cp.pdf", page=1, text="cp", kind="material")
     db.add(src)
@@ -193,7 +197,7 @@ def _checkpoint(db, node_id, user_id, course_id, now, correct_flags):
         ex = Exercise(
             id=f"ex-cp-{node_id[:8]}-{i}", origin="user_material", source_id=src.id, page=1,
             owner_id=user_id, type="mcq", prompt=f"Q{i}", choices='["A","B"]', answer="A",
-            location="p.1", quote_hash=f"qh-{node_id[:8]}-{i}", source_hash=f"sh-{node_id[:8]}-{i}",
+            location="p.1", quote_hash=quote_hash(f"Q{i}", ["A", "B"], "A"), source_hash=_CP_HASH,
             license="user",
         )
         db.add(ex)
@@ -377,8 +381,8 @@ def test_milestone_sync_checkpoint_score_counts_inherited_topic_exercises(app, c
                 choices='["A","B"]',
                 answer="A",
                 location="p.1",
-                quote_hash=f"qh-ms-{i}",
-                source_hash=f"sh-ms-{i}",
+                quote_hash=quote_hash(f"Q{i}", ["A", "B"], "A"),
+                source_hash=_CP_HASH,
                 license="user",
             )
             db.add(ex)

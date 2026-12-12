@@ -168,7 +168,7 @@ def test_milestone_checkpoint_scores_subject_matched_catalog_and_material_exerci
                 choices='["A","B"]',
                 answer="A",
                 location=f"Problem {i + 1}",
-                quote_hash=f"qh-cat-{i}",
+                quote_hash=quote_hash(f"Catalog Q{i}?", ["A", "B"], "A"),
                 source_hash="hash-res-388",
                 license="CC-BY-4.0",
                 verification_status="verified",
@@ -201,8 +201,8 @@ def test_milestone_checkpoint_scores_subject_matched_catalog_and_material_exerci
                 choices="[]",
                 answer=str(i + 1),
                 location=f"Ex {i + 1}",
-                quote_hash=f"qh-mat-{i}",
-                source_hash=f"sh-mat-{i}",
+                quote_hash=quote_hash(f"Compute {i} + 1", [], str(i + 1)),
+                source_hash=hashlib.sha256(b"sorting exercises").hexdigest(),
                 license="private",
                 verification_status="verified",
             )
@@ -227,6 +227,99 @@ def test_milestone_checkpoint_scores_subject_matched_catalog_and_material_exerci
         sync_checkpoint_score(db, milestone, user_id, now + timedelta(seconds=20))
         assert milestone.best_test_score == 80.0
         assert milestone.status == "verified_passed"
+        db.rollback()
+
+
+def test_checkpoint_scoring_ignores_stale_catalog_and_material_quotes(app, client, clock):
+    """An answer on a quote whose source changed since it was quoted (catalog resource
+    re-fetched, learner page edited) or whose stored quote no longer hashes the same
+    never counts toward the 10-answer checkpoint, as the listing would hide it too."""
+    headers = _headers(client, "cp-stale@example.com")
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "DSA", "code": "CS163", "language": "en"},
+    ).json()
+    rm = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Trees", "week": 1, "type": "topic"}]},
+    ).json()
+    node_id = rm["nodes"][0]["id"]
+    now = clock[0]
+    with app.state.database.sessions() as db:
+        node = db.get(RoadmapNode, node_id)
+        user_id = db.get(Roadmap, node.roadmap_id).user_id
+        src_id, ex_ids = _seed_ten_valid_exercises(db, course["id"], node_id, user_id)
+        # Swap one material quote for a catalog quote of a resource fetched again since.
+        res = Resource(
+            id="res-stale-388",
+            url="https://ocw.mit.edu/trees-388",
+            canonical_url="https://ocw.mit.edu/trees-388",
+            title="MIT Trees",
+            license="CC-BY-4.0",
+            content_hash="hash-new",
+            verification_status="verified",
+            failed_checks=0,
+        )
+        db.add(res)
+        db.flush()
+        stale = Exercise(
+            id="ex-stale-cat",
+            origin="catalog",
+            resource_id=res.id,
+            type="mcq",
+            prompt="Old catalog Q?",
+            choices='["A","B"]',
+            answer="A",
+            location="Problem 1",
+            quote_hash=quote_hash("Old catalog Q?", ["A", "B"], "A"),
+            source_hash="hash-old",
+            license="CC-BY-4.0",
+            verification_status="verified",
+        )
+        db.add(stale)
+        db.flush()
+        db.add(NodeExercise(node_id=node_id, exercise_id=stale.id, role="checkpoint"))
+        for idx, ex_id in enumerate([*ex_ids[:9], stale.id]):
+            db.add(
+                ExerciseAttempt(
+                    user_id=user_id, exercise_id=ex_id, node_id=node_id, response="A",
+                    correct=True, created_at=now + timedelta(seconds=idx),
+                )
+            )
+        db.flush()
+        assert sync_checkpoint_score(db, node, user_id, now) == []
+        assert node.best_test_score is None
+
+        # Once the resource is back to the quoted text, the tenth answer counts.
+        res.content_hash = "hash-old"
+        db.flush()
+        sync_checkpoint_score(db, node, user_id, now)
+        assert node.best_test_score == 100.0
+
+        # A tampered stored quote does not count either.
+        db.rollback()
+        node = db.get(RoadmapNode, node_id)
+        src_id, ex_ids = _seed_ten_valid_exercises(db, course["id"], node_id, user_id)
+        db.get(Exercise, ex_ids[0]).prompt = "Changed after quoting?"
+        for idx, ex_id in enumerate(ex_ids):
+            db.add(
+                ExerciseAttempt(
+                    user_id=user_id, exercise_id=ex_id, node_id=node_id, response="A",
+                    correct=True, created_at=now + timedelta(seconds=idx),
+                )
+            )
+        db.flush()
+        sync_checkpoint_score(db, node, user_id, now)
+        assert node.best_test_score is None
+
+        # An edited learner page makes all of its quotes stale.
+        db.get(Exercise, ex_ids[0]).prompt = "Question ex-0?"
+        db.get(Source, src_id).text = "Edited page"
+        db.flush()
+        sync_checkpoint_score(db, node, user_id, now)
+        assert node.best_test_score is None
         db.rollback()
 
 

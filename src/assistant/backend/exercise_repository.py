@@ -223,6 +223,11 @@ def checkpoint_exercise_ids(db, node, *, user_id=None):
     attached material quotes (confidence >= REVIEW), while excluding practice-only
     links, rejected/unverified exercises, broken catalog resources, other learners'
     private material, and non-auto-gradable exercises.
+
+    Like the listing, a quote counts only while its evidence still holds: the stored
+    quote is intact (``quote_hash``) and its source is unchanged since it was quoted
+    (a catalog resource's ``content_hash``, or the learner's page text). A question that
+    changed upstream gets a new exercise; the old one's answers cannot count here.
     """
     candidates = sorted(_candidate_ids(db, pool_nodes(db, node), ("checkpoint",)))
     if not candidates:
@@ -240,8 +245,14 @@ def checkpoint_exercise_ids(db, node, *, user_id=None):
                 Exercise.answer,
                 Resource.verification_status,
                 Resource.failed_checks,
+                Exercise.choices,
+                Exercise.quote_hash,
+                Exercise.source_hash,
+                Resource.content_hash,
+                Source.text,
             )
             .outerjoin(Resource, Resource.id == Exercise.resource_id)
+            .outerjoin(Source, Source.id == Exercise.source_id)
             .where(
                 Exercise.id.in_(chunk),
                 Exercise.verification_status == VERIFIED,
@@ -257,16 +268,27 @@ def checkpoint_exercise_ids(db, node, *, user_id=None):
             answer,
             res_status,
             failed_checks,
+            choices,
+            stored_quote_hash,
+            source_hash,
+            resource_hash,
+            source_text,
         ) in rows:
             if origin == "user_material":
                 if user_id is not None and owner_id != user_id:
                     continue
+                if source_text is None or _sha256(source_text) != source_hash:
+                    continue
             elif origin == "catalog":
                 if res_status != "verified" or (failed_checks or 0) >= 2:
+                    continue
+                if resource_hash is None or resource_hash != source_hash:
                     continue
             else:
                 continue
             if prompt is None or not gradable(kind, answer):
+                continue
+            if quote_hash(prompt, json.loads(choices or "[]"), answer) != stored_quote_hash:
                 continue
             eligible.add(exercise_id)
     return eligible
