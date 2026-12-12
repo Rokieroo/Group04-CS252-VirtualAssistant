@@ -92,6 +92,14 @@ it("keeps girlfriend mode hidden from minors even when the status says confirm",
   expect(modes.queryByRole("menuitemradio", { name: /Girlfriend/ })).toBeNull();
 });
 
+it("keeps girlfriend mode hidden from K-12 accounts even when the status says confirm", async () => {
+  const api = minaApi({ ...adult, account_level: "k12", girlfriend_access: "confirm" }, "confirm");
+  renderNight(<Mina />, { api: (m, p, b) => (p === "/ai/status" ? { ...status("confirm"), girlfriend_mode_allowed: false } : api(m, p, b)) });
+  const modes = await openMina(true);
+  expect(modes.getAllByRole("menuitemradio").length).toBeGreaterThan(0);
+  expect(modes.queryByRole("menuitemradio", { name: /Girlfriend|Bạn gái/ })).toBeNull();
+});
+
 it("shows girlfriend mode to a verified adult", async () => {
   renderNight(<Mina />, { api: minaApi({ ...adult, girlfriend_access: "available" }, "available") });
   const modes = await openMina();

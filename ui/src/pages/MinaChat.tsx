@@ -2,6 +2,7 @@ import { minaAccess } from "../features/mina/access";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MinaFrame } from "../features/mina/frame";
+import { focusFirstMenuItem, moveMenuFocus } from "../features/mina/menuKeys";
 import {
   ApiClient,
   type ChatReply,
@@ -24,7 +25,13 @@ const MODE_LABELS: Record<Exclude<CompanionMode, "off">, { label: string; descri
 };
 
 // Settings live in the app's Settings dialog; the chat menu keeps mode, mood and chat actions.
-const MOODS = [["neutral", "Neutral"], ["happy", "Happy"], ["stressed", "Stressed"], ["tired", "Tired"]] as const;
+// K-12 accounts read the Vietnamese labels.
+const MOODS = [
+  ["neutral", "Neutral", "Bình thường"],
+  ["happy", "Happy", "Vui"],
+  ["stressed", "Stressed", "Căng thẳng"],
+  ["tired", "Tired", "Mệt"],
+] as const;
 
 const PERSONALITY_LABELS: Record<Personality, string> = {
   warm: "Warm",
@@ -216,10 +223,15 @@ export function MinaChat({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        // Focus was inside the menu, which unmounts: give it back to the ⋯ button.
+        if (menuWrapRef.current?.contains(document.activeElement)) {
+          menuWrapRef.current.querySelector<HTMLElement>(".companion-menu-btn")?.focus();
+        }
         setMenuOpen(false);
         setConfirmClear(false);
       }
     };
+    focusFirstMenuItem(menuWrapRef.current?.querySelector('[role="menu"]'));
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
@@ -228,6 +240,7 @@ export function MinaChat({
     };
   }, [menuOpen]);
 
+  const k12 = user?.account_level === "k12";
   const access = status?.girlfriend_access === "locked" || status?.girlfriend_access === "hidden"
     ? "hidden" : minaAccess(user);
   const activeMode = user?.companion_mode === "girlfriend" && access !== "available"
@@ -311,7 +324,7 @@ export function MinaChat({
         ⋯
       </button>
       {menuOpen && (
-        <div className="companion-menu-popover" role="menu" aria-label="Chat options">
+        <div className="companion-menu-popover" role="menu" aria-label="Chat options" onKeyDown={moveMenuFocus}>
           {status && !isOff && (
             <p className={dailyLimitReached ? "companion-menu-meta warning" : "companion-menu-meta"}>
               {status.daily_minutes_used} / {status.daily_limit_minutes} min today
@@ -347,8 +360,8 @@ export function MinaChat({
             )}
           </div>
           {!isOff && (
-            <div className="companion-menu-section" role="group" aria-label="Mood">
-              {MOODS.map(([value, label]) => (
+            <div className="companion-menu-section" role="group" aria-label={k12 ? "Tâm trạng" : "Mood"}>
+              {MOODS.map(([value, label, vi]) => (
                 <button
                   key={value}
                   type="button"
@@ -358,7 +371,7 @@ export function MinaChat({
                   disabled={Boolean(outgoing)}
                   onClick={() => setMood(value)}
                 >
-                  <span>Mood: {label}</span>
+                  <span>{k12 ? `Tâm trạng: ${vi}` : `Mood: ${label}`}</span>
                   {mood === value && <span aria-hidden="true">✓</span>}
                 </button>
               ))}

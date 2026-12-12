@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { ChatReply, CompanionStatus, CompanionTrigger, Message, User } from "../../../../api";
 import { call, errorMessage } from "../../../../api/backend";
 import { Mina as MinaSprite } from "../../../../components/Mina";
+import { focusFirstMenuItem, moveMenuFocus } from "../../../../features/mina/menuKeys";
 import { useStudySuggestion } from "../../../../features/mina/suggestions";
 import { useApp } from "../../../data/AppData";
 import { useLivingGraph } from "../../../graph/LivingGraph";
@@ -254,6 +255,7 @@ export default function Mina() {
   // The ⋯ menu closes on a click outside it.
   useEffect(() => {
     if (!menuOpen) return;
+    focusFirstMenuItem(menuWrap.current?.querySelector('[role="menu"]'));
     const away = (e: MouseEvent) => {
       if (!menuWrap.current?.contains(e.target as Node)) setMenuOpen(false);
     };
@@ -371,7 +373,8 @@ export default function Mina() {
       >
         ⋯
       </button>
-      <div className="menu acc-menu" role="menu" aria-label={t("Chat options", "Tùy chọn trò chuyện")} hidden={!menuOpen}>
+      <div className="menu acc-menu" role="menu" aria-label={t("Chat options", "Tùy chọn trò chuyện")} hidden={!menuOpen}
+        onKeyDown={moveMenuFocus}>
         {status && !isOff && <p className="faint mono acc-menu-meta">{minutesLeft} {t("min left today", "phút còn lại hôm nay")}</p>}
         {!isOff && (
           <div role="group" aria-label={t("Mina mode", "Chế độ của Mina")}>
@@ -402,6 +405,10 @@ export default function Mina() {
         if (e.key !== "Escape" || e.defaultPrevented) return;
         if (menuOpen) {
           e.stopPropagation();
+          // The menu hides with focus inside it: give focus back to the ⋯ button.
+          if (menuWrap.current?.contains(document.activeElement)) {
+            menuWrap.current.querySelector<HTMLElement>(".icon-btn")?.focus();
+          }
           setMenuOpen(false);
           return;
         }

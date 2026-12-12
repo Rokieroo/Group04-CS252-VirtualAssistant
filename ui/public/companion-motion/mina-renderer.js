@@ -65,6 +65,9 @@ blinkArtwork.src = new URL("./mina-portrait-blink.png", import.meta.url).href;
 const blinkReady = blinkArtwork.decode().then(() => blinkArtwork, () => null);
 const BLINK_EVERY = 4300;
 const BLINK_LENGTH = 130;
+// With reduced motion she neither blinks nor breathes, even if a caller keeps the clock running.
+const stillMotion = () =>
+  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export async function loadMinaRenderer(canvas) {
   const pen = canvas.getContext("2d");
@@ -95,10 +98,11 @@ export async function loadMinaRenderer(canvas) {
       drawSprite(pen, sprites[gait[phase]], walkScale, baseline, facing < 0 ? -1 : 1);
     } else {
       const scale = Math.min(236 / chinRest.width, 300 / chinRest.height);
-      const breathing = Math.sin(time / 650) * .004 * rest;
+      const still = stillMotion();
+      const breathing = still ? 0 : Math.sin(time / 650) * .004 * rest;
       // A quick blink every few seconds, with an occasional double blink.
       const cycle = time % (BLINK_EVERY * 3);
-      const blink = blinking && time > 0 && [BLINK_EVERY, BLINK_EVERY * 2, BLINK_EVERY * 3 - 260]
+      const blink = blinking && !still && time > 0 && [BLINK_EVERY, BLINK_EVERY * 2, BLINK_EVERY * 3 - 260]
         .some(at => cycle > at - BLINK_LENGTH && cycle <= at);
       // Scale from the bottom edge so breathing never lifts the arms off the card.
       drawSprite(pen, blink ? blinking : chinRest, scale * (.98 + rest * .02 + breathing), 320, -1);

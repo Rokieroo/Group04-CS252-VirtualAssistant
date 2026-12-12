@@ -35,6 +35,7 @@
 .mina-path[data-pose="dragging"] .mina-launcher { cursor: grabbing; }
 .mina-launcher:focus-visible { outline: 3px solid var(--color-primary-ink); outline-offset: 2px; }
 .mina-portrait { max-width: 240px; margin: 0 auto; transition: filter 220ms ease; }
+@media (prefers-reduced-motion: reduce) { .mina-portrait { transition: none; } }
 /* The drawing ends at the canvas bottom: whatever sits right below is her armrest. */
 .mina-portrait canvas { margin: -26% 0 0; }
 .mina-portrait[data-mood="happy"] { filter: saturate(1.06); }

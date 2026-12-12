@@ -65,6 +65,53 @@ afterEach(() => {
 });
 
 describe("MinaChat", () => {
+  it("hides Girlfriend mode from a K-12 account even when the status says confirm", async () => {
+    stubFetch((path, init) => {
+      if (path === "/api/v1/me" && (!init.method || init.method === "GET"))
+        return json({ ...baseUser, account_level: "k12", birth_year: 2000, companion_mode: "buddy", girlfriend_access: "confirm" });
+      if (path === "/api/v1/ai/messages") return json([]);
+      if (path === "/api/v1/ai/status")
+        return json({ ...baseStatus, mode: "buddy", girlfriend_access: "confirm", girlfriend_mode_allowed: false });
+    });
+
+    render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
+    expect(await screen.findByLabelText("Message")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+    expect(screen.getByRole("menuitemradio", { name: "Study Buddy" })).toBeTruthy();
+    expect(screen.queryByRole("menuitemradio", { name: /Girlfriend/i })).toBeNull();
+    // K-12 learners read the mood choices in Vietnamese.
+    expect(screen.getByRole("menuitemradio", { name: "Tâm trạng: Vui" })).toBeTruthy();
+    expect(screen.queryByRole("menuitemradio", { name: /^Mood:/ })).toBeNull();
+  });
+
+  it("moves through the options menu with the arrow keys", async () => {
+    stubFetch((path, init) => {
+      if (path === "/api/v1/me" && (!init.method || init.method === "GET"))
+        return json({ ...baseUser, companion_mode: "buddy" });
+      if (path === "/api/v1/ai/messages") return json([]);
+      if (path === "/api/v1/ai/status") return json({ ...baseStatus, mode: "buddy" });
+    });
+
+    render(<MinaChat token="tok" onUnauthorized={vi.fn()} />);
+    expect(await screen.findByLabelText("Message")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+    const menu = screen.getByRole("menu", { name: "Chat options" });
+    const items = [...menu.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].filter(item => !item.disabled);
+    expect(items.length).toBeGreaterThan(2);
+    // Opening the menu focuses its first item.
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(items[1]);
+    fireEvent.keyDown(menu, { key: "ArrowUp" });
+    fireEvent.keyDown(menu, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(items[items.length - 1]);
+    fireEvent.keyDown(menu, { key: "Home" });
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Chat options" }));
+  });
+
   it("lets K-12 / underage users chat in Study Buddy or Mentor while hiding Girlfriend mode", async () => {
     let mode: "buddy" | "mentor" = "buddy";
     const fetchMock = stubFetch((path, init) => {
