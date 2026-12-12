@@ -396,6 +396,7 @@ def schedule_roadmap(
     commit: bool = True,
     persist: bool | None = None,
     term_start: datetime | None = None,
+    create_missing: bool = True,
 ) -> tuple[list[Task], list[ScheduleEntry], PlanOut]:
     """Give each node one task (reused on later calls), then plan through make_plan so
     sessions fit availability minus busy blocks and existing sessions (spec 10.4).
@@ -403,7 +404,9 @@ def schedule_roadmap(
     A new task is due at the end of its node's week counted from ``term_start``
     (default ``now``). ``persist`` defaults to ``commit``: with both False the plan is
     only proposed in ``plan.entries``; with ``persist=True, commit=False`` the sessions
-    are flushed inside the caller's transaction without committing."""
+    are flushed inside the caller's transaction without committing. With
+    ``create_missing=False`` only nodes that already have a task are planned, so a
+    task the learner deleted is not brought back."""
     existing = {
         task.roadmap_node_id: task
         for task in db.scalars(
@@ -426,6 +429,15 @@ def schedule_roadmap(
     for node in nodes:
         task = existing.get(node.id)
         if task is None:
+            if not create_missing:
+                continue
+            due = task_due_at(
+                node.due_at,
+                node.week,
+                base_term,
+                resolved_week=resolved.get(node.id),
+                fallback_week=fallback_task_week(node, topic_weeks),
+            )
             task = Task(
                 owner_id=user.id,
                 assignee_id=user.id,
@@ -433,13 +445,8 @@ def schedule_roadmap(
                 description=f"Roadmap: {roadmap.title}",
                 duration_minutes=max(1, node.duration_minutes or 60),
                 priority=2,
-                due_at=task_due_at(
-                    node.due_at,
-                    node.week,
-                    base_term,
-                    resolved_week=resolved.get(node.id),
-                    fallback_week=fallback_task_week(node, topic_weeks),
-                ),
+                due_at=due,
+                planned_due_at=due,
                 roadmap_node_id=node.id,
             )
             db.add(task)

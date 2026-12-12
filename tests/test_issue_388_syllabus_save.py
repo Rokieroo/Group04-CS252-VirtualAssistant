@@ -194,12 +194,12 @@ def test_syllabus_save_rolls_back_atomically_when_second_roadmap_replan_fails(
     real_replan = syllabus_repository.replan
     calls = 0
 
-    def fail_on_second_roadmap(db, user, roadmap, now, *, commit, persist=None):
+    def fail_on_second_roadmap(db, user, roadmap, now, *, commit, persist=None, **kwargs):
         nonlocal calls
         calls += 1
         if calls == 2:
             raise RuntimeError("simulated second roadmap failure")
-        return real_replan(db, user, roadmap, now, commit=commit, persist=persist)
+        return real_replan(db, user, roadmap, now, commit=commit, persist=persist, **kwargs)
 
     monkeypatch.setattr(syllabus_repository, "replan", fail_on_second_roadmap)
 
@@ -692,6 +692,104 @@ def test_undated_milestone_becoming_dated_preserves_learner_edited_deadline(app,
     with app.state.database.sessions() as db:
         assert db.get(RoadmapNode, final_id).week == 9
         assert db.get(Task, final_task_id).due_at == learner_due
+
+
+def test_moved_milestone_keeps_deadlines_when_learner_shifted_every_task(app, client):
+    headers, _ = _auth(client, "shift-all-deadlines@example.com")
+    course_id, _, [roadmap_id] = _setup_dated_course(
+        client, headers, num_roadmaps=1, schedule=True, parsed_raw=True
+    )
+
+    with app.state.database.sessions() as db:
+        final_id = db.scalar(
+            select(RoadmapNode.id).where(
+                RoadmapNode.roadmap_id == roadmap_id, RoadmapNode.title == "Final Exam"
+            )
+        )
+        node_ids = list(
+            db.scalars(select(RoadmapNode.id).where(RoadmapNode.roadmap_id == roadmap_id))
+        )
+        edited = {
+            task.id: task.due_at + 3 * WEEK
+            for task in db.scalars(select(Task).where(Task.roadmap_node_id.in_(node_ids)))
+        }
+    assert len(edited) >= 4
+    for task_id, due in edited.items():
+        resp = client.patch(
+            f"/api/v1/tasks/{task_id}", headers=headers, json={"due_at": due.isoformat()}
+        )
+        assert resp.status_code == 200, resp.text
+
+    resp = client.put(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={"course_info": {"title": "Algorithms", "term_start": "2030-01-21"}},
+    )
+    assert resp.status_code == 200, resp.text
+
+    with app.state.database.sessions() as db:
+        assert db.get(RoadmapNode, final_id).week == 9
+        # Every deadline was moved by the learner, so none of them is the planner's to move.
+        for task_id, due in edited.items():
+            assert db.get(Task, task_id).due_at == due
+
+
+def test_moved_milestone_does_not_recreate_a_deleted_task(app, client):
+    headers, _ = _auth(client, "deleted-final-task@example.com")
+    course_id, _, [roadmap_id] = _setup_dated_course(
+        client, headers, num_roadmaps=1, schedule=True, parsed_raw=True
+    )
+
+    with app.state.database.sessions() as db:
+        final_id = db.scalar(
+            select(RoadmapNode.id).where(
+                RoadmapNode.roadmap_id == roadmap_id, RoadmapNode.title == "Final Exam"
+            )
+        )
+        final_task_id = db.scalar(select(Task.id).where(Task.roadmap_node_id == final_id))
+    assert client.delete(f"/api/v1/tasks/{final_task_id}", headers=headers).status_code == 204
+
+    resp = client.put(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={"course_info": {"title": "Algorithms", "term_start": "2030-01-21"}},
+    )
+    assert resp.status_code == 200, resp.text
+
+    with app.state.database.sessions() as db:
+        assert db.get(RoadmapNode, final_id).week == 9
+        assert db.scalar(select(Task.id).where(Task.roadmap_node_id == final_id)) is None
+
+
+def test_source_refresh_runs_after_the_syllabus_save_commits(app, client, monkeypatch):
+    headers, _ = _auth(client, "refresh-after-commit@example.com")
+    course_id, _, [roadmap_id] = _setup_dated_course(
+        client, headers, num_roadmaps=1, schedule=False, parsed_raw=True
+    )
+
+    seen: list[tuple[int | None, bool]] = []
+    real_refresh = routes_core.refresh_node_sources
+
+    def record_refresh(db, nodes, roadmap, course, now):
+        # A fresh session sees the moved milestone only once the save has committed.
+        with app.state.database.sessions() as other:
+            week = other.scalar(
+                select(RoadmapNode.week).where(
+                    RoadmapNode.roadmap_id == roadmap_id, RoadmapNode.title == "Final Exam"
+                )
+            )
+        seen.append((week, db.in_transaction() and bool(db.dirty or db.new)))
+        return real_refresh(db, nodes, roadmap, course, now)
+
+    monkeypatch.setattr(routes_core, "refresh_node_sources", record_refresh)
+
+    resp = client.put(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={"course_info": {"title": "Algorithms", "term_start": "2030-01-21"}},
+    )
+    assert resp.status_code == 200, resp.text
+    assert seen == [(9, False)]
 
 
 # --- Item 6: Mina latest score uses NodeStatusEvent and compares timestamps --

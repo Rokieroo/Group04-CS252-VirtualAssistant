@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -80,17 +81,32 @@ def latest_syllabus(db, course_id: str) -> Syllabus | None:
 
 
 def sync_dated_milestone_weeks(
-    db, course_id: str, term_start: str | None, now: datetime | None = None
+    db,
+    course_id: str,
+    term_start: str | None,
+    now: datetime | None = None,
+    *,
+    source_refreshes: list[tuple[str, list[str]]] | None = None,
 ) -> list[RoadmapNode]:
     """Move each dated milestone stage to the week its assessment date now gives.
 
     A dated assessment's stage was placed from the term start of its time; when the
     term start changes the stage must follow, as its ``resolved_week`` does (#408).
     Only an unambiguous title match of a live syllabus milestone without its own
-    deadline is moved; recomputes ``covers``, refreshes source metadata when coverage
-    changes, retimes unedited milestone tasks while preserving learner-edited
-    deadlines, and replans affected roadmaps inside the caller's transaction without
-    committing early.
+    deadline is moved; recomputes ``covers``, retimes milestone tasks whose deadline
+    the planner still owns (``planned_due_at``) while preserving learner-edited ones,
+    and replans the existing tasks of affected roadmaps inside the caller's transaction
+    without committing early or recreating tasks the learner deleted.
+
+    Source metadata for stages whose coverage changed is refreshed only when the
+    caller passes no ``source_refreshes`` list. With one, ``(roadmap_id, node_ids)``
+    pairs are appended so the caller can refresh them after committing, keeping live
+    taxonomy and model calls out of this locked transaction.
+
+    Locks follow the backend-wide order Roadmap -> User -> RoadmapNode. Stage writes
+    from exercise submissions take the same Roadmap row first
+    (``gating_repository._stage_write_lock``), so a save holding the User cannot wait
+    on a milestone that a submission locked while that submission waits on the User.
     """
     syllabus = latest_syllabus(db, course_id)
     if syllabus is None or not term_start:
@@ -181,14 +197,9 @@ def sync_dated_milestone_weeks(
             if user is not None
             else {}
         )
-        term = _term_start(all_nodes, tasks) if tasks else None
-        # Snapshot derived weeks before moving nodes, matching apply_changes:
-        # only tasks still on their derived deadline are retimed.
-        derived_before = {
-            node.id: _derived_task_weeks(node, all_nodes, legacy=_legacy_task(tasks[node.id]))
-            for node in moved_in_roadmap
-            if node.id in tasks
-        }
+        # The term is read from the deadlines the planner gave, so learner edits (even
+        # the same shift on every task) cannot move it.
+        term = _term_start(all_nodes, _planner_deadlines(tasks)) if tasks else None
 
         for node in moved_in_roadmap:
             node.week = new_weeks[node.id]
@@ -201,34 +212,56 @@ def sync_dated_milestone_weeks(
         db.flush()
 
         if rematch := _rematch(all_nodes, before):
-            if course is None:
-                course = db.get(Course, course_id)
-            if course is not None:
-                from .catalog_repository import refresh_node_sources
+            if source_refreshes is not None:
+                source_refreshes.append((roadmap.id, [node.id for node in rematch]))
+            else:
+                if course is None:
+                    course = db.get(Course, course_id)
+                if course is not None:
+                    from .catalog_repository import refresh_node_sources
 
-                refresh_node_sources(db, rematch, roadmap, course, replan_at)
+                    refresh_node_sources(db, rematch, roadmap, course, replan_at)
 
         if tasks and user is not None:
             if term is not None:
                 topic_weeks = _topic_weeks(live)
                 for node in moved_in_roadmap:
                     task = tasks.get(node.id)
-                    if task is None:
+                    if task is None or not _planner_owns_deadline(task):
                         continue
-                    if any(
-                        task.due_at == term + WEEK * week
-                        for week in derived_before.get(node.id, ())
-                    ):
-                        new_due = term + WEEK * task_week(node, topic_weeks)
-                        if task.due_at != new_due:
-                            task.due_at = new_due
-                            invalidate_future(db, user.id, replan_at, task.id)
+                    new_due = term + WEEK * task_week(node, topic_weeks)
+                    if task.due_at != new_due:
+                        task.due_at = new_due
+                        task.planned_due_at = new_due
+                        invalidate_future(db, user.id, replan_at, task.id)
             db.flush()
             roadmaps_to_replan.append((user, roadmap))
 
     for user, roadmap in roadmaps_to_replan:
-        replan(db, user, roadmap, replan_at, commit=False, persist=True)
+        replan(db, user, roadmap, replan_at, commit=False, persist=True, create_missing=False)
     return moved
+
+
+@dataclass(frozen=True)
+class _PlannerDeadline:
+    due_at: datetime
+    created_at: datetime | None
+
+
+def _planner_deadlines(tasks: dict[str, Task]) -> dict[str, _PlannerDeadline]:
+    """Each task's planner deadline where one is stored, else its current deadline."""
+    return {
+        node_id: _PlannerDeadline(task.planned_due_at or task.due_at, task.created_at)
+        for node_id, task in tasks.items()
+    }
+
+
+def _planner_owns_deadline(task: Task) -> bool:
+    """True when the task still has the deadline the planner gave it. Tasks from before
+    ``planned_due_at`` existed have no such record, so their deadline is left alone."""
+    return task.planned_due_at is not None and _as_utc(task.due_at) == _as_utc(
+        task.planned_due_at
+    )
 
 
 def syllabus_children(db, syllabus_id: str):
@@ -381,7 +414,9 @@ def apply_changes(
         ]
         topic_weeks = _topic_weeks(live)
         for node in retimed:
-            tasks[node.id].due_at = term + WEEK * task_week(node, topic_weeks)
+            new_due = term + WEEK * task_week(node, topic_weeks)
+            tasks[node.id].due_at = new_due
+            tasks[node.id].planned_due_at = new_due
     for milestone_id, topic_ids in milestone_covers(live).items():
         nodes[milestone_id].covers = json.dumps(topic_ids)
     # Week order follows the new weeks; edges to archived nodes go with them.
@@ -408,9 +443,11 @@ def replan(
     *,
     commit: bool,
     persist: bool | None = None,
+    create_missing: bool = True,
 ) -> PlanOut | None:
     """Plan the rest of the term again from ``now`` (past sessions are never touched);
-    None for a roadmap that was never scheduled.
+    None for a roadmap that was never scheduled. ``create_missing=False`` replans only
+    the tasks that exist, so a task the learner deleted stays deleted.
 
     ``persist`` defaults to ``commit``: ``commit=True`` persists and commits,
     ``commit=False`` previews only, and ``persist=True, commit=False`` flushes the
@@ -422,6 +459,7 @@ def replan(
     _, _, plan = schedule_roadmap(
         db, user, roadmap, nodes, REPLAN_DAILY_MINUTES, None, now,
         commit=commit, persist=persist, term_start=_term_start(nodes, tasks),
+        create_missing=create_missing,
     )
     return plan
 
