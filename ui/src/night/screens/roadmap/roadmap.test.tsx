@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { useApp } from "../../data/AppData";
 import { renderNight } from "../../test/renderNight";
-import { buildModel, workspaceFromParts } from "./model";
+import { labelsFor } from "./labels";
+import { buildModel, COL, viewBox, weekX, workspaceFromParts, type RoadmapModel } from "./model";
 import Roadmap from "./Roadmap";
+import { RoadmapGraph } from "./RoadmapViews";
 import Syllabus from "./Syllabus";
 
 const me = { id: "u1", name: "Minh Anh", email: "m@example.com", account_level: "university" };
@@ -453,4 +456,395 @@ it("uses Vietnamese labels for K-12 learners, including the graph legend and nod
   expect(legend).toMatch(/Đã xong/);
   expect(legend).not.toMatch(/Available/);
   expect(screen.getByText(/Mục tiêu bài học \(1\)/)).toBeTruthy();
+});
+
+it("sizes the graph for an unscheduled exam after the last topic week", () => {
+  const stages = Array.from({ length: 16 }, (_, i) => ({ id: `n${i + 1}`, title: `Topic ${i + 1}`, week: i + 1, tone: "available" as const, minutes: 60, origin: "syllabus", known: null }));
+  const model: RoadmapModel = { stages, exams: [{ id: "f", title: "Final", week: null }], groups: [], edges: [], cycle: null, next: null, current: null, weekCount: 16, lit: 0 };
+  const { container } = render(<RoadmapGraph model={model} L={labelsFor(false)} />);
+  const [x, , w] = (container.querySelector("svg")!.getAttribute("viewBox") ?? "").split(" ").map(Number);
+  const examX = weekX(17) + COL / 2;
+  expect(Number(container.querySelector(".g-milestone line")!.getAttribute("x1"))).toBe(examX);
+  // The diamond (half-diagonal ~11px) stays inside the viewport.
+  expect(x + w).toBeGreaterThan(examX + 12);
+  expect(w).toBe(viewBox(17).w);
+});
+
+const savedSyllabus = {
+  id: "s1",
+  course_id: "c1",
+  created_at: "2024-01-01T00:00:00Z",
+  raw_text: JSON.stringify({ weeks: [{ week: 1, topics: ["Heaps"] }], outcomes: [], assessments: [], textbooks: [] }),
+  learning_outcomes: [],
+  assessments: [],
+};
+
+it("opens a committed roadmap whose edges could not be read, without re-saving its edges", async () => {
+  let built = false;
+  const calls: string[] = [];
+  const api = base((m, p) => {
+    calls.push(`${m} ${p}`);
+    if (m === "GET" && p === "/courses/c1/syllabus") return savedSyllabus;
+    if (p === "/courses/c1/roadmaps") return built ? [roadmap] : [];
+    if (m === "POST" && p === "/courses/c1/roadmap:generate") {
+      built = true;
+      return roadmap;
+    }
+    if (p === "/roadmaps/r1/edges") return Response.json({ detail: "boom" }, { status: 503 });
+    return undefined;
+  });
+  location.hash = "#syllabus/c1";
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  fireEvent.click(await screen.findByRole("button", { name: "Build roadmap" }));
+  await waitFor(() => expect(location.hash).toBe("#roadmap/c1"));
+  expect(calls.filter((c) => c === "POST /courses/c1/roadmap:generate")).toHaveLength(1);
+  expect(calls.some((c) => c.startsWith("DELETE") || c === "POST /roadmaps/r1/edges")).toBe(false);
+  expect(screen.queryByText(/Could not build the roadmap/)).toBeNull();
+});
+
+it("reconciles a build whose reply was lost: a committed roadmap opens instead of Build again", async () => {
+  let built = false;
+  let posts = 0;
+  const api = base((m, p) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return savedSyllabus;
+    if (p === "/courses/c1/roadmaps") return built ? [roadmap] : [];
+    if (m === "POST" && p === "/courses/c1/roadmap:generate") {
+      posts++;
+      built = true; // committed, but the reply is lost
+      return Response.json({ detail: "gateway" }, { status: 502 });
+    }
+    return undefined;
+  });
+  location.hash = "#syllabus/c1";
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  fireEvent.click(await screen.findByRole("button", { name: "Build roadmap" }));
+  await waitFor(() => expect(location.hash).toBe("#roadmap/c1"));
+  expect(posts).toBe(1);
+  expect(screen.queryByRole("button", { name: "Build roadmap" })).toBeNull();
+});
+
+it("offers Build again only after the server confirms a failed build left no roadmap", async () => {
+  let posts = 0;
+  let listLoads = 0;
+  let releaseList: () => void = () => {};
+  let listGate: Promise<void> = Promise.resolve();
+  const api = base((m, p) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return savedSyllabus;
+    if (p === "/courses/c1/roadmaps") {
+      listLoads++;
+      return listGate.then(() => []);
+    }
+    if (m === "POST" && p === "/courses/c1/roadmap:generate") {
+      posts++;
+      listGate = new Promise<void>((r) => (releaseList = r));
+      return Response.json({ detail: "boom" }, { status: 500 });
+    }
+    return undefined;
+  });
+  location.hash = "#syllabus/c1";
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  fireEvent.click(await screen.findByRole("button", { name: "Build roadmap" }));
+  const before = listLoads;
+  await waitFor(() => expect(listLoads).toBe(before + 1));
+  // While the roadmap list is re-read, Build stays busy: no second generate can start.
+  expect((screen.getByRole("button", { name: "Building…" }) as HTMLButtonElement).disabled).toBe(true);
+  releaseList();
+  expect(await screen.findByText(/Could not build the roadmap/)).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Build roadmap" }) as HTMLButtonElement).disabled).toBe(false);
+  expect(posts).toBe(1);
+  expect(location.hash).toBe("#syllabus/c1");
+});
+
+it("shows a failed roadmap-list check with a retry, then Build after an empty list", async () => {
+  let fail = true;
+  const api = base((m, p) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return savedSyllabus;
+    if (p === "/courses/c1/roadmaps") return fail ? Response.json({ detail: "boom" }, { status: 503 }) : [];
+    return undefined;
+  });
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  expect(await screen.findByText("Could not check whether this course has a roadmap.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Build roadmap" })).toBeNull();
+  fail = false;
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("button", { name: "Build roadmap" })).toBeTruthy();
+  expect(screen.queryByText("Could not check whether this course has a roadmap.")).toBeNull();
+});
+
+it("does not navigate when the build finishes after the learner left the syllabus screen", async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  let built = false;
+  let c1Loads = 0;
+  const api = base((m, p) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return savedSyllabus;
+    if (p === "/courses/c1/roadmaps") {
+      c1Loads++;
+      return built ? [roadmap] : [];
+    }
+    if (m === "POST" && p === "/courses/c1/roadmap:generate")
+      return gate.then(() => {
+        built = true;
+        return roadmap;
+      });
+    if (p === "/roadmaps/r1/edges") return [];
+    return undefined;
+  });
+  function Leave() {
+    const [on, setOn] = useState(true);
+    return (
+      <>
+        <button type="button" onClick={() => setOn(false)}>
+          leave
+        </button>
+        {on && <Syllabus arg="c1" />}
+      </>
+    );
+  }
+  location.hash = "#syllabus/c1";
+  renderNight(<Leave />, { route: "syllabus", api });
+  fireEvent.click(await screen.findByRole("button", { name: "Build roadmap" }));
+  fireEvent.click(screen.getByRole("button", { name: "leave" }));
+  location.hash = "#library";
+  const before = c1Loads;
+  release();
+  // The selected course's shared roadmap still refreshes, but the learner stays where they went.
+  await waitFor(() => expect(c1Loads).toBeGreaterThan(before));
+  await new Promise((r) => setTimeout(r, 30));
+  expect(location.hash).toBe("#library");
+});
+
+it("still refreshes the shared roadmap when a syllabus update finishes after leaving Roadmap", async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  let c1Loads = 0;
+  const change = { key: "k1", action: "add", kind: "topic", title: "Tries", week: 3, node_id: null, before_title: null, before_week: null };
+  const api = base((m, p) => {
+    if (p === "/courses/c1/roadmaps") c1Loads++;
+    if (m === "GET" && p === "/roadmaps/r1/syllabus-changes")
+      return { roadmap_id: "r1", changes: [change], schedule: { moved: [], added: [], dropped: [] }, can_undo: false };
+    if (m === "POST" && p === "/roadmaps/r1/syllabus-changes:apply") return gate.then(() => ({ ok: true }));
+    return undefined;
+  });
+  function Leave() {
+    const [on, setOn] = useState(true);
+    return (
+      <>
+        <button type="button" onClick={() => setOn(false)}>
+          leave
+        </button>
+        {on && <Roadmap />}
+      </>
+    );
+  }
+  renderNight(<Leave />, { route: "roadmap", api });
+  await screen.findByRole("heading", { name: "Algorithms" });
+  fireEvent.click(screen.getByRole("button", { name: /More/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Update syllabus" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Apply/ }));
+  fireEvent.click(screen.getByRole("button", { name: "leave" }));
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "Algorithms" })).toBeNull());
+  const before = c1Loads;
+  release();
+  await waitFor(() => expect(c1Loads).toBe(before + 1));
+});
+
+it("hides raw backend grounding logs, groups repeated week warnings, jumps to sections, and unlocks Confirm", async () => {
+  sessionStorage.setItem(
+    "pathly.syllabusDraft.c1",
+    JSON.stringify({
+      course_id: "c1",
+      status: "draft",
+      weeks: [
+        { week: 1, topics: ["Intro"], estimated: true },
+        { week: 2, topics: ["Arrays"], estimated: true },
+        { week: 3, topics: ["Trees"], estimated: true },
+        { week: 4, topics: ["Graphs"], estimated: true },
+      ],
+      outcomes: [],
+      assessments: [{ name: "Final", weight: 100, due_week: 4 }],
+      textbooks: [],
+      warnings: [
+        { code: "missing_source", message: "Dropped 6 value(s) not found on the cited source page", blocking: true, path: "" },
+        { code: "ungrounded_field", message: "Field was not found on the source page.", blocking: true, path: "assessments.0.weight" },
+      ],
+    }),
+  );
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
+  const confirmBtn = (await screen.findByRole("button", { name: "Confirm syllabus" })) as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(true);
+  // Raw backend log lines must not leak into the blocker panel.
+  expect(screen.queryByText(/Dropped 6 value\(s\)/)).toBeNull();
+  expect(screen.queryByText(/Field was not found on the source page\./)).toBeNull();
+  // Repeated estimated-week warnings group into one Weeks 1–4 entry.
+  expect(screen.getAllByText(/Weeks 1–4:/)).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "Go to Assessments" }));
+  expect(await screen.findByDisplayValue("Final")).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText("Course start date"), { target: { value: "2026-09-01" } });
+  fireEvent.change(screen.getByLabelText("Course end date"), { target: { value: "2026-12-20" } });
+  const acks = screen.getAllByLabelText("I checked the source page and verified these values.");
+  expect(acks).toHaveLength(2);
+  acks.forEach((box) => fireEvent.click(box));
+
+  await waitFor(() => expect(confirmBtn.disabled).toBe(false));
+});
+
+it("supports adding, editing, and removing rows across all 5 syllabus blocks", async () => {
+  let posted: {
+    parsed: {
+      course: Record<string, { value: string }>;
+      outcomes: { code: string; text: string }[];
+      weeks: { week: number; topics: unknown[] }[];
+      assessments: { title: string; weight: number; due_week: number | null }[];
+      textbooks: { title: string; authors: string; required: boolean }[];
+    };
+  } | null = null;
+  const saved = {
+    id: "s1",
+    course_id: "c1",
+    created_at: "2026-01-01T00:00:00Z",
+    raw_text: JSON.stringify({
+      course: { code: { value: "CS163" }, title: { value: "Algorithms" } },
+      outcomes: [{ code: "CLO1", description: "Analyse" }],
+      weeks: [{ week: 1, topics: ["Big-O"] }],
+      assessments: [{ name: "Exam", weight: 100, due_week: 1 }],
+      textbooks: [{ title: "CLRS", author: "Cormen", required: true }],
+    }),
+    learning_outcomes: [{ code: "CLO1", description: "Analyse" }],
+    assessments: [{ name: "Exam", weight: 100, due_week: 1 }],
+  };
+  const api = base((m, p, b) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return saved;
+    if (m === "PUT" && p === "/courses/c1/syllabus/s1") {
+      posted = b as typeof posted;
+      return saved;
+    }
+    return undefined;
+  });
+
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  await screen.findByDisplayValue("Big-O");
+
+  fireEvent.change(screen.getByLabelText("Credits"), { target: { value: "4" } });
+  fireEvent.click(screen.getByRole("button", { name: "+ Add week" }));
+  fireEvent.change(screen.getByLabelText("Week 2, topic 1"), { target: { value: "Hashing" } });
+
+  const tabs = screen.getByRole("tablist", { name: "Syllabus sections" });
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Outcomes/ }));
+  fireEvent.click(screen.getByRole("button", { name: "+ Add outcome" }));
+  fireEvent.change(screen.getByLabelText("Outcome CLO2"), { target: { value: "Design hash tables" } });
+
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Assessments/ }));
+  fireEvent.change(screen.getByLabelText("Weight · Exam"), { target: { value: "40" } });
+  fireEvent.click(screen.getByRole("button", { name: "+ Add assessment" }));
+  fireEvent.change(screen.getByLabelText("Assessment 2"), { target: { value: "Final" } });
+  fireEvent.change(screen.getByLabelText("Weight · Final"), { target: { value: "60" } });
+
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Textbooks/ }));
+  fireEvent.click(screen.getByRole("button", { name: "+ Add textbook" }));
+  fireEvent.change(screen.getByLabelText("Textbook 2"), { target: { value: "Algorithms" } });
+  fireEvent.change(screen.getByLabelText("Author 2"), { target: { value: "Sedgewick" } });
+  fireEvent.change(screen.getByLabelText("Role 2"), { target: { value: "recommended" } });
+  fireEvent.click(screen.getByRole("button", { name: "Remove CLRS" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Confirm syllabus" }));
+  await waitFor(() => expect(posted).not.toBeNull());
+  expect(posted!.parsed.course.credits.value).toBe("4");
+  expect(posted!.parsed.outcomes).toHaveLength(2);
+  expect(posted!.parsed.weeks).toHaveLength(2);
+  expect(posted!.parsed.assessments).toHaveLength(2);
+  expect(posted!.parsed.textbooks).toMatchObject([{ title: "Algorithms", authors: "Sedgewick", required: false }]);
+});
+
+it("keeps Building… locked across unmount/remount and avoids duplicate generate requests (#443)", async () => {
+  let releases: Array<() => void> = [];
+  let generateCount = 0;
+  const confirmed = {
+    id: "s1",
+    course_id: "c1",
+    status: "confirmed",
+    created_at: "2026-01-01T00:00:00Z",
+    raw_text: JSON.stringify({
+      course: { code: { value: "CS163" }, title: { value: "Algorithms" } },
+      outcomes: [],
+      weeks: [{ week: 1, topics: ["Big-O"] }],
+      assessments: [],
+      textbooks: [],
+    }),
+    learning_outcomes: [],
+    assessments: [],
+  };
+  const api = base((m, p) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return confirmed;
+    if (m === "GET" && p === "/courses/c1/roadmaps") return [];
+    if (m === "POST" && p === "/courses/c1/roadmap:generate") {
+      generateCount++;
+      return new Promise((resolve) => {
+        releases.push(() => resolve({ id: "rm1", course_id: "c1", created_at: "2026-01-01", nodes: [], edges: [] }));
+      });
+    }
+    return undefined;
+  });
+
+  const first = renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  const buildBtn = await screen.findByRole("button", { name: "Build roadmap" });
+  fireEvent.click(buildBtn);
+  expect((screen.getByRole("button", { name: "Building…" }) as HTMLButtonElement).disabled).toBe(true);
+  first.unmount();
+
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  await screen.findByDisplayValue("Big-O");
+  expect((screen.getByRole("button", { name: "Building…" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "Confirm syllabus" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(generateCount).toBe(1);
+
+  await act(async () => {
+    releases.forEach((r) => r());
+    await new Promise((r) => setTimeout(r, 20));
+  });
+});
+
+it("supports Select all toggles for Estimated week & Hide and 1..n Outcome # fallback (#443)", async () => {
+  const saved = {
+    id: "s1",
+    course_id: "c1",
+    created_at: "2026-01-01T00:00:00Z",
+    raw_text: JSON.stringify({
+      course: { code: { value: "CS163" }, title: { value: "Algorithms" } },
+      outcomes: [{ code: "", description: "Reason about complexity" }, { code: "CLO2", description: "Sort arrays" }],
+      weeks: [
+        { week: 1, estimated: true, topics: ["Big-O", "Recurrences"] },
+        { week: 2, estimated: false, topics: ["Heaps"] },
+      ],
+      assessments: [],
+      textbooks: [],
+    }),
+    learning_outcomes: [{ code: "", description: "Reason about complexity" }, { code: "CLO2", description: "Sort arrays" }],
+    assessments: [],
+  };
+  const api = base((m, p) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return saved;
+    return undefined;
+  });
+
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  await screen.findByDisplayValue("Big-O");
+
+  const hideAll = screen.getByLabelText("Hide all syllabus topics") as HTMLInputElement;
+  expect(hideAll.checked).toBe(false);
+  fireEvent.click(hideAll);
+  expect((screen.getByLabelText("Hide Big-O") as HTMLInputElement).checked).toBe(true);
+  expect((screen.getByLabelText("Hide Heaps") as HTMLInputElement).checked).toBe(true);
+
+  const estAll = screen.getByLabelText("Select all estimated weeks") as HTMLInputElement;
+  expect(estAll.checked).toBe(true);
+  fireEvent.click(estAll);
+  expect((screen.getByLabelText("Week 1 is an estimated week") as HTMLInputElement).checked).toBe(false);
+
+  const tabs = screen.getByRole("tablist", { name: "Syllabus sections" });
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Outcomes/ }));
+  expect((screen.getByLabelText("# 1") as HTMLInputElement).placeholder).toBe("1");
+  expect((screen.getByLabelText("# 2") as HTMLInputElement).value).toBe("CLO2");
 });

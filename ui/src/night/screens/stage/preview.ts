@@ -1,6 +1,7 @@
 /**
  * Preview (no backend) routes for the stage page. The recorded sample course has no manual
- * progress, stage check or per-stage uploads, so those live in previewState for this tab.
+ * progress, stage check, exercise answers or per-stage uploads, so those live in previewState
+ * for this tab.
  * Everything else (sources, exercises, the one sample Ask question, hints level 1, reviews) comes
  * from the recording.
  */
@@ -99,6 +100,21 @@ previewRoute("POST", re("/assessment:submit"), ({ match, body }) => {
     recommended_resources: [],
   };
   return Response.json(out);
+});
+
+/**
+ * Answers to practice exercises. The recording has no attempts, and its exercises carry no
+ * automatic key (auto_grade: false), so the answer is kept for this tab and left unmarked,
+ * as the server does for such exercises.
+ */
+previewRoute("POST", re("/exercises/([^/]+)/attempts"), ({ match, body }) => {
+  const response = String((body as Record<string, unknown> | null)?.response ?? "").trim();
+  if (!response) return Response.json({ detail: "empty_response" }, { status: 422 });
+  const exerciseId = decodeURIComponent(match[2]);
+  const all = previewState.read<Record<string, string[]>>("stage.attempts", {});
+  const mine = [...(all[exerciseId] ?? []), response];
+  previewState.write("stage.attempts", { ...all, [exerciseId]: mine });
+  return Response.json({ id: `pv-attempt-${exerciseId}-${mine.length}`, exercise_id: exerciseId, correct: null });
 });
 
 /** Lay the preview's added files over the recorded materials of a stage. */

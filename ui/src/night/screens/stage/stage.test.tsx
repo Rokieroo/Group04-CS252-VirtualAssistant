@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { installPreview } from "../../data/preview";
 import { renderNight } from "../../test/renderNight";
+import { submitAttempt } from "./api";
 import Stage from "./Stage";
 
 afterEach(cleanup);
@@ -302,4 +304,46 @@ it("uses Vietnamese filter chips and exercise kinds for K-12 learners", async ()
   expect(within(filters).getByRole("button", { name: "Bài viết" })).toBeTruthy();
   fireEvent.click(screen.getByRole("tab", { name: /Luyện tập/ }));
   expect(await screen.findByText(/Trả lời ngắn/)).toBeTruthy();
+});
+
+it("ignores a Mark as studied reply that lands after a passed stage check", async () => {
+  let release: (v: unknown) => void = () => undefined;
+  const late = new Promise((r) => (release = r));
+  setup((m, p) => {
+    if (m === "PATCH" && p === "/roadmap-nodes/n1/progress") return late.then(() => ({ node_id: "n1", status: "self_marked", course_progress_pct: 30 }));
+    if (p === "/roadmap-nodes/n1/assessment:submit")
+      return { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 70, new_status: "verified_passed", recommended_level: "intermediate", question_results: [], recommended_resources: [] };
+    return undefined;
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Mark as studied" }));
+  await takeCheck();
+  await screen.findByRole("heading", { name: "Mastered" });
+  release(undefined);
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.queryByRole("button", { name: "✓ Studied · undo" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Mark as studied" })).toBeNull();
+});
+
+it("keeps an accepted source search pending when the first status read fails", async () => {
+  let searched = false;
+  const calls = setup((m, p) => {
+    if (m === "POST" && p === "/roadmap-nodes/n1/resources:search") {
+      searched = true;
+      return { run_id: "run1" };
+    }
+    if (searched && p === "/roadmap-nodes/n1/resources") return Response.json({ detail: "busy" }, { status: 503 });
+    return undefined;
+  });
+  await screen.findByRole("region", { name: "From your files" });
+  fireEvent.click(screen.getByRole("button", { name: "↻ Search again" }));
+  expect(await screen.findByText("Still looking for more sources…")).toBeTruthy();
+  expect(calls.filter((c) => c.path === "/roadmap-nodes/n1/resources").length).toBe(2);
+  expect(screen.getByRole("region", { name: "From your files" })).toBeTruthy();
+});
+
+it("saves a practice answer in the backend-free preview instead of failing", async () => {
+  installPreview();
+  const r = await submitAttempt("00000000-0000-0000-0000-000000000144", "6f052b6f-5c91-56de-a793-c35ba8aa7c2e", "End users and sponsors");
+  // The recorded exercise has no automatic key: the answer is kept unmarked, as the server does.
+  expect(r).toMatchObject({ exercise_id: "6f052b6f-5c91-56de-a793-c35ba8aa7c2e", correct: null });
 });

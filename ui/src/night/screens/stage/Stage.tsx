@@ -1,6 +1,6 @@
 import "./preview";
 import "./stage.css";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage } from "../../../api/backend";
 import { fetchNodeExercises } from "../../../api/exercises";
 import { nodeMaterials } from "../../../api/materials";
@@ -97,6 +97,15 @@ function StageView({
   const files = useAsync(() => nodeMaterials(node.id).catch(() => []), [node.id]);
   const syllabus = useAsync(courseId ? () => fetchSyllabus(courseId).catch(() => null) : null, [courseId]);
 
+  // Each progress write (Mark as studied, Undo, a stage check) bumps this; a reply from an
+  // older write that lands after a newer one is ignored instead of overwriting it.
+  const writes = useRef(0);
+  // A successful roadmap refresh is the server's word: a live override gives way to it. The
+  // preview has no server, so its override (kept per tab) stays.
+  useEffect(() => {
+    if (!preview) setOverride(undefined);
+  }, [node.status, preview]);
+
   const status = override ?? node.status;
   const tone = stageTone(status, node.gate_locked);
   const locked = status === "locked" || Boolean(node.gate_locked && !STUDIED.has(status ?? "") && status !== "verified_passed");
@@ -120,8 +129,12 @@ function StageView({
 
   const mark = async (next: "self_marked" | "in_progress") => {
     setBusy(true);
+    const seq = ++writes.current;
     try {
       const r = await setStageProgress(node.id, next);
+      // A newer write (or a stage check) has the say on screen, but this one still reached the
+      // server and may have changed the stage: re-read the roadmap instead of using its reply.
+      if (seq !== writes.current) return void reloadRoadmap();
       setOverride(r.status || next);
       toast(next === "self_marked" ? L.markedToast : L.undoneToast);
       void reloadRoadmap();
@@ -134,6 +147,7 @@ function StageView({
 
   const onResult = useCallback(
     (r: AssessmentResult) => {
+      writes.current++;
       if (r.passed) {
         setOverride(r.new_status || "verified_passed");
         toast(L.passedSub);

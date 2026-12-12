@@ -634,13 +634,13 @@ def test_gdtx_single_grade_guide_without_clo_or_weights_is_accepted():
         "guidance_message": "Đã nhận diện tài liệu theo chủ đề.",
         "course": {"code": None, "title": "VẬT LÍ", "credits": None, "term_start": None, "term_end": None, "language": "vi", "source_page": 1},
         "outcomes": [
-            {"code": None, "text": "CHỦ ĐỀ 3: ĐIỆN TRƯỜNG", "bloom_level": "understand", "source_page": 3},
-            {"code": None, "text": "SÓNG", "bloom_level": "apply", "source_page": 2},
+            {"code": None, "text": "CHỦ ĐỀ 3. ĐIỆN TRƯỜNG", "bloom_level": "understand", "source_page": 1},
+            {"code": None, "text": "SÓNG", "bloom_level": "apply", "source_page": 1},
         ],
         "weeks": [],
         "assessments": [
-            {"title": "kiểm tra giữa kỳ", "kind": "midterm", "weight": None, "due_week": None, "due_date": None, "source_page": 9},
-            {"title": "cuối kỳ", "kind": "final", "weight": None, "due_week": None, "due_date": None, "source_page": 9},
+            {"title": "kiểm tra giữa kì", "kind": "midterm", "weight": None, "due_week": None, "due_date": None, "source_page": 3},
+            {"title": "cuối kì", "kind": "final", "weight": None, "due_week": None, "due_date": None, "source_page": 3},
         ],
         "textbooks": [],
         "program_courses": [],
@@ -711,8 +711,8 @@ def test_preview_and_api_gdtx_uncoded_outcomes_only_parity(client, headers, monk
         "guidance_message": "Đã nhận diện tài liệu theo chủ đề.",
         "course": {"code": None, "title": "VẬT LÍ", "credits": None, "term_start": None, "term_end": None, "language": "vi", "source_page": 1},
         "outcomes": [
-            {"code": None, "text": "DAO ĐỘNG", "bloom_level": "understand", "source_page": 2},
-            {"code": None, "text": "CHỦ ĐỀ 3: ĐIỆN TRƯỜNG", "bloom_level": "apply", "source_page": 3},
+            {"code": None, "text": "DAO ĐỘNG", "bloom_level": "understand", "source_page": 1},
+            {"code": None, "text": "CHỦ ĐỀ 3. ĐIỆN TRƯỜNG", "bloom_level": "apply", "source_page": 1},
         ],
         "weeks": [],
         "assessments": [],
@@ -725,7 +725,7 @@ def test_preview_and_api_gdtx_uncoded_outcomes_only_parity(client, headers, monk
     assert preview.input_type == "outcomes_or_topics"
     assert [(o["code"], o["text"]) for o in preview.parsed["outcomes"]] == [
         ("", "DAO ĐỘNG"),
-        ("", "CHỦ ĐỀ 3: ĐIỆN TRƯỜNG"),
+        ("", "CHỦ ĐỀ 3. ĐIỆN TRƯỜNG"),
     ]
 
     course_id = client.post("/api/v1/courses", headers=headers, json={"title": "Vật lí 11"}).json()["id"]
@@ -748,20 +748,20 @@ def test_preview_and_api_gdtx_uncoded_outcomes_only_parity(client, headers, monk
             "raw_text": "\n".join(pages),
             "learning_outcomes": [
                 {"code": "", "description": "DAO ĐỘNG"},
-                {"description": "CHỦ ĐỀ 3: ĐIỆN TRƯỜNG"},
+                {"description": "CHỦ ĐỀ 3. ĐIỆN TRƯỜNG"},
             ],
         },
     )
     assert saved.status_code == 201, saved.text
     assert [(o["code"], o["description"]) for o in saved.json()["learning_outcomes"]] == [
         ("", "DAO ĐỘNG"),
-        ("CLO2", "CHỦ ĐỀ 3: ĐIỆN TRƯỜNG"),
+        ("CLO2", "CHỦ ĐỀ 3. ĐIỆN TRƯỜNG"),
     ]
     fetched = client.get(f"/api/v1/courses/{course_id}/syllabus", headers=headers)
     assert fetched.status_code == 200, fetched.text
     assert [(o["code"], o["description"]) for o in fetched.json()["learning_outcomes"]] == [
         ("", "DAO ĐỘNG"),
-        ("CLO2", "CHỦ ĐỀ 3: ĐIỆN TRƯỜNG"),
+        ("CLO2", "CHỦ ĐỀ 3. ĐIỆN TRƯỜNG"),
     ]
 
 
@@ -929,4 +929,54 @@ def test_program_recovery_guards_edges_on_fallback_code_collision():
 
 
 
+
+
+
+def test_goals_topics_reads_nested_bullets_without_stopping_or_splitting():
+    from app.syllabus.preview import _goals_topics
+
+    # A goal bullet that names a section word is still a topic; only a peer heading ends the list.
+    assert _goals_topics(["Course Goals\n+ Matrices\n+ Assessment methods\n+ Eigenvalues\nGrading\nx"]) == [
+        ("Matrices", 1),
+        ("Assessment methods", 1),
+        ("Eigenvalues", 1),
+    ]
+    # Introductory text is dropped and a wrapped bullet stays one topic.
+    nested = (
+        "- Course Goals:\nYou will learn\n+ Explain representations of data\nand their properties\n"
+        "+ Analyze algorithms\n- Format:\nOrganized in units"
+    )
+    assert _goals_topics([nested]) == [("Explain representations of data and their properties", 1), ("Analyze algorithms", 1)]
+    # Plain one-topic-per-line lists keep working.
+    assert _goals_topics(["Course Goals\nSystems of equations\nRow reduction\nFormat\nx"]) == [
+        ("Systems of equations", 1),
+        ("Row reduction", 1),
+    ]
+
+
+def test_punctuation_tolerant_grounding_preserves_decimals():
+    from app.syllabus.extract import _written
+    from app.syllabus.preview import _contains
+
+    page = "- CHỦ ĐỀ 3. ĐIỆN TRƯỜNG (Trang 53)\nCourse Code: 18.06SC\nWeight: 155"
+    for checker in (_written, _contains):
+        assert checker("CHỦ ĐỀ 3: ĐIỆN TRƯỜNG", page)
+        assert checker("CHỦ ĐỀ 3 - ĐIỆN TRƯỜNG", page)
+        assert checker("18.06SC", page)
+        assert not checker("15.5", page)
+        assert not checker("Invented Topic", page)
+
+
+def test_numeric_and_hyphenated_code_grounding_preserves_digit_hyphens():
+    from app.syllabus.extract import _written
+    from app.syllabus.preview import _contains
+
+    for checker in (_written, _contains):
+        assert not checker("1012", "Weeks 10-12: Graph Algorithms")
+        assert not checker("10-12", "Code 1012")
+        assert not checker("-5", "Offset: 5")
+        assert not checker("CS101", "Course: CS-101")
+        assert checker("10-12", "Weeks 10-12: Graph Algorithms")
+        assert checker("CS-101", "Course: CS-101")
+        assert checker("-5", "Offset: -5")
 

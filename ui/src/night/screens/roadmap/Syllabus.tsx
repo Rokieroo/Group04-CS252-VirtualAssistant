@@ -6,13 +6,14 @@
  */
 import "./preview";
 import "./roadmap.css";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BackendError, call } from "../../../api/backend";
-import { liveCoreService, type SyllabusDraft, type TopicDetail } from "../../../api/core";
+import { liveCoreService, type SyllabusDraft, type TopicDetail, type Warning } from "../../../api/core";
 import { setNodeKnown } from "../../../api/placement";
-import { fetchSavedSyllabus, syllabusError, validateDraft } from "../../../api/syllabus";
+import { fetchSavedSyllabus, manuallyReviewable, syllabusError, validateDraft, warningKey } from "../../../api/syllabus";
 import type { Roadmap } from "../../../api/types";
 import { useApp } from "../../data/AppData";
+import { generateRoadmap } from "../../data/generate";
 import { useAsync } from "../../data/useAsync";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -21,6 +22,66 @@ import { dropDraft, readDraft } from "../entry/drafts";
 import { useSyLabels, type SyLabels } from "./labels";
 
 type Tab = "clo" | "weeks" | "assess" | "books";
+type SectionTarget = "course" | Tab;
+
+type WarningGroup = {
+  id: string;
+  keys: string[];
+  reviewable: boolean;
+  target: SectionTarget;
+  sectionLabel: string;
+  text: string;
+};
+
+function sectionOfPath(path: string | undefined, S: SyLabels): { target: SectionTarget; label: string } {
+  const p = (path || "").trim();
+  if (p === "course" || p.startsWith("course.")) return { target: "course", label: S.courseInfo };
+  if (p === "outcomes" || p.startsWith("outcomes.")) return { target: "clo", label: S.outcomes };
+  if (p === "assessments" || p.startsWith("assessments.")) return { target: "assess", label: S.assessments };
+  if (p === "textbooks" || p.startsWith("textbooks.")) return { target: "books", label: S.textbooks };
+  if (p === "weeks" || p.startsWith("weeks.")) return { target: "weeks", label: S.weeks };
+  return { target: "weeks", label: S.weeks };
+}
+
+function formatWeekPaths(paths: string[], weeks: SyllabusDraft["weeks"], S: SyLabels): string {
+  const rows = paths.map((p) => /^weeks\.(\d+)$/.exec(p)?.[1]);
+  if (!paths.length || !rows.every(Boolean)) return "";
+  const nums = [...new Set(rows.map((r) => weeks[Number(r)]?.week ?? Number(r) + 1))].sort((a, b) => a - b);
+  if (nums.length > 1 && nums.every((n, i) => !i || n === nums[i - 1] + 1)) {
+    return S.weeksRange(`${nums[0]}–${nums[nums.length - 1]}`);
+  }
+  return S.weeksRange(nums.join(", "));
+}
+
+function groupBlocking(blocking: Warning[], weeks: SyllabusDraft["weeks"], S: SyLabels): WarningGroup[] {
+  const groups = new Map<string, { code: string; message: string; keys: string[]; paths: string[]; target: SectionTarget; sectionLabel: string; reviewable: boolean }>();
+  for (const w of blocking) {
+    const { target, label } = sectionOfPath(w.path, S);
+    const reviewable = manuallyReviewable.has(w.code);
+    const key = reviewable ? `${w.code}:${target}` : `${w.code}:${target}:${w.message}`;
+    const existing = groups.get(key) ?? { code: w.code, message: w.message, keys: [], paths: [], target, sectionLabel: label, reviewable };
+    existing.keys.push(warningKey(w));
+    if (w.path) existing.paths.push(w.path);
+    groups.set(key, existing);
+  }
+  return [...groups.values()].map((g) => {
+    const weekWhere = formatWeekPaths(g.paths, weeks, S);
+    const whereLabel = weekWhere || g.sectionLabel;
+    let text = g.message;
+    if (g.code === "missing_source") text = S.missingSourceMsg(whereLabel);
+    else if (g.code === "ungrounded_field") text = S.ungroundedMsg(whereLabel);
+    else if (weekWhere) text = `${weekWhere}: ${g.message}`;
+    const keys = [...new Set(g.keys)];
+    return {
+      id: `${g.code}:${g.target}:${keys.join(",")}`,
+      keys,
+      reviewable: g.reviewable,
+      target: g.target,
+      sectionLabel: g.sectionLabel,
+      text,
+    };
+  });
+}
 
 /** Saved weeks may carry topic objects ({ title, origin, … }); keep one title per topic. */
 export function normalizeDraft(d: SyllabusDraft): SyllabusDraft {
@@ -68,8 +129,13 @@ function pendingDraft(courseId: string): SyllabusDraft | null {
   }
 }
 
+/** Module-level registry so navigating away and back keeps an in-flight roadmap build locked (#443). */
+const activeBuilds = new Map<string, Promise<void>>();
+const buildListeners = new Set<() => void>();
+const notifyBuilds = () => buildListeners.forEach((fn) => fn());
+
 export default function Syllabus({ arg }: { arg?: string }) {
-  const { course, courses, roadmap, graph, reloadRoadmap, setCourseId } = useApp();
+  const { course, courses, roadmap, graph, reloadRoadmap, setCourseId, liveSession } = useApp();
   const S = useSyLabels();
   const toast = useToast();
   const courseId = arg || course?.id || "";
@@ -95,26 +161,48 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const [draft, setDraft] = useState<SyllabusDraft | null>(null);
   const [edited, setEdited] = useState<Set<string>>(new Set());
   const [tab, setTab] = useState<Tab>("weeks");
+  const [courseOpen, setCourseOpen] = useState<boolean | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
-  const [building, setBuilding] = useState(false);
+  const buildKey = `${liveSession()}:${courseId}`;
+  const [building, setBuilding] = useState(() => activeBuilds.has(buildKey));
+  useEffect(() => {
+    const sync = () => setBuilding(activeBuilds.has(buildKey));
+    sync();
+    buildListeners.add(sync);
+    return () => {
+      buildListeners.delete(sync);
+    };
+  }, [buildKey]);
+  const courseInfoRef = useRef<HTMLDetailsElement>(null);
+  const tabsCardRef = useRef<HTMLDivElement>(null);
   // Does this course have a roadmap yet? A confirmed syllabus without one offers "Build roadmap".
-  const roadmaps = useAsync(
-    courseId ? () => call<Roadmap[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`) : null,
-    [courseId, roadmap?.id],
-  );
+  const roadmapsPath = `/courses/${encodeURIComponent(courseId)}/roadmaps`;
+  const roadmaps = useAsync(courseId ? () => call<Roadmap[]>(roadmapsPath) : null, [courseId, roadmap?.id]);
+  // A build outlives the screen: once the learner left it (or this course), it must not navigate.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const activeCourse = useRef(courseId);
+  activeCourse.current = courseId;
   useEffect(() => {
     if (saved.data !== undefined) {
       setDraft(saved.data);
       setEdited(new Set());
+      setCourseOpen(undefined);
       setDone(false);
       setError("");
     }
   }, [saved.data]);
 
   const warnings = useMemo(() => (draft ? validateDraft(draft) : []), [draft]);
-  const blocking = warnings.filter((w) => w.blocking);
+  const blocking = useMemo(() => warnings.filter((w) => w.blocking), [warnings]);
+  const groupedBlocking = useMemo(() => (draft ? groupBlocking(blocking, draft.weeks, S) : []), [blocking, draft, S]);
 
   // Topics of the roadmap by title, so an original topic can be marked known.
   const stageByTitle = useMemo(() => {
@@ -155,9 +243,40 @@ export default function Syllabus({ arg }: { arg?: string }) {
     setDraft((d) => (d ? { ...d, ...patch, status: "draft" } : d));
     setDone(false);
   };
+  const ackWarnings = (keys: string[]) => {
+    setDraft((d) =>
+      d
+        ? {
+            ...d,
+            reviewed_warnings: [...new Set([...(d.reviewed_warnings ?? []), ...keys])],
+            status: "draft",
+          }
+        : d,
+    );
+    setDone(false);
+  };
   const editWeek = (i: number, fn: (w: SyllabusDraft["weeks"][number]) => SyllabusDraft["weeks"][number]) =>
     update({ weeks: draft.weeks.map((w, j) => (j === i ? fn(w) : w)) });
   const detailsOf = (w: SyllabusDraft["weeks"][number]) => w.topics.map((_, j) => w.topic_details?.[j] ?? {});
+
+  const addOutcome = () =>
+    update({
+      outcomes: [...draft.outcomes, { code: `CLO${draft.outcomes.length + 1}`, description: "" }],
+    });
+  const addWeek = () => {
+    const nextWeek = draft.weeks.reduce((max, w) => Math.max(max, Number(w.week) || 0), 0) + 1;
+    update({
+      weeks: [...draft.weeks, { week: nextWeek, topics: [""], topic_details: [{ origin: "user_custom" }] }],
+    });
+  };
+  const addAssessment = () =>
+    update({
+      assessments: [...draft.assessments, { name: "", weight: 0, due_week: null }],
+    });
+  const addTextbook = () =>
+    update({
+      textbooks: [...draft.textbooks, { title: "", author: "", required: true }],
+    });
 
   async function toggleKnown(id: string, value: boolean) {
     setKnownOverride((k) => ({ ...k, [id]: value }));
@@ -190,33 +309,78 @@ export default function Syllabus({ arg }: { arg?: string }) {
 
   /** First roadmap for a confirmed syllabus (the upload stopped for review before generating). */
   async function build() {
-    if (!draft?.id || building) return;
-    setBuilding(true);
+    if (!draft?.id || building || activeBuilds.has(buildKey)) return;
+    const g = liveSession();
+    const key = `${g}:${courseId}`;
+    const owns = () => mounted.current && activeCourse.current === courseId && liveSession() === g;
     setError("");
-    try {
-      const generated = await liveCoreService.generate(draft.id, courseId);
-      await liveCoreService.save(generated);
+    const task = (async () => {
+      let committed = false;
+      try {
+        const { roadmap: generated, edgesRead } = await generateRoadmap(draft.id, courseId);
+        committed = true;
+        // save() deletes every stored edge missing from its list: only with the edges actually read.
+        if (edgesRead) await liveCoreService.save(generated);
+      } catch (e) {
+        // Once committed, the roadmap exists: a failed edge re-sync is not a failed build. A failed
+        // POST may still have committed (a lost reply): ask the server before offering Build again,
+        // so a retry never generates a second roadmap.
+        if (!committed) {
+          const list = await call<Roadmap[]>(roadmapsPath).catch(() => null);
+          if (liveSession() !== g) return;
+          committed = Boolean(list?.length);
+          if (!committed) {
+            if (!owns()) return;
+            setError(`${S.buildFailed} ${syllabusError(e)}`);
+            // Build comes back only after a successful empty list; a failed check offers its retry.
+            if (list) roadmaps.setData(list);
+            else roadmaps.reload();
+            return;
+          }
+        }
+      }
+      if (liveSession() !== g) return;
+      // AppData refuses this refresh once another course is selected, so it is safe after leaving.
       if (course?.id === courseId) await reloadRoadmap();
-      else setCourseId(courseId); // selecting the course loads its new roadmap
+      if (!owns()) return;
+      if (course?.id !== courseId) setCourseId(courseId); // selecting the course loads its new roadmap
       navigate("roadmap", courseId);
-    } catch (e) {
-      setError(`${S.buildFailed} ${syllabusError(e)}`);
-      setBuilding(false);
+    })();
+    activeBuilds.set(key, task);
+    notifyBuilds();
+    try {
+      await task;
+    } finally {
+      activeBuilds.delete(key);
+      notifyBuilds();
     }
   }
   const hasRoadmap = (roadmap != null && roadmap.course_id === courseId) || Boolean(roadmaps.data?.length);
-  const canBuild = draft.status === "confirmed" && Boolean(draft.id) && roadmaps.data !== undefined && !hasRoadmap;
+  const confirmedSyllabus = draft.status === "confirmed" && Boolean(draft.id);
+  const canBuild = confirmedSyllabus && !hasRoadmap && (building || (roadmaps.data !== undefined && !roadmaps.loading && !roadmaps.error));
+  // Without the roadmap list there is no telling whether Build is safe: say so and offer a retry.
+  const roadmapsFailed = confirmedSyllabus && !hasRoadmap && Boolean(roadmaps.error) && !roadmaps.loading;
 
   // Estimated weeks need term dates (or an untick) before the validator lets Confirm through.
-  const term = (key: "term_start" | "term_end") => String(draft.course?.[key]?.value ?? "");
-  const setTerm = (key: "term_start" | "term_end", value: string) => {
+  const courseField = (key: string) => String(draft.course?.[key]?.value ?? "");
+  const setCourseField = (key: string, value: string) => {
     const courseInfo = { ...(draft.course ?? {}) };
     if (value) courseInfo[key] = { ...courseInfo[key], value };
     else delete courseInfo[key];
     mark(`course.${key}`);
     update({ course: courseInfo });
   };
-  const needsTerm = draft.weeks.some((w) => w.estimated) || blocking.some((w) => w.code === "term_order");
+  const needsTerm = draft.weeks.some((w) => w.estimated) || blocking.some((w) => w.code === "term_order" || w.path === "course" || w.path?.startsWith("course."));
+
+  function jumpTo(target: SectionTarget) {
+    if (target === "course") {
+      setCourseOpen(true);
+      courseInfoRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+    setTab(target);
+    tabsCardRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }
 
   const total = draft.assessments.reduce((n, a) => n + (Number(a.weight) || 0), 0);
   const weightsOff = draft.assessments.length > 0 && Math.abs(total - 100) > 1;
@@ -224,293 +388,460 @@ export default function Syllabus({ arg }: { arg?: string }) {
 
   let body = null;
   if (tab === "clo")
-    body = draft.outcomes.length ? (
-      <table>
-        <thead>
-          <tr>
-            <th style={{ width: 90 }}>{S.code}</th>
-            <th>{S.outcome}</th>
-            <th style={{ width: 110 }}>{S.source}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {draft.outcomes.map((o, i) => (
-            <tr key={i}>
-              <td className="mono" style={{ color: "var(--lav)" }}>
-                {o.code}
-              </td>
-              <td className={ed(`clo.${i}`)}>
-                <input
-                  type="text"
-                  className="sy-cell"
-                  aria-label={`${S.outcome} ${o.code}`}
-                  value={o.description}
-                  onChange={(e) => {
-                    mark(`clo.${i}`);
-                    update({ outcomes: draft.outcomes.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)) });
-                  }}
-                />
-              </td>
-              <td>
-                <Page n={o.source_page} S={S} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    ) : (
-      <Empty title={S.noOutcomes} />
-    );
-  const termRow = needsTerm && (
-    <div className="row sy-term" style={{ gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
-      <b>{S.courseInfo}</b>
-      {(["term_start", "term_end"] as const).map((key) => (
-        <label key={key} className={`row${ed(`course.${key}`)}`} style={{ gap: 6 }}>
-          {key === "term_start" ? S.termStart : S.termEnd}
-          <input type="date" style={{ width: "auto" }} value={term(key)} onChange={(e) => setTerm(key, e.target.value)} />
-        </label>
-      ))}
-    </div>
-  );
-  if (tab === "weeks")
-    body = draft.weeks.length ? (
+    body = (
       <>
-      {termRow}
-      <table>
-        <thead>
-          <tr>
-            <th style={{ width: 70 }}>{S.week}</th>
-            <th>{S.topics}</th>
-            <th style={{ width: 110 }}>{S.source}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {draft.weeks.map((w, i) => {
-            const details = detailsOf(w);
-            return (
-              <tr key={i}>
-                <td className="mono">
-                  W{w.week}
-                  {(w.estimated || edited.has(`w.${i}.est`)) && (
-                    <label className="sy-check" style={{ display: "flex", fontFamily: "inherit" }}>
-                      <input
-                        type="checkbox"
-                        aria-label={S.estimatedWeek(w.week)}
-                        checked={Boolean(w.estimated)}
-                        onChange={(e) => {
-                          mark(`w.${i}.est`);
-                          editWeek(i, (x) => ({ ...x, estimated: e.target.checked }));
-                        }}
-                      />
-                      {S.estimated}
-                    </label>
-                  )}
-                </td>
-                <td>
-                  <div className="sy-topics">
-                    {w.topics.map((t, j) => {
-                      const d = details[j];
-                      const custom = d.origin === "user_custom";
-                      const stage = !custom ? stageByTitle.get(t.trim().toLocaleLowerCase()) : undefined;
-                      const isKnown = stage ? (knownOverride[stage.id] ?? stage.known) : false;
-                      const k = `w.${i}.${j}`;
-                      return (
-                        <div key={j} className={`sy-topic${d.hidden ? " hidden" : ""}${ed(k)}`}>
-                          <input
-                            type="text"
-                            aria-label={S.topicLabel(w.week, j + 1)}
-                            value={t}
-                            readOnly={!custom}
-                            title={custom ? undefined : S.original}
-                            onChange={(e) => {
-                              mark(k);
-                              const value = e.target.value; // one title; commas stay inside it
-                              editWeek(i, (x) => ({ ...x, topics: x.topics.map((v, n) => (n === j ? value : v)) }));
-                            }}
-                          />
-                          <Chip tone={custom ? "lav" : undefined}>{custom ? S.custom : d.origin === "syllabus" ? S.original : S.existing}</Chip>
-                          {custom ? (
+        {draft.outcomes.length ? (
+          <table>
+            <thead>
+              <tr>
+                <th style={{ width: 110 }}>{S.code}</th>
+                <th>{S.outcome}</th>
+                <th style={{ width: 110 }}>{S.source}</th>
+                <th style={{ width: 90 }} />
+              </tr>
+            </thead>
+            <tbody>
+              {draft.outcomes.map((o, i) => (
+                <tr key={i} className={ed(`clo.${i}`).trim()}>
+                  <td>
+                    <input
+                      type="text"
+                      className="sy-cell mono"
+                      aria-label={`${S.code} ${i + 1}`}
+                      placeholder={String(i + 1)}
+                      value={o.code}
+                      onChange={(e) => {
+                        mark(`clo.${i}`);
+                        update({ outcomes: draft.outcomes.map((x, j) => (j === i ? { ...x, code: e.target.value } : x)) });
+                      }}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="text"
+                      className="sy-cell"
+                      aria-label={`${S.outcome} ${o.code || i + 1}`}
+                      value={o.description}
+                      onChange={(e) => {
+                        mark(`clo.${i}`);
+                        update({ outcomes: draft.outcomes.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)) });
+                      }}
+                    />
+                  </td>
+                  <td>
+                    <Page n={o.source_page} S={S} />
+                  </td>
+                  <td>
+                    <Button
+                      sm
+                      variant="ghost"
+                      aria-label={S.removeRow(o.code || `${S.outcome} ${i + 1}`)}
+                      onClick={() => update({ outcomes: draft.outcomes.filter((_, j) => j !== i) })}
+                    >
+                      {S.remove}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <Empty title={S.noOutcomes} />
+        )}
+        <div className="sy-table-foot">
+          <Button sm variant="ghost" onClick={addOutcome}>
+            + {S.addOutcome}
+          </Button>
+        </div>
+      </>
+    );
+  if (tab === "weeks") {
+    const estIdx = draft.weeks.reduce<number[]>((acc, w, i) => ((w.estimated || edited.has(`w.${i}.est`)) ? [...acc, i] : acc), []);
+    const estChecked = estIdx.filter((i) => Boolean(draft.weeks[i].estimated)).length;
+    const hideTargets = draft.weeks.flatMap((w, i) =>
+      detailsOf(w)
+        .map((d, j) => (d.origin !== "user_custom" ? ([i, j, Boolean(d.hidden)] as const) : null))
+        .filter((x): x is readonly [number, number, boolean] => x !== null),
+    );
+    const hiddenCount = hideTargets.filter((x) => x[2]).length;
+    body = (
+      <>
+        {draft.weeks.length ? (
+          <>
+            <p className="faint sy-protected-hint">{S.protectedHint}</p>
+            {(estIdx.length > 0 || hideTargets.length > 0) && (
+              <div className="sy-bulk">
+                {estIdx.length > 0 && (
+                  <label className="sy-check">
+                    <input
+                      type="checkbox"
+                      checked={estChecked === estIdx.length}
+                      ref={(el) => {
+                        if (el) el.indeterminate = estChecked > 0 && estChecked < estIdx.length;
+                      }}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        const set = new Set(estIdx);
+                        setEdited((prev) => new Set([...prev, ...estIdx.map((i) => `w.${i}.est`)]));
+                        update({ weeks: draft.weeks.map((w, i) => (set.has(i) ? { ...w, estimated: next } : w)) });
+                      }}
+                    />
+                    {S.selectAllEstimated}
+                  </label>
+                )}
+                {hideTargets.length > 0 && (
+                  <label className="sy-check">
+                    <input
+                      type="checkbox"
+                      checked={hiddenCount === hideTargets.length}
+                      ref={(el) => {
+                        if (el) el.indeterminate = hiddenCount > 0 && hiddenCount < hideTargets.length;
+                      }}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        const marks = hideTargets.map(([i, j]) => `w.${i}.${j}`);
+                        setEdited((prev) => new Set([...prev, ...marks]));
+                        update({
+                          weeks: draft.weeks.map((w) => ({
+                            ...w,
+                            topic_details: detailsOf(w).map((d) => (d.origin !== "user_custom" ? { ...d, hidden: next } : d)),
+                          })),
+                        });
+                      }}
+                    />
+                    {S.selectAllHide}
+                  </label>
+                )}
+              </div>
+            )}
+            <table>
+              <thead>
+                <tr>
+                  <th style={{ width: 90 }}>{S.week}</th>
+                  <th>{S.topics}</th>
+                  <th style={{ width: 110 }}>{S.source}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {draft.weeks.map((w, i) => {
+                  const details = detailsOf(w);
+                  const allCustom = details.every((d, j) => d.origin === "user_custom" || !w.topics[j]?.trim());
+                  return (
+                    <tr key={i}>
+                      <td className="mono">
+                        <div>W{w.week}</div>
+                        {(w.estimated || edited.has(`w.${i}.est`)) && (
+                          <label className="sy-check" style={{ display: "flex", fontFamily: "inherit" }}>
+                            <input
+                              type="checkbox"
+                              aria-label={S.estimatedWeek(w.week)}
+                              checked={Boolean(w.estimated)}
+                              onChange={(e) => {
+                                mark(`w.${i}.est`);
+                                editWeek(i, (x) => ({ ...x, estimated: e.target.checked }));
+                              }}
+                            />
+                            {S.estimated}
+                          </label>
+                        )}
+                        {allCustom && (
+                          <Button
+                            sm
+                            variant="ghost"
+                            aria-label={S.removeRow(`${S.week} ${w.week}`)}
+                            onClick={() => update({ weeks: draft.weeks.filter((_, j) => j !== i) })}
+                          >
+                            {S.remove}
+                          </Button>
+                        )}
+                      </td>
+                      <td>
+                        <div className="sy-topics">
+                          {w.topics.map((t, j) => {
+                            const d = details[j];
+                            const custom = d.origin === "user_custom";
+                            const stage = !custom ? stageByTitle.get(t.trim().toLocaleLowerCase()) : undefined;
+                            const isKnown = stage ? (knownOverride[stage.id] ?? stage.known) : false;
+                            const k = `w.${i}.${j}`;
+                            return (
+                              <div key={j} className={`sy-topic${d.hidden ? " hidden" : ""}${ed(k)}`}>
+                                <input
+                                  type="text"
+                                  aria-label={S.topicLabel(w.week, j + 1)}
+                                  value={t}
+                                  readOnly={!custom}
+                                  title={custom ? undefined : S.original}
+                                  onChange={(e) => {
+                                    mark(k);
+                                    const value = e.target.value; // one title; commas stay inside it
+                                    editWeek(i, (x) => ({ ...x, topics: x.topics.map((v, n) => (n === j ? value : v)) }));
+                                  }}
+                                />
+                                <Chip tone={custom ? "lav" : undefined}>{custom ? S.custom : d.origin === "syllabus" ? S.original : S.existing}</Chip>
+                                {custom ? (
+                                  <Button
+                                    sm
+                                    variant="ghost"
+                                    aria-label={S.removeTopic(t)}
+                                    onClick={() =>
+                                      editWeek(i, (x) => ({
+                                        ...x,
+                                        topics: x.topics.filter((_, n) => n !== j),
+                                        topic_details: detailsOf(x).filter((_, n) => n !== j),
+                                      }))
+                                    }
+                                  >
+                                    {S.remove}
+                                  </Button>
+                                ) : (
+                                  <span className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+                                    <label className="sy-check">
+                                      <input
+                                        type="checkbox"
+                                        aria-label={S.hideTopic(t)}
+                                        checked={Boolean(d.hidden)}
+                                        onChange={(e) => {
+                                          mark(k);
+                                          editWeek(i, (x) => ({ ...x, topic_details: detailsOf(x).map((v, n) => (n === j ? { ...v, hidden: e.target.checked } : v)) }));
+                                        }}
+                                      />
+                                      {S.hide}
+                                    </label>
+                                    {stage && (
+                                      <label className="sy-check">
+                                        <input type="checkbox" aria-label={S.markKnownTopic(t)} checked={isKnown} onChange={(e) => void toggleKnown(stage.id, e.target.checked)} />
+                                        {S.markKnown}
+                                      </label>
+                                    )}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                          <div>
                             <Button
                               sm
                               variant="ghost"
-                              aria-label={S.removeTopic(t)}
-                              onClick={() =>
-                                editWeek(i, (x) => ({
-                                  ...x,
-                                  topics: x.topics.filter((_, n) => n !== j),
-                                  topic_details: detailsOf(x).filter((_, n) => n !== j),
-                                }))
-                              }
+                              onClick={() => editWeek(i, (x) => ({ ...x, topics: [...x.topics, ""], topic_details: [...detailsOf(x), { origin: "user_custom" }] }))}
                             >
-                              {S.remove}
+                              + {S.addTopic}
                             </Button>
-                          ) : (
-                            <span className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
-                              <label className="sy-check">
-                                <input
-                                  type="checkbox"
-                                  aria-label={S.hideTopic(t)}
-                                  checked={Boolean(d.hidden)}
-                                  onChange={(e) => {
-                                    mark(k);
-                                    editWeek(i, (x) => ({ ...x, topic_details: detailsOf(x).map((v, n) => (n === j ? { ...v, hidden: e.target.checked } : v)) }));
-                                  }}
-                                />
-                                {S.hide}
-                              </label>
-                              {stage && (
-                                <label className="sy-check">
-                                  <input type="checkbox" aria-label={S.markKnownTopic(t)} checked={isKnown} onChange={(e) => void toggleKnown(stage.id, e.target.checked)} />
-                                  {S.markKnown}
-                                </label>
-                              )}
-                            </span>
-                          )}
+                          </div>
                         </div>
-                      );
-                    })}
-                    <div>
+                      </td>
+                      <td>
+                        <Page n={w.source_page} S={S} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </>
+        ) : (
+          <Empty title={S.noWeeks} />
+        )}
+        <div className="sy-table-foot">
+          <Button sm variant="ghost" onClick={addWeek}>
+            + {S.addWeek}
+          </Button>
+        </div>
+      </>
+    );
+  }
+  if (tab === "assess")
+    body = (
+      <>
+        {draft.assessments.length ? (
+          <>
+            <div className="sy-warn">
+              {weightsOff ? (
+                <Alert>
+                  <b>{S.weightsOff(total)}</b>
+                </Alert>
+              ) : (
+                <Alert tone="teal" icon="✓">
+                  {S.weightsOk}
+                </Alert>
+              )}
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>{S.assessment}</th>
+                  <th style={{ width: 95 }}>{S.week}</th>
+                  <th style={{ width: 150 }}>{S.dueDate}</th>
+                  <th style={{ width: 120 }}>{S.weight}</th>
+                  <th style={{ width: 100 }}>{S.source}</th>
+                  <th style={{ width: 90 }} />
+                </tr>
+              </thead>
+              <tbody>
+                {draft.assessments.map((a, i) => (
+                  <tr key={i} className={ed(`a.${i}`).trim()}>
+                    <td>
+                      <input
+                        type="text"
+                        className="sy-cell"
+                        aria-label={`${S.assessment} ${i + 1}`}
+                        value={a.name}
+                        onChange={(e) => {
+                          mark(`a.${i}`);
+                          update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) });
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="sy-num"
+                        min={1}
+                        max={52}
+                        aria-label={`${S.week} · ${a.name || i + 1}`}
+                        value={a.due_week ?? ""}
+                        onChange={(e) => {
+                          mark(`a.${i}`);
+                          const v = e.target.value === "" ? null : Number(e.target.value);
+                          update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, due_week: v, resolved_week: v } : x)) });
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="date"
+                        className="sy-cell"
+                        aria-label={`${S.dueDate} · ${a.name || i + 1}`}
+                        value={a.due_date ?? ""}
+                        onChange={(e) => {
+                          mark(`a.${i}`);
+                          update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, due_date: e.target.value || undefined } : x)) });
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        className="sy-num"
+                        min={0}
+                        max={100}
+                        aria-label={`${S.weight} · ${a.name || i + 1}`}
+                        value={a.weight}
+                        onChange={(e) => {
+                          mark(`a.${i}`);
+                          update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, weight: Number(e.target.value) } : x)) });
+                        }}
+                      />{" "}
+                      %
+                    </td>
+                    <td>
+                      <Page n={a.source_page} S={S} />
+                    </td>
+                    <td>
                       <Button
                         sm
                         variant="ghost"
-                        onClick={() => editWeek(i, (x) => ({ ...x, topics: [...x.topics, ""], topic_details: [...detailsOf(x), { origin: "user_custom" }] }))}
+                        aria-label={S.removeRow(a.name || `${S.assessment} ${i + 1}`)}
+                        onClick={() => update({ assessments: draft.assessments.filter((_, j) => j !== i) })}
                       >
-                        + {S.addTopic}
+                        {S.remove}
                       </Button>
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  <Page n={w.source_page} S={S} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      </>
-    ) : (
-      <>
-        {termRow}
-        <Empty title={S.noWeeks} />
-      </>
-    );
-  if (tab === "assess")
-    body = draft.assessments.length ? (
-      <>
-        <div className="sy-warn">
-          {weightsOff ? (
-            <Alert>
-              <b>{S.weightsOff(total)}</b>
-            </Alert>
-          ) : (
-            <Alert tone="teal" icon="✓">
-              {S.weightsOk}
-            </Alert>
-          )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        ) : (
+          <Empty title={S.noAssessments} />
+        )}
+        <div className="sy-table-foot">
+          <Button sm variant="ghost" onClick={addAssessment}>
+            + {S.addAssessment}
+          </Button>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>{S.assessment}</th>
-              <th style={{ width: 110 }}>{S.week}</th>
-              <th style={{ width: 130 }}>{S.weight}</th>
-              <th style={{ width: 110 }}>{S.source}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {draft.assessments.map((a, i) => (
-              <tr key={i} className={ed(`a.${i}`).trim()}>
-                <td>
-                  <input
-                    type="text"
-                    className="sy-cell"
-                    aria-label={`${S.assessment} ${i + 1}`}
-                    value={a.name}
-                    onChange={(e) => {
-                      mark(`a.${i}`);
-                      update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) });
-                    }}
-                  />
-                </td>
-                <td>
-                  <input
-                    type="number"
-                    className="sy-num"
-                    min={1}
-                    max={52}
-                    aria-label={`${S.week} · ${a.name}`}
-                    value={a.due_week ?? ""}
-                    onChange={(e) => {
-                      mark(`a.${i}`);
-                      const v = e.target.value === "" ? null : Number(e.target.value);
-                      update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, due_week: v, resolved_week: v } : x)) });
-                    }}
-                  />
-                </td>
-                <td>
-                  <input
-                    type="number"
-                    className="sy-num"
-                    min={0}
-                    max={100}
-                    aria-label={`${S.weight} · ${a.name}`}
-                    value={a.weight}
-                    onChange={(e) => {
-                      mark(`a.${i}`);
-                      update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, weight: Number(e.target.value) } : x)) });
-                    }}
-                  />{" "}
-                  %
-                </td>
-                <td>
-                  <Page n={a.source_page} S={S} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </>
-    ) : (
-      <Empty title={S.noAssessments} />
     );
   if (tab === "books")
-    body = draft.textbooks.length ? (
-      <table>
-        <thead>
-          <tr>
-            <th>{S.textbook}</th>
-            <th style={{ width: 220 }}>{S.author}</th>
-            <th style={{ width: 120 }}>{S.role}</th>
-            <th style={{ width: 110 }}>{S.source}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {draft.textbooks.map((b, i) => (
-            <tr key={i} className={ed(`b.${i}`).trim()}>
-              <td>
-                <input
-                  type="text"
-                  className="sy-cell"
-                  aria-label={`${S.textbook} ${i + 1}`}
-                  value={b.title}
-                  onChange={(e) => {
-                    mark(`b.${i}`);
-                    update({ textbooks: draft.textbooks.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) });
-                  }}
-                />
-              </td>
-              <td className="muted">{b.author}</td>
-              <td>{b.required === false ? S.recommended : S.required}</td>
-              <td>
-                <Page n={b.source_page} S={S} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    ) : (
-      <Empty title={S.noTextbooks} />
+    body = (
+      <>
+        {draft.textbooks.length ? (
+          <table>
+            <thead>
+              <tr>
+                <th>{S.textbook}</th>
+                <th style={{ width: 200 }}>{S.author}</th>
+                <th style={{ width: 140 }}>{S.role}</th>
+                <th style={{ width: 100 }}>{S.source}</th>
+                <th style={{ width: 90 }} />
+              </tr>
+            </thead>
+            <tbody>
+              {draft.textbooks.map((b, i) => (
+                <tr key={i} className={ed(`b.${i}`).trim()}>
+                  <td>
+                    <input
+                      type="text"
+                      className="sy-cell"
+                      aria-label={`${S.textbook} ${i + 1}`}
+                      value={b.title}
+                      onChange={(e) => {
+                        mark(`b.${i}`);
+                        update({ textbooks: draft.textbooks.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) });
+                      }}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="text"
+                      className="sy-cell"
+                      aria-label={`${S.author} ${i + 1}`}
+                      value={b.author}
+                      onChange={(e) => {
+                        mark(`b.${i}`);
+                        update({ textbooks: draft.textbooks.map((x, j) => (j === i ? { ...x, author: e.target.value } : x)) });
+                      }}
+                    />
+                  </td>
+                  <td>
+                    <select
+                      className="sy-cell"
+                      aria-label={`${S.role} ${i + 1}`}
+                      value={b.required === false ? "recommended" : "required"}
+                      onChange={(e) => {
+                        mark(`b.${i}`);
+                        update({ textbooks: draft.textbooks.map((x, j) => (j === i ? { ...x, required: e.target.value !== "recommended" } : x)) });
+                      }}
+                    >
+                      <option value="required">{S.required}</option>
+                      <option value="recommended">{S.recommended}</option>
+                    </select>
+                  </td>
+                  <td>
+                    <Page n={b.source_page} S={S} />
+                  </td>
+                  <td>
+                    <Button
+                      sm
+                      variant="ghost"
+                      aria-label={S.removeRow(b.title || `${S.textbook} ${i + 1}`)}
+                      onClick={() => update({ textbooks: draft.textbooks.filter((_, j) => j !== i) })}
+                    >
+                      {S.remove}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <Empty title={S.noTextbooks} />
+        )}
+        <div className="sy-table-foot">
+          <Button sm variant="ghost" onClick={addTextbook}>
+            + {S.addTextbook}
+          </Button>
+        </div>
+      </>
     );
 
   return (
@@ -545,11 +876,18 @@ export default function Syllabus({ arg }: { arg?: string }) {
               </Button>
             }
           >
-            {done && <b>{S.confirmed}</b>} {S.buildBody}
+            {done && !building && <b>{S.confirmed}</b>} {building ? S.buildingBody : S.buildBody}
           </Alert>
         </div>
       )}
-      {done && !canBuild && (
+      {roadmapsFailed && (
+        <div className="sy-warn">
+          <Alert tone="red" action={<Button sm onClick={roadmaps.reload}>{S.retry}</Button>}>
+            <b>{S.roadmapsFailed}</b> {roadmaps.error}
+          </Alert>
+        </div>
+      )}
+      {done && !canBuild && !roadmapsFailed && (
         <div className="sy-warn">
           <Alert tone="teal" icon="✓" action={<Button sm onClick={() => navigate("roadmap", courseId)}>{S.openUpdate}</Button>}>
             <b>{S.confirmed}</b> {S.confirmedBody}
@@ -561,19 +899,64 @@ export default function Syllabus({ arg }: { arg?: string }) {
           <Alert tone="red">{error}</Alert>
         </div>
       )}
-      {blocking.length > 0 && (
+      {groupedBlocking.length > 0 && (
         <div className="sy-warn" id="sy-blocking">
           <Alert>
             <b>{S.blocking}</b>
             <ul className="sy-list">
-              {blocking.map((w) => (
-                <li key={`${w.code}:${w.path}`}>{w.message}</li>
+              {groupedBlocking.map((item) => (
+                <li key={item.id} className="sy-warn-item">
+                  <span>{item.text}</span>
+                  <div className="sy-warn-actions">
+                    <Button sm variant="ghost" onClick={() => jumpTo(item.target)}>
+                      {S.jumpTo(item.sectionLabel)}
+                    </Button>
+                    {item.reviewable && (
+                      <label className="sy-check">
+                        <input
+                          type="checkbox"
+                          onChange={(e) => {
+                            if (e.target.checked) ackWarnings(item.keys);
+                          }}
+                        />
+                        {S.reviewAck}
+                      </label>
+                    )}
+                  </div>
+                </li>
               ))}
             </ul>
           </Alert>
         </div>
       )}
-      <div className="card sy-tabs-card">
+      <details
+        ref={courseInfoRef}
+        id="sy-course-info"
+        className="sy-course-info"
+        open={courseOpen ?? needsTerm}
+        onToggle={(e) => setCourseOpen(e.currentTarget.open)}
+      >
+        <summary>{S.courseInfo}</summary>
+        <div className="sy-course-grid">
+          {(
+            [
+              ["code", S.courseCode, "text"],
+              ["title", S.courseTitle, "text"],
+              ["credits", S.credits, "text"],
+              ["term_start", S.termStart, "date"],
+              ["term_end", S.termEnd, "date"],
+              ["language", S.language, "text"],
+            ] as const
+          ).map(([key, label, type]) => (
+            <label key={key} className={ed(`course.${key}`).trim()}>
+              {label}
+              <input type={type} value={courseField(key)} onChange={(e) => setCourseField(key, e.target.value)} />
+            </label>
+          ))}
+        </div>
+      </details>
+      <p className="faint sy-hint">{S.confirmHint}</p>
+      <div ref={tabsCardRef} className="card sy-tabs-card" style={{ marginTop: 10 }}>
         <Tabs
           label={S.tabsLabel}
           value={tab}

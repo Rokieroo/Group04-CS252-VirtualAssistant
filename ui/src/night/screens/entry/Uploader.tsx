@@ -14,12 +14,15 @@ import { Alert, Button, Seg, useToast } from "../../ui/kit";
 import { GoalGate, type GoalResult } from "./GoalGate";
 import {
   bindSession,
+  checkFile,
   describeProblem,
   detectKind,
+  detectLevelMismatch,
+  findDuplicateCourse,
   looksLikeCurriculum,
   runCoursePipeline,
   runCurriculumPipeline,
-  namingKey,
+  sameInput,
   SessionChanged,
   type CourseOutcome,
   type CurriculumOutcome,
@@ -51,6 +54,10 @@ export function entryLabels(vi: boolean) {
     pasteGo: vi ? "Dựng bản đồ từ nội dung này" : "Map this text",
     noSy: vi ? "Không có đề cương? Bắt đầu từ một mục tiêu" : "No syllabus? Start from a goal",
     tryAgain: vi ? "Thử tệp khác" : "Try another file",
+    retry: vi ? "Thử lại" : "Retry",
+    listFailed: vi
+      ? { kind: "other" as const, title: "Môn học đã được tạo nhưng chưa tải được danh sách môn.", detail: "Hãy thử lại để mở lộ trình." }
+      : { kind: "other" as const, title: "Your course was created, but the course list did not load.", detail: "Retry to open its roadmap." },
     working: vi ? "Đang xử lý…" : "Working…",
     stepsCourse: vi
       ? ["Lưu tệp", "Tìm tuần học, mục tiêu và bài kiểm tra", "Xác nhận đề cương", "Dựng lộ trình", "Nối các điều kiện tiên quyết"]
@@ -63,6 +70,23 @@ export function entryLabels(vi: boolean) {
     courseNext: vi ? "Đang mở lộ trình" : "Opening your roadmap",
     programReady: vi ? "Lộ trình của bạn đã sẵn sàng" : "Your roadmap is ready",
     programNext: vi ? "Tiếp theo: thêm tài liệu cho từng môn" : "Next: add materials for each course",
+    analyze: vi ? "Phân tích & tạo lộ trình" : "Analyze & build",
+    analyzeAnyway: vi ? "Vẫn tạo môn mới" : "Create new anyway",
+    changeFile: vi ? "Đổi tệp" : "Change file",
+    removeFile: vi ? "Xóa tệp" : "Remove",
+    stagedReady: vi ? "Tệp đã đính kèm · sẵn sàng phân tích" : "Attached · ready to analyze",
+    duplicateTitle: (t: string) => (vi ? `Môn “${t}” đã tồn tại.` : `“${t}” already exists.`),
+    duplicateBody: vi
+      ? "Bạn có thể cập nhật đề cương cho môn này hoặc mở lại để tránh tạo khóa học trùng."
+      : "Update that course’s syllabus instead, or open it to avoid creating a duplicate course.",
+    updateExisting: vi ? "Cập nhật môn đã có" : "Update existing",
+    openExisting: vi ? "Mở môn đã có" : "Open existing",
+    mismatchK12: vi
+      ? "Tệp này có dấu hiệu giống đề cương Đại học, trong khi tài khoản của bạn đang ở bậc Phổ thông (K-12). Bạn vẫn có thể tiếp tục; bộ lọc an toàn K-12 vẫn luôn được giữ."
+      : "This looks like a university syllabus while your account is K-12. You can still continue; K-12 safety filters remain active.",
+    mismatchUni: vi
+      ? "Tệp này có dấu hiệu giống chương trình Phổ thông (THPT/GDTX), trong khi tài khoản của bạn đang ở bậc Đại học. Bạn vẫn có thể tiếp tục tải lên."
+      : "This looks like a high-school (K-12) syllabus while your account is University. You can still continue.",
   };
 }
 
@@ -70,9 +94,13 @@ type Run =
   | { phase: "idle" }
   | { phase: "running"; kind: "subject" | "curriculum"; name: string; step: number; notes: Record<number, string> }
   | { phase: "genesis" }
-  | { phase: "error"; problem: Problem };
+  /** `retry` resumes this run (the same input, or the same finished course); a new file starts over. */
+  | { phase: "error"; problem: Problem; retry?: () => void };
 
 const short = (t: string) => (t.length > 38 ? t.slice(0, 36) + "…" : t);
+
+const formatSize = (bytes: number) =>
+  bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 
 export { genesisOrder } from "../../graph/data";
 
@@ -87,9 +115,11 @@ export function useLaunch() {
   const [pending, setPending] = useState<string | null>(null);
   const alive = useRef(true);
   const cancelRef = useRef<(() => void) | null>(null);
-  // A course a failed run created (POST /courses worked, a later step did not): the next
-  // run for the same input reuses it instead of adding a duplicate.
-  const orphan = useRef<{ course: Course; key: string } | null>(null);
+  // A course a failed run created (POST /courses worked, a later step did not): retrying that
+  // run, or running the same document or text again, reuses it instead of adding a duplicate.
+  // It is bound to the input itself, not its derived name: another file called "syllabus.pdf"
+  // starts a new course.
+  const orphan = useRef<{ course: Course; input: File | string; goals: boolean } | null>(null);
   // The app's authentication generation, when AppData provides one (the bearer is compared too).
   const sessionNow = (app as { session?: number }).session;
   const sessionRef = useRef(sessionNow);
@@ -163,12 +193,29 @@ export function useLaunch() {
         doneLine: L.courseNext,
         onDone: () => {
           cancelRef.current = null;
-          void app.reloadCourses().then(() => {
-            if (!sameSession()) return;
-            app.setCourseId(c.id);
-            if (app.course?.id === c.id) void app.reloadRoadmap();
-            setPending(c.id);
-          });
+          const open = () => {
+            void app.reloadCourses().then((list) => {
+              // Signed out, or left the screen meanwhile: keep the refreshed list, change nothing else.
+              if (!sameSession() || !alive.current) return;
+              if (!list.some((x) => x.id === c.id)) {
+                // The list did not load (or lacks the course): leave the busy state so the
+                // learner can retry instead of waiting on a course that is not listed.
+                setRun({
+                  phase: "error",
+                  problem: L.listFailed,
+                  retry: () => {
+                    setRun({ phase: "genesis" });
+                    open();
+                  },
+                });
+                return;
+              }
+              app.setCourseId(c.id);
+              if (app.course?.id === c.id) void app.reloadRoadmap();
+              setPending(c.id);
+            });
+          };
+          open();
         },
       });
       // Leaving the page mid-animation: the course exists, so still list and select it.
@@ -179,7 +226,7 @@ export function useLaunch() {
         });
       };
     },
-    [lg, app, vi, L.courseReady, L.courseNext, sessionAt],
+    [lg, app, vi, L.courseReady, L.courseNext, L.listFailed, sessionAt],
   );
 
   const playCurriculum = useCallback(
@@ -214,7 +261,8 @@ export function useLaunch() {
         onDone: () => {
           cancelRef.current = null;
           void app.reloadCourses().then(() => {
-            if (sameSession()) navigate("program");
+            // Left for another screen meanwhile: the list is refreshed, the destination stays theirs.
+            if (sameSession() && alive.current) navigate("program");
           });
         },
       });
@@ -227,7 +275,11 @@ export function useLaunch() {
   );
 
   const launch = useCallback(
-    async (input: File | string, chosen: Kind, { goals = false }: { goals?: boolean } = {}) => {
+    async function launch(
+      input: File | string,
+      chosen: Kind,
+      { goals = false, existing: reuse = null }: { goals?: boolean; existing?: Course | null } = {},
+    ): Promise<void> {
       const file = typeof input === "string" ? undefined : input;
       const name = file?.name ?? (goals ? (vi ? "Mục tiêu của bạn" : "Your goal") : vi ? "Nội dung đã dán" : "Pasted text");
       const level: Level = app.user?.account_level ?? "university";
@@ -240,7 +292,11 @@ export function useLaunch() {
       setRun({ phase: "running", kind, name, step: 0, notes: {} });
       try {
         if (goals) kind = "subject";
-        else if (file) kind = await detectKind(file, chosen);
+        else if (file) {
+          // Refuse a file the pipeline would refuse before reading it to detect its kind.
+          checkFile(file);
+          kind = await detectKind(file, chosen);
+        }
         else if (chosen === "auto" && looksLikeCurriculum(input as string)) kind = "curriculum";
         if (!alive.current) return;
         setRun({ phase: "running", kind, name, step: 0, notes: {} });
@@ -256,7 +312,9 @@ export function useLaunch() {
           else void app.reloadCourses();
           return;
         }
-        const existing = orphan.current?.key === namingKey(input) ? orphan.current.course : null;
+        const left = orphan.current;
+        const existing = reuse ?? (left && left.goals === goals && (await sameInput(left.input, input)) ? left.course : null);
+        if (!alive.current) return;
         const out = await runCoursePipeline(input, { goals, level, existing, guard, onCourse: (c) => (created = c) }, step);
         orphan.current = null;
         if (!guard.ok()) return;
@@ -267,8 +325,9 @@ export function useLaunch() {
         if (out.status === "review") {
           toast(L.review);
           await app.reloadCourses();
-          // The session may have ended while the list reloaded: open nothing for the next learner.
-          if (!guard.ok()) return;
+          // The session may have ended, or the learner left this screen, while the list
+          // reloaded: keep the refreshed list, but do not replace where they are now.
+          if (!guard.ok() || !alive.current) return;
           app.setCourseId(out.course.id);
           // Name the course: the syllabus page must not open the previously selected one.
           navigate("syllabus", out.course.id);
@@ -282,12 +341,15 @@ export function useLaunch() {
           if (alive.current) setRun({ phase: "idle" });
           return;
         }
+        let retry: (() => void) | undefined;
         if (created) {
-          // The course was created before the failure: keep it for a retry, and list it.
-          orphan.current = { course: created, key: namingKey(input) };
+          // The course was created before the failure: keep it for a retry of this same
+          // input, and list it.
+          orphan.current = { course: created, input, goals };
+          retry = () => void launch(input, chosen, { goals, existing: reuse });
           void app.reloadCourses();
         }
-        if (alive.current) setRun({ phase: "error", problem: describeProblem(e, { vi, file, curriculum: kind === "curriculum" }) });
+        if (alive.current) setRun({ phase: "error", problem: describeProblem(e, { vi, file, curriculum: kind === "curriculum" }), retry });
       }
     },
     [app, vi, toast, L.review, playCourse, playCurriculum, sessionAt],
@@ -310,7 +372,7 @@ export function useLaunch() {
     [playCurriculum, vi],
   );
 
-  return { run, launch, playGoal, reset: () => setRun({ phase: "idle" }), L };
+  return { run, launch, playGoal, fail: (problem: Problem) => setRun({ phase: "error", problem }), reset: () => setRun({ phase: "idle" }), L };
 }
 
 /** Pipeline steps while the backend works (prototype `.pipeline`). */
@@ -340,14 +402,18 @@ function Progress({ run, steps }: { run: Extract<Run, { phase: "running" }>; ste
 }
 
 export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; onGoalMode?: (open: boolean) => void }) {
-  const { run, launch, playGoal, reset, L } = useLaunch();
+  const { user, courses } = useApp();
+  const { run, launch, playGoal, fail, reset, L } = useLaunch();
   const [kind, setKind] = useState<Kind>("auto");
   const [over, setOver] = useState(false);
   const [goalOpen, setGoalOpenState] = useState(false);
   const [text, setText] = useState("");
+  const [staged, setStaged] = useState<File | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const busy = run.phase === "running" || run.phase === "genesis";
   const big = variant === "start";
+  const level: Level = user?.account_level ?? "university";
+  const vi = level === "k12";
   const setGoalOpen = (v: boolean) => {
     setGoalOpenState(v);
     onGoalMode?.(v);
@@ -355,56 +421,149 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
 
   const take = (f: File | undefined) => {
     if (!f || busy) return;
-    void launch(f, kind);
+    try {
+      checkFile(f);
+    } catch (e) {
+      setStaged(null);
+      fail(describeProblem(e, { vi, file: f, curriculum: kind === "curriculum" }));
+      return;
+    }
+    reset();
+    setStaged(f);
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setOver(false);
     take(e.dataTransfer.files[0]);
   };
+  const duplicate = staged && kind !== "curriculum" ? findDuplicateCourse(courses, staged) : null;
+  const mismatch = staged ? detectLevelMismatch(level, staged) : null;
+  const pasteDuplicate = text.trim() && kind !== "curriculum" ? findDuplicateCourse(courses, text) : null;
+  const pasteMismatch = text.trim() ? detectLevelMismatch(level, text) : null;
 
   const seg = <Seg label={L.kindLabel} options={L.kinds} value={kind} onChange={setKind} />;
+  const stagedWarnings = (dup: Course | null, mm: "k12_uploaded_uni" | "uni_uploaded_k12" | null, onUpdate: () => void) => (
+    <>
+      {dup && (
+        <Alert
+          action={
+            <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+              <Button sm variant="primary" onClick={onUpdate}>
+                {L.updateExisting}
+              </Button>
+              <Button sm onClick={() => navigate("syllabus", dup.id)}>
+                {L.openExisting}
+              </Button>
+            </div>
+          }
+        >
+          <b>{L.duplicateTitle(dup.title)}</b> {L.duplicateBody}
+        </Alert>
+      )}
+      {mm && <Alert>{mm === "k12_uploaded_uni" ? L.mismatchK12 : L.mismatchUni}</Alert>}
+    </>
+  );
   const drop =
     run.phase === "running" ? (
       <Progress run={run} steps={run.kind === "curriculum" ? L.stepsCurriculum : L.stepsCourse} />
     ) : (
-      <div
-        className={`drop${big ? " big" : ""}${over ? " over" : ""}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={onDrop}
-      >
-        <div className="glyph" aria-hidden="true">
-          ↥
-        </div>
-        <b>{big ? L.dropBig : L.dropPage}</b>
-        <p className="muted" style={{ margin: big ? "4px 0 16px" : "4px 0 14px", fontSize: 13 }}>
-          {L.formats}
-        </p>
-        <Button variant="primary" onClick={() => input.current?.click()} disabled={busy}>
-          {L.choose}
-        </Button>
-        <input
-          ref={input}
-          type="file"
-          accept=".pdf,.docx,.txt"
-          hidden
-          aria-label={L.fileInput}
-          data-testid="entry-file"
-          onChange={(e) => {
-            take(e.target.files?.[0]);
-            e.target.value = "";
+      <div className="stack">
+        <div
+          className={`drop${big ? " big" : ""}${over ? " over" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
           }}
-        />
+          onDragLeave={() => setOver(false)}
+          onDrop={onDrop}
+        >
+          {staged ? (
+            <div className="en-staged stack">
+              <span className="kicker">{L.stagedReady}</span>
+              <div>
+                <b>{staged.name}</b>{" "}
+                <span className="mono faint" style={{ fontSize: 12 }}>
+                  · {formatSize(staged.size)}
+                </span>
+              </div>
+              <div className="row" style={{ justifyContent: "center" }}>
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    const f = staged;
+                    setStaged(null);
+                    void launch(f, kind);
+                  }}
+                >
+                  {duplicate ? L.analyzeAnyway : L.analyze}
+                </Button>
+                <Button sm onClick={() => input.current?.click()} disabled={busy}>
+                  {L.changeFile}
+                </Button>
+                <Button sm variant="ghost" onClick={() => setStaged(null)} disabled={busy}>
+                  {L.removeFile}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="glyph" aria-hidden="true">
+                ↥
+              </div>
+              <b>{big ? L.dropBig : L.dropPage}</b>
+              <p className="muted" style={{ margin: big ? "4px 0 16px" : "4px 0 14px", fontSize: 13 }}>
+                {L.formats}
+              </p>
+              <Button variant="primary" onClick={() => input.current?.click()} disabled={busy}>
+                {L.choose}
+              </Button>
+            </>
+          )}
+          <input
+            ref={input}
+            type="file"
+            accept=".pdf,.docx,.txt"
+            hidden
+            aria-label={L.fileInput}
+            data-testid="entry-file"
+            onChange={(e) => {
+              take(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </div>
+        {staged &&
+          stagedWarnings(duplicate, mismatch, () => {
+            if (!duplicate) return;
+            const f = staged;
+            setStaged(null);
+            void launch(f, kind, { existing: duplicate });
+          })}
       </div>
     );
   const error =
     run.phase === "error" ? (
       <div className={big ? "en-error-start" : undefined}>
-        <Alert tone="red" action={<Button sm onClick={reset}>{L.tryAgain}</Button>}>
+        <Alert
+          tone="red"
+          action={
+            run.retry ? (
+              <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                <Button sm onClick={run.retry}>
+                  {L.retry}
+                </Button>
+                <Button sm onClick={reset}>
+                  {L.tryAgain}
+                </Button>
+              </div>
+            ) : (
+              <Button sm onClick={reset}>
+                {L.tryAgain}
+              </Button>
+            )
+          }
+        >
           <b>{run.problem.title}</b>
           {run.problem.detail && (
             <>
@@ -477,9 +636,13 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
         </summary>
         <div className="stack" style={{ marginTop: 10 }}>
           <textarea aria-label={L.pasteLabel} value={text} onChange={(e) => setText(e.target.value)} placeholder={L.pasteHint} maxLength={120000} />
+          {stagedWarnings(pasteDuplicate, pasteMismatch, () => {
+            if (!pasteDuplicate || !text.trim() || busy) return;
+            void launch(text, kind, { existing: pasteDuplicate });
+          })}
           <div>
             <Button sm onClick={() => text.trim() && !busy && void launch(text, kind)} disabled={!text.trim() || busy}>
-              {L.pasteGo}
+              {pasteDuplicate ? L.analyzeAnyway : L.pasteGo}
             </Button>
           </div>
         </div>

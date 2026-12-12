@@ -57,7 +57,7 @@ export function Shell({
   overlays?: ReactNode;
   children: ReactNode;
 }) {
-  const { user, k12 } = useApp();
+  const { user, k12, mode, token, signOut } = useApp();
   const graph = useLivingGraph();
   const [crumb, setCrumb] = useState<Crumb[]>([]);
   const tab = NAV[route];
@@ -134,19 +134,28 @@ export function Shell({
                   </span>
                 ))}
               </div>
-              {exploreAllowed && (
-                <button
-                  type="button"
-                  className="btn sm gx-toggle"
-                  aria-pressed={graph.exploring}
-                  title={k12 ? "Tương tác với đồ thị của bạn (G)" : "Interact with your graph (G)"}
-                  onClick={() => graph.setExploring(!graph.exploring)}
-                >
-                  <span className="gx-spark" aria-hidden="true">
-                    ✦
-                  </span>{" "}
-                  {k12 ? "Khám phá đồ thị" : "Explore graph"} <kbd>G</kbd>
-                </button>
+              {(exploreAllowed || (mode === "live" && Boolean(token))) && (
+                <div className="row">
+                  {exploreAllowed && (
+                    <button
+                      type="button"
+                      className="btn sm gx-toggle"
+                      aria-pressed={graph.exploring}
+                      title={k12 ? "Tương tác với đồ thị của bạn (G)" : "Interact with your graph (G)"}
+                      onClick={() => graph.setExploring(!graph.exploring)}
+                    >
+                      <span className="gx-spark" aria-hidden="true">
+                        ✦
+                      </span>{" "}
+                      {k12 ? "Khám phá đồ thị" : "Explore graph"} <kbd>G</kbd>
+                    </button>
+                  )}
+                  {mode === "live" && Boolean(token) && (
+                    <button type="button" className="btn sm ghost" onClick={signOut}>
+                      {k12 ? "Đăng xuất" : "Sign out"}
+                    </button>
+                  )}
+                </div>
               )}
             </header>
           )}

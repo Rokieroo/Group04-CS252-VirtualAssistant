@@ -30,6 +30,7 @@ import {
   addMaterial,
   addSyllabus,
   buildRoadmap,
+  committedRoadmap,
   fetchProgramMap,
   fetchSources,
   fetchSprout,
@@ -94,6 +95,28 @@ export default function Program() {
   const [drafts, setDrafts] = useState<Record<string, SyllabusDraft>>({});
   const [sprouts, setSprouts] = useState<Record<string, Sprout>>({});
   const [busy, setBusy] = useState<Record<string, string | null>>({});
+  // Roadmaps built here, so Build stays gone while (or if) the map refresh is slow or fails.
+  const [built, setBuilt] = useState<Record<string, string>>({});
+  // One operation per course at a time, whether it started on a card or from the bulk picker.
+  const locks = useRef(new Set<string>());
+  // Courses whose last build failed in a way that may have committed a roadmap anyway: the next
+  // Build checks the server's list before it may generate again.
+  const unsure = useRef(new Set<string>());
+  // The syllabus a failed Build already confirmed, per course: the retry generates from that one,
+  // not from a newer syllabus confirmed elsewhere in the meantime.
+  const confirmedFor = useRef(new Map<string, string>());
+  const appRef = useRef(app);
+  appRef.current = app;
+  /** A roadmap found on the server after a failed Build: show it as built, and refresh the shared
+   *  roadmap when this course is the selected one (selecting it again would not reload it). */
+  const recovered = (c: ProgramCourse, roadmapId: string) => {
+    confirmedFor.current.delete(c.id);
+    setBuilt((b) => ({ ...b, [c.id]: roadmapId }));
+    reload();
+    // Asked of the provider, which outlives this screen: the learner may have left Program and
+    // opened this course while the build was running.
+    void appRef.current.reloadRoadmapIfSelected(c.id);
+  };
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [proposing, setProposing] = useState(false);
   const [over, setOver] = useState(false);
@@ -107,7 +130,19 @@ export default function Program() {
     const hints = readHints();
     map.courses.forEach((c) => {
       fetchSources(c.id).then(
-        (s) => on && setMats((m) => ({ ...m, [c.id]: matsFromSources(s, hints[c.id]) })),
+        (s) =>
+          on &&
+          setMats((m) => {
+            // An upload that finished before this reply is newer than it: keep what it added.
+            const loaded = matsFromSources(s, hints[c.id]);
+            const cur = m[c.id];
+            if (!cur) return { ...m, [c.id]: loaded };
+            const names = new Set(loaded.files.map((f) => f.name));
+            return {
+              ...m,
+              [c.id]: { syllabus: loaded.syllabus ?? cur.syllabus, files: [...loaded.files, ...cur.files.filter((f) => !names.has(f.name))] },
+            };
+          }),
         () => on && setMats((m) => ({ ...m, [c.id]: m[c.id] ?? { syllabus: null, files: [] } })),
       );
     });
@@ -137,9 +172,9 @@ export default function Program() {
 
   const states = useMemo(() => {
     const out: Record<string, CourseState> = {};
-    map?.courses.forEach((c) => (out[c.id] = courseState(c, mats[c.id])));
+    map?.courses.forEach((c) => (out[c.id] = courseState({ roadmap_id: c.roadmap_id ?? built[c.id] ?? null }, mats[c.id])));
     return out;
-  }, [map, mats]);
+  }, [map, mats, built]);
 
   const open = useCallback(
     (c: ProgramCourse) => {
@@ -168,17 +203,20 @@ export default function Program() {
   const setErr = (id: string, v: string | null) => setErrors((b) => ({ ...b, [id]: v }));
 
   const upload = useCallback(
-    async (c: ProgramCourse, kind: "syllabus" | MatKind | "other", files: File[]) => {
+    async (c: ProgramCourse, kind: "syllabus" | MatKind | "other", files: File[]): Promise<boolean> => {
+      if (locks.current.has(c.id)) return false;
+      locks.current.add(c.id);
       const guard = bindRun();
       setFlag(c.id, kind);
       setErr(c.id, null);
       let added = 0;
+      const scanned: string[] = [];
       try {
         for (const file of kind === "syllabus" ? files.slice(0, 1) : files) {
           guard.check();
           if (kind === "syllabus") {
-            const draft = await addSyllabus(c.id, file);
-            if (!guard.ok()) return;
+            const draft = await addSyllabus(c.id, file, guard);
+            if (!guard.ok()) return true;
             // "Review syllabus" opens #syllabus/<id>, which reads the draft from this tab.
             keepDraft(c.id, draft);
             setDrafts((d) => ({ ...d, [c.id]: draft }));
@@ -186,8 +224,9 @@ export default function Program() {
             if (!c.roadmap_id) engine.status(courseNodeId(c.id), "ready");
           } else {
             const res = await addMaterial(c.id, c.title, file);
-            if (!guard.ok()) return;
+            if (!guard.ok()) return true;
             const name = res.file_name || file.name;
+            if (res.warning === "scanned_pdf") scanned.push(name);
             const matKind = kind === "other" ? null : kind;
             if (matKind) saveHint(c.id, name, matKind);
             setMats((m) => {
@@ -206,24 +245,61 @@ export default function Program() {
               ? `Đã thêm ${added} tệp cho ${courseName(c)}.`
               : `Added ${added} file${added === 1 ? "" : "s"} to ${courseName(c)}.`,
         );
+        // Saved, but a scan has little text to read: say so instead of a plain success.
+        if (scanned.length)
+          setErr(
+            c.id,
+            k12
+              ? `${scanned.join(", ")} là bản quét, có rất ít chữ đọc được. Hãy kiểm tra các trang đã trích.`
+              : `${scanned.join(", ")} looks like a scan with little readable text. Check the extracted pages.`,
+          );
       } catch (e) {
-        if (!guard.ok()) return;
+        if (!guard.ok()) return true;
         setErr(c.id, kind === "syllabus" ? syllabusError(e) : materialError(e, k12));
       } finally {
+        locks.current.delete(c.id);
         setFlag(c.id, null);
       }
+      return true;
     },
     [engine, k12, toast, bindRun],
   );
 
   const build = useCallback(
     async (c: ProgramCourse) => {
+      if (locks.current.has(c.id)) return;
+      locks.current.add(c.id);
       const guard = bindRun();
       setFlag(c.id, "build");
       setErr(c.id, null);
       let animating = false;
+      // The draft is confirmed now: a retry after a failed generate must not confirm it again.
+      const retire = () =>
+        setDrafts((d) => {
+          const next = { ...d };
+          delete next[c.id];
+          return next;
+        });
       try {
-        const res = await buildRoadmap(c.id, { draft: drafts[c.id], storedAs: mats[c.id]?.syllabus });
+        if (unsure.current.has(c.id)) {
+          const existing = await committedRoadmap(c.id);
+          if (!guard.ok()) return;
+          unsure.current.delete(c.id);
+          if (existing) {
+            recovered(c, existing);
+            return;
+          }
+        }
+        const res = await buildRoadmap(c.id, {
+          draft: drafts[c.id],
+          storedAs: mats[c.id]?.syllabus,
+          syllabusId: confirmedFor.current.get(c.id),
+          guard,
+          onConfirmed: (id) => {
+            confirmedFor.current.set(c.id, id);
+            if (guard.ok()) retire();
+          },
+        });
         if (!guard.ok()) return;
         if (!res.ok) {
           if (res.draft) keepDraft(c.id, res.draft);
@@ -231,12 +307,9 @@ export default function Program() {
           navigate("syllabus", c.id);
           return;
         }
-        // The draft is confirmed now: a second Build must not confirm it again.
-        setDrafts((d) => {
-          const next = { ...d };
-          delete next[c.id];
-          return next;
-        });
+        retire();
+        confirmedFor.current.delete(c.id);
+        setBuilt((b) => ({ ...b, [c.id]: res.roadmapId }));
         const id = courseNodeId(c.id);
         engine.focusId = id;
         animating = true;
@@ -251,8 +324,13 @@ export default function Program() {
           doneTitle: k12 ? `${courseName(c)} đã dựng xong` : `${courseName(c)} is mapped`,
           doneLine: k12 ? `${res.sprout.topics.length} chủ đề` : `${res.sprout.topics.length} topics`,
           onDone: () => {
-            setSprouts((x) => ({ ...x, [c.id]: res.sprout }));
-            // Build stays disabled until the map shows the course as built.
+            locks.current.delete(c.id);
+            if (!guard.ok()) return;
+            // The shared roadmap loads per course, and selecting the same course again does not reload it.
+            void appRef.current.reloadRoadmapIfSelected(c.id);
+            // A sprout without its links is not kept: the graph read after the map refresh replaces it.
+            if (res.edgesRead) setSprouts((x) => ({ ...x, [c.id]: res.sprout }));
+            // The course counts as built from `built` until the map refresh agrees.
             setFlag(c.id, null);
             reload();
             void reloadCourses();
@@ -260,9 +338,40 @@ export default function Program() {
         });
       } catch (e) {
         if (!guard.ok()) return;
-        setErr(c.id, syllabusError(e));
+        // The generate POST may have committed before its reply was lost: ask the server before
+        // Build is offered again, so a retry never makes a second roadmap.
+        let existing: string | null | undefined;
+        try {
+          existing = await committedRoadmap(c.id);
+        } catch {
+          existing = undefined;
+        }
+        if (!guard.ok()) return;
+        if (existing) {
+          recovered(c, existing);
+          // The server shows a roadmap for this course, not which attempt (this tab or another)
+          // made it: say what is true without claiming this Build succeeded.
+          toast(k12 ? `${courseName(c)} đã có lộ trình. Hãy mở để kiểm tra.` : `${courseName(c)} already has a roadmap. Open it to check.`);
+        } else if (existing === undefined) {
+          unsure.current.add(c.id);
+          setErr(
+            c.id,
+            `${syllabusError(e)} ${
+              k12 ? "Không kiểm tra được lộ trình đã được tạo chưa: bấm Dựng để kiểm tra lại trước." : "Pathly couldn’t check whether a roadmap was made, so Build checks again first."
+            }`,
+          );
+        } else {
+          // Empty now, but a generate whose reply was lost may still commit later: the next Build
+          // checks the list again right before generating. (Only the server can rule a duplicate
+          // out completely; see the review thread on #435.)
+          unsure.current.add(c.id);
+          setErr(c.id, syllabusError(e));
+        }
       } finally {
-        if (!animating) setFlag(c.id, null);
+        if (!animating) {
+          locks.current.delete(c.id);
+          setFlag(c.id, null);
+        }
       }
     },
     [drafts, mats, engine, genesis, k12, reload, reloadCourses, toast, bindRun],
@@ -282,29 +391,34 @@ export default function Program() {
     onReview: (c) => navigate("syllabus", c.id),
     onFocus: (c) => focus(c ? courseNodeId(c.id) : null),
     onAddPrereq: async (c, parentId) => {
+      const guard = bindRun();
       setErr(c.id, null);
       try {
         await addCoursePrereq(c.id, parentId);
-        reload();
+        if (guard.ok()) reload();
       } catch (e) {
-        setErr(c.id, edgeError(e));
+        if (guard.ok()) setErr(c.id, edgeError(e));
       }
     },
     onRemovePrereq: async (c, parentId) => {
+      const guard = bindRun();
       setErr(c.id, null);
       try {
         await removeCoursePrereq(c.id, parentId);
-        reload();
+        if (guard.ok()) reload();
       } catch (e) {
-        setErr(c.id, edgeError(e));
+        if (guard.ok()) setErr(c.id, edgeError(e));
       }
     },
   };
 
   const suggest = async () => {
+    // The toasts outlive this page (and a sign-out): an old learner's result must not show.
+    const guard = bindRun();
     setProposing(true);
     try {
       const r = await proposePrereqs();
+      if (!guard.ok()) return;
       toast(
         r.created_count
           ? k12
@@ -316,7 +430,7 @@ export default function Program() {
       );
       reload();
     } catch (e) {
-      toast(errorMessage(e));
+      if (guard.ok()) toast(errorMessage(e));
     } finally {
       setProposing(false);
     }
@@ -336,7 +450,25 @@ export default function Program() {
       p.files.push(f);
       plan.set(key, p);
     });
-    for (const p of plan.values()) await upload(p.c, p.kind, p.files);
+    const skipped: string[] = [];
+    const held: string[] = [];
+    for (const p of plan.values()) {
+      // A course takes one syllabus: the rest are named instead of silently dropped.
+      if (p.kind === "syllabus") skipped.push(...p.files.slice(1).map((f) => f.name));
+      if (!(await upload(p.c, p.kind, p.files))) held.push(...p.files.map((f) => f.name));
+    }
+    if (skipped.length)
+      toast(
+        k12
+          ? `Mỗi môn chỉ có một đề cương, nên chưa thêm ${skipped.join(", ")}. Thêm lại từ thẻ môn nếu đó mới là đề cương.`
+          : `Each course takes one syllabus, so ${skipped.join(", ")} wasn’t added. Add it from its card if it’s the right one.`,
+      );
+    if (held.length)
+      toast(
+        k12
+          ? `${held.join(", ")} chưa được thêm vì môn đó đang bận. Thử lại khi xong.`
+          : `${held.join(", ")} wasn’t added because that course is busy. Try again when it’s done.`,
+      );
     if (miss.length)
       toast(
         k12

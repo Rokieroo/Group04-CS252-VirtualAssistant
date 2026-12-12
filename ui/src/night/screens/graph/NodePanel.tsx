@@ -37,6 +37,7 @@ export function NodePanel({
   onClose,
   onAdd,
   onRemove,
+  onStage,
 }: {
   node: KNode;
   model: Model;
@@ -48,6 +49,8 @@ export function NodePanel({
   onClose: () => void;
   onAdd: (parentId: string) => Promise<boolean>;
   onRemove: (parentId: string) => void;
+  /** Runs as the stage link is followed (before the route changes). */
+  onStage?: (node: KNode) => void;
 }) {
   const sources = useAsync(node.milestone ? null : () => loadSources(node.id), [node.id, node.milestone]);
   const [pick, setPick] = useState("");
@@ -213,7 +216,7 @@ export function NodePanel({
       )}
       {!node.milestone &&
         (node.tone !== "locked" ? (
-          <a className="btn primary" href={href("stage", node.id)}>
+          <a className="btn primary" href={href("stage", node.id)} onClick={() => onStage?.(node)}>
             {t.openStage}
           </a>
         ) : (

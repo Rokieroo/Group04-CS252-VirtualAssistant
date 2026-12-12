@@ -33,6 +33,7 @@ from app.roadmap import (
     STRICT_CONFIDENCE,
     Edge,
     decode_covers,
+    infer_prerequisites,
     link,
     node_spec,
     prerequisites,
@@ -825,36 +826,79 @@ def generate_roadmap(
             if node.source_page is None and node.title.casefold() in page_by_title:
                 node.source_page = page_by_title[node.title.casefold()]
 
-    if can_invoke_llm(llm) and topic_nodes:
-        live = is_live_client(llm)
-        try:
-            used_slugs: set[str] = set()
-            slug_to_id: dict[str, str] = {}
-            topic_candidates: list[dict] = []
-            for idx, node in enumerate(topic_nodes):
-                base = slugify(node.title) or f"topic-{idx + 1}"
-                slug = base
-                suffix = 2
-                while slug in used_slugs:
-                    slug = f"{base}-{suffix}"
-                    suffix += 1
-                used_slugs.add(slug)
-                slug_to_id[slug] = node.id
-                topic_candidates.append(
-                    {"slug": slug, "title": node.title, "week": node.week or 1}
-                )
+    if topic_nodes:
+        used_slugs: set[str] = set()
+        slug_to_id: dict[str, str] = {}
+        topic_candidates: list[dict] = []
+        for idx, node in enumerate(topic_nodes):
+            base = slugify(node.title) or f"topic-{idx + 1}"
+            slug = base
+            suffix = 2
+            while slug in used_slugs:
+                slug = f"{base}-{suffix}"
+                suffix += 1
+            used_slugs.add(slug)
+            slug_to_id[slug] = node.id
+            topic_candidates.append(
+                {"slug": slug, "title": node.title, "week": node.week or 1}
+            )
 
-            if len(topic_candidates) < 2:
+        if len(topic_candidates) < 2:
+            if can_invoke_llm(llm):
                 fallback_reason = "too_few_topics"
-            else:
-                # Defer bidirectional tie-breaking and transitive reduction until we
-                # check candidates against existing/copied edges on this roadmap (#390).
-                proposed_edges, failure = propose_prerequisites_outcome(
-                    llm,
+            elif live_llm_configured():
+                warn_live_fallback("roadmap_generate", "not_configured")
+        else:
+            # Always project deterministic canonical prerequisite rules offline for
+            # syllabus-derived roadmaps (#438), while preserving exact caller-supplied
+            # node fixtures when `data.nodes` is provided explicitly.
+            effective_level = (
+                "k12"
+                if user.account_level == "k12" or course.level == "k12"
+                else user.account_level
+            )
+            canonical_edges = (
+                infer_prerequisites(
                     topic_candidates,
                     min_confidence=STRICT_CONFIDENCE,
                     reconcile_graph=False,
+                    account_level=effective_level,
                 )
+                if not data.nodes and syllabus is not None
+                else []
+            )
+            llm_edges: list[Edge] = []
+            if can_invoke_llm(llm):
+                live = is_live_client(llm)
+                try:
+                    # Defer bidirectional tie-breaking and transitive reduction until we
+                    # check candidates against existing/copied edges on this roadmap (#390).
+                    llm_edges, failure = propose_prerequisites_outcome(
+                        llm,
+                        topic_candidates,
+                        min_confidence=STRICT_CONFIDENCE,
+                        reconcile_graph=False,
+                    )
+                    if failure is None:
+                        provider = "llm" if live else "offline"
+                        fallback_reason = None if live else "not_configured"
+                    else:
+                        fallback_reason = failure
+                except Exception as exc:  # noqa: BLE001
+                    fallback_reason = classify_llm_error(exc)
+                    warn_live_fallback("roadmap_generate", fallback_reason)
+            elif live_llm_configured():
+                warn_live_fallback("roadmap_generate", "not_configured")
+
+            combined_map: dict[tuple[str, str], Edge] = {}
+            for edge in (*canonical_edges, *llm_edges):
+                pair = (edge.parent, edge.child)
+                prev = combined_map.get(pair)
+                if prev is None or edge.confidence > prev.confidence:
+                    combined_map[pair] = edge
+            proposed_edges = list(combined_map.values())
+
+            if proposed_edges:
                 db.flush()
                 adjacency: dict[str, list[str]] = {n.id: [] for n in nodes}
                 existing_strict: set[tuple[str, str]] = set()
@@ -940,14 +984,6 @@ def generate_roadmap(
                 ]
                 if kept:
                     persist_built_edges(db, roadmap.id, kept, created_by=user.id)
-                if failure is None:
-                    provider = "llm" if live else "offline"
-                    fallback_reason = None if live else "not_configured"
-                else:
-                    fallback_reason = failure
-        except Exception as exc:  # noqa: BLE001
-            fallback_reason = classify_llm_error(exc)
-            warn_live_fallback("roadmap_generate", fallback_reason)
     elif can_invoke_llm(llm):
         fallback_reason = "too_few_topics"  # no topics to link, so no call was made
     elif live_llm_configured():

@@ -88,6 +88,25 @@ def test_text_must_be_utf8_and_not_a_renamed_binary():
             detect_media_type("notes.txt", blob)
 
 
+def test_text_format_preserves_word_tab_tables_bullets_and_cleans_invisible_chars():
+    pasted = (
+        "\ufeff1.\tCOURSE DESCRIPTION\r\n"
+        "Course:\tDatabase Systems\r\n"
+        "Course Code\tCS102\r\n"
+        "\uf0b7\tCLO1:\u00a0Design\u200b ER models\r\n"
+        "1\tMidterm Exam\t40%\tWeek\u00ad 2\r\n"
+    )
+    assert TextFormat().read(pasted.encode("utf-8")) == [
+        (
+            "1. COURSE DESCRIPTION\n"
+            "Course: Database Systems\n"
+            "Course Code | CS102\n"
+            "\uf0b7 CLO1: Design ER models\n"
+            "1 | Midterm Exam | 40% | Week 2"
+        )
+    ]
+
+
 def test_extension_is_case_insensitive_and_unknown_media_types_are_refused():
     assert detect_media_type("SYLLABUS.TXT", b"x") == "text/plain"
     with pytest.raises(UnsupportedType):

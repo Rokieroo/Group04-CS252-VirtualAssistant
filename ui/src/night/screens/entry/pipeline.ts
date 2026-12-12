@@ -18,6 +18,7 @@ import { readPages } from "../../../api/demoParser";
 import { syllabusError, validateDraft } from "../../../api/syllabus";
 import type { Level } from "../../../auth";
 import type { Course } from "../../data/AppData";
+import { generateRoadmap } from "../../data/generate";
 import { keepDraft } from "./drafts";
 
 export type Kind = "auto" | "subject" | "curriculum";
@@ -95,6 +96,34 @@ export function courseNaming(input: File | string): { title: string; code: strin
   return { title: base.length > 120 ? base.slice(0, 118) + "…" : base, code };
 }
 
+/** Finds an existing course with the same derived code or title before creating a duplicate (#443). */
+export function findDuplicateCourse(courses: Course[] | null | undefined, input: File | string): Course | null {
+  if (!courses?.length) return null;
+  const { title, code } = courseNaming(input);
+  const normTitle = title.trim().toLocaleLowerCase();
+  const normCode = code?.replace(/\s+/g, "").toUpperCase() ?? null;
+  return (
+    courses.find((c) => {
+      const cCode = c.code?.replace(/\s+/g, "").toUpperCase();
+      if (normCode && cCode && normCode === cCode) return true;
+      return Boolean(normTitle && c.title.trim().toLocaleLowerCase() === normTitle);
+    }) ?? null
+  );
+}
+
+const K12_CUE = /\b(thpt|gdtx|lớp\s*(?:10|11|12)|lop\s*(?:10|11|12)|toán\s*(?:10|11|12)|toan\s*(?:10|11|12)|vật\s*l[ýí]\s*(?:10|11|12)|hóa\s*học\s*(?:10|11|12)|ngữ\s*văn\s*(?:10|11|12)|tiếng\s*anh\s*(?:10|11|12)|trung\s*học\s*phổ\s*thông)\b/i;
+const UNI_CUE = /\b(university|đại\s*học|dai\s*hoc|tín\s*chỉ|credits?|clo\s*\d|[A-Z]{2,5}\s?\d{3,4}[A-Z]?)\b/i;
+
+/** Returns a soft warning key when the file/text clearly looks meant for the other account level (#443). */
+export function detectLevelMismatch(accountLevel: Level, input: File | string): "k12_uploaded_uni" | "uni_uploaded_k12" | null {
+  const sample = typeof input === "string" ? input : input.name.replace(/[_\-.]+/g, " ");
+  const looksK12 = K12_CUE.test(sample);
+  const looksUni = UNI_CUE.test(sample);
+  if (accountLevel === "k12" && looksUni && !looksK12) return "k12_uploaded_uni";
+  if (accountLevel !== "k12" && looksK12 && !looksUni) return "uni_uploaded_k12";
+  return null;
+}
+
 export type CourseOutcome =
   | { status: "built"; course: Course; draft: SyllabusDraft; roadmap: RoadmapDraft; pages: number }
   | { status: "review"; course: Course; draft: SyllabusDraft; warnings: Warning[] };
@@ -133,6 +162,37 @@ export type SessionGuard = ReturnType<typeof bindSession>;
 export function namingKey(input: File | string) {
   const { title, code } = courseNaming(input);
   return `${code ?? ""}\u0000${title}`;
+}
+
+const bytesOf = (f: Blob): Promise<ArrayBuffer> =>
+  typeof f.arrayBuffer === "function"
+    ? f.arrayBuffer()
+    : new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result as ArrayBuffer);
+        r.onerror = () => reject(r.error);
+        r.readAsArrayBuffer(f);
+      });
+
+/**
+ * True when `b` is the same input as `a`: the same pasted text, or the same document (the same
+ * File, or a file with the same name and the same bytes). A derived title is not enough: two
+ * different documents named "syllabus.pdf" must not resume the same failed import.
+ */
+export async function sameInput(a: File | string, b: File | string): Promise<boolean> {
+  if (a === b) return true;
+  if (typeof a === "string" || typeof b === "string") return false;
+  if (a.name !== b.name || a.size !== b.size || a.type !== b.type) return false;
+  try {
+    const [x, y] = await Promise.all([bytesOf(a), bytesOf(b)]);
+    const u = new Uint8Array(x);
+    const v = new Uint8Array(y);
+    if (u.length !== v.length) return false;
+    for (let i = 0; i < u.length; i++) if (u[i] !== v[i]) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function runCoursePipeline(
@@ -200,11 +260,17 @@ export async function runCoursePipeline(
   const saved = await liveCoreService.confirm(draft);
   step(2);
   guard.check();
-  const generated = await liveCoreService.generate(saved.id, course.id);
+  // The server commits the roadmap before it answers: a failed edges read afterwards is not a
+  // failed build (a retry would generate a second roadmap).
+  const { roadmap: generated, edgesRead } = await generateRoadmap(saved.id, course.id);
   const topics = generated.nodes.filter((n) => n.type === "topic").length;
   step(3, `${topics} stage${topics === 1 ? "" : "s"}`);
-  guard.check();
-  const roadmap = await liveCoreService.save(generated);
+  // Without the stored edges, save() would DELETE every stored edge missing from the empty list.
+  let roadmap = generated;
+  if (edgesRead) {
+    guard.check();
+    roadmap = await liveCoreService.save(generated);
+  }
   step(4, `${roadmap.edges.length} link${roadmap.edges.length === 1 ? "" : "s"}`);
   return { status: "built", course, draft: saved, roadmap, pages };
 }

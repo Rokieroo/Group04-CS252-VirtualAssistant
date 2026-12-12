@@ -36,6 +36,10 @@ type Proposal = { request: PlanRequest; plan: Plan };
 const overlaps = (a: { starts_at: string; ends_at: string }, b: { starts_at: string; ends_at: string }) =>
   Date.parse(a.starts_at) < Date.parse(b.ends_at) && Date.parse(b.starts_at) < Date.parse(a.ends_at);
 const nowMinute = () => Math.floor(Date.now() / 60000) * 60000;
+/** Same sessions: task and full interval for every entry, in order. */
+const samePlan = (a: Plan, b: Plan) =>
+  a.entries.length === b.entries.length &&
+  a.entries.every((e, i) => e.task_id === b.entries[i].task_id && e.starts_at === b.entries[i].starts_at && e.ends_at === b.entries[i].ends_at);
 /**
  * The next 7 days, capped by the study-time budget from Settings (readStudyTime): the account's
  * value once the server keeps it (#428), otherwise this device's copy.
@@ -76,6 +80,13 @@ export default function Schedule() {
   const [weekOffset, setWeekOffset] = useState(0);
   const monday = addDays(mondayOf(todayKey), 7 * weekOffset);
   const [proposal, setProposal] = useState<Proposal | null>(null);
+  // The backend rebuilds the plan from the current tasks when it commits, so a proposal made
+  // before a task changed no longer shows what accepting would save.
+  const taskRev = useRef(0);
+  const tasksChanged = () => {
+    taskRev.current += 1;
+    setProposal(null);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [taskForm, setTaskForm] = useState<Task | "new" | null>(null);
@@ -103,16 +114,20 @@ export default function Schedule() {
   const preview = () =>
     act(async () => {
       const request = weekRequest(prefs.data);
-      setProposal({ request, plan: await replan(request) });
+      const rev = taskRev.current;
+      const plan = await replan(request);
+      if (rev !== taskRev.current) throw new Error(L("Your tasks changed. Propose a new plan again.", "Nhiệm vụ của bạn đã thay đổi. Hãy đề xuất lại kế hoạch."));
+      setProposal({ request, plan });
     });
   const accept = () =>
     act(async () => {
       if (!proposal) return;
+      const rev = taskRev.current;
       if (Date.parse(proposal.request.starts_at) < nowMinute()) {
         const request = { ...proposal.request, starts_at: new Date(nowMinute()).toISOString() };
         const plan = await replan(request);
-        const same = plan.entries.length === proposal.plan.entries.length && plan.entries.every((e, i) => e.starts_at === proposal.plan.entries[i].starts_at);
-        if (!same) {
+        if (rev !== taskRev.current) throw new Error(L("Your tasks changed. Propose a new plan again.", "Nhiệm vụ của bạn đã thay đổi. Hãy đề xuất lại kế hoạch."));
+        if (!samePlan(plan, proposal.plan)) {
           setProposal({ request, plan });
           throw new Error(L("Time has advanced. Review the refreshed plan before saving.", "Thời gian đã trôi qua. Hãy xem lại kế hoạch mới trước khi lưu."));
         }
@@ -249,6 +264,7 @@ export default function Schedule() {
           onToggle={(t) =>
             void act(async () => {
               await editTask(t.id, { status: t.status === "cancelled" ? "pending" : "cancelled" });
+              tasksChanged();
               snap.reload();
             }, L("Task status updated.", "Đã cập nhật nhiệm vụ."))
           }
@@ -260,6 +276,7 @@ export default function Schedule() {
           goals={data.goals}
           onClose={() => setTaskForm(null)}
           onSaved={(msg) => {
+            tasksChanged();
             setTaskForm(null);
             toast(msg);
             snap.reload();
@@ -273,6 +290,8 @@ export default function Schedule() {
           tz={tz}
           onClose={() => setChecking(null)}
           onDone={(msg) => {
+            // A check-in moves the task's completed minutes, which the plan is built from.
+            tasksChanged();
             setChecking(null);
             toast(msg);
             reloadAll();
