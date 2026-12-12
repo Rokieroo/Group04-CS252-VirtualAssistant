@@ -347,8 +347,8 @@ export function ResourceLibrary({
           </section>
         );
       })}
-      {!preview && !level && (!kind || kind === "external") && (
-        <SourcesPage go={go} live courseId={course} titleSearch={search} />
+      {!preview && !level && (!kind || kind === "external" || kind === "user_material") && (
+        <SourcesPage go={go} live courseId={course} titleSearch={search} resourceKind={kind} />
       )}
     </section>
   );

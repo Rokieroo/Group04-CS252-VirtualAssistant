@@ -13,6 +13,10 @@ export type LibraryItem = {
   state: SourceState;
   note: string;
 };
+export const safeUrl = (url?: string | null) => (url && /^https?:\/\//i.test(url) ? url : null);
+/** Which type filter a saved source belongs to: a web link, or a page of the learner's upload. */
+export const savedKind = (i: Pick<LibraryItem, "url" | "page">) => (safeUrl(i.url) ? "external" : i.page != null ? "user_material" : "other");
+
 export function editLibrary(
   node: string,
   source_key: string,
