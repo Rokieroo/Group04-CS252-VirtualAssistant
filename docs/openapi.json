@@ -5500,6 +5500,9 @@
               }
             }
           },
+          "409": {
+            "description": "The answers do not match the stage's current questions (detail `assessment_changed`); reload the assessment and submit again"
+          },
           "422": {
             "description": "Validation Error",
             "content": {

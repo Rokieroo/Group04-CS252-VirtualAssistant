@@ -129,6 +129,14 @@ def patch_stage_progress(
 @router.post(
     "/roadmap-nodes/{node_id}/assessment:submit",
     response_model=AssessmentSubmitOut,
+    responses={
+        409: {
+            "description": (
+                "The answers do not match the stage's current questions "
+                "(detail `assessment_changed`); reload the assessment and submit again"
+            )
+        }
+    },
 )
 def post_stage_assessment_submit(
     node_id: str, data: AssessmentSubmitIn, request: Request, db: DB, user: CurrentUser
