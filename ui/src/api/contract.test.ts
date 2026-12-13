@@ -18,6 +18,12 @@ import type {
   Syllabus,
 } from "./types";
 import type { PlacementState } from "./placement";
+import type {
+  AssessmentSubmitOut,
+  CitedQuestion,
+  QuestionResultOut,
+  StageAssessmentOut,
+} from "./pathlyV1Mock";
 import type { SyllabusChange, SyllabusChanges } from "./syllabusUpdate";
 
 type Schemas = Record<string, { properties: Record<string, unknown> }>;
@@ -196,6 +202,51 @@ const samples = {
     schedule: { moved: [], added: [], dropped: [] },
     can_undo: false,
   } satisfies SyllabusChanges,
+  StageQuestionOut: {
+    id: "",
+    kind: "multiple_choice",
+    prompt: "",
+    choices: [],
+    origin: "ai_formative",
+    source_id: null,
+    location: "",
+    source_ref: "",
+    source_page: null,
+    quote: "",
+  } satisfies Required<CitedQuestion>,
+  StageAssessmentOut: {
+    node_id: "",
+    title: "",
+    threshold_pct: 70,
+    time_limit_seconds: 600,
+    provider: "offline",
+    fallback_reason: null,
+    questions: [],
+  } satisfies StageAssessmentOut,
+  QuestionResultOut: {
+    question_id: "",
+    correct: false,
+    selected_index: null,
+    correct_index: null,
+    answer_text: null,
+    expected_answer: null,
+    explanation: "",
+    source_ref: "",
+    source_page: null,
+    quote: "",
+  } satisfies Required<QuestionResultOut>,
+  AssessmentSubmitOut: {
+    score_pct: 0,
+    best_test_score: 0,
+    passed: false,
+    threshold_pct: 70,
+    new_status: "available",
+    unlocked_next_node_ids: [],
+    weak_topics: [],
+    recommended_level: "basic",
+    question_results: [],
+    recommended_resources: [],
+  } satisfies AssessmentSubmitOut,
 };
 
 it.each(Object.entries(samples))("%s matches docs/openapi.json", (name, sample) => {
