@@ -288,12 +288,14 @@ def unified_library(
             Source.file_name,
             func.min(Source.id).label("first_id"),
             func.count(Source.id).label("page_count"),
+            func.max(Source.material_kind).label("material_kind"),
+            func.max(Source.created_at).label("created_at"),
         )
         .where(Source.course_id.in_(course_ids), Source.kind == "material")
         .group_by(Source.course_id, Source.file_name)
         .order_by(Source.file_name)
     ).all()
-    for cid, file_name, first_id, page_count in material_groups:
+    for cid, file_name, first_id, page_count, material_kind, created_at in material_groups:
         items.append(
             {
                 "id": first_id,
@@ -306,6 +308,8 @@ def unified_library(
                 "source_page": None,
                 "pages": int(page_count),
                 "format": "document",
+                "material_kind": material_kind,
+                "created_at": created_at,
             }
         )
 

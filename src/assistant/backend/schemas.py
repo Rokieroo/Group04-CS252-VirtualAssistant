@@ -37,6 +37,7 @@ Personality = Literal["warm", "direct", "playful"]
 CompanionMode = Literal["off", "buddy", "mentor", "girlfriend"]
 AccountLevel = Literal["university", "k12"]
 SourceKind = Literal["syllabus", "material"]
+MaterialKind = Literal["slides", "textbook", "past_exam", "other"]
 
 
 class Input(BaseModel):
@@ -482,12 +483,16 @@ class SourceOut(Output):
     page: int
     text: str
     kind: SourceKind
+    material_kind: MaterialKind | None = None
+    created_at: Timestamp | None = None
 
 
 class UploadOut(Output):
     file_name: str
     pages: int
     kind: SourceKind
+    material_kind: MaterialKind | None = None
+    created_at: Timestamp | None = None
     status: Literal["processed"]
     warning: Literal["scanned_pdf"] | None = None
     # The job that maps this material onto the roadmap (GET /jobs/{id}); None when
@@ -1516,6 +1521,8 @@ class LibraryUnifiedItemOut(Output):
     source_page: int | None = None
     pages: int | None = None
     format: str | None = None
+    material_kind: MaterialKind | None = None
+    created_at: Timestamp | None = None
 
 
 class LibraryOut(Output):

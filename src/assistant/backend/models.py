@@ -146,6 +146,12 @@ class Source(Base):
     kind: Mapped[str] = mapped_column(
         Text, default="material", server_default="material"
     )  # syllabus | material
+    material_kind: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )  # slides | textbook | past_exam | other
+    created_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime(), nullable=True, default=utcnow
+    )
     __table_args__ = (
         CheckConstraint("page >= 1", name="ck_sources_page"),
         UniqueConstraint("course_id", "file_name", "page"),

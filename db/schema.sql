@@ -155,8 +155,10 @@ CREATE TABLE IF NOT EXISTS sources (
     file_name   TEXT NOT NULL,
     page        INTEGER NOT NULL CHECK (page >= 1),
     text        TEXT NOT NULL,
-    visual_notes TEXT,
-    kind        TEXT NOT NULL DEFAULT 'material',
+    visual_notes  TEXT,
+    kind          TEXT NOT NULL DEFAULT 'material',
+    material_kind TEXT,
+    created_at    TIMESTAMP,
     UNIQUE (course_id, file_name, page)
 );
 
@@ -871,7 +873,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0037_formative_question_kinds'
+SELECT '0038_source_material_kind'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (

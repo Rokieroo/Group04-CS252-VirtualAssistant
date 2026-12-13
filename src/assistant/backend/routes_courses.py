@@ -56,6 +56,7 @@ from .schemas import (
     CoursePrereqIn,
     CoursePrereqOut,
     ItemOut,
+    MaterialKind,
     SourceKind,
     SourceOut,
     UploadOut,
@@ -120,6 +121,7 @@ def upload_source(
     user: CurrentUser,
     vision: Annotated[LLMClient, Depends(get_vision_client)],
     kind: Annotated[SourceKind, Form()] = "material",
+    material_kind: Annotated[MaterialKind | None, Form()] = None,
 ):
     """PDF, DOCX, PPTX, JPEG/PNG photo or UTF-8 .txt up to 20 MB; the type comes from name
     and content, not the client. Material is then mapped onto the roadmap, and its
@@ -147,18 +149,27 @@ def upload_source(
         upload_provider = "offline"
         upload_fallback = "not_configured" if pdf else "not_applicable"
     # Re-uploading the same file name replaces its pages.
+    now = request.app.state.now()
     db.execute(
         delete(Source).where(Source.course_id == course_id, Source.file_name == name)
     )
     db.add_all(
-        Source(course_id=course_id, file_name=name, page=number, text=text,
-               visual_notes=note or None, kind=kind)
+        Source(
+            course_id=course_id,
+            file_name=name,
+            page=number,
+            text=text,
+            visual_notes=note or None,
+            kind=kind,
+            material_kind=material_kind,
+            created_at=now,
+        )
         for number, (text, note) in enumerate(zip(pages, notes, strict=True), start=1)
     )
     db.flush()
     # The mapping job quotes the file's numbered exercises once its pages are on nodes.
     job = (
-        enqueue_mapping(db, course, request.app.state.now(), file_name=name)
+        enqueue_mapping(db, course, now, file_name=name)
         if kind == "material"
         else None
     )
@@ -171,6 +182,8 @@ def upload_source(
         file_name=name,
         pages=len(pages),
         kind=kind,
+        material_kind=material_kind,
+        created_at=now,
         status="processed",
         warning="scanned_pdf" if pdf and looks_scanned(pages) else None,
         mapping_job_id=job.id if job else None,
