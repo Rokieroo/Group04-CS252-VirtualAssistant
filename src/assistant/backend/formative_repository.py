@@ -98,13 +98,12 @@ def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[So
 
 
 def _serialize_question(row: FormativeAssessment) -> dict:
-    """Public anti-cheat projection: omits correct_index, expected_answer, and explanation."""
+    """Public anti-cheat projection: omits correct_index and explanation."""
     location = (
         f"p.{row.source_page}" if row.source_page is not None else row.source_ref
     )
     return {
         "id": row.id,
-        "kind": row.kind or "multiple_choice",
         "prompt": row.prompt,
         "choices": json.loads(row.choices_json),
         "origin": row.origin,
@@ -203,12 +202,6 @@ def _sources_still_usable(db, questions, course_id: str, node_id: str) -> bool:
     return present == source_ids and not rejected
 
 
-def _cached_set_matches_mode(existing: list[FormativeAssessment], mode: str) -> bool:
-    if mode == "mixed":
-        return any((row.kind or "multiple_choice") != "multiple_choice" for row in existing)
-    return all((row.kind or "multiple_choice") == "multiple_choice" for row in existing)
-
-
 def get_or_create_stage_assessment(
     db,
     node: RoadmapNode,
@@ -217,7 +210,6 @@ def get_or_create_stage_assessment(
     user: User,
     *,
     llm: LLMClient | None,
-    mode: str = "mcq",
 ) -> dict:
     """Return existing or newly generated cited questions for a stage (never exposes keys).
 
@@ -228,13 +220,8 @@ def get_or_create_stage_assessment(
     """
     node_id, title, user_id = node.id, node.title, user.id
     course_id, language = course.id, course.language or "vi"
-    effective_mode = "mixed" if mode == "mixed" else "mcq"
     existing = _stored_questions(db, node_id, user_id)
-    if (
-        existing
-        and _cached_set_matches_mode(existing, effective_mode)
-        and _cached_set_is_valid(db, existing, course_id, node_id)
-    ):
+    if existing and _cached_set_is_valid(db, existing, course_id, node_id):
         return _cached_payload(node_id, title, existing, llm)
     # Release the connection before waiting: requests queued on the lock must not hold
     # pool connections the generating request needs to store its set.
@@ -243,22 +230,13 @@ def get_or_create_stage_assessment(
         for attempt in range(_GENERATION_ATTEMPTS):
             # Another request may have replaced the set while this one waited.
             existing = _stored_questions(db, node_id, user_id)
-            if (
-                existing
-                and _cached_set_matches_mode(existing, effective_mode)
-                and _cached_set_is_valid(db, existing, course_id, node_id)
-            ):
+            if existing and _cached_set_is_valid(db, existing, course_id, node_id):
                 return _cached_payload(node_id, title, existing, llm)
             stale_ids = [row.id for row in existing]
             passages = _node_passages(db, node_id, title, course_id)
             db.rollback()  # end the read transaction: hold no lock during generation
             generated = generate_formative_questions(
-                title,
-                passages,
-                llm=llm,
-                language=language,
-                count=DEFAULT_QUESTION_COUNT,
-                mode=effective_mode,
+                title, passages, llm=llm, language=language, count=DEFAULT_QUESTION_COUNT
             )
             if db.scalar(select(RoadmapNode.id).where(RoadmapNode.id == node_id)) is None:
                 db.rollback()  # archived or deleted while generating: nothing to store
@@ -278,11 +256,9 @@ def get_or_create_stage_assessment(
                     node_id=node_id,
                     user_id=user_id,
                     question_index=idx,
-                    kind=q.kind,
                     prompt=q.prompt,
                     choices_json=json.dumps(q.choices, ensure_ascii=False),
                     correct_index=q.correct_index,
-                    expected_answer=q.expected_answer,
                     origin=q.origin,
                     source_ref=q.source_ref,
                     source_id=q.source_id,

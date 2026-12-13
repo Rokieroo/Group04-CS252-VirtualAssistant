@@ -13,7 +13,6 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.concepts.normalize import slugify
-from app.formative import CHOICE_KINDS, grade_formative_answer
 from app.materials import REVIEW
 from app.planner.fsrs import schedule_card_review
 from app.roadmap import (
@@ -450,19 +449,14 @@ def _formative_review_items(
         item_id = f"formative:{q.id}"
         item = db.get(Item, item_id)
         if item is None:
-            q_kind = q.kind or "multiple_choice"
             item = Item(
                 id=item_id,
                 concept_id=node.concept_id,
                 source_id=q.source_id,
-                type="mcq" if q_kind in CHOICE_KINDS else "short",
+                type="mcq",
                 prompt=q.prompt,
                 choices=q.choices_json,
-                answer=(
-                    str(q.correct_index)
-                    if q.correct_index is not None
-                    else (q.expected_answer or "")
-                ),
+                answer=str(q.correct_index),
                 graded=1,
                 status="formative",
             )
@@ -727,63 +721,32 @@ def _submit_stage_assessment(db, node, roadmap, course, user, answers, now) -> d
     if len(submitted_ids) != len(set(submitted_ids)) or not set(submitted_ids) <= current_ids:
         raise HTTPException(409, "assessment_changed")
 
-    answer_map = {a["question_id"]: a for a in answers}
+    answer_map = {a["question_id"]: int(a["selected_index"]) for a in answers}
     correct_count = 0
     question_results: list[dict] = []
     weak_topics: list[str] = []
     seen_weak: set[str] = set()
 
     for q in questions:
-        submitted = answer_map.get(q.id)
-        q_kind = q.kind or "multiple_choice"
-        if q_kind in CHOICE_KINDS:
-            raw_selected = submitted.get("selected_index") if submitted else None
-            selected = int(raw_selected) if raw_selected is not None else -1
-            is_correct = grade_formative_answer(
-                q_kind,
-                selected_index=selected,
-                correct_index=q.correct_index,
-                quote=q.quote,
-            )
-            result_row = {
-                "question_id": q.id,
-                "correct": is_correct,
-                "selected_index": selected,
-                "correct_index": q.correct_index,
-                "answer_text": None,
-                "expected_answer": None,
-                "explanation": q.explanation,
-                "source_ref": q.source_ref,
-                "source_page": q.source_page,
-                "quote": q.quote,
-            }
-        else:
-            raw_text = submitted.get("answer_text") if submitted else None
-            ans_text = str(raw_text).strip() if raw_text is not None else ""
-            is_correct = grade_formative_answer(
-                q_kind,
-                answer_text=ans_text,
-                expected_answer=q.expected_answer,
-                quote=q.quote,
-            )
-            result_row = {
-                "question_id": q.id,
-                "correct": is_correct,
-                "selected_index": None,
-                "correct_index": None,
-                "answer_text": ans_text,
-                "expected_answer": q.expected_answer,
-                "explanation": q.explanation,
-                "source_ref": q.source_ref,
-                "source_page": q.source_page,
-                "quote": q.quote,
-            }
+        selected = answer_map.get(q.id, -1)
+        is_correct = selected == q.correct_index
         if is_correct:
             correct_count += 1
         elif q.source_ref not in seen_weak:
             weak_topics.append(q.source_ref)
             seen_weak.add(q.source_ref)
-        question_results.append(result_row)
+        question_results.append(
+            {
+                "question_id": q.id,
+                "correct": is_correct,
+                "selected_index": selected,
+                "correct_index": q.correct_index,
+                "explanation": q.explanation,
+                "source_ref": q.source_ref,
+                "source_page": q.source_page,
+                "quote": q.quote,
+            }
+        )
 
     score_pct = round(100.0 * correct_count / len(questions), 1)
     prev_status = raw_before.get(node.id, node.status)

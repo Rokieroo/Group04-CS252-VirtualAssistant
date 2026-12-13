@@ -143,7 +143,6 @@ const EN = {
   offlineSub: "Ratings can’t be saved until you’re back online. This card stays here, so you won’t lose your place.",
   reviewFooter: "Every question comes from your materials or a verified source. Pathly never writes its own questions.",
   retry: "Retry",
-  staleCheck: "This stage check was refreshed after your materials changed. Reload to continue.",
   sourceMissing: "This source page could not be found.",
   openStage: "Open its stage",
 };
@@ -280,7 +279,6 @@ const VI: StageLabels = {
   offlineSub: "Khi chưa có mạng, đánh giá chưa lưu được. Thẻ này vẫn ở đây nên bạn không mất chỗ đang ôn.",
   reviewFooter: "Mọi câu hỏi đều lấy từ tài liệu của bạn hoặc nguồn đã xác minh. Pathly không tự viết câu hỏi.",
   retry: "Thử lại",
-  staleCheck: "Bài kiểm tra đã được làm mới sau khi tài liệu thay đổi. Tải lại để tiếp tục.",
   sourceMissing: "Không tìm thấy trang nguồn này.",
   openStage: "Mở chặng",
 };

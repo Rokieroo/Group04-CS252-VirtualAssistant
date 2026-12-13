@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { BackendError, errorMessage } from "../../../api/backend";
+import { errorMessage } from "../../../api/backend";
 import { fetchExercisePointers, fetchNodeExercises, type ExerciseCitation, type ExerciseItem } from "../../../api/exercises";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
@@ -24,9 +24,7 @@ function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: Exerc
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [response, setResponse] = useState("");
-  const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
   const [verdict, setVerdict] = useState<string | null>(null);
-  const isMcq = item.type === "mcq" && item.choices.length > 0;
   const next = hints.length + 1;
   const ask = async () => {
     setBusy(true);
@@ -49,15 +47,13 @@ function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: Exerc
   // Level 3 unlocks on the server only after an attempt (#163). Show the verdict only, never the key.
   const attempt = async (e: FormEvent) => {
     e.preventDefault();
-    const text = isMcq
-      ? (selectedChoice !== null ? item.choices[selectedChoice] ?? "" : "").trim()
-      : response.trim();
+    const text = response.trim();
     if (busy || !text) return;
     setBusy(true);
     setError(null);
     try {
       const r = await submitAttempt(nodeId, item.id, text);
-      if (!isMcq) setResponse("");
+      setResponse("");
       setVerdict(r.correct === null ? L.answerSaved : r.correct ? L.answerCorrect : L.answerWrong);
       setRefusal((x) => (x?.reason === "attempt_first" ? null : x));
     } catch (err) {
@@ -88,7 +84,7 @@ function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: Exerc
       </summary>
       <div className="st-ex-body">
         {item.prompt ? <p className="st-prompt">{item.prompt}</p> : <p className="muted">{L.open(c.title)}</p>}
-        {!isMcq && item.choices.length > 0 && (
+        {item.choices.length > 0 && (
           <ol className="st-choices-list" type="A">
             {item.choices.map((ch) => (
               <li key={ch}>{ch}</li>
@@ -109,30 +105,12 @@ function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: Exerc
             {refusal.content}
           </div>
         )}
-        {isMcq ? (
-          <form className="stack" style={{ gap: 8, marginTop: 12 }} onSubmit={(e) => void attempt(e)}>
-            <div className="stack" style={{ gap: 6 }} role="radiogroup" aria-label={L.yourAnswer}>
-              {item.choices.map((ch, j) => (
-                <label key={`${j}-${ch}`} className={`btn st-choice${selectedChoice === j ? " on" : ""}`}>
-                  <input type="radio" name={`ex-${item.id}`} checked={selectedChoice === j} disabled={busy} onChange={() => setSelectedChoice(j)} />
-                  <span className="mono faint">{"ABCDEFGH"[j] ?? String(j + 1)}</span> {ch}
-                </label>
-              ))}
-            </div>
-            <div className="row">
-              <Button sm type="submit" disabled={busy || selectedChoice === null}>
-                {L.submitAnswer}
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <form className="row" style={{ flexWrap: "nowrap", marginTop: 12 }} onSubmit={(e) => void attempt(e)}>
-            <input type="text" value={response} onChange={(e) => setResponse(e.target.value)} placeholder={L.yourAnswer} aria-label={L.yourAnswer} autoComplete="off" maxLength={4000} disabled={busy} />
-            <Button sm type="submit" disabled={busy || !response.trim()}>
-              {L.submitAnswer}
-            </Button>
-          </form>
-        )}
+        <form className="row" style={{ flexWrap: "nowrap", marginTop: 12 }} onSubmit={(e) => void attempt(e)}>
+          <input type="text" value={response} onChange={(e) => setResponse(e.target.value)} placeholder={L.yourAnswer} aria-label={L.yourAnswer} autoComplete="off" maxLength={4000} disabled={busy} />
+          <Button sm type="submit" disabled={busy || !response.trim()}>
+            {L.submitAnswer}
+          </Button>
+        </form>
         {verdict && (
           <p className="faint" role="status" style={{ marginTop: 6 }}>
             {verdict}
@@ -177,7 +155,6 @@ function StageCheck({
   const [result, setResult] = useState<AssessmentResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [staleCheck, setStaleCheck] = useState(false);
 
   if (loading) return <Skeleton height={220} />;
   if (error)
@@ -210,7 +187,6 @@ function StageCheck({
     if (!all || busy) return;
     setBusy(true);
     setSubmitError(null);
-    setStaleCheck(false);
     try {
       const r = await submitAssessment(
         nodeId,
@@ -225,12 +201,7 @@ function StageCheck({
       // the roadmap and graph so the roadmap, Learn next and the background graph follow at once.
       void reloadRoadmap();
     } catch (e) {
-      if (e instanceof BackendError && e.status === 409 && e.code === "assessment_changed") {
-        setStaleCheck(true);
-        setSubmitError(L.staleCheck);
-      } else {
-        setSubmitError(errorMessage(e, "Could not submit your answers."));
-      }
+      setSubmitError(errorMessage(e, "Could not submit your answers."));
     } finally {
       setBusy(false);
     }
@@ -238,8 +209,6 @@ function StageCheck({
   const again = () => {
     setResult(null);
     setAnswers({});
-    setSubmitError(null);
-    setStaleCheck(false);
     reload();
   };
 
@@ -270,38 +239,26 @@ function StageCheck({
               ))}
             </div>
           )}
-          {(result.question_results ?? []).map((q, i) => {
-            const orig = data.questions.find((x) => x.id === q.question_id);
-            const tf = orig ? kindOf(orig) === "true_false" : false;
-            const choiceLabel = (idx?: number | null) => {
-              if (orig && typeof idx === "number" && idx >= 0 && idx < orig.choices.length) {
-                return tf ? L.tf(orig.choices[idx]) : orig.choices[idx];
-              }
-              return null;
-            };
-            const shownAnswer = q.answer_text ?? choiceLabel(q.selected_index);
-            const shownExpected = q.expected_answer ?? choiceLabel(q.correct_index);
-            return (
-              <div className="solution" key={q.question_id} style={{ borderLeftColor: q.correct ? "var(--teal)" : "var(--red)" }}>
-                <div className="kicker" style={{ color: q.correct ? "var(--teal)" : "var(--red)" }}>
-                  {L.questionOf(i + 1, data.questions.length)}
-                </div>
-                {shownAnswer != null && (
-                  <div className="st-answer">
-                    <span className="faint">{L.answerWas}</span> {shownAnswer}
-                  </div>
-                )}
-                {shownExpected && !q.correct && (
-                  <div className="st-answer">
-                    <span className="faint">{L.accepted}</span> {shownExpected}
-                  </div>
-                )}
-                <div style={{ marginTop: 4 }}>{q.explanation}</div>
-                {q.quote && <p className="excerpt">“{q.quote}”</p>}
-                <Cite>{[q.source_ref, q.source_page ? `p.${q.source_page}` : null].filter(Boolean).join(" · ")}</Cite>
+          {(result.question_results ?? []).map((q, i) => (
+            <div className="solution" key={q.question_id} style={{ borderLeftColor: q.correct ? "var(--teal)" : "var(--red)" }}>
+              <div className="kicker" style={{ color: q.correct ? "var(--teal)" : "var(--red)" }}>
+                {L.questionOf(i + 1, data.questions.length)}
               </div>
-            );
-          })}
+              {q.answer_text != null && (
+                <div className="st-answer">
+                  <span className="faint">{L.answerWas}</span> {q.answer_text}
+                </div>
+              )}
+              {q.expected_answer && !q.correct && (
+                <div className="st-answer">
+                  <span className="faint">{L.accepted}</span> {q.expected_answer}
+                </div>
+              )}
+              <div style={{ marginTop: 4 }}>{q.explanation}</div>
+              {q.quote && <p className="excerpt">“{q.quote}”</p>}
+              <Cite>{[q.source_ref, q.source_page ? `p.${q.source_page}` : null].filter(Boolean).join(" · ")}</Cite>
+            </div>
+          ))}
           <div className="row" style={{ marginTop: 16 }}>
             {passed ? (
               <Button variant="primary" onClick={onExit}>
@@ -379,11 +336,7 @@ function StageCheck({
           <QuestionInput q={q} value={answers[q.id]} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
         </fieldset>
       ))}
-      {submitError && (
-        <Alert tone="red" action={staleCheck ? <Button sm onClick={again}>{L.retry}</Button> : undefined}>
-          {submitError}
-        </Alert>
-      )}
+      {submitError && <Alert tone="red">{submitError}</Alert>}
       <div className="row between">
         <span className="faint" style={{ fontSize: 12.5 }}>{all ? L.practiceLine : L.answerAll}</span>
         <Button variant="primary" disabled={!all || busy} onClick={() => void submit()}>
