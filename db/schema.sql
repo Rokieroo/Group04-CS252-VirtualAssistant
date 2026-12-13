@@ -618,11 +618,14 @@ CREATE TABLE IF NOT EXISTS review_logs (
     reviewed_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     elapsed_days   REAL NOT NULL DEFAULT 0.0,
     scheduled_days REAL NOT NULL DEFAULT 0.0,
-    stability      REAL NOT NULL,
-    difficulty     REAL NOT NULL
+    stability       REAL NOT NULL,
+    difficulty      REAL NOT NULL,
+    idempotency_key VARCHAR(128),
+    result_json     TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_review_logs_user_item ON review_logs (user_id, item_id);
 CREATE INDEX IF NOT EXISTS ix_review_logs_node_id ON review_logs (node_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_review_logs_user_idempotency ON review_logs (user_id, idempotency_key);
 
 CREATE TABLE IF NOT EXISTS exercise_attempts (
     id          VARCHAR(36) PRIMARY KEY,
@@ -871,7 +874,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0036_program_map_meta'
+SELECT '0037_review_idempotency'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
