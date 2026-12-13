@@ -335,3 +335,48 @@ def test_accepts_255_char_windows_basename_and_double_dot_in_file_name(
         response = upload(client, headers, course, sample_pdf, sent_name)
         assert response.status_code == 201, response.text
         assert response.json()["file_name"] == expected_name
+
+
+def test_upload_material_kind_and_created_at_roundtrip(client, headers, course, sample_pdf):
+    rm = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Topic 1", "week": 1, "type": "topic"}]},
+    )
+    assert rm.status_code == 201, rm.text
+
+    for idx, kind_val in enumerate(("slides", "textbook", "past_exam", "other"), start=1):
+        fname = f"mat_{idx}_{kind_val}.pdf"
+        res = client.post(
+            f"/api/v1/courses/{course['id']}/sources",
+            headers=headers,
+            data={"kind": "material", "material_kind": kind_val},
+            files={"file": (fname, sample_pdf, "application/pdf")},
+        )
+        assert res.status_code == 201, res.text
+        body = res.json()
+        assert body["material_kind"] == kind_val
+        assert body["created_at"] == "2030-01-07T00:00:00Z"
+        assert body["mapping_job_id"] is not None
+
+    invalid = client.post(
+        f"/api/v1/courses/{course['id']}/sources",
+        headers=headers,
+        data={"kind": "material", "material_kind": "unknown_kind"},
+        files={"file": ("bad.pdf", sample_pdf, "application/pdf")},
+    )
+    assert invalid.status_code == 422
+
+    sources = client.get(f"/api/v1/courses/{course['id']}/sources", headers=headers)
+    assert sources.status_code == 200
+    by_name = {row["file_name"]: row for row in sources.json()}
+    assert by_name["mat_1_slides.pdf"]["material_kind"] == "slides"
+    assert by_name["mat_1_slides.pdf"]["created_at"] == "2030-01-07T00:00:00Z"
+    assert by_name["mat_3_past_exam.pdf"]["material_kind"] == "past_exam"
+
+    lib = client.get(f"/api/v1/library?course_id={course['id']}&kind=user_material", headers=headers)
+    assert lib.status_code == 200, lib.text
+    lib_by_title = {item["title"]: item for item in lib.json()["items"]}
+    assert lib_by_title["mat_1_slides.pdf"]["material_kind"] == "slides"
+    assert lib_by_title["mat_1_slides.pdf"]["created_at"] == "2030-01-07T00:00:00Z"
+    assert lib_by_title["mat_2_textbook.pdf"]["material_kind"] == "textbook"
