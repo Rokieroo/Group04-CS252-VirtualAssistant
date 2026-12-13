@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
+from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.planner.fsrs import schedule_card_review
 
@@ -142,20 +145,52 @@ def submit_review(
     db: DB,
     user: CurrentUser,
     request: Request,
+    idempotency_key: Annotated[
+        str | None, Header(alias="Idempotency-Key", min_length=1, max_length=128)
+    ] = None,
 ):
-    """Submit a rating (1-4) for an item review card (issue #162, UC-11)."""
+    """Submit a rating (1-4) for an item review card (issue #162, UC-11, #431)."""
+    clean_key: str | None = None
+    if idempotency_key is not None:
+        clean_key = idempotency_key.strip()
+        if not clean_key:
+            raise HTTPException(422, "Idempotency-Key must not be blank")
+        existing = db.scalar(
+            select(ReviewLog).where(
+                ReviewLog.user_id == user.id,
+                ReviewLog.idempotency_key == clean_key,
+            )
+        )
+        if existing is not None:
+            if existing.item_id != item_id or existing.rating != data.rating:
+                raise HTTPException(
+                    409, "Idempotency-Key already used for a different review"
+                )
+            if existing.result_json:
+                return ReviewResultOut.model_validate_json(existing.result_json)
+
     item = db.get(Item, item_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Item not found")
 
     now = request.app.state.now()
+    if data.reviewed_at is not None:
+        if data.reviewed_at < now - timedelta(days=7) or data.reviewed_at > now:
+            raise HTTPException(
+                422,
+                "reviewed_at must be within the last 7 days and not in the future",
+            )
+        reviewed_at = data.reviewed_at
+    else:
+        reviewed_at = now
+
     card = db.get(ReviewCard, (user.id, item_id))
     node_id = _resolve_user_node_id(db, user.id, data.node_id, card, item)
 
     if card is None:
         result = schedule_card_review(
             rating=data.rating,
-            reviewed_at=now,
+            reviewed_at=reviewed_at,
         )
         card = ReviewCard(
             user_id=user.id,
@@ -172,7 +207,7 @@ def submit_review(
     else:
         result = schedule_card_review(
             rating=data.rating,
-            reviewed_at=now,
+            reviewed_at=reviewed_at,
             current_state=card.state,
             current_step=card.step,
             stability=card.stability,
@@ -188,22 +223,7 @@ def submit_review(
         card.last_review = result.last_review
         card.node_id = node_id
 
-    review_log = ReviewLog(
-        id=str(uuid4()),
-        user_id=user.id,
-        item_id=item_id,
-        node_id=node_id,
-        rating=data.rating,
-        reviewed_at=now,
-        elapsed_days=result.elapsed_days,
-        scheduled_days=result.scheduled_days,
-        stability=result.stability,
-        difficulty=result.difficulty,
-    )
-    db.add(review_log)
-    db.commit()
-
-    return ReviewResultOut(
+    response_out = ReviewResultOut(
         item_id=item_id,
         user_id=user.id,
         node_id=node_id,
@@ -218,3 +238,39 @@ def submit_review(
         scheduled_days=result.scheduled_days,
         retrievability=result.retrievability,
     )
+    review_log = ReviewLog(
+        id=str(uuid4()),
+        user_id=user.id,
+        item_id=item_id,
+        node_id=node_id,
+        rating=data.rating,
+        reviewed_at=reviewed_at,
+        elapsed_days=result.elapsed_days,
+        scheduled_days=result.scheduled_days,
+        stability=result.stability,
+        difficulty=result.difficulty,
+        idempotency_key=clean_key,
+        result_json=response_out.model_dump_json() if clean_key is not None else None,
+    )
+    db.add(review_log)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if clean_key is not None:
+            existing = db.scalar(
+                select(ReviewLog).where(
+                    ReviewLog.user_id == user.id,
+                    ReviewLog.idempotency_key == clean_key,
+                )
+            )
+            if existing is not None:
+                if existing.item_id != item_id or existing.rating != data.rating:
+                    raise HTTPException(
+                        409, "Idempotency-Key already used for a different review"
+                    ) from None
+                if existing.result_json:
+                    return ReviewResultOut.model_validate_json(existing.result_json)
+        raise
+
+    return response_out
