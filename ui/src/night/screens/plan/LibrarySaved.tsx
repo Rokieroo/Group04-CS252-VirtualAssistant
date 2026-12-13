@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { errorMessage } from "../../../api/backend";
-import { editLibrary, savedKind, type LibraryItem, type SourceState } from "../../../api/personalLibrary";
+import { editLibrary, replaceLibraryItem, savedKey, savedKind, type LibraryItem, type SourceState } from "../../../api/personalLibrary";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
@@ -11,7 +11,6 @@ import { ResourceLink, SourceReader, useL, useOpenStage } from "./common";
 const DONE = new Set(["done", "verified_passed", "self_marked"]);
 type Status = "all" | "todo" | "done";
 type Row = { kind: "res"; key: string; item: Resource } | { kind: "saved"; key: string; item: LibraryItem; studied: boolean };
-const savedKey = (i: Pick<LibraryItem, "node_id" | "source_key">) => JSON.stringify([i.node_id, i.source_key]);
 export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
   const L = useL();
   const { courses, mode } = useApp();
@@ -79,9 +78,7 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
   }, [ready, total, onCount]);
 
   const replace = (next: LibraryItem) =>
-    saved.setData((old) =>
-      (old ?? []).flatMap((i) => (savedKey(i) === savedKey(next) ? (next.state === "none" && !next.note ? [] : [next]) : [i])),
-    );
+    saved.setData((old) => replaceLibraryItem(old ?? [], next));
 
   const types: [string, string][] = [
     ["user_material", L("My materials", "Tài liệu của tôi")],
