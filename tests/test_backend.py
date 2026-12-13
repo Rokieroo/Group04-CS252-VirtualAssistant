@@ -418,3 +418,97 @@ def test_reading_notifications_never_writes(client, app, headers, clock):
     # The reminder appears exactly 15 minutes before the 02:00 UTC session.
     assert not any(x["entry_id"] for x in early)
     assert sum(bool(x["entry_id"]) for x in due) == 1
+
+
+def test_learning_preferences_study_budget_and_planner_defaults(client, headers):
+    # Invalid bounds rejected (weekly_hours 2-30, max_daily_minutes 30-480)
+    assert (
+        client.patch(
+            "/api/v1/me/learning-preferences",
+            headers=headers,
+            json={"weekly_hours": 1},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch(
+            "/api/v1/me/learning-preferences",
+            headers=headers,
+            json={"max_daily_minutes": 481},
+        ).status_code
+        == 422
+    )
+
+    saved = client.patch(
+        "/api/v1/me/learning-preferences",
+        headers=headers,
+        json={"weekly_hours": 2, "max_daily_minutes": 60},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["weekly_hours"] == 2
+    assert saved.json()["max_daily_minutes"] == 60
+
+    fetched = client.get("/api/v1/me/learning-preferences", headers=headers)
+    assert fetched.status_code == 200
+    assert fetched.json()["weekly_hours"] == 2
+    assert fetched.json()["max_daily_minutes"] == 60
+
+    # Without availability, replan returns clear empty_reason
+    task(client, headers, duration_minutes=180, due_at="2030-01-12T22:00:00+07:00")
+    no_avail = client.post(
+        "/api/v1/schedule/replan",
+        headers=headers,
+        json={
+            "starts_at": "2030-01-07T08:00:00+07:00",
+            "ends_at": "2030-01-13T22:00:00+07:00",
+        },
+    )
+    assert no_avail.status_code == 200
+    assert no_avail.json()["empty_reason"] == "no_availability"
+
+    # With availability, replan without explicit limits respects saved 60 min/day & 120 min/week
+    client.put(
+        "/api/v1/availability",
+        headers=headers,
+        json={
+            "windows": [
+                {
+                    "starts_at": "2030-01-07T09:00:00+07:00",
+                    "ends_at": "2030-01-07T14:00:00+07:00",
+                },
+                {
+                    "starts_at": "2030-01-08T09:00:00+07:00",
+                    "ends_at": "2030-01-08T14:00:00+07:00",
+                },
+                {
+                    "starts_at": "2030-01-09T09:00:00+07:00",
+                    "ends_at": "2030-01-09T14:00:00+07:00",
+                },
+            ]
+        },
+    )
+    replan = client.post(
+        "/api/v1/schedule/replan",
+        headers=headers,
+        json={
+            "starts_at": "2030-01-07T08:00:00+07:00",
+            "ends_at": "2030-01-13T22:00:00+07:00",
+            "max_session_minutes": 60,
+        },
+    )
+    assert replan.status_code == 200
+    body = replan.json()
+    assert body["empty_reason"] is None
+    # 180 min task capped by 120 min weekly budget (60 min/day across 2 days)
+    scheduled_minutes = sum(
+        int(
+            (
+                datetime.fromisoformat(e["ends_at"])
+                - datetime.fromisoformat(e["starts_at"])
+            ).total_seconds()
+            // 60
+        )
+        for e in body["entries"]
+    )
+    assert scheduled_minutes == 120
+    assert body["unscheduled"][0]["minutes"] == 60
