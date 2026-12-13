@@ -4,7 +4,14 @@ import { SourcePageDialog } from "./course-setup/SourcePageDialog";
 import { Button } from "../components/Button";
 import { pageLabels, type Page } from "../navigation";
 import { call, errorMessage } from "../api/backend";
-import { editLibrary, type LibraryItem } from "../api/personalLibrary";
+import {
+  editLibrary,
+  replaceLibraryItem,
+  safeUrl,
+  savedKey,
+  savedKind,
+  type LibraryItem,
+} from "../api/personalLibrary";
 
 function SavedItem({
   item,
@@ -38,11 +45,12 @@ function SavedItem({
     kg_roadmap: item.roadmap_id,
     kg_node: item.node_id,
   });
+  const linkUrl = safeUrl(item.url);
   return (
     <article className="card core-panel">
       <h3>{item.title}</h3>
-      {item.url && /^https?:\/\//i.test(item.url) && (
-        <a href={item.url} target="_blank" rel="noreferrer">
+      {linkUrl && (
+        <a href={linkUrl} target="_blank" rel="noreferrer">
           Open source
         </a>
       )}
@@ -110,11 +118,13 @@ export function SourcesPage({
   live = false,
   courseId,
   titleSearch = "",
+  resourceKind,
 }: {
   go: (page: Page) => void;
   live?: boolean;
   courseId?: string;
   titleSearch?: string;
+  resourceKind?: string;
 }) {
   const [items, setItems] = useState<LibraryItem[] | null>(null),
     [error, setError] = useState(""),
@@ -146,6 +156,7 @@ export function SourcesPage({
     );
   const visible = items?.filter(
     (i) =>
+      (!resourceKind || savedKind(i) === resourceKind) &&
       (!courseId || i.course_id === courseId) &&
       i.title.toLocaleLowerCase().includes(titleSearch.trim().toLocaleLowerCase()) &&
       (!filter || filter === i.state) &&
@@ -189,20 +200,10 @@ export function SourcesPage({
           )}
           {visible?.map((item) => (
             <SavedItem
-              key={JSON.stringify([item.node_id, item.source_key])}
+              key={savedKey(item)}
               item={item}
               onChange={(next) =>
-                setItems(
-                  (old) =>
-                    old?.flatMap((i) =>
-                      i.node_id === next.node_id &&
-                      i.source_key === next.source_key
-                        ? next.state === "none" && !next.note
-                          ? []
-                          : [next]
-                        : [i],
-                    ) ?? [],
-                )
+                setItems((old) => replaceLibraryItem(old ?? [], next))
               }
             />
           ))}

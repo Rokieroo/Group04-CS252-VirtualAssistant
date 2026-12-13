@@ -310,3 +310,45 @@ test("K-12 accounts see Vietnamese Library and Schedule labels", async ({
     page.getByRole("heading", { name: "Hôm nay", exact: true }),
   ).toBeVisible();
 });
+
+test("saved upload controls stay scoped to the selected course and page (#412)", async ({ page }) => {
+  await installRoutes(page);
+  const source = {
+    course_id: "a", course_title: "Algorithms", node_id: "n1", roadmap_id: "r1",
+    node_title: "Trees", source_key: "p7", title: "Lecture.pdf", page: 7,
+    state: "pinned", note: "Review trees",
+  };
+  await page.route("**/api/v1/me/library", route => route.fulfill({ json: [
+    source,
+    { ...source, course_id: "b", node_id: "n2", source_key: "p8", note: "Other course" },
+    { ...source, source_key: "web", url: "https://example.org", page: null, note: "Web note" },
+  ] }));
+  await page.route("**/api/v1/concepts/n1/library", route => {
+    const change = route.request().postDataJSON();
+    expect(change.source_key).toBe("p7");
+    Object.assign(source, change);
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/#sources");
+  const saved = page.getByRole("region", { name: "Personal library" });
+  const kind = page.getByLabel("Resource type");
+  await page.getByRole("combobox", { name: "Course", exact: true }).selectOption("a");
+  await kind.selectOption("user_material");
+  await expect(saved.locator("textarea")).toHaveValue("Review trees");
+  await saved.locator("textarea").fill("Read again");
+  await saved.getByText("Save note").click();
+  await saved.getByText("Unpin").click();
+  await saved.getByText("Pin source").click();
+  await expect(saved.getByText("Unpin")).toBeVisible();
+  await saved.getByText("Hide source").click();
+  await saved.getByText("Show again").click();
+  await expect(saved.getByText("Hide source")).toBeVisible();
+  await kind.selectOption("external");
+  await expect(saved.locator("textarea")).toHaveValue("Web note");
+  await kind.selectOption("textbook");
+  await expect(saved).toHaveCount(0);
+  await page.reload();
+  await kind.selectOption("user_material");
+  await expect(saved.locator("textarea").nth(0)).toHaveValue("Read again");
+  await expect(saved.locator("textarea").nth(1)).toHaveValue("Other course");
+});

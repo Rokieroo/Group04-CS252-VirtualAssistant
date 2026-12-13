@@ -61,16 +61,43 @@ it("keeps notes and pin controls for saved upload pages under My materials (#412
   ];
   renderNight(<Library />, {
     route: "library",
-    api: (_m, p) => (p === "/me" ? { id: "u1", name: "A", account_level: "university" } : p === "/courses" ? COURSES.slice(0, 1) : p.endsWith("/roadmaps") ? [] : p === "/library" ? { items: [] } : p === "/me/library" ? saved : undefined),
+    api: (method, path, body) => {
+      if (path === "/me") return { id: "u1", name: "A", account_level: "university" };
+      if (path === "/courses") return COURSES.slice(0, 1);
+      if (path.endsWith("/roadmaps")) return [];
+      if (path === "/library") return { items: [] };
+      if (path === "/me/library") return saved;
+      if (method === "PATCH" && path === "/concepts/n1/library") {
+        const change = body as { source_key: string };
+        if (change.source_key !== "pg7") return undefined;
+        Object.assign(saved[0], change);
+        return {};
+      }
+    },
   });
   await screen.findByText("Open addressing notes");
   fireEvent.change(screen.getByLabelText("Resource type"), { target: { value: "user_material" } });
   await waitFor(() => expect(screen.queryByText("Open addressing notes")).toBeNull());
   expect(screen.getByDisplayValue("check p.7")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "More actions for Week06_Slides.pdf" })).toBeTruthy();
+  const note = screen.getByDisplayValue("check p.7");
+  fireEvent.change(note, { target: { value: "Review hashing" } });
+  fireEvent.blur(note);
+  await waitFor(() => expect(saved[0].note).toBe("Review hashing"));
+  async function choose(label: string, state: string) {
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Week06_Slides.pdf" }));
+    fireEvent.click(await screen.findByText(label));
+    await waitFor(() => expect(saved[0].state).toBe(state));
+  }
+  await choose("Unpin", "none");
+  await choose("Pin source", "pinned");
+  await choose("Hide from stage", "hidden");
+  fireEvent.click(await screen.findByText(/Show hidden sources/));
+  await choose("Show again", "none");
+  expect(saved[0].note).toBe("Review hashing");
+  expect(saved[1].note).toBe("x");
   fireEvent.change(screen.getByLabelText("Resource type"), { target: { value: "external" } });
   expect(await screen.findByText("Open addressing notes")).toBeTruthy();
-  expect(screen.queryByDisplayValue("check p.7")).toBeNull();
+  expect(screen.queryByDisplayValue("Review hashing")).toBeNull();
 });
 
 it("opens a recap stage from another course in that course", async () => {

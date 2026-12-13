@@ -13,6 +13,29 @@ export type LibraryItem = {
   state: SourceState;
   note: string;
 };
+export const safeUrl = (url?: string | null) =>
+  url && /^https?:\/\//i.test(url) ? url : null;
+/** Stable identity for a saved source on a specific roadmap stage. */
+export const savedKey = (i: Pick<LibraryItem, "node_id" | "source_key">) =>
+  JSON.stringify([i.node_id, i.source_key]);
+/** Which type filter a saved source belongs to: a web link, or a page of the learner's upload. */
+export const savedKind = (i: Pick<LibraryItem, "url" | "page">) =>
+  safeUrl(i.url) ? "external" : i.page != null ? "user_material" : "other";
+/** Apply an edit to a saved-source list, dropping entries with neither state nor note left. */
+export function replaceLibraryItem(
+  items: LibraryItem[],
+  next: LibraryItem,
+): LibraryItem[] {
+  const key = savedKey(next);
+  return items.flatMap((item) =>
+    savedKey(item) === key
+      ? next.state === "none" && !next.note
+        ? []
+        : [next]
+      : [item],
+  );
+}
+
 export function editLibrary(
   node: string,
   source_key: string,

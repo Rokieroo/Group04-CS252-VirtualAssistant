@@ -7,7 +7,7 @@
 import type { BusyBlock, Entry, Goal, Notification, Plan, PlanRequest, Report, Task, Window as FreeWindow } from "../../../api";
 import { BackendError, call } from "../../../api/backend";
 import { fetchCourseWorkspace } from "../../../api/courseWorkspace";
-import type { LibraryItem } from "../../../api/personalLibrary";
+import { safeUrl, type LibraryItem } from "../../../api/personalLibrary";
 import { fetchSavedSyllabus } from "../../../api/syllabus";
 import type { Roadmap } from "../../../api/types";
 
@@ -96,7 +96,7 @@ export function recordLibraryOpen(id: string) {
   void call("/library/" + enc(id) + ":open", { method: "POST" }).catch(() => undefined);
 }
 
-export const safeUrl = (url?: string | null) => (url && /^https?:\/\//i.test(url) ? url : null);
+export { safeUrl };
 export function domainOf(url?: string | null) {
   const u = safeUrl(url);
   if (!u) return null;

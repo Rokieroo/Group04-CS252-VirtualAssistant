@@ -141,7 +141,7 @@ describe("Program screen", () => {
     await waitFor(() => expect(within(card("C202")).getByText("Needs materials")).toBeTruthy());
 
     const syllabus = new File(["x"], "C202_syllabus.pdf", { type: "application/pdf" });
-    fireEvent.change(screen.getByTestId("file-crs_c-syllabus"), { target: { files: [syllabus] } });
+    fireEvent.change(await screen.findByTestId("file-crs_c-syllabus"), { target: { files: [syllabus] } });
     await waitFor(() => expect(within(card("C202")).getByText("Syllabus added")).toBeTruthy());
     expect(calls).toContain("POST /courses/crs_c/sources");
     expect(calls).toContain("POST /courses/crs_c/syllabus:parse");
@@ -214,7 +214,7 @@ describe("Program screen", () => {
     });
     await screen.findByRole("heading", { name: /Tier 2 · Core/ });
     await waitFor(() => expect(within(card("C202")).getByText("Needs materials")).toBeTruthy());
-    fireEvent.change(screen.getByTestId("file-crs_c-syllabus"), { target: { files: [new File(["x"], "C202_syllabus.pdf")] } });
+    fireEvent.change(await screen.findByTestId("file-crs_c-syllabus"), { target: { files: [new File(["x"], "C202_syllabus.pdf")] } });
     await waitFor(() => expect(within(card("C202")).getByText("Syllabus added")).toBeTruthy());
     // "Review syllabus" opens #syllabus/<id>, which reads the draft from this tab.
     expect(sessionStorage.getItem("pathly.syllabusDraft.crs_c")).not.toBeNull();
@@ -252,7 +252,7 @@ describe("Program screen", () => {
     });
     await screen.findByRole("heading", { name: /Tier 2 · Core/ });
     await waitFor(() => expect(within(card("C202")).getByText("Needs materials")).toBeTruthy());
-    fireEvent.change(screen.getByTestId("file-crs_c-syllabus"), { target: { files: [new File(["x"], "C202_syllabus.pdf")] } });
+    fireEvent.change(await screen.findByTestId("file-crs_c-syllabus"), { target: { files: [new File(["x"], "C202_syllabus.pdf")] } });
     await waitFor(() => expect(within(card("C202")).getByText("Syllabus added")).toBeTruthy());
     fireEvent.click(within(card("C202")).getByRole("button", { name: "Build roadmap · C202" }));
     // The list can't be read either: Build stays, but it checks first and says so.
@@ -284,7 +284,7 @@ describe("Program screen", () => {
     });
     await screen.findByRole("heading", { name: /Tier 2 · Core/ });
     await waitFor(() => expect(within(card("C202")).getByText("Needs materials")).toBeTruthy());
-    fireEvent.change(screen.getByTestId("file-crs_c-syllabus"), { target: { files: [new File(["x"], "C202_syllabus.pdf")] } });
+    fireEvent.change(await screen.findByTestId("file-crs_c-syllabus"), { target: { files: [new File(["x"], "C202_syllabus.pdf")] } });
     fireEvent.click(await within(card("B201")).findByRole("button", { name: "Build roadmap · B201" }));
     await waitFor(() => expect(parses).toBe(2));
     act(() => void window.dispatchEvent(new Event(SESSION_ENDED)));
