@@ -11332,6 +11332,19 @@
             ],
             "title": "Credits"
           },
+          "semester": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semester"
+          },
           "tier": {
             "anyOf": [
               {
@@ -11430,6 +11443,30 @@
             ],
             "title": "Raw Text"
           },
+          "program_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program Name"
+          },
+          "source_file": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source File"
+          },
           "level": {
             "type": "string",
             "enum": [
@@ -11516,6 +11553,28 @@
             "type": "string",
             "title": "Origin",
             "default": "syllabus_import"
+          },
+          "credits": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credits"
+          },
+          "semester": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semester"
           }
         },
         "type": "object",
@@ -11620,6 +11679,45 @@
         ],
         "title": "ProgramMapOut"
       },
+      "ProgramMapProgramOut": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "source_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source File"
+          },
+          "total_credits": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Credits"
+          }
+        },
+        "type": "object",
+        "title": "ProgramMapProgramOut"
+      },
       "ProgramMapTierOut": {
         "properties": {
           "tier": {
@@ -11697,6 +11795,9 @@
             ],
             "title": "Track",
             "default": "it_cs"
+          },
+          "program": {
+            "$ref": "#/components/schemas/ProgramMapProgramOut"
           },
           "up_next": {
             "anyOf": [

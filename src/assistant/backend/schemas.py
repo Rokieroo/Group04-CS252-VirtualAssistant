@@ -1331,6 +1331,12 @@ class ProgramMapTierOut(Output):
     label: str
 
 
+class ProgramMapProgramOut(Output):
+    name: str | None = None
+    source_file: str | None = None
+    total_credits: float | None = None
+
+
 class ProgramMapCourseOut(Output):
     id: str
     roadmap_id: str | None = None
@@ -1340,6 +1346,8 @@ class ProgramMapCourseOut(Output):
     status: str = "available"
     progress_pct: float = 0.0
     origin: str = "syllabus_import"
+    credits: float | None = None
+    semester: int | None = None
 
 
 class ProgramMapEdgeOut(Output):
@@ -1352,6 +1360,7 @@ class ProgramMapEdgeOut(Output):
 
 class ProgramMapViewOut(Output):
     track: Literal["it_cs", "k12_vn"] = "it_cs"
+    program: ProgramMapProgramOut = Field(default_factory=ProgramMapProgramOut)
     up_next: ProgramMapUpNextOut | None = None
     term_progress_pct: float = 0.0
     tiers: list[ProgramMapTierOut] = Field(default_factory=list)
@@ -1507,9 +1516,30 @@ class ProgramImportCourseIn(FlexibleInput):
     code: str = Field(default="", max_length=64)
     title: Title
     credits: float | None = Field(default=None, ge=0, le=50)
+    semester: int | None = Field(default=None, ge=1, le=20)
     tier: int | None = Field(default=None, ge=1, le=10)
     language: Annotated[str, StringConstraints(pattern=r"^(vi|en)$")] | None = None
     source_page: int | None = Field(default=None, ge=1)
+
+    @field_validator("semester", mode="before")
+    @classmethod
+    def _parse_semester(cls, value: Any) -> int | None:
+        if value is None or isinstance(value, bool):
+            return None if value is None else value
+        if isinstance(value, str):
+            text = value.strip()
+            if not text:
+                return None
+            import re
+
+            match = re.fullmatch(
+                r"(?:(?:semester|sem|hk|học\s*kỳ)\s*[:.]?\s*)?(\d{1,2})",
+                text,
+                re.IGNORECASE,
+            )
+            if match:
+                return int(match.group(1))
+        return value
 
 
 class ProgramImportEdgeIn(FlexibleInput):
@@ -1523,6 +1553,8 @@ class ProgramImportEdgeIn(FlexibleInput):
 
 class ProgramImportIn(FlexibleInput):
     raw_text: str | None = Field(default=None, max_length=200000)
+    program_name: str | None = Field(default=None, max_length=200)
+    source_file: str | None = Field(default=None, max_length=255)
     level: AccountLevel = "university"
     language: Literal["vi", "en"] = "vi"
     courses: list[ProgramImportCourseIn] = Field(default_factory=list)
