@@ -1404,16 +1404,10 @@ class CourseWorkspaceOut(Output):
     edges: list[WorkspaceEdgeOut] = Field(default_factory=list)
 
 # --- Grounded Stage Assessment Fetch (issue #332, ADR-004 Option B) ----------
-StageQuestionKind = Literal[
-    "multiple_choice", "true_false", "fill_blank", "short_answer"
-]
-
-
 class StageQuestionOut(Output):
-    """Anti-cheat question contract: never exposes correct_index, expected_answer, or explanation."""
+    """Anti-cheat question contract: never exposes correct_index or explanation."""
 
     id: str
-    kind: StageQuestionKind = "multiple_choice"
     prompt: str
     choices: list[str]
     origin: Literal["catalog", "user_material", "ai_formative"]
@@ -1445,14 +1439,7 @@ class StageProgressOut(Output):
 
 class AnswerSubmitIn(Input):
     question_id: str = Field(min_length=1, max_length=64)
-    selected_index: int | None = Field(default=None, ge=0, le=10)
-    answer_text: str | None = Field(default=None, max_length=2000)
-
-    @model_validator(mode="after")
-    def _require_choice_or_text(self):
-        if self.selected_index is None and self.answer_text is None:
-            raise ValueError("Provide either selected_index or answer_text.")
-        return self
+    selected_index: int = Field(ge=0, le=10)
 
 
 class AssessmentSubmitIn(Input):
@@ -1462,10 +1449,8 @@ class AssessmentSubmitIn(Input):
 class QuestionResultOut(Output):
     question_id: str
     correct: bool
-    selected_index: int | None = None
-    correct_index: int | None = None
-    answer_text: str | None = None
-    expected_answer: str | None = None
+    selected_index: int
+    correct_index: int
     explanation: str
     source_ref: str
     source_page: int | None = None

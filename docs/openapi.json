@@ -5330,20 +5330,6 @@
               "type": "string",
               "title": "Node Id"
             }
-          },
-          {
-            "name": "mode",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "mcq",
-                "mixed"
-              ],
-              "type": "string",
-              "default": "mcq",
-              "title": "Mode"
-            }
           }
         ],
         "responses": {
@@ -6641,35 +6627,17 @@
             "title": "Question Id"
           },
           "selected_index": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 10.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
             "title": "Selected Index"
-          },
-          "answer_text": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answer Text"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "question_id"
+          "question_id",
+          "selected_index"
         ],
         "title": "AnswerSubmitIn"
       },
@@ -12053,48 +12021,12 @@
             "title": "Correct"
           },
           "selected_index": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
             "title": "Selected Index"
           },
           "correct_index": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
             "title": "Correct Index"
-          },
-          "answer_text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answer Text"
-          },
-          "expected_answer": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expected Answer"
           },
           "explanation": {
             "type": "string",
@@ -12124,6 +12056,8 @@
         "required": [
           "question_id",
           "correct",
+          "selected_index",
+          "correct_index",
           "explanation",
           "source_ref",
           "quote"
@@ -14118,17 +14052,6 @@
             "type": "string",
             "title": "Id"
           },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "multiple_choice",
-              "true_false",
-              "fill_blank",
-              "short_answer"
-            ],
-            "title": "Kind",
-            "default": "multiple_choice"
-          },
           "prompt": {
             "type": "string",
             "title": "Prompt"
@@ -14195,7 +14118,7 @@
           "quote"
         ],
         "title": "StageQuestionOut",
-        "description": "Anti-cheat question contract: never exposes correct_index, expected_answer, or explanation."
+        "description": "Anti-cheat question contract: never exposes correct_index or explanation."
       },
       "SubjectGap": {
         "properties": {
