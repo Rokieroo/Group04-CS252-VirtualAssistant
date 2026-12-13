@@ -62,7 +62,8 @@ CREATE TABLE IF NOT EXISTS courses (
     created_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     code        TEXT,
     origin      TEXT NOT NULL DEFAULT 'syllabus_import',
-    gating_mode TEXT NOT NULL DEFAULT 'strict'
+    gating_mode TEXT NOT NULL DEFAULT 'strict',
+    hidden      BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS auth_sessions (
@@ -871,7 +872,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0036_program_map_meta'
+SELECT '0037_course_hidden'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
