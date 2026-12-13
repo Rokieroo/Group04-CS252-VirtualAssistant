@@ -424,9 +424,12 @@ def test_hide_and_delete_course_cascade_and_ownership(client, app, headers, head
     from assistant.backend.catalog_models import Concept, Item
     from assistant.backend.models import (
         Course,
+        CoursePrereq,
         ReviewCard,
+        ReviewLog,
         Roadmap,
         RoadmapNode,
+        ScheduleEntry,
         Source,
         Task,
     )
@@ -463,6 +466,17 @@ def test_hide_and_delete_course_cascade_and_ownership(client, app, headers, head
     assert {c["id"] for c in all_courses} == {c1["id"], c2["id"]}
     visible_only = client.get("/api/v1/courses?include_hidden=false", headers=headers).json()
     assert [c["id"] for c in visible_only] == [c2["id"]]
+
+    # Unhiding restores visibility across reloads
+    unhidden = client.patch(
+        f"/api/v1/courses/{c1['id']}",
+        headers=headers,
+        json={"hidden": False},
+    )
+    assert unhidden.status_code == 200
+    assert unhidden.json()["hidden"] is False
+    visible_again = client.get("/api/v1/courses?include_hidden=false", headers=headers).json()
+    assert {c["id"] for c in visible_again} == {c1["id"], c2["id"]}
 
     # Seed roadmap, node, source, concept, item, review_card, task, prereq on c1
     rm = client.post(
@@ -501,6 +515,18 @@ def test_hide_and_delete_course_cascade_and_ownership(client, app, headers, head
             )
         )
         db.add(
+            ReviewLog(
+                id="rlog-del-1",
+                user_id=owner_id,
+                item_id="item-del-1",
+                node_id=node_id,
+                rating=3,
+                reviewed_at=datetime(2030, 1, 7, tzinfo=UTC),
+                stability=2.0,
+                difficulty=5.0,
+            )
+        )
+        db.add(
             Task(
                 id="task-del-1",
                 created_at=datetime(2030, 1, 7, tzinfo=UTC),
@@ -514,6 +540,19 @@ def test_hide_and_delete_course_cascade_and_ownership(client, app, headers, head
                 due_at=datetime(2030, 1, 10, tzinfo=UTC),
                 status="pending",
                 roadmap_node_id=node_id,
+            )
+        )
+        db.flush()
+        db.add(
+            ScheduleEntry(
+                id="sched-del-1",
+                created_at=datetime(2030, 1, 7, tzinfo=UTC),
+                user_id=owner_id,
+                task_id="task-del-1",
+                starts_at=datetime(2030, 1, 8, 9, 0, tzinfo=UTC),
+                ends_at=datetime(2030, 1, 8, 9, 30, tzinfo=UTC),
+                status="planned",
+                actual_minutes=0,
             )
         )
         db.commit()
@@ -534,5 +573,8 @@ def test_hide_and_delete_course_cascade_and_ownership(client, app, headers, head
         assert db.get(RoadmapNode, node_id) is None
         assert db.get(Source, "src-del-1") is None
         assert db.get(ReviewCard, (owner_id, "item-del-1")) is None
+        assert db.get(ReviewLog, "rlog-del-1") is None
         assert db.get(Task, "task-del-1") is None
+        assert db.get(ScheduleEntry, "sched-del-1") is None
+        assert db.query(CoursePrereq).filter_by(parent_course_id=c1["id"]).all() == []
         assert db.get(Course, c2["id"]) is not None

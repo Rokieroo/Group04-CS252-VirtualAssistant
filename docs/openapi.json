@@ -5457,6 +5457,20 @@
               "type": "string",
               "title": "Node Id"
             }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mcq",
+                "mixed"
+              ],
+              "type": "string",
+              "default": "mcq",
+              "title": "Mode"
+            }
           }
         ],
         "responses": {
@@ -6754,17 +6768,35 @@
             "title": "Question Id"
           },
           "selected_index": {
-            "type": "integer",
-            "maximum": 10.0,
-            "minimum": 0.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Selected Index"
+          },
+          "answer_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Text"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "question_id",
-          "selected_index"
+          "question_id"
         ],
         "title": "AnswerSubmitIn"
       },
@@ -7179,6 +7211,23 @@
             ],
             "title": "Kind",
             "default": "material"
+          },
+          "material_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "slides",
+                  "textbook",
+                  "past_exam",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Kind"
           }
         },
         "type": "object",
@@ -10459,6 +10508,35 @@
               }
             ],
             "title": "Format"
+          },
+          "material_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "slides",
+                  "textbook",
+                  "past_exam",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Kind"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
           }
         },
         "type": "object",
@@ -12272,12 +12350,48 @@
             "title": "Correct"
           },
           "selected_index": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Selected Index"
           },
           "correct_index": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Correct Index"
+          },
+          "answer_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Text"
+          },
+          "expected_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Answer"
           },
           "explanation": {
             "type": "string",
@@ -12307,8 +12421,6 @@
         "required": [
           "question_id",
           "correct",
-          "selected_index",
-          "correct_index",
           "explanation",
           "source_ref",
           "quote"
@@ -14168,6 +14280,35 @@
               "material"
             ],
             "title": "Kind"
+          },
+          "material_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "slides",
+                  "textbook",
+                  "past_exam",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Kind"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
           }
         },
         "type": "object",
@@ -14303,6 +14444,17 @@
             "type": "string",
             "title": "Id"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "multiple_choice",
+              "true_false",
+              "fill_blank",
+              "short_answer"
+            ],
+            "title": "Kind",
+            "default": "multiple_choice"
+          },
           "prompt": {
             "type": "string",
             "title": "Prompt"
@@ -14369,7 +14521,7 @@
           "quote"
         ],
         "title": "StageQuestionOut",
-        "description": "Anti-cheat question contract: never exposes correct_index or explanation."
+        "description": "Anti-cheat question contract: never exposes correct_index, expected_answer, or explanation."
       },
       "SubjectGap": {
         "properties": {
@@ -15327,6 +15479,35 @@
               "material"
             ],
             "title": "Kind"
+          },
+          "material_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "slides",
+                  "textbook",
+                  "past_exam",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Kind"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
           },
           "status": {
             "type": "string",

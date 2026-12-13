@@ -150,6 +150,12 @@ class Source(Base):
     kind: Mapped[str] = mapped_column(
         Text, default="material", server_default="material"
     )  # syllabus | material
+    material_kind: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )  # slides | textbook | past_exam | other
+    created_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime(), nullable=True, default=utcnow
+    )
     __table_args__ = (
         CheckConstraint("page >= 1", name="ck_sources_page"),
         UniqueConstraint("course_id", "file_name", "page"),
@@ -994,9 +1000,13 @@ class FormativeAssessment(Base):
         Text, ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     question_index: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    kind: Mapped[str] = mapped_column(
+        Text, default="multiple_choice", server_default="multiple_choice"
+    )
     prompt: Mapped[str] = mapped_column(Text)
     choices_json: Mapped[str] = mapped_column(Text)
-    correct_index: Mapped[int] = mapped_column(Integer)
+    correct_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    expected_answer: Mapped[str | None] = mapped_column(Text, nullable=True)
     origin: Mapped[str] = mapped_column(
         Text, default="ai_formative", server_default="ai_formative"
     )
@@ -1014,7 +1024,16 @@ class FormativeAssessment(Base):
         UTCDateTime(), default=utcnow, server_default=func.current_timestamp()
     )
     __table_args__ = (
-        CheckConstraint("correct_index >= 0", name="ck_formative_correct_index"),
+        CheckConstraint(
+            "kind IN ('multiple_choice', 'true_false', 'fill_blank', 'short_answer')",
+            name="ck_formative_kind",
+        ),
+        CheckConstraint(
+            "(kind IN ('multiple_choice', 'true_false') AND correct_index IS NOT NULL AND correct_index >= 0) "
+            "OR (kind IN ('fill_blank', 'short_answer') AND correct_index IS NULL "
+            "AND expected_answer IS NOT NULL AND expected_answer <> '')",
+            name="ck_formative_answer_key",
+        ),
         CheckConstraint(
             "origin IN ('catalog', 'user_material', 'ai_formative')",
             name="ck_formative_origin",

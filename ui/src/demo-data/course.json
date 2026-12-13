@@ -1,5 +1,5 @@
 {
-  "schema": "b7c88c9e128b0787d4040769851d3f92786480cb473c499fdba9b017f5731393",
+  "schema": "950f3772250b907aaa7feb4ae7008909c1c46832bb49af6af6cb213e57559ed4",
   "responses": {
     "POST /roadmap-nodes/00000000-0000-0000-0000-000000000144/exercises/6f052b6f-5c91-56de-a793-c35ba8aa7c2e/hints": {
       "exercise_id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",
@@ -74,7 +74,9 @@
         "file_name": "Practice.txt",
         "page": 1,
         "text": "Problem framing\nTo identify the stakeholders in a problem statement, list the end users, operational staff, project sponsors, and regulators affected by the system.\nExercise 1: Identify the stakeholders in a problem statement.\nAnswer: End users, operational staff, project sponsors, and regulators.",
-        "kind": "material"
+        "kind": "material",
+        "material_kind": null,
+        "created_at": "2026-11-23T09:00:00Z"
       }
     ],
     "GET /courses/00000000-0000-0000-0000-00000000013a/syllabus": {

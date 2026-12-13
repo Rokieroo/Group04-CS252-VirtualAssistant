@@ -8,6 +8,7 @@ export type CourseEdgeOrigin = "curriculum_seed" | "llm_inferred" | "user";
 export type StageEdgeKind = "strict" | "soft";
 export type StageEdgeOrigin = "llm" | "user" | "week_order";
 export type QuestionOrigin = "catalog" | "user_material" | "ai_formative";
+export type QuestionKind = "multiple_choice" | "true_false" | "fill_blank" | "short_answer";
 export type ProficiencyLevel = "basic" | "intermediate" | "advanced";
 export type StageStatus =
   | "locked"
@@ -41,6 +42,7 @@ export interface LabelMap {
 
 export interface CitedQuestion {
   id: string;
+  kind?: QuestionKind;
   prompt: string;
   choices: string[];
   origin: QuestionOrigin;
@@ -265,8 +267,10 @@ export interface StageAssessmentOut {
 export interface QuestionResultOut {
   question_id: string;
   correct: boolean;
-  selected_index: number;
-  correct_index: number;
+  selected_index: number | null;
+  correct_index: number | null;
+  answer_text?: string | null;
+  expected_answer?: string | null;
   explanation: string;
   source_ref: string;
   source_page: number | null;

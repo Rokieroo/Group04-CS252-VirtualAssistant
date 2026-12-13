@@ -101,10 +101,18 @@ def get_course_workspace(course_id: str, request: Request, db: DB, user: Current
 
 
 @router.get("/roadmap-nodes/{node_id}/assessment", response_model=StageAssessmentOut)
-def get_stage_assessment(node_id: str, db: DB, user: CurrentUser, llm: LLM):
+def get_stage_assessment(
+    node_id: str,
+    db: DB,
+    user: CurrentUser,
+    llm: LLM,
+    mode: Literal["mcq", "mixed"] = Query("mcq"),
+):
     """Return 3-5 citation-grounded formative questions for a stage (never leaks answers)."""
     node, roadmap, course = _owned_node_context(db, node_id, user.id)
-    return get_or_create_stage_assessment(db, node, roadmap, course, user, llm=llm)
+    return get_or_create_stage_assessment(
+        db, node, roadmap, course, user, llm=llm, mode=mode
+    )
 
 
 @router.post("/roadmap-nodes/{node_id}/open", status_code=204)
