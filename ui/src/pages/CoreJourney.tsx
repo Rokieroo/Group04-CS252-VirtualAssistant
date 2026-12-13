@@ -59,46 +59,18 @@ import {
   type UploadOptions,
 } from "../api/core";
 import "./core-journey.css";
+import {
+  SELF_EDGE_ERROR,
+  confirmingKey,
+  confirmingNow,
+  draftKey,
+  forgetSyllabusDrafts,
+  keptDraft,
+  store,
+  title,
+} from "./core-journey/draftStorage";
 
-const SELF_EDGE_ERROR = "A stage cannot be linked to itself.";
-
-const DRAFT_PREFIX = "pathly.syllabusDraft.";
-const draftKey = (courseId: string) => DRAFT_PREFIX + courseId;
-/** Sign-out forgets every kept draft, so the next account in this tab never sees one. */
-export function forgetSyllabusDrafts() {
-  try {
-    for (const key of Object.keys(sessionStorage))
-      if (key.startsWith(DRAFT_PREFIX)) sessionStorage.removeItem(key);
-  } catch {
-    // Storage blocked: nothing was kept.
-  }
-}
-const confirmingKey = (courseId: string) => draftKey(courseId) + ":confirming";
-function store(key: string, value: string | null) {
-  try {
-    if (value === null) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, value);
-  } catch {
-    // Storage blocked or full: the draft still lives in this view.
-  }
-}
-function confirmingNow(courseId: string) {
-  try {
-    return sessionStorage.getItem(confirmingKey(courseId)) !== null;
-  } catch {
-    return false;
-  }
-}
-function keptDraft(courseId: string): SyllabusDraft | null {
-  try {
-    return JSON.parse(sessionStorage.getItem(draftKey(courseId)) || "null");
-  } catch {
-    return null;
-  }
-}
-
-const title = (node: RoadmapNode | undefined) =>
-  node?.title || "Untitled stage";
+export { forgetSyllabusDrafts };
 export function CoreJourney({
   k12 = false,
   page,
