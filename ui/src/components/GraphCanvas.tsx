@@ -6,358 +6,55 @@ import {
   drawMinimap,
   minimapPointToWorld,
 } from "./GraphMinimap";
+import { GraphCycleAlert, GraphLegend, GraphToolbar } from "./graph/GraphOverlay";
+import {
+  curve,
+  findCyclePath,
+  glyphRadius,
+  normalizeWheelDeltaY,
+  pointOn,
+} from "./graph/geometry";
+import {
+  GRAPH_FALLBACK,
+  GRAPH_METRICS_FALLBACK,
+  PALETTE_KEYS,
+  computeNodeRadius,
+  motionEase,
+  readGraphMetrics,
+  readPalette,
+  withAlpha,
+  type GraphMetrics,
+  type GraphPalette,
+} from "./graph/theme";
+import {
+  COLUMN_WIDTH,
+  DEFAULT_MIN_ZOOM,
+  EDGE_LABEL,
+  FIT_MIN_ZOOM_FLOOR,
+  FONT_STACK,
+  HEADER_FONT,
+  MAX_ZOOM,
+  ROW_HEIGHT,
+  TAG_FONT,
+  WHEEL_BURST_CAP_PX,
+  WHEEL_BURST_WINDOW_MS,
+  WHEEL_SENSITIVITY,
+  type GraphCanvasProps,
+  type GraphEdge,
+  type GraphNode,
+  type InternalNode,
+  type Point,
+} from "./graph/types";
 
-export interface GraphNode {
-  id: string;
-  title: string;
-  type: "topic" | "milestone";
-  week?: number | null;
-  layer?: number | null;
-  est_minutes?: number;
-  status?:
-    | "not_started"
-    | "in_progress"
-    | "mastered"
-    | "review_due"
-    | "locked"
-    | "available";
-  sources_status?: "sufficient" | "insufficient" | "pending";
-  known?: string | null;
-  clo?: string[];
-  covers?: string[];
-  x?: number;
-  y?: number;
-  pinned?: boolean;
-}
-
-export interface GraphEdge {
-  parent_id: string;
-  child_id: string;
-  kind?: "strict" | "soft" | "covers";
-  origin?: "week_order" | "llm" | "user" | "milestone_covers";
-  confidence?: number;
-  reason?: string;
-}
-
-export interface GraphCanvasProps {
-  graphId?: string;
-  nodes: GraphNode[];
-  edges: GraphEdge[];
-  cycleEdges?: GraphEdge[];
-  layout?: "week" | "force";
-  selectedId?: string | null;
-  highlightedIds?: string[];
-  onSelect?: (nodeId: string | null) => void;
-  onEdgeCreate?: (
-    parentId: string,
-    childId: string,
-  ) => Promise<boolean | void> | boolean | void;
-  onLayoutChange?: (
-    positions: Array<{
-      node_id: string;
-      x: number;
-      y: number;
-      pinned: boolean;
-    }>,
-  ) => void;
-  onLayoutModeChange?: (mode: "week" | "force") => void;
-  cyclePath?: string[] | null;
-  className?: string;
-}
-
-interface InternalNode extends GraphNode {
-  vx: number;
-  vy: number;
-  radius: number;
-  displayX: number;
-  displayY: number;
-  /** Where the node is easing to after a layout change; unset once it arrives. */
-  targetX?: number;
-  targetY?: number;
-}
-
-/** Drawn radius: a milestone diamond reaches past its nominal radius. */
-const glyphRadius = (n: InternalNode) =>
-  n.type === "milestone" ? n.radius * 1.15 : n.radius;
-
-/**
- * Checks if adding `parentId -> childId` introduces a cycle.
- * Returns the cycle path (e.g. `['B', 'A', 'B']`) if cycle detected, or `null` if DAG is preserved.
- */
-export function findCyclePath(
-  edges: Array<{ parent_id: string; child_id: string }>,
-  parentId: string,
-  childId: string,
-): string[] | null {
-  if (parentId === childId) {
-    return [parentId, parentId];
-  }
-
-  const adjacency = new Map<string, string[]>();
-  for (const edge of edges) {
-    if (!adjacency.has(edge.parent_id)) {
-      adjacency.set(edge.parent_id, []);
-    }
-    adjacency.get(edge.parent_id)!.push(edge.child_id);
-  }
-
-  // BFS / DFS from childId to see if we can reach parentId
-  const queue: Array<{ node: string; path: string[] }> = [
-    { node: childId, path: [parentId, childId] },
-  ];
-  const visited = new Set<string>([childId]);
-
-  while (queue.length > 0) {
-    const { node, path } = queue.shift()!;
-    if (node === parentId) {
-      return path;
-    }
-    const children = adjacency.get(node) || [];
-    for (const child of children) {
-      if (child === parentId) {
-        return [...path, parentId];
-      }
-      if (!visited.has(child)) {
-        visited.add(child);
-        queue.push({ node: child, path: [...path, child] });
-      }
-    }
-  }
-
-  return null;
-}
-
-/**
- * Canvas colors come from CSS tokens on the container (GraphCanvas.css), so the graph
- * follows the app theme and accent. Canvas cannot read `var(--x)`, so each token is
- * resolved through a hidden swatch's computed `color`. These are the fallbacks when a
- * token cannot be resolved (tests, very old browsers).
- */
-export const GRAPH_FALLBACK = {
-  surface: "#ffffff",
-  band: "#f4f6fb",
-  grid: "#dfe4ee",
-  ink: "#182439",
-  muted: "#66748a",
-  edge: "#8a96ab",
-  accent: "#6654d9",
-  success: "#13805c",
-  warning: "#b7791f",
-  danger: "#c0392b",
+export {
+  GRAPH_FALLBACK,
+  findCyclePath,
+  normalizeWheelDeltaY,
+  type GraphCanvasProps,
+  type GraphEdge,
+  type GraphNode,
+  type GraphPalette,
 };
-export type GraphPalette = typeof GRAPH_FALLBACK;
-const PALETTE_KEYS = Object.keys(GRAPH_FALLBACK) as (keyof GraphPalette)[];
-
-/** Canvas geometry and motion; mirrors the `--graph-*` tokens in GraphCanvas.css. */
-const GRAPH_METRICS_FALLBACK = {
-  nodeRadiusMin: 16,
-  nodeRadiusMax: 28,
-  edgeWidth: 1.2,
-  edgeWidthStrong: 1.8,
-  edgeWidthCycle: 2.5,
-  ringWidth: 1.5,
-  ringWidthActive: 2.5,
-  ringWidthSelected: 3,
-  motionDurationMs: 220, // --duration-base
-};
-type GraphMetrics = typeof GRAPH_METRICS_FALLBACK;
-type LengthMetric = Exclude<keyof GraphMetrics, "motionDurationMs">;
-const LENGTH_TOKENS: Record<LengthMetric, string> = {
-  nodeRadiusMin: "--graph-node-radius-min",
-  nodeRadiusMax: "--graph-node-radius-max",
-  edgeWidth: "--graph-edge-width",
-  edgeWidthStrong: "--graph-edge-width-strong",
-  edgeWidthCycle: "--graph-edge-width-cycle",
-  ringWidth: "--graph-ring-width",
-  ringWidthActive: "--graph-ring-width-active",
-  ringWidthSelected: "--graph-ring-width-selected",
-};
-
-function readGraphMetrics(container: HTMLElement | null): GraphMetrics {
-  const metrics = { ...GRAPH_METRICS_FALLBACK };
-  if (!container || typeof getComputedStyle !== "function") return metrics;
-  const style = getComputedStyle(container);
-  for (const [key, token] of Object.entries(LENGTH_TOKENS) as [
-    LengthMetric,
-    string,
-  ][]) {
-    const px = parseFloat(style.getPropertyValue(token));
-    if (px > 0) metrics[key] = px;
-  }
-  metrics.nodeRadiusMax = Math.max(
-    metrics.nodeRadiusMin,
-    metrics.nodeRadiusMax,
-  );
-  const duration = style.getPropertyValue("--graph-motion-duration").trim();
-  const value = parseFloat(duration);
-  if (value >= 0) {
-    const seconds = duration.endsWith("s") && !duration.endsWith("ms");
-    metrics.motionDurationMs = seconds ? value * 1000 : value;
-  }
-  return metrics;
-}
-
-function computeNodeRadius(node: GraphNode, m: GraphMetrics): number {
-  const clamped = Math.max(30, Math.min(node.est_minutes ?? 60, 240));
-  return (
-    m.nodeRadiusMin +
-    ((clamped - 30) / 210) * (m.nodeRadiusMax - m.nodeRadiusMin)
-  );
-}
-
-/** Per-frame lerp factor: the default duration keeps `baseFactor`, slower tokens ease gentler. */
-function motionEase(durationMs: number, baseFactor: number): number {
-  if (durationMs <= 0) return 1;
-  const scaled =
-    baseFactor * (GRAPH_METRICS_FALLBACK.motionDurationMs / durationMs);
-  return Math.min(0.95, Math.max(0.08, scaled));
-}
-
-function readPalette(swatches: HTMLElement | null): GraphPalette {
-  const palette = { ...GRAPH_FALLBACK };
-  if (!swatches || typeof getComputedStyle !== "function") return palette;
-  const declared = getComputedStyle(swatches);
-  for (const key of PALETTE_KEYS) {
-    // An undeclared token would resolve to the inherited text colour; keep the fallback.
-    if (!declared.getPropertyValue(`--graph-${key}`).trim()) continue;
-    const el = swatches.querySelector<HTMLElement>(`[data-token="${key}"]`);
-    const color = el ? toRgb(getComputedStyle(el).color) : "";
-    if (color) palette[key] = color;
-  }
-  return palette;
-}
-
-/** Any CSS colour (oklab, color-mix results, …) as `rgb(r, g, b)`, or "" if unknown. */
-let probe: CanvasRenderingContext2D | null | undefined;
-function toRgb(color: string): string {
-  if (!color) return "";
-  if (/^rgba?\(/.test(color)) return color;
-  if (probe === undefined) {
-    try {
-      probe = document
-        .createElement("canvas")
-        .getContext("2d", { willReadFrequently: true });
-    } catch {
-      probe = null;
-    }
-  }
-  if (!probe || typeof probe.getImageData !== "function") return "";
-  try {
-    probe.clearRect(0, 0, 1, 1);
-    probe.fillStyle = "#000";
-    probe.fillStyle = color;
-    probe.fillRect(0, 0, 1, 1);
-    const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
-    return `rgb(${r}, ${g}, ${b})`;
-  } catch {
-    return "";
-  }
-}
-
-/** `rgb(1, 2, 3)` / `#abc` with an alpha, for faint versions of a token. */
-function withAlpha(color: string, alpha: number): string {
-  const rgb = color.match(/rgba?\(([^)]+)\)/);
-  if (rgb) {
-    const [r, g, b] = rgb[1].split(/[ ,/]+/).filter(Boolean);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
-  const hex = color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-  if (hex) {
-    const h =
-      hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join("") : hex[1];
-    const n = parseInt(h, 16);
-    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-  }
-  return color;
-}
-
-const EDGE_LABEL: Record<string, string> = {
-  strict: "Required prerequisite",
-  soft: "Recommended prerequisite",
-  covers: "Covered by milestone",
-};
-const COLUMN_WIDTH = 180;
-const ROW_HEIGHT = 85;
-const FONT_STACK = 'Geist, "Segoe UI", Arial, sans-serif';
-const HEADER_FONT = `600 10.5px ${FONT_STACK}`;
-const TAG_FONT = `500 11px ${FONT_STACK}`;
-const MAX_ZOOM = 3.0;
-const DEFAULT_MIN_ZOOM = 0.2;
-const FIT_MIN_ZOOM_FLOOR = 0.05;
-const WHEEL_SENSITIVITY = Math.log(1.1) / 100;
-const WHEEL_MAX_STEP_PX = 240;
-const WHEEL_BURST_WINDOW_MS = 80;
-const WHEEL_BURST_CAP_PX = 450;
-
-export function normalizeWheelDeltaY(
-  deltaY: number,
-  deltaMode = 0,
-  viewportHeight = 600,
-): number {
-  if (!Number.isFinite(deltaY) || deltaY === 0) return 0;
-  const unitScale =
-    deltaMode === 1
-      ? 16
-      : deltaMode === 2
-        ? Math.max(400, viewportHeight * 0.8)
-        : 1;
-  const scaled = deltaY * unitScale;
-  return Math.max(-WHEEL_MAX_STEP_PX, Math.min(WHEEL_MAX_STEP_PX, scaled));
-}
-
-type Point = { x: number; y: number };
-interface Placed {
-  displayX: number;
-  displayY: number;
-  radius: number;
-  type: "topic" | "milestone";
-}
-
-/** The cubic curve of an edge, trimmed to both node rims along its own tangents. */
-function curve(a: Placed, b: Placed) {
-  const dx = b.displayX - a.displayX;
-  const dy = b.displayY - a.displayY;
-  const horizontal = Math.abs(dx) >= Math.abs(dy);
-  const pull = (horizontal ? dx : dy) * 0.5;
-  const c1: Point = horizontal
-    ? { x: a.displayX + pull, y: a.displayY }
-    : { x: a.displayX, y: a.displayY + pull };
-  const c2: Point = horizontal
-    ? { x: b.displayX - pull, y: b.displayY }
-    : { x: b.displayX, y: b.displayY - pull };
-  const straight = Math.atan2(dy, dx);
-  const startAngle =
-    c1.x === a.displayX && c1.y === a.displayY
-      ? straight
-      : Math.atan2(c1.y - a.displayY, c1.x - a.displayX);
-  const endAngle =
-    c2.x === b.displayX && c2.y === b.displayY
-      ? straight
-      : Math.atan2(b.displayY - c2.y, b.displayX - c2.x);
-  const rimB = b.type === "milestone" ? b.radius * 1.15 : b.radius;
-  return {
-    start: {
-      x: a.displayX + Math.cos(startAngle) * (a.radius + 2),
-      y: a.displayY + Math.sin(startAngle) * (a.radius + 2),
-    },
-    c1,
-    c2,
-    end: {
-      x: b.displayX - Math.cos(endAngle) * (rimB + 3),
-      y: b.displayY - Math.sin(endAngle) * (rimB + 3),
-    },
-    endAngle,
-  };
-}
-
-function pointOn(g: ReturnType<typeof curve>, t: number): Point {
-  const mt = 1 - t;
-  const k = [mt ** 3, 3 * mt ** 2 * t, 3 * mt * t ** 2, t ** 3];
-  return {
-    x: k[0] * g.start.x + k[1] * g.c1.x + k[2] * g.c2.x + k[3] * g.end.x,
-    y: k[0] * g.start.y + k[1] * g.c1.y + k[2] * g.c2.y + k[3] * g.end.y,
-  };
-}
 
 export function GraphCanvas({
   graphId,
@@ -1906,122 +1603,30 @@ export function GraphCanvas({
         ))}
       </div>
 
-      <div className="graph-toolbar">
-        <div className="graph-segmented" role="group" aria-label="Layout mode">
-          <button
-            type="button"
-            className={layout === "week" ? "active" : ""}
-            aria-pressed={layout === "week"}
-            onClick={() => onLayoutModeChange?.("week")}
-            title="Arrange by syllabus week"
-          >
-            By week
-          </button>
-          <button
-            type="button"
-            className={layout === "force" ? "active" : ""}
-            aria-pressed={layout === "force"}
-            onClick={() => onLayoutModeChange?.("force")}
-            title="Obsidian-style force layout"
-          >
-            Force (Obsidian)
-          </button>
-        </div>
-
-        <div className="graph-zoom" role="group" aria-label="Zoom">
-          <button
-            type="button"
-            onClick={() => applyImmediateZoom(0.8)}
-            title="Zoom out (-)"
-            aria-label="Zoom out"
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M3.5 8h9" />
-            </svg>
-          </button>
-          <span className="graph-zoom-level">{Math.round(zoom * 100)}%</span>
-          <button
-            type="button"
-            onClick={() => applyImmediateZoom(1.2)}
-            title="Zoom in (+)"
-            aria-label="Zoom in"
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M3.5 8h9M8 3.5v9" />
-            </svg>
-          </button>
-          <span className="graph-zoom-divider" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={() => {
-              userInteractedRef.current = true;
-              fitView();
-            }}
-            title="Fit view: show entire course"
-            aria-label="Fit view"
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="graph-zoom-text"
-            onClick={resetView}
-            title="Reset to 100% (0)"
-            aria-label="Reset view"
-          >
-            Reset
-          </button>
-        </div>
-      </div>
+      <GraphToolbar
+        layout={layout}
+        zoom={zoom}
+        onLayoutModeChange={onLayoutModeChange}
+        onZoomOut={() => applyImmediateZoom(0.8)}
+        onZoomIn={() => applyImmediateZoom(1.2)}
+        onFitView={() => {
+          userInteractedRef.current = true;
+          fitView();
+        }}
+        onResetView={resetView}
+      />
 
       {cycleAlert && (
-        <div className="graph-cycle-alert" role="alert">
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M8 1.8 15 14H1z" />
-            <path d="M8 6v3.6M8 11.6v.1" />
-          </svg>
-          <span>{cycleAlert}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setCycleAlert(null);
-              setActiveCycle(null);
-            }}
-            aria-label="Dismiss alert"
-          >
-            ×
-          </button>
-        </div>
+        <GraphCycleAlert
+          message={cycleAlert}
+          onDismiss={() => {
+            setCycleAlert(null);
+            setActiveCycle(null);
+          }}
+        />
       )}
 
-      <div className="graph-legend" aria-label="Legend">
-        <span className="graph-legend-item">
-          <i className="glyph glyph-topic" /> Topic
-        </span>
-        <span className="graph-legend-item">
-          <i className="glyph glyph-progress" /> In progress
-        </span>
-        <span className="graph-legend-item">
-          <i className="glyph glyph-done" /> Mastered
-        </span>
-        <span className="graph-legend-item">
-          <i className="glyph glyph-attention" /> Needs attention
-        </span>
-        <span className="graph-legend-item">
-          <i className="glyph glyph-milestone" /> Milestone
-        </span>
-        <span className="graph-legend-item">
-          <i className="glyph glyph-strict" /> Required
-        </span>
-        <span className="graph-legend-item">
-          <i className="glyph glyph-soft" /> Recommended
-        </span>
-        <span className="graph-legend-hint">
-          <kbd>Shift</kbd> + drag to connect two stages
-        </span>
-      </div>
+      <GraphLegend />
 
       <div className="graph-keyboard-nodes" aria-label="Graph checkpoints">
         {nodes.map((node) => (
