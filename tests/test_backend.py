@@ -418,3 +418,121 @@ def test_reading_notifications_never_writes(client, app, headers, clock):
     # The reminder appears exactly 15 minutes before the 02:00 UTC session.
     assert not any(x["entry_id"] for x in early)
     assert sum(bool(x["entry_id"]) for x in due) == 1
+
+
+def test_hide_and_delete_course_cascade_and_ownership(client, app, headers, headers_b):
+    from assistant.backend.catalog_models import Concept, Item
+    from assistant.backend.models import (
+        Course,
+        ReviewCard,
+        Roadmap,
+        RoadmapNode,
+        Source,
+        Task,
+    )
+
+    other = headers_b
+
+    c1 = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Course To Hide & Delete", "code": "CS101"},
+    ).json()
+    c2 = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Keep Course", "code": "CS102"},
+    ).json()
+
+    # PATCH hidden + GET /courses (?include_hidden)
+    assert client.patch(
+        f"/api/v1/courses/{c1['id']}",
+        headers=other,
+        json={"hidden": True},
+    ).status_code == 404
+
+    patched = client.patch(
+        f"/api/v1/courses/{c1['id']}",
+        headers=headers,
+        json={"hidden": True},
+    )
+    assert patched.status_code == 200
+    assert patched.json()["hidden"] is True
+
+    all_courses = client.get("/api/v1/courses", headers=headers).json()
+    assert {c["id"] for c in all_courses} == {c1["id"], c2["id"]}
+    visible_only = client.get("/api/v1/courses?include_hidden=false", headers=headers).json()
+    assert [c["id"] for c in visible_only] == [c2["id"]]
+
+    # Seed roadmap, node, source, concept, item, review_card, task, prereq on c1
+    rm = client.post(
+        f"/api/v1/courses/{c1['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Intro", "week": 1, "type": "topic"}]},
+    ).json()
+    node_id = rm["nodes"][0]["id"]
+    client.post(
+        f"/api/v1/courses/{c2['id']}/prereqs",
+        headers=headers,
+        json={"parent_course_id": c1["id"], "reason": "prereq"},
+    )
+    with app.state.database.sessions() as db:
+        owner_id = db.get(Course, c1["id"]).owner_id
+        db.add(Source(id="src-del-1", course_id=c1["id"], file_name="notes.txt", page=1, text="hello"))
+        db.add(Concept(id="con-del-1", course_id=c1["id"], slug="intro", title="Intro"))
+        db.flush()
+        db.add(
+            Item(
+                id="item-del-1",
+                concept_id="con-del-1",
+                source_id="src-del-1",
+                type="short",
+                prompt="Q?",
+                answer="A",
+            )
+        )
+        db.flush()
+        db.add(
+            ReviewCard(
+                user_id=owner_id,
+                item_id="item-del-1",
+                node_id=node_id,
+                due_at=datetime(2030, 1, 8, tzinfo=UTC),
+            )
+        )
+        db.add(
+            Task(
+                id="task-del-1",
+                created_at=datetime(2030, 1, 7, tzinfo=UTC),
+                owner_id=owner_id,
+                assignee_id=owner_id,
+                title="Study Intro",
+                description="",
+                duration_minutes=30,
+                completed_minutes=0,
+                priority=2,
+                due_at=datetime(2030, 1, 10, tzinfo=UTC),
+                status="pending",
+                roadmap_node_id=node_id,
+            )
+        )
+        db.commit()
+
+    # DELETE requires ?confirm=true and ownership
+    assert client.delete(f"/api/v1/courses/{c1['id']}", headers=headers).status_code == 400
+    assert (
+        client.delete(f"/api/v1/courses/{c1['id']}?confirm=true", headers=other).status_code
+        == 404
+    )
+
+    deleted = client.delete(f"/api/v1/courses/{c1['id']}?confirm=true", headers=headers)
+    assert deleted.status_code == 204
+
+    with app.state.database.sessions() as db:
+        assert db.get(Course, c1["id"]) is None
+        assert db.get(Roadmap, rm["id"]) is None
+        assert db.get(RoadmapNode, node_id) is None
+        assert db.get(Source, "src-del-1") is None
+        assert db.get(ReviewCard, (owner_id, "item-del-1")) is None
+        assert db.get(Task, "task-del-1") is None
+        assert db.get(Course, c2["id"]) is not None
