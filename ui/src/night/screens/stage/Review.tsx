@@ -1,5 +1,5 @@
 import "./stage.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BackendError, call, errorMessage } from "../../../api/backend";
 import { fetchDueReviews, submitReview, type DueReviewCard } from "../../../api/reviews";
 import type { Roadmap } from "../../../api/types";
@@ -136,23 +136,33 @@ export default function Review() {
     [card, busy, toast],
   );
 
+  const keyState = useRef({ card, revealed, rate, source });
+  useLayoutEffect(() => {
+    keyState.current = { card, revealed, rate, source };
+  });
   useEffect(() => {
-    if (!card || source) return;
     const onKey = (e: KeyboardEvent) => {
+      const {
+        card: activeCard,
+        revealed: isRevealed,
+        rate: submitRate,
+        source: openSource,
+      } = keyState.current;
+      if (!activeCard || openSource) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (!revealed && (e.key === " " || e.code === "Space")) {
+      if (!isRevealed && (e.key === " " || e.code === "Space")) {
         e.preventDefault();
         setRevealed(true);
-      } else if (revealed && "1234".includes(e.key) && e.key.length === 1) {
+      } else if (isRevealed && "1234".includes(e.key) && e.key.length === 1) {
         e.preventDefault();
-        void rate(Number(e.key));
+        void submitRate(Number(e.key));
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [card, revealed, rate, source]);
+  }, []);
 
   if (due.loading)
     return (
