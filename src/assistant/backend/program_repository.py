@@ -115,6 +115,11 @@ def build_program_map(db, user: User, now: datetime) -> dict:
     if not courses:
         return {
             "track": track,
+            "program": {
+                "name": user.program_name,
+                "source_file": user.program_source_file,
+                "total_credits": None,
+            },
             "up_next": None,
             "term_progress_pct": 0.0,
             "tiers": tier_labels(track, 3),
@@ -149,11 +154,15 @@ def build_program_map(db, user: User, now: datetime) -> dict:
     ):
         latest_roadmap_by_course.setdefault(roadmap.course_id, roadmap)
 
-    term_start_by_course = {
-        info.course_id: info.term_start
+    course_info_by_course = {
+        info.course_id: info
         for info in db.scalars(
             select(CourseInfo).where(CourseInfo.course_id.in_(course_ids))
         )
+    }
+    term_start_by_course = {
+        course_id: info.term_start
+        for course_id, info in course_info_by_course.items()
         if info.term_start
     }
 
@@ -209,6 +218,7 @@ def build_program_map(db, user: User, now: datetime) -> dict:
         # Completion counts before the gate overlay, as the stage PATCH reports it.
         progress_pct = canonical_progress_pct(course_nodes, raw_status)
         tier = tiers.get(course.id, 1)
+        info = course_info_by_course.get(course.id)
         course_items.append(
             {
                 "id": course.id,
@@ -219,6 +229,8 @@ def build_program_map(db, user: User, now: datetime) -> dict:
                 "status": status,
                 "progress_pct": progress_pct,
                 "origin": course.origin,
+                "credits": info.credits if info is not None else None,
+                "semester": info.semester if info is not None else None,
             }
         )
         if roadmap is not None and course_nodes:
@@ -272,9 +284,20 @@ def build_program_map(db, user: User, now: datetime) -> dict:
     term_progress_pct = round(
         sum(float(item["progress_pct"]) for item in course_items) / len(course_items), 1
     )
+    credit_values = [
+        float(item["credits"])
+        for item in course_items
+        if item["credits"] is not None
+    ]
+    total_credits = round(sum(credit_values), 2) if credit_values else None
 
     return {
         "track": track,
+        "program": {
+            "name": user.program_name,
+            "source_file": user.program_source_file,
+            "total_credits": total_credits,
+        },
         "up_next": up_next,
         "term_progress_pct": term_progress_pct,
         "tiers": tier_meta,
@@ -743,6 +766,11 @@ def import_program_curriculum(
 
     _reconcile_displaced_synthetic_courses(db, raw_courses, by_code, by_title)
 
+    if payload.get("program_name") is not None:
+        user.program_name = str(payload["program_name"]).strip() or None
+    if payload.get("source_file") is not None:
+        user.program_source_file = str(payload["source_file"]).strip() or None
+
     imported_courses: list[Course] = []
     for item in raw_courses:
         code = str(item.get("code") or "").strip()
@@ -806,6 +834,7 @@ def import_program_curriculum(
                     code=code or None,
                     title=title,
                     credits=item.get("credits"),
+                    semester=item.get("semester"),
                     language=lang,
                     source_page=item.get("source_page"),
                 )
@@ -820,6 +849,31 @@ def import_program_curriculum(
             if code and not course.code:
                 course.code = code
                 by_code[code.casefold()] = course
+            if (
+                item.get("credits") is not None
+                or item.get("semester") is not None
+                or item.get("source_page") is not None
+            ):
+                info = db.get(CourseInfo, course.id)
+                if info is None:
+                    db.add(
+                        CourseInfo(
+                            course_id=course.id,
+                            code=course.code,
+                            title=course.title,
+                            credits=item.get("credits"),
+                            semester=item.get("semester"),
+                            language=course.language,
+                            source_page=item.get("source_page"),
+                        )
+                    )
+                else:
+                    if item.get("credits") is not None:
+                        info.credits = item.get("credits")
+                    if item.get("semester") is not None:
+                        info.semester = item.get("semester")
+                    if item.get("source_page") is not None:
+                        info.source_page = item.get("source_page")
             if item.get("synthetic"):
                 alias_key = title.casefold()
                 alias_owners[alias_key].add(course.id)

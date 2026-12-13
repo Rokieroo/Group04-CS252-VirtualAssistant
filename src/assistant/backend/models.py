@@ -103,6 +103,8 @@ class User(Base):
     parental_consent_at: Mapped[str | None] = mapped_column(Text, nullable=True)
     guide_enabled: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     weekly_reminder: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    program_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    program_source_file: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class Course(Base):
@@ -926,6 +928,7 @@ class CourseInfo(Base):
     term_end: Mapped[str | None] = mapped_column(Text, nullable=True)
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
     source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    semester: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class CourseTextbook(Base):

@@ -994,8 +994,8 @@ def test_stage_assessment_mixed_mode_full_lifecycle_and_anti_cheat(app, client):
         assert len(cards) == 4
 
 
-def test_migration_0036_downgrade_and_upgrade_roundtrip(tmp_path):
-    db_path = tmp_path / "m36.db"
+def test_migration_0037_downgrade_and_upgrade_roundtrip(tmp_path):
+    db_path = tmp_path / "m37.db"
     database = Database(f"sqlite:///{db_path.as_posix()}")
     config = Config(str(ROOT / "alembic.ini"))
     config.set_main_option("script_location", str(ROOT / "alembic"))
@@ -1039,7 +1039,7 @@ def test_migration_0036_downgrade_and_upgrade_roundtrip(tmp_path):
             "'[]', NULL, 'chaining', 'ai_formative', 'ref', 1, 'verbatim quote two', '', 'offline')"
         )
 
-        command.downgrade(config, "0035_task_planned_due_at")
+        command.downgrade(config, "0036_program_map_meta")
         cols_down = {c["name"]: c for c in inspect(conn).get_columns("formative_assessments")}
         assert "kind" not in cols_down
         assert "expected_answer" not in cols_down
@@ -1050,7 +1050,7 @@ def test_migration_0036_downgrade_and_upgrade_roundtrip(tmp_path):
         ]
         assert remaining == ["q-mcq"]
 
-        command.upgrade(config, "0036_formative_question_kinds")
+        command.upgrade(config, "0037_formative_question_kinds")
         cols_up = {c["name"]: c for c in inspect(conn).get_columns("formative_assessments")}
         assert {"kind", "expected_answer"} <= set(cols_up)
         assert cols_up["correct_index"]["nullable"] is True

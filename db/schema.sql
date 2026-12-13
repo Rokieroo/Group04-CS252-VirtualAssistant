@@ -19,7 +19,9 @@ CREATE TABLE IF NOT EXISTS users (
     parental_consent       INTEGER NOT NULL DEFAULT 0,
     parental_consent_at    TEXT,
     guide_enabled          INTEGER NOT NULL DEFAULT 1,
-    weekly_reminder        INTEGER NOT NULL DEFAULT 1
+    weekly_reminder        INTEGER NOT NULL DEFAULT 1,
+    program_name           TEXT,
+    program_source_file    TEXT
 );
 
 CREATE TABLE IF NOT EXISTS search_cache (
@@ -197,7 +199,8 @@ CREATE TABLE IF NOT EXISTS course_info (
     term_start   TEXT,
     term_end     TEXT,
     description  TEXT NOT NULL DEFAULT '',
-    source_page  INTEGER
+    source_page  INTEGER,
+    semester     INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS course_textbooks (
@@ -868,7 +871,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0036_formative_question_kinds'
+SELECT '0037_formative_question_kinds'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (

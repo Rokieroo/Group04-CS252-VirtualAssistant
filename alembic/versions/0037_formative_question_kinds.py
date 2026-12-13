@@ -4,8 +4,8 @@ Extends ``formative_assessments`` with ``kind`` (``multiple_choice``, ``true_fal
 ``fill_blank``, ``short_answer``) and ``expected_answer``, and relaxes ``correct_index``
 to nullable for non-choice kinds while preserving strict DB-level answer-key integrity.
 
-Revision ID: 0036_formative_question_kinds
-Revises: 0035_task_planned_due_at
+Revision ID: 0037_formative_question_kinds
+Revises: 0036_program_map_meta
 Create Date: 2026-12-13
 """
 
@@ -17,8 +17,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0036_formative_question_kinds"
-down_revision: str | None = "0035_task_planned_due_at"
+revision: str = "0037_formative_question_kinds"
+down_revision: str | None = "0036_program_map_meta"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
