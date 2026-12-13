@@ -524,7 +524,7 @@ def test_submit_review_idempotency_and_past_reviewed_at(client, app, headers, cl
     assert replay.status_code == 200, replay.text
     assert replay.json() == body1
 
-    # Reusing same key for a different rating or item returns 409
+    # Reusing same key for a different rating, item, or reviewed_at returns 409
     assert (
         client.post(
             "/api/v1/reviews/item-fsrs-1",
@@ -541,6 +541,25 @@ def test_submit_review_idempotency_and_past_reviewed_at(client, app, headers, cl
         ).status_code
         == 409
     )
+    assert (
+        client.post(
+            "/api/v1/reviews/item-fsrs-1",
+            headers={**headers, "Idempotency-Key": "sync-key-1"},
+            json={"rating": 3, "reviewed_at": (past_ts + timedelta(hours=1)).isoformat()},
+        ).status_code
+        == 409
+    )
+
+    # Stale out-of-order reviewed_at older than card.last_review is rejected (409) without rewinding state
+    stale_ts = past_ts - timedelta(days=1)
+    assert (
+        client.post(
+            "/api/v1/reviews/item-fsrs-1",
+            headers={**headers, "Idempotency-Key": "sync-key-stale"},
+            json={"rating": 1, "reviewed_at": stale_ts.isoformat()},
+        ).status_code
+        == 409
+    )
 
     with app.state.database.sessions() as db:
         logs = db.query(ReviewLog).filter_by(user_id=owner_id, item_id="item-fsrs-1").all()
@@ -548,3 +567,17 @@ def test_submit_review_idempotency_and_past_reviewed_at(client, app, headers, cl
         card = db.get(ReviewCard, (owner_id, "item-fsrs-1"))
         assert card is not None
         assert card.stability == pytest.approx(expected.stability)
+
+    # Multiple reviews without Idempotency-Key (NULL keys) do not collide on unique index
+    r_no_key_1 = client.post(
+        "/api/v1/reviews/item-fsrs-2",
+        headers=headers,
+        json={"rating": 3},
+    )
+    assert r_no_key_1.status_code == 200, r_no_key_1.text
+    r_no_key_2 = client.post(
+        "/api/v1/reviews/item-fsrs-2",
+        headers=headers,
+        json={"rating": 4},
+    )
+    assert r_no_key_2.status_code == 200, r_no_key_2.text

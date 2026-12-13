@@ -1,7 +1,7 @@
 """Add idempotency_key and result_json to review_logs (#431).
 
-Revision ID: 0037_review_idempotency
-Revises: 0036_program_map_meta
+Revision ID: 0041_review_idempotency
+Revises: 0040_study_budget
 Create Date: 2026-12-13
 """
 
@@ -13,8 +13,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0037_review_idempotency"
-down_revision: str | None = "0036_program_map_meta"
+revision: str = "0041_review_idempotency"
+down_revision: str | None = "0040_study_budget"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -37,6 +37,7 @@ Personality = Literal["warm", "direct", "playful"]
 CompanionMode = Literal["off", "buddy", "mentor", "girlfriend"]
 AccountLevel = Literal["university", "k12"]
 SourceKind = Literal["syllabus", "material"]
+MaterialKind = Literal["slides", "textbook", "past_exam", "other"]
 
 
 class Input(BaseModel):
@@ -289,6 +290,7 @@ class PlanOut(Output):
     unscheduled: list[Unscheduled]
     # Local Mondays of weeks that ran out of hours before a deadline (spec 10.4).
     overloaded_weeks: list[date] = Field(default_factory=list)
+    empty_reason: str | None = None
 
 
 class CheckIn(Input):
@@ -467,6 +469,10 @@ class CourseCreate(Input):
     gating_mode: Literal["strict", "soft"] = "strict"
 
 
+class CourseUpdate(Input):
+    hidden: bool | None = None
+
+
 class CourseOut(Output):
     id: str
     title: str
@@ -474,6 +480,7 @@ class CourseOut(Output):
     origin: str = "syllabus_import"
     level: str
     gating_mode: str = "strict"
+    hidden: bool = False
 
 
 class SourceOut(Output):
@@ -482,12 +489,16 @@ class SourceOut(Output):
     page: int
     text: str
     kind: SourceKind
+    material_kind: MaterialKind | None = None
+    created_at: Timestamp | None = None
 
 
 class UploadOut(Output):
     file_name: str
     pages: int
     kind: SourceKind
+    material_kind: MaterialKind | None = None
+    created_at: Timestamp | None = None
     status: Literal["processed"]
     warning: Literal["scanned_pdf"] | None = None
     # The job that maps this material onto the roadmap (GET /jobs/{id}); None when
@@ -1417,10 +1428,16 @@ class CourseWorkspaceOut(Output):
     edges: list[WorkspaceEdgeOut] = Field(default_factory=list)
 
 # --- Grounded Stage Assessment Fetch (issue #332, ADR-004 Option B) ----------
+StageQuestionKind = Literal[
+    "multiple_choice", "true_false", "fill_blank", "short_answer"
+]
+
+
 class StageQuestionOut(Output):
-    """Anti-cheat question contract: never exposes correct_index or explanation."""
+    """Anti-cheat question contract: never exposes correct_index, expected_answer, or explanation."""
 
     id: str
+    kind: StageQuestionKind = "multiple_choice"
     prompt: str
     choices: list[str]
     origin: Literal["catalog", "user_material", "ai_formative"]
@@ -1452,7 +1469,14 @@ class StageProgressOut(Output):
 
 class AnswerSubmitIn(Input):
     question_id: str = Field(min_length=1, max_length=64)
-    selected_index: int = Field(ge=0, le=10)
+    selected_index: int | None = Field(default=None, ge=0, le=10)
+    answer_text: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def _require_choice_or_text(self):
+        if self.selected_index is None and self.answer_text is None:
+            raise ValueError("Provide either selected_index or answer_text.")
+        return self
 
 
 class AssessmentSubmitIn(Input):
@@ -1462,8 +1486,10 @@ class AssessmentSubmitIn(Input):
 class QuestionResultOut(Output):
     question_id: str
     correct: bool
-    selected_index: int
-    correct_index: int
+    selected_index: int | None = None
+    correct_index: int | None = None
+    answer_text: str | None = None
+    expected_answer: str | None = None
     explanation: str
     source_ref: str
     source_page: int | None = None
@@ -1505,6 +1531,8 @@ class LibraryUnifiedItemOut(Output):
     source_page: int | None = None
     pages: int | None = None
     format: str | None = None
+    material_kind: MaterialKind | None = None
+    created_at: Timestamp | None = None
 
 
 class LibraryOut(Output):

@@ -199,13 +199,29 @@ def make_plan(
         for task in tasks
     ]
     fixed_intervals = [(entry.starts_at, entry.ends_at) for entry in fixed]
+    effective_daily = (
+        data.daily_limit_minutes
+        if "daily_limit_minutes" in data.model_fields_set or user.max_daily_minutes is None
+        else user.max_daily_minutes
+    )
+    effective_weekly = (
+        data.weekly_limit_minutes
+        if "weekly_limit_minutes" in data.model_fields_set or user.weekly_hours is None
+        else user.weekly_hours * 60
+    )
+    limits = data.model_copy(
+        update={
+            "daily_limit_minutes": effective_daily,
+            "weekly_limit_minutes": effective_weekly,
+        }
+    )
     try:
         proposal = _build_plan_fn()(
             work,
             [(window.starts_at, window.ends_at) for window in windows],
             [(block.starts_at, block.ends_at) for block in busy] + fixed_intervals,
             fixed_intervals,
-            data,
+            limits,
             user.timezone,
         )
     except ScheduleCycleError as exc:
@@ -213,6 +229,15 @@ def make_plan(
         raise HTTPException(
             409, {"code": "dependency_cycle", "path": [node_of[t] for t in exc.args[1]]}
         ) from None
+    has_window_in_range = any(
+        window.ends_at > data.starts_at and window.starts_at < data.ends_at
+        for window in windows
+    )
+    empty_reason = (
+        "no_availability"
+        if (not has_window_in_range and not proposal.entries)
+        else None
+    )
     plan = PlanOut.model_validate(
         {
             "committed": False,
@@ -220,6 +245,7 @@ def make_plan(
             "entries": proposal.entries,
             "unscheduled": proposal.unscheduled,
             "overloaded_weeks": proposal.overloaded_weeks,
+            "empty_reason": empty_reason,
         },
         from_attributes=True,
     )

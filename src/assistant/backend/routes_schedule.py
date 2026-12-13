@@ -5,7 +5,7 @@ from typing import Annotated
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 
 from app.planner import merge, minutes
@@ -305,11 +305,15 @@ def weekly_reminder(user: CurrentUser, request: Request):
 class LearningPreferences(BaseModel):
     guide_enabled: bool
     weekly_reminder: bool
+    weekly_hours: int | None = None
+    max_daily_minutes: int | None = None
 
 
 class PreferenceUpdate(BaseModel):
     guide_enabled: bool | None = None
     weekly_reminder: bool | None = None
+    weekly_hours: int | None = Field(default=None, ge=2, le=30)
+    max_daily_minutes: int | None = Field(default=None, ge=30, le=480)
 
 
 @router.get("/me/learning-preferences", response_model=LearningPreferences)
@@ -317,6 +321,8 @@ def learning_preferences(user: CurrentUser):
     return LearningPreferences(
         guide_enabled=bool(user.guide_enabled),
         weekly_reminder=bool(user.weekly_reminder),
+        weekly_hours=user.weekly_hours,
+        max_daily_minutes=user.max_daily_minutes,
     )
 
 

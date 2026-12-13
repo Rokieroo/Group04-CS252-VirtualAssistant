@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import uuid4
 
@@ -138,6 +138,51 @@ def get_due_reviews(
     return results
 
 
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+def _replay_or_conflict(
+    db: DB,
+    existing: ReviewLog,
+    user_id: str,
+    item_id: str,
+    data: ReviewSubmitIn,
+) -> ReviewResultOut:
+    existing_reviewed_at = _as_utc(existing.reviewed_at)
+    if (
+        existing.item_id != item_id
+        or existing.rating != data.rating
+        or (data.reviewed_at is not None and existing_reviewed_at != data.reviewed_at)
+        or (data.node_id is not None and existing.node_id != data.node_id)
+    ):
+        raise HTTPException(
+            409, "Idempotency-Key already used for a different review"
+        ) from None
+    if existing.result_json:
+        return ReviewResultOut.model_validate_json(existing.result_json)
+    card = db.get(ReviewCard, (user_id, item_id))
+    return ReviewResultOut(
+        item_id=existing.item_id,
+        user_id=existing.user_id,
+        node_id=existing.node_id,
+        rating=existing.rating,
+        due_at=(
+            _as_utc(card.due_at)
+            if card is not None
+            else existing_reviewed_at + timedelta(days=existing.scheduled_days)
+        ),
+        stability=existing.stability,
+        difficulty=existing.difficulty,
+        state=card.state if card is not None else 1,
+        step=card.step if card is not None else 0,
+        last_review=existing_reviewed_at,
+        elapsed_days=existing.elapsed_days,
+        scheduled_days=existing.scheduled_days,
+        retrievability=1.0,
+    )
+
+
 @router.post("/reviews/{item_id}", response_model=ReviewResultOut)
 def submit_review(
     item_id: str,
@@ -162,12 +207,7 @@ def submit_review(
             )
         )
         if existing is not None:
-            if existing.item_id != item_id or existing.rating != data.rating:
-                raise HTTPException(
-                    409, "Idempotency-Key already used for a different review"
-                )
-            if existing.result_json:
-                return ReviewResultOut.model_validate_json(existing.result_json)
+            return _replay_or_conflict(db, existing, user.id, item_id, data)
 
     item = db.get(Item, item_id)
     if item is None:
@@ -185,6 +225,15 @@ def submit_review(
         reviewed_at = now
 
     card = db.get(ReviewCard, (user.id, item_id))
+    if (
+        card is not None
+        and card.last_review is not None
+        and reviewed_at < _as_utc(card.last_review)
+    ):
+        raise HTTPException(
+            409,
+            "reviewed_at cannot be earlier than the card's last review",
+        )
     node_id = _resolve_user_node_id(db, user.id, data.node_id, card, item)
 
     if card is None:
@@ -265,12 +314,7 @@ def submit_review(
                 )
             )
             if existing is not None:
-                if existing.item_id != item_id or existing.rating != data.rating:
-                    raise HTTPException(
-                        409, "Idempotency-Key already used for a different review"
-                    ) from None
-                if existing.result_json:
-                    return ReviewResultOut.model_validate_json(existing.result_json)
+                return _replay_or_conflict(db, existing, user.id, item_id, data)
         raise
 
     return response_out
