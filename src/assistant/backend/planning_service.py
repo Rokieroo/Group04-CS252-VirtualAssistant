@@ -1,0 +1,504 @@
+"""Planning, scheduling, roadmap task materialization, and progress reports."""
+
+import sys
+from collections import defaultdict
+from datetime import datetime, time, timedelta
+from functools import wraps
+from graphlib import CycleError as ScheduleCycleError
+from inspect import signature
+from zoneinfo import ZoneInfo
+
+from fastapi import HTTPException
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
+
+from app.planner import WorkItem, build_plan, minutes
+from app.roadmap import (
+    MILESTONE_BUFFER_DAYS,
+    prerequisites,
+    task_due_at,
+    task_release_at,
+)
+
+from .catalog_models import RoadmapEdge
+from .models import (
+    Availability,
+    BusyBlock,
+    Goal,
+    Membership,
+    Notification,
+    Roadmap,
+    RoadmapNode,
+    ScheduleEntry,
+    Task,
+    Team,
+    User,
+)
+from .roadmap_repository import fallback_task_week, node_resolved_weeks
+from .schemas import PlanOut, PlanRequest, ReportOut
+
+
+def _build_plan_fn():
+    facade = sys.modules.get("assistant.backend.services")
+    return getattr(facade, "build_plan", build_plan) if facade is not None else build_plan
+
+
+REMINDER_LEAD = timedelta(minutes=15)
+ROADMAP_SESSION_MINUTES = (25, 50)  # spec 10.3.4
+REPLAN_DAILY_MINUTES = 120  # a replan's daily limit when the learner gives none
+MAX_PLAN_HORIZON = timedelta(days=90)  # PlanRequest's limit
+
+
+def serialize_schedule_changes(handler):
+    """SQLite has no row locks; share the planner lock across related mutations."""
+    parameters = signature(handler)
+
+    @wraps(handler)
+    def serialized(*args, **kwargs):
+        arguments = parameters.bind(*args, **kwargs).arguments
+        with arguments["request"].app.state.schedule_lock:
+            try:
+                return handler(*args, **kwargs)
+            except Exception:
+                arguments["db"].rollback()
+                raise
+
+    return serialized
+
+
+def owned_goal(db: Session, goal_id: str, user_id: str):
+    goal = db.get(Goal, goal_id)
+    if goal is None or goal.owner_id != user_id:
+        raise HTTPException(404, "Goal not found")
+    return goal
+
+
+def team_member(db: Session, team_id: str, user_id: str):
+    team = db.get(Team, team_id)
+    if team is None or db.get(Membership, (team_id, user_id)) is None:
+        raise HTTPException(404, "Team not found")
+    return team
+
+
+def visible_task(db: Session, task_id: str, user_id: str, edit=False):
+    task = db.get(Task, task_id)
+    if task is None:
+        raise HTTPException(404, "Task not found")
+    if task.team_id is not None:
+        team = team_member(db, task.team_id, user_id)
+        if edit and user_id not in {task.owner_id, task.assignee_id, team.owner_id}:
+            raise HTTPException(
+                403, "Only the creator, assignee or team owner can edit this task"
+            )
+    elif task.owner_id != user_id:
+        raise HTTPException(404, "Task not found")
+    return task
+
+
+def lock_task_for_edit(db: Session, task_id: str, user_id: str, extra_assignees=()):
+    task = visible_task(db, task_id, user_id, edit=True)
+    original_assignee = task.assignee_id
+    for assignee_id in sorted({original_assignee, *extra_assignees}):
+        db.execute(
+            select(User).where(User.id == assignee_id).with_for_update()
+        ).scalar_one()
+    current = db.scalar(
+        select(Task).where(Task.id == task_id).execution_options(populate_existing=True)
+    )
+    if current is None:
+        raise HTTPException(404, "Task not found")
+    if current.assignee_id != original_assignee:
+        raise HTTPException(409, "The task was reassigned; refresh and try again")
+    return visible_task(db, task_id, user_id, edit=True)
+
+
+def invalidate_future(
+    db: Session, user_id: str, now: datetime, task_id: str | None = None
+):
+    query = delete(ScheduleEntry).where(
+        ScheduleEntry.user_id == user_id,
+        ScheduleEntry.status == "planned",
+        ScheduleEntry.starts_at >= now,
+    )
+    if task_id is not None:
+        query = query.where(ScheduleEntry.task_id == task_id)
+    db.execute(query)
+
+
+def make_plan(
+    db: Session,
+    user: User,
+    data: PlanRequest,
+    now: datetime,
+    *,
+    persist: bool | None = None,
+    commit: bool | None = None,
+):
+    """Build a schedule proposal; optionally persist and commit it.
+
+    By default ``data.commit`` controls both session persistence and transaction
+    commit so existing callers keep their exact behavior. Callers that participate
+    in a larger transaction can pass ``persist=True, commit=False`` to flush the
+    new sessions and notifications without committing early.
+    """
+    # PostgreSQL serializes plans, check-ins and task edits on the same user row.
+    db.execute(select(User).where(User.id == user.id).with_for_update()).scalar_one()
+    windows = db.scalars(
+        select(Availability).where(Availability.user_id == user.id)
+    ).all()
+    busy = db.scalars(select(BusyBlock).where(BusyBlock.user_id == user.id)).all()
+    all_entries = db.scalars(
+        select(ScheduleEntry).where(ScheduleEntry.user_id == user.id)
+    ).all()
+    expired_ids = {
+        entry.id
+        for entry in all_entries
+        if entry.status == "planned" and entry.ends_at <= now
+    }
+    replaceable = [
+        entry
+        for entry in all_entries
+        if (
+            entry.status == "planned"
+            and entry.starts_at >= data.starts_at
+            and entry.ends_at <= data.ends_at
+        )
+    ]
+    replaceable_ids = {entry.id for entry in replaceable}
+    fixed = [
+        entry
+        for entry in all_entries
+        if entry.id not in replaceable_ids | expired_ids and entry.status != "missed"
+    ]
+    planned_elsewhere: dict[str, int] = {}
+    fixed_end: dict[str, datetime] = {}
+    for entry in fixed:
+        if entry.status == "planned":
+            planned_elsewhere[entry.task_id] = planned_elsewhere.get(
+                entry.task_id, 0
+            ) + minutes(entry.starts_at, entry.ends_at)
+            fixed_end[entry.task_id] = max(
+                fixed_end.get(entry.task_id, entry.ends_at), entry.ends_at
+            )
+    tasks = db.scalars(_to_study(user.id)).all()
+    rules = _roadmap_rules(db, tasks)
+    work = [
+        WorkItem(
+            task.id,
+            max(
+                0,
+                task.duration_minutes
+                - task.completed_minutes
+                - planned_elsewhere.get(task.id, 0),
+            ),
+            task.priority,
+            task.due_at,
+            scheduled_until=fixed_end.get(task.id),
+            **rules.get(task.id, {}),
+        )
+        for task in tasks
+    ]
+    fixed_intervals = [(entry.starts_at, entry.ends_at) for entry in fixed]
+    try:
+        proposal = _build_plan_fn()(
+            work,
+            [(window.starts_at, window.ends_at) for window in windows],
+            [(block.starts_at, block.ends_at) for block in busy] + fixed_intervals,
+            fixed_intervals,
+            data,
+            user.timezone,
+        )
+    except ScheduleCycleError as exc:
+        node_of = {task.id: task.roadmap_node_id for task in tasks}
+        raise HTTPException(
+            409, {"code": "dependency_cycle", "path": [node_of[t] for t in exc.args[1]]}
+        ) from None
+    plan = PlanOut.model_validate(
+        {
+            "committed": False,
+            "expired_sessions": len(expired_ids),
+            "entries": proposal.entries,
+            "unscheduled": proposal.unscheduled,
+            "overloaded_weeks": proposal.overloaded_weeks,
+        },
+        from_attributes=True,
+    )
+    should_persist = data.commit if persist is None else persist
+    should_commit = should_persist if commit is None else (should_persist and commit)
+    if should_persist:
+        if expired_ids:
+            db.execute(
+                update(ScheduleEntry)
+                .where(ScheduleEntry.id.in_(expired_ids))
+                .values(status="missed", actual_minutes=0)
+            )
+        if replaceable_ids:
+            db.execute(
+                delete(ScheduleEntry).where(ScheduleEntry.id.in_(replaceable_ids))
+            )
+        rows = [
+            ScheduleEntry(
+                user_id=user.id,
+                task_id=entry.task_id,
+                starts_at=entry.starts_at,
+                ends_at=entry.ends_at,
+            )
+            for entry in plan.entries
+        ]
+        db.add_all(rows)
+        db.flush()
+        add_reminders(db, user, rows, {task.id: task.title for task in tasks})
+        db.add(
+            Notification(
+                user_id=user.id,
+                created_at=now,
+                message="Your schedule has been updated. Review the new plan.",
+            )
+        )
+        if should_commit:
+            db.commit()
+            plan.committed = True
+        else:
+            db.flush()
+    return plan
+
+
+def add_reminders(
+    db: Session, user: User, rows: list[ScheduleEntry], titles: dict[str, str]
+) -> None:
+    """One reminder per flushed session, titled from ``titles`` (task id -> title).
+
+    Reminders are written now and become visible (created_at) 15 minutes before
+    the session, so reading notifications never writes. Deleting or replanning
+    a session removes its reminder through the ON DELETE CASCADE foreign key.
+    """
+    zone = ZoneInfo(user.timezone)
+    db.add_all(
+        Notification(
+            user_id=user.id,
+            entry_id=row.id,
+            created_at=row.starts_at - REMINDER_LEAD,
+            message=f"{titles[row.task_id]} starts at "
+            f"{row.starts_at.astimezone(zone):%H:%M} ({user.timezone}).",
+        )
+        for row in rows
+    )
+
+
+def _to_study(user_id: str):
+    """Pending tasks, minus those of a concept the learner already knows (#166)."""
+    return (
+        select(Task)
+        .outerjoin(RoadmapNode, RoadmapNode.id == Task.roadmap_node_id)
+        .where(
+            Task.assignee_id == user_id,
+            Task.status == "pending",
+            RoadmapNode.known.is_(None),
+        )
+    )
+
+
+def _roadmap_rules(db: Session, tasks: list[Task]) -> dict[str, dict]:
+    """Apply release dates, strict prerequisites, and milestone review buffers."""
+    task_of = {task.roadmap_node_id: task.id for task in tasks if task.roadmap_node_id}
+    if not task_of:
+        return {}
+    node_ids = list(task_of)
+    roadmap_ids = select(RoadmapNode.roadmap_id).where(RoadmapNode.id.in_(node_ids))
+    nodes = db.scalars(
+        select(RoadmapNode).where(RoadmapNode.roadmap_id.in_(roadmap_ids))
+    ).all()
+    roadmap_starts = dict(
+        db.execute(
+            select(Roadmap.id, Roadmap.created_at).where(Roadmap.id.in_(roadmap_ids))
+        ).all()
+    )
+    weeks = {node.id: node.week for node in nodes}
+    by_roadmap: dict[str, list[RoadmapNode]] = defaultdict(list)
+    for node in nodes:
+        by_roadmap[node.roadmap_id].append(node)
+    resolved_weeks: dict[str, int | None] = {}
+    for rid, rnodes in by_roadmap.items():
+        resolved_weeks.update(
+            node_resolved_weeks(rnodes, term_start=roadmap_starts.get(rid))
+        )
+    coverage = prerequisites(nodes)
+    strict = defaultdict(list)
+    for parent, child in db.execute(
+        select(RoadmapEdge.parent_id, RoadmapEdge.child_id).where(
+            RoadmapEdge.roadmap_id.in_(roadmap_ids), RoadmapEdge.kind == "strict"
+        )
+    ):
+        if parent in task_of and child in task_of:
+            strict[child].append(task_of[parent])
+    rules = {}
+    for task in tasks:
+        node_id = task.roadmap_node_id
+        if node_id not in weeks:
+            continue
+        # Topics already done have no pending task, so they never block.
+        covered_tasks = tuple(task_of[t] for t in coverage.get(node_id, []) if t in task_of)
+        rules[task.id] = {
+            "release_at": task_release_at(
+                weeks[node_id], task.due_at, resolved_week=resolved_weeks.get(node_id)
+            ),
+            "depends_on": tuple(dict.fromkeys((*covered_tasks, *strict[node_id]))),
+            "buffer_days": MILESTONE_BUFFER_DAYS if covered_tasks else 0,
+            "buffered_dependencies": covered_tasks,
+        }
+    return rules
+
+
+def schedule_roadmap(
+    db: Session,
+    user: User,
+    roadmap: Roadmap,
+    nodes: list[RoadmapNode],
+    max_daily_minutes: int,
+    starts_at: datetime | None,
+    now: datetime,
+    weekly_minutes: int = 10080,
+    *,
+    commit: bool = True,
+    persist: bool | None = None,
+    term_start: datetime | None = None,
+    create_missing: bool = True,
+) -> tuple[list[Task], list[ScheduleEntry], PlanOut]:
+    """Give each node one task (reused on later calls), then plan through make_plan so
+    sessions fit availability minus busy blocks and existing sessions (spec 10.4).
+
+    A new task is due at the end of its node's week counted from ``term_start``
+    (default ``now``). ``persist`` defaults to ``commit``: with both False the plan is
+    only proposed in ``plan.entries``; with ``persist=True, commit=False`` the sessions
+    are flushed inside the caller's transaction without committing. With
+    ``create_missing=False`` only nodes that already have a task are planned, so a
+    task the learner deleted is not brought back."""
+    existing = {
+        task.roadmap_node_id: task
+        for task in db.scalars(
+            select(Task).where(
+                Task.owner_id == user.id,
+                Task.roadmap_node_id.in_([node.id for node in nodes]),
+            )
+        )
+    }
+    base_term = term_start or now
+    topic_weeks = [
+        n.week
+        for n in nodes
+        if n.type != "milestone"
+        and getattr(n, "origin", "syllabus") != "user_custom"
+        and n.week is not None
+    ]
+    resolved = node_resolved_weeks(nodes, term_start=base_term)
+    tasks = []
+    for node in nodes:
+        task = existing.get(node.id)
+        if task is None:
+            if not create_missing:
+                continue
+            due = task_due_at(
+                node.due_at,
+                node.week,
+                base_term,
+                resolved_week=resolved.get(node.id),
+                fallback_week=fallback_task_week(node, topic_weeks),
+            )
+            task = Task(
+                owner_id=user.id,
+                assignee_id=user.id,
+                title=node.title,
+                description=f"Roadmap: {roadmap.title}",
+                duration_minutes=max(1, node.duration_minutes or 60),
+                priority=2,
+                due_at=due,
+                planned_due_at=due,
+                roadmap_node_id=node.id,
+            )
+            db.add(task)
+        tasks.append(task)
+    db.flush()
+
+    start = max(starts_at or now, now)
+    if start.second or start.microsecond:
+        start = start.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    latest_due = max(task.due_at for task in tasks).replace(second=0, microsecond=0)
+    shortest, longest = ROADMAP_SESSION_MINUTES
+    should_persist = commit if persist is None else persist
+    request = PlanRequest(
+        starts_at=start,
+        ends_at=min(
+            start + MAX_PLAN_HORIZON, max(latest_due, start + timedelta(days=1))
+        ),
+        min_session_minutes=shortest,
+        max_session_minutes=longest,
+        daily_limit_minutes=max_daily_minutes,
+        weekly_limit_minutes=weekly_minutes,
+        commit=should_persist,
+    )
+    plan = make_plan(db, user, request, now, persist=should_persist, commit=commit)
+    task_ids = {task.id for task in tasks}
+    sessions = db.scalars(
+        select(ScheduleEntry)
+        .where(ScheduleEntry.task_id.in_(task_ids), ScheduleEntry.status == "planned")
+        .order_by(ScheduleEntry.starts_at)
+    ).all()
+    # Overloaded weeks stay plan-wide: other work shares the same week's hours.
+    plan.unscheduled = [i for i in plan.unscheduled if i.task_id in task_ids]
+    return tasks, list(sessions), plan
+
+
+def progress_report(db: Session, user: User, start_date):
+    cache = db.info.get("report_cache")
+    cache_key = (user.id, user.timezone, start_date)
+    generation = cache.generation if cache is not None else None
+    if cache is not None:
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return cached
+    zone = ZoneInfo(user.timezone)
+    start = datetime.combine(start_date, time.min, zone)
+    end = start + timedelta(days=7)
+    tasks = db.scalars(
+        select(Task).where(
+            Task.assignee_id == user.id,
+            Task.status != "cancelled",
+            Task.due_at >= start,
+            Task.due_at < end,
+        )
+    ).all()
+    entries = db.scalars(
+        select(ScheduleEntry).where(
+            ScheduleEntry.user_id == user.id,
+            ScheduleEntry.starts_at < end,
+            ScheduleEntry.ends_at > start,
+        )
+    ).all()
+    # Missed sessions are counted in missed_sessions; their replanned copies would
+    # otherwise count the same work twice.
+    planned = sum(
+        minutes(max(entry.starts_at, start), min(entry.ends_at, end))
+        for entry in entries
+        if entry.status != "missed"
+    )
+    completed = sum(
+        entry.actual_minutes
+        for entry in entries
+        if entry.status == "completed" and start <= entry.starts_at < end
+    )
+    total = len(tasks)
+    done = sum(task.status == "completed" for task in tasks)
+    report = ReportOut(
+        start_date=start_date,
+        end_date=start_date + timedelta(days=6),
+        total_tasks=total,
+        completed_tasks=done,
+        planned_minutes=planned,
+        completed_minutes=completed,
+        missed_sessions=sum(entry.status == "missed" for entry in entries),
+        completion_percent=round(done * 100 / total) if total else 0,
+    )
+    if cache is not None:
+        cache.put(cache_key, report, generation)
+    return report
+
