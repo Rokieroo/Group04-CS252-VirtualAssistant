@@ -1,7 +1,7 @@
 """Add weekly_hours and max_daily_minutes to users (#428).
 
-Revision ID: 0037_study_budget
-Revises: 0036_program_map_meta
+Revision ID: 0040_study_budget
+Revises: 0039_course_hidden
 Create Date: 2026-12-13
 """
 
@@ -13,8 +13,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0037_study_budget"
-down_revision: str | None = "0036_program_map_meta"
+revision: str = "0040_study_budget"
+down_revision: str | None = "0039_course_hidden"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

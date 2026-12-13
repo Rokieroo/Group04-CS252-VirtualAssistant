@@ -420,6 +420,166 @@ def test_reading_notifications_never_writes(client, app, headers, clock):
     assert sum(bool(x["entry_id"]) for x in due) == 1
 
 
+def test_hide_and_delete_course_cascade_and_ownership(client, app, headers, headers_b):
+    from assistant.backend.catalog_models import Concept, Item
+    from assistant.backend.models import (
+        Course,
+        CoursePrereq,
+        ReviewCard,
+        ReviewLog,
+        Roadmap,
+        RoadmapNode,
+        ScheduleEntry,
+        Source,
+        Task,
+    )
+
+    other = headers_b
+
+    c1 = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Course To Hide & Delete", "code": "CS101"},
+    ).json()
+    c2 = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Keep Course", "code": "CS102"},
+    ).json()
+
+    # PATCH hidden + GET /courses (?include_hidden)
+    assert client.patch(
+        f"/api/v1/courses/{c1['id']}",
+        headers=other,
+        json={"hidden": True},
+    ).status_code == 404
+
+    patched = client.patch(
+        f"/api/v1/courses/{c1['id']}",
+        headers=headers,
+        json={"hidden": True},
+    )
+    assert patched.status_code == 200
+    assert patched.json()["hidden"] is True
+
+    all_courses = client.get("/api/v1/courses", headers=headers).json()
+    assert {c["id"] for c in all_courses} == {c1["id"], c2["id"]}
+    visible_only = client.get("/api/v1/courses?include_hidden=false", headers=headers).json()
+    assert [c["id"] for c in visible_only] == [c2["id"]]
+
+    # Unhiding restores visibility across reloads
+    unhidden = client.patch(
+        f"/api/v1/courses/{c1['id']}",
+        headers=headers,
+        json={"hidden": False},
+    )
+    assert unhidden.status_code == 200
+    assert unhidden.json()["hidden"] is False
+    visible_again = client.get("/api/v1/courses?include_hidden=false", headers=headers).json()
+    assert {c["id"] for c in visible_again} == {c1["id"], c2["id"]}
+
+    # Seed roadmap, node, source, concept, item, review_card, task, prereq on c1
+    rm = client.post(
+        f"/api/v1/courses/{c1['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Intro", "week": 1, "type": "topic"}]},
+    ).json()
+    node_id = rm["nodes"][0]["id"]
+    client.post(
+        f"/api/v1/courses/{c2['id']}/prereqs",
+        headers=headers,
+        json={"parent_course_id": c1["id"], "reason": "prereq"},
+    )
+    with app.state.database.sessions() as db:
+        owner_id = db.get(Course, c1["id"]).owner_id
+        db.add(Source(id="src-del-1", course_id=c1["id"], file_name="notes.txt", page=1, text="hello"))
+        db.add(Concept(id="con-del-1", course_id=c1["id"], slug="intro", title="Intro"))
+        db.flush()
+        db.add(
+            Item(
+                id="item-del-1",
+                concept_id="con-del-1",
+                source_id="src-del-1",
+                type="short",
+                prompt="Q?",
+                answer="A",
+            )
+        )
+        db.flush()
+        db.add(
+            ReviewCard(
+                user_id=owner_id,
+                item_id="item-del-1",
+                node_id=node_id,
+                due_at=datetime(2030, 1, 8, tzinfo=UTC),
+            )
+        )
+        db.add(
+            ReviewLog(
+                id="rlog-del-1",
+                user_id=owner_id,
+                item_id="item-del-1",
+                node_id=node_id,
+                rating=3,
+                reviewed_at=datetime(2030, 1, 7, tzinfo=UTC),
+                stability=2.0,
+                difficulty=5.0,
+            )
+        )
+        db.add(
+            Task(
+                id="task-del-1",
+                created_at=datetime(2030, 1, 7, tzinfo=UTC),
+                owner_id=owner_id,
+                assignee_id=owner_id,
+                title="Study Intro",
+                description="",
+                duration_minutes=30,
+                completed_minutes=0,
+                priority=2,
+                due_at=datetime(2030, 1, 10, tzinfo=UTC),
+                status="pending",
+                roadmap_node_id=node_id,
+            )
+        )
+        db.flush()
+        db.add(
+            ScheduleEntry(
+                id="sched-del-1",
+                created_at=datetime(2030, 1, 7, tzinfo=UTC),
+                user_id=owner_id,
+                task_id="task-del-1",
+                starts_at=datetime(2030, 1, 8, 9, 0, tzinfo=UTC),
+                ends_at=datetime(2030, 1, 8, 9, 30, tzinfo=UTC),
+                status="planned",
+                actual_minutes=0,
+            )
+        )
+        db.commit()
+
+    # DELETE requires ?confirm=true and ownership
+    assert client.delete(f"/api/v1/courses/{c1['id']}", headers=headers).status_code == 400
+    assert (
+        client.delete(f"/api/v1/courses/{c1['id']}?confirm=true", headers=other).status_code
+        == 404
+    )
+
+    deleted = client.delete(f"/api/v1/courses/{c1['id']}?confirm=true", headers=headers)
+    assert deleted.status_code == 204
+
+    with app.state.database.sessions() as db:
+        assert db.get(Course, c1["id"]) is None
+        assert db.get(Roadmap, rm["id"]) is None
+        assert db.get(RoadmapNode, node_id) is None
+        assert db.get(Source, "src-del-1") is None
+        assert db.get(ReviewCard, (owner_id, "item-del-1")) is None
+        assert db.get(ReviewLog, "rlog-del-1") is None
+        assert db.get(Task, "task-del-1") is None
+        assert db.get(ScheduleEntry, "sched-del-1") is None
+        assert db.query(CoursePrereq).filter_by(parent_course_id=c1["id"]).all() == []
+        assert db.get(Course, c2["id"]) is not None
+
+
 def test_learning_preferences_study_budget_and_planner_defaults(client, headers):
     # Invalid bounds rejected (weekly_hours 2-30, max_daily_minutes 30-480)
     assert (
@@ -427,6 +587,22 @@ def test_learning_preferences_study_budget_and_planner_defaults(client, headers)
             "/api/v1/me/learning-preferences",
             headers=headers,
             json={"weekly_hours": 1},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch(
+            "/api/v1/me/learning-preferences",
+            headers=headers,
+            json={"weekly_hours": 31},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch(
+            "/api/v1/me/learning-preferences",
+            headers=headers,
+            json={"max_daily_minutes": 29},
         ).status_code
         == 422
     )
@@ -447,6 +623,17 @@ def test_learning_preferences_study_budget_and_planner_defaults(client, headers)
     assert saved.status_code == 200
     assert saved.json()["weekly_hours"] == 2
     assert saved.json()["max_daily_minutes"] == 60
+
+    # Partial preference update preserves previously saved study budget
+    partial = client.patch(
+        "/api/v1/me/learning-preferences",
+        headers=headers,
+        json={"guide_enabled": False},
+    )
+    assert partial.status_code == 200
+    assert partial.json()["guide_enabled"] is False
+    assert partial.json()["weekly_hours"] == 2
+    assert partial.json()["max_daily_minutes"] == 60
 
     fetched = client.get("/api/v1/me/learning-preferences", headers=headers)
     assert fetched.status_code == 200
@@ -512,3 +699,31 @@ def test_learning_preferences_study_budget_and_planner_defaults(client, headers)
     )
     assert scheduled_minutes == 120
     assert body["unscheduled"][0]["minutes"] == 60
+
+    # Explicit limits in PlanRequest still override saved defaults
+    override = client.post(
+        "/api/v1/schedule/replan",
+        headers=headers,
+        json={
+            "starts_at": "2030-01-07T08:00:00+07:00",
+            "ends_at": "2030-01-13T22:00:00+07:00",
+            "max_session_minutes": 60,
+            "daily_limit_minutes": 180,
+            "weekly_limit_minutes": 300,
+        },
+    )
+    assert override.status_code == 200
+    assert override.json()["unscheduled"] == []
+
+    # Replanning a different week with no overlapping availability still reports no_availability
+    next_week = client.post(
+        "/api/v1/schedule/replan",
+        headers=headers,
+        json={
+            "starts_at": "2030-01-14T08:00:00+07:00",
+            "ends_at": "2030-01-20T22:00:00+07:00",
+        },
+    )
+    assert next_week.status_code == 200
+    assert next_week.json()["entries"] == []
+    assert next_week.json()["empty_reason"] == "no_availability"

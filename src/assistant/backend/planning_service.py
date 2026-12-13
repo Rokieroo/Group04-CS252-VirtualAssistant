@@ -229,8 +229,14 @@ def make_plan(
         raise HTTPException(
             409, {"code": "dependency_cycle", "path": [node_of[t] for t in exc.args[1]]}
         ) from None
+    has_window_in_range = any(
+        window.ends_at > data.starts_at and window.starts_at < data.ends_at
+        for window in windows
+    )
     empty_reason = (
-        "no_availability" if (not windows and not proposal.entries) else None
+        "no_availability"
+        if (not has_window_in_range and not proposal.entries)
+        else None
     )
     plan = PlanOut.model_validate(
         {
