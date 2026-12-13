@@ -9,6 +9,7 @@ from fastapi import (
     File,
     Form,
     HTTPException,
+    Query,
     Request,
     Response,
     UploadFile,
@@ -39,9 +40,24 @@ from app.llm import (
     is_live_client,
 )
 
+from .catalog_models import Concept, ExerciseAttempt, Item, Placement, PointerReview
 from .dependencies import DB, CurrentUser
 from .material_repository import delete_material, enqueue_mapping
-from .models import Course, Source
+from .models import (
+    Course,
+    CoursePrereq,
+    FormativeAssessment,
+    NodeStatusEvent,
+    Recommendation,
+    RecommendationEvent,
+    ReviewCard,
+    ReviewLog,
+    Roadmap,
+    RoadmapNode,
+    ScheduleEntry,
+    Source,
+    Task,
+)
 from .roadmap_repository import (
     CycleError,
     add_course_prereq,
@@ -55,6 +71,7 @@ from .schemas import (
     CourseOut,
     CoursePrereqIn,
     CoursePrereqOut,
+    CourseUpdate,
     ItemOut,
     MaterialKind,
     SourceKind,
@@ -82,10 +99,86 @@ def create_course(data: CourseCreate, db: DB, user: CurrentUser):
 
 
 @router.get("/courses", response_model=list[CourseOut])
-def list_courses(db: DB, user: CurrentUser):
-    return db.scalars(
-        select(Course).where(Course.owner_id == user.id).order_by(Course.created_at)
-    ).all()
+def list_courses(
+    db: DB,
+    user: CurrentUser,
+    include_hidden: bool = Query(default=True),
+):
+    query = select(Course).where(Course.owner_id == user.id)
+    if not include_hidden:
+        query = query.where(Course.hidden.is_(False))
+    return db.scalars(query.order_by(Course.created_at)).all()
+
+
+@router.patch("/courses/{course_id}", response_model=CourseOut)
+def update_course(course_id: str, data: CourseUpdate, db: DB, user: CurrentUser):
+    course = owned_course(db, course_id, user.id)
+    if data.hidden is not None:
+        course.hidden = data.hidden
+        db.commit()
+        db.refresh(course)
+    return course
+
+
+def _delete_course_cascade(db, course: Course) -> None:
+    """Delete course-linked rows on tables with ON DELETE SET NULL before deleting the course."""
+    roadmap_ids = select(Roadmap.id).where(Roadmap.course_id == course.id)
+    node_ids = select(RoadmapNode.id).where(RoadmapNode.roadmap_id.in_(roadmap_ids))
+    item_ids = select(Item.id).join(Concept, Item.concept_id == Concept.id).where(
+        Concept.course_id == course.id
+    )
+    task_ids = select(Task.id).where(Task.roadmap_node_id.in_(node_ids))
+
+    db.execute(delete(ScheduleEntry).where(ScheduleEntry.task_id.in_(task_ids)))
+    db.execute(delete(Task).where(Task.roadmap_node_id.in_(node_ids)))
+    db.execute(
+        delete(ReviewLog).where(
+            ReviewLog.node_id.in_(node_ids) | ReviewLog.item_id.in_(item_ids)
+        )
+    )
+    db.execute(
+        delete(ReviewCard).where(
+            ReviewCard.node_id.in_(node_ids) | ReviewCard.item_id.in_(item_ids)
+        )
+    )
+    db.execute(
+        delete(RecommendationEvent).where(
+            RecommendationEvent.recommendation_id.in_(
+                select(Recommendation.id).where(Recommendation.node_id.in_(node_ids))
+            )
+        )
+    )
+    db.execute(delete(Recommendation).where(Recommendation.node_id.in_(node_ids)))
+    db.execute(delete(ExerciseAttempt).where(ExerciseAttempt.node_id.in_(node_ids)))
+    db.execute(delete(PointerReview).where(PointerReview.node_id.in_(node_ids)))
+    db.execute(delete(FormativeAssessment).where(FormativeAssessment.node_id.in_(node_ids)))
+    db.execute(delete(NodeStatusEvent).where(NodeStatusEvent.node_id.in_(node_ids)))
+    db.execute(delete(Placement).where(Placement.roadmap_id.in_(roadmap_ids)))
+    db.execute(
+        delete(CoursePrereq).where(
+            (CoursePrereq.parent_course_id == course.id)
+            | (CoursePrereq.child_course_id == course.id)
+        )
+    )
+    db.delete(course)
+
+
+@router.delete("/courses/{course_id}", status_code=204)
+def delete_course(
+    course_id: str,
+    db: DB,
+    user: CurrentUser,
+    confirm: bool = Query(default=False),
+):
+    if not confirm:
+        raise HTTPException(
+            400,
+            "Confirmation required to permanently delete course. Pass ?confirm=true.",
+        )
+    course = owned_course(db, course_id, user.id)
+    _delete_course_cascade(db, course)
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.get("/courses/{course_id}/insights", response_model=CourseInsightsOut)

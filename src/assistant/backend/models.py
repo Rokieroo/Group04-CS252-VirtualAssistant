@@ -19,6 +19,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     event,
+    false,
     func,
 )
 from sqlalchemy.orm import (
@@ -127,6 +128,9 @@ class Course(Base):
     )
     gating_mode: Mapped[str] = mapped_column(
         Text, default="strict", server_default="strict"
+    )
+    hidden: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
     )
 
 

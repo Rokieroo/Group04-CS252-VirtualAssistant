@@ -1,5 +1,5 @@
 {
-  "schema": "75c6262a94d5c87ac75456ab4b083f3d141f6e62888b92c3902496ef4d72ea7e",
+  "schema": "950f3772250b907aaa7feb4ae7008909c1c46832bb49af6af6cb213e57559ed4",
   "responses": {
     "POST /roadmap-nodes/00000000-0000-0000-0000-000000000144/exercises/6f052b6f-5c91-56de-a793-c35ba8aa7c2e/hints": {
       "exercise_id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",
@@ -55,7 +55,8 @@
         "code": "CSC10014",
         "origin": "syllabus_import",
         "level": "university",
-        "gating_mode": "strict"
+        "gating_mode": "strict",
+        "hidden": false
       },
       {
         "id": "00000000-0000-0000-0000-000000000156",
@@ -63,7 +64,8 @@
         "code": null,
         "origin": "syllabus_import",
         "level": "university",
-        "gating_mode": "strict"
+        "gating_mode": "strict",
+        "hidden": false
       }
     ],
     "GET /courses/00000000-0000-0000-0000-00000000013a/sources": [
