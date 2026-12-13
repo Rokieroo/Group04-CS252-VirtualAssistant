@@ -1,5 +1,5 @@
 {
-  "schema": "d5890a54957e3eeada3a4d8023934b55b4fdfd61b001dec2e392ec4a71a2aaf8",
+  "schema": "777814e3e6f10be85d10155afc52c2b9d44fcf5d257013b2795c50cda2dcdb5e",
   "responses": {
     "POST /roadmap-nodes/00000000-0000-0000-0000-000000000144/exercises/6f052b6f-5c91-56de-a793-c35ba8aa7c2e/hints": {
       "exercise_id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",
@@ -207,8 +207,8 @@
             "est_minutes": 60,
             "due_at": null,
             "covers": [],
-            "status": "available",
-            "gate_locked": false,
+            "status": "locked",
+            "gate_locked": true,
             "best_test_score": null
           },
           {
@@ -243,8 +243,8 @@
             "est_minutes": 60,
             "due_at": null,
             "covers": [],
-            "status": "available",
-            "gate_locked": false,
+            "status": "locked",
+            "gate_locked": true,
             "best_test_score": null
           },
           {
@@ -261,8 +261,8 @@
             "est_minutes": 60,
             "due_at": null,
             "covers": [],
-            "status": "available",
-            "gate_locked": false,
+            "status": "locked",
+            "gate_locked": true,
             "best_test_score": null
           },
           {
@@ -322,8 +322,8 @@
             "est_minutes": 60,
             "due_at": null,
             "covers": [],
-            "status": "available",
-            "gate_locked": false,
+            "status": "locked",
+            "gate_locked": true,
             "best_test_score": null
           },
           {
@@ -340,8 +340,8 @@
             "est_minutes": 60,
             "due_at": null,
             "covers": [],
-            "status": "available",
-            "gate_locked": false,
+            "status": "locked",
+            "gate_locked": true,
             "best_test_score": null
           },
           {
@@ -385,8 +385,8 @@
             "est_minutes": 60,
             "due_at": null,
             "covers": [],
-            "status": "available",
-            "gate_locked": false,
+            "status": "locked",
+            "gate_locked": true,
             "best_test_score": null
           },
           {
@@ -403,8 +403,8 @@
             "est_minutes": 60,
             "due_at": null,
             "covers": [],
-            "status": "available",
-            "gate_locked": false,
+            "status": "locked",
+            "gate_locked": true,
             "best_test_score": null
           },
           {
@@ -481,8 +481,8 @@
           "est_minutes": 60,
           "due_at": null,
           "covers": [],
-          "status": "available",
-          "gate_locked": false,
+          "status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -517,8 +517,8 @@
           "est_minutes": 60,
           "due_at": null,
           "covers": [],
-          "status": "available",
-          "gate_locked": false,
+          "status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -535,8 +535,8 @@
           "est_minutes": 60,
           "due_at": null,
           "covers": [],
-          "status": "available",
-          "gate_locked": false,
+          "status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -596,8 +596,8 @@
           "est_minutes": 60,
           "due_at": null,
           "covers": [],
-          "status": "available",
-          "gate_locked": false,
+          "status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -614,8 +614,8 @@
           "est_minutes": 60,
           "due_at": null,
           "covers": [],
-          "status": "available",
-          "gate_locked": false,
+          "status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -659,8 +659,8 @@
           "est_minutes": 60,
           "due_at": null,
           "covers": [],
-          "status": "available",
-          "gate_locked": false,
+          "status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -677,8 +677,8 @@
           "est_minutes": 60,
           "due_at": null,
           "covers": [],
-          "status": "available",
-          "gate_locked": false,
+          "status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -718,18 +718,18 @@
       {
         "parent_id": "00000000-0000-0000-0000-000000000144",
         "child_id": "00000000-0000-0000-0000-000000000145",
-        "kind": "soft",
-        "origin": "week_order",
-        "confidence": 1.0,
-        "reason": ""
+        "kind": "strict",
+        "origin": "llm",
+        "confidence": 0.92,
+        "reason": "Requirements specify constraints derived from the framed problem"
       },
       {
         "parent_id": "00000000-0000-0000-0000-000000000145",
         "child_id": "00000000-0000-0000-0000-000000000146",
-        "kind": "soft",
-        "origin": "week_order",
-        "confidence": 1.0,
-        "reason": ""
+        "kind": "strict",
+        "origin": "llm",
+        "confidence": 0.85,
+        "reason": "Success pipelines connect decomposed tasks into an executable workflow"
       },
       {
         "parent_id": "00000000-0000-0000-0000-000000000146",
@@ -782,10 +782,58 @@
       {
         "parent_id": "00000000-0000-0000-0000-00000000014e",
         "child_id": "00000000-0000-0000-0000-00000000014f",
-        "kind": "soft",
-        "origin": "week_order",
-        "confidence": 1.0,
-        "reason": ""
+        "kind": "strict",
+        "origin": "llm",
+        "confidence": 0.8,
+        "reason": "Final project presentation demonstrates the deployed system"
+      },
+      {
+        "parent_id": "00000000-0000-0000-0000-000000000145",
+        "child_id": "00000000-0000-0000-0000-000000000147",
+        "kind": "strict",
+        "origin": "llm",
+        "confidence": 0.88,
+        "reason": "Architecture decisions satisfy functional and non-functional requirements"
+      },
+      {
+        "parent_id": "00000000-0000-0000-0000-000000000146",
+        "child_id": "00000000-0000-0000-0000-000000000148",
+        "kind": "strict",
+        "origin": "llm",
+        "confidence": 0.88,
+        "reason": "Evaluation benchmarks measure the reliability of the built pipeline"
+      },
+      {
+        "parent_id": "00000000-0000-0000-0000-000000000147",
+        "child_id": "00000000-0000-0000-0000-00000000014c",
+        "kind": "strict",
+        "origin": "llm",
+        "confidence": 0.85,
+        "reason": "Performance optimization targets bottlenecks in the designed architecture"
+      },
+      {
+        "parent_id": "00000000-0000-0000-0000-000000000147",
+        "child_id": "00000000-0000-0000-0000-00000000014e",
+        "kind": "strict",
+        "origin": "llm",
+        "confidence": 0.85,
+        "reason": "Deployment packages and serves the architected system components"
+      },
+      {
+        "parent_id": "00000000-0000-0000-0000-000000000147",
+        "child_id": "00000000-0000-0000-0000-00000000014b",
+        "kind": "strict",
+        "origin": "llm",
+        "confidence": 0.82,
+        "reason": "Retrieval components integrate into the overall system architecture"
+      },
+      {
+        "parent_id": "00000000-0000-0000-0000-000000000148",
+        "child_id": "00000000-0000-0000-0000-00000000014e",
+        "kind": "strict",
+        "origin": "llm",
+        "confidence": 0.82,
+        "reason": "Evaluation verifies quality thresholds before deployment"
       },
       {
         "parent_id": "00000000-0000-0000-0000-000000000144",
@@ -845,8 +893,8 @@
           "layer": 2,
           "mastery": 0.0,
           "known": null,
-          "stage_status": "available",
-          "gate_locked": false,
+          "stage_status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -893,8 +941,8 @@
           "layer": 4,
           "mastery": 0.0,
           "known": null,
-          "stage_status": "available",
-          "gate_locked": false,
+          "stage_status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -916,8 +964,8 @@
           "layer": 5,
           "mastery": 0.0,
           "known": null,
-          "stage_status": "available",
-          "gate_locked": false,
+          "stage_status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -985,8 +1033,8 @@
           "layer": 7,
           "mastery": 0.0,
           "known": null,
-          "stage_status": "available",
-          "gate_locked": false,
+          "stage_status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -1008,8 +1056,8 @@
           "layer": 8,
           "mastery": 0.0,
           "known": null,
-          "stage_status": "available",
-          "gate_locked": false,
+          "stage_status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -1054,8 +1102,8 @@
           "layer": 9,
           "mastery": 0.0,
           "known": null,
-          "stage_status": "available",
-          "gate_locked": false,
+          "stage_status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -1077,8 +1125,8 @@
           "layer": 10,
           "mastery": 0.0,
           "known": null,
-          "stage_status": "available",
-          "gate_locked": false,
+          "stage_status": "locked",
+          "gate_locked": true,
           "best_test_score": null
         },
         {
@@ -1109,18 +1157,18 @@
         {
           "parent": "00000000-0000-0000-0000-000000000144",
           "child": "00000000-0000-0000-0000-000000000145",
-          "kind": "soft",
-          "origin": "week_order",
-          "confidence": 1.0,
-          "reason": ""
+          "kind": "strict",
+          "origin": "llm",
+          "confidence": 0.92,
+          "reason": "Requirements specify constraints derived from the framed problem"
         },
         {
           "parent": "00000000-0000-0000-0000-000000000145",
           "child": "00000000-0000-0000-0000-000000000146",
-          "kind": "soft",
-          "origin": "week_order",
-          "confidence": 1.0,
-          "reason": ""
+          "kind": "strict",
+          "origin": "llm",
+          "confidence": 0.85,
+          "reason": "Success pipelines connect decomposed tasks into an executable workflow"
         },
         {
           "parent": "00000000-0000-0000-0000-000000000146",
@@ -1173,10 +1221,58 @@
         {
           "parent": "00000000-0000-0000-0000-00000000014e",
           "child": "00000000-0000-0000-0000-00000000014f",
-          "kind": "soft",
-          "origin": "week_order",
-          "confidence": 1.0,
-          "reason": ""
+          "kind": "strict",
+          "origin": "llm",
+          "confidence": 0.8,
+          "reason": "Final project presentation demonstrates the deployed system"
+        },
+        {
+          "parent": "00000000-0000-0000-0000-000000000145",
+          "child": "00000000-0000-0000-0000-000000000147",
+          "kind": "strict",
+          "origin": "llm",
+          "confidence": 0.88,
+          "reason": "Architecture decisions satisfy functional and non-functional requirements"
+        },
+        {
+          "parent": "00000000-0000-0000-0000-000000000146",
+          "child": "00000000-0000-0000-0000-000000000148",
+          "kind": "strict",
+          "origin": "llm",
+          "confidence": 0.88,
+          "reason": "Evaluation benchmarks measure the reliability of the built pipeline"
+        },
+        {
+          "parent": "00000000-0000-0000-0000-000000000147",
+          "child": "00000000-0000-0000-0000-00000000014c",
+          "kind": "strict",
+          "origin": "llm",
+          "confidence": 0.85,
+          "reason": "Performance optimization targets bottlenecks in the designed architecture"
+        },
+        {
+          "parent": "00000000-0000-0000-0000-000000000147",
+          "child": "00000000-0000-0000-0000-00000000014e",
+          "kind": "strict",
+          "origin": "llm",
+          "confidence": 0.85,
+          "reason": "Deployment packages and serves the architected system components"
+        },
+        {
+          "parent": "00000000-0000-0000-0000-000000000147",
+          "child": "00000000-0000-0000-0000-00000000014b",
+          "kind": "strict",
+          "origin": "llm",
+          "confidence": 0.82,
+          "reason": "Retrieval components integrate into the overall system architecture"
+        },
+        {
+          "parent": "00000000-0000-0000-0000-000000000148",
+          "child": "00000000-0000-0000-0000-00000000014e",
+          "kind": "strict",
+          "origin": "llm",
+          "confidence": 0.82,
+          "reason": "Evaluation verifies quality thresholds before deployment"
         },
         {
           "parent": "00000000-0000-0000-0000-000000000144",

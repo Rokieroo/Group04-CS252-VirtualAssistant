@@ -22,9 +22,10 @@ export function recordOpen(nodeId: string) {
 }
 
 /**
- * Question kinds the stage check can render. The backend sends only multiple choice today
- * (true/false works as a two-choice question); fill_blank and short_answer are the UI side of a
- * planned contract: their answers go back as `answer_text` and the server grades them.
+ * Question kinds the stage check renders and the backend generates & grades
+ * (`GET /roadmap-nodes/{id}/assessment?mode=mixed` + `POST .../assessment:submit`).
+ * Choice kinds (`multiple_choice`, `true_false`) submit `selected_index`;
+ * text kinds (`fill_blank`, `short_answer`) submit `answer_text`.
  */
 export type QuestionKind = "multiple_choice" | "true_false" | "fill_blank" | "short_answer";
 /** Marks the blank in a fill_blank prompt, e.g. "Merging two halves takes ____ time." */
@@ -87,7 +88,8 @@ export type AssessmentResult = {
   question_results?: QuestionResult[];
   recommended_resources?: RecommendedResource[];
 };
-export const fetchAssessment = (nodeId: string) => call<StageAssessment>(`${node(nodeId)}/assessment`);
+export const fetchAssessment = (nodeId: string, mode: "mixed" | "mcq" = "mixed") =>
+  call<StageAssessment>(`${node(nodeId)}/assessment?mode=${mode}`);
 export type StageAnswer = { question_id: string; selected_index: number } | { question_id: string; answer_text: string };
 export const submitAssessment = (nodeId: string, answers: StageAnswer[]) =>
   call<AssessmentResult>(`${node(nodeId)}/assessment:submit`, { method: "POST", body: JSON.stringify({ answers }) });
