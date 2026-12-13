@@ -5891,7 +5891,7 @@
           "FSRS Spaced Repetition Reviews"
         ],
         "summary": "Submit Review",
-        "description": "Submit a rating (1-4) for an item review card (issue #162, UC-11).",
+        "description": "Submit a rating (1-4) for an item review card (issue #162, UC-11, #431).",
         "operationId": "submit_review_api_v1_reviews__item_id__post",
         "security": [
           {
@@ -5906,6 +5906,24 @@
             "schema": {
               "type": "string",
               "title": "Item Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
             }
           }
         ],
@@ -13456,6 +13474,19 @@
             ],
             "title": "Node Id",
             "description": "Optional roadmap node ID"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At",
+            "description": "Optional client review timestamp (between now-7d and now)"
           }
         },
         "type": "object",

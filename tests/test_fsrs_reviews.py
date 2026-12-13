@@ -437,3 +437,147 @@ def test_fsrs_accepts_naive_db_datetimes_with_utc_reference():
         ),
         abs=1e-6,
     )
+
+
+def test_submit_review_idempotency_and_past_reviewed_at(client, app, headers, clock):
+    from assistant.backend.catalog_models import Concept, Item
+    from assistant.backend.models import Course, ReviewCard, ReviewLog, Source
+
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "FSRS Sync"},
+    ).json()
+    with app.state.database.sessions() as db:
+        owner_id = db.get(Course, course["id"]).owner_id
+        db.add(
+            Source(
+                id="src-fsrs-1",
+                course_id=course["id"],
+                file_name="notes.txt",
+                page=1,
+                text="BST",
+            )
+        )
+        db.add(Concept(id="con-fsrs-1", course_id=course["id"], slug="bst", title="BST"))
+        db.flush()
+        db.add(
+            Item(
+                id="item-fsrs-1",
+                concept_id="con-fsrs-1",
+                source_id="src-fsrs-1",
+                type="short",
+                prompt="Q1?",
+                answer="A1",
+            )
+        )
+        db.add(
+            Item(
+                id="item-fsrs-2",
+                concept_id="con-fsrs-1",
+                source_id="src-fsrs-1",
+                type="short",
+                prompt="Q2?",
+                answer="A2",
+            )
+        )
+        db.commit()
+
+    now = clock[0]
+    too_old = (now - timedelta(days=8)).isoformat()
+    in_future = (now + timedelta(minutes=5)).isoformat()
+    assert (
+        client.post(
+            "/api/v1/reviews/item-fsrs-1",
+            headers=headers,
+            json={"rating": 3, "reviewed_at": too_old},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/reviews/item-fsrs-1",
+            headers=headers,
+            json={"rating": 3, "reviewed_at": in_future},
+        ).status_code
+        == 422
+    )
+
+    past_ts = now - timedelta(days=3)
+    expected = schedule_card_review(rating=3, reviewed_at=past_ts)
+    first = client.post(
+        "/api/v1/reviews/item-fsrs-1",
+        headers={**headers, "Idempotency-Key": "sync-key-1"},
+        json={"rating": 3, "reviewed_at": past_ts.isoformat()},
+    )
+    assert first.status_code == 200, first.text
+    body1 = first.json()
+    assert datetime.fromisoformat(body1["last_review"]) == past_ts
+    assert datetime.fromisoformat(body1["due_at"]) == expected.due_at
+
+    # Replay with same Idempotency-Key returns identical response without double-updating FSRS
+    replay = client.post(
+        "/api/v1/reviews/item-fsrs-1",
+        headers={**headers, "Idempotency-Key": "sync-key-1"},
+        json={"rating": 3, "reviewed_at": past_ts.isoformat()},
+    )
+    assert replay.status_code == 200, replay.text
+    assert replay.json() == body1
+
+    # Reusing same key for a different rating, item, or reviewed_at returns 409
+    assert (
+        client.post(
+            "/api/v1/reviews/item-fsrs-1",
+            headers={**headers, "Idempotency-Key": "sync-key-1"},
+            json={"rating": 4, "reviewed_at": past_ts.isoformat()},
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            "/api/v1/reviews/item-fsrs-2",
+            headers={**headers, "Idempotency-Key": "sync-key-1"},
+            json={"rating": 3, "reviewed_at": past_ts.isoformat()},
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            "/api/v1/reviews/item-fsrs-1",
+            headers={**headers, "Idempotency-Key": "sync-key-1"},
+            json={"rating": 3, "reviewed_at": (past_ts + timedelta(hours=1)).isoformat()},
+        ).status_code
+        == 409
+    )
+
+    # Stale out-of-order reviewed_at older than card.last_review is rejected (409) without rewinding state
+    stale_ts = past_ts - timedelta(days=1)
+    assert (
+        client.post(
+            "/api/v1/reviews/item-fsrs-1",
+            headers={**headers, "Idempotency-Key": "sync-key-stale"},
+            json={"rating": 1, "reviewed_at": stale_ts.isoformat()},
+        ).status_code
+        == 409
+    )
+
+    with app.state.database.sessions() as db:
+        logs = db.query(ReviewLog).filter_by(user_id=owner_id, item_id="item-fsrs-1").all()
+        assert len(logs) == 1
+        card = db.get(ReviewCard, (owner_id, "item-fsrs-1"))
+        assert card is not None
+        assert card.stability == pytest.approx(expected.stability)
+
+    # Multiple reviews without Idempotency-Key (NULL keys) do not collide on unique index
+    r_no_key_1 = client.post(
+        "/api/v1/reviews/item-fsrs-2",
+        headers=headers,
+        json={"rating": 3},
+    )
+    assert r_no_key_1.status_code == 200, r_no_key_1.text
+    r_no_key_2 = client.post(
+        "/api/v1/reviews/item-fsrs-2",
+        headers=headers,
+        json={"rating": 4},
+    )
+    assert r_no_key_2.status_code == 200, r_no_key_2.text

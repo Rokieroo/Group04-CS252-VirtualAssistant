@@ -834,8 +834,18 @@ class ReviewLog(Base):
     )
     stability: Mapped[float] = mapped_column(Float)
     difficulty: Mapped[float] = mapped_column(Float)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    result_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    __table_args__ = (Index("ix_review_logs_user_item", "user_id", "item_id"),)
+    __table_args__ = (
+        Index("ix_review_logs_user_item", "user_id", "item_id"),
+        Index(
+            "ux_review_logs_user_idempotency",
+            "user_id",
+            "idempotency_key",
+            unique=True,
+        ),
+    )
 
 
 class Recommendation(Base):

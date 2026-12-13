@@ -1135,6 +1135,10 @@ class ReviewSubmitIn(BaseModel):
         ..., ge=1, le=4, description="Rating from 1 (Again) to 4 (Easy)"
     )
     node_id: str | None = Field(default=None, description="Optional roadmap node ID")
+    reviewed_at: Timestamp | None = Field(
+        default=None,
+        description="Optional client review timestamp (between now-7d and now)",
+    )
 
 
 class ReviewResultOut(BaseModel):
