@@ -609,3 +609,65 @@ def test_syllabus_topic_weeks_excludes_user_custom():
         SimpleNamespace(archived_at=None, type="milestone", origin="syllabus", week=3),
     ]
     assert _topic_weeks(nodes) == [1, 5]
+
+
+def test_program_map_metadata_credits_and_semester(client):
+    headers = _auth(client, "pm-meta@example.com")
+
+    empty = client.get("/api/v1/program-map", headers=headers)
+    assert empty.status_code == 200
+    assert empty.json()["program"] == {
+        "name": None,
+        "source_file": None,
+        "total_credits": None,
+    }
+
+    imported = client.post(
+        "/api/v1/program-map:import",
+        headers=headers,
+        json={
+            "program_name": "BSc Computer Science",
+            "source_file": "bsc_cs.pdf",
+            "courses": [
+                {"code": "CS101", "title": "Intro to CS", "credits": 4, "semester": 1},
+                {"code": "CS201", "title": "Algorithms", "credits": 3.5, "semester": "HK 3"},
+                {"code": "CS301", "title": "Capstone"},
+            ],
+        },
+    )
+    assert imported.status_code == 201, imported.text
+    body = imported.json()
+    assert body["program"] == {
+        "name": "BSc Computer Science",
+        "source_file": "bsc_cs.pdf",
+        "total_credits": 7.5,
+    }
+    by_code = {c["code"]: c for c in body["courses"]}
+    assert by_code["CS101"]["credits"] == 4.0
+    assert by_code["CS101"]["semester"] == 1
+    assert by_code["CS201"]["credits"] == 3.5
+    assert by_code["CS201"]["semester"] == 3
+    assert by_code["CS301"]["credits"] is None
+    assert by_code["CS301"]["semester"] is None
+
+    # Re-import updates missing metadata and supports raw_text semester extraction.
+    reimported = client.post(
+        "/api/v1/program-map:import",
+        headers=headers,
+        json={
+            "raw_text": "CS301: Capstone | 5 TC | HK 6\nCS401: Systems | 3 TC | Semester 7",
+            "auto_link_prereqs": False,
+        },
+    )
+    assert reimported.status_code == 201, reimported.text
+    pm = client.get("/api/v1/program-map", headers=headers).json()
+    assert pm["program"] == {
+        "name": "BSc Computer Science",
+        "source_file": "bsc_cs.pdf",
+        "total_credits": 15.5,
+    }
+    by_code_after = {c["code"]: c for c in pm["courses"]}
+    assert by_code_after["CS301"]["credits"] == 5.0
+    assert by_code_after["CS301"]["semester"] == 6
+    assert by_code_after["CS401"]["credits"] == 3.0
+    assert by_code_after["CS401"]["semester"] == 7

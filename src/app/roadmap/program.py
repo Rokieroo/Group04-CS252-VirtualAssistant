@@ -175,6 +175,10 @@ _CURRICULUM_HEAD_RE = re.compile(
     re.IGNORECASE,
 )
 _CREDITS_SEG_RE = re.compile(r"^(?P<credits>\d+(?:\.\d+)?)\s*(?:credits?|tc|tín chỉ)?$", re.IGNORECASE)
+_SEMESTER_SEG_RE = re.compile(
+    r"^(?:semester|sem|hk|học\s*kỳ)\s*[:.]?\s*(?P<semester>\d{1,2})$",
+    re.IGNORECASE,
+)
 _PREREQ_SEG_RE = re.compile(r"^(?:prereq(?:uisites?)?|tiên quyết)\s*[:=]\s*(?P<prereqs>.+)$", re.IGNORECASE)
 
 
@@ -341,10 +345,15 @@ def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
             continue
         seen_codes.add(code)
         credits: float | None = None
+        semester: int | None = None
         prereq_raw = ""
         for seg in segments[1:]:
             if c_match := _CREDITS_SEG_RE.match(seg):
                 credits = float(c_match.group("credits"))
+            elif s_match := _SEMESTER_SEG_RE.match(seg):
+                sem = int(s_match.group("semester"))
+                if 1 <= sem <= 20:
+                    semester = sem
             elif p_match := _PREREQ_SEG_RE.match(seg):
                 prereq_raw = p_match.group("prereqs").strip()
         courses.append(
@@ -352,6 +361,7 @@ def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
                 "code": code,
                 "title": title,
                 "credits": credits,
+                "semester": semester,
                 "tier": 1,
                 "source_page": 1 if len(lines) < 30 else (page_idx // 30) + 1,
             }
