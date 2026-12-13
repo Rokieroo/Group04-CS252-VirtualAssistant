@@ -1,0 +1,283 @@
+"""Grounding and structural validation for extracted syllabus previews."""
+
+from __future__ import annotations
+
+import math
+import re
+
+from pydantic import ValidationError
+
+from app.syllabus.extract import NotASyllabus
+from app.syllabus.line_extract import (
+    _chapter_lesson_scopes,
+    _grading_rows,
+    _schedule_table_weeks,
+)
+from app.syllabus.preview_models import (
+    _DATE,
+    _PERCENT,
+    _WEEK,
+    InvalidSyllabusResponse,
+    SyllabusPreview,
+    Warning,
+    _check_pages,
+    _contains,
+    _key,
+    find_anchors,
+    parse_date,
+)
+from app.syllabus.schema import MAX_WEEK, ParsedSyllabus
+
+_BLOOM = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
+_KINDS = {"quiz", "midterm", "final", "project", "homework", "other"}
+
+
+def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
+    try:
+        parsed = ParsedSyllabus.model_validate(data).model_dump(exclude_none=True)
+    except ValidationError:
+        # Provider output can contain document text or secrets; never echo it.
+        raise InvalidSyllabusResponse("Syllabus JSON does not match the schema") from None
+    warnings: list[Warning] = []
+    graded = _grading_rows(pages)
+    schedule_table_weeks = {
+        (row["source_page"], row["week"]) for row in _schedule_table_weeks(pages)
+    }
+
+    def warn(code: str, message: str, path: str, blocking: bool = True) -> None:
+        warnings.append(Warning(code, message, blocking, path))
+
+    def cited(row: dict, path: str) -> str | None:
+        page = row.get("source_page")
+        if page is None or page > len(pages) or not pages[page - 1].strip():
+            warn(
+                "missing_source",
+                "Source page could not be verified; please re-enter this field.",
+                path,
+            )
+            return None
+        return pages[page - 1]
+
+    # Course metadata has a separate page for every field (it can span several pages).
+    for field, row in list(parsed["course"].items()):
+        path = f"course.{field}"
+        page = cited(row, path)
+        value = str(row["value"])
+        valid = page is not None and _contains(value, page)
+        if field in {"term_start", "term_end"} and page is not None:
+            target = parse_date(value)
+            valid = target is not None and target in [
+                parse_date(match.group()) for match in _DATE.finditer(page)
+            ]
+            if valid:
+                row["value"] = target.isoformat()
+        if not valid:
+            if page is not None:
+                warn("ungrounded_field", "Field was not found on the source page.", path)
+            del parsed["course"][field]
+
+    for section in ("outcomes", "weeks", "assessments", "textbooks"):
+        kept = []
+        for index, row in enumerate(parsed[section]):
+            path = f"{section}.{index}"
+            page = cited(row, path)
+            if page is None:
+                continue
+            primary = row.get("text") if section == "outcomes" else row.get("title")
+            if primary is not None and not _contains(primary, page):
+                warn("ungrounded_field", "Content was not found on the source page.", path)
+                continue
+            if section == "outcomes":
+                code = (row.get("code") or "").strip()
+                if code:
+                    codes = {a.value for a in find_anchors([page]) if a.kind == "clo"}
+                    if re.sub(r"\s+", "", code).upper() not in codes:
+                        warn("ungrounded_field", "CLO code was not found on the source page.", path)
+                        continue
+                    row["code"] = code
+                else:
+                    row["code"] = ""
+                if row["bloom_level"] not in _BLOOM:
+                    row["bloom_level"] = "understand"
+            elif section == "weeks":
+                numbers = {int(m.group(1)) for m in _WEEK.finditer(page)} | {
+                    wk for sp, wk in schedule_table_weeks if sp == row["source_page"]
+                }
+                if not row["estimated"] and row["week"] not in numbers:
+                    warn("ungrounded_field", "Week number was not found on the source page.", path)
+                    continue
+                for field in ("topics", "readings"):
+                    grounded = [s for s in row[field] if _contains(s, page)]
+                    if len(grounded) != len(row[field]):
+                        warn(
+                            "ungrounded_field",
+                            "Topic or reading was not found on the source page.",
+                            f"{path}.{field}",
+                        )
+                    row[field] = grounded
+                if row["estimated"]:
+                    warn("estimated_week", "Week number was estimated; please verify.", path, False)
+            elif section == "assessments":
+                # A grading table puts "%" in its header: "Thi giữa kỳ | 30 | …" (#291);
+                # only a number in its weight column grounds a weight, never another table's.
+                in_table = [
+                    float(weight.replace(",", "."))
+                    for at, title, weight, _ in graded
+                    if at == row["source_page"] and _key(title) == _key(row.get("title", ""))
+                ]
+                if "weight" in row and not any(
+                    math.isclose(row["weight"], value)
+                    for value in [
+                        *(float(m.group(1).replace(",", ".")) for m in _PERCENT.finditer(page)),
+                        *in_table,
+                    ]
+                ):
+                    row.pop("weight")
+                    warn(
+                        "ungrounded_field",
+                        "Weight was not found on the source page.",
+                        f"{path}.weight",
+                    )
+                if row.get("kind") not in _KINDS:
+                    row["kind"] = "other"
+                if row.get("due"):
+                    week, day = _WEEK.fullmatch(row["due"]), parse_date(row["due"])
+                    anchors = find_anchors([page])
+                    valid = (
+                        week and int(week.group(1)) in {a.value for a in anchors if a.kind == "week"}
+                    ) or (
+                        day and day.isoformat() in {a.value for a in anchors if a.kind == "date"}
+                    )
+                    if not valid:
+                        row.pop("due")
+                        warn(
+                            "ungrounded_field",
+                            "Due date or week was not found on the source page.",
+                            f"{path}.due",
+                        )
+            elif row.get("authors") and not _contains(row["authors"], page):
+                row.pop("authors")
+                warn(
+                    "ungrounded_field",
+                    "Authors were not found on the source page.",
+                    f"{path}.authors",
+                )
+            kept.append(row)
+        parsed[section] = kept
+
+    assessments = parsed["assessments"]
+    if assessments:
+        total = sum(a.get("weight", 0) for a in assessments)
+        if any("weight" not in a for a in assessments) or abs(total - 100) > 1 + 1e-9:
+            warn("weights_sum", f"Total weight is {total:g}%; must be 100% ± 1.", "assessments")
+    else:
+        warn(
+            "missing_assessments",
+            "No assessments extracted; please check the syllabus.",
+            "assessments",
+            False,
+        )
+    weeks = parsed["weeks"]
+    numbers = [w["week"] for w in weeks]
+    if numbers != sorted(set(numbers)):
+        warn("week_order", "Weeks must increase without duplicates.", "weeks")
+    if numbers and set(range(1, max(numbers) + 1)) - set(numbers):
+        warn("missing_weeks", "There are missing weeks in the schedule.", "weeks", False)
+    available_scopes = {k: list(v) for k, v in _chapter_lesson_scopes(pages).items()}
+    last_scope: dict[tuple[int, str], str] = {}
+    seen_topics: dict[str | tuple[str, str, str], int] = {}
+    for index, week in enumerate(weeks):
+        if not week["topics"]:
+            warn("empty_week", "Week has no topics yet.", f"weeks.{index}", False)
+        for topic in week["topics"]:
+            key = _key(topic)
+            lookup = (week["source_page"], key)
+            if available_scopes.get(lookup):
+                chapter = available_scopes[lookup].pop(0)
+                last_scope[lookup] = chapter
+                dedup_key: str | tuple[str, str, str] = ("ch", chapter, key)
+            elif lookup in last_scope:
+                dedup_key = ("ch", last_scope[lookup], key)
+            else:
+                dedup_key = key
+            if dedup_key in seen_topics and seen_topics[dedup_key] != week["week"]:
+                warn("duplicate_topic", "A topic appears in multiple weeks.", f"weeks.{index}")
+            seen_topics[dedup_key] = week["week"]
+    course = parsed["course"]
+    start = parse_date(str(course.get("term_start", {}).get("value", "")))
+    end = parse_date(str(course.get("term_end", {}).get("value", "")))
+    if start and end and start > end:
+        warn("term_order", "Term start date is after term end date.", "course")
+    for index, week in enumerate(weeks):
+        if week["estimated"] and (
+            not start
+            or not end
+            or start > end
+            or week["week"] > math.ceil(((end - start).days + 1) / 7)
+        ):
+            # #328: non-blocking warning so learners can review & confirm estimated schedules.
+            warn(
+                "unverified_estimate",
+                "Term dates are incomplete to verify estimated weeks.",
+                f"weeks.{index}",
+                False,
+            )
+    for index, assessment in enumerate(assessments):
+        due = assessment.get("due", "")
+        path = f"assessments.{index}.due"
+        if not due:
+            warn("missing_due", "Assessment needs a due week or date.", path)
+        elif day := parse_date(due):
+            if (start and day < start) or (end and day > end):
+                warn("date_outside_term", "Assessment date is outside the term.", path)
+            if not start or not end:
+                warn(
+                    "unknown_term",
+                    "Term dates are incomplete to validate the due date.",
+                    path,
+                    False,
+                )
+        elif match := _WEEK.fullmatch(due):
+            week = int(match.group(1))
+            if week < 1 or week > MAX_WEEK or (numbers and week > max(numbers)):
+                warn(
+                    "due_outside_weeks",
+                    "Assessment week is outside the course schedule.",
+                    path,
+                )
+    return parsed, warnings
+
+
+def _program_warnings(program_courses: list[dict]) -> list[Warning]:
+    """Confirming stores one course's syllabus; a curriculum's courses and links would be
+    dropped silently, so a draft that has them cannot be confirmed until #329 saves them."""
+    if not program_courses:
+        return []
+    return [
+        Warning(
+            "program_not_saved",
+            "Program courses and prerequisite links cannot be saved "
+            "yet; confirm each course's own syllabus instead.",
+            True,
+            "program_courses",
+        )
+    ]
+
+
+def validate_syllabus(data: dict, pages: list[str]) -> SyllabusPreview:
+    """Revalidate an edited draft against its original pages before confirmation."""
+    _check_pages(pages)
+    parsed, warnings = _validate(data, pages)
+    program_courses = [c for c in data.get("program_courses") or [] if isinstance(c, dict)]
+    if not any(parsed[name] for name in ("weeks", "assessments", "outcomes")) and not program_courses:
+        raise NotASyllabus(
+            "No weeks, assessments, or CLOs found; attach this document to a stage instead."
+        )
+    return SyllabusPreview(
+        parsed,
+        warnings + _program_warnings(program_courses),
+        len(pages),
+        "edited",
+        program_courses=program_courses,
+        program_edges=[e for e in data.get("program_edges") or [] if isinstance(e, dict)],
+    )
