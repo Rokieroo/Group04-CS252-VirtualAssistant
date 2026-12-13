@@ -14,6 +14,7 @@ from app.formative import (
     FormativeQuestion,
     SourcePassage,
     generate_formative_questions,
+    grade_formative_answer,
     verify_grounded_question,
 )
 from app.llm import FakeLLM, LLMClient, RetryableError
@@ -534,4 +535,523 @@ def test_migration_0029_downgrade_and_upgrade_roundtrip(tmp_path):
 
         command.upgrade(config, "0029_formative_assessments")
         assert "formative_assessments" in inspect(conn).get_table_names()
+    database.engine.dispose()
+
+
+def test_verify_grounded_question_supports_all_four_kinds():
+    passages = [
+        SourcePassage(
+            source_ref="Lecture 6 slides · p.2",
+            source_page=2,
+            text=(
+                "Separate chaining resolves hash collisions using linked lists. "
+                "Unsuccessful search takes expected time Theta(1 + alpha) under uniform hashing."
+            ),
+            origin="ai_formative",
+            is_paginated=True,
+            source_id="src-2",
+        )
+    ]
+
+    tf = verify_grounded_question(
+        {
+            "kind": "true_false",
+            "prompt": "Separate chaining resolves hash collisions using linked lists.",
+            "choices": ["Đúng", "Sai"],
+            "correct_index": 0,
+            "source_ref": "Lecture 6 slides · p.2",
+            "source_page": 2,
+            "quote": "Separate chaining resolves hash collisions using linked lists.",
+        },
+        passages,
+    )
+    assert tf is not None
+    assert tf.kind == "true_false"
+    assert tf.choices == ["True", "False"]
+    assert tf.correct_index == 0
+    assert tf.expected_answer is None
+
+    # Ungrounded true_false statement must be rejected
+    assert (
+        verify_grounded_question(
+            {
+                "kind": "true_false",
+                "prompt": "Quantum computers sort arrays in constant time.",
+                "choices": ["True", "False"],
+                "correct_index": 1,
+                "source_ref": "Lecture 6 slides · p.2",
+                "source_page": 2,
+                "quote": "Separate chaining resolves hash collisions using linked lists.",
+            },
+            passages,
+        )
+        is None
+    )
+
+    fb = verify_grounded_question(
+        {
+            "kind": "fill_blank",
+            "prompt": "Unsuccessful search takes expected time ____ under uniform hashing.",
+            "choices": [],
+            "correct_index": None,
+            "expected_answer": "Theta(1 + alpha)",
+            "source_ref": "Lecture 6 slides · p.2",
+            "source_page": 2,
+            "quote": "Unsuccessful search takes expected time",
+        },
+        passages,
+    )
+    assert fb is not None
+    assert fb.kind == "fill_blank"
+    assert fb.choices == []
+    assert fb.correct_index is None
+    assert fb.expected_answer == "Theta(1 + alpha)"
+
+    # fill_blank missing blank marker or ungrounded answer must be rejected
+    assert (
+        verify_grounded_question(
+            {
+                "kind": "fill_blank",
+                "prompt": "Unsuccessful search takes expected time under uniform hashing.",
+                "choices": [],
+                "expected_answer": "Theta(1 + alpha)",
+                "source_ref": "Lecture 6 slides · p.2",
+                "source_page": 2,
+                "quote": "Unsuccessful search takes expected time",
+            },
+            passages,
+        )
+        is None
+    )
+    assert (
+        verify_grounded_question(
+            {
+                "kind": "fill_blank",
+                "prompt": "Unsuccessful search takes ____ time.",
+                "choices": [],
+                "expected_answer": "O(n^3)",
+                "source_ref": "Lecture 6 slides · p.2",
+                "source_page": 2,
+                "quote": "Unsuccessful search takes expected time",
+            },
+            passages,
+        )
+        is None
+    )
+
+    sa = verify_grounded_question(
+        {
+            "kind": "short_answer",
+            "prompt": "How does separate chaining handle hash collisions?",
+            "choices": [],
+            "correct_index": None,
+            "expected_answer": "Separate chaining resolves hash collisions using linked lists.",
+            "source_ref": "Lecture 6 slides · p.2",
+            "source_page": 2,
+            "quote": "Separate chaining resolves hash collisions using linked lists.",
+        },
+        passages,
+    )
+    assert sa is not None
+    assert sa.kind == "short_answer"
+    assert sa.choices == []
+    assert sa.correct_index is None
+    assert sa.expected_answer == "Separate chaining resolves hash collisions using linked lists."
+
+
+def test_grade_formative_answer_handles_all_four_kinds():
+    assert grade_formative_answer("multiple_choice", selected_index=1, correct_index=1) is True
+    assert grade_formative_answer("multiple_choice", selected_index=0, correct_index=1) is False
+    assert grade_formative_answer("true_false", selected_index=0, correct_index=0) is True
+    assert grade_formative_answer("true_false", selected_index=1, correct_index=0) is False
+
+    assert (
+        grade_formative_answer(
+            "fill_blank", answer_text="  Theta(1+alpha). ", expected_answer="Theta(1 + alpha)"
+        )
+        is True
+    )
+    assert (
+        grade_formative_answer(
+            "fill_blank", answer_text="regulator", expected_answer="regulators"
+        )
+        is True
+    )
+    assert (
+        grade_formative_answer("fill_blank", answer_text="O(n^2)", expected_answer="Theta(1 + alpha)")
+        is False
+    )
+
+    assert (
+        grade_formative_answer(
+            "short_answer",
+            answer_text="It stores colliding keys in linked lists at each bucket.",
+            expected_answer="Separate chaining stores colliding keys inside dynamic linked lists at each bucket.",
+        )
+        is True
+    )
+    assert (
+        grade_formative_answer(
+            "short_answer",
+            answer_text="unrelated guess",
+            expected_answer="Separate chaining stores colliding keys inside dynamic linked lists at each bucket.",
+        )
+        is False
+    )
+    # Negated claim must not pass keyword-overlap grading
+    assert (
+        grade_formative_answer(
+            "short_answer",
+            answer_text="Binary search does not require a sorted array.",
+            expected_answer="Binary search requires a sorted array and runs in O(log n) worst-case comparisons.",
+        )
+        is False
+    )
+    # Concise correct paraphrase of a long source sentence passes
+    assert (
+        grade_formative_answer(
+            "short_answer",
+            answer_text="It requires a sorted array with O(log n) comparisons.",
+            expected_answer="Binary search requires a sorted array and runs in O(log n) worst-case comparisons.",
+        )
+        is True
+    )
+
+
+def test_generate_formative_mixed_mode_llm_and_offline_fallback():
+    passages = [
+        SourcePassage(
+            source_ref="Slides · p.1",
+            source_page=1,
+            text=(
+                "Quicksort partitions an array around a chosen pivot element. "
+                "Merge sort divides arrays in half and merges sorted runs in Theta(n log n) worst-case time. "
+                "Binary search requires a sorted array and runs in O(log n) worst-case comparisons."
+            ),
+            origin="ai_formative",
+            is_paginated=True,
+            source_id="src-1",
+        )
+    ]
+    offline = generate_formative_questions(
+        "Sorting & Searching", passages, llm=None, language="en", count=4, mode="mixed"
+    )
+    assert offline.provider == "offline"
+    assert len(offline.questions) == 4
+    assert {q.kind for q in offline.questions} == {
+        "multiple_choice",
+        "true_false",
+        "fill_blank",
+        "short_answer",
+    }
+
+    payload = {
+        "questions": [
+            {
+                "kind": "multiple_choice",
+                "prompt": "What is the worst-case time complexity of merge sort?",
+                "choices": ["O(1)", "Theta(n log n)", "O(n^2)"],
+                "correct_index": 1,
+                "source_ref": "Slides · p.1",
+                "source_page": 1,
+                "quote": "merges sorted runs in Theta(n log n) worst-case time",
+            },
+            {
+                "kind": "true_false",
+                "prompt": "Binary search requires a sorted array.",
+                "choices": ["True", "False"],
+                "correct_index": 0,
+                "source_ref": "Slides · p.1",
+                "source_page": 1,
+                "quote": "Binary search requires a sorted array and runs in O(log n)",
+            },
+            {
+                "kind": "fill_blank",
+                "prompt": "Quicksort partitions an array around a chosen ____ element.",
+                "choices": [],
+                "correct_index": None,
+                "expected_answer": "pivot",
+                "source_ref": "Slides · p.1",
+                "source_page": 1,
+                "quote": "Quicksort partitions an array around a chosen",
+            },
+            {
+                "kind": "short_answer",
+                "prompt": "Why does binary search achieve logarithmic comparisons?",
+                "choices": [],
+                "correct_index": None,
+                "expected_answer": "Binary search requires a sorted array and runs in O(log n) worst-case comparisons.",
+                "source_ref": "Slides · p.1",
+                "source_page": 1,
+                "quote": "Binary search requires a sorted array and runs in O(log n) worst-case comparisons.",
+            },
+        ]
+    }
+    via_llm = generate_formative_questions(
+        "Sorting & Searching",
+        passages,
+        llm=FakeLLM({"Topic:": json.dumps(payload)}),
+        language="en",
+        count=4,
+        mode="mixed",
+    )
+    assert len(via_llm.questions) == 4
+    assert [q.kind for q in via_llm.questions] == [
+        "multiple_choice",
+        "true_false",
+        "fill_blank",
+        "short_answer",
+    ]
+
+    # When an LLM ignores mixed instructions and returns only MCQs, mixed mode still
+    # tops up with grounded non-MCQ kinds so the response is genuinely mixed & cacheable.
+    mcq_only_payload = {
+        "questions": [
+            {
+                "kind": "multiple_choice",
+                "prompt": f"Which runtime matches item {idx}?",
+                "choices": ["O(1)", "Theta(n log n)", "O(n^2)"],
+                "correct_index": 1,
+                "source_ref": "Slides · p.1",
+                "source_page": 1,
+                "quote": "merges sorted runs in Theta(n log n) worst-case time",
+            }
+            for idx in range(4)
+        ]
+    }
+    mixed_filled = generate_formative_questions(
+        "Sorting & Searching",
+        passages,
+        llm=FakeLLM({"Topic:": json.dumps(mcq_only_payload)}),
+        language="en",
+        count=4,
+        mode="mixed",
+    )
+    assert len(mixed_filled.questions) == 4
+    assert {q.kind for q in mixed_filled.questions} == {
+        "multiple_choice",
+        "true_false",
+        "fill_blank",
+        "short_answer",
+    }
+    assert mixed_filled.fallback_reason == "mixed_diversity_fill"
+
+
+def test_stage_assessment_mixed_mode_full_lifecycle_and_anti_cheat(app, client):
+    from sqlalchemy import select
+
+    from assistant.backend.models import FormativeAssessment, ReviewCard
+
+    headers = _auth(client, "mixed_stage@example.com")
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Data Structures", "code": "CS163", "language": "en"},
+    ).json()
+    rm = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={
+            "nodes": [
+                {"title": "Hash Tables", "week": 1, "type": "topic"},
+                {"title": "Balanced Trees", "week": 2, "type": "topic"},
+            ]
+        },
+    ).json()
+    node_a = next(n for n in rm["nodes"] if n["title"] == "Hash Tables")
+    node_b = next(n for n in rm["nodes"] if n["title"] == "Balanced Trees")
+    assert (
+        client.post(
+            f"/api/v1/roadmaps/{rm['id']}/graph/edges",
+            headers=headers,
+            json={
+                "parent": node_a["id"],
+                "child": node_b["id"],
+                "kind": "strict",
+                "reason": "Hashing precedes trees",
+            },
+        ).status_code
+        == 201
+    )
+    upload = client.post(
+        f"/api/v1/courses/{course['id']}/sources",
+        headers=headers,
+        files={
+            "file": (
+                "lecture6_hashing.txt",
+                (
+                    b"Hash Tables use a compression map to index buckets evenly. "
+                    b"Separate chaining stores colliding keys inside dynamic linked lists at each bucket. "
+                    b"Universal hashing picks a hash function uniformly at random to guarantee O(1) expected chain length."
+                ),
+                "text/plain",
+            )
+        },
+        data={"kind": "material"},
+    )
+    assert upload.status_code == 201, upload.text
+
+    # Fetch default mcq first, then switch to mixed -> regenerates cleanly to 4 kinds
+    mcq_res = client.get(f"/api/v1/roadmap-nodes/{node_a['id']}/assessment", headers=headers)
+    assert mcq_res.status_code == 200
+    assert {q["kind"] for q in mcq_res.json()["questions"]} == {"multiple_choice"}
+
+    mixed_res = client.get(
+        f"/api/v1/roadmap-nodes/{node_a['id']}/assessment?mode=mixed", headers=headers
+    )
+    assert mixed_res.status_code == 200, mixed_res.text
+    raw = mixed_res.text
+    # Anti-cheat: never leak answer keys or explanations
+    assert "correct_index" not in raw
+    assert "expected_answer" not in raw
+    assert "explanation" not in raw
+
+    questions = mixed_res.json()["questions"]
+    assert len(questions) == 4
+    assert {q["kind"] for q in questions} == {
+        "multiple_choice",
+        "true_false",
+        "fill_blank",
+        "short_answer",
+    }
+
+    # Repeated mixed GET serves cached IDs
+    mixed_repeat = client.get(
+        f"/api/v1/roadmap-nodes/{node_a['id']}/assessment?mode=mixed", headers=headers
+    )
+    assert [q["id"] for q in mixed_repeat.json()["questions"]] == [q["id"] for q in questions]
+
+    # Empty answer payload (neither selected_index nor answer_text) is rejected with 422
+    bad = client.post(
+        f"/api/v1/roadmap-nodes/{node_a['id']}/assessment:submit",
+        headers=headers,
+        json={"answers": [{"question_id": questions[0]["id"]}]},
+    )
+    assert bad.status_code == 422
+
+    with app.state.database.sessions() as db:
+        rows = {
+            r.id: (r.kind, r.correct_index, r.expected_answer, len(json.loads(r.choices_json)))
+            for r in db.scalars(
+                select(FormativeAssessment).where(FormativeAssessment.node_id == node_a["id"])
+            )
+        }
+
+    # Submit failing answers across all 4 kinds
+    fail_answers = []
+    for q in questions:
+        kind, c_idx, _exp, n_choices = rows[q["id"]]
+        if kind in {"multiple_choice", "true_false"}:
+            fail_answers.append(
+                {"question_id": q["id"], "selected_index": (c_idx + 1) % n_choices}
+            )
+        else:
+            fail_answers.append({"question_id": q["id"], "answer_text": "wrong answer"})
+
+    fail_resp = client.post(
+        f"/api/v1/roadmap-nodes/{node_a['id']}/assessment:submit",
+        headers=headers,
+        json={"answers": fail_answers},
+    )
+    assert fail_resp.status_code == 200, fail_resp.text
+    fail_body = fail_resp.json()
+    assert fail_body["passed"] is False
+    assert fail_body["score_pct"] == 0.0
+    assert fail_body["new_status"] == "needs_review"
+    by_id = {r["question_id"]: r for r in fail_body["question_results"]}
+    for q in questions:
+        res_row = by_id[q["id"]]
+        if q["kind"] in {"multiple_choice", "true_false"}:
+            assert res_row["correct_index"] == rows[q["id"]][1]
+            assert res_row["answer_text"] is None
+        else:
+            assert res_row["answer_text"] == "wrong answer"
+            assert res_row["expected_answer"] == rows[q["id"]][2]
+            assert res_row["correct_index"] is None
+
+    # Submit passing answers across all 4 kinds -> verified_passed + unlocks node_b + FSRS cards
+    pass_answers = []
+    for q in questions:
+        kind, c_idx, exp, _n = rows[q["id"]]
+        if kind in {"multiple_choice", "true_false"}:
+            pass_answers.append({"question_id": q["id"], "selected_index": c_idx})
+        else:
+            pass_answers.append({"question_id": q["id"], "answer_text": exp})
+
+    pass_resp = client.post(
+        f"/api/v1/roadmap-nodes/{node_a['id']}/assessment:submit",
+        headers=headers,
+        json={"answers": pass_answers},
+    )
+    assert pass_resp.status_code == 200, pass_resp.text
+    pass_body = pass_resp.json()
+    assert pass_body["passed"] is True
+    assert pass_body["score_pct"] == 100.0
+    assert pass_body["new_status"] == "verified_passed"
+    assert pass_body["unlocked_next_node_ids"] == [node_b["id"]]
+    with app.state.database.sessions() as db:
+        cards = list(db.scalars(select(ReviewCard).where(ReviewCard.node_id == node_a["id"])))
+        assert len(cards) == 4
+
+
+def test_migration_0036_downgrade_and_upgrade_roundtrip(tmp_path):
+    db_path = tmp_path / "m36.db"
+    database = Database(f"sqlite:///{db_path.as_posix()}")
+    config = Config(str(ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(ROOT / "alembic"))
+
+    with database.engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "head")
+        cols = {c["name"]: c for c in inspect(conn).get_columns("formative_assessments")}
+        assert {"kind", "expected_answer"} <= set(cols)
+        assert cols["correct_index"]["nullable"] is True
+
+        # Insert real MCQ + fill_blank (NULL correct_index) rows to verify safe downgrade cleanup
+        conn.exec_driver_sql(
+            "INSERT INTO users (id, name, email, password_hash, role, created_at) "
+            "VALUES ('u-m36', 'Tester', 'm36@example.com', 'hash', 'student', CURRENT_TIMESTAMP)"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO courses (id, owner_id, title, created_at) "
+            "VALUES ('c-m36', 'u-m36', 'DSA', CURRENT_TIMESTAMP)"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO roadmaps (id, course_id, user_id, title, created_at) "
+            "VALUES ('r-m36', 'c-m36', 'u-m36', 'DSA', CURRENT_TIMESTAMP)"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO roadmap_nodes (id, roadmap_id, type, title) "
+            "VALUES ('n-m36', 'r-m36', 'topic', 'Hashing')"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO formative_assessments "
+            "(id, node_id, user_id, question_index, kind, prompt, choices_json, correct_index, "
+            "expected_answer, origin, source_ref, source_page, quote, explanation, provider) "
+            "VALUES ('q-mcq', 'n-m36', 'u-m36', 0, 'multiple_choice', 'Prompt one here?', "
+            "'[\"A\",\"B\",\"C\"]', 0, NULL, 'ai_formative', 'ref', 1, 'verbatim quote one', '', 'offline')"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO formative_assessments "
+            "(id, node_id, user_id, question_index, kind, prompt, choices_json, correct_index, "
+            "expected_answer, origin, source_ref, source_page, quote, explanation, provider) "
+            "VALUES ('q-fb', 'n-m36', 'u-m36', 1, 'fill_blank', 'Fill ____ here.', "
+            "'[]', NULL, 'chaining', 'ai_formative', 'ref', 1, 'verbatim quote two', '', 'offline')"
+        )
+
+        command.downgrade(config, "0035_task_planned_due_at")
+        cols_down = {c["name"]: c for c in inspect(conn).get_columns("formative_assessments")}
+        assert "kind" not in cols_down
+        assert "expected_answer" not in cols_down
+        assert cols_down["correct_index"]["nullable"] is False
+        remaining = [
+            r[0]
+            for r in conn.exec_driver_sql("SELECT id FROM formative_assessments").fetchall()
+        ]
+        assert remaining == ["q-mcq"]
+
+        command.upgrade(config, "0036_formative_question_kinds")
+        cols_up = {c["name"]: c for c in inspect(conn).get_columns("formative_assessments")}
+        assert {"kind", "expected_answer"} <= set(cols_up)
+        assert cols_up["correct_index"]["nullable"] is True
     database.engine.dispose()
