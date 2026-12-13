@@ -460,9 +460,10 @@ When a learner uploads a multi-course curriculum table (e.g. university degree f
 
 ### 5.2. Stage Assessment (`GET` & `POST .../assessment:submit`)
 
-**`GET /api/v1/roadmap-nodes/{node_id}/assessment` (`200 OK`):**
-- Every served question MUST include `{ id, prompt, choices, origin, source_ref, source_page, quote }`.
-- **MUST NOT** return `correct_index` or answers.
+**`GET /api/v1/roadmap-nodes/{node_id}/assessment?mode=mcq|mixed` (`200 OK`):**
+- `mode` defaults to `"mcq"` (multiple-choice only, backward compatible); `"mixed"` returns a balanced set spanning `multiple_choice`, `true_false`, `fill_blank`, and `short_answer`.
+- Every served question MUST include `{ id, kind, prompt, choices, origin, source_ref, source_page, quote }`.
+- **MUST NOT** return `correct_index`, `expected_answer`, or answers.
 - `source_page` is `int >= 1` for paginated sources (`user_material`, PDF/book/slide `ai_formative`) and `int | null` only for verified non-paginated HTML `catalog` sources.
 
 ```json
@@ -476,6 +477,7 @@ When a learner uploads a multi-course curriculum table (e.g. university degree f
   "questions": [
     {
       "id": "sq_1",
+      "kind": "multiple_choice",
       "prompt": "In separate chaining, what is the expected lookup time under uniform hashing with load factor alpha = n / m?",
       "choices": ["O(1)", "Theta(1 + alpha)", "Theta(log n)", "Theta(n)"],
       "origin": "ai_formative",
@@ -489,10 +491,13 @@ When a learner uploads a multi-course curriculum table (e.g. university degree f
 
 **`POST /api/v1/roadmap-nodes/{node_id}/assessment:submit` Request:**
 
+- Submit `selected_index` for choice kinds (`multiple_choice`, `true_false`) or `answer_text` for text kinds (`fill_blank`, `short_answer`).
+
 ```json
 {
   "answers": [
-    { "question_id": "sq_1", "selected_index": 2 }
+    { "question_id": "sq_1", "selected_index": 2 },
+    { "question_id": "sq_2", "answer_text": "chaining" }
   ]
 }
 ```
@@ -515,6 +520,8 @@ When a learner uploads a multi-course curriculum table (e.g. university degree f
       "correct": false,
       "selected_index": 2,
       "correct_index": 1,
+      "answer_text": null,
+      "expected_answer": null,
       "explanation": "Under uniform hashing, each chain has expected length alpha = n/m, so lookup takes Theta(1 + alpha).",
       "source_ref": "CLRS §11.2 · Lecture 6 slides",
       "source_page": 259,
