@@ -1,5 +1,5 @@
 {
-  "schema": "950f3772250b907aaa7feb4ae7008909c1c46832bb49af6af6cb213e57559ed4",
+  "schema": "8d61845bd01bc50a2d8bcc14d2c6fbaae0c8df4fa30cdbe3a321e85ae31689d6",
   "responses": {
     "POST /roadmap-nodes/00000000-0000-0000-0000-000000000144/exercises/6f052b6f-5c91-56de-a793-c35ba8aa7c2e/hints": {
       "exercise_id": "6f052b6f-5c91-56de-a793-c35ba8aa7c2e",
@@ -1568,7 +1568,9 @@
     },
     "GET /me/learning-preferences": {
       "guide_enabled": true,
-      "weekly_reminder": true
+      "weekly_reminder": true,
+      "weekly_hours": null,
+      "max_daily_minutes": null
     },
     "GET /me/weekly-reminder": {
       "reminder_due": false,

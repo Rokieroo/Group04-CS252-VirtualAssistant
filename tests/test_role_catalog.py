@@ -462,7 +462,12 @@ def test_personal_library_round_trip_and_isolation(app, client, headers, headers
 def test_learning_preferences_persist_per_learner(client, headers, headers_a):
     path = "/api/v1/me/learning-preferences"
     assert client.patch(path, headers=headers, json={"guide_enabled":False,"weekly_reminder":False}).status_code == 200
-    assert client.get(path, headers=headers).json() == {"guide_enabled":False,"weekly_reminder":False}
+    assert client.get(path, headers=headers).json() == {
+        "guide_enabled": False,
+        "weekly_reminder": False,
+        "weekly_hours": None,
+        "max_daily_minutes": None,
+    }
     assert client.get(path, headers=headers_a).json()["guide_enabled"]
     report = client.get("/api/v1/reports/weekly", headers=headers).json()
     assert report["review_count"] == 0 and not report["reminder_enabled"]

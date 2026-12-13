@@ -578,3 +578,152 @@ def test_hide_and_delete_course_cascade_and_ownership(client, app, headers, head
         assert db.get(ScheduleEntry, "sched-del-1") is None
         assert db.query(CoursePrereq).filter_by(parent_course_id=c1["id"]).all() == []
         assert db.get(Course, c2["id"]) is not None
+
+
+def test_learning_preferences_study_budget_and_planner_defaults(client, headers):
+    # Invalid bounds rejected (weekly_hours 2-30, max_daily_minutes 30-480)
+    assert (
+        client.patch(
+            "/api/v1/me/learning-preferences",
+            headers=headers,
+            json={"weekly_hours": 1},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch(
+            "/api/v1/me/learning-preferences",
+            headers=headers,
+            json={"weekly_hours": 31},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch(
+            "/api/v1/me/learning-preferences",
+            headers=headers,
+            json={"max_daily_minutes": 29},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch(
+            "/api/v1/me/learning-preferences",
+            headers=headers,
+            json={"max_daily_minutes": 481},
+        ).status_code
+        == 422
+    )
+
+    saved = client.patch(
+        "/api/v1/me/learning-preferences",
+        headers=headers,
+        json={"weekly_hours": 2, "max_daily_minutes": 60},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["weekly_hours"] == 2
+    assert saved.json()["max_daily_minutes"] == 60
+
+    # Partial preference update preserves previously saved study budget
+    partial = client.patch(
+        "/api/v1/me/learning-preferences",
+        headers=headers,
+        json={"guide_enabled": False},
+    )
+    assert partial.status_code == 200
+    assert partial.json()["guide_enabled"] is False
+    assert partial.json()["weekly_hours"] == 2
+    assert partial.json()["max_daily_minutes"] == 60
+
+    fetched = client.get("/api/v1/me/learning-preferences", headers=headers)
+    assert fetched.status_code == 200
+    assert fetched.json()["weekly_hours"] == 2
+    assert fetched.json()["max_daily_minutes"] == 60
+
+    # Without availability, replan returns clear empty_reason
+    task(client, headers, duration_minutes=180, due_at="2030-01-12T22:00:00+07:00")
+    no_avail = client.post(
+        "/api/v1/schedule/replan",
+        headers=headers,
+        json={
+            "starts_at": "2030-01-07T08:00:00+07:00",
+            "ends_at": "2030-01-13T22:00:00+07:00",
+        },
+    )
+    assert no_avail.status_code == 200
+    assert no_avail.json()["empty_reason"] == "no_availability"
+
+    # With availability, replan without explicit limits respects saved 60 min/day & 120 min/week
+    client.put(
+        "/api/v1/availability",
+        headers=headers,
+        json={
+            "windows": [
+                {
+                    "starts_at": "2030-01-07T09:00:00+07:00",
+                    "ends_at": "2030-01-07T14:00:00+07:00",
+                },
+                {
+                    "starts_at": "2030-01-08T09:00:00+07:00",
+                    "ends_at": "2030-01-08T14:00:00+07:00",
+                },
+                {
+                    "starts_at": "2030-01-09T09:00:00+07:00",
+                    "ends_at": "2030-01-09T14:00:00+07:00",
+                },
+            ]
+        },
+    )
+    replan = client.post(
+        "/api/v1/schedule/replan",
+        headers=headers,
+        json={
+            "starts_at": "2030-01-07T08:00:00+07:00",
+            "ends_at": "2030-01-13T22:00:00+07:00",
+            "max_session_minutes": 60,
+        },
+    )
+    assert replan.status_code == 200
+    body = replan.json()
+    assert body["empty_reason"] is None
+    # 180 min task capped by 120 min weekly budget (60 min/day across 2 days)
+    scheduled_minutes = sum(
+        int(
+            (
+                datetime.fromisoformat(e["ends_at"])
+                - datetime.fromisoformat(e["starts_at"])
+            ).total_seconds()
+            // 60
+        )
+        for e in body["entries"]
+    )
+    assert scheduled_minutes == 120
+    assert body["unscheduled"][0]["minutes"] == 60
+
+    # Explicit limits in PlanRequest still override saved defaults
+    override = client.post(
+        "/api/v1/schedule/replan",
+        headers=headers,
+        json={
+            "starts_at": "2030-01-07T08:00:00+07:00",
+            "ends_at": "2030-01-13T22:00:00+07:00",
+            "max_session_minutes": 60,
+            "daily_limit_minutes": 180,
+            "weekly_limit_minutes": 300,
+        },
+    )
+    assert override.status_code == 200
+    assert override.json()["unscheduled"] == []
+
+    # Replanning a different week with no overlapping availability still reports no_availability
+    next_week = client.post(
+        "/api/v1/schedule/replan",
+        headers=headers,
+        json={
+            "starts_at": "2030-01-14T08:00:00+07:00",
+            "ends_at": "2030-01-20T22:00:00+07:00",
+        },
+    )
+    assert next_week.status_code == 200
+    assert next_week.json()["entries"] == []
+    assert next_week.json()["empty_reason"] == "no_availability"

@@ -21,7 +21,9 @@ CREATE TABLE IF NOT EXISTS users (
     guide_enabled          INTEGER NOT NULL DEFAULT 1,
     weekly_reminder        INTEGER NOT NULL DEFAULT 1,
     program_name           TEXT,
-    program_source_file    TEXT
+    program_source_file    TEXT,
+    weekly_hours           INTEGER,
+    max_daily_minutes      INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS search_cache (
@@ -874,7 +876,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0039_course_hidden'
+SELECT '0040_study_budget'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
