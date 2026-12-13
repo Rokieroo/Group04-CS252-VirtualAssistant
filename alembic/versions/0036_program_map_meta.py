@@ -26,8 +26,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    with op.batch_alter_table("course_info") as batch:
-        batch.drop_column("semester")
-    with op.batch_alter_table("users") as batch:
-        batch.drop_column("program_source_file")
-        batch.drop_column("program_name")
+    op.drop_column("course_info", "semester")
+    op.drop_column("users", "program_source_file")
+    op.drop_column("users", "program_name")
