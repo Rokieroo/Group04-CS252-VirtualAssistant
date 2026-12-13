@@ -289,6 +289,7 @@ class PlanOut(Output):
     unscheduled: list[Unscheduled]
     # Local Mondays of weeks that ran out of hours before a deadline (spec 10.4).
     overloaded_weeks: list[date] = Field(default_factory=list)
+    empty_reason: str | None = None
 
 
 class CheckIn(Input):
