@@ -64,6 +64,8 @@ def test_three_page_pdf_stores_three_numbered_pages(client, app, headers, course
         "file_name": "week01.pdf",
         "pages": 3,
         "kind": "material",
+        "material_kind": None,
+        "created_at": "2030-01-07T00:00:00Z",
         "status": "processed",
         "warning": None,
         "mapping_job_id": None,  # no roadmap yet: nothing to map onto

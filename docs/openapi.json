@@ -7052,6 +7052,23 @@
             ],
             "title": "Kind",
             "default": "material"
+          },
+          "material_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "slides",
+                  "textbook",
+                  "past_exam",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Kind"
           }
         },
         "type": "object",
@@ -10309,6 +10326,35 @@
               }
             ],
             "title": "Format"
+          },
+          "material_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "slides",
+                  "textbook",
+                  "past_exam",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Kind"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
           }
         },
         "type": "object",
@@ -14018,6 +14064,35 @@
               "material"
             ],
             "title": "Kind"
+          },
+          "material_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "slides",
+                  "textbook",
+                  "past_exam",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Kind"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
           }
         },
         "type": "object",
@@ -15177,6 +15252,35 @@
               "material"
             ],
             "title": "Kind"
+          },
+          "material_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "slides",
+                  "textbook",
+                  "past_exam",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Kind"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
           },
           "status": {
             "type": "string",
