@@ -467,6 +467,10 @@ class CourseCreate(Input):
     gating_mode: Literal["strict", "soft"] = "strict"
 
 
+class CourseUpdate(Input):
+    hidden: bool | None = None
+
+
 class CourseOut(Output):
     id: str
     title: str
@@ -474,6 +478,7 @@ class CourseOut(Output):
     origin: str = "syllabus_import"
     level: str
     gating_mode: str = "strict"
+    hidden: bool = False
 
 
 class SourceOut(Output):
