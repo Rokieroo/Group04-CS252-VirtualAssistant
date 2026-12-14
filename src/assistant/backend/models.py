@@ -279,6 +279,10 @@ class Notification(Entity, Base):
     entry_id: Mapped[str | None] = mapped_column(
         ForeignKey("schedule_entries.id", ondelete="CASCADE"), unique=True
     )
+    # The roadmap a nudge is about, so deleting the course removes it too (#490).
+    roadmap_id: Mapped[str | None] = mapped_column(
+        ForeignKey("roadmaps.id", ondelete="CASCADE"), index=True
+    )
     message: Mapped[str] = mapped_column(String(500))
     read: Mapped[bool] = mapped_column(default=False)
 

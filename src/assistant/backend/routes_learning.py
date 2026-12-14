@@ -398,7 +398,9 @@ def attempt(
                     )
                 )
                 if exists is None:
-                    db.add(Notification(user_id=user.id, message=msg))
+                    db.add(
+                        Notification(user_id=user.id, roadmap_id=roadmap.id, message=msg)
+                    )
         db.commit()
     return result
 

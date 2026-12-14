@@ -48,6 +48,7 @@ from .models import (
     CoursePrereq,
     FormativeAssessment,
     NodeStatusEvent,
+    Notification,
     Recommendation,
     RecommendationEvent,
     ReviewCard,
@@ -154,6 +155,7 @@ def _delete_course_cascade(db, course: Course) -> None:
     db.execute(delete(FormativeAssessment).where(FormativeAssessment.node_id.in_(node_ids)))
     db.execute(delete(NodeStatusEvent).where(NodeStatusEvent.node_id.in_(node_ids)))
     db.execute(delete(Placement).where(Placement.roadmap_id.in_(roadmap_ids)))
+    db.execute(delete(Notification).where(Notification.roadmap_id.in_(roadmap_ids)))
     db.execute(
         delete(CoursePrereq).where(
             (CoursePrereq.parent_course_id == course.id)

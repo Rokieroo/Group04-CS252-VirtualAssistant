@@ -730,6 +730,7 @@ CREATE TABLE IF NOT EXISTS notifications (
     created_at  TIMESTAMP NOT NULL,
     user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     entry_id    VARCHAR(36) UNIQUE REFERENCES schedule_entries(id) ON DELETE CASCADE,
+    roadmap_id  VARCHAR(36) REFERENCES roadmaps(id) ON DELETE CASCADE,
     message     VARCHAR(500) NOT NULL,
     read        BOOLEAN NOT NULL
 );
@@ -852,6 +853,8 @@ CREATE INDEX IF NOT EXISTS ix_schedule_user_status_start ON schedule_entries (us
 
 CREATE INDEX IF NOT EXISTS ix_notifications_user_id ON notifications (user_id);
 
+CREATE INDEX IF NOT EXISTS ix_notifications_roadmap_id ON notifications (roadmap_id);
+
 CREATE INDEX IF NOT EXISTS ix_chat_messages_user_id ON chat_messages (user_id);
 
 CREATE INDEX IF NOT EXISTS ix_recommendations_user_id ON recommendations (user_id);
@@ -881,7 +884,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0044_llm_usage'
+SELECT '0045_notification_roadmap'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (

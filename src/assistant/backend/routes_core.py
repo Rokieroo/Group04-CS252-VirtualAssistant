@@ -845,7 +845,8 @@ def replan_roadmap(
         recent_proposal = db.scalar(
             select(Notification).where(
                 Notification.user_id == user.id,
-                Notification.message.like(f"Replan proposal for roadmap {roadmap.id}%"),
+                Notification.roadmap_id == roadmap.id,
+                Notification.message.like("Replan proposal for %"),
                 Notification.created_at >= user_today_start,
             )
         )
@@ -953,11 +954,14 @@ def replan_roadmap(
             for s in committed_sessions
         ]
     else:
+        # The learner reads it: the roadmap's title, never its id (#292).
+        title = roadmap.title if len(roadmap.title) <= 200 else roadmap.title[:199] + "…"
         db.add(
             Notification(
                 user_id=user.id,
+                roadmap_id=roadmap.id,
                 created_at=now,
-                message=f"Replan proposal for roadmap {roadmap.id} generated.",
+                message=f"Replan proposal for “{title}” is ready.",
             )
         )
         db.commit()

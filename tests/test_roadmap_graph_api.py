@@ -698,3 +698,42 @@ def test_replan_notification_fits_its_column_for_a_long_roadmap_title(app, heade
         _mark_replan_needed(db, "user-1", Roadmap(id="rm-long", title="T" * 5000))
         message = next(n.message for n in db.new if isinstance(n, Notification))
     assert len(message) <= 500 and "replan" in message
+
+
+def test_deleting_the_course_removes_its_roadmap_notifications(
+    app, client, headers, course_and_roadmap
+):
+    # #490: nudges about a roadmap used to stay in the list after its course was deleted.
+    course_id, roadmap = course_and_roadmap
+    n1, n2 = roadmap["nodes"][0]["id"], roadmap["nodes"][1]["id"]
+    client.post(
+        f"/api/v1/roadmaps/{roadmap['id']}/graph/edges",
+        headers=headers,
+        json={"parent": n1, "child": n2, "kind": "strict"},
+    )
+    proposal = client.post(f"/api/v1/roadmaps/{roadmap['id']}:replan", headers=headers)
+    assert proposal.status_code == 200, proposal.text
+    with app.state.database.sessions() as db:
+        linked = db.scalars(
+            select(Notification).where(Notification.roadmap_id == roadmap["id"])
+        ).all()
+    messages = sorted(n.message for n in linked)
+    assert len(messages) == 2
+    # The proposal names the roadmap, never its id (#292).
+    assert any(roadmap["title"] in m and m.startswith("Replan proposal") for m in messages)
+    assert all(roadmap["id"] not in m for m in messages)
+
+    deleted = client.delete(f"/api/v1/courses/{course_id}?confirm=true", headers=headers)
+    assert deleted.status_code == 204
+    with app.state.database.sessions() as db:
+        assert db.scalars(select(Notification)).all() == []
+
+
+def test_a_second_replan_proposal_the_same_day_is_still_refused(
+    client, headers, course_and_roadmap
+):
+    _, roadmap = course_and_roadmap
+    first = client.post(f"/api/v1/roadmaps/{roadmap['id']}:replan", headers=headers)
+    assert first.status_code == 200, first.text
+    second = client.post(f"/api/v1/roadmaps/{roadmap['id']}:replan", headers=headers)
+    assert second.status_code == 429
