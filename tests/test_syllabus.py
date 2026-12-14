@@ -736,7 +736,6 @@ def test_pasted_repo_docx_text_matches_direct_docx_upload(client, headers):
     assert len(pasted_parsed["assessments"]) == len(direct_draft.parsed["assessments"])
 
 
-
 def test_a_final_due_before_the_midterm_is_flagged_without_blocking():
     data = answer()
     data["assessments"][0].update(kind="midterm", due="week 2")
@@ -747,6 +746,31 @@ def test_a_final_due_before_the_midterm_is_flagged_without_blocking():
         ("assessments.1.due", False),
     ]
     assert draft.can_confirm
+
+
+def test_date_and_mixed_final_before_midterm_are_flagged():
+    pages = [PAGES[0], PAGES[1] + "\nMidterm: 2026-11-20\nFinal: 2026-09-10"]
+    data = answer()
+    data["assessments"][0].update(kind="midterm", due="2026-11-20")
+    data["assessments"][1].update(kind="final", due="2026-09-10")
+    dated = validate_syllabus(data, pages)
+    assert [(w.path, w.blocking) for w in dated.warnings if w.code == "assessment_order"] == [
+        ("assessments.1.due", False),
+    ]
+
+    # Mixed week (midterm week 2) + date (final 2026-09-10 -> week 1 with term_start 2026-09-07).
+    mixed_data = answer()
+    mixed_data["assessments"][0].update(kind="midterm", due="week 2")
+    mixed_data["assessments"][1].update(kind="final", due="2026-09-10")
+    mixed = validate_syllabus(mixed_data, pages)
+    assert [(w.path, w.blocking) for w in mixed.warnings if w.code == "assessment_order"] == [
+        ("assessments.1.due", False),
+    ]
+
+    # Without term_start, mixed week vs date is not comparable and emits no order warning.
+    del mixed_data["course"]["term_start"]
+    uncomparable = validate_syllabus(mixed_data, pages)
+    assert not [w for w in uncomparable.warnings if w.code == "assessment_order"]
 
 
 def test_midterm_before_final_or_undated_gives_no_order_warning():
