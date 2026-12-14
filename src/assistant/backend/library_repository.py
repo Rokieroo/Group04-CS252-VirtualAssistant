@@ -25,6 +25,7 @@ from .models import (
     PersonalSource,
     Recommendation,
     Resource,
+    ResourceFeedback,
     Roadmap,
     RoadmapNode,
     Source,
@@ -87,6 +88,24 @@ def library_items(db, user_id: str, now: datetime) -> list[dict]:
     return [dict(r, url=urls.get(r.source_key) if r.page is None else None) for r in rows]
 
 
+def offered_source(db, node, course, source_key: str, now) -> dict | None:
+    """A source the stage page shows for ``node``: one ranked by GET
+    /concepts/{id}/sources, or a curated NodeResource shown by GET
+    /roadmap-nodes/{id}/resources (#432). ``resource_id`` is set when the source is a
+    catalog or web resource, which can take feedback; ``None`` when not offered."""
+    offered = nodes_sources(db, [node], {node.id: course}, now)[node.id]["sources"]
+    source = next((s for s in offered if s["id"] == source_key), None)
+    if source is not None:
+        resource = db.get(Resource, source_key) if source.get("kind") != "user_material" else None
+        return {"title": source["title"], "resource_id": resource.id if resource else None}
+    link = db.get(NodeResource, (node.id, source_key))
+    if link is not None and link.status == "shown":
+        resource = db.get(Resource, source_key)
+        if resource is not None:
+            return {"title": resource.title, "resource_id": resource.id}
+    return None
+
+
 def edit_library(
     db, node, roadmap, course, source_key: str, state: str | None, note: str | None, now
 ) -> bool:
@@ -98,8 +117,7 @@ def edit_library(
     )
     row = db.get(PersonalSource, (node.id, source_key))
     if row is None:
-        offered = nodes_sources(db, [node], {node.id: course}, now)[node.id]["sources"]
-        source = next((s for s in offered if s["id"] == source_key), None)
+        source = offered_source(db, node, course, source_key, now)
         if source is None:
             return False
         row = PersonalSource(
@@ -119,6 +137,31 @@ def edit_library(
     else:
         db.add(row)
     return True
+
+
+def record_source_feedback(
+    db, user_id: str, node, roadmap, course, source_key: str, helpful: bool,
+    reason: str | None, now,
+) -> dict | None:
+    """Thumbs up/down on any source of the stage page (#432). A catalog or web
+    resource keeps the rating in resource_feedback; a thumbs-down also hides the
+    source on this stage so it is not offered again. ``None`` when not offered."""
+    source = offered_source(db, node, course, source_key, now)
+    if source is None and db.get(PersonalSource, (node.id, source_key)) is None:
+        return None
+    if source is not None and source["resource_id"] is not None:
+        db.add(
+            ResourceFeedback(
+                user_id=user_id,
+                resource_id=source["resource_id"],
+                rating=1 if helpful else 0,
+                comment=reason,
+            )
+        )
+    hidden = False
+    if not helpful:
+        hidden = edit_library(db, node, roadmap, course, source_key, "hidden", None, now)
+    return {"status": "ok", "hidden": hidden}
 
 
 def _is_open_oer_url(url: str | None, user: User) -> bool:
@@ -332,6 +375,8 @@ def unified_library(
                 "source_page": tb.source_page,
                 "pages": None,
                 "format": "book",
+                "authors": tb.authors or "",
+                "required": bool(tb.required),
             }
         )
 

@@ -60,3 +60,166 @@ def test_prepared_course_enrollment_needs_a_known_course_and_a_login(client):
     assert client.delete(f"{PREPARED}/builtin:nope/enrollment", headers=headers).status_code == 404
     assert client.get(PREPARED).status_code == 401
     assert client.put(f"{PREPARED}/{GETTING_STARTED}/enrollment").status_code == 401
+
+
+# --- #432: stage sources, textbooks and insights ------------------------------------
+
+
+def _ranked_stage(client, app, clock, email):
+    from conftest import roadmap_with_catalog
+
+    headers = _auth(client, email)
+    _, node_id = roadmap_with_catalog(
+        client,
+        headers,
+        app,
+        clock[0],
+        ["Binary search trees explained", "Binary search tree operations"],
+    )
+    ranked = client.get(f"/api/v1/concepts/{node_id}/sources", headers=headers)
+    assert ranked.status_code == 200, ranked.text
+    return headers, node_id, ranked.json()["sources"]
+
+
+def test_ranked_sources_take_feedback_on_the_stage(app, client, clock):
+    from sqlalchemy import select
+
+    from assistant.backend.models import ResourceFeedback
+
+    headers, node_id, sources = _ranked_stage(client, app, clock, "src_fb@example.com")
+    assert len(sources) >= 2
+    liked, disliked = sources[0]["id"], sources[1]["id"]
+    url = f"/api/v1/roadmap-nodes/{node_id}/sources:feedback"
+
+    up = client.post(url, headers=headers, json={"source_key": liked, "helpful": True})
+    assert up.status_code == 200, up.text
+    assert up.json() == {"status": "ok", "hidden": False}
+    down = client.post(
+        url, headers=headers, json={"source_key": disliked, "helpful": False, "reason": "off topic"}
+    )
+    assert down.status_code == 200, down.text
+    assert down.json() == {"status": "ok", "hidden": True}
+
+    with app.state.database.sessions() as db:
+        ratings = {
+            row.resource_id: (row.rating, row.comment)
+            for row in db.scalars(select(ResourceFeedback))
+        }
+    assert ratings == {liked: (1, None), disliked: (0, "off topic")}
+    states = {
+        s["id"]: s["personal_state"]
+        for s in client.get(f"/api/v1/concepts/{node_id}/sources", headers=headers).json()["sources"]
+    }
+    assert states.get(liked) == "none"
+    assert disliked not in states or states[disliked] == "hidden"
+
+    unknown = client.post(url, headers=headers, json={"source_key": "nope", "helpful": True})
+    assert unknown.status_code == 404
+    stranger = _auth(client, "src_fb_other@example.com")
+    assert client.post(url, headers=stranger, json={"source_key": liked, "helpful": True}).status_code == 404
+
+
+def test_curated_node_resources_can_be_pinned_and_rated(app, client, clock):
+    import sys
+    from pathlib import Path
+
+    from assistant.backend.models import NodeResource
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "eval"))
+    from run_node_sources import add_verified
+
+    headers, node_id, _ = _ranked_stage(client, app, clock, "src_pin@example.com")
+    with app.state.database.sessions() as db:
+        curated = add_verified(db, clock[0], "https://visualgo.net/en/heap", "Heaps visualised")
+        db.add(NodeResource(node_id=node_id, resource_id=curated.id, status="shown"))
+        db.commit()
+        curated_id = curated.id
+
+    pin = client.patch(
+        f"/api/v1/concepts/{node_id}/library",
+        headers=headers,
+        json={"source_key": curated_id, "state": "pinned"},
+    )
+    assert pin.status_code == 204, pin.text
+    library = client.get("/api/v1/me/library", headers=headers).json()
+    assert [(i["source_key"], i["title"], i["state"]) for i in library] == [
+        (curated_id, "Heaps visualised", "pinned")
+    ]
+    rated = client.post(
+        f"/api/v1/roadmap-nodes/{node_id}/sources:feedback",
+        headers=headers,
+        json={"source_key": curated_id, "helpful": True},
+    )
+    assert rated.status_code == 200, rated.text
+    # A resource that is neither ranked nor curated on this stage stays refused.
+    assert client.patch(
+        f"/api/v1/concepts/{node_id}/library",
+        headers=headers,
+        json={"source_key": "not-on-this-stage", "state": "pinned"},
+    ).status_code == 404
+
+
+def test_library_textbooks_carry_authors_and_required(app, client):
+    from assistant.backend.models import CourseTextbook
+
+    headers = _auth(client, "books@example.com")
+    course_id = client.post(
+        "/api/v1/courses", headers=headers, json={"title": "Algorithms", "language": "en"}
+    ).json()["id"]
+    with app.state.database.sessions() as db:
+        db.add_all(
+            [
+                CourseTextbook(course_id=course_id, title="CLRS", authors="Cormen et al.", required=True),
+                CourseTextbook(course_id=course_id, title="Skiena", authors="", required=False),
+            ]
+        )
+        db.commit()
+    items = client.get(
+        f"/api/v1/library?course_id={course_id}&kind=textbook", headers=headers
+    ).json()["items"]
+    assert {(i["title"], i["authors"], i["required"]) for i in items} == {
+        ("CLRS", "Cormen et al.", True),
+        ("Skiena", "", False),
+    }
+
+
+def test_course_insight_has_an_english_message(client):
+    from app.companion.insights import build_course_insight
+
+    headers = _auth(client, "insight_en@example.com")
+    course_id = client.post(
+        "/api/v1/courses", headers=headers, json={"title": "Algorithms", "language": "en"}
+    ).json()["id"]
+    insight = client.get(f"/api/v1/courses/{course_id}/insights", headers=headers)
+    assert insight.status_code == 200, insight.text
+    assert insight.json()["message_en"].startswith("You are in Week 1")
+    assert insight.json()["message_vi"].startswith("Bạn đang ở Tuần 1")
+
+    base = {
+        "course_id": "c",
+        "current_week": 3,
+        "total_stages": 4,
+        "verified_passed_count": 1,
+        "self_marked_count": 1,
+        "remaining_to_pass_stage": 3,
+        "avg_study_to_test_hours": None,
+        "last_test_score_pct": None,
+        "active_stage_title": "Heaps",
+        "last_test_stage_title": "Arrays",
+    }
+    cases = [
+        {"last_test_score_pct": 90},
+        {"verified_passed_count": 4, "remaining_to_pass_stage": 0},
+        {"last_test_score_pct": 50, "avg_study_to_test_hours": 30.0},
+        {"self_marked_count": 3},
+        {"avg_study_to_test_hours": 30.0},
+        {},
+    ]
+    tones = []
+    for change in cases:
+        result = build_course_insight(**{**base, **change})
+        tones.append(result["tone"])
+        english = result["message_en"]
+        assert english and not any(word in english for word in ("Bạn", "chặng", "Tuần"))
+    assert tones == ["celebrate", "celebrate", "nudge", "nudge", "nudge", "encourage"]
+    assert "90%" in build_course_insight(**{**base, "last_test_score_pct": 90})["message_en"]

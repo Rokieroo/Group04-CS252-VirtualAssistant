@@ -3870,6 +3870,64 @@
         }
       }
     },
+    "/api/v1/roadmap-nodes/{node_id}/sources:feedback": {
+      "post": {
+        "tags": [
+          "Node learning and graph"
+        ],
+        "summary": "Source Feedback",
+        "description": "Thumbs up/down on any source the stage page shows, ranked or curated (#432).\n\nA thumbs-down hides the source on this stage; catalog and web resources also keep\nthe rating as resource feedback.",
+        "operationId": "source_feedback_api_v1_roadmap_nodes__node_id__sources_feedback_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceFeedbackIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceFeedbackOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roadmaps/{roadmap_id}/sources:summary": {
       "get": {
         "tags": [
@@ -8486,6 +8544,10 @@
           "message_vi": {
             "type": "string",
             "title": "Message Vi"
+          },
+          "message_en": {
+            "type": "string",
+            "title": "Message En"
           }
         },
         "type": "object",
@@ -8497,7 +8559,8 @@
           "self_marked_count",
           "remaining_to_pass_stage",
           "tone",
-          "message_vi"
+          "message_vi",
+          "message_en"
         ],
         "title": "CourseInsightsOut"
       },
@@ -10705,6 +10768,28 @@
               }
             ],
             "title": "Created At"
+          },
+          "authors": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authors"
+          },
+          "required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required"
           }
         },
         "type": "object",
@@ -14521,6 +14606,58 @@
           "score_pct"
         ],
         "title": "SkillBandOut"
+      },
+      "SourceFeedbackIn": {
+        "properties": {
+          "source_key": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Source Key"
+          },
+          "helpful": {
+            "type": "boolean",
+            "title": "Helpful"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_key",
+          "helpful"
+        ],
+        "title": "SourceFeedbackIn"
+      },
+      "SourceFeedbackOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hidden"
+        ],
+        "title": "SourceFeedbackOut"
       },
       "SourceOut": {
         "properties": {

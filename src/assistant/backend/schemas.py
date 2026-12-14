@@ -434,6 +434,8 @@ class CourseInsightsOut(Output):
     provider: Literal["llm", "offline"] = "offline"
     fallback_reason: str | None = None
     message_vi: str
+    # The same insight for learners who study in English (#432).
+    message_en: str
 
 
 class WeeklyNode(Output):
@@ -1533,6 +1535,9 @@ class LibraryUnifiedItemOut(Output):
     format: str | None = None
     material_kind: MaterialKind | None = None
     created_at: Timestamp | None = None
+    # Textbooks only, as the course workspace returns them (#432).
+    authors: str | None = None
+    required: bool | None = None
 
 
 class LibraryOut(Output):

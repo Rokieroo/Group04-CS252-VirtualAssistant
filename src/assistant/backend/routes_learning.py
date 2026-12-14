@@ -27,7 +27,12 @@ from .gating_repository import (
     _stage_write_lock,
     sync_checkpoint_score,
 )
-from .library_repository import edit_library, library_items, personal_states
+from .library_repository import (
+    edit_library,
+    library_items,
+    personal_states,
+    record_source_feedback,
+)
 from .material_repository import decide, node_materials
 from .models import (
     Course,
@@ -218,6 +223,45 @@ def edit_personal_source(
     if not edit_library(db, node, roadmap, course, data.source_key, data.state, data.note, now):
         raise HTTPException(404, "Source not available for this node")
     db.commit()
+
+
+class SourceFeedbackIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_key: str = Field(min_length=1, max_length=500)
+    helpful: bool
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class SourceFeedbackOut(BaseModel):
+    status: Literal["ok"] = "ok"
+    hidden: bool
+
+
+@router.post("/roadmap-nodes/{node_id}/sources:feedback", response_model=SourceFeedbackOut)
+def source_feedback(
+    node_id: str, data: SourceFeedbackIn, db: DB, user: CurrentUser, request: Request
+):
+    """Thumbs up/down on any source the stage page shows, ranked or curated (#432).
+
+    A thumbs-down hides the source on this stage; catalog and web resources also keep
+    the rating as resource feedback."""
+    node, roadmap, course = _node(db, node_id, user.id)
+    result = record_source_feedback(
+        db,
+        user.id,
+        node,
+        roadmap,
+        course,
+        data.source_key,
+        data.helpful,
+        data.reason,
+        request.app.state.now(),
+    )
+    if result is None:
+        raise HTTPException(404, "Source not available for this node")
+    db.commit()
+    return result
 
 
 @router.get("/roadmaps/{roadmap_id}/sources:summary", response_model=SourceSummaryOut)
