@@ -1,5 +1,6 @@
 """Document formats behind ingest (#49), without HTTP or a database."""
 
+import unicodedata
 from io import BytesIO
 from zipfile import ZipFile
 
@@ -89,8 +90,6 @@ def test_text_must_be_utf8_or_utf16_and_not_a_renamed_binary():
         assert TextFormat().read(blob) == ["Tuần 1: Giới thiệu"]
     with pytest.raises(InvalidDocument):
         TextFormat().read("Tuần".encode("utf-16-le"))  # no byte-order mark: not UTF-8
-    with pytest.raises(InvalidDocument):
-        TextFormat().read(b"Tu\xe2\xccn")  # "Tuần" in the legacy Windows cp1258 codec
     with pytest.raises(InvalidDocument):
         TextFormat().read(b"\xff\xfe" + "Tuần 1\x00".encode("utf-16-le"))  # NUL inside UTF-16
     for blob in (b"%PDF-1.7", b"PK\x03\x04", b"abc\x00def", "Tuần 1".encode("utf-32")):
@@ -250,3 +249,32 @@ def test_layout_mode_keeps_a_rotated_page():
         "BT /F1 12 Tf 0 1 -1 0 300 100 Tm (Rotated note) Tj ET",
     )
     assert extract_pages(data, PDF) == ["Giai tich II\nChuong 2: Series", "Rotated note"]
+
+
+def _cp1258(text):
+    """Encode like Notepad on Vietnamese Windows: base letters, then a tone mark byte."""
+    out = bytearray()
+    for char in text:
+        try:
+            out += char.encode("cp1258")
+            continue
+        except UnicodeEncodeError:
+            pass
+        base, *marks = unicodedata.normalize("NFD", char)
+        tones = [m for m in marks if m in "\u0300\u0301\u0303\u0309\u0323"]
+        rest = "".join(m for m in marks if m not in tones)
+        out += unicodedata.normalize("NFC", base + rest).encode("cp1258")
+        out += "".join(tones).encode("cp1258")
+    return bytes(out)
+
+
+def test_windows_vietnamese_text_is_read_and_other_legacy_text_is_refused():
+    syllabus = "Tuần 1: Giới thiệu trí tuệ nhân tạo\nĐánh giá: Thi cuối kỳ 50%"
+    blob = _cp1258(syllabus)
+    assert blob.decode("utf-8", errors="replace") != syllabus  # not UTF-8
+    assert TextFormat().read(blob) == [syllabus]
+    assert TextFormat().read(b"Tu\xe2\xccn") == ["Tuần"]
+    # Western European "ANSI" text is not guessed: it would come out with wrong letters.
+    for blob in ("Café, Straße, über".encode("cp1252"), bytes(range(0xA0, 0x100))):
+        with pytest.raises(InvalidDocument):
+            TextFormat().read(blob)
