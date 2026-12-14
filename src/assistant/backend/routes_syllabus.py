@@ -75,7 +75,7 @@ def preview_syllabus(course_id: str, data: SyllabusParseIn, db: DB, user: Curren
     Upload PDF/DOCX/text through /sources with kind=syllabus, then pass file_name;
     pasted text can be parsed directly. Page numbers are local to that one file.
     """
-    owned_course(db, course_id, user.id)
+    course = owned_course(db, course_id, user.id)
     if (data.text is None) == (data.file_name is None):
         raise HTTPException(422, "provide_text_or_file_name")
     if data.kind == "goals" and data.text is None:
@@ -137,8 +137,7 @@ def preview_syllabus(course_id: str, data: SyllabusParseIn, db: DB, user: Curren
                 )
             )
         )
-    course = db.get(Course, course_id)
-    mismatch = course_code_warning(result["parsed"], course.code if course else None)
+    mismatch = course_code_warning(result["parsed"], course.code)
     if mismatch is not None:
         result["warnings"].append(asdict(mismatch))
     return {

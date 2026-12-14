@@ -20,6 +20,7 @@ def test_warning_only_when_both_codes_are_known_and_differ():
     assert "CS102" in warning.message and "CS201" in warning.message
     assert course_code_warning(_parsed("CS 201"), "cs201") is None
     assert course_code_warning(_parsed("CS-201"), "CS201") is None
+    assert course_code_warning(_parsed("CS–201"), "CS201") is None
     assert course_code_warning(_parsed("CS102"), None) is None
     assert course_code_warning(_parsed("CS102"), "  ") is None
     assert course_code_warning({"course": {}}, "CS201") is None

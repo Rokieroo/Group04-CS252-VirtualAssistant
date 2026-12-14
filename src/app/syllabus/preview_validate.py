@@ -284,7 +284,7 @@ def validate_syllabus(data: dict, pages: list[str]) -> SyllabusPreview:
 
 
 def _code_key(code: object) -> str:
-    return re.sub(r"[\s\-_.]", "", str(code or "")).casefold()
+    return re.sub(r"[\s\-–—_.]", "", str(code or "")).casefold()
 
 
 def course_code_warning(parsed: dict, course_code: str | None) -> Warning | None:
@@ -295,15 +295,16 @@ def course_code_warning(parsed: dict, course_code: str | None) -> Warning | None
     """
     found = (parsed.get("course") or {}).get("code")
     found = found.get("value") if isinstance(found, dict) else found
-    if not _code_key(found) or not _code_key(course_code):
+    found_key, course_key = _code_key(found), _code_key(course_code)
+    if not found_key or not course_key or found_key == course_key:
         return None
-    if _code_key(found) == _code_key(course_code):
-        return None
+    found_label = str(found).strip()
+    course_label = str(course_code).strip()
     return Warning(
         "course_code_mismatch",
-        f"This syllabus is for {str(found).strip()}, but this course is "
-        f"{str(course_code).strip()}. Saving it changes the course code to "
-        f"{str(found).strip()}; add it to its own course if it is another subject.",
+        f"This syllabus is for {found_label}, but this course is "
+        f"{course_label}. Saving it changes the course code to "
+        f"{found_label}; add it to its own course if it is another subject.",
         False,
         "course.code",
     )
