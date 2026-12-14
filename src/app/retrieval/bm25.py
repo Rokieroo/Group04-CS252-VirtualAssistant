@@ -212,7 +212,7 @@ class BM25Retriever:
         self,
         query: str,
         top_k: int = 5,
-        min_score: float = MIN_SCORE,
+        min_score: float | None = None,
     ) -> list[RetrievalHit]:
         """Return at most ``top_k`` pages scoring at least ``min_score``.
 
@@ -223,20 +223,24 @@ class BM25Retriever:
 
         In a one- or two-page course the positive IDF stays below ~0.3 per matched
         term, so a page holding every query word still scores under MIN_SCORE (a
-        one-page syllabus answered nothing). There any page that shares a query
-        word counts, and callers judge relevance (the Q&A coverage check).
+        one-page syllabus answered nothing). When ``min_score`` is omitted there,
+        any page that shares a query word counts and callers judge relevance (the
+        Q&A coverage check); an explicit ``min_score`` is always respected.
         """
         if top_k <= 0:
             return []
-        if self._small_corpus:
-            min_score = min(min_score, _SMALL_CORPUS_MIN_SCORE)
+        threshold = (
+            (_SMALL_CORPUS_MIN_SCORE if self._small_corpus else MIN_SCORE)
+            if min_score is None
+            else min_score
+        )
 
         scores = self._index.scores(query)
         if not scores:
             return []
 
         best_score = max(scores)
-        if best_score < min_score or best_score <= 0.0:
+        if best_score < threshold or best_score <= 0.0:
             return []
 
         ranked = sorted(
@@ -252,7 +256,7 @@ class BM25Retriever:
 
         hits: list[RetrievalHit] = []
         for index, score in ranked:
-            if score < min_score:
+            if score < threshold:
                 break
             hits.append(
                 RetrievalHit(
@@ -272,7 +276,7 @@ def retrieve_top_k(
     query: str,
     sources: list[dict[str, Any]] | Sequence[Any],
     top_k: int = 5,
-    min_score: float = MIN_SCORE,
+    min_score: float | None = None,
 ) -> list[RetrievalHit]:
     """Convenience wrapper: build a retriever and return the top-``k`` hits."""
     if not sources:

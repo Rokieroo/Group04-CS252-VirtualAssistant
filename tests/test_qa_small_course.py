@@ -41,6 +41,17 @@ def test_english_question_words_do_not_dilute_coverage():
 
 
 def test_off_topic_question_in_one_page_course_is_not_found():
-    answer = answer_question("Công thức nấu phở bò Nam Định là gì?", ONE_PAGE)
-    assert answer.text == NOT_FOUND_MESSAGE
-    assert not answer.found
+    vi = answer_question("Công thức nấu phở bò Nam Định là gì?", ONE_PAGE)
+    assert not vi.found and vi.fallback_reason == "not_found"
+
+    # Shared English filler words ("the", "to") must never push an off-topic question over coverage.
+    en = answer_question("What is the recipe to cook pho?", ONE_PAGE)
+    assert not en.found and en.text == NOT_FOUND_MESSAGE
+
+    # A question made solely of filler words has no content terms to ground.
+    empty_intent = answer_question("What is the?", ONE_PAGE)
+    assert not empty_intent.found and empty_intent.text == NOT_FOUND_MESSAGE
+
+
+def test_explicit_min_score_is_respected_even_for_small_corpus():
+    assert retrieve_top_k("two-phase locking", ONE_PAGE, min_score=10.0) == []
