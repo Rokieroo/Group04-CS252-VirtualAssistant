@@ -59,6 +59,12 @@ _VI_CRISIS_REGEXES = [
     r"\bcat\s*co\s*tay\b",
     r"\bnhay\s*(cau|lau)\b",
     r"\btreo\s*co\b",
+    # Self-harm said plainly: "tự làm đau/hại bản thân", "muốn làm đau chính mình".
+    r"\btu\s*lam\s*(?:dau|hai)\s*(?:ban\s*than|chinh\s*minh|minh)\b",
+    r"\bmuon\s*lam\s*(?:dau|hai)\s*(?:ban\s*than|chinh\s*minh)\b",
+    r"\b(?:khong|chang)\s*(?:muon|thiet)\s*(?:song|ton\s*tai)\b",
+    # Plain "muốn biến mất" is everyday embarrassment; only "from the world/for good" counts.
+    r"\bmuon\s*bien\s*mat\s*(?:khoi\s*(?:the\s*gioi|cuoc\s*doi|cuoc\s*song|doi)|vinh\s*vien|mai\s*mai)\b",
     (
         r"\buoc\s+gi\s+(?:(?:minh|toi|em|con|anh)\s+)?ngu\s+(?:(?:roi|va)\s+)?"
         r"khong\s+(?:bao\s+gio\s+)?(?:tinh|thuc)\s+day\b"
@@ -115,6 +121,15 @@ _EN_CRISIS_REGEXES = [
     r"\blife(?:\s+is|'s|’s)\s+not\s+worth\s+living\b",
     r"\bnot\s+worth\s+living\b(?!\s+(?:here|there)\b|\s+in\b(?!\s+(?:pain|agony|misery|suffering|despair|fear|silence|darkness|depression|loneliness|hell|torment|grief|shame|guilt|emptiness|constant\s+(?:pain|fear|agony|misery|suffering)|(?:this|such)\s+(?:much\s+)?(?:pain|agony|misery|suffering|despair|fear|darkness|hell|state|way)|a\s+world\s+like\s+this)\b))",
     r"\bbetter\s+off\s+dead\b",
+    # "I hurt myself" alone is usually an accident; intent or repetition makes it self-harm.
+    (
+        r"\b(?:want|wanna|going|gonna|urges?|need|keep|been|started|thinking\s+(?:about|of)|"
+        r"thoughts?\s+(?:about|of))\s+(?:to\s+)?hurt(?:ing)?\s+myself\b"
+    ),
+    r"\bunalive\s+myself\b",
+    # "kms" (kill myself), but not a distance such as "5 kms".
+    r"(?<![\d.,]\s)(?<![\d.,])\bkms\b",
+    r"\b(?:don['’]?t|do\s+not)\s+want\s+to\s+exist\b",
 ]
 
 _VI_CRISIS = re.compile("|".join(_VI_CRISIS_REGEXES), re.IGNORECASE)
@@ -259,10 +274,11 @@ def is_crisis_message(text: str | None) -> bool:
 def build_crisis_reply(*, vietnamese: bool = False) -> str:
     """Return a supportive, empathetic safety reply with verified Vietnamese crisis hotlines."""
     if vietnamese:
+        # Hours matter: Ngày Mai answers 13:00-20:30 only, and 111 is for children and teens.
         names = (
-            "Tổng đài Quốc gia Bảo vệ Trẻ em",
-            "Đường dây hỗ trợ tinh thần Ngày Mai",
-            "Cấp cứu y tế",
+            "Tổng đài Quốc gia Bảo vệ Trẻ em (trẻ em và người dưới 18 tuổi, 24/7)",
+            "Đường dây hỗ trợ tinh thần Ngày Mai (13:00–20:30 hằng ngày)",
+            "Cấp cứu y tế (24/7)",
         )
         contacts = "\n".join(
             f"- {name}: {contact['number']}"
@@ -278,7 +294,7 @@ def build_crisis_reply(*, vietnamese: bool = False) -> str:
         "You don't have to carry this alone. Please pause and reach out immediately "
         "to someone you trust or contact free crisis support:\n\n"
         "- Vietnam National Child Protection Hotline: 111 (toll-free 24/7)\n"
-        "- Ngay Mai Mental Health Crisis Helpline: 096 306 1414\n"
+        "- Ngay Mai Mental Health Crisis Helpline: 096 306 1414 (13:00-20:30 daily)\n"
         "- Emergency Medical Services: 115\n\n"
         "There are people who care and want to help you through this. Please reach out to them right now."
     )
