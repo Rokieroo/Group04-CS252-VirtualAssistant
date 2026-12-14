@@ -84,7 +84,33 @@ def test_vietnamese_blanks_a_whole_term_not_one_syllable():
         if q.kind != "multiple_choice":
             continue
         answer = q.choices[q.correct_index]
+        # Never blank a syllabus label such as "CLO2" as the answer.
+        assert not answer.upper().startswith("CLO"), answer
         # An English term ("alpha-beta", "BFS") or at least two Vietnamese syllables.
         assert answer.isascii() or len(answer.split()) >= 2, answer
         cloze = q.prompt.split("“", 1)[1].rstrip("”")
         assert cloze.replace("____", answer, 1) in VI_SYLLABUS
+
+
+def test_technical_weights_and_embedded_quotes_are_preserved():
+    text = (
+        'Week 7: Dijkstra finds shortest paths on graphs with non-negative "edge" weights.\n'
+        "Week 8: Bellman-Ford handles negative edge weights and detects negative cycles.\n"
+        "Week 9: Backpropagation adjusts neural network weights through gradient descent.\n"
+    )
+    passages = [
+        SourcePassage(
+            source_ref="cs163.txt",
+            source_page=1,
+            text=text,
+            origin="user_material",
+            is_paginated=True,
+            source_id="s1",
+        )
+    ]
+    result = generate_formative_questions(
+        "Shortest paths", passages, llm=None, language="en", count=3
+    )
+    assert result.provider == "offline"
+    assert len(result.questions) == 3
+    assert any('"edge"' in q.prompt for q in result.questions)

@@ -9,6 +9,7 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
+from app.language import detect_language
 from app.llm import (
     LLMClient,
     RetryableError,
@@ -279,12 +280,14 @@ def _split_around_target(sentence: str, target: str) -> tuple[str, str] | None:
 # course content; offline questions built from them asked about "Credits" in every stage.
 _ADMIN_LINE_RE = re.compile(
     r"\b(?:credits?|tín\s*chỉ|giảng\s*viên|lecturer|instructor|e-?mail|prerequisites?|"
-    r"tiên\s*quyết|học\s*phần|course\s*code|office\s*hours?|grading|weights?)\b"
+    r"tiên\s*quyết|học\s*phần|course\s*code|office\s*hours?|grading|"
+    r"(?:grading|assessment|exam|score|final|midterm)\s+weights?)\b"
+    r"|\bweights?\s*:"
     r"|@|https?://|\d+\s*%"
     r"|^\W*(?:course|môn\s*học|department|khoa|faculty|semester|học\s*kỳ|ghi\s*chú|note)\s*:",
     re.IGNORECASE,
 )
-_CLOZE_RE = re.compile(r"[“\"]([^”\"]*_{3,}[^”\"]*)[”\"]")
+_CLOZE_RE = re.compile(r"“([^”]*_{3,}[^”]*)”|\"([^\"]*_{3,}[^\"]*)\"")
 
 
 def _cloze_grounded(prompt: str, choice: str, passage_text: str) -> bool:
@@ -292,7 +295,8 @@ def _cloze_grounded(prompt: str, choice: str, passage_text: str) -> bool:
     match = _CLOZE_RE.search(prompt)
     if match is None or not choice:
         return False
-    filled = _BLANK_RE.sub(lambda _m: choice, match.group(1), count=1)
+    quoted = match.group(1) or match.group(2) or ""
+    filled = _BLANK_RE.sub(lambda _m: choice, quoted, count=1)
     return is_quote_grounded(filled, passage_text)
 
 
@@ -498,13 +502,14 @@ def verify_grounded_question(
     )
 
 
-# Letters only Vietnamese writes; English text in a Vietnamese course has none.
-_VI_LETTER = re.compile(r"[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]",
-                        re.IGNORECASE)
+# Syllabus outcome/section labels (e.g. "CLO2", "LO1") should never be blanked as answers.
+_LABEL_CODE_RE = re.compile(r"^(?:CLO|LO|CK|CO|PO|PLO|SO)\d+$", re.IGNORECASE)
 # A technical term kept in English inside Vietnamese prose: "BFS", "A*", "alpha-beta".
 _LATIN_TERM = re.compile(r"(?<![\w*])[A-Za-z][A-Za-z0-9*+#-]{1,30}(?![\w*])")
-_VI_JOINERS = re.compile(r"\s*(?:[,;:()]|\s(?:và|hoặc|với|của|cho|trong|bằng|như|để)\s)\s*",
-                         re.IGNORECASE)
+_VI_JOINERS = re.compile(
+    r"\s*(?:[,;:()]|\s(?:và|hoặc|với|của|cho|trong|bằng|như|để)\s)\s*",
+    re.IGNORECASE,
+)
 
 
 def _vietnamese_target_phrase(sentence: str) -> str | None:
@@ -512,17 +517,22 @@ def _vietnamese_target_phrase(sentence: str) -> str | None:
     word. Prefer an English technical term, then a short phrase between joiners, then the
     sentence's last two syllables, which usually close a compound noun."""
     words = sentence.split()
-    terms = [
-        m.group(0)
-        for m in _LATIN_TERM.finditer(sentence)
-        if not _VI_LETTER.search(m.group(0))
-        and m.group(0).casefold() not in _STOPWORDS
-        # Plain syllables such as "minh" or "quy" also lack accents: a term has a capital,
-        # a digit or a symbol, or is longer than a Vietnamese syllable.
-        and (not m.group(0).isalpha() or not m.group(0).islower() or len(m.group(0)) >= 6)
-        and len(m.group(0)) >= 2
-        and m.start() > 0  # the sentence's first word is its verb or label, not a term
-    ]
+    terms: list[str] = []
+    for m in _LATIN_TERM.finditer(sentence):
+        if m.end() < len(sentence) and unicodedata.combining(sentence[m.end()]):
+            continue
+        term = m.group(0).rstrip("-")
+        if (
+            len(term) < 2
+            or m.start() == 0  # the sentence's first word is its verb or label, not a term
+            or term.casefold() in _STOPWORDS
+            or _LABEL_CODE_RE.match(term)
+            # Plain syllables such as "minh" or "quy" also lack accents: a term has a capital,
+            # a digit or a symbol, or is longer than a Vietnamese syllable.
+            or (term.isalpha() and term.islower() and len(term) < 6)
+        ):
+            continue
+        terms.append(term)
     if terms:
         return max(terms, key=len)
     chunks = [c.strip(" .!?\"'") for c in _VI_JOINERS.split(sentence)]
@@ -530,7 +540,9 @@ def _vietnamese_target_phrase(sentence: str) -> str | None:
     if phrases:
         return min(phrases, key=lambda c: (len(c.split()), -len(c)))
     if len(words) >= 4:
-        return " ".join(w.strip(" .,;:!?()\"'") for w in words[-2:])
+        tail = " ".join(words[-2:]).strip(" .,;:!?()\"'")
+        if tail and not any(ch in tail for ch in ",;:()"):
+            return tail
     return None
 
 
@@ -540,14 +552,17 @@ def _extract_target_phrase(sentence: str) -> str | None:
     if big_o:
         return big_o.group(0).strip()
 
-    if _VI_LETTER.search(sentence):
+    if detect_language(unicodedata.normalize("NFC", sentence)) == "vi":
         return _vietnamese_target_phrase(sentence)
 
     words = [w.strip(",.:;()[]{}\"'") for w in sentence.split()]
     candidates = [
         w
         for w in words
-        if len(w) >= 5 and w.casefold() not in _STOPWORDS and not w.isdigit()
+        if len(w) >= 5
+        and w.casefold() not in _STOPWORDS
+        and not w.isdigit()
+        and not _LABEL_CODE_RE.match(w)
     ]
     if candidates:
         return max(candidates, key=len)
@@ -627,8 +642,9 @@ def _collect_sentences(
             ):
                 sentences.append((p, sent))
                 term = _extract_target_phrase(sent)
-                # An all-caps word is a heading ("LEARNING"), a giveaway distractor.
-                if term and not term.isupper() and term not in extracted_terms:
+                # Long all-caps words are headings ("LEARNING"), giveaway distractors;
+                # short uppercase acronyms ("BFS", "SQL", "ACID") stay valid distractors.
+                if term and not (len(term) >= 6 and term.isupper()) and term not in extracted_terms:
                     extracted_terms.append(term)
     topic = _tokens(topic_title)
     sentences.sort(key=lambda item: -len(topic & _tokens(item[1])))  # stable
