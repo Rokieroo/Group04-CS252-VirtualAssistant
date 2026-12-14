@@ -498,11 +498,50 @@ def verify_grounded_question(
     )
 
 
+# Letters only Vietnamese writes; English text in a Vietnamese course has none.
+_VI_LETTER = re.compile(r"[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]",
+                        re.IGNORECASE)
+# A technical term kept in English inside Vietnamese prose: "BFS", "A*", "alpha-beta".
+_LATIN_TERM = re.compile(r"(?<![\w*])[A-Za-z][A-Za-z0-9*+#-]{1,30}(?![\w*])")
+_VI_JOINERS = re.compile(r"\s*(?:[,;:()]|\s(?:và|hoặc|với|của|cho|trong|bằng|như|để)\s)\s*",
+                         re.IGNORECASE)
+
+
+def _vietnamese_target_phrase(sentence: str) -> str | None:
+    """Vietnamese words are syllables ("trí tuệ nhân tạo"), so the longest token is half a
+    word. Prefer an English technical term, then a short phrase between joiners, then the
+    sentence's last two syllables, which usually close a compound noun."""
+    words = sentence.split()
+    terms = [
+        m.group(0)
+        for m in _LATIN_TERM.finditer(sentence)
+        if not _VI_LETTER.search(m.group(0))
+        and m.group(0).casefold() not in _STOPWORDS
+        # Plain syllables such as "minh" or "quy" also lack accents: a term has a capital,
+        # a digit or a symbol, or is longer than a Vietnamese syllable.
+        and (not m.group(0).isalpha() or not m.group(0).islower() or len(m.group(0)) >= 6)
+        and len(m.group(0)) >= 2
+        and m.start() > 0  # the sentence's first word is its verb or label, not a term
+    ]
+    if terms:
+        return max(terms, key=len)
+    chunks = [c.strip(" .!?\"'") for c in _VI_JOINERS.split(sentence)]
+    phrases = [c for c in chunks[1:] if 2 <= len(c.split()) <= 4 and not c[:1].isdigit()]
+    if phrases:
+        return min(phrases, key=lambda c: (len(c.split()), -len(c)))
+    if len(words) >= 4:
+        return " ".join(w.strip(" .,;:!?()\"'") for w in words[-2:])
+    return None
+
+
 def _extract_target_phrase(sentence: str) -> str | None:
     """Pick an informative technical phrase inside ``sentence`` for cloze grounding."""
     big_o = re.search(r"(?:O|Theta|Omega)\([^)]{1,20}\)", sentence)
     if big_o:
         return big_o.group(0).strip()
+
+    if _VI_LETTER.search(sentence):
+        return _vietnamese_target_phrase(sentence)
 
     words = [w.strip(",.:;()[]{}\"'") for w in sentence.split()]
     candidates = [

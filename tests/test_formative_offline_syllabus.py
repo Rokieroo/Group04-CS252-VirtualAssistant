@@ -55,3 +55,36 @@ def test_prompt_shows_the_sentence_with_a_blank_and_plain_choices():
         cloze = q.prompt.split("“", 1)[1].rstrip("”")
         assert cloze.replace("____", answer, 1) in SYLLABUS
         assert all("(" not in choice for choice in q.choices)
+
+
+VI_SYLLABUS = """Tên học phần: Nhập môn Trí tuệ nhân tạo
+- CLO2: Cài đặt được các thuật toán tìm kiếm mù và tìm kiếm có thông tin như BFS, DFS, A*.
+Tuần 1: Giới thiệu trí tuệ nhân tạo và lịch sử phát triển.
+Tuần 5: Tìm kiếm đối kháng: minimax và cắt tỉa alpha-beta.
+Tuần 6: Bài toán thỏa mãn ràng buộc trong lập lịch thi.
+Tuần 10: Cây quyết định và đánh giá mô hình học máy."""
+
+
+def test_vietnamese_blanks_a_whole_term_not_one_syllable():
+    passages = [
+        SourcePassage(
+            source_ref="cs252.txt",
+            source_page=1,
+            text=VI_SYLLABUS,
+            origin="user_material",
+            is_paginated=True,
+            source_id="s1",
+        )
+    ]
+    result = generate_formative_questions(
+        "Tìm kiếm đối kháng", passages, llm=None, language="vi", count=4
+    )
+    assert result.provider == "offline" and len(result.questions) >= 3
+    for q in result.questions:
+        if q.kind != "multiple_choice":
+            continue
+        answer = q.choices[q.correct_index]
+        # An English term ("alpha-beta", "BFS") or at least two Vietnamese syllables.
+        assert answer.isascii() or len(answer.split()) >= 2, answer
+        cloze = q.prompt.split("“", 1)[1].rstrip("”")
+        assert cloze.replace("____", answer, 1) in VI_SYLLABUS
