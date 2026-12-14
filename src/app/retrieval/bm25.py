@@ -20,6 +20,8 @@ from typing import Any
 from rank_bm25 import BM25Okapi
 
 MIN_SCORE: float = 1.5
+# Threshold for one- or two-page courses: any shared query word (see retrieve()).
+_SMALL_CORPUS_MIN_SCORE: float = 1e-9
 NOT_FOUND_MESSAGE: str = "Not found in your materials"
 
 # Hư từ / từ để hỏi phổ biến. Removing them keeps BM25 scores focused on
@@ -202,7 +204,8 @@ class BM25Retriever:
         self._file_names = [_source_file_name(source) for source in self.sources]
         # Okapi scores every page <= 0 in a one- or two-page course; larger courses
         # keep Okapi, which MIN_SCORE and eval/run_retrieval.py are calibrated on.
-        model = _PositiveIdfBM25 if len(self.sources) < 3 else BM25Okapi
+        self._small_corpus = len(self.sources) < 3
+        model = _PositiveIdfBM25 if self._small_corpus else BM25Okapi
         self._index = Bm25Index(self._texts, model=model)
 
     def retrieve(
@@ -217,9 +220,16 @@ class BM25Retriever:
         is empty: callers then show :data:`NOT_FOUND_MESSAGE` instead of asking
         the LLM. Ties are broken by page number, then input order, so the output
         is deterministic.
+
+        In a one- or two-page course the positive IDF stays below ~0.3 per matched
+        term, so a page holding every query word still scores under MIN_SCORE (a
+        one-page syllabus answered nothing). There any page that shares a query
+        word counts, and callers judge relevance (the Q&A coverage check).
         """
         if top_k <= 0:
             return []
+        if self._small_corpus:
+            min_score = min(min_score, _SMALL_CORPUS_MIN_SCORE)
 
         scores = self._index.scores(query)
         if not scores:

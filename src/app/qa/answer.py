@@ -38,6 +38,17 @@ TOP_K = 5
 # Share of the question's content words the best page must contain. BM25's
 # MIN_SCORE alone lets off-topic questions through (eval/run_retrieval.py).
 MIN_COVERAGE = 0.4
+# English question words rarely appear in the answer page, so counting them made
+# "What is an ER model?" cover 1/5 of a page about ER models. In the coverage
+# share they count only when the page has them, so they can help but never hurt.
+_QUESTION_WORDS = frozenset(
+    {
+        "a", "an", "the", "what", "whats", "which", "who", "whom", "why", "how",
+        "when", "where", "is", "are", "was", "were", "do", "does", "did", "can",
+        "could", "should", "would", "of", "in", "on", "to", "for", "about", "me",
+        "explain", "define", "tell", "please", "i", "you",
+    }
+)
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -84,7 +95,9 @@ NOT_FOUND = Answer(NOT_FOUND_MESSAGE, [], "offline", "not_found")
 
 
 def _coverage(terms: set[str], text: str) -> float:
-    return len(terms & set(tokenize_vi(text))) / len(terms) if terms else 0.0
+    words = set(tokenize_vi(text))
+    counted = {t for t in terms if t not in _QUESTION_WORDS or t in words}
+    return len(terms & words) / len(counted) if counted else 0.0
 
 
 def _normalized(text: str) -> str:
