@@ -109,6 +109,29 @@ def test_five_failures_lock_the_account_for_15_minutes(client, clock):
     assert login(client).status_code == 200
 
 
+def test_unknown_email_locks_exactly_like_a_real_account(client, clock):
+    # Before, only a registered email could ever answer 429, so five wrong guesses
+    # told anyone whether an account existed.
+    register(client)
+
+    def attempt(email):
+        return client.post(
+            "/api/v1/auth/login", json={"email": email, "password": "wrong-password-1"}
+        )
+
+    for _ in range(5):
+        assert attempt("minh@example.com").status_code == 401
+        assert attempt("nobody@example.com").status_code == 401
+    real, unknown = attempt("minh@example.com"), attempt("nobody@example.com")
+    assert real.status_code == unknown.status_code == 429
+    assert real.json() == unknown.json()
+    assert real.headers["Retry-After"] == unknown.headers["Retry-After"] == str(15 * 60)
+    # Another unknown email is not affected, and the lock ends after 15 minutes.
+    assert attempt("someone-else@example.com").status_code == 401
+    clock[0] += timedelta(minutes=15, seconds=1)
+    assert attempt("nobody@example.com").status_code == 401
+
+
 def test_session_expires_after_60_minutes(client, clock):
     token = register(client)["access_token"]
     clock[0] += timedelta(minutes=59)
@@ -211,3 +234,21 @@ def test_companion_off_and_chat_rate_limit(client, clock):
     client.patch("/api/v1/me", headers=headers, json={"companion_mode": "off"})
     off = client.post("/api/v1/ai/chat", headers=headers, json={"message": "hi"})
     assert off.status_code == 403
+
+
+def test_unknown_email_tracker_stays_bounded(monkeypatch):
+    from datetime import datetime
+
+    from assistant.backend import routes_auth
+
+    monkeypatch.setattr(routes_auth, "_UNKNOWN_EMAIL_CACHE_CAP", 3)
+    tracker = routes_auth._UnknownEmailLockout()
+    now = datetime(2026, 12, 14, 9, 0)
+    locked = tracker.key("locked@example.com")
+    for _ in range(routes_auth.MAX_FAILED_LOGINS):
+        tracker.record_failure(locked, now)
+    for index in range(10):
+        tracker.record_failure(tracker.key(f"guess{index}@example.com"), now)
+    assert len(tracker._entries) == 3
+    # Unlocked guesses are dropped first, so a running lock survives the flood.
+    assert tracker.locked_until(locked, now) == now + routes_auth.LOCKOUT

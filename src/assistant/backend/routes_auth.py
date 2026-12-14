@@ -1,9 +1,11 @@
 """Account, profile and session lifecycle."""
 
 import asyncio
+import hashlib
 import json
 import logging
 import secrets
+import threading
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -60,6 +62,71 @@ logger = logging.getLogger(__name__)
 _dummy_hash = hash_password("unregistered-account-placeholder")
 MAX_FAILED_LOGINS = 5
 LOCKOUT = timedelta(minutes=15)
+_UNKNOWN_EMAIL_CACHE_CAP = 10_000
+_unknown_email_state_lock = threading.Lock()
+
+
+class _UnknownEmailLockout:
+    """Failed logins for emails that have no account, counted like real accounts.
+
+    Without this, only a registered email could ever answer 429, so five wrong
+    passwords told anyone whether an email had an account. Keys are SHA-256 hashes,
+    so the emails themselves are never held in memory.
+    """
+
+    # shortcut: counted per worker process and forgotten on restart, like the edge
+    # edit limit in routes_graph; move to a shared store if attackers spread guesses
+    # across workers.
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._entries: dict[str, tuple[int, datetime | None]] = {}
+
+    @staticmethod
+    def key(email: str) -> str:
+        return hashlib.sha256(email.encode()).hexdigest()
+
+    def locked_until(self, key: str, now: datetime) -> datetime | None:
+        with self._lock:
+            _, until = self._entries.get(key, (0, None))
+        return until if until is not None and until > now else None
+
+    def record_failure(self, key: str, now: datetime) -> None:
+        with self._lock:
+            count, until = self._entries.pop(key, (0, None))
+            if until is not None and until <= now:
+                count, until = 0, None
+            count += 1
+            if count >= MAX_FAILED_LOGINS:
+                count, until = 0, now + LOCKOUT
+            self._entries[key] = (count, until)
+            if len(self._entries) > _UNKNOWN_EMAIL_CACHE_CAP:
+                for stale in [
+                    k for k, (_, u) in self._entries.items() if u is None or u <= now
+                ]:
+                    if len(self._entries) <= _UNKNOWN_EMAIL_CACHE_CAP:
+                        break
+                    del self._entries[stale]
+                while len(self._entries) > _UNKNOWN_EMAIL_CACHE_CAP:
+                    del self._entries[next(iter(self._entries))]
+
+
+def _unknown_email_lockout(request: Request) -> _UnknownEmailLockout:
+    # Kept on the app, not the module, so each app (and each test) starts clean.
+    state = request.app.state
+    with _unknown_email_state_lock:
+        tracker = getattr(state, "unknown_email_lockout", None)
+        if tracker is None:
+            tracker = state.unknown_email_lockout = _UnknownEmailLockout()
+    return tracker
+
+
+def _locked_response(until: datetime, now: datetime) -> HTTPException:
+    return HTTPException(
+        429,
+        "Too many failed attempts. Try again later.",
+        headers={"Retry-After": str(int((until - now).total_seconds()))},
+    )
 
 
 def issue_session(db, user, request):
@@ -137,17 +204,22 @@ async def login(data: Login, request: Request):
         locked_until = datetime.fromisoformat(locked_until_raw)
         if locked_until > now:
             logger.info("login user_id=%s result=locked", user_id)
-            raise HTTPException(
-                429,
-                "Too many failed attempts. Try again later.",
-                headers={"Retry-After": str(int((locked_until - now).total_seconds()))},
-            )
+            raise _locked_response(locked_until, now)
+    # An email with no account locks the same way, so 429 never reveals that one exists.
+    unknown_key = None
+    if user_id is None:
+        unknown_key = _UnknownEmailLockout.key(data.email)
+        unknown_until = _unknown_email_lockout(request).locked_until(unknown_key, now)
+        if unknown_until is not None:
+            logger.info("login user_id=unknown result=locked")
+            raise _locked_response(unknown_until, now)
 
     # 2. Verify password off the event loop with no DB session or row lock held.
     valid = await verify_password_async(
         data.password, stored_hash if stored_hash is not None else _dummy_hash
     )
-    if user_id is None:
+    if unknown_key is not None:
+        _unknown_email_lockout(request).record_failure(unknown_key, now)
         logger.info("login user_id=unknown result=invalid")
         raise HTTPException(401, "Invalid email or password")
 
@@ -167,13 +239,7 @@ async def login(data: Login, request: Request):
                 locked_until = datetime.fromisoformat(user.locked_until)
                 if locked_until > now:
                     logger.info("login user_id=%s result=locked", user.id)
-                    raise HTTPException(
-                        429,
-                        "Too many failed attempts. Try again later.",
-                        headers={
-                            "Retry-After": str(int((locked_until - now).total_seconds()))
-                        },
-                    )
+                    raise _locked_response(locked_until, now)
             if not valid:
                 # shortcut: counts consecutive failures since the last success, not a
                 # sliding 15-minute window; add a failure timestamp column if that matters.
