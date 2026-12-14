@@ -4,6 +4,7 @@ Alembic (``alembic/versions``) and ``db/schema.sql`` own the DDL; these mappings
 must match them, which ``tests/test_schema_sync.py`` enforces.
 """
 
+import uuid
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -459,11 +460,17 @@ class PreparedCourseEnrollment(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+def _log_id() -> str:
+    # Not _uuid: no response shows these rows, so the demo export's fixed id sequence
+    # (scripts/export_demo_course.py) skips them and the sample's ids stay the same.
+    return str(uuid.uuid4())
+
+
 class LLMUsage(Base):
     """LLM calls, tokens and cost of one feature invocation (#433); no prompt or user."""
 
     __tablename__ = "llm_usage"
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_log_id)
     feature: Mapped[str] = mapped_column(String(40))
     calls: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     input_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
