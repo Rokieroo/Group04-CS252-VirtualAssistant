@@ -84,14 +84,27 @@ def test_a_clo_wrapped_onto_the_next_line_is_joined():
     text = HEADER + (
         "- CLO1: Mô tả được kiến trúc tác tử thông minh và môi trường hoạt động của\n"
         "tác tử.\n"
-        "- CLO2: Cài đặt được thuật toán BFS.\n"
+        "CLO2:\n"
+        "Cài đặt được thuật toán tìm kiếm theo chiều rộng và\n"
+        "chiều sâu.\n"
         "Tuần 1: Giới thiệu.\nTuần 2: Tác tử.\n"
     )
     preview = preview_syllabus([text], None)
     assert [o["text"] for o in preview.parsed["outcomes"]] == [
         "Mô tả được kiến trúc tác tử thông minh và môi trường hoạt động của tác tử.",
-        "Cài đặt được thuật toán BFS.",
+        "Cài đặt được thuật toán tìm kiếm theo chiều rộng và chiều sâu.",
     ]
+
+
+def test_tail_due_date_takes_precedence_over_week_in_title():
+    text = HEADER + (
+        "Tuần 1: Mảng động.\nTuần 6: Cây.\n"
+        "- Kiểm tra giữa kỳ (tuần 6): 40% (15/10/2026)\n"
+        "- Thi cuối kỳ: 60% (tuần 6)\n"
+    )
+    preview = preview_syllabus([text], None)
+    due = {a["title"]: a.get("due") for a in preview.parsed["assessments"]}
+    assert due["Kiểm tra giữa kỳ (tuần 6)"] == "15/10/2026"
 
 
 def test_week_numbers_past_the_limit_are_skipped_not_a_server_error():

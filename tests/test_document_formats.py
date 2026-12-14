@@ -91,7 +91,9 @@ def test_text_must_be_utf8_or_utf16_and_not_a_renamed_binary():
         TextFormat().read("Tuần".encode("utf-16-le"))  # no byte-order mark: not UTF-8
     with pytest.raises(InvalidDocument):
         TextFormat().read(b"Tu\xe2\xccn")  # "Tuần" in the legacy Windows cp1258 codec
-    for blob in (b"%PDF-1.7", b"PK\x03\x04", b"abc\x00def"):
+    with pytest.raises(InvalidDocument):
+        TextFormat().read(b"\xff\xfe" + "Tuần 1\x00".encode("utf-16-le"))  # NUL inside UTF-16
+    for blob in (b"%PDF-1.7", b"PK\x03\x04", b"abc\x00def", "Tuần 1".encode("utf-32")):
         with pytest.raises(UnsupportedType):
             detect_media_type("notes.txt", blob)
 

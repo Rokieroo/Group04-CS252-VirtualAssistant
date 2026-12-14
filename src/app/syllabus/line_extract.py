@@ -113,10 +113,13 @@ def _kind(title: str) -> str:
 
 
 def _assessment(title: str, weight: str, tail: str, page: int) -> dict:
-    # The due week can follow the weight ("30% (week 6)") or sit in the name
-    # ("Kiểm tra giữa kỳ (tuần 6): 30%").
-    due_week = _WEEK.search(tail) or _WEEK.search(title)
-    due_date = _DATE.search(tail) or _DATE.search(title)
+    # Prefer an explicit due week/date after the weight ("30% (week 6)" or "30%, 2026-10-15");
+    # fall back to one inside the name ("Kiểm tra giữa kỳ (tuần 6): 30%").
+    due_week = _WEEK.search(tail)
+    due_date = _DATE.search(tail)
+    if not due_week and not due_date:
+        due_week = _WEEK.search(title)
+        due_date = _DATE.search(title)
     due = (
         f"week {int(due_week.group(1))}"
         if due_week
@@ -499,6 +502,7 @@ def _line_extract(pages: list[str]) -> dict:
                         data["outcomes"].append(
                             {"code": clo_code, "text": text, "source_page": page}
                         )
+                        last_outcome = data["outcomes"][-1] if "|" not in line else None
                         label = None
                         continue
 
