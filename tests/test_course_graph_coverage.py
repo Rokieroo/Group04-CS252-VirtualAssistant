@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from app.roadmap import is_exam_title
+
 SYLLABI = sorted((Path(__file__).resolve().parents[1] / "eval/syllabus").glob("*.txt"))
 
 
@@ -33,9 +35,12 @@ def test_graph_shows_every_week_topic_and_assessment_in_week_order(client, heade
     parsed, roadmap, graph = confirmed_graph(client, headers, path.read_text(encoding="utf-8"))
     topics = [(n["week"], n["title"]) for n in graph["nodes"] if n["type"] == "topic"]
     reviewed = [(w["week"], title) for w in parsed["weeks"] for title in w["topics"]]
-    assert sorted(topics) == sorted(reviewed)
+    # #483: a row that only names its week's exam ("Midterm Exam (SQL)") is that milestone.
+    exam_weeks = {n["week"] for n in graph["nodes"] if n["type"] == "milestone"} - {None}
+    exam_rows = [(w, t) for w, t in reviewed if w in exam_weeks and is_exam_title(t)]
+    assert sorted(topics) == sorted(row for row in reviewed if row not in exam_rows)
     if gold.get("offline_parse", True):  # #247: the parser cannot read the real ones yet
-        assert len({w for w, _ in topics}) >= 10
+        assert len({w for w, _ in topics + exam_rows}) >= 10
     milestones = [n["title"] for n in graph["nodes"] if n["type"] == "milestone"]
     assert sorted(milestones) == sorted(a["title"] for a in parsed["assessments"])
 

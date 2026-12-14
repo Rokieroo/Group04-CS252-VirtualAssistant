@@ -20,6 +20,7 @@ from app.roadmap import (
     edge_pair,
     estimate_durations,
     find_cycles,
+    is_exam_title,
     link,
     link_outcomes,
     local_graph,
@@ -222,6 +223,50 @@ def test_confirmed_weekly_schedule_gives_a_topic_per_reviewed_week_topic():
     week1, week2, midterm, week3, project = nodes
     assert midterm.covers == [week1.id, week2.id]  # what was taught by its week
     assert project.covers == [week1.id, week2.id, week3.id]
+
+
+def test_a_week_row_that_only_names_its_exam_is_the_milestone_not_a_topic():
+    raw = ("Week 5: Transactions\nWeek 6: Midterm Exam (Relational Design & SQL Proficiency).\n"
+           "Week 7: Recurrence Relations and Midterm Exam\nWeek 8: Final Review")
+    nodes = derive_nodes([], [("Midterm Written Exam", 6), ("Final Exam", 8)], raw)
+    assert [(n.kind, n.title, n.week) for n in nodes] == [
+        ("topic", "Transactions", 5),
+        ("milestone", "Midterm Written Exam", 6),
+        ("topic", "Recurrence Relations and Midterm Exam", 7),  # teaches something too
+        ("topic", "Final Review", 8),  # a review week is still study
+        ("milestone", "Final Exam", 8),
+    ]
+    # With no milestone in its week, the row is the only trace of the exam, so it stays.
+    assert [n.title for n in derive_nodes([], [("Final", 10)], raw)][1] == (
+        "Midterm Exam (Relational Design & SQL Proficiency)")
+
+
+def test_a_reviewed_exam_row_is_dropped_unless_the_learner_added_it():
+    confirmed = json.dumps({"weeks": [
+        {"week": 8, "topics": ["Ôn tập giữa kì I", "Kiểm tra giữa kì I"]},
+        {"week": 9, "topics": ["Midterm Exam"], "topic_details": [{"origin": "user_custom"}]},
+    ]})
+    nodes = derive_nodes([], [("Kiểm tra giữa kì", 8), ("Midterm", 9)], confirmed)
+    assert [(n.kind, n.title) for n in nodes] == [
+        ("topic", "Ôn tập giữa kì I"),
+        ("milestone", "Kiểm tra giữa kì"),
+        ("topic", "Midterm Exam"),
+        ("milestone", "Midterm"),
+    ]
+
+
+@pytest.mark.parametrize(("title", "exam"), [
+    ("Midterm Exam (Cryptographic Foundations).", True),
+    ("Midterm Examination.", True),
+    ("Kiểm tra cuối năm (CK2)", True),
+    ("Thi cuối kỳ", True),
+    ("Review & Midterm", False),
+    ("Document Testing and Mid-Term Exam.", False),
+    ("Hypothesis test", False),
+    ("Unit testing", False),
+])
+def test_exam_titles_are_only_rows_made_of_exam_words(title, exam):
+    assert is_exam_title(title) is exam
 
 
 def test_a_topic_hidden_in_review_gets_no_study_node():
