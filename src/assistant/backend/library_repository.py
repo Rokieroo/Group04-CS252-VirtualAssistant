@@ -107,7 +107,16 @@ def offered_source(db, node, course, source_key: str, now) -> dict | None:
 
 
 def edit_library(
-    db, node, roadmap, course, source_key: str, state: str | None, note: str | None, now
+    db,
+    node,
+    roadmap,
+    course,
+    source_key: str,
+    state: str | None,
+    note: str | None,
+    now,
+    *,
+    _offered: dict | None = None,
 ) -> bool:
     """Apply a pin/hide/note change; False when the source is not offered on the node."""
     db.execute(
@@ -117,7 +126,7 @@ def edit_library(
     )
     row = db.get(PersonalSource, (node.id, source_key))
     if row is None:
-        source = offered_source(db, node, course, source_key, now)
+        source = _offered if _offered is not None else offered_source(db, node, course, source_key, now)
         if source is None:
             return False
         row = PersonalSource(
@@ -147,20 +156,29 @@ def record_source_feedback(
     resource keeps the rating in resource_feedback; a thumbs-down also hides the
     source on this stage so it is not offered again. ``None`` when not offered."""
     source = offered_source(db, node, course, source_key, now)
-    if source is None and db.get(PersonalSource, (node.id, source_key)) is None:
+    personal = db.get(PersonalSource, (node.id, source_key)) if source is None else None
+    if source is None and personal is None:
         return None
-    if source is not None and source["resource_id"] is not None:
+    resource_id = (
+        source["resource_id"]
+        if source is not None
+        else (res.id if (res := db.get(Resource, source_key)) is not None else None)
+    )
+    clean_reason = reason.strip() or None if reason is not None else None
+    if resource_id is not None:
         db.add(
             ResourceFeedback(
                 user_id=user_id,
-                resource_id=source["resource_id"],
+                resource_id=resource_id,
                 rating=1 if helpful else 0,
-                comment=reason,
+                comment=clean_reason,
             )
         )
     hidden = False
     if not helpful:
-        hidden = edit_library(db, node, roadmap, course, source_key, "hidden", None, now)
+        hidden = edit_library(
+            db, node, roadmap, course, source_key, "hidden", None, now, _offered=source
+        )
     return {"status": "ok", "hidden": hidden}
 
 

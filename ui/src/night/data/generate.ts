@@ -33,7 +33,15 @@ function storage(): Storage | null {
 
 export function buildKey(courseId: string, syllabusId: string): string {
   const slot = `${KEY_PREFIX}${courseId}:${syllabusId}`;
-  let key = pendingKeys.get(slot) ?? storage()?.getItem(slot) ?? null;
+  let stored: string | null = null;
+  if (!pendingKeys.has(slot)) {
+    try {
+      stored = storage()?.getItem(slot) ?? null;
+    } catch {
+      /* storage blocked: fall back to in-memory key for this tab */
+    }
+  }
+  let key = pendingKeys.get(slot) ?? stored;
   if (!key) {
     key = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     pendingKeys.set(slot, key);
@@ -42,6 +50,8 @@ export function buildKey(courseId: string, syllabusId: string): string {
     } catch {
       /* storage full or blocked: the in-memory key still covers this tab */
     }
+  } else {
+    pendingKeys.set(slot, key);
   }
   return key;
 }
@@ -65,9 +75,11 @@ export async function generateRoadmap(syllabusId: string, courseId: string): Pro
       body: JSON.stringify({ syllabus_id: syllabusId }),
     });
   } catch (error) {
-    // A 4xx means the server refused the build, so nothing exists under this key. With no
-    // answer (status 0) or a gateway/server error the build may still commit: keep the key.
-    if (error instanceof BackendError && error.status >= 400 && error.status < 500) forgetBuildKey(courseId, syllabusId);
+    // A 4xx (except 408 Request Timeout) means the server refused the build, so nothing exists
+    // under this key. On timeout, network error (status 0), or 5xx the build may still commit.
+    if (error instanceof BackendError && error.status >= 400 && error.status < 500 && error.status !== 408) {
+      forgetBuildKey(courseId, syllabusId);
+    }
     throw error;
   }
   forgetBuildKey(courseId, syllabusId);

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installSampleTransport, session } from "../../../api/backend";
+import { call, installSampleTransport, session } from "../../../api/backend";
 import type { SyllabusDraft } from "../../../api/core";
 import snapshot from "../../../demo-data/course.json";
+import { buildKey, forgetBuildKey, generateRoadmap } from "../../data/generate";
 import { draftKey, dropDraft, keepDraft, readDraft } from "./drafts";
 import { bindSession, describeProblem, runCoursePipeline, runCurriculumPipeline, sameInput, SessionChanged } from "./pipeline";
 
@@ -109,5 +110,49 @@ describe("resuming an import", () => {
     expect(await sameInput(a, new File(["Week 2"], "syllabus.txt", { type: "text/plain" }))).toBe(false);
     expect(await sameInput("goal", "goal")).toBe(true);
     expect(await sameInput("goal", a)).toBe(false);
+  });
+});
+
+describe("idempotent roadmap generation and header merging", () => {
+  afterEach(() => {
+    forgetBuildKey("c9", "s9");
+  });
+
+  it("merges custom headers case-insensitively without duplicating Content-Type or Authorization", async () => {
+    let seenHeaders: Record<string, string> | undefined;
+    installSampleTransport(async (_url, init = {}) => {
+      seenHeaders = init.headers as Record<string, string>;
+      return Response.json({ ok: true });
+    }, true);
+    await call("/ping", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain", Authorization: "Bearer spoof", "Idempotency-Key": "k1" },
+      body: "hello",
+    });
+    expect(seenHeaders).toBeDefined();
+    const keys = Object.keys(seenHeaders!).map((k) => k.toLowerCase());
+    expect(keys.filter((k) => k === "content-type")).toHaveLength(1);
+    expect(keys.filter((k) => k === "authorization")).toHaveLength(1);
+    expect(seenHeaders!.Authorization).toBe("Bearer sample-session");
+    expect(seenHeaders!["content-type"]).toBe("text/plain");
+    expect(seenHeaders!["idempotency-key"]).toBe("k1");
+  });
+
+  it("keeps the idempotency key on 408 timeout and survives blocked sessionStorage.getItem", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    const sentKeys: string[] = [];
+    installSampleTransport(async (_url, init = {}) => {
+      const h = new Headers(init.headers);
+      sentKeys.push(h.get("Idempotency-Key") ?? "");
+      return Response.json({ detail: "timeout" }, { status: 408 });
+    }, true);
+    await expect(generateRoadmap("s9", "c9")).rejects.toThrow();
+    await expect(generateRoadmap("s9", "c9")).rejects.toThrow();
+    expect(sentKeys).toHaveLength(2);
+    expect(sentKeys[0]).toBeTruthy();
+    expect(sentKeys[1]).toBe(sentKeys[0]);
+    expect(buildKey("c9", "s9")).toBe(sentKeys[0]);
   });
 });

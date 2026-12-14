@@ -288,11 +288,12 @@ def generate_roadmap(
     roadmap the first one made (200) instead of building a second copy.
     """
     if idempotency_key is None:
-        return _generate_roadmap(course_id, request, db, user, llm, data, None)
+        course = owned_course(db, course_id, user.id)
+        return _generate_roadmap(course, request, db, user, llm, data, None)
     key = idempotency_key.strip()
     if not key:
         raise HTTPException(422, "Idempotency-Key must not be blank")
-    owned_course(db, course_id, user.id)
+    course = owned_course(db, course_id, user.id)
     with _generate_lock(user.id, key):
         if db.get_bind().dialect.name == "postgresql":
             db.execute(
@@ -306,7 +307,7 @@ def generate_roadmap(
         if existing is not None:
             return _replay_generated(db, existing, course_id, response)
         try:
-            return _generate_roadmap(course_id, request, db, user, llm, data, key)
+            return _generate_roadmap(course, request, db, user, llm, data, key)
         except IntegrityError:
             db.rollback()
             existing = _keyed_roadmap(db, user.id, key)
@@ -341,7 +342,7 @@ def _replay_generated(db, roadmap: Roadmap, course_id: str, response: Response) 
 
 
 def _generate_roadmap(
-    course_id: str,
+    course: Course,
     request: Request,
     db,
     user,
@@ -350,12 +351,12 @@ def _generate_roadmap(
     idempotency_key: str | None,
 ) -> dict:
     with track_llm_usage(db, "roadmap_generate", request.app.state.now()):
-        payload = _build_roadmap(course_id, request, db, user, llm, data, idempotency_key)
+        payload = _build_roadmap(course, request, db, user, llm, data, idempotency_key)
     return payload
 
 
 def _build_roadmap(
-    course_id: str,
+    course: Course,
     request: Request,
     db,
     user,
@@ -363,7 +364,7 @@ def _build_roadmap(
     data: RoadmapGenerateIn | None,
     idempotency_key: str | None,
 ) -> dict:
-    course = owned_course(db, course_id, user.id)
+    course_id = course.id
     data = data or RoadmapGenerateIn()
     syllabus = (
         _course_syllabus(db, course_id, data.syllabus_id)

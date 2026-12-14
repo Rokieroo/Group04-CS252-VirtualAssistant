@@ -166,12 +166,16 @@ def get_node_resources(
         links.sort(key=lambda l: l.relevance_score, reverse=True)
 
     from .catalog_repository import verified_resource_map
+    from .library_repository import personal_states
 
     verified_ids = set(verified_resource_map(db, now, [l.resource_id for l in links]))
+    hidden_keys = {
+        key for key, state in personal_states(db, node.id).items() if state == "hidden"
+    }
     items = []
     for rank, link in enumerate(links, start=1):
         res = resources_by_id.get(link.resource_id)
-        if res is None or res.id not in verified_ids:
+        if res is None or res.id not in verified_ids or res.id in hidden_keys:
             continue
         scored = scored_by_url.get(res.url)
         if scored is not None and scored.content_hash != res.content_hash:

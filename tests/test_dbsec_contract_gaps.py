@@ -153,9 +153,18 @@ def test_curated_node_resources_can_be_pinned_and_rated(app, client, clock):
     rated = client.post(
         f"/api/v1/roadmap-nodes/{node_id}/sources:feedback",
         headers=headers,
-        json={"source_key": curated_id, "helpful": True},
+        json={"source_key": curated_id, "helpful": True, "reason": "   "},
     )
     assert rated.status_code == 200, rated.text
+    # Thumbs-down on a curated resource hides it from GET /roadmap-nodes/{id}/resources too.
+    hidden = client.post(
+        f"/api/v1/roadmap-nodes/{node_id}/sources:feedback",
+        headers=headers,
+        json={"source_key": curated_id, "helpful": False, "reason": "outdated"},
+    )
+    assert hidden.status_code == 200 and hidden.json() == {"status": "ok", "hidden": True}
+    curated_view = client.get(f"/api/v1/roadmap-nodes/{node_id}/resources", headers=headers).json()
+    assert curated_id not in {r["id"] for r in curated_view["resources"]}
     # A resource that is neither ranked nor curated on this stage stays refused.
     assert client.patch(
         f"/api/v1/concepts/{node_id}/library",
@@ -452,3 +461,14 @@ def test_cost_report_adds_feature_spend_to_the_day_and_lists_search(app, client,
     assert today["searches"] == 1
     assert today["cost_usd"] == pytest.approx(0.035)  # the search's own spend, as before
     assert today["llm_cost_usd"] == pytest.approx(0.033)  # search LLM + ask
+
+
+def test_llm_usage_persistence_failure_does_not_fail_request(app, monkeypatch):
+    from assistant.backend.llm_usage import track_llm_usage
+
+    now = datetime(2030, 1, 7, tzinfo=UTC)
+    with app.state.database.sessions() as db:
+        monkeypatch.setattr(db, "commit", lambda: (_ for _ in ()).throw(RuntimeError("db locked")))
+        with track_llm_usage(db, "ask", now) as meter:
+            value = "ok"
+        assert value == "ok" and meter.calls == 0

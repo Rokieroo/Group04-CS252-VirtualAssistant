@@ -142,16 +142,32 @@ export async function call<T>(
 ): Promise<T> {
   const token = session.get();
   const json = typeof init.body === "string";
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...(json ? { "Content-Type": "application/json" } : {}),
+  };
+  if (init.headers) {
+    // Merge case-insensitively so custom headers cannot create duplicate keys (e.g. Content-Type + content-type).
+    const existingByLower = new Map(
+      Object.keys(headers).map((key) => [key.toLowerCase(), key]),
+    );
+    new Headers(init.headers).forEach((value, name) => {
+      const canonical = existingByLower.get(name.toLowerCase());
+      if (canonical) delete headers[canonical];
+      headers[name] = value;
+    });
+  }
+  if (token) {
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === "authorization") delete headers[key];
+    }
+    headers.Authorization = `Bearer ${token}`;
+  }
   let response: Response;
   try {
     response = await apiFetch(BASE + path, {
       ...init,
-      headers: {
-        Accept: "application/json",
-        ...(json ? { "Content-Type": "application/json" } : {}),
-        ...(init.headers ? Object.fromEntries(new Headers(init.headers)) : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers,
     });
   } catch {
     throw new BackendError(0, "unreachable");
