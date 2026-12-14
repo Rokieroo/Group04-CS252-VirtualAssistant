@@ -3,6 +3,7 @@
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -77,9 +78,16 @@ def test_too_little_evidence_says_not_found_without_calling_the_model():
 def test_not_found_reply_follows_the_language_of_the_question():
     llm = Scripted({"answer": "made up", "citations": []})
     english = answer_question("What does Bayes' theorem state?", PAGES, llm=llm)
+    loanword = answer_question("What is naïve Bayes and Poincaré's conjecture?", PAGES, llm=llm)
     unaccented = answer_question("Dinh ly Bayes phat bieu the nao?", PAGES, llm=llm)
-    assert english.text == unaccented.text == NOT_FOUND_MESSAGE
+    assert english.text == loanword.text == unaccented.text == NOT_FOUND_MESSAGE
     assert not english.found and english.fallback_reason == "not_found"
+
+    decomposed_vi = answer_question(
+        unicodedata.normalize("NFD", "Định lý Bayes phát biểu thế nào?"), PAGES, llm=llm
+    )
+    shared_accents_vi = answer_question("Bài toán là gì?", PAGES, llm=llm)
+    assert decomposed_vi.text == shared_accents_vi.text == NOT_FOUND_MESSAGE_VI
     assert llm.calls == 0
 
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import unicodedata
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from app.catalog.exercises import without_answers
+from app.language import detect_language
 from app.llm import (
     LLMClient,
     ProviderKind,
@@ -31,7 +33,7 @@ from app.llm import (
 )
 from app.llm.blocks import BLOCKS
 from app.retrieval import NOT_FOUND_MESSAGE, RetrievalHit, retrieve_top_k, tokenize_vi
-from app.retrieval.bm25 import _field, _source_id
+from app.retrieval.bm25 import VIETNAMESE_STOPWORDS, _field, _source_id
 
 log = logging.getLogger("app.qa")
 SYSTEM = (Path(__file__).parent / "prompts" / "answer_v1.txt").read_text(encoding="utf-8")
@@ -84,16 +86,18 @@ class Answer:
 NOT_FOUND = Answer(NOT_FOUND_MESSAGE, [], "offline", "not_found")
 NOT_FOUND_MESSAGE_VI = "Không tìm thấy trong tài liệu của bạn"
 NOT_FOUND_VI = Answer(NOT_FOUND_MESSAGE_VI, [], "offline", "not_found")
-# Letters only Vietnamese uses; an unaccented question keeps the English message.
-_VIETNAMESE = re.compile(
-    r"[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]",
-    re.IGNORECASE,
-)
 
 
 def _not_found(question: str) -> Answer:
     """The not-found reply in the language the learner asked in."""
-    return NOT_FOUND_VI if _VIETNAMESE.search(question) else NOT_FOUND
+    nfc = unicodedata.normalize("NFC", question)
+    lang = detect_language(nfc)
+    if lang == "vi" or (
+        lang == "other"
+        and bool(set(tokenize_vi(nfc, remove_stopwords=False)) & VIETNAMESE_STOPWORDS)
+    ):
+        return NOT_FOUND_VI
+    return NOT_FOUND
 
 
 def _coverage(terms: set[str], text: str) -> float:
