@@ -9,6 +9,7 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
+from app.language import detect_language
 from app.llm import (
     LLMClient,
     RetryableError,
@@ -275,6 +276,30 @@ def _split_around_target(sentence: str, target: str) -> tuple[str, str] | None:
     return (before, after) if sep else None
 
 
+# Syllabus header and admin lines (credits, lecturer, e-mail, grading weights) are not
+# course content; offline questions built from them asked about "Credits" in every stage.
+_ADMIN_LINE_RE = re.compile(
+    r"\b(?:credits?|tín\s*chỉ|giảng\s*viên|lecturer|instructor|e-?mail|prerequisites?|"
+    r"tiên\s*quyết|học\s*phần|course\s*code|office\s*hours?|grading|"
+    r"(?:grading|assessment|exam|score|final|midterm)\s+weights?)\b"
+    r"|\bweights?\s*:"
+    r"|@|https?://|\d+\s*%"
+    r"|^\W*(?:course|môn\s*học|department|khoa|faculty|semester|học\s*kỳ|ghi\s*chú|note)\s*:",
+    re.IGNORECASE,
+)
+_CLOZE_RE = re.compile(r"“([^”]*_{3,}[^”]*)”|\"([^\"]*_{3,}[^\"]*)\"")
+
+
+def _cloze_grounded(prompt: str, choice: str, passage_text: str) -> bool:
+    """True when the prompt's quoted sentence, its blank filled with ``choice``, is in the passage."""
+    match = _CLOZE_RE.search(prompt)
+    if match is None or not choice:
+        return False
+    quoted = match.group(1) or match.group(2) or ""
+    filled = _BLANK_RE.sub(lambda _m: choice, quoted, count=1)
+    return is_quote_grounded(filled, passage_text)
+
+
 def grade_formative_answer(
     kind: str,
     *,
@@ -414,7 +439,10 @@ def verify_grounded_question(
             return None
         if raw_idx < 0 or raw_idx >= len(choices):
             return None
-        if not _answer_grounded(choices[raw_idx], quote, passage.text):
+        if not (
+            _answer_grounded(choices[raw_idx], quote, passage.text)
+            or _cloze_grounded(prompt, choices[raw_idx], passage.text)
+        ):
             return None
         correct_index = raw_idx
     elif kind == "true_false":
@@ -474,17 +502,67 @@ def verify_grounded_question(
     )
 
 
+# Syllabus outcome/section labels (e.g. "CLO2", "LO1") should never be blanked as answers.
+_LABEL_CODE_RE = re.compile(r"^(?:CLO|LO|CK|CO|PO|PLO|SO)\d+$", re.IGNORECASE)
+# A technical term kept in English inside Vietnamese prose: "BFS", "A*", "alpha-beta".
+_LATIN_TERM = re.compile(r"(?<![\w*])[A-Za-z][A-Za-z0-9*+#-]{1,30}(?![\w*])")
+_VI_JOINERS = re.compile(
+    r"\s*(?:[,;:()]|\s(?:và|hoặc|với|của|cho|trong|bằng|như|để)\s)\s*",
+    re.IGNORECASE,
+)
+
+
+def _vietnamese_target_phrase(sentence: str) -> str | None:
+    """Vietnamese words are syllables ("trí tuệ nhân tạo"), so the longest token is half a
+    word. Prefer an English technical term, then a short phrase between joiners, then the
+    sentence's last two syllables, which usually close a compound noun."""
+    words = sentence.split()
+    terms: list[str] = []
+    for m in _LATIN_TERM.finditer(sentence):
+        if m.end() < len(sentence) and unicodedata.combining(sentence[m.end()]):
+            continue
+        term = m.group(0).rstrip("-")
+        if (
+            len(term) < 2
+            or m.start() == 0  # the sentence's first word is its verb or label, not a term
+            or term.casefold() in _STOPWORDS
+            or _LABEL_CODE_RE.match(term)
+            # Plain syllables such as "minh" or "quy" also lack accents: a term has a capital,
+            # a digit or a symbol, or is longer than a Vietnamese syllable.
+            or (term.isalpha() and term.islower() and len(term) < 6)
+        ):
+            continue
+        terms.append(term)
+    if terms:
+        return max(terms, key=len)
+    chunks = [c.strip(" .!?\"'") for c in _VI_JOINERS.split(sentence)]
+    phrases = [c for c in chunks[1:] if 2 <= len(c.split()) <= 4 and not c[:1].isdigit()]
+    if phrases:
+        return min(phrases, key=lambda c: (len(c.split()), -len(c)))
+    if len(words) >= 4:
+        tail = " ".join(words[-2:]).strip(" .,;:!?()\"'")
+        if tail and not any(ch in tail for ch in ",;:()"):
+            return tail
+    return None
+
+
 def _extract_target_phrase(sentence: str) -> str | None:
     """Pick an informative technical phrase inside ``sentence`` for cloze grounding."""
     big_o = re.search(r"(?:O|Theta|Omega)\([^)]{1,20}\)", sentence)
     if big_o:
         return big_o.group(0).strip()
 
+    if detect_language(unicodedata.normalize("NFC", sentence)) == "vi":
+        return _vietnamese_target_phrase(sentence)
+
     words = [w.strip(",.:;()[]{}\"'") for w in sentence.split()]
     candidates = [
         w
         for w in words
-        if len(w) >= 5 and w.casefold() not in _STOPWORDS and not w.isdigit()
+        if len(w) >= 5
+        and w.casefold() not in _STOPWORDS
+        and not w.isdigit()
+        and not _LABEL_CODE_RE.match(w)
     ]
     if candidates:
         return max(candidates, key=len)
@@ -523,8 +601,12 @@ def _quote_fragment_without_target(sentence: str, target: str) -> tuple[str, lis
 
 
 def _collect_sentences(
-    passages: Sequence[SourcePassage], language: str
+    passages: Sequence[SourcePassage], language: str, topic_title: str = ""
 ) -> tuple[list[tuple[SourcePassage, str]], list[str]]:
+    """Content sentences, those sharing most words with ``topic_title`` first, and distractors.
+
+    The ranking keeps a one-page syllabus from giving every stage the same opening lines.
+    """
     distractor_pool: list[str] = (
         [
             "duyệt tuần tự tuyến tính",
@@ -553,11 +635,19 @@ def _collect_sentences(
     for p in passages:
         for raw_sent in _SENTENCE_SPLIT_RE.split(p.text or ""):
             sent = " ".join(raw_sent.split())
-            if 24 <= len(sent) <= 280:
+            if (
+                24 <= len(sent) <= 280
+                and len(sent.split()) >= 5
+                and not _ADMIN_LINE_RE.search(sent)
+            ):
                 sentences.append((p, sent))
                 term = _extract_target_phrase(sent)
-                if term and term not in extracted_terms:
+                # Long all-caps words are headings ("LEARNING"), giveaway distractors;
+                # short uppercase acronyms ("BFS", "SQL", "ACID") stay valid distractors.
+                if term and not (len(term) >= 6 and term.isupper()) and term not in extracted_terms:
                     extracted_terms.append(term)
+    topic = _tokens(topic_title)
+    sentences.sort(key=lambda item: -len(topic & _tokens(item[1])))  # stable
     return sentences, list(dict.fromkeys(extracted_terms + distractor_pool))
 
 
@@ -585,24 +675,28 @@ def _build_mcq_item(
     split_res = _quote_fragment_without_target(sent, target)
     if split_res is None:
         return None
-    quote_fragment, ctx_tokens = split_res
-    ctx_hint = ", ".join(ctx_tokens)
+    quote_fragment, _ = split_res
     norm_sent = normalize_for_match(sent)
-    raw_distractors = [
-        d
-        for d in all_distractors
-        if d.casefold() != target.casefold() and normalize_for_match(d) not in norm_sent
-    ][:3]
+    raw_distractors = list(
+        dict.fromkeys(
+            d
+            for d in all_distractors
+            if d.casefold() != target.casefold() and normalize_for_match(d) not in norm_sent
+        )
+    )[:3]
     if len(raw_distractors) < 3:
         return None
-    correct_choice = f"{target} ({ctx_hint})"
-    distractors = [f"{d} ({ctx_hint})" for d in raw_distractors]
+    # The learner sees only the prompt and choices until they submit, so the prompt
+    # carries the sentence with the answer blanked out (the quote stays answer-free).
     correct_idx = slot_index % 4
-    choices = distractors[:correct_idx] + [correct_choice] + distractors[correct_idx:]
+    choices = raw_distractors[:correct_idx] + [target] + raw_distractors[correct_idx:]
+    cloze = _replace_once(sent, target, "____")
+    if cloze == sent:
+        return None
     prompt = (
-        f"Khi vận dụng {topic_title} ({ctx_hint}) theo {p.source_ref}, khái niệm nào phù hợp nhất với cơ chế được trích dẫn?"
+        f"Theo {p.source_ref}, cụm từ nào điền vào chỗ trống? “{cloze}”"
         if language == "vi"
-        else f"When applying {topic_title} ({ctx_hint}) as described in {p.source_ref}, which concept best fits the cited mechanism?"
+        else f"According to {p.source_ref}, which term fills the blank? “{cloze}”"
     )
     if prompt in existing_prompts:
         suffix = f" (ý {slot_index + 1})" if language == "vi" else f" (item {slot_index + 1})"
@@ -753,7 +847,7 @@ def _synthesize_from_passages(
     existing_kinds: Sequence[str] = (),
 ) -> list[FormativeQuestion]:
     """Build verifiable formative items directly from source passages."""
-    sentences, all_distractors = _collect_sentences(passages, language)
+    sentences, all_distractors = _collect_sentences(passages, language, topic_title)
     out: list[FormativeQuestion] = []
     seen_prompts = set(existing_prompts or ())
 
