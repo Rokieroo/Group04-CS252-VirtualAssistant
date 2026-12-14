@@ -342,3 +342,30 @@ def validate_syllabus(data: dict, pages: list[str]) -> SyllabusPreview:
         program_courses=program_courses,
         program_edges=[e for e in data.get("program_edges") or [] if isinstance(e, dict)],
     )
+
+
+def _code_key(code: object) -> str:
+    return re.sub(r"[\s\-–—_.]", "", str(code or "")).casefold()
+
+
+def course_code_warning(parsed: dict, course_code: str | None) -> Warning | None:
+    """A warning when the syllabus names another course than the one it is saved to.
+
+    Saving copies the syllabus's code onto the course, so a CS102 syllabus saved to a
+    CS201 course silently renames it and mixes two subjects' pages (Q&A, roadmap).
+    """
+    found = (parsed.get("course") or {}).get("code")
+    found = found.get("value") if isinstance(found, dict) else found
+    found_key, course_key = _code_key(found), _code_key(course_code)
+    if not found_key or not course_key or found_key == course_key:
+        return None
+    found_label = str(found).strip()
+    course_label = str(course_code).strip()
+    return Warning(
+        "course_code_mismatch",
+        f"This syllabus is for {found_label}, but this course is "
+        f"{course_label}. Saving it changes the course code to "
+        f"{found_label}; add it to its own course if it is another subject.",
+        False,
+        "course.code",
+    )
