@@ -38,6 +38,18 @@ TOP_K = 5
 # Share of the question's content words the best page must contain. BM25's
 # MIN_SCORE alone lets off-topic questions through (eval/run_retrieval.py).
 MIN_COVERAGE = 0.4
+# English question/function words rarely carry topic meaning and appear on almost
+# every English page. Exclude them from coverage and sentence ranking so they neither
+# dilute on-topic questions ("What is an ER model?") nor let off-topic English questions
+# ("What is the recipe to cook pho?") pass coverage via shared filler words.
+_QUESTION_WORDS = frozenset(
+    {
+        "a", "an", "the", "what", "whats", "which", "who", "whom", "why", "how",
+        "when", "where", "is", "are", "was", "were", "do", "does", "did", "can",
+        "could", "should", "would", "of", "in", "on", "to", "for", "about", "me",
+        "explain", "define", "tell", "please", "i", "you",
+    }
+)
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -84,7 +96,12 @@ NOT_FOUND = Answer(NOT_FOUND_MESSAGE, [], "offline", "not_found")
 
 
 def _coverage(terms: set[str], text: str) -> float:
-    return len(terms & set(tokenize_vi(text))) / len(terms) if terms else 0.0
+    words = set(tokenize_vi(text))
+    content = terms - _QUESTION_WORDS
+    if not (content & words):
+        return 0.0
+    counted = {t for t in terms if t not in _QUESTION_WORDS or t in words}
+    return len(terms & words) / len(counted)
 
 
 def _normalized(text: str) -> str:
@@ -98,9 +115,10 @@ def _cite(hit: RetrievalHit, quote: str) -> Citation:
 def _extract(
     terms: set[str], hit: RetrievalHit, *, fallback_reason: str | None = None
 ) -> Answer:
-    """The top page's sentence sharing most words with the question; the first wins ties."""
+    """The top page's sentence sharing most content words with the question; first wins ties."""
+    scoring = (terms - _QUESTION_WORDS) or terms
     sentences = [s.strip() for s in _SENTENCE_END.split(hit.text) if s.strip()]
-    sentence = max(sentences, key=lambda s: len(terms & set(tokenize_vi(s))))
+    sentence = max(sentences, key=lambda s: len(scoring & set(tokenize_vi(s))))
     return Answer(sentence, [_cite(hit, sentence)], "offline", fallback_reason)
 
 
