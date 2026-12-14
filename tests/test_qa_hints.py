@@ -12,6 +12,7 @@ from test_exercise_bank import PROBLEMS, _attach
 from app.llm import LLMClient
 from app.llm.base import LLMResult
 from app.qa import answer_question, exercise_hint
+from app.qa.answer import NOT_FOUND_MESSAGE_VI
 from app.retrieval import NOT_FOUND_MESSAGE
 from assistant.backend.models import Source
 
@@ -70,7 +71,16 @@ def test_offline_answer_quotes_the_best_sentence_of_the_top_page():
 def test_too_little_evidence_says_not_found_without_calling_the_model():
     llm = Scripted({"answer": "bịa", "citations": []})
     answer = answer_question("Định lý Bayes phát biểu thế nào?", PAGES, llm=llm)
-    assert answer.text == NOT_FOUND_MESSAGE and not answer.found and llm.calls == 0
+    assert answer.text == NOT_FOUND_MESSAGE_VI and not answer.found and llm.calls == 0
+
+
+def test_not_found_reply_follows_the_language_of_the_question():
+    llm = Scripted({"answer": "made up", "citations": []})
+    english = answer_question("What does Bayes' theorem state?", PAGES, llm=llm)
+    unaccented = answer_question("Dinh ly Bayes phat bieu the nao?", PAGES, llm=llm)
+    assert english.text == unaccented.text == NOT_FOUND_MESSAGE
+    assert not english.found and english.fallback_reason == "not_found"
+    assert llm.calls == 0
 
 
 def test_a_quote_not_on_a_retrieved_page_is_dropped_and_pages_come_from_retrieval():
@@ -171,7 +181,7 @@ def test_api_answers_only_from_the_learners_own_pages(app, client, headers, mile
     assert found["citations"][0] == {**found["citations"][0], "page": 77, "file_name": "week01.pdf"}
 
     missing = _ask(client, headers, node, "Mật khẩu Wi-Fi của phòng lab là gì?")
-    assert missing == {**missing, "found": False, "answer": NOT_FOUND_MESSAGE, "citations": []}
+    assert missing == {**missing, "found": False, "answer": NOT_FOUND_MESSAGE_VI, "citations": []}
     assert isinstance(missing["sources"], list)
 
     assert client.post(

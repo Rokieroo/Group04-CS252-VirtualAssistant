@@ -1,7 +1,8 @@
 """Answers to a learner's question at a node, quoted from their pages (issue #163, UC-12).
 
 Spec 12.4: BM25 picks the top-5 pages; when the best one holds too little of the
-question the learner is told :data:`NOT_FOUND_MESSAGE` and no model is called; a
+question the learner is told :data:`NOT_FOUND_MESSAGE` (or :data:`NOT_FOUND_MESSAGE_VI`
+for a question in Vietnamese) and no model is called; a
 citation that does not quote a retrieved page verbatim is dropped. When no model
 citation survives (or the model is ``LLM_PROVIDER=fake``), the answer is the best
 page's sentence that covers most of the question, a verbatim quote by construction.
@@ -81,6 +82,18 @@ class Answer:
 
 
 NOT_FOUND = Answer(NOT_FOUND_MESSAGE, [], "offline", "not_found")
+NOT_FOUND_MESSAGE_VI = "Không tìm thấy trong tài liệu của bạn"
+NOT_FOUND_VI = Answer(NOT_FOUND_MESSAGE_VI, [], "offline", "not_found")
+# Letters only Vietnamese uses; an unaccented question keeps the English message.
+_VIETNAMESE = re.compile(
+    r"[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]",
+    re.IGNORECASE,
+)
+
+
+def _not_found(question: str) -> Answer:
+    """The not-found reply in the language the learner asked in."""
+    return NOT_FOUND_VI if _VIETNAMESE.search(question) else NOT_FOUND
 
 
 def _coverage(terms: set[str], text: str) -> float:
@@ -153,7 +166,7 @@ def answer_question(
     hits = retrieve_top_k(question, pages, top_k=TOP_K)
     terms = set(tokenize_vi(question))
     if not hits or _coverage(terms, hits[0].text) < MIN_COVERAGE:
-        return NOT_FOUND
+        return _not_found(question)
     context = "\n\n".join(
         f"[source_id {hit.source_id}, page {hit.page}, file {hit.file_name}]\n{hit.text}"
         for hit in hits
