@@ -29,7 +29,7 @@
 
 /* Self-study gate (#330): goal → level → entry test, in the upload box's place. */
 .en-gate{text-align:left;gap:16px}
-.en-gate-big{margin-top:30px;padding:26px 28px;background:rgb(16 14 28/.55);backdrop-filter:blur(8px)}
+.en-gate-big{margin-top:30px;padding:26px 28px;background:var(--surface-card-soft);backdrop-filter:blur(8px)}
 .en-gate-steps{margin-bottom:12px}
 .en-gate-h{margin:0;font:500 20px/1.3 var(--sans);letter-spacing:-.01em}
 .en-gate-h:focus,.en-q:focus{outline:none}

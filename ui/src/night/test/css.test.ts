@@ -61,3 +61,16 @@ it("uses Newsreader for Vietnamese serif support and hides the backdrop on sylla
   expect(theme()).not.toContain("Instrument Serif");
   expect(theme()).toContain('body:not(.building)[data-screen="syllabus"] .backdrop{opacity:0}');
 });
+
+it("defines a complete token-driven light theme block without hardcoded dark panels in screen CSS", () => {
+  const lightBlock = theme().match(/:root\[data-theme="light"\]\{([^}]*)\}/);
+  expect(lightBlock).not.toBeNull();
+  const body = lightBlock![1];
+  for (const token of ["--bg:", "--glass:", "--surface-panel:", "--surface-menu:", "--text:", "--muted:", "--faint:", "--lav:", "--pill:", "--ink:", "color-scheme:light"]) {
+    expect(body).toContain(token);
+  }
+  const screenSheets = sheets.filter((s) => !s.path.endsWith("theme/night.css"));
+  for (const s of screenSheets) {
+    expect(s.text, s.path).not.toMatch(/rgb\((?:14 12 24|16 14 28|20 18 32)\//);
+  }
+});

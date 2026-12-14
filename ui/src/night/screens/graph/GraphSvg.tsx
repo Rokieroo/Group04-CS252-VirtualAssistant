@@ -98,7 +98,7 @@ export const GraphSvg = memo(function GraphSvg({
                 <circle className="core" cx={p.x} cy={p.y} r={r} />
               )}
               {n.tone === "progress" && !reduce && (
-                <circle className="kg-pulse" cx={p.x} cy={p.y} r={r + 6} fill="none" stroke="#fff" strokeOpacity=".35">
+                <circle className="kg-pulse" cx={p.x} cy={p.y} r={r + 6} fill="none" stroke="var(--progress)" strokeOpacity=".35">
                   <animate attributeName="r" values={`${r + 3};${r + 10};${r + 3}`} dur="2.4s" repeatCount="indefinite" />
                   <animate attributeName="stroke-opacity" values=".5;0;.5" dur="2.4s" repeatCount="indefinite" />
                 </circle>

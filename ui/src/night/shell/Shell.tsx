@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { useApp } from "../data/AppData";
 import { useLivingGraph } from "../graph/LivingGraph";
 import { href, type RouteId } from "../router";
+import { toggleThemeMode, useThemeMode } from "../theme/theme";
+import { ThemeIcon } from "../ui/kit";
 
 /** A screen sets its breadcrumb with useCrumb(["CS163", "Roadmap"]); "Pathly" is prepended. */
 const CrumbCtx = createContext<(parts: Crumb[]) => void>(() => {});
@@ -61,6 +63,7 @@ export function Shell({
 }) {
   const { user, k12, mode, token, signOut } = useApp();
   const graph = useLivingGraph();
+  const theme = useThemeMode();
   const [crumb, setCrumb] = useState<Crumb[]>([]);
   const tab = NAV[route];
   const initials = (user?.name || "You")
@@ -136,29 +139,44 @@ export function Shell({
                   </span>
                 ))}
               </div>
-              {(exploreAllowed || (mode === "live" && Boolean(token))) && (
-                <div className="row">
-                  {exploreAllowed && (
-                    <button
-                      type="button"
-                      className="btn sm gx-toggle"
-                      aria-pressed={graph.exploring}
-                      title={k12 ? "Tương tác với bản đồ kiến thức (G)" : "Interact with your knowledge map (G)"}
-                      onClick={() => graph.setExploring(!graph.exploring)}
-                    >
-                      <span className="gx-spark" aria-hidden="true">
-                        ✦
-                      </span>{" "}
-                      {k12 ? "Bản đồ kiến thức" : "Knowledge map"} <kbd>G</kbd>
-                    </button>
-                  )}
-                  {mode === "live" && Boolean(token) && (
-                    <button type="button" className="btn sm ghost" onClick={signOut}>
-                      {k12 ? "Đăng xuất" : "Sign out"}
-                    </button>
-                  )}
-                </div>
-              )}
+              <div className="row">
+                {exploreAllowed && (
+                  <button
+                    type="button"
+                    className="btn sm gx-toggle"
+                    aria-pressed={graph.exploring}
+                    title={k12 ? "Tương tác với bản đồ kiến thức (G)" : "Interact with your knowledge map (G)"}
+                    onClick={() => graph.setExploring(!graph.exploring)}
+                  >
+                    <span className="gx-spark" aria-hidden="true">
+                      ✦
+                    </span>{" "}
+                    {k12 ? "Bản đồ kiến thức" : "Knowledge map"} <kbd>G</kbd>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="icon-btn theme-toggle"
+                  aria-label={
+                    theme === "light"
+                      ? k12 ? "Chuyển sang giao diện tối" : "Switch to dark theme"
+                      : k12 ? "Chuyển sang giao diện sáng" : "Switch to light theme"
+                  }
+                  title={
+                    theme === "light"
+                      ? k12 ? "Giao diện tối" : "Dark theme"
+                      : k12 ? "Giao diện sáng" : "Light theme"
+                  }
+                  onClick={() => toggleThemeMode()}
+                >
+                  <ThemeIcon mode={theme === "light" ? "dark" : "light"} />
+                </button>
+                {mode === "live" && Boolean(token) && (
+                  <button type="button" className="btn sm ghost" onClick={signOut}>
+                    {k12 ? "Đăng xuất" : "Sign out"}
+                  </button>
+                )}
+              </div>
             </header>
           )}
           <main id="view" tabIndex={-1}>

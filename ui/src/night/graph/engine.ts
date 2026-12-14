@@ -154,7 +154,7 @@ export class GraphEngine {
 
   mount(host: HTMLElement) {
     host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">
-      <defs><radialGradient id="hubG"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#cfc6ff" stop-opacity=".55"/><stop offset="1" stop-color="#7b61ff" stop-opacity="0"/></radialGradient></defs>
+      <defs><radialGradient id="hubG"><stop offset="0" stop-color="var(--hub-core)"/><stop offset=".4" stop-color="var(--lav)" stop-opacity=".55"/><stop offset="1" stop-color="var(--violet)" stop-opacity="0"/></radialGradient></defs>
       <circle id="gCursor" r="170" fill="url(#hubG)" opacity="0"/><g id="gLinks"></g><g id="gNodes"></g></svg>`;
     this.svg = host.querySelector("svg")!;
     this.linksEl = host.querySelector("#gLinks") as SVGGElement;

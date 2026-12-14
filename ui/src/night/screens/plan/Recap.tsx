@@ -195,7 +195,7 @@ function HoursCard({ report, L }: { report: Report; L: Lx }) {
             {L("Studied", "Đã học")}
           </span>
           <span>
-            <i className="dot" style={{ background: "rgb(255 255 255/.2)" }} />
+            <i className="dot" style={{ background: "var(--line2)" }} />
             {L("Planned", "Dự kiến")}
           </span>
         </div>

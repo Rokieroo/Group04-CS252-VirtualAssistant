@@ -21,11 +21,11 @@
 .st-basic .src-main{flex:1;display:flex;flex-direction:column;gap:2px}
 
 
-.st-page{white-space:pre-wrap;max-height:56vh;overflow:auto;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:rgb(0 0 0/.25);line-height:1.6}
+.st-page{white-space:pre-wrap;max-height:56vh;overflow:auto;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-well);line-height:1.6}
 .st-page:focus-visible{outline:2px solid var(--lav)}
 .st-mark{background:color-mix(in srgb,var(--lav) 28%,transparent);color:var(--text);border-radius:3px;padding:0 2px}
 .st-page-snip{white-space:pre-wrap;margin:6px 0 0;color:var(--muted);line-height:1.55;max-height:200px;overflow:auto}
-.st-kbd{font:500 10px var(--mono);border:1px solid rgb(255 255 255/.35);border-radius:4px;padding:0 4px;margin-left:6px;opacity:.8}
+.st-kbd{font:500 10px var(--mono);border:1px solid var(--line2);border-radius:4px;padding:0 4px;margin-left:6px;opacity:.8}
 
 @media (prefers-reduced-motion:reduce){.src.st-leaving{transition:none}}
 .st-wiki{display:inline-block;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}

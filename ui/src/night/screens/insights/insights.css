@@ -34,8 +34,8 @@
 .in-sw-mastery{--c:var(--lav)}
 .in-sw-tick{width:2px;height:12px;border-radius:1px;background:var(--text)}
 /* Status colours follow the roadmap legend; known stages are folded into Done (teal and mint are too close to tell apart). */
-.in-st-done{--c:var(--teal)}.in-st-review{--c:var(--amber)}.in-st-progress{--c:#eeecf8}.in-st-available{--c:var(--lav)}.in-st-locked{--c:var(--locked)}
-.in-st-locked .in-sw,.in-seg.in-st-locked{box-shadow:inset 0 0 0 1px #5a5574}
+.in-st-done{--c:var(--teal)}.in-st-review{--c:var(--amber)}.in-st-progress{--c:var(--progress)}.in-st-available{--c:var(--lav)}.in-st-locked{--c:var(--locked)}
+.in-st-locked .in-sw,.in-seg.in-st-locked{box-shadow:inset 0 0 0 1px var(--locked-stroke)}
 .in-plot{position:relative}
 .in-hrow{display:grid;grid-template-columns:minmax(64px,110px) minmax(0,1fr) 40px;gap:12px;align-items:center;min-height:30px;animation:inUp .32s cubic-bezier(.22,.8,.24,1) backwards;animation-delay:calc(var(--i,0) * 60ms + 80ms)}
 .in-hlabel{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -45,14 +45,14 @@
 .in-seg:first-child{border-radius:4px 2px 2px 4px}.in-seg:last-child{border-radius:2px 4px 4px 2px}.in-seg:only-child{border-radius:4px}
 .in-seg:hover,.in-seg:focus-visible,.in-bar:hover,.in-bar:focus-visible,.in-colbar:hover,.in-colbar:focus-visible{filter:brightness(1.18)}
 .in-seg:focus-visible,.in-bar:focus-visible,.in-colbar:focus-visible,.in-tick:focus-visible,.in-exam:focus-visible{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--lav)}
-.in-track{position:relative;height:12px;border-radius:4px;background:rgb(255 255 255/.05)}
+.in-track{position:relative;height:12px;border-radius:4px;background:var(--bar-track)}
 .in-bar{display:block;height:100%;border-radius:4px;background:var(--lav);outline:none;transform-origin:left;animation:inFill .7s cubic-bezier(.22,.8,.24,1) backwards;animation-delay:.2s;transition:filter .15s}
 /* The grade tick's hit area is wider than its 2px mark. */
 .in-tick{position:absolute;top:-4px;bottom:-4px;width:14px;margin-left:-7px;outline:none;cursor:default}
 .in-tick::after{content:"";position:absolute;left:6px;top:0;bottom:0;width:2px;border-radius:1px;background:var(--text);box-shadow:0 0 0 2px var(--bg)}
 .in-cols-wrap{padding-left:40px}
 .in-ygrid{position:absolute;left:0;right:0;top:0;bottom:22px;pointer-events:none}
-.in-ygrid span{position:absolute;left:0;width:100%;border-top:1px dashed rgb(255 255 255/.06);font:500 10px var(--mono);color:var(--faint);line-height:0;padding-top:0}
+.in-ygrid span{position:absolute;left:0;width:100%;border-top:1px dashed var(--line);font:500 10px var(--mono);color:var(--faint);line-height:0;padding-top:0}
 .in-cols{display:flex;align-items:flex-end;gap:6px;height:170px}
 .in-col{flex:1;min-width:14px;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%}
 .in-col-plot{position:relative;flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
@@ -60,7 +60,7 @@
 .in-exam{position:absolute;top:-2px;left:50%;width:10px;height:10px;margin-left:-5px;background:var(--amber);transform:rotate(45deg);border-radius:2px;outline:none;box-shadow:0 0 0 2px var(--bg)}
 .in-exam::before{content:"";position:absolute;inset:-8px}
 .in-col-label{font-size:10.5px;height:16px}
-.in-tip{position:absolute;z-index:5;transform:translate(-50%,calc(-100% - 10px));pointer-events:none;background:rgb(14 12 24/.96);border:1px solid var(--line2);border-radius:8px;padding:6px 9px;display:flex;flex-direction:column;gap:1px;white-space:nowrap;box-shadow:0 8px 24px rgb(0 0 0/.4)}
+.in-tip{position:absolute;z-index:5;transform:translate(-50%,calc(-100% - 10px));pointer-events:none;background:var(--surface-menu);border:1px solid var(--line2);border-radius:8px;padding:6px 9px;display:flex;flex-direction:column;gap:1px;white-space:nowrap;box-shadow:var(--shadow-sm)}
 .in-tip b{font-size:13px;color:var(--text)}
 .in-tip span{font-size:11.5px;color:var(--muted)}
 .in-screen .tabs{margin:4px 0 14px}
