@@ -11,6 +11,7 @@ from app.companion.mina import mina_language
 from app.safety import crisis_language
 
 from .dependencies import DB, CurrentUser
+from .llm_usage import track_llm_usage
 from .models import ChatMessage
 from .schemas import ChatOut, ChatRequest, CompanionStatusOut, MessageOut
 from .services import (
@@ -64,9 +65,11 @@ def chat(data: ChatRequest, request: Request, db: DB, user: CurrentUser):
         raise HTTPException(
             429, "You are sending messages too fast", headers={"Retry-After": "60"}
         )
-    return companion_reply(
-        db, user, data, request.app.state.companion, now, mode, now_fn=request.app.state.now
-    )
+    with track_llm_usage(db, "companion", now):
+        reply = companion_reply(
+            db, user, data, request.app.state.companion, now, mode, now_fn=request.app.state.now
+        )
+    return reply
 
 
 @router.get("/status", response_model=CompanionStatusOut)

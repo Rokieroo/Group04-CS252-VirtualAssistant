@@ -237,7 +237,8 @@ CREATE TABLE IF NOT EXISTS roadmaps (
     course_id   TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
     user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     title       TEXT NOT NULL,
-    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    idempotency_key VARCHAR(128)
 );
 
 CREATE TABLE IF NOT EXISTS resources (
@@ -788,6 +789,7 @@ CREATE INDEX IF NOT EXISTS ix_assessments_syllabus_id ON assessments (syllabus_i
 CREATE INDEX IF NOT EXISTS ix_roadmaps_course_id ON roadmaps (course_id);
 
 CREATE INDEX IF NOT EXISTS ix_roadmaps_user_id ON roadmaps (user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_roadmaps_user_idempotency ON roadmaps (user_id, idempotency_key);
 
 CREATE INDEX IF NOT EXISTS ix_roadmap_nodes_roadmap_id ON roadmap_nodes (roadmap_id);
 
@@ -879,7 +881,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0041_review_idempotency'
+SELECT '0044_llm_usage'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -950,3 +952,27 @@ CREATE TABLE IF NOT EXISTS node_status_events (
 CREATE INDEX IF NOT EXISTS ix_node_status_events_node_id ON node_status_events (node_id);
 
 CREATE INDEX IF NOT EXISTS ix_node_status_events_user_id ON node_status_events (user_id);
+
+-- Enrollment in Library prepared courses such as Getting Started (#430). No row means
+-- the learner has not chosen yet: the course counts as enrolled, as in the classic UI.
+CREATE TABLE IF NOT EXISTS prepared_course_enrollments (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    prepared_course_id VARCHAR(100) NOT NULL,
+    enrolled BOOLEAN NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+    PRIMARY KEY (user_id, prepared_course_id)
+);
+
+-- LLM spend per feature invocation for the staff cost page (#433). No prompt, answer
+-- or learner id is stored; source searches keep their own cost on resource_searches.
+CREATE TABLE IF NOT EXISTS llm_usage (
+    id            VARCHAR(36) PRIMARY KEY,
+    feature       VARCHAR(40) NOT NULL,
+    calls         INTEGER NOT NULL DEFAULT 0,
+    input_tokens  INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    cost_usd      REAL NOT NULL DEFAULT 0,
+    created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS ix_llm_usage_created_at ON llm_usage (created_at);

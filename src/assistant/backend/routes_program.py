@@ -6,6 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from .dependencies import DB, LLM, CurrentUser
 from .formative_repository import get_or_create_stage_assessment
@@ -15,7 +16,9 @@ from .gating_repository import (
     update_stage_progress,
 )
 from .library_repository import open_library_item, unified_library
+from .llm_usage import track_llm_usage
 from .models import Course, Roadmap, RoadmapNode
+from .prepared_courses import list_prepared_courses, set_enrollment
 from .program_repository import (
     build_course_workspace,
     build_program_map,
@@ -29,6 +32,7 @@ from .schemas import (
     CourseWorkspaceOut,
     LibraryOpenIn,
     LibraryOut,
+    PreparedCourseOut,
     ProgramImportIn,
     ProgramMapViewOut,
     ProgramPrereqProposeOut,
@@ -103,6 +107,7 @@ def get_course_workspace(course_id: str, request: Request, db: DB, user: Current
 @router.get("/roadmap-nodes/{node_id}/assessment", response_model=StageAssessmentOut)
 def get_stage_assessment(
     node_id: str,
+    request: Request,
     db: DB,
     user: CurrentUser,
     llm: LLM,
@@ -110,9 +115,12 @@ def get_stage_assessment(
 ):
     """Return 3-5 citation-grounded formative questions for a stage (never leaks answers)."""
     node, roadmap, course = _owned_node_context(db, node_id, user.id)
-    return get_or_create_stage_assessment(
-        db, node, roadmap, course, user, llm=llm, mode=mode
-    )
+    # Most reads serve the stored set, so only a read that generated is logged (#433).
+    with track_llm_usage(db, "exercise_gen", request.app.state.now(), keep_empty=False):
+        assessment = get_or_create_stage_assessment(
+            db, node, roadmap, course, user, llm=llm, mode=mode
+        )
+    return assessment
 
 
 @router.post("/roadmap-nodes/{node_id}/open", status_code=204)
@@ -213,4 +221,45 @@ def post_library_open(
     return Response(status_code=204)
 
 
+@router.get(
+    "/prepared-courses", response_model=list[PreparedCourseOut], tags=["Library"]
+)
+def get_prepared_courses(db: DB, user: CurrentUser):
+    """Courses that ship with the Library (Getting Started) and the learner's enrollment (#430)."""
+    return list_prepared_courses(db, user.id)
 
+
+def _enroll(db, user_id: str, course_id: str, enrolled: bool, now) -> dict:
+    for attempt in (1, 2):
+        result = set_enrollment(db, user_id, course_id, enrolled, now)
+        if result is None:
+            raise HTTPException(404, "Prepared course not found")
+        try:
+            db.commit()
+            return result
+        except IntegrityError:
+            # Another request stored the first choice at the same moment: apply ours on it.
+            db.rollback()
+            if attempt == 2:
+                raise
+    raise AssertionError("unreachable")
+
+
+@router.put(
+    "/prepared-courses/{course_id}/enrollment",
+    response_model=PreparedCourseOut,
+    tags=["Library"],
+)
+def enroll_prepared_course(course_id: str, request: Request, db: DB, user: CurrentUser):
+    """Enroll in a prepared course. Idempotent: enrolling twice is not an error."""
+    return _enroll(db, user.id, course_id, True, request.app.state.now())
+
+
+@router.delete(
+    "/prepared-courses/{course_id}/enrollment",
+    response_model=PreparedCourseOut,
+    tags=["Library"],
+)
+def leave_prepared_course(course_id: str, request: Request, db: DB, user: CurrentUser):
+    """Leave a prepared course. Idempotent: leaving twice is not an error."""
+    return _enroll(db, user.id, course_id, False, request.app.state.now())

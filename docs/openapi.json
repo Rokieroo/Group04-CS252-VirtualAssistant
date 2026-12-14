@@ -1379,7 +1379,7 @@
           "Syllabus and roadmap"
         ],
         "summary": "Generate Roadmap",
-        "description": "Nodes from the body, else derived from the syllabus (the given or latest one).",
+        "description": "Nodes from the body, else derived from the syllabus (the given or latest one).\n\nWith an ``Idempotency-Key`` header (#436), a retry of the same request returns the\nroadmap the first one made (200) instead of building a second copy.",
         "operationId": "generate_roadmap_api_v1_courses__course_id__roadmap_generate_post",
         "security": [
           {
@@ -1394,6 +1394,24 @@
             "schema": {
               "type": "string",
               "title": "Course Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
             }
           }
         ],
@@ -3870,6 +3888,64 @@
         }
       }
     },
+    "/api/v1/roadmap-nodes/{node_id}/sources:feedback": {
+      "post": {
+        "tags": [
+          "Node learning and graph"
+        ],
+        "summary": "Source Feedback",
+        "description": "Thumbs up/down on any source the stage page shows, ranked or curated (#432).\n\nA thumbs-down hides the source on this stage; catalog and web resources also keep\nthe rating as resource feedback.",
+        "operationId": "source_feedback_api_v1_roadmap_nodes__node_id__sources_feedback_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceFeedbackIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceFeedbackOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roadmaps/{roadmap_id}/sources:summary": {
       "get": {
         "tags": [
@@ -5816,6 +5892,134 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prepared-courses": {
+      "get": {
+        "tags": [
+          "Program Map",
+          "Library"
+        ],
+        "summary": "Get Prepared Courses",
+        "description": "Courses that ship with the Library (Getting Started) and the learner's enrollment (#430).",
+        "operationId": "get_prepared_courses_api_v1_prepared_courses_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PreparedCourseOut"
+                  },
+                  "type": "array",
+                  "title": "Response Get Prepared Courses Api V1 Prepared Courses Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/prepared-courses/{course_id}/enrollment": {
+      "put": {
+        "tags": [
+          "Program Map",
+          "Library"
+        ],
+        "summary": "Enroll Prepared Course",
+        "description": "Enroll in a prepared course. Idempotent: enrolling twice is not an error.",
+        "operationId": "enroll_prepared_course_api_v1_prepared_courses__course_id__enrollment_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreparedCourseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Program Map",
+          "Library"
+        ],
+        "summary": "Leave Prepared Course",
+        "description": "Leave a prepared course. Idempotent: leaving twice is not an error.",
+        "operationId": "leave_prepared_course_api_v1_prepared_courses__course_id__enrollment_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreparedCourseOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -7971,6 +8175,13 @@
             "type": "array",
             "title": "Daily"
           },
+          "by_feature": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureCost"
+            },
+            "type": "array",
+            "title": "By Feature"
+          },
           "alerts": {
             "items": {
               "$ref": "#/components/schemas/ProviderAlert"
@@ -7987,6 +8198,7 @@
           "nodes",
           "providers",
           "daily",
+          "by_feature",
           "alerts"
         ],
         "title": "CostReport"
@@ -8358,6 +8570,10 @@
           "message_vi": {
             "type": "string",
             "title": "Message Vi"
+          },
+          "message_en": {
+            "type": "string",
+            "title": "Message En"
           }
         },
         "type": "object",
@@ -8369,7 +8585,8 @@
           "self_marked_count",
           "remaining_to_pass_stage",
           "tone",
-          "message_vi"
+          "message_vi",
+          "message_en"
         ],
         "title": "CourseInsightsOut"
       },
@@ -8733,13 +8950,18 @@
           "cost_usd": {
             "type": "number",
             "title": "Cost Usd"
+          },
+          "llm_cost_usd": {
+            "type": "number",
+            "title": "Llm Cost Usd"
           }
         },
         "type": "object",
         "required": [
           "day",
           "searches",
-          "cost_usd"
+          "cost_usd",
+          "llm_cost_usd"
         ],
         "title": "DailyCost"
       },
@@ -9519,6 +9741,45 @@
           "exercises"
         ],
         "title": "ExercisesOut"
+      },
+      "FeatureCost": {
+        "properties": {
+          "feature": {
+            "type": "string",
+            "title": "Feature"
+          },
+          "uses": {
+            "type": "integer",
+            "title": "Uses"
+          },
+          "llm_calls": {
+            "type": "integer",
+            "title": "Llm Calls"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feature",
+          "uses",
+          "llm_calls",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd"
+        ],
+        "title": "FeatureCost",
+        "description": "LLM spend of one feature in the window (#433); ``search`` comes from the search log."
       },
       "GapRun": {
         "properties": {
@@ -10577,6 +10838,28 @@
               }
             ],
             "title": "Created At"
+          },
+          "authors": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authors"
+          },
+          "required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required"
           }
         },
         "type": "object",
@@ -11420,6 +11703,55 @@
         },
         "type": "object",
         "title": "PreferenceUpdate"
+      },
+      "PreparedCourseOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/PreparedLessonOut"
+            },
+            "type": "array",
+            "title": "Lessons"
+          },
+          "enrolled": {
+            "type": "boolean",
+            "title": "Enrolled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "enrolled"
+        ],
+        "title": "PreparedCourseOut",
+        "description": "A course that ships with the Library, and whether the learner is enrolled (#430)."
+      },
+      "PreparedLessonOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "text"
+        ],
+        "title": "PreparedLessonOut"
       },
       "PrereqOut": {
         "properties": {
@@ -14344,6 +14676,58 @@
           "score_pct"
         ],
         "title": "SkillBandOut"
+      },
+      "SourceFeedbackIn": {
+        "properties": {
+          "source_key": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Source Key"
+          },
+          "helpful": {
+            "type": "boolean",
+            "title": "Helpful"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_key",
+          "helpful"
+        ],
+        "title": "SourceFeedbackIn"
+      },
+      "SourceFeedbackOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hidden"
+        ],
+        "title": "SourceFeedbackOut"
       },
       "SourceOut": {
         "properties": {

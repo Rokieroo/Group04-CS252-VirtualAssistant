@@ -4,6 +4,7 @@ Alembic (``alembic/versions``) and ``db/schema.sql`` own the DDL; these mappings
 must match them, which ``tests/test_schema_sync.py`` enforces.
 """
 
+import uuid
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -356,6 +357,17 @@ class Roadmap(Base):
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, server_default=func.current_timestamp()
     )
+    # Client key for POST roadmap:generate (#436): a retry replays this roadmap.
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+    __table_args__ = (
+        Index(
+            "ux_roadmaps_user_idempotency",
+            "user_id",
+            "idempotency_key",
+            unique=True,
+        ),
+    )
 
     @property
     def roadmap_id(self) -> str:
@@ -433,6 +445,43 @@ class DiagnosticSessionRow(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
     submitted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class PreparedCourseEnrollment(Base):
+    """A learner's choice to enroll in or leave a Library prepared course (#430).
+    No row: not chosen yet, and the course counts as enrolled."""
+
+    __tablename__ = "prepared_course_enrollments"
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    prepared_course_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    enrolled: Mapped[bool] = mapped_column(Boolean)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+def _log_id() -> str:
+    # Not _uuid: no response shows these rows, so the demo export's fixed id sequence
+    # (scripts/export_demo_course.py) skips them and the sample's ids stay the same.
+    return str(uuid.uuid4())
+
+
+class LLMUsage(Base):
+    """LLM calls, tokens and cost of one feature invocation (#433); no prompt or user."""
+
+    __tablename__ = "llm_usage"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_log_id)
+    feature: Mapped[str] = mapped_column(String(40))
+    calls: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=utcnow,
+        server_default=func.current_timestamp(),
+        index=True,
+    )
 
 
 @event.listens_for(Session, "do_orm_execute")

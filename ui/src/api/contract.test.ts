@@ -11,6 +11,7 @@ import type {
   CostReport,
   CostTotals,
   DailyCost,
+  FeatureCost,
   NodeCost,
   ProviderAlert,
   ProviderUsage,
@@ -103,6 +104,7 @@ const samples = {
     nodes: [],
     providers: [],
     daily: [],
+    by_feature: [],
     alerts: [],
   } satisfies CostReport,
   CostTotals: {
@@ -138,7 +140,15 @@ const samples = {
     cost_usd: 0,
   } satisfies ProviderUsage,
   ProviderAlert: { provider: "", calls: 0, errors: 0, error_rate: 0 } satisfies ProviderAlert,
-  DailyCost: { day: "", searches: 0, cost_usd: 0 } satisfies DailyCost,
+  DailyCost: { day: "", searches: 0, cost_usd: 0, llm_cost_usd: 0 } satisfies DailyCost,
+  FeatureCost: {
+    feature: "",
+    uses: 0,
+    llm_calls: 0,
+    input_tokens: 0,
+    output_tokens: 0,
+    cost_usd: 0,
+  } satisfies FeatureCost,
   CatalogHealth: {
     days: 7,
     insufficient_nodes: 0,

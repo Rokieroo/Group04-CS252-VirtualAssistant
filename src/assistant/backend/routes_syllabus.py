@@ -35,6 +35,7 @@ from app.syllabus.preview import Warning
 
 from .catalog_repository import refresh_node_sources
 from .dependencies import DB, CurrentUser
+from .llm_usage import track_llm_usage
 from .models import (
     Assessment,
     Course,
@@ -69,7 +70,9 @@ def _core_attr(name: str, default):
 
 
 @router.post("/courses/{course_id}/syllabus:parse")
-def preview_syllabus(course_id: str, data: SyllabusParseIn, db: DB, user: CurrentUser):
+def preview_syllabus(
+    course_id: str, data: SyllabusParseIn, db: DB, user: CurrentUser, request: Request
+):
     """#59 parsing preview: no persistence or confirmation of model output.
 
     Upload PDF/DOCX/text through /sources with kind=syllabus, then pass file_name;
@@ -114,7 +117,8 @@ def preview_syllabus(course_id: str, data: SyllabusParseIn, db: DB, user: Curren
             client = _core_attr('get_client', get_client)()
         else:
             client = _core_attr('get_client', get_client)() if live_llm_configured() else None
-        draft = parse_preview(pages, client)
+        with track_llm_usage(db, "syllabus_parse", request.app.state.now()):
+            draft = parse_preview(pages, client)
     except NotASyllabus:
         raise HTTPException(422, "not_a_syllabus") from None
     except InvalidSyllabusResponse:

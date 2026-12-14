@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from app.curator import Curation, curate
 from app.llm import LLMClient, MeteredLLM
+from app.llm.usage import untracked
 from app.search import SearchRunRecord, SearchService
 from app.vetting import Learner, Node, SafeFetcher, ScoredResource, vet
 
@@ -58,7 +59,9 @@ def find_resources(
         clo=node.outcomes[0] if node.outcomes else "",
         lang=learner.langs[0] if learner.langs else "vi",
     )
-    vetting = vet(candidates, node, learner, llm=meter, fetcher=fetcher, ratings=ratings)
+    # A search keeps its LLM cost on its own log, so the caller's feature does not count it.
+    with untracked():
+        vetting = vet(candidates, node, learner, llm=meter, fetcher=fetcher, ratings=ratings)
     curation = curate(vetting.resources, pinned=pinned, est_minutes=node.est_minutes)
     stats = SearchStats(
         queries=len(search.last_queries),
