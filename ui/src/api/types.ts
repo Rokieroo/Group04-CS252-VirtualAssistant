@@ -179,7 +179,22 @@ export type ProviderUsage = {
 /** A provider failing more than 20% of its calls in the last hour (#161). */
 export type ProviderAlert = { provider: string; calls: number; errors: number; error_rate: number };
 
-export type DailyCost = { day: string; searches: number; cost_usd: number };
+export type DailyCost = {
+  day: string;
+  searches: number;
+  cost_usd: number; // that day's source searches
+  llm_cost_usd?: number; // every LLM call that day, searches and other features (#433)
+};
+
+/** LLM spend of one feature in the window (#433); "search" comes from the search log. */
+export type FeatureCost = {
+  feature: string;
+  uses: number;
+  llm_calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+};
 
 export type CostReport = {
   days: number;
@@ -188,6 +203,7 @@ export type CostReport = {
   nodes: NodeCost[];
   providers: ProviderUsage[];
   daily: DailyCost[];
+  by_feature?: FeatureCost[]; // #433
   alerts: ProviderAlert[];
 };
 

@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
 from conftest import register
+from sqlalchemy import select
 
 PREPARED = "/api/v1/prepared-courses"
 GETTING_STARTED = "builtin:getting-started:v1"
@@ -331,3 +336,119 @@ def test_concurrent_roadmap_generate_with_one_key_builds_one_roadmap(tmp_path):
         assert len({r.json()["id"] for r in results}) == 1
         roadmaps = client.get(f"/api/v1/courses/{course}/roadmaps", headers=headers).json()
         assert len(roadmaps) == 1
+
+
+# --- #433: LLM cost by feature ---------------------------------------------------
+
+SYLLABUS_TEXT = (
+    Path(__file__).resolve().parents[1] / "eval/syllabus/01_csc10014_problem_framing.txt"
+)
+
+
+def _make_admin(app, email):
+    from assistant.backend.models import User
+
+    with app.state.database.sessions() as db:
+        db.scalar(select(User).where(User.email == email)).role = "admin"
+        db.commit()
+
+
+def test_parse_and_ask_show_up_in_the_cost_report_by_feature(app, client, clock):
+    headers = _auth(client, "cost_a@example.com")
+    course = _course(client, headers, "CSC10014")
+    parsed = client.post(
+        f"/api/v1/courses/{course}/syllabus:parse",
+        headers=headers,
+        json={"text": SYLLABUS_TEXT.read_text(encoding="utf-8")},
+    )
+    assert parsed.status_code == 200, parsed.text
+    roadmap = client.post(
+        f"/api/v1/courses/{course}/roadmap:generate", headers=headers, json=GEN_BODY
+    ).json()
+    asked = client.post(
+        f"/api/v1/roadmap-nodes/{roadmap['nodes'][0]['id']}/ask",
+        headers=headers,
+        json={"question": "What is an array?"},
+    )
+    assert asked.status_code == 200, asked.text
+
+    # A learner may not read the report.
+    assert client.get("/api/v1/admin/costs", headers=headers).status_code == 403
+    _make_admin(app, "cost_a@example.com")
+    report = client.get("/api/v1/admin/costs?days=7", headers=headers)
+    assert report.status_code == 200, report.text
+    by_feature = {row["feature"]: row for row in report.json()["by_feature"]}
+    # Offline: each use is logged at no cost.
+    for feature in ("syllabus_parse", "roadmap_generate", "ask"):
+        assert by_feature[feature]["uses"] == 1, by_feature
+        assert by_feature[feature]["cost_usd"] == 0
+    [today] = report.json()["daily"]
+    assert today["day"] == clock[0].date().isoformat()
+    assert today["searches"] == 0 and today["llm_cost_usd"] == 0
+
+
+def test_feature_meter_counts_priced_calls_once_and_skips_search_spend(app, client):
+    from app.llm import LLMClient, LLMResult
+    from app.llm.usage import record_usage, untracked
+    from assistant.backend.llm_usage import track_llm_usage
+    from assistant.backend.models import LLMUsage
+
+    class Priced(LLMClient):  # stands in for a provider adapter, which records each call
+        def complete(self, prompt, **options):
+            return record_usage(LLMResult("answer", 100, 20, 0.002))
+
+    llm, now = Priced(), datetime(2030, 1, 7, tzinfo=UTC)
+    with app.state.database.sessions() as db:
+        with track_llm_usage(db, "ask", now) as meter:
+            llm.complete("q")
+            llm.complete("q")
+            with untracked():  # a source search, billed on the search log instead
+                llm.complete("q")
+        assert (meter.calls, meter.input_tokens, meter.output_tokens) == (2, 200, 40)
+        with track_llm_usage(db, "exercise_gen", now, keep_empty=False):
+            pass  # served from the stored set: nothing logged
+        with pytest.raises(RuntimeError), track_llm_usage(db, "companion", now):
+            llm.complete("q")
+            raise RuntimeError("the request failed")
+        rows = db.scalars(select(LLMUsage)).all()
+        assert [(r.feature, r.calls) for r in rows] == [("ask", 2)]
+        assert rows[0].cost_usd == pytest.approx(0.004)
+        assert llm.complete("q").cost_usd == 0.002  # outside a feature: not metered
+
+
+def test_cost_report_adds_feature_spend_to_the_day_and_lists_search(app, client, clock):
+    from assistant.backend.models import LLMUsage, ResourceSearch
+
+    headers = _auth(client, "cost_b@example.com")
+    _make_admin(app, "cost_b@example.com")
+    now = clock[0]
+    with app.state.database.sessions() as db:
+        db.add_all(
+            [
+                LLMUsage(feature="ask", calls=1, input_tokens=100, output_tokens=20,
+                         cost_usd=0.002, created_at=now),
+                LLMUsage(feature="ask", calls=2, input_tokens=50, output_tokens=10,
+                         cost_usd=0.001, created_at=now),
+                LLMUsage(feature="companion", calls=1, input_tokens=10, output_tokens=5,
+                         cost_usd=0.004, created_at=now - timedelta(days=1)),
+                LLMUsage(feature="ask", calls=9, cost_usd=9.0,
+                         created_at=now - timedelta(days=30)),  # outside the window
+                ResourceSearch(node_title="Arrays", status="ready", llm_calls=3,
+                               llm_cost_usd=0.03, search_cost_usd=0.005, created_at=now),
+            ]
+        )
+        db.commit()
+    report = client.get("/api/v1/admin/costs?days=7", headers=headers).json()
+    by_feature = {row["feature"]: row for row in report["by_feature"]}
+    assert set(by_feature) == {"ask", "companion", "search"}
+    assert by_feature["ask"]["uses"] == 2 and by_feature["ask"]["llm_calls"] == 3
+    assert (by_feature["ask"]["input_tokens"], by_feature["ask"]["output_tokens"]) == (150, 30)
+    assert by_feature["ask"]["cost_usd"] == pytest.approx(0.003)
+    assert by_feature["search"]["llm_calls"] == 3
+    assert by_feature["search"]["cost_usd"] == pytest.approx(0.03)
+    yesterday, today = report["daily"]
+    assert yesterday["day"] == (now - timedelta(days=1)).date().isoformat()
+    assert yesterday["searches"] == 0 and yesterday["llm_cost_usd"] == pytest.approx(0.004)
+    assert today["searches"] == 1
+    assert today["cost_usd"] == pytest.approx(0.035)  # the search's own spend, as before
+    assert today["llm_cost_usd"] == pytest.approx(0.033)  # search LLM + ask

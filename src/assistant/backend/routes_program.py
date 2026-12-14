@@ -16,6 +16,7 @@ from .gating_repository import (
     update_stage_progress,
 )
 from .library_repository import open_library_item, unified_library
+from .llm_usage import track_llm_usage
 from .models import Course, Roadmap, RoadmapNode
 from .prepared_courses import list_prepared_courses, set_enrollment
 from .program_repository import (
@@ -106,6 +107,7 @@ def get_course_workspace(course_id: str, request: Request, db: DB, user: Current
 @router.get("/roadmap-nodes/{node_id}/assessment", response_model=StageAssessmentOut)
 def get_stage_assessment(
     node_id: str,
+    request: Request,
     db: DB,
     user: CurrentUser,
     llm: LLM,
@@ -113,9 +115,12 @@ def get_stage_assessment(
 ):
     """Return 3-5 citation-grounded formative questions for a stage (never leaks answers)."""
     node, roadmap, course = _owned_node_context(db, node_id, user.id)
-    return get_or_create_stage_assessment(
-        db, node, roadmap, course, user, llm=llm, mode=mode
-    )
+    # Most reads serve the stored set, so only a read that generated is logged (#433).
+    with track_llm_usage(db, "exercise_gen", request.app.state.now(), keep_empty=False):
+        assessment = get_or_create_stage_assessment(
+            db, node, roadmap, course, user, llm=llm, mode=mode
+        )
+    return assessment
 
 
 @router.post("/roadmap-nodes/{node_id}/open", status_code=204)

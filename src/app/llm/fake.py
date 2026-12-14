@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from app.llm.base import LLMClient, LLMResult
+from app.llm.usage import record_usage
 
 
 class FakeLLM(LLMClient):
@@ -14,4 +15,4 @@ class FakeLLM(LLMClient):
                  pdf: bytes | None = None) -> LLMResult:
         self.calls += 1
         text = next((answer for key, answer in self.responses.items() if key in prompt), "{}")
-        return LLMResult(text=text, input_tokens=0, output_tokens=0, cost_usd=0.0)
+        return record_usage(LLMResult(text=text, input_tokens=0, output_tokens=0, cost_usd=0.0))

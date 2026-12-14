@@ -29,6 +29,8 @@ from app.companion.mina import (
     outside_mina_scope,
 )
 from app.companion.persona import COMMON_PROMPT, MODES, PERSONALITIES, SYSTEM_PROMPT
+from app.llm.base import LLMResult
+from app.llm.usage import record_usage
 
 logger = logging.getLogger(__name__)
 
@@ -276,6 +278,8 @@ class ChatProvider:
             raise ProviderUnavailable(type(exc).__name__) from exc
         if not isinstance(content, str) or not content.strip():
             raise ProviderUnavailable("EmptyResponse")
+        in_tok, out_tok, cost = self.last_usage or (0, 0, None)
+        record_usage(LLMResult(content, in_tok, out_tok, cost or 0.0))  # cost by feature (#433)
         return content.strip()
 
 

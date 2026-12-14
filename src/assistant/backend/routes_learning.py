@@ -33,6 +33,7 @@ from .library_repository import (
     personal_states,
     record_source_feedback,
 )
+from .llm_usage import track_llm_usage
 from .material_repository import decide, node_materials
 from .models import (
     Course,
@@ -513,7 +514,8 @@ def ask(node_id: str, body: AskIn, db: DB, user: CurrentUser, request: Request):
     # shortcut: BM25 is rebuilt from every page of the course per question; index
     # the pages once per upload if courses grow past a few thousand pages.
     pages = db.scalars(select(Source).where(Source.course_id == course.id)).all()
-    answer = answer_question(body.question, pages)
+    with track_llm_usage(db, "ask", request.app.state.now()):
+        answer = answer_question(body.question, pages)
     reading = (
         []
         if answer.found

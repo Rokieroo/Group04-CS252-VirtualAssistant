@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
 from app.llm.base import LLMClient, LLMResult, ModelNotFoundError, RetryableError
+from app.llm.usage import record_usage
 
 log = logging.getLogger("app.llm")
 
@@ -137,7 +138,7 @@ class GeminiClient(LLMClient):
         log.info("provider=gemini model=%s input_tokens=%d output_tokens=%d cost_usd=%.6f duration_ms=%d",
                  model, input_tokens, output_tokens, result.cost_usd,
                  (time.monotonic() - start) * 1000)
-        return result
+        return record_usage(result)
 
     def _with_retries(self, model: str, retry: bool, *args) -> tuple[str, int, int]:
         for delay in ((*RETRY_DELAYS, None) if retry else (None,)):

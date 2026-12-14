@@ -48,6 +48,7 @@ from .catalog_models import RoadmapEdge
 from .catalog_repository import refresh_node_sources
 from .dependencies import DB, LLM, CurrentUser
 from .gating_repository import compute_roadmap_stage_states, stage_task_statuses
+from .llm_usage import track_llm_usage
 from .material_repository import enqueue_mapping
 from .models import (
     Assessment,
@@ -340,6 +341,20 @@ def _replay_generated(db, roadmap: Roadmap, course_id: str, response: Response) 
 
 
 def _generate_roadmap(
+    course_id: str,
+    request: Request,
+    db,
+    user,
+    llm,
+    data: RoadmapGenerateIn | None,
+    idempotency_key: str | None,
+) -> dict:
+    with track_llm_usage(db, "roadmap_generate", request.app.state.now()):
+        payload = _build_roadmap(course_id, request, db, user, llm, data, idempotency_key)
+    return payload
+
+
+def _build_roadmap(
     course_id: str,
     request: Request,
     db,

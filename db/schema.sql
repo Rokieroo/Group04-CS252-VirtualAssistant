@@ -881,7 +881,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0043_roadmap_idempotency'
+SELECT '0044_llm_usage'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -962,3 +962,17 @@ CREATE TABLE IF NOT EXISTS prepared_course_enrollments (
     updated_at TIMESTAMP NOT NULL,
     PRIMARY KEY (user_id, prepared_course_id)
 );
+
+-- LLM spend per feature invocation for the staff cost page (#433). No prompt, answer
+-- or learner id is stored; source searches keep their own cost on resource_searches.
+CREATE TABLE IF NOT EXISTS llm_usage (
+    id            VARCHAR(36) PRIMARY KEY,
+    feature       VARCHAR(40) NOT NULL,
+    calls         INTEGER NOT NULL DEFAULT 0,
+    input_tokens  INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    cost_usd      REAL NOT NULL DEFAULT 0,
+    created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS ix_llm_usage_created_at ON llm_usage (created_at);

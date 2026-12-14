@@ -459,6 +459,24 @@ class PreparedCourseEnrollment(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+class LLMUsage(Base):
+    """LLM calls, tokens and cost of one feature invocation (#433); no prompt or user."""
+
+    __tablename__ = "llm_usage"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    feature: Mapped[str] = mapped_column(String(40))
+    calls: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=utcnow,
+        server_default=func.current_timestamp(),
+        index=True,
+    )
+
+
 @event.listens_for(Session, "do_orm_execute")
 def _hide_archived_nodes(state):
     """Every ORM read skips archived nodes, so no query has to remember to; a

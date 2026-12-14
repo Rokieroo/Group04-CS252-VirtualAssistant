@@ -982,6 +982,18 @@ class ProviderAlert(Output):
 class DailyCost(Output):
     day: date
     searches: int
+    cost_usd: float  # what that day's source searches spent
+    llm_cost_usd: float  # every LLM call that day: searches and other features (#433)
+
+
+class FeatureCost(Output):
+    """LLM spend of one feature in the window (#433); ``search`` comes from the search log."""
+
+    feature: str
+    uses: int
+    llm_calls: int
+    input_tokens: int
+    output_tokens: int
     cost_usd: float
 
 
@@ -992,6 +1004,7 @@ class CostReport(Output):
     nodes: list[NodeCost]  # most expensive first
     providers: list[ProviderUsage]
     daily: list[DailyCost]
+    by_feature: list[FeatureCost]
     alerts: list[ProviderAlert]
 
 

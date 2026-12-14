@@ -106,6 +106,7 @@ _TABLES = (
     "formative_assessments",
     "node_status_events",
     "prepared_course_enrollments",
+    "llm_usage",
 )
 
 
