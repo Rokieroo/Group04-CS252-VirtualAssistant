@@ -8,13 +8,15 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 from collections import defaultdict
 from datetime import timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Header, HTTPException, Request
-from sqlalchemy import select, update
+from fastapi import APIRouter, Header, HTTPException, Request, Response
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 
 from app.concepts.normalize import slugify
 from app.concepts.syllabus_concepts import extract_course_concepts
@@ -270,12 +272,82 @@ def _roadmap_payload(
 def generate_roadmap(
     course_id: str,
     request: Request,
+    response: Response,
     db: DB,
     user: CurrentUser,
     llm: LLM,
     data: RoadmapGenerateIn | None = None,
+    idempotency_key: str | None = Header(
+        default=None, alias="Idempotency-Key", min_length=1, max_length=128
+    ),
 ):
-    """Nodes from the body, else derived from the syllabus (the given or latest one)."""
+    """Nodes from the body, else derived from the syllabus (the given or latest one).
+
+    With an ``Idempotency-Key`` header (#436), a retry of the same request returns the
+    roadmap the first one made (200) instead of building a second copy.
+    """
+    if idempotency_key is None:
+        return _generate_roadmap(course_id, request, db, user, llm, data, None)
+    key = idempotency_key.strip()
+    if not key:
+        raise HTTPException(422, "Idempotency-Key must not be blank")
+    owned_course(db, course_id, user.id)
+    with _generate_lock(user.id, key):
+        if db.get_bind().dialect.name == "postgresql":
+            db.execute(
+                select(
+                    func.pg_advisory_xact_lock(
+                        func.hashtextextended(f"roadmap_generate:{user.id}:{key}", 0)
+                    )
+                )
+            )
+        existing = _keyed_roadmap(db, user.id, key)
+        if existing is not None:
+            return _replay_generated(db, existing, course_id, response)
+        try:
+            return _generate_roadmap(course_id, request, db, user, llm, data, key)
+        except IntegrityError:
+            db.rollback()
+            existing = _keyed_roadmap(db, user.id, key)
+            if existing is None:
+                raise
+            return _replay_generated(db, existing, course_id, response)
+
+
+_GENERATE_LOCK_STRIPES = 64
+# One generation per (learner, key) in this process; PostgreSQL adds an advisory lock
+# so replicas agree too, and the unique index is the last line of defence.
+_GENERATE_LOCKS: tuple[threading.Lock, ...] = tuple(
+    threading.Lock() for _ in range(_GENERATE_LOCK_STRIPES)
+)
+
+
+def _generate_lock(user_id: str, key: str) -> threading.Lock:
+    return _GENERATE_LOCKS[hash((user_id, key)) % _GENERATE_LOCK_STRIPES]
+
+
+def _keyed_roadmap(db, user_id: str, key: str) -> Roadmap | None:
+    return db.scalar(
+        select(Roadmap).where(Roadmap.user_id == user_id, Roadmap.idempotency_key == key)
+    )
+
+
+def _replay_generated(db, roadmap: Roadmap, course_id: str, response: Response) -> dict:
+    if roadmap.course_id != course_id:
+        raise HTTPException(409, "Idempotency-Key was already used for another course")
+    response.status_code = 200
+    return _roadmap_payload(roadmap, _roadmap_nodes(db, roadmap.id), db=db)
+
+
+def _generate_roadmap(
+    course_id: str,
+    request: Request,
+    db,
+    user,
+    llm,
+    data: RoadmapGenerateIn | None,
+    idempotency_key: str | None,
+) -> dict:
     course = owned_course(db, course_id, user.id)
     data = data or RoadmapGenerateIn()
     syllabus = (
@@ -343,6 +415,7 @@ def generate_roadmap(
         user_id=user.id,
         title=data.title or f"{course.title} roadmap",
         created_at=created_at,
+        idempotency_key=idempotency_key,
     )
     db.add(roadmap)
     db.flush()

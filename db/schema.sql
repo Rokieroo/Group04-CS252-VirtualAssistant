@@ -237,7 +237,8 @@ CREATE TABLE IF NOT EXISTS roadmaps (
     course_id   TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
     user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     title       TEXT NOT NULL,
-    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    idempotency_key VARCHAR(128)
 );
 
 CREATE TABLE IF NOT EXISTS resources (
@@ -788,6 +789,7 @@ CREATE INDEX IF NOT EXISTS ix_assessments_syllabus_id ON assessments (syllabus_i
 CREATE INDEX IF NOT EXISTS ix_roadmaps_course_id ON roadmaps (course_id);
 
 CREATE INDEX IF NOT EXISTS ix_roadmaps_user_id ON roadmaps (user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_roadmaps_user_idempotency ON roadmaps (user_id, idempotency_key);
 
 CREATE INDEX IF NOT EXISTS ix_roadmap_nodes_roadmap_id ON roadmap_nodes (roadmap_id);
 
@@ -879,7 +881,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0042_prepared_course_enroll'
+SELECT '0043_roadmap_idempotency'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (

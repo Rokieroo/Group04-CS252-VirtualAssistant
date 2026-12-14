@@ -223,3 +223,111 @@ def test_course_insight_has_an_english_message(client):
         assert english and not any(word in english for word in ("Bạn", "chặng", "Tuần"))
     assert tones == ["celebrate", "celebrate", "nudge", "nudge", "nudge", "encourage"]
     assert "90%" in build_course_insight(**{**base, "last_test_score_pct": 90})["message_en"]
+
+
+# --- #436: idempotent roadmap generation ---------------------------------------
+
+
+def _course(client, headers, title):
+    created = client.post(
+        "/api/v1/courses", headers=headers, json={"title": title, "language": "en"}
+    )
+    assert created.status_code == 201, created.text
+    return created.json()["id"]
+
+
+GEN_BODY = {"nodes": [{"title": "Arrays", "week": 1}, {"title": "Lists", "week": 2}]}
+
+
+def test_roadmap_generate_replays_the_same_idempotency_key(client):
+    headers = _auth(client, "gen_a@example.com")
+    course = _course(client, headers, "Idempotent course")
+    url = f"/api/v1/courses/{course}/roadmap:generate"
+    keyed = {**headers, "Idempotency-Key": "gen-key-1"}
+
+    first = client.post(url, headers=keyed, json=GEN_BODY)
+    assert first.status_code == 201, first.text
+    retry = client.post(url, headers=keyed, json=GEN_BODY)
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["id"] == first.json()["id"]
+    assert [n["id"] for n in retry.json()["nodes"]] == [n["id"] for n in first.json()["nodes"]]
+    listed = client.get(f"/api/v1/courses/{course}/roadmaps", headers=headers).json()
+    assert [r["id"] for r in listed] == [first.json()["id"]]
+
+    # A new key, or no key at all, still builds a fresh roadmap as before.
+    fresh = client.post(url, headers={**headers, "Idempotency-Key": "gen-key-2"}, json=GEN_BODY)
+    assert fresh.status_code == 201 and fresh.json()["id"] != first.json()["id"]
+    plain = client.post(url, headers=headers, json=GEN_BODY)
+    assert plain.status_code == 201
+    assert len(client.get(f"/api/v1/courses/{course}/roadmaps", headers=headers).json()) == 3
+
+    # The key belongs to the learner: someone else may use the same string.
+    other = _auth(client, "gen_b@example.com")
+    other_course = _course(client, other, "Their course")
+    theirs = client.post(
+        f"/api/v1/courses/{other_course}/roadmap:generate",
+        headers={**other, "Idempotency-Key": "gen-key-1"},
+        json=GEN_BODY,
+    )
+    assert theirs.status_code == 201, theirs.text
+    assert theirs.json()["id"] != first.json()["id"]
+
+
+def test_roadmap_generate_key_reused_for_another_course_or_blank_is_rejected(client):
+    headers = _auth(client, "gen_c@example.com")
+    course = _course(client, headers, "First")
+    second = _course(client, headers, "Second")
+    keyed = {**headers, "Idempotency-Key": "shared-key"}
+    assert (
+        client.post(f"/api/v1/courses/{course}/roadmap:generate", headers=keyed, json=GEN_BODY)
+    ).status_code == 201
+    clash = client.post(
+        f"/api/v1/courses/{second}/roadmap:generate", headers=keyed, json=GEN_BODY
+    )
+    assert clash.status_code == 409, clash.text
+    assert client.get(f"/api/v1/courses/{second}/roadmaps", headers=headers).json() == []
+
+    blank = client.post(
+        f"/api/v1/courses/{second}/roadmap:generate",
+        headers={**headers, "Idempotency-Key": "   "},
+        json=GEN_BODY,
+    )
+    assert blank.status_code == 422
+    too_long = client.post(
+        f"/api/v1/courses/{second}/roadmap:generate",
+        headers={**headers, "Idempotency-Key": "k" * 129},
+        json=GEN_BODY,
+    )
+    assert too_long.status_code == 422
+
+
+def test_concurrent_roadmap_generate_with_one_key_builds_one_roadmap(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from fastapi.testclient import TestClient
+
+    from assistant.backend.config import Settings
+    from assistant.backend.main import create_app
+
+    # A file database, so each request has its own connection as in production.
+    settings = Settings(
+        database_url="sqlite:///" + (tmp_path / "double-tap.db").as_posix(),
+        session_minutes=43200,
+    )
+    with TestClient(create_app(settings)) as client:
+        headers = _auth(client, "gen_d@example.com")
+        course = _course(client, headers, "Double tap")
+        keyed = {**headers, "Idempotency-Key": "double-tap"}
+        url = f"/api/v1/courses/{course}/roadmap:generate"
+        with ThreadPoolExecutor(max_workers=4) as workers:
+            results = list(
+                workers.map(
+                    lambda _: client.post(url, headers=keyed, json=GEN_BODY), range(4)
+                )
+            )
+        assert sorted(r.status_code for r in results) == [200, 200, 200, 201], [
+            r.text for r in results
+        ]
+        assert len({r.json()["id"] for r in results}) == 1
+        roadmaps = client.get(f"/api/v1/courses/{course}/roadmaps", headers=headers).json()
+        assert len(roadmaps) == 1

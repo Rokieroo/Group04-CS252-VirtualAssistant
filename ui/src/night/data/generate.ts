@@ -4,7 +4,7 @@
  * a retry would generate a second roadmap with fresh node ids. The edges are only enrichment
  * (the build animation and the link count), so they are read twice and then given up on.
  */
-import { call } from "../../api/backend";
+import { BackendError, call } from "../../api/backend";
 import { resolveRoadmapWeeks } from "../../api/assessmentWeek";
 import type { Edge, RoadmapDraft } from "../../api/core";
 import type { Roadmap } from "../../api/types";
@@ -15,11 +15,62 @@ export interface Generated {
   edgesRead: boolean;
 }
 
+/**
+ * One Idempotency-Key per Build (#436). It is kept until the server answers, so Build again
+ * after a lost response sends the same key and gets the first roadmap back instead of a
+ * second one. Session storage keeps it across a reload of the tab.
+ */
+const KEY_PREFIX = "pathly.roadmap-generate-key.v1:";
+const pendingKeys = new Map<string, string>();
+
+function storage(): Storage | null {
+  try {
+    return globalThis.sessionStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function buildKey(courseId: string, syllabusId: string): string {
+  const slot = `${KEY_PREFIX}${courseId}:${syllabusId}`;
+  let key = pendingKeys.get(slot) ?? storage()?.getItem(slot) ?? null;
+  if (!key) {
+    key = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    pendingKeys.set(slot, key);
+    try {
+      storage()?.setItem(slot, key);
+    } catch {
+      /* storage full or blocked: the in-memory key still covers this tab */
+    }
+  }
+  return key;
+}
+
+export function forgetBuildKey(courseId: string, syllabusId: string) {
+  const slot = `${KEY_PREFIX}${courseId}:${syllabusId}`;
+  pendingKeys.delete(slot);
+  try {
+    storage()?.removeItem(slot);
+  } catch {
+    /* nothing stored */
+  }
+}
+
 export async function generateRoadmap(syllabusId: string, courseId: string): Promise<Generated> {
-  const r = await call<Roadmap>(`/courses/${encodeURIComponent(courseId)}/roadmap:generate`, {
-    method: "POST",
-    body: JSON.stringify({ syllabus_id: syllabusId }),
-  });
+  let r: Roadmap;
+  try {
+    r = await call<Roadmap>(`/courses/${encodeURIComponent(courseId)}/roadmap:generate`, {
+      method: "POST",
+      headers: { "Idempotency-Key": buildKey(courseId, syllabusId) },
+      body: JSON.stringify({ syllabus_id: syllabusId }),
+    });
+  } catch (error) {
+    // A 4xx means the server refused the build, so nothing exists under this key. With no
+    // answer (status 0) or a gateway/server error the build may still commit: keep the key.
+    if (error instanceof BackendError && error.status >= 400 && error.status < 500) forgetBuildKey(courseId, syllabusId);
+    throw error;
+  }
+  forgetBuildKey(courseId, syllabusId);
   let edges: Edge[] | null = null;
   for (let attempt = 0; attempt < 2 && !edges; attempt++) {
     try {

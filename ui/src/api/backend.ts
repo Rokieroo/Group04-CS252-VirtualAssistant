@@ -149,6 +149,7 @@ export async function call<T>(
       headers: {
         Accept: "application/json",
         ...(json ? { "Content-Type": "application/json" } : {}),
+        ...(init.headers ? Object.fromEntries(new Headers(init.headers)) : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     });

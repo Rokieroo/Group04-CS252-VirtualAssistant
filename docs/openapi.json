@@ -1379,7 +1379,7 @@
           "Syllabus and roadmap"
         ],
         "summary": "Generate Roadmap",
-        "description": "Nodes from the body, else derived from the syllabus (the given or latest one).",
+        "description": "Nodes from the body, else derived from the syllabus (the given or latest one).\n\nWith an ``Idempotency-Key`` header (#436), a retry of the same request returns the\nroadmap the first one made (200) instead of building a second copy.",
         "operationId": "generate_roadmap_api_v1_courses__course_id__roadmap_generate_post",
         "security": [
           {
@@ -1394,6 +1394,24 @@
             "schema": {
               "type": "string",
               "title": "Course Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
             }
           }
         ],

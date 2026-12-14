@@ -356,6 +356,17 @@ class Roadmap(Base):
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, server_default=func.current_timestamp()
     )
+    # Client key for POST roadmap:generate (#436): a retry replays this roadmap.
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+    __table_args__ = (
+        Index(
+            "ux_roadmaps_user_idempotency",
+            "user_id",
+            "idempotency_key",
+            unique=True,
+        ),
+    )
 
     @property
     def roadmap_id(self) -> str:
