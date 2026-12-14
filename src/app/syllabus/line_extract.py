@@ -8,15 +8,21 @@ from app.syllabus.anchors import SYLLABUS_HEADING
 from app.syllabus.preview_models import _DATE, _LEADING_BULLET, _UNIT_LINE, _WEEK, _key
 from app.syllabus.schema import MAX_WEEK
 
+# "Tuần 1 (07/09/2026 – 13/09/2026): ..." puts the week's dates between number and topic.
+_WEEK_DATES = r"(?:\s*\([^)]*\))?"
 _WEEK_LINE = re.compile(
-    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(\d{{1,2}})\s*[:|.\-–]\s*(.+)$", re.IGNORECASE
+    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(\d{{1,2}}){_WEEK_DATES}\s*[:|.\-–]\s*(.+)$",
+    re.IGNORECASE,
 )
 _LONE_WEEK_LINE = re.compile(
-    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(\d{{1,2}})\s*[:|.\-–]?\s*$", re.IGNORECASE
+    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(\d{{1,2}}){_WEEK_DATES}\s*[:|.\-–]?\s*$",
+    re.IGNORECASE,
 )
 # Any leading symbol is a bullet: PDF text keeps Wingdings glyphs such as U+F02D.
-_CLO_LINE = re.compile(r"^[^\w]*((?:CLO|CK)\s*\d+)\s*[:|.\-–]\s*(.+)$", re.IGNORECASE)
-_LONE_CLO_LINE = re.compile(r"^[^\w]*((?:CLO|CK)\s*\d+)\s*[:|.\-–]?\s*$", re.IGNORECASE)
+# "LO1" (learning outcome) is upper case only, so the Vietnamese word "lo" is not a code.
+_OUTCOME_CODE = r"((?:(?i:CLO|CK)|LO)\s*\d+)"
+_CLO_LINE = re.compile(rf"^[^\w]*{_OUTCOME_CODE}\s*[:|.\-–]\s*(.+)$")
+_LONE_CLO_LINE = re.compile(rf"^[^\w]*{_OUTCOME_CODE}\s*[:|.\-–]?\s*$")
 _CONTENT_HEADING = re.compile(
     r"^\W*(?:course\s+(?:content|outline)|nội\s+dung\s+(?:môn\s+học|học\s+phần|chi\s+tiết))\W*$",
     re.IGNORECASE,
@@ -37,6 +43,10 @@ _SECTION_MARK = re.compile(r"^\s*[❖■◆]")
 _TITLE_TAIL = re.compile(r"\s*(?:\.{3,}|…{2,}).*$|\s+(?:CLO|CK|CS|CR)\s*\d.*$", re.IGNORECASE)
 _TABLE_WEIGHT = re.compile(r"^\d{1,2}\s+(\D{2,60}?)\s+(\d+(?:[.,]\d+)?)\s*%")
 _LONE_WEIGHT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*%$")
+# "Labs 30%": a short assessment name and its weight with no colon between them.
+_BARE_WEIGHT = re.compile(
+    rf"^\s*{_LEADING_BULLET}([^\d%|:]{{2,40}}?)\s+(\d+(?:[.,]\d+)?)\s*%\s*$"
+)
 # Table-shaped syllabi (#291), as PDF text joins their cells with " | ":
 # "Mã học phần (Course code) | MI1122": a label, an optional gloss, then the value.
 _LABEL_END = r"(?:\s*\([^)]*\))?\s*[:：|]\s*"
@@ -103,7 +113,10 @@ def _kind(title: str) -> str:
 
 
 def _assessment(title: str, weight: str, tail: str, page: int) -> dict:
-    due_week, due_date = _WEEK.search(tail), _DATE.search(tail)
+    # The due week can follow the weight ("30% (week 6)") or sit in the name
+    # ("Kiểm tra giữa kỳ (tuần 6): 30%").
+    due_week = _WEEK.search(tail) or _WEEK.search(title)
+    due_date = _DATE.search(tail) or _DATE.search(title)
     due = (
         f"week {int(due_week.group(1))}"
         if due_week
@@ -419,11 +432,21 @@ def _line_extract(pages: list[str]) -> dict:
         pending_week: int | None = None
         pending_clo: str | None = None
         last_vertical_assessment: dict | None = None
+        last_outcome: dict | None = None
         for line in content.splitlines():
             line = line.strip()
             if not line:
                 continue
             field_line = re.sub(rf"^\s*{_LEADING_BULLET}", "", line)  # "− Course ID : PH212"
+
+            if last_outcome is not None:
+                outcome, last_outcome = last_outcome, None
+                # A PDF wraps a long CLO: "CLO1: Mô tả được kiến trúc của" / "tác tử."
+                if line[0].islower() and "|" not in line and not _is_structural_line(line):
+                    outcome["text"] = f"{outcome['text']} {line}"
+                    last_outcome = outcome
+                    label = None
+                    continue
 
             if last_vertical_assessment is not None:
                 if due_match := _LONE_DUE.fullmatch(line):
@@ -507,6 +530,7 @@ def _line_extract(pages: list[str]) -> dict:
                 # A CLO is defined once; later rows cite it in other tables (#291).
                 if text and all(o["code"] != code for o in data["outcomes"]):
                     data["outcomes"].append({"code": code, "text": text, "source_page": page})
+                    last_outcome = data["outcomes"][-1] if "|" not in line else None
             elif match := _LONE_CLO_LINE.match(line):
                 pending_clo = match.group(1).replace(" ", "").upper()
                 label = None
@@ -519,6 +543,8 @@ def _line_extract(pages: list[str]) -> dict:
                 continue
             else:
                 week_match = _WEEK_LINE.match(line)
+                if week_match and not 1 <= int(week_match.group(1)) <= MAX_WEEK:
+                    week_match = None  # "Week 60: ..." is not a schedule row (spec 9.1)
                 if week_match:
                     remainder = week_match.group(2).strip()
                     topic_cell = next(
@@ -538,6 +564,12 @@ def _line_extract(pages: list[str]) -> dict:
                 ):
                     if not week_match or _ASSESSMENT_HINT.search(match.group(1)):
                         add_assessment(_assessment(*match.groups(), page))
+                elif (
+                    not week_match
+                    and (match := _BARE_WEIGHT.match(line))
+                    and _ASSESSMENT_HINT.search(match.group(1))
+                ):  # "Labs 30%"
+                    add_assessment(_assessment(match.group(1), match.group(2), "", page))
                 elif not week_match and (match := _TABLE_WEIGHT.match(line)):  # "2 Giữa kỳ 20 % ..."
                     add_assessment(
                         _assessment(match.group(1), match.group(2), line[match.end() :], page)

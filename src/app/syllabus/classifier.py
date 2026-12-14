@@ -43,7 +43,7 @@ _PACING_HEADING = re.compile(
 
 # Explicit weekly schedule rows ("Week 1: ...", "Tuần 2 | ...").
 _WEEK_SCHEDULE_LINE = re.compile(
-    r"^\s*(?:[-•*]\s*)?(?:week|tuần)\s*(\d{1,2})\s*[:|.\-–]\s*(.+)$",
+    r"^\s*(?:[-•*]\s*)?(?:week|tuần)\s*(\d{1,2})(?:\s*\([^)]*\))?\s*[:|.\-–]\s*(.+)$",
     re.IGNORECASE,
 )
 _EXAM_ONLY_WEEK = re.compile(
