@@ -79,11 +79,21 @@ def test_split_text_prefers_line_then_word_breaks():
     assert split_text("aaaaaaa\nbb cc", limit=10) == ["aaaaaaa", "bb cc"]
 
 
-def test_text_must_be_utf8_and_not_a_renamed_binary():
+def test_text_must_be_utf8_or_utf16_and_not_a_renamed_binary():
     assert TextFormat().read("Tuần 1\r\n\r\n  CLO1   ".encode("utf-8-sig")) == ["Tuần 1\nCLO1"]
+    # Windows Notepad's "Unicode" encoding: UTF-16 with a byte-order mark.
+    for codec in ("utf-16", "utf-16-le", "utf-16-be"):
+        bom = b"" if codec == "utf-16" else "\ufeff".encode(codec)
+        blob = bom + "Tuần 1: Giới thiệu".encode(codec)
+        assert detect_media_type("de-cuong.txt", blob) == "text/plain"
+        assert TextFormat().read(blob) == ["Tuần 1: Giới thiệu"]
     with pytest.raises(InvalidDocument):
-        TextFormat().read("Tuần".encode("utf-16"))
-    for blob in (b"%PDF-1.7", b"PK\x03\x04", b"abc\x00def"):
+        TextFormat().read("Tuần".encode("utf-16-le"))  # no byte-order mark: not UTF-8
+    with pytest.raises(InvalidDocument):
+        TextFormat().read(b"Tu\xe2\xccn")  # "Tuần" in the legacy Windows cp1258 codec
+    with pytest.raises(InvalidDocument):
+        TextFormat().read(b"\xff\xfe" + "Tuần 1\x00".encode("utf-16-le"))  # NUL inside UTF-16
+    for blob in (b"%PDF-1.7", b"PK\x03\x04", b"abc\x00def", "Tuần 1".encode("utf-32")):
         with pytest.raises(UnsupportedType):
             detect_media_type("notes.txt", blob)
 

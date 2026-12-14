@@ -18,7 +18,8 @@ _WEEK = re.compile(r"(?:week|tuần)\s*(\d{1,2})(?!\d)", re.IGNORECASE)
 _DATE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b")
 _PERCENT = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
 # CK ("chuẩn kiến thức") is how VNU-HUS syllabi number their course outcomes.
-_CLO = re.compile(r"\b(?:CLO|CK)\s*\d+\b", re.IGNORECASE)
+# "LO1" counts only in upper case, so the Vietnamese word "lo" is not a code.
+_CLO = re.compile(r"\b(?:(?i:CLO|CK)|LO)\s*\d+\b")
 _LEADING_BULLET = r"(?:[-−–—•*·▪◦●○\uf0b7\uf02d\uf0a7]\s*)?"
 # Real syllabi without week numbers still list their units in teaching order.
 _UNIT_LINE = re.compile(
