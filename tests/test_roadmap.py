@@ -2,6 +2,7 @@
 
 import json
 import random
+import unicodedata
 from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
 from types import SimpleNamespace
@@ -257,10 +258,15 @@ def test_a_reviewed_exam_row_is_dropped_unless_the_learner_added_it():
 
 @pytest.mark.parametrize(("title", "exam"), [
     ("Midterm Exam (Cryptographic Foundations).", True),
+    ("Midterm (Chapters 1-5)", True),
     ("Midterm Examination.", True),
+    ("Finals", True),
+    ("Quiz 3", True),
     ("Kiểm tra cuối năm (CK2)", True),
+    (unicodedata.normalize("NFD", "Kiểm tra giữa kì I"), True),
     ("Thi cuối kỳ", True),
     ("Review & Midterm", False),
+    ("Final Project", False),
     ("Document Testing and Mid-Term Exam.", False),
     ("Hypothesis test", False),
     ("Unit testing", False),

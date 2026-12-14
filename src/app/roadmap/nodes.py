@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
@@ -94,20 +95,23 @@ def derive_nodes(outcomes: list[str], assessments: list[tuple[str, int | None]],
 
 # Words a schedule row that only names an exam is made of; one of _EXAM_ANCHORS must be there.
 _EXAM_WORDS = frozenset({
-    "midterm", "mid", "term", "final", "finals", "written", "in", "class", "exam", "exams",
-    "examination", "test", "quiz", "milestone", "kiểm", "tra", "thi", "giữa", "cuối", "kì",
-    "kỳ", "học", "năm", "đánh", "giá", "hk", "hk1", "hk2", "gk1", "gk2", "ck1", "ck2",
-    "i", "ii", "1", "2", "the", "and",
+    "midterm", "midterms", "mid", "term", "final", "finals", "written", "in", "class",
+    "exam", "exams", "examination", "test", "quiz", "milestone", "kiểm", "tra", "thi",
+    "giữa", "cuối", "kì", "kỳ", "học", "năm", "đánh", "giá", "hk", "hk1", "hk2",
+    "gk1", "gk2", "ck1", "ck2", "i", "ii", "1", "2", "3", "4", "the", "and",
 })
-_EXAM_ANCHORS = frozenset({"exam", "exams", "examination", "test", "quiz", "kiểm", "thi"})
+_EXAM_ANCHORS = frozenset({
+    "midterm", "midterms", "finals", "exam", "exams", "examination", "test", "quiz", "kiểm", "thi",
+})
 _PARENTHESIZED = re.compile(r"\([^)]*\)")
 
 
 def is_exam_title(title: str) -> bool:
     """True when a schedule row names only an exam ("Midterm Exam (SQL)", "Kiểm tra giữa
     kì I"), not a topic taught alongside it ("Recurrence Relations and Midterm Exam")."""
-    words = re.findall(r"\w+", _PARENTHESIZED.sub(" ", title).casefold())
-    return bool(words) and set(words) <= _EXAM_WORDS and bool(_EXAM_ANCHORS & set(words))
+    normalized = unicodedata.normalize("NFC", title)
+    words = set(re.findall(r"\w+", _PARENTHESIZED.sub(" ", normalized).casefold()))
+    return bool(words) and words <= _EXAM_WORDS and bool(_EXAM_ANCHORS & words)
 
 
 def week_topics(raw_text: str) -> list[NodeSpec]:
