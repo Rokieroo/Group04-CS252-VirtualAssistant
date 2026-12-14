@@ -23,6 +23,7 @@ from app.roadmap import resolve_week, week_topics
 from app.syllabus import (
     InvalidSyllabusResponse,
     NotASyllabus,
+    course_code_warning,
     parse_five_blocks,
     parse_syllabus,
 )
@@ -136,6 +137,10 @@ def preview_syllabus(course_id: str, data: SyllabusParseIn, db: DB, user: Curren
                 )
             )
         )
+    course = db.get(Course, course_id)
+    mismatch = course_code_warning(result["parsed"], course.code if course else None)
+    if mismatch is not None:
+        result["warnings"].append(asdict(mismatch))
     return {
         **result,
         "file_name": data.file_name,

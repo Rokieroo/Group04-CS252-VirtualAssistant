@@ -32,6 +32,7 @@ from app.syllabus.preview import (
     preview_syllabus,
     validate_syllabus,
 )
+from app.syllabus.preview_validate import course_code_warning
 
 __all__ = [
     "INPUT_TYPES",
@@ -51,6 +52,7 @@ __all__ = [
     "TextbookBlock",
     "check_syllabus",
     "classify_syllabus_pages",
+    "course_code_warning",
     "default_guidance_message",
     "extract_program_courses",
     "extract_syllabus",
