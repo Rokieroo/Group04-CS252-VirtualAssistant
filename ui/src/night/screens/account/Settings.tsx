@@ -4,9 +4,9 @@ import { errorMessage } from "../../../api/backend";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
-import { Alert, Button, Card, Chip, Head, Kicker, Seg, Skeleton, useToast } from "../../ui/kit";
+import { Alert, Button, Card, Head, Kicker, Seg, Skeleton, ThemeIcon, useToast } from "../../ui/kit";
 import "./account.css";
-import { ACCENTS, readAccent, setAccent, type AccentId } from "./accent";
+import { ACCENTS, setAccent, setThemeMode, useAccent, useThemeMode, type AccentId, type ThemeMode } from "../../theme/theme";
 import {
   girlfriendAccess,
   modeOptions,
@@ -148,10 +148,13 @@ export default function Settings() {
   }
 
   // ---- Appearance ----
-  const [accent, setAccentState] = useState<AccentId>(readAccent);
+  const theme = useThemeMode();
+  const accent = useAccent();
+  const pickTheme = (next: ThemeMode) => {
+    setThemeMode(next);
+  };
   const pickAccent = (id: AccentId) => {
     setAccent(id);
-    setAccentState(id);
   };
 
   const enabled = mode !== "off";
@@ -359,13 +362,33 @@ export default function Settings() {
         <Card className="acc-side">
           <Kicker>{t("Appearance", "Giao diện")}</Kicker>
           <div className="stack" style={{ marginTop: 12 }}>
-            <Card tight className="acc-theme">
-              <div className="row between">
-                <b>Night graph</b>
-                <Chip tone="lav">{t("on", "bật")}</Chip>
-              </div>
-              <div className="muted acc-hint">{t("The constellation theme.", "Giao diện chòm sao.")}</div>
-            </Card>
+            <div className="kicker">{t("Theme", "Chủ đề")}</div>
+            <div className="acc-themes" role="group" aria-label={t("Theme", "Chủ đề")}>
+              <button
+                type="button"
+                className="acc-theme-btn"
+                aria-pressed={theme === "dark"}
+                onClick={() => pickTheme("dark")}
+              >
+                <b>
+                  <ThemeIcon mode="dark" />
+                  {t("Night", "Tối")}
+                </b>
+                <small>{t("Constellation dark.", "Nền tối chòm sao.")}</small>
+              </button>
+              <button
+                type="button"
+                className="acc-theme-btn"
+                aria-pressed={theme === "light"}
+                onClick={() => pickTheme("light")}
+              >
+                <b>
+                  <ThemeIcon mode="light" />
+                  {t("Light", "Sáng")}
+                </b>
+                <small>{t("Clean daylight.", "Nền sáng dịu mắt.")}</small>
+              </button>
+            </div>
             <div className="kicker" style={{ marginTop: 6 }}>
               {t("Accent", "Màu nhấn")}
             </div>
@@ -378,7 +401,7 @@ export default function Settings() {
                   aria-pressed={accent === a.id}
                   aria-label={t(a.label, a.vi)}
                   title={t(a.label, a.vi)}
-                  style={{ ["--sw" as string]: a.violet }}
+                  style={{ ["--sw" as string]: theme === "light" ? a.light.lav : a.violet }}
                   onClick={() => pickAccent(a.id)}
                 />
               ))}

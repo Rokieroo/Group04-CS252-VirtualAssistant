@@ -10,7 +10,7 @@
 .rm-svg .g-node:focus-visible{outline:none}
 .rm-svg .g-node:focus-visible circle.halo{opacity:.55}
 .rm-svg .g-node:focus-visible text{fill:var(--text)}
-.rm-exam-line{stroke:rgb(245 196 81/.25);stroke-dasharray:3 5;fill:none}
+.rm-exam-line{stroke:color-mix(in srgb,var(--amber) 32%,transparent);stroke-dasharray:3 5;fill:none}
 .rm-legend{padding:12px 16px;border-top:1px solid var(--line)}
 .rm-cite{margin-left:auto}
 .rm-outcomes .clo span:nth-child(2){flex:1}
@@ -34,7 +34,7 @@
 .rm-prop-form{display:grid;grid-template-columns:110px minmax(0,1fr) 160px auto;gap:12px;align-items:end}
 .rm-prop-summary{font-size:18px;margin:0}
 .rm-change{display:flex;flex-direction:column;gap:6px}
-.rm-change.on{border-color:rgb(94 230 193/.4)}
+.rm-change.on{border-color:color-mix(in srgb,var(--teal) 45%,transparent)}
 .rm-change.skipped{opacity:.55}
 .rm-reason{font-size:13px}
 .rm-change-act{gap:6px}
@@ -71,7 +71,7 @@
 /* input…[type] outranks the theme's input[type=…] field rules. */
 input.sy-num[type]{width:80px;padding:6px 8px}
 input.sy-cell[type]{background:transparent;border-color:transparent;padding:6px 8px}
-input.sy-cell[type]:hover{background:rgb(255 255 255/.03)}
+input.sy-cell[type]:hover{background:var(--surface-subtle)}
 input.sy-cell[type]:focus{border-color:var(--lav);background:color-mix(in srgb,var(--lav) 7%,transparent)}
 .sy-topic input[readonly]{background:transparent;border-color:transparent;cursor:default}
 .sy-list{margin:6px 0 0;padding-left:18px;font-size:13px}
@@ -110,7 +110,7 @@ input.sy-cell::placeholder{color:var(--muted);opacity:1}
 .rm-peek-rel{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .rm-peek-link,.rm-peek-src{animation:rmPeekRow .3s cubic-bezier(.22,.8,.24,1) backwards;animation-delay:calc(var(--i,0) * 45ms + 80ms)}
 .rm-peek-link{display:flex;gap:10px;align-items:center;min-height:40px;text-align:left;background:transparent;border:1px solid transparent;border-radius:10px;padding:8px 10px;color:var(--text);font:inherit;font-size:14px;cursor:pointer;transition:background .15s,border-color .15s}
-.rm-peek-link:hover,.rm-peek-link:focus-visible{background:rgb(255 255 255/.04);border-color:var(--line)}
+.rm-peek-link:hover,.rm-peek-link:focus-visible{background:var(--surface-subtle);border-color:var(--line)}
 .rm-peek-link .dot{background:var(--c)}
 .rm-peek-src{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:13.5px}
 .rm-peek-src .faint{font-size:12px}

@@ -336,7 +336,7 @@ function TodayStrip({ day }: { day: ReturnType<typeof useAsync<Awaited<ReturnTyp
   const item = (a: Activity, i: number) => {
     const body = (
       <>
-        <i className="dot" style={{ background: a.kind === "review" ? "var(--amber)" : "#fff" }} aria-hidden="true" />
+        <i className="dot" style={{ background: a.kind === "review" ? "var(--amber)" : "var(--progress)" }} aria-hidden="true" />
         <span className="wiki">{a.title.replace(/^Review: /, "")}</span>
         <span className="faint">
           {a.kind === "review" ? L("review", "ôn tập") + " · " : ""}

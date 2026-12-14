@@ -12,11 +12,14 @@ import { installSampleTransport } from "../../../api/backend";
 import { fetchCatalogReviewQueue, rejectCatalogResource } from "../../../api/catalog";
 import { installPreview, previewState } from "../../data/preview";
 import { ACCENT_KEY } from "./accent";
+import { THEME_KEY, resetThemeCache } from "../../theme/theme";
 
 afterEach(cleanup);
 beforeEach(() => {
   localStorage.clear();
   document.documentElement.removeAttribute("style");
+  delete document.documentElement.dataset.theme;
+  resetThemeCache();
   Element.prototype.scrollIntoView ??= () => {};
 });
 
@@ -634,4 +637,28 @@ it("keeps a study-time edit made while the save was pending", async () => {
   expect(JSON.parse(localStorage.getItem("pathly.night.studyTime")!)).toMatchObject({ weeklyHours: 10 });
   expect((weekly as HTMLInputElement).value).toBe("12");
   await waitFor(() => expect((screen.getByRole("button", { name: "Save study time" }) as HTMLButtonElement).disabled).toBe(false));
+});
+
+it("switches between Night and Light themes in sync between Settings and the topbar toggle", async () => {
+  renderNight(<Settings />, {
+    route: "settings",
+    api: (_m, p) => (p === "/me" ? adult : p === "/courses" ? [] : p === "/me/learning-preferences" ? { guide_enabled: true, weekly_reminder: true } : undefined),
+  });
+  const themeGroup = within(await screen.findByRole("group", { name: "Theme" }));
+  const nightBtn = themeGroup.getByRole("button", { name: /Night/ });
+  const lightBtn = themeGroup.getByRole("button", { name: /Light/ });
+  expect(nightBtn.getAttribute("aria-pressed")).toBe("true");
+  expect(lightBtn.getAttribute("aria-pressed")).toBe("false");
+
+  fireEvent.click(lightBtn);
+  expect(document.documentElement.dataset.theme).toBe("light");
+  expect(localStorage.getItem(THEME_KEY)).toBe("light");
+  expect(lightBtn.getAttribute("aria-pressed")).toBe("true");
+
+  // The topbar toggle reflects Light mode and switches back to dark in sync with Settings.
+  const topbarToggle = screen.getByRole("button", { name: "Switch to dark theme" });
+  fireEvent.click(topbarToggle);
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(localStorage.getItem(THEME_KEY)).toBe("dark");
+  expect(nightBtn.getAttribute("aria-pressed")).toBe("true");
 });

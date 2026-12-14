@@ -76,6 +76,29 @@ test("the rail has only the four tabs and Settings", async ({ page }) => {
   await expect(rail.getByRole("link", { name: /Settings/ })).toBeVisible();
 });
 
+test("light theme switches cleanly, persists on reload, and renders main screens without errors", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/#courses");
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(246, 245, 251)");
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  for (const [route, heading] of [
+    ["roadmap", /Problem Framing/],
+    ["library", /Library/],
+    ["schedule", /Schedule/],
+    ["settings", /Settings/],
+  ] as const) {
+    await page.goto(`/#${route}`);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(heading);
+  }
+  await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: /Night/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(errors).toEqual([]);
+});
+
 test("self-study gate: goal → level → cited entry test → your roadmap", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/?fresh=1");

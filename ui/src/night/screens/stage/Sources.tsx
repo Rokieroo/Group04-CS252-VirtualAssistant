@@ -19,7 +19,7 @@ function Ring({ n }: { n: number }) {
   return (
     <span className="score sm" aria-label={`Match score ${n}`}>
       <svg viewBox="0 0 40 40" aria-hidden="true">
-        <circle cx="20" cy="20" r={R} stroke="rgb(255 255 255/.08)" />
+        <circle cx="20" cy="20" r={R} stroke="var(--line)" />
         <circle cx="20" cy="20" r={R} stroke={c} strokeDasharray={`${(L * n) / 100} ${L}`} strokeLinecap="round" />
       </svg>
       <span aria-hidden="true">{n}</span>
