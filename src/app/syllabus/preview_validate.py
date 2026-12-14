@@ -208,7 +208,15 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
     end = parse_date(str(course.get("term_end", {}).get("value", "")))
     if start and end and start > end:
         warn("term_order", "Term start date is after term end date.", "course")
+    term_weeks = math.ceil(((end - start).days + 1) / 7) if start and end and start <= end else None
     for index, week in enumerate(weeks):
+        if term_weeks and not week["estimated"] and week["week"] > term_weeks:
+            warn(
+                "week_outside_term",
+                f"Week {week['week']} is after the term ends (week {term_weeks}).",
+                f"weeks.{index}",
+                False,
+            )
         if week["estimated"] and (
             not start
             or not end
@@ -245,7 +253,33 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                     "Assessment week is outside the course schedule.",
                     path,
                 )
+    warnings.extend(_assessment_order(assessments))
     return parsed, warnings
+
+
+def _due_position(due: str) -> tuple[str, object] | None:
+    """A due value as ("week", n) or ("date", day), so only like values are compared."""
+    if match := _WEEK.fullmatch(due or ""):
+        return ("week", int(match.group(1)))
+    if day := parse_date(due or ""):
+        return ("date", day)
+    return None
+
+
+def _assessment_order(assessments: list[dict]) -> list[Warning]:
+    """A final exam due before a midterm is usually a typo in one of the two due values."""
+    midterms = [_due_position(a.get("due", "")) for a in assessments if a.get("kind") == "midterm"]
+    warnings = []
+    for index, row in enumerate(assessments):
+        final = _due_position(row.get("due", "")) if row.get("kind") == "final" else None
+        if final and any(m and m[0] == final[0] and m[1] > final[1] for m in midterms):
+            warnings.append(Warning(
+                "assessment_order",
+                "The final is due before the midterm; check both due values.",
+                False,
+                f"assessments.{index}.due",
+            ))
+    return warnings
 
 
 def _program_warnings(program_courses: list[dict]) -> list[Warning]:
