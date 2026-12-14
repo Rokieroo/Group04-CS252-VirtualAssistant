@@ -5830,6 +5830,134 @@
         }
       }
     },
+    "/api/v1/prepared-courses": {
+      "get": {
+        "tags": [
+          "Program Map",
+          "Library"
+        ],
+        "summary": "Get Prepared Courses",
+        "description": "Courses that ship with the Library (Getting Started) and the learner's enrollment (#430).",
+        "operationId": "get_prepared_courses_api_v1_prepared_courses_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PreparedCourseOut"
+                  },
+                  "type": "array",
+                  "title": "Response Get Prepared Courses Api V1 Prepared Courses Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/prepared-courses/{course_id}/enrollment": {
+      "put": {
+        "tags": [
+          "Program Map",
+          "Library"
+        ],
+        "summary": "Enroll Prepared Course",
+        "description": "Enroll in a prepared course. Idempotent: enrolling twice is not an error.",
+        "operationId": "enroll_prepared_course_api_v1_prepared_courses__course_id__enrollment_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreparedCourseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Program Map",
+          "Library"
+        ],
+        "summary": "Leave Prepared Course",
+        "description": "Leave a prepared course. Idempotent: leaving twice is not an error.",
+        "operationId": "leave_prepared_course_api_v1_prepared_courses__course_id__enrollment_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreparedCourseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reviews/due": {
       "get": {
         "tags": [
@@ -11420,6 +11548,55 @@
         },
         "type": "object",
         "title": "PreferenceUpdate"
+      },
+      "PreparedCourseOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/PreparedLessonOut"
+            },
+            "type": "array",
+            "title": "Lessons"
+          },
+          "enrolled": {
+            "type": "boolean",
+            "title": "Enrolled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "enrolled"
+        ],
+        "title": "PreparedCourseOut",
+        "description": "A course that ships with the Library, and whether the learner is enrolled (#430)."
+      },
+      "PreparedLessonOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "text"
+        ],
+        "title": "PreparedLessonOut"
       },
       "PrereqOut": {
         "properties": {

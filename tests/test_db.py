@@ -95,6 +95,7 @@ EXPECTED_TABLES = {
     "course_prereqs",
     "formative_assessments",
     "node_status_events",
+    "prepared_course_enrollments",
 }
 
 

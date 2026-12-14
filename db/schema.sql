@@ -879,7 +879,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0041_review_idempotency'
+SELECT '0042_prepared_course_enroll'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -950,3 +950,13 @@ CREATE TABLE IF NOT EXISTS node_status_events (
 CREATE INDEX IF NOT EXISTS ix_node_status_events_node_id ON node_status_events (node_id);
 
 CREATE INDEX IF NOT EXISTS ix_node_status_events_user_id ON node_status_events (user_id);
+
+-- Enrollment in Library prepared courses such as Getting Started (#430). No row means
+-- the learner has not chosen yet: the course counts as enrolled, as in the classic UI.
+CREATE TABLE IF NOT EXISTS prepared_course_enrollments (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    prepared_course_id VARCHAR(100) NOT NULL,
+    enrolled BOOLEAN NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+    PRIMARY KEY (user_id, prepared_course_id)
+);

@@ -1543,6 +1543,20 @@ class LibraryOpenIn(Input):
     node_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 
+class PreparedLessonOut(Output):
+    title: str
+    text: str
+
+
+class PreparedCourseOut(Output):
+    """A course that ships with the Library, and whether the learner is enrolled (#430)."""
+
+    id: str
+    title: str
+    lessons: list[PreparedLessonOut] = Field(default_factory=list)
+    enrolled: bool
+
+
 # --- Cross-Course DAG & Curriculum Import (issue #329) ----------------------
 class ProgramImportCourseIn(FlexibleInput):
     code: str = Field(default="", max_length=64)

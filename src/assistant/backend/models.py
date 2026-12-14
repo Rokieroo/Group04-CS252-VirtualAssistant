@@ -435,6 +435,19 @@ class DiagnosticSessionRow(Base):
     submitted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
+class PreparedCourseEnrollment(Base):
+    """A learner's choice to enroll in or leave a Library prepared course (#430).
+    No row: not chosen yet, and the course counts as enrolled."""
+
+    __tablename__ = "prepared_course_enrollments"
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    prepared_course_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    enrolled: Mapped[bool] = mapped_column(Boolean)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
 @event.listens_for(Session, "do_orm_execute")
 def _hide_archived_nodes(state):
     """Every ORM read skips archived nodes, so no query has to remember to; a
