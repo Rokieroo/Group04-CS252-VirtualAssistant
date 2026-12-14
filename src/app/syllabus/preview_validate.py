@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 import re
+from datetime import date
+from typing import Literal
 
 from pydantic import ValidationError
 
@@ -208,13 +210,16 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
     end = parse_date(str(course.get("term_end", {}).get("value", "")))
     if start and end and start > end:
         warn("term_order", "Term start date is after term end date.", "course")
+    term_weeks = math.ceil(((end - start).days + 1) / 7) if start and end and start <= end else None
     for index, week in enumerate(weeks):
-        if week["estimated"] and (
-            not start
-            or not end
-            or start > end
-            or week["week"] > math.ceil(((end - start).days + 1) / 7)
-        ):
+        if term_weeks and not week["estimated"] and week["week"] > term_weeks:
+            warn(
+                "week_outside_term",
+                f"Week {week['week']} is after the term ends (week {term_weeks}).",
+                f"weeks.{index}",
+                False,
+            )
+        if week["estimated"] and (not term_weeks or week["week"] > term_weeks):
             # #328: non-blocking warning so learners can review & confirm estimated schedules.
             warn(
                 "unverified_estimate",
@@ -245,7 +250,63 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                     "Assessment week is outside the course schedule.",
                     path,
                 )
+    warnings.extend(_assessment_order(assessments, start))
     return parsed, warnings
+
+
+DuePosition = tuple[Literal["week"], int] | tuple[Literal["date"], date]
+
+
+def _due_position(due: str) -> DuePosition | None:
+    """A due value as ("week", n) or ("date", day)."""
+    if match := _WEEK.fullmatch(due or ""):
+        return ("week", int(match.group(1)))
+    if day := parse_date(due or ""):
+        return ("date", day)
+    return None
+
+
+def _week_of(pos: DuePosition, term_start: date) -> int | None:
+    if pos[0] == "week":
+        return pos[1]
+    delta = (pos[1] - term_start).days
+    return (delta // 7) + 1 if delta >= 0 else None
+
+
+def _due_is_before(
+    earlier: DuePosition, later: DuePosition, term_start: date | None
+) -> bool:
+    """True when ``earlier`` falls strictly before ``later`` (using ``term_start`` for mixed kinds)."""
+    if earlier[0] == "week" and later[0] == "week":
+        return earlier[1] < later[1]
+    if earlier[0] == "date" and later[0] == "date":
+        return earlier[1] < later[1]
+    if term_start is None:
+        return False
+    earlier_week, later_week = _week_of(earlier, term_start), _week_of(later, term_start)
+    return earlier_week is not None and later_week is not None and earlier_week < later_week
+
+
+def _assessment_order(assessments: list[dict], term_start: date | None = None) -> list[Warning]:
+    """A final exam due before a midterm is usually a typo in one of the two due values."""
+    midterms = [
+        pos
+        for a in assessments
+        if a.get("kind") == "midterm" and (pos := _due_position(a.get("due", ""))) is not None
+    ]
+    warnings: list[Warning] = []
+    for index, row in enumerate(assessments):
+        final = _due_position(row.get("due", "")) if row.get("kind") == "final" else None
+        if final and any(_due_is_before(final, m, term_start) for m in midterms):
+            warnings.append(
+                Warning(
+                    "assessment_order",
+                    "The final is due before the midterm; check both due values.",
+                    False,
+                    f"assessments.{index}.due",
+                )
+            )
+    return warnings
 
 
 def _program_warnings(program_courses: list[dict]) -> list[Warning]:

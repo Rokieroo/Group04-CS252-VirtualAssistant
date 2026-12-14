@@ -735,3 +735,59 @@ def test_pasted_repo_docx_text_matches_direct_docx_upload(client, headers):
     assert len(pasted_parsed["weeks"]) == len(direct_draft.parsed["weeks"])
     assert len(pasted_parsed["assessments"]) == len(direct_draft.parsed["assessments"])
 
+
+def test_a_final_due_before_the_midterm_is_flagged_without_blocking():
+    data = answer()
+    data["assessments"][0].update(kind="midterm", due="week 2")
+    data["assessments"][1].update(kind="final", due="week 1")
+    draft = validate_syllabus(data, PAGES)
+
+    assert [(w.path, w.blocking) for w in draft.warnings if w.code == "assessment_order"] == [
+        ("assessments.1.due", False),
+    ]
+    assert draft.can_confirm
+
+
+def test_date_and_mixed_final_before_midterm_are_flagged():
+    pages = [PAGES[0], PAGES[1] + "\nMidterm: 2026-11-20\nFinal: 2026-09-10"]
+    data = answer()
+    data["assessments"][0].update(kind="midterm", due="2026-11-20")
+    data["assessments"][1].update(kind="final", due="2026-09-10")
+    dated = validate_syllabus(data, pages)
+    assert [(w.path, w.blocking) for w in dated.warnings if w.code == "assessment_order"] == [
+        ("assessments.1.due", False),
+    ]
+
+    # Mixed week (midterm week 2) + date (final 2026-09-10 -> week 1 with term_start 2026-09-07).
+    mixed_data = answer()
+    mixed_data["assessments"][0].update(kind="midterm", due="week 2")
+    mixed_data["assessments"][1].update(kind="final", due="2026-09-10")
+    mixed = validate_syllabus(mixed_data, pages)
+    assert [(w.path, w.blocking) for w in mixed.warnings if w.code == "assessment_order"] == [
+        ("assessments.1.due", False),
+    ]
+
+    # Without term_start, mixed week vs date is not comparable and emits no order warning.
+    del mixed_data["course"]["term_start"]
+    uncomparable = validate_syllabus(mixed_data, pages)
+    assert not [w for w in uncomparable.warnings if w.code == "assessment_order"]
+
+
+def test_midterm_before_final_or_undated_gives_no_order_warning():
+    data = answer()
+    data["assessments"][0]["kind"] = "midterm"
+    data["assessments"][1]["kind"] = "final"
+    assert not [w for w in validate_syllabus(data, PAGES).warnings if w.code == "assessment_order"]
+
+
+def test_a_schedule_week_after_the_term_end_is_flagged_without_blocking():
+    data = answer()  # 2026-09-07 to 2026-12-20: 15 weeks
+    data["weeks"][1]["week"] = 25
+    draft = validate_syllabus(data, [PAGES[0], PAGES[1] + "\nWeek 25: Search"])
+
+    assert [(w.path, w.blocking) for w in draft.warnings if w.code == "week_outside_term"] == [
+        ("weeks.1", False),
+    ]
+    del data["course"]["term_end"]  # no term end: nothing to compare with
+    draft = validate_syllabus(data, [PAGES[0], PAGES[1] + "\nWeek 25: Search"])
+    assert not [w for w in draft.warnings if w.code == "week_outside_term"]
