@@ -881,7 +881,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0044_llm_usage'
+SELECT '0045_unknown_login_lockouts'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -976,3 +976,13 @@ CREATE TABLE IF NOT EXISTS llm_usage (
 );
 
 CREATE INDEX IF NOT EXISTS ix_llm_usage_created_at ON llm_usage (created_at);
+
+-- Cross-worker failed-login lockout tracker for unregistered emails (#488).
+CREATE TABLE IF NOT EXISTS unknown_login_lockouts (
+    email_hash      VARCHAR(64) PRIMARY KEY,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until    TIMESTAMP,
+    updated_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS ix_unknown_login_lockouts_updated_at ON unknown_login_lockouts (updated_at);

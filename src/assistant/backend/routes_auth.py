@@ -5,12 +5,11 @@ import hashlib
 import json
 import logging
 import secrets
-import threading
 from collections import defaultdict
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.companion.persona import (
@@ -46,6 +45,7 @@ from .models import (
     Source,
     Task,
     Team,
+    UnknownLoginLockout,
     User,
 )
 from .schemas import CompanionProfile, Login, ProfilePatch, Register, TokenOut, UserOut
@@ -63,65 +63,97 @@ _dummy_hash = hash_password("unregistered-account-placeholder")
 MAX_FAILED_LOGINS = 5
 LOCKOUT = timedelta(minutes=15)
 _UNKNOWN_EMAIL_CACHE_CAP = 10_000
-_unknown_email_state_lock = threading.Lock()
 
 
-class _UnknownEmailLockout:
-    """Failed logins for emails that have no account, counted like real accounts.
+def _unknown_email_key(email: str) -> str:
+    """SHA-256 digest of an unknown email so raw addresses are never stored."""
+    return hashlib.sha256(email.encode()).hexdigest()
 
-    Without this, only a registered email could ever answer 429, so five wrong
-    passwords told anyone whether an email had an account. Keys are SHA-256 hashes,
-    so the emails themselves are never held in memory.
-    """
 
-    # shortcut: counted per worker process and forgotten on restart, like the edge
-    # edit limit in routes_graph; move to a shared store if attackers spread guesses
-    # across workers.
+def _evict_excess_unknown_lockouts(db, now: datetime) -> None:
+    total = db.scalar(select(func.count()).select_from(UnknownLoginLockout)) or 0
+    excess = total - _UNKNOWN_EMAIL_CACHE_CAP
+    if excess <= 0:
+        return
+    # Drop unlocked or expired entries first so an active lock survives floods.
+    victims = list(
+        db.scalars(
+            select(UnknownLoginLockout.email_hash)
+            .where(
+                UnknownLoginLockout.locked_until.is_(None)
+                | (UnknownLoginLockout.locked_until <= now)
+            )
+            .order_by(
+                UnknownLoginLockout.updated_at.asc(),
+                UnknownLoginLockout.email_hash.asc(),
+            )
+            .limit(excess)
+        )
+    )
+    if len(victims) < excess:
+        extra_stmt = (
+            select(UnknownLoginLockout.email_hash)
+            .order_by(
+                UnknownLoginLockout.updated_at.asc(),
+                UnknownLoginLockout.email_hash.asc(),
+            )
+            .limit(excess - len(victims))
+        )
+        if victims:
+            extra_stmt = extra_stmt.where(UnknownLoginLockout.email_hash.not_in(victims))
+        victims.extend(db.scalars(extra_stmt))
+    if victims:
+        db.execute(
+            delete(UnknownLoginLockout).where(
+                UnknownLoginLockout.email_hash.in_(victims)
+            )
+        )
 
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._entries: dict[str, tuple[int, datetime | None]] = {}
 
-    @staticmethod
-    def key(email: str) -> str:
-        return hashlib.sha256(email.encode()).hexdigest()
-
-    def locked_until(self, key: str, now: datetime) -> datetime | None:
-        with self._lock:
-            _, until = self._entries.get(key, (0, None))
-        return until if until is not None and until > now else None
-
-    def record_failure(self, key: str, now: datetime) -> datetime | None:
-        with self._lock:
-            count, until = self._entries.get(key, (0, None))
-            if until is not None and until > now:
-                return until
-            self._entries.pop(key, None)
-            if until is not None and until <= now:
-                count, until = 0, None
-            count += 1
-            if count >= MAX_FAILED_LOGINS:
-                count, until = 0, now + LOCKOUT
-            self._entries[key] = (count, until)
-            while len(self._entries) > _UNKNOWN_EMAIL_CACHE_CAP:
-                stale = next(
-                    (k for k, (_, u) in self._entries.items() if u is None or u <= now),
-                    None,
-                )
-                del self._entries[
-                    stale if stale is not None else next(iter(self._entries))
-                ]
+def _record_unknown_email_failure(
+    db, unknown_key: str, now: datetime
+) -> datetime | None:
+    """Record one failed guess for an unregistered email; return active lock if set."""
+    for attempt in (1, 2):
+        row = db.scalar(
+            select(UnknownLoginLockout)
+            .where(UnknownLoginLockout.email_hash == unknown_key)
+            .with_for_update()
+        )
+        if row is not None:
+            if row.locked_until is not None and row.locked_until > now:
+                return row.locked_until
+            if row.locked_until is not None and row.locked_until <= now:
+                row.failed_attempts = 0
+                row.locked_until = None
+            row.failed_attempts += 1
+            if row.failed_attempts >= MAX_FAILED_LOGINS:
+                row.failed_attempts = 0
+                row.locked_until = now + LOCKOUT
+            row.updated_at = now
+            db.commit()
             return None
 
-
-def _unknown_email_lockout(request: Request) -> _UnknownEmailLockout:
-    # Kept on the app, not the module, so each app (and each test) starts clean.
-    state = request.app.state
-    with _unknown_email_state_lock:
-        tracker = getattr(state, "unknown_email_lockout", None)
-        if tracker is None:
-            tracker = state.unknown_email_lockout = _UnknownEmailLockout()
-    return tracker
+        db.add(
+            UnknownLoginLockout(
+                email_hash=unknown_key,
+                failed_attempts=0 if MAX_FAILED_LOGINS <= 1 else 1,
+                locked_until=now + LOCKOUT if MAX_FAILED_LOGINS <= 1 else None,
+                updated_at=now,
+            )
+        )
+        try:
+            db.flush()
+        except IntegrityError:
+            # Another worker inserted the first failure for this hash concurrently.
+            db.rollback()
+            if attempt == 2:
+                raise
+            continue
+        _evict_excess_unknown_lockouts(db, now)
+        db.commit()
+        return None
+    return None
 
 
 def _locked_response(until: datetime, now: datetime) -> HTTPException:
@@ -190,18 +222,32 @@ async def login(data: Login, request: Request):
 
     # 1. Read user credentials in a short session and release the pooled DB connection
     #    before running Argon2id so connections are never held idle-in-transaction (#233).
-    def _load_candidate() -> tuple[str | None, str | None, str | None]:
+    def _load_candidate() -> tuple[
+        str | None, str | None, str | None, str | None, datetime | None
+    ]:
         with request.app.state.database.sessions() as db:
             row = db.execute(
                 select(User.id, User.password_hash, User.locked_until).where(
                     User.email == data.email
                 )
             ).first()
-            if row is None:
-                return None, None, None
-            return row[0], row[1], row[2]
+            if row is not None:
+                return row[0], row[1], row[2], None, None
+            email_key = _unknown_email_key(data.email)
+            unknown_locked = db.scalar(
+                select(UnknownLoginLockout.locked_until).where(
+                    UnknownLoginLockout.email_hash == email_key
+                )
+            )
+            return None, None, None, email_key, unknown_locked
 
-    user_id, stored_hash, locked_until_raw = await asyncio.to_thread(_load_candidate)
+    (
+        user_id,
+        stored_hash,
+        locked_until_raw,
+        unknown_key,
+        unknown_until,
+    ) = await asyncio.to_thread(_load_candidate)
 
     if user_id is not None and locked_until_raw:
         locked_until = datetime.fromisoformat(locked_until_raw)
@@ -209,20 +255,21 @@ async def login(data: Login, request: Request):
             logger.info("login user_id=%s result=locked", user_id)
             raise _locked_response(locked_until, now)
     # An email with no account locks the same way, so 429 never reveals that one exists.
-    unknown_key = None
-    if user_id is None:
-        unknown_key = _UnknownEmailLockout.key(data.email)
-        unknown_until = _unknown_email_lockout(request).locked_until(unknown_key, now)
-        if unknown_until is not None:
-            logger.info("login user_id=unknown result=locked")
-            raise _locked_response(unknown_until, now)
+    if unknown_until is not None and unknown_until > now:
+        logger.info("login user_id=unknown result=locked")
+        raise _locked_response(unknown_until, now)
 
     # 2. Verify password off the event loop with no DB session or row lock held.
     valid = await verify_password_async(
         data.password, stored_hash if stored_hash is not None else _dummy_hash
     )
     if unknown_key is not None:
-        unknown_until = _unknown_email_lockout(request).record_failure(unknown_key, now)
+
+        def _record_unknown() -> datetime | None:
+            with request.app.state.database.sessions() as db:
+                return _record_unknown_email_failure(db, unknown_key, now)
+
+        unknown_until = await asyncio.to_thread(_record_unknown)
         if unknown_until is not None:
             logger.info("login user_id=unknown result=locked")
             raise _locked_response(unknown_until, now)

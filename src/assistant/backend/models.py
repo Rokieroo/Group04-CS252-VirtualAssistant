@@ -174,6 +174,25 @@ class AuthSession(Base):
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+class UnknownLoginLockout(Base):
+    """Cross-worker failed-login lockout tracker for unregistered emails (#488)."""
+
+    __tablename__ = "unknown_login_lockouts"
+    email_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    failed_attempts: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0"
+    )
+    locked_until: Mapped[datetime | None] = mapped_column(
+        UTCDateTime(), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=utcnow,
+        server_default=func.current_timestamp(),
+        index=True,
+    )
+
+
 class Goal(Entity, Base):
     __tablename__ = "goals"
     owner_id: Mapped[str] = mapped_column(
