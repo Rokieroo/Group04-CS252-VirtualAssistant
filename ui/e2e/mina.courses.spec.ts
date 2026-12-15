@@ -17,8 +17,9 @@ test("Mina follows course selection and preserves the draft across tabs", async 
     const send = (json: unknown) => route.fulfill({ json });
     if (path.endsWith("/syllabus")) return route.fulfill({ status: 404, json: { detail: "No saved syllabus" } });
     if (path === "/reports/weekly") return send({ start_date: "2026-12-01", end_date: "2026-12-07", total_tasks: 2, completed_tasks: 1, completed_minutes: 25, planned_minutes: 45, missed_sessions: 0, review_count: 0 });
+    // Under-18 birth_year must still hide Girlfriend mode even with stale adult access.
     if (path === "/me") return send({
-      id: "student", account_level: "university", birth_year: 2015,
+      id: "student", account_level: "university", birth_year: new Date().getFullYear() - 16,
       companion_mode: "buddy", personality: "warm", girlfriend_access: "available",
     });
     if (path === "/ai/status") return send({ mode: "buddy", triggers: [], girlfriend_access: "available" });

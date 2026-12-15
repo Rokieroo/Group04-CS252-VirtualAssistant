@@ -15,7 +15,7 @@ export default defineConfig({
   projects: [
     {
       name: "desktop-demo",
-      testMatch: /demo\.spec\.ts/,
+      testMatch: /(?:^|[\\/])demo\.spec\.ts$/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
@@ -24,7 +24,7 @@ export default defineConfig({
     },
     {
       name: "mobile-demo",
-      testMatch: /demo\.spec\.ts/,
+      testMatch: /(?:^|[\\/])demo\.spec\.ts$/,
       use: {
         ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },
@@ -33,12 +33,12 @@ export default defineConfig({
     },
     {
       name: "api-contract",
-      testMatch: /api\.spec\.ts/,
+      testMatch: /(?:^|[\\/])api\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:5179" },
     },
     {
       name: "night",
-      testMatch: /night\.spec\.ts/,
+      testMatch: /(?:^|[\\/])night\.spec\.ts$/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
@@ -47,12 +47,12 @@ export default defineConfig({
     },
     {
       name: "backend-ui",
-      testMatch: /(concepts|syllabus|graph|courses|root)\.spec\.ts/,
+      testMatch: /(?:^|[\\/])(concepts|syllabus|graph|courses|root|mina\.courses|study-tabs\.courses)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:5180" },
     },
     {
       name: "backend-ui-mobile",
-      testMatch: /(syllabus|graph|courses|root)\.spec\.ts/,
+      testMatch: /(?:^|[\\/])(syllabus|graph|courses|root|mina\.courses|study-tabs\.courses)\.spec\.ts$/,
       use: {
         ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },

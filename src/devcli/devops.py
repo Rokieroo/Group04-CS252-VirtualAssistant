@@ -26,10 +26,15 @@ def _ci(args: argparse.Namespace) -> int:
         ["dev.py", "db", "scan-secrets"],
         ["dev.py", "ai", "benchmark", "validate"],
     ]
+    if (ROOT / "ui" / "node_modules").exists():
+        steps.extend([["dev.py", "ui", "test"], ["dev.py", "ui", "build"]])
+    else:
+        print("[SKIP] ui/node_modules not found; skipping UI test & build. Run 'python dev.py ui install' to enable.")
     failed = []
     for step in steps:
         if run([sys.executable, *step]) != 0:
             failed.append(" ".join(step))
+    print("[NOTE] UI E2E not included in local CI; run 'python dev.py ui e2e' for Playwright.")
     print("[ OK ] Local CI passed." if not failed else f"[FAIL] Failed step(s): {', '.join(failed)}")
     return 1 if failed else 0
 
