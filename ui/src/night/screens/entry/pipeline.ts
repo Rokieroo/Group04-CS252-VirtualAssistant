@@ -350,6 +350,18 @@ export function describeProblem(e: unknown, { vi = false, file, curriculum = fal
     return vi
       ? { kind: "image", title: "PDF này chỉ có ảnh chụp trang.", detail: "Pathly chưa đọc chữ trong ảnh. Hãy dán nội dung, hoặc tải bản DOCX." }
       : { kind: "image", title: "This PDF only contains images of pages.", detail: "We don’t read text from page images yet. Paste the text, or upload the DOCX version." };
+  if (code === "garbled_syllabus")
+    return vi
+      ? {
+          kind: "corrupt",
+          title: "Chữ trong tệp PDF này bị vỡ nên không đọc được đề cương.",
+          detail: "Thường gặp khi PDF dùng font thiếu chữ tiếng Việt. Hãy tải bản DOCX/TXT hoặc PDF có nhúng font.",
+        }
+      : {
+          kind: "corrupt",
+          title: "Text in this PDF is garbled, so we couldn’t read the syllabus.",
+          detail: "This often happens with a PDF whose font lacks Vietnamese letters. Upload the DOCX or TXT, or a PDF saved with embedded fonts.",
+        };
   if (code === "not_a_syllabus" || code === "no_courses" || code === "invalid_syllabus")
     return curriculum || code === "no_courses"
       ? vi

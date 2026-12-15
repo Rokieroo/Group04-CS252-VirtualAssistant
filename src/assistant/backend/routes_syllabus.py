@@ -21,6 +21,7 @@ from app.llm import (
 )
 from app.roadmap import resolve_week, week_topics
 from app.syllabus import (
+    GarbledSyllabus,
     InvalidSyllabusResponse,
     NotASyllabus,
     course_code_warning,
@@ -119,6 +120,8 @@ def preview_syllabus(
             client = _core_attr('get_client', get_client)() if live_llm_configured() else None
         with track_llm_usage(db, "syllabus_parse", request.app.state.now()):
             draft = parse_preview(pages, client)
+    except GarbledSyllabus:
+        raise HTTPException(422, "garbled_syllabus") from None
     except NotASyllabus:
         raise HTTPException(422, "not_a_syllabus") from None
     except InvalidSyllabusResponse:

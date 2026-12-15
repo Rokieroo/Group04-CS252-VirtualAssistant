@@ -56,6 +56,7 @@ from app.syllabus.preview_validate import (
 __all__ = [
     "PROMPT_VERSION",
     "Anchor",
+    "GarbledSyllabus",
     "InvalidSyllabusResponse",
     "SyllabusPreview",
     "Warning",
@@ -77,12 +78,23 @@ __all__ = [
 ]
 
 
+class GarbledSyllabus(NotASyllabus):
+    """A syllabus whose extracted text is too garbled (missing/broken font encoding) to read."""
+
+
 class _CheckedClient(LLMClient):
     """Validate provider output before the shared extractor normalizes optional fields."""
 
-    def __init__(self, client: LLMClient, *, recoverable_program_courses: int = 0):
+    def __init__(
+        self,
+        client: LLMClient,
+        *,
+        recoverable_program_courses: int = 0,
+        garbled: bool = False,
+    ):
         self.client = client
         self.recoverable_program_courses = recoverable_program_courses
+        self.garbled = garbled
 
     def complete(self, prompt: str, **kwargs):
         response = self.client.complete(prompt, **kwargs)
@@ -109,6 +121,8 @@ class _CheckedClient(LLMClient):
             any(data[part] for part in ("outcomes", "weeks", "assessments"))
             or (is_program and has_courses)
         ):
+            if self.garbled:
+                raise GarbledSyllabus(_GARBLED_UNREADABLE_MESSAGE)
             raise InvalidSyllabusResponse("No syllabus fields were extracted")
         rows = [data["course"]] + [
             row
@@ -140,6 +154,11 @@ _GARBLED_MESSAGE = (
     "Some letters in this file could not be read, so names may be wrong. "
     "This often happens with a PDF whose font has no Vietnamese letters; "
     "upload the DOCX or TXT, or a PDF saved with embedded fonts."
+)
+_GARBLED_UNREADABLE_MESSAGE = (
+    "No weeks, assessments, or CLOs could be read because this file has "
+    "garbled text. This often happens with a PDF whose font has no Vietnamese "
+    "letters; upload the DOCX or TXT, or a PDF saved with embedded fonts."
 )
 
 
@@ -224,11 +243,7 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
     garbled = _garbled_characters(pages) >= _GARBLED_MIN
     if not signature:
         if garbled:
-            raise NotASyllabus(
-                "No weeks, assessments, or CLOs could be read because this file has "
-                "garbled text. This often happens with a PDF whose font has no Vietnamese "
-                "letters; upload the DOCX or TXT, or a PDF saved with embedded fonts."
-            )
+            raise GarbledSyllabus(_GARBLED_UNREADABLE_MESSAGE)
         raise NotASyllabus(
             "No weeks, assessments, or CLOs found; attach this document to a stage instead."
         )
@@ -245,10 +260,18 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
     else:
         try:
             model_draft = extract_with_llm(
-                _CheckedClient(client, recoverable_program_courses=len(offline_courses)),
+                _CheckedClient(
+                    client,
+                    recoverable_program_courses=len(offline_courses),
+                    garbled=garbled,
+                ),
                 pages,
             )
+        except GarbledSyllabus:
+            raise
         except NotASyllabus:
+            if garbled:
+                raise GarbledSyllabus(_GARBLED_UNREADABLE_MESSAGE) from None
             raise
         except ValueError:
             raise InvalidSyllabusResponse("Syllabus response is not valid JSON") from None
@@ -300,6 +323,8 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
                 )
             )
         elif not any(w.blocking for w in warnings):
+            if garbled:
+                raise GarbledSyllabus(_GARBLED_UNREADABLE_MESSAGE)
             raise InvalidSyllabusResponse("No syllabus fields were extracted")
         # Otherwise the model answered but grounded nothing; its warnings say why.
     live = is_live_client(client)

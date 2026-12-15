@@ -27,6 +27,7 @@ from app.syllabus.parse import (
     parse_syllabus,
 )
 from app.syllabus.preview import (
+    GarbledSyllabus,
     InvalidSyllabusResponse,
     SyllabusPreview,
     preview_syllabus,
@@ -40,6 +41,7 @@ __all__ = [
     "AssessmentMeta",
     "ClassificationResult",
     "CourseInfoBlock",
+    "GarbledSyllabus",
     "InputType",
     "InvalidSyllabusResponse",
     "NotASyllabus",
