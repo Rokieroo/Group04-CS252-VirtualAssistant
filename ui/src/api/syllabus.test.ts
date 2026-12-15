@@ -6,6 +6,7 @@ import {
   restoreSavedSyllabus,
   confirmSyllabus,
   normalizeDate,
+  repeatsByDesign,
   syllabusError,
   uploadSyllabus,
   validateDraft,
@@ -428,4 +429,21 @@ it("allows confirming valid syllabi with grounded uncoded outcomes (#406)", asyn
       outcomes: [{ code: "", description: "   ", source_page: 1 }],
     }).map((w) => w.code),
   ).toContain("outcome_empty");
+});
+
+describe("rows a schedule repeats on purpose", () => {
+  it("lets review and exam rows recur without a duplicate_topic block", () => {
+    const draft = {
+      ...valid(),
+      weeks: [
+        { week: 1, topics: ["Bits and Bytes"] },
+        { week: 2, topics: ["Review", "Ôn tập giữa kỳ"] },
+        { week: 3, topics: ["Midterm Exam"] },
+        { week: 4, topics: ["Review", "Ôn tập giữa kỳ", "Midterm Exam (SQL)"] },
+      ],
+    };
+    expect(validateDraft(draft).map((w) => w.code)).not.toContain("duplicate_topic");
+    expect(repeatsByDesign("Review of pointers")).toBe(false);
+    expect(repeatsByDesign("Recurrence Relations and Midterm Exam")).toBe(false);
+  });
 });

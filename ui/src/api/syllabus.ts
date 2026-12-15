@@ -60,6 +60,23 @@ const recalculated = new Set([
   "unknown_term",
   "unverified_estimate",
 ]);
+// Rows a schedule repeats on purpose (same words as src/app/syllabus/rows.py):
+// an exam ("Midterm Exam") or a review ("Review", "Ôn tập giữa kỳ").
+const EXAM_WORDS = new Set(
+  "midterm midterms mid term final finals written in class exam exams examination test quiz milestone kiểm tra thi giữa cuối kì kỳ học năm đánh giá hk hk1 hk2 gk1 gk2 ck1 ck2 i ii 1 2 3 4 the and".split(" "),
+);
+const EXAM_ANCHORS = ["midterm", "midterms", "finals", "exam", "exams", "examination", "test", "quiz", "kiểm", "thi"];
+const REVIEW_ANCHORS = ["review", "revision", "recap", "ôn"];
+const REVIEW_WORDS = new Set([...EXAM_WORDS, ...REVIEW_ANCHORS, "tập", "q", "a", "session", "course"]);
+export function repeatsByDesign(title: string): boolean {
+  const words = new Set(
+    title.normalize("NFC").replace(/\([^)]*\)/g, " ").toLocaleLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [],
+  );
+  if (!words.size) return false;
+  const only = (allowed: Set<string>) => [...words].every((w) => allowed.has(w));
+  const any = (anchors: string[]) => anchors.some((w) => words.has(w));
+  return (only(EXAM_WORDS) && any(EXAM_ANCHORS)) || (only(REVIEW_WORDS) && any(REVIEW_ANCHORS));
+}
 export function validateDraft(d: SyllabusDraft): Warning[] {
   const hasEnteredContent =
     d.weeks.length > 0 || d.outcomes.length > 0 || d.assessments.length > 0;
@@ -110,7 +127,7 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
     w.topics.forEach((t, j) => {
       if (!t.trim() || w.topic_details?.[j]?.hidden) return;
       const k = t.trim().toLocaleLowerCase();
-      if (seen.has(k) && seen.get(k) !== w.week)
+      if (seen.has(k) && seen.get(k) !== w.week && !repeatsByDesign(t))
         add("duplicate_topic", `Topic ${t} appears in multiple weeks.`, `weeks.${i}`);
       seen.set(k, w.week);
     });
@@ -161,6 +178,8 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
         "weeks." + i,
       );
   });
+  // Estimated weeks are chapters in study order, not the calendar (same rule as the server).
+  const maxDatedWeek = Math.max(0, ...d.weeks.filter((w) => !w.estimated).map((w) => w.week).filter(Number.isFinite));
   d.assessments.forEach((a, i) => {
     const path = `assessments.${i}`;
     if (!a.name.trim()) add("assessment_empty", "Enter the assessment name.", path);
@@ -171,7 +190,7 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
       (!Number.isInteger(a.due_week) ||
         a.due_week < 1 ||
         a.due_week > 52 ||
-        (maxWeek > 0 && a.due_week > maxWeek))
+        (maxDatedWeek > 0 && a.due_week > maxDatedWeek))
     )
       add(
         "due_outside_weeks",

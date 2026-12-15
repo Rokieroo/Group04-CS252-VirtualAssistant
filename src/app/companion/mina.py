@@ -12,7 +12,10 @@ _VIETNAMESE_PHRASE = re.compile(
     r"\b(?:xin chao|chao (?:mina|ban|cau|anh|em)|cam on|tam biet|hom nay|hom qua|"
     r"(?:anh|em|minh|toi|ban) (?:oi|yeu|nho|muon|met|buon|vui|dang)|"
     r"(?:viet|giai|lam|dich|tom tat) (?:giup|minh|cho|ho|bai|doan|code)|"
-    r"cho minh hoi|bao nhieu|khong sao|vui qua|met qua)\b"
+    r"cho minh hoi|bao nhieu|khong sao|vui qua|met qua|"
+    # Question words around an English term: "Two-phase locking là gì?" has no
+    # letter only Vietnamese uses (à and ì are shared with French and Italian).
+    r"la gi|nghia la|giai thich|nhu the nao|tai sao|vi sao|khac nhau|co phai)\b"
 )
 _VIETNAMESE_GREETING = {"chào", "ừ", "ừm", "vâng", "dạ", "alo", "chao"}
 _ENGLISH_WORD = re.compile(

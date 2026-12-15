@@ -109,16 +109,62 @@ def find_anchors(pages: list[str]) -> list[Anchor]:
     return anchors
 
 
+# The model writes straight quotes where the document has curly ones ("two’s").
+_QUOTES = str.maketrans({"’": "'", "‘": "'", "‛": "'", "´": "'", "`": "'", "“": '"', "”": '"', "„": '"'})
+# A PDF table wraps a cell over several lines and the text extractor interleaves the
+# other columns' cells: "…công cụ của Giải\nCLO1 | tích II. | PLO1" (HUST MI1122).
+# A value of at least _MIN_WRAPPED_WORDS words still counts as written when its words
+# appear in order, adjacent within a line or cell, and jumping only across a line
+# break or a cell boundary, over at most _TABLE_GAP words of other cells.
+_TABLE_GAP = 10  # a wrapped cell next to a long notes cell: 8 words in MI1122
+_MIN_WRAPPED_WORDS = 3
+_LAYOUT_BREAK = re.compile(r"[\n|]")
+
+
 def _key(value: str) -> str:
     # A table's cell boundary (" | " in extracted PDF text) and heading separator
     # punctuation (":" vs "." vs "-") are layout, not content (#291, #442).
-    folded = unicodedata.normalize("NFKC", value).replace("|", " ").casefold()
+    folded = unicodedata.normalize("NFKC", value).translate(_QUOTES).replace("|", " ").casefold()
     folded = _HEADING_SEPARATOR_RE.sub(" ", folded)
     return " ".join(folded.split())
 
 
 def _contains(value: str, page: str) -> bool:
-    return bool(value.strip()) and _key(value) in _key(page)
+    if not value.strip():
+        return False
+    return _key(value) in _key(page) or _wrapped_in(_key(value).split(), page)
+
+
+def _wrapped_in(words: list[str], page: str) -> bool:
+    """``words`` on ``page`` read across the cells a table layout put between them."""
+    if len(words) < _MIN_WRAPPED_WORDS:
+        return False
+    page_words: list[str] = []
+    cell: list[int] = []  # which line or cell each page word is in
+    for index, part in enumerate(_LAYOUT_BREAK.split(page)):
+        part_words = _key(part).split()
+        page_words += part_words
+        cell += [index] * len(part_words)
+    failed: set[tuple[int, int]] = set()
+
+    def from_here(k: int, at: int) -> bool:  # words[k] is at page_words[at]
+        if k == len(words) - 1:
+            return True
+        if (k, at) in failed:
+            return False
+        stop = min(at + 2 + _TABLE_GAP, len(page_words))
+        for j in range(at + 1, stop):
+            # Next word, or a jump that leaves this line or cell: never mid-sentence.
+            if (
+                page_words[j] == words[k + 1]
+                and (j == at + 1 or cell[j] != cell[at])
+                and from_here(k + 1, j)
+            ):
+                return True
+        failed.add((k, at))
+        return False
+
+    return any(word == words[0] and from_here(0, i) for i, word in enumerate(page_words))
 
 
 def _check_pages(pages: list[str]) -> None:

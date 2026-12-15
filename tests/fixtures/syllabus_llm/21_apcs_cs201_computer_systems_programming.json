@@ -1,0 +1,179 @@
+{
+ "document_kind": "syllabus",
+ "input_type": "outcomes_or_topics",
+ "confidence": 0.95,
+ "classification_reason": "The document is a single-course syllabus containing general information, course description, learning outcomes, and a list of course topics without explicit weekly schedules.",
+ "guidance_message": "Pathly sẽ sắp xếp nội dung giáo trình thành các tuần học tuần tự dựa trên danh sách các chủ đề được cung cấp.",
+ "course": {
+  "code": "CS201",
+  "title": "Computer Systems Programming",
+  "credits": 4,
+  "term_start": null,
+  "term_end": null,
+  "language": "en",
+  "source_page": 1
+ },
+ "outcomes": [
+  {
+   "code": "LO1",
+   "text": "Explain common bit-level representations of numeric values (unsigned, two's complement, floating point) and the consequent mathematical properties of arithmetic and bit level operations on them",
+   "bloom_level": "understand",
+   "source_page": 1
+  },
+  {
+   "code": "LO2",
+   "text": "Recognize the relation between programs expressed in C and in assembly code, including the implementation of expressions, control, procedures, and data structures",
+   "bloom_level": "understand",
+   "source_page": 1
+  },
+  {
+   "code": "LO3",
+   "text": "Demonstrate ability to understand basic intention of a program through its binary representation and apply these skills to debugging programs",
+   "bloom_level": "apply",
+   "source_page": 1
+  },
+  {
+   "code": "LO4",
+   "text": "Explain the concepts of computer memory and how it works, analyze the consequences of imperfect system usage, such as poor memory and CPU performance and apply to write better and faster programs",
+   "bloom_level": "apply",
+   "source_page": 1
+  }
+ ],
+ "weeks": [
+  {
+   "week": 1,
+   "topics": [
+    "Introduction",
+    "Bits and Bytes"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 1
+  },
+  {
+   "week": 2,
+   "topics": [
+    "Integers and Floating points"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 1
+  },
+  {
+   "week": 3,
+   "topics": [
+    "Machine Programming: Basics and Control"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 1
+  },
+  {
+   "week": 4,
+   "topics": [
+    "Machine Programming: Procedures"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 1
+  },
+  {
+   "week": 5,
+   "topics": [
+    "Review"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 1
+  },
+  {
+   "week": 6,
+   "topics": [
+    "Midterm Exam"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 1
+  },
+  {
+   "week": 7,
+   "topics": [
+    "Machine Programming: Array and data"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 1
+  },
+  {
+   "week": 8,
+   "topics": [
+    "Machine Programming: Advanced topics"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 1
+  },
+  {
+   "week": 9,
+   "topics": [
+    "Memory Hierarchy"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 1
+  },
+  {
+   "week": 10,
+   "topics": [
+    "Cache Memories"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 1
+  },
+  {
+   "week": 11,
+   "topics": [
+    "Virtual Memory (optional)"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 1
+  },
+  {
+   "week": 12,
+   "topics": [
+    "Review"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 1
+  }
+ ],
+ "assessments": [
+  {
+   "title": "Midterm Exam",
+   "kind": "midterm",
+   "weight": null,
+   "due_week": 6,
+   "due_date": null,
+   "source_page": 1
+  }
+ ],
+ "textbooks": [
+  {
+   "title": "Computer Systems: A programmer's Perspective",
+   "authors": "Bryant O'Hallaron",
+   "required": true,
+   "source_page": 1
+  },
+  {
+   "title": "Digital Design and Computer Architecture",
+   "authors": "David Money Harris & Sarah L. Harris",
+   "required": false,
+   "source_page": 1
+  }
+ ],
+ "program_courses": [],
+ "program_edges": []
+}

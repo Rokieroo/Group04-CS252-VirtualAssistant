@@ -28,6 +28,7 @@ from app.syllabus.preview_models import (
     find_anchors,
     parse_date,
 )
+from app.syllabus.rows import repeats_by_design
 from app.syllabus.schema import MAX_WEEK, ParsedSyllabus
 
 _BLOOM = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
@@ -64,7 +65,9 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
     for field, row in list(parsed["course"].items()):
         path = f"course.{field}"
         page = cited(row, path)
-        value = str(row["value"])
+        raw = row["value"]
+        # The schema reads credits as a float: 4.0 must match the "4" on the page.
+        value = f"{raw:g}" if isinstance(raw, float) else str(raw)
         valid = page is not None and _contains(value, page)
         if field in {"term_start", "term_end"} and page is not None:
             target = parse_date(value)
@@ -122,10 +125,14 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
             elif section == "assessments":
                 # A grading table puts "%" in its header: "Thi giữa kỳ | 30 | …" (#291);
                 # only a number in its weight column grounds a weight, never another table's.
+                name = _key(row.get("title", ""))
                 in_table = [
                     float(weight.replace(",", "."))
                     for at, title, weight, _ in graded
-                    if at == row["source_page"] and _key(title) == _key(row.get("title", ""))
+                    # The model joins a bilingual row's two lines: "Thi giữa kỳ
+                    # (Midterm Examination)" for the row "Thi giữa kỳ | 30".
+                    if at == row["source_page"]
+                    and (name == _key(title) or name.startswith(_key(title) + " ("))
                 ]
                 if "weight" in row and not any(
                     math.isclose(row["weight"], value)
@@ -202,7 +209,11 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                 dedup_key = ("ch", last_scope[lookup], key)
             else:
                 dedup_key = key
-            if dedup_key in seen_topics and seen_topics[dedup_key] != week["week"]:
+            if (
+                dedup_key in seen_topics
+                and seen_topics[dedup_key] != week["week"]
+                and not repeats_by_design(topic)  # "Review" in weeks 5 and 10 (CS201)
+            ):
                 warn("duplicate_topic", "A topic appears in multiple weeks.", f"weeks.{index}")
             seen_topics[dedup_key] = week["week"]
     course = parsed["course"]
@@ -227,6 +238,7 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                 f"weeks.{index}",
                 False,
             )
+    dated = [w["week"] for w in weeks if not w["estimated"]]
     for index, assessment in enumerate(assessments):
         due = assessment.get("due", "")
         path = f"assessments.{index}.due"
@@ -244,7 +256,9 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                 )
         elif match := _WEEK.fullmatch(due):
             week = int(match.group(1))
-            if week < 1 or week > MAX_WEEK or (numbers and week > max(numbers)):
+            # Estimated weeks are chapters in study order, not the calendar: a final in
+            # week 17 after four chapters is not outside the schedule (HUST MI1122).
+            if week < 1 or week > MAX_WEEK or (dated and week > max(dated)):
                 warn(
                     "due_outside_weeks",
                     "Assessment week is outside the course schedule.",

@@ -688,3 +688,22 @@ def test_offline_thanks_names_the_next_session_and_falls_back_on_provider_error(
     provider = StubProvider(error=ProviderUnavailable("ReadTimeout"))
     failed = Companion(provider).reply(context(next_session=None), "Explain recursion")
     assert failed.fallback_reason == "provider_unavailable" and "Q&A" in failed.text
+
+
+@pytest.mark.parametrize(
+    "message", ["Two-phase locking là gì?", "Giai thich BFS", "Hash table khác nhau gì với tree?"]
+)
+def test_vietnamese_question_around_an_english_term_gets_a_vietnamese_reply(message):
+    from app.companion.mina import mina_language
+
+    assert mina_language(message) == "vi"
+    provider = StubProvider("ok")
+    Companion(provider).reply(context(), message)
+    assert "Reply in Vietnamese for this turn" in provider.messages[0]["content"]
+
+
+@pytest.mark.parametrize("message", ["What is the gist of this?", "Explain the lag in my plan"])
+def test_english_questions_stay_english(message):
+    from app.companion.mina import mina_language
+
+    assert mina_language(message) == "en"
