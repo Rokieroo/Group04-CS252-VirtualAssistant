@@ -1,15 +1,16 @@
 """Accounts (#14): validation, argon2, lockout, expiry, isolation and the 18+ gate."""
 
 import logging
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 import pytest
 from conftest import register
 from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 
 from assistant.backend.config import Settings
 from assistant.backend.main import create_app
-from assistant.backend.models import User
+from assistant.backend.models import UnknownLoginLockout, User
 
 PASSWORD = "correct-horse-123"
 
@@ -107,6 +108,29 @@ def test_five_failures_lock_the_account_for_15_minutes(client, clock):
     assert int(locked.headers["Retry-After"]) == 15 * 60
     clock[0] += timedelta(minutes=15, seconds=1)
     assert login(client).status_code == 200
+
+
+def test_unknown_email_locks_exactly_like_a_real_account(client, clock):
+    # Before, only a registered email could ever answer 429, so five wrong guesses
+    # told anyone whether an account existed.
+    register(client)
+
+    def attempt(email):
+        return client.post(
+            "/api/v1/auth/login", json={"email": email, "password": "wrong-password-1"}
+        )
+
+    for _ in range(5):
+        assert attempt("minh@example.com").status_code == 401
+        assert attempt("nobody@example.com").status_code == 401
+    real, unknown = attempt("minh@example.com"), attempt("nobody@example.com")
+    assert real.status_code == unknown.status_code == 429
+    assert real.json() == unknown.json()
+    assert real.headers["Retry-After"] == unknown.headers["Retry-After"] == str(15 * 60)
+    # Another unknown email is not affected, and the lock ends after 15 minutes.
+    assert attempt("someone-else@example.com").status_code == 401
+    clock[0] += timedelta(minutes=15, seconds=1)
+    assert attempt("nobody@example.com").status_code == 401
 
 
 def test_session_expires_after_60_minutes(client, clock):
@@ -211,3 +235,89 @@ def test_companion_off_and_chat_rate_limit(client, clock):
     client.patch("/api/v1/me", headers=headers, json={"companion_mode": "off"})
     off = client.post("/api/v1/ai/chat", headers=headers, json={"message": "hi"})
     assert off.status_code == 403
+
+
+def test_unknown_email_lockout_persists_across_workers(tmp_path, clock):
+    db_url = f"sqlite:///{(tmp_path / 'shared.db').as_posix()}"
+    settings = Settings(database_url=db_url, girlfriend_enabled=True)
+    worker1 = create_app(settings, now=lambda: clock[0])
+    worker2 = create_app(settings, now=lambda: clock[0])
+    payload = {"email": "nobody@example.com", "password": "wrong-password-1"}
+
+    with TestClient(worker1) as client1, TestClient(worker2) as client2:
+        for _ in range(3):
+            assert client1.post("/api/v1/auth/login", json=payload).status_code == 401
+        for _ in range(2):
+            assert client2.post("/api/v1/auth/login", json=payload).status_code == 401
+        locked2 = client2.post("/api/v1/auth/login", json=payload)
+        assert locked2.status_code == 429
+        assert locked2.headers["Retry-After"] == str(15 * 60)
+        assert locked2.json() == {"detail": "Too many failed attempts. Try again later."}
+        assert client1.post("/api/v1/auth/login", json=payload).status_code == 429
+
+
+def test_unknown_email_tracker_stays_bounded(client, app, monkeypatch):
+    from datetime import datetime
+
+    from assistant.backend import routes_auth
+
+    monkeypatch.setattr(routes_auth, "_UNKNOWN_EMAIL_CACHE_CAP", 3)
+    now = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
+    locked = routes_auth._unknown_email_key("locked@example.com")
+    with app.state.database.sessions() as db:
+        for _ in range(routes_auth.MAX_FAILED_LOGINS):
+            assert routes_auth._record_unknown_email_failure(db, locked, now) is None
+        for index in range(10):
+            guess = routes_auth._unknown_email_key(f"guess{index}@example.com")
+            assert routes_auth._record_unknown_email_failure(db, guess, now) is None
+        total = db.scalar(select(func.count()).select_from(UnknownLoginLockout))
+        assert total == 3
+        # Unlocked guesses are dropped first, so a running lock survives the flood.
+        row = db.get(UnknownLoginLockout, locked)
+        assert row is not None
+        assert row.locked_until == now + routes_auth.LOCKOUT
+
+
+def test_unknown_email_inflight_failure_matches_real_account_429(
+    client, app, clock, monkeypatch
+):
+    from assistant.backend import routes_auth
+
+    email = "nobody@example.com"
+    key = routes_auth._unknown_email_key(email)
+    for _ in range(routes_auth.MAX_FAILED_LOGINS - 1):
+        res = client.post(
+            "/api/v1/auth/login", json={"email": email, "password": "wrong-password-1"}
+        )
+        assert res.status_code == 401
+
+    lock_time = clock[0]
+
+    async def lock_while_verifying(_password: str, _stored_hash: str) -> bool:
+        # Simulate a concurrent 5th failure completing while this request is in Argon2.
+        with app.state.database.sessions() as db:
+            assert (
+                routes_auth._record_unknown_email_failure(db, key, lock_time) is None
+            )
+        return False
+
+    monkeypatch.setattr(routes_auth, "verify_password_async", lock_while_verifying)
+    inflight = client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "wrong-password-1"}
+    )
+    assert inflight.status_code == 429
+    assert inflight.json() == {"detail": "Too many failed attempts. Try again later."}
+    assert inflight.headers["Retry-After"] == str(15 * 60)
+
+    # Subsequent record_failure calls while locked neither bump count nor extend the lock.
+    expected_until = lock_time + routes_auth.LOCKOUT
+    later = lock_time + timedelta(seconds=30)
+    with app.state.database.sessions() as db:
+        for _ in range(routes_auth.MAX_FAILED_LOGINS + 1):
+            assert (
+                routes_auth._record_unknown_email_failure(db, key, later)
+                == expected_until
+            )
+        row = db.get(UnknownLoginLockout, key)
+        assert row is not None
+        assert (row.failed_attempts, row.locked_until) == (0, expected_until)

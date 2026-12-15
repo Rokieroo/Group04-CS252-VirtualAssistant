@@ -107,6 +107,7 @@ _TABLES = (
     "node_status_events",
     "prepared_course_enrollments",
     "llm_usage",
+    "unknown_login_lockouts",
 )
 
 
