@@ -2,10 +2,13 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BackendError } from "../../../api/backend";
 import { readPages } from "../../../api/demoParser";
+import { syllabusError } from "../../../api/syllabus";
 import snapshot from "../../../demo-data/course.json";
 import { renderNight } from "../../test/renderNight";
 import Courses from "./Courses";
+import { describeProblem } from "./pipeline";
 import SignIn from "./SignIn";
 import Start from "./Start";
 import Upload from "./Upload";
@@ -610,5 +613,16 @@ describe("Staged upload, duplicates, and level warning (#443)", () => {
     fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1"], "University_CS301.txt", { type: "text/plain" })] } });
     expect(await screen.findByText(/đề cương Đại học/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Phân tích & tạo lộ trình" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("maps garbled_syllabus 422 to readable font and DOCX/TXT guidance", () => {
+    const err = new BackendError(422, "garbled_syllabus");
+    expect(syllabusError(err)).toMatch(/DOCX.*embedded fonts/i);
+    const en = describeProblem(err, { vi: false });
+    expect(en.kind).toBe("corrupt");
+    expect(en.detail).toMatch(/DOCX.*embedded fonts/i);
+    const vi = describeProblem(err, { vi: true });
+    expect(vi.kind).toBe("corrupt");
+    expect(vi.detail).toMatch(/DOCX\/TXT.*nhúng font/i);
   });
 });

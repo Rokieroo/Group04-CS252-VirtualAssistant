@@ -346,6 +346,8 @@ export function syllabusError(error: unknown): string {
   const codes: Record<string, string> = {
     not_a_syllabus:
       "This does not look like a syllabus. Choose the right document or paste syllabus text.",
+    garbled_syllabus:
+      "Text in this PDF is garbled, so the syllabus could not be read. Upload the DOCX or TXT, or a PDF saved with embedded fonts.",
     invalid_text: "Text must be between 1 and 120,000 characters.",
     has_blocking_warnings: "Resolve blocking warnings before confirming.",
     scanned_pdf: "Scanned image PDFs are not supported yet. Paste the syllabus text instead.",
