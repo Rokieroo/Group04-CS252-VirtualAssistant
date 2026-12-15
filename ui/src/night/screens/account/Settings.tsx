@@ -6,7 +6,7 @@ import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Card, Head, Kicker, Seg, Skeleton, ThemeIcon, useToast } from "../../ui/kit";
 import "./account.css";
-import { ACCENTS, setAccent, setThemeMode, useAccent, useThemeMode, type AccentId, type ThemeMode } from "../../theme/theme";
+import { ACCENTS, THEMES, accentSwatch, setAccent, setThemeMode, useAccent, useThemeMode } from "../../theme/theme";
 import {
   girlfriendAccess,
   modeOptions,
@@ -150,12 +150,6 @@ export default function Settings() {
   // ---- Appearance ----
   const theme = useThemeMode();
   const accent = useAccent();
-  const pickTheme = (next: ThemeMode) => {
-    setThemeMode(next);
-  };
-  const pickAccent = (id: AccentId) => {
-    setAccent(id);
-  };
 
   const enabled = mode !== "off";
   const level = user?.account_level === "k12" ? t("High school", "Trung học phổ thông") : t("University", "Đại học");
@@ -364,30 +358,21 @@ export default function Settings() {
           <div className="stack" style={{ marginTop: 12 }}>
             <div className="kicker">{t("Theme", "Chủ đề")}</div>
             <div className="acc-themes" role="group" aria-label={t("Theme", "Chủ đề")}>
-              <button
-                type="button"
-                className="acc-theme-btn"
-                aria-pressed={theme === "dark"}
-                onClick={() => pickTheme("dark")}
-              >
-                <b>
-                  <ThemeIcon mode="dark" />
-                  {t("Night", "Tối")}
-                </b>
-                <small>{t("Constellation dark.", "Nền tối chòm sao.")}</small>
-              </button>
-              <button
-                type="button"
-                className="acc-theme-btn"
-                aria-pressed={theme === "light"}
-                onClick={() => pickTheme("light")}
-              >
-                <b>
-                  <ThemeIcon mode="light" />
-                  {t("Light", "Sáng")}
-                </b>
-                <small>{t("Clean daylight.", "Nền sáng dịu mắt.")}</small>
-              </button>
+              {THEMES.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className="acc-theme-btn"
+                  aria-pressed={theme === option.id}
+                  onClick={() => setThemeMode(option.id)}
+                >
+                  <b>
+                    <ThemeIcon mode={option.id} />
+                    {t(option.label, option.vi)}
+                  </b>
+                  <small>{t(option.desc, option.descVi)}</small>
+                </button>
+              ))}
             </div>
             <div className="kicker" style={{ marginTop: 6 }}>
               {t("Accent", "Màu nhấn")}
@@ -401,8 +386,8 @@ export default function Settings() {
                   aria-pressed={accent === a.id}
                   aria-label={t(a.label, a.vi)}
                   title={t(a.label, a.vi)}
-                  style={{ ["--sw" as string]: theme === "light" ? a.light.lav : a.violet }}
-                  onClick={() => pickAccent(a.id)}
+                  style={{ ["--sw" as string]: accentSwatch(a, theme) }}
+                  onClick={() => setAccent(a.id)}
                 />
               ))}
             </div>

@@ -11,7 +11,6 @@ import { navigate, ROUTES, type RouteId } from "../../../router";
 import { useMina, type MinaContext } from "../../../shell/mina";
 import { Alert, Skeleton, Wiki } from "../../../ui/kit";
 import "../account.css";
-import { applySavedAccent } from "../accent";
 import {
   activeModeOf,
   girlfriendAccess,
@@ -25,9 +24,6 @@ import {
   type Mood,
 } from "../companion";
 import "../preview";
-
-// Mina is imported once by NightApp at startup, so the saved accent is applied here as well.
-applySavedAccent();
 
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
 
