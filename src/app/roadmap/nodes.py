@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import re
-import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
@@ -17,6 +16,7 @@ from uuid import uuid4
 from app.catalog.matching import FUNCTION_WORDS, stem
 from app.catalog.taxonomy import normalize
 from app.syllabus.parse import integer, text
+from app.syllabus.rows import is_exam_title
 
 KINDS = ("topic", "milestone")
 DEFAULT_MINUTES = {"topic": 60, "milestone": 30}
@@ -91,27 +91,6 @@ def derive_nodes(outcomes: list[str], assessments: list[tuple[str, int | None]],
         scheduled + milestones,
         key=lambda node: (node.week is None, node.week or 0, node.kind == "milestone"),
     )
-
-
-# Words a schedule row that only names an exam is made of; one of _EXAM_ANCHORS must be there.
-_EXAM_WORDS = frozenset({
-    "midterm", "midterms", "mid", "term", "final", "finals", "written", "in", "class",
-    "exam", "exams", "examination", "test", "quiz", "milestone", "kiểm", "tra", "thi",
-    "giữa", "cuối", "kì", "kỳ", "học", "năm", "đánh", "giá", "hk", "hk1", "hk2",
-    "gk1", "gk2", "ck1", "ck2", "i", "ii", "1", "2", "3", "4", "the", "and",
-})
-_EXAM_ANCHORS = frozenset({
-    "midterm", "midterms", "finals", "exam", "exams", "examination", "test", "quiz", "kiểm", "thi",
-})
-_PARENTHESIZED = re.compile(r"\([^)]*\)")
-
-
-def is_exam_title(title: str) -> bool:
-    """True when a schedule row names only an exam ("Midterm Exam (SQL)", "Kiểm tra giữa
-    kì I"), not a topic taught alongside it ("Recurrence Relations and Midterm Exam")."""
-    normalized = unicodedata.normalize("NFC", title)
-    words = set(re.findall(r"\w+", _PARENTHESIZED.sub(" ", normalized).casefold()))
-    return bool(words) and words <= _EXAM_WORDS and bool(_EXAM_ANCHORS & words)
 
 
 def week_topics(raw_text: str) -> list[NodeSpec]:

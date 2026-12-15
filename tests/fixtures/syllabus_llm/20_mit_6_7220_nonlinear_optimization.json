@@ -1,0 +1,171 @@
+{
+ "document_kind": "syllabus",
+ "input_type": "detailed_weekly",
+ "confidence": 1.0,
+ "classification_reason": "The document is a course syllabus with explicit lecture schedules and grading policies.",
+ "guidance_message": "Pathly will process this document and preserve the original lecture-based weekly schedule.",
+ "course": {
+  "code": "6.7220J",
+  "title": "Nonlinear Optimization",
+  "credits": null,
+  "term_start": null,
+  "term_end": null,
+  "language": "en",
+  "source_page": 1
+ },
+ "outcomes": [],
+ "weeks": [
+  {
+   "week": 1,
+   "topics": [
+    "Overview of the course material; goals and applications; general form of an optimization problem; Weierstrass’s theorem; computational considerations.",
+    "First-order necessary optimality conditions; the unconstrained case; halfspace constraints."
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 1
+  },
+  {
+   "week": 2,
+   "topics": [
+    "The connection between normal cones and Lagrange multipliers; linear programming duality as a straightforward consequence of normal cones.",
+    "Definition of convexity for functions; local optimality implies global optimality; sufficiency of first-order optimality conditions; how to recognize a convex function."
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 2
+  },
+  {
+   "week": 3,
+   "topics": [
+    "Feasibility as minimization of distance from the feasible set; how separation implies the normal cone to the intersection of halfspaces.",
+    "Primer on computational complexity; the class NP, coNP and its significance; certificate of infeasibility and Farkas’s lemma."
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 2
+  },
+  {
+   "week": 4,
+   "topics": [
+    "Optimization problems with functional constraints; Lagrangian function and Lagrange multipliers; constraint qualifications (linear independence of constraint gradients, Slater's condition).",
+    "Lagrangian function; connections with KKT conditions; dual problem; examples."
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 2
+  },
+  {
+   "week": 5,
+   "topics": [
+    "Conic programs and notable cases: linear programs, second-order cone programs, semidefinite programs; selected applications.",
+    "Polynomial optimization problems; connection between polynomial optimization and semidefinite programming; the sum of squares decomposition."
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 2
+  },
+  {
+   "week": 6,
+   "topics": [
+    "Duality between optimization and separation; polar and bipolar.",
+    "Midterm review",
+    "In-class midterm"
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 2
+  },
+  {
+   "week": 7,
+   "topics": [
+    "Gradient descent algorithm; smoothness and the gradient descent lemma; computation of a point with small gradient in general (non-convex) functions; descent in function value for convex functions: the Euclidean mirror descent lemma.",
+    "The idea of momentum; Nesterov’s accelerated gradient descent; Allen-Zhu and Orecchia’s accelerated gradient descent; practical considerations."
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 2
+  },
+  {
+   "week": 8,
+   "topics": [
+    "The projected gradient descent (PGD) algorithm; distance-generating functions and Bregman divergences; proximal steps and their properties; the mirror descent algorithm; descent lemmas for mirror descent.",
+    "The projected gradient descent (PGD) algorithm; distance-generating functions and Bregman divergences; proximal steps and their properties; the mirror descent algorithm; descent lemmas for mirror descent."
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 3
+  },
+  {
+   "week": 9,
+   "topics": [
+    "Practical importance of stochastic gradient descent with momentum in training deep learning models; empirical risk minimization problems; minibatches; stochastic gradient descent lemmas; the effect of variance.",
+    "The setting of distributed optimization; the alternating direction method of multipliers (ADMM) algorithm; convergence analysis of ADMM in the case of convex functions."
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 3
+  },
+  {
+   "week": 10,
+   "topics": [
+    "Local quadratic approximation of objectives; Newton’s method; local quadratic convergence rate; global convergence for certain classes of functions; practical considerations.",
+    "Adaptive construction of diagonal preconditioning matrices; the AdaGrad algorithm; the convergence rate of AdaGrad; proof sketch; AdaGrad with momentum: the popular ADAM algorithm."
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 3
+  },
+  {
+   "week": 11,
+   "topics": [
+    "Limitations of the classic analysis of Newton’s method; desiderata and self-concordant functions; properties and examples.",
+    "Limitations of the classic analysis of Newton’s method; desiderata and self-concordant functions; properties and examples."
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 3
+  },
+  {
+   "week": 12,
+   "topics": [
+    "Central path; barriers and their complexity parameter; the short-step barrier method; proof sketch.",
+    "Central path; barriers and their complexity parameter; the short-step barrier method; proof sketch.",
+    "Final exam review",
+    "In-class final"
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 3
+  }
+ ],
+ "assessments": [
+  {
+   "title": "Homework",
+   "kind": "project",
+   "weight": 40.0,
+   "due_week": null,
+   "due_date": null,
+   "source_page": 1
+  },
+  {
+   "title": "Midterm",
+   "kind": "midterm",
+   "weight": 30.0,
+   "due_week": 6,
+   "due_date": null,
+   "source_page": 1
+  },
+  {
+   "title": "Final Exam",
+   "kind": "final",
+   "weight": 30.0,
+   "due_week": 12,
+   "due_date": null,
+   "source_page": 1
+  }
+ ],
+ "textbooks": [],
+ "program_courses": [],
+ "program_edges": []
+}

@@ -1,0 +1,234 @@
+{
+ "document_kind": "syllabus",
+ "input_type": "outcomes_or_topics",
+ "confidence": 0.95,
+ "classification_reason": "The document is a single-grade teacher's guide and curriculum plan for Grade 11 Informatics under the 2018 Vietnamese GDPT framework.",
+ "guidance_message": "Pathly will structure the curriculum topics into sequential study weeks based on the allocated teaching hours.",
+ "course": {
+  "code": null,
+  "title": "Tài liệu hướng dẫn dạy học lớp 11 thực hiện chương trình giáo dục thường xuyên cấp THPT - Môn: Tin học",
+  "credits": null,
+  "term_start": null,
+  "term_end": null,
+  "language": "vi",
+  "source_page": 1
+ },
+ "outcomes": [
+  {
+   "code": "NLa",
+   "text": "Sử dụng và quản lí các phương tiện ICT",
+   "bloom_level": "apply",
+   "source_page": 3
+  },
+  {
+   "code": "NLb",
+   "text": "Ứng xử phù hợp trong môi trường số",
+   "bloom_level": "understand",
+   "source_page": 3
+  },
+  {
+   "code": "NLc",
+   "text": "Giải quyết vấn đề với sự hỗ trợ của ICT",
+   "bloom_level": "apply",
+   "source_page": 3
+  },
+  {
+   "code": "NLd",
+   "text": "Ứng dụng ICT trong học và tự học",
+   "bloom_level": "apply",
+   "source_page": 3
+  },
+  {
+   "code": "NLe",
+   "text": "Hợp tác trong môi trường số",
+   "bloom_level": "apply",
+   "source_page": 3
+  }
+ ],
+ "weeks": [
+  {
+   "week": 1,
+   "topics": [
+    "Chủ đề 11A - 1. Hệ điều hành",
+    "Chủ đề 11A - 2. Thực hành sử dụng hệ điều hành"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 8
+  },
+  {
+   "week": 2,
+   "topics": [
+    "Chủ đề 11A - 3. Phần mềm nguồn mở và phần mềm chạy trên Internet",
+    "Chủ đề 11A - 4. Bên trong máy tính"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 8
+  },
+  {
+   "week": 3,
+   "topics": [
+    "Chủ đề 11A - 5. Kết nối máy tính với thiết bị số",
+    "Chủ đề 11C - 1. Lưu trữ và chia sẻ tệp trên Internet"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 8
+  },
+  {
+   "week": 4,
+   "topics": [
+    "Chủ đề 11C - 2. Thực hành tìm kiếm thông tin trên Internet",
+    "Chủ đề 11C - 3. Thực hành nâng cao sử dụng thư điện tử và mạng xã hội"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 8
+  },
+  {
+   "week": 5,
+   "topics": [
+    "Chủ đề 11D - 1. Tìm hiểu các hình thức lừa đảo trên không gian mạng",
+    "Chủ đề 11D - 2. Tìm hiểu các biện pháp phòng tránh lừa đảo trên không gian mạng",
+    "Chủ đề 11G - 1. Tìm hiểu thực trạng việc làm hiện nay và cách lựa chọn nghề phù hợp"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 8
+  },
+  {
+   "week": 6,
+   "topics": [
+    "Chủ đề 11G - 2. Tìm hiểu về ngành công nghệ thông tin",
+    "Chủ đề 11G - 3. Tìm hiểu về nghề quản trị cơ sở dữ liệu",
+    "Chủ đề 11F - 1. Tìm hiểu bài toán quản lí và CSDL"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 9
+  },
+  {
+   "week": 7,
+   "topics": [
+    "Chủ đề 11F - 2. Tìm hiểu bảng và khóa chính trong CSDL",
+    "Chủ đề 11F - 3. Tìm hiểu và thiết lập quan hệ giữa các bảng"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 9
+  },
+  {
+   "week": 8,
+   "topics": [
+    "Chủ đề 11F - 4. Tìm hiểu và thiết kế biểu mẫu",
+    "Chủ đề 11F - 5. Tìm hiểu và thiết kế truy vấn trong CSDL"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 9
+  },
+  {
+   "week": 9,
+   "topics": [
+    "Chủ đề 11F - 6. Tìm hiểu các loại kiến trúc của hệ CSDL",
+    "Chủ đề 11F - 7. Tìm hiểu về bảo vệ sự an toàn của hệ CSDL và bảo mật thông tin trong CSDL"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 9
+  },
+  {
+   "week": 10,
+   "topics": [
+    "Chủ đề 11E-ICT - 1. Một số thao tác chỉnh sửa ảnh và hỗ trợ chỉnh sửa ảnh trong phần mềm GIMP",
+    "Chủ đề 11E-ICT - 2. Tẩy xóa ảnh trong GIMP (phần 1)"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 8
+  },
+  {
+   "week": 11,
+   "topics": [
+    "Chủ đề 11E-ICT - 2. Tẩy xóa ảnh trong GIMP (phần 2)",
+    "Chủ đề 11E-ICT - 3. Tạo ảnh động trong GIMP"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 8
+  },
+  {
+   "week": 12,
+   "topics": [
+    "Chủ đề 11E-ICT - 4. Giới thiệu phần mềm làm video ANIMIZ",
+    "Chủ đề 11E-ICT - 5. Chỉnh sửa video trên ANIMIZ (phần 1)"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 8
+  },
+  {
+   "week": 13,
+   "topics": [
+    "Chủ đề 11E-ICT - 5. Chỉnh sửa video trên ANIMIZ (phần 2)",
+    "Chủ đề 11E-ICT - 6. Làm phim hoạt hình trên ANIMIZ"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 8
+  },
+  {
+   "week": 14,
+   "topics": [
+    "Chủ đề 11F-ICT - 1. Làm quen với Microsoft Access",
+    "Chủ đề 11F-ICT - 2. Tạo bảng trong CSDL và thực hành (phần 1)"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 9
+  },
+  {
+   "week": 15,
+   "topics": [
+    "Chủ đề 11F-ICT - 2. Tạo bảng trong CSDL và thực hành (phần 2)",
+    "Chủ đề 11F-ICT - 3. Liên kết giữa các bảng trong CSDL và thực hành"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 9
+  },
+  {
+   "week": 16,
+   "topics": [
+    "Chủ đề 11F-ICT - 4. Thực hành tạo và sử dụng biểu mẫu"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 9
+  },
+  {
+   "week": 17,
+   "topics": [
+    "Chủ đề 11F-ICT - 5. Thiết kế truy vấn"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 9
+  },
+  {
+   "week": 18,
+   "topics": [
+    "Chủ đề 11F-ICT - 6. Tạo báo cáo đơn giản",
+    "Chủ đề 11F-ICT - 7. Chỉnh sửa các thành phần giao diện"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 9
+  }
+ ],
+ "assessments": [],
+ "textbooks": [],
+ "program_courses": [],
+ "program_edges": []
+}

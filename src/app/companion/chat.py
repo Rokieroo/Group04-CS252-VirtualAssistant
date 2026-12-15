@@ -28,6 +28,13 @@ from app.companion.mina import (
     mina_reply_violation,
     outside_mina_scope,
 )
+from app.companion.offline import (
+    MOOD_NOTES,
+    MOOD_NOTES_VI,
+    OFFLINE_SHORT_REPLIES,
+    classify_offline_intent,
+    render_offline_reply,
+)
 from app.companion.persona import COMMON_PROMPT, MODES, PERSONALITIES, SYSTEM_PROMPT
 from app.llm.base import LLMResult
 from app.llm.usage import record_usage
@@ -42,19 +49,23 @@ _ENGLISH_HINT_WORD = re.compile(
     r"please|help|explain|describe|tell|show|learn|study|schedule|test|score|recursion|"
     r"algorithm|math|tired|stressed|happy|fine|great|bad|sad|today|tomorrow|sorry|bye|goodbye)\b"
 )
-# Offline mood lines; their keys are the moods a context may carry.
-MOOD_NOTES = {
-    "neutral": "",
-    "happy": "Glad to hear you are in good spirits. ",
-    "stressed": "It sounds like you are under pressure. Take a short break and pick one small step. ",
-    "tired": "If you are tired, take a rest before continuing. ",
-}
-MOOD_NOTES_VI = {
-    "neutral": "",
-    "happy": "Rất vui khi thấy bạn đang có tinh thần tốt. ",
-    "stressed": "Nghe có vẻ bạn đang hơi áp lực. Nghỉ ngắn một chút rồi chọn một bước nhỏ thôi nhé. ",
-    "tired": "Nếu bạn đang mệt thì nhớ nghỉ ngơi trước khi học tiếp nhé. ",
-}
+_offline_intent = classify_offline_intent
+
+__all__ = [
+    "MAX_REPLY_CHARS",
+    "MOOD_NOTES",
+    "MOOD_NOTES_VI",
+    "OFFLINE_SHORT_REPLIES",
+    "ChatProvider",
+    "Companion",
+    "CompanionContext",
+    "CompanionReply",
+    "NextSession",
+    "PendingTask",
+    "ProviderTimeout",
+    "ProviderUnavailable",
+    "_offline_intent",
+]
 
 
 def _reply_language(message: str, account_level: str) -> MinaLanguage:
@@ -65,42 +76,6 @@ def _reply_language(message: str, account_level: str) -> MinaLanguage:
     if account_level == "k12" and not _ENGLISH_HINT_WORD.search((message or "").casefold()):
         return "vi"
     return "en"
-
-
-def _progress_note(snapshot: dict | None, language: MinaLanguage) -> str:
-    """Live course progress and today's sessions for the offline reply (leading space)."""
-    if not snapshot:
-        return ""
-    parts: list[str] = []
-    score = snapshot.get("last_test_score_pct")
-    insight_vi = snapshot.get("insight_message_vi")
-    if language == "vi":
-        if insight_vi:
-            parts.append(str(insight_vi))
-        if score is not None and (not insight_vi or f"{score}%" not in str(insight_vi)):
-            parts.append(f"Điểm bài test gần nhất: {score}%.")
-    else:
-        total = snapshot.get("total_stages")
-        if total:
-            stage = snapshot.get("active_stage_title")
-            parts.append(
-                f"Course progress: {snapshot.get('verified_passed_count', 0)}/{total} stages "
-                f"passed by test, now on Week {snapshot.get('current_week', 1)}"
-                + (f" ({stage})." if stage else ".")
-            )
-        if score is not None:
-            parts.append(f"Latest test score: {score}%.")
-    today = snapshot.get("today") or []
-    if today:
-        done = " (đã xong)" if language == "vi" else " (done)"
-        word = "lúc" if language == "vi" else "at"
-        items = ", ".join(
-            f"{item['title']} {word} {item['local_time']}"
-            + (done if item.get("status") == "completed" else "")
-            for item in today[:3]
-        )
-        parts.append(f"Hôm nay: {items}." if language == "vi" else f"Today: {items}.")
-    return (" " + " ".join(parts)) if parts else ""
 
 
 @dataclass(frozen=True)
@@ -302,14 +277,16 @@ class Companion:
         if self.provider is None:
             if require_live:
                 raise ProviderUnavailable("No chat model is configured.")
-            return self._offline(context, "not_configured", language=language)
+            return self._offline(context, "not_configured", language=language, message=message)
         try:
             text = self.provider.complete(self._messages(context, message, language))
         except ProviderUnavailable as exc:
             logger.warning("Companion provider unavailable (%s)", exc)
             if require_live:
                 raise
-            offline = self._offline(context, "provider_unavailable", language=language)
+            offline = self._offline(
+                context, "provider_unavailable", language=language, message=message
+            )
             usage = getattr(self.provider, "last_usage", None)
             if isinstance(usage, tuple) and len(usage) == 3:
                 in_tok, out_tok, cost = usage
@@ -397,51 +374,9 @@ class Companion:
 
     @staticmethod
     def _offline(
-        context: CompanionContext, reason: str, language: MinaLanguage = "en"
+        context: CompanionContext,
+        reason: str,
+        language: MinaLanguage = "en",
+        message: str = "",
     ) -> CompanionReply:
-        name = context.name
-        session = context.next_session
-        progress = context.weekly_progress
-        if language == "vi":
-            opening = {
-                "warm": f"Mình ở đây đồng hành cùng bạn, {name}.",
-                "direct": f"{name}, cùng xem nhanh tiến độ của bạn nhé.",
-                "playful": f"Từng bước nhỏ thôi {name} ơi — bắt đầu nào!",
-            }[context.personality]
-            mood = MOOD_NOTES_VI[context.mood]
-            next_step = (
-                f"Buổi học tiếp theo: {session.title}, lúc "
-                f"{session.starts_at.astimezone(ZoneInfo(context.timezone)):%H:%M %d/%m}."
-                if session
-                else "Hãy thêm giờ rảnh để xem lịch học gợi ý phù hợp với bạn."
-            )
-            score_note = _progress_note(context.context_snapshot, "vi")
-            return CompanionReply(
-                f"[Chế độ offline] {opening} {mood}Tuần này bạn đã học "
-                f"{progress['completed_minutes']} phút và hoàn thành {progress['completed_tasks']}/"
-                f"{progress['total_tasks']} nhiệm vụ đến hạn.{score_note} {next_step} "
-                "Mọi thay đổi lịch học cần bạn xác nhận trước khi lưu.",
-                "offline",
-                reason,
-            )
-        opening = {
-            "warm": f"I'm here to support you, {name}.",
-            "direct": f"{name}, let's review your progress.",
-            "playful": f"One small step at a time, {name} — let's get started!",
-        }[context.personality]
-        mood = MOOD_NOTES[context.mood]
-        next_step = (
-            f"Next session: {session.title}, at "
-            f"{session.starts_at.astimezone(ZoneInfo(context.timezone)):%H:%M %d/%m}."
-            if session
-            else "Add your available hours to preview a study plan that fits your schedule."
-        )
-        score_note = _progress_note(context.context_snapshot, "en")
-        return CompanionReply(
-            f"[Offline mode] {opening} {mood}This week you completed "
-            f"{progress['completed_minutes']} minutes and {progress['completed_tasks']}/"
-            f"{progress['total_tasks']} due tasks.{score_note} {next_step} "
-            "Any schedule changes require your confirmation to save.",
-            "offline",
-            reason,
-        )
+        return CompanionReply(render_offline_reply(context, language, message), "offline", reason)

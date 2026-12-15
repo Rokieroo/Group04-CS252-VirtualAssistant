@@ -11,6 +11,7 @@ from typing import Any
 
 from app.concepts import comparison_key
 from app.syllabus.anchors import parse_date
+from app.syllabus.rows import repeats_by_design
 
 WEIGHT_TOLERANCE = 1.0
 
@@ -67,6 +68,8 @@ def _repeated_topics(weeks: list[dict]) -> list[SyllabusWarning]:
     names: dict[str, str] = {}
     for week in weeks:
         for topic in week["topics"]:
+            if repeats_by_design(topic):  # a "Review" week recurs on purpose
+                continue
             key = comparison_key(topic)
             names.setdefault(key, topic)
             if week["week"] not in seen[key]:

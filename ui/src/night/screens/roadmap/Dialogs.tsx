@@ -35,10 +35,10 @@ export function PlacementModal({ roadmapId, L, onClose, onFinished }: { roadmapI
   const finished = useRef(onFinished);
   finished.current = onFinished;
 
-  // The finished result is saved on the graph's nodes: tell the caller to reload.
+  // The finished result is saved on the graph's nodes: reload only when answers changed it.
   const show = (next: PlacementState) => {
     setState(next);
-    if (next.status === "finished") finished.current();
+    if (next.status === "finished" && next.asked > 0) finished.current();
   };
   const start = () => {
     setBusy(true);
@@ -143,19 +143,31 @@ export function PlacementModal({ roadmapId, L, onClose, onFinished }: { roadmapI
           </div>
         </form>
       )}
-      {state?.status === "finished" && (
-        <div className="stack" role="status">
-          <h2>{L.plDone}</h2>
-          <p className="muted">{L.plKnown(state.known.length, state.known_minutes, state.total_minutes)}</p>
-          {state.skipped.length > 0 && <p className="faint">{L.plSkipped(state.skipped.length)}</p>}
-          <p className="faint">{L.plAfter}</p>
-          <div className="row" style={{ justifyContent: "flex-end" }}>
-            <Button variant="primary" onClick={onClose}>
-              {L.done}
-            </Button>
+      {state?.status === "finished" &&
+        (state.asked === 0 ? (
+          <div className="stack" role="status">
+            {/* Every stage was skipped: no markable exercise, so "done" would mislead. */}
+            <h2>{L.plNoneTitle}</h2>
+            <p className="muted">{L.plNone}</p>
+            <div className="row" style={{ justifyContent: "flex-end" }}>
+              <Button variant="primary" onClick={onClose}>
+                {L.done}
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="stack" role="status">
+            <h2>{L.plDone}</h2>
+            <p className="muted">{L.plKnown(state.known.length, state.known_minutes, state.total_minutes)}</p>
+            {state.skipped.length > 0 && <p className="faint">{L.plSkipped(state.skipped.length)}</p>}
+            <p className="faint">{L.plAfter}</p>
+            <div className="row" style={{ justifyContent: "flex-end" }}>
+              <Button variant="primary" onClick={onClose}>
+                {L.done}
+              </Button>
+            </div>
+          </div>
+        ))}
     </Modal>
   );
 }
