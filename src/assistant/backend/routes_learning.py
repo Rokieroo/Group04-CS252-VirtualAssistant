@@ -393,6 +393,7 @@ def attempt(
                 exists = db.scalar(
                     select(Notification.id).where(
                         Notification.user_id == user.id,
+                        Notification.roadmap_id == roadmap.id,
                         Notification.message == msg,
                         Notification.read.is_(False),
                     )

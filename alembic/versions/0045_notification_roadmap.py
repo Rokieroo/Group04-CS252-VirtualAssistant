@@ -56,7 +56,11 @@ def upgrade() -> None:
         bind.execute(
             sa.text(
                 "UPDATE notifications SET roadmap_id = :roadmap_id WHERE id = :id "
-                "AND EXISTS (SELECT 1 FROM roadmaps WHERE id = :roadmap_id)"
+                "AND EXISTS ("
+                "SELECT 1 FROM roadmaps "
+                "WHERE roadmaps.id = :roadmap_id "
+                "AND roadmaps.user_id = notifications.user_id"
+                ")"
             ),
             {"roadmap_id": roadmap_id, "id": notification_id},
         )
