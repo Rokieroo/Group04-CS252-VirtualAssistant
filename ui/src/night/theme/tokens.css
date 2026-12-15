@@ -1,0 +1,181 @@
+/*
+ * Design tokens for the Pathly Night/Light UI (ui/src/night).
+ *
+ * Layered semantic contract:
+ *   1. Every component and screen stylesheet consumes tokens from this file only.
+ *   2. `:root` defines the default Night (dark) palette plus static typography/radius scales.
+ *   3. Each `:root[data-theme="<id>"]` block overrides the exact same semantic token set so
+ *      switching themes repoints every surface, border, ink, status colour and graph primitive.
+ *      Parity between `:root` and each theme block is enforced by `ui/src/night/test/css.test.ts`.
+ */
+
+:root {
+  /* Static scale tokens (shared across all themes) */
+  --sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, monospace;
+  --serif: 'Newsreader', Georgia, serif;
+  --r: 16px;
+  --r-sm: 10px;
+
+  /* 1. Canvas & elevation surfaces */
+  --bg: #0b0a12;
+  --bg2: #100e1a;
+  --glass: rgb(20 18 32 / .72);
+  --glass2: rgb(28 25 44 / .78);
+  --surface-solid: #16131f;
+  --surface-rail: rgb(11 10 18 / .6);
+  --surface-panel: rgb(14 12 24 / .92);
+  --surface-menu: rgb(20 18 32 / .98);
+  --surface-card-soft: rgb(16 14 28 / .55);
+  --surface-header: rgb(16 14 26 / .96);
+  --surface-input: rgb(255 255 255 / .03);
+  --surface-subtle: rgb(255 255 255 / .03);
+  --surface-hover: rgb(255 255 255 / .06);
+  --surface-well: rgb(0 0 0 / .25);
+  --surface-avatar: #24203a;
+  --backdrop-scrim: rgb(5 4 10 / .6);
+  --scrollbar: #2a2640;
+
+  /* 2. Borders & hairlines */
+  --line: rgb(255 255 255 / .08);
+  --line2: rgb(255 255 255 / .15);
+  --line-hover: rgb(255 255 255 / .25);
+
+  /* 3. Typography & ink */
+  --text: #eeecf8;
+  --muted: #a19db8;
+  --faint: #8b87a6;
+  --excerpt: #cfc9ec;
+
+  /* 4. Brand accent & semantic status */
+  --lav: #a99cff;
+  --violet: #7b61ff;
+  --teal: #5ee6c1;
+  --mint: #8be08f;
+  --amber: #f5c451;
+  --red: #ff7a8a;
+
+  /* 5. Primary pill action & toggle controls */
+  --pill: #f4f2ff;
+  --pill-hover: #fff;
+  --ink: #0d0b17;
+  --switch-knob: #fff;
+  --switch-on-bg: color-mix(in srgb, var(--lav) 30%, transparent);
+  --switch-knob-shadow: 0 1px 3px rgb(0 0 0 / .35);
+
+  /* 6. Stage & progress states */
+  --locked: #3d3954;
+  --locked-stroke: #5a5574;
+  --locked-fill: #1b1828;
+  --progress: #fff;
+
+  /* 7. Tinted alert text */
+  --alert-amber-text: #f7dfa4;
+  --alert-red-text: #ffc4cc;
+  --alert-lav-text: #d7d0ff;
+  --alert-teal-text: #bff5e5;
+
+  /* 8. Elevation shadows */
+  --shadow-sm: 0 8px 24px rgb(0 0 0 / .4);
+  --shadow-md: 0 20px 50px rgb(0 0 0 / .5);
+  --shadow-lg: 0 30px 80px rgb(0 0 0 / .6);
+  --shadow-panel: -24px 0 60px rgb(0 0 0 / .35);
+
+  /* 9. Backdrop & knowledge-graph primitives */
+  --dot-grid: rgb(255 255 255 / .05);
+  --bar-track: rgb(255 255 255 / .07);
+  --graph-edge: rgb(255 255 255 / .14);
+  --graph-link: rgb(207 198 255 / .2);
+  --graph-link-spoke: rgb(207 198 255 / .32);
+  --graph-link-hl: rgb(238 236 248 / .75);
+  --graph-link-hl-calm: rgb(238 236 248 / .4);
+  --graph-dot: #cfc6ff;
+  --hub-core: #fff;
+
+  /* 10. Companion scene backdrop */
+  --scene-open: radial-gradient(circle at 70% 25%, rgb(245 196 81 / .5), transparent 40%), linear-gradient(160deg, #2b1f5c, #13101f);
+
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  /* 1. Canvas & elevation surfaces */
+  --bg: #f6f5fb;
+  --bg2: #eceaf5;
+  --glass: rgb(255 255 255 / .78);
+  --glass2: rgb(255 255 255 / .92);
+  --surface-solid: #ffffff;
+  --surface-rail: rgb(255 255 255 / .76);
+  --surface-panel: rgb(255 255 255 / .94);
+  --surface-menu: rgb(255 255 255 / .98);
+  --surface-card-soft: rgb(255 255 255 / .82);
+  --surface-header: rgb(246 245 251 / .96);
+  --surface-input: rgb(255 255 255 / .86);
+  --surface-subtle: rgb(24 20 48 / .04);
+  --surface-hover: rgb(24 20 48 / .07);
+  --surface-well: rgb(24 20 48 / .045);
+  --surface-avatar: #e6e2f6;
+  --backdrop-scrim: rgb(24 20 48 / .28);
+  --scrollbar: #c6c0dc;
+
+  /* 2. Borders & hairlines */
+  --line: rgb(24 20 48 / .1);
+  --line2: rgb(24 20 48 / .18);
+  --line-hover: rgb(24 20 48 / .3);
+
+  /* 3. Typography & ink */
+  --text: #161326;
+  --muted: #4c4766;
+  --faint: #5d5778;
+  --excerpt: #3a3554;
+
+  /* 4. Brand accent & semantic status */
+  --lav: #5b42e0;
+  --violet: #4b32cc;
+  --teal: #09775e;
+  --mint: #1c7536;
+  --amber: #965800;
+  --red: #c2253b;
+
+  /* 5. Primary pill action & toggle controls */
+  --pill: #1b1730;
+  --pill-hover: #0e0b1c;
+  --ink: #f8f7ff;
+  --switch-knob: #fff;
+  --switch-on-bg: var(--violet);
+  --switch-knob-shadow: 0 1px 3px rgb(24 20 48 / .24);
+
+  /* 6. Stage & progress states */
+  --locked: #b7b2cb;
+  --locked-stroke: #8a84a3;
+  --locked-fill: #eceaf5;
+  --progress: #1b1730;
+
+  /* 7. Tinted alert text */
+  --alert-amber-text: #6b3e00;
+  --alert-red-text: #8f192a;
+  --alert-lav-text: #3a2799;
+  --alert-teal-text: #065442;
+
+  /* 8. Elevation shadows */
+  --shadow-sm: 0 6px 20px rgb(24 20 48 / .09);
+  --shadow-md: 0 16px 40px rgb(24 20 48 / .13);
+  --shadow-lg: 0 24px 64px rgb(24 20 48 / .17);
+  --shadow-panel: -18px 0 44px rgb(24 20 48 / .11);
+
+  /* 9. Backdrop & knowledge-graph primitives */
+  --dot-grid: rgb(24 20 48 / .09);
+  --bar-track: rgb(24 20 48 / .09);
+  --graph-edge: rgb(24 20 48 / .18);
+  --graph-link: color-mix(in srgb, var(--lav) 28%, transparent);
+  --graph-link-spoke: color-mix(in srgb, var(--lav) 42%, transparent);
+  --graph-link-hl: rgb(24 20 48 / .62);
+  --graph-link-hl-calm: rgb(24 20 48 / .36);
+  --graph-dot: color-mix(in srgb, var(--lav) 70%, var(--bg));
+  --hub-core: var(--violet);
+
+  /* 10. Companion scene backdrop */
+  --scene-open: radial-gradient(circle at 70% 25%, rgb(245 196 81 / .45), transparent 45%), linear-gradient(160deg, #e7e1ff, #f5f3ff);
+
+  color-scheme: light;
+}
