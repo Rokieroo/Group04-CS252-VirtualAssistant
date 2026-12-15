@@ -654,3 +654,37 @@ def test_chat_provider_records_usage_and_cost_on_companion_reply():
     assert blank.cost_usd == pytest.approx(0.000075)
 
 
+
+
+@pytest.mark.parametrize(
+    "message, expected",
+    [
+        ("What is two-phase locking?", "Q&A"),
+        ("Giải thích BFS giúp mình", "Hỏi đáp"),
+        ("Điểm cực trị là gì?", "Hỏi đáp"),  # "điểm" here is a topic, not a score
+        ("Thanks Mina!", "You're welcome"),
+        ("Cảm ơn nha", "Không có gì"),
+        ("Bye!", "See you"),
+    ],
+)
+def test_offline_reply_answers_what_was_said_not_always_the_summary(message, expected):
+    reply = Companion().reply(context(), message)
+    assert (reply.provider, reply.fallback_reason) == ("offline", "not_configured")
+    assert expected in reply.text
+    assert "45" not in reply.text  # no weekly minutes summary
+
+
+@pytest.mark.parametrize(
+    "message", ["Hi", "What is my progress?", "Hôm nay mình nên học gì?", "why am I so slow"]
+)
+def test_offline_progress_questions_still_get_the_summary(message):
+    reply = Companion().reply(context(), message)
+    assert "45" in reply.text and "1/3" in reply.text
+
+
+def test_offline_thanks_names_the_next_session_and_falls_back_on_provider_error():
+    reply = Companion().reply(context(), "thanks")
+    assert "Algebra, at 09:00 07/01" in reply.text
+    provider = StubProvider(error=ProviderUnavailable("ReadTimeout"))
+    failed = Companion(provider).reply(context(next_session=None), "Explain recursion")
+    assert failed.fallback_reason == "provider_unavailable" and "Q&A" in failed.text

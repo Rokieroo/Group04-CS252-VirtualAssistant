@@ -57,6 +57,59 @@ MOOD_NOTES_VI = {
 }
 
 
+# What the offline reply answers (#12 of the 14/12 test report): the progress summary
+# used to be the reply to every message. Progress words win over the others, so
+# "what is my schedule?" still gets the summary.
+# Narrow on purpose: "điểm cực trị là gì", "z-score" or "lịch sử" are topic questions.
+_OFFLINE_PROGRESS = re.compile(
+    r"\b(?:progress|schedule|today|tomorrow|deadline|due|my score|test score|study next|"
+    r"study plan|tiến độ|lịch học|thời khóa biểu|hôm nay|ngày mai|hạn nộp|điểm bài|"
+    r"điểm kiểm tra|điểm test|điểm của mình|học gì|học phần nào|kế hoạch học)\b"
+)
+# Definition questions only: "why am I so slow?" is not a question about a topic.
+_OFFLINE_CONCEPT = re.compile(
+    r"\b(?:what (?:is|are|does)|explain|define|definition|how does|difference between|"
+    r"là gì|giải thích|định nghĩa|nghĩa là gì|khác nhau)\b"
+)
+_OFFLINE_THANKS = re.compile(r"\b(?:thanks?|thank you|thx|tks|cảm ơn|cám ơn)\b")
+_OFFLINE_BYE = re.compile(r"\b(?:bye|goodbye|see you|good night|tạm biệt|chúc ngủ ngon)\b")
+
+
+def _offline_intent(message: str) -> str:
+    """``concept``, ``thanks``, ``bye`` or ``progress`` (the summary, the default)."""
+    text = " ".join((message or "").casefold().split())
+    if _OFFLINE_PROGRESS.search(text):
+        return "progress"
+    for intent, pattern in (
+        ("concept", _OFFLINE_CONCEPT),
+        ("thanks", _OFFLINE_THANKS),
+        ("bye", _OFFLINE_BYE),
+    ):
+        if pattern.search(text):
+            return intent
+    return "progress"
+
+
+OFFLINE_SHORT_REPLIES = {
+    "concept": {
+        "en": "[Offline mode] I can't explain topics without the AI model, {name}. "
+        "Ask it in your course's Q&A: it answers from your own syllabus and materials, "
+        "with the page it comes from.",
+        "vi": "[Chế độ offline] Khi không có AI, mình chưa giải thích được kiến thức, {name} ơi. "
+        "Bạn hỏi trong mục Hỏi đáp của khóa học nhé: câu trả lời lấy từ đề cương và tài "
+        "liệu của bạn, kèm số trang.",
+    },
+    "thanks": {
+        "en": "[Offline mode] You're welcome, {name}! {next_step}",
+        "vi": "[Chế độ offline] Không có gì đâu {name}! {next_step}",
+    },
+    "bye": {
+        "en": "[Offline mode] See you, {name}. {next_step}",
+        "vi": "[Chế độ offline] Hẹn gặp lại {name} nhé. {next_step}",
+    },
+}
+
+
 def _reply_language(message: str, account_level: str) -> MinaLanguage:
     """Match user language, defaulting to Vietnamese for K-12 unless clearly English."""
     detected = mina_language(message)
@@ -302,14 +355,16 @@ class Companion:
         if self.provider is None:
             if require_live:
                 raise ProviderUnavailable("No chat model is configured.")
-            return self._offline(context, "not_configured", language=language)
+            return self._offline(context, "not_configured", language=language, message=message)
         try:
             text = self.provider.complete(self._messages(context, message, language))
         except ProviderUnavailable as exc:
             logger.warning("Companion provider unavailable (%s)", exc)
             if require_live:
                 raise
-            offline = self._offline(context, "provider_unavailable", language=language)
+            offline = self._offline(
+                context, "provider_unavailable", language=language, message=message
+            )
             usage = getattr(self.provider, "last_usage", None)
             if isinstance(usage, tuple) and len(usage) == 3:
                 in_tok, out_tok, cost = usage
@@ -397,11 +452,27 @@ class Companion:
 
     @staticmethod
     def _offline(
-        context: CompanionContext, reason: str, language: MinaLanguage = "en"
+        context: CompanionContext,
+        reason: str,
+        language: MinaLanguage = "en",
+        message: str = "",
     ) -> CompanionReply:
         name = context.name
         session = context.next_session
         progress = context.weekly_progress
+        intent = _offline_intent(message)
+        if intent != "progress":
+            if session:
+                when = f"{session.starts_at.astimezone(ZoneInfo(context.timezone)):%H:%M %d/%m}"
+                next_step = (
+                    f"Buổi học tiếp theo: {session.title}, lúc {when}."
+                    if language == "vi"
+                    else f"Next session: {session.title}, at {when}."
+                )
+            else:
+                next_step = ""
+            text = OFFLINE_SHORT_REPLIES[intent][language].format(name=name, next_step=next_step)
+            return CompanionReply(text.strip(), "offline", reason)
         if language == "vi":
             opening = {
                 "warm": f"Mình ở đây đồng hành cùng bạn, {name}.",

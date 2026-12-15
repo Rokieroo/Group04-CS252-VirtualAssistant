@@ -77,3 +77,17 @@ it("asks a cited question, marks it and reports what the roadmap skips", async (
   expect(await screen.findByText(/roadmap shortened by 60 \/ 120 min/)).toBeTruthy();
   expect(onFinished).toHaveBeenCalledTimes(1);
 });
+
+it("says there was nothing to ask when no stage has a markable exercise", async () => {
+  vi.spyOn(placementApi, "startPlacement").mockResolvedValue({
+    ...asking,
+    status: "finished",
+    asked: 0,
+    question: null,
+    skipped: ["n1"],
+  });
+  render(<PlacementDialog roadmapId="r1" onClose={() => {}} onFinished={() => {}} />);
+
+  expect(await screen.findByText(/No questions to ask yet/)).toBeTruthy();
+  expect(screen.queryByText(/You already know/)).toBeNull();
+});

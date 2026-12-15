@@ -143,7 +143,19 @@ export function PlacementModal({ roadmapId, L, onClose, onFinished }: { roadmapI
           </div>
         </form>
       )}
-      {state?.status === "finished" && (
+      {state?.status === "finished" && state.asked === 0 && (
+        <div className="stack" role="status">
+          {/* Every stage was skipped: no markable exercise, so "done" would mislead. */}
+          <h2>{L.plNoneTitle}</h2>
+          <p className="muted">{L.plNone}</p>
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <Button variant="primary" onClick={onClose}>
+              {L.done}
+            </Button>
+          </div>
+        </div>
+      )}
+      {state?.status === "finished" && state.asked > 0 && (
         <div className="stack" role="status">
           <h2>{L.plDone}</h2>
           <p className="muted">{L.plKnown(state.known.length, state.known_minutes, state.total_minutes)}</p>

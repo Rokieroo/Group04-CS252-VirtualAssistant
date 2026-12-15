@@ -114,7 +114,22 @@ export function PlacementDialog({
           </button>
         </form>
       )}
-      {state?.status === "finished" && (
+      {state?.status === "finished" && state.asked === 0 && (
+        <div role="status">
+          <p>
+            No questions to ask yet: no stage has an exercise with an answer
+            key, so the roadmap is unchanged.
+          </p>
+          <p className="sm">
+            Add materials with exercises, or open a stage and mark it as known
+            yourself.
+          </p>
+          <button className="button" type="button" onClick={onClose}>
+            View graph
+          </button>
+        </div>
+      )}
+      {state?.status === "finished" && state.asked > 0 && (
         <div role="status">
           <p>
             You already know {state.known.length} stages: roadmap shortened by{" "}
