@@ -5,6 +5,7 @@ import { installPreview } from "./data/preview";
 import NightApp from "./NightApp";
 import { applySavedTheme } from "./theme/theme";
 import "./theme/fonts";
+import "./theme/tokens.css";
 import "./theme/night.css";
 
 // Without a backend the Night UI runs on recorded sample data (see data/preview.ts).

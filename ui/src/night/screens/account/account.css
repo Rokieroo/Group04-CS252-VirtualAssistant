@@ -2,7 +2,7 @@
 
 /* ---- Mina ---- */
 /* The walking sprite (components/Mina) reuses .mina-launcher: undo Night's orb launcher. */
-.mina-path{z-index:30;--color-surface:var(--surface-menu);--color-text:var(--text);--color-line:var(--line2);--color-tint:color-mix(in srgb,var(--lav) 12%,transparent);--color-primary-ink:var(--lav);--shadow-md:var(--shadow-md)}
+.mina-path{z-index:30;--color-surface:var(--surface-menu);--color-text:var(--text);--color-line:var(--line2);--color-tint:color-mix(in srgb,var(--lav) 12%,transparent);--color-primary-ink:var(--lav)}
 .mina-path .mina-launcher{position:absolute;right:auto;top:auto;bottom:var(--mina-lift,0px);z-index:auto;width:clamp(85px,11vw,130px);height:auto;display:block;border:0;border-radius:14px;background:transparent;box-shadow:none}
 .mina-path .mina-launcher[hidden]{display:none}
 @media (max-width:720px){.mina-path{bottom:76px}}
@@ -72,7 +72,6 @@ body[data-screen="chat"] #view{padding-bottom:22px}
 .acc-set .set-row > label.field,.acc-set .set-row > .acc-wide{justify-self:stretch}
 .acc-hint{font-size:12.5px}
 .acc-side{position:sticky;top:0}
-.acc-theme{border-color:var(--lav);background:color-mix(in srgb,var(--lav) 6%,transparent)}
 .acc-themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .acc-theme-btn{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--text);text-align:left;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
 .acc-theme-btn:hover{border-color:var(--line-hover);background:var(--surface-subtle)}

@@ -14,6 +14,7 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
+import type { ThemeMode } from "../theme/presets";
 
 type BtnVariant = "primary" | "ghost" | "danger" | undefined;
 export function Button({
@@ -317,7 +318,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 /** Sun (light) or crescent moon (dark) glyph shared by the topbar toggle and Settings. */
-export function ThemeIcon({ mode }: { mode: "dark" | "light" }) {
+export function ThemeIcon({ mode }: { mode: ThemeMode }) {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true">
       {mode === "dark" ? (

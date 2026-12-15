@@ -1,8 +1,8 @@
 /* Entry screens (#336, #417): sign-in, first run, upload, courses home. Theme classes do most of it. */
-.si-error{color:var(--red,#ff8a8a);font-size:12.5px}
+.si-error{color:var(--red);font-size:12.5px}
 .si-consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted)}
 .si-consent input{width:auto;margin-top:3px}
-.auth-card .field input[aria-invalid="true"]{border-color:var(--red,#ff8a8a)}
+.auth-card .field input[aria-invalid="true"]{border-color:var(--red)}
 
 .en-error-start{margin-top:12px;text-align:left}
 .en-progress{text-align:left}
