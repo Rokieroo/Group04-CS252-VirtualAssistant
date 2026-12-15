@@ -1,3 +1,4 @@
+import { PathlyLogo } from "../PathlyLogo";
 import type { ReactNode } from "react";
 import { nav, pageLabels, routeOf, settingsIcon, type Page } from "../navigation";
 
@@ -64,7 +65,7 @@ export function Navigation({
         className="brand"
         onClick={() => items.go(home)}
       >
-        <span aria-hidden="true">✦</span> <b>Pathly</b>
+        <PathlyLogo size={32} /> <b>Pathly</b>
       </a>
       <div className="workspace-label">YOUR WORKSPACE</div>
       <nav aria-label="Main navigation">

@@ -1,3 +1,4 @@
+import { PathlyLogo } from "../../PathlyLogo";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../data/AppData";
 import { useLivingGraph } from "../graph/LivingGraph";
@@ -91,7 +92,7 @@ export function Shell({
         {!bare && (
           <aside className="rail" aria-label="Primary">
             <a className="brand" href={href("courses")} title={k12 ? "Pathly · khoá học của bạn" : "Pathly · your courses"}>
-              <span aria-hidden="true">✦</span>
+              <PathlyLogo />
               <b className="sr">Pathly</b>
             </a>
             <nav>

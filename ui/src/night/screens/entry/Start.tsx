@@ -1,3 +1,4 @@
+import { PathlyLogo } from "../../../PathlyLogo";
 import { useState } from "react";
 import { useApp } from "../../data/AppData";
 import { useCrumb } from "../../shell/Shell";
@@ -23,7 +24,7 @@ export default function Start() {
     <div className={goal ? "start en-start-goal" : "start"}>
       <div className="start-inner">
         <div className="brand" style={{ margin: goal ? "0 auto 14px" : "0 auto 22px" }} aria-hidden="true">
-          ✦
+          <PathlyLogo />
         </div>
         <h1>{title}</h1>
         <p className="sub">{sub}</p>
