@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import math
 import re
+from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
 from pydantic import ValidationError
 
 from app.syllabus.extract import NotASyllabus
+from app.syllabus.grounding import PageIndex, _contains, _key, grounded_pieces
 from app.syllabus.line_extract import (
     _chapter_lesson_scopes,
     _grading_rows,
@@ -23,213 +26,286 @@ from app.syllabus.preview_models import (
     SyllabusPreview,
     Warning,
     _check_pages,
-    _contains,
-    _key,
     find_anchors,
-    grounded_pieces,
     parse_date,
 )
-from app.syllabus.rows import is_chapter_heading, is_exam_title, repeats_by_design
+from app.syllabus.rows import calendar_week_bound, is_chapter_heading, repeats_by_design
 from app.syllabus.schema import MAX_WEEK, ParsedSyllabus
 
-_BLOOM = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
-_KINDS = {"quiz", "midterm", "final", "project", "homework", "other"}
+_BLOOM = frozenset({"remember", "understand", "apply", "analyze", "evaluate", "create"})
+_KINDS = frozenset({"quiz", "midterm", "final", "project", "homework", "other"})
+_SECTIONS = ("outcomes", "weeks", "assessments", "textbooks")
 
 
-def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
-    try:
-        parsed = ParsedSyllabus.model_validate(data).model_dump(exclude_none=True)
-    except ValidationError:
-        # Provider output can contain document text or secrets; never echo it.
-        raise InvalidSyllabusResponse("Syllabus JSON does not match the schema") from None
-    warnings: list[Warning] = []
-    graded = _grading_rows(pages)
-    schedule_table_weeks = {
-        (row["source_page"], row["week"]) for row in _schedule_table_weeks(pages)
-    }
-    numbered_weeks = bool(schedule_table_weeks) or any(_WEEK.search(p) for p in pages)
+@dataclass
+class _ValidationContext:
+    """Shared pre-indexed page state and warning sink for one syllabus validation pass."""
 
-    def warn(code: str, message: str, path: str, blocking: bool = True) -> None:
-        warnings.append(Warning(code, message, blocking, path))
+    pages: list[str]
+    page_indexes: list[PageIndex]
+    graded_by_page: dict[int, list[tuple[str, float]]]
+    schedule_table_weeks: dict[int, set[int]]
+    numbered_weeks: bool
+    warnings: list[Warning] = field(default_factory=list)
 
-    def cited(row: dict, path: str) -> str | None:
+    @classmethod
+    def build(cls, pages: list[str]) -> _ValidationContext:
+        graded_by_page: dict[int, list[tuple[str, float]]] = defaultdict(list)
+        for page_num, title, weight, _ in _grading_rows(pages):
+            title_key = _key(title)
+            if title_key:
+                graded_by_page[page_num].append((title_key, float(weight.replace(",", "."))))
+
+        table_weeks: dict[int, set[int]] = defaultdict(set)
+        for row in _schedule_table_weeks(pages):
+            table_weeks[row["source_page"]].add(row["week"])
+
+        numbered_weeks = bool(table_weeks) or any(_WEEK.search(p) for p in pages)
+        return cls(
+            pages=pages,
+            page_indexes=[PageIndex.from_text(p) for p in pages],
+            graded_by_page=graded_by_page,
+            schedule_table_weeks=table_weeks,
+            numbered_weeks=numbered_weeks,
+        )
+
+    def warn(self, code: str, message: str, path: str, blocking: bool = True) -> None:
+        self.warnings.append(Warning(code, message, blocking, path))
+
+    def cited_page_num(self, row: dict, path: str) -> int | None:
         page = row.get("source_page")
-        if page is None or page > len(pages) or not pages[page - 1].strip():
-            warn(
+        if page is None or page < 1 or page > len(self.pages) or not self.pages[page - 1].strip():
+            self.warn(
                 "missing_source",
                 "Source page could not be verified; please re-enter this field.",
                 path,
             )
             return None
-        return pages[page - 1]
+        return page
 
+    def page_text(self, page_num: int) -> str:
+        return self.pages[page_num - 1]
+
+    def page_index(self, page_num: int) -> PageIndex:
+        return self.page_indexes[page_num - 1]
+
+    def nearby_indexes(self, page_num: int) -> list[PageIndex]:
+        # A week row a PDF page break cuts in two keeps one page for the whole
+        # row: "2.1 …" of week 4 sits on page 4, its chapter heading on page 3.
+        return [
+            self.page_index(n)
+            for n in (page_num, page_num - 1, page_num + 1)
+            if 1 <= n <= len(self.pages)
+        ]
+
+
+def _ground_course_fields(ctx: _ValidationContext, course: dict) -> None:
     # Course metadata has a separate page for every field (it can span several pages).
-    for field, row in list(parsed["course"].items()):
-        path = f"course.{field}"
-        page = cited(row, path)
+    for field_name, row in list(course.items()):
+        path = f"course.{field_name}"
+        page_num = ctx.cited_page_num(row, path)
+        if page_num is None:
+            del course[field_name]
+            continue
         raw = row["value"]
         # The schema reads credits as a float: 4.0 must match the "4" on the page.
         value = f"{raw:g}" if isinstance(raw, float) else str(raw)
-        valid = page is not None and _contains(value, page)
-        if field in {"term_start", "term_end"} and page is not None:
+        if field_name in {"term_start", "term_end"}:
             target = parse_date(value)
+            page = ctx.page_text(page_num)
             valid = target is not None and target in [
                 parse_date(match.group()) for match in _DATE.finditer(page)
             ]
             if valid:
                 row["value"] = target.isoformat()
+        else:
+            valid = _contains(value, ctx.page_index(page_num))
         if not valid:
-            if page is not None:
-                warn("ungrounded_field", "Field was not found on the source page.", path)
-            del parsed["course"][field]
+            ctx.warn("ungrounded_field", "Field was not found on the source page.", path)
+            del course[field_name]
 
-    for section in ("outcomes", "weeks", "assessments", "textbooks"):
+
+def _ground_outcome(ctx: _ValidationContext, row: dict, page_num: int, path: str) -> bool:
+    code = (row.get("code") or "").strip()
+    if code:
+        codes = {a.value for a in find_anchors([ctx.page_text(page_num)]) if a.kind == "clo"}
+        if re.sub(r"\s+", "", code).upper() not in codes:
+            ctx.warn("ungrounded_field", "CLO code was not found on the source page.", path)
+            return False
+        row["code"] = code
+    else:
+        row["code"] = ""
+    if row["bloom_level"] not in _BLOOM:
+        row["bloom_level"] = "understand"
+    return True
+
+
+def _ground_week(ctx: _ValidationContext, row: dict, page_num: int, path: str) -> bool:
+    page = ctx.page_text(page_num)
+    numbers = {int(m.group(1)) for m in _WEEK.finditer(page)} | ctx.schedule_table_weeks.get(
+        page_num, set()
+    )
+    if not row["estimated"] and row["week"] not in numbers:
+        if ctx.numbered_weeks:  # the document numbers its weeks: this one is invented
+            ctx.warn("ungrounded_field", "Week number was not found on the source page.", path)
+            return False
+        # No week number anywhere, only "Lecture 1..19" (MIT 6.7220): the model
+        # grouped lectures into weeks. Keep them as estimates, not lose them all.
+        ctx.warn(
+            "ungrounded_field",
+            "Week number was not found on the source page; it is kept as an estimate.",
+            path,
+        )
+        row["estimated"] = True
+
+    around = ctx.nearby_indexes(page_num)
+    for field_name in ("topics", "readings"):
+        grounded: list[str] = []
+        lost = False
+        for value in row[field_name]:
+            if any(_contains(value, idx) for idx in around):
+                grounded.append(value)
+                continue
+            raw_pieces = grounded_pieces(value, around)
+            if not raw_pieces:
+                lost = True
+                continue
+            for piece in raw_pieces:
+                if piece not in grounded:
+                    grounded.append(piece)
+        if lost:
+            ctx.warn(
+                "ungrounded_field",
+                "Topic or reading was not found on the source page.",
+                f"{path}.{field_name}",
+            )
+        row[field_name] = grounded
+
+    if row["estimated"]:
+        ctx.warn("estimated_week", "Week number was estimated; please verify.", path, False)
+    return True
+
+
+def _ground_assessment(ctx: _ValidationContext, row: dict, page_num: int, path: str) -> bool:
+    page = ctx.page_text(page_num)
+    # A grading table puts "%" in its header: "Thi giữa kỳ | 30 | …" (#291);
+    # only a number in its weight column grounds a weight, never another table's.
+    name = _key(row.get("title", ""))
+    in_table = [
+        weight
+        for title_key, weight in ctx.graded_by_page.get(page_num, ())
+        # The model joins a bilingual row's two lines: "Thi giữa kỳ
+        # (Midterm Examination)" for the row "Thi giữa kỳ | 30".
+        if name == title_key or name.startswith(title_key + " (")
+    ]
+    if "weight" in row and not any(
+        math.isclose(row["weight"], value)
+        for value in [
+            *(float(m.group(1).replace(",", ".")) for m in _PERCENT.finditer(page)),
+            *in_table,
+        ]
+    ):
+        row.pop("weight")
+        ctx.warn("ungrounded_field", "Weight was not found on the source page.", f"{path}.weight")
+    if row.get("kind") not in _KINDS:
+        row["kind"] = "other"
+    if row.get("due"):
+        week, day = _WEEK.fullmatch(row["due"]), parse_date(row["due"])
+        anchors = find_anchors([page])
+        valid = (
+            week and int(week.group(1)) in {a.value for a in anchors if a.kind == "week"}
+        ) or (
+            day and day.isoformat() in {a.value for a in anchors if a.kind == "date"}
+        )
+        if not valid:
+            row.pop("due")
+            ctx.warn(
+                "ungrounded_field",
+                "Due date or week was not found on the source page.",
+                f"{path}.due",
+            )
+    return True
+
+
+def _ground_textbook(ctx: _ValidationContext, row: dict, page_num: int, path: str) -> bool:
+    if row.get("authors") and not _contains(row["authors"], ctx.page_index(page_num)):
+        row.pop("authors")
+        ctx.warn(
+            "ungrounded_field",
+            "Authors were not found on the source page.",
+            f"{path}.authors",
+        )
+    return True
+
+
+_SECTION_GROUNDERS = {
+    "outcomes": _ground_outcome,
+    "weeks": _ground_week,
+    "assessments": _ground_assessment,
+    "textbooks": _ground_textbook,
+}
+
+
+def _ground_sections(ctx: _ValidationContext, parsed: dict) -> None:
+    for section in _SECTIONS:
+        ground_row = _SECTION_GROUNDERS[section]
         kept = []
         for index, row in enumerate(parsed[section]):
             path = f"{section}.{index}"
-            page = cited(row, path)
-            if page is None:
+            page_num = ctx.cited_page_num(row, path)
+            if page_num is None:
                 continue
             primary = row.get("text") if section == "outcomes" else row.get("title")
-            if primary is not None and not _contains(primary, page):
-                warn("ungrounded_field", "Content was not found on the source page.", path)
+            if primary is not None and not _contains(primary, ctx.page_index(page_num)):
+                ctx.warn("ungrounded_field", "Content was not found on the source page.", path)
                 continue
-            if section == "outcomes":
-                code = (row.get("code") or "").strip()
-                if code:
-                    codes = {a.value for a in find_anchors([page]) if a.kind == "clo"}
-                    if re.sub(r"\s+", "", code).upper() not in codes:
-                        warn("ungrounded_field", "CLO code was not found on the source page.", path)
-                        continue
-                    row["code"] = code
-                else:
-                    row["code"] = ""
-                if row["bloom_level"] not in _BLOOM:
-                    row["bloom_level"] = "understand"
-            elif section == "weeks":
-                numbers = {int(m.group(1)) for m in _WEEK.finditer(page)} | {
-                    wk for sp, wk in schedule_table_weeks if sp == row["source_page"]
-                }
-                if not row["estimated"] and row["week"] not in numbers:
-                    if numbered_weeks:  # the document numbers its weeks: this one is invented
-                        warn("ungrounded_field", "Week number was not found on the source page.", path)
-                        continue
-                    # No week number anywhere, only "Lecture 1..19" (MIT 6.7220): the model
-                    # grouped lectures into weeks. Keep them as estimates, not lose them all.
-                    warn(
-                        "ungrounded_field",
-                        "Week number was not found on the source page; it is kept as an estimate.",
-                        path,
-                    )
-                    row["estimated"] = True
-                # A week row a PDF page break cuts in two keeps one page for the whole
-                # row: "2.1 …" of week 4 sits on page 4, its chapter heading on page 3.
-                at = row["source_page"]
-                around = [page, *(pages[n - 1] for n in (at - 1, at + 1) if 1 <= n <= len(pages))]
-                for field in ("topics", "readings"):
-                    grounded: list[str] = []
-                    lost = False
-                    for value in row[field]:
-                        if any(_contains(value, p) for p in around):
-                            grounded.append(value)
-                            continue
-                        pieces = [p for p in grounded_pieces(value, around) if p not in grounded]
-                        grounded += pieces
-                        lost = lost or not pieces
-                    if lost:
-                        warn(
-                            "ungrounded_field",
-                            "Topic or reading was not found on the source page.",
-                            f"{path}.{field}",
-                        )
-                    row[field] = grounded
-                if row["estimated"]:
-                    warn("estimated_week", "Week number was estimated; please verify.", path, False)
-            elif section == "assessments":
-                # A grading table puts "%" in its header: "Thi giữa kỳ | 30 | …" (#291);
-                # only a number in its weight column grounds a weight, never another table's.
-                name = _key(row.get("title", ""))
-                in_table = [
-                    float(weight.replace(",", "."))
-                    for at, title, weight, _ in graded
-                    # The model joins a bilingual row's two lines: "Thi giữa kỳ
-                    # (Midterm Examination)" for the row "Thi giữa kỳ | 30".
-                    if at == row["source_page"]
-                    and (name == _key(title) or name.startswith(_key(title) + " ("))
-                ]
-                if "weight" in row and not any(
-                    math.isclose(row["weight"], value)
-                    for value in [
-                        *(float(m.group(1).replace(",", ".")) for m in _PERCENT.finditer(page)),
-                        *in_table,
-                    ]
-                ):
-                    row.pop("weight")
-                    warn(
-                        "ungrounded_field",
-                        "Weight was not found on the source page.",
-                        f"{path}.weight",
-                    )
-                if row.get("kind") not in _KINDS:
-                    row["kind"] = "other"
-                if row.get("due"):
-                    week, day = _WEEK.fullmatch(row["due"]), parse_date(row["due"])
-                    anchors = find_anchors([page])
-                    valid = (
-                        week and int(week.group(1)) in {a.value for a in anchors if a.kind == "week"}
-                    ) or (
-                        day and day.isoformat() in {a.value for a in anchors if a.kind == "date"}
-                    )
-                    if not valid:
-                        row.pop("due")
-                        warn(
-                            "ungrounded_field",
-                            "Due date or week was not found on the source page.",
-                            f"{path}.due",
-                        )
-            elif row.get("authors") and not _contains(row["authors"], page):
-                row.pop("authors")
-                warn(
-                    "ungrounded_field",
-                    "Authors were not found on the source page.",
-                    f"{path}.authors",
-                )
-            kept.append(row)
+            if ground_row(ctx, row, page_num, path):
+                kept.append(row)
         parsed[section] = kept
 
-    assessments = parsed["assessments"]
-    if assessments:
-        total = sum(a.get("weight", 0) for a in assessments)
-        if any("weight" not in a for a in assessments) or abs(total - 100) > 1 + 1e-9:
-            warn("weights_sum", f"Total weight is {total:g}%; must be 100% ± 1.", "assessments")
-    else:
-        warn(
+
+def _validate_assessments_summary(ctx: _ValidationContext, assessments: list[dict]) -> None:
+    if not assessments:
+        ctx.warn(
             "missing_assessments",
             "No assessments extracted; please check the syllabus.",
             "assessments",
             False,
         )
-    weeks = parsed["weeks"]
-    # The model heads every week of a chapter with its heading; keep it in the chapter's
-    # first week, or the roadmap holds "Chương 1. …" once per week as a concept to study.
+        return
+    total = sum(a.get("weight", 0) for a in assessments)
+    if any("weight" not in a for a in assessments) or abs(total - 100) > 1 + 1e-9:
+        ctx.warn("weights_sum", f"Total weight is {total:g}%; must be 100% ± 1.", "assessments")
+
+
+def _deduplicate_chapter_headings(weeks: list[dict]) -> None:
+    """Keep a repeated chapter heading in its chapter's first week only.
+
+    Otherwise the roadmap turns "Chương 1. …" into a repeated study concept on every week.
+    """
     headings: set[str] = set()
     for week in weeks:
         for topic in list(week["topics"]):
             if is_chapter_heading(topic):
-                if _key(topic) in headings and len(week["topics"]) > 1:
+                key = _key(topic)
+                if key in headings and len(week["topics"]) > 1:
                     week["topics"].remove(topic)
-                headings.add(_key(topic))
+                headings.add(key)
+
+
+def _validate_weeks_structure(ctx: _ValidationContext, weeks: list[dict]) -> None:
     numbers = [w["week"] for w in weeks]
     if numbers != sorted(set(numbers)):
-        warn("week_order", "Weeks must increase without duplicates.", "weeks")
+        ctx.warn("week_order", "Weeks must increase without duplicates.", "weeks")
     if numbers and set(range(1, max(numbers) + 1)) - set(numbers):
-        warn("missing_weeks", "There are missing weeks in the schedule.", "weeks", False)
-    available_scopes = {k: list(v) for k, v in _chapter_lesson_scopes(pages).items()}
+        ctx.warn("missing_weeks", "There are missing weeks in the schedule.", "weeks", False)
+
+    available_scopes = {k: list(v) for k, v in _chapter_lesson_scopes(ctx.pages).items()}
     last_scope: dict[tuple[int, str], str] = {}
     seen_topics: dict[str | tuple[str, str, str], int] = {}
     for index, week in enumerate(weeks):
         if not week["topics"]:
-            warn("empty_week", "Week has no topics yet.", f"weeks.{index}", False)
+            ctx.warn("empty_week", "Week has no topics yet.", f"weeks.{index}", False)
         for topic in week["topics"]:
             key = _key(topic)
             lookup = (week["source_page"], key)
@@ -246,17 +322,25 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                 and seen_topics[dedup_key] != week["week"]
                 and not repeats_by_design(topic)  # "Review" in weeks 5 and 10 (CS201)
             ):
-                warn("duplicate_topic", "A topic appears in multiple weeks.", f"weeks.{index}")
+                ctx.warn("duplicate_topic", "A topic appears in multiple weeks.", f"weeks.{index}")
             seen_topics[dedup_key] = week["week"]
-    course = parsed["course"]
+
+
+def _validate_term_and_due_dates(
+    ctx: _ValidationContext,
+    course: dict,
+    weeks: list[dict],
+    assessments: list[dict],
+) -> None:
     start = parse_date(str(course.get("term_start", {}).get("value", "")))
     end = parse_date(str(course.get("term_end", {}).get("value", "")))
     if start and end and start > end:
-        warn("term_order", "Term start date is after term end date.", "course")
+        ctx.warn("term_order", "Term start date is after term end date.", "course")
+
     term_weeks = math.ceil(((end - start).days + 1) / 7) if start and end and start <= end else None
     for index, week in enumerate(weeks):
         if term_weeks and not week["estimated"] and week["week"] > term_weeks:
-            warn(
+            ctx.warn(
                 "week_outside_term",
                 f"Week {week['week']} is after the term ends (week {term_weeks}).",
                 f"weeks.{index}",
@@ -264,46 +348,59 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
             )
         if week["estimated"] and (not term_weeks or week["week"] > term_weeks):
             # #328: non-blocking warning so learners can review & confirm estimated schedules.
-            warn(
+            ctx.warn(
                 "unverified_estimate",
                 "Term dates are incomplete to verify estimated weeks.",
                 f"weeks.{index}",
                 False,
             )
-    # A dated exam row among chapter weeks ("Thi giữa kỳ" in week 9, HUST MI2010) is not
-    # a calendar schedule that a final in week 17 falls outside of.
-    dated = [
-        w["week"]
-        for w in weeks
-        if not w["estimated"] and not all(is_exam_title(t) for t in w["topics"])
-    ]
+
+    max_calendar_week = calendar_week_bound(weeks)
     for index, assessment in enumerate(assessments):
         due = assessment.get("due", "")
         path = f"assessments.{index}.due"
         if not due:
-            warn("missing_due", "Assessment needs a due week or date.", path)
+            ctx.warn("missing_due", "Assessment needs a due week or date.", path)
         elif day := parse_date(due):
             if (start and day < start) or (end and day > end):
-                warn("date_outside_term", "Assessment date is outside the term.", path)
+                ctx.warn("date_outside_term", "Assessment date is outside the term.", path)
             if not start or not end:
-                warn(
+                ctx.warn(
                     "unknown_term",
                     "Term dates are incomplete to validate the due date.",
                     path,
                     False,
                 )
         elif match := _WEEK.fullmatch(due):
-            week = int(match.group(1))
-            # Estimated weeks are chapters in study order, not the calendar: a final in
-            # week 17 after four chapters is not outside the schedule (HUST MI1122).
-            if week < 1 or week > MAX_WEEK or (dated and week > max(dated)):
-                warn(
+            week_num = int(match.group(1))
+            if (
+                week_num < 1
+                or week_num > MAX_WEEK
+                or (max_calendar_week is not None and week_num > max_calendar_week)
+            ):
+                ctx.warn(
                     "due_outside_weeks",
                     "Assessment week is outside the course schedule.",
                     path,
                 )
-    warnings.extend(_assessment_order(assessments, start))
-    return parsed, warnings
+    ctx.warnings.extend(_assessment_order(assessments, start))
+
+
+def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
+    try:
+        parsed = ParsedSyllabus.model_validate(data).model_dump(exclude_none=True)
+    except ValidationError:
+        # Provider output can contain document text or secrets; never echo it.
+        raise InvalidSyllabusResponse("Syllabus JSON does not match the schema") from None
+
+    ctx = _ValidationContext.build(pages)
+    _ground_course_fields(ctx, parsed["course"])
+    _ground_sections(ctx, parsed)
+    _validate_assessments_summary(ctx, parsed["assessments"])
+    _deduplicate_chapter_headings(parsed["weeks"])
+    _validate_weeks_structure(ctx, parsed["weeks"])
+    _validate_term_and_due_dates(ctx, parsed["course"], parsed["weeks"], parsed["assessments"])
+    return parsed, ctx.warnings
 
 
 DuePosition = tuple[Literal["week"], int] | tuple[Literal["date"], date]

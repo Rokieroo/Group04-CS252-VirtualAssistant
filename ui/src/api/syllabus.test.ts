@@ -2,9 +2,11 @@ import { previewRoadmap } from "./core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "./backend";
 import {
+  calendarWeekBound,
   confirmationPayload,
   restoreSavedSyllabus,
   confirmSyllabus,
+  isExamOnlyWeek,
   isExamTitle,
   normalizeDate,
   repeatsByDesign,
@@ -488,5 +490,27 @@ describe("rows a schedule repeats on purpose", () => {
       }).map((w) => w.code);
     expect(codes("Thi giữa kỳ (Midterm Examination)")).not.toContain("due_outside_weeks");
     expect(codes("Ôn tập và luyện đề")).toContain("due_outside_weeks");
+  });
+
+  it("keeps a final or midterm week inside a calendar schedule's upper bound", () => {
+    const draft = {
+      ...valid(),
+      weeks: [
+        { week: 1, topics: ["Foundations"] },
+        { week: 2, topics: ["Retrieval"] },
+        { week: 3, topics: ["Graphs"] },
+        { week: 4, topics: ["Midterm"] },
+      ],
+      assessments: [{ name: "Midterm", weight: 100, due_week: 4 }],
+    };
+    expect(isExamOnlyWeek([])).toBe(false);
+    expect(calendarWeekBound(draft.weeks)).toBe(4);
+    expect(validateDraft(draft).map((w) => w.code)).not.toContain("due_outside_weeks");
+    expect(
+      validateDraft({
+        ...draft,
+        assessments: [{ name: "Final", weight: 100, due_week: 5 }],
+      }).map((w) => w.code),
+    ).toContain("due_outside_weeks");
   });
 });

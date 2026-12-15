@@ -1,7 +1,24 @@
 import { BackendError, call } from "./backend";
 import { courseId, currentCourse } from "./courses";
 import type { SyllabusDraft, UploadOptions, Warning } from "./core";
+import {
+  calendarWeekBound,
+  isChapterHeading,
+  isExamOnlyWeek,
+  isExamTitle,
+  isReviewTitle,
+  repeatsByDesign,
+} from "./syllabusRows";
 import type { Syllabus } from "./types";
+
+export {
+  calendarWeekBound,
+  isChapterHeading,
+  isExamOnlyWeek,
+  isExamTitle,
+  isReviewTitle,
+  repeatsByDesign,
+};
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_TEXT_CHARS = 120000;
@@ -60,34 +77,6 @@ const recalculated = new Set([
   "unknown_term",
   "unverified_estimate",
 ]);
-// Rows a schedule repeats on purpose (same words as src/app/syllabus/rows.py):
-// an exam ("Midterm Exam") or a review ("Review", "Ôn tập giữa kỳ").
-const EXAM_WORDS = new Set(
-  "midterm midterms mid term final finals written in class exam exams examination test quiz milestone kiểm tra thi giữa cuối kì kỳ học năm đánh giá hk hk1 hk2 gk1 gk2 ck1 ck2 i ii 1 2 3 4 the and".split(" "),
-);
-const EXAM_ANCHORS = ["midterm", "midterms", "finals", "exam", "exams", "examination", "test", "quiz", "kiểm", "thi"];
-const REVIEW_ANCHORS = ["review", "revision", "recap", "ôn"];
-const REVIEW_WORDS = new Set([...EXAM_WORDS, ...REVIEW_ANCHORS, "tập", "q", "a", "session", "course"]);
-// A chapter taught over several weeks heads each of them ("Chương 2. …", "Chapter 3: Trees").
-const CHAPTER = /^(?:chương|chapter|unit|phần|part|module|chủ\s*đề|chuyên\s*đề)\s+(?:\d+[\w.-]*|[ivx]+)\b/iu;
-function titleWords(title: string) {
-  const words = new Set(
-    title.normalize("NFC").replace(/\([^)]*\)/g, " ").toLocaleLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [],
-  );
-  const only = (allowed: Set<string>) => words.size > 0 && [...words].every((w) => allowed.has(w));
-  const any = (anchors: string[]) => anchors.some((w) => words.has(w));
-  return { only, any };
-}
-/** A row that only names an exam ("Midterm Exam", "Kiểm tra giữa kì I"), as in rows.py. */
-export function isExamTitle(title: string): boolean {
-  const { only, any } = titleWords(title);
-  return only(EXAM_WORDS) && any(EXAM_ANCHORS);
-}
-export function repeatsByDesign(title: string): boolean {
-  if (CHAPTER.test(title.normalize("NFC").trim())) return true;
-  const { only, any } = titleWords(title);
-  return isExamTitle(title) || (only(REVIEW_WORDS) && any(REVIEW_ANCHORS));
-}
 export function validateDraft(d: SyllabusDraft): Warning[] {
   const hasEnteredContent =
     d.weeks.length > 0 || d.outcomes.length > 0 || d.assessments.length > 0;
@@ -189,15 +178,7 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
         "weeks." + i,
       );
   });
-  // Estimated weeks are chapters in study order, not the calendar (same rule as the server).
-  // A dated exam row among chapter weeks ("Thi giữa kỳ" in week 9) is not a calendar either.
-  const maxDatedWeek = Math.max(
-    0,
-    ...d.weeks
-      .filter((w) => !w.estimated && !w.topics.every(isExamTitle))
-      .map((w) => w.week)
-      .filter(Number.isFinite),
-  );
+  const maxDatedWeek = calendarWeekBound(d.weeks);
   d.assessments.forEach((a, i) => {
     const path = `assessments.${i}`;
     if (!a.name.trim()) add("assessment_empty", "Enter the assessment name.", path);

@@ -11,9 +11,15 @@ import pytest
 
 from app.ingest import detect_media_type, extract_pages
 from app.llm import FakeLLM
-from app.syllabus import preview_syllabus
-from app.syllabus.preview_models import _contains, grounded_pieces
-from app.syllabus.rows import is_exam_title, is_review_title, repeats_by_design
+from app.syllabus import preview_syllabus, validate_syllabus
+from app.syllabus.grounding import PageIndex, _contains, _wrapped_in, grounded_pieces
+from app.syllabus.rows import (
+    calendar_week_bound,
+    is_exam_only_week,
+    is_exam_title,
+    is_review_title,
+    repeats_by_design,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -188,3 +194,58 @@ def test_rows_that_repeat_by_design(title, exam, review):
 )
 def test_a_chapter_heading_repeats_over_its_weeks(title, heading):
     assert repeats_by_design(title) is heading
+
+
+def test_calendar_schedule_ending_with_exam_week_allows_due_on_that_week():
+    page = (
+        "Week 1: Foundations\nWeek 2: Retrieval\nWeek 3: Graphs\nWeek 4: Midterm\n"
+        "Midterm 100% Week 4"
+    )
+    data = {
+        "course": {},
+        "outcomes": [],
+        "weeks": [
+            {"week": 1, "topics": ["Foundations"], "readings": [], "source_page": 1, "estimated": False},
+            {"week": 2, "topics": ["Retrieval"], "readings": [], "source_page": 1, "estimated": False},
+            {"week": 3, "topics": ["Graphs"], "readings": [], "source_page": 1, "estimated": False},
+            {"week": 4, "topics": ["Midterm"], "readings": [], "source_page": 1, "estimated": False},
+        ],
+        "assessments": [
+            {"title": "Midterm", "weight": 100, "due": "week 4", "kind": "midterm", "source_page": 1}
+        ],
+        "textbooks": [],
+    }
+    preview = validate_syllabus(data, [page]).to_dict()
+    assert not _blocking(preview, "due_outside_weeks")
+    assert not is_exam_only_week([])
+    assert calendar_week_bound(data["weeks"]) == 4
+
+
+def test_wrapped_grounding_handles_long_paragraphs_without_recursion_error():
+    words = [f"word{i}" for i in range(1200)]
+    # Interleave a cell marker every 20 words so substring match fails and _wrapped_in runs.
+    cells = [" ".join(words[i : i + 20]) + " | col" for i in range(0, len(words), 20)]
+    page = "\n".join(cells)
+    assert _wrapped_in(words, PageIndex.from_text(page)) is True
+
+
+def test_deduplicated_grounded_pieces_in_same_week_do_not_warn_ungrounded():
+    page = "Week 1: Chủ đề 11A (8 tiết): 1. Hệ điều hành (1t)"
+    data = {
+        "course": {},
+        "outcomes": [],
+        "weeks": [
+            {
+                "week": 1,
+                "topics": ["Chủ đề 11A - 1. Hệ điều hành", "Chủ đề 11A - 2 tiết"],
+                "readings": [],
+                "source_page": 1,
+                "estimated": False,
+            }
+        ],
+        "assessments": [],
+        "textbooks": [],
+    }
+    preview = validate_syllabus(data, [page]).to_dict()
+    assert preview["parsed"]["weeks"][0]["topics"] == ["Chủ đề 11A", "1. Hệ điều hành"]
+    assert not _blocking(preview, "ungrounded_field")
