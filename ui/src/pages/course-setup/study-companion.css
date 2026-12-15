@@ -21,16 +21,6 @@
   letter-spacing: -0.5px;
   white-space: nowrap;
 }
-.study-companion .brand > span {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--color-primary);
-  font-size: 22px;
-  color: white;
-}
 .study-companion .workspace-label {
   margin: 38px 10px 18px;
   font-size: 10px;

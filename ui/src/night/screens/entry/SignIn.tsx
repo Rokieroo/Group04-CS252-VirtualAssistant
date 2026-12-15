@@ -1,4 +1,4 @@
-import { PathlyLogo } from "../../../PathlyLogo";
+import { PathlyLogo } from "../../../components/PathlyLogo";
 import { useState, type FormEvent } from "react";
 import { authenticate } from "../../../api/account";
 import { BackendError, errorMessage } from "../../../api/backend";

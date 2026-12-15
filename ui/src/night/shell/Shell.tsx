@@ -1,4 +1,4 @@
-import { PathlyLogo } from "../../PathlyLogo";
+import { PathlyLogo } from "../../components/PathlyLogo";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../data/AppData";
 import { useLivingGraph } from "../graph/LivingGraph";

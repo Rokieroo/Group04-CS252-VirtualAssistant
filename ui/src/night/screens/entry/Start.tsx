@@ -1,4 +1,4 @@
-import { PathlyLogo } from "../../../PathlyLogo";
+import { PathlyLogo } from "../../../components/PathlyLogo";
 import { useState } from "react";
 import { useApp } from "../../data/AppData";
 import { useCrumb } from "../../shell/Shell";

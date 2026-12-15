@@ -1,4 +1,4 @@
-import { PathlyLogo } from "../PathlyLogo";
+import { PathlyLogo } from "./PathlyLogo";
 import { useState, type FormEvent } from "react";
 import type { Authenticate } from "../api/account";
 import { isMinor, validateAuth, type AuthErrors, type AuthForm } from "../auth";

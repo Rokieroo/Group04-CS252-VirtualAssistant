@@ -160,9 +160,9 @@ test("mock login, upload and concept edits work across navigation", async ({
     );
   });
   await page.goto("/");
-  const mark = page.locator(".auth-brand > span");
-  await expect(mark).toHaveCSS("background-image", /^linear-gradient/);
-  await expect(mark).toHaveCSS("color", "rgb(16, 21, 30)");
+  const mark = page.locator(".auth-brand > img");
+  await expect(mark).toBeVisible();
+  await expect(mark).toHaveAttribute("src", /pathly\.png$/);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByLabel("Email", { exact: true })).toHaveAttribute(
     "aria-invalid",

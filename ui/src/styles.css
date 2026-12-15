@@ -359,13 +359,6 @@ main {
   padding-left: 10px;
   height: 42px;
 }
-.brand span {
-  font-size: 30px;
-  background: var(--gradient-glow);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
 .workspace-label {
   font-size: 11px;
   color: var(--color-nav-muted);
@@ -1605,9 +1598,6 @@ legend {
 }
 .auth-brand {
   color: var(--color-primary-ink);
-}
-.auth-brand span {
-  background-image: var(--gradient-text);
 }
 .auth-card h1 {
   font-size: var(--text-xl);

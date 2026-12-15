@@ -1,4 +1,4 @@
-import { PathlyLogo } from "../PathlyLogo";
+import { PathlyLogo } from "./PathlyLogo";
 import type { ReactNode } from "react";
 import { nav, pageLabels, routeOf, settingsIcon, type Page } from "../navigation";
 
