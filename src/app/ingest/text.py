@@ -1,6 +1,7 @@
 """Plain text pasted from a course page, cut into PAGE_CHARS pieces."""
 
 import re
+import unicodedata
 
 from app.ingest.base import DocumentFormat, InvalidDocument, split_text
 from app.ingest.pdf import PdfFormat
@@ -10,6 +11,41 @@ _INVISIBLE_WORD_CHARS = re.compile(r"[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
 _NUMBERED_PREFIX = re.compile(r"\d+(?:\.\d+)*[.)]")
 _UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
 _UTF32_LE_BOM = b"\xff\xfe\x00\x00"
+
+
+def _vietnamese_letters() -> frozenset[str]:
+    vowels = "aăâeêioôơuưy"
+    tones = ("", "\u0300", "\u0301", "\u0303", "\u0309", "\u0323")
+    letters = {
+        unicodedata.normalize("NFC", vowel + tone) for vowel in vowels for tone in tones
+    }
+    letters |= {"đ"}
+    return frozenset(letters | {letter.upper() for letter in letters})
+
+
+_VIETNAMESE_LETTERS = _vietnamese_letters()
+_CP1258_IGNORED_PUNCTUATION = frozenset("•–—‘’“”…₫\xa0")
+
+
+def _decode_windows_vietnamese(data: bytes) -> str | None:
+    """Read Windows-1258, the old Windows Vietnamese code page, only when it clearly is one.
+
+    Notepad on an older Vietnamese Windows saves "ANSI" text this way. Any single-byte
+    file decodes as cp1258, so it is accepted only when at least 90% of non-ASCII
+    characters (ignoring common cp1258 punctuation and NBSP) are Vietnamese letters and
+    at least one is outside Latin-1 (ă, ơ, ư, đ, ạ, ...).
+    """
+    try:
+        text = unicodedata.normalize("NFC", data.decode("cp1258"))
+    except UnicodeDecodeError:
+        return None
+    non_ascii = [
+        char for char in text if ord(char) > 127 and char not in _CP1258_IGNORED_PUNCTUATION
+    ]
+    vietnamese = [char for char in non_ascii if char in _VIETNAMESE_LETTERS]
+    if not any(ord(char) > 0xFF for char in vietnamese):
+        return None
+    return text if len(vietnamese) >= 0.9 * len(non_ascii) else None
 
 
 def _has_utf16_bom(data: bytes) -> bool:
@@ -58,7 +94,10 @@ class TextFormat(DocumentFormat):
         try:
             text = data.decode("utf-16" if _has_utf16_bom(data) else "utf-8-sig")
         except UnicodeDecodeError as exc:
-            raise InvalidDocument("not UTF-8 or UTF-16") from exc
+            legacy = None if _has_utf16_bom(data) else _decode_windows_vietnamese(data)
+            if legacy is None:
+                raise InvalidDocument("not UTF-8 or UTF-16") from exc
+            text = legacy
         if "\x00" in text:
             raise InvalidDocument("binary content")
         cleaned = _INVISIBLE_WORD_CHARS.sub("", text)

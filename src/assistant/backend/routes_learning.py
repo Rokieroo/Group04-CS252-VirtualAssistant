@@ -393,12 +393,15 @@ def attempt(
                 exists = db.scalar(
                     select(Notification.id).where(
                         Notification.user_id == user.id,
+                        Notification.roadmap_id == roadmap.id,
                         Notification.message == msg,
                         Notification.read.is_(False),
                     )
                 )
                 if exists is None:
-                    db.add(Notification(user_id=user.id, message=msg))
+                    db.add(
+                        Notification(user_id=user.id, roadmap_id=roadmap.id, message=msg)
+                    )
         db.commit()
     return result
 
