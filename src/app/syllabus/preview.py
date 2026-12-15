@@ -132,13 +132,19 @@ class _CheckedClient(LLMClient):
 
 
 # A PDF whose font lacks Vietnamese letters (LibreOffice falls back to another font for
-# them) comes out of pypdf with control characters where letters were (#494).
-_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+# them) or has a broken ToUnicode CMap comes out of pypdf with control characters or
+# U+FFFD replacement characters where letters were (#494).
+_GARBLED_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffd]")
 _GARBLED_MIN = 5
+_GARBLED_MESSAGE = (
+    "Some letters in this file could not be read, so names may be wrong. "
+    "This often happens with a PDF whose font has no Vietnamese letters; "
+    "upload the DOCX or TXT, or a PDF saved with embedded fonts."
+)
 
 
 def _garbled_characters(pages: list[str]) -> int:
-    return sum(len(_CONTROL_CHARS.findall(page)) for page in pages)
+    return sum(len(_GARBLED_CHARS.findall(page)) for page in pages)
 
 
 def _preview_contract(parsed: dict) -> dict:
@@ -215,7 +221,14 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
         or len(offline_courses) >= 3
         or (bool(header) and (bool(fallback["weeks"]) or client is not None))
     )
+    garbled = _garbled_characters(pages) >= _GARBLED_MIN
     if not signature:
+        if garbled:
+            raise NotASyllabus(
+                "No weeks, assessments, or CLOs could be read because this file has "
+                "garbled text. This often happens with a PDF whose font has no Vietnamese "
+                "letters; upload the DOCX or TXT, or a PDF saved with embedded fonts."
+            )
         raise NotASyllabus(
             "No weeks, assessments, or CLOs found; attach this document to a stage instead."
         )
@@ -267,18 +280,9 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
     ]
     parsed, warnings = _validate(data, pages)
     warnings = prior_warnings + warnings + _program_warnings(program_courses)
-    if _garbled_characters(pages) >= _GARBLED_MIN:
+    if garbled:
         # Not blocking: the learner can still fix the fields by hand (#494).
-        warnings.append(
-            Warning(
-                "garbled_text",
-                "Some letters in this file could not be read, so names may be wrong. "
-                "This often happens with a PDF whose font has no Vietnamese letters; "
-                "upload the DOCX or TXT, or a PDF saved with embedded fonts.",
-                False,
-                "",
-            )
-        )
+        warnings.append(Warning("garbled_text", _GARBLED_MESSAGE, False, ""))
     if input_type == "program_curriculum" and program_courses:
         warnings = [w for w in warnings if w.code != "missing_assessments"]
     if not any(parsed[section] for section in ("weeks", "assessments", "outcomes")) and not (
