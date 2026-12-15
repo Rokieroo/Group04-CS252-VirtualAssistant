@@ -654,17 +654,20 @@ def test_chat_provider_records_usage_and_cost_on_companion_reply():
     assert blank.cost_usd == pytest.approx(0.000075)
 
 
-
-
 @pytest.mark.parametrize(
     "message, expected",
     [
         ("What is two-phase locking?", "Q&A"),
+        ("What's two-phase locking?", "Q&A"),
         ("Giải thích BFS giúp mình", "Hỏi đáp"),
+        ("Giai thich BFS giup minh", "Hỏi đáp"),
+        ("Two-phase locking la gi?", "Hỏi đáp"),
         ("Điểm cực trị là gì?", "Hỏi đáp"),  # "điểm" here is a topic, not a score
         ("Thanks Mina!", "You're welcome"),
         ("Cảm ơn nha", "Không có gì"),
+        ("Cam on nha", "Không có gì"),
         ("Bye!", "See you"),
+        ("Tam biet Mina", "Hẹn gặp lại"),
     ],
 )
 def test_offline_reply_answers_what_was_said_not_always_the_summary(message, expected):
@@ -675,7 +678,14 @@ def test_offline_reply_answers_what_was_said_not_always_the_summary(message, exp
 
 
 @pytest.mark.parametrize(
-    "message", ["Hi", "What is my progress?", "Hôm nay mình nên học gì?", "why am I so slow"]
+    "message",
+    [
+        "Hi",
+        "What is my progress?",
+        "Hôm nay mình nên học gì?",
+        "Hom nay minh nen hoc gi?",
+        "why am I so slow",
+    ],
 )
 def test_offline_progress_questions_still_get_the_summary(message):
     reply = Companion().reply(context(), message)

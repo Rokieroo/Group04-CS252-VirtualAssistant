@@ -28,6 +28,13 @@ from app.companion.mina import (
     mina_reply_violation,
     outside_mina_scope,
 )
+from app.companion.offline import (
+    MOOD_NOTES,
+    MOOD_NOTES_VI,
+    OFFLINE_SHORT_REPLIES,
+    classify_offline_intent,
+    render_offline_reply,
+)
 from app.companion.persona import COMMON_PROMPT, MODES, PERSONALITIES, SYSTEM_PROMPT
 from app.llm.base import LLMResult
 from app.llm.usage import record_usage
@@ -42,72 +49,23 @@ _ENGLISH_HINT_WORD = re.compile(
     r"please|help|explain|describe|tell|show|learn|study|schedule|test|score|recursion|"
     r"algorithm|math|tired|stressed|happy|fine|great|bad|sad|today|tomorrow|sorry|bye|goodbye)\b"
 )
-# Offline mood lines; their keys are the moods a context may carry.
-MOOD_NOTES = {
-    "neutral": "",
-    "happy": "Glad to hear you are in good spirits. ",
-    "stressed": "It sounds like you are under pressure. Take a short break and pick one small step. ",
-    "tired": "If you are tired, take a rest before continuing. ",
-}
-MOOD_NOTES_VI = {
-    "neutral": "",
-    "happy": "Rất vui khi thấy bạn đang có tinh thần tốt. ",
-    "stressed": "Nghe có vẻ bạn đang hơi áp lực. Nghỉ ngắn một chút rồi chọn một bước nhỏ thôi nhé. ",
-    "tired": "Nếu bạn đang mệt thì nhớ nghỉ ngơi trước khi học tiếp nhé. ",
-}
+_offline_intent = classify_offline_intent
 
-
-# What the offline reply answers (#12 of the 14/12 test report): the progress summary
-# used to be the reply to every message. Progress words win over the others, so
-# "what is my schedule?" still gets the summary.
-# Narrow on purpose: "điểm cực trị là gì", "z-score" or "lịch sử" are topic questions.
-_OFFLINE_PROGRESS = re.compile(
-    r"\b(?:progress|schedule|today|tomorrow|deadline|due|my score|test score|study next|"
-    r"study plan|tiến độ|lịch học|thời khóa biểu|hôm nay|ngày mai|hạn nộp|điểm bài|"
-    r"điểm kiểm tra|điểm test|điểm của mình|học gì|học phần nào|kế hoạch học)\b"
-)
-# Definition questions only: "why am I so slow?" is not a question about a topic.
-_OFFLINE_CONCEPT = re.compile(
-    r"\b(?:what (?:is|are|does)|explain|define|definition|how does|difference between|"
-    r"là gì|giải thích|định nghĩa|nghĩa là gì|khác nhau)\b"
-)
-_OFFLINE_THANKS = re.compile(r"\b(?:thanks?|thank you|thx|tks|cảm ơn|cám ơn)\b")
-_OFFLINE_BYE = re.compile(r"\b(?:bye|goodbye|see you|good night|tạm biệt|chúc ngủ ngon)\b")
-
-
-def _offline_intent(message: str) -> str:
-    """``concept``, ``thanks``, ``bye`` or ``progress`` (the summary, the default)."""
-    text = " ".join((message or "").casefold().split())
-    if _OFFLINE_PROGRESS.search(text):
-        return "progress"
-    for intent, pattern in (
-        ("concept", _OFFLINE_CONCEPT),
-        ("thanks", _OFFLINE_THANKS),
-        ("bye", _OFFLINE_BYE),
-    ):
-        if pattern.search(text):
-            return intent
-    return "progress"
-
-
-OFFLINE_SHORT_REPLIES = {
-    "concept": {
-        "en": "[Offline mode] I can't explain topics without the AI model, {name}. "
-        "Ask it in your course's Q&A: it answers from your own syllabus and materials, "
-        "with the page it comes from.",
-        "vi": "[Chế độ offline] Khi không có AI, mình chưa giải thích được kiến thức, {name} ơi. "
-        "Bạn hỏi trong mục Hỏi đáp của khóa học nhé: câu trả lời lấy từ đề cương và tài "
-        "liệu của bạn, kèm số trang.",
-    },
-    "thanks": {
-        "en": "[Offline mode] You're welcome, {name}! {next_step}",
-        "vi": "[Chế độ offline] Không có gì đâu {name}! {next_step}",
-    },
-    "bye": {
-        "en": "[Offline mode] See you, {name}. {next_step}",
-        "vi": "[Chế độ offline] Hẹn gặp lại {name} nhé. {next_step}",
-    },
-}
+__all__ = [
+    "MAX_REPLY_CHARS",
+    "MOOD_NOTES",
+    "MOOD_NOTES_VI",
+    "OFFLINE_SHORT_REPLIES",
+    "ChatProvider",
+    "Companion",
+    "CompanionContext",
+    "CompanionReply",
+    "NextSession",
+    "PendingTask",
+    "ProviderTimeout",
+    "ProviderUnavailable",
+    "_offline_intent",
+]
 
 
 def _reply_language(message: str, account_level: str) -> MinaLanguage:
@@ -118,42 +76,6 @@ def _reply_language(message: str, account_level: str) -> MinaLanguage:
     if account_level == "k12" and not _ENGLISH_HINT_WORD.search((message or "").casefold()):
         return "vi"
     return "en"
-
-
-def _progress_note(snapshot: dict | None, language: MinaLanguage) -> str:
-    """Live course progress and today's sessions for the offline reply (leading space)."""
-    if not snapshot:
-        return ""
-    parts: list[str] = []
-    score = snapshot.get("last_test_score_pct")
-    insight_vi = snapshot.get("insight_message_vi")
-    if language == "vi":
-        if insight_vi:
-            parts.append(str(insight_vi))
-        if score is not None and (not insight_vi or f"{score}%" not in str(insight_vi)):
-            parts.append(f"Điểm bài test gần nhất: {score}%.")
-    else:
-        total = snapshot.get("total_stages")
-        if total:
-            stage = snapshot.get("active_stage_title")
-            parts.append(
-                f"Course progress: {snapshot.get('verified_passed_count', 0)}/{total} stages "
-                f"passed by test, now on Week {snapshot.get('current_week', 1)}"
-                + (f" ({stage})." if stage else ".")
-            )
-        if score is not None:
-            parts.append(f"Latest test score: {score}%.")
-    today = snapshot.get("today") or []
-    if today:
-        done = " (đã xong)" if language == "vi" else " (done)"
-        word = "lúc" if language == "vi" else "at"
-        items = ", ".join(
-            f"{item['title']} {word} {item['local_time']}"
-            + (done if item.get("status") == "completed" else "")
-            for item in today[:3]
-        )
-        parts.append(f"Hôm nay: {items}." if language == "vi" else f"Today: {items}.")
-    return (" " + " ".join(parts)) if parts else ""
 
 
 @dataclass(frozen=True)
@@ -457,62 +379,4 @@ class Companion:
         language: MinaLanguage = "en",
         message: str = "",
     ) -> CompanionReply:
-        name = context.name
-        session = context.next_session
-        progress = context.weekly_progress
-        intent = _offline_intent(message)
-        if intent != "progress":
-            if session:
-                when = f"{session.starts_at.astimezone(ZoneInfo(context.timezone)):%H:%M %d/%m}"
-                next_step = (
-                    f"Buổi học tiếp theo: {session.title}, lúc {when}."
-                    if language == "vi"
-                    else f"Next session: {session.title}, at {when}."
-                )
-            else:
-                next_step = ""
-            text = OFFLINE_SHORT_REPLIES[intent][language].format(name=name, next_step=next_step)
-            return CompanionReply(text.strip(), "offline", reason)
-        if language == "vi":
-            opening = {
-                "warm": f"Mình ở đây đồng hành cùng bạn, {name}.",
-                "direct": f"{name}, cùng xem nhanh tiến độ của bạn nhé.",
-                "playful": f"Từng bước nhỏ thôi {name} ơi — bắt đầu nào!",
-            }[context.personality]
-            mood = MOOD_NOTES_VI[context.mood]
-            next_step = (
-                f"Buổi học tiếp theo: {session.title}, lúc "
-                f"{session.starts_at.astimezone(ZoneInfo(context.timezone)):%H:%M %d/%m}."
-                if session
-                else "Hãy thêm giờ rảnh để xem lịch học gợi ý phù hợp với bạn."
-            )
-            score_note = _progress_note(context.context_snapshot, "vi")
-            return CompanionReply(
-                f"[Chế độ offline] {opening} {mood}Tuần này bạn đã học "
-                f"{progress['completed_minutes']} phút và hoàn thành {progress['completed_tasks']}/"
-                f"{progress['total_tasks']} nhiệm vụ đến hạn.{score_note} {next_step} "
-                "Mọi thay đổi lịch học cần bạn xác nhận trước khi lưu.",
-                "offline",
-                reason,
-            )
-        opening = {
-            "warm": f"I'm here to support you, {name}.",
-            "direct": f"{name}, let's review your progress.",
-            "playful": f"One small step at a time, {name} — let's get started!",
-        }[context.personality]
-        mood = MOOD_NOTES[context.mood]
-        next_step = (
-            f"Next session: {session.title}, at "
-            f"{session.starts_at.astimezone(ZoneInfo(context.timezone)):%H:%M %d/%m}."
-            if session
-            else "Add your available hours to preview a study plan that fits your schedule."
-        )
-        score_note = _progress_note(context.context_snapshot, "en")
-        return CompanionReply(
-            f"[Offline mode] {opening} {mood}This week you completed "
-            f"{progress['completed_minutes']} minutes and {progress['completed_tasks']}/"
-            f"{progress['total_tasks']} due tasks.{score_note} {next_step} "
-            "Any schedule changes require your confirmation to save.",
-            "offline",
-            reason,
-        )
+        return CompanionReply(render_offline_reply(context, language, message), "offline", reason)

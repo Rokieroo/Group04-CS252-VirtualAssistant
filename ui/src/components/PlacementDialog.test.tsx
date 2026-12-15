@@ -86,8 +86,10 @@ it("says there was nothing to ask when no stage has a markable exercise", async 
     question: null,
     skipped: ["n1"],
   });
-  render(<PlacementDialog roadmapId="r1" onClose={() => {}} onFinished={() => {}} />);
+  const onFinished = vi.fn();
+  render(<PlacementDialog roadmapId="r1" onClose={() => {}} onFinished={onFinished} />);
 
   expect(await screen.findByText(/No questions to ask yet/)).toBeTruthy();
   expect(screen.queryByText(/You already know/)).toBeNull();
+  expect(onFinished).not.toHaveBeenCalled();
 });

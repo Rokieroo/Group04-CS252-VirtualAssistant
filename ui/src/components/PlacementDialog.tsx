@@ -22,10 +22,10 @@ export function PlacementDialog({
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
 
-  // The finished result is saved on the graph's nodes: tell the caller to reload.
+  // The finished result is saved on the graph's nodes: reload only when answers changed it.
   function show(next: PlacementState) {
     setState(next);
-    if (next.status === "finished") onFinished();
+    if (next.status === "finished" && next.asked > 0) onFinished();
   }
 
   useEffect(() => {
@@ -114,42 +114,42 @@ export function PlacementDialog({
           </button>
         </form>
       )}
-      {state?.status === "finished" && state.asked === 0 && (
-        <div role="status">
-          <p>
-            No questions to ask yet: no stage has an exercise with an answer
-            key, so the roadmap is unchanged.
-          </p>
-          <p className="sm">
-            Add materials with exercises, or open a stage and mark it as known
-            yourself.
-          </p>
-          <button className="button" type="button" onClick={onClose}>
-            View graph
-          </button>
-        </div>
-      )}
-      {state?.status === "finished" && state.asked > 0 && (
-        <div role="status">
-          <p>
-            You already know {state.known.length} stages: roadmap shortened by{" "}
-            {state.known_minutes} / {state.total_minutes} min.
-          </p>
-          {state.skipped.length > 0 && (
-            <p className="sm">
-              {state.skipped.length} stages had no exercises to test and were
-              kept as-is.
+      {state?.status === "finished" &&
+        (state.asked === 0 ? (
+          <div role="status">
+            <p>
+              No questions to ask yet: no stage has an exercise with an answer
+              key, so the roadmap is unchanged.
             </p>
-          )}
-          <p className="sm">
-            Known stages are marked on the graph; open any stage to adjust if
-            needed.
-          </p>
-          <button className="button" type="button" onClick={onClose}>
-            View graph
-          </button>
-        </div>
-      )}
+            <p className="sm">
+              Add materials with exercises, or open a stage and mark it as known
+              yourself.
+            </p>
+            <button className="button" type="button" onClick={onClose}>
+              View graph
+            </button>
+          </div>
+        ) : (
+          <div role="status">
+            <p>
+              You already know {state.known.length} stages: roadmap shortened by{" "}
+              {state.known_minutes} / {state.total_minutes} min.
+            </p>
+            {state.skipped.length > 0 && (
+              <p className="sm">
+                {state.skipped.length} stages had no exercises to test and were
+                kept as-is.
+              </p>
+            )}
+            <p className="sm">
+              Known stages are marked on the graph; open any stage to adjust if
+              needed.
+            </p>
+            <button className="button" type="button" onClick={onClose}>
+              View graph
+            </button>
+          </div>
+        ))}
       {busy && !state && <p role="status">Preparing questions…</p>}
     </Modal>
   );

@@ -31,8 +31,10 @@ it.each([
 ])("explains a placement with no question instead of calling it done (k12=%s)", async (k12, title) => {
   vi.spyOn(placementApi, "startPlacement").mockResolvedValue(nothingToAsk);
   const L = labelsFor(k12);
-  render(<PlacementModal roadmapId="r1" L={L} onClose={() => {}} onFinished={() => {}} />);
+  const onFinished = vi.fn();
+  render(<PlacementModal roadmapId="r1" L={L} onClose={() => {}} onFinished={onFinished} />);
 
   expect(await screen.findByText(title)).toBeTruthy();
   expect(screen.queryByText(L.plDone)).toBeNull();
+  expect(onFinished).not.toHaveBeenCalled();
 });
