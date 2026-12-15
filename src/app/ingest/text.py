@@ -24,20 +24,24 @@ def _vietnamese_letters() -> frozenset[str]:
 
 
 _VIETNAMESE_LETTERS = _vietnamese_letters()
+_CP1258_IGNORED_PUNCTUATION = frozenset("•–—‘’“”…₫\xa0")
 
 
 def _decode_windows_vietnamese(data: bytes) -> str | None:
     """Read Windows-1258, the old Windows Vietnamese code page, only when it clearly is one.
 
     Notepad on an older Vietnamese Windows saves "ANSI" text this way. Any single-byte
-    file decodes as cp1258, so it is accepted only when nearly every non-ASCII letter is
-    a Vietnamese letter and some are letters Latin-1 has not (ă, ơ, ư, đ, ạ, ...).
+    file decodes as cp1258, so it is accepted only when at least 90% of non-ASCII
+    characters (ignoring common cp1258 punctuation and NBSP) are Vietnamese letters and
+    at least one is outside Latin-1 (ă, ơ, ư, đ, ạ, ...).
     """
     try:
         text = unicodedata.normalize("NFC", data.decode("cp1258"))
     except UnicodeDecodeError:
         return None
-    non_ascii = [char for char in text if ord(char) > 127]
+    non_ascii = [
+        char for char in text if ord(char) > 127 and char not in _CP1258_IGNORED_PUNCTUATION
+    ]
     vietnamese = [char for char in non_ascii if char in _VIETNAMESE_LETTERS]
     if not any(ord(char) > 0xFF for char in vietnamese):
         return None

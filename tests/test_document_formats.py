@@ -274,7 +274,14 @@ def test_windows_vietnamese_text_is_read_and_other_legacy_text_is_refused():
     assert blob.decode("utf-8", errors="replace") != syllabus  # not UTF-8
     assert TextFormat().read(blob) == [syllabus]
     assert TextFormat().read(b"Tu\xe2\xccn") == ["Tuần"]
-    # Western European "ANSI" text is not guessed: it would come out with wrong letters.
-    for blob in ("Café, Straße, über".encode("cp1252"), bytes(range(0xA0, 0x100))):
+    # Short Vietnamese snippets with cp1258 punctuation/NBSP are still accepted.
+    short_note = "• Tuần 1 – Mở đầu… “Học phí: 500₫”"
+    assert TextFormat().read(_cp1258(short_note.replace(" ", "\xa0", 1))) == [short_note]
+    # Western European "ANSI" text and non-Vietnamese/mojibake bytes are refused.
+    for blob in (
+        "Café, Straße, über".encode("cp1252"),
+        bytes(range(0xA0, 0x100)),
+        b"Tu\xe2\xccn \xa4\xa7\xa9\xae\xb1",
+    ):
         with pytest.raises(InvalidDocument):
             TextFormat().read(blob)
