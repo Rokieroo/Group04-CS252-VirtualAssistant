@@ -105,12 +105,13 @@ def _mark_replan_needed(db, user_id: str, roadmap: Roadmap) -> None:
     unread = db.scalar(
         select(Notification.id).where(
             Notification.user_id == user_id,
+            Notification.roadmap_id == roadmap.id,
             Notification.message == message,
             Notification.read.is_(False),
         )
     )
     if unread is None:
-        db.add(Notification(user_id=user_id, message=message))
+        db.add(Notification(user_id=user_id, roadmap_id=roadmap.id, message=message))
 
 
 

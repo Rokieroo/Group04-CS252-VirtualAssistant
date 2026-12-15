@@ -698,3 +698,157 @@ def test_replan_notification_fits_its_column_for_a_long_roadmap_title(app, heade
         _mark_replan_needed(db, "user-1", Roadmap(id="rm-long", title="T" * 5000))
         message = next(n.message for n in db.new if isinstance(n, Notification))
     assert len(message) <= 500 and "replan" in message
+
+
+def test_deleting_the_course_removes_its_roadmap_notifications(
+    app, client, headers, course_and_roadmap
+):
+    # #490: nudges about a roadmap used to stay in the list after its course was deleted.
+    course_id, roadmap = course_and_roadmap
+    n1, n2 = roadmap["nodes"][0]["id"], roadmap["nodes"][1]["id"]
+    client.post(
+        f"/api/v1/roadmaps/{roadmap['id']}/graph/edges",
+        headers=headers,
+        json={"parent": n1, "child": n2, "kind": "strict"},
+    )
+    proposal = client.post(f"/api/v1/roadmaps/{roadmap['id']}:replan", headers=headers)
+    assert proposal.status_code == 200, proposal.text
+    with app.state.database.sessions() as db:
+        linked = db.scalars(
+            select(Notification).where(Notification.roadmap_id == roadmap["id"])
+        ).all()
+    messages = sorted(n.message for n in linked)
+    assert len(messages) == 2
+    # The proposal names the roadmap, never its id (#292).
+    assert any(roadmap["title"] in m and m.startswith("Replan proposal") for m in messages)
+    assert all(roadmap["id"] not in m for m in messages)
+
+    deleted = client.delete(f"/api/v1/courses/{course_id}?confirm=true", headers=headers)
+    assert deleted.status_code == 204
+    with app.state.database.sessions() as db:
+        assert db.scalars(select(Notification)).all() == []
+
+
+def test_a_second_replan_proposal_the_same_day_is_still_refused(
+    client, headers, course_and_roadmap
+):
+    _, roadmap = course_and_roadmap
+    first = client.post(f"/api/v1/roadmaps/{roadmap['id']}:replan", headers=headers)
+    assert first.status_code == 200, first.text
+    second = client.post(f"/api/v1/roadmaps/{roadmap['id']}:replan", headers=headers)
+    assert second.status_code == 429
+
+
+def test_same_titled_courses_have_independent_unread_roadmap_nudges(
+    app, client, headers
+):
+    def _create_same_titled_roadmap():
+        c_res = client.post(
+            "/api/v1/courses",
+            headers=headers,
+            json={"title": "Algorithms", "language": "en", "level": "university"},
+        )
+        assert c_res.status_code == 201, c_res.text
+        cid = c_res.json()["id"]
+        r_res = client.post(
+            f"/api/v1/courses/{cid}/roadmap:generate",
+            headers=headers,
+            json={
+                "nodes": [
+                    {"title": "Sorting", "week": 1, "type": "topic", "est_minutes": 60},
+                    {"title": "Graphs", "week": 2, "type": "topic", "est_minutes": 60},
+                ]
+            },
+        )
+        assert r_res.status_code == 201, r_res.text
+        return cid, r_res.json()
+
+    course1_id, rm1 = _create_same_titled_roadmap()
+    _course2_id, rm2 = _create_same_titled_roadmap()
+    assert rm1["title"] == rm2["title"]
+
+    for rm in (rm1, rm2):
+        edge_res = client.post(
+            f"/api/v1/roadmaps/{rm['id']}/graph/edges",
+            headers=headers,
+            json={
+                "parent": rm["nodes"][0]["id"],
+                "child": rm["nodes"][1]["id"],
+                "kind": "strict",
+            },
+        )
+        assert edge_res.status_code == 201, edge_res.text
+
+    with app.state.database.sessions() as db:
+        notifs = db.scalars(select(Notification)).all()
+    assert {n.roadmap_id for n in notifs} == {rm1["id"], rm2["id"]}
+    assert len(notifs) == 2
+
+    deleted = client.delete(f"/api/v1/courses/{course1_id}?confirm=true", headers=headers)
+    assert deleted.status_code == 204
+    with app.state.database.sessions() as db:
+        remaining = db.scalars(select(Notification)).all()
+    assert [n.roadmap_id for n in remaining] == [rm2["id"]]
+
+
+def test_attempt_score_nudge_is_linked_to_roadmap_and_deleted_with_course(
+    app, client, headers, course_and_roadmap
+):
+    import hashlib
+
+    from app.catalog.exercises import quote_hash
+    from assistant.backend.catalog_models import Exercise, NodeExercise
+    from assistant.backend.models import Course, Source
+
+    course_id, roadmap = course_and_roadmap
+    node_id = roadmap["nodes"][0]["id"]
+    page_text = "What is Big-O of binary search? A) O(log n) B) O(n)"
+    with app.state.database.sessions() as db:
+        owner_id = db.get(Course, course_id).owner_id
+        src = Source(
+            course_id=course_id,
+            file_name="quiz.pdf",
+            page=1,
+            text=page_text,
+            kind="material",
+        )
+        db.add(src)
+        db.flush()
+        ex = Exercise(
+            id="ex-nudge-490",
+            origin="user_material",
+            source_id=src.id,
+            page=1,
+            owner_id=owner_id,
+            type="mcq",
+            prompt="What is Big-O of binary search?",
+            choices='["A","B"]',
+            answer="A",
+            location="p.1",
+            quote_hash=quote_hash("What is Big-O of binary search?", ["A", "B"], "A"),
+            source_hash=hashlib.sha256(page_text.encode()).hexdigest(),
+            license="user",
+        )
+        db.add(ex)
+        db.flush()
+        db.add(NodeExercise(node_id=node_id, exercise_id=ex.id, role="practice"))
+        db.commit()
+
+    attempt_res = client.post(
+        f"/api/v1/roadmap-nodes/{node_id}/exercises/ex-nudge-490/attempts",
+        headers=headers,
+        json={"response": "B"},
+    )
+    assert attempt_res.status_code == 201, attempt_res.text
+
+    with app.state.database.sessions() as db:
+        notifs = db.scalars(
+            select(Notification).where(Notification.roadmap_id == roadmap["id"])
+        ).all()
+    assert len(notifs) == 1
+    assert "personalized roadmap proposal" in notifs[0].message
+
+    deleted = client.delete(f"/api/v1/courses/{course_id}?confirm=true", headers=headers)
+    assert deleted.status_code == 204
+    with app.state.database.sessions() as db:
+        assert db.scalars(select(Notification)).all() == []
