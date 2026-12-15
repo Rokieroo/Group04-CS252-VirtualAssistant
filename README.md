@@ -44,12 +44,12 @@
 | --- | --- | --- | --- | --- |
 | 25125052 | Võ Thành Đạt | Leader, Presenter, Developer | `pm`, `devops` | `dat` |
 | 25125040 | Lê Hồng Đăng | QA/QC, Developer | `qa`, `devops` | `dang` |
-| 25125030 | Võ Gia Minh | AI-Integration, Security & Data | `ai`, `dbsec` | `minh` |
+| 25125030 | Võ Gia Minh | AI-Integration, Security & Data | `ai`, `dbsec`, `mina` | `minh` |
 | 25125034 | Trần Quyết Thắng | AI-Integration, Security & Data | `ai`, `dbsec` | `thang` |
 | 25125026 | Lê Phan Đức Mân | UI/UX, Developer | `uiux` | `man` |
 | 25125066 | Nguyễn Quốc Thịnh | UI/UX, Security & Data | `uiux`, `dbsec` | `thinh` |
 
-DevOps không có trong danh sách vai trò của lớp; phần này giao cho hai Developer là Võ Thành Đạt và Lê Hồng Đăng.
+DevOps không có trong danh sách vai trò của lớp; phần này giao cho hai Developer là Võ Thành Đạt và Lê Hồng Đăng. Role `mina` (companion Mina) chỉ dành cho Võ Gia Minh.
 
 ## ⚙️ Cài đặt (Setup)
 

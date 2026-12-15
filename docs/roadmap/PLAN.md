@@ -30,6 +30,7 @@ Tài liệu này là kế hoạch triển khai chính thức của Group 04: tro
 | QA/QC | `qa` | Lê Hồng Đăng |
 | DevOps | `devops` | Lê Hồng Đăng, Võ Thành Đạt |
 | Leader / Presenter | `pm` | Võ Thành Đạt |
+| Mina (companion) | `mina` | Võ Gia Minh (duy nhất) |
 
 **Nhịp tuần (Weekly rhythm):** Thứ Hai: PM mở milestone và issue của tuần · Hằng tối: standup 15 phút · Thứ Tư: merge giữa tuần, gỡ vướng · Thứ Sáu: demo, báo cáo QA, retro, tag release.
 
