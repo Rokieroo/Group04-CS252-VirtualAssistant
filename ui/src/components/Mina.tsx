@@ -26,6 +26,21 @@ const moduleUrl = new URL(
   `${import.meta.env.BASE_URL}companion-motion/mina-renderer.js`, document.baseURI,
 ).href;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+const MENU_HALF_WIDTH = 92;
+
+/**
+ * Where Mina may stand: anywhere inside the browser window. x is a percentage of the walking
+ * rail (below 0 or above 100 leaves the rail), lift is how far her feet are above the rail.
+ */
+function viewportBounds(rail: DOMRect, button: HTMLElement) {
+  const halfWidth = button.offsetWidth / 2;
+  const toPercent = (px: number) => rail.width ? (px - rail.left) / rail.width * 100 : 50;
+  const minX = toPercent(halfWidth);
+  const maxX = Math.max(minX, toPercent(window.innerWidth - halfWidth));
+  const minLift = rail.top - window.innerHeight;
+  const maxLift = Math.max(minLift, rail.top - button.offsetHeight);
+  return { minX, maxX, minLift, maxLift };
+}
 
 function readStoredLauncher(): { pose: "walking" | "seated"; x: number } {
   const fallback = { pose: "walking" as const, x: 50 - Math.cos(.4) * 45 };
@@ -35,7 +50,8 @@ function readStoredLauncher(): { pose: "walking" | "seated"; x: number } {
     const parsed = JSON.parse(raw) as { pose?: unknown; x?: unknown };
     const pose = parsed.pose === "seated" ? "seated" : "walking";
     const x = typeof parsed.x === "number" && Number.isFinite(parsed.x)
-      ? clamp(parsed.x, 5, 95)
+      // The rail is narrower than the window, so a spot near an edge sits outside 0-100.
+      ? clamp(parsed.x, -100, 200)
       : fallback.x;
     return { pose, x };
   } catch {
@@ -170,14 +186,19 @@ export function Mina({
           placement.current.x = left + (right - left) * (1 - Math.cos(angle)) / 2;
         }
         const rail = path.current;
-        if (rail) {
-          const buttonHeight = launcher.current?.offsetHeight ?? 0;
-          const floor = rail.getBoundingClientRect().top;
-          const maxLift = Math.max(0, floor - buttonHeight - 16);
-          placement.current.lift = Math.min(placement.current.lift, maxLift);
+        const button = launcher.current;
+        if (rail && button) {
+          // Keep her inside the window, also after it is resized.
+          const box = rail.getBoundingClientRect();
+          const { minX, maxX, minLift, maxLift } = viewportBounds(box, button);
+          if (box.width) placement.current.x = clamp(placement.current.x, minX, maxX);
+          placement.current.lift = clamp(placement.current.lift, minLift, maxLift);
+          const center = box.left + placement.current.x / 100 * box.width;
+          const menuCenter = clamp(center, MENU_HALF_WIDTH + 8, window.innerWidth - MENU_HALF_WIDTH - 8);
           rail.style.setProperty("--mina-position", `${placement.current.x}%`);
           rail.style.setProperty("--mina-lift", `${placement.current.lift}px`);
-          rail.dataset.menuBelow = String(floor - placement.current.lift - buttonHeight < 158);
+          rail.style.setProperty("--mina-menu-left", `${menuCenter - box.left}px`);
+          rail.dataset.menuBelow = String(box.top - placement.current.lift - button.offsetHeight < 158);
         }
         if (drawLift && pose === "dragging") {
           swing.current *= Math.exp(-elapsed / 180);
@@ -288,13 +309,10 @@ export function Mina({
     }
     const scale = (canvas.current?.offsetWidth || button.offsetWidth) / 250;
     const center = event.clientX - (grip.x - 125) * scale;
-    const halfWidth = button.offsetWidth / 2;
-    const minX = Math.max(0, (halfWidth + 8 - rail.left) / rail.width * 100);
-    const maxX = Math.min(100, (window.innerWidth - halfWidth - 8 - rail.left) / rail.width * 100);
-    const maxLift = Math.max(0, rail.top - button.offsetHeight - 16);
+    const { minX, maxX, minLift, maxLift } = viewportBounds(rail, button);
     placement.current = {
       x: clamp((center - rail.left) / rail.width * 100, minX, maxX),
-      lift: clamp(rail.top - button.offsetHeight + grip.y * scale - event.clientY, 0, maxLift),
+      lift: clamp(rail.top - button.offsetHeight + grip.y * scale - event.clientY, minLift, maxLift),
     };
     swing.current = clamp(swing.current + (event.clientX - active.lastX) * .004, -.065, .065);
     active.lastX = event.clientX;
