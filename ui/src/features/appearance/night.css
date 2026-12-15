@@ -265,15 +265,6 @@
       padding: 0;
       margin-bottom: 14px;
       border-radius: 12px;
-      background: linear-gradient(140deg, #8f7bff, #5b3fe0);
-      box-shadow: 0 0 24px rgb(123 97 255 / 0.55);
-    }
-    :root[data-theme="night"] .study-companion .sidebar .brand > span {
-      width: auto;
-      height: auto;
-      background: none;
-      color: #fff;
-      font-size: 18px;
     }
     :root[data-theme="night"] .study-companion .sidebar :is(.brand b, .workspace-label) {
       position: absolute;

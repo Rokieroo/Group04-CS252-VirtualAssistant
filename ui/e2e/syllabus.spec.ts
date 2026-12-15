@@ -559,9 +559,9 @@ test("saved gradients retain every stop, color the brand and upload labels, and 
       );
     for (const gradient of GRADIENTS) {
       await page.getByText(gradient.label, { exact: true }).click();
-      const icon = page.locator(".sidebar .brand > span");
-      await expect(icon).toHaveCSS("background-image", /^linear-gradient/);
-      await expect(icon).toHaveCSS("color", "rgb(16, 21, 30)");
+      const icon = page.locator(".sidebar .brand > img");
+      await expect(icon).toBeAttached();
+      await expect(icon).toHaveAttribute("src", /pathly\.png$/);
       const treatments = await page
         .locator(
           ".core-setup-progress > strong, .core-upload > h2, .core-upload > .core-text-button",

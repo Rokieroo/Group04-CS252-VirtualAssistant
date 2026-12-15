@@ -1,3 +1,4 @@
+import { PathlyLogo } from "../../../components/PathlyLogo";
 import { useState, type FormEvent } from "react";
 import { authenticate } from "../../../api/account";
 import { BackendError, errorMessage } from "../../../api/backend";
@@ -93,7 +94,7 @@ export default function SignIn() {
   return (
     <div className="auth">
       <div className="auth-hero">
-        <div className="kicker">✦ Pathly</div>
+        <div className="kicker"><PathlyLogo size={32} /> Pathly</div>
         <h1 style={{ marginTop: 14 }}>
           Every course is
           <br />a constellation.
