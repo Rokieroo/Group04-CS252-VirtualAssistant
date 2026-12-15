@@ -71,7 +71,7 @@ def register(sub: argparse._SubParsersAction) -> None:
     ops = p.add_subparsers(dest="devops_command", required=True)
 
     ops.add_parser("check", help="run scripts/check_env.py").set_defaults(func=_check)
-    ops.add_parser("ci", help="run lint + tests + secret scan + benchmark validation").set_defaults(func=_ci)
+    ops.add_parser("ci", help="run lint + tests + secret scan + benchmark validation + ui test/build (if installed)").set_defaults(func=_ci)
 
     branch = ops.add_parser("branch", help="validate branch name (default: current branch)")
     branch.add_argument("name", nargs="?")
