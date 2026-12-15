@@ -43,6 +43,18 @@ def is_review_title(title: str) -> bool:
     return bool(words) and words <= _REVIEW_WORDS and bool(_REVIEW_ANCHORS & words)
 
 
+# A chapter heading ("Chương 2. Ứng dụng…", "Chapter 3: Trees"): a chapter taught over
+# several weeks heads each of them, with or without its sections ("2.1 …").
+_CHAPTER = re.compile(
+    r"(?:chương|chapter|unit|phần|part|module|chủ\s*đề|chuyên\s*đề)\s+(?:\d+[\w.-]*|[ivx]+)\b",
+    re.IGNORECASE,
+)
+
+
+def is_chapter_heading(title: str) -> bool:
+    return _CHAPTER.match(unicodedata.normalize("NFC", title).strip()) is not None
+
+
 def repeats_by_design(title: str) -> bool:
     """A row a schedule may hold in several weeks without being a duplicate topic."""
-    return is_exam_title(title) or is_review_title(title)
+    return is_exam_title(title) or is_review_title(title) or is_chapter_heading(title)

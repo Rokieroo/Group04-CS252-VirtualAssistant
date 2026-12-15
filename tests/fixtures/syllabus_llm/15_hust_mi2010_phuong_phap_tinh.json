@@ -1,0 +1,227 @@
+{
+ "document_kind": "syllabus",
+ "input_type": "outcomes_or_topics",
+ "confidence": 0.95,
+ "classification_reason": "The document is a single-course syllabus containing course information, learning outcomes, assessment plan, and chapters.",
+ "guidance_message": "Pathly sẽ ước tính các tuần học từ cấu trúc chương của đề cương chi tiết này.",
+ "course": {
+  "code": "MI2010",
+  "title": "Phương pháp tính (Numerical methods)",
+  "credits": 2,
+  "term_start": null,
+  "term_end": null,
+  "language": "vi",
+  "source_page": 1
+ },
+ "outcomes": [
+  {
+   "code": "CLO1",
+   "text": "Phân tích và giải các bài toán cơ bản bằng cách sử dụng các phương pháp đã được xây dựng. Apply established methods to analyze and solve basic mathematical problems.",
+   "bloom_level": "apply",
+   "source_page": 2
+  },
+  {
+   "code": "CLO2",
+   "text": "Xây dựng và thực hiện được thuật toán giải quyết vấn đề bằng tư duy, logic chặt chẽ. Construct and apply algorithms to solve problems through structured and logical thinking.",
+   "bloom_level": "apply",
+   "source_page": 2
+  },
+  {
+   "code": "CLO3",
+   "text": "Thể hiện thái độ làm việc nghiêm túc, chủ động sáng tạo, thích nghi với môi trường làm việc có tính cạnh tranh cao. Demonstrate a serious working attitude, be proactive and creative, and adapt to a highly competitive working environment.",
+   "bloom_level": "understand",
+   "source_page": 2
+  }
+ ],
+ "weeks": [
+  {
+   "week": 1,
+   "topics": [
+    "Chương 1. Sai số",
+    "1.1 Các loại sai số",
+    "1.2 Các quy ước viết số gần đúng",
+    "1.3 Sai số trong tính toán"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 3
+  },
+  {
+   "week": 2,
+   "topics": [
+    "Chương 2. Một số phương pháp giải phương trình phi tuyến trong không gian 1 chiều",
+    "2.1 Bài toán",
+    "2.2 Khoảng cách li nghiệm"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 4
+  },
+  {
+   "week": 3,
+   "topics": [
+    "2.3 Phương pháp chia đôi",
+    "2.4 Phương pháp dây cung",
+    "2.5 Phương pháp tiếp tuyến",
+    "2.6 Phương pháp lặp đơn"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 4
+  },
+  {
+   "week": 4,
+   "topics": [
+    "Chương 3. Một số phương pháp giải hệ đại số tuyến tính",
+    "3.1 Bài toán",
+    "3.2 Phương pháp Gauss và Phương pháp Gauss-Jordan"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 5
+  },
+  {
+   "week": 5,
+   "topics": [
+    "3.3 Một số chuẩn thông dụng trong không gian nhiều chiều, sự hội tụ của dãy vector",
+    "3.4 Phương pháp lặp đơn và lặp Jacobi",
+    "3.5 Phương pháp lặp Seidel và lặp Gauss-Seidel"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 5
+  },
+  {
+   "week": 6,
+   "topics": [
+    "Chương 4. Nội suy và bình phương tối thiểu",
+    "4.1 Bài toán xấp xỉ hàm số bằng đa thức nội suy",
+    "4.3 Định lý về sự tồn tại duy nhất của đa thức nội suy",
+    "4.4 Sơ đồ Horner và ứng dụng"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 5
+  },
+  {
+   "week": 7,
+   "topics": [
+    "4.5 Đa thức nội suy Lagrange",
+    "4.6 Đa thức nội suy Newton",
+    "4.7 Phương pháp bình phương tối thiểu"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 6
+  },
+  {
+   "week": 8,
+   "topics": [
+    "Chương 5. Tính gần đúng đạo hàm và tích phân",
+    "5.1 Tính gần đúng đạo hàm",
+    "5.2 Tính gần đúng tích phân"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 6
+  },
+  {
+   "week": 9,
+   "topics": [
+    "Thi giữa kỳ (Midterm Examination)"
+   ],
+   "readings": [],
+   "estimated": false,
+   "source_page": 2
+  },
+  {
+   "week": 10,
+   "topics": [
+    "Chương 6. Giải gần đúng phương trình vi phân thường",
+    "6.1 Bài toán Cauchy cho phương trình vi phân thường",
+    "6.2 Nghiệm và nghiệm gần đúng của bài toán"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 7
+  },
+  {
+   "week": 11,
+   "topics": [
+    "6.3 Phương pháp Euler (ẩn, hiện) và Euler cải tiến",
+    "6.4 Các phương pháp Runge-Kutta"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 7
+  }
+ ],
+ "assessments": [
+  {
+   "title": "Chuyên cần và tích cực",
+   "kind": "other",
+   "weight": 10,
+   "due_week": null,
+   "due_date": null,
+   "source_page": 2
+  },
+  {
+   "title": "Đánh giá liên tục",
+   "kind": "quiz",
+   "weight": 10,
+   "due_week": 10,
+   "due_date": null,
+   "source_page": 2
+  },
+  {
+   "title": "Thi giữa kỳ",
+   "kind": "midterm",
+   "weight": 30,
+   "due_week": 9,
+   "due_date": null,
+   "source_page": 2
+  },
+  {
+   "title": "Thi cuối kỳ",
+   "kind": "final",
+   "weight": 50,
+   "due_week": 17,
+   "due_date": null,
+   "source_page": 2
+  }
+ ],
+ "textbooks": [
+  {
+   "title": "Phương pháp tính",
+   "authors": "Tạ Văn Đĩnh",
+   "required": true,
+   "source_page": 8
+  },
+  {
+   "title": "Giáo trình Phương pháp tính",
+   "authors": "Dương Thủy Vỹ",
+   "required": true,
+   "source_page": 8
+  },
+  {
+   "title": "Giáo trình Phương pháp tính",
+   "authors": "Hà Thị Ngọc Yến, Nguyễn Phương Thùy, Vương Mai Phương",
+   "required": false,
+   "source_page": 8
+  },
+  {
+   "title": "Giáo trình Phương pháp tính và Matlab",
+   "authors": "Lê Trọng Vinh, Trần Minh Toàn",
+   "required": false,
+   "source_page": 8
+  },
+  {
+   "title": "Numerical Methods in Engineering with MATLAB",
+   "authors": "Jaan Kiusalaas",
+   "required": false,
+   "source_page": 8
+  }
+ ],
+ "program_courses": [],
+ "program_edges": []
+}

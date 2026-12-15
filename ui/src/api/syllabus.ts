@@ -68,14 +68,25 @@ const EXAM_WORDS = new Set(
 const EXAM_ANCHORS = ["midterm", "midterms", "finals", "exam", "exams", "examination", "test", "quiz", "kiểm", "thi"];
 const REVIEW_ANCHORS = ["review", "revision", "recap", "ôn"];
 const REVIEW_WORDS = new Set([...EXAM_WORDS, ...REVIEW_ANCHORS, "tập", "q", "a", "session", "course"]);
-export function repeatsByDesign(title: string): boolean {
+// A chapter taught over several weeks heads each of them ("Chương 2. …", "Chapter 3: Trees").
+const CHAPTER = /^(?:chương|chapter|unit|phần|part|module|chủ\s*đề|chuyên\s*đề)\s+(?:\d+[\w.-]*|[ivx]+)\b/iu;
+function titleWords(title: string) {
   const words = new Set(
     title.normalize("NFC").replace(/\([^)]*\)/g, " ").toLocaleLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [],
   );
-  if (!words.size) return false;
-  const only = (allowed: Set<string>) => [...words].every((w) => allowed.has(w));
+  const only = (allowed: Set<string>) => words.size > 0 && [...words].every((w) => allowed.has(w));
   const any = (anchors: string[]) => anchors.some((w) => words.has(w));
-  return (only(EXAM_WORDS) && any(EXAM_ANCHORS)) || (only(REVIEW_WORDS) && any(REVIEW_ANCHORS));
+  return { only, any };
+}
+/** A row that only names an exam ("Midterm Exam", "Kiểm tra giữa kì I"), as in rows.py. */
+export function isExamTitle(title: string): boolean {
+  const { only, any } = titleWords(title);
+  return only(EXAM_WORDS) && any(EXAM_ANCHORS);
+}
+export function repeatsByDesign(title: string): boolean {
+  if (CHAPTER.test(title.normalize("NFC").trim())) return true;
+  const { only, any } = titleWords(title);
+  return isExamTitle(title) || (only(REVIEW_WORDS) && any(REVIEW_ANCHORS));
 }
 export function validateDraft(d: SyllabusDraft): Warning[] {
   const hasEnteredContent =
@@ -179,7 +190,14 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
       );
   });
   // Estimated weeks are chapters in study order, not the calendar (same rule as the server).
-  const maxDatedWeek = Math.max(0, ...d.weeks.filter((w) => !w.estimated).map((w) => w.week).filter(Number.isFinite));
+  // A dated exam row among chapter weeks ("Thi giữa kỳ" in week 9) is not a calendar either.
+  const maxDatedWeek = Math.max(
+    0,
+    ...d.weeks
+      .filter((w) => !w.estimated && !w.topics.every(isExamTitle))
+      .map((w) => w.week)
+      .filter(Number.isFinite),
+  );
   d.assessments.forEach((a, i) => {
     const path = `assessments.${i}`;
     if (!a.name.trim()) add("assessment_empty", "Enter the assessment name.", path);

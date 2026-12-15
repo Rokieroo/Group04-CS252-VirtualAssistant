@@ -12,17 +12,18 @@ import pytest
 from app.ingest import detect_media_type, extract_pages
 from app.llm import FakeLLM
 from app.syllabus import preview_syllabus
-from app.syllabus.preview_models import _contains
+from app.syllabus.preview_models import _contains, grounded_pieces
 from app.syllabus.rows import is_exam_title, is_review_title, repeats_by_design
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _preview(name: str, suffix: str):
+def _preview(name: str, suffix: str, answer_name: str = ""):
     path = ROOT / "eval/syllabus" / f"{name}{suffix}"
     data = path.read_bytes()
     pages = extract_pages(data, detect_media_type(path.name, data))
-    answer = (ROOT / "tests/fixtures/syllabus_llm" / f"{name}.json").read_text(encoding="utf-8")
+    fixture = ROOT / "tests/fixtures/syllabus_llm" / f"{answer_name or name}.json"
+    answer = fixture.read_text(encoding="utf-8")
     return preview_syllabus(pages, FakeLLM(responses={"": answer})).to_dict()
 
 
@@ -45,6 +46,84 @@ def test_hust_pdf_table_keeps_wrapped_outcomes_grades_and_exam_weeks():
     # Four chapters in study order: a final in week 17 is not outside the schedule.
     assert not _blocking(preview, "due_outside_weeks")
     assert "course.credits" not in _blocking(preview, "ungrounded_field")
+
+
+def test_hust_week_cut_by_a_page_break_keeps_its_topics_and_repeated_chapter_headings():
+    # Another Gemini answer for the same PDF: every week repeats its chapter heading, and
+    # week 4 cites page 3 though its section "2.1 …" is the first line of page 4.
+    preview = _preview("14_hust_mi1122_giai_tich_2", ".pdf", "14_hust_mi1122_giai_tich_2.chapters")
+    weeks = {w["week"]: w["topics"] for w in preview["parsed"]["weeks"]}
+    assert weeks[4] == [
+        "Chương 2. Ứng dụng của phép tính vi phân trong hình học",
+        "2.1. Ứng dụng trong hình học phẳng",
+    ]
+    # The heading stays in its chapter's first week only: one roadmap concept, not three.
+    assert weeks[5] == ["2.2. Ứng dụng trong hình học không gian"]
+    assert weeks[10][0] == "Chương 4. Tích phân đường"
+    assert weeks[11] == ["4.2. Tích phân đường loại hai (TP đường của trường vectơ)"]
+    assert not any(p.startswith("weeks.") for p in _blocking(preview, "ungrounded_field"))
+    assert not _blocking(preview, "duplicate_topic")
+
+
+def test_k12_topics_the_model_joined_with_their_chapter_are_split_back_into_page_text():
+    # Gemini wrote "Chủ đề 11A - 1. Hệ điều hành" for "Chủ đề 11A (8 tiết): 1. Hệ điều hành
+    # (1t); …": no week used to survive, so the whole schedule was empty.
+    preview = _preview("12_k12_tin_hoc_11_gdtx", ".txt")
+    weeks = preview["parsed"]["weeks"]
+    assert len(weeks) == 18 and all(w["topics"] for w in weeks)
+    assert weeks[0]["topics"] == ["Chủ đề 11A", "1. Hệ điều hành", "2. Thực hành sử dụng hệ điều hành"]
+    assert not [p for p in _blocking(preview, "ungrounded_field") if p.startswith("weeks.")]
+    assert weeks[1]["topics"][0] == "3. Phần mềm nguồn mở và phần mềm chạy trên Internet"
+    # "Chủ đề 11A" stays in week 1 only; only lessons the model split in "(phần 1)", "(phần 2)"
+    # are still in two weeks (spec 9.2), for the learner to fix.
+    assert _blocking(preview, "duplicate_topic") == ["weeks.10", "weeks.12", "weeks.14"]
+
+
+def test_k12_lesson_joined_with_its_chapter_keeps_the_lesson_line_whole():
+    preview = _preview("31_k12_tieng_anh_10_hk1", ".txt")
+    week4 = preview["parsed"]["weeks"][3]["topics"]
+    assert week4 == [
+        "Chương 1: Family Life",
+        "Bài 4: Speaking & Listening - Sharing Home Duties (2 tiết)",
+        "Bài 5: Writing & Looking Back - A Paragraph about Family Routines (2 tiết)",
+    ]
+    assert not _blocking(preview, "ungrounded_field")
+
+
+def test_lectures_grouped_into_weeks_are_kept_as_estimates_to_check():
+    # MIT 6.7220 numbers lectures, never weeks: all 12 weeks used to be dropped.
+    preview = _preview("20_mit_6_7220_nonlinear_optimization", ".txt")
+    weeks = preview["parsed"]["weeks"]
+    assert [w["week"] for w in weeks] == list(range(1, 13))
+    assert all(w["estimated"] and w["topics"] for w in weeks)
+    assert {f"weeks.{i}" for i in range(12)} <= set(_blocking(preview, "ungrounded_field"))
+
+
+def test_dated_exam_row_among_chapters_does_not_bound_the_final_week():
+    # HUST MI2010: chapters are estimated weeks, the midterm row is "Tuần 9"; the final in
+    # week 17 is not outside a schedule. Section "4.3 …" is on page 6, its week cites 5.
+    preview = _preview("15_hust_mi2010_phuong_phap_tinh", ".pdf")
+    assert not _blocking(preview, "due_outside_weeks")
+    week6 = preview["parsed"]["weeks"][5]["topics"]
+    assert "4.3 Định lý về sự tồn tại duy nhất của đa thức nội suy" in week6
+    assert not [p for p in _blocking(preview, "ungrounded_field") if p.startswith("weeks.")]
+
+
+@pytest.mark.parametrize(
+    "value, page, pieces",
+    [
+        ("Chủ đề 11A - 1. Hệ điều hành", "Chủ đề 11A (8 tiết): 1. Hệ điều hành (1t);",
+         ["Chủ đề 11A", "1. Hệ điều hành"]),
+        ("Chủ đề 1. Dao động (Dao động điều hòa; Sóng dừng)",
+         "Chủ đề 1: Dao động (14 tiết)\nDao động điều hòa; Sóng dừng",
+         ["Chủ đề 1. Dao động", "Dao động điều hòa; Sóng dừng"]),
+        # A count or a lone word is not a topic; words not on the page are never kept.
+        ("Chương 2: Unit 2 - 2 tiết", "Chương 2: Unit 2 (8 tiết). Bài 1 (2 tiết)", ["Chương 2: Unit 2"]),
+        ("Invented chapter - Made up lesson", "Something else entirely", []),
+    ],
+)
+def test_grounded_pieces_keep_only_page_text(value, page, pieces):
+    assert grounded_pieces(value, [page]) == pieces
 
 
 def test_outcomes_and_topics_syllabus_keeps_quoted_outcomes_books_and_review_rows():
@@ -92,3 +171,20 @@ def test_grounding_allows_interleaved_table_cells_only(value, page, found):
 def test_rows_that_repeat_by_design(title, exam, review):
     assert (is_exam_title(title), is_review_title(title)) == (exam, review)
     assert repeats_by_design(title) is (exam or review)
+
+
+@pytest.mark.parametrize(
+    "title, heading",
+    [
+        ("Chương 2. Ứng dụng của phép tính vi phân trong hình học", True),
+        ("Chapter 3: Trees", True),
+        ("Part II - Concurrency", True),
+        ("Chủ đề 11E-ICT", True),
+        ("Chuyên đề 11.1. Trường hấp dẫn", True),
+        ("2.1. Ứng dụng trong hình học phẳng", False),
+        ("Part Introduction", False),
+        ("Chapters of history", False),
+    ],
+)
+def test_a_chapter_heading_repeats_over_its_weeks(title, heading):
+    assert repeats_by_design(title) is heading

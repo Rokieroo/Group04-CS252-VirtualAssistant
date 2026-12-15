@@ -167,6 +167,40 @@ def _wrapped_in(words: list[str], page: str) -> bool:
     return any(word == words[0] and from_here(0, i) for i, word in enumerate(page_words))
 
 
+# Where the model joins a chapter with its sections into one topic: "Chương 1: Family Life
+# - Bài 4: Speaking …", "Chủ đề 1. Dao động (Dao động điều hòa; …)", "Chương 0. Kiến thức
+# chuẩn bị: Trường số phức, Đa thức" (14/12 test report, live Gemini on K-12 and HUS).
+_PIECE_BREAK = re.compile(r"\s+[-–—]\s+|:\s+|;\s*|,\s+|\s*\(|\)\s*")
+_PIECE_TRIM = " \t,;:-–—()."
+_LESSON_LENGTH = re.compile(r"\d+\s*(?:tiết|t|periods?|hours?|giờ|h)", re.IGNORECASE)
+
+
+def grounded_pieces(value: str, pages: list[str]) -> list[str]:
+    """The longest runs of ``value`` written on one of ``pages``, split where the model
+    joined them; a lone count ("2 tiết") or one word is not a topic of its own."""
+    cuts = [0, *(i for m in _PIECE_BREAK.finditer(value) for i in (m.start(), m.end())), len(value)]
+    spans = [(cuts[i], cuts[i + 1]) for i in range(0, len(cuts), 2) if cuts[i] < cuts[i + 1]]
+    pieces: list[str] = []
+    i = 0
+    while i < len(spans):
+        for j in range(len(spans) - 1, i - 1, -1):
+            piece = value[spans[i][0]:spans[j][1]].strip(_PIECE_TRIM)
+            if piece.count("(") > piece.count(")"):  # "Bài 4: … (2 tiết" ends at its ")"
+                piece += ")"
+            if (
+                len(piece.split()) >= 2
+                and not _LESSON_LENGTH.fullmatch(piece)
+                and any(_contains(piece, page) for page in pages)
+            ):
+                if piece not in pieces:
+                    pieces.append(piece)
+                i = j + 1
+                break
+        else:
+            i += 1
+    return pieces
+
+
 def _check_pages(pages: list[str]) -> None:
     if not isinstance(pages, list) or not pages or not all(isinstance(page, str) for page in pages):
         raise ValueError("Provide a nonempty list of page strings")

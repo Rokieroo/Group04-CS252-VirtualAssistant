@@ -26,9 +26,10 @@ from app.syllabus.preview_models import (
     _contains,
     _key,
     find_anchors,
+    grounded_pieces,
     parse_date,
 )
-from app.syllabus.rows import repeats_by_design
+from app.syllabus.rows import is_chapter_heading, is_exam_title, repeats_by_design
 from app.syllabus.schema import MAX_WEEK, ParsedSyllabus
 
 _BLOOM = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
@@ -46,6 +47,7 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
     schedule_table_weeks = {
         (row["source_page"], row["week"]) for row in _schedule_table_weeks(pages)
     }
+    numbered_weeks = bool(schedule_table_weeks) or any(_WEEK.search(p) for p in pages)
 
     def warn(code: str, message: str, path: str, blocking: bool = True) -> None:
         warnings.append(Warning(code, message, blocking, path))
@@ -109,11 +111,32 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                     wk for sp, wk in schedule_table_weeks if sp == row["source_page"]
                 }
                 if not row["estimated"] and row["week"] not in numbers:
-                    warn("ungrounded_field", "Week number was not found on the source page.", path)
-                    continue
+                    if numbered_weeks:  # the document numbers its weeks: this one is invented
+                        warn("ungrounded_field", "Week number was not found on the source page.", path)
+                        continue
+                    # No week number anywhere, only "Lecture 1..19" (MIT 6.7220): the model
+                    # grouped lectures into weeks. Keep them as estimates, not lose them all.
+                    warn(
+                        "ungrounded_field",
+                        "Week number was not found on the source page; it is kept as an estimate.",
+                        path,
+                    )
+                    row["estimated"] = True
+                # A week row a PDF page break cuts in two keeps one page for the whole
+                # row: "2.1 …" of week 4 sits on page 4, its chapter heading on page 3.
+                at = row["source_page"]
+                around = [page, *(pages[n - 1] for n in (at - 1, at + 1) if 1 <= n <= len(pages))]
                 for field in ("topics", "readings"):
-                    grounded = [s for s in row[field] if _contains(s, page)]
-                    if len(grounded) != len(row[field]):
+                    grounded: list[str] = []
+                    lost = False
+                    for value in row[field]:
+                        if any(_contains(value, p) for p in around):
+                            grounded.append(value)
+                            continue
+                        pieces = [p for p in grounded_pieces(value, around) if p not in grounded]
+                        grounded += pieces
+                        lost = lost or not pieces
+                    if lost:
                         warn(
                             "ungrounded_field",
                             "Topic or reading was not found on the source page.",
@@ -187,6 +210,15 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
             False,
         )
     weeks = parsed["weeks"]
+    # The model heads every week of a chapter with its heading; keep it in the chapter's
+    # first week, or the roadmap holds "Chương 1. …" once per week as a concept to study.
+    headings: set[str] = set()
+    for week in weeks:
+        for topic in list(week["topics"]):
+            if is_chapter_heading(topic):
+                if _key(topic) in headings and len(week["topics"]) > 1:
+                    week["topics"].remove(topic)
+                headings.add(_key(topic))
     numbers = [w["week"] for w in weeks]
     if numbers != sorted(set(numbers)):
         warn("week_order", "Weeks must increase without duplicates.", "weeks")
@@ -238,7 +270,13 @@ def _validate(data: dict, pages: list[str]) -> tuple[dict, list[Warning]]:
                 f"weeks.{index}",
                 False,
             )
-    dated = [w["week"] for w in weeks if not w["estimated"]]
+    # A dated exam row among chapter weeks ("Thi giữa kỳ" in week 9, HUST MI2010) is not
+    # a calendar schedule that a final in week 17 falls outside of.
+    dated = [
+        w["week"]
+        for w in weeks
+        if not w["estimated"] and not all(is_exam_title(t) for t in w["topics"])
+    ]
     for index, assessment in enumerate(assessments):
         due = assessment.get("due", "")
         path = f"assessments.{index}.due"
