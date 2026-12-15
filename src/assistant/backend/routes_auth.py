@@ -91,24 +91,27 @@ class _UnknownEmailLockout:
             _, until = self._entries.get(key, (0, None))
         return until if until is not None and until > now else None
 
-    def record_failure(self, key: str, now: datetime) -> None:
+    def record_failure(self, key: str, now: datetime) -> datetime | None:
         with self._lock:
-            count, until = self._entries.pop(key, (0, None))
+            count, until = self._entries.get(key, (0, None))
+            if until is not None and until > now:
+                return until
+            self._entries.pop(key, None)
             if until is not None and until <= now:
                 count, until = 0, None
             count += 1
             if count >= MAX_FAILED_LOGINS:
                 count, until = 0, now + LOCKOUT
             self._entries[key] = (count, until)
-            if len(self._entries) > _UNKNOWN_EMAIL_CACHE_CAP:
-                for stale in [
-                    k for k, (_, u) in self._entries.items() if u is None or u <= now
-                ]:
-                    if len(self._entries) <= _UNKNOWN_EMAIL_CACHE_CAP:
-                        break
-                    del self._entries[stale]
-                while len(self._entries) > _UNKNOWN_EMAIL_CACHE_CAP:
-                    del self._entries[next(iter(self._entries))]
+            while len(self._entries) > _UNKNOWN_EMAIL_CACHE_CAP:
+                stale = next(
+                    (k for k, (_, u) in self._entries.items() if u is None or u <= now),
+                    None,
+                )
+                del self._entries[
+                    stale if stale is not None else next(iter(self._entries))
+                ]
+            return None
 
 
 def _unknown_email_lockout(request: Request) -> _UnknownEmailLockout:
@@ -219,7 +222,10 @@ async def login(data: Login, request: Request):
         data.password, stored_hash if stored_hash is not None else _dummy_hash
     )
     if unknown_key is not None:
-        _unknown_email_lockout(request).record_failure(unknown_key, now)
+        unknown_until = _unknown_email_lockout(request).record_failure(unknown_key, now)
+        if unknown_until is not None:
+            logger.info("login user_id=unknown result=locked")
+            raise _locked_response(unknown_until, now)
         logger.info("login user_id=unknown result=invalid")
         raise HTTPException(401, "Invalid email or password")
 

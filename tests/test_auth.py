@@ -252,3 +252,39 @@ def test_unknown_email_tracker_stays_bounded(monkeypatch):
     assert len(tracker._entries) == 3
     # Unlocked guesses are dropped first, so a running lock survives the flood.
     assert tracker.locked_until(locked, now) == now + routes_auth.LOCKOUT
+
+
+def test_unknown_email_inflight_failure_matches_real_account_429(
+    client, app, clock, monkeypatch
+):
+    from assistant.backend import routes_auth
+
+    email = "nobody@example.com"
+    key = routes_auth._UnknownEmailLockout.key(email)
+    for _ in range(routes_auth.MAX_FAILED_LOGINS - 1):
+        res = client.post(
+            "/api/v1/auth/login", json={"email": email, "password": "wrong-password-1"}
+        )
+        assert res.status_code == 401
+
+    lock_time = clock[0]
+
+    async def lock_while_verifying(_password: str, _stored_hash: str) -> bool:
+        # Simulate a concurrent 5th failure completing while this request is in Argon2.
+        assert app.state.unknown_email_lockout.record_failure(key, lock_time) is None
+        return False
+
+    monkeypatch.setattr(routes_auth, "verify_password_async", lock_while_verifying)
+    inflight = client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "wrong-password-1"}
+    )
+    assert inflight.status_code == 429
+    assert inflight.json() == {"detail": "Too many failed attempts. Try again later."}
+    assert inflight.headers["Retry-After"] == str(15 * 60)
+
+    # Subsequent record_failure calls while locked neither bump count nor extend the lock.
+    expected_until = lock_time + routes_auth.LOCKOUT
+    later = lock_time + timedelta(seconds=30)
+    for _ in range(routes_auth.MAX_FAILED_LOGINS + 1):
+        assert app.state.unknown_email_lockout.record_failure(key, later) == expected_until
+    assert app.state.unknown_email_lockout._entries[key] == (0, expected_until)
