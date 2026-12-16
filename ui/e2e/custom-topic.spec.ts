@@ -1,16 +1,8 @@
-import { test, expect, type Page } from "@playwright/test";
-
-function trackErrors(page: Page) {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
-  });
-  return errors;
-}
+import { test, expect } from "@playwright/test";
+import { trackPageErrors } from "./helpers";
 
 test("Custom topic: adding a user_custom topic keeps original syllabus topics intact (#318)", async ({ page }) => {
-  const errors = trackErrors(page);
+  const errors = trackPageErrors(page);
   await page.goto("/#roadmap");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/Problem Framing/);
   await page.getByRole("tab", { name: "Weeks" }).click();

@@ -1,16 +1,8 @@
-import { test, expect, type Page } from "@playwright/test";
-
-function trackErrors(page: Page) {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
-  });
-  return errors;
-}
+import { test, expect } from "@playwright/test";
+import { trackPageErrors } from "./helpers";
 
 test("Gate 2: whole curriculum import links courses with prerequisite edges (#318)", async ({ page }) => {
-  const errors = trackErrors(page);
+  const errors = trackPageErrors(page);
   await page.goto("/?fresh=1");
   await expect(page).toHaveURL(/#start$/);
 
@@ -32,7 +24,7 @@ test("Gate 2: whole curriculum import links courses with prerequisite edges (#31
 });
 
 test("Gate 2: Final Exam milestone stays at its resolved week, never Week 1 (#318)", async ({ page }) => {
-  const errors = trackErrors(page);
+  const errors = trackPageErrors(page);
   await page.goto("/#roadmap");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/Problem Framing/);
   await page.getByRole("tab", { name: "Weeks" }).click();

@@ -1,17 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
-import { test, expect, type Page } from "@playwright/test";
-
-function trackErrors(page: Page) {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
-  });
-  return errors;
-}
+import { test, expect } from "@playwright/test";
+import { trackPageErrors } from "./helpers";
 
 test("Schedule & Insights: today tasks, custom task creation, and study-test insight (#318)", async ({ page }) => {
-  const errors = trackErrors(page);
+  const errors = trackPageErrors(page);
   await page.goto("/#schedule");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Schedule");
   await expect(page.getByText(/Free time: [1-9][\d.]* h\/week/)).toBeVisible();

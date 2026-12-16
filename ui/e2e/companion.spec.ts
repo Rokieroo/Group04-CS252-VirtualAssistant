@@ -1,29 +1,21 @@
-import { test, expect, type Page } from "@playwright/test";
-
-function trackErrors(page: Page) {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
-  });
-  return errors;
-}
+import { test, expect } from "@playwright/test";
+import { k12MinorBirthYear, trackPageErrors } from "./helpers";
 
 test("Companion & K-12 safety: <18 hides girlfriend mode and Mina replies in Vietnamese (#318)", async ({ page }) => {
-  const errors = trackErrors(page);
-  await page.addInitScript(() => {
+  const errors = trackPageErrors(page);
+  await page.addInitScript((birthYear) => {
     sessionStorage.setItem(
       "pathly.night.preview",
       JSON.stringify({
         me: {
           account_level: "k12",
-          birth_year: 2009,
+          birth_year: birthYear,
           girlfriend_access: "hidden",
           companion_mode: "buddy",
         },
       }),
     );
-  });
+  }, k12MinorBirthYear());
 
   await page.goto("/#settings");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/Cài đặt|Settings/);

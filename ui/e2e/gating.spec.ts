@@ -1,16 +1,8 @@
-import { test, expect, type Page } from "@playwright/test";
-
-function trackErrors(page: Page) {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
-  });
-  return errors;
-}
+import { test, expect } from "@playwright/test";
+import { trackPageErrors } from "./helpers";
 
 test("Gating: <70% keeps stage locked & offers review, >=70% unlocks and marks mastered (#318)", async ({ page }) => {
-  const errors = trackErrors(page);
+  const errors = trackPageErrors(page);
   await page.goto("/#roadmap");
   await page.getByRole("tab", { name: "Graph" }).or(page.getByRole("button", { name: "Graph", exact: true })).first().click();
 
