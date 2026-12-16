@@ -717,3 +717,61 @@ def test_english_questions_stay_english(message):
     from app.companion.mina import mina_language
 
     assert mina_language(message) == "en"
+
+
+def test_shared_chat_provider_isolates_usage_across_concurrent_replies():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.companion.insights import build_course_insight
+
+    barrier = Barrier(2)
+
+    def send(req):
+        payload = json.loads(req.content)
+        tag = payload["messages"][-1]["content"]
+        barrier.wait(timeout=2)
+        if tag == "first":
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"content": "Reply A"}}],
+                    "usage": {"prompt_tokens": 100, "completion_tokens": 20},
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "Reply B"}}],
+                "usage": {"prompt_tokens": 900, "completion_tokens": 300},
+            },
+        )
+
+    companion = Companion(
+        ChatProvider("https://example.invalid/v1", "k", "gemini-2.5-flash", 5.0, httpx.MockTransport(send))
+    )
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        fut_a = pool.submit(companion.reply, context(), "first")
+        fut_b = pool.submit(companion.reply, context(), "second")
+        rep_a, rep_b = fut_a.result(), fut_b.result()
+
+    assert (rep_a.text, rep_a.input_tokens, rep_a.output_tokens) == ("Reply A", 100, 20)
+    assert (rep_b.text, rep_b.input_tokens, rep_b.output_tokens) == ("Reply B", 900, 300)
+    assert rep_a.cost_usd == pytest.approx((100 * 0.15 + 20 * 0.60) / 1_000_000)
+    assert rep_b.cost_usd == pytest.approx((900 * 0.15 + 300 * 0.60) / 1_000_000)
+
+    insight = build_course_insight(
+        course_id="c1",
+        current_week=1,
+        total_stages=4,
+        verified_passed_count=0,
+        self_marked_count=0,
+        remaining_to_pass_stage=4,
+        avg_study_to_test_hours=None,
+        last_test_score_pct=50,
+        active_stage_title="Bài 1. Giá trị lượng giác của góc lượng giác.",
+        last_test_stage_title="Bài 1. Giá trị lượng giác của góc lượng giác.",
+    )
+    assert ".." not in insight["message_vi"]
+    assert ".." not in insight["message_en"]
+    assert "., " not in insight["message_en"]

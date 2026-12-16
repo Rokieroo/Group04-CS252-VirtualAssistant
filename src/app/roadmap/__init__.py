@@ -74,6 +74,7 @@ from app.roadmap.personalize import (
     should_repropose_after_score,
 )
 from app.roadmap.prereq_rules import (
+    UNSCHEDULED_WEEK_SORT_KEY,
     CanonicalConcept,
     CanonicalRule,
     PrerequisiteRuleSet,
@@ -81,6 +82,7 @@ from app.roadmap.prereq_rules import (
     infer_prerequisites,
     load_prerequisite_rules,
     match_topic_concepts,
+    week_sort_key,
 )
 from app.roadmap.program import (
     compute_course_tiers,
@@ -96,6 +98,7 @@ __all__ = [
     "PREREQ_PROMPT",
     "REVIEW_BONUS",
     "STRICT_CONFIDENCE",
+    "UNSCHEDULED_WEEK_SORT_KEY",
     "CanonicalConcept",
     "CanonicalRule",
     "Edge",
@@ -154,6 +157,7 @@ __all__ = [
     "topological_sort",
     "topological_sort_or_raise",
     "transitive_reduction",
+    "week_sort_key",
     "week_topics",
     "weekly_minutes",
     "would_create_cycle",

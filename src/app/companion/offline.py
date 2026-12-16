@@ -149,7 +149,7 @@ def _progress_note(snapshot: dict | None, language: MinaLanguage) -> str:
     else:
         total = snapshot.get("total_stages")
         if total:
-            stage = snapshot.get("active_stage_title")
+            stage = str(snapshot.get("active_stage_title") or "").strip().rstrip(".")
             parts.append(
                 f"Course progress: {snapshot.get('verified_passed_count', 0)}/{total} stages "
                 f"passed by test, now on Week {snapshot.get('current_week', 1)}"

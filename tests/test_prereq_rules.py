@@ -428,3 +428,89 @@ def test_api_roadmap_generate_propagates_db_persistence_error(client, headers, m
             headers=headers,
             json={"syllabus_id": syl_res.json()["id"]},
         )
+
+
+def test_infer_prerequisites_preserves_none_weeks_without_clamping_to_week_one():
+    topics_parent_dated = [
+        {"slug": "recursion", "title": "Recursion", "week": 2},
+        {"slug": "trees", "title": "Binary Trees", "week": None},
+    ]
+    assert [(e.parent, e.child) for e in infer_prerequisites(topics_parent_dated)] == [
+        ("recursion", "trees")
+    ]
+
+    topics_child_dated = [
+        {"slug": "recursion", "title": "Recursion", "week": None},
+        {"slug": "trees", "title": "Binary Trees", "week": 2},
+    ]
+    assert [(e.parent, e.child) for e in infer_prerequisites(topics_child_dated)] == [
+        ("recursion", "trees")
+    ]
+
+
+def test_week_two_to_none_survives_roadmap_generation(client, headers, monkeypatch):
+    from app.roadmap.nodes import NodeSpec
+    from assistant.backend import routes_core
+
+    # Bidirectional equal-confidence edges: week=2 beats week=None instead of clamping None to 1.
+    tie_llm = FakeLLM(
+        {
+            "candidates": json.dumps(
+                {
+                    "prerequisites": [
+                        {"parent_slug": "binary-trees", "child_slug": "recursion", "confidence": 0.9},
+                        {"parent_slug": "recursion", "child_slug": "binary-trees", "confidence": 0.9},
+                    ]
+                }
+            )
+        }
+    )
+    built = build_roadmap(
+        [{"title": "Recursion", "week": 2}, {"title": "Binary Trees", "week": None}],
+        llm=tie_llm,
+    )
+    strict_built = {(e.parent, e.child) for e in built.edges if e.kind == "strict"}
+    assert ("recursion", "binary-trees") in strict_built
+    assert ("binary-trees", "recursion") not in strict_built
+
+    course_res = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "DSA", "language": "en", "level": "university"},
+    )
+    assert course_res.status_code == 201, course_res.text
+    course_id = course_res.json()["id"]
+
+    syl_res = client.post(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={"raw_text": "Week 2: Recursion\nCLO1: Binary Trees\nCLO2: Graphs"},
+    )
+    assert syl_res.status_code == 201, syl_res.text
+
+    monkeypatch.setattr(
+        routes_core,
+        "syllabus_specs",
+        lambda _db, _syl: [
+            NodeSpec("topic", "Recursion", week=2),
+            NodeSpec("topic", "Binary Trees", week=None),
+            NodeSpec("topic", "Graphs", week=None),
+        ],
+    )
+
+    gen_res = client.post(
+        f"/api/v1/courses/{course_id}/roadmap:generate",
+        headers=headers,
+        json={"syllabus_id": syl_res.json()["id"]},
+    )
+    assert gen_res.status_code == 201, gen_res.text
+    payload = gen_res.json()
+    graph = client.get(f"/api/v1/roadmaps/{payload['id']}/graph", headers=headers).json()
+    titles_by_id = {n["id"]: n["title"] for n in graph["nodes"]}
+    strict_api = {
+        (titles_by_id[e["parent"]], titles_by_id[e["child"]])
+        for e in graph["edges"]
+        if e["kind"] == "strict"
+    }
+    assert ("Recursion", "Binary Trees") in strict_api
+    assert ("Binary Trees", "Graphs") in strict_api
