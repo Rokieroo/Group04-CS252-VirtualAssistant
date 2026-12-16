@@ -114,3 +114,19 @@ def test_technical_weights_and_embedded_quotes_are_preserved():
     assert result.provider == "offline"
     assert len(result.questions) == 3
     assert any('"edge"' in q.prompt for q in result.questions)
+
+
+def test_explanation_for_omits_page_note_when_source_page_is_none():
+    from app.formative.generator import _explanation_for
+
+    passage = SourcePassage(
+        source_ref="OpenStax Calculus",
+        source_page=None,
+        text="A limit describes the value a function approaches.",
+        origin="catalog",
+        is_paginated=False,
+    )
+    vi = _explanation_for(passage, passage.text, "vi")
+    en = _explanation_for(passage, passage.text, "en")
+    assert "(tr.None)" not in vi and "OpenStax Calculus:" in vi
+    assert "(p.None)" not in en and "OpenStax Calculus:" in en

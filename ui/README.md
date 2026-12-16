@@ -192,8 +192,8 @@ npx.cmd --yes pnpm@11.25.0 check
 
 `pnpm check` runs unit/component tests, the production build and browser tests. Browser
 tests use dedicated ports 5178/5179 and synthetic API responses. CI runs the same frontend
-checks and uploads browser screenshots/reports. The Python `devops ci` command remains a
-separate check and does not run the frontend suite.
+checks and uploads browser screenshots/reports. The Python `devops ci` command also runs
+`ui test` and `ui build` when `ui/node_modules` is present (skipping Playwright E2E).
 
 See [frontend integration handoff](../docs/handoff-and-review/frontend-integration-handoff.md) for API examples,
 reviewer names and roles, limitations, and the PR preparation checklist.

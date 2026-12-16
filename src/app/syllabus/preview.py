@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import json
 import math
-import re
 
+from app.ingest.pdf import GARBLED_MIN as _GARBLED_MIN
+from app.ingest.pdf import garbled_char_count
 from app.llm import LLMClient
 from app.llm.telemetry import is_live_client
 from app.syllabus.anchors import SYLLABUS_HEADING
@@ -145,11 +146,6 @@ class _CheckedClient(LLMClient):
         return response
 
 
-# A PDF whose font lacks Vietnamese letters (LibreOffice falls back to another font for
-# them) or has a broken ToUnicode CMap comes out of pypdf with control characters or
-# U+FFFD replacement characters where letters were (#494).
-_GARBLED_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffd]")
-_GARBLED_MIN = 5
 _GARBLED_MESSAGE = (
     "Some letters in this file could not be read, so names may be wrong. "
     "This often happens with a PDF whose font has no Vietnamese letters; "
@@ -163,7 +159,7 @@ _GARBLED_UNREADABLE_MESSAGE = (
 
 
 def _garbled_characters(pages: list[str]) -> int:
-    return sum(len(_GARBLED_CHARS.findall(page)) for page in pages)
+    return sum(garbled_char_count(page) for page in pages)
 
 
 def _preview_contract(parsed: dict) -> dict:
@@ -302,7 +298,11 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
         if {edge["parent_course_code"], edge["child_course_code"]} <= codes
     ]
     parsed, warnings = _validate(data, pages)
-    warnings = prior_warnings + warnings + _program_warnings(program_courses)
+    warnings = (
+        prior_warnings
+        + warnings
+        + _program_warnings(program_courses, input_type=input_type)
+    )
     if garbled:
         # Not blocking: the learner can still fix the fields by hand (#494).
         warnings.append(Warning("garbled_text", _GARBLED_MESSAGE, False, ""))

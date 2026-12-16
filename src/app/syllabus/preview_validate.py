@@ -33,6 +33,7 @@ from app.syllabus.rows import calendar_week_bound, is_chapter_heading, repeats_b
 from app.syllabus.schema import MAX_WEEK, ParsedSyllabus
 
 _BLOOM = frozenset({"remember", "understand", "apply", "analyze", "evaluate", "create"})
+_VALID_INPUT_TYPES = frozenset({"detailed_weekly", "outcomes_or_topics", "program_curriculum"})
 _KINDS = frozenset({"quiz", "midterm", "final", "project", "homework", "other"})
 _SECTIONS = ("outcomes", "weeks", "assessments", "textbooks")
 
@@ -458,16 +459,20 @@ def _assessment_order(assessments: list[dict], term_start: date | None = None) -
     return warnings
 
 
-def _program_warnings(program_courses: list[dict]) -> list[Warning]:
+def _program_warnings(
+    program_courses: list[dict],
+    *,
+    input_type: str | None = None,
+) -> list[Warning]:
     """Confirming stores one course's syllabus; a curriculum's courses and links would be
     dropped silently, so a draft that has them cannot be confirmed until #329 saves them."""
-    if not program_courses:
+    if not program_courses and input_type != "program_curriculum":
         return []
     return [
         Warning(
             "program_not_saved",
-            "Program courses and prerequisite links cannot be saved "
-            "yet; confirm each course's own syllabus instead.",
+            "This document looks like a multi-course curriculum rather than a single-course "
+            "syllabus; import it as Whole curriculum or confirm each course's own syllabus instead.",
             True,
             "program_courses",
         )
@@ -477,17 +482,25 @@ def _program_warnings(program_courses: list[dict]) -> list[Warning]:
 def validate_syllabus(data: dict, pages: list[str]) -> SyllabusPreview:
     """Revalidate an edited draft against its original pages before confirmation."""
     _check_pages(pages)
-    parsed, warnings = _validate(data, pages)
+    syllabus_data = {
+        k: v
+        for k, v in data.items()
+        if k not in {"input_type", "program_courses", "program_edges"}
+    }
+    parsed, warnings = _validate(syllabus_data, pages)
     program_courses = [c for c in data.get("program_courses") or [] if isinstance(c, dict)]
     if not any(parsed[name] for name in ("weeks", "assessments", "outcomes")) and not program_courses:
         raise NotASyllabus(
             "No weeks, assessments, or CLOs found; attach this document to a stage instead."
         )
+    raw_input_type = data.get("input_type")
+    input_type = raw_input_type if raw_input_type in _VALID_INPUT_TYPES else "outcomes_or_topics"
     return SyllabusPreview(
         parsed,
-        warnings + _program_warnings(program_courses),
+        warnings + _program_warnings(program_courses, input_type=raw_input_type),
         len(pages),
         "edited",
+        input_type=input_type,
         program_courses=program_courses,
         program_edges=[e for e in data.get("program_edges") or [] if isinstance(e, dict)],
     )

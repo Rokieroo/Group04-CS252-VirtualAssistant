@@ -7,6 +7,7 @@ and persist the CompanionReply themselves.
 import json
 import logging
 import re
+import threading
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -184,7 +185,11 @@ class ChatProvider:
         self.timeout_seconds = timeout_seconds
         self.transport = transport
         self._client: httpx.Client | None = None
-        self.last_usage: tuple[int, int, float | None] | None = None
+        self._usage_local = threading.local()
+
+    @property
+    def last_usage(self) -> tuple[int, int, float | None] | None:
+        return getattr(self._usage_local, "value", None)
 
     def _extract_usage(self, payload: object) -> tuple[int, int, float | None] | None:
         if not isinstance(payload, dict):
@@ -225,7 +230,9 @@ class ChatProvider:
                 self._client = None
 
     def complete(self, messages: list[dict]) -> str:
-        self.last_usage = None
+        # Per-thread usage slot avoids cross-request races on a shared worker singleton (#503).
+        self._usage_local.value = None
+        usage: tuple[int, int, float | None] | None = None
         headers = {"Authorization": "Bearer " + self.api_key}
         body = {"model": self.model, "messages": messages}
         try:
@@ -243,7 +250,8 @@ class ChatProvider:
                     )
                 response.raise_for_status()
                 payload = response.json()
-                self.last_usage = self._extract_usage(payload)
+                usage = self._extract_usage(payload)
+                self._usage_local.value = usage
                 content = payload["choices"][0]["message"]["content"]
         except httpx.TimeoutException as exc:
             raise ProviderTimeout(type(exc).__name__) from exc
@@ -253,7 +261,7 @@ class ChatProvider:
             raise ProviderUnavailable(type(exc).__name__) from exc
         if not isinstance(content, str) or not content.strip():
             raise ProviderUnavailable("EmptyResponse")
-        in_tok, out_tok, cost = self.last_usage or (0, 0, None)
+        in_tok, out_tok, cost = usage or (0, 0, None)
         record_usage(LLMResult(content, in_tok, out_tok, cost or 0.0))  # cost by feature (#433)
         return content.strip()
 

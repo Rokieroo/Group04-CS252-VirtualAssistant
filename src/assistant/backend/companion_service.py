@@ -11,7 +11,7 @@ from unicodedata import combining, normalize
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -606,17 +606,16 @@ def companion_status(
         streak_days += 1
         cursor -= timedelta(days=1)
 
-    missed_sessions_7d = len(
-        list(
-            db.scalars(
-                select(ScheduleEntry.id).where(
-                    ScheduleEntry.user_id == user.id,
-                    ScheduleEntry.status == "missed",
-                    ScheduleEntry.starts_at >= day_start_utc - timedelta(days=7),
-                    ScheduleEntry.starts_at < day_end_utc,
-                )
-            ).all()
+    missed_sessions_7d = (
+        db.scalar(
+            select(func.count(ScheduleEntry.id)).where(
+                ScheduleEntry.user_id == user.id,
+                ScheduleEntry.status == "missed",
+                ScheduleEntry.starts_at >= day_start_utc - timedelta(days=7),
+                ScheduleEntry.starts_at < day_end_utc,
+            )
         )
+        or 0
     )
 
     latest_roadmaps: dict[str, str] = {}
