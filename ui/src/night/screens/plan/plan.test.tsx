@@ -325,3 +325,40 @@ it("links Open your roadmap in an empty Library to the courses overview instead 
   const link = await screen.findByRole("link", { name: "Open your roadmap" });
   expect(link.getAttribute("href")).toBe("#courses");
 });
+
+it("keeps the unfiltered Saved tab count across filters and drops stale library errors when switching to Saved from stages", async () => {
+  renderNight(<Library />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p.startsWith("/library")) {
+        const k = new URL("http://localhost" + p).searchParams.get("kind");
+        return { items: k ? RESOURCES.filter((r) => r.kind === k) : RESOURCES };
+      }
+      return undefined;
+    }),
+  });
+  const tabs = await screen.findByRole("tablist", { name: "Library sections" });
+  await waitFor(() => expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4"));
+
+  fireEvent.change(screen.getByLabelText("Resource type"), { target: { value: "textbook" } });
+  await waitFor(() => expect(screen.queryByText("Week06_Slides.pdf")).toBeNull());
+  expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4");
+
+  fireEvent.change(screen.getByLabelText("Resource type"), { target: { value: "saved" } });
+  expect(await screen.findByText("Open addressing notes")).toBeTruthy();
+  expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4");
+});
+
+it("clears a prior /library error alert when filtering strictly to Saved from stages", async () => {
+  renderNight(<Library />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p.startsWith("/library")) return new Response("{}", { status: 500 });
+      return undefined;
+    }),
+  });
+  expect(await screen.findByRole("button", { name: "Retry Library" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Resource type"), { target: { value: "saved" } });
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Retry Library" })).toBeNull());
+  expect(screen.getByText("Open addressing notes")).toBeTruthy();
+});

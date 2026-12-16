@@ -15,6 +15,13 @@ export type WarningGroup = {
   text: string;
 };
 
+export type NoticeGroup = {
+  id: string;
+  target: SectionTarget | null;
+  sectionLabel: string;
+  text: string;
+};
+
 export function sectionOfPath(
   path: string | undefined,
   S: SyLabels,
@@ -91,6 +98,47 @@ export function groupBlocking(
       id: `${g.code}:${g.target}:${keys.join(",")}`,
       keys,
       reviewable: g.reviewable,
+      target: g.target,
+      sectionLabel: g.sectionLabel,
+      text,
+    };
+  });
+}
+
+export function groupNotices(
+  notices: Warning[],
+  weeks: SyllabusDraft["weeks"],
+  S: SyLabels,
+): NoticeGroup[] {
+  const groups = new Map<
+    string,
+    {
+      code: string;
+      message: string;
+      paths: string[];
+      target: SectionTarget | null;
+      sectionLabel: string;
+    }
+  >();
+  for (const w of notices) {
+    const hasPath = Boolean((w.path || "").trim());
+    const section = hasPath ? sectionOfPath(w.path, S) : null;
+    const key = `${w.code}:${section?.target ?? "all"}:${w.message}`;
+    const existing = groups.get(key) ?? {
+      code: w.code,
+      message: w.message,
+      paths: [],
+      target: section?.target ?? null,
+      sectionLabel: section?.label ?? "",
+    };
+    if (hasPath && w.path) existing.paths.push(w.path);
+    groups.set(key, existing);
+  }
+  return [...groups.values()].map((g) => {
+    const weekWhere = formatWeekPaths(g.paths, weeks, S);
+    const text = weekWhere ? `${weekWhere}: ${g.message}` : g.message;
+    return {
+      id: `${g.code}:${g.target ?? "all"}:${g.message}`,
       target: g.target,
       sectionLabel: g.sectionLabel,
       text,

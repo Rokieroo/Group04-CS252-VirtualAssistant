@@ -174,7 +174,13 @@ def _save_syllabus(
     source_refreshes: list[tuple[str, list[str]]] = []
     payload = data.model_dump()
     parts = parse_syllabus(payload, data.model_fields_set)
-    blocks = parse_five_blocks(payload, data.model_fields_set)
+    blocks = parse_five_blocks(
+        payload,
+        data.model_fields_set,
+        course_info_fields=set(data.course_info.model_fields_set)
+        if data.course_info is not None
+        else None,
+    )
     if syllabus is None:
         syllabus = Syllabus(course_id=course_id, raw_text=parts.raw_text or "")
         db.add(syllabus)
@@ -202,16 +208,25 @@ def _save_syllabus(
             db.add(info)
         else:
             info.syllabus_id = syllabus.id
-        info.code = ci.code if ci.code is not None else info.code
+        if "code" in ci.present_fields or ci.code is not None:
+            info.code = ci.code
         info.title = ci.title or info.title or (course.title if course else "")
-        info.credits = ci.credits if ci.credits is not None else info.credits
+        if "credits" in ci.present_fields or ci.credits is not None:
+            info.credits = ci.credits
         info.language = ci.language or info.language or (course.language if course else "vi")
-        info.term_start = ci.term_start if ci.term_start is not None else info.term_start
-        info.term_end = ci.term_end if ci.term_end is not None else info.term_end
-        info.description = ci.description or info.description
-        info.source_page = ci.source_page if ci.source_page is not None else info.source_page
-        if course is not None and ci.code:
-            course.code = ci.code
+        if "term_start" in ci.present_fields or ci.term_start is not None:
+            info.term_start = ci.term_start
+        if "term_end" in ci.present_fields or ci.term_end is not None:
+            info.term_end = ci.term_end
+        if "description" in ci.present_fields or ci.description:
+            info.description = ci.description
+        if "source_page" in ci.present_fields or ci.source_page is not None:
+            info.source_page = ci.source_page
+        if course is not None:
+            if ci.code:
+                course.code = ci.code
+            elif "code" in ci.present_fields:
+                course.code = None
     elif info is None and course is not None:
         info = CourseInfo(
             course_id=course_id,

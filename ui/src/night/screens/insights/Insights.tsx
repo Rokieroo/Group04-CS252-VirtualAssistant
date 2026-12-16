@@ -74,6 +74,7 @@ function Overview() {
   const weekly = useAsync(() => loadWeekly(), []);
   const perf = useAsync(courses ? () => loadPerformance(courses) : null, [courses]);
   const mapped = (perf.data ?? []).filter((p): p is Perf & { data: NonNullable<Perf["data"]> } => Boolean(p.data));
+  const failed = (perf.data ?? []).filter((p): p is Perf & { error: string } => Boolean(p.error));
 
   return (
     <div className="in-screen">
@@ -92,12 +93,23 @@ function Overview() {
         <Alert tone="red" action={<Button sm onClick={perf.reload}>{L("Retry", "Thử lại")}</Button>}>
           {perf.error}
         </Alert>
-      ) : mapped.length > 0 ? (
-        <div className="grid g2 in-charts">
-          <StatusMixChart rows={mapped.map((p) => ({ id: p.course.id, name: p.course.code || p.name, mix: p.data.mix }))} />
-          <MasteryGradeChart rows={mapped.map((p) => ({ id: p.course.id, name: p.course.code || p.name, mastery: p.data.est.mastery ?? 0, grade: p.data.est.grade }))} />
-        </div>
-      ) : null}
+      ) : (
+        <>
+          {failed.length > 0 && (
+            <Alert tone="red" action={<Button sm onClick={perf.reload}>{L("Retry", "Thử lại")}</Button>}>
+              {failed.length === 1
+                ? `${failed[0].name}: ${failed[0].error}`
+                : `${L("Could not load analytics for", "Không tải được phân tích cho")} ${failed.map((f) => f.name).join(", ")}: ${failed[0].error}`}
+            </Alert>
+          )}
+          {mapped.length > 0 && (
+            <div className="grid g2 in-charts">
+              <StatusMixChart rows={mapped.map((p) => ({ id: p.course.id, name: p.course.code || p.name, mix: p.data.mix }))} />
+              <MasteryGradeChart rows={mapped.map((p) => ({ id: p.course.id, name: p.course.code || p.name, mastery: p.data.est.mastery ?? 0, grade: p.data.est.grade }))} />
+            </div>
+          )}
+        </>
+      )}
 
       <h2 className="in-h">{L("Course analytics", "Phân tích từng môn")}</h2>
       {courses === null ? (
