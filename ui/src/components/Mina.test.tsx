@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Mina, resetLauncherMemory } from "./Mina";
+import { Mina, menuOpensBelow, resetLauncherMemory, viewportBounds } from "./Mina";
 
 beforeEach(() => {
   localStorage.clear();
@@ -81,5 +81,53 @@ describe("Mina launcher position", () => {
     expect(JSON.parse(localStorage.getItem("pathly.mina.launcher")!)).toEqual(saved);
     const again = render(<Mina onOpen={vi.fn()} />);
     expect(again.container.querySelector(".mina-path")!.getAttribute("data-pose")).toBe("seated");
+  });
+});
+
+describe("Mina drag bounds", () => {
+  const button = { offsetWidth: 100, offsetHeight: 140 };
+  const viewport = { width: 1000, height: 800 };
+
+  it("lets her reach all four window edges, also beyond the rail", () => {
+    // Rail from x=200 to x=800, 760px down the window.
+    const bounds = viewportBounds({ left: 200, top: 760, width: 600 }, button, viewport);
+    // Her center can go from 50px (left edge) to 950px (right edge).
+    expect(bounds.minX).toBeCloseTo(-25);
+    expect(bounds.maxX).toBeCloseTo(125);
+    // Feet at the bottom edge, head at the top edge.
+    expect(bounds.minLift).toBe(-40);
+    expect(bounds.maxLift).toBe(620);
+  });
+
+  it("keeps the upper bounds at least the lower ones when the window is too small", () => {
+    const bounds = viewportBounds({ left: 0, top: 100, width: 80 }, button, { width: 60, height: 120 });
+    expect(bounds.maxX).toBe(bounds.minX);
+    expect(bounds.maxLift).toBe(bounds.minLift);
+  });
+
+  it("puts her in the middle of a rail with no width", () => {
+    const bounds = viewportBounds({ left: 0, top: 760, width: 0 }, button, viewport);
+    expect(bounds.minX).toBe(50);
+    expect(bounds.maxX).toBe(50);
+  });
+
+  it("opens the menu below only when there is more room below than above", () => {
+    expect(menuOpensBelow(300, 50)).toBe(false);
+    expect(menuOpensBelow(100, 400)).toBe(true);
+    // A short window: little room above, even less below.
+    expect(menuOpensBelow(100, 60)).toBe(false);
+  });
+
+  it("keeps a saved spot outside the rail after a remount", () => {
+    localStorage.setItem("pathly.mina.launcher", JSON.stringify({ pose: "seated", x: -25 }));
+    const first = render(<Mina onOpen={vi.fn()} />);
+    expect(first.container.querySelector(".mina-path")!.getAttribute("data-pose")).toBe("seated");
+    first.unmount();
+    expect(JSON.parse(localStorage.getItem("pathly.mina.launcher")!).x).toBe(-25);
+    // A fresh visit reads the spot from storage, not from memory.
+    resetLauncherMemory();
+    const again = render(<Mina onOpen={vi.fn()} />);
+    again.unmount();
+    expect(JSON.parse(localStorage.getItem("pathly.mina.launcher")!)).toEqual({ pose: "seated", x: -25 });
   });
 });

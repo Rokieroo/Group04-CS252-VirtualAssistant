@@ -27,19 +27,39 @@ const moduleUrl = new URL(
 ).href;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const MENU_HALF_WIDTH = 92;
+// Room the options menu needs above Mina.
+const MENU_HEIGHT = 158;
+
+/**
+ * The window's inner size without its scrollbars: window.innerWidth counts a vertical
+ * scrollbar, and with no margin left at the edge Mina would slide under it.
+ */
+function viewportSize() {
+  const root = document.documentElement;
+  return { width: root.clientWidth || window.innerWidth, height: window.innerHeight };
+}
 
 /**
  * Where Mina may stand: anywhere inside the browser window. x is a percentage of the walking
  * rail (below 0 or above 100 leaves the rail), lift is how far her feet are above the rail.
  */
-function viewportBounds(rail: DOMRect, button: HTMLElement) {
+export function viewportBounds(
+  rail: Pick<DOMRect, "left" | "top" | "width">,
+  button: { offsetWidth: number; offsetHeight: number },
+  viewport: { width: number; height: number } = viewportSize(),
+) {
   const halfWidth = button.offsetWidth / 2;
   const toPercent = (px: number) => rail.width ? (px - rail.left) / rail.width * 100 : 50;
   const minX = toPercent(halfWidth);
-  const maxX = Math.max(minX, toPercent(window.innerWidth - halfWidth));
-  const minLift = rail.top - window.innerHeight;
+  const maxX = Math.max(minX, toPercent(viewport.width - halfWidth));
+  const minLift = rail.top - viewport.height;
   const maxLift = Math.max(minLift, rail.top - button.offsetHeight);
   return { minX, maxX, minLift, maxLift };
+}
+
+/** Open the menu below Mina only when there is too little room above and more room below. */
+export function menuOpensBelow(spaceAbove: number, spaceBelow: number) {
+  return spaceAbove < MENU_HEIGHT && spaceBelow > spaceAbove;
 }
 
 function readStoredLauncher(): { pose: "walking" | "seated"; x: number } {
@@ -190,15 +210,17 @@ export function Mina({
         if (rail && button) {
           // Keep her inside the window, also after it is resized.
           const box = rail.getBoundingClientRect();
-          const { minX, maxX, minLift, maxLift } = viewportBounds(box, button);
+          const viewport = viewportSize();
+          const { minX, maxX, minLift, maxLift } = viewportBounds(box, button, viewport);
           if (box.width) placement.current.x = clamp(placement.current.x, minX, maxX);
           placement.current.lift = clamp(placement.current.lift, minLift, maxLift);
           const center = box.left + placement.current.x / 100 * box.width;
-          const menuCenter = clamp(center, MENU_HALF_WIDTH + 8, window.innerWidth - MENU_HALF_WIDTH - 8);
+          const menuCenter = clamp(center, MENU_HALF_WIDTH + 8, viewport.width - MENU_HALF_WIDTH - 8);
           rail.style.setProperty("--mina-position", `${placement.current.x}%`);
           rail.style.setProperty("--mina-lift", `${placement.current.lift}px`);
           rail.style.setProperty("--mina-menu-left", `${menuCenter - box.left}px`);
-          rail.dataset.menuBelow = String(box.top - placement.current.lift - button.offsetHeight < 158);
+          const feet = box.top - placement.current.lift;
+          rail.dataset.menuBelow = String(menuOpensBelow(feet - button.offsetHeight, viewport.height - feet));
         }
         if (drawLift && pose === "dragging") {
           swing.current *= Math.exp(-elapsed / 180);
