@@ -761,7 +761,7 @@ test("node gateways open real source details, a private page, and course schedul
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Select stage A Retrieval" }).click();
   await page
-    .getByRole("button", { name: "Stage page (S6)", exact: true })
+    .getByRole("button", { name: "Stage page", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toContainText("One verified reading");
   const privateBadge = page.locator(".core-own-badge");
@@ -863,7 +863,7 @@ test("node panel remains accessible with source metadata and inactive gateways",
       })),
   ).toEqual([]);
   await page
-    .getByRole("button", { name: "Stage page (S6)", exact: true })
+    .getByRole("button", { name: "Stage page", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toContainText("One verified reading");
   await page.locator("dialog[open]").evaluate(async (dialog) => {

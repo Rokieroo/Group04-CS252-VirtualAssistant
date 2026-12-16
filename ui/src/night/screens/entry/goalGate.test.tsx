@@ -97,7 +97,18 @@ describe("Self-study gate", () => {
     fireEvent.click(cont);
     expect(await screen.findByText(/Source: CLRS §11\.4 · p\.270/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Not sure" }));
-    fireEvent.click(screen.getByRole("button", { name: "See my roadmap" }));
+    // A summary comes before the roadmap is built (#506 SUG-02): every answer traces to its source.
+    fireEvent.click(screen.getByRole("button", { name: "Review my answers" }));
+    expect(await screen.findByRole("heading", { name: "Your answers" })).toBeTruthy();
+    expect(screen.getByText(/1 answered · 1 not sure/)).toBeTruthy();
+    expect(calls.some((c) => c.path === "/onboarding/diagnostic/diag_1:submit")).toBe(false);
+    expect(screen.getByText(/Source: CLRS §2\.3 · p\.27/)).toBeTruthy();
+    // Change goes back to that question; Continue walks forward to the summary again.
+    fireEvent.click(screen.getAllByRole("button", { name: "Change this answer" })[0]);
+    expect(await screen.findByRole("heading", { name: "Worst-case time of binary search?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review my answers" }));
+    fireEvent.click(await screen.findByRole("button", { name: "See my roadmap" }));
 
     const skip = await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
     const submit = calls.find((c) => c.path === "/onboarding/diagnostic/diag_1:submit");

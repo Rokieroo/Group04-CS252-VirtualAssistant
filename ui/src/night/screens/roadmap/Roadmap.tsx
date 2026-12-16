@@ -67,6 +67,15 @@ function CourseSwitch({ label }: { label: string }) {
   );
 }
 
+/** Storage can throw (blocked site data, private mode): then nothing was dismissed. */
+function wasDismissed(key: string) {
+  try {
+    return Boolean(key) && sessionStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export default function Roadmap({ arg }: { arg?: string }) {
   const app = useApp();
   const { course, roadmap, graph, k12, setCourseId, reloadRoadmap } = app;
@@ -94,8 +103,8 @@ export default function Roadmap({ arg }: { arg?: string }) {
   useEffect(() => setDialog(null), [course?.id]);
   const proposals = useRef<ProposalsHandle>(null);
   const dismissKey = roadmap ? `rm.mapped.dismissed.${roadmap.id}` : "";
-  const [dismissed, setDismissed] = useState(() => (dismissKey ? sessionStorage.getItem(dismissKey) === "1" : false));
-  useEffect(() => setDismissed(dismissKey ? sessionStorage.getItem(dismissKey) === "1" : false), [dismissKey]);
+  const [dismissed, setDismissed] = useState(() => wasDismissed(dismissKey));
+  useEffect(() => setDismissed(wasDismissed(dismissKey)), [dismissKey]);
 
   const reload = loaded.reload;
   // A refresh belongs to the course it was started for: a dialog or proposal that finishes after
@@ -238,7 +247,11 @@ export default function Roadmap({ arg }: { arg?: string }) {
                 <IconButton
                   label={L.dismiss}
                   onClick={() => {
-                    sessionStorage.setItem(dismissKey, "1");
+                    try {
+                      sessionStorage.setItem(dismissKey, "1");
+                    } catch {
+                      // Blocked storage: the notice still hides for this visit.
+                    }
                     setDismissed(true);
                   }}
                 >

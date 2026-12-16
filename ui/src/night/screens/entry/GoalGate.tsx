@@ -19,7 +19,8 @@ import { Alert, Bar, Button, Chip, Seg, Skeleton } from "../../ui/kit";
 import { bindSession, type ProgramMap } from "./pipeline";
 
 export type GoalResult = DiagnosticResult<ProgramMap>;
-type Step = "goal" | "level" | "test";
+/** "review" is the end of step 3: the learner checks every answer before it builds the roadmap. */
+type Step = "goal" | "level" | "test" | "review";
 const HOURS = ["3", "6", "10"] as const;
 const LEVELS: SelfLevel[] = ["basic", "intermediate", "advanced"];
 
@@ -49,6 +50,12 @@ export function gateLabels(vi: boolean) {
     back: vi ? "Quay lại" : "Back",
     startTest: vi ? "Làm bài kiểm tra" : "Start the test",
     finish: vi ? "Xem lộ trình của mình" : "See my roadmap",
+    review: vi ? "Xem lại bài làm" : "Review my answers",
+    reviewTitle: vi ? "Bài làm của bạn" : "Your answers",
+    reviewSummary: (answered: number, unsure: number) =>
+      vi ? `${answered} câu đã trả lời · ${unsure} câu chưa chắc. Mở từng câu để xem lại nguồn.` : `${answered} answered · ${unsure} not sure. Open a question to trace it to its source.`,
+    yourChoice: vi ? "Bạn chọn" : "You chose",
+    change: vi ? "Sửa câu này" : "Change this answer",
     upload: vi ? "← Tải tài liệu lên thay vì vậy" : "← Upload a document instead",
     retry: vi ? "Thử lại" : "Try again",
     fallback: vi ? "Dựng một môn từ mục tiêu này" : "Build one course from this goal",
@@ -176,6 +183,10 @@ export function GoalGate({
 
   const busy = disabled || loading !== null;
   const n = step === "goal" ? 1 : step === "level" ? 2 : 3;
+  const answerOf = (id: string) => {
+    const x = answers[id];
+    return x && !x.unsure && x.selected_index != null ? x.selected_index : null;
+  };
   const q = step === "test" && diag ? diag.questions[idx] : null;
   const a = q ? answers[q.id] : undefined;
   const choose = (selected_index: number | null, unsure = false) => q && setAnswers((s) => ({ ...s, [q.id]: { question_id: q.id, selected_index, unsure } }));
@@ -321,11 +332,69 @@ export function GoalGate({
                 variant="primary"
                 sm
                 disabled={!a || busy}
-                onClick={() => (idx + 1 < diag.questions.length ? setIdx(idx + 1) : void submit(diag, answers))}
+                onClick={() => (idx + 1 < diag.questions.length ? setIdx(idx + 1) : setStep("review"))}
               >
-                {idx + 1 < diag.questions.length ? L.next : L.finish}
+                {idx + 1 < diag.questions.length ? L.next : L.review}
               </Button>
             </span>
+          </div>
+        </div>
+      ) : step === "review" && diag ? (
+        <div className="stack">
+          <h2 className="en-gate-h" ref={heading} tabIndex={-1}>
+            {L.reviewTitle}
+          </h2>
+          <p className="muted en-gate-intro">
+            {L.reviewSummary(diag.questions.filter((x) => answerOf(x.id) != null).length, diag.questions.filter((x) => answerOf(x.id) == null).length)}
+          </p>
+          <ol className="stack en-review">
+            {diag.questions.map((x, i) => {
+              const pick = answerOf(x.id);
+              return (
+                <li key={x.id}>
+                  <details className="en-cite">
+                    <summary>
+                      <span className="en-review-q">
+                        {L.question(i + 1, diag.questions.length)} · {x.prompt}
+                      </span>
+                      <Chip tone={pick == null ? "amber" : undefined}>{pick == null ? L.notSure : String.fromCharCode(65 + pick)}</Chip>
+                    </summary>
+                    <div className="stack en-review-body">
+                      {pick != null && (
+                        <p>
+                          <span className="faint">{L.yourChoice}:</span> {x.choices[pick]}
+                        </p>
+                      )}
+                      <Chip tone="cite">
+                        {L.source}: {x.source_ref}
+                        {x.source_page ? ` · ${L.page(x.source_page)}` : ""}
+                      </Chip>
+                      {x.quote && <blockquote className="excerpt">{x.quote}</blockquote>}
+                      <div>
+                        <Button
+                          variant="ghost"
+                          sm
+                          onClick={() => {
+                            setIdx(i);
+                            setStep("test");
+                          }}
+                        >
+                          {L.change}
+                        </Button>
+                      </div>
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="row between en-gate-foot">
+            <Button variant="ghost" sm onClick={() => setStep("test")}>
+              {L.back}
+            </Button>
+            <Button variant="primary" sm disabled={busy} onClick={() => void submit(diag, answers)}>
+              {L.finish}
+            </Button>
           </div>
         </div>
       ) : null}

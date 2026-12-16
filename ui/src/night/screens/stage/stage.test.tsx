@@ -153,7 +153,8 @@ async function takeCheck() {
 }
 
 it("asks varied question kinds and sends a choice index or the learner's text for each", async () => {
-  const src = { origin: "user_material", source_ref: "Week4_slides.pdf", source_page: 12, quote: "Merging takes linear time.", location: "" };
+  // The server's ref already names the page; the badge must not repeat it (#506).
+  const src = { origin: "user_material", source_ref: "Week4_slides.pdf · p.12", source_page: 12, quote: "Merging takes linear time.", location: "" };
   const calls = setup((m, p) =>
     p === "/roadmap-nodes/n1/assessment"
       ? {
@@ -181,9 +182,10 @@ it("asks varied question kinds and sends a choice index or the learner's text fo
         : undefined,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Test me" }));
-  expect(await screen.findByText("Multiple choice")).toBeTruthy();
-  expect(screen.getByText("True / false")).toBeTruthy();
-  expect(screen.getByText("Written answer")).toBeTruthy();
+  expect(await screen.findByText("Multiple Choice")).toBeTruthy();
+  expect(screen.getByText("True / False")).toBeTruthy();
+  expect(screen.getByText("Written Answer")).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "Week4_slides.pdf · p.12" })).toHaveLength(4);
   const submit = screen.getByRole("button", { name: "Submit answers" }) as HTMLButtonElement;
   fireEvent.click(screen.getByRole("radio", { name: /O\(n\)$/ }));
   fireEvent.click(screen.getByRole("radio", { name: "True" }));
@@ -406,6 +408,23 @@ it("keeps an accepted source search pending when the first status read fails", a
   expect(await screen.findByText("Still looking for more sources…")).toBeTruthy();
   expect(calls.filter((c) => c.path === "/roadmap-nodes/n1/resources").length).toBe(2);
   expect(screen.getByRole("region", { name: "From your files" })).toBeTruthy();
+});
+
+it("keeps the ranked sources on screen when a quiet search poll fails (#506)", async () => {
+  let searched = false;
+  setup((m, p) => {
+    if (m === "POST" && p === "/roadmap-nodes/n1/resources:search") {
+      searched = true;
+      return { run_id: "run1" };
+    }
+    if (searched && p === "/concepts/n1/sources") return Response.json({ detail: "busy" }, { status: 503 });
+    if (searched && p === "/roadmap-nodes/n1/resources") return { status: "searching", resources: [], gaps: [] };
+    return undefined;
+  });
+  await screen.findByRole("region", { name: "Verified sources" });
+  fireEvent.click(screen.getByRole("button", { name: "↻ Search again" }));
+  expect(await screen.findByText("Still looking for more sources…")).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "Verified sources" })).getByText("Merge sort and the recursion tree")).toBeTruthy();
 });
 
 it("saves a practice answer in the backend-free preview instead of failing", async () => {

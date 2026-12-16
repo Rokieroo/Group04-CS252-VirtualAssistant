@@ -72,7 +72,7 @@ const EN = {
   pinned: "pinned",
   verifiedTag: "verified",
   license: "License",
-  kinds: { mcq: "Multiple choice", numeric: "Numeric", short: "Short answer", proof: "Proof", code: "Code" } as Record<string, string>,
+  kinds: { mcq: "Multiple Choice", numeric: "Numeric", short: "Short Answer", proof: "Proof", code: "Code" } as Record<string, string>,
   // practice
   practiceLine: "Every item is copied from a cited source. Pathly never writes questions.",
   startPractice: "Start practice",
@@ -89,7 +89,7 @@ const EN = {
   pointers: "Exercises in your textbooks",
   // check
   check: "Stage check",
-  qKinds: { multiple_choice: "Multiple choice", true_false: "True / false", fill_blank: "Fill in the blank", short_answer: "Written answer" } as Record<string, string>,
+  qKinds: { multiple_choice: "Multiple Choice", true_false: "True / False", fill_blank: "Fill in the Blank", short_answer: "Written Answer" } as Record<string, string>,
   tf: (c: string) => c,
   blankLabel: "Fill in the blank",
   writtenLabel: "Your answer",
@@ -231,7 +231,7 @@ const VI: StageLabels = {
   answerWrong: "Chưa đúng.",
   pointers: "Bài tập trong sách",
   check: "Kiểm tra chặng",
-  qKinds: { multiple_choice: "Trắc nghiệm", true_false: "Đúng / sai", fill_blank: "Điền vào chỗ trống", short_answer: "Tự luận ngắn" },
+  qKinds: { multiple_choice: "Trắc nghiệm", true_false: "Đúng / Sai", fill_blank: "Điền vào chỗ trống", short_answer: "Tự luận ngắn" },
   tf: (c) => (/^true$/i.test(c) ? "Đúng" : /^false$/i.test(c) ? "Sai" : c),
   blankLabel: "Điền vào chỗ trống",
   writtenLabel: "Câu trả lời của bạn",

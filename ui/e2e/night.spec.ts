@@ -112,6 +112,7 @@ test("self-study gate: goal → level → cited entry test → your roadmap", as
   await page.locator(".en-choice").nth(1).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Not sure" }).click();
+  await page.getByRole("button", { name: "Review my answers" }).click();
   await page.getByRole("button", { name: "See my roadmap" }).click();
   await page.getByRole("button", { name: "Skip animation" }).click();
   await expect(page).toHaveURL(/#program$/, { timeout: 15000 });
