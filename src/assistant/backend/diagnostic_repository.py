@@ -18,14 +18,12 @@ from sqlalchemy.orm import Session
 from app.catalog.taxonomy import tag_records
 from app.llm import LLMClient
 from app.onboarding import (
+    DiagnosticQuestion,
     DiagnosticSession,
     grade_diagnostic_session,
+    node_topics,
+    resolve_goal_language,
     start_diagnostic_session,
-)
-from app.onboarding.diagnostic import (
-    DiagnosticQuestion,
-    _node_topics,
-    _resolve_goal_language,
 )
 
 from .catalog_repository import save_node_sources, verified_catalog
@@ -152,7 +150,7 @@ def submit_onboarding_diagnostic(
         program_map = graded["program_map"]
         nodes_by_id = {n["id"]: n for n in session.framework["nodes"]}
         level_label = "k12" if session.track == "k12_vn" else "university"
-        lang = session.language or _resolve_goal_language(session.track, session.goal_text)
+        lang = session.language or resolve_goal_language(session.track, session.goal_text)
 
         id_remap: dict[str, str] = {}
         rm_remap: dict[str, str] = {}
@@ -182,7 +180,7 @@ def submit_onboarding_diagnostic(
             db.add(roadmap)
             db.flush()
 
-            topics = _node_topics(fw_node, lang)
+            topics = node_topics(fw_node, lang)
             first_node_id: str | None = None
             course_nodes: list[RoadmapNode] = []
             for idx, topic_title in enumerate(topics, start=1):

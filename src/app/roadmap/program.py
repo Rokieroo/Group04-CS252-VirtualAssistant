@@ -351,6 +351,41 @@ def propose_course_prerequisites(
     return accepted, provider, fallback_reason
 
 
+def _parse_curriculum_row(
+    line: str, *, active_semester: int | None
+) -> tuple[str, str, float | None, int | None, str] | None:
+    """Parse one pipe- or colon-separated curriculum course line into structured fields."""
+    segments = [seg.strip() for seg in line.split("|") if seg.strip()]
+    if not segments:
+        return None
+    if match := _CURRICULUM_HEAD_RE.match(segments[0]):
+        code = match.group("code").upper()
+        title = match.group("title").strip(" -–:|")
+        extra_segments = segments[1:]
+    elif len(segments) >= 2 and (pipe_match := _PIPE_CODE_RE.match(segments[0])):
+        code = pipe_match.group("code").upper()
+        title = segments[1].strip(" -–:|")
+        extra_segments = segments[2:]
+    else:
+        return None
+    if not title or _NON_COURSE_CODE_RE.match(code):
+        return None
+
+    credits: float | None = None
+    semester: int | None = active_semester
+    prereq_raw = ""
+    for seg in extra_segments:
+        if c_match := _CREDITS_SEG_RE.match(seg):
+            credits = float(c_match.group("credits"))
+        elif s_match := _SEMESTER_SEG_RE.match(seg):
+            sem = int(s_match.group("semester"))
+            if 1 <= sem <= 20:
+                semester = sem
+        elif p_match := _PREREQ_SEG_RE.match(seg):
+            prereq_raw = p_match.group("prereqs").strip()
+    return code, title, credits, semester, prereq_raw
+
+
 def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
     """Deterministically extract program courses and prerequisite codes from curriculum text."""
     courses: list[dict] = []
@@ -377,34 +412,10 @@ def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
         ):
             active_semester = None
             continue
-        segments = [seg.strip() for seg in line.split("|") if seg.strip()]
-        if not segments:
+        parsed_row = _parse_curriculum_row(line, active_semester=active_semester)
+        if parsed_row is None:
             continue
-        extra_segments: list[str]
-        if match := _CURRICULUM_HEAD_RE.match(segments[0]):
-            code = match.group("code").upper()
-            title = match.group("title").strip(" -–:|")
-            extra_segments = segments[1:]
-        elif len(segments) >= 2 and (pipe_match := _PIPE_CODE_RE.match(segments[0])):
-            code = pipe_match.group("code").upper()
-            title = segments[1].strip(" -–:|")
-            extra_segments = segments[2:]
-        else:
-            continue
-        if not title or _NON_COURSE_CODE_RE.match(code):
-            continue
-        credits: float | None = None
-        semester: int | None = active_semester
-        prereq_raw = ""
-        for seg in extra_segments:
-            if c_match := _CREDITS_SEG_RE.match(seg):
-                credits = float(c_match.group("credits"))
-            elif s_match := _SEMESTER_SEG_RE.match(seg):
-                sem = int(s_match.group("semester"))
-                if 1 <= sem <= 20:
-                    semester = sem
-            elif p_match := _PREREQ_SEG_RE.match(seg):
-                prereq_raw = p_match.group("prereqs").strip()
+        code, title, credits, semester, prereq_raw = parsed_row
 
         source_page = (
             current_page

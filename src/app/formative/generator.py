@@ -1020,11 +1020,8 @@ def _synthesize_from_passages(
             return _build_short_answer_item(topic_title, p, sent, language=language)
         return None
 
-    for desired_kind in plan:
-        if len(out) >= count:
-            break
-        built: FormativeQuestion | None = None
-        tf_modes = (
+    def _pick_for_kind(desired_kind: str) -> FormativeQuestion | None:
+        tf_modes: tuple[bool | None, ...] = (
             (True, False)
             if desired_kind == "true_false" and (len(out) % 2 == 1)
             else (None,)
@@ -1039,14 +1036,15 @@ def _synthesize_from_passages(
                         continue
                     candidate = _build_for_kind(desired_kind, p, sent, tf_make_false=tf_mode)
                     if candidate is not None and candidate.prompt not in seen_prompts:
-                        built = candidate
                         used_sentences.add(norm_sent)
                         used_kind_sent.add((desired_kind, norm_sent))
-                        break
-                if built is not None:
-                    break
-            if built is not None:
-                break
+                        return candidate
+        return None
+
+    for desired_kind in plan:
+        if len(out) >= count:
+            break
+        built = _pick_for_kind(desired_kind)
         if built is not None:
             out.append(built)
             seen_prompts.add(built.prompt)
@@ -1062,6 +1060,38 @@ def _effective_language(passages: Sequence[SourcePassage], requested: str) -> st
     return "vi" if requested == "vi" else "en"
 
 
+def _build_llm_prompt(
+    topic_title: str,
+    passages: Sequence[SourcePassage],
+    *,
+    count: int,
+    language: str,
+    mode: str,
+) -> tuple[str, dict, str]:
+    lang_label = "Vietnamese (vi)" if language == "vi" else "English (en)"
+    wrapped = "\n".join(
+        f"[page={p.source_page} ref={p.source_ref}]\n{BLOCKS.wrap('page_text', p.text[:900])}"
+        for p in passages[:5]
+    )
+    header = f"Topic: {topic_title}\nLanguage: {lang_label}\nTarget items: {count}\n"
+    if mode == "mixed":
+        instruction = (
+            f"Author {count} formative items spanning multiple_choice, true_false, fill_blank, "
+            f"and short_answer strictly from the passages below. Keep every prompt, choice, "
+            f"expected_answer, and explanation strictly in {lang_label}; never mix English and "
+            "Vietnamese. Every JSON item must include kind, source_page, and an exact quote "
+            "copied verbatim from the corresponding passage."
+        )
+        return FORMATIVE_MIXED_SYSTEM_PROMPT, FORMATIVE_MIXED_JSON_SCHEMA, f"{header}{instruction}\n\n{wrapped}"
+    instruction = (
+        f"You must generate {count} formative multiple-choice questions strictly from the passages "
+        f"below. Keep every prompt, choice, and explanation strictly in {lang_label}; never mix "
+        "English and Vietnamese. Each JSON item must include source_page and an exact quote "
+        "copied verbatim from the corresponding passage."
+    )
+    return FORMATIVE_SYSTEM_PROMPT, FORMATIVE_JSON_SCHEMA, f"{header}{instruction}\n\n{wrapped}"
+
+
 def _call_llm_grounded(
     topic_title: str,
     passages: Sequence[SourcePassage],
@@ -1071,34 +1101,9 @@ def _call_llm_grounded(
     language: str,
     mode: str = "mcq",
 ) -> tuple[list[FormativeQuestion], str | None]:
-    lang_label = "Vietnamese (vi)" if language == "vi" else "English (en)"
-    wrapped = "\n".join(
-        f"[page={p.source_page} ref={p.source_ref}]\n{BLOCKS.wrap('page_text', p.text[:900])}"
-        for p in passages[:5]
+    system_prompt, json_schema, user_prompt = _build_llm_prompt(
+        topic_title, passages, count=count, language=language, mode=mode
     )
-    if mode == "mixed":
-        system_prompt = FORMATIVE_MIXED_SYSTEM_PROMPT
-        json_schema = FORMATIVE_MIXED_JSON_SCHEMA
-        user_prompt = (
-            f"Topic: {topic_title}\nLanguage: {lang_label}\nTarget items: {count}\n"
-            f"Author {count} formative items spanning multiple_choice, true_false, fill_blank, "
-            f"and short_answer strictly from the passages below. Keep every prompt, choice, "
-            f"expected_answer, and explanation strictly in {lang_label}; never mix English and "
-            "Vietnamese. Every JSON item must include kind, source_page, and an exact quote "
-            "copied verbatim from the corresponding passage.\n\n"
-            f"{wrapped}"
-        )
-    else:
-        system_prompt = FORMATIVE_SYSTEM_PROMPT
-        json_schema = FORMATIVE_JSON_SCHEMA
-        user_prompt = (
-            f"Topic: {topic_title}\nLanguage: {lang_label}\nTarget items: {count}\n"
-            f"You must generate {count} formative multiple-choice questions strictly from the passages "
-            f"below. Keep every prompt, choice, and explanation strictly in {lang_label}; never mix "
-            "English and Vietnamese. Each JSON item must include source_page and an exact quote "
-            "copied verbatim from the corresponding passage.\n\n"
-            f"{wrapped}"
-        )
     try:
         result = llm.complete(
             user_prompt,
