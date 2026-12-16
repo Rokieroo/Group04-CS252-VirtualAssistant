@@ -884,7 +884,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0046_unknown_login_lockouts'
+SELECT '0047_stage_submission_history'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -949,6 +949,7 @@ CREATE TABLE IF NOT EXISTS node_status_events (
     score_pct REAL,
     passed BOOLEAN,
     reason TEXT NOT NULL DEFAULT '',
+    result_json TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

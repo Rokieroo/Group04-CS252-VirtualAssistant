@@ -1153,6 +1153,7 @@ class NodeStatusEvent(Base):
     score_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     passed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     reason: Mapped[str] = mapped_column(Text, default="", server_default="")
+    result_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, server_default=func.current_timestamp()
     )
