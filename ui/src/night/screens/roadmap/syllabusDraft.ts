@@ -15,18 +15,40 @@ export type WarningGroup = {
   text: string;
 };
 
+export type NoticeGroup = {
+  id: string;
+  target: SectionTarget | null;
+  sectionLabel: string;
+  text: string;
+};
+
+const PATH_SECTIONS: ReadonlyArray<[string, SectionTarget, (S: SyLabels) => string]> = [
+  ["course", "course", (S) => S.courseInfo],
+  ["outcomes", "clo", (S) => S.outcomes],
+  ["assessments", "assess", (S) => S.assessments],
+  ["textbooks", "books", (S) => S.textbooks],
+  ["weeks", "weeks", (S) => S.weeks],
+];
+
+export function trySectionOfPath(
+  path: string | undefined,
+  S: SyLabels,
+): { target: SectionTarget; label: string } | null {
+  const p = (path || "").trim();
+  if (!p) return null;
+  for (const [prefix, target, label] of PATH_SECTIONS) {
+    if (p === prefix || p.startsWith(`${prefix}.`)) {
+      return { target, label: label(S) };
+    }
+  }
+  return null;
+}
+
 export function sectionOfPath(
   path: string | undefined,
   S: SyLabels,
 ): { target: SectionTarget; label: string } {
-  const p = (path || "").trim();
-  if (p === "course" || p.startsWith("course.")) return { target: "course", label: S.courseInfo };
-  if (p === "outcomes" || p.startsWith("outcomes.")) return { target: "clo", label: S.outcomes };
-  if (p === "assessments" || p.startsWith("assessments."))
-    return { target: "assess", label: S.assessments };
-  if (p === "textbooks" || p.startsWith("textbooks.")) return { target: "books", label: S.textbooks };
-  if (p === "weeks" || p.startsWith("weeks.")) return { target: "weeks", label: S.weeks };
-  return { target: "weeks", label: S.weeks };
+  return trySectionOfPath(path, S) ?? { target: "weeks", label: S.weeks };
 }
 
 export function formatWeekPaths(
@@ -45,27 +67,27 @@ export function formatWeekPaths(
   return S.weeksRange(nums.join(", "));
 }
 
-export function groupBlocking(
-  blocking: Warning[],
-  weeks: SyllabusDraft["weeks"],
-  S: SyLabels,
-): WarningGroup[] {
-  const groups = new Map<
-    string,
-    {
-      code: string;
-      message: string;
-      keys: string[];
-      paths: string[];
-      target: SectionTarget;
-      sectionLabel: string;
-      reviewable: boolean;
-    }
-  >();
-  for (const w of blocking) {
-    const { target, label } = sectionOfPath(w.path, S);
-    const reviewable = manuallyReviewable.has(w.code);
-    const key = reviewable ? `${w.code}:${target}` : `${w.code}:${target}:${w.message}`;
+type RawWarningBucket<TTarget extends SectionTarget | null> = {
+  code: string;
+  message: string;
+  keys: string[];
+  paths: string[];
+  target: TTarget;
+  sectionLabel: string;
+  reviewable: boolean;
+};
+
+function groupWarningsBySection<TTarget extends SectionTarget | null>(
+  items: Warning[],
+  resolveSection: (path: string | undefined) => { target: TTarget; label: string },
+  options: { collapseReviewable: boolean },
+): RawWarningBucket<TTarget>[] {
+  const groups = new Map<string, RawWarningBucket<TTarget>>();
+  for (const w of items) {
+    const { target, label } = resolveSection(w.path);
+    const reviewable = options.collapseReviewable && manuallyReviewable.has(w.code);
+    const targetKey = target ?? "all";
+    const key = reviewable ? `${w.code}:${targetKey}` : `${w.code}:${targetKey}:${w.message}`;
     const existing = groups.get(key) ?? {
       code: w.code,
       message: w.message,
@@ -76,10 +98,22 @@ export function groupBlocking(
       reviewable,
     };
     existing.keys.push(warningKey(w));
-    if (w.path) existing.paths.push(w.path);
+    if ((w.path || "").trim()) existing.paths.push(w.path!);
     groups.set(key, existing);
   }
-  return [...groups.values()].map((g) => {
+  return [...groups.values()];
+}
+
+export function groupBlocking(
+  blocking: Warning[],
+  weeks: SyllabusDraft["weeks"],
+  S: SyLabels,
+): WarningGroup[] {
+  return groupWarningsBySection(
+    blocking,
+    (path) => sectionOfPath(path, S),
+    { collapseReviewable: true },
+  ).map((g) => {
     const weekWhere = formatWeekPaths(g.paths, weeks, S);
     const whereLabel = weekWhere || g.sectionLabel;
     let text = g.message;
@@ -91,6 +125,27 @@ export function groupBlocking(
       id: `${g.code}:${g.target}:${keys.join(",")}`,
       keys,
       reviewable: g.reviewable,
+      target: g.target,
+      sectionLabel: g.sectionLabel,
+      text,
+    };
+  });
+}
+
+export function groupNotices(
+  notices: Warning[],
+  weeks: SyllabusDraft["weeks"],
+  S: SyLabels,
+): NoticeGroup[] {
+  return groupWarningsBySection<SectionTarget | null>(
+    notices,
+    (path) => trySectionOfPath(path, S) ?? { target: null, label: "" },
+    { collapseReviewable: false },
+  ).map((g) => {
+    const weekWhere = formatWeekPaths(g.paths, weeks, S);
+    const text = weekWhere ? `${weekWhere}: ${g.message}` : g.message;
+    return {
+      id: `${g.code}:${g.target ?? "all"}:${g.message}`,
       target: g.target,
       sectionLabel: g.sectionLabel,
       text,

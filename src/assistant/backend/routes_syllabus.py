@@ -166,6 +166,7 @@ def _course_syllabus(db, course_id: str, syllabus_id: str) -> Syllabus:
 
 _RowT = TypeVar("_RowT")
 _merge_previous_syllabus_json = merge_previous_syllabus_json
+_CLEARABLE_COURSE_INFO_FIELDS = ("code", "credits", "term_start", "term_end", "source_page")
 
 
 def _append_manual_rows(
@@ -196,30 +197,50 @@ def _apply_course_info(
     *,
     preserve: bool,
 ) -> CourseInfo:
+    """Apply parsed CourseInfo updates, either preserving confirmed metadata or honoring explicit clears."""
     if info is None:
         info = CourseInfo(course_id=course_id, syllabus_id=syllabus.id)
         db.add(info)
     else:
         info.syllabus_id = syllabus.id
-    primary, fallback = (info, ci) if preserve else (ci, info)
 
-    def prefer(a, b, *, keep_empty: bool = False):
-        return (a if a is not None else b) if keep_empty else (a or b)
-
-    info.code = prefer(primary.code, fallback.code, keep_empty=not preserve)
-    info.title = primary.title or fallback.title or (course.title if course else "")
-    info.credits = prefer(primary.credits, fallback.credits, keep_empty=True)
-    info.language = primary.language or fallback.language or (course.language if course else "vi")
-    info.term_start = prefer(primary.term_start, fallback.term_start, keep_empty=not preserve)
-    info.term_end = prefer(primary.term_end, fallback.term_end, keep_empty=not preserve)
-    info.description = primary.description or fallback.description
-    info.source_page = prefer(primary.source_page, fallback.source_page, keep_empty=True)
-    if course is not None:
-        if preserve and not course.code and info.code:
+    if preserve:
+        info.code = info.code or ci.code
+        info.title = info.title or ci.title or (course.title if course else "")
+        info.credits = info.credits if info.credits is not None else ci.credits
+        info.language = info.language or ci.language or (course.language if course else "vi")
+        info.term_start = info.term_start or ci.term_start
+        info.term_end = info.term_end or ci.term_end
+        info.description = info.description or ci.description
+        info.source_page = info.source_page if info.source_page is not None else ci.source_page
+        if course is not None and not course.code and info.code:
             course.code = info.code
-        elif not preserve and ci.code:
+        return info
+
+    for field in _CLEARABLE_COURSE_INFO_FIELDS:
+        value = getattr(ci, field)
+        if field in ci.present_fields or value is not None:
+            setattr(info, field, value)
+    if "description" in ci.present_fields or ci.description:
+        info.description = ci.description
+    if ci.title:
+        info.title = ci.title
+    elif "title" in ci.present_fields:
+        info.title = course.title if course else ""
+    else:
+        info.title = info.title or (course.title if course else "")
+    if ci.language:
+        info.language = ci.language
+    elif "language" in ci.present_fields:
+        info.language = course.language if course else "vi"
+    else:
+        info.language = info.language or (course.language if course else "vi")
+    if course is not None:
+        if ci.code:
             course.code = ci.code
-        if not preserve and ci.language in {"vi", "en"}:
+        elif "code" in ci.present_fields:
+            course.code = None
+        if ci.language in {"vi", "en"}:
             course.language = ci.language
     return info
 
@@ -237,7 +258,13 @@ def _save_syllabus(
     source_refreshes: list[tuple[str, list[str]]] = []
     payload = data.model_dump()
     parts = parse_syllabus(payload, data.model_fields_set)
-    blocks = parse_five_blocks(payload, data.model_fields_set)
+    blocks = parse_five_blocks(
+        payload,
+        data.model_fields_set,
+        course_info_fields=set(data.course_info.model_fields_set)
+        if data.course_info is not None
+        else None,
+    )
     previous_syllabus = latest_syllabus(db, course_id) if syllabus is None else None
     is_parsed_revision = (
         syllabus is None

@@ -123,3 +123,49 @@ it("switches course analytics from the course bar on a course page", async () =>
   expect(within(bar).getByRole("link", { name: /CS163/ }).getAttribute("href")).toBe("#insights/c1");
   expect(document.getElementById("crumb")?.textContent).toMatch(/Insights.*CS202/);
 });
+
+it("surfaces per-course fetch errors on Overview and lets Retry recover charts", async () => {
+  let failC1 = true;
+  renderNight(<Insights />, {
+    route: "insights",
+    api: api((p) => {
+      if (p === "/courses/c1/roadmaps" && failC1) return new Response(JSON.stringify({ detail: "boom" }), { status: 500 });
+      return undefined;
+    }),
+  });
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("CS163 · Data Structures");
+  failC1 = false;
+  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("region", { name: "Where each course stands" })).toBeTruthy();
+});
+
+it("shows both healthy charts and a partial-failure alert when one course fails on Overview", async () => {
+  renderNight(<Insights />, {
+    route: "insights",
+    api: api((p) => {
+      if (p === "/courses") return TWO;
+      if (p === "/courses/c2/roadmaps") return new Response(JSON.stringify({ detail: "unavailable" }), { status: 503 });
+      return undefined;
+    }),
+  });
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("CS202 · Operating Systems");
+  const mix = await screen.findByRole("region", { name: "Where each course stands" });
+  expect(within(mix).getByLabelText("CS163 · Done: 1 of 3 stages")).toBeTruthy();
+});
+
+it("displays each course's distinct error when multiple courses fail on Overview", async () => {
+  renderNight(<Insights />, {
+    route: "insights",
+    api: api((p) => {
+      if (p === "/courses") return TWO;
+      if (p === "/courses/c1/roadmaps") return new Response(JSON.stringify({ detail: "boom" }), { status: 500 });
+      if (p === "/courses/c2/roadmaps") return new Response(JSON.stringify({ detail: "unavailable" }), { status: 503 });
+      return undefined;
+    }),
+  });
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("CS163 · Data Structures (boom)");
+  expect(alert.textContent).toContain("CS202 · Operating Systems (unavailable)");
+});

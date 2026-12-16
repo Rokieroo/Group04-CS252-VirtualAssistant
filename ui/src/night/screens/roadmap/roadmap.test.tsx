@@ -852,3 +852,82 @@ it("supports Select all toggles for Estimated week & Hide and 1..n Outcome # fal
   expect((screen.getByLabelText("# 1") as HTMLInputElement).placeholder).toBe("1");
   expect((screen.getByLabelText("# 2") as HTMLInputElement).value).toBe("CLO2");
 });
+
+it("shows non-blocking syllabus notices without disabling Confirm", async () => {
+  sessionStorage.setItem(
+    "pathly.syllabusDraft.c1",
+    JSON.stringify({
+      course_id: "c1",
+      status: "draft",
+      weeks: [{ week: 1, topics: ["Intro"], source_page: 1 }],
+      outcomes: [],
+      assessments: [{ name: "Final", weight: 100, due_week: 1, source_page: 1 }],
+      textbooks: [],
+      warnings: [
+        { code: "garbled_text", message: "Some letters in this file could not be read.", blocking: false, path: "" },
+        { code: "unknown_section", message: "Curriculum metadata was skipped.", blocking: false, path: "program_courses" },
+        { code: "course_code_mismatch", message: "The file mentions CS999 instead of CS163.", blocking: false, path: "course" },
+        { code: "assessment_order", message: "Midterm appears after Final.", blocking: false, path: "assessments.0" },
+      ],
+    }),
+  );
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
+  const confirmBtn = (await screen.findByRole("button", { name: "Confirm syllabus" })) as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(false);
+
+  const notices = document.getElementById("sy-notices") as HTMLElement;
+  expect(notices).toBeTruthy();
+  expect(within(notices).getByText("Notes to check (optional):")).toBeTruthy();
+  expect(within(notices).getByText("Some letters in this file could not be read.")).toBeTruthy();
+  expect(within(notices).getByText("Curriculum metadata was skipped.")).toBeTruthy();
+  expect(within(notices).getByText("The file mentions CS999 instead of CS163.")).toBeTruthy();
+  expect(within(notices).getByText("Midterm appears after Final.")).toBeTruthy();
+  expect(within(notices).getAllByRole("button", { name: /^Go to / })).toHaveLength(2);
+  expect(within(notices).queryByRole("button", { name: /Weeks/ })).toBeNull();
+
+  fireEvent.click(within(notices).getByRole("button", { name: "Go to Assessments" }));
+  expect(await screen.findByDisplayValue("Final")).toBeTruthy();
+});
+
+it("keeps cleared CourseInfo fields explicitly empty when confirming syllabus", async () => {
+  let put: { parsed: { course: Record<string, { value: string; source_page?: number }> } } | null = null;
+  const saved = {
+    id: "s1",
+    course_id: "c1",
+    created_at: "2026-01-01T00:00:00Z",
+    raw_text: JSON.stringify({
+      course: {
+        code: { value: "CS163", source_page: 1 },
+        title: { value: "Algorithms", source_page: 1 },
+        term_start: { value: "2026-09-01", source_page: 1 },
+        term_end: { value: "2026-12-20", source_page: 1 },
+      },
+      outcomes: [],
+      weeks: [{ week: 1, topics: ["Big-O"] }],
+      assessments: [{ name: "Exam", weight: 100, due_week: 1 }],
+      textbooks: [],
+    }),
+    learning_outcomes: [],
+    assessments: [{ name: "Exam", weight: 100, due_week: 1 }],
+  };
+  const api = base((m, p, b) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return saved;
+    if (m === "PUT" && p === "/courses/c1/syllabus/s1") {
+      put = b as typeof put;
+      return saved;
+    }
+    return undefined;
+  });
+
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  await screen.findByDisplayValue("Big-O");
+
+  fireEvent.change(screen.getByLabelText("Course code"), { target: { value: "" } });
+  fireEvent.change(screen.getByLabelText("Course start date"), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm syllabus" }));
+
+  await waitFor(() => expect(put).not.toBeNull());
+  expect(put!.parsed.course.code).toEqual({ value: "" });
+  expect(put!.parsed.course.term_start).toEqual({ value: "" });
+  expect(put!.parsed.course.term_end).toEqual({ value: "2026-12-20", source_page: 1 });
+});

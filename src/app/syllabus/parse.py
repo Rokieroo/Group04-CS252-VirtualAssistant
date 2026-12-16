@@ -175,6 +175,11 @@ def _assessments(items: list) -> list[AssessmentItem]:
     ]
 
 
+_COURSE_INFO_FIELDS = frozenset(
+    {"code", "title", "credits", "language", "term_start", "term_end", "description", "source_page"}
+)
+
+
 @dataclass(frozen=True)
 class CourseInfoBlock:
     code: str | None = None
@@ -185,6 +190,7 @@ class CourseInfoBlock:
     term_end: str | None = None
     description: str = ""
     source_page: int | None = None
+    present_fields: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -244,7 +250,11 @@ def _iso_due_date(value: Any) -> str | None:
     return None
 
 
-def _parse_course_info(raw: dict[str, Any]) -> CourseInfoBlock:
+def _parse_course_info(
+    raw: dict[str, Any],
+    *,
+    present_fields: set[str] | frozenset[str] | None = None,
+) -> CourseInfoBlock:
     pages: list[int] = []
     explicit_page = _page(raw.get("source_page"))
     if explicit_page is not None:
@@ -267,25 +277,32 @@ def _parse_course_info(raw: dict[str, Any]) -> CourseInfoBlock:
     lang = (text(_val("language")) or "").lower()
     if lang not in {"vi", "en"}:
         lang = None
+    explicit = frozenset(raw.keys()) if present_fields is None else frozenset(present_fields)
     return CourseInfoBlock(
-        code=text(_val("code")),
+        code=text(_val("code")) or None,
         title=text(_val("title")) or "",
         credits=credits,
         language=lang,
-        term_start=_iso_due_date(_val("term_start")) or text(_val("term_start")),
-        term_end=_iso_due_date(_val("term_end")) or text(_val("term_end")),
+        term_start=_iso_due_date(_val("term_start")) or text(_val("term_start")) or None,
+        term_end=_iso_due_date(_val("term_end")) or text(_val("term_end")) or None,
         description=text(_val("description")) or "",
         source_page=pages[0] if pages else None,
+        present_fields=explicit & _COURSE_INFO_FIELDS,
     )
 
 
-def parse_five_blocks(payload: dict[str, Any], fields: set[str]) -> SyllabusBlocks:
+def parse_five_blocks(
+    payload: dict[str, Any],
+    fields: set[str],
+    *,
+    course_info_fields: set[str] | None = None,
+) -> SyllabusBlocks:
     """Extract 5-block metadata (course_info, page citations, assessments, textbooks, input_type)."""
     parsed = payload.get("parsed") if isinstance(payload.get("parsed"), dict) else {}
 
     course_info: CourseInfoBlock | None = None
     if "course_info" in fields and isinstance(payload.get("course_info"), dict):
-        course_info = _parse_course_info(payload["course_info"])
+        course_info = _parse_course_info(payload["course_info"], present_fields=course_info_fields)
     elif "parsed" in fields:
         course_raw = parsed.get("course_info") or parsed.get("course")
         if isinstance(course_raw, dict) and course_raw:

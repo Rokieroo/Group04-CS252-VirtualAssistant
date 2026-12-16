@@ -25,6 +25,7 @@ import {
   buildListeners,
   cleanDraft,
   groupBlocking,
+  groupNotices,
   normalizeDraft,
   notifyBuilds,
   pendingDraft,
@@ -106,6 +107,8 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const warnings = useMemo(() => (draft ? validateDraft(draft) : []), [draft]);
   const blocking = useMemo(() => warnings.filter((w) => w.blocking), [warnings]);
   const groupedBlocking = useMemo(() => (draft ? groupBlocking(blocking, draft.weeks, S) : []), [blocking, draft, S]);
+  const notices = useMemo(() => warnings.filter((w) => !w.blocking), [warnings]);
+  const groupedNotices = useMemo(() => (draft ? groupNotices(notices, draft.weeks, S) : []), [notices, draft, S]);
 
   // Topics of the roadmap by title, so an original topic can be marked known.
   const stageByTitle = useMemo(() => {
@@ -268,8 +271,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const courseField = (key: string) => String(draft.course?.[key]?.value ?? "");
   const setCourseField = (key: string, value: string) => {
     const courseInfo = { ...(draft.course ?? {}) };
-    if (value) courseInfo[key] = { ...courseInfo[key], value };
-    else delete courseInfo[key];
+    courseInfo[key] = value ? { ...courseInfo[key], value } : { value: "" };
     mark(`course.${key}`);
     update({ course: courseInfo });
   };
@@ -826,6 +828,27 @@ export default function Syllabus({ arg }: { arg?: string }) {
                       </label>
                     )}
                   </div>
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        </div>
+      )}
+      {groupedNotices.length > 0 && (
+        <div className="sy-warn" id="sy-notices">
+          <Alert icon="i">
+            <b>{S.notices}</b>
+            <ul className="sy-list">
+              {groupedNotices.map((item) => (
+                <li key={item.id} className="sy-warn-item">
+                  <span>{item.text}</span>
+                  {item.target && (
+                    <div className="sy-warn-actions">
+                      <Button sm variant="ghost" onClick={() => jumpTo(item.target!)}>
+                        {S.jumpTo(item.sectionLabel)}
+                      </Button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
