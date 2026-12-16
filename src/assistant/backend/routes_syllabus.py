@@ -210,8 +210,11 @@ def _save_syllabus(
         info.term_end = ci.term_end if ci.term_end is not None else info.term_end
         info.description = ci.description or info.description
         info.source_page = ci.source_page if ci.source_page is not None else info.source_page
-        if course is not None and ci.code:
-            course.code = ci.code
+        if course is not None:
+            if ci.code:
+                course.code = ci.code
+            if ci.language in {"vi", "en"}:
+                course.language = ci.language
     elif info is None and course is not None:
         info = CourseInfo(
             course_id=course_id,

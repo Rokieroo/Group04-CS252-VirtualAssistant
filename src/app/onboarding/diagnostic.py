@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
+from app.language import detect_language
 from app.llm import (
     LLMClient,
     RetryableError,
@@ -28,16 +29,22 @@ DOMAINS_DIR = ROOT / "data" / "domains"
 
 TIER_LABELS = {
     "it_cs": {1: "Foundation", 2: "Core", 3: "Advanced"},
+    "it_cs_vi": {1: "Nền tảng", 2: "Cốt lõi", 3: "Chuyên sâu"},
     "k12_vn": {1: "Nền tảng (Lớp 11)", 2: "Trọng tâm (Lớp 11)", 3: "Chuyên sâu (Lớp 12)"},
 }
 
 COURSE_CODE_MAP = {
     "nmlt": "CS101",
     "ktlt": "CS102",
+    "calculus": "MTH251",
+    "linear_algebra": "MTH261",
     "dsa": "CS163",
     "oop": "CS162",
+    "prob_stats": "STAT451",
     "db": "CS201",
     "os": "CS202",
+    "ml": "CS414",
+    "ai": "CS420",
     "m11_luong_giac": "TOAN11-LG",
     "m11_day_so": "TOAN11-DS",
     "m11_gioi_han": "TOAN11-GH",
@@ -130,6 +137,7 @@ class DiagnosticSession:
     framework: dict[str, Any]
     mapped_course_ids: tuple[str, ...]
     questions: tuple[DiagnosticQuestion, ...]
+    language: Literal["en", "vi"] | None = None
 
 
 # Curated, verifiable catalog-cited diagnostic bank covering both IT/CS & THPT Math frameworks.
@@ -267,6 +275,111 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
             quote="Normalization decomposes relation schemas using functional dependencies to eliminate redundancy and update anomalies.",
             public_quote="Normalization decomposes relation schemas using functional dependencies...",
             explanation="Chuẩn hoá loại bỏ phụ thuộc bắc cầu và dư thừa để tránh lỗi khi chèn, sửa, xoá.",
+        ),
+        DiagnosticQuestion(
+            id="dq_calc_1",
+            course_id="calculus",
+            course_code="MTH251",
+            topic="Đạo hàm riêng và gradient",
+            tier=1,
+            prompt="Vectơ gradient của một hàm khả vi f(x) chỉ theo hướng nào?",
+            choices=(
+                "Hướng hàm số tăng nhanh nhất",
+                "Hướng hàm số luôn bằng 0",
+                "Hướng trực giao với mọi trục tọa độ",
+                "Hướng giảm tuyến tính cố định",
+            ),
+            correct_index=0,
+            origin="catalog",
+            source_ref="James Stewart, Calculus §14.6",
+            source_page=943,
+            quote="The gradient vector points in the direction of maximum rate of increase of the function.",
+            public_quote="The gradient vector characterizes the directional rate of change of a multivariable function.",
+            explanation="Gradient tại một điểm chỉ theo hướng có tốc độ tăng lớn nhất của hàm số.",
+        ),
+        DiagnosticQuestion(
+            id="dq_la_1",
+            course_id="linear_algebra",
+            course_code="MTH261",
+            topic="Trị riêng và vectơ riêng",
+            tier=1,
+            prompt="Nếu A·v = λ·v với v khác vectơ không, λ và v được gọi là gì của ma trận A?",
+            choices=(
+                "Định thức và ma trận nghịch đảo",
+                "Trị riêng và vectơ riêng",
+                "Hạng ma trận và nhân",
+                "Vectơ trực chuẩn",
+            ),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Gilbert Strang, Introduction to Linear Algebra §6.1",
+            source_page=288,
+            quote="An eigenvector of A is a nonzero vector v such that Av = lambda v for a scalar eigenvalue lambda.",
+            public_quote="A nonzero vector whose direction is preserved under a linear transformation up to scaling.",
+            explanation="Biến đổi tuyến tính A chỉ co giãn vectơ riêng v theo hệ số vô hướng λ (trị riêng).",
+        ),
+        DiagnosticQuestion(
+            id="dq_ps_1",
+            course_id="prob_stats",
+            course_code="STAT451",
+            topic="Xác suất có điều kiện và định lý Bayes",
+            tier=2,
+            prompt="Theo định lý Bayes, xác suất hậu nghiệm P(A | B) tỉ lệ thuận với biểu thức nào?",
+            choices=(
+                "P(B | A) · P(A)",
+                "P(A) + P(B)",
+                "P(A | B) / P(B)",
+                "1 - P(A ∩ B)",
+            ),
+            correct_index=0,
+            origin="catalog",
+            source_ref="DeGroot & Schervish, Probability and Statistics §2.3",
+            source_page=73,
+            quote="Bayes' theorem expresses posterior probability P(A|B) as P(B|A)P(A) divided by P(B).",
+            public_quote="Bayes' theorem relates posterior probability to likelihood and prior probability.",
+            explanation="P(A | B) = P(B | A)P(A) / P(B), nên tử số là tích của likelihood và prior.",
+        ),
+        DiagnosticQuestion(
+            id="dq_ml_1",
+            course_id="ml",
+            course_code="CS414",
+            topic="Đánh đổi bias-variance và chuẩn hóa",
+            tier=3,
+            prompt="Mục đích chính của kỹ thuật regularization (như L2 / Ridge) khi huấn luyện mô hình học máy là gì?",
+            choices=(
+                "Tăng độ phức tạp mô hình để khớp hết nhiễu",
+                "Giảm quá khớp (overfitting) bằng cách phạt các trọng số lớn",
+                "Loại bỏ hoàn toàn tập kiểm thử",
+                "Thay thế hàm kích hoạt phi tuyến",
+            ),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Hastie, Tibshirani & Friedman, Elements of Statistical Learning §3.4",
+            source_page=61,
+            quote="Shrinkage methods penalize large coefficients to control variance and reduce overfitting.",
+            public_quote="Shrinkage penalties constrain model parameters during training to improve generalization.",
+            explanation="Phạt độ lớn trọng số giúp mô hình bớt nhạy cảm với nhiễu và khái quát hóa tốt hơn.",
+        ),
+        DiagnosticQuestion(
+            id="dq_ai_1",
+            course_id="ai",
+            course_code="CS420",
+            topic="Tìm kiếm mù và tìm kiếm heuristic (A*)",
+            tier=3,
+            prompt="Điều kiện nào của hàm heuristic h(n) bảo đảm thuật toán A* tìm ra đường đi ngắn nhất trên tìm kiếm cây?",
+            choices=(
+                "h(n) luôn lớn hơn chi phí thật",
+                "h(n) chấp nhận được (admissible: không vượt quá chi phí thật tới đích)",
+                "h(n) luôn bằng hằng số âm",
+                "h(n) tăng theo số đỉnh đã mở rộng",
+            ),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Russell & Norvig, Artificial Intelligence: A Modern Approach §3.5",
+            source_page=94,
+            quote="A* search is optimal on trees whenever the heuristic function h(n) is admissible and never overestimates cost.",
+            public_quote="Optimality of A* search depends on a lower-bound property of the heuristic estimate.",
+            explanation="Heuristic không đánh giá quá cao chi phí còn lại giúp A* không bỏ sót lời giải tối ưu.",
         ),
         DiagnosticQuestion(
             id="dq_os_1",
@@ -443,6 +556,295 @@ _DIAGNOSTIC_BANK: dict[str, tuple[DiagnosticQuestion, ...]] = {
     ),
 }
 
+_DIAGNOSTIC_BANK_EN: dict[str, tuple[DiagnosticQuestion, ...]] = {
+    "it_cs": (
+        DiagnosticQuestion(
+            id="dq_en_nmlt_1",
+            course_id="nmlt",
+            course_code="CS101",
+            topic="Conditionals and loops",
+            tier=1,
+            prompt="In a nested for-loop where i runs 0..n-1 and j runs 0..n-1, how many times does the inner body execute?",
+            choices=("n", "2n", "n^2", "log n"),
+            correct_index=2,
+            origin="catalog",
+            source_ref="Allen B. Downey, Think Python §7.3",
+            source_page=65,
+            quote="A loop inside another loop multiplies the inner iteration count by the outer iteration count.",
+            public_quote="A loop inside another loop repeats an inner iteration block for each outer iteration.",
+            explanation="The outer loop runs n times and each iteration executes the inner loop n times, giving n * n = n^2.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_nmlt_2",
+            course_id="nmlt",
+            course_code="CS101",
+            topic="One-dimensional arrays",
+            tier=1,
+            prompt="What is the time complexity of accessing element i in a contiguous one-dimensional array by index?",
+            choices=("O(1)", "O(log n)", "O(n)", "O(n log n)"),
+            correct_index=0,
+            origin="catalog",
+            source_ref="Brian Kernighan & Dennis Ritchie, The C Programming Language §5.3",
+            source_page=98,
+            quote="Array indexing computes base address plus offset in constant time independent of array length.",
+            public_quote="Array indexing locates an element in contiguous storage by its index.",
+            explanation="The address of element i is computed directly from base + i * element_size in O(1) time.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_ktlt_1",
+            course_id="ktlt",
+            course_code="CS102",
+            topic="Pointers and dynamic allocation",
+            tier=1,
+            prompt="What happens when heap memory allocated with malloc/new is never freed after its last reference is lost?",
+            choices=("Immediate stack overflow", "Memory leak", "Automatic heap compaction", "Higher CPU clock speed"),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Kernighan & Ritchie, The C Programming Language §8.7",
+            source_page=185,
+            quote="Dynamically allocated blocks remain reserved until explicitly returned via free, otherwise leaking memory.",
+            public_quote="Dynamically allocated blocks are managed on the heap until explicitly freed.",
+            explanation="Without calling free/delete, allocated heap blocks remain unreachable yet reserved, causing a memory leak.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_ktlt_2",
+            course_id="ktlt",
+            course_code="CS102",
+            topic="Recursion",
+            tier=1,
+            prompt="Which component is required for a recursive function to terminate without causing a stack overflow?",
+            choices=("A global variable", "A base case", "A while loop", "Pointer casting"),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Eric S. Roberts, Thinking Recursively §2.1",
+            source_page=24,
+            quote="Every valid recursive function must contain at least one simple base case that returns without recursing.",
+            public_quote="Every valid recursive function requires a non-recursive terminating branch.",
+            explanation="A base case stops recursive calls once the problem reaches its simplest subproblem.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_calc_1",
+            course_id="calculus",
+            course_code="MTH251",
+            topic="Partial derivatives and gradients",
+            tier=1,
+            prompt="In which direction does the gradient vector of a differentiable multivariable function f(x) point?",
+            choices=(
+                "Direction of steepest increase",
+                "Direction where f(x) is always zero",
+                "Orthogonal to every coordinate axis",
+                "Constant negative unit direction",
+            ),
+            correct_index=0,
+            origin="catalog",
+            source_ref="James Stewart, Calculus §14.6",
+            source_page=943,
+            quote="The gradient vector points in the direction of maximum rate of increase of the function.",
+            public_quote="The gradient vector characterizes the directional rate of change of a multivariable function.",
+            explanation="The gradient points toward the steepest ascent; gradient descent steps in the opposite direction.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_la_1",
+            course_id="linear_algebra",
+            course_code="MTH261",
+            topic="Eigenvalues and eigenvectors",
+            tier=1,
+            prompt="When A*v = lambda*v for a nonzero vector v, what are lambda and v called for matrix A?",
+            choices=(
+                "Determinant and inverse matrix",
+                "Eigenvalue and eigenvector",
+                "Matrix rank and nullspace",
+                "Orthonormal basis",
+            ),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Gilbert Strang, Introduction to Linear Algebra §6.1",
+            source_page=288,
+            quote="An eigenvector of A is a nonzero vector v such that Av = lambda v for a scalar eigenvalue lambda.",
+            public_quote="A nonzero vector whose direction is preserved under a linear transformation up to scaling.",
+            explanation="Linear transformation A scales an eigenvector v by the scalar eigenvalue lambda.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_dsa_1",
+            course_id="dsa",
+            course_code="CS163",
+            topic="Complexity analysis",
+            tier=2,
+            prompt="What is the worst-case time complexity of binary search on a sorted array of size n?",
+            choices=("O(1)", "O(log n)", "O(n)", "O(n log n)"),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Cormen et al., Introduction to Algorithms (CLRS) §2.3",
+            source_page=27,
+            quote="Binary search halves the remaining subarray on each comparison, taking Theta(lg n) worst-case time.",
+            public_quote="Binary search operates on a sorted subarray by comparing against a middle element.",
+            explanation="Each comparison halves the search interval, yielding O(log n) steps in the worst case.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_dsa_2",
+            course_id="dsa",
+            course_code="CS163",
+            topic="Graphs: BFS, DFS, and shortest paths",
+            tier=2,
+            prompt="Which algorithm uses a FIFO queue to explore a graph level by level and find shortest paths in unweighted graphs?",
+            choices=("DFS", "BFS", "Kruskal", "Topological Sort"),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Cormen et al., Introduction to Algorithms (CLRS) §22.2",
+            source_page=594,
+            quote="Breadth-first search uses a FIFO queue to discover vertices layer by layer and yields shortest paths in unweighted graphs.",
+            public_quote="Graph traversal from a source vertex using a queue in unweighted graphs.",
+            explanation="BFS expands vertices in increasing edge-distance order using a FIFO queue.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_oop_1",
+            course_id="oop",
+            course_code="CS162",
+            topic="Polymorphism and abstract classes",
+            tier=2,
+            prompt="Which mechanism lets a method call on a base-class reference dispatch to the derived class implementation at runtime?",
+            choices=("Static overloading", "Dynamic polymorphism", "Friend function", "Preprocessor macro"),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Grady Booch, Object-Oriented Analysis and Design §3.2",
+            source_page=108,
+            quote="Dynamic polymorphism dispatches a virtual operation to the concrete subclass implementation at run time.",
+            public_quote="Virtual operations dispatch to the concrete subclass implementation at run time.",
+            explanation="Dynamic polymorphism resolves overridden virtual methods based on the runtime object type.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_ps_1",
+            course_id="prob_stats",
+            course_code="STAT451",
+            topic="Conditional probability and Bayes' theorem",
+            tier=2,
+            prompt="According to Bayes' theorem, the posterior probability P(A | B) is proportional to which product?",
+            choices=(
+                "P(B | A) * P(A)",
+                "P(A) + P(B)",
+                "P(A | B) / P(B)",
+                "1 - P(A and B)",
+            ),
+            correct_index=0,
+            origin="catalog",
+            source_ref="DeGroot & Schervish, Probability and Statistics §2.3",
+            source_page=73,
+            quote="Bayes' theorem expresses posterior probability P(A|B) as P(B|A)P(A) divided by P(B).",
+            public_quote="Bayes' theorem relates posterior probability to likelihood and prior probability.",
+            explanation="P(A | B) = P(B | A) * P(A) / P(B), so the numerator is likelihood times prior.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_db_1",
+            course_id="db",
+            course_code="CS201",
+            topic="Functional dependencies and normalization",
+            tier=3,
+            prompt="What is the primary goal of normalizing a relational schema to 3NF or BCNF?",
+            choices=(
+                "Duplicate data everywhere to speed up reads",
+                "Eliminate redundancy and prevent update anomalies",
+                "Remove all foreign key constraints",
+                "Replace B+ tree indexes completely",
+            ),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Silberschatz, Korth & Sudarshan, Database System Concepts §8.3",
+            source_page=334,
+            quote="Normalization decomposes relation schemas using functional dependencies to eliminate redundancy and update anomalies.",
+            public_quote="Normalization decomposes relation schemas using functional dependencies...",
+            explanation="Normalization removes transitive and partial dependencies to prevent insert/update/delete anomalies.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_os_1",
+            course_id="os",
+            course_code="CS202",
+            topic="Processes and threads",
+            tier=3,
+            prompt="Which resources do two threads in the same process share?",
+            choices=(
+                "Private CPU registers",
+                "Code, heap address space, and open file descriptors",
+                "An identical call stack pointer",
+                "Thread-local stack frames",
+            ),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Silberschatz, Galvin & Gagne, Operating System Concepts §4.1",
+            source_page=161,
+            quote="Threads belonging to the same process share code, data, heap memory, and open files while keeping separate registers and stacks.",
+            public_quote="Threads belonging to the same process manage both shared and per-thread resources.",
+            explanation="Threads in one process share code, data, heap, and open files while keeping separate stacks and registers.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_ml_1",
+            course_id="ml",
+            course_code="CS414",
+            topic="Bias-variance tradeoff and regularization",
+            tier=3,
+            prompt="What is the primary purpose of L2 (Ridge) regularization when training a machine learning model?",
+            choices=(
+                "Increase model variance to memorize training noise",
+                "Reduce overfitting by penalizing large parameter weights",
+                "Eliminate the validation split",
+                "Replace gradient-based optimization",
+            ),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Hastie, Tibshirani & Friedman, Elements of Statistical Learning §3.4",
+            source_page=61,
+            quote="Shrinkage methods penalize large coefficients to control variance and reduce overfitting.",
+            public_quote="Shrinkage penalties constrain model parameters during training to improve generalization.",
+            explanation="Penalizing large weights controls model variance and prevents overfitting to training noise.",
+        ),
+        DiagnosticQuestion(
+            id="dq_en_ai_1",
+            course_id="ai",
+            course_code="CS420",
+            topic="Uninformed and heuristic search (A*)",
+            tier=3,
+            prompt="Which property of heuristic h(n) guarantees that A* tree search finds an optimal shortest-cost path?",
+            choices=(
+                "h(n) always overestimates the true remaining cost",
+                "h(n) is admissible (never overestimates the true cost to the goal)",
+                "h(n) is always negative",
+                "h(n) grows with the number of expanded nodes",
+            ),
+            correct_index=1,
+            origin="catalog",
+            source_ref="Russell & Norvig, Artificial Intelligence: A Modern Approach §3.5",
+            source_page=94,
+            quote="A* search is optimal on trees whenever the heuristic function h(n) is admissible and never overestimates cost.",
+            public_quote="Optimality of A* search depends on a lower-bound property of the heuristic estimate.",
+            explanation="An admissible heuristic never overestimates remaining cost, so A* cannot miss an optimal goal path.",
+        ),
+    ),
+}
+
+_VI_ASCII_CUES = (
+    "hoc ",
+    "lap trinh",
+    "co so du lieu",
+    "giai thuat",
+    "cau truc du lieu",
+    "may hoc",
+    "he dieu hanh",
+    "xac suat",
+    "toan ",
+    "on thi",
+)
+
+
+def _resolve_goal_language(track: TrackKind, goal_text: str) -> Literal["en", "vi"]:
+    if track == "k12_vn":
+        return "vi"
+    text = goal_text or ""
+    if detect_language(text) == "vi":
+        return "vi"
+    lowered = f" {' '.join(text.casefold().split())} "
+    if any(cue in lowered for cue in _VI_ASCII_CUES):
+        return "vi"
+    return "en"
+
 
 def load_domain_framework(track: TrackKind) -> dict[str, Any]:
     """Load the curriculum framework JSON from data/domains/."""
@@ -532,10 +934,15 @@ def _map_goal_to_courses_with_explicit(
     keyword_aliases = {
         "nmlt": ("program", "lập trình", "cơ bản", "nmlt", "beginner", "fundamental"),
         "ktlt": ("pointer", "con trỏ", "recursion", "đệ quy", "ktlt", "c++", "fundamental"),
+        "calculus": ("calculus", "derivative", "gradient", "integral", "vi tích phân", "giải tích", "đạo hàm"),
+        "linear_algebra": ("linear algebra", "matrix", "matrices", "vector", "eigenvalue", "svd", "pca", "đại số tuyến tính", "ma trận"),
         "dsa": ("algorithm", "data structure", "dsa", "cấu trúc dữ liệu", "thuật toán", "graph", "backend", "coding interview"),
         "oop": ("oop", "object", "hướng đối tượng", "class", "backend", "software"),
+        "prob_stats": ("probability", "statistics", "bayes", "distribution", "xác suất", "thống kê"),
         "db": ("database", "sql", "db", "backend", "cơ sở dữ liệu", "system"),
         "os": ("operating", "os", "hệ điều hành", "thread", "concurrency", "backend", "system"),
+        "ml": ("machine learning", "ml", "deep learning", "neural", "regression", "classification", "data science", "học máy", "máy học", "học sâu"),
+        "ai": ("artificial intelligence", "ai", "heuristic", "reinforcement", "trí tuệ nhân tạo"),
         "m11_luong_giac": ("lượng giác", "sin", "cos", "toán 11", "thpt"),
         "m11_day_so": ("dãy số", "cấp số", "toán 11", "thpt"),
         "m11_gioi_han": ("giới hạn", "liên tục", "lim", "toán 11", "giải tích", "thpt"),
@@ -566,22 +973,26 @@ def _map_goal_to_courses_with_explicit(
                 score += 1.0
             node_scores[cid] = score
 
-    if len(matched) < 2:
+    expanded = _expand_with_prereqs(matched, edges, all_ids)
+    if len(expanded) < 2:
         if track == "it_cs":
+            core_basic = ("nmlt", "ktlt", "dsa", "oop")
             matched.update(
-                all_ids[:4] if self_level == "basic" else all_ids
+                [cid for cid in core_basic if cid in valid_ids]
+                if self_level == "basic"
+                else all_ids
             )
         else:
             matched.update(
                 all_ids[:6] if self_level == "basic" else all_ids
             )
+        expanded = _expand_with_prereqs(matched, edges, all_ids)
 
     order_index = {cid: idx for idx, cid in enumerate(all_ids)}
     explicit_ids = sorted(
         matched,
         key=lambda cid: (-node_scores.get(cid, 0.0), order_index[cid]),
     )
-    expanded = _expand_with_prereqs(matched, edges, all_ids)
     return expanded, explicit_ids, "offline", fallback_reason
 
 
@@ -609,11 +1020,12 @@ def start_diagnostic_session(
 ) -> DiagnosticSession:
     """Create a 5-8 question cited diagnostic test calibrated to goal and self_level."""
     framework = load_domain_framework(track)
+    language = _resolve_goal_language(track, goal_text)
     mapped_ids, explicit_ids, provider, fallback_reason = _map_goal_to_courses_with_explicit(
         track, goal_text, self_level, llm=llm
     )
     mapped_set = set(mapped_ids)
-    bank = _DIAGNOSTIC_BANK[track]
+    bank = _DIAGNOSTIC_BANK_EN[track] if track == "it_cs" and language == "en" else _DIAGNOSTIC_BANK[track]
     candidates = [q for q in bank if q.course_id in mapped_set]
 
     # Calibrate ordering by self_level while covering every mapped course first
@@ -668,7 +1080,21 @@ def start_diagnostic_session(
         framework=framework,
         mapped_course_ids=tuple(mapped_ids),
         questions=tuple(selected[:8]),
+        language=language,
     )
+
+
+def _node_title(node: dict[str, Any], lang: Literal["en", "vi"]) -> str:
+    return node.get("name_vi") or node["name"] if lang == "vi" else node["name"]
+
+
+def _node_topics(node: dict[str, Any], lang: Literal["en", "vi"]) -> list[str]:
+    topics = node.get("topics_vi") if lang == "vi" else node.get("topics")
+    return list(topics or node.get("topics") or [node["name"]])
+
+
+def _edge_reason(edge: dict[str, Any], lang: Literal["en", "vi"]) -> str:
+    return edge.get("reason_vi") or edge["reason"] if lang == "vi" else edge["reason"]
 
 
 def grade_diagnostic_session(
@@ -676,6 +1102,7 @@ def grade_diagnostic_session(
     answers: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """Grade answers and compute known vs to_learn ProgramMap courses & edges."""
+    lang = session.language or _resolve_goal_language(session.track, session.goal_text)
     answer_by_qid = {str(a["question_id"]): a for a in answers if "question_id" in a}
     mapped_set = set(session.mapped_course_ids)
     course_correct: dict[str, int] = defaultdict(int)
@@ -733,7 +1160,7 @@ def grade_diagnostic_session(
         )
         skill_bands.append(
             {
-                "area": nodes_by_id[cid]["name"],
+                "area": _node_title(nodes_by_id[cid], lang),
                 "level": band_level,
                 "score_pct": pct,
             }
@@ -745,9 +1172,10 @@ def grade_diagnostic_session(
         if edge["from"] in session.mapped_course_ids and edge["to"] in session.mapped_course_ids:
             parents_by_child[edge["to"]].append(edge["from"])
 
+    tier_key = "k12_vn" if session.track == "k12_vn" else ("it_cs_vi" if lang == "vi" else "it_cs")
     tiers = [
         {"tier": tier_num, "label": label}
-        for tier_num, label in sorted(TIER_LABELS[session.track].items())
+        for tier_num, label in sorted(TIER_LABELS[tier_key].items())
     ]
 
     courses: list[dict[str, Any]] = []
@@ -768,7 +1196,7 @@ def grade_diagnostic_session(
                 "roadmap_id": f"rm_{cid}",
                 "framework_course_id": cid,
                 "code": COURSE_CODE_MAP.get(cid, cid.upper()),
-                "title": node["name"],
+                "title": _node_title(node, lang),
                 "tier": node["tier"],
                 "status": status,
                 "progress_pct": 100 if is_known else 0,
@@ -783,7 +1211,7 @@ def grade_diagnostic_session(
             "parent_course_id": f"crs_{e['from']}",
             "child_course_id": f"crs_{e['to']}",
             "origin": "curriculum_seed",
-            "reason": e["reason"],
+            "reason": _edge_reason(e, lang),
         }
         for e in session.framework["edges"]
         if e["from"] in session.mapped_course_ids and e["to"] in session.mapped_course_ids
@@ -806,8 +1234,12 @@ def grade_diagnostic_session(
             "course_title": next_course["title"],
             "node_id": f"nd_{next_course['framework_course_id']}_1",
             "week": 1,
-            "title": nodes_by_id[next_course["framework_course_id"]]["topics"][0],
-            "reason": "Next unlocked course matching your diagnostic result.",
+            "title": _node_topics(nodes_by_id[next_course["framework_course_id"]], lang)[0],
+            "reason": (
+                "Next unlocked course matching your diagnostic result."
+                if lang == "en"
+                else "Môn học tiếp theo đã mở khóa phù hợp với kết quả kiểm tra đầu vào."
+            ),
         }
         if next_course is not None
         else None

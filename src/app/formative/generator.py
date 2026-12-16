@@ -284,8 +284,37 @@ _ADMIN_LINE_RE = re.compile(
     r"(?:grading|assessment|exam|score|final|midterm)\s+weights?)\b"
     r"|\bweights?\s*:"
     r"|@|https?://|\d+\s*%"
-    r"|^\W*(?:course|môn\s*học|department|khoa|faculty|semester|học\s*kỳ|ghi\s*chú|note)\s*:",
+    r"|^\W*(?:course|môn\s*học|department|faculty|school|university|trường|khoa|bộ\s*môn|"
+    r"semester|học\s*kỳ|ghi\s*chú|note|nguồn|tài\s*liệu\s*gốc|kế\s*hoạch|năm\s*học)\b",
     re.IGNORECASE,
+)
+_TOC_OR_PACING_RE = re.compile(
+    r"(?:bài\s+tập\s+cuối\s+(?:chương|chuyên\s+đề)|ôn\s+tập\s+(?:giữa|cuối|chương|chuyên\s+đề|học\s+kì|học\s+kỳ)"
+    r"|kiểm\s+tra\s+(?:giữa|cuối|chuyên\s+đề)|các\s+mốc\s+kiểm\s+tra"
+    r"|lịch\s+chính\s+khóa|phân\s+phối\s+chương\s+trình|\(\s*\d+\s*tiết\b"
+    r"|hoạt\s+động\s+thực\s+hành|\b(?:tk-xs|ds-gt)\s*:)"
+    r"|^\s*#"
+    r"|^\s*[-•*]\s*(?:tuần|week)\s+\d+\s*[:\-–]"
+    r"|^\s*(?:[-•*]\s*)?(?:(?:tuần|week)\s+\d+\s*[:\-–]\s*)?"
+    r"(?:bài|chương|chủ\s+đề|chuyên\s+đề|phần|mục)\s+\d+[a-z]?\s*[.:)]",
+    re.IGNORECASE,
+)
+_GENERIC_VI_TARGETS = frozenset(
+    {
+        "cơ bản",
+        "nâng cao",
+        "đại cương",
+        "tổng quan",
+        "giới thiệu",
+        "một số",
+        "cuối chương",
+        "chương i",
+        "chương ii",
+        "chương iii",
+        "chương iv",
+        "chương v",
+        "chương vi",
+    }
 )
 _CLOZE_RE = re.compile(r"“([^”]*_{3,}[^”]*)”|\"([^\"]*_{3,}[^\"]*)\"")
 
@@ -541,7 +570,13 @@ def _vietnamese_target_phrase(sentence: str) -> str | None:
         return min(phrases, key=lambda c: (len(c.split()), -len(c)))
     if len(words) >= 4:
         tail = " ".join(words[-2:]).strip(" .,;:!?()\"'")
-        if tail and not any(ch in tail for ch in ",;:()"):
+        low_tail = tail.casefold()
+        if (
+            tail
+            and not any(ch in tail for ch in ",;:()")
+            and low_tail not in _GENERIC_VI_TARGETS
+            and not re.match(r"^(?:chương|bài|phần|tập|tiết)\s+", low_tail)
+        ):
             return tail
     return None
 
@@ -591,6 +626,8 @@ def _quote_fragment_without_target(sentence: str, target: str) -> tuple[str, lis
         ordered_tokens: list[str] = []
         for tok in _TOKEN_RE.findall(frag):
             low = tok.casefold()
+            if _LABEL_CODE_RE.match(tok):
+                continue
             if low in frag_tokens and low not in {t.casefold() for t in ordered_tokens}:
                 ordered_tokens.append(tok)
             if len(ordered_tokens) == 2:
@@ -602,10 +639,11 @@ def _quote_fragment_without_target(sentence: str, target: str) -> tuple[str, lis
 
 def _collect_sentences(
     passages: Sequence[SourcePassage], language: str, topic_title: str = ""
-) -> tuple[list[tuple[SourcePassage, str]], list[str]]:
+) -> tuple[list[tuple[SourcePassage, str]], list[str], list[str]]:
     """Content sentences, those sharing most words with ``topic_title`` first, and distractors.
 
-    The ranking keeps a one-page syllabus from giving every stage the same opening lines.
+    Returns ``(sentences, all_distractors, passage_terms)``. The ranking keeps a one-page
+    syllabus from giving every stage the same opening lines.
     """
     distractor_pool: list[str] = (
         [
@@ -633,22 +671,27 @@ def _collect_sentences(
     extracted_terms: list[str] = []
     sentences: list[tuple[SourcePassage, str]] = []
     for p in passages:
-        for raw_sent in _SENTENCE_SPLIT_RE.split(p.text or ""):
-            sent = " ".join(raw_sent.split())
-            if (
-                24 <= len(sent) <= 280
-                and len(sent.split()) >= 5
-                and not _ADMIN_LINE_RE.search(sent)
-            ):
-                sentences.append((p, sent))
-                term = _extract_target_phrase(sent)
-                # Long all-caps words are headings ("LEARNING"), giveaway distractors;
-                # short uppercase acronyms ("BFS", "SQL", "ACID") stay valid distractors.
-                if term and not (len(term) >= 6 and term.isupper()) and term not in extracted_terms:
-                    extracted_terms.append(term)
+        for raw_line in (p.text or "").splitlines():
+            line = " ".join(raw_line.split())
+            if not line or _ADMIN_LINE_RE.search(line) or _TOC_OR_PACING_RE.search(line):
+                continue
+            for raw_sent in _SENTENCE_SPLIT_RE.split(line):
+                sent = " ".join(raw_sent.split())
+                if (
+                    24 <= len(sent) <= 280
+                    and len(sent.split()) >= 5
+                    and not _ADMIN_LINE_RE.search(sent)
+                    and not _TOC_OR_PACING_RE.search(sent)
+                ):
+                    sentences.append((p, sent))
+                    term = _extract_target_phrase(sent)
+                    # Long all-caps words are headings ("LEARNING"), giveaway distractors;
+                    # short uppercase acronyms ("BFS", "SQL", "ACID") stay valid distractors.
+                    if term and not (len(term) >= 6 and term.isupper()) and term not in extracted_terms:
+                        extracted_terms.append(term)
     topic = _tokens(topic_title)
     sentences.sort(key=lambda item: -len(topic & _tokens(item[1])))  # stable
-    return sentences, list(dict.fromkeys(extracted_terms + distractor_pool))
+    return sentences, list(dict.fromkeys(extracted_terms + distractor_pool)), extracted_terms
 
 
 def _explanation_for(p: SourcePassage, sent: str, language: str) -> str:
@@ -730,11 +773,14 @@ def _build_true_false_item(
     prompt = sent
     correct_idx = 0
     if make_false and target:
+        target_ascii = target.isascii()
         distractor = next(
             (
                 d
                 for d in all_distractors
                 if d.casefold() != target.casefold()
+                and d.isascii() == target_ascii
+                and abs(len(d.split()) - len(target.split())) <= 2
                 and normalize_for_match(d) not in norm_text
             ),
             None,
@@ -805,7 +851,11 @@ def _build_short_answer_item(
         if split_res is not None:
             _, ctx_tokens = split_res
     if not ctx_tokens:
-        ctx_tokens = [tok for tok in _TOKEN_RE.findall(sent) if len(tok) >= 4][:2]
+        ctx_tokens = [
+            tok
+            for tok in _TOKEN_RE.findall(sent)
+            if len(tok) >= 4 and not _LABEL_CODE_RE.match(tok) and tok.casefold() not in _STOPWORDS
+        ][:2]
     focus = ", ".join(ctx_tokens) if ctx_tokens else topic_title
     prompt = (
         f"Bằng lời của bạn, hãy giải thích vai trò của {focus} trong {topic_title} theo {p.source_ref}."
@@ -847,7 +897,7 @@ def _synthesize_from_passages(
     existing_kinds: Sequence[str] = (),
 ) -> list[FormativeQuestion]:
     """Build verifiable formative items directly from source passages."""
-    sentences, all_distractors = _collect_sentences(passages, language, topic_title)
+    sentences, all_distractors, passage_terms = _collect_sentences(passages, language, topic_title)
     out: list[FormativeQuestion] = []
     seen_prompts = set(existing_prompts or ())
 
@@ -899,7 +949,7 @@ def _synthesize_from_passages(
             )
         if kind == "true_false":
             return _build_true_false_item(
-                p, sent, all_distractors, make_false=(len(out) % 2 == 1), language=language
+                p, sent, passage_terms, make_false=(len(out) % 2 == 1), language=language
             )
         if kind == "fill_blank":
             return _build_fill_blank_item(p, sent, language=language)
@@ -932,6 +982,15 @@ def _synthesize_from_passages(
     return out
 
 
+def _effective_language(passages: Sequence[SourcePassage], requested: str) -> str:
+    sample = "\n".join(p.text for p in passages[:5] if p.text)
+    if sample.strip():
+        detected = detect_language(unicodedata.normalize("NFC", sample))
+        if detected in {"en", "vi"}:
+            return detected
+    return "vi" if requested == "vi" else "en"
+
+
 def _call_llm_grounded(
     topic_title: str,
     passages: Sequence[SourcePassage],
@@ -941,6 +1000,7 @@ def _call_llm_grounded(
     language: str,
     mode: str = "mcq",
 ) -> tuple[list[FormativeQuestion], str | None]:
+    lang_label = "Vietnamese (vi)" if language == "vi" else "English (en)"
     wrapped = "\n".join(
         f"[page={p.source_page} ref={p.source_ref}]\n{BLOCKS.wrap('page_text', p.text[:900])}"
         for p in passages[:5]
@@ -949,21 +1009,23 @@ def _call_llm_grounded(
         system_prompt = FORMATIVE_MIXED_SYSTEM_PROMPT
         json_schema = FORMATIVE_MIXED_JSON_SCHEMA
         user_prompt = (
-            f"Topic: {topic_title}\nLanguage: {language}\nTarget items: {count}\n"
+            f"Topic: {topic_title}\nLanguage: {lang_label}\nTarget items: {count}\n"
             f"Author {count} formative items spanning multiple_choice, true_false, fill_blank, "
-            "and short_answer strictly from the passages below. Every JSON item must include "
-            "kind, source_page, and an exact quote copied verbatim from the corresponding "
-            "passage.\n\n"
+            f"and short_answer strictly from the passages below. Keep every prompt, choice, "
+            f"expected_answer, and explanation strictly in {lang_label}; never mix English and "
+            "Vietnamese. Every JSON item must include kind, source_page, and an exact quote "
+            "copied verbatim from the corresponding passage.\n\n"
             f"{wrapped}"
         )
     else:
         system_prompt = FORMATIVE_SYSTEM_PROMPT
         json_schema = FORMATIVE_JSON_SCHEMA
         user_prompt = (
-            f"Topic: {topic_title}\nLanguage: {language}\nTarget items: {count}\n"
+            f"Topic: {topic_title}\nLanguage: {lang_label}\nTarget items: {count}\n"
             f"You must generate {count} formative multiple-choice questions strictly from the passages "
-            "below. Each JSON item must include source_page and an exact quote copied verbatim "
-            "from the corresponding passage.\n\n"
+            f"below. Keep every prompt, choice, and explanation strictly in {lang_label}; never mix "
+            "English and Vietnamese. Each JSON item must include source_page and an exact quote "
+            "copied verbatim from the corresponding passage.\n\n"
             f"{wrapped}"
         )
     try:
@@ -1025,12 +1087,18 @@ def generate_formative_questions(
     """
     target = max(MIN_QUESTION_COUNT, min(MAX_QUESTION_COUNT, count))
     effective_mode = "mixed" if mode == "mixed" else "mcq"
+    effective_language = _effective_language(passages, language)
     verified: list[FormativeQuestion] = []
     fallback_reason: str | None = "not_configured"
 
     if passages and can_invoke_llm(llm):
         llm_items, err = _call_llm_grounded(
-            topic_title, passages, llm, count=target, language=language, mode=effective_mode
+            topic_title,
+            passages,
+            llm,
+            count=target,
+            language=effective_language,
+            mode=effective_mode,
         )
         verified.extend(llm_items)
         diverse_enough = (
@@ -1055,7 +1123,7 @@ def generate_formative_questions(
             topic_title,
             passages,
             count=remaining,
-            language=language,
+            language=effective_language,
             mode=effective_mode,
             existing_prompts=seen_prompts,
             existing_kinds=[q.kind for q in verified],

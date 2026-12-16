@@ -19,7 +19,7 @@ from sqlalchemy.orm import aliased, defer
 from app.catalog.institutions import domain_of, parent_domains
 from app.catalog.matching import CatalogIndex
 from app.catalog.proficiency import target_proficiency_from_learner
-from app.catalog.taxonomy import tag_records
+from app.catalog.taxonomy import tag_node, tag_records
 from app.catalog.verification import (
     FRESH_FOR,
     LABEL_CONFIDENCE,
@@ -443,12 +443,15 @@ def nodes_sources(
         )
     }
     tags = defaultdict(set)
-    for row in db.scalars(
-        select(NodeSubject).where(
-            NodeSubject.node_id.in_(identifiers), NodeSubject.confidence >= 0.6
+    tagged_nodes: set[str] = set()
+    for node_id, subject_id, confidence in db.execute(
+        select(NodeSubject.node_id, NodeSubject.subject_id, NodeSubject.confidence).where(
+            NodeSubject.node_id.in_(identifiers)
         )
     ):
-        tags[row.node_id].add(row.subject_id)
+        tagged_nodes.add(node_id)
+        if confidence >= 0.6:
+            tags[node_id].add(subject_id)
     attached = (
         NodeMaterial.node_id.in_(identifiers),
         Source.course_id.in_(course_ids),
@@ -503,6 +506,18 @@ def nodes_sources(
     outcomes_map, textbooks_map = _syllabus_context_by_course(
         db, course_ids, outcomes_by_course=outcomes_by_course
     )
+    for node in nodes:
+        if node.id not in tagged_nodes:
+            course = courses_by_node[node.id]
+            tags[node.id].update(
+                t.subject_id
+                for t in tag_node(
+                    node,
+                    course=course.title,
+                    outcomes=outcomes_map.get(course.id, ()),
+                )
+                if t.confidence >= 0.6
+            )
     rejected = defaultdict(set)
     for row in db.scalars(
         select(NodeResource).where(
@@ -557,7 +572,7 @@ def nodes_sources(
         # A node with private material still gets up to 3 catalog sources for the
         # subjects that material does not cover, within ``node_limit`` items in all.
         if catalog_limit is not None:
-            room = catalog_limit
+            room = max(catalog_limit, node_limit)
         else:
             room = min(3, node_limit - len(private)) if private else node_limit
         ranked = _match_eligible(catalog, context, room, exclude, active_filter)
