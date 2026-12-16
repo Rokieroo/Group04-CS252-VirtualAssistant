@@ -218,6 +218,8 @@ export type Insight = {
   self_marked_count: number;
   last_test_score_pct: number | null;
   message_vi: string;
+  /** Older servers sent the Vietnamese note only. */
+  message_en?: string;
   tone: string;
 };
 export type ProgressRow = { id: string; title: string; insight?: Insight };

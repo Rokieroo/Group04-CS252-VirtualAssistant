@@ -63,7 +63,7 @@ export function Shell({
   overlays?: ReactNode;
   children: ReactNode;
 }) {
-  const { user, k12, mode, token } = useApp();
+  const { user, vi, mode, token } = useApp();
   const graph = useLivingGraph();
   const theme = useThemeMode();
   const nextTheme = themePreset(oppositeThemeMode(theme));
@@ -84,7 +84,7 @@ export function Shell({
     if (!exploreAllowed && graph.exploring) graph.setExploring(false);
   }, [exploreAllowed, graph]);
 
-  const labels = k12
+  const labels = vi
     ? { roadmap: "Lộ trình", library: "Thư viện", schedule: "Lịch học", insights: "Phân tích", settings: "Cài đặt", catalog: "Nguồn", costs: "Chi phí" }
     : { roadmap: "Roadmap", library: "Library", schedule: "Schedule", insights: "Insights", settings: "Settings", catalog: "Catalog", costs: "Costs" };
 
@@ -93,7 +93,7 @@ export function Shell({
       <div className="app" id="app">
         {!bare && (
           <aside className="rail" aria-label="Primary">
-            <a className="brand" href={href("courses")} title={k12 ? "Pathly · khoá học của bạn" : "Pathly · your courses"}>
+            <a className="brand" href={href("courses")} title={vi ? "Pathly · khoá học của bạn" : "Pathly · your courses"}>
               <PathlyLogo />
               <b className="sr">Pathly</b>
             </a>
@@ -148,20 +148,20 @@ export function Shell({
                     type="button"
                     className="btn sm gx-toggle"
                     aria-pressed={graph.exploring}
-                    title={k12 ? "Tương tác với bản đồ kiến thức (G)" : "Interact with your knowledge map (G)"}
+                    title={vi ? "Tương tác với bản đồ kiến thức (G)" : "Interact with your knowledge map (G)"}
                     onClick={() => graph.setExploring(!graph.exploring)}
                   >
                     <span className="gx-spark" aria-hidden="true">
                       ✦
                     </span>{" "}
-                    {k12 ? "Bản đồ kiến thức" : "Knowledge map"} <kbd>G</kbd>
+                    {vi ? "Bản đồ kiến thức" : "Knowledge map"} <kbd>G</kbd>
                   </button>
                 )}
                 <button
                   type="button"
                   className="icon-btn theme-toggle"
-                  aria-label={k12 ? nextTheme.switchLabelVi : nextTheme.switchLabel}
-                  title={k12 ? nextTheme.tooltipVi : nextTheme.tooltip}
+                  aria-label={vi ? nextTheme.switchLabelVi : nextTheme.switchLabel}
+                  title={vi ? nextTheme.tooltipVi : nextTheme.tooltip}
                   onClick={() => toggleThemeMode()}
                 >
                   <ThemeIcon mode={nextTheme.id} />

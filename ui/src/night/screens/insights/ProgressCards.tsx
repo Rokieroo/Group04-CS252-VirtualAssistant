@@ -9,7 +9,7 @@ import { useL } from "../plan/common";
 
 export function ProgressCard({ rows, focus }: { rows: ReturnType<typeof useAsync<Awaited<ReturnType<typeof loadProgress>>>>; focus?: string }) {
   const L = useL();
-  const { k12 } = useApp();
+  const { vi } = useApp();
   if (rows.error)
     return (
       <div className="card">
@@ -21,6 +21,7 @@ export function ProgressCard({ rows, focus }: { rows: ReturnType<typeof useAsync
   if (!rows.data) return <Skeleton height={200} />;
   const all = overall(rows.data);
   const insight = (rows.data.find((r) => r.id === focus && r.insight) ?? rows.data.find((r) => r.insight))?.insight;
+  const note = insightNote(insight, vi);
   return (
     <section className="card" aria-label={L("Course progress", "Tiến độ học tập")}>
       <div className="row between">
@@ -63,19 +64,24 @@ export function ProgressCard({ rows, focus }: { rows: ReturnType<typeof useAsync
           </div>
         </>
       )}
-      {/* Insights come in Vietnamese only until the API adds English (backend gap #432). */}
-      {insight?.message_vi && (
+      {/* Mina's note in the learner's language; the API sends both (#432). */}
+      {insight && note.text && (
         <div className="pl-insight" role="note" aria-label={L("Mina's insight", "Nhận xét của Mina")}>
           <div className="row between">
             <span className="kicker">{L("Mina's insight", "Nhận xét của Mina")}</span>
             <Chip tone={insight.tone === "nudge" ? "amber" : insight.tone === "celebrate" ? "teal" : "lav"}>{toneLabel(insight.tone, L)}</Chip>
           </div>
-          <p lang="vi">{insight.message_vi}</p>
-          {!k12 && <p className="faint" style={{ fontSize: 11.5, margin: 0 }}>Mina writes this note in Vietnamese.</p>}
+          <p lang={note.lang}>{note.text}</p>
         </div>
       )}
     </section>
   );
+}
+
+/** Mina's note in the app's language; an English learner gets the Vietnamese note only from an older server. */
+export function insightNote(insight: { message_vi?: string; message_en?: string } | undefined, vi: boolean): { text: string; lang: "vi" | "en" } {
+  if (!vi && insight?.message_en) return { text: insight.message_en, lang: "en" };
+  return { text: insight?.message_vi ?? "", lang: "vi" };
 }
 
 /** CourseInsightsOut.tone is encourage | nudge | celebrate (pathly-v1 §5.5). */

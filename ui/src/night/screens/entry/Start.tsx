@@ -9,15 +9,15 @@ import { Uploader } from "./Uploader";
  * (goal → level → entry test, #330) opens from the secondary link under it.
  */
 export default function Start() {
-  const { k12 } = useApp();
+  const { vi } = useApp();
   const [goal, setGoal] = useState(false);
   useCrumb([]);
-  const title = goal ? (k12 ? "Bắt đầu từ một mục tiêu" : "Start from a goal") : k12 ? "Bắt đầu với một tài liệu" : "Start with a document";
+  const title = goal ? (vi ? "Bắt đầu từ một mục tiêu" : "Start from a goal") : vi ? "Bắt đầu với một tài liệu" : "Start with a document";
   const sub = goal
-    ? k12
+    ? vi
       ? "Cho Pathly biết bạn muốn học gì. Một bài kiểm tra ngắn sẽ cho biết nên bắt đầu từ đâu."
       : "Tell Pathly what you want to learn. A short test finds where you should start."
-    : k12
+    : vi
       ? "Đề cương một môn thành bản đồ môn học. Chương trình học thành cả lộ trình của bạn."
       : "A syllabus becomes a course map. A curriculum becomes your whole roadmap.";
   return (

@@ -373,6 +373,7 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
         "parental_consent_at": user.parental_consent_at,
         "timezone": user.timezone,
         "personality": user.personality,
+        "language": user.language,
         "guide_enabled": bool(user.guide_enabled),
         "weekly_reminder": bool(user.weekly_reminder),
         "created_at": str(user.created_at),

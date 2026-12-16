@@ -45,7 +45,7 @@ export function CourseCard({
   error,
   hasDraft,
   t,
-  k12,
+  vi,
   tierLabel,
   actions,
 }: {
@@ -58,7 +58,7 @@ export function CourseCard({
   error: string | null;
   hasDraft: boolean;
   t: Labels;
-  k12: boolean;
+  vi: boolean;
   tierLabel: string;
   actions: CardActions;
 }) {
@@ -93,7 +93,7 @@ export function CourseCard({
     >
       <div className="row between">
         <span className="code mono faint pg-code">
-          {[course.code, tierLabel, course.origin === "curriculum_seed" ? (k12 ? "khung chương trình" : "from curriculum") : null]
+          {[course.code, tierLabel, course.origin === "curriculum_seed" ? (vi ? "khung chương trình" : "from curriculum") : null]
             .filter(Boolean)
             .join(" · ")}
         </span>
@@ -158,7 +158,7 @@ export function CourseCard({
       {state === "built" && (
         <div className="pg-progress">
           <div className="row between faint">
-            <span>{status ? (k12 ? status.vi : status.en) : ""}</span>
+            <span>{status ? (vi ? status.vi : status.en) : ""}</span>
             <span className="mono">{t.done(progress)}</span>
           </div>
           <Bar value={progress / 100} />
@@ -176,7 +176,7 @@ export function CourseCard({
               required
               t={t}
               course={course}
-              value={mats.syllabus ?? (state === "built" ? (k12 ? "Đã dùng để dựng lộ trình" : "Used to build the roadmap") : null)}
+              value={mats.syllabus ?? (state === "built" ? (vi ? "Đã dùng để dựng lộ trình" : "Used to build the roadmap") : null)}
               empty={t.notYet}
               accept={ACCEPT_SYLLABUS}
               busy={busy === "syllabus"}
@@ -230,10 +230,10 @@ export function CourseCard({
             variant="primary"
             className="pg-wide"
             disabled={Boolean(busy)}
-            aria-label={`${busy === "build" ? (k12 ? "Đang dựng" : "Building") : t.build} · ${courseName(course)}`}
+            aria-label={`${busy === "build" ? (vi ? "Đang dựng" : "Building") : t.build} · ${courseName(course)}`}
             onClick={() => actions.onBuild(course)}
           >
-            {busy === "build" ? (k12 ? "Đang dựng…" : "Building…") : t.build}
+            {busy === "build" ? (vi ? "Đang dựng…" : "Building…") : t.build}
           </Button>
           {hasDraft && (
             <button type="button" className="pg-link" onClick={() => actions.onReview(course)}>

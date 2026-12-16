@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import type { CompanionMode, Personality, User } from "../../../api";
+import { uiLanguage, type CompanionMode, type Language, type Personality, type User } from "../../../api";
 import { errorMessage } from "../../../api/backend";
-import { useApp } from "../../data/AppData";
+import { useApp, useT } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
 import { SignOutButton } from "../../shell/SignOutButton";
@@ -15,6 +15,7 @@ import {
   PERSONALITIES,
   readMood,
   saveCompanionMode,
+  saveLanguage,
   saveMood,
   savePersonality,
   type ActiveMode,
@@ -26,8 +27,8 @@ import { loadPreferences, readStudyTime, savePreferences, saveStudyTime, StudyTi
 /** #settings: study time, Mina, appearance and account (#419, #341). */
 export default function Settings() {
   const app = useApp();
-  const { k12, user } = app;
-  const t = (en: string, vi: string) => (k12 ? vi : en);
+  const { vi, user } = app;
+  const t = useT();
   const toast = useToast();
   useCrumb([t("Settings", "Cài đặt")]);
 
@@ -107,7 +108,7 @@ export default function Settings() {
   const [minaBusy, setMinaBusy] = useState(false);
   const [minaError, setMinaError] = useState("");
   const [mood, setMood] = useState<Mood>(readMood);
-  const modes = modeOptions(k12, access);
+  const modes = modeOptions(vi, access);
 
   // PATCH /me answers a UserOut without `girlfriend_access`: keep the profile's value so the
   // Girlfriend option (and the mode itself) don't vanish after any save.
@@ -145,6 +146,24 @@ export default function Settings() {
       setMinaError(errorMessage(e, t("Couldn't save. Select the personality again to retry.", "Chưa lưu được. Chọn lại để thử lại nhé.")));
     } finally {
       setMinaBusy(false);
+    }
+  }
+
+  // ---- Language ----
+  const [langBusy, setLangBusy] = useState(false);
+  const [langError, setLangError] = useState("");
+  async function chooseLanguage(next: Language) {
+    if (langBusy || !user || next === uiLanguage(user)) return;
+    setLangBusy(true);
+    setLangError("");
+    try {
+      app.setUser(keepProfile(await saveLanguage(next)));
+      // Said in the language just chosen: the page switches to it with this save.
+      toast(next === "vi" ? "Đã chuyển sang tiếng Việt." : "Switched to English.");
+    } catch (e) {
+      setLangError(errorMessage(e, t("Couldn't change the language. Please try again.", "Chưa đổi được ngôn ngữ. Thử lại nhé.")));
+    } finally {
+      setLangBusy(false);
     }
   }
 
@@ -339,6 +358,23 @@ export default function Settings() {
               <Skeleton height={80} />
             )}
             <div className="set-row" style={{ marginTop: 10 }}>
+              <div>
+                <b>{t("Language", "Ngôn ngữ")}</b>
+                <div className="muted acc-hint">{t("For the whole app and for what Mina writes.", "Cho toàn bộ ứng dụng và lời Mina viết.")}</div>
+                {langError && <div className="acc-hint" style={{ color: "var(--red)" }} role="alert">{langError}</div>}
+              </div>
+              {user ? (
+                <Seg
+                  label={t("Language", "Ngôn ngữ")}
+                  options={[["vi", "Tiếng Việt"], ["en", "English"]] as const}
+                  value={uiLanguage(user)}
+                  onChange={(v) => void chooseLanguage(v)}
+                />
+              ) : (
+                <Skeleton height={26} />
+              )}
+            </div>
+            <div className="set-row">
               <div>
                 <b>{t("Sign out", "Đăng xuất")}</b>
                 <div className="muted acc-hint">

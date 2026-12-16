@@ -62,12 +62,12 @@ const saveHint = (courseId: string, name: string, kind: MatKind) => {
   }
 };
 
-function materialError(e: unknown, k12: boolean) {
+function materialError(e: unknown, vi: boolean) {
   if (e instanceof ApiError) {
     if (e.code === "not_pdf" || e.code === "unsupported_type")
-      return k12 ? "Chỉ nhận tệp PDF, DOCX, PPTX hoặc ảnh." : "Use a PDF, DOCX, PPTX or image file.";
-    if (e.code === "file_too_large") return k12 ? "Tệp lớn hơn 20 MB." : "The file is larger than 20 MB.";
-    if (e.code === "upload_in_progress") return k12 ? "Tệp đang được xử lý, thử lại sau ít phút." : "That file is still being processed. Try again in a moment.";
+      return vi ? "Chỉ nhận tệp PDF, DOCX, PPTX hoặc ảnh." : "Use a PDF, DOCX, PPTX or image file.";
+    if (e.code === "file_too_large") return vi ? "Tệp lớn hơn 20 MB." : "The file is larger than 20 MB.";
+    if (e.code === "upload_in_progress") return vi ? "Tệp đang được xử lý, thử lại sau ít phút." : "That file is still being processed. Try again in a moment.";
   }
   return syllabusError(e);
 }
@@ -79,14 +79,14 @@ function materialError(e: unknown, k12: boolean) {
  */
 export default function Program() {
   const app = useApp();
-  const { k12, setCourseId, reloadCourses, liveSession } = app;
+  const { vi, setCourseId, reloadCourses, liveSession } = app;
   // Binds an upload or build to the learner who started it, live even after this page unmounts:
   // a reply that lands after sign-out keeps no draft, graph change or navigation for the next one.
   const bindRun = useCallback(() => {
     const started = liveSession();
     return bindSession(() => liveSession() === started);
   }, [liveSession]);
-  const t = labels(k12);
+  const t = labels(vi);
   const toast = useToast();
   useCrumb([t.crumb]);
 
@@ -196,7 +196,7 @@ export default function Program() {
     },
     [setCourseId],
   );
-  const graph = useProgramGraph({ map, states, sprouts, t, k12, onOpen: open, onAddMaterials: focusCard, onShow: show });
+  const graph = useProgramGraph({ map, states, sprouts, t, vi, onOpen: open, onAddMaterials: focusCard, onShow: show });
   const { engine, genesis, focus } = graph;
 
   const setFlag = (id: string, v: string | null) => setBusy((b) => ({ ...b, [id]: v }));
@@ -238,10 +238,10 @@ export default function Program() {
         }
         toast(
           kind === "syllabus"
-            ? k12
+            ? vi
               ? `Đã thêm đề cương cho ${courseName(c)}.`
               : `Syllabus added to ${courseName(c)}.`
-            : k12
+            : vi
               ? `Đã thêm ${added} tệp cho ${courseName(c)}.`
               : `Added ${added} file${added === 1 ? "" : "s"} to ${courseName(c)}.`,
         );
@@ -249,20 +249,20 @@ export default function Program() {
         if (scanned.length)
           setErr(
             c.id,
-            k12
+            vi
               ? `${scanned.join(", ")} là bản quét, có rất ít chữ đọc được. Hãy kiểm tra các trang đã trích.`
               : `${scanned.join(", ")} looks like a scan with little readable text. Check the extracted pages.`,
           );
       } catch (e) {
         if (!guard.ok()) return true;
-        setErr(c.id, kind === "syllabus" ? syllabusError(e) : materialError(e, k12));
+        setErr(c.id, kind === "syllabus" ? syllabusError(e) : materialError(e, vi));
       } finally {
         locks.current.delete(c.id);
         setFlag(c.id, null);
       }
       return true;
     },
-    [engine, k12, toast, bindRun],
+    [engine, vi, toast, bindRun],
   );
 
   const build = useCallback(
@@ -303,7 +303,7 @@ export default function Program() {
         if (!guard.ok()) return;
         if (!res.ok) {
           if (res.draft) keepDraft(c.id, res.draft);
-          toast(k12 ? "Đề cương cần được xem lại trước khi dựng." : "Check the syllabus before Pathly maps it.");
+          toast(vi ? "Đề cương cần được xem lại trước khi dựng." : "Check the syllabus before Pathly maps it.");
           navigate("syllabus", c.id);
           return;
         }
@@ -316,13 +316,13 @@ export default function Program() {
         genesis({
           kicker: mats[c.id]?.syllabus || courseName(c),
           title: c.code ? `${c.code} · ${c.title}` : c.title,
-          lines: k12
+          lines: vi
             ? ["Đang đọc đề cương", "Tìm tuần học và chủ đề", "Nối các chủ đề tiên quyết", "Xếp chặng vào thời gian rảnh"]
             : ["Reading the syllabus", "Finding weeks and topics", "Linking prerequisites", "Placing stages into your free time"],
           steps: sproutSteps(engine, c.id, res.sprout),
           after: [() => engine.status(id, "built")],
-          doneTitle: k12 ? `${courseName(c)} đã dựng xong` : `${courseName(c)} is mapped`,
-          doneLine: k12 ? `${res.sprout.topics.length} chủ đề` : `${res.sprout.topics.length} topics`,
+          doneTitle: vi ? `${courseName(c)} đã dựng xong` : `${courseName(c)} is mapped`,
+          doneLine: vi ? `${res.sprout.topics.length} chủ đề` : `${res.sprout.topics.length} topics`,
           onDone: () => {
             locks.current.delete(c.id);
             if (!guard.ok()) return;
@@ -351,13 +351,13 @@ export default function Program() {
           recovered(c, existing);
           // The server shows a roadmap for this course, not which attempt (this tab or another)
           // made it: say what is true without claiming this Build succeeded.
-          toast(k12 ? `${courseName(c)} đã có lộ trình. Hãy mở để kiểm tra.` : `${courseName(c)} already has a roadmap. Open it to check.`);
+          toast(vi ? `${courseName(c)} đã có lộ trình. Hãy mở để kiểm tra.` : `${courseName(c)} already has a roadmap. Open it to check.`);
         } else if (existing === undefined) {
           unsure.current.add(c.id);
           setErr(
             c.id,
             `${syllabusError(e)} ${
-              k12 ? "Không kiểm tra được lộ trình đã được tạo chưa: bấm Dựng để kiểm tra lại trước." : "Pathly couldn’t check whether a roadmap was made, so Build checks again first."
+              vi ? "Không kiểm tra được lộ trình đã được tạo chưa: bấm Dựng để kiểm tra lại trước." : "Pathly couldn’t check whether a roadmap was made, so Build checks again first."
             }`,
           );
         } else {
@@ -374,12 +374,12 @@ export default function Program() {
         }
       }
     },
-    [drafts, mats, engine, genesis, k12, reload, reloadCourses, toast, bindRun],
+    [drafts, mats, engine, genesis, vi, reload, reloadCourses, toast, bindRun],
   );
 
   const edgeError = (e: unknown) =>
     e instanceof BackendError && e.status === 409
-      ? k12
+      ? vi
         ? "Không thể nối: các môn sẽ tạo thành vòng lặp."
         : "That link would make a loop between courses."
       : errorMessage(e);
@@ -421,10 +421,10 @@ export default function Program() {
       if (!guard.ok()) return;
       toast(
         r.created_count
-          ? k12
+          ? vi
             ? `Đã thêm ${r.created_count} liên kết môn tiên quyết.`
             : `Added ${r.created_count} prerequisite link${r.created_count === 1 ? "" : "s"}.`
-          : k12
+          : vi
             ? "Không tìm thấy liên kết mới."
             : "No new links found.",
       );
@@ -459,19 +459,19 @@ export default function Program() {
     }
     if (skipped.length)
       toast(
-        k12
+        vi
           ? `Mỗi môn chỉ có một đề cương, nên chưa thêm ${skipped.join(", ")}. Thêm lại từ thẻ môn nếu đó mới là đề cương.`
           : `Each course takes one syllabus, so ${skipped.join(", ")} wasn’t added. Add it from its card if it’s the right one.`,
       );
     if (held.length)
       toast(
-        k12
+        vi
           ? `${held.join(", ")} chưa được thêm vì môn đó đang bận. Thử lại khi xong.`
           : `${held.join(", ")} wasn’t added because that course is busy. Try again when it’s done.`,
       );
     if (miss.length)
       toast(
-        k12
+        vi
           ? `Không xếp được ${miss.join(", ")}: thêm từ thẻ môn học.`
           : `Couldn’t place ${miss.join(", ")}: add it from its course card.`,
       );
@@ -509,7 +509,7 @@ export default function Program() {
       </Empty>
     );
 
-  const tiers = groupByTier(map, k12);
+  const tiers = groupByTier(map, vi);
   const total = map.courses.length;
   const ready = map.courses.filter((c) => states[c.id] !== "needs").length;
   const mapped = map.courses.filter((c) => states[c.id] === "built").length;
@@ -607,7 +607,7 @@ export default function Program() {
           <h2 id={`pg-tier-${g.tier}`} className="pg-tier-h">
             <span className="kicker">{t.tier(g.tier, g.label)}</span>
             <span className="faint pg-count">
-              {g.courses.length} {k12 ? "môn" : g.courses.length === 1 ? "course" : "courses"}
+              {g.courses.length} {vi ? "môn" : g.courses.length === 1 ? "course" : "courses"}
             </span>
           </h2>
           <ul className="grid g3 pg-list" role="list">
@@ -622,7 +622,7 @@ export default function Program() {
                   error={errors[c.id] ?? null}
                   hasDraft={Boolean(drafts[c.id])}
                   t={t}
-                  k12={k12}
+                  vi={vi}
                   tierLabel={g.label}
                   actions={actions}
                 />

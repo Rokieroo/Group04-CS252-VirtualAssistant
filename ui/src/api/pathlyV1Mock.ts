@@ -238,6 +238,7 @@ export interface CourseInsightsOut {
   provider: ProviderKind;
   fallback_reason: string | null;
   message_vi: string;
+  message_en?: string;
 }
 
 export interface RoadmapProposalOut {

@@ -87,7 +87,7 @@ function markDismissed(key: string) {
 
 export default function Roadmap({ arg }: { arg?: string }) {
   const app = useApp();
-  const { course, roadmap, graph, k12, setCourseId, reloadRoadmap } = app;
+  const { course, roadmap, graph, vi, setCourseId, reloadRoadmap } = app;
   const L = useLabels();
   const toast = useToast();
   useCrumb(course ? [course.code || course.title, L.roadmap] : [L.roadmap]);
@@ -369,7 +369,7 @@ export default function Roadmap({ arg }: { arg?: string }) {
         courseId={course.id}
         ws={data}
         L={L}
-        k12={k12}
+        vi={vi}
         onRefresh={(msg) => {
           toast(msg);
           reloadAll();

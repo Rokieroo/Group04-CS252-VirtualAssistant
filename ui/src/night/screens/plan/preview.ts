@@ -118,6 +118,7 @@ previewRoute("GET", /^\/courses\/([^/]+)\/insights$/, async ({ match, url }) => 
     last_test_score_pct: null,
     tone: "nudge",
     message_vi: `Bạn đã hoàn thành ${passed}/${stages.length} bước học. Dành 25 phút hôm nay cho bước học tiếp theo để giữ nhịp nhé.`,
+    message_en: `You have completed ${passed}/${stages.length} stages. Spend 25 minutes today on the next stage to keep your momentum.`,
   });
 });
 

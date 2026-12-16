@@ -228,7 +228,7 @@ function localProgress(nodes: RoadmapNode[]) {
 }
 
 function CourseCard({ course, L, onHide, progress }: { course: Course; L: Labels; onHide: () => void; progress?: number }) {
-  const { setCourseId, k12 } = useApp();
+  const { setCourseId, vi } = useApp();
   const rm = useAsync(() => call<Roadmap[]>(`/courses/${encodeURIComponent(course.id)}/roadmaps`).then(latest), [course.id]);
   const nodes = rm.data?.nodes ?? [];
   const pct = rm.data ? Math.round(progress ?? localProgress(nodes)) : 0;
@@ -239,7 +239,7 @@ function CourseCard({ course, L, onHide, progress }: { course: Course; L: Labels
     setCourseId(course.id);
     navigate("roadmap");
   };
-  const code = course.code || (course.level === "k12" ? "K-12" : k12 ? "MÔN HỌC" : "COURSE");
+  const code = course.code || (course.level === "k12" ? "K-12" : vi ? "MÔN HỌC" : "COURSE");
   const title = course.code ? course.title.replace(/^.*?·\s*/, "") : course.title;
   return (
     <div className="card hover course-card en-course">
@@ -276,7 +276,7 @@ function CourseCard({ course, L, onHide, progress }: { course: Course; L: Labels
 /** Courses home (#336): Today card, getting-started guide, course list. */
 export default function Courses() {
   const app = useApp();
-  const vi = app.k12;
+  const vi = app.vi;
   const L = labels(vi);
   const toast = useToast();
   useCrumb([L.courses]);

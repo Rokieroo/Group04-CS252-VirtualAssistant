@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { CompanionMode, User } from "../../api";
+import { uiLanguage, type CompanionMode, type User } from "../../api";
 import { backendEnabled, BackendError, call, session, SESSION_ENDED } from "../../api/backend";
 import { fetchRoadmapGraph, type RoadmapGraphResponse } from "../../api/graph";
 import type { Roadmap } from "../../api/types";
@@ -36,7 +36,10 @@ export interface AppData {
   setToken: (t: string | null) => void;
   signOut: () => void;
   user: User | null;
+  /** A K-12 account (safety rules and K-12 content). Not the language: use `vi` for that. */
   k12: boolean;
+  /** Show the app and Mina's notes in Vietnamese: the learner's choice, else K-12's default. */
+  vi: boolean;
   companionMode: CompanionMode | null;
   setUser: (u: User) => void;
   /** null until the first successful load; a failed reload keeps the previous list. */
@@ -62,6 +65,12 @@ export function useApp() {
   const v = useContext(Ctx);
   if (!v) throw new Error("useApp outside <AppDataProvider>");
   return v;
+}
+
+/** Pick English or Vietnamese copy for the learner's active UI language. */
+export function useT() {
+  const { vi } = useApp();
+  return useCallback((en: string, vn: string) => (vi ? vn : en), [vi]);
 }
 
 const COURSE_KEY = "pathly.night.course";
@@ -173,8 +182,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, [mode, resetAccount]);
 
   useEffect(() => {
-    document.documentElement.lang = user?.account_level === "k12" ? "vi" : "en";
-  }, [user?.account_level]);
+    document.documentElement.lang = uiLanguage(user);
+  }, [user]);
 
   useEffect(() => {
     if (!token) return;
@@ -312,6 +321,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       signOut,
       user,
       k12: user?.account_level === "k12",
+      vi: uiLanguage(user) === "vi",
       companionMode: user ? (user.companion_mode ?? "buddy") : null,
       setUser,
       courses,

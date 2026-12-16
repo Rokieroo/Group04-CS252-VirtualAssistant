@@ -3,6 +3,8 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { renderNight } from "../../test/renderNight";
 import Insights from "./Insights";
+import { insightNote } from "./ProgressCards";
+import { uiLanguage } from "../../../api";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -55,6 +57,28 @@ it("labels the celebrate insight tone from the contract", async () => {
   });
   const note = await screen.findByRole("note", { name: "Mina's insight" });
   expect(within(note).getByText("Celebrate").className).toContain("teal");
+});
+
+it("writes Mina's note in the language the app is set to", async () => {
+  const insight = { course_id: "c1", current_week: 3, total_stages: 4, verified_passed_count: 1, self_marked_count: 0, remaining_to_pass_stage: 3, avg_study_to_test_hours: null, last_test_score_pct: 70, tone: "nudge", message_vi: "Cố lên nhé!", message_en: "Keep going!" };
+  renderNight(<Insights />, { route: "insights", api: api((p) => (p === "/courses/c1/insights" ? insight : undefined)) });
+  const note = await screen.findByRole("note", { name: "Mina's insight" });
+  expect(within(note).getByText("Keep going!")).toBeTruthy();
+  expect(within(note).queryByText("Cố lên nhé!")).toBeNull();
+  expect(within(note).queryByText(/writes this note in Vietnamese/)).toBeNull();
+});
+
+it("falls back to Mina's Vietnamese note when the server sends no English one", () => {
+  expect(insightNote({ message_vi: "Tuyệt vời!" }, false)).toEqual({ text: "Tuyệt vời!", lang: "vi" });
+  expect(insightNote({ message_vi: "Tuyệt vời!", message_en: "Great!" }, true)).toEqual({ text: "Tuyệt vời!", lang: "vi" });
+});
+
+it("follows the chosen language before the account level", () => {
+  expect(uiLanguage({ account_level: "k12" })).toBe("vi");
+  expect(uiLanguage({ account_level: "university" })).toBe("en");
+  expect(uiLanguage({ account_level: "k12", language: "en" })).toBe("en");
+  expect(uiLanguage({ account_level: "university", language: "vi" })).toBe("vi");
+  expect(uiLanguage(null)).toBe("en");
 });
 
 it("shows one course's performance, estimated grade per assessment and what to work on next on its own page", async () => {

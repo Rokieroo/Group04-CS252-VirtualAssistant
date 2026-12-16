@@ -16,32 +16,32 @@ import type { Workspace } from "./model";
 type AcceptRequest = Parameters<typeof acceptChanges>;
 type Change = Proposal["changes"][number];
 
-export function describeChange(change: Change, k12: boolean) {
+export function describeChange(change: Change, vi: boolean) {
   const value = change.to_value;
   const fields = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-  const minutes = k12 ? "phút" : "min";
+  const minutes = vi ? "phút" : "min";
   switch (change.action) {
     case "adjust_minutes":
-      return (k12 ? "Thời lượng mới" : "New study time") + " · " + String(value) + " " + minutes;
+      return (vi ? "Thời lượng mới" : "New study time") + " · " + String(value) + " " + minutes;
     case "skip_known":
-      return k12 ? "Bỏ qua nội dung đã biết" : "Skip this familiar topic";
+      return vi ? "Bỏ qua nội dung đã biết" : "Skip this familiar topic";
     case "add_foundation":
-      return [k12 ? "Bổ sung kiến thức nền" : "Add foundation lesson", fields.title, fields.duration_minutes ? `${String(fields.duration_minutes)} ${minutes}` : ""]
+      return [vi ? "Bổ sung kiến thức nền" : "Add foundation lesson", fields.title, fields.duration_minutes ? `${String(fields.duration_minutes)} ${minutes}` : ""]
         .filter(Boolean)
         .join(" · ");
     case "split_week": {
       const details = [
         fields.part_minutes != null ? `${String(fields.part_minutes)} ${minutes}` : "",
-        fields.next_week != null ? `${k12 ? "vào tuần" : "in week"} ${String(fields.next_week)}` : "",
+        fields.next_week != null ? `${vi ? "vào tuần" : "in week"} ${String(fields.next_week)}` : "",
       ]
         .filter(Boolean)
         .join(" ");
-      return [k12 ? "Chia bài" : "Split lesson", details].filter(Boolean).join(" · ");
+      return [vi ? "Chia bài" : "Split lesson", details].filter(Boolean).join(" · ");
     }
     case "reorder_within_week": {
       const raw = fields.position ?? fields.order ?? value;
       const target = typeof raw === "string" || typeof raw === "number" ? String(raw) : "";
-      return [k12 ? "Vị trí mới trong tuần" : "New position within week", target].filter(Boolean).join(" · ");
+      return [vi ? "Vị trí mới trong tuần" : "New position within week", target].filter(Boolean).join(" · ");
     }
     default:
       return change.action.replaceAll("_", " ");
@@ -53,8 +53,8 @@ export interface ProposalsHandle {
   open: (goal?: string) => void;
 }
 
-export const Proposals = forwardRef<ProposalsHandle, { courseId: string; ws: Workspace; L: Labels; k12: boolean; onRefresh: (notice: string) => void }>(
-  function Proposals({ courseId, ws, L, k12, onRefresh }, ref) {
+export const Proposals = forwardRef<ProposalsHandle, { courseId: string; ws: Workspace; L: Labels; vi: boolean; onRefresh: (notice: string) => void }>(
+  function Proposals({ courseId, ws, L, vi, onRefresh }, ref) {
     const mina = useMina();
     const box = useRef<HTMLDetailsElement>(null);
     const goalInput = useRef<HTMLInputElement>(null);
@@ -125,7 +125,7 @@ export const Proposals = forwardRef<ProposalsHandle, { courseId: string; ws: Wor
           setChosen([]);
           refresh(e.status === 404 ? L.gone : L.conflict);
         } else {
-          setError(k12 ? "Không thể áp dụng thay đổi. Hãy kiểm tra lộ trình." : e.message);
+          setError(vi ? "Không thể áp dụng thay đổi. Hãy kiểm tra lộ trình." : e.message);
         }
       } finally {
         if (inFlight.current === owner) {
@@ -240,7 +240,7 @@ export const Proposals = forwardRef<ProposalsHandle, { courseId: string; ws: Wor
                 <p className="serif rm-prop-summary">{proposal.summary}</p>
                 {proposal.changes.map((c, i) => {
                   const t = stageTitle(c) ?? L.change(i + 1);
-                  const desc = describeChange(c, k12);
+                  const desc = describeChange(c, vi);
                   const isOn = chosen.includes(i);
                   const isSkipped = skipped.includes(i);
                   return (

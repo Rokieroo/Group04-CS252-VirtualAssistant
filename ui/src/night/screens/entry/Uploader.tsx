@@ -109,7 +109,7 @@ export function useLaunch() {
   const app = useApp();
   const lg = useLivingGraph();
   const toast = useToast();
-  const vi = app.k12;
+  const vi = app.vi;
   const L = entryLabels(vi);
   const [run, setRun] = useState<Run>({ phase: "idle" });
   const [pending, setPending] = useState<string | null>(null);
@@ -402,7 +402,7 @@ function Progress({ run, steps }: { run: Extract<Run, { phase: "running" }>; ste
 }
 
 export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; onGoalMode?: (open: boolean) => void }) {
-  const { user, courses } = useApp();
+  const { user, courses, vi } = useApp();
   const { run, launch, playGoal, fail, reset, L } = useLaunch();
   const [kind, setKind] = useState<Kind>("auto");
   const [over, setOver] = useState(false);
@@ -413,7 +413,6 @@ export function Uploader({ variant, onGoalMode }: { variant: "start" | "page"; o
   const busy = run.phase === "running" || run.phase === "genesis";
   const big = variant === "start";
   const level: Level = user?.account_level ?? "university";
-  const vi = level === "k12";
   const setGoalOpen = (v: boolean) => {
     setGoalOpenState(v);
     onGoalMode?.(v);

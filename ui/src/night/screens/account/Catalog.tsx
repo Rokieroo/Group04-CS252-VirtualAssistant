@@ -13,7 +13,7 @@ import {
 } from "../../../api/catalog";
 import { errorMessage } from "../../../api/backend";
 import { loadCatalogHealth } from "../../../api/costs";
-import { useApp } from "../../data/AppData";
+import { useT } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Card, Chip, Empty, Kicker, Skeleton, useToast, type Tone } from "../../ui/kit";
@@ -52,8 +52,7 @@ const blocked = (item: CatalogReviewItem) => item.checks.some((c) => c.result ==
 
 /** #catalog (staff): review queue with V/R shortcuts, connector health and exercise pointers (#419). */
 export default function Catalog() {
-  const { k12 } = useApp();
-  const t = (en: string, vi: string) => (k12 ? vi : en);
+  const t = useT();
   useCrumb([t("Staff", "Nhân viên"), t("Catalog", "Kho học liệu")]);
   return (
     <StaffOnly>

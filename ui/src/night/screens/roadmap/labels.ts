@@ -314,9 +314,9 @@ const vi: typeof en = {
 };
 
 export type Labels = typeof en;
-export const labelsFor = (k12: boolean): Labels => (k12 ? vi : en);
+export const labelsFor = (useVi: boolean): Labels => (useVi ? vi : en);
 export function useLabels(): Labels {
-  return labelsFor(useApp().k12);
+  return labelsFor(useApp().vi);
 }
 
 /** Words for the syllabus check (#syllabus/<courseId>). */
@@ -534,5 +534,5 @@ const syVi: typeof syEn = {
 };
 export type SyLabels = typeof syEn;
 export function useSyLabels(): SyLabels {
-  return useApp().k12 ? syVi : syEn;
+  return useApp().vi ? syVi : syEn;
 }
