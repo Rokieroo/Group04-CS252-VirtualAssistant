@@ -9,6 +9,7 @@ Thư mục tài liệu của dự án: kế hoạch, đặc tả, tiến độ t
 | [roadmap/](roadmap/) | `PLAN.md` (kế hoạch 6 tuần) |
 | [progress/](progress/) | Nhiệm vụ và kết quả theo phase |
 | [handoff-and-review/](handoff-and-review/) | Tài liệu bàn giao và rà soát |
+| [qa/](qa/lifecycle.md) | Kịch bản kiểm thử vòng đời (`#317`), Alpha Test & kịch bản demo `<= 10 phút` (`#319`) |
 | [notes/](notes/) | Ghi chú theo role |
 | [guidelines/](guidelines/README.md) | Quy tắc nhánh, Pull Request, commit |
 | [adr/](adr/) | Architecture Decision Records: database, hosting, bố cục code, catalog đã kiểm chứng |
@@ -35,7 +36,7 @@ Thư mục tài liệu của dự án: kế hoạch, đặc tả, tiến độ t
 | Role | Nội dung |
 |---|---|
 | [uiux/](notes/uiux/) | Getting started, root graph, S3–S5 refactor, issue #56/#57, [#165 onboarding check và protocol thử với 5 người dùng](notes/uiux/ISSUE_165_VERIFICATION.md), UI release checklist, frontend integration PR |
-| [ai/](notes/ai/README.md) | Chưa có ghi chú riêng; kết quả AI nằm trong `progress/` |
+| [ai/](notes/ai/README.md) | Ghi chú AI & bảng cổng Live Eval (`live-eval-279.md`, `kg-quality-334.md`, `live-eval-gate-319.md`); kết quả theo phase nằm trong `progress/` |
 | [db-security/](notes/db-security/README.md) | Chưa có ghi chú riêng; kết quả nằm trong `progress/` và `adr/` |
 | [qa/](notes/qa/) | `TEST_PLAN.md`, báo cáo QA hằng tuần trong `reports/` (`python dev.py qa report --week N`) |
 | [devops/](notes/devops/DEPLOYMENT.md) | `DEPLOYMENT.md`: Docker Compose, staging, worker, phát hành |
