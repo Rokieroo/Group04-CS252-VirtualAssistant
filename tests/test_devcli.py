@@ -198,3 +198,27 @@ def test_run_handles_keyboard_interrupt_and_terminates_tree(monkeypatch):
         assert calls == [["taskkill", "/PID", "9876", "/T", "/F"]]
     else:
         assert proc.terminated is True
+
+
+def test_ci_runs_ui_checks_when_node_modules_exists_and_skips_otherwise(tmp_path, monkeypatch, capsys):
+    import argparse
+
+    from devcli import devops
+
+    ran = []
+    monkeypatch.setattr(devops, "ROOT", tmp_path)
+    monkeypatch.setattr(devops, "run", lambda cmd: ran.append(cmd[1:]) or 0)
+
+    assert devops._ci(argparse.Namespace()) == 0
+    out_skip = capsys.readouterr().out
+    assert ["dev.py", "ui", "test"] not in ran
+    assert "[SKIP]" in out_skip
+    assert "[NOTE] UI E2E not included in local CI; run 'python dev.py ui e2e' for Playwright." in out_skip
+
+    ran.clear()
+    (tmp_path / "ui" / "node_modules").mkdir(parents=True)
+    assert devops._ci(argparse.Namespace()) == 0
+    out_ui = capsys.readouterr().out
+    assert ["dev.py", "ui", "test"] in ran
+    assert ["dev.py", "ui", "build"] in ran
+    assert "[NOTE] UI E2E not included in local CI; run 'python dev.py ui e2e' for Playwright." in out_ui
