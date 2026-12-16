@@ -33,7 +33,6 @@
 - **Backend & DB (Thắng):** `src/assistant/backend/`, `db/`, `alembic/`, `docs/openapi.json`
 - **AI Pipeline (Thịnh & Vĩnh):** `src/app/` (`syllabus/`, `concepts/`, `roadmap/`, `recommend/`, `catalog/`, `companion/`, `assessments/`, `formative/`, `qa/`, `llm/`, `materials/`, `vetting/`)
 - **QA & Data (Đăng):** `tests/`, `eval/`, `ui/e2e/`, `data/`, `docs/contracts/`, `docs/sprints/`
-- **Mina companion (Minh only, role `mina`):** Mina's look, motion and behaviour (e.g. `ui/src/components/Mina.tsx`, `ui/src/features/mina/`). Branches `mina-minh/<issue>-<short-task>`; no one else uses this role.
 - **Git Rules (`docs/guidelines/GIT_WORKFLOW.md`):** Never push directly to `main`. Branch as `<role>-<name>/<issue>-<short-task>` (e.g. `uiux-man/336-ia-three-tabs`) and write English Conventional Commits (`feat(ui): ...`). Verify with `.\.venv\Scripts\python.exe dev.py devops branch` and `dev.py devops commit-msg`.
 
 *If your ticket requires changes outside your folder, coordinate in group chat or open a small separate PR.*

@@ -19,11 +19,8 @@ Mỗi người dùng **mã role** của mình ở đầu tên nhánh và tiêu �
 | QA/QC | `qa` | Lê Hồng Đăng | `role: qa-qc` |
 | DevOps | `devops` | Lê Hồng Đăng, Võ Thành Đạt (Developer) | `role: devops` |
 | Leader / Presenter | `pm` | Võ Thành Đạt | (không bắt buộc) |
-| Mina (companion: giao diện, hành vi, hội thoại) | `mina` | Võ Gia Minh (duy nhất) | (không bắt buộc) |
 
 Người có hai mảng dùng mã role của mảng mà issue thuộc về (ví dụ Thịnh làm issue auth thì nhánh là `dbsec-thinh/...`).
-
-Role `mina` chỉ dành cho Minh: `python dev.py devops branch` từ chối mọi nhánh `mina-<tên khác>/...`. Việc về Mina của người khác vẫn đi theo role của họ (ví dụ `uiux-man/...`).
 
 `<name>` là tên gọi của bạn viết thường, không dấu, không khoảng trắng:
 

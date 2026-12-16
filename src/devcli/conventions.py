@@ -3,13 +3,11 @@ from __future__ import annotations
 
 import re
 
-ROLES = ("uiux", "ai", "dbsec", "qa", "devops", "pm", "mina")
-# Roles only some people may use: mina (the Mina companion) belongs to Minh alone.
-ROLE_OWNERS = {"mina": ("minh",)}
+ROLES = ("uiux", "ai", "dbsec", "qa", "devops", "pm")
 COMMIT_TYPES = ("feat", "fix", "docs", "style", "refactor", "perf", "test", "chore", "ci")
 
 # <role>-<name>/<issue>-<short-task>, e.g. ai-minh/12-item-generation
-BRANCH_RE = re.compile(rf"^({'|'.join(ROLES)})-([a-z0-9]+)/\d+-[a-z0-9]+(?:-[a-z0-9]+)*$")
+BRANCH_RE = re.compile(rf"^(?:{'|'.join(ROLES)})-[a-z0-9]+/\d+-[a-z0-9]+(?:-[a-z0-9]+)*$")
 LONG_LIVED = {"main", "dev"}
 BOT_PREFIXES = ("claude/", "codex/", "dependabot/")
 
@@ -22,12 +20,7 @@ def check_branch(name: str) -> str | None:
     """Return None if the branch name is valid, else the reason it is not."""
     if name in LONG_LIVED or name.startswith(BOT_PREFIXES):
         return None
-    match = BRANCH_RE.match(name)
-    if match:
-        role, person = match.groups()
-        owners = ROLE_OWNERS.get(role)
-        if owners and person not in owners:
-            return f"'{name}': role '{role}' is only for {', '.join(owners)}."
+    if BRANCH_RE.match(name):
         return None
     return (
         f"'{name}' does not match <role>-<name>/<issue>-<task>. "

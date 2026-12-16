@@ -39,12 +39,6 @@ def test_branch_names():
     assert check_branch("ai-minh/item-generation") is not None
 
 
-def test_mina_role_is_minh_only():
-    assert check_branch("mina-minh/500-drag-anywhere") is None
-    assert check_branch("mina-thang/500-drag-anywhere") is not None
-    assert check_branch("mina-man/500-drag-anywhere") is not None
-
-
 def test_commit_messages():
     assert check_commit("feat(ai): add item generation prompt") is None
     assert check_commit("fix(db): 🐛 drop duplicate index") is None
