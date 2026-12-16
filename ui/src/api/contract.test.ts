@@ -23,6 +23,7 @@ import type {
   AssessmentSubmitOut,
   CitedQuestion,
   QuestionResultOut,
+  StageAssessmentAttemptSummaryOut,
   StageAssessmentOut,
 } from "./pathlyV1Mock";
 import type { SyllabusChange, SyllabusChanges } from "./syllabusUpdate";
@@ -224,6 +225,17 @@ const samples = {
     source_page: null,
     quote: "",
   } satisfies Required<CitedQuestion>,
+  StageAssessmentAttemptSummaryOut: {
+    attempt_id: "",
+    submitted_at: null,
+    score_pct: null,
+    best_test_score: null,
+    passed: null,
+    threshold_pct: 70,
+    new_status: "available",
+    weak_topics: [],
+    recommended_level: null,
+  } satisfies StageAssessmentAttemptSummaryOut,
   StageAssessmentOut: {
     node_id: "",
     title: "",
@@ -232,6 +244,7 @@ const samples = {
     provider: "offline",
     fallback_reason: null,
     questions: [],
+    last_attempt: null,
   } satisfies StageAssessmentOut,
   QuestionResultOut: {
     question_id: "",
@@ -246,6 +259,8 @@ const samples = {
     quote: "",
   } satisfies Required<QuestionResultOut>,
   AssessmentSubmitOut: {
+    attempt_id: null,
+    submitted_at: null,
     score_pct: 0,
     best_test_score: 0,
     passed: false,

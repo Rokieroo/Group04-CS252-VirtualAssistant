@@ -376,6 +376,8 @@ def apply_changes(
     retimed: list[RoadmapNode] = []
     for change in changes:
         node = nodes.get(change.node_id or "")
+        if node is not None and node.origin == "user_custom":
+            continue
         if change.action == "drop":
             node.archived_at = now
             if (task := tasks.get(node.id)) and task.status == "pending":
@@ -396,7 +398,7 @@ def apply_changes(
             task.title = node.title
             if task.status == "cancelled":  # archived with its node, now back
                 task.status = "pending"
-            if term is not None and node.due_at is None:
+            if term is not None and node.due_at is None and _planner_owns_deadline(task):
                 retimed.append(node)
     db.flush()
     live = [node for node in nodes.values() if node.archived_at is None]

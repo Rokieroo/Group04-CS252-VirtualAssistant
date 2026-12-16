@@ -475,13 +475,6 @@ def schedule_roadmap(
 
 
 def progress_report(db: Session, user: User, start_date):
-    cache = db.info.get("report_cache")
-    cache_key = (user.id, user.timezone, start_date)
-    generation = cache.generation if cache is not None else None
-    if cache is not None:
-        cached = cache.get(cache_key)
-        if cached is not None:
-            return cached
     zone = ZoneInfo(user.timezone)
     start = datetime.combine(start_date, time.min, zone)
     end = start + timedelta(days=7)
@@ -514,7 +507,7 @@ def progress_report(db: Session, user: User, start_date):
     )
     total = len(tasks)
     done = sum(task.status == "completed" for task in tasks)
-    report = ReportOut(
+    return ReportOut(
         start_date=start_date,
         end_date=start_date + timedelta(days=6),
         total_tasks=total,
@@ -524,7 +517,4 @@ def progress_report(db: Session, user: User, start_date):
         missed_sessions=sum(entry.status == "missed" for entry in entries),
         completion_percent=round(done * 100 / total) if total else 0,
     )
-    if cache is not None:
-        cache.put(cache_key, report, generation)
-    return report
 
