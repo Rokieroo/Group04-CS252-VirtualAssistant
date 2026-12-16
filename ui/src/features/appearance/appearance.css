@@ -73,23 +73,6 @@
     content: none;
   }
 
-  /* The brand mark gets its own face and ink. This selector excludes avatars. */
-  :root:is([data-gradient="true"], [data-glow="glower"]) .brand > span {
-    display: grid;
-    place-items: center;
-    flex: 0 0 36px;
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    color: #10151e;
-    font-size: 22px;
-    background-clip: border-box;
-  }
-
-  :root[data-gradient="true"] .brand > span {
-    background: var(--gradient-icon);
-  }
-
   :root[data-gradient="true"] .study-companion .study-syllabus-text:focus {
     border-color: transparent;
     background:
@@ -383,12 +366,6 @@
     )::after {
     /* The host paints the white face and the rim together. */
     content: none;
-  }
-
-  :root[data-glow="glower"] .brand > span {
-    background: white;
-    border: 1px solid var(--neon-light);
-    box-shadow: var(--glower-halo);
   }
 
   :root[data-glow="glower"]

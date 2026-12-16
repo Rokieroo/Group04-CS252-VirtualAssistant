@@ -2,10 +2,14 @@ import { previewRoadmap } from "./core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "./backend";
 import {
+  calendarWeekBound,
   confirmationPayload,
   restoreSavedSyllabus,
   confirmSyllabus,
+  isExamOnlyWeek,
+  isExamTitle,
   normalizeDate,
+  repeatsByDesign,
   syllabusError,
   uploadSyllabus,
   validateDraft,
@@ -428,4 +432,85 @@ it("allows confirming valid syllabi with grounded uncoded outcomes (#406)", asyn
       outcomes: [{ code: "", description: "   ", source_page: 1 }],
     }).map((w) => w.code),
   ).toContain("outcome_empty");
+});
+
+describe("rows a schedule repeats on purpose", () => {
+  it("lets review and exam rows recur without a duplicate_topic block", () => {
+    const draft = {
+      ...valid(),
+      weeks: [
+        { week: 1, topics: ["Bits and Bytes"] },
+        { week: 2, topics: ["Review", "Ôn tập giữa kỳ"] },
+        { week: 3, topics: ["Midterm Exam"] },
+        { week: 4, topics: ["Review", "Ôn tập giữa kỳ", "Midterm Exam (SQL)"] },
+      ],
+    };
+    expect(validateDraft(draft).map((w) => w.code)).not.toContain("duplicate_topic");
+    expect(repeatsByDesign("Review of pointers")).toBe(false);
+    expect(repeatsByDesign("Recurrence Relations and Midterm Exam")).toBe(false);
+  });
+
+  it("lets a chapter heading head each of its weeks", () => {
+    const draft = {
+      ...valid(),
+      weeks: [
+        { week: 1, topics: ["Chương 1. Hàm số nhiều biến số", "1.1. Các khái niệm cơ bản"] },
+        { week: 2, topics: ["Chương 1. Hàm số nhiều biến số", "1.2. Đạo hàm riêng"] },
+        { week: 3, topics: ["Chủ đề 11A", "4. Bên trong máy tính"] },
+        { week: 4, topics: ["Chủ đề 11A", "5. Kết nối máy tính"] },
+      ],
+    };
+    expect(validateDraft(draft).map((w) => w.code)).not.toContain("duplicate_topic");
+    expect(repeatsByDesign("Chuyên đề 11.1. Trường hấp dẫn")).toBe(true);
+    expect(repeatsByDesign("Part Introduction")).toBe(false);
+    // A lesson is still one week's topic (spec 9.2).
+    expect(
+      validateDraft({
+        ...draft,
+        weeks: [
+          { week: 1, topics: ["1.1. Các khái niệm cơ bản"] },
+          { week: 2, topics: ["1.1. Các khái niệm cơ bản"] },
+        ],
+      }).map((w) => w.code),
+    ).toContain("duplicate_topic");
+  });
+
+  it("does not bound a final by a dated exam row among chapter weeks", () => {
+    expect(isExamTitle("Thi giữa kỳ (Midterm Examination)")).toBe(true);
+    expect(isExamTitle("Ma trận")).toBe(false);
+    const codes = (exam: string) =>
+      validateDraft({
+        ...valid(),
+        weeks: [
+          { week: 1, topics: ["Chương 1. Sai số"], estimated: true },
+          { week: 9, topics: [exam], estimated: false },
+        ],
+        course: { term_start: { value: "2026-09-07" }, term_end: { value: "2027-01-15" } },
+        assessments: [{ name: "Thi cuối kỳ", weight: 100, due_week: 17 }],
+      }).map((w) => w.code);
+    expect(codes("Thi giữa kỳ (Midterm Examination)")).not.toContain("due_outside_weeks");
+    expect(codes("Ôn tập và luyện đề")).toContain("due_outside_weeks");
+  });
+
+  it("keeps a final or midterm week inside a calendar schedule's upper bound", () => {
+    const draft = {
+      ...valid(),
+      weeks: [
+        { week: 1, topics: ["Foundations"] },
+        { week: 2, topics: ["Retrieval"] },
+        { week: 3, topics: ["Graphs"] },
+        { week: 4, topics: ["Midterm"] },
+      ],
+      assessments: [{ name: "Midterm", weight: 100, due_week: 4 }],
+    };
+    expect(isExamOnlyWeek([])).toBe(false);
+    expect(calendarWeekBound(draft.weeks)).toBe(4);
+    expect(validateDraft(draft).map((w) => w.code)).not.toContain("due_outside_weeks");
+    expect(
+      validateDraft({
+        ...draft,
+        assessments: [{ name: "Final", weight: 100, due_week: 5 }],
+      }).map((w) => w.code),
+    ).toContain("due_outside_weeks");
+  });
 });

@@ -285,3 +285,34 @@ def test_windows_vietnamese_text_is_read_and_other_legacy_text_is_refused():
     ):
         with pytest.raises(InvalidDocument):
             TextFormat().read(blob)
+
+
+def test_pdf_garbled_text_layer_falls_back_to_ocr_when_page_has_image(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.ingest import pdf as pdf_mod
+
+    fake_page = SimpleNamespace(images=[SimpleNamespace(image=SimpleNamespace(width=100, height=100))])
+    garbled = "Đ\x03 CƯƠNG\x12 H\x12C PH\x12N\x03"
+
+    monkeypatch.setattr(pdf_mod, "ocr", lambda image: "ĐỀ CƯƠNG HỌC PHẦN")
+    assert pdf_mod._page_text(fake_page, garbled) == "ĐỀ CƯƠNG HỌC PHẦN"
+
+    # When OCR yields nothing (missing tesseract or non-text image), preserve the layer.
+    monkeypatch.setattr(pdf_mod, "ocr", lambda image: "")
+    assert pdf_mod._page_text(fake_page, garbled) == garbled
+
+
+def test_pdf_garbled_text_layer_keeps_vector_text_when_ocr_is_much_shorter(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.ingest import pdf as pdf_mod
+
+    fake_page = SimpleNamespace(images=[SimpleNamespace(image=SimpleNamespace(width=100, height=100))])
+    vector_with_broken_symbols = (
+        "ĐỀ CƯƠNG HỌC PHẦN CẤU TRÚC DỮ LIỆU VÀ GIẢI THUẬT\n"
+        "Tuần 1: Mảng và danh sách liên kết \ufffd\ufffd\ufffd\ufffd\ufffd\n"
+        "Tuần 2: Ngăn xếp, hàng đợi và đệ quy"
+    )
+    monkeypatch.setattr(pdf_mod, "ocr", lambda image: "HUST")
+    assert pdf_mod._page_text(fake_page, vector_with_broken_symbols) == vector_with_broken_symbols

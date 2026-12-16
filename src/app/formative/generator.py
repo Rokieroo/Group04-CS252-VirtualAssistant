@@ -652,11 +652,15 @@ def _collect_sentences(
 
 
 def _explanation_for(p: SourcePassage, sent: str, language: str) -> str:
-    return (
-        f"Trích dẫn từ {p.source_ref} (tr.{p.source_page}): \"{sent}\""
-        if language == "vi"
-        else f"From {p.source_ref} (p.{p.source_page}): \"{sent}\""
-    )
+    if p.source_page is None:
+        page_note = ""
+    elif language == "vi":
+        page_note = f" (tr.{p.source_page})"
+    else:
+        page_note = f" (p.{p.source_page})"
+    if language == "vi":
+        return f'Trích dẫn từ {p.source_ref}{page_note}: "{sent}"'
+    return f'From {p.source_ref}{page_note}: "{sent}"'
 
 
 def _build_mcq_item(

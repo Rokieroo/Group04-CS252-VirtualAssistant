@@ -129,6 +129,9 @@ const en = {
     n ? `You already know ${n} ${n === 1 ? "stage" : "stages"}: your roadmap is ${km} of ${tm} min shorter.` : "No change: you start from the beginning.",
   plSkipped: (n: number) => `${n} ${n === 1 ? "stage has" : "stages have"} no exercises to test yet and stay as they are.`,
   plAfter: "Known stages are marked on your roadmap and won’t be scheduled. Open a stage to change it.",
+  plNoneTitle: "No questions to ask yet",
+  plNone:
+    "None of this roadmap’s stages has an exercise with an answer key to check you against, so nothing changed. Add materials with exercises, or open a stage and mark it as known yourself.",
   done: "Done",
   // syllabus update
   upTitle: "Apply syllabus changes",
@@ -281,6 +284,9 @@ const vi: typeof en = {
   plKnown: (n, km, tm) => (n ? `Bạn đã biết ${n} chặng: lộ trình ngắn đi ${km} / ${tm} phút.` : "Không thay đổi: bạn bắt đầu từ đầu."),
   plSkipped: (n) => `${n} chặng chưa có bài tập để kiểm tra nên được giữ nguyên.`,
   plAfter: "Các chặng đã biết được đánh dấu trên lộ trình và không xếp lịch nữa.",
+  plNoneTitle: "Chưa có câu hỏi để kiểm tra",
+  plNone:
+    "Chưa chặng nào trong lộ trình có bài tập kèm đáp án để chấm, nên lộ trình giữ nguyên. Bạn thêm tài liệu có bài tập, hoặc mở một chặng và tự đánh dấu là đã biết.",
   done: "Xong",
   upTitle: "Áp dụng thay đổi đề cương",
   upIntro: "Đề cương đã thay đổi. Chọn thay đổi muốn áp dụng; lộ trình chỉ đổi khi bạn bấm áp dụng.",

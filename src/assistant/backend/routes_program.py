@@ -77,13 +77,16 @@ def post_program_map_import(
     llm: LLM,
 ):
     """Import a multi-course curriculum table and persist cycle-free prerequisites (#329)."""
-    return import_program_curriculum(
-        db,
-        user,
-        data.model_dump(),
-        request.app.state.now(),
-        llm=llm,
-    )
+    try:
+        return import_program_curriculum(
+            db,
+            user,
+            data.model_dump(),
+            request.app.state.now(),
+            llm=llm,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
 
 
 @router.post("/program-map/prereqs:propose", response_model=ProgramPrereqProposeOut)

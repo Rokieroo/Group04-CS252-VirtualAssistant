@@ -3,13 +3,39 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 from dataclasses import asdict, dataclass
 from dataclasses import field as dataclass_field
 from datetime import date, datetime
 
 from app.syllabus.classifier import InputType
-from app.syllabus.extract import _HEADING_SEPARATOR_RE
+from app.syllabus.grounding import (
+    PageIndex,
+    _contains,
+    _key,
+    _wrapped_in,
+    grounded_pieces,
+)
+
+__all__ = [
+    "PROMPT_VERSION",
+    "_DATE",
+    "_LEADING_BULLET",
+    "_PERCENT",
+    "_UNIT_LINE",
+    "_WEEK",
+    "Anchor",
+    "InvalidSyllabusResponse",
+    "PageIndex",
+    "SyllabusPreview",
+    "Warning",
+    "_check_pages",
+    "_contains",
+    "_key",
+    "_wrapped_in",
+    "find_anchors",
+    "grounded_pieces",
+    "parse_date",
+]
 
 PROMPT_VERSION = "syllabus_v3"
 _MAX_CHARS = 120_000
@@ -107,18 +133,6 @@ def find_anchors(pages: list[str]) -> list[Anchor]:
                     value = re.sub(r"\s+", "", match.group()).upper()
                 anchors.append(Anchor(kind, value, page, match.group()))
     return anchors
-
-
-def _key(value: str) -> str:
-    # A table's cell boundary (" | " in extracted PDF text) and heading separator
-    # punctuation (":" vs "." vs "-") are layout, not content (#291, #442).
-    folded = unicodedata.normalize("NFKC", value).replace("|", " ").casefold()
-    folded = _HEADING_SEPARATOR_RE.sub(" ", folded)
-    return " ".join(folded.split())
-
-
-def _contains(value: str, page: str) -> bool:
-    return bool(value.strip()) and _key(value) in _key(page)
 
 
 def _check_pages(pages: list[str]) -> None:

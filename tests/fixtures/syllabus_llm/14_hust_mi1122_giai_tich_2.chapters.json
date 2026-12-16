@@ -1,0 +1,197 @@
+{
+ "document_kind": "syllabus",
+ "input_type": "outcomes_or_topics",
+ "confidence": 0.95,
+ "classification_reason": "The document is a single-course syllabus containing course information, CLOs, assessment plans, and chapters without an explicit weekly lecture schedule.",
+ "guidance_message": "Pathly will structure your syllabus by mapping chapters and course topics into sequential study weeks.",
+ "course": {
+  "code": "MI1122",
+  "title": "Giải tích II (Calculus II)",
+  "credits": 3,
+  "term_start": null,
+  "term_end": null,
+  "language": "vi",
+  "source_page": 1
+ },
+ "outcomes": [
+  {
+   "code": "CLO1",
+   "text": "Phân tích và giải các bài toán cơ bản bằng cách sử dụng các công cụ của Giải tích II.",
+   "bloom_level": "apply",
+   "source_page": 2
+  },
+  {
+   "code": "CLO2",
+   "text": "Giải quyết vấn đề bằng tư duy, logic chặt chẽ.",
+   "bloom_level": "apply",
+   "source_page": 2
+  },
+  {
+   "code": "CLO3",
+   "text": "Thể hiện thái độ làm việc nghiêm túc, chủ động sáng tạo, thích nghi với môi trường làm việc có tính cạnh tranh cao.",
+   "bloom_level": "understand",
+   "source_page": 2
+  }
+ ],
+ "weeks": [
+  {
+   "week": 1,
+   "topics": [
+    "Chương 1. Hàm số nhiều biến số",
+    "1.1. Các khái niệm cơ bản"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 3
+  },
+  {
+   "week": 2,
+   "topics": [
+    "Chương 1. Hàm số nhiều biến số",
+    "1.2. Đạo hàm riêng và vi phân"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 3
+  },
+  {
+   "week": 3,
+   "topics": [
+    "Chương 1. Hàm số nhiều biến số",
+    "1.3. Cực trị của hàm số nhiều biến số"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 3
+  },
+  {
+   "week": 4,
+   "topics": [
+    "Chương 2. Ứng dụng của phép tính vi phân trong hình học",
+    "2.1. Ứng dụng trong hình học phẳng"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 3
+  },
+  {
+   "week": 5,
+   "topics": [
+    "Chương 2. Ứng dụng của phép tính vi phân trong hình học",
+    "2.2. Ứng dụng trong hình học không gian"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 4
+  },
+  {
+   "week": 6,
+   "topics": [
+    "Chương 3. Tích phân kép",
+    "3.1. Định nghĩa và cách tính"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 4
+  },
+  {
+   "week": 7,
+   "topics": [
+    "Chương 3. Tích phân kép",
+    "3.2. Đổi biến số"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 4
+  },
+  {
+   "week": 8,
+   "topics": [
+    "Chương 3. Tích phân kép",
+    "3.3. Ứng dụng"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 4
+  },
+  {
+   "week": 9,
+   "topics": [
+    "Thi giữa kỳ (Midterm Examination)"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 2
+  },
+  {
+   "week": 10,
+   "topics": [
+    "Chương 4. Tích phân đường",
+    "4.1. Tích phân đường loại một (TP đường của trường vô hướng)"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 4
+  },
+  {
+   "week": 11,
+   "topics": [
+    "Chương 4. Tích phân đường",
+    "4.2. Tích phân đường loại hai (TP đường của trường vectơ)"
+   ],
+   "readings": [],
+   "estimated": true,
+   "source_page": 5
+  }
+ ],
+ "assessments": [
+  {
+   "title": "Chuyên cần và tích cực",
+   "kind": "other",
+   "weight": 10,
+   "due_week": null,
+   "due_date": null,
+   "source_page": 2
+  },
+  {
+   "title": "Đánh giá liên tục (Online quiz)",
+   "kind": "quiz",
+   "weight": 10,
+   "due_week": 10,
+   "due_date": null,
+   "source_page": 2
+  },
+  {
+   "title": "Thi giữa kỳ (Midterm Examination)",
+   "kind": "midterm",
+   "weight": 30,
+   "due_week": 9,
+   "due_date": null,
+   "source_page": 2
+  },
+  {
+   "title": "Thi cuối kỳ (Final Examination)",
+   "kind": "final",
+   "weight": 50,
+   "due_week": 17,
+   "due_date": null,
+   "source_page": 2
+  }
+ ],
+ "textbooks": [
+  {
+   "title": "Toán học cao cấp, tập 2: Giải tích",
+   "authors": "Nguyễn Đình Trí (chủ biên), Trần Việt Dũng, Trần Xuân Hiển, Nguyễn Xuân Thảo",
+   "required": true,
+   "source_page": 5
+  },
+  {
+   "title": "Toán học cao cấp, tập 3",
+   "authors": "Nguyễn Đình Trí (chủ biên), Tạ Văn Đĩnh, Nguyễn Hồ Quỳnh",
+   "required": true,
+   "source_page": 5
+  }
+ ],
+ "program_courses": [],
+ "program_edges": []
+}

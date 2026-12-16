@@ -1,7 +1,24 @@
 import { BackendError, call } from "./backend";
 import { courseId, currentCourse } from "./courses";
 import type { SyllabusDraft, UploadOptions, Warning } from "./core";
+import {
+  calendarWeekBound,
+  isChapterHeading,
+  isExamOnlyWeek,
+  isExamTitle,
+  isReviewTitle,
+  repeatsByDesign,
+} from "./syllabusRows";
 import type { Syllabus } from "./types";
+
+export {
+  calendarWeekBound,
+  isChapterHeading,
+  isExamOnlyWeek,
+  isExamTitle,
+  isReviewTitle,
+  repeatsByDesign,
+};
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_TEXT_CHARS = 120000;
@@ -110,7 +127,7 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
     w.topics.forEach((t, j) => {
       if (!t.trim() || w.topic_details?.[j]?.hidden) return;
       const k = t.trim().toLocaleLowerCase();
-      if (seen.has(k) && seen.get(k) !== w.week)
+      if (seen.has(k) && seen.get(k) !== w.week && !repeatsByDesign(t))
         add("duplicate_topic", `Topic ${t} appears in multiple weeks.`, `weeks.${i}`);
       seen.set(k, w.week);
     });
@@ -161,6 +178,7 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
         "weeks." + i,
       );
   });
+  const maxDatedWeek = calendarWeekBound(d.weeks);
   d.assessments.forEach((a, i) => {
     const path = `assessments.${i}`;
     if (!a.name.trim()) add("assessment_empty", "Enter the assessment name.", path);
@@ -171,7 +189,7 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
       (!Number.isInteger(a.due_week) ||
         a.due_week < 1 ||
         a.due_week > 52 ||
-        (maxWeek > 0 && a.due_week > maxWeek))
+        (maxDatedWeek > 0 && a.due_week > maxDatedWeek))
     )
       add(
         "due_outside_weeks",

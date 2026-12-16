@@ -1,3 +1,4 @@
+import { PathlyLogo } from "./PathlyLogo";
 import { useState, type FormEvent } from "react";
 import type { Authenticate } from "../api/account";
 import { isMinor, validateAuth, type AuthErrors, type AuthForm } from "../auth";
@@ -79,7 +80,7 @@ export function AuthScreen({
     <main className="auth">
       <form className="auth-card" onSubmit={submit} noValidate>
         <div className="brand auth-brand">
-          <span>✦</span> pathly
+          <PathlyLogo size={32} /> pathly
         </div>
         <h1>{mode === "login" ? "Sign in" : "Create account"}</h1>
         {field("email", "Email", "email")}
