@@ -11,7 +11,8 @@ export function reviewPrompt(insight: CourseInsightsOut, courseId: string, k12 =
       ? "Mình đạt " + score + "% trong bài kiểm tra vừa rồi. Giúp mình ôn lại phần chưa hiểu nhé."
       : "I scored " + score + "% on my last test. Help me review the parts I missed.";
   }
-  return insight.tone === "nudge" && insight.message_vi ? insight.message_vi : "";
+  if (insight.tone !== "nudge") return "";
+  return (k12 ? insight.message_vi : insight.message_en || insight.message_vi) || "";
 }
 
 async function loadSuggestion(courseId: string | undefined, k12: boolean) {

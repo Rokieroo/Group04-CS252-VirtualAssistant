@@ -14,8 +14,8 @@ import { addDays, dayLabel, minutesBetween, parts, rangeLabel } from "./when";
 
 /** Weekly recap (#340): what the week held, from GET /reports/weekly, plus the reminder setting. */
 export default function Recap() {
-  const { k12 } = useApp();
-  const L = (en: string, vi: string) => (k12 ? vi : en);
+  const { vi } = useApp();
+  const L = (en: string, vn: string) => (vi ? vn : en);
   useCrumb([L("Weekly recap", "Tổng kết tuần")]);
   const weekly = useAsync(() => loadWeekly(), []);
   const reminder = useAsync(() => fetchReminder().catch(() => null), []);
@@ -38,7 +38,7 @@ export default function Recap() {
       </div>
     );
   const { report, goals } = weekly.data;
-  const range = rangeLabel(report.start_date, report.end_date, k12);
+  const range = rangeLabel(report.start_date, report.end_date, vi);
   const settings = <ReminderToggle report={report} onSaved={weekly.reload} />;
 
   if (isEmptyWeek(report))
@@ -174,7 +174,7 @@ function NodeList({ nodes, L }: { nodes?: { id: string; title: string; roadmap_i
 
 /** Planned vs checked-in minutes per day of the report week, from the calendar entries. */
 function HoursCard({ report, L }: { report: Report; L: Lx }) {
-  const { user, k12 } = useApp();
+  const { user, vi } = useApp();
   const entries = useAsync(() => call<Entry[]>("/schedule"), []);
   const days = Array.from({ length: 7 }, (_, i) => addDays(report.start_date, i));
   const plan = new Map<string, number>();
@@ -212,7 +212,7 @@ function HoursCard({ report, L }: { report: Report; L: Lx }) {
                 <i className="plan" style={{ height: `${((plan.get(d) ?? 0) / max) * 100}%` }} />
                 <i className="act" style={{ height: `${((done.get(d) ?? 0) / max) * 100}%` }} />
               </div>
-              <small className="faint">{dayLabel(d, k12, { weekday: "narrow" })}</small>
+              <small className="faint">{dayLabel(d, vi, { weekday: "narrow" })}</small>
             </div>
           ))}
         </div>
@@ -297,8 +297,8 @@ function NextWeek({ report, goals, onSaved, L }: { report: Report; goals: Goal[]
 }
 
 function ReminderToggle({ report, onSaved }: { report: Report; onSaved: () => void }) {
-  const { k12 } = useApp();
-  const L = (en: string, vi: string) => (k12 ? vi : en);
+  const { vi } = useApp();
+  const L = (en: string, vn: string) => (vi ? vn : en);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

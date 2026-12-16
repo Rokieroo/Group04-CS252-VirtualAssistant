@@ -36,6 +36,8 @@ Email = Annotated[
 Personality = Literal["warm", "direct", "playful"]
 CompanionMode = Literal["off", "buddy", "mentor", "girlfriend"]
 AccountLevel = Literal["university", "k12"]
+# The language of the app and of Mina; unset follows the account level (vi for k12, en otherwise).
+Language = Literal["vi", "en"]
 SourceKind = Literal["syllabus", "material"]
 MaterialKind = Literal["slides", "textbook", "past_exam", "other"]
 
@@ -58,6 +60,7 @@ class ProfilePatch(Input):
     timezone: str | None = None
     personality: Personality | None = None
     companion_mode: CompanionMode | None = None
+    language: Language | None = None
 
     @field_validator("timezone")
     @classmethod
@@ -127,6 +130,7 @@ class UserOut(Output):
     companion_mode: CompanionMode
     parental_consent: bool = False
     parental_consent_at: str | None = None
+    language: Language | None = None
 
 
 class CompanionProfile(UserOut):

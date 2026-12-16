@@ -7,8 +7,8 @@ import { courseOfNode, recordLibraryOpen, safeUrl } from "./api";
 
 /** English by default, friendly Vietnamese for K-12 learners. */
 export function useL() {
-  const { k12 } = useApp();
-  return useCallback((en: string, vi: string) => (k12 ? vi : en), [k12]);
+  const { vi } = useApp();
+  return useCallback((en: string, vn: string) => (vi ? vn : en), [vi]);
 }
 
 /** Open a stage; when the course is unknown (as with /today items) look it up first. */

@@ -3,6 +3,8 @@ import { apiFetch, API_ORIGIN, errorDetail } from "./api/backend";
 
 export type Personality = "warm" | "direct" | "playful";
 export type CompanionMode = "off" | "buddy" | "mentor" | "girlfriend";
+/** The language of the app and of Mina. Unset means: Vietnamese for K-12, English otherwise. */
+export type Language = "vi" | "en";
 
 export type User = {
   id: string; name: string; email: string; timezone: string; personality: Personality;
@@ -10,7 +12,12 @@ export type User = {
   girlfriend_mode_allowed?: boolean;
   girlfriend_access?: "hidden" | "locked" | "confirm" | "available";
   companion_mode: CompanionMode;
+  language?: Language | null;
 };
+
+/** The language the app shows for this user: their choice, else the account level's default. */
+export const uiLanguage = (user: Pick<User, "account_level" | "language"> | null | undefined): Language =>
+  user?.language ?? (user?.account_level === "k12" ? "vi" : "en");
 export type Auth = { access_token: string; expires_at: string; user: User };
 export type Goal = { id: string; title: string; description: string; due_at: string | null };
 export type Task = {

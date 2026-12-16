@@ -85,7 +85,7 @@ export function GoalGate({
   onFallback: (goal: string) => void;
 }) {
   const app = useApp();
-  const vi = app.k12;
+  const vi = app.vi;
   const L = gateLabels(vi);
   const [step, setStep] = useState<Step>("goal");
   const [goal, setGoal] = useState("");

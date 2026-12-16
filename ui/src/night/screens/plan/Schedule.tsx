@@ -56,7 +56,7 @@ export function weekRequest(prefs?: LearningPreferences | null): PlanRequest & {
 export default function Schedule() {
   const L = useL();
   useCrumb([L("Schedule", "Lịch học")]);
-  const { user, courses, course, k12 } = useApp();
+  const { user, courses, course, vi } = useApp();
   const toast = useToast();
   const tz = user?.timezone;
   const snap = useAsync(() => loadSchedule(), []);
@@ -197,7 +197,7 @@ export default function Schedule() {
           {conflicts.slice(0, 2).map(({ entry, block }) => (
             <div key={entry.id + block.id}>
               <b>
-                {taskName(entry.task_id)} ({stamp(entry.starts_at, tz, k12)})
+                {taskName(entry.task_id)} ({stamp(entry.starts_at, tz, vi)})
               </b>{" "}
               {L(`overlaps “${block.title}”.`, `trùng với “${block.title}”.`)}
             </div>
@@ -219,7 +219,7 @@ export default function Schedule() {
               <IconButton label={L("Previous week", "Tuần trước")} onClick={() => setWeekOffset((n) => n - 1)}>
                 ‹
               </IconButton>
-              <b>{rangeLabel(week[0], week[6], k12)}</b>
+              <b>{rangeLabel(week[0], week[6], vi)}</b>
               <IconButton label={L("Next week", "Tuần sau")} onClick={() => setWeekOffset((n) => n + 1)}>
                 ›
               </IconButton>
@@ -289,7 +289,7 @@ export default function Schedule() {
 
 function ProposalAlert({ proposal, taskName, tz, busy, onAccept, onKeep }: { proposal: Proposal; taskName: (id: string) => string; tz?: string; busy: boolean; onAccept: () => void; onKeep: () => void }) {
   const L = useL();
-  const { k12 } = useApp();
+  const { vi } = useApp();
   const { plan } = proposal;
   return (
     <div className="alert lav pl-alert" role="status" aria-label={L("Proposed plan", "Kế hoạch đề xuất")}>
@@ -298,7 +298,7 @@ function ProposalAlert({ proposal, taskName, tz, busy, onAccept, onKeep }: { pro
         <b>{plan.entries.length ? L(`New plan: ${plan.entries.length} session${plan.entries.length === 1 ? "" : "s"} (dashed).`, `Kế hoạch mới: ${plan.entries.length} phiên học (nét đứt).`) : L("No new sessions fit.", "Không xếp thêm được phiên nào.")}</b>{" "}
         {plan.entries
           .slice(0, 3)
-          .map((e) => `${taskName(e.task_id)} → ${stamp(e.starts_at, tz, k12)}`)
+          .map((e) => `${taskName(e.task_id)} → ${stamp(e.starts_at, tz, vi)}`)
           .join(" · ")}
         {plan.entries.length > 3 && " …"}
         {!plan.entries.length && " " + L("Add free time in Settings or review your task deadlines.", "Thêm thời gian rảnh trong Cài đặt hoặc xem lại hạn nhiệm vụ.")}
@@ -330,7 +330,7 @@ function ProposalAlert({ proposal, taskName, tz, busy, onAccept, onKeep }: { pro
 
 function TodayStrip({ day }: { day: ReturnType<typeof useAsync<Awaited<ReturnType<typeof fetchToday>>>> }) {
   const L = useL();
-  const { k12 } = useApp();
+  const { vi } = useApp();
   const openStage = useOpenStage();
   const [error, setError] = useState("");
   const item = (a: Activity, i: number) => {
@@ -379,7 +379,7 @@ function TodayStrip({ day }: { day: ReturnType<typeof useAsync<Awaited<ReturnTyp
   return (
     <div className="card tight today-strip" aria-label={L("Daily plan", "Kế hoạch hôm nay")}>
       <span className="kicker">
-        {L("Today", "Hôm nay")} · {dayLabel(d.day, k12, { weekday: "short", day: "numeric", month: "short" })}
+        {L("Today", "Hôm nay")} · {dayLabel(d.day, vi, { weekday: "short", day: "numeric", month: "short" })}
       </span>
       {d.items.length ? d.items.map(item) : <span className="muted" style={{ fontSize: 13 }}>{L("No sessions planned for today.", "Chưa có phiên học nào cho hôm nay.")}</span>}
       <span className="faint" style={{ fontSize: 12.5 }}>
@@ -435,7 +435,7 @@ function WeekCalendar({
   onPick: (e: Entry) => void;
 }) {
   const L = useL();
-  const { user, k12 } = useApp();
+  const { user, vi } = useApp();
   const tz = user?.timezone;
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -458,7 +458,7 @@ function WeekCalendar({
           <div className="hd corner" aria-hidden="true" />
           {ws.map((d) => (
             <div key={d} className={`hd${d === todayKey ? " today" : ""}`} role="columnheader">
-              {dayLabel(d, k12, { weekday: "short" }).toUpperCase()}
+              {dayLabel(d, vi, { weekday: "short" }).toUpperCase()}
               <b>{dayLabel(d, false, { day: "numeric" })}</b>
             </div>
           ))}
@@ -470,7 +470,7 @@ function WeekCalendar({
             ))}
           </div>
           {ws.map((d) => (
-            <div key={d} className="day" style={{ height: HOURS * PX }} role="gridcell" aria-label={dayLabel(d, k12, { weekday: "long", day: "numeric", month: "long" })}>
+            <div key={d} className="day" style={{ height: HOURS * PX }} role="gridcell" aria-label={dayLabel(d, vi, { weekday: "long", day: "numeric", month: "long" })}>
               {data.windows.map((w) => {
                 const p = place(w);
                 return p.key === d && p.from < H0 + HOURS && p.to > H0 ? <div key={w.id} className="free" style={{ top: p.style.top - 2, height: p.style.height + 4 }} title={L("Free time", "Thời gian rảnh")} /> : null;
@@ -525,7 +525,7 @@ function WeekCalendar({
 
 function MonthCalendar({ todayKey, data, taskName }: { todayKey: string; data: ScheduleSnapshot; taskName: (id: string) => string }) {
   const L = useL();
-  const { user, k12 } = useApp();
+  const { user, vi } = useApp();
   const tz = user?.timezone;
   // Months from this month, so the learner's timezone (loaded after mount) picks the start.
   const [monthOffset, setMonthOffset] = useState(0);
@@ -547,7 +547,7 @@ function MonthCalendar({ todayKey, data, taskName }: { todayKey: string; data: S
         <IconButton label={L("Previous month", "Tháng trước")} onClick={() => step(-1)}>
           ‹
         </IconButton>
-        <b>{dayLabel(first, k12, { month: "long", year: "numeric" })}</b>
+        <b>{dayLabel(first, vi, { month: "long", year: "numeric" })}</b>
         <IconButton label={L("Next month", "Tháng sau")} onClick={() => step(1)}>
           ›
         </IconButton>
@@ -556,7 +556,7 @@ function MonthCalendar({ todayKey, data, taskName }: { todayKey: string; data: S
         <div className="month-row" role="row">
           {weekDays(start).map((d) => (
             <div key={d} className="kicker" style={{ textAlign: "center" }} role="columnheader">
-              {dayLabel(d, k12, { weekday: "short" }).toUpperCase()}
+              {dayLabel(d, vi, { weekday: "short" }).toUpperCase()}
             </div>
           ))}
         </div>
@@ -587,7 +587,7 @@ function MonthCalendar({ todayKey, data, taskName }: { todayKey: string; data: S
 
 function TasksCard({ tasks, tz, busy, onAdd, onEdit, onPlan, onToggle }: { tasks: Task[]; tz?: string; busy: boolean; onAdd: () => void; onEdit: (t: Task) => void; onPlan: () => void; onToggle: (t: Task) => void }) {
   const L = useL();
-  const { k12 } = useApp();
+  const { vi } = useApp();
   const status: Record<string, string> = { pending: L("to do", "cần làm"), in_progress: L("in progress", "đang làm"), completed: L("done", "xong"), cancelled: L("cancelled", "đã huỷ") };
   return (
     <section className="card" style={{ marginTop: 16 }} aria-label={L("Your tasks", "Nhiệm vụ của bạn")}>
@@ -616,7 +616,7 @@ function TasksCard({ tasks, tz, busy, onAdd, onEdit, onPlan, onToggle }: { tasks
               <div style={{ minWidth: 0 }}>
                 <b style={t.status === "cancelled" ? { textDecoration: "line-through", opacity: 0.6 } : undefined}>{t.title}</b>
                 <div className="faint pl-meta">
-                  {status[t.status] ?? t.status} · {t.completed_minutes}/{t.duration_minutes} {L("min", "phút")} · {L("Due", "Hạn")} {stamp(t.due_at, tz, k12)}
+                  {status[t.status] ?? t.status} · {t.completed_minutes}/{t.duration_minutes} {L("min", "phút")} · {L("Due", "Hạn")} {stamp(t.due_at, tz, vi)}
                   {t.team_id ? ` · ${L("Team task", "Nhiệm vụ nhóm")}` : ""}
                 </div>
               </div>
@@ -725,7 +725,7 @@ function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals
 
 function CheckInModal({ entry, title, tz, onClose, onDone }: { entry: Entry; title: string; tz?: string; onClose: () => void; onDone: (msg: string) => void }) {
   const L = useL();
-  const { k12 } = useApp();
+  const { vi } = useApp();
   const length = minutesBetween(entry.starts_at, entry.ends_at);
   const [minutes, setMinutes] = useState(length);
   const [error, setError] = useState("");
@@ -748,7 +748,7 @@ function CheckInModal({ entry, title, tz, onClose, onDone }: { entry: Entry; tit
         <div>
           <h3>{title}</h3>
           <p className="muted" style={{ fontSize: 13, margin: "4px 0 0" }}>
-            {stamp(entry.starts_at, tz, k12)} – {stamp(entry.ends_at, tz, k12).split(", ").pop()} · {entry.status === "completed" ? L(`${entry.actual_minutes} min recorded`, `đã ghi ${entry.actual_minutes} phút`) : entry.status === "missed" ? L("missed", "đã lỡ") : entry.status === "planned" ? L("planned", "đã lên lịch") : entry.status}
+            {stamp(entry.starts_at, tz, vi)} – {stamp(entry.ends_at, tz, vi).split(", ").pop()} · {entry.status === "completed" ? L(`${entry.actual_minutes} min recorded`, `đã ghi ${entry.actual_minutes} phút`) : entry.status === "missed" ? L("missed", "đã lỡ") : entry.status === "planned" ? L("planned", "đã lên lịch") : entry.status}
           </p>
         </div>
         {entry.status === "planned" ? (

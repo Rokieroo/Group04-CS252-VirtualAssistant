@@ -69,12 +69,16 @@ __all__ = [
 ]
 
 
-def _reply_language(message: str, account_level: str) -> MinaLanguage:
-    """Match user language, defaulting to Vietnamese for K-12 unless clearly English."""
+def _reply_language(
+    message: str, account_level: str, preferred: str | None = None
+) -> MinaLanguage:
+    """Match the user's language. A message that is not clearly English gets the learner's
+    chosen language, or Vietnamese for K-12 when they have not chosen one."""
     detected = mina_language(message)
     if detected == "vi":
         return "vi"
-    if account_level == "k12" and not _ENGLISH_HINT_WORD.search((message or "").casefold()):
+    prefers_vi = preferred == "vi" if preferred in ("vi", "en") else account_level == "k12"
+    if prefers_vi and not _ENGLISH_HINT_WORD.search((message or "").casefold()):
         return "vi"
     return "en"
 
@@ -107,6 +111,8 @@ class CompanionContext:
     history: list[tuple[str, str]] = field(default_factory=list)  # (role, content)
     account_level: str = "university"
     context_snapshot: dict | None = None
+    # The learner's chosen language ("vi" or "en"); None follows the account level.
+    language: str | None = None
 
     def __post_init__(self):
         # Checked once here, so the reply and its offline fallback can index the tables.
@@ -274,7 +280,11 @@ class Companion:
 
     def reply(self, context: CompanionContext, message: str, *, require_live: bool = False) -> CompanionReply:
         is_girlfriend = context.mode == "girlfriend"
-        language = mina_language(message) if is_girlfriend else _reply_language(message, context.account_level)
+        language = (
+            mina_language(message)
+            if is_girlfriend
+            else _reply_language(message, context.account_level, context.language)
+        )
         if is_girlfriend:
             if outside_mina_scope(message, context.history):
                 return CompanionReply(SCOPE_REPLY[language], "offline", "mina_scope")

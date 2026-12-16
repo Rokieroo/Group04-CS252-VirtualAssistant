@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS users (
     program_name           TEXT,
     program_source_file    TEXT,
     weekly_hours           INTEGER,
-    max_daily_minutes      INTEGER
+    max_daily_minutes      INTEGER,
+    language               TEXT
 );
 
 CREATE TABLE IF NOT EXISTS search_cache (

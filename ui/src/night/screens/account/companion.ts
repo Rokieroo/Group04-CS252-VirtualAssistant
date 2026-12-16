@@ -1,4 +1,4 @@
-import type { CompanionMode, CompanionStatus, Personality, User } from "../../../api";
+import type { CompanionMode, CompanionStatus, Language, Personality, User } from "../../../api";
 import { call } from "../../../api/backend";
 import { minaAccess } from "../../../features/mina/access";
 
@@ -98,3 +98,5 @@ export async function saveCompanionMode(next: CompanionMode, access: GirlfriendA
   return patchMe({ companion_mode: next });
 }
 export const savePersonality = (p: Personality) => patchMe({ personality: p });
+/** One language for the whole app and for what Mina writes (her notes and chat replies). */
+export const saveLanguage = (language: Language) => patchMe({ language });

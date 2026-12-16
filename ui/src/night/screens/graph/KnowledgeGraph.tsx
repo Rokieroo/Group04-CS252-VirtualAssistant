@@ -47,7 +47,7 @@ async function loadAllBlocks(courses: Course[], firstId?: string): Promise<Graph
 /** Knowledge graph (#graph, #graph/<nodeId>): every concept of the course by week, with its prerequisites. */
 export default function KnowledgeGraph({ arg }: { arg?: string }) {
   const app = useApp();
-  const t = copyFor(app.k12);
+  const t = copyFor(app.vi);
   const course = app.course;
   useCrumb(course ? [course.code || course.title, t.crumb] : [t.crumb]);
 
@@ -137,11 +137,11 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     if (id) pending.current = { id, focus, was: !!was };
   }, []);
   const pick = useCallback((id: string) => select(id), [select]);
-  const k12 = app.k12;
+  const vi = app.vi;
   const statusText = useCallback((id: string) => {
     const n = live.current.model.byId.get(id);
-    return n ? statusLabel(n.tone, k12, STATUS_LABEL) : "";
-  }, [k12]);
+    return n ? statusLabel(n.tone, vi, STATUS_LABEL) : "";
+  }, [vi]);
 
   // A selection that is not in the graph any more (other scope, stale link) is dropped.
   useEffect(() => {
@@ -264,7 +264,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     bad: true,
     text: (
       <>
-        {app.k12 ? "Đã lưu, nhưng không tải lại được đồ thị." : "Saved, but the graph could not be refreshed."}{" "}
+        {app.vi ? "Đã lưu, nhưng không tải lại được đồ thị." : "Saved, but the graph could not be refreshed."}{" "}
         <button
           type="button"
           className="btn sm"
@@ -413,7 +413,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
             <option value="all">{t.allStatuses}</option>
             {TONES.map((s) => (
               <option key={s} value={s}>
-                {statusLabel(s, app.k12, STATUS_LABEL)}
+                {statusLabel(s, app.vi, STATUS_LABEL)}
               </option>
             ))}
           </select>
@@ -433,7 +433,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
             <Empty title={t.empty}>Concepts appear here once the roadmap has been built from your syllabus.</Empty>
           </div>
         ) : list ? (
-          <ListView model={model} visible={(n) => !paint.dim.has(n.id)} sel={sel} k12={app.k12} t={t} onOpen={(id) => select(id, true)} />
+          <ListView model={model} visible={(n) => !paint.dim.has(n.id)} sel={sel} k12={app.vi} t={t} onOpen={(id) => select(id, true)} />
         ) : (
           <GraphSvg
             model={model}
@@ -474,7 +474,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
               key={shown.id}
               node={shown}
               model={model}
-              k12={app.k12}
+              k12={app.vi}
               t={t}
               msg={msg}
               busy={busy}

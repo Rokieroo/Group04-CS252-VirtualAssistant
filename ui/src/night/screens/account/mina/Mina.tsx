@@ -64,8 +64,8 @@ export default function Mina() {
   const app = useApp();
   const mina = useMina();
   const graph = useLivingGraph();
-  const { k12 } = app;
-  const t = (en: string, vi: string) => (k12 ? vi : en);
+  const { vi } = app;
+  const t = (en: string, vn: string) => (vi ? vn : en);
 
   // #chat hands Mina a dock: the same panel then fills the page beside the rail.
   const docked = Boolean(mina.dock);
@@ -117,9 +117,9 @@ export default function Mina() {
   const limitReached = Boolean(status?.daily_limit_reached);
   const ready = started && !loading && !loadError && profile !== null;
   const canSend = ready && !isOff && !limitReached;
-  const modes = modeOptions(k12, access);
+  const modes = modeOptions(vi, access);
 
-  const { suggestion, dismiss: dismissSuggestion } = useStudySuggestion(courseId, k12);
+  const { suggestion, dismiss: dismissSuggestion } = useStudySuggestion(courseId, vi);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -142,11 +142,11 @@ export default function Mina() {
       setMessages(history);
       if (me.companion_mode !== "off") void loadStatus();
     } catch (e) {
-      if (alive.current) setLoadError(errorMessage(e, k12 ? "Không mở được cuộc trò chuyện với Mina." : "Couldn't open Mina's chat."));
+      if (alive.current) setLoadError(errorMessage(e, vi ? "Không mở được cuộc trò chuyện với Mina." : "Couldn't open Mina's chat."));
     } finally {
       if (alive.current) setLoading(false);
     }
-  }, [loadStatus, k12]);
+  }, [loadStatus, vi]);
 
   // Load the conversation the first time Mina opens, not in the background.
   useEffect(() => {
@@ -195,7 +195,7 @@ export default function Mina() {
         });
         if (!alive.current) return true;
         if (epoch.current === sentEpoch) {
-          const mine = r.safety_flag ? { ...sent, content: k12 ? "[Đã lọc nội dung vì an toàn]" : "[Content filtered for safety]" } : sent;
+          const mine = r.safety_flag ? { ...sent, content: vi ? "[Đã lọc nội dung vì an toàn]" : "[Content filtered for safety]" } : sent;
           setMessages((h) => [...h, mine, { id: uid(), role: "assistant", content: r.reply }]);
         }
         if (r.provider === "offline" && r.fallback_reason && r.fallback_reason !== "daily_limit_reached")
@@ -214,7 +214,7 @@ export default function Mina() {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mood, activeMode, courseId, activeNodeTitle, k12, loadStatus],
+    [mood, activeMode, courseId, activeNodeTitle, vi, loadStatus],
   );
 
   // A screen asked Mina something: send it once per request.
@@ -379,7 +379,7 @@ export default function Mina() {
         )}
         {!isOff && (
           <div role="group" aria-label={t("Your mood", "Tâm trạng của bạn")}>
-            {MOODS.map((m) => menuItem(`${t("Mood", "Tâm trạng")}: ${k12 ? m.vi : m.label}`, () => chooseMood(m.id), { checked: mood === m.id }))}
+            {MOODS.map((m) => menuItem(`${t("Mood", "Tâm trạng")}: ${vi ? m.vi : m.label}`, () => chooseMood(m.id), { checked: mood === m.id }))}
           </div>
         )}
         <div role="group">
@@ -565,7 +565,7 @@ export default function Mina() {
                 </div>
                 {canSend && (
                   <div className="row acc-starters" aria-label={t("Conversation starters", "Gợi ý mở đầu")}>
-                    {STARTERS[activeMode][k12 ? "vi" : "en"].map((p) => (
+                    {STARTERS[activeMode][vi ? "vi" : "en"].map((p) => (
                       <button key={p} type="button" className="chip" onClick={() => void send(p)}>
                         {p}
                       </button>
@@ -618,7 +618,7 @@ export default function Mina() {
           {limitReached && !isOff && (
             <Alert>{t("You've reached today's chat time with Mina. Take a breather and come back tomorrow.", "Hôm nay bạn đã trò chuyện đủ giờ với Mina. Nghỉ ngơi rồi mai gặp lại nhé.")}</Alert>
           )}
-          {k12 && ready && !isOff && <p className="faint acc-mina-note">Tài khoản phổ thông dùng được chế độ Bạn học hoặc Người hướng dẫn.</p>}
+          {app.k12 && ready && !isOff && <p className="faint acc-mina-note">Tài khoản phổ thông dùng được chế độ Bạn học hoặc Người hướng dẫn.</p>}
         </div>
       )}
 
@@ -650,7 +650,7 @@ export default function Mina() {
   return (
     <>
       {!hidden && !open && (
-        <MinaSprite onOpen={toggle} panelLauncher={launcher} k12={k12} hasSuggestion={Boolean(suggestion) && !open} />
+        <MinaSprite onOpen={toggle} panelLauncher={launcher} k12={vi} hasSuggestion={Boolean(suggestion) && !open} />
       )}
       {docked && mina.dock ? createPortal(panel, mina.dock) : panel}
     </>

@@ -68,19 +68,19 @@ function Router() {
       if (noCourses) engine.clear();
       return;
     }
-    const { nodes, links } = courseGraph(course, g?.nodes ?? [], g?.edges ?? [], { vi: app.k12 });
+    const { nodes, links } = courseGraph(course, g?.nodes ?? [], g?.edges ?? [], { vi: app.vi });
     engine.sync(nodes, links, "subject");
-  }, [signedIn, id, course, g, engine, building, noCourses, app.k12]);
+  }, [signedIn, id, course, g, engine, building, noCourses, app.vi]);
 
   // Explore mode: what a background node is and where it leads.
   const nodesById = useMemo(() => new Map((g?.nodes ?? []).map((n) => [n.id, n])), [g]);
   const describeRef = useRef(nodesById);
   describeRef.current = nodesById;
-  const k12Ref = useRef(app.k12);
-  k12Ref.current = app.k12;
+  const viRef = useRef(app.vi);
+  viRef.current = app.vi;
   useEffect(() => {
     graph.setDescribe((n) => {
-      const vi = k12Ref.current;
+      const vi = viRef.current;
       if (n.kind === "hub")
         return {
           kicker: vi ? "Môn học" : "Course",
@@ -145,12 +145,12 @@ function Router() {
         tone="red"
         action={
           <Button sm onClick={retry} disabled={retrying}>
-            {app.k12 ? "Thử lại" : "Try again"}
+            {app.vi ? "Thử lại" : "Try again"}
           </Button>
         }
       >
-        <strong>{app.k12 ? "Không tải được danh sách môn học." : "Your courses could not be loaded."}</strong>{" "}
-        {app.k12 ? "Kiểm tra kết nối rồi thử lại." : app.coursesError}
+        <strong>{app.vi ? "Không tải được danh sách môn học." : "Your courses could not be loaded."}</strong>{" "}
+        {app.vi ? "Kiểm tra kết nối rồi thử lại." : app.coursesError}
       </Alert>
     ) : null;
   const blocked = loadError && app.courses === null;
@@ -160,12 +160,12 @@ function Router() {
         tone="red"
         action={
           <Button sm onClick={() => void app.reloadRoadmap()}>
-            {app.k12 ? "Thử lại" : "Try again"}
+            {app.vi ? "Thử lại" : "Try again"}
           </Button>
         }
       >
-        <strong>{app.k12 ? "Không tải lại được lộ trình." : "Your roadmap could not be refreshed."}</strong>{" "}
-        {app.k12 ? "Đang hiển thị bản đã tải trước đó." : app.roadmapError}
+        <strong>{app.vi ? "Không tải lại được lộ trình." : "Your roadmap could not be refreshed."}</strong>{" "}
+        {app.vi ? "Đang hiển thị bản đã tải trước đó." : app.roadmapError}
       </Alert>
     ) : null;
   const exploreAllowed = signedIn && graph.size > 0 && !NO_EXPLORE.includes(id) && !graph.building;

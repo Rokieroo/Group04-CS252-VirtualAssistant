@@ -31,17 +31,17 @@ export const HEALTH_MAX_DAYS = 30;
  * firing for a learner while the profile loads.
  */
 export function StaffOnly({ children }: { children: ReactNode }) {
-  const { user, k12 } = useApp();
+  const { user, vi } = useApp();
   if (!user) return <Skeleton height={240} />;
   if (user.role !== "admin")
-    return <Empty title={k12 ? "Chỉ dành cho nhân viên" : "Staff only"}>{k12 ? "Tài khoản của bạn không mở được trang này." : "Your account can't open this page."}</Empty>;
+    return <Empty title={vi ? "Chỉ dành cho nhân viên" : "Staff only"}>{vi ? "Tài khoản của bạn không mở được trang này." : "Your account can't open this page."}</Empty>;
   return <>{children}</>;
 }
 
 /** #costs (staff): spend per day, per roadmap step and per provider, plus catalog health (#419). */
 export default function Costs() {
-  const { k12 } = useApp();
-  const t = (en: string, vi: string) => (k12 ? vi : en);
+  const { vi } = useApp();
+  const t = (en: string, vn: string) => (vi ? vn : en);
   useCrumb([t("Staff", "Nhân viên"), t("Costs", "Chi phí")]);
   return (
     <StaffOnly>

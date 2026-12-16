@@ -68,9 +68,9 @@ const reduce = () =>
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function LivingGraphProvider({ children }: { children: ReactNode }) {
-  const { k12 } = useApp();
-  const viRef = useRef(k12);
-  viRef.current = k12;
+  const { vi } = useApp();
+  const viRef = useRef(vi);
+  viRef.current = vi;
   const engine = useMemo(() => new GraphEngine(), []);
   const host = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(0);
@@ -268,7 +268,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
             </div>
           </div>
           <button type="button" className="btn sm gn-skip" aria-keyshortcuts="Escape" onClick={() => skipRef.current()}>
-            {k12 ? "Bỏ qua hoạt cảnh" : "Skip animation"} <kbd aria-hidden="true">Esc</kbd>
+            {vi ? "Bỏ qua hoạt cảnh" : "Skip animation"} <kbd aria-hidden="true">Esc</kbd>
           </button>
         </section>
       )}
@@ -282,7 +282,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
  * for the session) and click one to open it. Esc, G or Done returns to the page as it was.
  */
 function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null> }) {
-  const vi = useApp().k12;
+  const vi = useApp().vi;
   const api = useContext(Ctx)!;
   const { engine, exploring, setExploring } = api;
   const [card, setCard] = useState<{ node: GNode; info: NodeCard; keys: boolean } | null>(null);

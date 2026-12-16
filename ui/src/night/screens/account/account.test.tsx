@@ -237,6 +237,33 @@ it("saves Mina's personality from Settings", async () => {
   expect(modes.queryByRole("radio", { name: /Girlfriend/ })).toBeNull();
 });
 
+it("switches the whole app to the language chosen in Settings", async () => {
+  const patches: unknown[] = [];
+  let me: Record<string, unknown> = { ...adult };
+  renderNight(<Settings />, {
+    route: "settings",
+    api: (m, p, body) => {
+      if (p === "/me" && m === "PATCH") {
+        patches.push(body);
+        me = { ...me, ...(body as object) };
+        return me;
+      }
+      if (p === "/me") return { ...me, girlfriend_access: "hidden" };
+      if (p === "/courses") return [];
+      if (p === "/me/learning-preferences") return { guide_enabled: true, weekly_reminder: false };
+      return undefined;
+    },
+  });
+  const group = within(await screen.findByRole("radiogroup", { name: "Language" }));
+  expect(group.getByRole("radio", { name: "English" }).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(group.getByRole("radio", { name: "Tiếng Việt" }));
+  await waitFor(() => expect(patches).toContainEqual({ language: "vi" }));
+  // A university account now reads in Vietnamese, Mina's settings included.
+  expect(await screen.findByRole("heading", { name: "Cài đặt" })).toBeTruthy();
+  expect(screen.getByRole("radiogroup", { name: "Tính cách của Mina" })).toBeTruthy();
+  expect(document.documentElement.lang).toBe("vi");
+});
+
 it("says study time is kept on this device only when the server ignores it, and fails when the browser can't store it", async () => {
   renderNight(<Settings />, {
     route: "settings",

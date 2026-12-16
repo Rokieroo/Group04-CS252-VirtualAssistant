@@ -109,6 +109,8 @@ class User(Base):
     program_source_file: Mapped[str | None] = mapped_column(Text, nullable=True)
     weekly_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
     max_daily_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # "vi" or "en" for the app and Mina; NULL follows the account level.
+    language: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class Course(Base):

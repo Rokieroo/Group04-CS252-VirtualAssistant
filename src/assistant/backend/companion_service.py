@@ -280,6 +280,9 @@ def _proposal_reply_language(
         msg_lower,
     ):
         return "en"
+    chosen = getattr(user, "language", None)
+    if chosen in ("vi", "en"):
+        return chosen
     if user.account_level == "k12" or (course is not None and course.language == "vi"):
         return "vi"
     return "en"
@@ -451,6 +454,7 @@ def companion_reply(
         history=[(row.role, row.content) for row in reversed(history)],
         account_level=user.account_level,
         context_snapshot=snapshot,
+        language=user.language,
     )
     try:
         reply = companion.reply(context, data.message, require_live=data.require_live)

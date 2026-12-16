@@ -52,8 +52,8 @@ const blocked = (item: CatalogReviewItem) => item.checks.some((c) => c.result ==
 
 /** #catalog (staff): review queue with V/R shortcuts, connector health and exercise pointers (#419). */
 export default function Catalog() {
-  const { k12 } = useApp();
-  const t = (en: string, vi: string) => (k12 ? vi : en);
+  const { vi } = useApp();
+  const t = (en: string, vn: string) => (vi ? vn : en);
   useCrumb([t("Staff", "Nhân viên"), t("Catalog", "Kho học liệu")]);
   return (
     <StaffOnly>

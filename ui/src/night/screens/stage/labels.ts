@@ -286,5 +286,5 @@ const VI: StageLabels = {
 };
 
 export function useLabels(): StageLabels {
-  return useApp().k12 ? VI : EN;
+  return useApp().vi ? VI : EN;
 }
