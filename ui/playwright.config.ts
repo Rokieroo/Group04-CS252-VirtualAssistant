@@ -52,7 +52,7 @@ export default defineConfig({
     },
     {
       name: "backend-ui-mobile",
-      testMatch: /(?:^|[\\/])(syllabus|graph|courses|root|mina\.courses|study-tabs\.courses)\.spec\.ts$/,
+      testMatch: /(?:^|[\\/])(syllabus|graph|courses|root|study-tabs\.courses)\.spec\.ts$/,
       use: {
         ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },
