@@ -808,7 +808,7 @@ export function NodePanel({
               disabled={!onOpenFullStage}
               onClick={() => onOpenFullStage?.(node.id)}
             >
-              Stage page (S6)
+              Stage page
             </button>
             <button
               type="button"
@@ -816,7 +816,7 @@ export function NodePanel({
               disabled={!onAskQuestion}
               onClick={() => onAskQuestion?.(node.id)}
             >
-              Ask AI (S10)
+              Ask AI
             </button>
             <button
               type="button"

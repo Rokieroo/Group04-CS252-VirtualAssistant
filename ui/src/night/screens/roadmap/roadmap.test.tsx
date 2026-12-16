@@ -467,6 +467,31 @@ it("uses Vietnamese labels for K-12 learners, including the graph legend and nod
   expect(screen.getByText(/Mục tiêu bài học \(1\)/)).toBeTruthy();
 });
 
+const termDraft = (course: Record<string, { value: string }>) =>
+  sessionStorage.setItem(
+    "pathly.syllabusDraft.c1",
+    JSON.stringify({ course_id: "c1", status: "draft", course, weeks: [{ week: 1, topics: ["Heaps"] }], outcomes: [], assessments: [], textbooks: [] }),
+  );
+
+it("hides credits, a university idea, for K-12 learners (#506)", async () => {
+  termDraft({ code: { value: "TOAN11" } });
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base((_m, p) => (p === "/me" ? { ...me, account_level: "k12" } : undefined)) });
+  expect(await screen.findByLabelText("Mã môn")).toBeTruthy();
+  expect(screen.queryByLabelText("Số tín chỉ")).toBeNull();
+});
+
+it("survives blocked sessionStorage on the roadmap (#506)", async () => {
+  const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new DOMException("blocked", "SecurityError");
+  });
+  onTestFinished(() => get.mockRestore());
+  renderNight(<Roadmap />, { route: "roadmap", api: base() });
+  expect((await screen.findAllByText("Recursion")).length).toBeGreaterThan(0);
+  await waitFor(() => expect(get.mock.calls.some(([k]) => String(k).startsWith("rm.mapped"))).toBe(true));
+  await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+  expect(screen.getAllByText("Recursion").length).toBeGreaterThan(0);
+});
+
 it("sizes the graph for an unscheduled exam after the last topic week", () => {
   const stages = Array.from({ length: 16 }, (_, i) => ({ id: `n${i + 1}`, title: `Topic ${i + 1}`, week: i + 1, tone: "available" as const, minutes: 60, origin: "syllabus", known: null }));
   const model: RoadmapModel = { stages, exams: [{ id: "f", title: "Final", week: null }], groups: [], edges: [], cycle: null, next: null, current: null, weekCount: 16, lit: 0 };

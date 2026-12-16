@@ -80,9 +80,9 @@ export function ProgressCard({ rows, focus }: { rows: ReturnType<typeof useAsync
 
 /** CourseInsightsOut.tone is encourage | nudge | celebrate (pathly-v1 §5.5). */
 function toneLabel(tone: string, L: (en: string, vi: string) => string) {
-  if (tone === "nudge") return L("nudge", "nhắc nhẹ");
-  if (tone === "celebrate") return L("celebrate", "chúc mừng");
-  if (tone === "encourage") return L("encourage", "động viên");
+  if (tone === "nudge") return L("Nudge", "Nhắc nhẹ");
+  if (tone === "celebrate") return L("Celebrate", "Chúc mừng");
+  if (tone === "encourage") return L("Encourage", "Động viên");
   return tone;
 }
 

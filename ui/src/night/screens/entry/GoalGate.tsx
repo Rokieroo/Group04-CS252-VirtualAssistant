@@ -4,7 +4,7 @@
  * upload box. The backend maps the goal onto the track's courses and seeds their roadmaps on
  * submit; the caller then plays the curriculum genesis and opens #program.
  */
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { BackendError } from "../../../api/backend";
 import {
   startDiagnostic,
@@ -19,7 +19,8 @@ import { Alert, Bar, Button, Chip, Seg, Skeleton } from "../../ui/kit";
 import { bindSession, type ProgramMap } from "./pipeline";
 
 export type GoalResult = DiagnosticResult<ProgramMap>;
-type Step = "goal" | "level" | "test";
+/** "review" is the end of step 3: the learner checks every answer before it builds the roadmap. */
+type Step = "goal" | "level" | "test" | "review";
 const HOURS = ["3", "6", "10"] as const;
 const LEVELS: SelfLevel[] = ["basic", "intermediate", "advanced"];
 
@@ -49,6 +50,12 @@ export function gateLabels(vi: boolean) {
     back: vi ? "Quay lại" : "Back",
     startTest: vi ? "Làm bài kiểm tra" : "Start the test",
     finish: vi ? "Xem lộ trình của mình" : "See my roadmap",
+    review: vi ? "Xem lại bài làm" : "Review my answers",
+    reviewTitle: vi ? "Bài làm của bạn" : "Your answers",
+    reviewSummary: (answered: number, unsure: number) =>
+      vi ? `${answered} câu đã trả lời · ${unsure} câu chưa chắc. Mở từng câu để xem lại nguồn.` : `${answered} answered · ${unsure} not sure. Open a question to trace it to its source.`,
+    yourChoice: vi ? "Bạn chọn" : "You chose",
+    change: vi ? "Sửa câu này" : "Change this answer",
     upload: vi ? "← Tải tài liệu lên thay vì vậy" : "← Upload a document instead",
     retry: vi ? "Thử lại" : "Try again",
     fallback: vi ? "Dựng một môn từ mục tiêu này" : "Build one course from this goal",
@@ -66,6 +73,88 @@ function failure(e: unknown, title: string, L: ReturnType<typeof gateLabels>) {
     if (e.status === 404 || e.status === 405 || e.status === 501) return { title, detail: L.unavailable };
   }
   return { title, detail: L.later };
+}
+
+function SourceChip({ q, L }: { q: DiagnosticStart["questions"][number]; L: ReturnType<typeof gateLabels> }) {
+  return (
+    <Chip tone="cite">
+      {L.source}: {q.source_ref}
+      {q.source_page ? ` · ${L.page(q.source_page)}` : ""}
+    </Chip>
+  );
+}
+
+function selectedChoice(answer: DiagnosticAnswer | undefined): number | null {
+  return answer && !answer.unsure && answer.selected_index != null ? answer.selected_index : null;
+}
+
+function DiagnosticReview({
+  diag,
+  answers,
+  L,
+  heading,
+  busy,
+  onChangeAnswer,
+  onBack,
+  onSubmit,
+}: {
+  diag: DiagnosticStart;
+  answers: Record<string, DiagnosticAnswer>;
+  L: ReturnType<typeof gateLabels>;
+  heading: RefObject<HTMLHeadingElement | null>;
+  busy: boolean;
+  onChangeAnswer: (index: number) => void;
+  onBack: () => void;
+  onSubmit: () => void;
+}) {
+  const answered = diag.questions.reduce((count, x) => count + (selectedChoice(answers[x.id]) != null ? 1 : 0), 0);
+  return (
+    <div className="stack">
+      <h2 className="en-gate-h" ref={heading} tabIndex={-1}>
+        {L.reviewTitle}
+      </h2>
+      <p className="muted en-gate-intro">{L.reviewSummary(answered, diag.questions.length - answered)}</p>
+      <ol className="stack en-review">
+        {diag.questions.map((x, i) => {
+          const pick = selectedChoice(answers[x.id]);
+          return (
+            <li key={x.id}>
+              <details className="en-cite">
+                <summary>
+                  <span className="en-review-q">
+                    {L.question(i + 1, diag.questions.length)} · {x.prompt}
+                  </span>
+                  <Chip tone={pick == null ? "amber" : undefined}>{pick == null ? L.notSure : String.fromCharCode(65 + pick)}</Chip>
+                </summary>
+                <div className="stack en-review-body">
+                  {pick != null && (
+                    <p>
+                      <span className="faint">{L.yourChoice}:</span> {x.choices[pick]}
+                    </p>
+                  )}
+                  <SourceChip q={x} L={L} />
+                  {x.quote && <blockquote className="excerpt">{x.quote}</blockquote>}
+                  <div>
+                    <Button variant="ghost" sm onClick={() => onChangeAnswer(i)}>
+                      {L.change}
+                    </Button>
+                  </div>
+                </div>
+              </details>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="row between en-gate-foot">
+        <Button variant="ghost" sm onClick={onBack}>
+          {L.back}
+        </Button>
+        <Button variant="primary" sm disabled={busy} onClick={onSubmit}>
+          {L.finish}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export function GoalGate({
@@ -302,10 +391,7 @@ export function GoalGate({
           </div>
           <details className="en-cite">
             <summary>
-              <Chip tone="cite">
-                {L.source}: {q.source_ref}
-                {q.source_page ? ` · ${L.page(q.source_page)}` : ""}
-              </Chip>
+              <SourceChip q={q} L={L} />
             </summary>
             {q.quote && <blockquote className="excerpt">{q.quote}</blockquote>}
           </details>
@@ -321,13 +407,27 @@ export function GoalGate({
                 variant="primary"
                 sm
                 disabled={!a || busy}
-                onClick={() => (idx + 1 < diag.questions.length ? setIdx(idx + 1) : void submit(diag, answers))}
+                onClick={() => (idx + 1 < diag.questions.length ? setIdx(idx + 1) : setStep("review"))}
               >
-                {idx + 1 < diag.questions.length ? L.next : L.finish}
+                {idx + 1 < diag.questions.length ? L.next : L.review}
               </Button>
             </span>
           </div>
         </div>
+      ) : step === "review" && diag ? (
+        <DiagnosticReview
+          diag={diag}
+          answers={answers}
+          L={L}
+          heading={heading}
+          busy={busy}
+          onChangeAnswer={(i) => {
+            setIdx(i);
+            setStep("test");
+          }}
+          onBack={() => setStep("test")}
+          onSubmit={() => void submit(diag, answers)}
+        />
       ) : null}
 
       <div className={big ? "en-gate-back" : undefined}>

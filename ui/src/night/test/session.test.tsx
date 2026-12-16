@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { installSampleTransport, SESSION_ENDED } from "../../api/backend";
 import { AppDataProvider, useApp } from "../data/AppData";
@@ -381,7 +381,13 @@ it("restores live session tokens across tabs via localStorage and exposes topbar
     );
     await waitFor(() => expect(document.documentElement.lang).toBe("vi"));
     const signOutBtn = await screen.findByRole("button", { name: "Đăng xuất" });
+    // Sign out asks first (#506 SUG-01): Cancel keeps the session, confirming ends it.
     fireEvent.click(signOutBtn);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Đăng xuất khỏi Pathly?" })).getByRole("button", { name: "Huỷ" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("tok").textContent).toBe("tok-multi-tab");
+    fireEvent.click(signOutBtn);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đăng xuất" }));
     await waitFor(() => expect(screen.getByTestId("tok").textContent).toBe("none"));
     expect(localStorage.getItem("pathly.session")).toBeNull();
   } finally {

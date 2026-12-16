@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { installPreview } from "../../data/preview";
 import { renderNight } from "../../test/renderNight";
 import { submitAttempt } from "./api";
+import { citeLabel } from "./Practice";
 import Stage from "./Stage";
 
 afterEach(cleanup);
@@ -153,7 +154,8 @@ async function takeCheck() {
 }
 
 it("asks varied question kinds and sends a choice index or the learner's text for each", async () => {
-  const src = { origin: "user_material", source_ref: "Week4_slides.pdf", source_page: 12, quote: "Merging takes linear time.", location: "" };
+  // The server's ref already names the page; the badge must not repeat it (#506).
+  const src = { origin: "user_material", source_ref: "Week4_slides.pdf · p.12", source_page: 12, quote: "Merging takes linear time.", location: "" };
   const calls = setup((m, p) =>
     p === "/roadmap-nodes/n1/assessment"
       ? {
@@ -181,9 +183,10 @@ it("asks varied question kinds and sends a choice index or the learner's text fo
         : undefined,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Test me" }));
-  expect(await screen.findByText("Multiple choice")).toBeTruthy();
-  expect(screen.getByText("True / false")).toBeTruthy();
-  expect(screen.getByText("Written answer")).toBeTruthy();
+  expect(await screen.findByText("Multiple Choice")).toBeTruthy();
+  expect(screen.getByText("True / False")).toBeTruthy();
+  expect(screen.getByText("Written Answer")).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "Week4_slides.pdf · p.12" })).toHaveLength(4);
   const submit = screen.getByRole("button", { name: "Submit answers" }) as HTMLButtonElement;
   fireEvent.click(screen.getByRole("radio", { name: /O\(n\)$/ }));
   fireEvent.click(screen.getByRole("radio", { name: "True" }));
@@ -408,6 +411,23 @@ it("keeps an accepted source search pending when the first status read fails", a
   expect(screen.getByRole("region", { name: "From your files" })).toBeTruthy();
 });
 
+it("keeps the ranked sources on screen when a quiet search poll fails (#506)", async () => {
+  let searched = false;
+  setup((m, p) => {
+    if (m === "POST" && p === "/roadmap-nodes/n1/resources:search") {
+      searched = true;
+      return { run_id: "run1" };
+    }
+    if (searched && p === "/concepts/n1/sources") return Response.json({ detail: "busy" }, { status: 503 });
+    if (searched && p === "/roadmap-nodes/n1/resources") return { status: "searching", resources: [], gaps: [] };
+    return undefined;
+  });
+  await screen.findByRole("region", { name: "Verified sources" });
+  fireEvent.click(screen.getByRole("button", { name: "↻ Search again" }));
+  expect(await screen.findByText("Still looking for more sources…")).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "Verified sources" })).getByText("Merge sort and the recursion tree")).toBeTruthy();
+});
+
 it("saves a practice answer in the backend-free preview instead of failing", async () => {
   installPreview();
   const r = await submitAttempt("00000000-0000-0000-0000-000000000144", "6f052b6f-5c91-56de-a793-c35ba8aa7c2e", "End users and sponsors");
@@ -521,6 +541,14 @@ it("offers a reload button when submitting a stale stage check (409 assessment_c
   await waitFor(() => expect(fetches).toBe(2));
 });
 
+it("avoids duplicating page numbers across citation formats (#506)", () => {
+  expect(citeLabel({ title: "slides.pdf · p.3", page: 3 })).toBe("slides.pdf · p.3");
+  expect(citeLabel({ title: "slides.pdf (p.3)", page: 3 })).toBe("slides.pdf (p.3)");
+  expect(citeLabel({ title: "p.3", page: 3 })).toBe("p.3");
+  expect(citeLabel({ title: "slides.pdf", page: 3 })).toBe("slides.pdf · p.3");
+  expect(citeLabel({ title: "slides.pdf · p.13", page: 3 })).toBe("slides.pdf · p.13 · p.3");
+});
+
 it("keeps a half-done practice when the learner switches tabs and comes back (#505)", async () => {
   setup((m, p, b) =>
     p === "/roadmap-nodes/n1/exercises/e1/hints" && m === "POST"
@@ -536,4 +564,24 @@ it("keeps a half-done practice when the learner switches tabs and comes back (#5
   expect(screen.getByText("Hint level 1: think").closest("[hidden]")).not.toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: /Practice/ }));
   expect(screen.getByText("Hint level 1: think").closest("[hidden]")).toBeNull();
+});
+
+it("keeps ranked sources on screen when both endpoints fail during a quiet poll (#506)", async () => {
+  let searched = false;
+  setup((m, p) => {
+    if (m === "POST" && p === "/roadmap-nodes/n1/resources:search") {
+      searched = true;
+      return { run_id: "run1" };
+    }
+    if (searched && (p === "/concepts/n1/sources" || p === "/roadmap-nodes/n1/resources")) {
+      return Response.json({ detail: "busy" }, { status: 503 });
+    }
+    return undefined;
+  });
+
+  await screen.findByRole("region", { name: "Verified sources" });
+  fireEvent.click(screen.getByRole("button", { name: "↻ Search again" }));
+  expect(await screen.findByText("Still looking for more sources…")).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "Verified sources" })).getByText("Merge sort and the recursion tree")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

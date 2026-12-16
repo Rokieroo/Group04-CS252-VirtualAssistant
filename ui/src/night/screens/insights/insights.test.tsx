@@ -54,7 +54,7 @@ it("labels the celebrate insight tone from the contract", async () => {
     ),
   });
   const note = await screen.findByRole("note", { name: "Mina's insight" });
-  expect(within(note).getByText("celebrate").className).toContain("teal");
+  expect(within(note).getByText("Celebrate").className).toContain("teal");
 });
 
 it("shows one course's performance, estimated grade per assessment and what to work on next on its own page", async () => {

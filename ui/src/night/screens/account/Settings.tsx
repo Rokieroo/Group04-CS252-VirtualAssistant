@@ -4,6 +4,7 @@ import { errorMessage } from "../../../api/backend";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
+import { SignOutButton } from "../../shell/SignOutButton";
 import { Alert, Button, Card, Head, Kicker, Seg, Skeleton, ThemeIcon, useToast } from "../../ui/kit";
 import "./account.css";
 import { ACCENTS, THEMES, accentSwatch, setAccent, setThemeMode, useAccent, useThemeMode } from "../../theme/theme";
@@ -346,9 +347,7 @@ export default function Settings() {
                     : t("You can sign back in any time.", "Bạn có thể đăng nhập lại bất cứ lúc nào.")}
                 </div>
               </div>
-              <Button sm variant="danger" disabled={app.mode === "preview"} onClick={() => app.signOut()}>
-                {t("Sign out", "Đăng xuất")}
-              </Button>
+              <SignOutButton variant="danger" disabled={app.mode === "preview"} />
             </div>
           </Card>
         </div>

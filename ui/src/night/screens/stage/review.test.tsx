@@ -84,7 +84,7 @@ it("shows a recall card, not a blank question, for a card without a quoted exerc
   // GET /reviews/due sends prompt "" and a placeholder type when no verified exercise backs it.
   setup([{ ...card("g1", ""), type: "mcq", source_id: null }]);
   expect(await screen.findByText("Recall what you studied for this card, then rate how well you remembered it.")).toBeTruthy();
-  expect(screen.queryByText("Multiple choice")).toBeNull();
+  expect(screen.queryByText("Multiple Choice")).toBeNull();
 });
 
 it("records one rating when two rating keys arrive before the re-render", async () => {
