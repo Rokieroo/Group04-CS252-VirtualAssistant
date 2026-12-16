@@ -885,7 +885,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0047_stage_submission_history'
+SELECT '0048_user_language'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (

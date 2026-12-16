@@ -7927,8 +7927,8 @@
               {
                 "type": "string",
                 "enum": [
-                  "vi",
-                  "en"
+                  "en",
+                  "vi"
                 ]
               },
               {
@@ -12068,8 +12068,8 @@
               {
                 "type": "string",
                 "enum": [
-                  "vi",
-                  "en"
+                  "en",
+                  "vi"
                 ]
               },
               {
@@ -16590,8 +16590,8 @@
               {
                 "type": "string",
                 "enum": [
-                  "vi",
-                  "en"
+                  "en",
+                  "vi"
                 ]
               },
               {

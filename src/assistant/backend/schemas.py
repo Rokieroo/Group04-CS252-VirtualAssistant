@@ -37,7 +37,7 @@ Personality = Literal["warm", "direct", "playful"]
 CompanionMode = Literal["off", "buddy", "mentor", "girlfriend"]
 AccountLevel = Literal["university", "k12"]
 # The language of the app and of Mina; unset follows the account level (vi for k12, en otherwise).
-Language = Literal["vi", "en"]
+Language = Literal["en", "vi"]
 SourceKind = Literal["syllabus", "material"]
 MaterialKind = Literal["slides", "textbook", "past_exam", "other"]
 
