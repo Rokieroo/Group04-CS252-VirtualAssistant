@@ -124,11 +124,18 @@ export function useStageSources(nodeId: string | null, preview: boolean): StageS
       if (!quiet) setLoading(true);
       const [a, b] = await Promise.allSettled([nodeSources(nodeId), fetchNodeResources(nodeId)]);
       if (v !== version.current) return;
-      setRanked(a.status === "fulfilled" ? a.value : null);
+      // A quiet poll that fails keeps what is on screen, like `found` below.
+      setRanked((prev) => (a.status === "fulfilled" ? a.value : quiet ? prev : null));
       // A failed status read keeps an accepted search job pending, so the poll limit governs
       // retries; the next successful read replaces it (and ends it when terminal).
       setFound((prev) => (b.status === "fulfilled" ? b.value : prev?.status === "searching" ? prev : null));
-      setError(a.status === "rejected" && b.status === "rejected" ? errorMessage(a.reason, "Could not load sources for this stage.") : null);
+      setError((prev) =>
+        a.status === "rejected" && b.status === "rejected"
+          ? quiet
+            ? prev
+            : errorMessage(a.reason, "Could not load sources for this stage.")
+          : null,
+      );
       setLoading(false);
     },
     [nodeId],

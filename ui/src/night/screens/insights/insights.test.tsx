@@ -56,7 +56,7 @@ it("labels the celebrate insight tone from the contract", async () => {
     ),
   });
   const note = await screen.findByRole("note", { name: "Mina's insight" });
-  expect(within(note).getByText("celebrate").className).toContain("teal");
+  expect(within(note).getByText("Celebrate").className).toContain("teal");
 });
 
 it("writes Mina's note in the language the app is set to", async () => {

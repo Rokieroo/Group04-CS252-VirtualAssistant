@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { installSampleTransport, SESSION_ENDED } from "../../api/backend";
 import { AppDataProvider, useApp } from "../data/AppData";
@@ -381,7 +381,13 @@ it("restores live session tokens across tabs via localStorage and exposes topbar
     );
     await waitFor(() => expect(document.documentElement.lang).toBe("vi"));
     const signOutBtn = await screen.findByRole("button", { name: "Đăng xuất" });
+    // Sign out asks first (#506 SUG-01): Cancel keeps the session, confirming ends it.
     fireEvent.click(signOutBtn);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Đăng xuất khỏi Pathly?" })).getByRole("button", { name: "Huỷ" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("tok").textContent).toBe("tok-multi-tab");
+    fireEvent.click(signOutBtn);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đăng xuất" }));
     await waitFor(() => expect(screen.getByTestId("tok").textContent).toBe("none"));
     expect(localStorage.getItem("pathly.session")).toBeNull();
   } finally {
@@ -410,7 +416,7 @@ it("the Roadmap tab opens the programme map when the learner has several courses
   await waitFor(() => expect(tab()).toBe("#program"));
 });
 
-it("an account switch in another tab remounts Mina, dropping the last learner's chat (#505)", async () => {
+it("an account switch in another tab remounts Mina and resets MinaProvider, dropping the last learner's chat (#505)", async () => {
   vi.stubEnv("VITE_BACKEND_MODE", "api");
   vi.resetModules();
   try {
@@ -423,6 +429,8 @@ it("an account switch in another tab remounts Mina, dropping the last learner's 
         const p = new URL(String(url), "http://x").pathname.split("/api/v1")[1] ?? "";
         if (p === "/me") return Response.json({ name: "A", account_level: "university", companion_mode: "buddy" });
         if (p === "/courses") return Response.json([]);
+        if (p === "/ai/messages") return Response.json([]);
+        if (p === "/ai/status") return Response.json({ daily_limit_minutes: 60, daily_minutes_used: 0, daily_limit_reached: false });
         return Response.json({ detail: "not_found" }, { status: 404 });
       }),
     );
@@ -432,17 +440,27 @@ it("an account switch in another tab remounts Mina, dropping the last learner's 
     window.location.hash = "#settings";
     render(<LiveNightApp />);
     const mina = await waitFor(() => {
-      const el = document.querySelector(".mina");
+      const el = document.querySelector(".mina") as HTMLElement | null;
       expect(el).not.toBeNull();
-      return el;
+      return el!;
     });
+    const launcher = await waitFor(() => {
+      const btn = document.querySelector<HTMLButtonElement>("button.mina-launcher");
+      expect(btn).not.toBeNull();
+      return btn!;
+    });
+    fireEvent.click(launcher);
+    fireEvent.click(await screen.findByRole("button", { name: /Open chat/i }));
+    await waitFor(() => expect(mina.hidden).toBe(false));
     // Another tab signs in as someone else: the token changes without passing through null.
     await act(async () => {
       localStorage.setItem("pathly.session", "tok-b");
       window.dispatchEvent(new StorageEvent("storage", { key: "pathly.session", newValue: "tok-b" }));
     });
     await waitFor(() => expect(document.querySelector(".mina")).not.toBeNull());
-    expect(document.querySelector(".mina")).not.toBe(mina);
+    const nextMina = document.querySelector(".mina") as HTMLElement;
+    expect(nextMina).not.toBe(mina);
+    expect(nextMina.hidden).toBe(true);
   } finally {
     sessionStorage.clear();
     localStorage.clear();

@@ -96,7 +96,7 @@ export function SyllabusReview({
     <section className="card core-panel" aria-labelledby="s4-title">
       <fieldset aria-busy={busy} disabled={busy} className="core-review-form">
         <div>
-          <span className="core-kicker">S4 · Review</span>
+          <span className="core-kicker">Review</span>
           <h2 id="s4-title">Review syllabus</h2>
           <p>Edit each section before confirming.</p>
         </div>

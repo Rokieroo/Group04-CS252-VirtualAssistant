@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppDataProvider, useApp } from "./data/AppData";
 import { useEndSessionWork } from "./data/endSession";
 import { conceptStatus, courseGraph } from "./graph/data";
@@ -17,16 +17,21 @@ const OWN_GRAPH: RouteId[] = ["signin", "start", "upload", "program"];
 const NO_EXPLORE: RouteId[] = ["signin", "start", "upload", "graph", "chat"];
 const STAFF: RouteId[] = ["catalog", "costs"];
 
+function SessionMinaProvider({ children }: { children: ReactNode }) {
+  const { session } = useApp();
+  return <MinaProvider key={session}>{children}</MinaProvider>;
+}
+
 /** The Night UI (default). Data comes from src/api; see data/preview.ts for preview mode. */
 export default function NightApp() {
   return (
     <AppDataProvider>
       <LivingGraphProvider>
-        <MinaProvider>
+        <SessionMinaProvider>
           <ToastProvider>
             <Router />
           </ToastProvider>
-        </MinaProvider>
+        </SessionMinaProvider>
       </LivingGraphProvider>
     </AppDataProvider>
   );

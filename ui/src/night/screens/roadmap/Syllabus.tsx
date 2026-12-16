@@ -39,7 +39,7 @@ const Page = ({ n, S }: { n?: number | null; S: SyLabels }) =>
   n != null ? <Chip tone="cite">{S.page(n)}</Chip> : <Chip tone="nosrc">{S.noPage}</Chip>;
 
 export default function Syllabus({ arg }: { arg?: string }) {
-  const { course, courses, roadmap, graph, reloadRoadmap, setCourseId, liveSession } = useApp();
+  const { course, courses, roadmap, graph, reloadRoadmap, setCourseId, liveSession, k12 } = useApp();
   const S = useSyLabels();
   const toast = useToast();
   const courseId = arg || course?.id || "";
@@ -878,7 +878,10 @@ export default function Syllabus({ arg }: { arg?: string }) {
               ["term_end", S.termEnd, "date"],
               ["language", S.language, "text"],
             ] as const
-          ).map(([key, label, type]) => (
+          )
+            // Credits are a university idea; K-12 courses have none.
+            .filter(([key]) => !(k12 && key === "credits"))
+            .map(([key, label, type]) => (
             <label key={key} className={ed(`course.${key}`).trim()}>
               {label}
               <input type={type} value={courseField(key)} onChange={(e) => setCourseField(key, e.target.value)} />

@@ -10,7 +10,11 @@ import { useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
 
 export function citeLabel(c: ExerciseCitation | { title?: string | null; page?: number | null }): string {
-  return [c.title, c.page ? `p.${c.page}` : null].filter(Boolean).join(" · ");
+  const title = c.title?.trim() || "";
+  const page = c.page ? `p.${c.page}` : null;
+  // A stage-check ref may already end with "p.3" or "(p.3)": don't name the page twice.
+  const hasPage = Boolean(page && title && new RegExp(`(?:^|[\\s·(])p\\.?\\s*${c.page}\\)?$`, "i").test(title));
+  return [title, page && !hasPage ? page : null].filter(Boolean).join(" · ");
 }
 
 /** One cited exercise with its three-step hint ladder (the last step shows the source’s solution). */
@@ -298,7 +302,7 @@ function StageCheck({
                 )}
                 <div style={{ marginTop: 4 }}>{q.explanation}</div>
                 {q.quote && <p className="excerpt">“{q.quote}”</p>}
-                <Cite>{[q.source_ref, q.source_page ? `p.${q.source_page}` : null].filter(Boolean).join(" · ")}</Cite>
+                <Cite>{citeLabel({ title: q.source_ref, page: q.source_page })}</Cite>
               </div>
             );
           })}
@@ -371,9 +375,9 @@ function StageCheck({
             <button
               type="button"
               className="chip cite"
-              onClick={() => onOpenSource({ sourceId: q.source_id ?? null, page: q.source_page ?? null, label: [q.source_ref, q.source_page ? `p.${q.source_page}` : null].filter(Boolean).join(" · "), quote: q.quote })}
+              onClick={() => onOpenSource({ sourceId: q.source_id ?? null, page: q.source_page ?? null, label: citeLabel({ title: q.source_ref, page: q.source_page }), quote: q.quote })}
             >
-              {[q.source_ref, q.source_page ? `p.${q.source_page}` : null].filter(Boolean).join(" · ")}
+              {citeLabel({ title: q.source_ref, page: q.source_page })}
             </button>
           </div>
           <QuestionInput q={q} value={answers[q.id]} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
