@@ -284,8 +284,37 @@ _ADMIN_LINE_RE = re.compile(
     r"(?:grading|assessment|exam|score|final|midterm)\s+weights?)\b"
     r"|\bweights?\s*:"
     r"|@|https?://|\d+\s*%"
-    r"|^\W*(?:course|môn\s*học|department|khoa|faculty|semester|học\s*kỳ|ghi\s*chú|note)\s*:",
+    r"|^\W*(?:course|môn\s*học|department|faculty|school|university|trường|khoa|bộ\s*môn|"
+    r"semester|học\s*kỳ|ghi\s*chú|note|nguồn|tài\s*liệu\s*gốc|kế\s*hoạch|năm\s*học)\b",
     re.IGNORECASE,
+)
+_TOC_OR_PACING_RE = re.compile(
+    r"(?:bài\s+tập\s+cuối\s+(?:chương|chuyên\s+đề)|ôn\s+tập\s+(?:giữa|cuối|chương|chuyên\s+đề|học\s+kì|học\s+kỳ)"
+    r"|kiểm\s+tra\s+(?:giữa|cuối|chuyên\s+đề)|các\s+mốc\s+kiểm\s+tra"
+    r"|lịch\s+chính\s+khóa|phân\s+phối\s+chương\s+trình|\(\s*\d+\s*tiết\b"
+    r"|hoạt\s+động\s+thực\s+hành|\b(?:tk-xs|ds-gt)\s*:)"
+    r"|^\s*#"
+    r"|^\s*[-•*]\s*(?:tuần|week)\s+\d+\s*[:\-–]"
+    r"|^\s*(?:[-•*]\s*)?(?:(?:tuần|week)\s+\d+\s*[:\-–]\s*)?"
+    r"(?:bài|chương|chủ\s+đề|chuyên\s+đề|phần|mục)\s+\d+[a-z]?\s*[.:)]",
+    re.IGNORECASE,
+)
+_GENERIC_VI_TARGETS = frozenset(
+    {
+        "cơ bản",
+        "nâng cao",
+        "đại cương",
+        "tổng quan",
+        "giới thiệu",
+        "một số",
+        "cuối chương",
+        "chương i",
+        "chương ii",
+        "chương iii",
+        "chương iv",
+        "chương v",
+        "chương vi",
+    }
 )
 _CLOZE_RE = re.compile(r"“([^”]*_{3,}[^”]*)”|\"([^\"]*_{3,}[^\"]*)\"")
 
@@ -541,7 +570,13 @@ def _vietnamese_target_phrase(sentence: str) -> str | None:
         return min(phrases, key=lambda c: (len(c.split()), -len(c)))
     if len(words) >= 4:
         tail = " ".join(words[-2:]).strip(" .,;:!?()\"'")
-        if tail and not any(ch in tail for ch in ",;:()"):
+        low_tail = tail.casefold()
+        if (
+            tail
+            and not any(ch in tail for ch in ",;:()")
+            and low_tail not in _GENERIC_VI_TARGETS
+            and not re.match(r"^(?:chương|bài|phần|tập|tiết)\s+", low_tail)
+        ):
             return tail
     return None
 
@@ -591,6 +626,8 @@ def _quote_fragment_without_target(sentence: str, target: str) -> tuple[str, lis
         ordered_tokens: list[str] = []
         for tok in _TOKEN_RE.findall(frag):
             low = tok.casefold()
+            if _LABEL_CODE_RE.match(tok):
+                continue
             if low in frag_tokens and low not in {t.casefold() for t in ordered_tokens}:
                 ordered_tokens.append(tok)
             if len(ordered_tokens) == 2:
@@ -602,10 +639,11 @@ def _quote_fragment_without_target(sentence: str, target: str) -> tuple[str, lis
 
 def _collect_sentences(
     passages: Sequence[SourcePassage], language: str, topic_title: str = ""
-) -> tuple[list[tuple[SourcePassage, str]], list[str]]:
+) -> tuple[list[tuple[SourcePassage, str]], list[str], list[str]]:
     """Content sentences, those sharing most words with ``topic_title`` first, and distractors.
 
-    The ranking keeps a one-page syllabus from giving every stage the same opening lines.
+    Returns ``(sentences, all_distractors, passage_terms)``. The ranking keeps a one-page
+    syllabus from giving every stage the same opening lines.
     """
     distractor_pool: list[str] = (
         [
@@ -633,22 +671,27 @@ def _collect_sentences(
     extracted_terms: list[str] = []
     sentences: list[tuple[SourcePassage, str]] = []
     for p in passages:
-        for raw_sent in _SENTENCE_SPLIT_RE.split(p.text or ""):
-            sent = " ".join(raw_sent.split())
-            if (
-                24 <= len(sent) <= 280
-                and len(sent.split()) >= 5
-                and not _ADMIN_LINE_RE.search(sent)
-            ):
-                sentences.append((p, sent))
-                term = _extract_target_phrase(sent)
-                # Long all-caps words are headings ("LEARNING"), giveaway distractors;
-                # short uppercase acronyms ("BFS", "SQL", "ACID") stay valid distractors.
-                if term and not (len(term) >= 6 and term.isupper()) and term not in extracted_terms:
-                    extracted_terms.append(term)
+        for raw_line in (p.text or "").splitlines():
+            line = " ".join(raw_line.split())
+            if not line or _ADMIN_LINE_RE.search(line) or _TOC_OR_PACING_RE.search(line):
+                continue
+            for raw_sent in _SENTENCE_SPLIT_RE.split(line):
+                sent = " ".join(raw_sent.split())
+                if (
+                    24 <= len(sent) <= 280
+                    and len(sent.split()) >= 5
+                    and not _ADMIN_LINE_RE.search(sent)
+                    and not _TOC_OR_PACING_RE.search(sent)
+                ):
+                    sentences.append((p, sent))
+                    term = _extract_target_phrase(sent)
+                    # Long all-caps words are headings ("LEARNING"), giveaway distractors;
+                    # short uppercase acronyms ("BFS", "SQL", "ACID") stay valid distractors.
+                    if term and not (len(term) >= 6 and term.isupper()) and term not in extracted_terms:
+                        extracted_terms.append(term)
     topic = _tokens(topic_title)
     sentences.sort(key=lambda item: -len(topic & _tokens(item[1])))  # stable
-    return sentences, list(dict.fromkeys(extracted_terms + distractor_pool))
+    return sentences, list(dict.fromkeys(extracted_terms + distractor_pool)), extracted_terms
 
 
 def _explanation_for(p: SourcePassage, sent: str, language: str) -> str:
@@ -721,6 +764,59 @@ def _build_mcq_item(
     )
 
 
+_TF_LABEL_PREFIX_RE = re.compile(
+    r"\b(?:week|phase|part|section|chapter|tier|level|grade|step|"
+    r"tuần|chương|bài|phần|mục|lớp|toán|hình|trang|page|fig|table|bảng)\s+$",
+    re.IGNORECASE,
+)
+_TF_SMALL_INT_RE = re.compile(r"(?<![.\w(\/-])([2-9]|1[0-9])(?=\s+[A-Za-zÀ-ỹ]{3,})")
+_TF_POLARITY_EN: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\b(is|are|must|will|does|do)\s+not\b", re.IGNORECASE), r"\1"),
+    (re.compile(r"\b(?:cannot|can\s+not)\b", re.IGNORECASE), "can"),
+    (re.compile(r"\bnever\b", re.IGNORECASE), "always"),
+    (re.compile(r"\bwithout\b", re.IGNORECASE), "with"),
+    (re.compile(r"\b(is|are|must|will)\b(?!\s+not\b)", re.IGNORECASE), r"\1 not"),
+    (re.compile(r"\bcan\b(?!\s+not\b)", re.IGNORECASE), "cannot"),
+    (re.compile(r"\balways\b", re.IGNORECASE), "never"),
+    (re.compile(r"\bwith\b", re.IGNORECASE), "without"),
+    (re.compile(r"\brequires\b", re.IGNORECASE), "does not require"),
+    (re.compile(r"\brequire\b", re.IGNORECASE), "do not require"),
+    (re.compile(r"\ball\b", re.IGNORECASE), "no"),
+    (re.compile(r"\bevery\b", re.IGNORECASE), "no"),
+)
+_TF_POLARITY_VI: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?<!\w)không\s+phải\s+là(?!\w)", re.IGNORECASE), "là"),
+    (re.compile(r"(?<!\w)không\s+thể(?!\w)", re.IGNORECASE), "có thể"),
+    (re.compile(r"(?<!\w)không\s+cần(?!\w)", re.IGNORECASE), "cần"),
+    (re.compile(r"(?<!\w)không\s+bao\s+giờ(?!\w)", re.IGNORECASE), "luôn"),
+    (re.compile(r"(?<!\w)có\s+thể(?!\w)", re.IGNORECASE), "không thể"),
+    (re.compile(r"(?<!\w)luôn(?!\w)", re.IGNORECASE), "không bao giờ"),
+    (re.compile(r"(?<!\w)là(?!\w)", re.IGNORECASE), "không phải là"),
+    (re.compile(r"(?<!\w)phải(?!\w)", re.IGNORECASE), "không cần"),
+    (re.compile(r"(?<!\w)tất\s+cả(?!\w)", re.IGNORECASE), "không có"),
+)
+
+
+def _flip_polarity_or_quantifier(sent: str, language: str) -> str | None:
+    """Flip a clear polarity or small-count quantifier cue to make a false statement."""
+    rules = _TF_POLARITY_VI if language == "vi" else _TF_POLARITY_EN
+    for pattern, repl in rules:
+        match = pattern.search(sent)
+        if match is None:
+            continue
+        replacement = match.expand(repl) if "\\" in repl else repl
+        if match.group(0)[:1].isupper():
+            replacement = replacement[:1].upper() + replacement[1:]
+        return f"{sent[:match.start()]}{replacement}{sent[match.end():]}"
+
+    for match in _TF_SMALL_INT_RE.finditer(sent):
+        if _TF_LABEL_PREFIX_RE.search(sent[: match.start()]):
+            continue
+        flipped = str(int(match.group(1)) + 1)
+        return f"{sent[:match.start()]}{flipped}{sent[match.end():]}"
+    return None
+
+
 def _build_true_false_item(
     p: SourcePassage,
     sent: str,
@@ -731,23 +827,33 @@ def _build_true_false_item(
 ) -> FormativeQuestion | None:
     target = _extract_target_phrase(sent)
     norm_text = normalize_for_match(p.text)
-    prompt = sent
-    correct_idx = 0
-    if make_false and target:
-        distractor = next(
-            (
-                d
-                for d in all_distractors
-                if d.casefold() != target.casefold()
-                and normalize_for_match(d) not in norm_text
-            ),
-            None,
-        )
-        if distractor is not None:
-            candidate_prompt = _replace_once(sent, target, distractor)
-            if len(_tokens(candidate_prompt) & _tokens(sent)) >= 2:
-                prompt = candidate_prompt
-                correct_idx = 1
+    if make_false:
+        prompt: str | None = None
+        if target:
+            target_ascii = target.isascii()
+            distractor = next(
+                (
+                    d
+                    for d in all_distractors
+                    if d.casefold() != target.casefold()
+                    and d.isascii() == target_ascii
+                    and abs(len(d.split()) - len(target.split())) <= 2
+                    and normalize_for_match(d) not in norm_text
+                ),
+                None,
+            )
+            if distractor is not None:
+                candidate_prompt = _replace_once(sent, target, distractor)
+                if len(_tokens(candidate_prompt) & _tokens(sent)) >= 2:
+                    prompt = candidate_prompt
+        if prompt is None:
+            prompt = _flip_polarity_or_quantifier(sent, language)
+        if prompt is None:
+            return None
+        correct_idx = 1
+    else:
+        prompt = sent
+        correct_idx = 0
     return verify_grounded_question(
         {
             "kind": "true_false",
@@ -809,7 +915,11 @@ def _build_short_answer_item(
         if split_res is not None:
             _, ctx_tokens = split_res
     if not ctx_tokens:
-        ctx_tokens = [tok for tok in _TOKEN_RE.findall(sent) if len(tok) >= 4][:2]
+        ctx_tokens = [
+            tok
+            for tok in _TOKEN_RE.findall(sent)
+            if len(tok) >= 4 and not _LABEL_CODE_RE.match(tok) and tok.casefold() not in _STOPWORDS
+        ][:2]
     focus = ", ".join(ctx_tokens) if ctx_tokens else topic_title
     prompt = (
         f"Bằng lời của bạn, hãy giải thích vai trò của {focus} trong {topic_title} theo {p.source_ref}."
@@ -851,7 +961,7 @@ def _synthesize_from_passages(
     existing_kinds: Sequence[str] = (),
 ) -> list[FormativeQuestion]:
     """Build verifiable formative items directly from source passages."""
-    sentences, all_distractors = _collect_sentences(passages, language, topic_title)
+    sentences, all_distractors, passage_terms = _collect_sentences(passages, language, topic_title)
     out: list[FormativeQuestion] = []
     seen_prompts = set(existing_prompts or ())
 
@@ -890,7 +1000,9 @@ def _synthesize_from_passages(
     used_sentences: set[str] = set()
     used_kind_sent: set[tuple[str, str]] = set()
 
-    def _build_for_kind(kind: str, p: SourcePassage, sent: str) -> FormativeQuestion | None:
+    def _build_for_kind(
+        kind: str, p: SourcePassage, sent: str, *, tf_make_false: bool | None = None
+    ) -> FormativeQuestion | None:
         if kind == "multiple_choice":
             return _build_mcq_item(
                 topic_title,
@@ -902,8 +1014,9 @@ def _synthesize_from_passages(
                 language=language,
             )
         if kind == "true_false":
+            make_false = (len(out) % 2 == 1) if tf_make_false is None else tf_make_false
             return _build_true_false_item(
-                p, sent, all_distractors, make_false=(len(out) % 2 == 1), language=language
+                p, sent, passage_terms, make_false=make_false, language=language
             )
         if kind == "fill_blank":
             return _build_fill_blank_item(p, sent, language=language)
@@ -911,29 +1024,76 @@ def _synthesize_from_passages(
             return _build_short_answer_item(topic_title, p, sent, language=language)
         return None
 
+    def _pick_for_kind(desired_kind: str) -> FormativeQuestion | None:
+        tf_modes: tuple[bool | None, ...] = (
+            (True, False)
+            if desired_kind == "true_false" and (len(out) % 2 == 1)
+            else (None,)
+        )
+        for tf_mode in tf_modes:
+            for allow_reuse in (False, True):
+                for p, sent in sentences:
+                    norm_sent = normalize_for_match(sent)
+                    if not allow_reuse and norm_sent in used_sentences:
+                        continue
+                    if (desired_kind, norm_sent) in used_kind_sent:
+                        continue
+                    candidate = _build_for_kind(desired_kind, p, sent, tf_make_false=tf_mode)
+                    if candidate is not None and candidate.prompt not in seen_prompts:
+                        used_sentences.add(norm_sent)
+                        used_kind_sent.add((desired_kind, norm_sent))
+                        return candidate
+        return None
+
     for desired_kind in plan:
         if len(out) >= count:
             break
-        built: FormativeQuestion | None = None
-        for allow_reuse in (False, True):
-            for p, sent in sentences:
-                norm_sent = normalize_for_match(sent)
-                if not allow_reuse and norm_sent in used_sentences:
-                    continue
-                if (desired_kind, norm_sent) in used_kind_sent:
-                    continue
-                candidate = _build_for_kind(desired_kind, p, sent)
-                if candidate is not None and candidate.prompt not in seen_prompts:
-                    built = candidate
-                    used_sentences.add(norm_sent)
-                    used_kind_sent.add((desired_kind, norm_sent))
-                    break
-            if built is not None:
-                break
+        built = _pick_for_kind(desired_kind)
         if built is not None:
             out.append(built)
             seen_prompts.add(built.prompt)
     return out
+
+
+def _effective_language(passages: Sequence[SourcePassage], requested: str) -> str:
+    sample = "\n".join(p.text for p in passages[:5] if p.text)
+    if sample.strip():
+        detected = detect_language(unicodedata.normalize("NFC", sample))
+        if detected in {"en", "vi"}:
+            return detected
+    return "vi" if requested == "vi" else "en"
+
+
+def _build_llm_prompt(
+    topic_title: str,
+    passages: Sequence[SourcePassage],
+    *,
+    count: int,
+    language: str,
+    mode: str,
+) -> tuple[str, dict, str]:
+    lang_label = "Vietnamese (vi)" if language == "vi" else "English (en)"
+    wrapped = "\n".join(
+        f"[page={p.source_page} ref={p.source_ref}]\n{BLOCKS.wrap('page_text', p.text[:900])}"
+        for p in passages[:5]
+    )
+    header = f"Topic: {topic_title}\nLanguage: {lang_label}\nTarget items: {count}\n"
+    if mode == "mixed":
+        instruction = (
+            f"Author {count} formative items spanning multiple_choice, true_false, fill_blank, "
+            f"and short_answer strictly from the passages below. Keep every prompt, choice, "
+            f"expected_answer, and explanation strictly in {lang_label}; never mix English and "
+            "Vietnamese. Every JSON item must include kind, source_page, and an exact quote "
+            "copied verbatim from the corresponding passage."
+        )
+        return FORMATIVE_MIXED_SYSTEM_PROMPT, FORMATIVE_MIXED_JSON_SCHEMA, f"{header}{instruction}\n\n{wrapped}"
+    instruction = (
+        f"You must generate {count} formative multiple-choice questions strictly from the passages "
+        f"below. Keep every prompt, choice, and explanation strictly in {lang_label}; never mix "
+        "English and Vietnamese. Each JSON item must include source_page and an exact quote "
+        "copied verbatim from the corresponding passage."
+    )
+    return FORMATIVE_SYSTEM_PROMPT, FORMATIVE_JSON_SCHEMA, f"{header}{instruction}\n\n{wrapped}"
 
 
 def _call_llm_grounded(
@@ -945,31 +1105,9 @@ def _call_llm_grounded(
     language: str,
     mode: str = "mcq",
 ) -> tuple[list[FormativeQuestion], str | None]:
-    wrapped = "\n".join(
-        f"[page={p.source_page} ref={p.source_ref}]\n{BLOCKS.wrap('page_text', p.text[:900])}"
-        for p in passages[:5]
+    system_prompt, json_schema, user_prompt = _build_llm_prompt(
+        topic_title, passages, count=count, language=language, mode=mode
     )
-    if mode == "mixed":
-        system_prompt = FORMATIVE_MIXED_SYSTEM_PROMPT
-        json_schema = FORMATIVE_MIXED_JSON_SCHEMA
-        user_prompt = (
-            f"Topic: {topic_title}\nLanguage: {language}\nTarget items: {count}\n"
-            f"Author {count} formative items spanning multiple_choice, true_false, fill_blank, "
-            "and short_answer strictly from the passages below. Every JSON item must include "
-            "kind, source_page, and an exact quote copied verbatim from the corresponding "
-            "passage.\n\n"
-            f"{wrapped}"
-        )
-    else:
-        system_prompt = FORMATIVE_SYSTEM_PROMPT
-        json_schema = FORMATIVE_JSON_SCHEMA
-        user_prompt = (
-            f"Topic: {topic_title}\nLanguage: {language}\nTarget items: {count}\n"
-            f"You must generate {count} formative multiple-choice questions strictly from the passages "
-            "below. Each JSON item must include source_page and an exact quote copied verbatim "
-            "from the corresponding passage.\n\n"
-            f"{wrapped}"
-        )
     try:
         result = llm.complete(
             user_prompt,
@@ -1029,12 +1167,18 @@ def generate_formative_questions(
     """
     target = max(MIN_QUESTION_COUNT, min(MAX_QUESTION_COUNT, count))
     effective_mode = "mixed" if mode == "mixed" else "mcq"
+    effective_language = _effective_language(passages, language)
     verified: list[FormativeQuestion] = []
     fallback_reason: str | None = "not_configured"
 
     if passages and can_invoke_llm(llm):
         llm_items, err = _call_llm_grounded(
-            topic_title, passages, llm, count=target, language=language, mode=effective_mode
+            topic_title,
+            passages,
+            llm,
+            count=target,
+            language=effective_language,
+            mode=effective_mode,
         )
         verified.extend(llm_items)
         diverse_enough = (
@@ -1059,7 +1203,7 @@ def generate_formative_questions(
             topic_title,
             passages,
             count=remaining,
-            language=language,
+            language=effective_language,
             mode=effective_mode,
             existing_prompts=seen_prompts,
             existing_kinds=[q.kind for q in verified],

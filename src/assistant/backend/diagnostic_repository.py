@@ -15,14 +15,18 @@ from fastapi import HTTPException
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
+from app.catalog.taxonomy import tag_records
 from app.llm import LLMClient
 from app.onboarding import (
+    DiagnosticQuestion,
     DiagnosticSession,
     grade_diagnostic_session,
+    node_topics,
+    resolve_goal_language,
     start_diagnostic_session,
 )
-from app.onboarding.diagnostic import DiagnosticQuestion
 
+from .catalog_repository import save_node_sources, verified_catalog
 from .models import (
     Course,
     CoursePrereq,
@@ -146,11 +150,12 @@ def submit_onboarding_diagnostic(
         program_map = graded["program_map"]
         nodes_by_id = {n["id"]: n for n in session.framework["nodes"]}
         level_label = "k12" if session.track == "k12_vn" else "university"
-        lang = "vi" if session.track == "k12_vn" else "en"
+        lang = session.language or resolve_goal_language(session.track, session.goal_text)
 
         id_remap: dict[str, str] = {}
         rm_remap: dict[str, str] = {}
         first_node_by_course: dict[str, str] = {}
+        created_bundles: list[tuple[Course, Roadmap, list[RoadmapNode]]] = []
 
         for entry in program_map["courses"]:
             fw_id = entry["framework_course_id"]
@@ -159,6 +164,8 @@ def submit_onboarding_diagnostic(
             course = Course(
                 owner_id=user.id,
                 title=entry["title"],
+                code=entry.get("code") or None,
+                origin=entry.get("origin") or "curriculum_seed",
                 level=level_label,
                 language=lang,
             )
@@ -173,8 +180,9 @@ def submit_onboarding_diagnostic(
             db.add(roadmap)
             db.flush()
 
-            topics = fw_node.get("topics") or [entry["title"]]
+            topics = node_topics(fw_node, lang)
             first_node_id: str | None = None
+            course_nodes: list[RoadmapNode] = []
             for idx, topic_title in enumerate(topics, start=1):
                 node_known = (
                     "tested"
@@ -191,8 +199,10 @@ def submit_onboarding_diagnostic(
                 )
                 db.add(node)
                 db.flush()
+                course_nodes.append(node)
                 if first_node_id is None:
                     first_node_id = node.id
+            created_bundles.append((course, roadmap, course_nodes))
 
             id_remap[entry["id"]] = course.id
             rm_remap[entry["roadmap_id"]] = roadmap.id
@@ -233,6 +243,19 @@ def submit_onboarding_diagnostic(
             program_map["up_next"]["roadmap_id"] = rm_remap.get(old_rm, old_rm)
             if new_cid in first_node_by_course:
                 program_map["up_next"]["node_id"] = first_node_by_course[new_cid]
+
+        tag_payloads = [
+            {"id": node.id, "title": node.title, "course": course.title}
+            for course, _roadmap, nodes in created_bundles
+            for node in nodes
+        ]
+        if tag_payloads:
+            tag_records(db, "node", tag_payloads, embedding=None, llm=None)
+            now = utcnow()
+            catalog = verified_catalog(db, now)
+            for course, roadmap, nodes in created_bundles:
+                if nodes:
+                    save_node_sources(db, nodes, roadmap, course, now, catalog=catalog)
 
         result = {
             "diagnostic_summary": graded["diagnostic_summary"],

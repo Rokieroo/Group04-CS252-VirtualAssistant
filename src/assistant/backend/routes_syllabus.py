@@ -219,6 +219,8 @@ def _apply_course_info(
             course.code = info.code
         elif not preserve and ci.code:
             course.code = ci.code
+        if not preserve and ci.language in {"vi", "en"}:
+            course.language = ci.language
     return info
 
 

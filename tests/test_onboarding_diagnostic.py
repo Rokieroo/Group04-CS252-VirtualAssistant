@@ -9,7 +9,7 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 
 from app.llm import LLMResult
-from app.onboarding.diagnostic import _DIAGNOSTIC_BANK
+from app.onboarding.diagnostic import _DIAGNOSTIC_BANK, _DIAGNOSTIC_BANK_EN
 from assistant.backend.models import Course, Roadmap, RoadmapNode
 
 
@@ -61,7 +61,7 @@ def test_diagnostic_start_has_5_to_8_cited_questions_and_never_leaks_answers(app
 def test_different_personas_same_goal_receive_distinct_program_maps(app):
     answer_key = {
         q.id: q.correct_index
-        for qs in _DIAGNOSTIC_BANK.values()
+        for qs in (*_DIAGNOSTIC_BANK.values(), *_DIAGNOSTIC_BANK_EN.values())
         for q in qs
     }
     with TestClient(app) as client:
@@ -151,9 +151,9 @@ def test_different_personas_same_goal_receive_distinct_program_maps(app):
             ]
             assert db_roadmap_ids
             db_nodes = {n.title: n for n in nodes_b if n.roadmap_id == db_roadmap_ids[0]}
-            assert db_nodes["Phụ thuộc hàm và chuẩn hoá"].known == "tested"
-            assert db_nodes["Phụ thuộc hàm và chuẩn hoá"].week > 1
-            assert db_nodes["Chỉ mục B+ tree"].known == "inferred"
+            assert db_nodes["Functional dependencies and normalization"].known == "tested"
+            assert db_nodes["Functional dependencies and normalization"].week > 1
+            assert db_nodes["B+ tree index"].known == "inferred"
 
 
 def test_diagnostic_ownership_isolation_and_llm_goal_mapping(app):
@@ -353,14 +353,28 @@ def test_submit_releases_auth_db_session_before_lock_wait_and_replay_works(app, 
 
 
 def test_diagnostic_bank_topics_match_framework_topics():
-    from app.onboarding.diagnostic import _DIAGNOSTIC_BANK, load_domain_framework
+    from app.onboarding.diagnostic import (
+        _DIAGNOSTIC_BANK,
+        _DIAGNOSTIC_BANK_EN,
+        load_domain_framework,
+    )
 
     for track, questions in _DIAGNOSTIC_BANK.items():
+        fw_topics = {
+            node["id"]: set(node.get("topics_vi") or node.get("topics") or ())
+            for node in load_domain_framework(track)["nodes"]  # type: ignore[arg-type]
+        }
+        for q in questions:
+            assert q.topic in fw_topics.get(q.course_id, set()), (
+                f"{track}/{q.id}: topic {q.topic!r} not in framework {q.course_id!r}"
+            )
+
+    for track, questions in _DIAGNOSTIC_BANK_EN.items():
         fw_topics = {
             node["id"]: set(node.get("topics") or ())
             for node in load_domain_framework(track)["nodes"]  # type: ignore[arg-type]
         }
         for q in questions:
             assert q.topic in fw_topics.get(q.course_id, set()), (
-                f"{track}/{q.id}: topic {q.topic!r} not in framework {q.course_id!r}"
+                f"{track}-en/{q.id}: topic {q.topic!r} not in framework {q.course_id!r}"
             )

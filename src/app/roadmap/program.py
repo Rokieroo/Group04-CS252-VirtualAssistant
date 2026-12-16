@@ -129,22 +129,27 @@ _COURSE_PREREQ_SCHEMA = {
 # Known progression pairs (parent keywords -> child keywords, reason)
 _KNOWN_COURSE_PROGRESSIONS: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (
-        ("intro", "programming", "cs161", "cs101", "nmlt", "nhập môn lập trình", "nhap mon lap trinh"),
+        ("intro", "programming", "cs160", "cs161", "cs101", "nmlt", "nhập môn lập trình", "nhap mon lap trinh", "nhập môn tin học", "nhap mon tin hoc"),
         ("data structures", "dsa", "algorithms", "cs163", "ctdl", "cấu trúc dữ liệu"),
         "Programming fundamentals and recursion are prerequisites for data structures and algorithms.",
     ),
     (
         ("data structures", "dsa", "cs163", "ctdl", "cấu trúc dữ liệu"),
-        ("database", "operating system", "os", "compiler", "machine learning", "artificial intelligence", "software", "hệ điều hành", "cơ sở dữ liệu"),
+        ("database", "operating system", "os", "compiler", "machine learning", "máy học", "artificial intelligence", "trí tuệ nhân tạo", "deep learning", "học sâu", "software", "hệ điều hành", "cơ sở dữ liệu"),
         "Core data structures and algorithmic complexity underpin systems and AI engineering courses.",
     ),
     (
-        ("calculus", "giải tích", "giai tich", "linear algebra", "đại số tuyến tính"),
-        ("probability", "statistics", "machine learning", "deep learning", "xác suất", "thống kê", "học máy"),
+        ("calculus", "vi tích phân", "giải tích", "giai tich", "linear algebra", "đại số tuyến tính"),
+        ("probability", "statistics", "machine learning", "deep learning", "xác suất", "thống kê", "học máy", "máy học", "học sâu"),
         "Calculus and linear algebra provide the mathematical basis for probability and machine learning.",
     ),
     (
-        ("discrete", "toán rời rạc", "toan roi rac"),
+        ("probability", "statistics", "xác suất", "thống kê"),
+        ("machine learning", "deep learning", "máy học", "học máy", "học sâu", "artificial intelligence", "trí tuệ nhân tạo"),
+        "Probability and statistics underpin statistical learning and AI models.",
+    ),
+    (
+        ("discrete", "cấu trúc rời rạc", "toán rời rạc", "toan roi rac"),
         ("data structures", "algorithms", "graph", "automata", "dsa", "cấu trúc dữ liệu"),
         "Discrete mathematics and proof techniques support formal algorithm and graph analysis.",
     ),
@@ -170,9 +175,30 @@ _KNOWN_COURSE_PROGRESSIONS: tuple[tuple[tuple[str, ...], tuple[str, ...], str], 
     ),
 )
 
+_LIST_PREFIX = r"(?:[-*•]\s*|\d+[.)]\s*)"
 _CURRICULUM_HEAD_RE = re.compile(
-    r"^(?:[-*•]\s*)?(?P<code>[A-Za-z]{2,8}\d{2,5}[A-Za-z]?)\s*[:\-–]\s*(?P<title>.+)$",
+    rf"^{_LIST_PREFIX}?(?P<code>[A-Za-z]{{2,8}}\d{{2,5}}[A-Za-z]?)\s*[:\-–]\s*(?P<title>.+)$",
     re.IGNORECASE,
+)
+_PIPE_CODE_RE = re.compile(
+    rf"^{_LIST_PREFIX}?(?P<code>[A-Za-z]{{2,8}}\d{{2,5}}[A-Za-z]?)$",
+    re.IGNORECASE,
+)
+_NON_COURSE_CODE_RE = re.compile(r"^(?:PLO|CLO|ELO|CK|CR|LO|SO)\d{1,2}$", re.IGNORECASE)
+_PAGE_MARKER_RE = re.compile(r"^---\s*page\s+(\d+)\s*---$", re.IGNORECASE)
+_SEMESTER_HEADING_RE = re.compile(
+    r"^(?:học\s*kỳ|hoc\s*ky|semester)\s*[:.]?\s*(\d{1,2})\s*[:\-–]?$",
+    re.IGNORECASE,
+)
+_SECTION_HEADING_RE = re.compile(
+    r"^(?:"
+    r"#{1,6}\s+\S.*"
+    r"|(?:\d+(?:\.\d+)*\.|[IVXLC]+\.)\s+(?![A-Za-z]{2,8}\d{2,5}[A-Za-z]?\b)\S.*"
+    r"|(?i:phụ\s*lục|appendix|electives?|elective\s+courses?|trailing\s+electives?"
+    r"|môn\s*tự\s*chọn|học\s*phần\s*tự\s*chọn|danh\s*sách\s*học\s*phần"
+    r"|ghi\s*chú|notes?|tài\s*liệu\s*tham\s*khảo|references)\b.*"
+    r"|[A-ZÀ-Ỹ][A-ZÀ-Ỹ0-9\s,&/\-–()]{2,}:"
+    r")$"
 )
 _CREDITS_SEG_RE = re.compile(r"^(?P<credits>\d+(?:\.\d+)?)\s*(?:credits?|tc|tín chỉ)?$", re.IGNORECASE)
 _SEMESTER_SEG_RE = re.compile(
@@ -325,51 +351,103 @@ def propose_course_prerequisites(
     return accepted, provider, fallback_reason
 
 
+def _parse_curriculum_row(
+    line: str, *, active_semester: int | None
+) -> tuple[str, str, float | None, int | None, str] | None:
+    """Parse one pipe- or colon-separated curriculum course line into structured fields."""
+    segments = [seg.strip() for seg in line.split("|") if seg.strip()]
+    if not segments:
+        return None
+    if match := _CURRICULUM_HEAD_RE.match(segments[0]):
+        code = match.group("code").upper()
+        title = match.group("title").strip(" -–:|")
+        extra_segments = segments[1:]
+    elif len(segments) >= 2 and (pipe_match := _PIPE_CODE_RE.match(segments[0])):
+        code = pipe_match.group("code").upper()
+        title = segments[1].strip(" -–:|")
+        extra_segments = segments[2:]
+    else:
+        return None
+    if not title or _NON_COURSE_CODE_RE.match(code):
+        return None
+
+    credits: float | None = None
+    semester: int | None = active_semester
+    prereq_raw = ""
+    for seg in extra_segments:
+        if c_match := _CREDITS_SEG_RE.match(seg):
+            credits = float(c_match.group("credits"))
+        elif s_match := _SEMESTER_SEG_RE.match(seg):
+            sem = int(s_match.group("semester"))
+            if 1 <= sem <= 20:
+                semester = sem
+        elif p_match := _PREREQ_SEG_RE.match(seg):
+            prereq_raw = p_match.group("prereqs").strip()
+    return code, title, credits, semester, prereq_raw
+
+
 def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
     """Deterministically extract program courses and prerequisite codes from curriculum text."""
     courses: list[dict] = []
+    courses_by_code: dict[str, dict] = {}
     edges: list[dict] = []
-    seen_codes: set[str] = set()
+    seen_edges: set[tuple[str, str]] = set()
     lines = [line.strip() for line in (raw_text or "").splitlines() if line.strip()]
+    current_page: int | None = None
+    active_semester: int | None = None
 
     for page_idx, line in enumerate(lines, start=1):
-        segments = [seg.strip() for seg in line.split("|") if seg.strip()]
-        if not segments:
+        if page_match := _PAGE_MARKER_RE.match(line):
+            current_page = int(page_match.group(1))
             continue
-        match = _CURRICULUM_HEAD_RE.match(segments[0])
-        if not match:
+        if sem_head := _SEMESTER_HEADING_RE.match(line):
+            sem_num = int(sem_head.group(1))
+            if 1 <= sem_num <= 20:
+                active_semester = sem_num
             continue
-        code = match.group("code").upper()
-        title = match.group("title").strip(" -–:|")
-        if not title or code in seen_codes:
+        if (
+            "|" not in line
+            and _SECTION_HEADING_RE.match(line)
+            and not (_CURRICULUM_HEAD_RE.match(line) or _PIPE_CODE_RE.match(line))
+        ):
+            active_semester = None
             continue
-        seen_codes.add(code)
-        credits: float | None = None
-        semester: int | None = None
-        prereq_raw = ""
-        for seg in segments[1:]:
-            if c_match := _CREDITS_SEG_RE.match(seg):
-                credits = float(c_match.group("credits"))
-            elif s_match := _SEMESTER_SEG_RE.match(seg):
-                sem = int(s_match.group("semester"))
-                if 1 <= sem <= 20:
-                    semester = sem
-            elif p_match := _PREREQ_SEG_RE.match(seg):
-                prereq_raw = p_match.group("prereqs").strip()
-        courses.append(
-            {
+        parsed_row = _parse_curriculum_row(line, active_semester=active_semester)
+        if parsed_row is None:
+            continue
+        code, title, credits, semester, prereq_raw = parsed_row
+
+        source_page = (
+            current_page
+            if current_page is not None
+            else (1 if len(lines) < 30 else (page_idx // 30) + 1)
+        )
+        if code in courses_by_code:
+            existing = courses_by_code[code]
+            if existing["credits"] is None and credits is not None:
+                existing["credits"] = credits
+            if existing["semester"] is None and semester is not None:
+                existing["semester"] = semester
+        else:
+            entry = {
                 "code": code,
                 "title": title,
                 "credits": credits,
                 "semester": semester,
                 "tier": 1,
-                "source_page": 1 if len(lines) < 30 else (page_idx // 30) + 1,
+                "source_page": source_page,
             }
-        )
+            courses_by_code[code] = entry
+            courses.append(entry)
         if prereq_raw and prereq_raw.lower() not in {"-", "none", "không", "n/a"}:
             for p_code in re.split(r"[,;/&\s]+", prereq_raw):
                 clean = p_code.strip().upper()
-                if re.fullmatch(r"[A-Z]{2,8}\d{2,5}[A-Z]?", clean) and clean != code:
+                if (
+                    re.fullmatch(r"[A-Z]{2,8}\d{2,5}[A-Z]?", clean)
+                    and clean != code
+                    and (clean, code) not in seen_edges
+                ):
+                    seen_edges.add((clean, code))
                     edges.append(
                         {
                             "parent_course_code": clean,
