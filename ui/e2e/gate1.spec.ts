@@ -17,8 +17,8 @@ test("Gate 1 (IT/CS): goal -> self-level -> cited entry test -> tiered program m
   await page.locator(".en-choice").first().click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Not sure" }).click();
-  const review = page.getByRole("button", { name: "Review my answers" });
-  if (await review.isVisible()) await review.click();
+  await page.getByRole("button", { name: "Review my answers" }).click();
+  await expect(page.getByRole("heading", { name: "Your answers" })).toBeVisible();
   await page.getByRole("button", { name: "See my roadmap" }).click();
 
   await page.getByRole("button", { name: "Skip animation" }).click();
@@ -55,8 +55,8 @@ test("Gate 1 (K-12 THPT): Vietnamese UI -> goal -> entry test -> program map (#3
   await page.locator(".en-choice").first().click();
   await page.getByRole("button", { name: /Tiếp tục/ }).click();
   await page.getByRole("button", { name: /Chưa chắc/ }).click();
-  const reviewVi = page.getByRole("button", { name: /Xem lại bài làm/ });
-  if (await reviewVi.isVisible()) await reviewVi.click();
+  await page.getByRole("button", { name: /Xem lại bài làm/ }).click();
+  await expect(page.getByRole("heading", { name: "Bài làm của bạn" })).toBeVisible();
   await page.getByRole("button", { name: /Xem lộ trình của mình/ }).click();
 
   await page.getByRole("button", { name: /Bỏ qua/ }).click();

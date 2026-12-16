@@ -1,10 +1,14 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { trackPageErrors } from "./helpers";
+
+async function openGraphTab(page: Page) {
+  await page.getByRole("tab", { name: "Graph" }).or(page.getByRole("button", { name: "Graph", exact: true })).first().click();
+}
 
 test("Gating: <70% keeps stage locked & offers review, >=70% unlocks and marks mastered (#318)", async ({ page }) => {
   const errors = trackPageErrors(page);
   await page.goto("/#roadmap");
-  await page.getByRole("tab", { name: "Graph" }).or(page.getByRole("button", { name: "Graph", exact: true })).first().click();
+  await openGraphTab(page);
 
   const node = page.locator("#rmGraph [role=button]").first();
   const before = await node.getAttribute("aria-label");
@@ -45,7 +49,7 @@ test("Gating: <70% keeps stage locked & offers review, >=70% unlocks and marks m
   await expect(page.getByRole("heading", { name: "Mastered" })).toBeVisible();
 
   await page.goto("/#roadmap");
-  await page.getByRole("tab", { name: "Graph" }).or(page.getByRole("button", { name: "Graph", exact: true })).first().click();
+  await openGraphTab(page);
   await expect(page.locator("#rmGraph [role=button]").first()).not.toHaveAttribute("aria-label", before!);
   expect(errors).toEqual([]);
 });

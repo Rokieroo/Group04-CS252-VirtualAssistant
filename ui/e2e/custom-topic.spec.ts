@@ -1,5 +1,10 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { trackPageErrors } from "./helpers";
+
+async function openReviewSyllabus(page: Page) {
+  await page.getByRole("button", { name: "More roadmap actions" }).click();
+  await page.getByRole("button", { name: "Review syllabus" }).or(page.getByRole("menuitem", { name: "Review syllabus" })).click();
+}
 
 test("Custom topic: adding a user_custom topic keeps original syllabus topics intact (#318)", async ({ page }) => {
   const errors = trackPageErrors(page);
@@ -12,8 +17,7 @@ test("Custom topic: adding a user_custom topic keeps original syllabus topics in
   const firstOriginalTitle = await firstWeek.locator(".stage .wiki").first().textContent();
   expect(firstOriginalTitle?.trim().length).toBeGreaterThan(0);
 
-  await page.getByRole("button", { name: "More roadmap actions" }).click();
-  await page.getByRole("button", { name: "Review syllabus" }).or(page.getByRole("menuitem", { name: "Review syllabus" })).click();
+  await openReviewSyllabus(page);
   const panel = page.getByRole("tabpanel");
   await expect(panel).toBeVisible();
 
@@ -35,8 +39,7 @@ test("Custom topic: adding a user_custom topic keeps original syllabus topics in
   await page.getByRole("tab", { name: "Weeks" }).click();
   await expect(page.locator("details.week").getByText(firstOriginalTitle!.trim()).first()).toBeVisible();
 
-  await page.getByRole("button", { name: "More roadmap actions" }).click();
-  await page.getByRole("button", { name: "Review syllabus" }).or(page.getByRole("menuitem", { name: "Review syllabus" })).click();
+  await openReviewSyllabus(page);
   await expect(page.getByLabel("Week 1, topic 1")).toHaveValue(firstOriginalTitle!.trim());
   await expect(page.getByLabel("Week 1, topic 2")).toHaveValue("Custom Graph Practice");
   await expect(page.getByRole("tabpanel").locator(".sy-topic").getByText("Added by you").first()).toBeVisible();
