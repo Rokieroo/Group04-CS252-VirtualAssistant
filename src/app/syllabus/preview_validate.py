@@ -33,6 +33,7 @@ from app.syllabus.rows import calendar_week_bound, is_chapter_heading, repeats_b
 from app.syllabus.schema import MAX_WEEK, ParsedSyllabus
 
 _BLOOM = frozenset({"remember", "understand", "apply", "analyze", "evaluate", "create"})
+_VALID_INPUT_TYPES = frozenset({"detailed_weekly", "outcomes_or_topics", "program_curriculum"})
 _KINDS = frozenset({"quiz", "midterm", "final", "project", "homework", "other"})
 _SECTIONS = ("outcomes", "weeks", "assessments", "textbooks")
 
@@ -492,11 +493,14 @@ def validate_syllabus(data: dict, pages: list[str]) -> SyllabusPreview:
         raise NotASyllabus(
             "No weeks, assessments, or CLOs found; attach this document to a stage instead."
         )
+    raw_input_type = data.get("input_type")
+    input_type = raw_input_type if raw_input_type in _VALID_INPUT_TYPES else "outcomes_or_topics"
     return SyllabusPreview(
         parsed,
-        warnings + _program_warnings(program_courses, input_type=data.get("input_type")),
+        warnings + _program_warnings(program_courses, input_type=raw_input_type),
         len(pages),
         "edited",
+        input_type=input_type,
         program_courses=program_courses,
         program_edges=[e for e in data.get("program_edges") or [] if isinstance(e, dict)],
     )

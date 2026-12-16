@@ -24,6 +24,12 @@ from app.roadmap.graph import Edge, find_cycles, node_key
 from app.syllabus.parse import integer
 
 PATH = Path(__file__).resolve().parents[3] / "data/catalog/prerequisites.yaml"
+UNSCHEDULED_WEEK_SORT_KEY = 10**9
+
+
+def week_sort_key(week: int | None) -> int:
+    """Sort dated weeks ascending and place unscheduled (``None``) nodes last."""
+    return week if week is not None else UNSCHEDULED_WEEK_SORT_KEY
 
 # Generic schedule/admin aliases from subjects.yaml that should not trigger
 # canonical prerequisite matches on their own.
@@ -421,7 +427,7 @@ def infer_prerequisites(
         remove_transitive_edges,
     )
 
-    tie_weeks = {slug: (w if w is not None else 10**9) for slug, w in weeks.items()}
+    tie_weeks = {slug: week_sort_key(w) for slug, w in weeks.items()}
     edges = _resolve_bidirectional_edges(edges, tie_weeks, order)
     edges = _drop_strict_cycles(edges, list(weeks))
     return remove_transitive_edges(edges, min_confidence=min_confidence)

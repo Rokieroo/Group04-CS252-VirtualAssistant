@@ -1053,6 +1053,7 @@ def test_validate_syllabus_keeps_program_not_saved_on_program_curriculum():
         },
         ["Week 1: Algebra"],
     )
+    assert revalidated.input_type == "program_curriculum"
     assert "program_not_saved" in {w.code for w in revalidated.warnings}
     assert not revalidated.can_confirm
 

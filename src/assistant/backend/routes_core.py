@@ -37,6 +37,7 @@ from app.roadmap import (
     link,
     node_spec,
     prerequisites,
+    week_sort_key,
 )
 from app.roadmap.builder import propose_prerequisites_outcome
 from app.roadmap.graph import would_create_cycle_adjacency
@@ -600,11 +601,7 @@ def _build_roadmap(
                     proposed_edges,
                     key=lambda edge: (
                         -edge.confidence,
-                        (
-                            w
-                            if (w := week_by_slug.get(edge.parent)) is not None
-                            else 10**9
-                        ),
+                        week_sort_key(week_by_slug.get(edge.parent)),
                         order_by_slug.get(edge.parent, 0),
                         edge.parent,
                         edge.child,

@@ -25,7 +25,7 @@ from app.llm.blocks import BLOCKS
 from app.roadmap.duration import allocate_durations, weekly_minutes
 from app.roadmap.graph import Edge, find_cycles, node_key, topological_sort
 from app.roadmap.nodes import NodeSpec, decode_covers, resolve_week
-from app.roadmap.prereq_rules import infer_prerequisites
+from app.roadmap.prereq_rules import infer_prerequisites, week_sort_key
 from app.syllabus import AssessmentItem
 from app.syllabus.parse import integer, text
 
@@ -888,10 +888,7 @@ def build_roadmap(
             if existing is None or edge.confidence > existing.confidence:
                 combined[pair] = edge
         if combined:
-            weeks_map = {
-                node.id: (node.week if node.week is not None else 10**9)
-                for node in topic_nodes
-            }
+            weeks_map = {node.id: week_sort_key(node.week) for node in topic_nodes}
             order_map = {node.id: idx for idx, node in enumerate(topic_nodes)}
             reconciled = _resolve_bidirectional_edges(
                 list(combined.values()), weeks_map, order_map
