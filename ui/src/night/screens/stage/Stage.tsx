@@ -68,8 +68,11 @@ function StageView({
   const living = useLivingGraph();
   const [tab, setTab] = useState<Tab>("sources");
   // A panel stays mounted once opened, so switching tabs keeps a half-done practice or upload.
-  const opened = useRef(new Set<Tab>()).current;
-  opened.add(tab);
+  const [opened, setOpened] = useState<ReadonlySet<Tab>>(() => new Set<Tab>(["sources"]));
+  const openTab = useCallback((next: Tab) => {
+    setTab(next);
+    setOpened((prev) => (prev.has(next) ? prev : new Set([...prev, next])));
+  }, []);
   const [override, setOverride] = useState<string | undefined>(() => (preview ? previewStatus(node.id) : undefined));
   const [busy, setBusy] = useState(false);
   const [source, setSource] = useState<SourceRef | null>(null);
@@ -110,7 +113,7 @@ function StageView({
   const [checkPassed, setCheckPassed] = useState(() => (node.best_test_score ?? -1) >= PASS_PCT);
   const [checkStart, setCheckStart] = useState(0);
   const testMe = () => {
-    setTab("practice");
+    openTab("practice");
     setCheckStart((n) => n + 1);
   };
   const tone = stageTone(status, node.gate_locked);
@@ -235,7 +238,7 @@ function StageView({
           <Tabs
             label={L.stage}
             value={tab}
-            onChange={setTab}
+            onChange={openTab}
             tabs={[
               ["sources", L.tabs.sources, sources.items.length],
               ["practice", L.tabs.practice, practiceN],
@@ -243,11 +246,11 @@ function StageView({
             ]}
           />
           <div role="tabpanel" aria-label={L.tabs.sources} hidden={tab !== "sources"}>
-            {opened.has("sources") && <Sources nodeId={node.id} data={sources} onOpenSource={openSource} onAddFiles={() => setTab("files")} />}
+            {opened.has("sources") && <Sources nodeId={node.id} data={sources} onOpenSource={openSource} onAddFiles={() => openTab("files")} />}
           </div>
           <div role="tabpanel" aria-label={L.tabs.practice} hidden={tab !== "practice"}>
             {opened.has("practice") && (
-              <Practice nodeId={node.id} locked={locked} startCheck={checkStart} onResult={onResult} onOpenSource={openSource} onCount={setExCount} onShowSources={() => setTab("sources")} />
+              <Practice nodeId={node.id} locked={locked} startCheck={checkStart} onResult={onResult} onOpenSource={openSource} onCount={setExCount} onShowSources={() => openTab("sources")} />
             )}
           </div>
           <div role="tabpanel" aria-label={L.tabs.files} hidden={tab !== "files"}>

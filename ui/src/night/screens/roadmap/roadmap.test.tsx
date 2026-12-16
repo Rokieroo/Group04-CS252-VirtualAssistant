@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { useApp } from "../../data/AppData";
 import { renderNight } from "../../test/renderNight";
 import { labelsFor } from "./labels";
-import { buildModel, COL, viewBox, weekX, workspaceFromParts, type RoadmapModel } from "./model";
+import { buildModel, COL, examLayout, short, viewBox, weekX, workspaceFromParts, type RoadmapModel } from "./model";
 import Roadmap from "./Roadmap";
 import { RoadmapGraph } from "./RoadmapViews";
 import Syllabus from "./Syllabus";
@@ -973,4 +973,12 @@ it("shows syllabus check warnings in Vietnamese for K-12 learners (#505)", async
   renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
   expect(await screen.findByText(/Tổng tỉ lệ đang là 0%, cần đúng 100%/)).toBeTruthy();
   expect(screen.queryByText(/Total weight is/)).toBeNull();
+});
+
+it("truncates SVG labels on word boundaries without dangling parentheses (#505)", () => {
+  expect(short("Task Decomposition, Anatomy of a Task", 22)).toBe("Task Decomposition…");
+  expect(short("Performance Optimization, Caching", 22)).toBe("Performance…");
+  expect(short("Trees (Balanced Search Trees)", 20)).toBe("Trees…");
+  expect(short("Short title", 22)).toBe("Short title");
+  expect(examLayout([{ id: "a", title: "Quiz", week: 5 }, { id: "b", title: "Midterm", week: 5 }], 8).map((s) => s.row)).toEqual([0, 1]);
 });

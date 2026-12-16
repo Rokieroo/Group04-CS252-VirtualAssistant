@@ -263,7 +263,9 @@ td[contenteditable]:focus{background:color-mix(in srgb,var(--lav) 7%,transparent
 @keyframes sk{to{background-position:-150% 0}}
 
 /* ---------- S7 schedule ---------- */
-.cal{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r);background:var(--glass)}
+.cal{border:1px solid var(--line);border-radius:var(--r);background:var(--glass)}
+.cal-row{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr))}
+.cal-head{position:sticky;top:0;z-index:3;background:var(--surface-header);backdrop-filter:blur(10px)}
 .cal .hd{padding:10px;border-bottom:1px solid var(--line);font:500 11px var(--mono);letter-spacing:.08em;color:var(--faint);text-align:center}
 .cal .hd b{display:block;font:500 18px var(--sans);color:var(--text);letter-spacing:-.01em}
 .cal .hd.today b{color:var(--ink);background:var(--pill);border-radius:99px;width:30px;margin:2px auto 0}
@@ -286,7 +288,8 @@ td[contenteditable]:focus{background:color-mix(in srgb,var(--lav) 7%,transparent
 .sess.dragging{opacity:.4}
 .now-line{position:absolute;left:0;right:0;height:0;border-top:1px solid var(--progress);box-shadow:0 0 8px color-mix(in srgb,var(--progress) 55%,transparent);z-index:2}
 .now-line::before{content:"";position:absolute;left:-4px;top:-4px;width:7px;height:7px;border-radius:50%;background:var(--progress)}
-.month{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.month{display:flex;flex-direction:column;gap:6px}
+.month-row{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .month .m{min-height:92px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--glass);font-size:11.5px}
 .month .m .d{font:500 11px var(--mono);color:var(--faint)}
 .month .m.today{border-color:var(--line-hover)}
@@ -392,7 +395,7 @@ td[contenteditable]:focus{background:color-mix(in srgb,var(--lav) 7%,transparent
 /* review pass */
 .cal-wrap{max-height:max(420px,calc(100vh - 330px));overflow:auto;border-radius:var(--r);border:1px solid var(--line);scrollbar-width:thin;scrollbar-color:var(--scrollbar) transparent}
 .cal-wrap .cal{border:0;border-radius:0}
-.cal .hd{position:sticky;top:0;z-index:3;background:var(--surface-header);backdrop-filter:blur(10px)}
+.cal-wrap:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
 .excerpt:lang(vi){font-family:var(--sans);font-size:14px}
 .stage .wiki{overflow-wrap:anywhere}
 

@@ -432,6 +432,12 @@ const WARNING_VI: Record<string, string> = {
   invalid_due_date: "Ngày kiểm tra không hợp lệ.",
   date_outside_term: "Ngày kiểm tra nằm ngoài thời gian học.",
   estimated_week: "Số tuần được ước lượng, hãy kiểm tra lại.",
+  week_outside_term: "Có tuần học nằm sau ngày kết thúc môn học.",
+  assessment_order: "Bài thi cuối kỳ đang có hạn trước giữa kỳ, hãy kiểm tra lại.",
+  program_not_saved: "Tài liệu này giống khung chương trình nhiều môn học; hãy tải lên theo khung chương trình hoặc xác nhận đề cương từng môn riêng.",
+  course_code_mismatch: "Mã môn trong đề cương khác với môn hiện tại; nếu lưu sẽ đổi mã môn theo đề cương.",
+  garbled_text: "Một số ký tự trong tệp không đọc được rõ, hãy kiểm tra lại nội dung đã trích.",
+  offline_unreadable: "Không đọc được nội dung tệp; hãy nhập các tuần và chủ đề bên dưới.",
 };
 
 const syVi: typeof syEn = {

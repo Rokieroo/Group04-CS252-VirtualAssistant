@@ -9,7 +9,7 @@ import { navigate } from "../../router";
 import { Seg, type StatusTone } from "../../ui/kit";
 import { StagePeek } from "./StagePeek";
 import type { Labels } from "./labels";
-import { COL, VB_MIN_W, X0, curve, layoutH, short, viewBox, weekX, type Exam, type Group, type RoadmapModel, type Stage } from "./model";
+import { VB_MIN_W, curve, examLayout, layoutH, short, viewBox, weekX, type Exam, type Group, type RoadmapModel, type Stage } from "./model";
 
 export type View = "weeks" | "graph";
 type Pt = { x: number; y: number };
@@ -176,15 +176,7 @@ export const RoadmapGraph = memo(function RoadmapGraph({
   // A long course (35 weeks) shrunk to the card's width is unreadable: past the short-course
   // width it keeps a readable scale and the card scrolls sideways instead.
   const minWidth = vb.w > VB_MIN_W ? Math.round(vb.w * 0.75) : undefined;
-  // Exams in the same column share a diamond; their labels stack instead of overprinting.
-  const examX = (e: Exam) => Math.max(X0, weekX(e.week ?? cols + 1) + COL / 2);
-  const examRow = new Map<string, number>();
-  const perX = new Map<number, number>();
-  exams.forEach((e) => {
-    const x = examX(e);
-    examRow.set(e.id, perX.get(x) ?? 0);
-    perX.set(x, (perX.get(x) ?? 0) + 1);
-  });
+  const examSlots = examLayout(exams, cols);
   const byId = new Map(stages.map((s) => [s.id, s]));
   const cyc = new Set((cycle ?? []).map(([a, b]) => `${a}>${b}`));
   const lit = (a: string, b: string) => {
@@ -213,20 +205,16 @@ export const RoadmapGraph = memo(function RoadmapGraph({
           W{n}
         </text>
       ))}
-      {exams.map((e) => {
-        const x = examX(e);
-        const row = examRow.get(e.id) ?? 0;
-        return (
-          <g key={e.id} className="g-milestone">
-            {row === 0 && <line x1={x} x2={x} y1={190} y2={530} className="rm-exam-line" />}
-            {row === 0 && <rect x={x - 8} y={170 - 8} width={16} height={16} transform={`rotate(45 ${x} ${170})`} />}
-            <text x={x} y={200 + row * 14} textAnchor="middle">
-              {short(e.title.toUpperCase(), 18)}
-              {e.week != null ? ` · W${e.week}` : ""}
-            </text>
-          </g>
-        );
-      })}
+      {examSlots.map(({ exam: e, x, row }) => (
+        <g key={e.id} className="g-milestone">
+          {row === 0 && <line x1={x} x2={x} y1={190} y2={530} className="rm-exam-line" />}
+          {row === 0 && <rect x={x - 8} y={170 - 8} width={16} height={16} transform={`rotate(45 ${x} ${170})`} />}
+          <text x={x} y={200 + row * 14} textAnchor="middle">
+            {short(e.title.toUpperCase(), 18)}
+            {e.week != null ? ` · W${e.week}` : ""}
+          </text>
+        </g>
+      ))}
       {allEdges.map(([a, b]) =>
         pos[a] && pos[b] ? (
           <path

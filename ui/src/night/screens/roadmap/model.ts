@@ -229,14 +229,38 @@ export function curve(a: { x: number; y: number }, b: { x: number; y: number }) 
   const mx = (a.x + b.x) / 2;
   return `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`;
 }
-/** viewBox of the roadmap graph: the prototype's 1700×440, wider for long courses. */
 /** Width of the graph's viewBox for a short course; longer courses grow past it. */
 export const VB_MIN_W = 1700;
+/** viewBox of the roadmap graph: the prototype's 1700×440, wider for long courses. */
 export function viewBox(weekCount: number) {
   const w = Math.max(VB_MIN_W, weekX(Math.max(1, weekCount)) + COL / 2 + 130);
   return { x: 20, y: 110, w, h: 440 };
 }
-export const short = (t: string, n = 26) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
+/** Column x and vertical stack row for each exam; co-located exams share a diamond and stack labels. */
+export function examLayout(exams: Exam[], cols: number): Array<{ exam: Exam; x: number; row: number }> {
+  const perX = new Map<number, number>();
+  return exams.map((exam) => {
+    const x = Math.max(X0, weekX(exam.week ?? cols + 1) + COL / 2);
+    const row = perX.get(x) ?? 0;
+    perX.set(x, row + 1);
+    return { exam, x, row };
+  });
+}
+/** Truncate cleanly on a word boundary so SVG labels never chop a word (also satisfies WCAG 2.5.3). */
+export function short(t: string, n = 26): string {
+  if (t.length <= n) return t;
+  const cut = t.slice(0, n - 1);
+  let base = cut;
+  if (!/[\s\p{P}]/u.test(t[n - 1])) {
+    const boundary = cut.search(/[\s/–—-][^\s/–—-]*$/);
+    if (boundary > 0) base = cut.slice(0, boundary);
+  }
+  // Drop an unclosed "(" so visible text stays a contiguous prefix of the full accessible label.
+  const open = base.lastIndexOf("(");
+  if (open > base.lastIndexOf(")")) base = base.slice(0, open);
+  const clean = base.replace(/[\s,;:·–—/(-]+$/, "");
+  return (clean || cut.trimEnd()) + "…";
+}
 
 // ---------------------------------------------------------------- fallback workspace
 type EdgeRow = { parent_id: string; child_id: string; kind: string; reason?: string };
