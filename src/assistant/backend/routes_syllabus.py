@@ -314,27 +314,36 @@ def _save_syllabus(
             db.add(info)
         else:
             info.syllabus_id = syllabus.id
-        if is_parsed_revision and had_existing_info and "course_info" not in data.model_fields_set:
-            info.code = info.code or ci.code
-            info.title = info.title or ci.title or (course.title if course else "")
-            info.credits = info.credits if info.credits is not None else ci.credits
-            info.language = info.language or ci.language or (course.language if course else "vi")
-            info.term_start = info.term_start or ci.term_start
-            info.term_end = info.term_end or ci.term_end
-            info.description = info.description or ci.description
-            info.source_page = info.source_page if info.source_page is not None else ci.source_page
-            if course is not None and not course.code and info.code:
+        preserve = (
+            is_parsed_revision
+            and had_existing_info
+            and "course_info" not in data.model_fields_set
+        )
+        primary, fallback = (info, ci) if preserve else (ci, info)
+
+        def prefer(a, b, *, keep_empty: bool = False):
+            return (a if a is not None else b) if keep_empty else (a or b)
+
+        info.code = prefer(primary.code, fallback.code, keep_empty=not preserve)
+        info.title = primary.title or fallback.title or (course.title if course else "")
+        info.credits = prefer(primary.credits, fallback.credits, keep_empty=True)
+        info.language = (
+            primary.language or fallback.language or (course.language if course else "vi")
+        )
+        info.term_start = prefer(
+            primary.term_start, fallback.term_start, keep_empty=not preserve
+        )
+        info.term_end = prefer(
+            primary.term_end, fallback.term_end, keep_empty=not preserve
+        )
+        info.description = primary.description or fallback.description
+        info.source_page = prefer(
+            primary.source_page, fallback.source_page, keep_empty=True
+        )
+        if course is not None:
+            if preserve and not course.code and info.code:
                 course.code = info.code
-        else:
-            info.code = ci.code if ci.code is not None else info.code
-            info.title = ci.title or info.title or (course.title if course else "")
-            info.credits = ci.credits if ci.credits is not None else info.credits
-            info.language = ci.language or info.language or (course.language if course else "vi")
-            info.term_start = ci.term_start if ci.term_start is not None else info.term_start
-            info.term_end = ci.term_end if ci.term_end is not None else info.term_end
-            info.description = ci.description or info.description
-            info.source_page = ci.source_page if ci.source_page is not None else info.source_page
-            if course is not None and ci.code:
+            elif not preserve and ci.code:
                 course.code = ci.code
     elif info is None and course is not None:
         info = CourseInfo(

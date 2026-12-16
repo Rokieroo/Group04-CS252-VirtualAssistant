@@ -420,7 +420,12 @@ def attempt(
 
 
 @router.get("/roadmap-nodes/{node_id}/exercises/attempts", response_model=ExerciseAttemptsOut)
-def list_exercise_attempts(node_id: str, db: DB, user: CurrentUser):
+def list_exercise_attempts(
+    node_id: str,
+    db: DB,
+    user: CurrentUser,
+    limit: int = Query(default=50, ge=1, le=200),
+):
     """Return the learner's persisted exercise attempt history for this stage."""
     node, _, _ = _node(db, node_id, user.id)
     rows = db.scalars(
@@ -430,6 +435,7 @@ def list_exercise_attempts(node_id: str, db: DB, user: CurrentUser):
             ExerciseAttempt.node_id == node.id,
         )
         .order_by(ExerciseAttempt.created_at.desc(), ExerciseAttempt.id.desc())
+        .limit(limit)
     ).all()
     return {
         "node_id": node.id,

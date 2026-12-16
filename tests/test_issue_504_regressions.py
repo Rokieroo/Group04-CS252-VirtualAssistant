@@ -27,6 +27,7 @@ from assistant.backend.database import Database
 from assistant.backend.main import create_app
 from assistant.backend.models import (
     FormativeAssessment,
+    NodeStatusEvent,
     ReviewCard,
     ReviewLog,
     RoadmapNode,
@@ -224,6 +225,66 @@ def test_migration_0047_downgrade_and_upgrade_roundtrip(tmp_path):
         cols_up = {c["name"] for c in inspect(conn).get_columns("node_status_events")}
         assert "result_json" in cols_up
     database.engine.dispose()
+
+
+def test_pre_migration_assessment_event_without_result_json(app, client, clock):
+    headers, user_id = _auth(client, "premig504@example.com")
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Algorithms", "code": "CS163", "language": "en"},
+    ).json()
+    rm = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Hash Tables", "week": 1, "type": "topic"}]},
+    ).json()
+    node_id = rm["nodes"][0]["id"]
+
+    with app.state.database.sessions() as db:
+        node = db.get(RoadmapNode, node_id)
+        node.status = "verified_passed"
+        node.best_test_score = 80.0
+        ev = NodeStatusEvent(
+            node_id=node_id,
+            user_id=user_id,
+            from_status="available",
+            to_status="verified_passed",
+            score_pct=80.0,
+            passed=True,
+            reason="assessment_submit",
+            result_json=None,
+            created_at=clock[0],
+        )
+        db.add(ev)
+        db.commit()
+        ev_id = ev.id
+
+    assessment = client.get(f"/api/v1/roadmap-nodes/{node_id}/assessment", headers=headers)
+    assert assessment.status_code == 200, assessment.text
+    last_attempt = assessment.json()["last_attempt"]
+    assert last_attempt is not None
+    assert last_attempt["attempt_id"] == ev_id
+    assert last_attempt["score_pct"] == 80.0
+    assert last_attempt["best_test_score"] == 80.0
+    assert last_attempt["passed"] is True
+    assert last_attempt["new_status"] == "verified_passed"
+    assert last_attempt["recommended_level"] == "intermediate"
+
+    history = client.get(
+        f"/api/v1/roadmap-nodes/{node_id}/assessment/attempts", headers=headers
+    )
+    assert history.status_code == 200, history.text
+    attempts = history.json()["attempts"]
+    assert len(attempts) == 1
+    assert attempts[0]["attempt_id"] == ev_id
+    assert attempts[0]["score_pct"] == 80.0
+    assert attempts[0]["best_test_score"] == 80.0
+    assert attempts[0]["passed"] is True
+    assert attempts[0]["new_status"] == "verified_passed"
+    assert attempts[0]["recommended_level"] == "intermediate"
+    assert attempts[0]["question_results"] == []
+    assert attempts[0]["recommended_resources"] == []
 
 
 def test_bug09_update_existing_syllabus_preserves_confirmed_and_custom_data(app, client, clock):

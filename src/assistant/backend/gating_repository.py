@@ -899,7 +899,9 @@ def _event_to_attempt(row: NodeStatusEvent, node: RoadmapNode) -> dict:
     }
 
 
-def stage_assessment_history(db, node: RoadmapNode, user_id: str) -> list[dict]:
+def stage_assessment_history(
+    db, node: RoadmapNode, user_id: str, *, limit: int = 50
+) -> list[dict]:
     """Return persisted stage assessment submissions for this learner, newest first."""
     rows = db.scalars(
         select(NodeStatusEvent)
@@ -909,6 +911,7 @@ def stage_assessment_history(db, node: RoadmapNode, user_id: str) -> list[dict]:
             NodeStatusEvent.reason == "assessment_submit",
         )
         .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
+        .limit(limit)
     ).all()
     return [_event_to_attempt(row, node) for row in rows]
 
