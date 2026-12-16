@@ -157,6 +157,19 @@ class AttemptOut(BaseModel):
     citation: ExerciseCitationOut
 
 
+class ExerciseAttemptItemOut(BaseModel):
+    id: str
+    exercise_id: str
+    response: str
+    correct: bool | None
+    created_at: datetime
+
+
+class ExerciseAttemptsOut(BaseModel):
+    node_id: str
+    attempts: list[ExerciseAttemptItemOut] = Field(default_factory=list)
+
+
 def _node(db, node_id, user_id):
     try:
         return owned_node(db, node_id, user_id)
@@ -404,6 +417,39 @@ def attempt(
                     )
         db.commit()
     return result
+
+
+@router.get("/roadmap-nodes/{node_id}/exercises/attempts", response_model=ExerciseAttemptsOut)
+def list_exercise_attempts(
+    node_id: str,
+    db: DB,
+    user: CurrentUser,
+    limit: int = Query(default=50, ge=1, le=200),
+):
+    """Return the learner's persisted exercise attempt history for this stage."""
+    node, _, _ = _node(db, node_id, user.id)
+    rows = db.scalars(
+        select(ExerciseAttempt)
+        .where(
+            ExerciseAttempt.user_id == user.id,
+            ExerciseAttempt.node_id == node.id,
+        )
+        .order_by(ExerciseAttempt.created_at.desc(), ExerciseAttempt.id.desc())
+        .limit(limit)
+    ).all()
+    return {
+        "node_id": node.id,
+        "attempts": [
+            {
+                "id": row.id,
+                "exercise_id": row.exercise_id,
+                "response": row.response,
+                "correct": row.correct,
+                "created_at": row.created_at,
+            }
+            for row in rows
+        ],
+    }
 
 
 class PointerReviewOut(BaseModel):

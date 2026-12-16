@@ -47,7 +47,7 @@
 
 .mina-menu {
   position: absolute;
-  left: clamp(48px, var(--mina-position, 92%), calc(100% - 48px));
+  left: var(--mina-menu-left, clamp(48px, var(--mina-position, 92%), calc(100% - 48px)));
   bottom: calc(var(--mina-lift, 0px) + clamp(108px, 14vw, 166px));
   transform: translateX(-50%);
   width: 184px;

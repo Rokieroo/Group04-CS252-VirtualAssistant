@@ -14,6 +14,7 @@ from app.syllabus.classifier import (
     extract_program_courses,
 )
 from app.syllabus.extract import NotASyllabus, SyllabusDraft, extract_syllabus
+from app.syllabus.merge import merge_previous_syllabus_json
 from app.syllabus.parse import (
     AssessmentItem,
     AssessmentMeta,
@@ -59,6 +60,7 @@ __all__ = [
     "extract_program_courses",
     "extract_syllabus",
     "extract_topic_pages",
+    "merge_previous_syllabus_json",
     "parse_five_blocks",
     "parse_syllabus",
     "preview_syllabus",

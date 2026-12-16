@@ -118,6 +118,11 @@ def _prompt_strings(tree: ast.AST, docstrings: set[int]):
             yield node.lineno, node.value
 
 
+def _authors_questions(text: str) -> bool:
+    words = re.findall(r"\w+", text.casefold())
+    return any(a in words for a in AUTHORING_VERBS) and any(q in words for q in QUESTION_NOUNS)
+
+
 def test_safeguard_no_llm_prompt_asks_a_model_to_author_questions():
     """Safeguard 1A: Static AST scan across src/ ensuring no ungrounded prompt authors questions.
 
@@ -131,12 +136,17 @@ def test_safeguard_no_llm_prompt_asks_a_model_to_author_questions():
         docstrings = _docstrings(tree)
         in_formative = _is_formative_lane(path)
         for lineno, text in _prompt_strings(tree, docstrings):
-            words = text.casefold().split()
-            if any(a in words for a in AUTHORING_VERBS) and any(q in words for q in QUESTION_NOUNS):
+            if _authors_questions(text):
                 if in_formative and _is_grounded_formative_prompt(text):
                     continue
                 offenders.append(f"{path.relative_to(ROOT)}:{lineno}")
     assert offenders == [], f"Found ungrounded LLM prompts attempting to author questions: {offenders}"
+
+
+def test_safeguard_catches_punctuated_question_authoring_prompts():
+    assert _authors_questions("Write three questions, please.")
+    assert _authors_questions("Generate an exercise: step-by-step.")
+    assert not _authors_questions("Summarize the textbook chapter.")
 
 
 def test_safeguard_formative_citation_helper_rejects_omission_prompts():

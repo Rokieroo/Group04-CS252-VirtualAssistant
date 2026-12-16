@@ -254,6 +254,18 @@ export interface RoadmapProposalOut {
   }[];
 }
 
+export interface StageAssessmentAttemptSummaryOut {
+  attempt_id: string;
+  submitted_at: string | null;
+  score_pct: number | null;
+  best_test_score: number | null;
+  passed: boolean | null;
+  threshold_pct: number;
+  new_status: StageStatus;
+  weak_topics: string[];
+  recommended_level: ProficiencyLevel | null;
+}
+
 export interface StageAssessmentOut {
   node_id: string;
   title: string;
@@ -262,6 +274,7 @@ export interface StageAssessmentOut {
   provider: ProviderKind;
   fallback_reason: string | null;
   questions: CitedQuestion[];
+  last_attempt?: StageAssessmentAttemptSummaryOut | null;
 }
 
 export interface QuestionResultOut {
@@ -278,6 +291,8 @@ export interface QuestionResultOut {
 }
 
 export interface AssessmentSubmitOut {
+  attempt_id?: string | null;
+  submitted_at?: string | null;
   score_pct: number;
   best_test_score: number;
   passed: boolean;

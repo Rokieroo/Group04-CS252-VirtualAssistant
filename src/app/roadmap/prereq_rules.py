@@ -24,6 +24,12 @@ from app.roadmap.graph import Edge, find_cycles, node_key
 from app.syllabus.parse import integer
 
 PATH = Path(__file__).resolve().parents[3] / "data/catalog/prerequisites.yaml"
+UNSCHEDULED_WEEK_SORT_KEY = 10**9
+
+
+def week_sort_key(week: int | None) -> int:
+    """Sort dated weeks ascending and place unscheduled (``None``) nodes last."""
+    return week if week is not None else UNSCHEDULED_WEEK_SORT_KEY
 
 # Generic schedule/admin aliases from subjects.yaml that should not trigger
 # canonical prerequisite matches on their own.
@@ -301,7 +307,7 @@ def infer_prerequisites(
     for topic in topics:
         slug = node_key(topic)
         title = str(_topic_value(topic, "title", "") or "")
-        week = integer(_topic_value(topic, "week")) or 1
+        week = integer(_topic_value(topic, "week"))
         aliases = list(_topic_value(topic, "aliases", ()) or ())
         unambiguous = match_topic_concepts(
             title,
@@ -349,10 +355,11 @@ def infer_prerequisites(
     best: dict[tuple[str, str], Edge] = {}
 
     def _record(parent_slug: str, child_slug: str, confidence: float, reason: str) -> None:
+        p_week, c_week = weeks[parent_slug], weeks[child_slug]
         if (
             parent_slug == child_slug
             or confidence < min_confidence
-            or weeks[parent_slug] > weeks[child_slug]
+            or (p_week is not None and c_week is not None and p_week > c_week)
         ):
             return
         pair = (parent_slug, child_slug)
@@ -420,6 +427,7 @@ def infer_prerequisites(
         remove_transitive_edges,
     )
 
-    edges = _resolve_bidirectional_edges(edges, weeks, order)
+    tie_weeks = {slug: week_sort_key(w) for slug, w in weeks.items()}
+    edges = _resolve_bidirectional_edges(edges, tie_weeks, order)
     edges = _drop_strict_cycles(edges, list(weeks))
     return remove_transitive_edges(edges, min_confidence=min_confidence)

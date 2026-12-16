@@ -15,6 +15,7 @@ from app.llm.usage import record_usage
 log = logging.getLogger("app.llm")
 
 TIMEOUT_MS = 90_000  # a slower call counts as a failure, so the next model gets a turn
+INTERACTIVE_TIMEOUT_MS = 25_000  # tighter budget for user-facing interactive calls
 RETRY_DELAYS = (1, 3)  # seconds before retry 1 and retry 2
 MAX_WAIT = 60  # a longer server-requested wait is a daily quota: retrying now cannot succeed
 # USD per 1M tokens (input, output).
@@ -28,7 +29,7 @@ PRICES = {
     "gemini-1.5-flash": (0.075, 0.30),
 }
 
-__all__ = ["GeminiClient", "ModelNotFoundError", "RetryableError"]
+__all__ = ["INTERACTIVE_TIMEOUT_MS", "GeminiClient", "ModelNotFoundError", "RetryableError"]
 
 
 _ModelNotFound = ModelNotFoundError
@@ -70,17 +71,27 @@ def _retry_after(error, *, now: datetime | None = None) -> float | None:
 
 
 class GeminiClient(LLMClient):
-    def __init__(self, api_key: str, models: list[str], thinking: str | None = None):
+    def __init__(
+        self,
+        api_key: str,
+        models: list[str],
+        thinking: str | None = None,
+        *,
+        timeout_ms: int = TIMEOUT_MS,
+    ):
         self.api_key = api_key
         self.models = list(models)  # in priority order; the next one is used when one fails
         self.thinking = thinking  # e.g. "MINIMAL" for plain extraction; None = model default
+        self.timeout_ms = timeout_ms if timeout_ms > 0 else TIMEOUT_MS
         self._client = None  # created on first call so tests never need the SDK
         self._lock = threading.Lock()  # callers may share one client across threads
         self._cooldown_until: dict[str, float] = {}
 
     def complete(self, prompt: str, *, system: str = "", json_schema: dict | None = None,
                  max_tokens: int = 1024, temperature: float = 0.2,
-                 pdf: bytes | None = None) -> LLMResult:
+                 pdf: bytes | None = None, timeout_ms: int | None = None) -> LLMResult:
+        if timeout_ms is not None and timeout_ms <= 0:
+            timeout_ms = None
         start = time.monotonic()
         with self._lock:
             all_models = list(self.models)
@@ -92,8 +103,10 @@ class GeminiClient(LLMClient):
             last = model == models[-1]
             try:
                 # Only the last model retries: any other hands over at once (overload, timeout).
-                text, input_tokens, output_tokens = self._with_retries(
-                    model, last, prompt, system, json_schema, max_tokens, temperature, pdf)
+                args = (prompt, system, json_schema, max_tokens, temperature, pdf)
+                if timeout_ms is not None:
+                    args = (*args, timeout_ms)
+                text, input_tokens, output_tokens = self._with_retries(model, last, *args)
                 break
             except RetryableError as e:
                 if isinstance(e, ModelNotFoundError):  # missing model: skip permanently
@@ -154,7 +167,8 @@ class GeminiClient(LLMClient):
         raise AssertionError("unreachable")  # the last attempt returns or raises
 
     def _generate(self, model: str, prompt: str, system: str, json_schema: dict | None,
-                  max_tokens: int, temperature: float, pdf: bytes | None) -> tuple[str, int, int]:
+                  max_tokens: int, temperature: float, pdf: bytes | None,
+                  timeout_ms: int | None = None) -> tuple[str, int, int]:
         import ssl
 
         import httpx
@@ -168,10 +182,11 @@ class GeminiClient(LLMClient):
                 # otherwise fails every call with CERTIFICATE_VERIFY_FAILED.
                 verify = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
                 self._client = genai.Client(api_key=self.api_key, http_options=types.HttpOptions(
-                    timeout=TIMEOUT_MS, client_args={"verify": verify}))
+                    timeout=self.timeout_ms, client_args={"verify": verify}))
         effective_max_tokens = (
             min(max_tokens, 8192) if model.startswith(("gemini-1.5-", "gemini-2.0-")) else max_tokens
         )
+        effective_timeout = self.timeout_ms if timeout_ms is None else timeout_ms
         config = types.GenerateContentConfig(
             system_instruction=system or None,
             max_output_tokens=effective_max_tokens,
@@ -180,6 +195,11 @@ class GeminiClient(LLMClient):
             response_json_schema=json_schema,
             thinking_config=(types.ThinkingConfig(thinking_level=self.thinking)
                              if self.thinking else None),
+            http_options=(
+                types.HttpOptions(timeout=effective_timeout)
+                if timeout_ms is not None
+                else None
+            ),
         )
         contents = ([types.Part.from_bytes(data=pdf, mime_type="application/pdf"), prompt]
                     if pdf is not None else prompt)

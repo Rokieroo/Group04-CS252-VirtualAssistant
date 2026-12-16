@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import logging
 import sys
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
+from typing import TypeVar
 
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import delete, select
@@ -25,6 +27,7 @@ from app.syllabus import (
     InvalidSyllabusResponse,
     NotASyllabus,
     course_code_warning,
+    merge_previous_syllabus_json,
     parse_five_blocks,
     parse_syllabus,
 )
@@ -161,11 +164,59 @@ def _course_syllabus(db, course_id: str, syllabus_id: str) -> Syllabus:
     return syllabus
 
 
+_RowT = TypeVar("_RowT")
+_merge_previous_syllabus_json = merge_previous_syllabus_json
 _CLEARABLE_COURSE_INFO_FIELDS = ("code", "credits", "term_start", "term_end", "source_page")
 
 
-def _apply_course_info_updates(info: CourseInfo, ci, course: Course | None) -> None:
-    """Apply parsed CourseInfo fields while honoring explicitly cleared fields."""
+def _append_manual_rows(
+    current: list[_RowT],
+    previous: list[_RowT],
+    *,
+    key_fn: Callable[[_RowT], object],
+    clone_fn: Callable[[_RowT], _RowT],
+) -> None:
+    """Carry forward user-entered rows (``source_page is None``) absent from the new revision."""
+    seen = {key_fn(row) for row in current}
+    for prev in previous:
+        if getattr(prev, "source_page", None) is not None:
+            continue
+        key = key_fn(prev)
+        if key not in seen:
+            current.append(clone_fn(prev))
+            seen.add(key)
+
+
+def _apply_course_info(
+    db,
+    course_id: str,
+    syllabus: Syllabus,
+    course: Course | None,
+    info: CourseInfo | None,
+    ci,
+    *,
+    preserve: bool,
+) -> CourseInfo:
+    """Apply parsed CourseInfo updates, either preserving confirmed metadata or honoring explicit clears."""
+    if info is None:
+        info = CourseInfo(course_id=course_id, syllabus_id=syllabus.id)
+        db.add(info)
+    else:
+        info.syllabus_id = syllabus.id
+
+    if preserve:
+        info.code = info.code or ci.code
+        info.title = info.title or ci.title or (course.title if course else "")
+        info.credits = info.credits if info.credits is not None else ci.credits
+        info.language = info.language or ci.language or (course.language if course else "vi")
+        info.term_start = info.term_start or ci.term_start
+        info.term_end = info.term_end or ci.term_end
+        info.description = info.description or ci.description
+        info.source_page = info.source_page if info.source_page is not None else ci.source_page
+        if course is not None and not course.code and info.code:
+            course.code = info.code
+        return info
+
     for field in _CLEARABLE_COURSE_INFO_FIELDS:
         value = getattr(ci, field)
         if field in ci.present_fields or value is not None:
@@ -189,6 +240,9 @@ def _apply_course_info_updates(info: CourseInfo, ci, course: Course | None) -> N
             course.code = ci.code
         elif "code" in ci.present_fields:
             course.code = None
+        if ci.language in {"vi", "en"}:
+            course.language = ci.language
+    return info
 
 
 def _save_syllabus(
@@ -211,8 +265,29 @@ def _save_syllabus(
         if data.course_info is not None
         else None,
     )
+    previous_syllabus = latest_syllabus(db, course_id) if syllabus is None else None
+    is_parsed_revision = (
+        syllabus is None
+        and previous_syllabus is not None
+        and "parsed" in data.model_fields_set
+    )
+    prev_outcomes: list[LearningOutcome] = []
+    prev_assessments: list[Assessment] = []
+    prev_textbooks: list[CourseTextbook] = []
+    if is_parsed_revision and previous_syllabus is not None:
+        prev_outcomes, prev_assessments = syllabus_children(db, previous_syllabus.id)
+        prev_textbooks = list(
+            db.scalars(
+                select(CourseTextbook).where(CourseTextbook.syllabus_id == previous_syllabus.id)
+            )
+        )
     if syllabus is None:
-        syllabus = Syllabus(course_id=course_id, raw_text=parts.raw_text or "")
+        merged_raw = (
+            merge_previous_syllabus_json(previous_syllabus.raw_text, parts.raw_text)
+            if is_parsed_revision and previous_syllabus is not None
+            else parts.raw_text
+        )
+        syllabus = Syllabus(course_id=course_id, raw_text=merged_raw or "")
         db.add(syllabus)
         db.flush()
     elif parts.raw_text is not None:
@@ -226,18 +301,21 @@ def _save_syllabus(
 
     course = db.get(Course, course_id)
     info = db.get(CourseInfo, course_id)
+    had_existing_info = info is not None
     previous_term_start = info.term_start if info is not None else None
     # course_info is one row per course: only the course's latest syllabus may write it,
     # so saving an older syllabus cannot clobber newer metadata or term_start (#408).
     latest = latest_syllabus(db, course_id)
     writes_course_info = info is None or latest is None or latest.id == syllabus.id
     if blocks.course_info is not None and writes_course_info:
-        if info is None:
-            info = CourseInfo(course_id=course_id, syllabus_id=syllabus.id)
-            db.add(info)
-        else:
-            info.syllabus_id = syllabus.id
-        _apply_course_info_updates(info, blocks.course_info, course)
+        preserve = (
+            is_parsed_revision
+            and had_existing_info
+            and "course_info" not in data.model_fields_set
+        )
+        info = _apply_course_info(
+            db, course_id, syllabus, course, info, blocks.course_info, preserve=preserve
+        )
     elif info is None and course is not None:
         info = CourseInfo(
             course_id=course_id,
@@ -248,62 +326,132 @@ def _save_syllabus(
         )
         db.add(info)
 
-    if parts.outcomes is not None:
-        db.execute(
-            delete(LearningOutcome).where(LearningOutcome.syllabus_id == syllabus.id)
-        )
-        pages = blocks.outcome_pages or []
-        outcome_rows = [
-            LearningOutcome(
-                syllabus_id=syllabus.id,
-                source_page=pages[idx] if idx < len(pages) else None,
-                **asdict(row),
+    outcome_rows: list[LearningOutcome] | None = None
+    if parts.outcomes is not None or (
+        is_parsed_revision and any(o.source_page is None for o in prev_outcomes)
+    ):
+        outcome_rows = []
+        if parts.outcomes is not None:
+            db.execute(
+                delete(LearningOutcome).where(LearningOutcome.syllabus_id == syllabus.id)
             )
-            for idx, row in enumerate(parts.outcomes)
-        ]
+            pages = blocks.outcome_pages or []
+            outcome_rows = [
+                LearningOutcome(
+                    syllabus_id=syllabus.id,
+                    source_page=pages[idx] if idx < len(pages) else None,
+                    **asdict(row),
+                )
+                for idx, row in enumerate(parts.outcomes)
+            ]
+        if is_parsed_revision:
+            _append_manual_rows(
+                outcome_rows,
+                prev_outcomes,
+                key_fn=lambda r: (
+                    (r.code or "").strip().casefold(),
+                    (r.description or "").strip().casefold(),
+                ),
+                clone_fn=lambda p: LearningOutcome(
+                    syllabus_id=syllabus.id,
+                    code=p.code,
+                    description=p.description,
+                    bloom_level=p.bloom_level,
+                    source_page=None,
+                ),
+            )
         db.add_all(outcome_rows)
-    if parts.assessments is not None:
-        db.execute(delete(Assessment).where(Assessment.syllabus_id == syllabus.id))
+
+    assessment_rows: list[Assessment] | None = None
+    if parts.assessments is not None or (
+        is_parsed_revision and any(a.source_page is None for a in prev_assessments)
+    ):
         topic_weeks = [node.week for node in week_topics(syllabus.raw_text) if node.week is not None]
         term_start = info.term_start if info is not None else None
-        metas = blocks.assessment_meta or []
         assessment_rows = []
-        for idx, row in enumerate(parts.assessments):
-            meta = metas[idx] if idx < len(metas) else None
-            due_date = meta.due_date if meta is not None else None
-            assessment_rows.append(
-                Assessment(
-                    syllabus_id=syllabus.id,
-                    kind=meta.kind if meta is not None else None,
-                    due_date=due_date,
-                    resolved_week=resolve_week(
-                        row.due_week,
+        if parts.assessments is not None:
+            db.execute(delete(Assessment).where(Assessment.syllabus_id == syllabus.id))
+            metas = blocks.assessment_meta or []
+            for idx, row in enumerate(parts.assessments):
+                meta = metas[idx] if idx < len(metas) else None
+                due_date = meta.due_date if meta is not None else None
+                assessment_rows.append(
+                    Assessment(
+                        syllabus_id=syllabus.id,
+                        kind=meta.kind if meta is not None else None,
                         due_date=due_date,
+                        resolved_week=resolve_week(
+                            row.due_week,
+                            due_date=due_date,
+                            term_start=term_start,
+                            topic_weeks=topic_weeks,
+                            is_milestone=True,
+                        ),
+                        source_page=meta.source_page if meta is not None else None,
+                        **asdict(row),
+                    )
+                )
+        if is_parsed_revision:
+            _append_manual_rows(
+                assessment_rows,
+                prev_assessments,
+                key_fn=lambda r: (r.name or "").strip().casefold(),
+                clone_fn=lambda p: Assessment(
+                    syllabus_id=syllabus.id,
+                    name=p.name,
+                    weight=p.weight,
+                    due_week=p.due_week,
+                    kind=p.kind,
+                    due_date=p.due_date,
+                    resolved_week=resolve_week(
+                        p.due_week,
+                        due_date=p.due_date,
                         term_start=term_start,
                         topic_weeks=topic_weeks,
                         is_milestone=True,
                     ),
-                    source_page=meta.source_page if meta is not None else None,
-                    **asdict(row),
-                )
+                    source_page=None,
+                ),
             )
         db.add_all(assessment_rows)
-    if blocks.textbooks is not None:
-        db.execute(
-            delete(CourseTextbook).where(CourseTextbook.syllabus_id == syllabus.id)
-        )
-        db.add_all(
-            CourseTextbook(
-                course_id=course_id,
-                syllabus_id=syllabus.id,
-                title=tb.title,
-                authors=tb.authors,
-                required=tb.required,
-                url=tb.url,
-                source_page=tb.source_page,
+
+    tb_rows: list[CourseTextbook] | None = None
+    if blocks.textbooks is not None or (
+        is_parsed_revision and any(tb.source_page is None for tb in prev_textbooks)
+    ):
+        tb_rows = []
+        if blocks.textbooks is not None:
+            db.execute(
+                delete(CourseTextbook).where(CourseTextbook.syllabus_id == syllabus.id)
             )
-            for tb in blocks.textbooks
-        )
+            tb_rows = [
+                CourseTextbook(
+                    course_id=course_id,
+                    syllabus_id=syllabus.id,
+                    title=tb.title,
+                    authors=tb.authors,
+                    required=tb.required,
+                    url=tb.url,
+                    source_page=tb.source_page,
+                )
+                for tb in blocks.textbooks
+            ]
+        if is_parsed_revision:
+            _append_manual_rows(
+                tb_rows,
+                prev_textbooks,
+                key_fn=lambda tb: (tb.title or "").strip().casefold(),
+                clone_fn=lambda p: CourseTextbook(
+                    course_id=course_id,
+                    syllabus_id=syllabus.id,
+                    title=p.title,
+                    authors=p.authors,
+                    required=p.required,
+                    url=p.url,
+                    source_page=None,
+                ),
+            )
+        db.add_all(tb_rows)
     if info is not None and writes_course_info and info.term_start != previous_term_start:
         db.flush()
         _core_attr("sync_dated_milestone_weeks", sync_dated_milestone_weeks)(
@@ -321,6 +469,17 @@ def _save_syllabus(
                 info, blocks.course_info, writes_course_info, submitted_ci_fields
             ),
             blocks.textbooks,
+        )
+    elif is_parsed_revision:
+        # Ensure carried-forward user-entered items and preserved CourseInfo reflect in parsed JSON.
+        _sync_parsed_rows(
+            syllabus,
+            outcome_rows,
+            assessment_rows,
+            info
+            if had_existing_info and writes_course_info and "course_info" not in data.model_fields_set
+            else None,
+            tb_rows,
         )
     db.commit()
     _refresh_sources_after_save(db, course_id, source_refreshes, now)

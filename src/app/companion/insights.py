@@ -32,10 +32,12 @@ def build_course_insight(
     else:
         tone = "encourage"
 
-    tested_suffix = f" về {last_test_stage_title}" if last_test_stage_title else ""
-    next_step_label = f"về {active_stage_title}" if active_stage_title else f"Tuần {current_week}"
-    tested_en = f" on {last_test_stage_title}" if last_test_stage_title else ""
-    next_step_en = active_stage_title if active_stage_title else f"Week {current_week}"
+    clean_last = (last_test_stage_title or "").strip().rstrip(".")
+    clean_active = (active_stage_title or "").strip().rstrip(".")
+    tested_suffix = f" về {clean_last}" if clean_last else ""
+    next_step_label = f"về {clean_active}" if clean_active else f"Tuần {current_week}"
+    tested_en = f" on {clean_last}" if clean_last else ""
+    next_step_en = clean_active if clean_active else f"Week {current_week}"
     if tone == "celebrate":
         if last_test_score_pct is not None:
             message_vi = (

@@ -6,13 +6,24 @@
     {
       "id": "nmlt",
       "name": "Introduction to Programming (NMLT)",
+      "name_vi": "Nhập môn Lập trình (NMLT)",
       "tier": 1,
       "syllabus_id": null,
       "clos": [
+        "Write small programs using variables, data types, expressions, and I/O.",
+        "Use branching, loops, and functions to solve introductory problems."
+      ],
+      "clos_vi": [
         "Viết chương trình nhỏ với biến, kiểu dữ liệu, biểu thức và nhập/xuất.",
         "Dùng cấu trúc rẽ nhánh, vòng lặp và hàm để giải bài toán đơn giản."
       ],
       "topics": [
+        "Variables and data types",
+        "Conditionals and loops",
+        "Functions",
+        "One-dimensional arrays"
+      ],
+      "topics_vi": [
         "Biến và kiểu dữ liệu",
         "Rẽ nhánh và vòng lặp",
         "Hàm",
@@ -22,13 +33,24 @@
     {
       "id": "ktlt",
       "name": "Programming Techniques (KTLT)",
+      "name_vi": "Kỹ thuật Lập trình (KTLT)",
       "tier": 1,
       "syllabus_id": null,
       "clos": [
+        "Structure modular programs with pointers and dynamic memory allocation.",
+        "Implement recursion and work with files, strings, and structs."
+      ],
+      "clos_vi": [
         "Tổ chức chương trình thành hàm và module; dùng con trỏ và cấp phát động.",
         "Cài đặt đệ quy và xử lý tệp, chuỗi, cấu trúc."
       ],
       "topics": [
+        "Pointers and dynamic allocation",
+        "Recursion",
+        "Strings and structs",
+        "File I/O"
+      ],
+      "topics_vi": [
         "Con trỏ và cấp phát động",
         "Đệ quy",
         "Chuỗi và cấu trúc",
@@ -36,15 +58,82 @@
       ]
     },
     {
+      "id": "calculus",
+      "name": "Calculus",
+      "name_vi": "Giải tích / Vi tích phân",
+      "tier": 1,
+      "syllabus_id": null,
+      "clos": [
+        "Compute derivatives, gradients, and integrals of single- and multi-variable functions.",
+        "Apply multivariable calculus and chain rule to optimization problems."
+      ],
+      "clos_vi": [
+        "Tính đạo hàm, gradient và tích phân của hàm một biến và nhiều biến.",
+        "Vận dụng giải tích nhiều biến và quy tắc dây chuyền cho bài toán tối ưu."
+      ],
+      "topics": [
+        "Limits and continuity",
+        "Derivatives and chain rule",
+        "Partial derivatives and gradients",
+        "Integration and optimization"
+      ],
+      "topics_vi": [
+        "Giới hạn và tính liên tục",
+        "Đạo hàm và quy tắc dây chuyền",
+        "Đạo hàm riêng và gradient",
+        "Tích phân và tối ưu hóa"
+      ]
+    },
+    {
+      "id": "linear_algebra",
+      "name": "Linear Algebra",
+      "name_vi": "Đại số tuyến tính",
+      "tier": 1,
+      "syllabus_id": null,
+      "clos": [
+        "Perform matrix operations, solve linear systems, and analyze vector spaces.",
+        "Compute eigenvalues, eigenvectors, and singular value decompositions."
+      ],
+      "clos_vi": [
+        "Thực hiện phép toán ma trận, giải hệ tuyến tính và phân tích không gian vectơ.",
+        "Tính trị riêng, vectơ riêng và phân rã giá trị kỳ dị (SVD)."
+      ],
+      "topics": [
+        "Vectors and linear systems",
+        "Matrix operations and rank",
+        "Eigenvalues and eigenvectors",
+        "Matrix decompositions (SVD, PCA)"
+      ],
+      "topics_vi": [
+        "Vectơ và hệ phương trình tuyến tính",
+        "Phép toán ma trận và hạng ma trận",
+        "Trị riêng và vectơ riêng",
+        "Phân rã ma trận (SVD, PCA)"
+      ]
+    },
+    {
       "id": "dsa",
       "name": "Data Structures and Algorithms",
+      "name_vi": "Cấu trúc dữ liệu và Giải thuật",
       "tier": 2,
       "syllabus_id": "SYL-03",
       "clos": [
+        "Analyze time and space complexity of algorithms.",
+        "Implement linear structures, trees, hash tables, and graph algorithms."
+      ],
+      "clos_vi": [
         "Phân tích độ phức tạp thời gian và bộ nhớ của thuật toán.",
         "Cài đặt cấu trúc dữ liệu tuyến tính, cây, bảng băm và thuật toán đồ thị."
       ],
       "topics": [
+        "Complexity analysis",
+        "Lists, stacks, and queues",
+        "Sorting and searching",
+        "Binary search trees and heaps",
+        "Hash tables",
+        "Graphs: BFS, DFS, and shortest paths"
+      ],
+      "topics_vi": [
         "Phân tích độ phức tạp",
         "Danh sách, ngăn xếp, hàng đợi",
         "Sắp xếp và tìm kiếm",
@@ -56,13 +145,24 @@
     {
       "id": "oop",
       "name": "Object-Oriented Programming",
+      "name_vi": "Lập trình Hướng đối tượng",
       "tier": 2,
       "syllabus_id": null,
       "clos": [
+        "Model software systems with classes, objects, and class relationships.",
+        "Apply encapsulation, inheritance, and polymorphism for extensible design."
+      ],
+      "clos_vi": [
         "Mô hình hoá bài toán bằng lớp, đối tượng và quan hệ giữa các lớp.",
         "Dùng đóng gói, kế thừa và đa hình để thiết kế chương trình dễ mở rộng."
       ],
       "topics": [
+        "Classes and objects",
+        "Encapsulation",
+        "Inheritance",
+        "Polymorphism and abstract classes"
+      ],
+      "topics_vi": [
         "Lớp và đối tượng",
         "Đóng gói",
         "Kế thừa",
@@ -70,15 +170,54 @@
       ]
     },
     {
+      "id": "prob_stats",
+      "name": "Probability and Statistics",
+      "name_vi": "Xác suất và Thống kê",
+      "tier": 2,
+      "syllabus_id": null,
+      "clos": [
+        "Model uncertainty with random variables, Bayes' theorem, and common distributions.",
+        "Estimate parameters via MLE/MAP and evaluate hypotheses."
+      ],
+      "clos_vi": [
+        "Mô hình hóa bất định bằng biến ngẫu nhiên, định lý Bayes và các phân phối.",
+        "Ước lượng tham số bằng MLE/MAP và kiểm định giả thuyết."
+      ],
+      "topics": [
+        "Conditional probability and Bayes' theorem",
+        "Random variables and expectations",
+        "Normal and Bernoulli distributions",
+        "Maximum likelihood estimation and hypothesis testing"
+      ],
+      "topics_vi": [
+        "Xác suất có điều kiện và định lý Bayes",
+        "Biến ngẫu nhiên và kỳ vọng",
+        "Phân phối chuẩn và Bernoulli",
+        "Ước lượng hợp lý cực đại và kiểm định giả thuyết"
+      ]
+    },
+    {
       "id": "db",
       "name": "Database Systems",
+      "name_vi": "Hệ cơ sở dữ liệu",
       "tier": 3,
       "syllabus_id": "SYL-02",
       "clos": [
+        "Design ER models and normalized relational database schemas.",
+        "Write SQL queries and explain transactions and concurrency control."
+      ],
+      "clos_vi": [
         "Thiết kế mô hình ER và lược đồ quan hệ chuẩn hoá.",
         "Viết truy vấn SQL và giải thích giao tác, điều khiển đồng thời."
       ],
       "topics": [
+        "Relational data model",
+        "SQL",
+        "Functional dependencies and normalization",
+        "B+ tree index",
+        "Transactions and concurrency control"
+      ],
+      "topics_vi": [
         "Mô hình dữ liệu quan hệ",
         "SQL",
         "Phụ thuộc hàm và chuẩn hoá",
@@ -89,18 +228,84 @@
     {
       "id": "os",
       "name": "Operating Systems",
+      "name_vi": "Hệ điều hành",
       "tier": 3,
       "syllabus_id": "SYL-04",
       "clos": [
+        "Explain processes, threads, and CPU scheduling algorithms.",
+        "Solve synchronization problems and evaluate virtual memory and file systems."
+      ],
+      "clos_vi": [
         "Giải thích tiến trình, luồng và lập lịch CPU.",
         "Giải quyết đồng bộ hoá và đánh giá quản lý bộ nhớ ảo, hệ thống tệp."
       ],
       "topics": [
+        "Processes and threads",
+        "CPU scheduling",
+        "Synchronization",
+        "Virtual memory",
+        "File systems"
+      ],
+      "topics_vi": [
         "Tiến trình và luồng",
         "Lập lịch CPU",
         "Đồng bộ hoá",
         "Bộ nhớ ảo",
         "Hệ thống tệp"
+      ]
+    },
+    {
+      "id": "ml",
+      "name": "Machine Learning",
+      "name_vi": "Máy học (Machine Learning)",
+      "tier": 3,
+      "syllabus_id": null,
+      "clos": [
+        "Train and evaluate supervised models for regression and classification.",
+        "Prevent overfitting with regularization, cross-validation, and neural architectures."
+      ],
+      "clos_vi": [
+        "Huấn luyện và đánh giá các mô hình học có giám sát cho hồi quy và phân loại.",
+        "Kiểm soát quá khớp bằng chuẩn hóa, kiểm định chéo và mạng nơ-ron."
+      ],
+      "topics": [
+        "Linear and logistic regression",
+        "Bias-variance tradeoff and regularization",
+        "Decision trees, ensembles, and clustering",
+        "Neural networks and backpropagation"
+      ],
+      "topics_vi": [
+        "Hồi quy tuyến tính và hồi quy logistic",
+        "Đánh đổi bias-variance và chuẩn hóa",
+        "Cây quyết định, ensemble và phân cụm",
+        "Mạng nơ-ron và lan truyền ngược"
+      ]
+    },
+    {
+      "id": "ai",
+      "name": "Artificial Intelligence",
+      "name_vi": "Trí tuệ nhân tạo",
+      "tier": 3,
+      "syllabus_id": null,
+      "clos": [
+        "Formulate search problems and apply informed heuristic search and adversarial game search.",
+        "Represent uncertainty with probabilistic reasoning and Markov decision processes."
+      ],
+      "clos_vi": [
+        "Phát biểu bài toán tìm kiếm và áp dụng tìm kiếm heuristic, đối kháng.",
+        "Biểu diễn bất định bằng suy luận xác suất và quá trình quyết định Markov."
+      ],
+      "topics": [
+        "Uninformed and heuristic search (A*)",
+        "Constraint satisfaction and adversarial search",
+        "Bayesian networks and probabilistic reasoning",
+        "Reinforcement learning foundations"
+      ],
+      "topics_vi": [
+        "Tìm kiếm mù và tìm kiếm heuristic (A*)",
+        "Thỏa mãn ràng buộc và tìm kiếm đối kháng",
+        "Mạng Bayes và suy luận xác suất",
+        "Nền tảng học tăng cường"
       ]
     }
   ],
@@ -108,32 +313,74 @@
     {
       "from": "nmlt",
       "to": "ktlt",
-      "reason": "Kỹ thuật lập trình dựa trên biến, hàm và vòng lặp đã học ở Nhập môn lập trình."
+      "reason": "Programming techniques build on variables, functions, and loops from introductory programming.",
+      "reason_vi": "Kỹ thuật lập trình dựa trên biến, hàm và vòng lặp đã học ở Nhập môn lập trình."
     },
     {
       "from": "ktlt",
       "to": "dsa",
-      "reason": "Cài đặt danh sách liên kết và cây cần con trỏ, cấp phát động và đệ quy."
+      "reason": "Implementing linked lists and trees relies on pointers, dynamic allocation, and recursion.",
+      "reason_vi": "Cài đặt danh sách liên kết và cây cần con trỏ, cấp phát động và đệ quy."
     },
     {
       "from": "ktlt",
       "to": "oop",
-      "reason": "Lập trình hướng đối tượng tổ chức lại hàm, cấu trúc và module thành lớp."
+      "reason": "Object-oriented programming reorganizes functions, structs, and modules into classes.",
+      "reason_vi": "Lập trình hướng đối tượng tổ chức lại hàm, cấu trúc và module thành lớp."
+    },
+    {
+      "from": "calculus",
+      "to": "prob_stats",
+      "reason": "Continuous probability distributions and expectation integrals depend on calculus.",
+      "reason_vi": "Phân phối xác suất liên tục và tích phân kỳ vọng dựa trên giải tích."
     },
     {
       "from": "dsa",
       "to": "db",
-      "reason": "Chỉ mục và xử lý truy vấn dùng cây B+ và bảng băm."
+      "reason": "Database indexing and query execution use B+ trees and hash tables.",
+      "reason_vi": "Chỉ mục và xử lý truy vấn dùng cây B+ và bảng băm."
     },
     {
       "from": "dsa",
       "to": "os",
-      "reason": "Lập lịch và quản lý bộ nhớ dùng hàng đợi, heap và bảng băm."
+      "reason": "Scheduling and memory management use queues, heaps, and hash tables.",
+      "reason_vi": "Lập lịch và quản lý bộ nhớ dùng hàng đợi, heap và bảng băm."
     },
     {
       "from": "oop",
       "to": "db",
-      "reason": "Thiết kế ER và ánh xạ dữ liệu vận dụng mô hình hoá thực thể bằng lớp."
+      "reason": "ER design and data mapping apply object and class modeling concepts.",
+      "reason_vi": "Thiết kế ER và ánh xạ dữ liệu vận dụng mô hình hoá thực thể bằng lớp."
+    },
+    {
+      "from": "linear_algebra",
+      "to": "ml",
+      "reason": "Feature vectors, matrix multiplication, and SVD underpin machine learning models.",
+      "reason_vi": "Vectơ đặc trưng, nhân ma trận và SVD là nền tảng cho mô hình máy học."
+    },
+    {
+      "from": "prob_stats",
+      "to": "ml",
+      "reason": "Maximum likelihood, loss functions, and uncertainty estimation come from probability and statistics.",
+      "reason_vi": "Hợp lý cực đại, hàm mất mát và ước lượng bất định xuất phát từ xác suất thống kê."
+    },
+    {
+      "from": "dsa",
+      "to": "ml",
+      "reason": "Efficient data structures and optimization algorithms enable scalable training.",
+      "reason_vi": "Cấu trúc dữ liệu và giải thuật hiệu quả giúp huấn luyện mô hình quy mô lớn."
+    },
+    {
+      "from": "dsa",
+      "to": "ai",
+      "reason": "Graph traversal, priority queues, and complexity analysis power AI search.",
+      "reason_vi": "Duyệt đồ thị, hàng đợi ưu tiên và phân tích độ phức tạp là cốt lõi của tìm kiếm AI."
+    },
+    {
+      "from": "prob_stats",
+      "to": "ai",
+      "reason": "Bayesian reasoning and decision-making under uncertainty rely on probability.",
+      "reason_vi": "Suy luận Bayes và ra quyết định dưới bất định dựa trên xác suất."
     }
   ]
 }

@@ -392,6 +392,7 @@ def get_or_generate_nodes_recommendations(
                 now,
                 limit=limit,
                 limits_by_node=wanted_by_node,
+                catalog_limit=limit,
                 outcomes_by_course=outcomes_map,
                 target_proficiency_by_node=explicit_targets,
                 catalog=catalog,

@@ -4248,6 +4248,66 @@
         }
       }
     },
+    "/api/v1/roadmap-nodes/{node_id}/exercises/attempts": {
+      "get": {
+        "tags": [
+          "Node learning and graph"
+        ],
+        "summary": "List Exercise Attempts",
+        "description": "Return the learner's persisted exercise attempt history for this stage.",
+        "operationId": "list_exercise_attempts_api_v1_roadmap_nodes__node_id__exercises_attempts_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseAttemptsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roadmap-nodes/{node_id}/exercise-pointers": {
       "get": {
         "tags": [
@@ -5556,6 +5616,66 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StageAssessmentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roadmap-nodes/{node_id}/assessment/attempts": {
+      "get": {
+        "tags": [
+          "Program Map"
+        ],
+        "summary": "Get Stage Assessment Attempts",
+        "description": "Return persisted stage assessment submission history for the learner.",
+        "operationId": "get_stage_assessment_attempts_api_v1_roadmap_nodes__node_id__assessment_attempts_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Node Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageAssessmentHistoryOut"
                 }
               }
             }
@@ -7242,6 +7362,29 @@
       },
       "AssessmentSubmitOut": {
         "properties": {
+          "attempt_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Id"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
           "score_pct": {
             "type": "number",
             "title": "Score Pct"
@@ -9397,6 +9540,67 @@
           "actual_minutes"
         ],
         "title": "EntryOut"
+      },
+      "ExerciseAttemptItemOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "exercise_id": {
+            "type": "string",
+            "title": "Exercise Id"
+          },
+          "response": {
+            "type": "string",
+            "title": "Response"
+          },
+          "correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "exercise_id",
+          "response",
+          "correct",
+          "created_at"
+        ],
+        "title": "ExerciseAttemptItemOut"
+      },
+      "ExerciseAttemptsOut": {
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseAttemptItemOut"
+            },
+            "type": "array",
+            "title": "Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id"
+        ],
+        "title": "ExerciseAttemptsOut"
       },
       "ExerciseCitationOut": {
         "properties": {
@@ -14816,6 +15020,230 @@
         ],
         "title": "SourceSummaryOut"
       },
+      "StageAssessmentAttemptOut": {
+        "properties": {
+          "attempt_id": {
+            "type": "string",
+            "title": "Attempt Id"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "score_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Pct"
+          },
+          "best_test_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Test Score"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "threshold_pct": {
+            "type": "integer",
+            "title": "Threshold Pct",
+            "default": 70
+          },
+          "new_status": {
+            "type": "string",
+            "title": "New Status"
+          },
+          "unlocked_next_node_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unlocked Next Node Ids"
+          },
+          "weak_topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Weak Topics"
+          },
+          "recommended_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "basic",
+                  "intermediate",
+                  "advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Level"
+          },
+          "question_results": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionResultOut"
+            },
+            "type": "array",
+            "title": "Question Results"
+          },
+          "recommended_resources": {
+            "items": {
+              "$ref": "#/components/schemas/RecommendedResourceBriefOut"
+            },
+            "type": "array",
+            "title": "Recommended Resources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attempt_id",
+          "new_status"
+        ],
+        "title": "StageAssessmentAttemptOut"
+      },
+      "StageAssessmentAttemptSummaryOut": {
+        "properties": {
+          "attempt_id": {
+            "type": "string",
+            "title": "Attempt Id"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "score_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Pct"
+          },
+          "best_test_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Test Score"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "threshold_pct": {
+            "type": "integer",
+            "title": "Threshold Pct",
+            "default": 70
+          },
+          "new_status": {
+            "type": "string",
+            "title": "New Status"
+          },
+          "weak_topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Weak Topics"
+          },
+          "recommended_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "basic",
+                  "intermediate",
+                  "advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Level"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attempt_id",
+          "new_status"
+        ],
+        "title": "StageAssessmentAttemptSummaryOut",
+        "description": "Anti-cheat safe summary of the latest stage assessment attempt."
+      },
+      "StageAssessmentHistoryOut": {
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/StageAssessmentAttemptOut"
+            },
+            "type": "array",
+            "title": "Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "node_id"
+        ],
+        "title": "StageAssessmentHistoryOut"
+      },
       "StageAssessmentOut": {
         "properties": {
           "node_id": {
@@ -14862,6 +15290,16 @@
             },
             "type": "array",
             "title": "Questions"
+          },
+          "last_attempt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StageAssessmentAttemptSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

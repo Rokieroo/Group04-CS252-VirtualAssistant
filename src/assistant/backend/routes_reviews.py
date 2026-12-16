@@ -224,7 +224,11 @@ def submit_review(
     else:
         reviewed_at = now
 
-    card = db.get(ReviewCard, (user.id, item_id))
+    card = db.scalar(
+        select(ReviewCard)
+        .where(ReviewCard.user_id == user.id, ReviewCard.item_id == item_id)
+        .with_for_update()
+    )
     if (
         card is not None
         and card.last_review is not None
@@ -315,6 +319,10 @@ def submit_review(
             )
             if existing is not None:
                 return _replay_or_conflict(db, existing, user.id, item_id, data)
+        if db.get(ReviewCard, (user.id, item_id)) is not None:
+            raise HTTPException(
+                409, "Review already submitted concurrently; retry"
+            ) from None
         raise
 
     return response_out

@@ -732,13 +732,18 @@ def import_program_curriculum(
     """Persist multi-course curriculum courses & cycle-free prerequisites into Program Map."""
     raw_courses = list(payload.get("courses") or [])
     raw_edges = list(payload.get("edges") or [])
-    if not raw_courses and payload.get("raw_text"):
+    if not raw_courses and (payload.get("raw_text") or "").strip():
         extracted_courses, extracted_edges = extract_program_curriculum(
             str(payload["raw_text"])
         )
         raw_courses = extracted_courses
         if not raw_edges:
             raw_edges = extracted_edges
+    raw_courses = [
+        item for item in raw_courses if str(item.get("title") or "").strip()
+    ]
+    if not raw_courses:
+        raise ValueError("no_courses")
 
     existing_courses = list(
         db.scalars(select(Course).where(Course.owner_id == user.id))

@@ -602,7 +602,9 @@ def test_partial_course_info_put_clears_only_explicit_none_fields(client, header
     )
 
 
-def test_clearing_course_info_title_and_language_resets_to_course_defaults(client, headers):
+def test_clearing_course_info_title_and_language_resets_to_course_defaults(app, client, headers):
+    from assistant.backend.models import Course
+
     course_id = client.post(
         "/api/v1/courses",
         headers=headers,
@@ -624,6 +626,11 @@ def test_clearing_course_info_title_and_language_resets_to_course_defaults(clien
     syl_id = created.json()["id"]
     assert created.json()["course_info"]["title"] == "Algorithms (Honors)"
     assert created.json()["course_info"]["language"] == "vi"
+
+    # When CourseInfo.language diverges from Course.language, clearing language resets to Course.language.
+    with app.state.database.sessions() as db:
+        db.get(Course, course_id).language = "en"
+        db.commit()
 
     cleared = client.put(
         f"{url}/{syl_id}",

@@ -11,7 +11,9 @@ from sqlalchemy.exc import IntegrityError
 from .dependencies import DB, LLM, CurrentUser
 from .formative_repository import get_or_create_stage_assessment
 from .gating_repository import (
+    latest_stage_assessment_summary,
     open_stage_material,
+    stage_assessment_history,
     submit_stage_assessment,
     update_stage_progress,
 )
@@ -36,6 +38,7 @@ from .schemas import (
     ProgramImportIn,
     ProgramMapViewOut,
     ProgramPrereqProposeOut,
+    StageAssessmentHistoryOut,
     StageAssessmentOut,
     StageProgressIn,
     StageProgressOut,
@@ -77,13 +80,16 @@ def post_program_map_import(
     llm: LLM,
 ):
     """Import a multi-course curriculum table and persist cycle-free prerequisites (#329)."""
-    return import_program_curriculum(
-        db,
-        user,
-        data.model_dump(),
-        request.app.state.now(),
-        llm=llm,
-    )
+    try:
+        return import_program_curriculum(
+            db,
+            user,
+            data.model_dump(),
+            request.app.state.now(),
+            llm=llm,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
 
 
 @router.post("/program-map/prereqs:propose", response_model=ProgramPrereqProposeOut)
@@ -120,7 +126,26 @@ def get_stage_assessment(
         assessment = get_or_create_stage_assessment(
             db, node, roadmap, course, user, llm=llm, mode=mode
         )
+    assessment["last_attempt"] = latest_stage_assessment_summary(db, node, user.id)
     return assessment
+
+
+@router.get(
+    "/roadmap-nodes/{node_id}/assessment/attempts",
+    response_model=StageAssessmentHistoryOut,
+)
+def get_stage_assessment_attempts(
+    node_id: str,
+    db: DB,
+    user: CurrentUser,
+    limit: int = Query(default=50, ge=1, le=200),
+):
+    """Return persisted stage assessment submission history for the learner."""
+    node, _, _ = _owned_node_context(db, node_id, user.id)
+    return {
+        "node_id": node.id,
+        "attempts": stage_assessment_history(db, node, user.id, limit=limit),
+    }
 
 
 @router.post("/roadmap-nodes/{node_id}/open", status_code=204)
