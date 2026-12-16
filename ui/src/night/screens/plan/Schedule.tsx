@@ -452,68 +452,72 @@ function WeekCalendar({
   const now = parts(nowMs, tz);
   const ws = days;
   return (
-    <div className="cal-wrap pl-cal" ref={wrap}>
+    <div className="cal-wrap pl-cal" ref={wrap} tabIndex={0}>
       <div className="cal" role="grid" aria-label={L("Week calendar", "Lịch tuần")}>
-        <div className="hd corner" />
-        {ws.map((d) => (
-          <div key={d} className={`hd${d === todayKey ? " today" : ""}`} role="columnheader">
-            {dayLabel(d, k12, { weekday: "short" }).toUpperCase()}
-            <b>{dayLabel(d, false, { day: "numeric" })}</b>
-          </div>
-        ))}
-        <div className="times" aria-hidden="true">
-          {Array.from({ length: HOURS }, (_, i) => (
-            <div key={i}>{H0 + i}:00</div>
+        <div className="cal-row cal-head" role="row">
+          <div className="hd corner" aria-hidden="true" />
+          {ws.map((d) => (
+            <div key={d} className={`hd${d === todayKey ? " today" : ""}`} role="columnheader">
+              {dayLabel(d, k12, { weekday: "short" }).toUpperCase()}
+              <b>{dayLabel(d, false, { day: "numeric" })}</b>
+            </div>
           ))}
         </div>
-        {ws.map((d) => (
-          <div key={d} className="day" style={{ height: HOURS * PX }} role="gridcell" aria-label={dayLabel(d, k12, { weekday: "long", day: "numeric", month: "long" })}>
-            {data.windows.map((w) => {
-              const p = place(w);
-              return p.key === d && p.from < H0 + HOURS && p.to > H0 ? <div key={w.id} className="free" style={{ top: p.style.top - 2, height: p.style.height + 4 }} title={L("Free time", "Thời gian rảnh")} /> : null;
-            })}
-            {data.blocks.map((b) => {
-              const p = place(b);
-              return p.key === d ? (
-                <div key={b.id} className="sess exam pl-class" style={p.style}>
-                  <b>{b.title}</b>
-                  <small>
-                    {fmtH(p.from)}–{fmtH(p.to)} · {L("busy", "bận")}
-                  </small>
-                </div>
-              ) : null;
-            })}
-            {data.entries.map((e) => {
-              const p = place(e);
-              if (p.key !== d) return null;
-              const late = e.status === "planned" && Date.parse(e.ends_at) < nowMs;
-              const cls = e.status === "completed" ? "st-done" : e.status === "missed" || late ? "missed" : "st-available";
-              const conflict = e.status === "planned" && data.blocks.some((b) => overlaps(e, b));
-              const label = e.status === "completed" ? L("done", "xong") : e.status === "missed" ? L("missed", "đã lỡ") : late ? L("check in", "điểm danh") : "";
-              return (
-                <button key={e.id} type="button" className={`sess pl-sess ${cls}${conflict ? " conflict" : ""}`} style={p.style} onClick={() => onPick(e)}>
-                  <b>{taskName(e.task_id)}</b>
-                  <small>
-                    {fmtH(p.from)}–{fmtH(p.to)}
-                    {label && ` · ${label}`}
-                  </small>
-                </button>
-              );
-            })}
-            {proposal?.plan.entries.map((e, i) => {
-              const p = place(e);
-              return p.key === d ? (
-                <div key={"g" + i} className="sess st-available ghost" style={p.style}>
-                  <b>{taskName(e.task_id)}</b>
-                  <small>
-                    {fmtH(p.from)}–{fmtH(p.to)} · {L("proposed", "đề xuất")}
-                  </small>
-                </div>
-              ) : null;
-            })}
-            {d === now.key && now.h >= H0 && now.h <= H0 + HOURS && <div className="now-line" style={{ top: (now.h - H0) * PX }} title={`${L("Now", "Bây giờ")} · ${fmtH(now.h)}`} />}
+        <div className="cal-row" role="row">
+          <div className="times" aria-hidden="true">
+            {Array.from({ length: HOURS }, (_, i) => (
+              <div key={i}>{H0 + i}:00</div>
+            ))}
           </div>
-        ))}
+          {ws.map((d) => (
+            <div key={d} className="day" style={{ height: HOURS * PX }} role="gridcell" aria-label={dayLabel(d, k12, { weekday: "long", day: "numeric", month: "long" })}>
+              {data.windows.map((w) => {
+                const p = place(w);
+                return p.key === d && p.from < H0 + HOURS && p.to > H0 ? <div key={w.id} className="free" style={{ top: p.style.top - 2, height: p.style.height + 4 }} title={L("Free time", "Thời gian rảnh")} /> : null;
+              })}
+              {data.blocks.map((b) => {
+                const p = place(b);
+                return p.key === d ? (
+                  <div key={b.id} className="sess exam pl-class" style={p.style}>
+                    <b>{b.title}</b>
+                    <small>
+                      {fmtH(p.from)}–{fmtH(p.to)} · {L("busy", "bận")}
+                    </small>
+                  </div>
+                ) : null;
+              })}
+              {data.entries.map((e) => {
+                const p = place(e);
+                if (p.key !== d) return null;
+                const late = e.status === "planned" && Date.parse(e.ends_at) < nowMs;
+                const cls = e.status === "completed" ? "st-done" : e.status === "missed" || late ? "missed" : "st-available";
+                const conflict = e.status === "planned" && data.blocks.some((b) => overlaps(e, b));
+                const label = e.status === "completed" ? L("done", "xong") : e.status === "missed" ? L("missed", "đã lỡ") : late ? L("check in", "điểm danh") : "";
+                return (
+                  <button key={e.id} type="button" className={`sess pl-sess ${cls}${conflict ? " conflict" : ""}`} style={p.style} onClick={() => onPick(e)}>
+                    <b>{taskName(e.task_id)}</b>
+                    <small>
+                      {fmtH(p.from)}–{fmtH(p.to)}
+                      {label && ` · ${label}`}
+                    </small>
+                  </button>
+                );
+              })}
+              {proposal?.plan.entries.map((e, i) => {
+                const p = place(e);
+                return p.key === d ? (
+                  <div key={"g" + i} className="sess st-available ghost" style={p.style}>
+                    <b>{taskName(e.task_id)}</b>
+                    <small>
+                      {fmtH(p.from)}–{fmtH(p.to)} · {L("proposed", "đề xuất")}
+                    </small>
+                  </div>
+                ) : null;
+              })}
+              {d === now.key && now.h >= H0 && now.h <= H0 + HOURS && <div className="now-line" style={{ top: (now.h - H0) * PX }} title={`${L("Now", "Bây giờ")} · ${fmtH(now.h)}`} />}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -549,27 +553,33 @@ function MonthCalendar({ todayKey, data, taskName }: { todayKey: string; data: S
         </IconButton>
       </div>
       <div className="month pl-month" role="grid" aria-label={L("Month calendar", "Lịch tháng")}>
-        {weekDays(start).map((d) => (
-          <div key={d} className="kicker" style={{ textAlign: "center" }} role="columnheader">
-            {dayLabel(d, k12, { weekday: "short" }).toUpperCase()}
+        <div className="month-row" role="row">
+          {weekDays(start).map((d) => (
+            <div key={d} className="kicker" style={{ textAlign: "center" }} role="columnheader">
+              {dayLabel(d, k12, { weekday: "short" }).toUpperCase()}
+            </div>
+          ))}
+        </div>
+        {Array.from({ length: shown.length / 7 }, (_, weekIdx) => (
+          <div key={weekIdx} className="month-row" role="row">
+            {shown.slice(weekIdx * 7, weekIdx * 7 + 7).map((d) => {
+              const out = d.slice(0, 7) !== month;
+              const evs = events.get(d) ?? [];
+              return (
+                <div key={d} className={`m${d === todayKey ? " today" : ""}${out ? " out" : ""}`} role="gridcell">
+                  <div className="d">{Number(d.slice(8))}</div>
+                  {!out &&
+                    evs.slice(0, 3).map((e, i) => (
+                      <div key={i} className={`ev${e.exam ? " exam" : ""}`} title={e.label}>
+                        {e.label}
+                      </div>
+                    ))}
+                  {!out && evs.length > 3 && <div className="faint">+{evs.length - 3}</div>}
+                </div>
+              );
+            })}
           </div>
         ))}
-        {shown.map((d) => {
-          const out = d.slice(0, 7) !== month;
-          const evs = events.get(d) ?? [];
-          return (
-            <div key={d} className={`m${d === todayKey ? " today" : ""}${out ? " out" : ""}`} role="gridcell">
-              <div className="d">{Number(d.slice(8))}</div>
-              {!out &&
-                evs.slice(0, 3).map((e, i) => (
-                  <div key={i} className={`ev${e.exam ? " exam" : ""}`} title={e.label}>
-                    {e.label}
-                  </div>
-                ))}
-              {!out && evs.length > 3 && <div className="faint">+{evs.length - 3}</div>}
-            </div>
-          );
-        })}
       </div>
     </>
   );

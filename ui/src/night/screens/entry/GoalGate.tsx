@@ -255,7 +255,7 @@ export function GoalGate({
           </h2>
           <div className="en-levels" role="radiogroup" aria-label={L.levelLabel}>
             {LEVELS.map((k) => (
-              <button key={k} type="button" className="level" role="radio" aria-checked={level === k} aria-pressed={level === k} onClick={() => setLevel(k)}>
+              <button key={k} type="button" className="level" role="radio" aria-checked={level === k} onClick={() => setLevel(k)}>
                 <b>{L.level[k][0]}</b>
                 <small>{L.level[k][1]}</small>
               </button>

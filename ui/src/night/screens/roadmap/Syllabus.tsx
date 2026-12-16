@@ -104,7 +104,11 @@ export default function Syllabus({ arg }: { arg?: string }) {
     }
   }, [saved.data]);
 
-  const warnings = useMemo(() => (draft ? validateDraft(draft) : []), [draft]);
+  const warnings = useMemo(() => {
+    if (!draft) return [];
+    const total = draft.assessments.reduce((n, a) => n + (Number(a.weight) || 0), 0);
+    return validateDraft(draft).map((w) => ({ ...w, message: S.warning(w.code, w.message, total) }));
+  }, [draft, S]);
   const blocking = useMemo(() => warnings.filter((w) => w.blocking), [warnings]);
   const groupedBlocking = useMemo(() => (draft ? groupBlocking(blocking, draft.weeks, S) : []), [blocking, draft, S]);
   const notices = useMemo(() => warnings.filter((w) => !w.blocking), [warnings]);
@@ -196,7 +200,8 @@ export default function Syllabus({ arg }: { arg?: string }) {
   }
 
   async function confirm() {
-    if (!draft || blocking.length) return;
+    // `done` clears on the next edit: nothing new to save until then.
+    if (!draft || done || blocking.length) return;
     setBusy(true);
     setError("");
     try {
@@ -758,7 +763,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
           <div className="stack sy-actions">
             <div className="row">
               <Button href={href("roadmap")}>{S.back}</Button>
-              <Button variant="primary" disabled={busy || building || blocking.length > 0} aria-describedby={blocking.length ? "sy-blocking" : undefined} onClick={() => void confirm()}>
+              <Button variant="primary" disabled={busy || building || done || blocking.length > 0} aria-describedby={blocking.length ? "sy-blocking" : undefined} onClick={() => void confirm()}>
                 {busy ? S.confirming : S.confirm}
               </Button>
             </div>

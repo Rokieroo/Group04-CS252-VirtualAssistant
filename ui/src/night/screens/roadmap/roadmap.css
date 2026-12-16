@@ -3,7 +3,7 @@
 .rm-wkmeta,.rm-min{font-size:11.5px;white-space:nowrap}
 .rm-exam-row{grid-template-columns:1fr auto;cursor:default}
 .rm-exam-row:hover{background:transparent}
-.rm-graph{padding:0;overflow:hidden}
+.rm-graph{padding:0;overflow:auto hidden}
 .rm-svg{width:100%;height:auto;display:block}
 .rm-svg.rm-morph{overflow:visible}
 .rm-svg .g-node{transform-box:fill-box;transform-origin:center}

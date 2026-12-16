@@ -4,7 +4,7 @@ import { useState } from "react";
 import { afterEach, expect, it } from "vitest";
 import { useApp } from "../data/AppData";
 import { parseHash } from "../router";
-import { Modal } from "../ui/kit";
+import { Modal, Seg } from "../ui/kit";
 import { renderNight } from "./renderNight";
 
 afterEach(() => {
@@ -107,4 +107,13 @@ it("Modal keeps focus where the user is when its parent re-renders, and Tab wrap
 it("a malformed escape in the hash does not throw", () => {
   expect(parseHash("#stage/%E0%A4")).toEqual({ id: "stage", arg: "%E0%A4" });
   expect(parseHash("#stage/n%201")).toEqual({ id: "stage", arg: "n 1" });
+});
+
+it("Seg radios and tabs carry aria-checked / aria-selected only, never aria-pressed (#505, axe aria-allowed-attr)", () => {
+  const opts = [["a", "A"], ["b", "B"]] as const;
+  const { container, rerender } = render(<Seg label="Pick" options={opts} value="a" onChange={() => {}} />);
+  expect(screen.getByRole("radio", { name: "A" }).getAttribute("aria-checked")).toBe("true");
+  rerender(<Seg label="Pick" options={opts} value="a" onChange={() => {}} tabs />);
+  expect(screen.getByRole("tab", { name: "A" }).getAttribute("aria-selected")).toBe("true");
+  expect(container.querySelector("[aria-pressed]")).toBeNull();
 });
