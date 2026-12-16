@@ -7,7 +7,11 @@ from pathlib import Path
 
 from conftest import register
 
-from app.formative.generator import SourcePassage, generate_formative_questions
+from app.formative.generator import (
+    SourcePassage,
+    _build_true_false_item,
+    generate_formative_questions,
+)
 from app.language import detect_language
 from app.llm import LLMClient, LLMResult
 from app.onboarding.diagnostic import _DIAGNOSTIC_BANK_EN, start_diagnostic_session
@@ -196,6 +200,10 @@ def test_bug04_english_syllabus_practice_never_mixes_vietnamese(app, client):
             mode=mode,
         )
         assert len(res.questions) >= 3
+        if mode == "mixed":
+            tf_items = [q for q in res.questions if q.kind == "true_false"]
+            assert tf_items
+            assert any(q.correct_index == 1 for q in tf_items), tf_items
         for q in res.questions:
             assert detect_language(q.prompt) != "vi", q.prompt
             assert detect_language(q.explanation) != "vi", q.explanation
@@ -313,3 +321,65 @@ def test_bug24_stage_sources_and_recommendations_cover_untagged_and_syllabus_cou
             db, node_row, rm_row.user_id, now, limit=5
         )
         assert any(r.kind == "catalog" for r in recs)
+
+
+def test_single_passage_true_false_without_cues_returns_none_when_make_false():
+    passage = SourcePassage(
+        source_ref="Hashing · p.1",
+        source_page=1,
+        text="Hash Tables use a compression map to index buckets evenly.",
+        origin="ai_formative",
+        is_paginated=True,
+        source_id="src-hash",
+    )
+    assert (
+        _build_true_false_item(
+            passage,
+            passage.text,
+            ["compression"],
+            make_false=True,
+            language="en",
+        )
+        is None
+    )
+
+
+def test_goal_short_acronyms_use_word_boundaries():
+    html_session = start_diagnostic_session(
+        track="it_cs",
+        goal_text="Learn HTML and CSS",
+        self_level="basic",
+        llm=None,
+    )
+    assert "ml" not in html_session.mapped_course_ids
+    assert "ai" not in html_session.mapped_course_ids
+
+    algo_session = start_diagnostic_session(
+        track="it_cs",
+        goal_text="Explain algorithms",
+        self_level="basic",
+        llm=None,
+    )
+    assert "dsa" in algo_session.mapped_course_ids
+    assert "ai" not in algo_session.mapped_course_ids
+    assert "ml" not in algo_session.mapped_course_ids
+
+
+def test_curriculum_resets_active_semester_on_trailing_section_heading():
+    curriculum = """
+HỌC KỲ 1:
+1. CS101 | Nhập môn Lập trình | 4 TC
+HỌC KỲ 2:
+1. CS163 | Cấu trúc dữ liệu | 4 TC
+9. PHỤ LỤC: CÁC HỌC PHẦN TỰ CHỌN TỰ DO
+1. CS499 | Chuyên đề Tự chọn | 4 TC
+Appendix: Additional Electives
+2. CS498 | Seminar Tự chọn | 3 TC
+"""
+    extracted, _ = extract_program_curriculum(curriculum)
+    by_code = {c["code"]: c for c in extracted}
+    assert by_code["CS101"]["semester"] == 1
+    assert by_code["CS163"]["semester"] == 2
+    assert by_code["CS499"]["semester"] is None
+    assert by_code["CS498"]["semester"] is None
+

@@ -760,6 +760,59 @@ def _build_mcq_item(
     )
 
 
+_TF_LABEL_PREFIX_RE = re.compile(
+    r"\b(?:week|phase|part|section|chapter|tier|level|grade|step|"
+    r"tuần|chương|bài|phần|mục|lớp|toán|hình|trang|page|fig|table|bảng)\s+$",
+    re.IGNORECASE,
+)
+_TF_SMALL_INT_RE = re.compile(r"(?<![.\w(\/-])([2-9]|1[0-9])(?=\s+[A-Za-zÀ-ỹ]{3,})")
+_TF_POLARITY_EN: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\b(is|are|must|will|does|do)\s+not\b", re.IGNORECASE), r"\1"),
+    (re.compile(r"\b(?:cannot|can\s+not)\b", re.IGNORECASE), "can"),
+    (re.compile(r"\bnever\b", re.IGNORECASE), "always"),
+    (re.compile(r"\bwithout\b", re.IGNORECASE), "with"),
+    (re.compile(r"\b(is|are|must|will)\b(?!\s+not\b)", re.IGNORECASE), r"\1 not"),
+    (re.compile(r"\bcan\b(?!\s+not\b)", re.IGNORECASE), "cannot"),
+    (re.compile(r"\balways\b", re.IGNORECASE), "never"),
+    (re.compile(r"\bwith\b", re.IGNORECASE), "without"),
+    (re.compile(r"\brequires\b", re.IGNORECASE), "does not require"),
+    (re.compile(r"\brequire\b", re.IGNORECASE), "do not require"),
+    (re.compile(r"\ball\b", re.IGNORECASE), "no"),
+    (re.compile(r"\bevery\b", re.IGNORECASE), "no"),
+)
+_TF_POLARITY_VI: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?<!\w)không\s+phải\s+là(?!\w)", re.IGNORECASE), "là"),
+    (re.compile(r"(?<!\w)không\s+thể(?!\w)", re.IGNORECASE), "có thể"),
+    (re.compile(r"(?<!\w)không\s+cần(?!\w)", re.IGNORECASE), "cần"),
+    (re.compile(r"(?<!\w)không\s+bao\s+giờ(?!\w)", re.IGNORECASE), "luôn"),
+    (re.compile(r"(?<!\w)có\s+thể(?!\w)", re.IGNORECASE), "không thể"),
+    (re.compile(r"(?<!\w)luôn(?!\w)", re.IGNORECASE), "không bao giờ"),
+    (re.compile(r"(?<!\w)là(?!\w)", re.IGNORECASE), "không phải là"),
+    (re.compile(r"(?<!\w)phải(?!\w)", re.IGNORECASE), "không cần"),
+    (re.compile(r"(?<!\w)tất\s+cả(?!\w)", re.IGNORECASE), "không có"),
+)
+
+
+def _flip_polarity_or_quantifier(sent: str, language: str) -> str | None:
+    """Flip a clear polarity or small-count quantifier cue to make a false statement."""
+    rules = _TF_POLARITY_VI if language == "vi" else _TF_POLARITY_EN
+    for pattern, repl in rules:
+        match = pattern.search(sent)
+        if match is None:
+            continue
+        replacement = match.expand(repl) if "\\" in repl else repl
+        if match.group(0)[:1].isupper():
+            replacement = replacement[:1].upper() + replacement[1:]
+        return f"{sent[:match.start()]}{replacement}{sent[match.end():]}"
+
+    for match in _TF_SMALL_INT_RE.finditer(sent):
+        if _TF_LABEL_PREFIX_RE.search(sent[: match.start()]):
+            continue
+        flipped = str(int(match.group(1)) + 1)
+        return f"{sent[:match.start()]}{flipped}{sent[match.end():]}"
+    return None
+
+
 def _build_true_false_item(
     p: SourcePassage,
     sent: str,
@@ -770,26 +823,33 @@ def _build_true_false_item(
 ) -> FormativeQuestion | None:
     target = _extract_target_phrase(sent)
     norm_text = normalize_for_match(p.text)
-    prompt = sent
-    correct_idx = 0
-    if make_false and target:
-        target_ascii = target.isascii()
-        distractor = next(
-            (
-                d
-                for d in all_distractors
-                if d.casefold() != target.casefold()
-                and d.isascii() == target_ascii
-                and abs(len(d.split()) - len(target.split())) <= 2
-                and normalize_for_match(d) not in norm_text
-            ),
-            None,
-        )
-        if distractor is not None:
-            candidate_prompt = _replace_once(sent, target, distractor)
-            if len(_tokens(candidate_prompt) & _tokens(sent)) >= 2:
-                prompt = candidate_prompt
-                correct_idx = 1
+    if make_false:
+        prompt: str | None = None
+        if target:
+            target_ascii = target.isascii()
+            distractor = next(
+                (
+                    d
+                    for d in all_distractors
+                    if d.casefold() != target.casefold()
+                    and d.isascii() == target_ascii
+                    and abs(len(d.split()) - len(target.split())) <= 2
+                    and normalize_for_match(d) not in norm_text
+                ),
+                None,
+            )
+            if distractor is not None:
+                candidate_prompt = _replace_once(sent, target, distractor)
+                if len(_tokens(candidate_prompt) & _tokens(sent)) >= 2:
+                    prompt = candidate_prompt
+        if prompt is None:
+            prompt = _flip_polarity_or_quantifier(sent, language)
+        if prompt is None:
+            return None
+        correct_idx = 1
+    else:
+        prompt = sent
+        correct_idx = 0
     return verify_grounded_question(
         {
             "kind": "true_false",
@@ -936,7 +996,9 @@ def _synthesize_from_passages(
     used_sentences: set[str] = set()
     used_kind_sent: set[tuple[str, str]] = set()
 
-    def _build_for_kind(kind: str, p: SourcePassage, sent: str) -> FormativeQuestion | None:
+    def _build_for_kind(
+        kind: str, p: SourcePassage, sent: str, *, tf_make_false: bool | None = None
+    ) -> FormativeQuestion | None:
         if kind == "multiple_choice":
             return _build_mcq_item(
                 topic_title,
@@ -948,8 +1010,9 @@ def _synthesize_from_passages(
                 language=language,
             )
         if kind == "true_false":
+            make_false = (len(out) % 2 == 1) if tf_make_false is None else tf_make_false
             return _build_true_false_item(
-                p, sent, passage_terms, make_false=(len(out) % 2 == 1), language=language
+                p, sent, passage_terms, make_false=make_false, language=language
             )
         if kind == "fill_blank":
             return _build_fill_blank_item(p, sent, language=language)
@@ -961,18 +1024,26 @@ def _synthesize_from_passages(
         if len(out) >= count:
             break
         built: FormativeQuestion | None = None
-        for allow_reuse in (False, True):
-            for p, sent in sentences:
-                norm_sent = normalize_for_match(sent)
-                if not allow_reuse and norm_sent in used_sentences:
-                    continue
-                if (desired_kind, norm_sent) in used_kind_sent:
-                    continue
-                candidate = _build_for_kind(desired_kind, p, sent)
-                if candidate is not None and candidate.prompt not in seen_prompts:
-                    built = candidate
-                    used_sentences.add(norm_sent)
-                    used_kind_sent.add((desired_kind, norm_sent))
+        tf_modes = (
+            (True, False)
+            if desired_kind == "true_false" and (len(out) % 2 == 1)
+            else (None,)
+        )
+        for tf_mode in tf_modes:
+            for allow_reuse in (False, True):
+                for p, sent in sentences:
+                    norm_sent = normalize_for_match(sent)
+                    if not allow_reuse and norm_sent in used_sentences:
+                        continue
+                    if (desired_kind, norm_sent) in used_kind_sent:
+                        continue
+                    candidate = _build_for_kind(desired_kind, p, sent, tf_make_false=tf_mode)
+                    if candidate is not None and candidate.prompt not in seen_prompts:
+                        built = candidate
+                        used_sentences.add(norm_sent)
+                        used_kind_sent.add((desired_kind, norm_sent))
+                        break
+                if built is not None:
                     break
             if built is not None:
                 break

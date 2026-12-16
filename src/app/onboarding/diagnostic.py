@@ -5,6 +5,7 @@ ADR 003: no FastAPI, SQLAlchemy, or assistant.backend imports.
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -871,6 +872,12 @@ def _expand_with_prereqs(
     return [cid for cid in all_ids if cid in selected]
 
 
+def _alias_matches(kw: str, goal_lower: str) -> bool:
+    if len(kw) <= 3:
+        return re.search(rf"(?<!\w){re.escape(kw)}(?!\w)", goal_lower) is not None
+    return kw in goal_lower
+
+
 def _map_goal_to_courses_with_explicit(
     track: TrackKind,
     goal_text: str,
@@ -962,7 +969,9 @@ def _map_goal_to_courses_with_explicit(
     node_scores: dict[str, float] = {}
     for node in nodes:
         cid = node["id"]
-        matched_aliases = [kw for kw in keyword_aliases.get(cid, ()) if kw in goal_lower]
+        matched_aliases = [
+            kw for kw in keyword_aliases.get(cid, ()) if _alias_matches(kw, goal_lower)
+        ]
         matched_name_tokens = [
             tok for tok in node["name"].casefold().split() if len(tok) > 3 and tok in goal_lower
         ]

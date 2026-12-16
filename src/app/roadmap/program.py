@@ -190,6 +190,16 @@ _SEMESTER_HEADING_RE = re.compile(
     r"^(?:học\s*kỳ|hoc\s*ky|semester)\s*[:.]?\s*(\d{1,2})\s*[:\-–]?$",
     re.IGNORECASE,
 )
+_SECTION_HEADING_RE = re.compile(
+    r"^(?:"
+    r"#{1,6}\s+\S.*"
+    r"|(?:\d+(?:\.\d+)*\.|[IVXLC]+\.)\s+(?![A-Za-z]{2,8}\d{2,5}[A-Za-z]?\b)\S.*"
+    r"|(?i:phụ\s*lục|appendix|electives?|elective\s+courses?|trailing\s+electives?"
+    r"|môn\s*tự\s*chọn|học\s*phần\s*tự\s*chọn|danh\s*sách\s*học\s*phần"
+    r"|ghi\s*chú|notes?|tài\s*liệu\s*tham\s*khảo|references)\b.*"
+    r"|[A-ZÀ-Ỹ][A-ZÀ-Ỹ0-9\s,&/\-–()]{2,}:"
+    r")$"
+)
 _CREDITS_SEG_RE = re.compile(r"^(?P<credits>\d+(?:\.\d+)?)\s*(?:credits?|tc|tín chỉ)?$", re.IGNORECASE)
 _SEMESTER_SEG_RE = re.compile(
     r"^(?:semester|sem|hk|học\s*kỳ)\s*[:.]?\s*(?P<semester>\d{1,2})$",
@@ -359,6 +369,13 @@ def extract_program_curriculum(raw_text: str) -> tuple[list[dict], list[dict]]:
             sem_num = int(sem_head.group(1))
             if 1 <= sem_num <= 20:
                 active_semester = sem_num
+            continue
+        if (
+            "|" not in line
+            and _SECTION_HEADING_RE.match(line)
+            and not (_CURRICULUM_HEAD_RE.match(line) or _PIPE_CODE_RE.match(line))
+        ):
+            active_semester = None
             continue
         segments = [seg.strip() for seg in line.split("|") if seg.strip()]
         if not segments:
