@@ -458,16 +458,20 @@ def _assessment_order(assessments: list[dict], term_start: date | None = None) -
     return warnings
 
 
-def _program_warnings(program_courses: list[dict]) -> list[Warning]:
+def _program_warnings(
+    program_courses: list[dict],
+    *,
+    input_type: str | None = None,
+) -> list[Warning]:
     """Confirming stores one course's syllabus; a curriculum's courses and links would be
     dropped silently, so a draft that has them cannot be confirmed until #329 saves them."""
-    if not program_courses:
+    if not program_courses and input_type != "program_curriculum":
         return []
     return [
         Warning(
             "program_not_saved",
-            "Program courses and prerequisite links cannot be saved "
-            "yet; confirm each course's own syllabus instead.",
+            "This document looks like a multi-course curriculum rather than a single-course "
+            "syllabus; import it as Whole curriculum or confirm each course's own syllabus instead.",
             True,
             "program_courses",
         )

@@ -896,3 +896,18 @@ def test_reimport_does_not_migrate_printed_course_code(client):
     by_id = {c["id"]: c for c in second.json()["courses"]}
     # Printed course CS101 is not a synthetic code for "Intro to CS", so it keeps CS101.
     assert by_id[orig_id]["code"] == "CS101"
+
+
+def test_program_map_import_rejects_single_course_syllabus_with_no_courses(client):
+    headers = _auth(client, "mismatch-cur@example.com")
+    # Even with an existing course, importing a single-course syllabus as curriculum fails clearly.
+    client.post("/api/v1/courses", headers=headers, json={"title": "Existing", "code": "CS100"})
+    res = client.post(
+        "/api/v1/program-map:import",
+        headers=headers,
+        json={
+            "raw_text": "ĐỀ CƯƠNG HỌC PHẦN\nTuần 1: Mở đầu\nTuần 2: Biến\nGiữa kỳ: 30%\nCuối kỳ: 70%",
+        },
+    )
+    assert res.status_code == 422
+    assert res.json()["detail"] == "no_courses"

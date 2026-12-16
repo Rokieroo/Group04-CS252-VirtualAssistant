@@ -1012,3 +1012,28 @@ def test_numeric_and_hyphenated_code_grounding_preserves_digit_hyphens():
         assert checker("CS-101", "Course: CS-101")
         assert checker("-5", "Offset: -5")
 
+
+def test_grading_rows_handles_weight_column_at_index_zero():
+    from app.syllabus.line_extract import _grading_rows
+
+    rows = _grading_rows([
+        "Weight (%) | Assessment | Due\n30 | Midterm | Week 8\n70 | Final | Week 15"
+    ])
+    assert rows == [
+        (1, "Midterm", "30", "Week 8"),
+        (1, "Final", "70", "Week 15"),
+    ]
+
+
+def test_program_curriculum_without_extracted_courses_still_blocks_single_course_confirm():
+    pages = [
+        (
+            "CHƯƠNG TRÌNH GIÁO DỤC PHỔ THÔNG MÔN TOÁN\n"
+            "Chương trình thực hiện từ lớp 1 đến lớp 12 theo ba cấp học."
+        )
+    ]
+    preview = preview_syllabus(pages, None)
+    assert preview.input_type == "program_curriculum"
+    assert "program_not_saved" in {w.code for w in preview.warnings}
+    assert not preview.can_confirm
+

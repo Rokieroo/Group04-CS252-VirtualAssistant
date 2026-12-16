@@ -14,6 +14,13 @@ SCANNED_RATIO = 0.8
 # its own line: slide decks measure at most 1.6, the HUST syllabi 4 and up (#258).
 FRAGMENTED = 2.5
 _COLUMN_GAP = re.compile(r"(?<=\S) {3,}(?=\S)")
+# Broken-font / CMap control and replacement characters (#494, #503).
+GARBLED_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffd]")
+GARBLED_MIN = 5
+
+
+def garbled_char_count(text: str) -> int:
+    return len(GARBLED_CHARS.findall(text))
 
 
 class InvalidPdf(InvalidDocument):
@@ -75,7 +82,11 @@ def _page_text(page, layer: str) -> str:
         for line in layer.replace("\xad", "-").splitlines()
         if line.strip()
     )
-    return layer or _picture_text(page)
+    if not layer:
+        return _picture_text(page)
+    if garbled_char_count(layer) >= GARBLED_MIN:
+        return _picture_text(page) or layer
+    return layer
 
 
 def _picture_text(page) -> str:

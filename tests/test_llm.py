@@ -338,6 +338,30 @@ def test_gemini_404_raises_retryable_while_another_model_cools_down(monkeypatch)
         terminal.complete("p")
 
 
+def test_gemini_supports_shorter_interactive_timeout_while_preserving_default():
+    from app.llm.gemini import INTERACTIVE_TIMEOUT_MS, TIMEOUT_MS
+
+    seen_timeouts = []
+
+    class RecordingModels:
+        def generate_content(self, *, model, contents, config):
+            seen_timeouts.append(config.http_options.timeout if config.http_options else None)
+            return SimpleNamespace(text="{}", usage_metadata=None)
+
+    default_client = GeminiClient("test-key", ["gemini-2.5-flash"])
+    assert default_client.timeout_ms == TIMEOUT_MS
+    default_client._client = SimpleNamespace(models=RecordingModels())
+    default_client.complete("p")
+    default_client.complete("p", timeout_ms=INTERACTIVE_TIMEOUT_MS)
+
+    interactive_client = GeminiClient("test-key", ["gemini-2.5-flash"], timeout_ms=20_000)
+    assert interactive_client.timeout_ms == 20_000
+    interactive_client._client = SimpleNamespace(models=RecordingModels())
+    interactive_client.complete("p")
+
+    assert seen_timeouts == [None, INTERACTIVE_TIMEOUT_MS, None]
+
+
 
 
 

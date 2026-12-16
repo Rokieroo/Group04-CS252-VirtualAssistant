@@ -652,10 +652,15 @@ def _collect_sentences(
 
 
 def _explanation_for(p: SourcePassage, sent: str, language: str) -> str:
+    page_note = (
+        f" (tr.{p.source_page})"
+        if language == "vi" and p.source_page is not None
+        else (f" (p.{p.source_page})" if p.source_page is not None else "")
+    )
     return (
-        f"Trích dẫn từ {p.source_ref} (tr.{p.source_page}): \"{sent}\""
+        f'Trích dẫn từ {p.source_ref}{page_note}: "{sent}"'
         if language == "vi"
-        else f"From {p.source_ref} (p.{p.source_page}): \"{sent}\""
+        else f'From {p.source_ref}{page_note}: "{sent}"'
     )
 
 

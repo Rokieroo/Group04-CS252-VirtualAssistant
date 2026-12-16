@@ -146,23 +146,28 @@ def _grading_rows(pages: list[str]) -> list[tuple[int, str, str, str]]:
     for page, content in enumerate(pages, 1):
         for line in content.splitlines():
             cells = [cell.strip() for cell in line.split("|")]
-            header = next((i for i, cell in enumerate(cells) if _WEIGHT_CELL.search(cell)), 0)
-            if len(cells) > 1 and header:
+            header = next(
+                (i for i, cell in enumerate(cells) if _WEIGHT_CELL.search(cell)), None
+            )
+            if len(cells) > 1 and header is not None:
                 column, total = header, 0.0
-                # The first named column before the weights, past any "No." / "STT" one.
+                # The first named column before the weights (or after if weight comes first),
+                # past any "No." / "STT" column.
+                candidate_indices = [*range(header), *range(header + 1, len(cells))]
                 title_at = next(
                     (
                         i
-                        for i, cell in enumerate(cells[:header])
-                        if re.search(r"[^\W\d_]{3,}", cell) and not _ROW_NUMBER.match(cell)
+                        for i in candidate_indices
+                        if re.search(r"[^\W\d_]{3,}", cells[i])
+                        and not _ROW_NUMBER.match(cells[i])
                     ),
-                    0,
+                    1 if header == 0 else 0,
                 )
             elif len(cells) == 1 and _NUMBERED_HEADING.match(line.strip()):
                 column = None
             elif (
                 column is not None
-                and len(cells) > column
+                and len(cells) > max(column, title_at)
                 and (weight_match := _WEIGHT_VALUE.fullmatch(cells[column]))
             ):
                 title, weight = re.sub(r"^\d+[.)]\s*", "", cells[title_at]), weight_match.group(1)

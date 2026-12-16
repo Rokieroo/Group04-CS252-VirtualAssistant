@@ -428,3 +428,21 @@ def test_api_roadmap_generate_propagates_db_persistence_error(client, headers, m
             headers=headers,
             json={"syllabus_id": syl_res.json()["id"]},
         )
+
+
+def test_infer_prerequisites_preserves_none_weeks_without_clamping_to_week_one():
+    topics_parent_dated = [
+        {"slug": "recursion", "title": "Recursion", "week": 2},
+        {"slug": "trees", "title": "Binary Trees", "week": None},
+    ]
+    assert [(e.parent, e.child) for e in infer_prerequisites(topics_parent_dated)] == [
+        ("recursion", "trees")
+    ]
+
+    topics_child_dated = [
+        {"slug": "recursion", "title": "Recursion", "week": None},
+        {"slug": "trees", "title": "Binary Trees", "week": 2},
+    ]
+    assert [(e.parent, e.child) for e in infer_prerequisites(topics_child_dated)] == [
+        ("recursion", "trees")
+    ]
