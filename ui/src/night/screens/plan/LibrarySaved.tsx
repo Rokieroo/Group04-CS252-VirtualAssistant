@@ -26,20 +26,32 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
   const courseTitle = (id: string) => courses?.find((c) => c.id === id)?.title ?? "";
 
   const unifiedKind = kind === "saved" ? null : kind;
+  // Tag each Library response with its query key so stale results from a prior filter never
+  // overwrite the unfiltered base count while a new fetch is still in flight.
+  const libKey =
+    courses && unifiedKind !== null
+      ? JSON.stringify([courseIds, course, unifiedKind, level])
+      : null;
   const lib = useAsync(
-    courses && unifiedKind !== null ? () => loadLibrary({ course, kind: unifiedKind, level }, courseIds) : null,
-    [courses, course, unifiedKind, level],
+    libKey
+      ? () =>
+          loadLibrary({ course, kind: unifiedKind!, level }, courseIds).then((data) => ({
+            key: libKey,
+            data,
+          }))
+      : null,
+    [libKey],
   );
-  const libData = unifiedKind === null ? undefined : lib.data;
-  const libError = unifiedKind === null ? null : lib.error;
+  const libData = libKey && lib.data?.key === libKey ? lib.data.data : undefined;
+  const libError = libKey ? lib.error : null;
   const isUnfilteredLib = !course && unifiedKind === "" && !level;
   const [baseLibCount, setBaseLibCount] = useState<number | null>(null);
   useEffect(() => {
     setBaseLibCount(null);
   }, [courses]);
   useEffect(() => {
-    if (isUnfilteredLib && lib.data) setBaseLibCount(lib.data.items.length);
-  }, [isUnfilteredLib, lib.data]);
+    if (isUnfilteredLib && libData) setBaseLibCount(libData.items.length);
+  }, [isUnfilteredLib, libData]);
   const saved = useAsync(() => fetchSaved(), []);
   const savedCourses = useMemo(() => [...new Set((saved.data ?? []).map((i) => i.course_id))].sort(), [saved.data]);
   const maps = useAsync(savedCourses.length ? () => latestRoadmaps(savedCourses) : null, [savedCourses.join(",")]);
@@ -82,8 +94,8 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
   }, [libData, saved.data, maps.data, course, kind, unifiedKind, level, status, needle, showHidden]);
   const hiddenCount = (saved.data ?? []).filter((i) => i.state === "hidden").length;
   const visibleSaved = (saved.data ?? []).filter((i) => i.state !== "hidden").length;
-  const total = (baseLibCount ?? lib.data?.items.length ?? 0) + visibleSaved;
-  const ready = Boolean((baseLibCount !== null || lib.data) && saved.data);
+  const total = (baseLibCount ?? libData?.items.length ?? 0) + visibleSaved;
+  const ready = Boolean((baseLibCount !== null || libData) && saved.data);
   useEffect(() => {
     if (ready) onCount?.(total);
   }, [ready, total, onCount]);

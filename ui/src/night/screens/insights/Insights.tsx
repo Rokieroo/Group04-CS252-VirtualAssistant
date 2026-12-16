@@ -99,7 +99,7 @@ function Overview() {
             <Alert tone="red" action={<Button sm onClick={perf.reload}>{L("Retry", "Thử lại")}</Button>}>
               {failed.length === 1
                 ? `${failed[0].name}: ${failed[0].error}`
-                : `${L("Could not load analytics for", "Không tải được phân tích cho")} ${failed.map((f) => f.name).join(", ")}: ${failed[0].error}`}
+                : `${L("Could not load analytics for", "Không tải được phân tích cho")}: ${failed.map((f) => `${f.name} (${f.error})`).join(" · ")}`}
             </Alert>
           )}
           {mapped.length > 0 && (

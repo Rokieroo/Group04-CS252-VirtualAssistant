@@ -600,3 +600,37 @@ def test_partial_course_info_put_clears_only_explicit_none_fields(client, header
         None,
         "2030-04-20",
     )
+
+
+def test_clearing_course_info_title_and_language_resets_to_course_defaults(client, headers):
+    course_id = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Algorithms", "code": "CS163", "language": "en"},
+    ).json()["id"]
+    url = f"/api/v1/courses/{course_id}/syllabus"
+    created = client.post(
+        url,
+        headers=headers,
+        json={
+            "course_info": {
+                "code": "CS163",
+                "title": "Algorithms (Honors)",
+                "language": "vi",
+            }
+        },
+    )
+    assert created.status_code == 201, created.text
+    syl_id = created.json()["id"]
+    assert created.json()["course_info"]["title"] == "Algorithms (Honors)"
+    assert created.json()["course_info"]["language"] == "vi"
+
+    cleared = client.put(
+        f"{url}/{syl_id}",
+        headers=headers,
+        json={"course_info": {"title": "", "language": None}},
+    )
+    assert cleared.status_code == 200, cleared.text
+    ci = cleared.json()["course_info"]
+    assert ci["title"] == "Algorithms"
+    assert ci["language"] == "en"

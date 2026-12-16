@@ -865,6 +865,7 @@ it("shows non-blocking syllabus notices without disabling Confirm", async () => 
       textbooks: [],
       warnings: [
         { code: "garbled_text", message: "Some letters in this file could not be read.", blocking: false, path: "" },
+        { code: "unknown_section", message: "Curriculum metadata was skipped.", blocking: false, path: "program_courses" },
         { code: "course_code_mismatch", message: "The file mentions CS999 instead of CS163.", blocking: false, path: "course" },
         { code: "assessment_order", message: "Midterm appears after Final.", blocking: false, path: "assessments.0" },
       ],
@@ -878,9 +879,11 @@ it("shows non-blocking syllabus notices without disabling Confirm", async () => 
   expect(notices).toBeTruthy();
   expect(within(notices).getByText("Notes to check (optional):")).toBeTruthy();
   expect(within(notices).getByText("Some letters in this file could not be read.")).toBeTruthy();
+  expect(within(notices).getByText("Curriculum metadata was skipped.")).toBeTruthy();
   expect(within(notices).getByText("The file mentions CS999 instead of CS163.")).toBeTruthy();
   expect(within(notices).getByText("Midterm appears after Final.")).toBeTruthy();
   expect(within(notices).getAllByRole("button", { name: /^Go to / })).toHaveLength(2);
+  expect(within(notices).queryByRole("button", { name: /Weeks/ })).toBeNull();
 
   fireEvent.click(within(notices).getByRole("button", { name: "Go to Assessments" }));
   expect(await screen.findByDisplayValue("Final")).toBeTruthy();

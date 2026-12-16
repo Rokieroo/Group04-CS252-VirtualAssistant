@@ -161,6 +161,36 @@ def _course_syllabus(db, course_id: str, syllabus_id: str) -> Syllabus:
     return syllabus
 
 
+_CLEARABLE_COURSE_INFO_FIELDS = ("code", "credits", "term_start", "term_end", "source_page")
+
+
+def _apply_course_info_updates(info: CourseInfo, ci, course: Course | None) -> None:
+    """Apply parsed CourseInfo fields while honoring explicitly cleared fields."""
+    for field in _CLEARABLE_COURSE_INFO_FIELDS:
+        value = getattr(ci, field)
+        if field in ci.present_fields or value is not None:
+            setattr(info, field, value)
+    if "description" in ci.present_fields or ci.description:
+        info.description = ci.description
+    if ci.title:
+        info.title = ci.title
+    elif "title" in ci.present_fields:
+        info.title = course.title if course else ""
+    else:
+        info.title = info.title or (course.title if course else "")
+    if ci.language:
+        info.language = ci.language
+    elif "language" in ci.present_fields:
+        info.language = course.language if course else "vi"
+    else:
+        info.language = info.language or (course.language if course else "vi")
+    if course is not None:
+        if ci.code:
+            course.code = ci.code
+        elif "code" in ci.present_fields:
+            course.code = None
+
+
 def _save_syllabus(
     db,
     course_id: str,
@@ -202,31 +232,12 @@ def _save_syllabus(
     latest = latest_syllabus(db, course_id)
     writes_course_info = info is None or latest is None or latest.id == syllabus.id
     if blocks.course_info is not None and writes_course_info:
-        ci = blocks.course_info
         if info is None:
             info = CourseInfo(course_id=course_id, syllabus_id=syllabus.id)
             db.add(info)
         else:
             info.syllabus_id = syllabus.id
-        if "code" in ci.present_fields or ci.code is not None:
-            info.code = ci.code
-        info.title = ci.title or info.title or (course.title if course else "")
-        if "credits" in ci.present_fields or ci.credits is not None:
-            info.credits = ci.credits
-        info.language = ci.language or info.language or (course.language if course else "vi")
-        if "term_start" in ci.present_fields or ci.term_start is not None:
-            info.term_start = ci.term_start
-        if "term_end" in ci.present_fields or ci.term_end is not None:
-            info.term_end = ci.term_end
-        if "description" in ci.present_fields or ci.description:
-            info.description = ci.description
-        if "source_page" in ci.present_fields or ci.source_page is not None:
-            info.source_page = ci.source_page
-        if course is not None:
-            if ci.code:
-                course.code = ci.code
-            elif "code" in ci.present_fields:
-                course.code = None
+        _apply_course_info_updates(info, blocks.course_info, course)
     elif info is None and course is not None:
         info = CourseInfo(
             course_id=course_id,

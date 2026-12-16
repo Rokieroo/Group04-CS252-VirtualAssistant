@@ -154,3 +154,18 @@ it("shows both healthy charts and a partial-failure alert when one course fails 
   const mix = await screen.findByRole("region", { name: "Where each course stands" });
   expect(within(mix).getByLabelText("CS163 · Done: 1 of 3 stages")).toBeTruthy();
 });
+
+it("displays each course's distinct error when multiple courses fail on Overview", async () => {
+  renderNight(<Insights />, {
+    route: "insights",
+    api: api((p) => {
+      if (p === "/courses") return TWO;
+      if (p === "/courses/c1/roadmaps") return new Response(JSON.stringify({ detail: "boom" }), { status: 500 });
+      if (p === "/courses/c2/roadmaps") return new Response(JSON.stringify({ detail: "unavailable" }), { status: 503 });
+      return undefined;
+    }),
+  });
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("CS163 · Data Structures (boom)");
+  expect(alert.textContent).toContain("CS202 · Operating Systems (unavailable)");
+});
