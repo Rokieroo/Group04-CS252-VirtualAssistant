@@ -38,7 +38,7 @@ export default defineConfig({
     },
     {
       name: "night",
-      testMatch: /(?:^|[\\/])night\.spec\.ts$/,
+      testMatch: /(?:^|[\\/])(night|gate1|gate2|gating|custom-topic|schedule|companion)\.spec\.ts$/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
