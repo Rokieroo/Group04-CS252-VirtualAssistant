@@ -90,6 +90,8 @@ class GeminiClient(LLMClient):
     def complete(self, prompt: str, *, system: str = "", json_schema: dict | None = None,
                  max_tokens: int = 1024, temperature: float = 0.2,
                  pdf: bytes | None = None, timeout_ms: int | None = None) -> LLMResult:
+        if timeout_ms is not None and timeout_ms <= 0:
+            timeout_ms = None
         start = time.monotonic()
         with self._lock:
             all_models = list(self.models)

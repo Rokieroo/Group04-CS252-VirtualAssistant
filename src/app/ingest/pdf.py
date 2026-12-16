@@ -85,7 +85,9 @@ def _page_text(page, layer: str) -> str:
     if not layer:
         return _picture_text(page)
     if garbled_char_count(layer) >= GARBLED_MIN:
-        return _picture_text(page) or layer
+        ocr_text = _picture_text(page)
+        if len(ocr_text) >= len(layer) // 2:
+            return ocr_text
     return layer
 
 

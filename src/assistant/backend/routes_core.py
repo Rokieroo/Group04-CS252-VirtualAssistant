@@ -513,7 +513,7 @@ def _build_roadmap(
             used_slugs.add(slug)
             slug_to_id[slug] = node.id
             topic_candidates.append(
-                {"slug": slug, "title": node.title, "week": node.week or 1}
+                {"slug": slug, "title": node.title, "week": node.week}
             )
 
         if len(topic_candidates) < 2:
@@ -600,7 +600,11 @@ def _build_roadmap(
                     proposed_edges,
                     key=lambda edge: (
                         -edge.confidence,
-                        week_by_slug.get(edge.parent, 0),
+                        (
+                            w
+                            if (w := week_by_slug.get(edge.parent)) is not None
+                            else 10**9
+                        ),
                         order_by_slug.get(edge.parent, 0),
                         edge.parent,
                         edge.child,

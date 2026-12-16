@@ -481,7 +481,12 @@ def _program_warnings(
 def validate_syllabus(data: dict, pages: list[str]) -> SyllabusPreview:
     """Revalidate an edited draft against its original pages before confirmation."""
     _check_pages(pages)
-    parsed, warnings = _validate(data, pages)
+    syllabus_data = {
+        k: v
+        for k, v in data.items()
+        if k not in {"input_type", "program_courses", "program_edges"}
+    }
+    parsed, warnings = _validate(syllabus_data, pages)
     program_courses = [c for c in data.get("program_courses") or [] if isinstance(c, dict)]
     if not any(parsed[name] for name in ("weeks", "assessments", "outcomes")) and not program_courses:
         raise NotASyllabus(
@@ -489,7 +494,7 @@ def validate_syllabus(data: dict, pages: list[str]) -> SyllabusPreview:
         )
     return SyllabusPreview(
         parsed,
-        warnings + _program_warnings(program_courses),
+        warnings + _program_warnings(program_courses, input_type=data.get("input_type")),
         len(pages),
         "edited",
         program_courses=program_courses,

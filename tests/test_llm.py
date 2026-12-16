@@ -353,13 +353,21 @@ def test_gemini_supports_shorter_interactive_timeout_while_preserving_default():
     default_client._client = SimpleNamespace(models=RecordingModels())
     default_client.complete("p")
     default_client.complete("p", timeout_ms=INTERACTIVE_TIMEOUT_MS)
+    default_client.complete("p", timeout_ms=0)
+    default_client.complete("p", timeout_ms=-100)
 
     interactive_client = GeminiClient("test-key", ["gemini-2.5-flash"], timeout_ms=20_000)
     assert interactive_client.timeout_ms == 20_000
     interactive_client._client = SimpleNamespace(models=RecordingModels())
     interactive_client.complete("p")
 
-    assert seen_timeouts == [None, INTERACTIVE_TIMEOUT_MS, None]
+    non_positive_init = GeminiClient("test-key", ["gemini-2.5-flash"], timeout_ms=0)
+    assert non_positive_init.timeout_ms == TIMEOUT_MS
+
+    assert seen_timeouts == [None, INTERACTIVE_TIMEOUT_MS, None, None, None]
+
+    fake = FakeLLM({"p": '{"ok": true}'})
+    assert fake.complete("p", timeout_ms=25_000).text == '{"ok": true}'
 
 
 

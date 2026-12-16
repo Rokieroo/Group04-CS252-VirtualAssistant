@@ -736,11 +736,14 @@ def import_program_curriculum(
         extracted_courses, extracted_edges = extract_program_curriculum(
             str(payload["raw_text"])
         )
-        if not extracted_courses:
-            raise ValueError("no_courses")
         raw_courses = extracted_courses
         if not raw_edges:
             raw_edges = extracted_edges
+    raw_courses = [
+        item for item in raw_courses if str(item.get("title") or "").strip()
+    ]
+    if not raw_courses:
+        raise ValueError("no_courses")
 
     existing_courses = list(
         db.scalars(select(Course).where(Course.owner_id == user.id))

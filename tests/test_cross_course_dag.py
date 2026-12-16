@@ -911,3 +911,32 @@ def test_program_map_import_rejects_single_course_syllabus_with_no_courses(clien
     )
     assert res.status_code == 422
     assert res.json()["detail"] == "no_courses"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"raw_text": "   ", "program_name": "Should Not Persist"},
+        {"courses": [{"title": "   ", "code": "CS101"}], "program_name": "Should Not Persist"},
+    ],
+)
+def test_program_map_import_rejects_empty_payload_without_mutating_user(app, client, clock, payload):
+    from assistant.backend.models import User
+    from assistant.backend.program_repository import import_program_curriculum
+
+    headers = _auth(client, "empty-cur@example.com")
+    res = client.post("/api/v1/program-map:import", headers=headers, json=payload)
+    assert res.status_code == 422
+    if "courses" not in payload:
+        assert res.json()["detail"] == "no_courses"
+    else:
+        user_id = client.get("/api/v1/me", headers=headers).json()["id"]
+        with app.state.database.sessions() as db:
+            user = db.get(User, user_id)
+            with pytest.raises(ValueError, match="no_courses"):
+                import_program_curriculum(db, user, payload, clock[0])
+
+    program_map = client.get("/api/v1/program-map", headers=headers)
+    assert program_map.status_code == 200
+    assert program_map.json()["program"]["name"] is None

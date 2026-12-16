@@ -1037,3 +1037,22 @@ def test_program_curriculum_without_extracted_courses_still_blocks_single_course
     assert "program_not_saved" in {w.code for w in preview.warnings}
     assert not preview.can_confirm
 
+
+def test_validate_syllabus_keeps_program_not_saved_on_program_curriculum():
+    from app.syllabus.preview import validate_syllabus
+
+    revalidated = validate_syllabus(
+        {
+            "input_type": "program_curriculum",
+            "course": {},
+            "outcomes": [],
+            "weeks": [{"week": 1, "topics": ["Algebra"], "source_page": 1}],
+            "assessments": [],
+            "textbooks": [],
+            "program_courses": [],
+        },
+        ["Week 1: Algebra"],
+    )
+    assert "program_not_saved" in {w.code for w in revalidated.warnings}
+    assert not revalidated.can_confirm
+

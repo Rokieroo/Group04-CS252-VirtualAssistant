@@ -888,7 +888,10 @@ def build_roadmap(
             if existing is None or edge.confidence > existing.confidence:
                 combined[pair] = edge
         if combined:
-            weeks_map = {node.id: (node.week or 1) for node in topic_nodes}
+            weeks_map = {
+                node.id: (node.week if node.week is not None else 10**9)
+                for node in topic_nodes
+            }
             order_map = {node.id: idx for idx, node in enumerate(topic_nodes)}
             reconciled = _resolve_bidirectional_edges(
                 list(combined.values()), weeks_map, order_map
