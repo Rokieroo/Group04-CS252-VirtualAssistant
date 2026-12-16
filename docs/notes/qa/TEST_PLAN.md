@@ -93,3 +93,38 @@ Phase 2 focuses on verifying the end-to-end **Core Loop**: Syllabus Ingestion $\
 1. **Monday**: Review sprint milestone issues, align use case acceptance criteria, and update test plan specifications.
 2. **Tuesday – Thursday**: Review peer pull requests, build independent integration and E2E regression tests, and execute daily CI checks.
 3. **Friday**: Gather automated test counts, benchmark metrics, and execution latency numbers; publish official report to `docs/notes/qa/reports/week-N.md`.
+
+---
+
+## 6. Pathly v1 E2E Matrix & Acceptance Gate (`#317`, `#318`, `#319`, `#507`)
+
+Aligned with [`docs/contracts/pathly-v1.md`](../../contracts/pathly-v1.md) and [`docs/sprints/sprint-3.md`](../../sprints/sprint-3.md), Phase 5 / Alpha verification covers the 2 entry paths, 3 primary tabs (`Roadmap`, `Library`, `Schedule`), 70% gating, K-12 age-gate (`account_level = k12`), and `@axe-core/playwright` accessibility checks using deterministic fixtures (`LLM_PROVIDER=fake` and golden datasets in `eval/syllabus/`).
+
+### 6.1. Playwright Projects (`ui/playwright.config.ts`)
+
+| Project | Target Scope | Mode / Backend Boundary |
+| --- | --- | --- |
+| `desktop-demo` / `mobile-demo` | `demo.spec.ts` | Legacy demo mode (`VITE_BACKEND_MODE=legacy-demo`) |
+| `api-contract` | `api.spec.ts` | Contract fixture checks |
+| `night` | `night.spec.ts` (and Alpha specs `#318`) | Pathly Night UI preview / `FakeLLM` fixtures |
+| `backend-ui` / `backend-ui-mobile` | `concepts`, `syllabus`, `graph`, `courses`, `root`, plus `mina.courses` & `study-tabs.courses` (`#507` / PR `#508`) | Full UI + backend integration |
+
+### 6.2. `#318` E2E Coverage Matrix (Target Specs)
+
+| Spec (`ui/e2e/`) | Flow & Invariants Verified | Status |
+| --- | --- | --- |
+| `gate1.spec.ts` | Entry Path 1 (`it_cs` & `k12_vn`): goal → self-level → diagnostic test (no leaked answers) → tiered Program Map | Planned (`#318`) |
+| `gate2.spec.ts` | Entry Path 2: import multiple related syllabi → cross-course prerequisites (`course_prereqs`); `resolved_week` places Midterm/Final accurately (never defaulted to Week 1) | Planned (`#318`) |
+| `gating.spec.ts` | `< 70%` keeps next stage locked + surfaces `basic` resources; `>= 70%` marks `verified_passed` + unlocks next stage; `self_marked` alone never unlocks gated stage | Planned (`#318`) |
+| `custom-topic.spec.ts` | Adding `user_custom` topics preserves canonical syllabus topics and renders `[Tự thêm]` badge without diluting canonical progress | Planned (`#318`) |
+| `schedule.spec.ts` | Today tasks, adding personal to-do, study-to-test Insight accuracy | Planned (`#318`) |
+| `companion.spec.ts` | Minor / `k12` hides `girlfriend` mode (`hidden`); Mina answers in Vietnamese with live progress context | Planned (`#318`) |
+| `@axe-core/playwright` | Zero `serious` / `critical` accessibility violations across `Roadmap`, `Library`, `Schedule` | Planned (`#318`) |
+
+### 6.3. Manual QA, Alpha & Demo Docs (`docs/qa/` & `docs/notes/ai/`)
+
+- **Manual Lifecycle Script (`#317`):** [`docs/qa/lifecycle.md`](../../qa/lifecycle.md)
+- **Lifecycle Reports (`#317`):** [`Round 1 (2026-12-11)`](../../qa/reports/lifecycle-round-1-2026-12-11.md) · [`Round 2 (2026-12-15)`](../../qa/reports/lifecycle-round-2-2026-12-15.md)
+- **Alpha Testing & Instructor Feedback (`#319`):** [`docs/qa/alpha-testing-protocol.md`](../../qa/alpha-testing-protocol.md)
+- **10-Minute Demo Script & Bug Bash Gate (`#319`):** [`docs/qa/demo-script-10min.md`](../../qa/demo-script-10min.md)
+- **Live AI Eval Gate (`#319`):** [`docs/notes/ai/live-eval-gate-319.md`](../ai/live-eval-gate-319.md)

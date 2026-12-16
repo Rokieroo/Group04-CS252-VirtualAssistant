@@ -26,14 +26,36 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
   const courseTitle = (id: string) => courses?.find((c) => c.id === id)?.title ?? "";
 
   const unifiedKind = kind === "saved" ? null : kind;
+  // Tag each Library response with its query key so stale results from a prior filter never
+  // overwrite the unfiltered base count while a new fetch is still in flight.
+  const libKey =
+    courses && unifiedKind !== null
+      ? JSON.stringify([courseIds, course, unifiedKind, level])
+      : null;
   const lib = useAsync(
-    courses && unifiedKind !== null ? () => loadLibrary({ course, kind: unifiedKind, level }, courseIds) : null,
-    [courses, course, unifiedKind, level],
+    libKey
+      ? () =>
+          loadLibrary({ course, kind: unifiedKind!, level }, courseIds).then((data) => ({
+            key: libKey,
+            data,
+          }))
+      : null,
+    [libKey],
   );
+  const libData = libKey && lib.data?.key === libKey ? lib.data.data : undefined;
+  const libError = libKey ? lib.error : null;
+  const isUnfilteredLib = !course && unifiedKind === "" && !level;
+  const [baseLibCount, setBaseLibCount] = useState<number | null>(null);
+  useEffect(() => {
+    setBaseLibCount(null);
+  }, [courses]);
+  useEffect(() => {
+    if (isUnfilteredLib && libData) setBaseLibCount(libData.items.length);
+  }, [isUnfilteredLib, libData]);
   const saved = useAsync(() => fetchSaved(), []);
   const savedCourses = useMemo(() => [...new Set((saved.data ?? []).map((i) => i.course_id))].sort(), [saved.data]);
   const maps = useAsync(savedCourses.length ? () => latestRoadmaps(savedCourses) : null, [savedCourses.join(",")]);
-  const track = mode === "live" && !lib.data?.legacy;
+  const track = mode === "live" && !libData?.legacy;
 
   const studied = (i: LibraryItem) => {
     const node = maps.data?.get(i.course_id)?.nodes.find((n) => n.id === i.node_id);
@@ -43,7 +65,7 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
   const needle = q.trim().toLocaleLowerCase();
   const rows: Row[] = useMemo(() => {
     const res = uploadsFirst(
-      (unifiedKind === null ? [] : (lib.data?.items ?? [])).filter(
+      (unifiedKind === null ? [] : (libData?.items ?? [])).filter(
         (i) =>
           (!course || i.course_id === course) &&
           (!unifiedKind || i.kind === unifiedKind) &&
@@ -69,10 +91,11 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
     const rest = res.filter((i) => i.kind !== "user_material").map((item) => ({ kind: "res" as const, key: "r" + item.id, item }));
     return [...uploads, ...mine, ...rest];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lib.data, saved.data, maps.data, course, kind, unifiedKind, level, status, needle, showHidden]);
+  }, [libData, saved.data, maps.data, course, kind, unifiedKind, level, status, needle, showHidden]);
   const hiddenCount = (saved.data ?? []).filter((i) => i.state === "hidden").length;
-  const total = (lib.data?.items.length ?? 0) + (saved.data ?? []).filter((i) => i.state !== "hidden").length;
-  const ready = Boolean(lib.data && saved.data);
+  const visibleSaved = (saved.data ?? []).filter((i) => i.state !== "hidden").length;
+  const total = (baseLibCount ?? libData?.items.length ?? 0) + visibleSaved;
+  const ready = Boolean((baseLibCount !== null || libData) && saved.data);
   useEffect(() => {
     if (ready) onCount?.(total);
   }, [ready, total, onCount]);
@@ -119,7 +142,7 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
           ))}
         </select>
         {/* The legacy Library cannot filter by level, so do not offer it there. */}
-        {(!lib.data?.legacy || level) && (
+        {(!libData?.legacy || level) && (
           <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label={L("Proficiency", "Trình độ")}>
             <option value="">{L("All levels", "Tất cả trình độ")}</option>
             <option value="basic">{L("Basic", "Cơ bản")}</option>
@@ -138,9 +161,9 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
           ]}
         />
       </div>
-      {lib.error && (
+      {libError && (
         <Alert tone="red" action={<Button sm onClick={lib.reload}>{L("Retry Library", "Thử lại Thư viện")}</Button>}>
-          {lib.error}
+          {libError}
         </Alert>
       )}
       {saved.error && (
@@ -148,7 +171,7 @@ export function LibrarySaved({ onCount }: { onCount?: (n: number) => void }) {
           {saved.error}
         </Alert>
       )}
-      {lib.data?.legacy && (
+      {libData?.legacy && (
         <p className="faint pl-note" role="status">
           {level
             ? L("Level filtering requires the unified Library service.", "Lọc theo trình độ cần dịch vụ Thư viện mới.")

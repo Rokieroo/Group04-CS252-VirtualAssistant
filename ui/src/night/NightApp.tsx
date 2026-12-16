@@ -173,15 +173,17 @@ function Router() {
     <Shell
       route={id}
       bare={BARE.includes(id)}
-      roadmapHref={href(graph.mode === "curriculum" ? "program" : "roadmap")}
+      // Several courses: the tab opens the programme map (Level 1), not whichever course is in focus.
+      roadmapHref={href(graph.mode === "curriculum" || (app.courses?.length ?? 0) > 1 ? "program" : "roadmap")}
       exploreAllowed={exploreAllowed}
-      overlays={signedIn && !BARE.includes(id) && app.companionMode !== "off" ? <Mina /> : null}
+      // Keyed by session: an account switch in another tab must not keep the last learner's chat or drafts.
+      overlays={signedIn && !BARE.includes(id) && app.companionMode !== "off" ? <Mina key={app.session} /> : null}
     >
       {loadError}
       {roadmapError}
       {!blocked && (
         <Suspense fallback={<div className="skeleton" style={{ height: 160 }} aria-hidden="true" />}>
-          <Screen key={id + (route.arg ?? "")} arg={id === route.id ? route.arg : undefined} />
+          <Screen key={`${app.session}:${id}${route.arg ?? ""}`} arg={id === route.id ? route.arg : undefined} />
         </Suspense>
       )}
     </Shell>

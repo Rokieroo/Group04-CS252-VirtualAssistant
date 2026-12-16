@@ -325,3 +325,105 @@ it("links Open your roadmap in an empty Library to the courses overview instead 
   const link = await screen.findByRole("link", { name: "Open your roadmap" });
   expect(link.getAttribute("href")).toBe("#courses");
 });
+
+it("keeps the unfiltered Saved tab count across filters and drops stale library errors when switching to Saved from stages", async () => {
+  renderNight(<Library />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p.startsWith("/library")) {
+        const k = new URL("http://localhost" + p).searchParams.get("kind");
+        return { items: k ? RESOURCES.filter((r) => r.kind === k) : RESOURCES };
+      }
+      return undefined;
+    }),
+  });
+  const tabs = await screen.findByRole("tablist", { name: "Library sections" });
+  await waitFor(() => expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4"));
+
+  fireEvent.change(screen.getByLabelText("Resource type"), { target: { value: "textbook" } });
+  await waitFor(() => expect(screen.queryByText("Week06_Slides.pdf")).toBeNull());
+  expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4");
+
+  fireEvent.change(screen.getByLabelText("Resource type"), { target: { value: "saved" } });
+  expect(await screen.findByText("Open addressing notes")).toBeTruthy();
+  expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4");
+});
+
+it("clears a prior /library error alert when filtering strictly to Saved from stages", async () => {
+  renderNight(<Library />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p.startsWith("/library")) return new Response("{}", { status: 500 });
+      return undefined;
+    }),
+  });
+  expect(await screen.findByRole("button", { name: "Retry Library" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Resource type"), { target: { value: "saved" } });
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Retry Library" })).toBeNull());
+  expect(screen.getByText("Open addressing notes")).toBeTruthy();
+});
+
+it("does not overwrite the unfiltered Saved count with stale Textbooks data when switching back to All types", async () => {
+  let stage: "initial" | "textbook" | "reset" = "initial";
+  let resetRequested = false;
+  let releaseReset!: () => void;
+  renderNight(<Library />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p === "/library") {
+        if (stage === "textbook") return { items: RESOURCES.filter((r) => r.kind === "textbook") };
+        if (stage === "reset") {
+          resetRequested = true;
+          return new Promise((resolve) => {
+            releaseReset = () => resolve({ items: RESOURCES });
+          });
+        }
+        return { items: RESOURCES };
+      }
+      return undefined;
+    }),
+  });
+  const tabs = await screen.findByRole("tablist", { name: "Library sections" });
+  await waitFor(() => expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4"));
+
+  stage = "textbook";
+  fireEvent.change(screen.getByLabelText("Resource type"), { target: { value: "textbook" } });
+  await waitFor(() => expect(screen.queryByText("Week06_Slides.pdf")).toBeNull());
+  expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4");
+
+  stage = "reset";
+  fireEvent.change(screen.getByLabelText("Resource type"), { target: { value: "" } });
+  await waitFor(() => expect(resetRequested).toBe(true));
+  // While the unfiltered refetch is still pending, stale Textbooks data (1 item) must not drop the count to 2.
+  expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4");
+
+  releaseReset();
+  expect(await screen.findByText("Week06_Slides.pdf")).toBeTruthy();
+  expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4");
+});
+
+it("renders Week and Month calendars with valid ARIA grid rows and a focusable scroll region (#505)", async () => {
+  const calls: Call[] = [];
+  renderNight(<Schedule />, {
+    route: "schedule",
+    api: api(calls, (_m, p) => {
+      if (["/tasks", "/goals", "/availability", "/busy-blocks", "/schedule", "/notifications"].includes(p)) return [];
+      if (p === "/today") return { day: "2026-12-10", total_minutes: 0, free_minutes: 120, items: [], deferred: [] };
+      if (p === "/reports/weekly") return REPORT;
+      return undefined;
+    }),
+  });
+  const weekGrid = await screen.findByRole("grid", { name: "Week calendar" });
+  expect(weekGrid.closest(".cal-wrap")?.getAttribute("tabindex")).toBe("0");
+  const weekRows = within(weekGrid).getAllByRole("row");
+  expect(weekRows).toHaveLength(2);
+  expect(within(weekRows[0]).getAllByRole("columnheader")).toHaveLength(7);
+  expect(within(weekRows[1]).getAllByRole("gridcell")).toHaveLength(7);
+
+  await userEvent.click(screen.getByRole("tab", { name: "Month" }));
+  const monthGrid = await screen.findByRole("grid", { name: "Month calendar" });
+  const monthRows = within(monthGrid).getAllByRole("row");
+  expect(monthRows.length).toBeGreaterThanOrEqual(6);
+  expect(within(monthRows[0]).getAllByRole("columnheader")).toHaveLength(7);
+  expect(within(monthRows[1]).getAllByRole("gridcell")).toHaveLength(7);
+});

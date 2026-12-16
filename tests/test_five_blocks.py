@@ -493,3 +493,151 @@ def test_a_non_list_block_counts_as_omitted(client, headers):
     # Nor is the malformed block kept in the parsed copy the client restores from.
     stored = json.loads(saved.json()["raw_text"])
     assert "textbooks" not in stored and "assessments" not in stored
+
+
+def test_clearing_course_info_fields_clears_stored_metadata_and_milestone_weeks(client, headers):
+    course_id = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Algorithms", "code": "CS163", "language": "en"},
+    ).json()["id"]
+    url = f"/api/v1/courses/{course_id}/syllabus"
+    created = client.post(
+        url,
+        headers=headers,
+        json={
+            "parsed": {
+                "course": {
+                    "code": {"value": "CS163", "source_page": 1},
+                    "title": {"value": "Algorithms", "source_page": 1},
+                    "credits": {"value": 4, "source_page": 1},
+                    "term_start": {"value": "2030-01-07", "source_page": 1},
+                    "term_end": {"value": "2030-04-20", "source_page": 1},
+                },
+                "weeks": [{"week": 1, "topics": ["Asymptotics"]}],
+                "assessments": [{"title": "Midterm", "weight": 100, "due": "2030-02-04"}],
+            }
+        },
+    )
+    assert created.status_code == 201, created.text
+    syl_id = created.json()["id"]
+    assert created.json()["course_info"]["code"] == "CS163"
+    assert created.json()["course_info"]["credits"] == 4.0
+    assert created.json()["assessments"][0]["resolved_week"] == 5
+
+    cleared = client.put(
+        f"{url}/{syl_id}",
+        headers=headers,
+        json={
+            "parsed": {
+                "course": {
+                    "code": {"value": ""},
+                    "title": {"value": "Algorithms", "source_page": 1},
+                    "credits": {"value": ""},
+                    "term_start": {"value": ""},
+                    "term_end": {"value": ""},
+                },
+                "weeks": [{"week": 1, "topics": ["Asymptotics"]}],
+                "assessments": [{"title": "Midterm", "weight": 100, "due": "2030-02-04"}],
+            }
+        },
+    )
+    assert cleared.status_code == 200, cleared.text
+    ci = cleared.json()["course_info"]
+    assert (ci["code"], ci["credits"], ci["term_start"], ci["term_end"]) == ("", None, None, None)
+    assert cleared.json()["assessments"][0]["resolved_week"] == 2
+
+    reloaded = client.get(url, headers=headers).json()
+    rci = reloaded["course_info"]
+    assert (rci["code"], rci["credits"], rci["term_start"], rci["term_end"]) == ("", None, None, None)
+
+
+def test_partial_course_info_put_clears_only_explicit_none_fields(client, headers):
+    course_id = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Databases", "code": "CS101", "language": "en"},
+    ).json()["id"]
+    url = f"/api/v1/courses/{course_id}/syllabus"
+    created = client.post(
+        url,
+        headers=headers,
+        json={
+            "parsed": {
+                "course": {
+                    "code": {"value": "CS101"},
+                    "credits": {"value": 4},
+                    "term_start": {"value": "2030-01-07"},
+                    "term_end": {"value": "2030-04-20"},
+                },
+                "weeks": [{"week": 1, "topics": ["Relational Model"]}],
+            }
+        },
+    )
+    assert created.status_code == 201, created.text
+    syl_id = created.json()["id"]
+
+    partial = client.put(f"{url}/{syl_id}", headers=headers, json={"course_info": {"code": "CS200"}})
+    assert partial.status_code == 200, partial.text
+    pci = partial.json()["course_info"]
+    assert (pci["code"], pci["credits"], pci["term_start"], pci["term_end"]) == (
+        "CS200",
+        4.0,
+        "2030-01-07",
+        "2030-04-20",
+    )
+
+    cleared_some = client.put(
+        f"{url}/{syl_id}",
+        headers=headers,
+        json={"course_info": {"credits": None, "term_start": None}},
+    )
+    assert cleared_some.status_code == 200, cleared_some.text
+    csi = cleared_some.json()["course_info"]
+    assert (csi["code"], csi["credits"], csi["term_start"], csi["term_end"]) == (
+        "CS200",
+        None,
+        None,
+        "2030-04-20",
+    )
+
+
+def test_clearing_course_info_title_and_language_resets_to_course_defaults(app, client, headers):
+    from assistant.backend.models import Course
+
+    course_id = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Algorithms", "code": "CS163", "language": "en"},
+    ).json()["id"]
+    url = f"/api/v1/courses/{course_id}/syllabus"
+    created = client.post(
+        url,
+        headers=headers,
+        json={
+            "course_info": {
+                "code": "CS163",
+                "title": "Algorithms (Honors)",
+                "language": "vi",
+            }
+        },
+    )
+    assert created.status_code == 201, created.text
+    syl_id = created.json()["id"]
+    assert created.json()["course_info"]["title"] == "Algorithms (Honors)"
+    assert created.json()["course_info"]["language"] == "vi"
+
+    # When CourseInfo.language diverges from Course.language, clearing language resets to Course.language.
+    with app.state.database.sessions() as db:
+        db.get(Course, course_id).language = "en"
+        db.commit()
+
+    cleared = client.put(
+        f"{url}/{syl_id}",
+        headers=headers,
+        json={"course_info": {"title": "", "language": None}},
+    )
+    assert cleared.status_code == 200, cleared.text
+    ci = cleared.json()["course_info"]
+    assert ci["title"] == "Algorithms"
+    assert ci["language"] == "en"

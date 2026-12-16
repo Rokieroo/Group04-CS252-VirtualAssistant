@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { useApp } from "../../data/AppData";
 import { renderNight } from "../../test/renderNight";
 import { labelsFor } from "./labels";
-import { buildModel, COL, viewBox, weekX, workspaceFromParts, type RoadmapModel } from "./model";
+import { buildModel, COL, examLayout, short, viewBox, weekX, workspaceFromParts, type RoadmapModel } from "./model";
 import Roadmap from "./Roadmap";
 import { RoadmapGraph } from "./RoadmapViews";
 import Syllabus from "./Syllabus";
@@ -168,6 +168,11 @@ it("edits syllabus topics without splitting on commas and confirms", async () =>
   expect(week.topics).toEqual(["Orientation, Problem Framing, Solution Ladder", "Heaps, priority queues"]);
   expect(week.topic_details?.[1]?.origin).toBe("user_custom");
   expect((await screen.findAllByText("Syllabus saved.")).length).toBeGreaterThan(0);
+  // Saved and unchanged: Confirm stays off until the next edit (#505).
+  const confirmBtn = screen.getByRole("button", { name: "Confirm syllabus" }) as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: /Add topic/ }));
+  expect(confirmBtn.disabled).toBe(false);
 
   fireEvent.click(screen.getByRole("tab", { name: /Textbooks/ }));
   expect(screen.getByText("p.7")).toBeTruthy();
@@ -851,4 +856,129 @@ it("supports Select all toggles for Estimated week & Hide and 1..n Outcome # fal
   fireEvent.click(within(tabs).getByRole("tab", { name: /Outcomes/ }));
   expect((screen.getByLabelText("# 1") as HTMLInputElement).placeholder).toBe("1");
   expect((screen.getByLabelText("# 2") as HTMLInputElement).value).toBe("CLO2");
+});
+
+it("shows non-blocking syllabus notices without disabling Confirm", async () => {
+  sessionStorage.setItem(
+    "pathly.syllabusDraft.c1",
+    JSON.stringify({
+      course_id: "c1",
+      status: "draft",
+      weeks: [{ week: 1, topics: ["Intro"], source_page: 1 }],
+      outcomes: [],
+      assessments: [{ name: "Final", weight: 100, due_week: 1, source_page: 1 }],
+      textbooks: [],
+      warnings: [
+        { code: "garbled_text", message: "Some letters in this file could not be read.", blocking: false, path: "" },
+        { code: "unknown_section", message: "Curriculum metadata was skipped.", blocking: false, path: "program_courses" },
+        { code: "course_code_mismatch", message: "The file mentions CS999 instead of CS163.", blocking: false, path: "course" },
+        { code: "assessment_order", message: "Midterm appears after Final.", blocking: false, path: "assessments.0" },
+      ],
+    }),
+  );
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
+  const confirmBtn = (await screen.findByRole("button", { name: "Confirm syllabus" })) as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(false);
+
+  const notices = document.getElementById("sy-notices") as HTMLElement;
+  expect(notices).toBeTruthy();
+  expect(within(notices).getByText("Notes to check (optional):")).toBeTruthy();
+  expect(within(notices).getByText("Some letters in this file could not be read.")).toBeTruthy();
+  expect(within(notices).getByText("Curriculum metadata was skipped.")).toBeTruthy();
+  expect(within(notices).getByText("The file mentions CS999 instead of CS163.")).toBeTruthy();
+  expect(within(notices).getByText("Midterm appears after Final.")).toBeTruthy();
+  expect(within(notices).getAllByRole("button", { name: /^Go to / })).toHaveLength(2);
+  expect(within(notices).queryByRole("button", { name: /Weeks/ })).toBeNull();
+
+  fireEvent.click(within(notices).getByRole("button", { name: "Go to Assessments" }));
+  expect(await screen.findByDisplayValue("Final")).toBeTruthy();
+});
+
+it("keeps cleared CourseInfo fields explicitly empty when confirming syllabus", async () => {
+  let put: { parsed: { course: Record<string, { value: string; source_page?: number }> } } | null = null;
+  const saved = {
+    id: "s1",
+    course_id: "c1",
+    created_at: "2026-01-01T00:00:00Z",
+    raw_text: JSON.stringify({
+      course: {
+        code: { value: "CS163", source_page: 1 },
+        title: { value: "Algorithms", source_page: 1 },
+        term_start: { value: "2026-09-01", source_page: 1 },
+        term_end: { value: "2026-12-20", source_page: 1 },
+      },
+      outcomes: [],
+      weeks: [{ week: 1, topics: ["Big-O"] }],
+      assessments: [{ name: "Exam", weight: 100, due_week: 1 }],
+      textbooks: [],
+    }),
+    learning_outcomes: [],
+    assessments: [{ name: "Exam", weight: 100, due_week: 1 }],
+  };
+  const api = base((m, p, b) => {
+    if (m === "GET" && p === "/courses/c1/syllabus") return saved;
+    if (m === "PUT" && p === "/courses/c1/syllabus/s1") {
+      put = b as typeof put;
+      return saved;
+    }
+    return undefined;
+  });
+
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  await screen.findByDisplayValue("Big-O");
+
+  fireEvent.change(screen.getByLabelText("Course code"), { target: { value: "" } });
+  fireEvent.change(screen.getByLabelText("Course start date"), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm syllabus" }));
+
+  await waitFor(() => expect(put).not.toBeNull());
+  expect(put!.parsed.course.code).toEqual({ value: "" });
+  expect(put!.parsed.course.term_start).toEqual({ value: "" });
+  expect(put!.parsed.course.term_end).toEqual({ value: "2026-12-20", source_page: 1 });
+});
+
+it("stacks the labels of exams that share a column instead of overprinting them (#505)", () => {
+  const stages = [{ id: "n1", title: "Topic 1", week: 1, tone: "available" as const, minutes: 60, origin: "syllabus", known: null }];
+  const exams = [
+    { id: "q", title: "Quiz", week: null },
+    { id: "m", title: "Midterm exam", week: null },
+  ];
+  const model: RoadmapModel = { stages, exams, groups: [], edges: [], cycle: null, next: null, current: null, weekCount: 9, lit: 0 };
+  const { container } = render(<RoadmapGraph model={model} L={labelsFor(false)} />);
+  const ys = [...container.querySelectorAll(".g-milestone text")].map((t) => t.getAttribute("y"));
+  expect(new Set(ys).size).toBe(2);
+  expect(container.querySelectorAll(".g-milestone rect")).toHaveLength(1);
+});
+
+it("keeps a 35-week graph at a readable scale and lets it scroll; a short course still fits (#505)", () => {
+  const graph = (weekCount: number) => {
+    const stages = Array.from({ length: weekCount }, (_, i) => ({ id: `n${i + 1}`, title: `Topic ${i + 1}`, week: i + 1, tone: "available" as const, minutes: 60, origin: "syllabus", known: null }));
+    const model: RoadmapModel = { stages, exams: [], groups: [], edges: [], cycle: null, next: null, current: null, weekCount, lit: 0 };
+    const { container, unmount } = render(<RoadmapGraph model={model} L={labelsFor(false)} />);
+    const minWidth = container.querySelector("svg")!.style.minWidth;
+    unmount();
+    return minWidth;
+  };
+  expect(graph(9)).toBe("");
+  expect(parseFloat(graph(35))).toBeGreaterThanOrEqual(viewBox(35).w * 0.75 - 1);
+});
+
+it("shows syllabus check warnings in Vietnamese for K-12 learners (#505)", async () => {
+  const api = base((m, p) => {
+    if (p === "/me") return { ...me, account_level: "k12" };
+    if (m === "GET" && p === "/courses/c1/syllabus")
+      return { ...savedSyllabus, assessments: [{ name: "Giữa kỳ", weight: 0, due_week: 1 }] };
+    return undefined;
+  });
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  expect(await screen.findByText(/Tổng tỉ lệ đang là 0%, cần đúng 100%/)).toBeTruthy();
+  expect(screen.queryByText(/Total weight is/)).toBeNull();
+});
+
+it("truncates SVG labels on word boundaries without dangling parentheses (#505)", () => {
+  expect(short("Task Decomposition, Anatomy of a Task", 22)).toBe("Task Decomposition…");
+  expect(short("Performance Optimization, Caching", 22)).toBe("Performance…");
+  expect(short("Trees (Balanced Search Trees)", 20)).toBe("Trees…");
+  expect(short("Short title", 22)).toBe("Short title");
+  expect(examLayout([{ id: "a", title: "Quiz", week: 5 }, { id: "b", title: "Midterm", week: 5 }], 8).map((s) => s.row)).toEqual([0, 1]);
 });
