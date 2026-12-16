@@ -10,9 +10,11 @@ import { useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
 
 export function citeLabel(c: ExerciseCitation | { title?: string | null; page?: number | null }): string {
+  const title = c.title?.trim() || "";
   const page = c.page ? `p.${c.page}` : null;
-  // A stage-check ref already reads "slides.pdf · p.3": don't name the page twice.
-  return [c.title, page && !c.title?.endsWith(` ${page}`) ? page : null].filter(Boolean).join(" · ");
+  // A stage-check ref may already end with "p.3" or "(p.3)": don't name the page twice.
+  const hasPage = Boolean(page && title && new RegExp(`(?:^|[\\s·(])p\\.?\\s*${c.page}\\)?$`, "i").test(title));
+  return [title, page && !hasPage ? page : null].filter(Boolean).join(" · ");
 }
 
 /** One cited exercise with its three-step hint ladder (the last step shows the source’s solution). */

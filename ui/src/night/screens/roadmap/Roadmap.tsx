@@ -76,6 +76,15 @@ function wasDismissed(key: string) {
   }
 }
 
+function markDismissed(key: string) {
+  if (!key) return;
+  try {
+    sessionStorage.setItem(key, "1");
+  } catch {
+    // Blocked storage: the notice still hides for this visit.
+  }
+}
+
 export default function Roadmap({ arg }: { arg?: string }) {
   const app = useApp();
   const { course, roadmap, graph, k12, setCourseId, reloadRoadmap } = app;
@@ -247,11 +256,7 @@ export default function Roadmap({ arg }: { arg?: string }) {
                 <IconButton
                   label={L.dismiss}
                   onClick={() => {
-                    try {
-                      sessionStorage.setItem(dismissKey, "1");
-                    } catch {
-                      // Blocked storage: the notice still hides for this visit.
-                    }
+                    markDismissed(dismissKey);
                     setDismissed(true);
                   }}
                 >

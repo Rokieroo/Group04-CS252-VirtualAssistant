@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { installPreview } from "../../data/preview";
 import { renderNight } from "../../test/renderNight";
 import { submitAttempt } from "./api";
+import { citeLabel } from "./Practice";
 import Stage from "./Stage";
 
 afterEach(cleanup);
@@ -538,4 +539,12 @@ it("offers a reload button when submitting a stale stage check (409 assessment_c
   expect(await screen.findByText(/refreshed after your materials changed/i)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   await waitFor(() => expect(fetches).toBe(2));
+});
+
+it("avoids duplicating page numbers across citation formats (#506)", () => {
+  expect(citeLabel({ title: "slides.pdf · p.3", page: 3 })).toBe("slides.pdf · p.3");
+  expect(citeLabel({ title: "slides.pdf (p.3)", page: 3 })).toBe("slides.pdf (p.3)");
+  expect(citeLabel({ title: "p.3", page: 3 })).toBe("p.3");
+  expect(citeLabel({ title: "slides.pdf", page: 3 })).toBe("slides.pdf · p.3");
+  expect(citeLabel({ title: "slides.pdf · p.13", page: 3 })).toBe("slides.pdf · p.13 · p.3");
 });

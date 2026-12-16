@@ -27,7 +27,13 @@ export function SignOutButton({ variant, disabled }: { variant: "ghost" | "dange
               <Button variant="ghost" onClick={() => setAsking(false)}>
                 {k12 ? "Huỷ" : "Cancel"}
               </Button>
-              <Button variant="danger" onClick={signOut}>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setAsking(false);
+                  signOut();
+                }}
+              >
                 {label}
               </Button>
             </div>
