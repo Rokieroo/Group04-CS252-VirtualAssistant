@@ -9,7 +9,7 @@ import { navigate } from "../../router";
 import { Seg, type StatusTone } from "../../ui/kit";
 import { StagePeek } from "./StagePeek";
 import type { Labels } from "./labels";
-import { COL, X0, curve, layoutH, short, viewBox, weekX, type Exam, type Group, type RoadmapModel, type Stage } from "./model";
+import { COL, VB_MIN_W, X0, curve, layoutH, short, viewBox, weekX, type Exam, type Group, type RoadmapModel, type Stage } from "./model";
 
 export type View = "weeks" | "graph";
 type Pt = { x: number; y: number };
@@ -173,6 +173,18 @@ export const RoadmapGraph = memo(function RoadmapGraph({
   // Unscheduled stages and exams (e.g. a Final with no week) both sit in the extra column after the last week.
   const hasUndated = stages.some((s) => s.week == null) || exams.some((e) => e.week == null);
   const vb = viewBox(cols + (hasUndated ? 1 : 0));
+  // A long course (35 weeks) shrunk to the card's width is unreadable: past the short-course
+  // width it keeps a readable scale and the card scrolls sideways instead.
+  const minWidth = vb.w > VB_MIN_W ? Math.round(vb.w * 0.75) : undefined;
+  // Exams in the same column share a diamond; their labels stack instead of overprinting.
+  const examX = (e: Exam) => Math.max(X0, weekX(e.week ?? cols + 1) + COL / 2);
+  const examRow = new Map<string, number>();
+  const perX = new Map<number, number>();
+  exams.forEach((e) => {
+    const x = examX(e);
+    examRow.set(e.id, perX.get(x) ?? 0);
+    perX.set(x, (perX.get(x) ?? 0) + 1);
+  });
   const byId = new Map(stages.map((s) => [s.id, s]));
   const cyc = new Set((cycle ?? []).map(([a, b]) => `${a}>${b}`));
   const lit = (a: string, b: string) => {
@@ -195,20 +207,20 @@ export const RoadmapGraph = memo(function RoadmapGraph({
       if (b === selected) near.add(a);
     });
   return (
-    <svg ref={svgRef} id="rmGraph" className={`rm-svg${selected ? " rm-focus" : ""}`} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role="group" aria-label={L.graphLabel}>
+    <svg ref={svgRef} id="rmGraph" className={`rm-svg${selected ? " rm-focus" : ""}`} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} style={minWidth ? { minWidth } : undefined} role="group" aria-label={L.graphLabel}>
       {weekNums.map((n) => (
         <text key={n} className="g-week" x={weekX(n) - 8} y={150}>
           W{n}
         </text>
       ))}
       {exams.map((e) => {
-        const w = e.week ?? cols + 1;
-        const x = Math.max(X0, weekX(w) + COL / 2);
+        const x = examX(e);
+        const row = examRow.get(e.id) ?? 0;
         return (
           <g key={e.id} className="g-milestone">
-            <line x1={x} x2={x} y1={190} y2={530} className="rm-exam-line" />
-            <rect x={x - 8} y={170 - 8} width={16} height={16} transform={`rotate(45 ${x} ${170})`} />
-            <text x={x} y={200} textAnchor="middle">
+            {row === 0 && <line x1={x} x2={x} y1={190} y2={530} className="rm-exam-line" />}
+            {row === 0 && <rect x={x - 8} y={170 - 8} width={16} height={16} transform={`rotate(45 ${x} ${170})`} />}
+            <text x={x} y={200 + row * 14} textAnchor="middle">
               {short(e.title.toUpperCase(), 18)}
               {e.week != null ? ` · W${e.week}` : ""}
             </text>

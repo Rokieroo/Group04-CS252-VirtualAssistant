@@ -168,6 +168,11 @@ it("edits syllabus topics without splitting on commas and confirms", async () =>
   expect(week.topics).toEqual(["Orientation, Problem Framing, Solution Ladder", "Heaps, priority queues"]);
   expect(week.topic_details?.[1]?.origin).toBe("user_custom");
   expect((await screen.findAllByText("Syllabus saved.")).length).toBeGreaterThan(0);
+  // Saved and unchanged: Confirm stays off until the next edit (#505).
+  const confirmBtn = screen.getByRole("button", { name: "Confirm syllabus" }) as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: /Add topic/ }));
+  expect(confirmBtn.disabled).toBe(false);
 
   fireEvent.click(screen.getByRole("tab", { name: /Textbooks/ }));
   expect(screen.getByText("p.7")).toBeTruthy();
@@ -930,4 +935,42 @@ it("keeps cleared CourseInfo fields explicitly empty when confirming syllabus", 
   expect(put!.parsed.course.code).toEqual({ value: "" });
   expect(put!.parsed.course.term_start).toEqual({ value: "" });
   expect(put!.parsed.course.term_end).toEqual({ value: "2026-12-20", source_page: 1 });
+});
+
+it("stacks the labels of exams that share a column instead of overprinting them (#505)", () => {
+  const stages = [{ id: "n1", title: "Topic 1", week: 1, tone: "available" as const, minutes: 60, origin: "syllabus", known: null }];
+  const exams = [
+    { id: "q", title: "Quiz", week: null },
+    { id: "m", title: "Midterm exam", week: null },
+  ];
+  const model: RoadmapModel = { stages, exams, groups: [], edges: [], cycle: null, next: null, current: null, weekCount: 9, lit: 0 };
+  const { container } = render(<RoadmapGraph model={model} L={labelsFor(false)} />);
+  const ys = [...container.querySelectorAll(".g-milestone text")].map((t) => t.getAttribute("y"));
+  expect(new Set(ys).size).toBe(2);
+  expect(container.querySelectorAll(".g-milestone rect")).toHaveLength(1);
+});
+
+it("keeps a 35-week graph at a readable scale and lets it scroll; a short course still fits (#505)", () => {
+  const graph = (weekCount: number) => {
+    const stages = Array.from({ length: weekCount }, (_, i) => ({ id: `n${i + 1}`, title: `Topic ${i + 1}`, week: i + 1, tone: "available" as const, minutes: 60, origin: "syllabus", known: null }));
+    const model: RoadmapModel = { stages, exams: [], groups: [], edges: [], cycle: null, next: null, current: null, weekCount, lit: 0 };
+    const { container, unmount } = render(<RoadmapGraph model={model} L={labelsFor(false)} />);
+    const minWidth = container.querySelector("svg")!.style.minWidth;
+    unmount();
+    return minWidth;
+  };
+  expect(graph(9)).toBe("");
+  expect(parseFloat(graph(35))).toBeGreaterThanOrEqual(viewBox(35).w * 0.75 - 1);
+});
+
+it("shows syllabus check warnings in Vietnamese for K-12 learners (#505)", async () => {
+  const api = base((m, p) => {
+    if (p === "/me") return { ...me, account_level: "k12" };
+    if (m === "GET" && p === "/courses/c1/syllabus")
+      return { ...savedSyllabus, assessments: [{ name: "Giữa kỳ", weight: 0, due_week: 1 }] };
+    return undefined;
+  });
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  expect(await screen.findByText(/Tổng tỉ lệ đang là 0%, cần đúng 100%/)).toBeTruthy();
+  expect(screen.queryByText(/Total weight is/)).toBeNull();
 });

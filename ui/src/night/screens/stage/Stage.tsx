@@ -67,6 +67,9 @@ function StageView({
   const toast = useToast();
   const living = useLivingGraph();
   const [tab, setTab] = useState<Tab>("sources");
+  // A panel stays mounted once opened, so switching tabs keeps a half-done practice or upload.
+  const opened = useRef(new Set<Tab>()).current;
+  opened.add(tab);
   const [override, setOverride] = useState<string | undefined>(() => (preview ? previewStatus(node.id) : undefined));
   const [busy, setBusy] = useState(false);
   const [source, setSource] = useState<SourceRef | null>(null);
@@ -239,12 +242,16 @@ function StageView({
               ["files", L.tabs.files, filesN],
             ]}
           />
-          <div role="tabpanel" aria-label={L.tabs[tab]}>
-            {tab === "sources" && <Sources nodeId={node.id} data={sources} onOpenSource={openSource} onAddFiles={() => setTab("files")} />}
-            {tab === "practice" && (
+          <div role="tabpanel" aria-label={L.tabs.sources} hidden={tab !== "sources"}>
+            {opened.has("sources") && <Sources nodeId={node.id} data={sources} onOpenSource={openSource} onAddFiles={() => setTab("files")} />}
+          </div>
+          <div role="tabpanel" aria-label={L.tabs.practice} hidden={tab !== "practice"}>
+            {opened.has("practice") && (
               <Practice nodeId={node.id} locked={locked} startCheck={checkStart} onResult={onResult} onOpenSource={openSource} onCount={setExCount} onShowSources={() => setTab("sources")} />
             )}
-            {tab === "files" && <MyFiles nodeId={node.id} onCount={setFileCount} onChanged={sources.reload} />}
+          </div>
+          <div role="tabpanel" aria-label={L.tabs.files} hidden={tab !== "files"}>
+            {opened.has("files") && <MyFiles nodeId={node.id} onCount={setFileCount} onChanged={sources.reload} />}
           </div>
         </div>
         <aside className="stack">

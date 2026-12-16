@@ -230,8 +230,10 @@ export function curve(a: { x: number; y: number }, b: { x: number; y: number }) 
   return `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`;
 }
 /** viewBox of the roadmap graph: the prototype's 1700×440, wider for long courses. */
+/** Width of the graph's viewBox for a short course; longer courses grow past it. */
+export const VB_MIN_W = 1700;
 export function viewBox(weekCount: number) {
-  const w = Math.max(1700, weekX(Math.max(1, weekCount)) + COL / 2 + 130);
+  const w = Math.max(VB_MIN_W, weekX(Math.max(1, weekCount)) + COL / 2 + 130);
   return { x: 20, y: 110, w, h: 440 };
 }
 export const short = (t: string, n = 26) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
