@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy import delete, func, select
 
 from app.companion import DAILY_CHAT_LIMIT_MINUTES, companion_mode, daily_limit_reply
-from app.companion.mina import mina_language
+from app.companion.chat import resolve_reply_language
 from app.safety import crisis_language
 
 from .dependencies import DB, CurrentUser
@@ -44,7 +44,9 @@ def chat(data: ChatRequest, request: Request, db: DB, user: CurrentUser):
         return crisis_chat_reply(db, user, now, mode, vietnamese=language == "vi")
     if companion_daily_minutes(db, user, now) >= DAILY_CHAT_LIMIT_MINUTES:
         return ChatOut(
-            reply=daily_limit_reply(mina_language(data.message)),
+            reply=daily_limit_reply(
+                resolve_reply_language(data.message, user.account_level, user.language)
+            ),
             provider="offline",
             fallback_reason="daily_limit_reached",
             safety_flag=False,

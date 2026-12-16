@@ -66,10 +66,11 @@ __all__ = [
     "ProviderTimeout",
     "ProviderUnavailable",
     "_offline_intent",
+    "resolve_reply_language",
 ]
 
 
-def _reply_language(
+def resolve_reply_language(
     message: str, account_level: str, preferred: str | None = None
 ) -> MinaLanguage:
     """Match the user's language. A message that is not clearly English gets the learner's
@@ -81,6 +82,9 @@ def _reply_language(
     if prefers_vi and not _ENGLISH_HINT_WORD.search((message or "").casefold()):
         return "vi"
     return "en"
+
+
+_reply_language = resolve_reply_language
 
 
 @dataclass(frozen=True)
@@ -280,11 +284,7 @@ class Companion:
 
     def reply(self, context: CompanionContext, message: str, *, require_live: bool = False) -> CompanionReply:
         is_girlfriend = context.mode == "girlfriend"
-        language = (
-            mina_language(message)
-            if is_girlfriend
-            else _reply_language(message, context.account_level, context.language)
-        )
+        language = resolve_reply_language(message, context.account_level, context.language)
         if is_girlfriend:
             if outside_mina_scope(message, context.history):
                 return CompanionReply(SCOPE_REPLY[language], "offline", "mina_scope")

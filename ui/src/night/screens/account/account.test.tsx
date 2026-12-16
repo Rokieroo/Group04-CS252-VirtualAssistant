@@ -258,10 +258,33 @@ it("switches the whole app to the language chosen in Settings", async () => {
   expect(group.getByRole("radio", { name: "English" }).getAttribute("aria-checked")).toBe("true");
   fireEvent.click(group.getByRole("radio", { name: "Tiếng Việt" }));
   await waitFor(() => expect(patches).toContainEqual({ language: "vi" }));
-  // A university account now reads in Vietnamese, Mina's settings included.
+  // A university account now reads in Vietnamese, Mina's settings and SignOutButton included.
   expect(await screen.findByRole("heading", { name: "Cài đặt" })).toBeTruthy();
   expect(screen.getByRole("radiogroup", { name: "Tính cách của Mina" })).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "Đăng xuất" }).length).toBeGreaterThanOrEqual(1);
   expect(document.documentElement.lang).toBe("vi");
+});
+
+it("localizes the K-12 Mina note in English and Girlfriend mode in Vietnamese", async () => {
+  // K-12 learner who chose English: keeps K-12 safety note visible, written in English.
+  renderNight(<Mina />, { api: minaApi({ ...adult, account_level: "k12", language: "en", girlfriend_access: "hidden" }, "hidden") });
+  fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
+  expect(await screen.findByText("High-school accounts can use Buddy or Mentor mode.")).toBeTruthy();
+  cleanup();
+
+  // Verified adult university learner who chose Vietnamese: Girlfriend option is translated.
+  renderNight(<Settings />, {
+    route: "settings",
+    api: (_m, p) => {
+      if (p === "/me") return { ...adult, language: "vi", girlfriend_access: "available" };
+      if (p === "/courses") return [];
+      if (p === "/me/learning-preferences") return { guide_enabled: true, weekly_reminder: false };
+      return undefined;
+    },
+  });
+  const modes = within(await screen.findByRole("radiogroup", { name: "Chế độ của Mina" }));
+  expect(modes.getByRole("radio", { name: /Bạn gái/ })).toBeTruthy();
 });
 
 it("says study time is kept on this device only when the server ignores it, and fails when the browser can't store it", async () => {

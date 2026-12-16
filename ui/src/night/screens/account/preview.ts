@@ -1,3 +1,4 @@
+import { uiLanguage, type User } from "../../../api";
 import type { AdminExercisePointer, CatalogReviewItem } from "../../../api/catalog";
 import type { CatalogHealth, CostReport } from "../../../api/types";
 import { sampleRequest } from "../../../demo/sampleRequest";
@@ -31,15 +32,18 @@ previewRoute("POST", /^\/me\/confirm-adult$/, () => Response.json({ ok: true }))
 // ---- Mina ----
 const msgKey = () => "mina.messages." + String(mePatch().companion_mode ?? "buddy");
 const VI = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
+const EN = /\b(?:i|you|we|my|the|this|that|what|how|hey|hi|hello|yes|no|please|help|explain|study|test|schedule)\b/i;
 
 previewRoute("GET", /^\/ai\/messages$/, () => Response.json(previewState.read(msgKey(), [])));
 previewRoute("DELETE", /^\/ai\/messages$/, () => {
   previewState.write(msgKey(), []);
   return new Response(null, { status: 204 });
 });
-previewRoute("POST", /^\/ai\/chat$/, ({ body }) => {
+previewRoute("POST", /^\/ai\/chat$/, async ({ url, body }) => {
   const message = String((body as Patch)?.message ?? "");
-  const reply = VI.test(message)
+  const me = { ...(await sampleMe(url)), ...mePatch() };
+  const useVi = VI.test(message) || (uiLanguage(me as Pick<User, "account_level" | "language">) === "vi" && !EN.test(message));
+  const reply = useVi
     ? "Mình đây! Đây là bản xem trước nên Mina chỉ trả lời mẫu. Khi kết nối app thật, Mina sẽ đọc tiến độ của bạn để gợi ý chặng tiếp theo."
     : "Got it! This is the preview, so I can only give a sample answer. In the connected app I read your live progress and suggest the next stage.";
   const now = new Date().toISOString();

@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function api(calls: { method: string; path: string; body: unknown }[], me = ME, start: unknown = QUESTIONS) {
+function api(calls: { method: string; path: string; body: unknown }[], me: Record<string, unknown> = ME, start: unknown = QUESTIONS) {
   let seeded = false;
   return (method: string, path: string, body: unknown) => {
     calls.push({ method, path, body });
@@ -155,6 +155,17 @@ describe("Self-study gate", () => {
     fireEvent.click(screen.getByRole("button", { name: "Làm bài kiểm tra" }));
     expect(await screen.findByText(/Câu 1 \/ 2/)).toBeTruthy();
     expect(calls.find((c) => c.path === "/onboarding/diagnostic:start")?.body).toMatchObject({ track: "k12_vn", self_level: "basic" });
+  });
+
+  it("keeps the IT/CS track when a university learner switches the UI to Vietnamese", async () => {
+    const calls: { method: string; path: string; body: unknown }[] = [];
+    renderNight(<Start />, { route: "start", api: api(calls, { ...ME, account_level: "university", language: "vi" }) });
+    fireEvent.click(await screen.findByRole("button", { name: "Không có đề cương? Bắt đầu từ một mục tiêu →" }));
+    fireEvent.change(screen.getByLabelText("Mục tiêu của bạn"), { target: { value: "Học cấu trúc dữ liệu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+    fireEvent.click(screen.getByRole("button", { name: "Làm bài kiểm tra" }));
+    expect(await screen.findByText(/Câu 1 \/ 2/)).toBeTruthy();
+    expect(calls.find((c) => c.path === "/onboarding/diagnostic:start")?.body).toMatchObject({ track: "it_cs", self_level: "basic" });
   });
 
   it("goes back to the upload box", () => {

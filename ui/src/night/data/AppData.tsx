@@ -67,6 +67,12 @@ export function useApp() {
   return v;
 }
 
+/** Pick English or Vietnamese copy for the learner's active UI language. */
+export function useT() {
+  const { vi } = useApp();
+  return useCallback((en: string, vn: string) => (vi ? vn : en), [vi]);
+}
+
 const COURSE_KEY = "pathly.night.course";
 const readCourse = () => {
   const params = new URLSearchParams(location.search);

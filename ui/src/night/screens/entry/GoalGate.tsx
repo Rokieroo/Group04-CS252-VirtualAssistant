@@ -241,7 +241,8 @@ export function GoalGate({
     try {
       guard.check();
       const d = await startDiagnostic({
-        track: vi ? "k12_vn" : "it_cs",
+        // Track follows the learner's academic level, not their UI language choice.
+        track: app.k12 ? "k12_vn" : "it_cs",
         goal_text: goal.trim(),
         self_level: level,
         weekly_hours: Number(hours),
@@ -261,7 +262,7 @@ export function GoalGate({
     } finally {
       if (alive.current) setLoading((l) => (l === "start" ? null : l));
     }
-  }, [bind, vi, goal, level, hours, submit, L]);
+  }, [bind, app.k12, goal, level, hours, submit, L]);
 
   const busy = disabled || loading !== null;
   const n = step === "goal" ? 1 : step === "level" ? 2 : 3;

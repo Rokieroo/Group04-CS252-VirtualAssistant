@@ -30,8 +30,8 @@ export function activeModeOf(user: User | null | undefined, access: GirlfriendAc
   return m === "girlfriend" && access !== "available" ? "off" : m;
 }
 
-export function modeOptions(k12: boolean, access: GirlfriendAccess) {
-  const list: { id: ActiveMode; label: string; sub: string; desc: string }[] = k12
+export function modeOptions(vi: boolean, access: GirlfriendAccess) {
+  const list: { id: ActiveMode; label: string; sub: string; desc: string }[] = vi
     ? [
         { id: "buddy", label: "Bạn học", sub: "Mặc định", desc: "Người bạn cổ vũ nhịp học mỗi ngày." },
         { id: "mentor", label: "Người hướng dẫn", sub: "Anh chị khóa trên", desc: "Bình tĩnh, giúp bạn xây thói quen học." },
@@ -43,9 +43,17 @@ export function modeOptions(k12: boolean, access: GirlfriendAccess) {
   if (canSeeGirlfriend(access))
     list.push({
       id: "girlfriend",
-      label: "Girlfriend",
-      sub: access === "confirm" ? "18+ · confirm age" : "18+ verified",
-      desc: "Affectionate, non-sexual partner chat for verified adults.",
+      label: vi ? "Bạn gái" : "Girlfriend",
+      sub: vi
+        ? access === "confirm"
+          ? "18+ · xác nhận tuổi"
+          : "Đã xác nhận 18+"
+        : access === "confirm"
+          ? "18+ · confirm age"
+          : "18+ verified",
+      desc: vi
+        ? "Trò chuyện ấm áp, lành mạnh dành cho người dùng trưởng thành đã xác nhận."
+        : "Affectionate, non-sexual partner chat for verified adults.",
     });
   return list;
 }

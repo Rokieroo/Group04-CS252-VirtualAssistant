@@ -5,7 +5,7 @@ import { call, errorMessage } from "../../../../api/backend";
 import { Mina as MinaSprite } from "../../../../components/Mina";
 import { focusFirstMenuItem, moveMenuFocus } from "../../../../features/mina/menuKeys";
 import { useStudySuggestion } from "../../../../features/mina/suggestions";
-import { useApp } from "../../../data/AppData";
+import { useApp, useT } from "../../../data/AppData";
 import { useLivingGraph } from "../../../graph/LivingGraph";
 import { navigate, ROUTES, type RouteId } from "../../../router";
 import { useMina, type MinaContext } from "../../../shell/mina";
@@ -65,7 +65,7 @@ export default function Mina() {
   const mina = useMina();
   const graph = useLivingGraph();
   const { vi } = app;
-  const t = (en: string, vn: string) => (vi ? vn : en);
+  const t = useT();
 
   // #chat hands Mina a dock: the same panel then fills the page beside the rail.
   const docked = Boolean(mina.dock);
@@ -618,7 +618,11 @@ export default function Mina() {
           {limitReached && !isOff && (
             <Alert>{t("You've reached today's chat time with Mina. Take a breather and come back tomorrow.", "Hôm nay bạn đã trò chuyện đủ giờ với Mina. Nghỉ ngơi rồi mai gặp lại nhé.")}</Alert>
           )}
-          {app.k12 && ready && !isOff && <p className="faint acc-mina-note">Tài khoản phổ thông dùng được chế độ Bạn học hoặc Người hướng dẫn.</p>}
+          {app.k12 && ready && !isOff && (
+            <p className="faint acc-mina-note">
+              {t("High-school accounts can use Buddy or Mentor mode.", "Tài khoản phổ thông dùng được chế độ Bạn học hoặc Người hướng dẫn.")}
+            </p>
+          )}
         </div>
       )}
 
