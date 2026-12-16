@@ -29,7 +29,7 @@ async function loadSources(id: string): Promise<SourceLine[]> {
 export function NodePanel({
   node,
   model,
-  k12,
+  vi,
   t,
   msg,
   busy,
@@ -41,7 +41,7 @@ export function NodePanel({
 }: {
   node: KNode;
   model: Model;
-  k12: boolean;
+  vi: boolean;
   t: Copy;
   msg: PanelMsg;
   busy: boolean;
@@ -75,7 +75,7 @@ export function NodePanel({
   return (
     <>
       <div className="row between">
-        <Status tone={node.tone} label={statusLabel(node.tone, k12, STATUS_LABEL)} />
+        <Status tone={node.tone} label={statusLabel(node.tone, vi, STATUS_LABEL)} />
         <IconButton label={t.close} onClick={onClose}>
           ✕
         </IconButton>

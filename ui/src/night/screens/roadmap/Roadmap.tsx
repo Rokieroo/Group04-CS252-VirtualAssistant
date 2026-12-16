@@ -369,7 +369,7 @@ export default function Roadmap({ arg }: { arg?: string }) {
         courseId={course.id}
         ws={data}
         L={L}
-        k12={vi}
+        vi={vi}
         onRefresh={(msg) => {
           toast(msg);
           reloadAll();

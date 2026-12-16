@@ -50,10 +50,10 @@ export function programGraph(
   states: Record<string, CourseState>,
   sprouts: Record<string, Sprout>,
   hubLabel: string,
-  k12 = false,
+  vi = false,
 ) {
   const n = map.courses.length;
-  const sub = k12 ? `${n} môn` : `${n} course${n === 1 ? "" : "s"}`;
+  const sub = vi ? `${n} môn` : `${n} course${n === 1 ? "" : "s"}`;
   const nodes: GNodeInput[] = [{ id: HUB_ID, kind: "hub", label: hubLabel, sub, r: 7 }];
   const links: GLinkInput[] = [];
   const ids = new Set(map.courses.map((c) => c.id));
@@ -80,7 +80,7 @@ export function useProgramGraph({
   states,
   sprouts,
   t,
-  k12,
+  vi,
   onOpen,
   onAddMaterials,
   onShow,
@@ -89,7 +89,7 @@ export function useProgramGraph({
   states: Record<string, CourseState>;
   sprouts: Record<string, Sprout>;
   t: Labels;
-  k12: boolean;
+  vi: boolean;
   onOpen: (c: ProgramCourse) => void;
   onAddMaterials: (c: ProgramCourse) => void;
   /** Open a mapped course's stage or knowledge graph (explore mode's card). */
@@ -97,13 +97,13 @@ export function useProgramGraph({
 }) {
   const graph = useLivingGraph();
   const { engine, building, setDescribe, focus } = graph;
-  const hubLabel = k12 ? "Chương trình của bạn" : "Your programme";
+  const hubLabel = vi ? "Chương trình của bạn" : "Your programme";
 
   useEffect(() => {
     if (!map || building) return;
-    const { nodes, links } = programGraph(map, states, sprouts, hubLabel, k12);
+    const { nodes, links } = programGraph(map, states, sprouts, hubLabel, vi);
     engine.sync(nodes, links, "curriculum");
-  }, [map, states, sprouts, building, engine, hubLabel, k12]);
+  }, [map, states, sprouts, building, engine, hubLabel, vi]);
 
   // Clear the highlight when leaving the page.
   useEffect(() => () => focus(null), [focus]);
@@ -115,7 +115,7 @@ export function useProgramGraph({
       const { map: m, states: st, t: tt, onOpen: open, onAddMaterials: add, onShow: show } = ref.current;
       if (!m) return null;
       if (n.id === HUB_ID)
-        return { kicker: k12 ? "Chương trình" : "Programme", title: `${n.label} · ${n.sub ?? ""}`.replace(/ · $/, ""), actions: [] };
+        return { kicker: vi ? "Chương trình" : "Programme", title: `${n.label} · ${n.sub ?? ""}`.replace(/ · $/, ""), actions: [] };
       const courseId = n.id.startsWith("c:") ? n.id.slice(2) : n.id.startsWith("t:") ? n.id.split(":")[1] : null;
       const c = courseId ? m.courses.find((x) => x.id === courseId) : undefined;
       if (!c) return null;
@@ -124,10 +124,10 @@ export function useProgramGraph({
         s === "built"
           ? [{ label: tt.open, run: () => open(c) }, { label: tt.upload, run: () => add(c) }]
           : [{ label: s === "needs" ? tt.addSyllabus : tt.upload, run: () => add(c) }];
-      const full = k12 ? "Xem trong đồ thị đầy đủ" : "View in full graph";
+      const full = vi ? "Xem trong đồ thị đầy đủ" : "View in full graph";
       if (n.kind === "course")
         return {
-          kicker: `${courseName(c)} · ${k12 ? "môn học" : "course"}`,
+          kicker: `${courseName(c)} · ${vi ? "môn học" : "course"}`,
           title: c.title,
           status: { label: tt.state[s], tone: s },
           actions: s === "built" && show ? [actions[0], { label: full, run: () => show(c, "graph") }] : actions,
@@ -135,12 +135,12 @@ export function useProgramGraph({
       // A topic of a mapped course: open its stage, or find it in the course's knowledge graph.
       const topicId = n.id.split(":").slice(2).join(":");
       return {
-        kicker: `${courseName(c)} · ${k12 ? "chủ đề" : "topic"}`,
+        kicker: `${courseName(c)} · ${vi ? "chủ đề" : "topic"}`,
         title: n.label,
         actions:
           s === "built" && show && topicId
             ? [
-                { label: k12 ? "Mở chặng" : "Open stage", run: () => show(c, "stage", topicId) },
+                { label: vi ? "Mở chặng" : "Open stage", run: () => show(c, "stage", topicId) },
                 { label: full, run: () => show(c, "graph", topicId) },
               ]
             : actions.slice(0, 1),
@@ -150,7 +150,7 @@ export function useProgramGraph({
     setDescribe(describe);
     const id = window.setTimeout(() => setDescribe(describe), 0);
     return () => window.clearTimeout(id);
-  }, [graph, setDescribe, k12]);
+  }, [graph, setDescribe, vi]);
 
   return graph;
 }

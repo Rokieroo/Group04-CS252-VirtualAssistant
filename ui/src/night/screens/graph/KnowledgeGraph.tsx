@@ -433,7 +433,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
             <Empty title={t.empty}>Concepts appear here once the roadmap has been built from your syllabus.</Empty>
           </div>
         ) : list ? (
-          <ListView model={model} visible={(n) => !paint.dim.has(n.id)} sel={sel} k12={app.vi} t={t} onOpen={(id) => select(id, true)} />
+          <ListView model={model} visible={(n) => !paint.dim.has(n.id)} sel={sel} vi={app.vi} t={t} onOpen={(id) => select(id, true)} />
         ) : (
           <GraphSvg
             model={model}
@@ -474,7 +474,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
               key={shown.id}
               node={shown}
               model={model}
-              k12={app.vi}
+              vi={app.vi}
               t={t}
               msg={msg}
               busy={busy}

@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { call, errorMessage } from "../../../api/backend";
-import { useApp } from "../../data/AppData";
+import { useApp, useT } from "../../data/AppData";
 import { navigate } from "../../router";
 import { Alert, Button, Modal, Skeleton } from "../../ui/kit";
 import { courseOfNode, recordLibraryOpen, safeUrl } from "./api";
 
-/** English by default, friendly Vietnamese for K-12 learners. */
-export function useL() {
-  const { vi } = useApp();
-  return useCallback((en: string, vn: string) => (vi ? vn : en), [vi]);
-}
+/** Pick English or Vietnamese copy for the learner's active UI language. */
+export const useL = useT;
 
 /** Open a stage; when the course is unknown (as with /today items) look it up first. */
 export function useOpenStage() {

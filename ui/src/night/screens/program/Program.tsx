@@ -62,12 +62,12 @@ const saveHint = (courseId: string, name: string, kind: MatKind) => {
   }
 };
 
-function materialError(e: unknown, k12: boolean) {
+function materialError(e: unknown, vi: boolean) {
   if (e instanceof ApiError) {
     if (e.code === "not_pdf" || e.code === "unsupported_type")
-      return k12 ? "Chỉ nhận tệp PDF, DOCX, PPTX hoặc ảnh." : "Use a PDF, DOCX, PPTX or image file.";
-    if (e.code === "file_too_large") return k12 ? "Tệp lớn hơn 20 MB." : "The file is larger than 20 MB.";
-    if (e.code === "upload_in_progress") return k12 ? "Tệp đang được xử lý, thử lại sau ít phút." : "That file is still being processed. Try again in a moment.";
+      return vi ? "Chỉ nhận tệp PDF, DOCX, PPTX hoặc ảnh." : "Use a PDF, DOCX, PPTX or image file.";
+    if (e.code === "file_too_large") return vi ? "Tệp lớn hơn 20 MB." : "The file is larger than 20 MB.";
+    if (e.code === "upload_in_progress") return vi ? "Tệp đang được xử lý, thử lại sau ít phút." : "That file is still being processed. Try again in a moment.";
   }
   return syllabusError(e);
 }
@@ -196,7 +196,7 @@ export default function Program() {
     },
     [setCourseId],
   );
-  const graph = useProgramGraph({ map, states, sprouts, t, k12: vi, onOpen: open, onAddMaterials: focusCard, onShow: show });
+  const graph = useProgramGraph({ map, states, sprouts, t, vi, onOpen: open, onAddMaterials: focusCard, onShow: show });
   const { engine, genesis, focus } = graph;
 
   const setFlag = (id: string, v: string | null) => setBusy((b) => ({ ...b, [id]: v }));
@@ -622,7 +622,7 @@ export default function Program() {
                   error={errors[c.id] ?? null}
                   hasDraft={Boolean(drafts[c.id])}
                   t={t}
-                  k12={vi}
+                  vi={vi}
                   tierLabel={g.label}
                   actions={actions}
                 />

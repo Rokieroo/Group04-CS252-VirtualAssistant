@@ -101,7 +101,7 @@ const VI: Copy = {
   prereqRemoved: (p: string) => `Đã bỏ ${p} khỏi các bài cần học trước.`,
 };
 
-export const copyFor = (k12: boolean): Copy => (k12 ? VI : EN);
+export const copyFor = (vi: boolean): Copy => (vi ? VI : EN);
 
 const VI_STATUS: Record<StatusTone, string> = {
   done: "Đã xong",
@@ -111,4 +111,4 @@ const VI_STATUS: Record<StatusTone, string> = {
   review: "Cần ôn lại",
   known: "Đã biết",
 };
-export const statusLabel = (tone: StatusTone, k12: boolean, en: Record<StatusTone, string>) => (k12 ? VI_STATUS[tone] : en[tone]);
+export const statusLabel = (tone: StatusTone, vi: boolean, en: Record<StatusTone, string>) => (vi ? VI_STATUS[tone] : en[tone]);

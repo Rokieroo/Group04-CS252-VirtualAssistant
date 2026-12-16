@@ -49,22 +49,22 @@ export const weekDays = (monday: string) => Array.from({ length: 7 }, (_, i) => 
 export const fmtH = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
 export const minutesBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 60000);
 
-const lang = (k12: boolean) => (k12 ? "vi-VN" : "en-US");
-export const dayLabel = (key: string, k12: boolean, o: Intl.DateTimeFormatOptions) => dayOf(key).toLocaleDateString(lang(k12), { ...o, timeZone: "UTC" });
-export function rangeLabel(from: string, to: string, k12: boolean) {
+const lang = (vi: boolean) => (vi ? "vi-VN" : "en-US");
+export const dayLabel = (key: string, vi: boolean, o: Intl.DateTimeFormatOptions) => dayOf(key).toLocaleDateString(lang(vi), { ...o, timeZone: "UTC" });
+export function rangeLabel(from: string, to: string, vi: boolean) {
   const a = dayOf(from);
   const b = dayOf(to);
   const sameMonth = a.getUTCMonth() === b.getUTCMonth();
-  const left = dayLabel(from, k12, { month: "short", day: "numeric" });
-  const right = sameMonth && !k12 ? String(b.getUTCDate()) : dayLabel(to, k12, { month: "short", day: "numeric" });
+  const left = dayLabel(from, vi, { month: "short", day: "numeric" });
+  const right = sameMonth && !vi ? String(b.getUTCDate()) : dayLabel(to, vi, { month: "short", day: "numeric" });
   return `${left} – ${right}, ${b.getUTCFullYear()}`;
 }
 /** "Dec 9, 18:30" in the zone. */
-export function stamp(at: string, tz: string | undefined, k12: boolean) {
+export function stamp(at: string, tz: string | undefined, vi: boolean) {
   try {
-    return new Date(at).toLocaleString(lang(k12), { timeZone: tz || undefined, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    return new Date(at).toLocaleString(lang(vi), { timeZone: tz || undefined, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   } catch {
-    return new Date(at).toLocaleString(lang(k12), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    return new Date(at).toLocaleString(lang(vi), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   }
 }
 

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { BackendError } from "../../../api/backend";
 import { loadCatalogHealth, loadCosts } from "../../../api/costs";
 import type { CatalogHealth, CostReport } from "../../../api/types";
-import { useApp } from "../../data/AppData";
+import { useApp, useT } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Card, Chip, Empty, Kicker, Seg, Skeleton } from "../../ui/kit";
@@ -31,17 +31,17 @@ export const HEALTH_MAX_DAYS = 30;
  * firing for a learner while the profile loads.
  */
 export function StaffOnly({ children }: { children: ReactNode }) {
-  const { user, vi } = useApp();
+  const { user } = useApp();
+  const t = useT();
   if (!user) return <Skeleton height={240} />;
   if (user.role !== "admin")
-    return <Empty title={vi ? "Chỉ dành cho nhân viên" : "Staff only"}>{vi ? "Tài khoản của bạn không mở được trang này." : "Your account can't open this page."}</Empty>;
+    return <Empty title={t("Staff only", "Chỉ dành cho nhân viên")}>{t("Your account can't open this page.", "Tài khoản của bạn không mở được trang này.")}</Empty>;
   return <>{children}</>;
 }
 
 /** #costs (staff): spend per day, per roadmap step and per provider, plus catalog health (#419). */
 export default function Costs() {
-  const { vi } = useApp();
-  const t = (en: string, vn: string) => (vi ? vn : en);
+  const t = useT();
   useCrumb([t("Staff", "Nhân viên"), t("Costs", "Chi phí")]);
   return (
     <StaffOnly>

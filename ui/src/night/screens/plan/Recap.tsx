@@ -3,7 +3,7 @@ import "./plan.css";
 import { useState, type FormEvent } from "react";
 import type { Entry, Goal, Report } from "../../../api";
 import { call, errorMessage } from "../../../api/backend";
-import { useApp } from "../../data/AppData";
+import { useApp, useT } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -15,7 +15,7 @@ import { addDays, dayLabel, minutesBetween, parts, rangeLabel } from "./when";
 /** Weekly recap (#340): what the week held, from GET /reports/weekly, plus the reminder setting. */
 export default function Recap() {
   const { vi } = useApp();
-  const L = (en: string, vn: string) => (vi ? vn : en);
+  const L = useT();
   useCrumb([L("Weekly recap", "Tổng kết tuần")]);
   const weekly = useAsync(() => loadWeekly(), []);
   const reminder = useAsync(() => fetchReminder().catch(() => null), []);
@@ -297,8 +297,7 @@ function NextWeek({ report, goals, onSaved, L }: { report: Report; goals: Goal[]
 }
 
 function ReminderToggle({ report, onSaved }: { report: Report; onSaved: () => void }) {
-  const { vi } = useApp();
-  const L = (en: string, vn: string) => (vi ? vn : en);
+  const L = useT();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

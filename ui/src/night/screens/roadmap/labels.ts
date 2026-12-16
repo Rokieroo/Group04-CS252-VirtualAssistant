@@ -314,7 +314,7 @@ const vi: typeof en = {
 };
 
 export type Labels = typeof en;
-export const labelsFor = (k12: boolean): Labels => (k12 ? vi : en);
+export const labelsFor = (useVi: boolean): Labels => (useVi ? vi : en);
 export function useLabels(): Labels {
   return labelsFor(useApp().vi);
 }

@@ -8,14 +8,14 @@ export function ListView({
   model,
   visible,
   sel,
-  k12,
+  vi,
   t,
   onOpen,
 }: {
   model: Model;
   visible: (n: KNode) => boolean;
   sel: string | null;
-  k12: boolean;
+  vi: boolean;
   t: Copy;
   onOpen: (id: string) => void;
 }) {
@@ -57,7 +57,7 @@ export function ListView({
                 </td>
                 <td className="mono">{n.week != null ? `W${n.week}` : "—"}</td>
                 <td>
-                  <Status tone={n.tone} label={statusLabel(n.tone, k12, STATUS_LABEL)} />
+                  <Status tone={n.tone} label={statusLabel(n.tone, vi, STATUS_LABEL)} />
                 </td>
                 <td className="muted" style={{ fontSize: 12.5 }}>
                   {prereqs(n.id) || "None"}

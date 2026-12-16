@@ -83,21 +83,21 @@ export interface TierGroup {
 const EN_TIERS: Record<string, string> = { foundation: "Nền tảng", core: "Cốt lõi", advanced: "Chuyên sâu" };
 
 /** Courses grouped by tier, lowest first; tiers with no course are left out. */
-export function groupByTier(map: Pick<ProgramMap, "tiers" | "courses">, k12 = false): TierGroup[] {
-  // K-12 learners read Vietnamese: the track's default English tier names are translated.
-  const labels = new Map(map.tiers.map((t) => [t.tier, (k12 && EN_TIERS[t.label.trim().toLowerCase()]) || t.label]));
+export function groupByTier(map: Pick<ProgramMap, "tiers" | "courses">, vi = false): TierGroup[] {
+  // Translate default English tier names when the UI language is Vietnamese.
+  const labels = new Map(map.tiers.map((t) => [t.tier, (vi && EN_TIERS[t.label.trim().toLowerCase()]) || t.label]));
   const tiers = [...new Set(map.courses.map((c) => c.tier || 1))].sort((a, b) => a - b);
   return tiers.map((tier) => ({
     tier,
-    label: labels.get(tier) ?? defaultTierLabel(tier, k12),
+    label: labels.get(tier) ?? defaultTierLabel(tier, vi),
     courses: map.courses.filter((c) => (c.tier || 1) === tier),
   }));
 }
 
-export function defaultTierLabel(tier: number, k12: boolean) {
+export function defaultTierLabel(tier: number, vi: boolean) {
   const en = ["Foundation", "Core", "Advanced"];
-  const vi = ["Nền tảng", "Cốt lõi", "Chuyên sâu"];
-  return (k12 ? vi : en)[tier - 1] ?? (k12 ? `Mức ${tier}` : `Tier ${tier}`);
+  const vn = ["Nền tảng", "Cốt lõi", "Chuyên sâu"];
+  return (vi ? vn : en)[tier - 1] ?? (vi ? `Mức ${tier}` : `Tier ${tier}`);
 }
 
 /** Edges into `courseId` (its prerequisites), with the parent course when known. */
@@ -125,9 +125,9 @@ export function prereqCandidates(courseId: string, map: Pick<ProgramMap, "course
 
 export const courseName = (c: Pick<ProgramCourse, "code" | "title">) => c.code || c.title;
 
-/** UI strings; Vietnamese for K-12 learners. */
-export function labels(k12: boolean) {
-  return k12
+/** UI strings for the active language. */
+export function labels(vi: boolean) {
+  return vi
     ? {
         crumb: "Lộ trình của bạn",
         kicker: "Lộ trình chương trình",

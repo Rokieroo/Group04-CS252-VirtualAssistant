@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { uiLanguage, type CompanionMode, type Language, type Personality, type User } from "../../../api";
 import { errorMessage } from "../../../api/backend";
-import { useApp } from "../../data/AppData";
+import { useApp, useT } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
 import { SignOutButton } from "../../shell/SignOutButton";
@@ -28,7 +28,7 @@ import { loadPreferences, readStudyTime, savePreferences, saveStudyTime, StudyTi
 export default function Settings() {
   const app = useApp();
   const { vi, user } = app;
-  const t = (en: string, vn: string) => (vi ? vn : en);
+  const t = useT();
   const toast = useToast();
   useCrumb([t("Settings", "Cài đặt")]);
 
