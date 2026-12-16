@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { installPreview } from "../../data/preview";
 import { renderNight } from "../../test/renderNight";
 import { submitAttempt } from "./api";
@@ -564,4 +564,24 @@ it("keeps a half-done practice when the learner switches tabs and comes back (#5
   expect(screen.getByText("Hint level 1: think").closest("[hidden]")).not.toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: /Practice/ }));
   expect(screen.getByText("Hint level 1: think").closest("[hidden]")).toBeNull();
+});
+
+it("keeps ranked sources on screen when both endpoints fail during a quiet poll (#506)", async () => {
+  let searched = false;
+  setup((m, p) => {
+    if (m === "POST" && p === "/roadmap-nodes/n1/resources:search") {
+      searched = true;
+      return { run_id: "run1" };
+    }
+    if (searched && (p === "/concepts/n1/sources" || p === "/roadmap-nodes/n1/resources")) {
+      return Response.json({ detail: "busy" }, { status: 503 });
+    }
+    return undefined;
+  });
+
+  await screen.findByRole("region", { name: "Verified sources" });
+  fireEvent.click(screen.getByRole("button", { name: "↻ Search again" }));
+  expect(await screen.findByText("Still looking for more sources…")).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "Verified sources" })).getByText("Merge sort and the recursion tree")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

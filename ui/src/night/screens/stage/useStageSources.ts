@@ -129,7 +129,13 @@ export function useStageSources(nodeId: string | null, preview: boolean): StageS
       // A failed status read keeps an accepted search job pending, so the poll limit governs
       // retries; the next successful read replaces it (and ends it when terminal).
       setFound((prev) => (b.status === "fulfilled" ? b.value : prev?.status === "searching" ? prev : null));
-      setError(a.status === "rejected" && b.status === "rejected" ? errorMessage(a.reason, "Could not load sources for this stage.") : null);
+      setError((prev) =>
+        a.status === "rejected" && b.status === "rejected"
+          ? quiet
+            ? prev
+            : errorMessage(a.reason, "Could not load sources for this stage.")
+          : null,
+      );
       setLoading(false);
     },
     [nodeId],
