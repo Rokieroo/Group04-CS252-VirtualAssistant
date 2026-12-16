@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -799,19 +800,19 @@ def _submit_stage_assessment(db, node, roadmap, course, user, answers, now) -> d
     prev_db = node.status
     node.status = new_status
     node.best_test_score = best_score
-    db.add(
-        NodeStatusEvent(
-            id=str(uuid4()),
-            node_id=node.id,
-            user_id=user.id,
-            from_status=prev_db,
-            to_status=new_status,
-            score_pct=score_pct,
-            passed=passed,
-            reason="assessment_submit",
-            created_at=now,
-        )
+    attempt_id = str(uuid4())
+    status_event = NodeStatusEvent(
+        id=attempt_id,
+        node_id=node.id,
+        user_id=user.id,
+        from_status=prev_db,
+        to_status=new_status,
+        score_pct=score_pct,
+        passed=passed,
+        reason="assessment_submit",
+        created_at=now,
     )
+    db.add(status_event)
 
     _update_fsrs_cards_for_node(
         db, user.id, node, score_pct=score_pct, passed=passed, now=now
@@ -848,9 +849,9 @@ def _submit_stage_assessment(db, node, roadmap, course, user, answers, now) -> d
         passed=passed,
         now=now,
     )
-    db.commit()
-
-    return {
+    result_payload = {
+        "attempt_id": attempt_id,
+        "submitted_at": now.isoformat(),
         "score_pct": score_pct,
         "best_test_score": best_score,
         "passed": passed,
@@ -861,4 +862,80 @@ def _submit_stage_assessment(db, node, roadmap, course, user, answers, now) -> d
         "recommended_level": recommended_level,
         "question_results": question_results,
         "recommended_resources": recommended_resources,
+    }
+    status_event.result_json = json.dumps(result_payload, ensure_ascii=False)
+    db.commit()
+
+    return {**result_payload, "submitted_at": now}
+
+
+def _event_to_attempt(row: NodeStatusEvent, node: RoadmapNode) -> dict:
+    if row.result_json:
+        try:
+            payload = json.loads(row.result_json)
+            if isinstance(payload, dict):
+                payload.setdefault("attempt_id", row.id)
+                payload.setdefault("submitted_at", row.created_at)
+                return payload
+        except ValueError:
+            pass
+    return {
+        "attempt_id": row.id,
+        "submitted_at": row.created_at,
+        "score_pct": row.score_pct,
+        "best_test_score": node.best_test_score,
+        "passed": row.passed,
+        "threshold_pct": PASS_THRESHOLD_PCT,
+        "new_status": row.to_status,
+        "unlocked_next_node_ids": [],
+        "weak_topics": [],
+        "recommended_level": (
+            recommended_level_for_score(row.score_pct)
+            if row.score_pct is not None
+            else None
+        ),
+        "question_results": [],
+        "recommended_resources": [],
+    }
+
+
+def stage_assessment_history(db, node: RoadmapNode, user_id: str) -> list[dict]:
+    """Return persisted stage assessment submissions for this learner, newest first."""
+    rows = db.scalars(
+        select(NodeStatusEvent)
+        .where(
+            NodeStatusEvent.node_id == node.id,
+            NodeStatusEvent.user_id == user_id,
+            NodeStatusEvent.reason == "assessment_submit",
+        )
+        .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
+    ).all()
+    return [_event_to_attempt(row, node) for row in rows]
+
+
+def latest_stage_assessment_summary(db, node: RoadmapNode, user_id: str) -> dict | None:
+    """Return an anti-cheat-safe summary of the learner's latest submission, if any."""
+    row = db.scalar(
+        select(NodeStatusEvent)
+        .where(
+            NodeStatusEvent.node_id == node.id,
+            NodeStatusEvent.user_id == user_id,
+            NodeStatusEvent.reason == "assessment_submit",
+        )
+        .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
+        .limit(1)
+    )
+    if row is None:
+        return None
+    attempt = _event_to_attempt(row, node)
+    return {
+        "attempt_id": attempt["attempt_id"],
+        "submitted_at": attempt.get("submitted_at"),
+        "score_pct": attempt.get("score_pct"),
+        "best_test_score": attempt.get("best_test_score"),
+        "passed": attempt.get("passed"),
+        "threshold_pct": attempt.get("threshold_pct", PASS_THRESHOLD_PCT),
+        "new_status": attempt["new_status"],
+        "weak_topics": attempt.get("weak_topics") or [],
+        "recommended_level": attempt.get("recommended_level"),
     }

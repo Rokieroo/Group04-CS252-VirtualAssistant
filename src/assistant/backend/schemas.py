@@ -1463,6 +1463,20 @@ class StageQuestionOut(Output):
     quote: str
 
 
+class StageAssessmentAttemptSummaryOut(Output):
+    """Anti-cheat safe summary of the latest stage assessment attempt."""
+
+    attempt_id: str
+    submitted_at: Timestamp | None = None
+    score_pct: float | None = None
+    best_test_score: float | None = None
+    passed: bool | None = None
+    threshold_pct: int = 70
+    new_status: str
+    weak_topics: list[str] = Field(default_factory=list)
+    recommended_level: Literal["basic", "intermediate", "advanced"] | None = None
+
+
 class StageAssessmentOut(Output):
     node_id: str
     title: str
@@ -1471,6 +1485,7 @@ class StageAssessmentOut(Output):
     provider: Literal["llm", "offline"] = "offline"
     fallback_reason: str | None = None
     questions: list[StageQuestionOut] = Field(default_factory=list)
+    last_attempt: StageAssessmentAttemptSummaryOut | None = None
 # --- Stage Progress, Gate Locking, & Assessment Submit (issue #323) ----------
 class StageProgressIn(Input):
     status: Literal["in_progress", "self_marked"]
@@ -1522,6 +1537,8 @@ class RecommendedResourceBriefOut(Output):
 
 
 class AssessmentSubmitOut(Output):
+    attempt_id: str | None = None
+    submitted_at: Timestamp | None = None
     score_pct: float
     best_test_score: float
     passed: bool
@@ -1532,6 +1549,26 @@ class AssessmentSubmitOut(Output):
     recommended_level: Literal["basic", "intermediate", "advanced"]
     question_results: list[QuestionResultOut] = Field(default_factory=list)
     recommended_resources: list[RecommendedResourceBriefOut] = Field(default_factory=list)
+
+
+class StageAssessmentAttemptOut(Output):
+    attempt_id: str
+    submitted_at: Timestamp | None = None
+    score_pct: float | None = None
+    best_test_score: float | None = None
+    passed: bool | None = None
+    threshold_pct: int = 70
+    new_status: str
+    unlocked_next_node_ids: list[str] = Field(default_factory=list)
+    weak_topics: list[str] = Field(default_factory=list)
+    recommended_level: Literal["basic", "intermediate", "advanced"] | None = None
+    question_results: list[QuestionResultOut] = Field(default_factory=list)
+    recommended_resources: list[RecommendedResourceBriefOut] = Field(default_factory=list)
+
+
+class StageAssessmentHistoryOut(Output):
+    node_id: str
+    attempts: list[StageAssessmentAttemptOut] = Field(default_factory=list)
 
 
 # --- Unified Library API (issue #324, Pathly v1 §5.4) ------------------------

@@ -11,7 +11,9 @@ from sqlalchemy.exc import IntegrityError
 from .dependencies import DB, LLM, CurrentUser
 from .formative_repository import get_or_create_stage_assessment
 from .gating_repository import (
+    latest_stage_assessment_summary,
     open_stage_material,
+    stage_assessment_history,
     submit_stage_assessment,
     update_stage_progress,
 )
@@ -36,6 +38,7 @@ from .schemas import (
     ProgramImportIn,
     ProgramMapViewOut,
     ProgramPrereqProposeOut,
+    StageAssessmentHistoryOut,
     StageAssessmentOut,
     StageProgressIn,
     StageProgressOut,
@@ -120,7 +123,18 @@ def get_stage_assessment(
         assessment = get_or_create_stage_assessment(
             db, node, roadmap, course, user, llm=llm, mode=mode
         )
+    assessment["last_attempt"] = latest_stage_assessment_summary(db, node, user.id)
     return assessment
+
+
+@router.get(
+    "/roadmap-nodes/{node_id}/assessment/attempts",
+    response_model=StageAssessmentHistoryOut,
+)
+def get_stage_assessment_attempts(node_id: str, db: DB, user: CurrentUser):
+    """Return persisted stage assessment submission history for the learner."""
+    node, _, _ = _owned_node_context(db, node_id, user.id)
+    return {"node_id": node.id, "attempts": stage_assessment_history(db, node, user.id)}
 
 
 @router.post("/roadmap-nodes/{node_id}/open", status_code=204)

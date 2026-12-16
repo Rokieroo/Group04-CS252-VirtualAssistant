@@ -160,7 +160,7 @@ def _locked_response(until: datetime, now: datetime) -> HTTPException:
     return HTTPException(
         429,
         "Too many failed attempts. Try again later.",
-        headers={"Retry-After": str(int((until - now).total_seconds()))},
+        headers={"Retry-After": str(max(1, int((until - now).total_seconds())))},
     )
 
 
@@ -664,45 +664,50 @@ async def delete_account(
         )
 
     user_id = user.id
+    # Release the auth session's DB connection before running the synchronous cascade in a worker thread.
+    db.close()
 
-    db.execute(delete(ResourceFeedback).where(ResourceFeedback.user_id == user_id))
-    db.execute(
-        delete(RecommendationEvent).where(
-            RecommendationEvent.recommendation_id.in_(
-                select(Recommendation.id).where(Recommendation.user_id == user_id)
+    def _delete_user() -> None:
+        with request.app.state.database.sessions() as tx:
+            tx.execute(delete(ResourceFeedback).where(ResourceFeedback.user_id == user_id))
+            tx.execute(
+                delete(RecommendationEvent).where(
+                    RecommendationEvent.recommendation_id.in_(
+                        select(Recommendation.id).where(Recommendation.user_id == user_id)
+                    )
+                )
             )
-        )
-    )
-    db.execute(delete(Recommendation).where(Recommendation.user_id == user_id))
-    db.execute(delete(ReviewLog).where(ReviewLog.user_id == user_id))
-    db.execute(delete(ExerciseAttempt).where(ExerciseAttempt.user_id == user_id))
-    db.execute(delete(PointerReview).where(PointerReview.user_id == user_id))
-    db.execute(delete(Placement).where(Placement.user_id == user_id))
-    db.execute(delete(FormativeAssessment).where(FormativeAssessment.user_id == user_id))
-    db.execute(delete(NodeStatusEvent).where(NodeStatusEvent.user_id == user_id))
-    db.execute(delete(ReviewCard).where(ReviewCard.user_id == user_id))
+            tx.execute(delete(Recommendation).where(Recommendation.user_id == user_id))
+            tx.execute(delete(ReviewLog).where(ReviewLog.user_id == user_id))
+            tx.execute(delete(ExerciseAttempt).where(ExerciseAttempt.user_id == user_id))
+            tx.execute(delete(PointerReview).where(PointerReview.user_id == user_id))
+            tx.execute(delete(Placement).where(Placement.user_id == user_id))
+            tx.execute(delete(FormativeAssessment).where(FormativeAssessment.user_id == user_id))
+            tx.execute(delete(NodeStatusEvent).where(NodeStatusEvent.user_id == user_id))
+            tx.execute(delete(ReviewCard).where(ReviewCard.user_id == user_id))
 
-    owned_team_ids = select(Team.id).where(Team.owner_id == user_id)
-    db.execute(delete(ScheduleEntry).where(ScheduleEntry.user_id == user_id))
-    db.execute(
-        delete(Task).where((Task.owner_id == user_id) | (Task.assignee_id == user_id))
-    )
-    # Other members' tasks in a team this user owned are their data: keep them, drop the team.
-    db.execute(
-        update(Task).where(Task.team_id.in_(owned_team_ids)).values(team_id=None)
-    )
-    db.execute(delete(Membership).where(Membership.user_id == user_id))
-    db.execute(delete(Team).where(Team.owner_id == user_id))
-    db.execute(delete(Goal).where(Goal.owner_id == user_id))
-    db.execute(delete(Availability).where(Availability.user_id == user_id))
-    db.execute(delete(BusyBlock).where(BusyBlock.user_id == user_id))
-    db.execute(delete(Job).where(Job.user_id == user_id))
-    db.execute(delete(ChatMessage).where(ChatMessage.user_id == user_id))
-    db.execute(delete(Notification).where(Notification.user_id == user_id))
-    db.execute(delete(Roadmap).where(Roadmap.user_id == user_id))
-    db.execute(delete(Course).where(Course.owner_id == user_id))
-    db.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
-    db.execute(delete(User).where(User.id == user_id))
-    db.commit()
+            owned_team_ids = select(Team.id).where(Team.owner_id == user_id)
+            tx.execute(delete(ScheduleEntry).where(ScheduleEntry.user_id == user_id))
+            tx.execute(
+                delete(Task).where((Task.owner_id == user_id) | (Task.assignee_id == user_id))
+            )
+            # Other members' tasks in a team this user owned are their data: keep them, drop the team.
+            tx.execute(
+                update(Task).where(Task.team_id.in_(owned_team_ids)).values(team_id=None)
+            )
+            tx.execute(delete(Membership).where(Membership.user_id == user_id))
+            tx.execute(delete(Team).where(Team.owner_id == user_id))
+            tx.execute(delete(Goal).where(Goal.owner_id == user_id))
+            tx.execute(delete(Availability).where(Availability.user_id == user_id))
+            tx.execute(delete(BusyBlock).where(BusyBlock.user_id == user_id))
+            tx.execute(delete(Job).where(Job.user_id == user_id))
+            tx.execute(delete(ChatMessage).where(ChatMessage.user_id == user_id))
+            tx.execute(delete(Notification).where(Notification.user_id == user_id))
+            tx.execute(delete(Roadmap).where(Roadmap.user_id == user_id))
+            tx.execute(delete(Course).where(Course.owner_id == user_id))
+            tx.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
+            tx.execute(delete(User).where(User.id == user_id))
+            tx.commit()
 
+    await asyncio.to_thread(_delete_user)
     return Response(status_code=204)
