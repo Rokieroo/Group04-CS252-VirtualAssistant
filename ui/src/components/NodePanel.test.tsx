@@ -467,7 +467,7 @@ describe("NodePanel Component (Issue #109, Spec 8.6, 9.2, #94)", () => {
     expect(practiceSpy).toHaveBeenCalledWith("node-2", ["ex-1"]);
   });
 
-  it("provides gateways to S6 Stage Page, S10 Ask AI, and S7 Schedule", async () => {
+  it("provides gateways to the stage page, Ask AI, and the schedule", async () => {
     const stageSpy = vi.fn();
     const askSpy = vi.fn();
     const schedSpy = vi.fn();
@@ -487,12 +487,12 @@ describe("NodePanel Component (Issue #109, Spec 8.6, 9.2, #94)", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: /Stage page \(S6\)/i }),
+      await screen.findByRole("button", { name: "Stage page" }),
     );
     expect(stageSpy).toHaveBeenCalledWith("node-2");
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Ask AI \(S10\)/i }),
+      screen.getByRole("button", { name: "Ask AI" }),
     );
     expect(askSpy).toHaveBeenCalledWith("node-2");
 

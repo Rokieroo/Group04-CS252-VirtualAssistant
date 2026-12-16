@@ -1079,7 +1079,7 @@ export function CoreJourney({
       {showingRoadmap && (
         <>
           <section className="card core-panel">
-            <span className="core-kicker">S5 · Roadmap</span>
+            <span className="core-kicker">Roadmap</span>
             <h2>
               {stage === "plan" && page === "Library"
                 ? "Approve proposed roadmap"

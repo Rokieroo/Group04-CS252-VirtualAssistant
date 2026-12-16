@@ -5,6 +5,7 @@ import { useLivingGraph } from "../graph/LivingGraph";
 import { href, type RouteId } from "../router";
 import { oppositeThemeMode, themePreset, toggleThemeMode, useThemeMode } from "../theme/theme";
 import { ThemeIcon } from "../ui/kit";
+import { SignOutButton } from "./SignOutButton";
 
 /** A screen sets its breadcrumb with useCrumb(["CS163", "Roadmap"]); "Pathly" is prepended. */
 const CrumbCtx = createContext<(parts: Crumb[]) => void>(() => {});
@@ -62,7 +63,7 @@ export function Shell({
   overlays?: ReactNode;
   children: ReactNode;
 }) {
-  const { user, k12, mode, token, signOut } = useApp();
+  const { user, k12, mode, token } = useApp();
   const graph = useLivingGraph();
   const theme = useThemeMode();
   const nextTheme = themePreset(oppositeThemeMode(theme));
@@ -165,11 +166,7 @@ export function Shell({
                 >
                   <ThemeIcon mode={nextTheme.id} />
                 </button>
-                {mode === "live" && Boolean(token) && (
-                  <button type="button" className="btn sm ghost" onClick={signOut}>
-                    {k12 ? "Đăng xuất" : "Sign out"}
-                  </button>
-                )}
+                {mode === "live" && Boolean(token) && <SignOutButton variant="ghost" />}
               </div>
             </header>
           )}
