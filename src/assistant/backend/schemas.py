@@ -1551,17 +1551,8 @@ class AssessmentSubmitOut(Output):
     recommended_resources: list[RecommendedResourceBriefOut] = Field(default_factory=list)
 
 
-class StageAssessmentAttemptOut(Output):
-    attempt_id: str
-    submitted_at: Timestamp | None = None
-    score_pct: float | None = None
-    best_test_score: float | None = None
-    passed: bool | None = None
-    threshold_pct: int = 70
-    new_status: str
+class StageAssessmentAttemptOut(StageAssessmentAttemptSummaryOut):
     unlocked_next_node_ids: list[str] = Field(default_factory=list)
-    weak_topics: list[str] = Field(default_factory=list)
-    recommended_level: Literal["basic", "intermediate", "advanced"] | None = None
     question_results: list[QuestionResultOut] = Field(default_factory=list)
     recommended_resources: list[RecommendedResourceBriefOut] = Field(default_factory=list)
 

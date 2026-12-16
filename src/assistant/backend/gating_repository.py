@@ -918,19 +918,10 @@ def stage_assessment_history(
 
 def latest_stage_assessment_summary(db, node: RoadmapNode, user_id: str) -> dict | None:
     """Return an anti-cheat-safe summary of the learner's latest submission, if any."""
-    row = db.scalar(
-        select(NodeStatusEvent)
-        .where(
-            NodeStatusEvent.node_id == node.id,
-            NodeStatusEvent.user_id == user_id,
-            NodeStatusEvent.reason == "assessment_submit",
-        )
-        .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
-        .limit(1)
-    )
-    if row is None:
+    attempts = stage_assessment_history(db, node, user_id, limit=1)
+    if not attempts:
         return None
-    attempt = _event_to_attempt(row, node)
+    attempt = attempts[0]
     return {
         "attempt_id": attempt["attempt_id"],
         "submitted_at": attempt.get("submitted_at"),
