@@ -399,3 +399,61 @@ it("restores live session tokens across tabs via localStorage and exposes topbar
     vi.resetModules();
   }
 });
+
+it("the Roadmap tab opens the programme map when the learner has several courses (#505)", async () => {
+  window.location.hash = "#courses";
+  const two = [
+    { id: "a", title: "NMLT", code: "CSC10001" },
+    { id: "b", title: "KTLT", code: "CSC10002" },
+  ];
+  let list = two.slice(0, 1);
+  const { unmount } = app((p) => (p === "/me" ? { name: "A", account_level: "university" } : p === "/courses" ? list : undefined));
+  const tab = () => document.querySelector('a[data-nav="roadmap"]')!.getAttribute("href");
+  await waitFor(() => expect(tab()).toBe("#roadmap"));
+  unmount();
+  list = two;
+  app((p) => (p === "/me" ? { name: "A", account_level: "university" } : p === "/courses" ? list : undefined));
+  await waitFor(() => expect(tab()).toBe("#program"));
+});
+
+it("an account switch in another tab remounts Mina, dropping the last learner's chat (#505)", async () => {
+  vi.stubEnv("VITE_BACKEND_MODE", "api");
+  vi.resetModules();
+  try {
+    const backend = await import("../../api/backend");
+    backend.installSampleTransport(undefined, false);
+    backend.session.set("tok-a");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const p = new URL(String(url), "http://x").pathname.split("/api/v1")[1] ?? "";
+        if (p === "/me") return Response.json({ name: "A", account_level: "university", companion_mode: "buddy" });
+        if (p === "/courses") return Response.json([]);
+        return Response.json({ detail: "not_found" }, { status: 404 });
+      }),
+    );
+    if (typeof window.matchMedia !== "function")
+      window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    const { default: LiveNightApp } = await import("../NightApp");
+    window.location.hash = "#settings";
+    render(<LiveNightApp />);
+    const mina = await waitFor(() => {
+      const el = document.querySelector(".mina");
+      expect(el).not.toBeNull();
+      return el;
+    });
+    // Another tab signs in as someone else: the token changes without passing through null.
+    await act(async () => {
+      localStorage.setItem("pathly.session", "tok-b");
+      window.dispatchEvent(new StorageEvent("storage", { key: "pathly.session", newValue: "tok-b" }));
+    });
+    await waitFor(() => expect(document.querySelector(".mina")).not.toBeNull());
+    expect(document.querySelector(".mina")).not.toBe(mina);
+  } finally {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});

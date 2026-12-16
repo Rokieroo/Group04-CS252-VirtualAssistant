@@ -137,7 +137,6 @@ export function Seg<T extends string>({
           role={tabs ? "tab" : "radio"}
           aria-selected={tabs ? value === k : undefined}
           aria-checked={tabs ? undefined : value === k}
-          aria-pressed={value === k}
           onClick={() => onChange(k)}
         >
           {l}

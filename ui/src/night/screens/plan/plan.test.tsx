@@ -401,3 +401,29 @@ it("does not overwrite the unfiltered Saved count with stale Textbooks data when
   expect(await screen.findByText("Week06_Slides.pdf")).toBeTruthy();
   expect(within(tabs).getByRole("tab", { name: /Saved/ }).textContent).toContain("4");
 });
+
+it("renders Week and Month calendars with valid ARIA grid rows and a focusable scroll region (#505)", async () => {
+  const calls: Call[] = [];
+  renderNight(<Schedule />, {
+    route: "schedule",
+    api: api(calls, (_m, p) => {
+      if (["/tasks", "/goals", "/availability", "/busy-blocks", "/schedule", "/notifications"].includes(p)) return [];
+      if (p === "/today") return { day: "2026-12-10", total_minutes: 0, free_minutes: 120, items: [], deferred: [] };
+      if (p === "/reports/weekly") return REPORT;
+      return undefined;
+    }),
+  });
+  const weekGrid = await screen.findByRole("grid", { name: "Week calendar" });
+  expect(weekGrid.closest(".cal-wrap")?.getAttribute("tabindex")).toBe("0");
+  const weekRows = within(weekGrid).getAllByRole("row");
+  expect(weekRows).toHaveLength(2);
+  expect(within(weekRows[0]).getAllByRole("columnheader")).toHaveLength(7);
+  expect(within(weekRows[1]).getAllByRole("gridcell")).toHaveLength(7);
+
+  await userEvent.click(screen.getByRole("tab", { name: "Month" }));
+  const monthGrid = await screen.findByRole("grid", { name: "Month calendar" });
+  const monthRows = within(monthGrid).getAllByRole("row");
+  expect(monthRows.length).toBeGreaterThanOrEqual(6);
+  expect(within(monthRows[0]).getAllByRole("columnheader")).toHaveLength(7);
+  expect(within(monthRows[1]).getAllByRole("gridcell")).toHaveLength(7);
+});

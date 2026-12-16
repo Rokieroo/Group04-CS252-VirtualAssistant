@@ -372,6 +372,8 @@ const syEn = {
   weightsOk: "Weights add up to 100%.",
   blocking: "Fix these before confirming:",
   notices: "Notes to check (optional):",
+  /** A validator/backend warning in the learner's language (messages arrive in English). */
+  warning: (_code: string, message: string, _total: number) => message,
   knownFailed: "Could not update the topic.",
   edited: "edited",
   retry: "Retry",
@@ -410,6 +412,34 @@ const syEn = {
   buildFailed: "Could not build the roadmap.",
   roadmapsFailed: "Could not check whether this course has a roadmap.",
 };
+/** Vietnamese for every warning code the syllabus check can show (validateDraft and the backend). */
+const WARNING_VI: Record<string, string> = {
+  weeks_empty: "Hãy thêm ít nhất một tuần học.",
+  week_order: "Các tuần phải tăng dần, không trùng và nằm trong khoảng 1–52.",
+  weeks_order: "Các tuần phải tăng dần, không trùng và nằm trong khoảng 1–52.",
+  missing_weeks: "Lịch học đang thiếu một số tuần.",
+  missing_assessments: "Chưa tìm thấy bài kiểm tra nào, hãy xem lại đề cương.",
+  empty_week: "Mỗi tuần cần ít nhất một chủ đề.",
+  duplicate_topic: "Có chủ đề xuất hiện ở nhiều tuần.",
+  outcome_empty: "Hãy nhập mô tả cho mục tiêu học tập.",
+  book_empty: "Hãy nhập tên sách.",
+  term_order: "Ngày bắt đầu phải trước ngày kết thúc.",
+  unverified_estimate: "Hãy nhập ngày bắt đầu và kết thúc trong Thông tin môn học, hoặc bỏ chọn Tuần ước lượng.",
+  assessment_empty: "Hãy nhập tên bài kiểm tra.",
+  missing_due: "Bài kiểm tra chưa có tuần hoặc ngày.",
+  due_outside_weeks: "Tuần kiểm tra phải nằm trong lịch học (1–52).",
+  unknown_term: "Chưa đủ ngày bắt đầu và kết thúc để kiểm tra hạn nộp.",
+  invalid_due_date: "Ngày kiểm tra không hợp lệ.",
+  date_outside_term: "Ngày kiểm tra nằm ngoài thời gian học.",
+  estimated_week: "Số tuần được ước lượng, hãy kiểm tra lại.",
+  week_outside_term: "Có tuần học nằm sau ngày kết thúc môn học.",
+  assessment_order: "Bài thi cuối kỳ đang có hạn trước giữa kỳ, hãy kiểm tra lại.",
+  program_not_saved: "Tài liệu này giống khung chương trình nhiều môn học; hãy tải lên theo khung chương trình hoặc xác nhận đề cương từng môn riêng.",
+  course_code_mismatch: "Mã môn trong đề cương khác với môn hiện tại; nếu lưu sẽ đổi mã môn theo đề cương.",
+  garbled_text: "Một số ký tự trong tệp không đọc được rõ, hãy kiểm tra lại nội dung đã trích.",
+  offline_unreadable: "Không đọc được nội dung tệp; hãy nhập các tuần và chủ đề bên dưới.",
+};
+
 const syVi: typeof syEn = {
   ...syEn,
   title: "Kiểm tra đề cương đã trích",
@@ -462,6 +492,8 @@ const syVi: typeof syEn = {
   weightsOk: "Tổng tỉ lệ đủ 100%.",
   blocking: "Cần sửa trước khi xác nhận:",
   notices: "Lưu ý nên kiểm tra (tùy chọn):",
+  warning: (code, message, total) =>
+    code === "weights_sum" ? `Tổng tỉ lệ đang là ${total}%, cần đúng 100% (lệch tối đa 1%).` : (WARNING_VI[code] ?? message),
   knownFailed: "Không cập nhật được chủ đề.",
   edited: "đã sửa",
   retry: "Thử lại",

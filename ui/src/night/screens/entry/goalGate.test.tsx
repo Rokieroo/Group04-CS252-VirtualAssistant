@@ -83,6 +83,8 @@ describe("Self-study gate", () => {
 
     // Step 2: self level.
     fireEvent.click(screen.getByRole("radio", { name: /Some experience/ }));
+    expect(screen.getByRole("radio", { name: /Some experience/ }).getAttribute("aria-checked")).toBe("true");
+    expect(document.querySelector('[role="radio"][aria-pressed]')).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start the test" }));
 
     // Step 3: every question carries its source.

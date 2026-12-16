@@ -548,3 +548,20 @@ it("avoids duplicating page numbers across citation formats (#506)", () => {
   expect(citeLabel({ title: "slides.pdf", page: 3 })).toBe("slides.pdf · p.3");
   expect(citeLabel({ title: "slides.pdf · p.13", page: 3 })).toBe("slides.pdf · p.13 · p.3");
 });
+
+it("keeps a half-done practice when the learner switches tabs and comes back (#505)", async () => {
+  setup((m, p, b) =>
+    p === "/roadmap-nodes/n1/exercises/e1/hints" && m === "POST"
+      ? { level: (b as { level: number }).level, content: "Hint level 1: think", refused: false, reason: null, citation: null }
+      : undefined,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  fireEvent.click(await screen.findByText(/What does the merge step cost\?/, { selector: ".faint" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hint · 1/3" }));
+  await screen.findByText("Hint level 1: think");
+  fireEvent.click(screen.getByRole("tab", { name: /Sources/ }));
+  // Hidden, not unmounted: the revealed hint is still there when Practice comes back.
+  expect(screen.getByText("Hint level 1: think").closest("[hidden]")).not.toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: /Practice/ }));
+  expect(screen.getByText("Hint level 1: think").closest("[hidden]")).toBeNull();
+});
