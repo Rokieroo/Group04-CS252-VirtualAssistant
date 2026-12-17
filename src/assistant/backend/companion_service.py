@@ -266,6 +266,9 @@ def _proposal_reply_language(
     message: str, user: User, course: Course | None = None
 ) -> str:
     """Choose Vietnamese or English for roadmap proposal formatting."""
+    chosen = getattr(user, "language", None)
+    if chosen in ("vi", "en"):
+        return chosen
     if mina_language(message) == "vi":
         return "vi"
     folded = _fold_text(message)
@@ -280,9 +283,6 @@ def _proposal_reply_language(
         msg_lower,
     ):
         return "en"
-    chosen = getattr(user, "language", None)
-    if chosen in ("vi", "en"):
-        return chosen
     if user.account_level == "k12" or (course is not None and course.language == "vi"):
         return "vi"
     return "en"

@@ -41,6 +41,9 @@ def chat(data: ChatRequest, request: Request, db: DB, user: CurrentUser):
         raise HTTPException(403, "The companion is turned off in your profile")
     language = crisis_language(data.message)
     if language is not None:
+        # Crisis support comes in the language chosen in Settings, else the message's.
+        if user.language in ("vi", "en"):
+            language = user.language
         return crisis_chat_reply(db, user, now, mode, vietnamese=language == "vi")
     if companion_daily_minutes(db, user, now) >= DAILY_CHAT_LIMIT_MINUTES:
         return ChatOut(

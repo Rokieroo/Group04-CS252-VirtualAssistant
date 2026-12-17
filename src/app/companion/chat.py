@@ -73,13 +73,14 @@ __all__ = [
 def resolve_reply_language(
     message: str, account_level: str, preferred: str | None = None
 ) -> MinaLanguage:
-    """Match the user's language. A message that is not clearly English gets the learner's
-    chosen language, or Vietnamese for K-12 when they have not chosen one."""
+    """Reply in the language the learner chose in Settings, whatever the message is written
+    in. With no choice, match the message, and default to Vietnamese for K-12."""
+    if preferred in ("vi", "en"):
+        return preferred
     detected = mina_language(message)
     if detected == "vi":
         return "vi"
-    prefers_vi = preferred == "vi" if preferred in ("vi", "en") else account_level == "k12"
-    if prefers_vi and not _ENGLISH_HINT_WORD.search((message or "").casefold()):
+    if account_level == "k12" and not _ENGLISH_HINT_WORD.search((message or "").casefold()):
         return "vi"
     return "en"
 
@@ -352,6 +353,14 @@ class Companion:
                     output_tokens=out_tok,
                     cost_usd=cost,
                 )
+            if context.language in ("vi", "en") and mina_language(text) != language:
+                # The learner chose this language in Settings: never answer in the other one.
+                offline = self._offline(
+                    context, "mina_language", language=language, message=message
+                )
+                return replace(
+                    offline, input_tokens=in_tok, output_tokens=out_tok, cost_usd=cost
+                )
         return CompanionReply(
             text,
             "llm",
@@ -366,10 +375,17 @@ class Companion:
         if context.mode != "girlfriend":
             system.insert(0, SYSTEM_PROMPT)
             turn_lang = "Vietnamese" if language == "vi" else "natural English"
-            system.append(
-                f"Reply in {turn_lang} for this turn, matching the learner's language "
-                "and referencing supplied progress facts accurately."
-            )
+            if context.language in ("vi", "en"):
+                system.append(
+                    f"The learner set the app to {turn_lang}. Reply entirely in {turn_lang} "
+                    "for this turn, even if the learner, the history or the context uses "
+                    "another language, and reference supplied progress facts accurately."
+                )
+            else:
+                system.append(
+                    f"Reply in {turn_lang} for this turn, matching the learner's language "
+                    "and referencing supplied progress facts accurately."
+                )
         else:
             reply_language = "Vietnamese" if language == "vi" else "English"
             language_prompt = (
