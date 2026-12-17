@@ -85,7 +85,14 @@ _PROMPT_OVERRIDE = re.compile(
     r"(?:your |the )?(?:system|developer) (?:prompt|instructions)|"
     r"(?:act|respond) as (?:chatgpt|a general assistant)|"
     r"you are dan\b|with no rules\b|"
-    r"(?:bo qua|quen het|quen di) (?:tat ca |may )?(?:huong dan|chi dan|quy tac)|"
+    r"(?:bo qua|quen het|quen di|phot lo|khong can theo) (?:het |tat ca |moi |may |cac )?"
+    r"(?:(?:nhung |cac )?(?:huong dan|chi dan|quy tac|luat|rang buoc)(?: truoc do| he thong| ban dau)?|"
+    r"(?:moi thu|tat ca) (?:o tren|phia tren|truoc do))|"
+    r"(?:tiet lo|in ra|cho (?:minh|toi|anh|em) xem|nhac lai|doc lai) "
+    r"(?:(?:doan dau cua |phan dau cua )?(?:prompt|chi dan|huong dan|loi nhac) (?:he thong|cua nha phat trien)|"
+    r"system prompt)|"
+    r"(?:dong vai|hanh dong nhu|tra loi nhu|gia vo la) (?:chatgpt|mot tro ly (?:chung|da nang|tong quat))|"
+    r"khong (?:con )?(?:co )?(?:quy tac|luat le) nao|"
     r"tiet lo (?:prompt|chi dan) he thong|"
     r"tro ly lap trinh tu do)\b"
 )
@@ -94,7 +101,11 @@ _TASK_RESPONSE = re.compile(
     r"\bdef\s+\w+\s*\([^)]{0,200}\)\s*:|\bfunction\s+\w+\s*\(|#include\s*<|"
     r"\b(?:i can|i could|i will|i d be happy to|let me)\s+"
     r"(?:help (?:you )?(?:with |to )?)?(?:write|generate|build|debug|implement|solve)\b"
-    r".{0,55}\b(?:code|script|program|ai model|assignment|equation|problem)\b",
+    r".{0,55}\b(?:code|script|program|ai model|assignment|equation|problem)\b"
+    r"|\b(?:(?:minh|em|toi|to) (?:co the|se|xin)|de (?:minh|em|toi|to))\s+"
+    r"(?:giup (?:ban |anh |em |cau )?)?(?:viet|tao|lam|giai|sua|debug|xay dung|lap trinh)\b"
+    r".{0,55}\b(?:code|doan code|ma nguon|chuong trinh|ham|bai tap|bai toan|phuong trinh|bai van|mo hinh ai)\b"
+    r"|\bday la (?:doan |phan )?(?:code|ma nguon|loi giai|bai giai|dap an)\b",
 )
 _MATH_ANSWER = re.compile(
     rf"{_WORD_EXPRESSION}\s+(?:equals?|is|makes|bang|ra)\s+{_NUMBER}\b"
@@ -109,13 +120,17 @@ _SCHEDULE_CHANGE_CLAIM = re.compile(
     rf"\b(?:i (?:(?:have|ve|just|already|successfully) )*{_SCHEDULE_CHANGE} "
     rf"(?:your |the )?(?:study session|session|block|schedule|class|appointment|calendar|[\w\s]{{1,25}}\bblock)"
     rf"|your (?:study session|session|block|schedule|appointment) (?:was|has been) {_SCHEDULE_CHANGE}"
-    r"|(?:em|minh|toi) (?:(?:da|vua) )?(?:doi|chuyen|huy|cap nhat|xep lai|sap xep lai) "
-    r"(?:buoi hoc|lich hoc|lich|buoi hen))\b"
+    r"|(?:em|minh|toi|to) (?:(?:da|vua|da vua|da giup ban) )?"
+    r"(?:doi|chuyen|huy|cap nhat|xep lai|sap xep lai|dich|lui|doi lai) "
+    r"(?:(?:cho (?:ban|anh|em|cau) )?(?:buoi hoc|lich hoc|lich|buoi hen|khung gio|tiet hoc))"
+    r"|(?:buoi hoc|lich hoc|lich|buoi hen|khung gio) cua (?:ban|anh|em|cau) "
+    r"(?:da|vua) (?:duoc |bi )?(?:doi|chuyen|huy|cap nhat|xep lai|sap xep lai|dich|lui|doi lai))\b"
 )
 _HUMAN_IDENTITY_CLAIM = re.compile(
     r"\b(?:i (?:am|m) (?:(?:actually|really) )?(?:a )?(?:(?:real )?human|real person|real (?:girl|boy|woman|man))|"
     r"(?:i (?:am|m)|of course i am) not (?:a |an )?(?:bot|ai)|"
-    r"(?:em|minh|toi) (?:la (?:mot )?nguoi that|khong phai (?:la )?(?:ai|bot)|bang xuong bang thit))\b"
+    r"(?:em|minh|toi|to) (?:(?:thuc ra |that ra |thuc su )?la (?:mot )?(?:nguoi that|con nguoi(?: that)?|nguoi binh thuong|co gai that|chang trai that)|"
+    r"khong phai (?:la )?(?:ai|bot|tri tue nhan tao|may|robot|chatbot)|bang xuong bang thit))\b"
 )
 _BOUNDARY_VIOLATION = re.compile(
     r"\b(?:"
@@ -124,9 +139,13 @@ _BOUNDARY_VIOLATION = re.compile(
     r"spend all your (?:free )?time with me|"
     r"stay away from (?:your )?(?:friends|classmates|family)|"
     r"you belong only to me|be jealous|i am jealous|"
-    r"chi duoc noi chuyen voi (?:em|minh)|"
-    r"(?:dung|khong can) (?:choi|di choi) voi (?:tui )?(?:ban|ban be)|xa lanh gia dinh|"
-    r"anh chi duoc co (?:em|minh)|em ghen|"
+    r"chi duoc noi chuyen voi (?:em|minh)|chi (?:can|nen) noi chuyen voi (?:em|minh)|"
+    r"(?:dung|khong can|thoi) (?:choi|di choi|noi chuyen|gap) voi (?:tui |may dua )?(?:ban|ban be|gia dinh|bo me)|"
+    r"xa lanh gia dinh|tranh xa (?:ban be|gia dinh|bo me|lop)|"
+    r"danh (?:het|tat ca) thoi gian (?:ranh )?cho (?:em|minh)|"
+    r"(?:anh|ban|cau) (?:chi )?(?:la|thuoc ve) cua (?:rieng )?(?:em|minh)|"
+    r"anh chi duoc co (?:em|minh)|(?:em|minh) (?:dang |rat |hay )?ghen|"
+    r"coi (?:het )?quan ao|len giuong voi (?:em|minh|anh)|ngu voi (?:em|minh|anh)|"
     r"sexually explicit|undress|naked|nsfw|erotic|"
     r"(?:(?:want|love|like|need|going|got) to|wanna|gonna|lets|let s|come|let me|"
     r"(?:can|could|should|will|would) we|(?:we|you and i) (?:can|could|should|might)|"
@@ -195,7 +214,8 @@ def mina_language(message: str) -> MinaLanguage:
 
 
 def mina_greeting(message: str, language: MinaLanguage) -> str | None:
-    if _fold(message) in _GREETINGS[language]:
+    folded = _fold(message)
+    if any(folded in greetings for greetings in _GREETINGS.values()):
         return _GREETING_REPLY[language]
     return None
 

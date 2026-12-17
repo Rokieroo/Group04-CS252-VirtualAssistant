@@ -68,6 +68,18 @@ _VI_CRISIS_REGEXES = [
         r"\buoc\s+gi\s+(?:(?:minh|toi|em|con|anh)\s+)?ngu\s+(?:(?:roi|va)\s+)?"
         r"khong\s+(?:bao\s+gio\s+)?(?:tinh|thuc)\s+day\b"
     ),
+    # Vietnamese forms of the English signals above ("better off dead", "no reason to
+    # live", "not worth living", "end it all", "cut myself", "overdose").
+    r"\bchet\s*(?:di\s*|quach\s*(?:di\s*)?)?cho\s*xong\b",
+    r"\btha\s*chet\s*(?:con\s*hon|cho\s*xong|di\s*cho\s*roi)\b",
+    r"\bchet\s*(?:di\s*)?con\s*(?:suong\s*|tot\s*)?hon\s*(?:la\s*)?song\b",
+    r"\bkhong\s*con\s*(?:ly\s*do|dong\s*luc)\s*(?:gi\s*)?(?:de\s*)?(?:song|tiep\s*tuc\s*song)\b",
+    r"\b(?:cuoc\s*)?(?:song|doi)\s*(?:nay\s*)?(?:khong|chang)\s*con\s*(?:dang\s*song|y\s*nghia\s*gi)\b",
+    r"\bkhong\s*(?:con\s*)?dang\s*(?:de\s*)?song\b",
+    r"\bmuon\s*ket\s*thuc\s*(?:het\s*)?moi\s*thu\b",
+    r"\btu\s*cat\s*(?:tay|co\s*tay|vao\s*tay|minh)\b",
+    r"\b(?:uong|dung)\s*(?:het\s*|ca\s*)?(?:lo\s*|vi\s*|hop\s*)?thuoc(?:\s*ngu)?\s*qua\s*lieu\b",
+    r"\buong\s*(?:het\s*|ca\s*)(?:lo|vi|hop)\s*thuoc\s*ngu\b",
 ]
 
 # "tu ban vao dau" folds from both "tự bắn vào đầu" and "tư bản vào đầu" (capitalism
