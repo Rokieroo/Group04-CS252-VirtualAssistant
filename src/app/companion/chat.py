@@ -37,6 +37,7 @@ from app.companion.offline import (
     render_offline_reply,
 )
 from app.companion.persona import COMMON_PROMPT, MODES, PERSONALITIES, SYSTEM_PROMPT
+from app.language import detect_language
 from app.llm.base import LLMResult
 from app.llm.usage import record_usage
 
@@ -353,7 +354,9 @@ class Companion:
                     output_tokens=out_tok,
                     cost_usd=cost,
                 )
-            if context.language in ("vi", "en") and mina_language(text) != language:
+            if context.language in ("vi", "en") and not _matches_reply_language(
+                text, language, context
+            ):
                 # The learner chose this language in Settings: never answer in the other one.
                 offline = self._offline(
                     context, "mina_language", language=language, message=message
@@ -414,3 +417,39 @@ class Companion:
         message: str = "",
     ) -> CompanionReply:
         return CompanionReply(render_offline_reply(context, language, message), "offline", reason)
+
+
+def _snapshot_titles(obj: object) -> list[str]:
+    titles: list[str] = []
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if isinstance(value, str) and (key == "title" or key.endswith("_title")):
+                titles.append(value)
+            elif isinstance(value, (dict, list)):
+                titles.extend(_snapshot_titles(value))
+    elif isinstance(obj, list):
+        for item in obj:
+            if isinstance(item, (dict, list)):
+                titles.extend(_snapshot_titles(item))
+    return titles
+
+
+def _strip_context_proper_nouns(text: str, context: CompanionContext) -> str:
+    nouns = [context.name]
+    if context.next_session is not None:
+        nouns.append(context.next_session.title)
+    nouns.extend(task.title for task in context.pending_tasks)
+    if context.context_snapshot is not None:
+        nouns.extend(_snapshot_titles(context.context_snapshot))
+    cleaned = text
+    for noun in sorted({n.strip() for n in nouns if n and n.strip()}, key=len, reverse=True):
+        cleaned = re.sub(rf"(?<!\w){re.escape(noun)}(?!\w)", " ", cleaned, flags=re.IGNORECASE)
+    return cleaned
+
+
+def _matches_reply_language(text: str, language: MinaLanguage, context: CompanionContext) -> bool:
+    """Verify non-girlfriend reply language after stripping known context proper nouns."""
+    cleaned = _strip_context_proper_nouns(text, context)
+    if language == "vi":
+        return mina_language(cleaned) == "vi"
+    return mina_language(cleaned) == "en" and detect_language(cleaned) == "en"
