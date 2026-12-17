@@ -56,3 +56,33 @@
 
 1. Chờ các issue UI/UX còn mở (`#505`, `#514`/PR `#515`) merge về `main`, rồi chạy re-test xác nhận các fix của `#502`, `#503`, `#504`, `#505`, `#514` và **ghi lại thời gian hoàn thành thực tế** cho người dùng mới ở Cổng 1 và Cổng 2.
 2. Ghi nhận minh chứng ảnh chụp cuối cùng và cập nhật trạng thái đóng `#317`.
+
+---
+
+## 5. Kết quả Re-test Lượt 2 Sau Freeze (`2026-12-17`, `main` @ `da62bbe`)
+
+Sau khi toàn bộ các issue fix từ Lượt 2 (`#502`–`#507`, `#514`) và Playwright E2E (`#318`, PR `#517`) đã merge về `main` @ `da62bbe`, QA đã chạy lại toàn bộ vòng đời người dùng thật (`SQLite` + `uvicorn` + `Vite` với `LLM_PROVIDER=gemini`, ghi hình `20m 14s`).
+
+### 5.1. Thời gian Hoàn thành Cổng 1 & Cổng 2 (Mục tiêu `<= 10 phút`)
+
+| Luồng | Tài khoản | Thời gian thực tế | Kết quả (`<= 10m`) | Chi tiết quan sát |
+| --- | --- | --- | --- | --- |
+| **Gate 1** (`Goal → Self-level → Entry Test → Map`) | User A (`university`) | **`4m 49s`** | **PASS** | Goal `Machine Learning`, 8 câu Entry Test tiếng Anh đồng nhất + màn hình rà soát `Your answers` → 8 môn Tier 1–4. |
+| **Gate 2a** (`One course: 01_csc10014_problem_framing.txt`) | User A (`university`) | **`50s`** | **PASS** | 33 stages, 148 prerequisites, mốc đánh giá `W6`/`W10` không đè chữ. |
+| **Gate 2b** (`Whole curriculum: 28_hcmus_apcs_2025_curriculum.txt`) | User A (`university`) | **`56s`** | **PASS** | Tách đủ **74 courses** liên kết prerequisite edges; bấm tab `Roadmap` về `#program`. |
+| **Gate 2 K-12** (`33_k12_toan_11_teacher_plan.txt`) | User B (`k12`) | **`1m 36s`** | **PASS** | 35 tuần, 36 chủ đề (gồm thêm tuần tự chọn `Nghỉ hè` nhãn `Tự thêm` + nhập % kiểm tra), ẩn `Số tín chỉ`. |
+
+### 5.2. Xác nhận Sửa Lỗi & Ghi chú P2/Minor Còn Lại
+
+- **Đã xác nhận PASS / FIXED:**
+  - `BUG-05`, `BUG-10`, `BUG-11`, `BUG-13`, `BUG-16`, `BUG-17`, `BUG-18`, `BUG-20`, `BUG-21`, `BUG-23`, `SUG-01`, `SUG-02`: hoạt động ổn định, không còn lỗi JS/500/429 trên Console & Network.
+  - **Gating `<70%` / `>=70%`:** kiểm tra trên User A (`50%` → `Chưa đạt` giữ khóa; làm lại `>=70%` → `Đã thành thạo!` mở khóa chặng sau) và User B (`Toán 11`, câu hỏi bám sát kế hoạch dạy học).
+  - **Mina & K-12 Safety:** User B (`<18`) ẩn chế độ `girlfriend`, từ chối khéo `"mình thích cậu"` bằng tiếng Việt và nhắc ôn `Bài 1` (50% → 70%).
+- **Ghi chú P2 / Minor (không chặn `#317`, ghi nhận để team theo dõi):**
+  1. **Minor K-12:** Cảnh báo trùng chủ đề vẫn còn chuỗi tiếng Anh `"Topic '...' appears in multiple weeks: 22, 23"`.
+  2. **`Sources` / `Practice` khi chạy local không gắn API search ngoài:** Trên `Orientation`, `Limits and continuity`, `Bài 1 Toán 11`, tab `Sources` báo `"No source is good enough yet"` và `Practice` báo `"No cited exercises for this stage yet"` (phần `Test me` / `Kiểm tra tôi` vẫn chạy bình thường từ syllabus).
+  3. **UX P2:** (a) Tab `Practice` chưa hiển thị lịch sử các lần làm bài / `Test me` dù backend đã lưu (`Mina` và `Insights` đọc được); (b) Khung `#signin` vỡ layout khi thu quá nhỏ; (c) Thanh description trên `#program`/`#roadmap` che một phần đồ thị lớn và chưa có zoom/pan POV ở chế độ xem thường.
+
+### 5.3. Kết luận `#317`
+
+- **Trạng thái:** **ĐẠT** — Hoàn tất cả 2 lượt QA thủ công (`2026-12-11` và `2026-12-15` / re-test `2026-12-17`), xác nhận thời gian Gate 1 & Gate 2 đều dưới `10 phút`, đủ 2 luồng `university` & `k12`. Đủ điều kiện đóng `#317`.
