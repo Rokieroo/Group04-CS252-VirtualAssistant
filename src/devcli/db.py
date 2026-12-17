@@ -9,8 +9,6 @@ from pathlib import Path
 
 from devcli import ROOT
 
-LOCAL_DB = ROOT / "data" / "local.db"
-
 SECRET_PATTERNS = {
     # \b keeps words like "risk-management-framework" in URLs from matching
     "OpenAI key": re.compile(r"\bsk-[A-Za-z0-9_-]{20,}"),

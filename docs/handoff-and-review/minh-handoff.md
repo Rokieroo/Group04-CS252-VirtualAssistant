@@ -82,13 +82,13 @@ Mỗi test tạo schema `pathly_test_<uuid>` rồi dọn đúng schema đó. Khi
 8. Chia sẻ task cho thành viên. Task xuất hiện trong workspace và chỉ được xếp vào lịch assignee. Tìm giờ rảnh chung sau khi mỗi thành viên thêm availability.
 9. Companion: chọn mood, gửi tin nhắn; câu trả lời dựa trên task, lịch và báo cáo tuần của tài khoản.
 
-Demo tự động dùng DB tạm và đồng hồ mô phỏng để kiểm tra check-in mà không cần chờ:
+Kiểm tra luồng core end-to-end dùng DB tạm và đồng hồ mô phỏng mà không cần chờ:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/demo_backend.py
+.\.venv\Scripts\python.exe -m pytest tests/test_e2e_core_loop.py
 ```
 
-Demo không gọi nhà cung cấp AI và không thay đổi `local.db`.
+Bộ kiểm thử không gọi nhà cung cấp AI và không thay đổi `local.db`.
 
 ## API cho frontend và Thắng
 

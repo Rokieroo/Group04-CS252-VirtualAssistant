@@ -114,6 +114,8 @@ def main() -> int:
     print("Nodes with an accepted topic label:")
     for path in sorted(SYLLABI.glob("*.gold.json")):
         gold = json.loads(path.read_text(encoding="utf-8"))
+        if gold.get("input_type") == "program_curriculum":
+            continue
         labelled, total = node_coverage(gold)
         target = gold["course_code"] == "CSC10014"
         passed &= not target or labelled / total >= NODE_TARGET

@@ -69,8 +69,10 @@ def main(base: str) -> None:
     syllabus = step(
         "confirm syllabus",
         api.post(f"/courses/{cid}/syllabus", json={
-            "raw_text": "\n".join(f"Week {w.get('week', i + 1)}: {w.get('topic', '')}"
-                                  for i, w in enumerate(preview["weeks"])),
+            "raw_text": "\n".join(
+                f"Week {w.get('week', i + 1)}: {', '.join(w.get('topics') or [])}"
+                for i, w in enumerate(preview["weeks"])
+            ),
             "outcomes": [{"code": o.get("code") or f"CLO{i + 1}",
                           "description": o.get("description") or o.get("text") or "outcome"}
                          for i, o in enumerate(preview["outcomes"])],

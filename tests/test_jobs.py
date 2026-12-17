@@ -350,6 +350,41 @@ def test_worker_schedules_upkeep_and_runs_jobs_until_stopped(app, client, monkey
     }
 
 
+def test_worker_recovers_from_error_processes_job_and_sleeps_when_idle(
+    app, client, sessions, echo, monkeypatch
+):
+    monkeypatch.setattr(worker, "utcnow", lambda: NOW)
+    monkeypatch.setattr(maintenance, "schedule_daily", lambda db, now: None)
+    monkeypatch.setattr(maintenance, "schedule_hourly", lambda db, now: None)
+    job_id = add_job(sessions, payload={"n": 7})
+    stop = threading.Event()
+    waits = []
+
+    def fake_wait(timeout=None):
+        waits.append(timeout)
+        if timeout == worker.POLL_SECONDS:
+            stop.set()
+        return stop.is_set()
+
+    monkeypatch.setattr(stop, "wait", fake_wait)
+    real_run_once = jobs.run_once
+    calls = 0
+
+    def flaky_run_once(session_factory, now):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("transient db error")
+        return real_run_once(session_factory, now)
+
+    monkeypatch.setattr(worker, "run_once", flaky_run_once)
+    worker.serve(app.state.database, stop)
+
+    assert waits == [worker.ERROR_PAUSE_SECONDS, worker.POLL_SECONDS]
+    assert echo == [{"n": 7}]
+    assert load(sessions, job_id).status == "done"
+
+
 def test_search_keys_come_from_the_environment_and_stay_out_of_repr(monkeypatch):
     monkeypatch.setenv("YOUTUBE_API_KEY", "yt-placeholder")
     monkeypatch.setenv("SEARCH_API_KEY", "search-placeholder")

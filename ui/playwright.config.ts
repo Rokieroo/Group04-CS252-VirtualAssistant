@@ -1,4 +1,17 @@
+import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
+
+const uiDir = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(uiDir, "..");
+const venvPython = [
+  resolve(repoRoot, ".venv", "Scripts", "python.exe"),
+  resolve(repoRoot, ".venv", "bin", "python"),
+].find((p) => existsSync(p));
+const pythonBin = process.env.PYTHON || venvPython || "python";
+const nightApiDbUrl = `sqlite:///${resolve(tmpdir(), "pathly-night-api-e2e.db").replace(/\\/g, "/")}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -43,6 +56,15 @@ export default defineConfig({
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
         baseURL: "http://127.0.0.1:5181",
+      },
+    },
+    {
+      name: "night-api",
+      testMatch: /(?:^|[\\/])night\.api\.spec\.ts$/,
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1440, height: 900 },
+        baseURL: "http://127.0.0.1:5182",
       },
     },
     {
@@ -108,6 +130,33 @@ export default defineConfig({
         VITE_BACKEND_MODE: "",
         VITE_UI: "night",
         VITE_CACHE_DIR: "node_modules/.vite-e2e-night",
+      },
+    },
+    {
+      // Night UI in API mode against the real FastAPI backend.
+      command:
+        "npx --no-install vite --host 127.0.0.1 --port 5182 --strictPort",
+      url: "http://127.0.0.1:5182",
+      reuseExistingServer: false,
+      env: {
+        VITE_BACKEND_MODE: "api",
+        VITE_API_URL: "http://127.0.0.1:8012",
+        VITE_UI: "night",
+        VITE_CACHE_DIR: "node_modules/.vite-e2e-night-api",
+      },
+    },
+    {
+      command: `"${pythonBin}" -m uvicorn assistant.backend.main:app --app-dir src --host 127.0.0.1 --port 8012`,
+      cwd: repoRoot,
+      url: "http://127.0.0.1:8012/api/v1/health",
+      reuseExistingServer: false,
+      env: {
+        LLM_PROVIDER: "fake",
+        COMPANION_LLM_API_KEY: "",
+        COMPANION_LLM_MODEL: "",
+        DATABASE_URL: nightApiDbUrl,
+        CORS_ORIGINS: "http://127.0.0.1:5182,http://localhost:5182",
+        PYTHONPATH: resolve(repoRoot, "src"),
       },
     },
   ],

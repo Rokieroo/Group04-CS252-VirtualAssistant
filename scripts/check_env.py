@@ -25,7 +25,7 @@ def check(label: str, passed: bool, hint: str = "") -> None:
 
 
 root = Path(__file__).resolve().parents[1]
-check(f"Python >= 3.10 (found {sys.version.split()[0]})", sys.version_info >= (3, 10), "install Python 3.10+")
+check(f"Python >= 3.11 (found {sys.version.split()[0]})", sys.version_info >= (3, 11), "install Python 3.11+")
 in_venv = sys.prefix != getattr(sys, "base_prefix", sys.prefix) or bool(os.environ.get("VIRTUAL_ENV"))
 check("running inside a virtual environment", in_venv, "activate .venv first (see README)")
 check("pytest installed", importlib.util.find_spec("pytest") is not None, "pip install -r requirements.txt")

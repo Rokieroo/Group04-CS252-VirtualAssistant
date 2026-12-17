@@ -58,10 +58,11 @@ def evaluate(directory: Path, *, client=None, formats: bool = False, limit=None)
     rows = []
     totals = {name: {"tp": 0, "fp": 0, "fn": 0} for name in
               ("weeks", "topics", "milestones", "weights")}
-    gold_paths = sorted(directory.glob("*.gold.json"))
-    if client is None:  # the flag is metadata, not an answer: the parser never sees the gold
-        gold_paths = [p for p in gold_paths
-                      if json.loads(p.read_text(encoding="utf-8")).get("offline_parse", True)]
+    gold_paths = [
+        p for p in sorted(directory.glob("*.gold.json"))
+        if (meta := json.loads(p.read_text(encoding="utf-8"))).get("input_type") != "program_curriculum"
+        and (client is not None or meta.get("offline_parse", True))
+    ]
     for gold_path in gold_paths[:limit]:
         stem = gold_path.name.removesuffix(".gold.json")
         files = [directory / f"{stem}.txt"]
