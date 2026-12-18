@@ -88,12 +88,24 @@ export async function fileInventory(path: string): Promise<Inventory> {
       }),
     );
   }
+  const statuses = await jobStatuses(path, new Set(files.keys()));
+  for (const [name, status] of Object.entries(statuses)) files.get(name)!.status = status;
+  return { nodes, files: [...files.values()], reservedNames };
+}
+/**
+ * The status of each remembered mapping job, by file name: GET /jobs/{id} only, so it is cheap
+ * to poll. With `names`, a job whose file is gone is forgotten.
+ */
+export async function jobStatuses(
+  path: string,
+  names?: Set<string>,
+): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
   await Promise.all(
     Object.entries(jobs(path)).map(async ([name, id]) => {
-      const file = files.get(name);
-      if (!file) return rememberJob(path, name);
+      if (names && !names.has(name)) return rememberJob(path, name);
       try {
-        file.status = (
+        out[name] = (
           await call<{ status: string }>("/jobs/" + encodeURIComponent(id))
         ).status;
       } catch (e) {
@@ -103,7 +115,7 @@ export async function fileInventory(path: string): Promise<Inventory> {
       }
     }),
   );
-  return { nodes, files: [...files.values()], reservedNames };
+  return out;
 }
 export async function assignPage(page: FilePage, target: string) {
   const decide = (node: string, attached: boolean) =>

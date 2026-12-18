@@ -1,3 +1,4 @@
+import { ExternalLink } from "../../../components/ExternalLink";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   addExercisePointer,
@@ -319,9 +320,9 @@ function CatalogPage({ t }: { t: (en: string, vi: string) => string }) {
                         onKeyDown={(e) => onRowKey(e, item, i)}
                       >
                         <td>
-                          <a className="acc-title" href={item.url} target="_blank" rel="noreferrer" tabIndex={-1}>
+                          <ExternalLink className="acc-title" href={item.url} tabIndex={-1}>
                             {item.title}
-                          </a>
+                          </ExternalLink>
                           <div className="domain">
                             {safeHost(item.url)} · {item.provider}
                           </div>
@@ -443,9 +444,9 @@ function Pointers({ t }: { t: (en: string, vi: string) => string }) {
           {list.data.map((p) => (
             <li key={p.id}>
               <div style={{ minWidth: 0 }}>
-                <a className="acc-title" href={p.url} target="_blank" rel="noreferrer">
+                <ExternalLink className="acc-title" href={p.url}>
                   {p.title}
-                </a>{" "}
+                </ExternalLink>{" "}
                 <span className="muted">
                   · {p.section} · {p.exercises}
                 </span>

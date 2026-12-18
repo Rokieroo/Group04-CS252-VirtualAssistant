@@ -1,7 +1,6 @@
 import { call } from "../../../api/backend";
 import type { ExerciseCitation } from "../../../api/exercises";
 import type { RoadmapNode, Syllabus } from "../../../api/types";
-import type { StatusTone } from "../../ui/kit";
 
 /**
  * Stage endpoints of docs/contracts/pathly-v1.md §5.1–5.2 that src/api has no wrapper for yet
@@ -135,27 +134,6 @@ export async function attachUpload(courseId: string, nodeId: string, fileName: s
   const pages = (await fetchCourseSources(courseId)).filter((s) => s.file_name === fileName && (s.kind ?? "material") === "material");
   for (const p of pages) await call(`${node(nodeId)}/materials`, { method: "POST", body: JSON.stringify({ source_id: p.id }) });
   return pages.length;
-}
-
-/** A roadmap node's status as the graph colours it. */
-export function stageTone(status: RoadmapNode["status"] | string | undefined, gateLocked?: boolean): StatusTone {
-  switch (status) {
-    case "verified_passed":
-    case "done":
-    case "mastered":
-      return "done";
-    case "self_marked":
-      return "done";
-    case "in_progress":
-      return "progress";
-    case "needs_review":
-    case "review_due":
-      return "review";
-    case "locked":
-      return "locked";
-    default:
-      return gateLocked ? "locked" : "available";
-  }
 }
 
 /** The format group a source belongs to, for the filter chips. */

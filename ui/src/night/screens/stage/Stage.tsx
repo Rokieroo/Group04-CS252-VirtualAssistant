@@ -11,7 +11,8 @@ import { useLivingGraph } from "../../graph/LivingGraph";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Button, Card, Cite, Empty, Skeleton, Tabs, useToast } from "../../ui/kit";
-import { fetchSyllabus, recordOpen, setStageProgress, stageTone, type AssessmentResult } from "./api";
+import { stageTone } from "../roadmap/model";
+import { fetchSyllabus, recordOpen, setStageProgress, type AssessmentResult } from "./api";
 import { useLabels } from "./labels";
 import { MyFiles, countStageFiles } from "./MyFiles";
 import { Practice } from "./Practice";
@@ -116,12 +117,13 @@ function StageView({
     openTab("practice");
     setCheckStart((n) => n + 1);
   };
-  const tone = stageTone(status, node.gate_locked);
+  // The same rule as the roadmap and the graph: known first, a live gate locks open stages.
+  const gnode = graph?.nodes.find((n) => n.id === node.id);
+  const tone = stageTone(status, gnode?.known, Boolean(node.gate_locked));
   const locked = status === "locked" || Boolean(node.gate_locked && !STUDIED.has(status ?? "") && status !== "verified_passed");
   const week = node.resolved_week ?? node.week;
   const minutes = node.est_minutes ?? node.duration_minutes;
 
-  const gnode = graph?.nodes.find((n) => n.id === node.id);
   const outcomes = useMemo(() => {
     const ids = new Set(gnode?.outcome_ids ?? []);
     return (syllabus.data?.learning_outcomes ?? []).filter((o) => ids.has(o.id));
@@ -166,7 +168,7 @@ function StageView({
   );
 
   const relLink = (n: RoadmapNode) => {
-    const t = stageTone(n.status, n.gate_locked);
+    const t = stageTone(n.status, graph?.nodes.find((g) => g.id === n.id)?.known, Boolean(n.gate_locked));
     return (
       <a key={n.id} href={href("stage", n.id)}>
         <i className={`dot st-${t}`} style={{ background: "var(--c)" }} aria-hidden="true" />

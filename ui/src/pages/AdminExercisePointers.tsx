@@ -1,3 +1,4 @@
+import { ExternalLink } from "../components/ExternalLink";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   addExercisePointer,
@@ -97,9 +98,9 @@ export function AdminExercisePointers() {
         <ul className="acp-pointer-list">
           {pointers.map((pointer) => (
             <li key={pointer.id}>
-              <a href={pointer.url} target="_blank" rel="noopener noreferrer">
+              <ExternalLink href={pointer.url}>
                 {pointer.title}: {pointer.exercises}, {pointer.section}
-              </a>
+              </ExternalLink>
               <span className="sm muted">
                 {" "}
                 · {pointer.subjects.join(", ")} · {pointer.license}

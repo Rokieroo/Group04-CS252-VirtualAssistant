@@ -11,6 +11,7 @@ import { fetchCourseWorkspace } from "../../../api/courseWorkspace";
 import { safeUrl, type LibraryItem } from "../../../api/personalLibrary";
 import { fetchSavedSyllabus } from "../../../api/syllabus";
 import type { Roadmap } from "../../../api/types";
+import { latestRoadmap } from "../../data/AppData";
 
 const enc = encodeURIComponent;
 const json = (method: string, body?: unknown): RequestInit => ({ method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -150,7 +151,7 @@ export async function latestRoadmaps(courseIds: string[]): Promise<Map<string, R
     courseIds.map(async (id) => {
       try {
         const maps = await call<Roadmap[]>(`/courses/${enc(id)}/roadmaps`);
-        const latest = [...maps].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+        const latest = latestRoadmap(maps);
         if (latest) out.set(id, latest);
       } catch {
         /* a course without a roadmap has no stage status */

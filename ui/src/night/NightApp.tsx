@@ -53,7 +53,8 @@ function Router() {
   if (!signedIn) id = "signin";
   else if (id === "signin") id = noCourses ? "start" : "courses";
   else if (noCourses && !["start", "upload", "settings", "chat", "catalog", "costs"].includes(id)) id = "start";
-  if (STAFF.includes(id) && app.user && app.user.role !== "admin") id = "courses";
+  // Staff screens need a loaded admin profile: a failed /me is not a pass.
+  if (STAFF.includes(id) && (app.userError || (app.user && app.user.role !== "admin"))) id = "courses";
   // #chat is only Mina: with her off, go back to where full screen was opened from.
   const leaveChat = id === "chat" && app.companionMode === "off";
   useEffect(() => {
@@ -173,6 +174,20 @@ function Router() {
         {app.vi ? "Đang hiển thị bản đã tải trước đó." : app.roadmapError}
       </Alert>
     ) : null;
+  const userError =
+    signedIn && app.userError && (!BARE.includes(id) || id === "start") ? (
+      <Alert
+        tone="red"
+        action={
+          <Button sm onClick={app.reloadUser}>
+            {app.vi ? "Thử lại" : "Try again"}
+          </Button>
+        }
+      >
+        <strong>{app.vi ? "Không tải được thông tin tài khoản." : "Your account details could not be loaded."}</strong>{" "}
+        {app.vi ? "Kiểm tra kết nối rồi thử lại." : app.userError}
+      </Alert>
+    ) : null;
   const exploreAllowed = signedIn && graph.size > 0 && !NO_EXPLORE.includes(id) && !graph.building;
   return (
     <Shell
@@ -184,6 +199,7 @@ function Router() {
       // Keyed by session: an account switch in another tab must not keep the last learner's chat or drafts.
       overlays={signedIn && !BARE.includes(id) && app.companionMode !== "off" ? <Mina key={app.session} /> : null}
     >
+      {userError}
       {loadError}
       {roadmapError}
       {!blocked && (

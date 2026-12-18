@@ -1,3 +1,4 @@
+import { ExternalLink } from "../components/ExternalLink";
 import { useEffect, useState } from "react";
 import { BackendError } from "../api/backend";
 import { loadCatalogHealth } from "../api/costs";
@@ -144,9 +145,9 @@ export function CatalogHealthPanel({
           <ul>
             {health.dead.map((link) => (
               <li key={link.id}>
-                <a href={link.url} target="_blank" rel="noreferrer">
+                <ExternalLink href={link.url}>
                   {link.title}
-                </a>{" "}
+                </ExternalLink>{" "}
                 · HTTP {link.http_status ?? "no answer"} · checked {when(link.last_checked_at)}
               </li>
             ))}

@@ -10,6 +10,7 @@ import { restoreSavedSyllabus } from "../../../api/syllabus";
 import type { SyllabusChange } from "../../../api/syllabusUpdate";
 import type { Roadmap, RoadmapNode, Syllabus } from "../../../api/types";
 import { previewRoute, previewState } from "../../data/preview";
+import { latestRoadmap } from "../../data/AppData";
 import { workspaceFromParts, type Workspace } from "./model";
 
 const notFound = () => Response.json({ detail: "not_found" }, { status: 404 });
@@ -25,9 +26,9 @@ const K = {
   proposals: "rm.proposals",
 };
 
-async function latestRoadmap(courseId: string): Promise<Roadmap | null> {
+async function fetchLatestRoadmap(courseId: string): Promise<Roadmap | null> {
   const list = await call<Roadmap[]>(`/courses/${enc(courseId)}/roadmaps`);
-  const head = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const head = latestRoadmap(list);
   return head ? call<Roadmap>(`/roadmaps/${enc(head.id)}`) : null;
 }
 
@@ -57,7 +58,7 @@ function effectiveTopics(roadmap: Roadmap): RoadmapNode[] {
 }
 
 async function buildWorkspace(courseId: string): Promise<Workspace | null> {
-  const roadmap = await latestRoadmap(courseId);
+  const roadmap = await fetchLatestRoadmap(courseId);
   if (!roadmap) return null;
   const [edges, rawGraph, syllabus, courses] = await Promise.all([
     call<{ parent_id: string; child_id: string; kind: string; reason?: string }[]>(`/roadmaps/${enc(roadmap.id)}/edges`).catch(() => []),

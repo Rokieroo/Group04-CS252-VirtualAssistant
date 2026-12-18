@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { BackendError, call, errorMessage } from "../../../api/backend";
 import { fetchDueReviews, submitReview, type DueReviewCard } from "../../../api/reviews";
 import type { Roadmap } from "../../../api/types";
-import { useApp } from "../../data/AppData";
+import { latestRoadmap, useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -35,7 +35,6 @@ type CourseIndex = {
 
 const titlesOf = (roadmaps: (Roadmap | null | undefined)[]) => new Map(roadmaps.flatMap((r) => r?.nodes ?? []).map((n) => [n.id, n.title] as [string, string]));
 /** The roadmap AppData loads for a course: its newest. */
-const latestOf = (roadmaps: Roadmap[]) => [...roadmaps].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
 
 /**
  * Each course settles on its own: a failed roadmap lookup marks the index `failed` (the screen
@@ -48,7 +47,7 @@ async function indexCourse(courseId: string): Promise<CourseIndex> {
     fetchCourseSources(courseId).catch(() => [] as CourseSource[]),
   ]);
   if (!roadmaps) return { courseId, titles: new Map(), linkable: new Set(), pages, failed: true };
-  return { courseId, titles: titlesOf(roadmaps), linkable: new Set(latestOf(roadmaps)?.nodes.map((n) => n.id) ?? []), pages };
+  return { courseId, titles: titlesOf(roadmaps), linkable: new Set(latestRoadmap(roadmaps)?.nodes.map((n) => n.id) ?? []), pages };
 }
 
 const owns = (ix: CourseIndex, card: DueReviewCard) =>

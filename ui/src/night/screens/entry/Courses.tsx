@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { call } from "../../../api/backend";
+import { call, errorMessage } from "../../../api/backend";
 import { fetchDueReviews } from "../../../api/reviews";
 import type { Roadmap, RoadmapNode } from "../../../api/types";
-import { useApp, type Course } from "../../data/AppData";
+import { latestRoadmap, useApp, type Course } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -36,7 +36,6 @@ const writeJSON = (key: string, v: unknown) => {
 const DONE = new Set(["done", "self_marked", "verified_passed"]);
 /** Midterm/Final sit at `resolved_week` (pathly-v1, #408); `week` is only the fallback. */
 const milestoneWeek = (n: Pick<RoadmapNode, "week" | "resolved_week">) => n.resolved_week ?? n.week ?? null;
-const latest = (list: Roadmap[]) => [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
 const shortDate = (iso: string, vi: boolean) => new Date(iso).toLocaleDateString(vi ? "vi-VN" : "en-GB", { day: "numeric", month: "short" });
 
 function labels(vi: boolean) {
@@ -75,6 +74,26 @@ function labels(vi: boolean) {
 }
 type Labels = ReturnType<typeof labels>;
 
+/** A course's latest roadmap (null: none yet), or why it could not be read. */
+type CourseRoadmap = { roadmap: Roadmap | null } | { error: string };
+const readLatest = (courseId: string) =>
+  call<Roadmap[]>(`/courses/${encodeURIComponent(courseId)}/roadmaps`).then(latestRoadmap);
+
+/** Each course's latest roadmap, read once for the course cards and the Today card. */
+async function courseRoadmaps(ids: string[]): Promise<Map<string, CourseRoadmap>> {
+  const out = new Map<string, CourseRoadmap>();
+  await Promise.all(
+    ids.map(async (id) => {
+      try {
+        out.set(id, { roadmap: await readLatest(id) });
+      } catch (e) {
+        out.set(id, { error: errorMessage(e) });
+      }
+    }),
+  );
+  return out;
+}
+
 /**
  * The course whose latest roadmap holds each of `nodeIds`. /today lists stages from every course,
  * but the stage page looks the node up in the selected course's roadmap. null when no course has it.
@@ -83,6 +102,8 @@ async function stageCourses(
   nodeIds: string[],
   current: { courseId?: string; roadmap?: Roadmap | null },
   courses: Course[],
+  /** Roadmaps the page already read; only the missing or failed ones are read again. */
+  known?: Map<string, CourseRoadmap>,
 ): Promise<Record<string, string | null>> {
   const out: Record<string, string | null> = {};
   const rest: string[] = [];
@@ -93,11 +114,12 @@ async function stageCourses(
   if (rest.length) {
     const others = courses.filter((c) => c.id !== current.courseId);
     const lists = await Promise.all(
-      others.map((c) =>
-        call<Roadmap[]>(`/courses/${encodeURIComponent(c.id)}/roadmaps`)
-          .then((list) => ({ id: c.id, nodes: new Set((latest(list)?.nodes ?? []).map((n) => n.id)) }))
-          .catch(() => null),
-      ),
+      others.map((c) => {
+        const have = known?.get(c.id);
+        return (have && "roadmap" in have ? Promise.resolve(have.roadmap) : readLatest(c.id))
+          .then((roadmap) => ({ id: c.id, nodes: new Set((roadmap?.nodes ?? []).map((n) => n.id)) }))
+          .catch(() => null);
+      }),
     );
     for (const id of rest) out[id] = lists.find((l) => l?.nodes.has(id))?.id ?? null;
   }
@@ -116,7 +138,7 @@ function stageHref(nodeId: string, owner: string | null | undefined) {
 }
 
 /** Today card (#336): stages due, review cards due, upcoming milestones. */
-export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; milestones: RoadmapNode[] }) {
+export function TodayCard({ L, vi, milestones, roadmaps }: { L: Labels; vi: boolean; milestones: RoadmapNode[]; roadmaps?: Map<string, CourseRoadmap> }) {
   const { course, roadmap, courses, setCourseId, liveSession } = useApp();
   const day = useAsync(() => call<Day>("/today"), []);
   const due = useAsync(() => fetchDueReviews(50), []);
@@ -132,9 +154,13 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
   // opened in a new tab carries it.
   const stageIds = stages.map((a) => a.node_id!);
   const idsKey = stageIds.join("\u0000");
+  // Waits for the page's roadmaps instead of reading every course again; a click before then
+  // looks its stage up on its own.
   const owners = useAsync(
-    () => (stageIds.length ? stageCourses(stageIds, { courseId: course?.id, roadmap }, courses ?? []) : Promise.resolve({} as Record<string, string | null>)),
-    [idsKey, course?.id, roadmap, courses],
+    roadmaps
+      ? () => (stageIds.length ? stageCourses(stageIds, { courseId: course?.id, roadmap }, courses ?? [], roadmaps) : Promise.resolve({} as Record<string, string | null>))
+      : null,
+    [idsKey, course?.id, roadmap, courses, roadmaps],
   );
   const ownerOf = (id: string) => (!owners.loading && owners.data && id in owners.data ? owners.data[id] : undefined);
   const reviewMinutes = Math.max(1, Math.round((due.data?.length ?? 0) * 1));
@@ -181,7 +207,7 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
                 // session has changed, so it never pulls them back or selects a stale course.
                 const started = liveSession();
                 const guard = bindSession(() => alive.current && liveSession() === started);
-                void stageCourses([id], { courseId: course?.id, roadmap }, courses ?? []).then((found) => {
+                void stageCourses([id], { courseId: course?.id, roadmap }, courses ?? [], roadmaps).then((found) => {
                   if (guard.ok()) go(found[id] ?? null);
                 });
               }}
@@ -227,9 +253,10 @@ function localProgress(nodes: RoadmapNode[]) {
   return (100 * canonical.filter((n) => DONE.has(n.status ?? "")).length) / canonical.length;
 }
 
-function CourseCard({ course, L, onHide, progress }: { course: Course; L: Labels; onHide: () => void; progress?: number }) {
+type CardRoadmap = { loading: boolean; data?: Roadmap | null; error?: string | null; reload: () => void };
+
+function CourseCard({ course, L, onHide, progress, rm }: { course: Course; L: Labels; onHide: () => void; progress?: number; rm: CardRoadmap }) {
   const { setCourseId, vi } = useApp();
-  const rm = useAsync(() => call<Roadmap[]>(`/courses/${encodeURIComponent(course.id)}/roadmaps`).then(latest), [course.id]);
   const nodes = rm.data?.nodes ?? [];
   const pct = rm.data ? Math.round(progress ?? localProgress(nodes)) : 0;
   const isOpen = (n: RoadmapNode) => !DONE.has(n.status ?? "") && n.status !== "locked";
@@ -294,6 +321,26 @@ export default function Courses() {
     [app.courses],
   );
 
+  // Every other course's latest roadmap, once; the course in focus already has app.roadmap.
+  const others = (app.courses ?? []).map((c) => c.id).filter((id) => id !== app.course?.id);
+  const roadmaps = useAsync(() => courseRoadmaps(others), [others.join("\u0000")]);
+  const cardRoadmap = (id: string): CardRoadmap => {
+    if (id === app.course?.id)
+      return {
+        loading: app.roadmap === undefined,
+        data: app.roadmap,
+        error: app.roadmap === null ? app.roadmapError : null,
+        reload: () => void app.reloadRoadmap(),
+      };
+    const got = roadmaps.data?.get(id);
+    return {
+      loading: roadmaps.loading || !got,
+      data: got && "roadmap" in got ? got.roadmap : undefined,
+      error: roadmaps.error ?? (got && "error" in got ? got.error : null),
+      reload: roadmaps.reload,
+    };
+  };
+
   const roadmap = app.roadmap ?? null;
   const milestones = (roadmap?.nodes ?? [])
     .filter((n) => n.type === "milestone" && (!n.due_at || new Date(n.due_at).getTime() >= Date.now() - 864e5))
@@ -344,7 +391,7 @@ export default function Courses() {
           </Button>
         </div>
       )}
-      <TodayCard L={L} vi={vi} milestones={milestones} />
+      <TodayCard L={L} vi={vi} milestones={milestones} roadmaps={roadmaps.data} />
       {list === null ? (
         <div className="grid g3" style={{ marginTop: 16 }}>
           <Skeleton height={170} />
@@ -362,6 +409,7 @@ export default function Courses() {
                 course={c}
                 L={L}
                 progress={progress.data?.get(c.id)}
+                rm={cardRoadmap(c.id)}
                 onHide={() => {
                   setHiddenList([...hidden, c.id]);
                   toast(L.hiddenToast);

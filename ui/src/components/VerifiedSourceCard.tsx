@@ -1,3 +1,4 @@
+import { safeUrl } from "../api/personalLibrary";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import "./VerifiedSourceCard.css";
 
@@ -111,9 +112,9 @@ export function VerifiedSourceCard({
     >
       <div className="vsc-header">
         <div className="vsc-title-area">
-          {source.url ? (
+          {safeUrl(source.url) ? (
             <a
-              href={source.url}
+              href={source.url ?? undefined}
               target="_blank"
               rel="noopener noreferrer"
               className="vsc-title-link"
