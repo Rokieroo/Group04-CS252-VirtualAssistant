@@ -76,8 +76,9 @@ export function CourseCard({
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) actions.onFocus(null);
   };
 
+  const hiddenAsSyllabus = state === "built" && !mats?.syllabus ? (mats?.syllabusMaterial ?? null) : null;
   const fileOf = (k: MatKind) => mats?.files.filter((f) => f.kind === k) ?? [];
-  const other = mats?.files.filter((f) => !f.kind) ?? [];
+  const other = mats?.files.filter((f) => !f.kind && f.name !== hiddenAsSyllabus) ?? [];
 
   return (
     <article
@@ -176,7 +177,7 @@ export function CourseCard({
               required
               t={t}
               course={course}
-              value={mats.syllabus ?? (state === "built" ? (vi ? "Đã dùng để dựng lộ trình" : "Used to build the roadmap") : null)}
+              value={mats.syllabus ?? (state === "built" ? (mats.syllabusMaterial ?? (vi ? "Đã dùng để dựng lộ trình" : "Used to build the roadmap")) : null)}
               empty={t.notYet}
               accept={ACCEPT_SYLLABUS}
               busy={busy === "syllabus"}

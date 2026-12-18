@@ -1,5 +1,8 @@
 /** Pure helpers for the programme roadmap: course states, tiers, prerequisites, labels. */
+import type { ApiMaterialKind } from "../../../api/courses";
 import type { ProgramCourse, ProgramEdge, ProgramMap, SourcePage } from "./programApi";
+
+export type { ApiMaterialKind };
 
 /** needs = no syllabus yet; ready = syllabus added, not mapped; built = has a roadmap. */
 export type CourseState = "needs" | "ready" | "built";
@@ -11,7 +14,32 @@ export const MAT_KINDS: MatKind[] = ["slides", "book", "exams"];
 /** What a course has, gathered from its sources and this session's uploads. */
 export interface CourseMats {
   syllabus: string | null;
+  syllabusMaterial?: string | null;
   files: { name: string; kind: MatKind | null }[];
+}
+
+export function foldName(name: string): string {
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
+}
+
+export function isSyllabusName(name: string): boolean {
+  return /syllab|outline|de[\s_.-]*cuong/.test(foldName(name));
+}
+
+export function toApiMaterialKind(k: MatKind | "other" | null): ApiMaterialKind | undefined {
+  if (k === "slides") return "slides";
+  if (k === "book") return "textbook";
+  if (k === "exams") return "past_exam";
+  if (k === "other") return "other";
+  return undefined;
+}
+
+export function fromApiMaterialKind(k?: string | null): MatKind | null | undefined {
+  if (k === "slides") return "slides";
+  if (k === "textbook") return "book";
+  if (k === "past_exam") return "exams";
+  if (k === "other") return null;
+  return undefined;
 }
 
 export function courseState(c: Pick<ProgramCourse, "roadmap_id">, mats?: CourseMats | null): CourseState {
@@ -22,15 +50,41 @@ export function courseState(c: Pick<ProgramCourse, "roadmap_id">, mats?: CourseM
 /** Materials from GET /courses/{id}/sources: one row per file, not per page. */
 export function matsFromSources(sources: SourcePage[], hints: Record<string, MatKind> = {}): CourseMats {
   const syllabus = sources.find((s) => s.kind === "syllabus")?.file_name ?? null;
-  const names = [...new Set(sources.filter((s) => s.kind !== "syllabus").map((s) => s.file_name))];
-  return { syllabus, files: names.map((name) => ({ name, kind: hints[name] ?? guessKind(name) })) };
+  const byName = new Map<string, ApiMaterialKind | null | undefined>();
+  for (const s of sources) {
+    if (s.kind === "syllabus") continue;
+    const prev = byName.get(s.file_name);
+    if (!byName.has(s.file_name) || (!prev && s.material_kind)) {
+      byName.set(s.file_name, s.material_kind);
+    }
+  }
+  const files = [...byName.entries()].map(([name, apiKind]) => {
+    const resolved = fromApiMaterialKind(apiKind);
+    return {
+      name,
+      kind: resolved !== undefined ? resolved : (hints[name] ?? guessKind(name)),
+      apiKind,
+    };
+  });
+  const syllabusMaterial = syllabus
+    ? null
+    : (files.find((f) => f.kind === null && f.apiKind !== "other" && isSyllabusName(f.name))?.name ?? null);
+  return {
+    syllabus,
+    syllabusMaterial,
+    files: files.map(({ name, kind }) => ({ name, kind })),
+  };
 }
 
 /** Kind of an optional material from its file name, or null when it can't tell. */
 export function guessKind(name: string): MatKind | null {
-  if (/slide|lecture|deck|\.pptx$/i.test(name)) return "slides";
-  if (/exam|midterm|final|quiz|past/i.test(name)) return "exams";
-  if (/book|chapter|giao.?trinh/i.test(name)) return "book";
+  const folded = foldName(name);
+  if (/\b(?:exam|exams|midterm|final|quiz|past)\b|de[\s_.-]*(?:thi|kiem[\s_.-]*tra|on[\s_.-]*tap)|giua[\s_.-]*k[yi]|cuoi[\s_.-]*k[yi]/.test(folded))
+    return "exams";
+  if (/textbook|book|giao[\s_.-]*trinh|sach[\s_.-]*giao[\s_.-]*khoa|\bsgk\b|handbook/.test(folded))
+    return "book";
+  if (/slide|lecture|deck|\.pptx?$|bai[\s_.-]*giang|(?:^|[\s_.-])(?:chapter|chuong|ch|lec)[\s_.-]*\d+/.test(folded))
+    return "slides";
   return null;
 }
 
@@ -68,7 +122,7 @@ export function matchCourse<T extends Pick<ProgramCourse, "code">>(name: string,
  * none yet, so a stray CS202_notes.pdf never replaces a syllabus already added.
  */
 export function dropKind(name: string, hasSyllabus = false): "syllabus" | MatKind | "other" {
-  if (/syllab|outline|de.?cuong/i.test(name)) return "syllabus";
+  if (isSyllabusName(name)) return "syllabus";
   const kind = guessKind(name);
   if (kind) return kind;
   return !hasSyllabus && /\.(pdf|docx|txt)$/i.test(name) ? "syllabus" : "other";

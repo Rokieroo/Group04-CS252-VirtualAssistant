@@ -72,6 +72,7 @@ export interface SourcePage {
   file_name: string;
   page: number;
   kind: "syllabus" | "material" | string;
+  material_kind?: "slides" | "textbook" | "past_exam" | "other" | null;
 }
 /** A course's topics and their links, for sprouting on the background graph. */
 export interface Sprout {
@@ -114,7 +115,12 @@ export async function addSyllabus(courseId: string, file: File, guard: Guard = n
 }
 
 /** Upload slides, a textbook or past exams; the backend maps them onto the roadmap in a job. */
-export const addMaterial = (courseId: string, title: string, file: File) => uploadSource(title, file, courseId);
+export const addMaterial = (
+  courseId: string,
+  title: string,
+  file: File,
+  materialKind?: "slides" | "textbook" | "past_exam" | "other",
+) => uploadSource(title, file, courseId, materialKind);
 
 /** The course's confirmed syllabus, or null when it has none (404). Other errors are thrown. */
 async function savedSyllabus(courseId: string): Promise<Syllabus | null> {

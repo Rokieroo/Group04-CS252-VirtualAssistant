@@ -19,7 +19,7 @@ from app.formative import (
     is_quote_grounded,
 )
 from app.llm import LLMClient, can_invoke_llm
-from app.materials import REVIEW
+from app.materials import REVIEW, count_bilingual_hits
 
 from .catalog_models import NodeMaterial
 from .material_repository import REJECTED
@@ -70,7 +70,9 @@ def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[So
 
     def _hits(src: Source) -> int:
         text_lower = (src.text or "").casefold()
-        return sum(1 for term in topic_terms if term in text_lower)
+        direct = sum(1 for term in topic_terms if term in text_lower)
+        bilingual = count_bilingual_hits(node_title or "", src.text or "")
+        return direct * 2 + bilingual
 
     def _priority(src: Source) -> tuple[int, int, int, int, int, str]:
         # Contents and syllabus pages name every topic, so they win on hits alone;

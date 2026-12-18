@@ -11,6 +11,7 @@ import { Alert, Button, Chip, Empty, Head, Modal, Skeleton, Tabs, useToast } fro
 import { countMaterials, loadCourseBooks, readEnrollment, uploadMaterial, writeEnrollment } from "./api";
 import { SourceReader, useL } from "./common";
 import { LibrarySaved } from "./LibrarySaved";
+import { guessKind, toApiMaterialKind, type ApiMaterialKind } from "../program/model";
 
 type Tab = "saved" | "mine" | "books" | "prepared";
 const TABS: Tab[] = ["saved", "mine", "books", "prepared"];
@@ -123,6 +124,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState<string>();
   const [replace, setReplace] = useState<string>();
+  const [matKind, setMatKind] = useState<"" | ApiMaterialKind>("");
   const input = useRef<HTMLInputElement>(null);
   const loads = useRef(0);
 
@@ -178,7 +180,8 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
       setBusy(true);
       sent = true;
       try {
-        const res = await uploadMaterial(id, file, name);
+        const effectiveKind = matKind || toApiMaterialKind(guessKind(name));
+        const res = await uploadMaterial(id, file, name, effectiveKind);
         rememberJob(path, key, res.mapping_job_id);
         toast(L("Uploaded. Pathly is indexing it page by page.", "Đã tải lên. Pathly đang lập chỉ mục từng trang."));
         if (res.warning === "scanned_pdf") msgs.push(L("The scan has little readable text. Check the extracted pages.", "Bản quét có ít chữ đọc được. Hãy kiểm tra các trang đã trích xuất."));
@@ -208,6 +211,13 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
           {L("Your uploads rank first in every stage’s sources.", "Tài liệu bạn tải lên luôn được ưu tiên trong mỗi bước học.")}
         </span>
         <div className="row" style={{ marginLeft: "auto" }}>
+          <select value={matKind} onChange={(e) => setMatKind(e.target.value as "" | ApiMaterialKind)} aria-label={L("Material type", "Loại tài liệu")}>
+            <option value="">{L("Auto-detect", "Tự phân loại")}</option>
+            <option value="slides">{L("Lecture slides", "Slide bài giảng")}</option>
+            <option value="textbook">{L("Textbook", "Giáo trình")}</option>
+            <option value="past_exam">{L("Past exams", "Đề thi cũ")}</option>
+            <option value="other">{L("Other files", "Tệp khác")}</option>
+          </select>
           <Button variant="primary" sm disabled={busy || !inv} onClick={() => { setReplace(undefined); input.current?.click(); }}>
             {busy ? L("Uploading…", "Đang tải lên…") : L("Upload materials", "Tải tài liệu lên")}
           </Button>

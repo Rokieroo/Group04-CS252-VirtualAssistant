@@ -113,15 +113,19 @@ export async function generateItems(
   );
 }
 
+export type ApiMaterialKind = "slides" | "textbook" | "past_exam" | "other";
+
 export async function uploadSource(
   course: string,
   file: File,
   selectedCourseId?: string,
+  materialKind?: ApiMaterialKind,
 ): Promise<UploadResult> {
   const rejected = checkFile(file);
   if (rejected) throw new ApiError(rejected);
   const form = new FormData();
   form.append("file", file);
+  if (materialKind) form.append("material_kind", materialKind);
   // Slow on purpose: the vision model reads the slides before this returns.
   const result = await backend<UploadResult>(
     `/courses/${selectedCourseId || (await courseId(course))}/sources`,

@@ -260,12 +260,20 @@ export const isEmptyWeek = (r: Report) => !r.total_tasks && !r.planned_minutes &
 
 // ------------------------------------------------------------------ Uploads and prepared courses
 
+import type { ApiMaterialKind } from "../../../api/courses";
+
 export type UploadResult = { file_name?: string; mapping_job_id?: string; warning?: string | null };
 /** POST /courses/{id}/sources as the classic My materials upload (kind=material). */
-export async function uploadMaterial(courseId: string, file: File, name = file.name): Promise<UploadResult> {
+export async function uploadMaterial(
+  courseId: string,
+  file: File,
+  name = file.name,
+  materialKind?: ApiMaterialKind,
+): Promise<UploadResult> {
   const form = new FormData();
   form.append("file", file, name);
   form.append("kind", "material");
+  if (materialKind) form.append("material_kind", materialKind);
   try {
     return await call<UploadResult>(`/courses/${enc(courseId)}/sources`, { method: "POST", body: form });
   } catch (error) {
