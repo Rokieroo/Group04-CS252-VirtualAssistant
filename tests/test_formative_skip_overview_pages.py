@@ -5,7 +5,11 @@ import json
 import pytest
 
 from app.formative import is_meta_question, is_overview_page
-from app.formative.generator import SourcePassage, _build_llm_prompt, generate_formative_questions
+from app.formative.generator import (
+    SourcePassage,
+    _build_llm_prompt,
+    generate_formative_questions,
+)
 from app.llm import FakeLLM
 
 CONTENTS = """Chapter 2 Derivatives
@@ -57,8 +61,8 @@ def test_lessons_and_exercises_are_not_overview(text):
 @pytest.mark.parametrize(
     "prompt",
     [
-        "According to the Chapter 2 table of contents, which topic immediately follows "
-        "'Derivatives and rate of change'?",
+        ("According to the Chapter 2 table of contents, which topic immediately follows "
+        "'Derivatives and rate of change'?"),
         "According to the course syllabus, Newton's method is used to solve an equation.",
         "In Chapter 3, section 3.5 is titled 'The ____ rule'.",
         "Which specific techniques are mentioned in the syllabus for computing integrals?",
