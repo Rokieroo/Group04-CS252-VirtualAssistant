@@ -92,6 +92,26 @@ _BARE_NAME = re.compile(
 )
 
 
+# Secrets pasted into syllabi (#526, from the retired catalog/privacy.py): access
+# tokens by their vendor prefix, and any value written after a password/token label.
+_SECRET_TOKEN = re.compile(
+    r"\b(?:xox[abprs]-[A-Za-z0-9-]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|"
+    r"github_pat_[A-Za-z0-9_]{20,}|AIza[A-Za-z0-9_-]{30,}|sk-[A-Za-z0-9_-]{20,})"
+)
+_SECRET_LABEL = re.compile(
+    r"(?P<label>(?i:\b(?:password|passwd|pass|mật\s*khẩu|token|secret|api[\s_-]*key)\b)"
+    r"\s*[:=：]\s*)(?P<value>[^\s]+)"
+)
+# US social security numbers and North American phone numbers: full 10-digit
+# forms, plus the 555-xxxx numbers used in examples. Vietnamese ones are ``_PHONE``.
+_SSN = re.compile(r"(?<![\w-])\d{3}-\d{2}-\d{4}(?![\w-])")
+# Bank account and card numbers run longer than any student ID.
+_LONG_NUMBER = re.compile(r"\b\d{13,19}\b")
+_US_PHONE = re.compile(
+    r"(?<![\w-])(?:(?:\+?1[ .-]?)?(?:\(\d{3}\) ?|\d{3}[ .-])\d{3}[ .-]\d{4}|555-\d{4})(?![\w-])"
+)
+
+
 def _mask_labeled_name(match: re.Match[str]) -> str:
     # Keep the label, separator, and title so the syllabus line stays readable.
     return match.group(0)[: match.start("name") - match.start()] + "[NAME]"
@@ -102,7 +122,7 @@ def _mask_honorific(match: re.Match[str]) -> str:
 
 
 def filter_pii(text: str) -> str:
-    """Return ``text`` with emails, phones, names, and student IDs masked.
+    """Return ``text`` with secrets, emails, phones, names, and IDs masked.
 
     Masking is intentionally conservative: it is always safe to remove a word
     from a search query, while leaking a student's identity is not.
@@ -110,9 +130,14 @@ def filter_pii(text: str) -> str:
 
     if not text:
         return text
-    cleaned = _EMAIL.sub("[EMAIL]", text)
+    cleaned = _SECRET_TOKEN.sub("[SECRET]", text)
+    cleaned = _SECRET_LABEL.sub(lambda m: f"{m.group('label')}[SECRET]", cleaned)
+    cleaned = _EMAIL.sub("[EMAIL]", cleaned)
     cleaned = _PHONE.sub("[PHONE]", cleaned)
+    cleaned = _SSN.sub("[ID]", cleaned)
+    cleaned = _US_PHONE.sub("[PHONE]", cleaned)
     cleaned = _ID_LABEL.sub(lambda m: f"{m.group('label')}[STUDENT_ID]", cleaned)
+    cleaned = _LONG_NUMBER.sub("[ID]", cleaned)
     cleaned = _ID_GENERIC.sub("[STUDENT_ID]", cleaned)
     cleaned = _ID_PREFIXED.sub("[STUDENT_ID]", cleaned)
     cleaned = _NAME_LABEL.sub(_mask_labeled_name, cleaned)

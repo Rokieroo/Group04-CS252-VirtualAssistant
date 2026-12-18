@@ -9,6 +9,9 @@ import math
 import os
 import ssl
 
+# Long-running workers embed new titles every night; keep the newest vectors only.
+MAX_CACHED = 20_000
+
 
 def clean(value):
     return " ".join(str(value).split())
@@ -39,9 +42,15 @@ class GeminiEmbeddingEncoder:
                     },
                 ),
             )
-        missing = list(
-            dict.fromkeys(clean(t) for t in texts if clean(t) not in self.cache)
-        )
+        cleaned = list(dict.fromkeys(clean(t) for t in texts))
+        wanted = set(cleaned)
+        missing = []
+        for key in cleaned:
+            if key in self.cache:
+                # Move cache hits to the end so frequently-reused keys stay hot (LRU).
+                self.cache[key] = self.cache.pop(key)
+            else:
+                missing.append(key)
         for start in range(0, len(missing), 100):
             batch = missing[start : start + 100]
             try:
@@ -65,12 +74,36 @@ class GeminiEmbeddingEncoder:
                 if not math.isfinite(norm) or norm <= 0:
                     raise ValueError("invalid_embedding_values")
                 checked.append([v / norm for v in vector])
-            if len({len(v) for v in [*self.cache.values(), *checked]}) != 1:
+            expected_dim = (
+                len(next(iter(self.cache.values())))
+                if self.cache
+                else len(checked[0])
+            )
+            if any(len(v) != expected_dim for v in checked):
                 raise ValueError("inconsistent_embedding_dimensions")
             self.cache.update(zip(batch, checked, strict=True))
+            self._trim_cache(keep=wanted)
 
     def encode(self, value):
         return self.cache[clean(value)]
+
+    def _trim_cache(self, *, keep: set[str]) -> None:
+        """Drop the oldest vectors so the cache stays near ``MAX_CACHED``.
+
+        Vectors this call needs are kept even past the limit, since ``encode`` reads
+        them right after ``prepare``.
+        """
+        excess = len(self.cache) - MAX_CACHED
+        if excess <= 0:
+            return
+        evict = []
+        for key in self.cache:
+            if key not in keep:
+                evict.append(key)
+                if len(evict) == excess:
+                    break
+        for key in evict:
+            del self.cache[key]
 
 
 def get_embedding_encoder():

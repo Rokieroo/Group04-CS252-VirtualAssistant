@@ -112,8 +112,20 @@ _TABLES = (
 
 
 def get_database_url() -> str:
-    """Return the configured database URL, read from the environment each time."""
-    return os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL)
+    """Return the configured database URL, read from the environment each time.
+
+    Hosts hand out ``postgres://`` or ``postgresql://``; SQLAlchemy reads both as
+    psycopg2, which is not installed, so they point at psycopg 3 instead.
+    """
+    return psycopg_url(os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL))
+
+
+def psycopg_url(database_url: str) -> str:
+    """``postgres://`` / ``postgresql://`` -> ``postgresql+psycopg://``; others unchanged."""
+    for prefix in ("postgres://", "postgresql://"):
+        if database_url.startswith(prefix):
+            return "postgresql+psycopg://" + database_url.removeprefix(prefix)
+    return database_url
 
 
 def _as_url(database_url: str | Path | None) -> str:
@@ -121,7 +133,7 @@ def _as_url(database_url: str | Path | None) -> str:
         return get_database_url()
     if isinstance(database_url, Path):
         return f"sqlite:///{database_url.as_posix()}"
-    return database_url
+    return psycopg_url(database_url)
 
 
 def _sqlite_path(database_url: str) -> Path | None:

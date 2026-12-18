@@ -79,6 +79,8 @@ class GeminiClient(LLMClient):
         *,
         timeout_ms: int = TIMEOUT_MS,
     ):
+        if not models:
+            raise ValueError("GeminiClient needs at least one model")
         self.api_key = api_key
         self.models = list(models)  # in priority order; the next one is used when one fails
         self.thinking = thinking  # e.g. "MINIMAL" for plain extraction; None = model default

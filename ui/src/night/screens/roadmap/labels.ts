@@ -421,6 +421,7 @@ const WARNING_VI: Record<string, string> = {
   missing_assessments: "Chưa tìm thấy bài kiểm tra nào, hãy xem lại đề cương.",
   empty_week: "Mỗi tuần cần ít nhất một chủ đề.",
   duplicate_topic: "Có chủ đề xuất hiện ở nhiều tuần.",
+  topic_repeated: "Có chủ đề xuất hiện ở nhiều tuần.",
   outcome_empty: "Hãy nhập mô tả cho mục tiêu học tập.",
   book_empty: "Hãy nhập tên sách.",
   term_order: "Ngày bắt đầu phải trước ngày kết thúc.",

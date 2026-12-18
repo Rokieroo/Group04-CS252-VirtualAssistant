@@ -5,14 +5,7 @@ from dataclasses import dataclass, field
 
 from dotenv import load_dotenv
 
-
-def _with_psycopg_driver(url: str) -> str:
-    # Hosted Postgres (e.g. Neon on Vercel) hands out postgres:// URLs; SQLAlchemy
-    # would pick psycopg2 for those, but only psycopg 3 is installed.
-    for scheme in ("postgres://", "postgresql://"):
-        if url.startswith(scheme):
-            return "postgresql+psycopg://" + url[len(scheme) :]
-    return url
+from app.db import psycopg_url
 
 
 def _flag(value: str) -> bool:
@@ -70,7 +63,7 @@ class Settings:
         load_dotenv()
         return cls(
             # One database for the whole app, shared with Alembic and the dev CLI.
-            database_url=_with_psycopg_driver(
+            database_url=psycopg_url(
                 os.getenv("DATABASE_URL", "sqlite:///./local.db")
             ),
             cors_origins=tuple(

@@ -131,6 +131,9 @@ class CompanionContext:
                 f"unknown companion mode/personality/mood: "
                 f"{self.mode}/{self.personality}/{self.mood}"
             )
+        if self.account_level == "k12" and self.mode == "girlfriend":
+            # companion_mode() already hides it; this guards callers that skip it.
+            raise ValueError("girlfriend mode is not available for k12 accounts")
         try:
             ZoneInfo(self.timezone)
         except ZoneInfoNotFoundError as exc:
