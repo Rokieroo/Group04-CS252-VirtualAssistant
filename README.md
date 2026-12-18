@@ -87,6 +87,15 @@ Yêu cầu: Python 3.11+, Git; Node.js 24 nếu làm UI.
    python dev.py devops install-hooks
    ```
 
+5. Chạy local không có API tìm kiếm (SQLite, máy QA): nạp catalog mẫu (`CSC10014`) và chỉ dẫn bài tập (`Practice`, gồm cả `math.limits` và `k12.trigonometry`):
+
+   ```bash
+   python dev.py db seed-catalog --sample
+   python dev.py db seed-pointers
+   ```
+
+   Lưu ý: `seed-catalog --sample` chỉ nạp `data/catalog/snapshots/csc10014-sample.json` (không chứa `math.limits` hay `k12.trigonometry`). Các nguồn thêm tay trong `data/catalog/sources/manual.yaml` chỉ hiện trên tab `Sources` sau khi chạy bước nạp & xác minh catalog (`manual_yaml` + `verify_catalog`, vd. `python dev.py ai catalog-ingest --syllabus <id|file.gold.json> --connector manual_yaml` kèm worker `verify_catalog`).
+
 ## 🧰 Dev CLI theo từng mảng
 
 Mọi lệnh chạy từ thư mục gốc repo, không cần cài thêm: `python dev.py <mảng> <lệnh>`. Xem đầy đủ: `python dev.py --help`, `python dev.py <mảng> --help`.

@@ -80,6 +80,51 @@ def _by_id():
 
 
 @lru_cache(maxsize=1)
+def _alias_index():
+    """Subject id -> (normalized names, normalized aliases) for O(1) alias fallback."""
+    return {
+        row["id"]: (
+            frozenset(
+                k
+                for k in (normalize(row["name"]), normalize(row.get("name_vi") or ""))
+                if k
+            ),
+            frozenset(k for alias in row.get("aliases", []) if (k := normalize(alias))),
+        )
+        for row in subjects()
+    }
+
+
+def alias_subject_names(title, subject_ids, language="en"):
+    """Canonical names of tagged subjects that ``title`` only calls by alias.
+
+    A stage titled "Orientation" tags to Problem framing, whose alias it is, yet no
+    source title says "orientation": the matcher can then fall back to each matched
+    subject's canonical name instead (#526). Empty when the title is empty, already
+    matches a subject's canonical name, or matches no alias.
+    """
+    key = normalize(title)
+    if not key:
+        return ()
+    by_id, index = _by_id(), _alias_index()
+    names_out = []
+    for subject_id in sorted(subject_ids):
+        entry = index.get(subject_id)
+        if entry is None:
+            continue
+        names, aliases = entry
+        if key in names or key not in aliases:
+            continue
+        row = by_id[subject_id]
+        label = (
+            row["name_vi"] if language == "vi" and row.get("name_vi") else row["name"]
+        )
+        if label not in names_out:
+            names_out.append(label)
+    return tuple(names_out)
+
+
+@lru_cache(maxsize=1)
 def _topic_labels():
     """Depth-3 subject id -> the names and aliases its vector is built from."""
     return {

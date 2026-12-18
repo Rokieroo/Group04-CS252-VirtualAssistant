@@ -706,6 +706,15 @@ subjects:
   - line integral
   - surface integral
   - vector calculus
+- id: math.limits
+  parent_id: math.analysis
+  name: Limits and continuity
+  name_vi: Giới hạn và tính liên tục
+  depth: 3
+  aliases:
+  - limit
+  - continuous function
+  - squeeze theorem
 - id: math.numerical
   parent_id: math.analysis
   name: Numerical methods
@@ -925,6 +934,18 @@ subjects:
   - hàm số mũ
   - lôgarit
   - đạo hàm cấp hai
+- id: k12.trigonometry
+  parent_id: k12.math
+  name: Trigonometry
+  name_vi: Lượng giác
+  depth: 3
+  aliases:
+  - góc lượng giác
+  - giá trị lượng giác
+  - công thức lượng giác
+  - đường tròn lượng giác
+  - hàm số lượng giác
+  - phương trình lượng giác
 - id: k12.geometry
   parent_id: k12.math
   name: Geometry

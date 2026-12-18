@@ -456,3 +456,105 @@ resources:
     url: https://docs.docker.com/compose/
     license: ALL-RIGHTS-RESERVED
     subjects: [ct.deployment]
+
+  # === Basic stages that had no source offline (#526, R5) ======================
+  # QA re-test 2026-12-17 (docs/qa/reports/lifecycle-round-2-2026-12-15.md, 5.2)
+  # found no source and no exercise on "Limits and continuity" (a calculus stage)
+  # and "Bài 1" of Toán 11 (33_k12_toan_11_teacher_plan). Entries below were
+  # checked on 2026-12-18: the OpenStax URLs come from each book's sitemap
+  # (openstax.org/rex/sitemaps/<book>.xml) and the licenses from the OpenStax
+  # CMS API (Calculus Volume 1 and Algebra and Trigonometry 2e: CC BY-NC-SA 4.0);
+  # the MIT OCW page states CC BY-NC-SA 4.0; Wikipedia articles were found by
+  # search on their own wiki. The two Khan Academy videos (Vietnamese "Toán lớp 11
+  # (Việt Nam)" course, lesson "Giá trị lượng giác của góc") come from the
+  # vi.khanacademy.org sitemap, with titles read on the lesson page, which states
+  # CC BY-NC-SA 4.0. As every entry here, they reach learners only after
+  # verification (#101).
+
+  # --- math.limits: limits and continuity (university, English) ----------------
+  - title: "Limit of a function"
+    url: https://en.wikipedia.org/wiki/Limit_of_a_function
+    license: CC-BY-SA-4.0
+    subjects: [math.limits]
+
+  - title: "Continuous function"
+    url: https://en.wikipedia.org/wiki/Continuous_function
+    license: CC-BY-SA-4.0
+    subjects: [math.limits]
+
+  - title: "Session 4: Limits and Continuity"
+    url: https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/pages/1.-differentiation/part-a-definition-and-basic-rules/session-4-limits-and-continuity/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "18.01SC"
+    year: 2010
+    course: Single Variable Calculus
+    subjects: [math.limits]
+
+  - title: "2.2 The Limit of a Function"
+    url: https://openstax.org/books/calculus-volume-1/pages/2-2-the-limit-of-a-function
+    license: CC-BY-NC-SA-4.0
+    kind: book
+    course: Calculus Volume 1
+    subjects: [math.limits]
+
+  - title: "2.3 The Limit Laws"
+    url: https://openstax.org/books/calculus-volume-1/pages/2-3-the-limit-laws
+    license: CC-BY-NC-SA-4.0
+    kind: book
+    course: Calculus Volume 1
+    subjects: [math.limits]
+
+  - title: "2.4 Continuity"
+    url: https://openstax.org/books/calculus-volume-1/pages/2-4-continuity
+    license: CC-BY-NC-SA-4.0
+    kind: book
+    course: Calculus Volume 1
+    subjects: [math.limits]
+
+  # --- k12.trigonometry: Toán 11, chương I lượng giác (K-12, Vietnamese) --------
+  - title: "Lượng giác"
+    url: https://vi.wikipedia.org/wiki/L%C6%B0%E1%BB%A3ng_gi%C3%A1c
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.trigonometry]
+
+  - title: "Hàm lượng giác"
+    url: https://vi.wikipedia.org/wiki/H%C3%A0m_l%C6%B0%E1%BB%A3ng_gi%C3%A1c
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.trigonometry]
+
+  - title: "Đường tròn đơn vị"
+    url: https://vi.wikipedia.org/wiki/%C4%90%C6%B0%E1%BB%9Dng_tr%C3%B2n_%C4%91%C6%A1n_v%E1%BB%8B
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.trigonometry]
+
+  - title: "Đẳng thức lượng giác"
+    url: https://vi.wikipedia.org/wiki/%C4%90%E1%BA%B3ng_th%E1%BB%A9c_l%C6%B0%E1%BB%A3ng_gi%C3%A1c
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.trigonometry]
+
+  - title: "Giá trị lượng giác của góc π/4"
+    url: https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/solving-triangle-unit-circle
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    lang: vi
+    level: k12
+    course: "Toán lớp 11 (Việt Nam)"
+    subjects: [k12.trigonometry]
+
+  - title: "Giá trị lượng giác của hai góc hơn kém nhau π/2"
+    url: https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/trig-angle-rotations
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    lang: vi
+    level: k12
+    course: "Toán lớp 11 (Việt Nam)"
+    subjects: [k12.trigonometry]
