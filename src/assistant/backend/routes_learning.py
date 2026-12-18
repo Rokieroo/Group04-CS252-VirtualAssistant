@@ -662,8 +662,8 @@ def _course_page(db, course, source_id) -> Source:
 @router.get("/roadmap-nodes/{node_id}/materials", response_model=NodeMaterialsOut)
 def list_materials(node_id: str, db: DB, user: CurrentUser):
     """The learner's own pages on this node: attached, then those awaiting one tap."""
-    node, _, _ = _node(db, node_id, user.id)
-    return {"node_id": node.id, "files": node_materials(db, node)}
+    node, _, course = _node(db, node_id, user.id)
+    return {"node_id": node.id, "files": node_materials(db, node, course_id=course.id)}
 
 
 @router.post("/roadmap-nodes/{node_id}/materials", status_code=201)
