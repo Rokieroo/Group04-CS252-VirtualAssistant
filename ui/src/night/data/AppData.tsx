@@ -159,10 +159,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setTokenState(null);
       resetAccount();
     };
-    const onStorage = (e: StorageEvent) => {
-      if (mode !== "live" || e.key !== "pathly.session") return;
-      const next = e.newValue || null;
-      if (next === tokenRef.current) return;
+    const adopt = (next: string | null) => {
+      if (mode !== "live" || next === tokenRef.current) return;
       if (next) {
         session.set(next);
         tokenRef.current = next;
@@ -173,11 +171,21 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         end();
       }
     };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "pathly.session") adopt(e.newValue || null);
+    };
+    // A frozen (sleeping) tab can miss the storage event of a sign-in made in another tab:
+    // re-read the shared token when it is shown again (#529).
+    const onShow = () => {
+      if (!document.hidden) adopt(session.get() || null);
+    };
     window.addEventListener(SESSION_ENDED, end);
     window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onShow);
     return () => {
       window.removeEventListener(SESSION_ENDED, end);
       window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onShow);
     };
   }, [mode, resetAccount]);
 

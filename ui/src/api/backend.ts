@@ -33,12 +33,9 @@ export const session = {
     if (sampleAuthenticated) return "sample-session";
     if (sampleTransport) return "";
     if (memoryToken !== undefined) return memoryToken;
-    try {
-      const s = typeof sessionStorage !== "undefined" ? sessionStorage.getItem(SESSION) : null;
-      if (s) return s;
-    } catch {
-      /* ignore */
-    }
+    // The shared (localStorage) sign-in wins over this tab's copy: a tab that slept or was
+    // discarded while another tab signed in again still holds the old token, and its 401 would
+    // otherwise clear the new sign-in and sign every tab out (#529).
     try {
       const l = typeof localStorage !== "undefined" ? localStorage.getItem(SESSION) : null;
       if (l) {
@@ -49,6 +46,12 @@ export const session = {
         }
         return l;
       }
+    } catch {
+      /* ignore */
+    }
+    try {
+      const s = typeof sessionStorage !== "undefined" ? sessionStorage.getItem(SESSION) : null;
+      if (s) return s;
     } catch {
       /* ignore */
     }

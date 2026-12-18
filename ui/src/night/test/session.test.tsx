@@ -400,6 +400,58 @@ it("restores live session tokens across tabs via localStorage and exposes topbar
   }
 });
 
+it("a tab woken from sleep uses the shared sign-in, not its stale copy, and keeps the other tab signed in (#529)", async () => {
+  vi.stubEnv("VITE_BACKEND_MODE", "api");
+  vi.resetModules();
+  try {
+    const backend = await import("../../api/backend");
+    backend.installSampleTransport(undefined, false);
+    backend.session.set("tok-old");
+    const seen: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const auth = new Headers(init?.headers).get("Authorization") ?? "";
+        seen.push(auth);
+        // The old session expired while this tab slept.
+        if (auth === "Bearer tok-old") return Response.json({ detail: "unauthorized" }, { status: 401 });
+        const p = new URL(String(url), "http://x").pathname.split("/api/v1")[1] ?? "";
+        if (p === "/me") return Response.json({ name: "A", account_level: "university" });
+        if (p === "/courses") return Response.json([]);
+        return Response.json({ detail: "not_found" }, { status: 404 });
+      }),
+    );
+    const { AppDataProvider: LiveProvider, useApp: useLiveApp } = await import("../data/AppData");
+    function Status() {
+      const app = useLiveApp();
+      return <span data-testid="tok">{`${app.token ?? "none"}|${app.user?.name ?? ""}`}</span>;
+    }
+    // Asleep: another tab signs in again; this tab's storage event never arrives.
+    localStorage.setItem("pathly.session", "tok-new");
+    expect(sessionStorage.getItem("pathly.session")).toBe("tok-old");
+    render(
+      <LiveProvider>
+        <Status />
+      </LiveProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("tok").textContent).toBe("tok-new|A"));
+    expect(seen).not.toContain("Bearer tok-old");
+    expect(localStorage.getItem("pathly.session")).toBe("tok-new");
+
+    // Frozen while mounted: showing the tab again picks up a sign-in it missed.
+    localStorage.setItem("pathly.session", "tok-newer");
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(() => expect(screen.getByTestId("tok").textContent).toBe("tok-newer|A"));
+    expect(localStorage.getItem("pathly.session")).toBe("tok-newer");
+  } finally {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});
+
 it("the Roadmap tab opens the programme map when the learner has several courses (#505)", async () => {
   window.location.hash = "#courses";
   const two = [
