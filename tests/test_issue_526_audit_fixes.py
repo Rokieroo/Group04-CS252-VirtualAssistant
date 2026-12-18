@@ -4,10 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.llm.embeddings as embeddings
 from app.companion import CompanionContext
 from app.db import get_database_url, psycopg_url
-from app.llm import LLMClient
+from app.llm import LLMClient, embeddings
 from app.llm.embeddings import GeminiEmbeddingEncoder
 from app.llm.gemini import GeminiClient
 from app.vetting.judge import FAILED, judge_outcome

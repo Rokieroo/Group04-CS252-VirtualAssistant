@@ -9,7 +9,6 @@ import math
 import os
 import ssl
 
-
 # Long-running workers embed new titles every night; keep the newest vectors only.
 MAX_CACHED = 20_000
 
