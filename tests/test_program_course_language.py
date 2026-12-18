@@ -1,5 +1,6 @@
 """Imported curriculum courses get their real language, not a forced "vi" (issue #530)."""
 
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,10 @@ APCS = Path(__file__).resolve().parents[1] / "eval" / "syllabus" / "28_hcmus_apc
     ("text", "expected"),
     [
         ("1.8. Ngôn ngữ giảng dạy: Tiếng Anh", "en"),
+        ("Ngôn ngữ giảng dạy: Tiếng  Anh", "en"),
+        ("Ngôn ngữ giảng dạy:\nTiếng\nAnh", "en"),
+        ("Ngôn ngữ giảng dạy — Tiếng Anh", "en"),
+        (unicodedata.normalize("NFD", "Ngôn ngữ giảng dạy: Tiếng Anh"), "en"),
         ("Ngôn ngữ đào tạo: Tiếng Việt", "vi"),
         ("Language of instruction: English", "en"),
         ("Instruction language - Vietnamese", "vi"),
@@ -84,3 +89,35 @@ def test_a_language_the_client_sends_still_wins(app, client):
         {"courses": courses, "language": "vi", "auto_link_prereqs": False},
     )
     assert languages == {"CS163": "vi"}
+
+
+def test_per_course_language_overrides_curriculum_and_client(app, client):
+    from_curriculum = _import_languages(
+        app,
+        client,
+        "course-override-curr@example.com",
+        {
+            "raw_text": "1.8. Ngôn ngữ giảng dạy: Tiếng Anh",
+            "courses": [
+                {"code": "BAA00001", "title": "Triết học Mác - Lênin", "language": "vi"},
+                {"code": "CS163", "title": "Data Structures and Algorithms"},
+            ],
+            "auto_link_prereqs": False,
+        },
+    )
+    assert from_curriculum == {"BAA00001": "vi", "CS163": "en"}
+
+    from_client = _import_languages(
+        app,
+        client,
+        "course-override-client@example.com",
+        {
+            "language": "vi",
+            "courses": [
+                {"code": "CS163", "title": "Data Structures and Algorithms", "language": "en"},
+                {"code": "MTH251", "title": "Calculus 1A"},
+            ],
+            "auto_link_prereqs": False,
+        },
+    )
+    assert from_client == {"CS163": "en", "MTH251": "vi"}

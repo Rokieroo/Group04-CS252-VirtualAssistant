@@ -774,9 +774,11 @@ def import_program_curriculum(
     raw_text = str(payload.get("raw_text") or "")
     stated_lang = payload.get("language") if payload.get("language") in {"vi", "en"} else None
     taught_lang = stated_lang or teaching_language(raw_text)
-    majority_lang = program_language(
-        raw_text, (str(item.get("title") or "") for item in raw_courses)
-    ) or "vi"
+    fallback_lang = (
+        taught_lang
+        or program_language("", (str(item.get("title") or "") for item in raw_courses))
+        or "vi"
+    )
 
     _reconcile_displaced_synthetic_courses(db, raw_courses, by_code, by_title)
 
@@ -830,9 +832,9 @@ def import_program_curriculum(
                         course = cand
                         if code:
                             by_code[code.casefold()] = cand
-        lang = item.get("language") if item.get("language") in {"vi", "en"} else None
+        item_lang = item.get("language") if item.get("language") in {"vi", "en"} else None
         title_lang = detect_language(title)
-        lang = lang or taught_lang or (title_lang if title_lang in {"vi", "en"} else majority_lang)
+        lang = item_lang or taught_lang or (title_lang if title_lang in {"vi", "en"} else fallback_lang)
         if course is None:
             course = Course(
                 owner_id=user.id,

@@ -25,7 +25,7 @@ def detect_language(text: str) -> str:
 # "1.8. Ngôn ngữ giảng dạy: Tiếng Anh" / "Language of instruction: English" (issue #530).
 _TEACHING_LANGUAGE = re.compile(
     r"(?:ngôn\s+ngữ\s+(?:giảng\s+dạy|đào\s+tạo)|language\s+of\s+instruction|"
-    r"(?:teaching|instruction(?:al)?)\s+language)\s*[:\-–]\s*"
+    r"(?:teaching|instruction(?:al)?)\s+language)\s*[:\-–—]\s*"
     r"(tiếng\s+anh|tiếng\s+việt|english|vietnamese)",
     re.IGNORECASE,
 )
@@ -36,7 +36,8 @@ def teaching_language(text: str) -> str | None:
     match = _TEACHING_LANGUAGE.search(unicodedata.normalize("NFC", text or ""))
     if match is None:
         return None
-    return "en" if match.group(1).casefold() in {"tiếng anh", "english"} else "vi"
+    stated = " ".join(match.group(1).split()).casefold()
+    return "en" if stated in {"tiếng anh", "english"} else "vi"
 
 
 def program_language(raw_text: str, titles: Iterable[str]) -> str | None:
