@@ -1,6 +1,7 @@
 """ADR 003: src/app is pure logic and never reaches up into the web layer."""
 
 import ast
+import importlib.util
 from pathlib import Path
 
 import pytest
@@ -54,12 +55,12 @@ def test_every_spec_part_has_a_package(part):
     assert (APP / part / "__init__.py").is_file()
 
 
-def test_old_backend_paths_still_re_export_the_moved_code():
-    import app.companion
-    import app.ingest
-    import app.planner
-    from assistant.backend import companion, ingest, scheduler
-
-    assert ingest.extract_pages is app.ingest.extract_pages
-    assert scheduler.build_plan is app.planner.build_plan
-    assert companion.girlfriend_mode_allowed is app.companion.girlfriend_mode_allowed
+def test_old_backend_re_exports_are_gone():
+    """ADR 003 kept backend/ingest, scheduler and companion as temporary re-exports
+    until nothing used the old paths (#525); new code imports from ``app.*``."""
+    backend = APP.parent / "assistant" / "backend"
+    for name in ("ingest", "scheduler", "companion"):
+        assert not (backend / f"{name}.py").exists()
+    assert importlib.util.find_spec("app.ingest") is not None
+    assert importlib.util.find_spec("app.planner") is not None
+    assert importlib.util.find_spec("app.companion") is not None

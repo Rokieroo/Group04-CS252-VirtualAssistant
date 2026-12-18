@@ -60,7 +60,7 @@ Lưu ý tên: `scheduler` trong spec 6.1 là phần chọn câu ôn FSRS, khác 
 **Đánh đổi**
 
 - Thêm một bước chuyển đổi dataclass sang schema ở backend (`PlanOut.model_validate(..., from_attributes=True)`, `ChatOut(...)`).
-- Ba file `backend/ingest.py`, `backend/scheduler.py`, `backend/companion.py` được giữ làm **re-export tạm** để import cũ không vỡ. Code trong repo đã chuyển sang import mới; xóa ba file này khi không còn nhánh nào dùng đường dẫn cũ. Riêng `companion.respond` không còn: phần truy vấn DB của nó nay là `services.companion_reply`.
+- Ba file `backend/ingest.py`, `backend/scheduler.py`, `backend/companion.py` từng được giữ làm **re-export tạm** để import cũ không vỡ. Đã xóa ở #525 vì không còn code nào import đường dẫn cũ; dùng `app.ingest`, `app.planner`, `app.companion`. Riêng `companion.respond` không còn: phần truy vấn DB của nó nay là `services.companion_reply`.
 
 **Việc tiếp theo (ngoài phạm vi #48)**
 

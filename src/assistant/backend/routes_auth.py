@@ -114,7 +114,17 @@ def _record_unknown_email_failure(
     db, unknown_key: str, now: datetime
 ) -> datetime | None:
     """Record one failed guess for an unregistered email; return active lock if set."""
+    sqlite = db.get_bind().dialect.name == "sqlite"
     for attempt in (1, 2):
+        if sqlite:
+            # FOR UPDATE does nothing on SQLite: a no-op write takes the database write
+            # lock before the read, so parallel wrong guesses queue instead of each
+            # counting from the same value and losing updates.
+            db.execute(
+                update(UnknownLoginLockout)
+                .where(UnknownLoginLockout.email_hash == unknown_key)
+                .values(failed_attempts=UnknownLoginLockout.failed_attempts)
+            )
         row = db.scalar(
             select(UnknownLoginLockout)
             .where(UnknownLoginLockout.email_hash == unknown_key)

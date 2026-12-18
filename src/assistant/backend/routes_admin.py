@@ -14,7 +14,7 @@ from . import catalog_verification
 from .catalog_health import catalog_health
 from .costs import cost_report
 from .dependencies import DB, AdminUser
-from .pointer_repository import all_pointers, retire_pointer, save_pointer
+from .pointer_repository import admin_pointer, all_pointers, retire_pointer, save_pointer
 from .schemas import CatalogHealth, CostReport
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -124,7 +124,8 @@ def add_exercise_pointer(body: Pointer, db: DB, admin: AdminUser):
     answer field: any extra field is refused, and so is a link off the provider's domains."""
     row = save_pointer(db, body, by=admin.id)
     db.commit()
-    return next(p for p in all_pointers(db) if p["id"] == row.id)
+    db.refresh(row)
+    return admin_pointer(db, row)
 
 
 @router.delete("/catalog/exercise-pointers/{pointer_id}", status_code=204)

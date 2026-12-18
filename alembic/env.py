@@ -26,7 +26,18 @@ _given_connection = config.attributes.get("connection")
 if config.config_file_name is not None and _given_connection is None:
     fileConfig(config.config_file_name)
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./local.db")
+
+
+def _psycopg_url(database_url: str) -> str:
+    """Hosts hand out ``postgres://`` or ``postgresql://``; SQLAlchemy reads both as
+    psycopg2, which is not installed, so point them at psycopg 3 instead."""
+    for prefix in ("postgres://", "postgresql://"):
+        if database_url.startswith(prefix):
+            return "postgresql+psycopg://" + database_url.removeprefix(prefix)
+    return database_url
+
+
+DATABASE_URL = _psycopg_url(os.getenv("DATABASE_URL", "sqlite:///./local.db"))
 
 # Migrations are hand-written to mirror db/schema.sql. The backend ORM maps only
 # some tables, so autogenerate would propose dropping the rest; drift is checked

@@ -259,11 +259,16 @@ def _external_associations(
 ) -> dict[str, set[tuple[str, str]]]:
     """``resource_id -> {(course_id, node_id)}``: every stage that shows the resource in
     the Library, from the same sources GET /library reads."""
-    roadmaps = list(
-        db.scalars(
-            select(Roadmap).where(Roadmap.course_id.in_(course_ids), Roadmap.user_id == user.id)
-        )
-    )
+    # Only each course's newest roadmap counts, as on Today and the program map: a
+    # regenerated roadmap replaces the old one, so its stages' resources stay out.
+    latest: dict[str, Roadmap] = {}
+    for roadmap in db.scalars(
+        select(Roadmap)
+        .where(Roadmap.course_id.in_(course_ids), Roadmap.user_id == user.id)
+        .order_by(Roadmap.created_at.desc(), Roadmap.id)
+    ):
+        latest.setdefault(roadmap.course_id, roadmap)
+    roadmaps = list(latest.values())
     if not roadmaps:
         return {}
     roadmap_course = {r.id: r.course_id for r in roadmaps}
