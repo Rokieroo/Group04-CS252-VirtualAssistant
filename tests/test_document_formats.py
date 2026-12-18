@@ -316,3 +316,47 @@ def test_pdf_garbled_text_layer_keeps_vector_text_when_ocr_is_much_shorter(monke
     )
     monkeypatch.setattr(pdf_mod, "ocr", lambda image: "HUST")
     assert pdf_mod._page_text(fake_page, vector_with_broken_symbols) == vector_with_broken_symbols
+
+
+MATH_NS = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
+
+
+def with_equation(paragraph, omml: str) -> None:
+    """Append a Word equation (OMML) to a python-docx paragraph."""
+    from docx.oxml import parse_xml
+
+    paragraph._p.append(parse_xml(f"<m:oMath {MATH_NS}>{omml}</m:oMath>"))
+
+
+def run(text: str) -> str:
+    return f"<m:r><m:t>{text}</m:t></m:r>"
+
+
+def test_docx_keeps_word_equations_as_latex_text():
+    # Issue #533: formulas live in m:oMath, not w:t, and were dropped from exams.
+    document = docx.Document()
+    question = document.add_paragraph("Question 1: Find ")
+    with_equation(
+        question,
+        "<m:limLow><m:e>" + run("lim") + "</m:e><m:lim>" + run("x→0") + "</m:lim></m:limLow>"
+        "<m:f><m:num>" + run("sin x") + "</m:num><m:den>" + run("x") + "</m:den></m:f>",
+    )
+    roots = document.add_paragraph("Question 4: Prove that ")
+    with_equation(
+        roots,
+        "<m:sSup><m:e>" + run("x") + "</m:e><m:sup>" + run("3") + "</m:sup></m:sSup>"
+        + run("+") + "<m:rad><m:radPr><m:degHide m:val=\"1\"/></m:radPr><m:deg/>"
+        "<m:e>" + run("x") + "</m:e></m:rad>" + run("=1"),
+    )
+    roots.add_run(" has exactly one real root.")
+    table = document.add_table(rows=1, cols=1)
+    with_equation(
+        table.cell(0, 0).paragraphs[0],
+        "<m:nary><m:naryPr><m:chr m:val=\"∑\"/></m:naryPr><m:sub>" + run("k=1")
+        + "</m:sub><m:sup>" + run("n") + "</m:sup><m:e>" + run("k") + "</m:e></m:nary>",
+    )
+    assert DocxFormat().read(saved(document)) == [
+        "Question 1: Find $\\lim_{x→0}\\frac{sin x}{x}$\n"
+        "Question 4: Prove that ${x}^{3}+\\sqrt{x}=1$ has exactly one real root.\n"
+        "$\\sum_{k=1}^{n} k$"
+    ]

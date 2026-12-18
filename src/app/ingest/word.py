@@ -9,6 +9,7 @@ import docx
 from docx.oxml.ns import qn
 
 from app.ingest.base import DocumentFormat, InvalidDocument, check_package, split_text
+from app.ingest.omml import MATH, MATH_PARA, math_text
 
 _P, _TABLE, _ROW, _CELL = qn("w:p"), qn("w:tbl"), qn("w:tr"), qn("w:tc")
 _TEXT, _TAB, _BREAK, _RETURN = qn("w:t"), qn("w:tab"), qn("w:br"), qn("w:cr")
@@ -58,18 +59,26 @@ class _PageWriter:
     def _paragraph(self, paragraph) -> None:
         if paragraph.find(f"./{qn('w:pPr')}/{_BREAK_BEFORE}") is not None:
             self._new_page()
-        for node in paragraph.iter():
-            if node.tag == _TEXT:
-                self.line.append(node.text or "")
-            elif node.tag == _TAB:
+        self._walk(paragraph)
+        self._end_line()
+
+    def _walk(self, node) -> None:
+        for child in node:
+            if child.tag in (MATH, MATH_PARA):
+                # Equations keep their text in m:t, which the w:t branch below never sees.
+                self.line.append(f" {math_text(child)} ")
+                continue
+            if child.tag == _TEXT:
+                self.line.append(child.text or "")
+            elif child.tag == _TAB:
                 self.line.append(" ")
-            elif node.tag == _RENDERED_BREAK or (
-                node.tag == _BREAK and node.get(_TYPE) == "page"
+            elif child.tag == _RENDERED_BREAK or (
+                child.tag == _BREAK and child.get(_TYPE) == "page"
             ):
                 self._new_page()
-            elif node.tag in (_BREAK, _RETURN):
+            elif child.tag in (_BREAK, _RETURN):
                 self._end_line()
-        self._end_line()
+            self._walk(child)
 
     def _table(self, table) -> None:
         # One line per row, "cell | cell", so the row/column structure survives (spec 9.2).
@@ -77,7 +86,7 @@ class _PageWriter:
             if row.find(f".//{_RENDERED_BREAK}") is not None:
                 self._new_page()
             cells = [
-                " ".join("".join(t.text or "" for t in p.iter(_TEXT)) for p in cell.iter(_P))
+                " ".join(_inline_text(p) for p in cell.iter(_P))
                 for cell in row.iterchildren(_CELL)
             ]
             self.line.append(" | ".join(cells))
@@ -94,3 +103,16 @@ class _PageWriter:
         # Word often records a rendered break right after a hard one; skip empty pages.
         if self.pages[-1]:
             self.pages.append([])
+
+
+def _inline_text(node) -> str:
+    """A table cell paragraph's text, equations included, on one line."""
+    parts = []
+    for child in node:
+        if child.tag in (MATH, MATH_PARA):
+            parts.append(f" {math_text(child)} ")
+        elif child.tag == _TEXT:
+            parts.append(child.text or "")
+        else:
+            parts.append(_inline_text(child))
+    return " ".join("".join(parts).split())
