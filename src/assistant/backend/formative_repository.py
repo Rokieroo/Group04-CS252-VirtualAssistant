@@ -15,6 +15,7 @@ from app.formative import (
     DEFAULT_QUESTION_COUNT,
     SourcePassage,
     generate_formative_questions,
+    is_overview_page,
     is_quote_grounded,
 )
 from app.llm import LLMClient, can_invoke_llm
@@ -71,10 +72,13 @@ def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[So
         text_lower = (src.text or "").casefold()
         return sum(1 for term in topic_terms if term in text_lower)
 
-    def _priority(src: Source) -> tuple[int, int, int, int, str]:
+    def _priority(src: Source) -> tuple[int, int, int, int, int, str]:
+        # Contents and syllabus pages name every topic, so they win on hits alone;
+        # questions written from them ask about headings instead of the subject (#532).
+        overview_rank = 1 if is_overview_page(src.text or "", src.file_name) else 0
         attached_rank = 0 if src.id in attached_set else 1
         kind_rank = 0 if src.kind == "material" else 1
-        return (attached_rank, kind_rank, -_hits(src), src.page, src.file_name)
+        return (overview_rank, attached_rank, kind_rank, -_hits(src), src.page, src.file_name)
 
     eligible = [
         s
