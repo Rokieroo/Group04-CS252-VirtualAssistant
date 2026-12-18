@@ -7,8 +7,9 @@
 import type { BusyBlock, Entry, Goal, Notification, Plan, PlanRequest, Report, Task, Window as FreeWindow } from "../../../api";
 import { BackendError, call } from "../../../api/backend";
 import type { ApiMaterialKind } from "../../../api/courses";
+import { domainOf, safeUrl, type LibraryItem } from "../../../api/personalLibrary";
 import { fetchCourseWorkspace } from "../../../api/courseWorkspace";
-import { safeUrl, type LibraryItem } from "../../../api/personalLibrary";
+import { latestRoadmap } from "../../data/AppData";
 import { fetchSavedSyllabus } from "../../../api/syllabus";
 import type { Roadmap } from "../../../api/types";
 
@@ -97,16 +98,7 @@ export function recordLibraryOpen(id: string) {
   void call("/library/" + enc(id) + ":open", { method: "POST" }).catch(() => undefined);
 }
 
-export { safeUrl };
-export function domainOf(url?: string | null) {
-  const u = safeUrl(url);
-  if (!u) return null;
-  try {
-    return new URL(u).host.replace(/^www\./, "");
-  } catch {
-    return null;
-  }
-}
+export { domainOf, safeUrl };
 
 export const fetchSaved = () => call<LibraryItem[]>("/me/library");
 
@@ -150,7 +142,7 @@ export async function latestRoadmaps(courseIds: string[]): Promise<Map<string, R
     courseIds.map(async (id) => {
       try {
         const maps = await call<Roadmap[]>(`/courses/${enc(id)}/roadmaps`);
-        const latest = [...maps].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+        const latest = latestRoadmap(maps);
         if (latest) out.set(id, latest);
       } catch {
         /* a course without a roadmap has no stage status */

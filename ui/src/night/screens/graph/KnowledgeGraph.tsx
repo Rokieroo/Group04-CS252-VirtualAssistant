@@ -1,11 +1,10 @@
-import "./preview";
 import "./graph.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { BackendError, call, errorMessage } from "../../../api/backend";
 import { fetchRoadmapGraph } from "../../../api/graph";
 import type { Roadmap } from "../../../api/types";
 import { createsCycle, type Prereq } from "../../../concepts";
-import { useApp, type Course } from "../../data/AppData";
+import { latestRoadmap, useApp, type Course } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -20,7 +19,6 @@ import { useCamera } from "./useCamera";
 const enc = encodeURIComponent;
 const TONES = Object.keys(STATUS_LABEL) as StatusTone[];
 const blockLabel = (c: Course) => (c.code && !c.title.startsWith(c.code) ? `${c.code} · ${c.title}` : c.title);
-const latest = (list: Roadmap[]) => [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
 const bare = (title: string) => title.replace(/[.\s]+$/, "");
 const prefersReduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -30,7 +28,7 @@ async function loadAllBlocks(courses: Course[], firstId?: string): Promise<Graph
   const out = await Promise.all(
     order.map(async (c): Promise<GraphBlock | Error | null> => {
       try {
-        const head = latest(await call<Roadmap[]>(`/courses/${enc(c.id)}/roadmaps`));
+        const head = latestRoadmap(await call<Roadmap[]>(`/courses/${enc(c.id)}/roadmaps`));
         if (!head) return null;
         return { courseId: c.id, label: blockLabel(c), roadmapId: head.id, graph: await fetchRoadmapGraph(head.id) };
       } catch (e) {
@@ -56,6 +54,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [list, setList] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(() => (typeof window === "undefined" ? true : window.innerWidth > 900));
   const [sel, setSel] = useState<string | null>(arg ?? null);
   const [msg, setMsg] = useState<PanelMsg>(null);
   const [cycle, setCycle] = useState<[string, string][] | null>(null);
@@ -460,11 +459,24 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
             </IconButton>
           </div>
         )}
-        <div className="card tight kg-legend">
-          <Legend />
-          <div className="faint mono" style={{ fontSize: 10.5, marginTop: 8 }}>
-            {t.hint}
+        <div className={`card tight kg-legend${legendOpen ? "" : " collapsed"}`}>
+          <div className="kg-legend-head">
+            {legendOpen && <Legend />}
+            <button
+              type="button"
+              className="btn ghost sm kg-legend-toggle"
+              aria-expanded={legendOpen}
+              aria-label={legendOpen ? (app.vi ? "Ẩn chú thích" : "Hide legend") : (app.vi ? "Hiện chú thích" : "Show legend")}
+              onClick={() => setLegendOpen((o) => !o)}
+            >
+              {legendOpen ? "×" : "?"}
+            </button>
           </div>
+          {legendOpen && (
+            <div className="faint mono" style={{ fontSize: 10.5, marginTop: 8 }}>
+              {t.hint}
+            </div>
+          )}
         </div>
       </div>
       <aside className="kg-panel" ref={panelRef} tabIndex={-1} aria-hidden={!open} inert={!open} aria-label={shown?.title ?? t.crumb}>

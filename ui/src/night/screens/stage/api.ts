@@ -1,7 +1,7 @@
 import { call } from "../../../api/backend";
 import type { ExerciseCitation } from "../../../api/exercises";
-import type { RoadmapNode, Syllabus } from "../../../api/types";
-import type { StatusTone } from "../../ui/kit";
+import { domainOf, safeUrl } from "../../../api/personalLibrary";
+import type { Syllabus } from "../../../api/types";
 
 /**
  * Stage endpoints of docs/contracts/pathly-v1.md §5.1–5.2 that src/api has no wrapper for yet
@@ -94,6 +94,30 @@ export type StageAnswer = { question_id: string; selected_index: number } | { qu
 export const submitAssessment = (nodeId: string, answers: StageAnswer[]) =>
   call<AssessmentResult>(`${node(nodeId)}/assessment:submit`, { method: "POST", body: JSON.stringify({ answers }) });
 
+export type StageAssessmentAttempt = {
+  attempt_id: string;
+  submitted_at?: string | null;
+  score_pct?: number | null;
+  best_test_score?: number | null;
+  passed?: boolean | null;
+  threshold_pct: number;
+  new_status: string;
+  weak_topics?: string[];
+  recommended_level?: string | null;
+};
+export const fetchAssessmentAttempts = (nodeId: string, limit = 20) =>
+  call<{ node_id: string; attempts: StageAssessmentAttempt[] }>(`${node(nodeId)}/assessment/attempts?limit=${limit}`).then((r) => r.attempts ?? []);
+
+export type ExerciseAttemptRecord = {
+  id: string;
+  exercise_id: string;
+  response: string;
+  correct: boolean | null;
+  created_at?: string | null;
+};
+export const fetchExerciseAttempts = (nodeId: string, limit = 50) =>
+  call<{ node_id: string; attempts: ExerciseAttemptRecord[] }>(`${node(nodeId)}/exercises/attempts?limit=${limit}`).then((r) => r.attempts ?? []);
+
 
 export type Hint = { level: number; content: string; refused: boolean; reason: string | null; citation: ExerciseCitation };
 export const fetchHint = (nodeId: string, exerciseId: string, level: number) =>
@@ -137,27 +161,6 @@ export async function attachUpload(courseId: string, nodeId: string, fileName: s
   return pages.length;
 }
 
-/** A roadmap node's status as the graph colours it. */
-export function stageTone(status: RoadmapNode["status"] | string | undefined, gateLocked?: boolean): StatusTone {
-  switch (status) {
-    case "verified_passed":
-    case "done":
-    case "mastered":
-      return "done";
-    case "self_marked":
-      return "done";
-    case "in_progress":
-      return "progress";
-    case "needs_review":
-    case "review_due":
-      return "review";
-    case "locked":
-      return "locked";
-    default:
-      return gateLocked ? "locked" : "available";
-  }
-}
-
 /** The format group a source belongs to, for the filter chips. */
 export function formatGroup(format?: string | null): "Video" | "Article" | "Interactive" {
   const f = (format || "").toLowerCase();
@@ -166,13 +169,6 @@ export function formatGroup(format?: string | null): "Video" | "Article" | "Inte
   return "Article";
 }
 
-export function domainOf(url?: string | null): string {
-  if (!url) return "";
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
+export { domainOf };
 
-export const isHttp = (url?: string | null): url is string => Boolean(url && /^https?:\/\//i.test(url));
+export const isHttp = (url?: string | null): url is string => safeUrl(url) !== null;

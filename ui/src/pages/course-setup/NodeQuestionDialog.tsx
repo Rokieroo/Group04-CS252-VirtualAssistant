@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { call, errorMessage } from "../../api/backend";
 import type { RankedSource } from "../../api/materials";
+import { safeUrl } from "../../api/personalLibrary";
 import { Modal } from "../../components/Modal";
 
 type Answer = {
@@ -96,17 +97,20 @@ export function NodeQuestionDialog({
             <section aria-label="Suggested reading">
               <h3>Suggested reading</h3>
               <ul>
-                {result.sources.map((source) => (
+                {result.sources.map((source) => {
+                  const link = safeUrl(source.url);
+                  return (
                   <li key={source.id}>
-                    {source.url && /^https?:\/\//i.test(source.url) ? (
-                      <a href={source.url} target="_blank" rel="noreferrer">
+                    {link ? (
+                      <a href={link} target="_blank" rel="noreferrer">
                         {source.title}
                       </a>
                     ) : (
                       source.title
                     )}
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </section>
           )}

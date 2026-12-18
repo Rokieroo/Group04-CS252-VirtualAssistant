@@ -1,3 +1,4 @@
+import { safeUrl } from "../api/personalLibrary";
 import { useEffect, useState } from "react";
 import { BackendError } from "../api/backend";
 import { loadCatalogHealth } from "../api/costs";
@@ -142,14 +143,21 @@ export function CatalogHealthPanel({
         <section className="card">
           <h3>Dead links</h3>
           <ul>
-            {health.dead.map((link) => (
+            {health.dead.map((link) => {
+              const href = safeUrl(link.url);
+              return (
               <li key={link.id}>
-                <a href={link.url} target="_blank" rel="noreferrer">
-                  {link.title}
-                </a>{" "}
+                {href ? (
+                  <a href={href} target="_blank" rel="noreferrer">
+                    {link.title}
+                  </a>
+                ) : (
+                  <span>{link.title}</span>
+                )}{" "}
                 · HTTP {link.http_status ?? "no answer"} · checked {when(link.last_checked_at)}
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
       )}

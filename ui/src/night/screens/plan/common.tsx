@@ -3,6 +3,7 @@ import { call, errorMessage } from "../../../api/backend";
 import { useApp, useT } from "../../data/AppData";
 import { navigate } from "../../router";
 import { Alert, Button, Modal, Skeleton } from "../../ui/kit";
+import { filePagesForSource, type SourceFilePage } from "../stage/SourcePage";
 import { courseOfNode, recordLibraryOpen, safeUrl } from "./api";
 
 /** Pick English or Vietnamese copy for the learner's active UI language. */
@@ -44,8 +45,6 @@ export function ResourceLink({ item, track, children }: { item: { id: string; ti
   );
 }
 
-type SourcePage = { id: string; file_name: string; kind?: string; page: number; text: string };
-
 /**
  * Read an uploaded file page by page. The unified Library groups uploads by file name and its
  * representative id need not be the first page, so every page of that file (same kind) is
@@ -65,7 +64,7 @@ export function SourceReader({
   onClose: () => void;
 }) {
   const L = useL();
-  const [pages, setPages] = useState<SourcePage[]>([]);
+  const [pages, setPages] = useState<SourceFilePage[]>([]);
   const [index, setIndex] = useState(0);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -74,14 +73,11 @@ export function SourceReader({
     setPages([]);
     setIndex(0);
     setError("");
-    call<SourcePage[]>(`/courses/${encodeURIComponent(courseId)}/sources`)
+    call<SourceFilePage[]>(`/courses/${encodeURIComponent(courseId)}/sources`)
       .then((rows) => {
         if (!active) return;
-        const source = rows.find((r) => r.id === sourceId);
-        const found =
-          source &&
-          rows.filter((r) => r.file_name === source.file_name && r.kind === source.kind && (page == null || r.page === page)).sort((a, b) => a.page - b.page);
-        if (found?.length) {
+        const found = filePagesForSource(rows, sourceId, page);
+        if (found.length) {
           setPages(found);
           onRead?.(found[0].id);
         } else setError(L("This source page could not be found.", "Không tìm thấy trang tài liệu này."));

@@ -7,27 +7,14 @@
  */
 import { sampleRequest } from "../../../demo/sampleRequest";
 import { previewRoute, previewState } from "../../data/preview";
+import { previewFiles, previewStatus, setPreviewFiles, setPreviewStatus } from "./previewState";
 import type { AssessmentResult, StageAssessment } from "./api";
+
+export { previewFiles, previewStatus, setPreviewFiles };
 
 const NODE = /^\/roadmap-nodes\/([^/]+)/;
 const re = (tail: string) => new RegExp(NODE.source + tail + "$");
 const id = (m: RegExpMatchArray) => decodeURIComponent(m[1]);
-
-/** Stage status the learner set in preview (mark as studied, passed check). */
-export function previewStatus(nodeId: string): string | undefined {
-  return previewState.read<Record<string, string>>("stage.status", {})[nodeId];
-}
-function setPreviewStatus(nodeId: string, status: string) {
-  previewState.write("stage.status", { ...previewState.read<Record<string, string>>("stage.status", {}), [nodeId]: status });
-}
-
-/** Files the learner added to a stage in preview (names only; nothing is uploaded). */
-export function previewFiles(nodeId: string): string[] {
-  return previewState.read<Record<string, string[]>>("stage.files", {})[nodeId] ?? [];
-}
-export function setPreviewFiles(nodeId: string, files: string[]) {
-  previewState.write("stage.files", { ...previewState.read<Record<string, string[]>>("stage.files", {}), [nodeId]: files });
-}
 
 previewRoute("PATCH", re("/progress"), ({ match, body }) => {
   const status = String((body as Record<string, unknown> | null)?.status ?? "");
@@ -113,6 +100,14 @@ previewRoute("POST", re("/exercises/([^/]+)/attempts"), ({ match, body }) => {
   previewState.write("stage.attempts", { ...all, [exerciseId]: mine });
   return Response.json({ id: `pv-attempt-${exerciseId}-${mine.length}`, exercise_id: exerciseId, correct: null });
 });
+
+previewRoute("GET", re("/assessment/attempts"), ({ match }) =>
+  Response.json({ node_id: id(match), attempts: [] }),
+);
+
+previewRoute("GET", re("/exercises/attempts"), ({ match }) =>
+  Response.json({ node_id: id(match), attempts: [] }),
+);
 
 /** Lay the preview's added files over the recorded materials of a stage. */
 previewRoute("GET", re("/materials"), ({ match, url }) => {

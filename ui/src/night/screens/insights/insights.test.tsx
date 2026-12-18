@@ -96,7 +96,14 @@ it("shows one course's performance, estimated grade per assessment and what to w
 });
 
 it("says there is nothing to measure for a course without a roadmap", async () => {
-  renderNight(<Insights arg="c1" />, { route: "insights", api: api((p) => (p === "/courses/c1/roadmaps" ? [] : undefined)) });
+  renderNight(<Insights arg="c1" />, {
+    route: "insights",
+    api: api((p) => {
+      if (p === "/courses/c1/workspace") return Response.json({ detail: "not_found" }, { status: 404 });
+      if (p === "/courses/c1/roadmaps") return [];
+      return undefined;
+    }),
+  });
   expect(await screen.findByText("No roadmap yet")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Review syllabus" }).getAttribute("href")).toBe("#syllabus/c1");
 });
@@ -153,6 +160,7 @@ it("surfaces per-course fetch errors on Overview and lets Retry recover charts",
   renderNight(<Insights />, {
     route: "insights",
     api: api((p) => {
+      if (p === "/courses/c1/workspace" && failC1) return Response.json({ detail: "not_found" }, { status: 404 });
       if (p === "/courses/c1/roadmaps" && failC1) return new Response(JSON.stringify({ detail: "boom" }), { status: 500 });
       return undefined;
     }),
@@ -184,6 +192,7 @@ it("displays each course's distinct error when multiple courses fail on Overview
     route: "insights",
     api: api((p) => {
       if (p === "/courses") return TWO;
+      if (p === "/courses/c1/workspace") return Response.json({ detail: "not_found" }, { status: 404 });
       if (p === "/courses/c1/roadmaps") return new Response(JSON.stringify({ detail: "boom" }), { status: 500 });
       if (p === "/courses/c2/roadmaps") return new Response(JSON.stringify({ detail: "unavailable" }), { status: 503 });
       return undefined;

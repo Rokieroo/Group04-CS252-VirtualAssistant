@@ -7,7 +7,6 @@ import { useApp } from "../../data/AppData";
 import { navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Legend, Seg } from "../../ui/kit";
-import "./preview";
 import "./entry.css";
 
 type Mode = "login" | "register";
@@ -105,6 +104,9 @@ export default function SignIn() {
         </div>
       </div>
       <div className="card auth-card">
+        <div className="auth-brand-compact kicker">
+          <PathlyLogo size={26} /> Pathly
+        </div>
         <div style={{ marginBottom: 18 }}>
           <Seg
             tabs

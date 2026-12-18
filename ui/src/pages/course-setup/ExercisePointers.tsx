@@ -6,6 +6,7 @@ import {
   type ExercisePointer,
   type PointerRating,
 } from "../../api/exercises";
+import { safeUrl } from "../../api/personalLibrary";
 
 // FSRS ratings 1-4 (Again, Hard, Good, Easy), worded as the learner's own confidence.
 const RATINGS: { rating: PointerRating; label: string }[] = [
@@ -83,13 +84,16 @@ export function ExercisePointers({ nodeId }: { nodeId: string }) {
         </div>
       )}
       <ul>
-        {pointers.map((pointer) => (
+        {pointers.map((pointer) => {
+          const licenseHref = safeUrl(pointer.license_url);
+          const openHref = safeUrl(pointer.url);
+          return (
           <li key={pointer.id}>
             <p>
               Do {pointer.exercises} at the end of {pointer.section} of{" "}
               <cite>{pointer.title}</cite> ({pointer.provider},{" "}
-              {pointer.license_url ? (
-                <a href={pointer.license_url} target="_blank" rel="noopener noreferrer">
+              {licenseHref ? (
+                <a href={licenseHref} target="_blank" rel="noopener noreferrer">
                   {pointer.license_name}
                 </a>
               ) : (
@@ -97,14 +101,18 @@ export function ExercisePointers({ nodeId }: { nodeId: string }) {
               )}
               ).
             </p>
-            <a
-              className="core-pointer-open"
-              href={pointer.url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open in {pointer.provider}
-            </a>
+            {openHref ? (
+              <a
+                className="core-pointer-open"
+                href={openHref}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open in {pointer.provider}
+              </a>
+            ) : (
+              <span className="core-pointer-open">{pointer.provider}</span>
+            )}
             <div
               className="core-exercise-actions"
               role="group"
@@ -129,7 +137,8 @@ export function ExercisePointers({ nodeId }: { nodeId: string }) {
               </p>
             )}
           </li>
-        ))}
+          );
+        })}
       </ul>
     </section>
   );

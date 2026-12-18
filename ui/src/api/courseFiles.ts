@@ -105,6 +105,35 @@ export async function fileInventory(path: string): Promise<Inventory> {
   );
   return { nodes, files: [...files.values()], reservedNames };
 }
+export async function pollActiveJobs(
+  path: string,
+  fileNames: string[],
+): Promise<{ statuses: Record<string, string>; finished: boolean }> {
+  const saved = jobs(path);
+  const statuses: Record<string, string> = {};
+  let finished = false;
+  await Promise.all(
+    fileNames.map(async (name) => {
+      const id = saved[name];
+      if (!id) {
+        finished = true;
+        return;
+      }
+      try {
+        const res = await call<{ status: string }>("/jobs/" + encodeURIComponent(id));
+        statuses[name] = res.status;
+        if (res.status !== "running" && res.status !== "queued") finished = true;
+      } catch (e) {
+        if (e instanceof BackendError && e.status === 404) {
+          rememberJob(path, name);
+          finished = true;
+        }
+      }
+    }),
+  );
+  return { statuses, finished };
+}
+
 export async function assignPage(page: FilePage, target: string) {
   const decide = (node: string, attached: boolean) =>
     call(

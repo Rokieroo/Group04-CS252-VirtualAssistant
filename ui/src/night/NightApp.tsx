@@ -158,7 +158,27 @@ function Router() {
         {app.vi ? "Kiểm tra kết nối rồi thử lại." : app.coursesError}
       </Alert>
     ) : null;
-  const blocked = loadError && app.courses === null;
+  const [retryingUser, setRetryingUser] = useState(false);
+  const retryUser = () => {
+    setRetryingUser(true);
+    void app.reloadUser().finally(() => setRetryingUser(false));
+  };
+  const userLoadError =
+    signedIn && app.userError && !BARE.includes(id) ? (
+      <Alert
+        tone="red"
+        action={
+          <Button sm onClick={retryUser} disabled={retryingUser}>
+            {app.vi ? "Thử lại" : "Try again"}
+          </Button>
+        }
+      >
+        <strong>{app.vi ? "Không tải được hồ sơ người dùng." : "Your profile could not be loaded."}</strong>{" "}
+        {app.vi ? "Kiểm tra kết nối rồi thử lại." : app.userError}
+      </Alert>
+    ) : null;
+  const staffBlocked = STAFF.includes(id) && !app.user;
+  const blocked = (loadError && app.courses === null) || (staffBlocked && Boolean(app.userError));
   const roadmapError =
     signedIn && !loadError && app.roadmapError && !BARE.includes(id) ? (
       <Alert
@@ -185,6 +205,7 @@ function Router() {
       overlays={signedIn && !BARE.includes(id) && app.companionMode !== "off" ? <Mina key={app.session} /> : null}
     >
       {loadError}
+      {userLoadError}
       {roadmapError}
       {!blocked && (
         <Suspense fallback={<div className="skeleton" style={{ height: 160 }} aria-hidden="true" />}>

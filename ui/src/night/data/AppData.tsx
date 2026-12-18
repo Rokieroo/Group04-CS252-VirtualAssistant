@@ -42,6 +42,9 @@ export interface AppData {
   vi: boolean;
   companionMode: CompanionMode | null;
   setUser: (u: User) => void;
+  /** Why loading GET /me failed (null after a successful load). */
+  userError: string | null;
+  reloadUser: () => Promise<void>;
   /** null until the first successful load; a failed reload keeps the previous list. */
   courses: Course[] | null;
   /** Why the last course load failed (null after a successful load); retry with reloadCourses. */
@@ -73,6 +76,10 @@ export function useT() {
   return useCallback((en: string, vn: string) => (vi ? vn : en), [vi]);
 }
 
+/** Latest roadmap in a course's list, by created_at. */
+export const latestRoadmap = (list: Roadmap[]): Roadmap | null =>
+  [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+
 const COURSE_KEY = "pathly.night.course";
 const readCourse = () => {
   const params = new URLSearchParams(location.search);
@@ -102,6 +109,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const mode: AppData["mode"] = backendEnabled ? "live" : "preview";
   const [token, setTokenState] = useState<string | null>(() => session.get() || null);
   const [user, setUser] = useState<User | null>(null);
+  const [userError, setUserError] = useState<string | null>(null);
   const [courses, setCourses] = useState<Course[] | null>(null);
   const [coursesError, setCoursesError] = useState<string | null>(null);
   const [courseId, setCourseIdState] = useState<string | null>(readCourse);
@@ -124,6 +132,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     genRef.current += 1;
     setGen(genRef.current);
     setUser(null);
+    setUserError(null);
     setCourses(null);
     setCoursesError(null);
     setRoadmap(undefined);
@@ -185,18 +194,23 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = uiLanguage(user);
   }, [user]);
 
-  useEffect(() => {
-    if (!token) return;
-    let on = true;
+  const userRun = useRef(0);
+  const reloadUser = useCallback(async () => {
     const g = genRef.current;
-    call<User>("/me").then(
-      (u) => on && g === genRef.current && setUser(u),
-      () => {},
-    );
-    return () => {
-      on = false;
-    };
-  }, [token, gen]);
+    const run = ++userRun.current;
+    try {
+      const u = await call<User>("/me");
+      if (g !== genRef.current || run !== userRun.current) return;
+      setUser(u);
+      setUserError(null);
+    } catch (e) {
+      if (g !== genRef.current || run !== userRun.current) return;
+      setUserError(e instanceof BackendError && e.status === 0 ? e.message : "Your profile could not be loaded.");
+    }
+  }, []);
+  useEffect(() => {
+    if (token) void reloadUser();
+  }, [token, gen, reloadUser]);
 
   // Overlapping loads (start-up, an upload, a retry, a build) have no order on the wire: only the
   // latest one may write, so an older reply never drops a course that was just created.
@@ -279,7 +293,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (!current()) return;
-    const latest = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+    const latest = latestRoadmap(list);
     setRoadmapError(null);
     setRoadmap(latest);
     // The graph always belongs to the roadmap beside it: a different (newer) roadmap drops the
@@ -324,6 +338,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       vi: uiLanguage(user) === "vi",
       companionMode: user ? (user.companion_mode ?? "buddy") : null,
       setUser,
+      userError,
+      reloadUser,
       courses,
       coursesError,
       reloadCourses,
@@ -335,7 +351,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       reloadRoadmapIfSelected,
       roadmapError,
     }),
-    [mode, token, gen, liveSession, setToken, signOut, user, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap, reloadRoadmapIfSelected, roadmapError],
+    [mode, token, gen, liveSession, setToken, signOut, user, userError, reloadUser, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap, reloadRoadmapIfSelected, roadmapError],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

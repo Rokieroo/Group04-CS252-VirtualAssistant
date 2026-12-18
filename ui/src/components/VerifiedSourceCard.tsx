@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, type ReactNode } from "react";
+import { safeUrl } from "../api/personalLibrary";
 import "./VerifiedSourceCard.css";
 
 export type VerifiedSource = {
@@ -83,12 +84,13 @@ export function VerifiedSourceCard({
     };
   }, [showCriteria]);
 
+  const linkUrl = safeUrl(source.url);
   const domain =
     source.domain ||
-    (source.url
+    (linkUrl
       ? (() => {
           try {
-            return new URL(source.url).hostname;
+            return new URL(linkUrl).hostname;
           } catch {
             return "";
           }
@@ -111,9 +113,9 @@ export function VerifiedSourceCard({
     >
       <div className="vsc-header">
         <div className="vsc-title-area">
-          {source.url ? (
+          {linkUrl ? (
             <a
-              href={source.url}
+              href={linkUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="vsc-title-link"

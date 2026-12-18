@@ -7,7 +7,7 @@ import { useAsync } from "../../data/useAsync";
 import { Alert, Button, Card, Skeleton, useToast } from "../../ui/kit";
 import { attachUpload } from "./api";
 import { useLabels } from "./labels";
-import { previewFiles, setPreviewFiles } from "./preview";
+import { previewFiles, setPreviewFiles } from "./previewState";
 
 /**
  * My files tab: the learner's slides, notes and past exams on this stage. Uploads go to the

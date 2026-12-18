@@ -4,7 +4,7 @@
  * like the prototype's rmSwitch: the outgoing pane fades in place, each concept's dot flies
  * between its week row and its graph node, edges draw in and the height eases.
  */
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react";
 import { navigate } from "../../router";
 import { Seg, type StatusTone } from "../../ui/kit";
 import { StagePeek } from "./StagePeek";
@@ -157,6 +157,8 @@ export const RoadmapGraph = memo(function RoadmapGraph({
   svgRef,
   selected,
   onSelect,
+  zoom = 1,
+  pan = { x: 0, y: 0 },
 }: {
   model: RoadmapModel;
   L: Labels;
@@ -165,6 +167,8 @@ export const RoadmapGraph = memo(function RoadmapGraph({
   selected?: string | null;
   /** Without it a node opens its stage directly. */
   onSelect?: (id: string) => void;
+  zoom?: number;
+  pan?: Pt;
 }) {
   const { stages, edges, exams, cycle, weekCount } = model;
   const cols = Math.max(1, weekCount);
@@ -198,8 +202,12 @@ export const RoadmapGraph = memo(function RoadmapGraph({
       if (a === selected) near.add(b);
       if (b === selected) near.add(a);
     });
+  const vbW = vb.w / zoom;
+  const vbH = vb.h / zoom;
+  const vbX = vb.x + (vb.w - vbW) / 2 - pan.x;
+  const vbY = vb.y + (vb.h - vbH) / 2 - pan.y;
   return (
-    <svg ref={svgRef} id="rmGraph" className={`rm-svg${selected ? " rm-focus" : ""}`} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} style={minWidth ? { minWidth } : undefined} role="group" aria-label={L.graphLabel}>
+    <svg ref={svgRef} id="rmGraph" className={`rm-svg${selected ? " rm-focus" : ""}`} viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`} style={minWidth ? { minWidth } : undefined} role="group" aria-label={L.graphLabel}>
       {weekNums.map((n) => (
         <text key={n} className="g-week" x={weekX(n) - 8} y={150}>
           W{n}
@@ -270,6 +278,42 @@ export function RoadmapViews({
   const [leaving, setLeaving] = useState<View | null>(null);
   const [peek, setPeek] = useState<string | null>(null);
   const [peekClosing, setPeekClosing] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState<Pt>({ x: 0, y: 0 });
+  const drag = useRef<{ id: number; x: number; y: number; px: number; py: number; moved: boolean } | null>(null);
+  const clampZoom = (z: number) => Math.min(2.5, Math.max(0.6, Math.round(z * 100) / 100));
+  const resetView = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+  const onPanDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || (e.target as Element).closest?.(".g-node")) return;
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onPanMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 4) return;
+    d.moved = true;
+    const boxW = svg.current?.getBoundingClientRect().width || 1;
+    const vbW = svg.current?.viewBox?.baseVal?.width || 1700;
+    const scale = vbW / boxW;
+    setPan({ x: d.px + dx * scale, y: d.py + dy * scale });
+  };
+  const onPanUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.id === e.pointerId) {
+      drag.current = null;
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    }
+  };
+  const onGraphWheel = (e: WheelEvent<HTMLDivElement>) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    setZoom((z) => clampZoom(z * (e.deltaY < 0 ? 1.15 : 0.87)));
+  };
   const peekTimer = useRef(0);
   const closePeek = useCallback(() => {
     const id = peek;
@@ -480,7 +524,9 @@ export function RoadmapViews({
           ))}
         </div>
         <div className={`card rm-graph${leaving === "graph" ? " rm-leaving" : ""}`} ref={gr} hidden={!shown("graph")} aria-hidden={view !== "graph" || undefined} data-pane="graph">
-          <RoadmapGraph model={model} L={L} svgRef={svg} selected={peek} onSelect={selectNode} />
+          <div className="rm-graph-vp" onPointerDown={onPanDown} onPointerMove={onPanMove} onPointerUp={onPanUp} onPointerCancel={onPanUp} onWheel={onGraphWheel}>
+            <RoadmapGraph model={model} L={L} svgRef={svg} selected={peek} onSelect={selectNode} zoom={zoom} pan={pan} />
+          </div>
           <div className="rm-legend">
             {/* The kit's Legend is English-only; K-12 learners get the Vietnamese status names. */}
             <div className="legend">
@@ -490,6 +536,11 @@ export function RoadmapViews({
                   {L.status[t]}
                 </span>
               ))}
+            </div>
+            <div className="rm-zoom" role="group" aria-label="Zoom and pan">
+              <button type="button" className="btn ghost sm" aria-label="Zoom out" onClick={() => setZoom((z) => clampZoom(z * 0.8))}>−</button>
+              <button type="button" className="btn ghost sm mono" aria-label="Reset view" onClick={resetView}>{Math.round(zoom * 100)}%</button>
+              <button type="button" className="btn ghost sm" aria-label="Zoom in" onClick={() => setZoom((z) => clampZoom(z * 1.25))}>+</button>
             </div>
           </div>
         </div>

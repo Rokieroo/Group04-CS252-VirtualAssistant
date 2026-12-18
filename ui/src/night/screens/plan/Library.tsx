@@ -1,8 +1,7 @@
-import "./preview";
 import "./plan.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../../api/backend";
-import { fileInventory, rememberJob, type Inventory } from "../../../api/courseFiles";
+import { fileInventory, pollActiveJobs, rememberJob, type Inventory } from "../../../api/courseFiles";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
@@ -109,6 +108,9 @@ const STATUS: Record<string, [string, string, "teal" | "amber" | "red" | undefin
   awaiting_roadmap: ["Waiting for a roadmap", "Chờ lộ trình", "amber"],
 };
 
+const MAX_JOB_POLLS = 40;
+const JOB_POLL_MS = 3000;
+
 function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
   const L = useL();
   const toast = useToast();
@@ -118,6 +120,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
   const [loaded, setLoaded] = useState<{ path: string; data: Inventory }>();
   const inv = loaded?.path === path ? loaded.data : undefined;
   const [error, setError] = useState("");
+  const [pollTimedOut, setPollTimedOut] = useState(false);
   /** Messages from the last upload batch (rejected picks, failures, scan warnings). */
   const [notice, setNotice] = useState<string[]>([]);
   const [rev, setRev] = useState(0);
@@ -127,12 +130,16 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
   const [matKind, setMatKind] = useState<"" | ApiMaterialKind>("");
   const input = useRef<HTMLInputElement>(null);
   const loads = useRef(0);
+  const polls = useRef(0);
 
   useEffect(() => setNotice([]), [path]);
   useEffect(() => {
+    polls.current = 0;
+    setPollTimedOut(false);
+  }, [path, rev]);
+  useEffect(() => {
     if (!id) return;
     let active = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const load = ++loads.current;
     setError("");
     fileInventory(path)
@@ -140,16 +147,62 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
         if (!active || load !== loads.current) return;
         setLoaded({ path, data });
         onCount(data.files.length);
-        if (data.files.some((f) => f.status === "running" || f.status === "queued")) timer = setTimeout(() => setRev((n) => n + 1), 3000);
       })
       .catch((e) => active && setError(errorMessage(e, L("Could not load your files.", "Không tải được tệp của bạn."))));
     return () => {
       active = false;
-      clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, rev]);
   useEffect(() => setLoaded(undefined), [id]);
+
+  // Poll only active /jobs/{id} entries, bounded to MAX_JOB_POLLS, then refresh full inventory once done.
+  const activeNamesKey = (inv?.files ?? [])
+    .filter((f) => f.status === "running" || f.status === "queued")
+    .map((f) => f.name)
+    .sort()
+    .join("\u0000");
+  useEffect(() => {
+    if (!id || !activeNamesKey || pollTimedOut) return;
+    const names = activeNamesKey.split("\u0000");
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      if (polls.current >= MAX_JOB_POLLS) {
+        if (active) setPollTimedOut(true);
+        return;
+      }
+      polls.current += 1;
+      const { statuses, finished } = await pollActiveJobs(path, names);
+      if (!active) return;
+      if (Object.keys(statuses).length) {
+        setLoaded((prev) => {
+          if (!prev || prev.path !== path) return prev;
+          return {
+            path,
+            data: {
+              ...prev.data,
+              files: prev.data.files.map((f) => (f.name in statuses ? { ...f, status: statuses[f.name] } : f)),
+            },
+          };
+        });
+      }
+      if (finished) {
+        setRev((n) => n + 1);
+        return;
+      }
+      if (polls.current >= MAX_JOB_POLLS) {
+        setPollTimedOut(true);
+        return;
+      }
+      timer = setTimeout(() => void tick(), JOB_POLL_MS);
+    };
+    timer = setTimeout(() => void tick(), JOB_POLL_MS);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [id, path, activeNamesKey, pollTimedOut]);
 
   async function send(files: File[]) {
     if (!files.length) return;
@@ -241,6 +294,11 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
           {notice.map((m, i) => (
             <div key={i}>{m}</div>
           ))}
+        </Alert>
+      )}
+      {pollTimedOut && (
+        <Alert action={<Button sm onClick={() => { polls.current = 0; setPollTimedOut(false); setRev((n) => n + 1); }}>{L("Refresh files", "Tải lại tệp")}</Button>}>
+          {L("Processing is taking longer than expected. Stopped auto-checking — refresh to check again.", "Xử lý lâu hơn dự kiến. Đã tạm dừng tự kiểm tra — tải lại để xem trạng thái mới.")}
         </Alert>
       )}
       {error && (

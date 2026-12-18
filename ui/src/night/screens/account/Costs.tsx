@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { BackendError } from "../../../api/backend";
+import { domainOf, safeUrl } from "../../../api/personalLibrary";
 import { loadCatalogHealth, loadCosts } from "../../../api/costs";
 import type { CatalogHealth, CostReport } from "../../../api/types";
 import { useApp, useT } from "../../data/AppData";
@@ -7,7 +8,6 @@ import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Card, Chip, Empty, Kicker, Seg, Skeleton } from "../../ui/kit";
 import "./account.css";
-import "./preview";
 
 const WINDOWS = ["7", "30", "90"] as const;
 type Window = (typeof WINDOWS)[number];
@@ -31,9 +31,17 @@ export const HEALTH_MAX_DAYS = 30;
  * firing for a learner while the profile loads.
  */
 export function StaffOnly({ children }: { children: ReactNode }) {
-  const { user } = useApp();
+  const { user, userError, reloadUser } = useApp();
   const t = useT();
-  if (!user) return <Skeleton height={240} />;
+  if (!user) {
+    if (userError)
+      return (
+        <Alert tone="red" action={<Button sm onClick={() => void reloadUser()}>{t("Retry", "Thử lại")}</Button>}>
+          {t("Couldn't verify your account.", "Không kiểm tra được tài khoản của bạn.")} {userError}
+        </Alert>
+      );
+    return <Skeleton height={240} />;
+  }
   if (user.role !== "admin")
     return <Empty title={t("Staff only", "Chỉ dành cho nhân viên")}>{t("Your account can't open this page.", "Tài khoản của bạn không mở được trang này.")}</Empty>;
   return <>{children}</>;
@@ -365,9 +373,16 @@ export function HealthPanel({ days, t }: { days: number; t: T }) {
               {h.dead.map((d) => (
                 <tr key={d.id}>
                   <th scope="row" style={{ fontWeight: 400 }}>
-                    <a className="acc-title" href={d.url} target="_blank" rel="noreferrer">
-                      {d.title}
-                    </a>
+                    {(() => {
+                      const link = safeUrl(d.url);
+                      return link ? (
+                        <a className="acc-title" href={link} target="_blank" rel="noreferrer">
+                          {d.title}
+                        </a>
+                      ) : (
+                        <span className="acc-title">{d.title}</span>
+                      );
+                    })()}
                     <div className="domain">{safeHost(d.url)}</div>
                   </th>
                   <td className="acc-num">{d.http_status ?? "—"}</td>
@@ -383,9 +398,5 @@ export function HealthPanel({ days, t }: { days: number; t: T }) {
 }
 
 export function safeHost(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
+  return domainOf(url) ?? "";
 }

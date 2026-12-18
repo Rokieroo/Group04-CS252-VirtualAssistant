@@ -5,7 +5,7 @@ import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { Alert, Button, Card, Cite, Empty, Skeleton, useToast } from "../../ui/kit";
 import { href } from "../../router";
-import { BLANK, domainOf, fetchAssessment, fetchHint, isGrounded, isHttp, kindOf, recordOpen, submitAssessment, submitAttempt, type AssessmentResult, type Hint, type StageAnswer, type StageAssessment, type StageQuestion } from "./api";
+import { BLANK, domainOf, fetchAssessment, fetchAssessmentAttempts, fetchExerciseAttempts, fetchHint, isGrounded, isHttp, kindOf, recordOpen, submitAssessment, submitAttempt, type AssessmentResult, type ExerciseAttemptRecord, type Hint, type StageAnswer, type StageAssessment, type StageQuestion } from "./api";
 import { useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
 
@@ -18,7 +18,21 @@ export function citeLabel(c: ExerciseCitation | { title?: string | null; page?: 
 }
 
 /** One cited exercise with its three-step hint ladder (the last step shows the source’s solution). */
-function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: ExerciseItem; nodeId: string; onOpenSource: (s: SourceRef) => void }) {
+function ExerciseRow({
+  n,
+  item,
+  nodeId,
+  history = [],
+  onAttempted,
+  onOpenSource,
+}: {
+  n: number;
+  item: ExerciseItem;
+  nodeId: string;
+  history?: ExerciseAttemptRecord[];
+  onAttempted?: () => void;
+  onOpenSource: (s: SourceRef) => void;
+}) {
   const L = useLabels();
   const [hints, setHints] = useState<Hint[]>([]);
   // A refusal (e.g. "attempt first") is shown on its own and never takes a rung of the ladder.
@@ -64,6 +78,7 @@ function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: Exerc
       if (!isMcq) setResponse("");
       setVerdict(r.correct === null ? L.answerSaved : r.correct ? L.answerCorrect : L.answerWrong);
       setRefusal((x) => (x?.reason === "attempt_first" ? null : x));
+      onAttempted?.();
     } catch (err) {
       setError(errorMessage(err, "Could not save your answer."));
     } finally {
@@ -137,9 +152,15 @@ function ExerciseRow({ n, item, nodeId, onOpenSource }: { n: number; item: Exerc
             </Button>
           </form>
         )}
-        {verdict && (
+        {verdict ? (
           <p className="faint" role="status" style={{ marginTop: 6 }}>
             {verdict}
+          </p>
+        ) : history.length > 0 && (
+          <p className="faint" role="status" style={{ marginTop: 6 }}>
+            {L.attemptsCount(history.length)} ·{" "}
+            {history[0].correct === null ? L.answerSaved : history[0].correct ? L.answerCorrect : L.answerWrong}
+            {history[0].response ? ` (${L.lastAnswer(history[0].response.slice(0, 80))})` : ""}
           </p>
         )}
         {error && <Alert tone="red">{error}</Alert>}
@@ -474,8 +495,20 @@ export function Practice({
     [nodeId],
   );
   const pointers = useAsync(() => fetchExercisePointers(nodeId).catch(() => []), [nodeId]);
+  const checkHistory = useAsync(() => fetchAssessmentAttempts(nodeId).catch(() => []), [nodeId]);
+  const exHistory = useAsync(() => fetchExerciseAttempts(nodeId).catch(() => []), [nodeId]);
+  const historyByEx = new Map<string, ExerciseAttemptRecord[]>();
+  for (const a of exHistory.data ?? []) {
+    const list = historyByEx.get(a.exercise_id) ?? [];
+    list.push(a);
+    historyByEx.set(a.exercise_id, list);
+  }
+  const handleResult = (r: AssessmentResult) => {
+    onResult(r);
+    checkHistory.reload();
+  };
 
-  if (checking) return <StageCheck nodeId={nodeId} onDone={onResult} onExit={() => setChecking(false)} onOpenSource={onOpenSource} onShowSources={onShowSources} />;
+  if (checking) return <StageCheck nodeId={nodeId} onDone={handleResult} onExit={() => setChecking(false)} onOpenSource={onOpenSource} onShowSources={onShowSources} />;
 
   const items = ex.data?.exercises ?? [];
   return (
@@ -493,7 +526,15 @@ export function Practice({
         ) : items.length ? (
           <div className="stack" style={{ gap: 0 }}>
             {items.map((it, i) => (
-              <ExerciseRow key={it.id} n={i + 1} item={it} nodeId={nodeId} onOpenSource={onOpenSource} />
+              <ExerciseRow
+                key={it.id}
+                n={i + 1}
+                item={it}
+                nodeId={nodeId}
+                history={historyByEx.get(it.id)}
+                onAttempted={exHistory.reload}
+                onOpenSource={onOpenSource}
+              />
             ))}
           </div>
         ) : (
@@ -513,6 +554,25 @@ export function Practice({
           </Button>
         </div>
       </Card>
+      {(checkHistory.data ?? []).length > 0 && (
+        <Card>
+          <div className="kicker">{L.checkHistory}</div>
+          <div className="stack" style={{ gap: 6, marginTop: 8 }}>
+            {(checkHistory.data ?? []).map((a) => (
+              <div className="pr-row" key={a.attempt_id}>
+                <span className={`chip ${a.passed ? "teal" : "amber"}`}>
+                  {a.passed ? L.passed : L.failed}
+                </span>
+                <span className="mono">{a.score_pct != null ? `${Math.round(a.score_pct)}%` : "—"}</span>
+                <span className="faint" style={{ flex: 1 }}>
+                  {a.submitted_at ? new Date(a.submitted_at).toLocaleString() : ""}
+                  {(a.weak_topics ?? []).length > 0 ? ` · ${(a.weak_topics ?? []).join(", ")}` : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
       {(pointers.data ?? []).length > 0 && (
         <Card>
           <div className="kicker">{L.pointers}</div>

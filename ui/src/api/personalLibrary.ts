@@ -15,6 +15,16 @@ export type LibraryItem = {
 };
 export const safeUrl = (url?: string | null) =>
   url && /^https?:\/\//i.test(url) ? url : null;
+/** Hostname (without leading www.) for http(s) URLs, or null if invalid or unsafe. */
+export function domainOf(url?: string | null): string | null {
+  const safe = safeUrl(url);
+  if (!safe) return null;
+  try {
+    return new URL(safe).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
 /** Stable identity for a saved source on a specific roadmap stage. */
 export const savedKey = (i: Pick<LibraryItem, "node_id" | "source_key">) =>
   JSON.stringify([i.node_id, i.source_key]);

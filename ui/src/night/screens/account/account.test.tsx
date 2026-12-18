@@ -11,6 +11,7 @@ import Settings from "./Settings";
 import { installSampleTransport } from "../../../api/backend";
 import { fetchCatalogReviewQueue, rejectCatalogResource } from "../../../api/catalog";
 import { installPreview, previewState } from "../../data/preview";
+import "./preview";
 import { ACCENT_KEY, THEME_KEY, resetThemeCache } from "../../theme/theme";
 
 afterEach(cleanup);

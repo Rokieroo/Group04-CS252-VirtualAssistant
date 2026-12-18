@@ -12,6 +12,7 @@ import {
   type VerificationCheck,
 } from "../../../api/catalog";
 import { errorMessage } from "../../../api/backend";
+import { safeUrl } from "../../../api/personalLibrary";
 import { loadCatalogHealth } from "../../../api/costs";
 import { useT } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
@@ -19,7 +20,6 @@ import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Card, Chip, Empty, Kicker, Skeleton, useToast, type Tone } from "../../ui/kit";
 import "./account.css";
 import { safeHost, StaffOnly } from "./Costs";
-import "./preview";
 
 const VERIFY_REASONS = ["Footer confirms an open licence", "Verified OER educational source", "Legitimate university publication", "Public domain academic notes"];
 const REJECT_REASONS = ["takedown", "paywalled / login required", "pirated or unauthorized mirror", "broken link / 404"];
@@ -319,9 +319,16 @@ function CatalogPage({ t }: { t: (en: string, vi: string) => string }) {
                         onKeyDown={(e) => onRowKey(e, item, i)}
                       >
                         <td>
-                          <a className="acc-title" href={item.url} target="_blank" rel="noreferrer" tabIndex={-1}>
-                            {item.title}
-                          </a>
+                          {(() => {
+                            const link = safeUrl(item.url);
+                            return link ? (
+                              <a className="acc-title" href={link} target="_blank" rel="noreferrer" tabIndex={-1}>
+                                {item.title}
+                              </a>
+                            ) : (
+                              <span className="acc-title">{item.title}</span>
+                            );
+                          })()}
                           <div className="domain">
                             {safeHost(item.url)} · {item.provider}
                           </div>
@@ -443,9 +450,16 @@ function Pointers({ t }: { t: (en: string, vi: string) => string }) {
           {list.data.map((p) => (
             <li key={p.id}>
               <div style={{ minWidth: 0 }}>
-                <a className="acc-title" href={p.url} target="_blank" rel="noreferrer">
-                  {p.title}
-                </a>{" "}
+                {(() => {
+                  const link = safeUrl(p.url);
+                  return link ? (
+                    <a className="acc-title" href={link} target="_blank" rel="noreferrer">
+                      {p.title}
+                    </a>
+                  ) : (
+                    <span className="acc-title">{p.title}</span>
+                  );
+                })()}{" "}
                 <span className="muted">
                   · {p.section} · {p.exercises}
                 </span>

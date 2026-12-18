@@ -4,14 +4,12 @@
  * grade per assessment (grades.ts: an estimate from the learner's own evidence, never a grade),
  * what to work on next and mastery by week.
  */
-// Preview data for the endpoints read here (course insights, weekly report, course workspace).
-import "../plan/preview";
-import "../roadmap/preview";
 import "./insights.css";
-import { call, errorMessage } from "../../../api/backend";
+import { BackendError, call, errorMessage } from "../../../api/backend";
+import { fetchCourseWorkspace } from "../../../api/courseWorkspace";
 import { fetchRoadmapGraph } from "../../../api/graph";
 import type { Roadmap } from "../../../api/types";
-import { useApp, type Course } from "../../data/AppData";
+import { latestRoadmap, useApp, type Course } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -23,10 +21,15 @@ import { MasteryGradeChart, StatusMixChart, WeekMasteryChart } from "./Charts";
 import { estimateCourse, masteryByWeek, statusMix, type CourseEstimate } from "./grades";
 import { ProgressCard, WeeklyCard } from "./ProgressCards";
 
-/** The course's latest roadmap as a workspace (built from its parts on servers without /workspace); null without a roadmap. */
+/** Try GET /workspace first; fall back to /roadmaps + /graph + parts only on 404. */
 async function courseWorkspace(course: Course) {
+  try {
+    return (await fetchCourseWorkspace(course.id)) as Awaited<ReturnType<typeof loadWorkspace>>;
+  } catch (e) {
+    if (!(e instanceof BackendError && e.status === 404)) throw e;
+  }
   const list = await call<Roadmap[]>(`/courses/${encodeURIComponent(course.id)}/roadmaps`);
-  const latest = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const latest = latestRoadmap(list);
   if (!latest) return null;
   const graph = await fetchRoadmapGraph(latest.id).catch(() => null);
   return loadWorkspace(course.id, course.title, latest, graph);

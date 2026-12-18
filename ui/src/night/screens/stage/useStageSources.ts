@@ -67,7 +67,7 @@ export function fromResource(r: Resource): SourceItem {
     group: "verified",
     title: r.title,
     url: r.url,
-    domain: r.domain || domainOf(r.url),
+    domain: r.domain || domainOf(r.url) || "",
     format: r.format,
     fmt: formatGroup(r.format),
     minutes: r.duration_min,

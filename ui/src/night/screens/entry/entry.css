@@ -3,6 +3,18 @@
 .si-consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted)}
 .si-consent input{width:auto;margin-top:3px}
 .auth-card .field input[aria-invalid="true"]{border-color:var(--red)}
+.auth-brand-compact{display:none;align-items:center;gap:8px;margin-bottom:14px;color:var(--text);font-size:15px}
+.auth,.auth-card,.auth-card form,.auth-card .field{min-width:0}
+.auth-card input{width:100%;max-width:100%;box-sizing:border-box}
+@media (max-width:1100px){
+  .auth{padding:28px 20px;align-content:center}
+  .auth-brand-compact{display:flex}
+}
+@media (max-width:520px){
+  .auth{padding:18px 14px;gap:16px}
+  .auth-card{padding:18px}
+  .levels{grid-template-columns:1fr}
+}
 
 .en-error-start{margin-top:12px;text-align:left}
 .en-progress{text-align:left}

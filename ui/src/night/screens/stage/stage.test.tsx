@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { installPreview } from "../../data/preview";
+import "./preview";
 import { renderNight } from "../../test/renderNight";
 import { submitAttempt } from "./api";
 import { citeLabel } from "./Practice";
@@ -327,7 +328,7 @@ it("records an exercise attempt before the solution, and a refused hint keeps th
   fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "O(log n)" } });
   fireEvent.click(screen.getByRole("button", { name: "Submit answer" }));
   expect(await screen.findByText("Not correct yet.")).toBeTruthy();
-  expect(calls.find((c) => c.path.endsWith("/attempts"))?.body).toEqual({ response: "O(log n)" });
+  expect(calls.find((c) => c.method === "POST" && c.path.endsWith("/attempts"))?.body).toEqual({ response: "O(log n)" });
   expect(screen.queryByTestId("hint-refusal")).toBeNull();
 
   fireEvent.click(solution);

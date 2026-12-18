@@ -1,3 +1,4 @@
+import { safeUrl } from "../api/personalLibrary";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   addExercisePointer,
@@ -95,11 +96,19 @@ export function AdminExercisePointers() {
 
       {pointers.length > 0 && (
         <ul className="acp-pointer-list">
-          {pointers.map((pointer) => (
+          {pointers.map((pointer) => {
+            const link = safeUrl(pointer.url);
+            return (
             <li key={pointer.id}>
-              <a href={pointer.url} target="_blank" rel="noopener noreferrer">
-                {pointer.title}: {pointer.exercises}, {pointer.section}
-              </a>
+              {link ? (
+                <a href={link} target="_blank" rel="noopener noreferrer">
+                  {pointer.title}: {pointer.exercises}, {pointer.section}
+                </a>
+              ) : (
+                <span>
+                  {pointer.title}: {pointer.exercises}, {pointer.section}
+                </span>
+              )}
               <span className="sm muted">
                 {" "}
                 · {pointer.subjects.join(", ")} · {pointer.license}
@@ -117,7 +126,8 @@ export function AdminExercisePointers() {
                 Remove
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 

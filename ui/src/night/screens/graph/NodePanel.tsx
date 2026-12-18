@@ -1,5 +1,6 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { nodeSources, pageRanges } from "../../../api/materials";
+import { safeUrl } from "../../../api/personalLibrary";
 import { fetchNodeResources } from "../../../api/resources";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
@@ -154,10 +155,12 @@ export function NodePanel({
               </Alert>
             ) : sources.data?.length ? (
               <div className="stack" style={{ gap: 6, fontSize: 13 }}>
-                {sources.data.map((s) => (
+                {sources.data.map((s) => {
+                  const link = safeUrl(s.url);
+                  return (
                   <div className="src-line" key={s.key}>
-                    {s.url ? (
-                      <a href={s.url} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "none" }}>
+                    {link ? (
+                      <a href={link} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "none" }}>
                         {s.title}
                       </a>
                     ) : (
@@ -165,7 +168,8 @@ export function NodePanel({
                     )}
                     <span className="domain">{s.where}</span>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             ) : node.insufficient ? (
               <div className="alert">

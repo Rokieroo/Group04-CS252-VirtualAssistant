@@ -21,7 +21,6 @@ import {
   type ActiveMode,
   type Mood,
 } from "./companion";
-import "./preview";
 import { loadPreferences, readStudyTime, savePreferences, saveStudyTime, StudyTimeStorageError, type StudyTime } from "./studyTime";
 
 /** #settings: study time, Mina, appearance and account (#419, #341). */
@@ -354,6 +353,10 @@ export default function Settings() {
                 <dt>{t("Level", "Cấp học")}</dt>
                 <dd>{level}</dd>
               </dl>
+            ) : app.userError ? (
+              <Alert tone="red" action={<Button sm onClick={() => void app.reloadUser()}>{t("Retry", "Thử lại")}</Button>}>
+                {t("Couldn't load your profile.", "Không tải được hồ sơ của bạn.")} {app.userError}
+              </Alert>
             ) : (
               <Skeleton height={80} />
             )}
@@ -370,6 +373,8 @@ export default function Settings() {
                   value={uiLanguage(user)}
                   onChange={(v) => void chooseLanguage(v)}
                 />
+              ) : app.userError ? (
+                <span className="faint acc-hint">{t("Unavailable until your profile loads.", "Chưa thể đổi khi chưa tải được hồ sơ.")}</span>
               ) : (
                 <Skeleton height={26} />
               )}

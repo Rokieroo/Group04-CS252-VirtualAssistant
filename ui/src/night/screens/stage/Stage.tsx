@@ -1,4 +1,3 @@
-import "./preview";
 import "./stage.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage } from "../../../api/backend";
@@ -11,11 +10,12 @@ import { useLivingGraph } from "../../graph/LivingGraph";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Button, Card, Cite, Empty, Skeleton, Tabs, useToast } from "../../ui/kit";
-import { fetchSyllabus, recordOpen, setStageProgress, stageTone, type AssessmentResult } from "./api";
+import { fetchSyllabus, recordOpen, setStageProgress, type AssessmentResult } from "./api";
+import { stageTone } from "../roadmap/model";
 import { useLabels } from "./labels";
 import { MyFiles, countStageFiles } from "./MyFiles";
 import { Practice } from "./Practice";
-import { previewStatus } from "./preview";
+import { previewStatus } from "./previewState";
 import { SourcePage, type SourceRef } from "./SourcePage";
 import { Sources } from "./Sources";
 import { useStageSources } from "./useStageSources";
@@ -116,7 +116,7 @@ function StageView({
     openTab("practice");
     setCheckStart((n) => n + 1);
   };
-  const tone = stageTone(status, node.gate_locked);
+  const tone = stageTone(status, null, Boolean(node.gate_locked));
   const locked = status === "locked" || Boolean(node.gate_locked && !STUDIED.has(status ?? "") && status !== "verified_passed");
   const week = node.resolved_week ?? node.week;
   const minutes = node.est_minutes ?? node.duration_minutes;
@@ -166,7 +166,7 @@ function StageView({
   );
 
   const relLink = (n: RoadmapNode) => {
-    const t = stageTone(n.status, n.gate_locked);
+    const t = stageTone(n.status, null, Boolean(n.gate_locked));
     return (
       <a key={n.id} href={href("stage", n.id)}>
         <i className={`dot st-${t}`} style={{ background: "var(--c)" }} aria-hidden="true" />

@@ -21,7 +21,10 @@
    a transform, so nothing re-flows while the panel slides. */
 .kg .kg-tools,.kg.has-sel .kg-tools{right:404px;transition:none}
 .kg .kg-tools .search{flex:1 1 150px;width:auto;max-width:240px;min-width:0}
-.kg .kg-legend,.kg.has-sel .kg-legend{right:104px;transition:transform .5s cubic-bezier(.22,.8,.24,1)}
-.kg.has-sel .kg-legend{transform:translateX(-300px)}
+.kg .kg-legend,.kg.has-sel .kg-legend{right:24px;bottom:16px;transition:transform .5s cubic-bezier(.22,.8,.24,1);max-width:calc(100% - 110px)}
+.kg.has-sel .kg-legend{transform:translateX(-380px)}
+.kg .kg-legend.collapsed{padding:4px}
+.kg-legend-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.kg-legend-toggle{flex:none;min-width:28px;padding:2px 8px}
 .kg-panel:focus{outline:none}
-@media (max-width:900px){.kg .kg-tools,.kg.has-sel .kg-tools{right:24px}.kg.has-sel .kg-legend{transform:none}}
+@media (max-width:900px){.kg .kg-tools,.kg.has-sel .kg-tools{right:24px}.kg .kg-legend,.kg.has-sel .kg-legend{transform:none;right:16px;bottom:12px}}

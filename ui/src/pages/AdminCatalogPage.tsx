@@ -6,6 +6,7 @@ import {
   CATALOG_LICENSES,
   type CatalogReviewItem,
 } from "../api/catalog";
+import { safeUrl } from "../api/personalLibrary";
 import { AdminExercisePointers } from "./AdminExercisePointers";
 import "./AdminCatalogPage.css";
 
@@ -365,14 +366,21 @@ export function AdminCatalogPage() {
               <h3 className="acp-inspector-title">{selectedItem.title}</h3>
               <div className="acp-inspector-url">
                 🌐 URL:{" "}
-                <a
-                  href={selectedItem.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Open original link in a new tab"
-                >
-                  {selectedItem.url} ↗
-                </a>
+                {(() => {
+                  const link = safeUrl(selectedItem.url);
+                  return link ? (
+                    <a
+                      href={link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Open original link in a new tab"
+                    >
+                      {selectedItem.url} ↗
+                    </a>
+                  ) : (
+                    <span>{selectedItem.url}</span>
+                  );
+                })()}
               </div>
             </div>
 

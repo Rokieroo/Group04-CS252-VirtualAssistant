@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { call } from "../../../api/backend";
+import { call, errorMessage } from "../../../api/backend";
 import { fetchDueReviews } from "../../../api/reviews";
 import type { Roadmap, RoadmapNode } from "../../../api/types";
-import { useApp, type Course } from "../../data/AppData";
+import { latestRoadmap, useApp, type Course } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Empty, More, Skeleton, useToast } from "../../ui/kit";
 import { bindSession } from "./pipeline";
-import "./preview";
 import "./entry.css";
 
 type Activity = { title: string; minutes: number; reason: string; kind: "review" | "study"; node_id?: string | null };
@@ -36,8 +35,32 @@ const writeJSON = (key: string, v: unknown) => {
 const DONE = new Set(["done", "self_marked", "verified_passed"]);
 /** Midterm/Final sit at `resolved_week` (pathly-v1, #408); `week` is only the fallback. */
 const milestoneWeek = (n: Pick<RoadmapNode, "week" | "resolved_week">) => n.resolved_week ?? n.week ?? null;
-const latest = (list: Roadmap[]) => [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
 const shortDate = (iso: string, vi: boolean) => new Date(iso).toLocaleDateString(vi ? "vi-VN" : "en-GB", { day: "numeric", month: "short" });
+
+type RoadmapEntry = { roadmap: Roadmap | null; error?: string };
+type RoadmapMap = Record<string, RoadmapEntry>;
+
+async function fetchCourseRoadmaps(
+  courses: Course[],
+  current: { courseId?: string; roadmap?: Roadmap | null },
+): Promise<RoadmapMap> {
+  const out: RoadmapMap = {};
+  await Promise.all(
+    courses.map(async (c) => {
+      if (c.id === current.courseId && current.roadmap !== undefined) {
+        out[c.id] = { roadmap: current.roadmap };
+        return;
+      }
+      try {
+        const list = await call<Roadmap[]>(`/courses/${encodeURIComponent(c.id)}/roadmaps`);
+        out[c.id] = { roadmap: latestRoadmap(list) };
+      } catch (e) {
+        out[c.id] = { roadmap: null, error: errorMessage(e) };
+      }
+    }),
+  );
+  return out;
+}
 
 function labels(vi: boolean) {
   return {
@@ -83,19 +106,24 @@ async function stageCourses(
   nodeIds: string[],
   current: { courseId?: string; roadmap?: Roadmap | null },
   courses: Course[],
+  sharedRoadmaps?: RoadmapMap,
 ): Promise<Record<string, string | null>> {
   const out: Record<string, string | null> = {};
   const rest: string[] = [];
   for (const id of nodeIds) {
     if (current.courseId && current.roadmap?.nodes.some((n) => n.id === id)) out[id] = current.courseId;
-    else rest.push(id);
+    else if (sharedRoadmaps) {
+      const hit = Object.entries(sharedRoadmaps).find(([, entry]) => entry.roadmap?.nodes.some((n) => n.id === id));
+      if (hit) out[id] = hit[0];
+      else rest.push(id);
+    } else rest.push(id);
   }
   if (rest.length) {
-    const others = courses.filter((c) => c.id !== current.courseId);
+    const others = courses.filter((c) => c.id !== current.courseId && !(sharedRoadmaps && c.id in sharedRoadmaps && !sharedRoadmaps[c.id].error));
     const lists = await Promise.all(
       others.map((c) =>
         call<Roadmap[]>(`/courses/${encodeURIComponent(c.id)}/roadmaps`)
-          .then((list) => ({ id: c.id, nodes: new Set((latest(list)?.nodes ?? []).map((n) => n.id)) }))
+          .then((list) => ({ id: c.id, nodes: new Set((latestRoadmap(list)?.nodes ?? []).map((n) => n.id)) }))
           .catch(() => null),
       ),
     );
@@ -116,7 +144,19 @@ function stageHref(nodeId: string, owner: string | null | undefined) {
 }
 
 /** Today card (#336): stages due, review cards due, upcoming milestones. */
-export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; milestones: RoadmapNode[] }) {
+export function TodayCard({
+  L,
+  vi,
+  milestones,
+  sharedRoadmaps,
+  roadmapsLoading,
+}: {
+  L: Labels;
+  vi: boolean;
+  milestones: RoadmapNode[];
+  sharedRoadmaps?: RoadmapMap;
+  roadmapsLoading?: boolean;
+}) {
   const { course, roadmap, courses, setCourseId, liveSession } = useApp();
   const day = useAsync(() => call<Day>("/today"), []);
   const due = useAsync(() => fetchDueReviews(50), []);
@@ -133,8 +173,11 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
   const stageIds = stages.map((a) => a.node_id!);
   const idsKey = stageIds.join("\u0000");
   const owners = useAsync(
-    () => (stageIds.length ? stageCourses(stageIds, { courseId: course?.id, roadmap }, courses ?? []) : Promise.resolve({} as Record<string, string | null>)),
-    [idsKey, course?.id, roadmap, courses],
+    () =>
+      !stageIds.length || roadmapsLoading
+        ? Promise.resolve({} as Record<string, string | null>)
+        : stageCourses(stageIds, { courseId: course?.id, roadmap }, courses ?? [], sharedRoadmaps),
+    [idsKey, course?.id, roadmap, courses, sharedRoadmaps, roadmapsLoading],
   );
   const ownerOf = (id: string) => (!owners.loading && owners.data && id in owners.data ? owners.data[id] : undefined);
   const reviewMinutes = Math.max(1, Math.round((due.data?.length ?? 0) * 1));
@@ -181,7 +224,7 @@ export function TodayCard({ L, vi, milestones }: { L: Labels; vi: boolean; miles
                 // session has changed, so it never pulls them back or selects a stale course.
                 const started = liveSession();
                 const guard = bindSession(() => alive.current && liveSession() === started);
-                void stageCourses([id], { courseId: course?.id, roadmap }, courses ?? []).then((found) => {
+                void stageCourses([id], { courseId: course?.id, roadmap }, courses ?? [], sharedRoadmaps).then((found) => {
                   if (guard.ok()) go(found[id] ?? null);
                 });
               }}
@@ -227,11 +270,28 @@ function localProgress(nodes: RoadmapNode[]) {
   return (100 * canonical.filter((n) => DONE.has(n.status ?? "")).length) / canonical.length;
 }
 
-function CourseCard({ course, L, onHide, progress }: { course: Course; L: Labels; onHide: () => void; progress?: number }) {
+function CourseCard({
+  course,
+  L,
+  onHide,
+  progress,
+  entry,
+  loading,
+  onRetry,
+}: {
+  course: Course;
+  L: Labels;
+  onHide: () => void;
+  progress?: number;
+  entry?: RoadmapEntry;
+  loading: boolean;
+  onRetry: () => void;
+}) {
   const { setCourseId, vi } = useApp();
-  const rm = useAsync(() => call<Roadmap[]>(`/courses/${encodeURIComponent(course.id)}/roadmaps`).then(latest), [course.id]);
-  const nodes = rm.data?.nodes ?? [];
-  const pct = rm.data ? Math.round(progress ?? localProgress(nodes)) : 0;
+  const rmData = entry?.roadmap ?? null;
+  const rmError = entry?.error;
+  const nodes = rmData?.nodes ?? [];
+  const pct = rmData ? Math.round(progress ?? localProgress(nodes)) : 0;
   const isOpen = (n: RoadmapNode) => !DONE.has(n.status ?? "") && n.status !== "locked";
   const stagesLeft = nodes.filter((n) => (n.type === "topic" || n.type === "milestone") && !DONE.has(n.status ?? ""));
   const next = stagesLeft.find((n) => n.type === "topic" && isOpen(n)) ?? stagesLeft.find(isOpen);
@@ -252,17 +312,17 @@ function CourseCard({ course, L, onHide, progress }: { course: Course; L: Labels
           {title}
         </button>
       </h2>
-      {rm.loading ? (
+      {loading ? (
         <Skeleton height={36} />
-      ) : rm.error ? (
-        <Alert tone="red" action={<Button sm onClick={rm.reload}>{L.retry}</Button>}>
-          {rm.error}
+      ) : rmError ? (
+        <Alert tone="red" action={<Button sm onClick={onRetry}>{L.retry}</Button>}>
+          {rmError}
         </Alert>
       ) : (
         <>
           <Bar value={pct / 100} />
           <div className="row between" style={{ fontSize: 13, flexWrap: "nowrap" }}>
-            <span className="muted en-ellipsis">{!rm.data ? L.noRoadmap : next ? `${L.next}: ${next.title}` : stagesLeft.length ? L.lockedRest : L.allDone}</span>
+            <span className="muted en-ellipsis">{!rmData ? L.noRoadmap : next ? `${L.next}: ${next.title}` : stagesLeft.length ? L.lockedRest : L.allDone}</span>
             <span className="mono" style={{ fontSize: 12 }}>
               {pct}%
             </span>
@@ -316,6 +376,17 @@ export default function Courses() {
   const list = app.courses ?? null;
   const visible = (list ?? []).filter((c) => !hidden.includes(c.id));
   const hiddenCourses = (list ?? []).filter((c) => hidden.includes(c.id));
+  const currentCourseId = app.course?.id;
+  const currentRoadmap = app.roadmap;
+  const coursesKey = (list ?? []).map((c) => c.id).join("\u0000");
+  // Wait for app.roadmap on the selected course so it is reused instead of fetching every course twice.
+  const waitingForSelected = Boolean(currentCourseId && currentRoadmap === undefined);
+  const sharedRm = useAsync<RoadmapMap>(
+    list && list.length && !waitingForSelected
+      ? () => fetchCourseRoadmaps(list, { courseId: currentCourseId, roadmap: currentRoadmap })
+      : null,
+    [coursesKey, currentCourseId, currentRoadmap, waitingForSelected],
+  );
   const name = app.user?.name?.split(" ").slice(-1)[0] ?? "";
 
   return (
@@ -344,7 +415,7 @@ export default function Courses() {
           </Button>
         </div>
       )}
-      <TodayCard L={L} vi={vi} milestones={milestones} />
+      <TodayCard L={L} vi={vi} milestones={milestones} sharedRoadmaps={sharedRm.data} roadmapsLoading={waitingForSelected || sharedRm.loading || (Boolean(list?.length) && !sharedRm.data && !sharedRm.error)} />
       {list === null ? (
         <div className="grid g3" style={{ marginTop: 16 }}>
           <Skeleton height={170} />
@@ -362,6 +433,9 @@ export default function Courses() {
                 course={c}
                 L={L}
                 progress={progress.data?.get(c.id)}
+                entry={sharedRm.data?.[c.id]}
+                loading={(waitingForSelected || sharedRm.loading) && !sharedRm.data?.[c.id]}
+                onRetry={sharedRm.reload}
                 onHide={() => {
                   setHiddenList([...hidden, c.id]);
                   toast(L.hiddenToast);

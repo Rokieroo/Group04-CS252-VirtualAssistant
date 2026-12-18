@@ -26,6 +26,17 @@ function Marked({ text, quote }: { text: string; quote?: string }) {
   );
 }
 
+export type SourceFilePage = { id: string; file_name: string; kind?: string; page: number; text?: string };
+
+/** Filter and order all pages belonging to the same uploaded file/kind as `sourceId`. */
+export function filePagesForSource(rows: SourceFilePage[], sourceId: string, page?: number | null): SourceFilePage[] {
+  const hit = rows.find((r) => r.id === sourceId);
+  if (!hit) return [];
+  return rows
+    .filter((r) => r.file_name === hit.file_name && r.kind === hit.kind && (page == null || r.page === page))
+    .sort((a, b) => a.page - b.page);
+}
+
 /**
  * The cited page itself: the learner's file page from GET /courses/{id}/sources (like the classic
  * SourcePageDialog), or the quote and reference of a catalog source that has no stored page.
@@ -43,11 +54,10 @@ export function SourcePage({ courseId, source, onClose, onRead }: { courseId?: s
       : null,
     [courseId, source.sourceId],
   );
-  const pages = useMemo(() => {
-    const hit = data?.find((r) => r.id === source.sourceId);
-    if (!hit) return [];
-    return data!.filter((r) => r.file_name === hit.file_name && r.kind === hit.kind).sort((a, b) => a.page - b.page);
-  }, [data, source.sourceId]);
+  const pages = useMemo(
+    () => (data && source.sourceId ? filePagesForSource(data, source.sourceId) : []),
+    [data, source.sourceId],
+  );
   const startAt = Math.max(
     0,
     pages.findIndex((p) => (source.page != null ? p.page === source.page : p.id === source.sourceId)),
