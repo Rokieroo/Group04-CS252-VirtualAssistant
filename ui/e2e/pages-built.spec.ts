@@ -7,6 +7,9 @@ async function watchOfflineNetwork(page: Page, baseURL: string) {
   const unexpected: string[] = [];
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(String(err)));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (
@@ -66,6 +69,9 @@ test("a syllabus upload builds the course graph and opens its roadmap offline (#
   await expect(page.locator(".genesis")).toBeVisible();
   await expect(page).toHaveURL(/#roadmap$/, { timeout: 20000 });
   await expect(page.locator(".genesis")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    /Problem Framing/,
+  );
   expect(unexpected).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -81,7 +87,9 @@ test("a recorded stage opens from the roadmap and its stage check works offline 
     .or(page.getByRole("button", { name: "Graph", exact: true }))
     .first()
     .click();
-  await page.locator("#rmGraph [role=button]").first().click();
+  const node = page.locator("#rmGraph [role=button]").first();
+  const before = await node.getAttribute("aria-label");
+  await node.click();
   await page
     .getByRole("dialog", { name: /Stage preview/ })
     .getByRole("link", { name: /Open stage/ })
@@ -101,6 +109,16 @@ test("a recorded stage opens from the roadmap and its stage check works offline 
     .fill("So the solution serves every user and regulator it affects.");
   await page.getByRole("button", { name: "Submit answers" }).click();
   await expect(page.getByRole("heading", { name: "Mastered" })).toBeVisible();
+  await page.goto("./#roadmap");
+  await page
+    .getByRole("tab", { name: "Graph" })
+    .or(page.getByRole("button", { name: "Graph", exact: true }))
+    .first()
+    .click();
+  await expect(page.locator("#rmGraph [role=button]").first()).not.toHaveAttribute(
+    "aria-label",
+    before!,
+  );
   expect(unexpected).toEqual([]);
   expect(errors).toEqual([]);
 });
