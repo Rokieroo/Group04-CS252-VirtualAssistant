@@ -24,7 +24,7 @@ from .models import (
     Roadmap,
     RoadmapNode,
 )
-from .resources import SEARCHES_PER_HOUR, _lock_search_quota, _outcomes, recent_searches
+from .resources import SEARCHES_PER_HOUR, _outcomes, lock_search_quota, recent_searches
 from .schemas import (
     NodeResourcesOut,
     ResourceFeedbackIn,
@@ -65,7 +65,7 @@ def search_node_resources(
     now = request.app.state.now()
     # Hold the learner's quota lock until commit so parallel requests at 19/20 can't
     # both pass the count and go over the hourly limit.
-    _lock_search_quota(db, user.id)
+    lock_search_quota(db, user.id)
     if recent_searches(db, user.id, now) >= SEARCHES_PER_HOUR:
         raise HTTPException(
             429,
