@@ -316,3 +316,189 @@ def test_pdf_garbled_text_layer_keeps_vector_text_when_ocr_is_much_shorter(monke
     )
     monkeypatch.setattr(pdf_mod, "ocr", lambda image: "HUST")
     assert pdf_mod._page_text(fake_page, vector_with_broken_symbols) == vector_with_broken_symbols
+
+
+MATH_NS = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
+
+
+def with_equation(paragraph, omml: str) -> None:
+    """Append a Word equation (OMML) to a python-docx paragraph."""
+    from docx.oxml import parse_xml
+
+    paragraph._p.append(parse_xml(f"<m:oMath {MATH_NS}>{omml}</m:oMath>"))
+
+
+def run(text: str) -> str:
+    return f"<m:r><m:t>{text}</m:t></m:r>"
+
+
+def test_docx_keeps_word_equations_as_latex_text():
+    # Issue #533: formulas live in m:oMath, not w:t, and were dropped from exams.
+    document = docx.Document()
+    question = document.add_paragraph("Question 1: Find ")
+    with_equation(
+        question,
+        "<m:limLow><m:e>" + run("lim") + "</m:e><m:lim>" + run("x→0") + "</m:lim></m:limLow>"
+        "<m:f><m:num>" + run("sin x") + "</m:num><m:den>" + run("x") + "</m:den></m:f>",
+    )
+    roots = document.add_paragraph("Question 4: Prove that ")
+    with_equation(
+        roots,
+        "<m:sSup><m:e>" + run("x") + "</m:e><m:sup>" + run("3") + "</m:sup></m:sSup>"
+        + run("+") + "<m:rad><m:radPr><m:degHide m:val=\"1\"/></m:radPr><m:deg/>"
+        "<m:e>" + run("x") + "</m:e></m:rad>" + run("=1"),
+    )
+    roots.add_run(" has exactly one real root.")
+    table = document.add_table(rows=1, cols=1)
+    with_equation(
+        table.cell(0, 0).paragraphs[0],
+        "<m:nary><m:naryPr><m:chr m:val=\"∑\"/></m:naryPr><m:sub>" + run("k=1")
+        + "</m:sub><m:sup>" + run("n") + "</m:sup><m:e>" + run("k") + "</m:e></m:nary>",
+    )
+    expected = (
+        "Question 1: Find $\\lim_{x→0}\\frac{sin x}{x}$\n"
+        "Question 4: Prove that ${x}^{3}+\\sqrt{x}=1$ has exactly one real root.\n"
+        "$\\sum_{k=1}^{n} k$"
+    )
+    assert DocxFormat().read(saved(document)) == [expected]
+
+
+def test_omml_structures_and_ecma376_edge_cases():
+    from xml.etree import ElementTree as ET
+
+    from app.ingest.omml import math_text
+
+    def eq(inner: str) -> str:
+        return math_text(ET.fromstring(f"<m:oMath {MATH_NS}>{inner}</m:oMath>"))
+
+    # Display equation paragraph (m:oMathPara) skips empty m:oMath children.
+    para = ET.fromstring(
+        f"<m:oMathPara {MATH_NS}>"
+        f"<m:oMath>{run('a=1')}</m:oMath>"
+        "<m:oMath/>"
+        f"<m:oMath>{run('b=2')}</m:oMath>"
+        "</m:oMathPara>"
+    )
+    assert math_text(para) == "$a=1$ $b=2$"
+    assert eq("") == ""
+
+    # Delimiters (m:d), including piecewise open brace with explicit empty endChr.
+    assert eq(
+        "<m:d><m:dPr><m:begChr m:val=\"[\"/><m:endChr m:val=\"]\"/></m:dPr>"
+        f"<m:e>{run('x')}</m:e><m:e>{run('y')}</m:e></m:d>"
+    ) == "$[x|y]$"
+    assert eq(
+        "<m:d><m:dPr><m:begChr m:val=\"{\"/><m:endChr m:val=\"\"/></m:dPr>"
+        f"<m:e>{run('x>0')}</m:e></m:d>"
+    ) == "${x>0$"
+
+    # Fraction variants: binomial (noBar) and linear (lin).
+    assert eq(
+        "<m:f><m:fPr><m:type m:val=\"noBar\"/></m:fPr>"
+        f"<m:num>{run('n')}</m:num><m:den>{run('k')}</m:den></m:f>"
+    ) == "$\\binom{n}{k}$"
+    assert eq(
+        "<m:f><m:fPr><m:type m:val=\"lin\"/></m:fPr>"
+        f"<m:num>{run('a')}</m:num><m:den>{run('b')}</m:den></m:f>"
+    ) == "$a/b$"
+
+    # Bar position: bottom (\underline) vs default top (\overline).
+    assert eq(
+        f"<m:bar><m:barPr><m:pos m:val=\"bot\"/></m:barPr><m:e>{run('x')}</m:e></m:bar>"
+    ) == "$\\underline{x}$"
+    assert eq(f"<m:bar><m:e>{run('x')}</m:e></m:bar>") == "$\\overline{x}$"
+
+    # Radical degree: degHide suppresses even a non-empty <m:deg>.
+    for flag in ('m:val="1"', 'm:val="on"', 'm:val="true"', ""):
+        assert eq(
+            f"<m:rad><m:radPr><m:degHide {flag}/></m:radPr>"
+            f"<m:deg>{run('2')}</m:deg><m:e>{run('x')}</m:e></m:rad>"
+        ) == "$\\sqrt{x}$"
+    assert eq(
+        f"<m:rad><m:deg>{run('3')}</m:deg><m:e>{run('x')}</m:e></m:rad>"
+    ) == "$\\sqrt[3]{x}$"
+
+    # Matrix (m:m) and accents (m:acc).
+    assert eq(
+        "<m:m>"
+        f"<m:mr><m:e>{run('1')}</m:e><m:e>{run('0')}</m:e></m:mr>"
+        f"<m:mr><m:e>{run('0')}</m:e><m:e>{run('1')}</m:e></m:mr>"
+        "</m:m>"
+    ) == "$\\begin{matrix}1 & 0 \\\\ 0 & 1\\end{matrix}$"
+    assert eq(
+        "<m:acc><m:accPr><m:chr m:val=\"\u20d7\"/></m:accPr>"
+        f"<m:e>{run('v')}</m:e></m:acc>"
+    ) == "$\\vec{v}$"
+    assert eq(f"<m:acc><m:e>{run('x')}</m:e></m:acc>") == "$\\hat{x}$"
+
+    # n-ary hide flags and no trailing space on empty operand/function body.
+    assert eq(
+        "<m:nary><m:naryPr><m:chr m:val=\"∑\"/><m:subHide m:val=\"1\"/>"
+        "<m:supHide m:val=\"on\"/></m:naryPr>"
+        f"<m:sub>{run('i=1')}</m:sub><m:sup>{run('n')}</m:sup><m:e/></m:nary>"
+    ) == "$\\sum$"
+    assert eq(f"<m:func><m:fName>{run('sin')}</m:fName><m:e/></m:func>") == "$\\sin$"
+    assert eq(
+        f"<m:func><m:fName>{run('cos')}</m:fName><m:e>{run('x')}</m:e></m:func>"
+    ) == "$\\cos x$"
+    assert eq(
+        f"<m:limUpp><m:e>{run('sup')}</m:e><m:lim>{run('n')}</m:lim></m:limUpp>"
+    ) == "$\\sup^{n}$"
+
+
+def test_docx_handles_empty_math_table_breaks_and_alternate_content():
+    from docx.oxml import parse_xml
+
+    w_ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    mc_ns = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+
+    document = docx.Document()
+
+    # Display equation (m:oMathPara) + empty <m:oMath/> produces no stray delimiters.
+    p_display = document.add_paragraph("Solve ")
+    p_display._p.append(
+        parse_xml(
+            f"<m:oMathPara {MATH_NS}><m:oMath>{run('x+1=0')}</m:oMath></m:oMathPara>"
+        )
+    )
+    p_display._p.append(parse_xml(f"<m:oMath {MATH_NS}/>"))
+
+    # mc:AlternateContent walks only mc:Choice, never duplicating mc:Fallback.
+    p_alt = document.add_paragraph()
+    p_alt._p.append(
+        parse_xml(
+            f"<mc:AlternateContent {mc_ns} {w_ns} {MATH_NS}>"
+            "<mc:Choice Requires=\"wps\">"
+            f"<w:r><w:t>Box </w:t></w:r><m:oMath>{run('y=2')}</m:oMath>"
+            "</mc:Choice>"
+            "<mc:Fallback>"
+            f"<w:r><w:t>Box </w:t></w:r><m:oMath>{run('y=2')}</m:oMath>"
+            "</mc:Fallback>"
+            "</mc:AlternateContent>"
+        )
+    )
+
+    # Table cells keep words apart across <w:br/> and <w:tab/>, skip empty math,
+    # and deduplicate mc:AlternateContent.
+    table = document.add_table(rows=1, cols=2)
+    cell0 = table.cell(0, 0).paragraphs[0]
+    cell0._p.append(
+        parse_xml(f"<w:r {w_ns}><w:t>Line1</w:t><w:br/><w:t>Line2</w:t></w:r>")
+    )
+    cell0._p.append(parse_xml(f"<w:r {w_ns}><w:tab/></w:r>"))
+    cell0._p.append(parse_xml(f"<w:r {w_ns}><w:t>Tabbed</w:t></w:r>"))
+    cell0._p.append(parse_xml(f"<m:oMath {MATH_NS}/>"))
+
+    cell1 = table.cell(0, 1).paragraphs[0]
+    cell1._p.append(
+        parse_xml(
+            f"<mc:AlternateContent {mc_ns} {w_ns}>"
+            "<mc:Choice Requires=\"wps\"><w:r><w:t>Once</w:t></w:r></mc:Choice>"
+            "<mc:Fallback><w:r><w:t>Once</w:t></w:r></mc:Fallback>"
+            "</mc:AlternateContent>"
+        )
+    )
+
+    assert DocxFormat().read(saved(document)) == [
+        "Solve $x+1=0$\nBox $y=2$\nLine1 Line2 Tabbed | Once"
+    ]
