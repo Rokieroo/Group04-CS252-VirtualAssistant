@@ -1,0 +1,109 @@
+"""Overview-page and meta-question filters for formative Stage Checks (#532)."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Sequence
+from typing import Protocol, TypeVar
+
+# Issue #532: a model shown a chapter's contents page or the course syllabus asked
+# "which topic follows ..." and "section 3.5 is titled ...". Those pages go last, and
+# questions about the document instead of the subject are dropped.
+_META_QUESTION_RE = re.compile(
+    r"table\s+of\s+contents|\bmục\s+lục\b"
+    r"|\b(?:section|chapter|unit|part|lesson)\s+[\dIVX]+(?:\.\d+)*,?\s+"
+    r"(?:is|was|are)\s+(?:titled|entitled|called|named)\b"
+    r"|\b(?:title|heading)\s+of\s+(?:the\s+|this\s+)?(?:section|chapter|unit|part|lesson)\b"
+    r"|\bname\s+of\s+(?:the\s+)?(?:section|chapter|unit|part|lesson)\s+[\dIVX]+(?:\.\d+)*\b"
+    r"|\b(?:is|are)\s+(?:titled|entitled)\b"
+    r"|\b(?:mục|chương|bài|phần)\s+(?:[\dIVX]+(?:\.\d+)*|này|trên|sau|trước),?\s+"
+    r"có\s+(?:tiêu\s+đề|tên\s+là)\b"
+    r"|\b(?:tiêu\s+đề|tên)\s+(?:của\s+)?(?:mục|chương|bài|phần)\s+[\dIVX]+(?:\.\d+)*\b"
+    r"|\b(?:according\s+to|in|mentioned\s+in|listed\s+in)\s+the\s+(?:course\s+)?"
+    r"(?:syllabus|outline|course\s+overview)\b"
+    r"|\b(?:mentioned|listed)\s+in\s+the\s+(?:course\s+)?(?:syllabus|outline)\b"
+    r"|\b(?:theo|trong)\s+(?:đề\s+cương|syllabus|chương\s+trình\s+môn\s+học)\b"
+    r"|\bwhich\s+(?:topic|section|chapter|lesson|heading)\s+(?:immediately\s+)?"
+    r"(?:follows|precedes|comes\s+(?:after|before)|is\s+listed)",
+    re.IGNORECASE,
+)
+_CONTENTS_HEADING_RE = re.compile(
+    r"^\s*(?:table\s+of\s+contents|contents|mục\s+lục)\s*$", re.IGNORECASE | re.MULTILINE
+)
+# "2.3 Derivatives and rates of change ........ 45" or "Chapter 3 Limits 112". A plain
+# "1. Find f(2) when x = 4" exercise line is not one: it needs leaders, a chapter word
+# or a two-level number, and no "=" or "?".
+_CONTENTS_LINE_RE = re.compile(
+    r"^\s*(?:"
+    r"[^=?\n]*\S\s*(?:\.{3,}|…+)\s*\d{1,4}"
+    r"|(?:chapter|chương|section|part|phần|unit)\s+[\dIVX]+[.:]?\s+[^=?\n]*\S\s+\d{1,4}"
+    r"|\d+\.\d+(?:\.\d+)*\.?\s+[^=?\n]*[A-Za-zÀ-ỹ][^=?\n]*\s\d{1,4}"
+    r")\s*$",
+    re.IGNORECASE,
+)
+_OVERVIEW_MARKERS = (
+    "course description",
+    "course objectives",
+    "course learning outcomes",
+    "learning outcomes",
+    "course outline",
+    "course syllabus",
+    "assessment plan",
+    "textbooks",
+    "grading policy",
+    "mô tả học phần",
+    "mục tiêu học phần",
+    "chuẩn đầu ra",
+    "đề cương",
+    "kế hoạch giảng dạy",
+    "phương pháp đánh giá",
+)
+_SYLLABUS_NAME_RE = re.compile(r"syllabus|đề\s*cương|de[\s_-]*cuong|outline", re.IGNORECASE)
+
+
+class _PassageLike(Protocol):
+    text: str
+    source_ref: str
+
+
+_P = TypeVar("_P", bound=_PassageLike)
+
+
+def is_contents_line(line: str) -> bool:
+    """True when a single line looks like a table-of-contents entry."""
+    return bool(_CONTENTS_LINE_RE.match(unicodedata.normalize("NFC", line or "")))
+
+
+def is_overview_page(text: str, source_ref: str = "") -> bool:
+    """True for a contents page or a syllabus/overview page rather than course content."""
+    ref = unicodedata.normalize("NFC", source_ref or "")
+    if _SYLLABUS_NAME_RE.search(ref):
+        return True
+    body = unicodedata.normalize("NFC", text or "")
+    if _CONTENTS_HEADING_RE.search(body):
+        return True
+    lines = [line for line in body.splitlines() if line.strip()]
+    entries = sum(1 for line in lines if _CONTENTS_LINE_RE.match(line))
+    if entries >= 4 and entries * 2 >= len(lines):
+        return True
+    lowered = body.casefold()
+    return sum(marker in lowered for marker in _OVERVIEW_MARKERS) >= 2
+
+
+def is_meta_question(prompt: str) -> bool:
+    """True when a question asks about the document (contents, headings, syllabus lists)."""
+    return bool(_META_QUESTION_RE.search(unicodedata.normalize("NFC", prompt or "")))
+
+
+def content_first(passages: Sequence[_P]) -> list[_P]:
+    """Keep the given order, but move contents and overview pages behind the rest."""
+    return sorted(passages, key=lambda p: is_overview_page(p.text, p.source_ref))
+
+
+__all__ = [
+    "content_first",
+    "is_contents_line",
+    "is_meta_question",
+    "is_overview_page",
+]

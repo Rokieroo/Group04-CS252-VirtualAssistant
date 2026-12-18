@@ -1,16 +1,25 @@
 """Stage Check asks about the subject, not a contents page or the syllabus (issue #532)."""
 
 import json
+import unicodedata
 
 import pytest
+from conftest import register
 
-from app.formative import is_meta_question, is_overview_page
+from app.formative import (
+    content_first,
+    is_contents_line,
+    is_meta_question,
+    is_overview_page,
+)
 from app.formative.generator import (
     SourcePassage,
     _build_llm_prompt,
     generate_formative_questions,
 )
 from app.llm import FakeLLM
+from assistant.backend.formative_repository import _node_passages
+from assistant.backend.models import Source
 
 CONTENTS = """Chapter 2 Derivatives
 Contents
@@ -46,6 +55,7 @@ EXERCISES = """1. Find f'(2) when f(x) = x^3 + 4
         (CONTENTS_NO_HEADING, "Chapter 2.pdf · p.2"),
         (SYLLABUS, "notes.pdf · p.1"),
         (LESSON, "Course syllabus_APCS_MTH251_HK1.2526.docx · p.2"),
+        (LESSON, unicodedata.normalize("NFD", "Đề cương MTH251.docx · p.1")),
         ("Mục lục\nBài 1 Giới hạn 5\nBài 2 Đạo hàm 12", "Toán 11.pdf · p.3"),
     ],
 )
@@ -67,6 +77,9 @@ def test_lessons_and_exercises_are_not_overview(text):
         "In Chapter 3, section 3.5 is titled 'The ____ rule'.",
         "Which specific techniques are mentioned in the syllabus for computing integrals?",
         "Theo đề cương, chương 2 học những nội dung nào?",
+        "Mục 2.4 có tên là gì?",
+        "Chương 3 có tiêu đề là gì?",
+        "What is the title of section 2.3?",
     ],
 )
 def test_questions_about_the_document_are_meta(prompt):
@@ -79,6 +92,7 @@ def test_questions_about_the_document_are_meta(prompt):
         "What is the derivative of sin(x^2) by the chain rule?",
         "Which rule gives the derivative of a composite function f(g(x))?",
         "Theo quy tắc chuỗi, đạo hàm của sin(x^2) là gì?",
+        "Quy tắc đạo hàm hàm hợp có tên là gì?",
     ],
 )
 def test_questions_about_the_subject_are_kept(prompt):
@@ -135,8 +149,100 @@ def test_llm_questions_about_headings_are_dropped(monkeypatch):
 
 
 def test_offline_questions_never_blank_a_contents_line():
+    assert is_contents_line("2.4 The chain rule ........ 68")
+    assert not is_contents_line("1. Find f(2) when x = 4")
     result = generate_formative_questions(
         "Derivatives and Chain Rule", PASSAGES, llm=None, language="en", count=4
     )
     assert result.questions
     assert not any("........" in q.prompt for q in result.questions)
+
+
+def test_offline_fallback_prefers_lesson_over_keyword_dense_syllabus():
+    dense_syllabus = (
+        "Course description: Overview of calculus concepts and assessment policies.\n"
+        "Course learning outcomes: Apply derivatives, chain rule, implicit differentiation, "
+        "and parametric slopes across composite functions.\n"
+        "Textbooks: Stewart, Calculus."
+    )
+    lesson_body = (
+        "The tangent slope measures the instantaneous rate of change along a smooth curve.\n"
+        "To differentiate sin(x^2), treat x^2 as the inner function g(x) before multiplying.\n"
+        "The outer cosine factor combines with the inner factor to yield 2x cos(x^2)."
+    )
+    passages = [
+        _passage("Course syllabus_MTH251.docx · p.2", 2, dense_syllabus, "syl"),
+        _passage("Chapter 2.pdf · p.9", 9, lesson_body, "lesson"),
+    ]
+    assert [p.source_id for p in content_first(passages)] == ["lesson", "syl"]
+    result = generate_formative_questions(
+        "Derivatives Chain Rule Implicit Differentiation",
+        passages,
+        llm=None,
+        language="en",
+        count=3,
+    )
+    assert len(result.questions) == 3
+    assert {q.source_id for q in result.questions} == {"lesson"}
+
+
+def test_node_passages_ranks_material_ahead_of_higher_hit_contents_and_syllabus(app, client):
+    token = register(client, email="passages@example.com")["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Calculus", "code": "MTH251", "language": "en"},
+    ).json()
+    rm = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={
+            "nodes": [
+                {"title": "Derivatives Chain Rule Differentiation", "week": 2, "type": "topic"}
+            ]
+        },
+    ).json()
+    node_id = rm["nodes"][0]["id"]
+    with app.state.database.sessions() as db:
+        db.add_all(
+            [
+                Source(
+                    id="src-toc",
+                    course_id=course["id"],
+                    kind="material",
+                    file_name="Chapter 2.pdf",
+                    page=2,
+                    text=CONTENTS,
+                ),
+                Source(
+                    id="src-syl",
+                    course_id=course["id"],
+                    kind="syllabus",
+                    file_name="Course syllabus_MTH251.docx",
+                    page=1,
+                    text=(
+                        "Course description: Derivatives, chain rule, differentiation formulas.\n"
+                        "Course learning outcomes: Apply derivatives and chain rule "
+                        "differentiation.\n"
+                        "Textbooks: Stewart, Calculus."
+                    ),
+                ),
+                Source(
+                    id="src-lesson",
+                    course_id=course["id"],
+                    kind="material",
+                    file_name="Chapter 2.pdf",
+                    page=9,
+                    text=(
+                        "The chain rule gives the rate of change of a composite function f(g(x)) "
+                        "by multiplying the outer and inner factors."
+                    ),
+                ),
+            ]
+        )
+        db.commit()
+        passages = _node_passages(
+            db, node_id, "Derivatives Chain Rule Differentiation", course["id"]
+        )
+    assert [p.source_id for p in passages] == ["src-lesson", "src-toc", "src-syl"]
