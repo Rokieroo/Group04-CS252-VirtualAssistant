@@ -32,15 +32,17 @@ def parse_limits(name: str, value: str) -> dict[str, int]:
 def remaining_calls(db: Session, user_id: str, now: datetime) -> dict[str, int]:
     """Calls each limited provider may still make today for ``user_id``.
 
-    shortcut: workers read the count before their own calls are logged, so searches
-    running at the same moment can overshoot by one search's calls; take a row lock
-    per provider if a vendor ever bills overage.
+    Workers read the count before their own calls are logged, so on PostgreSQL each
+    limited provider's advisory lock is held until the caller's transaction ends:
+    searches on 4 API workers and the background worker then take turns per provider
+    and can't all spend the same remaining calls.
     """
     daily = parse_limits(DAILY_ENV, os.getenv(DAILY_ENV, ""))
     per_learner = parse_limits(LEARNER_ENV, os.getenv(LEARNER_ENV, ""))
     limited = daily.keys() | per_learner.keys()
     if not limited:
         return {}
+    _lock_providers(db, limited)
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     used = {
         provider: (everyone, mine)
@@ -62,3 +64,17 @@ def remaining_calls(db: Session, user_id: str, now: datetime) -> dict[str, int]:
             caps.append(per_learner[provider] - mine)
         remaining[provider] = max(0, min(caps))
     return remaining
+
+
+def _lock_providers(db: Session, providers) -> None:
+    """Take each provider's transaction-scoped advisory lock on PostgreSQL.
+
+    Locks are taken in sorted order so two searches limited on the same providers
+    never wait on each other in a cycle. SQLite runs one writer at a time already.
+    """
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    for provider in sorted(providers):
+        db.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(f"provider_quota:{provider}", 0)))
+        )

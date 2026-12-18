@@ -59,6 +59,16 @@ def retire_pointer(db, pointer_id: str, now) -> None:
     db.flush()
 
 
+def _admin_row(row: ExercisePointer, subjects: list[str]) -> dict:
+    return {
+        **_shown(row),
+        "subjects": subjects,
+        "http_status": row.http_status,
+        "last_checked_at": row.last_checked_at,
+        "alive": row.failed_checks < DEAD_AFTER,
+    }
+
+
 def all_pointers(db) -> list[dict]:
     """Every pointer in the catalog with its subjects and last link check, for the admin page."""
     subjects = defaultdict(list)
@@ -69,16 +79,19 @@ def all_pointers(db) -> list[dict]:
         .where(ExercisePointer.retired_at.is_(None))
         .order_by(ExercisePointer.title, ExercisePointer.section)
     )
-    return [
-        {
-            **_shown(row),
-            "subjects": subjects[row.id],
-            "http_status": row.http_status,
-            "last_checked_at": row.last_checked_at,
-            "alive": row.failed_checks < DEAD_AFTER,
-        }
-        for row in rows
-    ]
+    return [_admin_row(row, subjects[row.id]) for row in rows]
+
+
+def admin_pointer(db, row: ExercisePointer) -> dict:
+    """One pointer as the admin page lists it, without reading the whole catalog."""
+    subjects = list(
+        db.scalars(
+            select(ExercisePointerSubject.subject_id)
+            .where(ExercisePointerSubject.pointer_id == row.id)
+            .order_by(ExercisePointerSubject.subject_id)
+        )
+    )
+    return _admin_row(row, subjects)
 
 
 # --- nodes (learner) ---------------------------------------------------------------

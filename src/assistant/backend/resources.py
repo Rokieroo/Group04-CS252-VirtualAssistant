@@ -261,7 +261,7 @@ def recent_searches(db: Session, user_id: str, now: datetime) -> int:
     )
 
 
-def _lock_search_quota(db: Session, user_id: str) -> None:
+def lock_search_quota(db: Session, user_id: str) -> None:
     """Serialize per-learner hourly search quota checks within the transaction on PostgreSQL."""
     if db.get_bind().dialect.name == "postgresql":
         db.execute(
@@ -275,7 +275,7 @@ def _lock_search_quota(db: Session, user_id: str) -> None:
 
 def request_search(db: Session, node_id: str, user_id: str, now: datetime) -> Job | None:
     """Queue the node's external search at most once a day, within the hourly budget."""
-    _lock_search_quota(db, user_id)
+    lock_search_quota(db, user_id)
     if recent_searches(db, user_id, now) >= SEARCHES_PER_HOUR:
         return None
     return enqueue(
@@ -295,7 +295,7 @@ def request_searches(
     unique_ids = list(dict.fromkeys(node_ids))
     if not unique_ids:
         return []
-    _lock_search_quota(db, user_id)
+    lock_search_quota(db, user_id)
     remaining = max(0, SEARCHES_PER_HOUR - recent_searches(db, user_id, now))
     if remaining == 0:
         return []
