@@ -19,7 +19,7 @@ from app.catalog.proficiency import (
     proficiency_fit,
     target_proficiency_from_learner,
 )
-from app.catalog.taxonomy import encode, normalize
+from app.catalog.taxonomy import encode, named_by_alias, normalize
 from app.retrieval.bm25 import _PositiveIdfBM25
 from app.vetting.policy import DomainTier
 from app.vetting.score import THRESHOLD, authority, total
@@ -159,17 +159,27 @@ class CatalogIndex:
         if not len(pool):
             return ()
         # The node's own title is the query: outcomes describe the whole course, so adding
-        # them made every source of the course look relevant to every node of it.
-        _, query_terms, query_vector = _title(node["title"])
-        lexical = self._coverage(pool, query_terms)
-        similarity, vector_of = self._similarity(node, pool, query_vector)
-        topical = (lexical + similarity) / 2
-        # Gate topical eligibility strictly on MIN_COVERAGE / MIN_SIMILARITY BEFORE
-        # proficiency_fit can influence ordering, so level fit never promotes off-topic hits.
-        eligible_mask = (lexical >= MIN_COVERAGE) | (similarity >= MIN_SIMILARITY)
-        eligible_indices = np.flatnonzero(eligible_mask)
-        if not len(eligible_indices):
+        # them made every source of the course look relevant to every node of it. A title
+        # that only calls a tagged subject by an alias, and so matches nothing, falls back
+        # to that subject's name ("Orientation" -> "Problem framing", #526).
+        queries = [node["title"]]
+        alias = named_by_alias(node["title"], subjects, node["language"])
+        if alias:
+            queries.append(alias)
+        for query in queries:
+            _, query_terms, query_vector = _title(query)
+            lexical = self._coverage(pool, query_terms)
+            similarity, vector_of = self._similarity(node, pool, query_vector)
+            # Gate topical eligibility strictly on MIN_COVERAGE / MIN_SIMILARITY BEFORE
+            # proficiency_fit can influence ordering, so level fit never promotes
+            # off-topic hits.
+            eligible_mask = (lexical >= MIN_COVERAGE) | (similarity >= MIN_SIMILARITY)
+            eligible_indices = np.flatnonzero(eligible_mask)
+            if len(eligible_indices):
+                break
+        else:
             return ()
+        topical = (lexical + similarity) / 2
         eligible_pool = pool[eligible_indices]
         textbook = self._textbook(node, eligible_pool)
         fits = np.array(

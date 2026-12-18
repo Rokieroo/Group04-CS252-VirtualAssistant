@@ -465,8 +465,11 @@ resources:
   # (openstax.org/rex/sitemaps/<book>.xml) and the licenses from the OpenStax
   # CMS API (Calculus Volume 1 and Algebra and Trigonometry 2e: CC BY-NC-SA 4.0);
   # the MIT OCW page states CC BY-NC-SA 4.0; Wikipedia articles were found by
-  # search on their own wiki. As every entry here, they reach learners only
-  # after verification (#101).
+  # search on their own wiki. The two Khan Academy videos (Vietnamese "Toán lớp 11
+  # (Việt Nam)" course, lesson "Giá trị lượng giác của góc") come from the
+  # vi.khanacademy.org sitemap, with titles read on the lesson page, which states
+  # CC BY-NC-SA 4.0. As every entry here, they reach learners only after
+  # verification (#101).
 
   # --- math.limits: limits and continuity (university, English) ----------------
   - title: "Limit of a function"
@@ -536,4 +539,22 @@ resources:
     license: CC-BY-SA-4.0
     lang: vi
     level: k12
+    subjects: [k12.trigonometry]
+
+  - title: "Giá trị lượng giác của góc π/4"
+    url: https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/solving-triangle-unit-circle
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    lang: vi
+    level: k12
+    course: "Toán lớp 11 (Việt Nam)"
+    subjects: [k12.trigonometry]
+
+  - title: "Giá trị lượng giác của hai góc hơn kém nhau π/2"
+    url: https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/trig-angle-rotations
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    lang: vi
+    level: k12
+    course: "Toán lớp 11 (Việt Nam)"
     subjects: [k12.trigonometry]

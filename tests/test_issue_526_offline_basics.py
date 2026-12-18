@@ -3,8 +3,10 @@
 QA's re-test (docs/qa/reports/lifecycle-round-2-2026-12-15.md, 5.2) saw no source
 and no exercise on three first stages of a local SQLite run:
 
-- "Orientation" (CSC10014) is not covered here: the matcher needs a source title
-  that shares words with the stage title, and no registry source names it.
+- "Orientation" (CSC10014) tags to Problem framing, whose alias it is, but no
+  source title says "orientation", so the matcher found none. It now falls back to
+  the subject's name. The sample catalog has two such sources in English, so the
+  stage shows them and stays a gap until the catalog has a third.
 - "Limits and continuity" (a calculus course) and "Bài 1" of Toán 11 (lượng
   giác): no fine subject, no hand-listed source and no exercise pointer existed.
   They now tag ``math.limits`` and ``k12.trigonometry``, each with hand-listed
@@ -20,8 +22,9 @@ from app.catalog.connectors.base import check_record
 from app.catalog.connectors.manual_yaml import ManualYamlConnector
 from app.catalog.pointers import load_pointers
 from app.catalog.sources import load_sources
-from app.catalog.taxonomy import tag_node
+from app.catalog.taxonomy import named_by_alias, tag_node
 from assistant.backend.catalog_ingest import upsert_records
+from assistant.backend.catalog_snapshot import SAMPLE, load_snapshot, read_snapshot
 from assistant.backend.models import Resource, ResourceVerification
 from assistant.backend.pointer_repository import save_pointer
 
@@ -190,8 +193,36 @@ def test_once_verified_the_sources_tab_fills_both_stages(app, client, clock):
     # Calculus: Wikipedia, MIT OCW and OpenStax, at most two per site.
     assert found["math.limits"]["status"] == "ready"
     assert found["math.limits"]["source_count"] >= 3
-    # Toán 11: only Vietnamese Wikipedia among registry sources, and the matcher takes
-    # two sources per site, so the stage shows two and stays a gap to fill (#526).
+    # Toán 11: Vietnamese Wikipedia and Khan Academy in Vietnamese, two per site.
     trig = found["k12.trigonometry"]
-    assert trig["source_count"] == 2
-    assert all("vi.wikipedia.org" in s["url"] for s in trig["sources"])
+    assert trig["status"] == "ready"
+    assert trig["source_count"] >= 3
+    sites = {s["url"].split("/")[2] for s in trig["sources"]}
+    assert sites == {"vi.wikipedia.org", "vi.khanacademy.org"}
+
+
+def test_a_title_that_is_only_an_alias_falls_back_to_the_subject_name():
+    assert named_by_alias("Orientation", {"ct.framing"}) == "Problem framing"
+    assert named_by_alias("Orientation", {"ct.framing"}, "vi") == "Xác định vấn đề"
+    assert named_by_alias("Problem framing", {"ct.framing"}) is None
+    assert named_by_alias("Orientation", {"math.limits"}) is None
+
+
+def test_orientation_shows_problem_framing_sources_from_the_sample(app, client, clock):
+    with app.state.database.sessions() as db:
+        load_snapshot(db, read_snapshot(SAMPLE), clock[0], restamp_by="test:526")
+        db.commit()
+    headers = _auth(client, "orientation@example.com")
+    (node,) = _course(
+        client,
+        headers,
+        "Problem Framing and Solution Architecture",
+        "university",
+        "en",
+        [{"title": "Orientation", "week": 1, "type": "topic"}],
+    )
+    response = client.get(f"/api/v1/concepts/{node['id']}/sources", headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["source_count"] >= 2
+    assert all("Problem" in s["title"] for s in body["sources"])

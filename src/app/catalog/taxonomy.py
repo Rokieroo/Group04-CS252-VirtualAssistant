@@ -79,6 +79,25 @@ def _by_id():
     return {row["id"]: row for row in subjects()}
 
 
+def named_by_alias(title, subject_ids, language="en"):
+    """The name of a tagged subject that ``title`` only calls by one of its aliases.
+
+    A stage titled "Orientation" tags to Problem framing, whose alias it is, yet no
+    source title says "orientation": the matcher can then look for the subject's own
+    name instead (#526). None when the title is no alias, or is already the name.
+    """
+    key = normalize(title)
+    for subject_id in sorted(subject_ids):
+        row = _by_id().get(subject_id)
+        if row is None:
+            continue
+        names = {normalize(row["name"]), normalize(row.get("name_vi") or "")}
+        if key in names or key not in {normalize(a) for a in row.get("aliases", [])}:
+            continue
+        return row["name_vi"] if language == "vi" and row.get("name_vi") else row["name"]
+    return None
+
+
 @lru_cache(maxsize=1)
 def _topic_labels():
     """Depth-3 subject id -> the names and aliases its vector is built from."""
