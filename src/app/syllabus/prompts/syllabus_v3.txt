@@ -68,6 +68,9 @@ Rules:
   [Page N]), NEVER an internal printed book or table-of-contents page number (like "... 29",
   "... 53", or "Trang 74"). Never guess a source_page.
 - Copy titles, course names, and topics verbatim in their language; do not translate or invent.
+- When a program_curriculum prints a course under both a Vietnamese and an English name, copy
+  the name in its stated language of instruction ("Ngôn ngữ giảng dạy: Tiếng Anh" means the
+  English name); when it states none, copy the first name printed. Never mix the two in one title.
 - Use null for any scalar field the document does not state.
 - A due "week 8" or "tuần 8" sets due_week 8. Dates written day first (07/09/2026) mean
   7 September 2026.

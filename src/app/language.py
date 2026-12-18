@@ -1,5 +1,9 @@
 """Lightweight language cues for English and Vietnamese text."""
 
+import re
+import unicodedata
+from collections.abc import Iterable
+
 # Shared accents such as "é" do not identify Vietnamese by themselves.
 _VIETNAMESE = frozenset(
     "ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ"
@@ -16,3 +20,32 @@ def detect_language(text: str) -> str:
     if sum(char.isascii() for char in letters) >= 0.9 * len(letters):
         return "en"
     return "other"
+
+
+# "1.8. Ngôn ngữ giảng dạy: Tiếng Anh" / "Language of instruction: English" (issue #530).
+_TEACHING_LANGUAGE = re.compile(
+    r"(?:ngôn\s+ngữ\s+(?:giảng\s+dạy|đào\s+tạo)|language\s+of\s+instruction|"
+    r"(?:teaching|instruction(?:al)?)\s+language)\s*[:\-–]\s*"
+    r"(tiếng\s+anh|tiếng\s+việt|english|vietnamese)",
+    re.IGNORECASE,
+)
+
+
+def teaching_language(text: str) -> str | None:
+    """`en` or `vi` when a curriculum states its language of instruction, else None."""
+    match = _TEACHING_LANGUAGE.search(unicodedata.normalize("NFC", text or ""))
+    if match is None:
+        return None
+    return "en" if match.group(1).casefold() in {"tiếng anh", "english"} else "vi"
+
+
+def program_language(raw_text: str, titles: Iterable[str]) -> str | None:
+    """A curriculum's language: the stated language of instruction, else most titles'."""
+    stated = teaching_language(raw_text)
+    if stated:
+        return stated
+    votes = [detect_language(title) for title in titles]
+    english, vietnamese = votes.count("en"), votes.count("vi")
+    if not english and not vietnamese:
+        return None
+    return "en" if english > vietnamese else "vi"
