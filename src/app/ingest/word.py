@@ -15,6 +15,8 @@ _P, _TABLE, _ROW, _CELL = qn("w:p"), qn("w:tbl"), qn("w:tr"), qn("w:tc")
 _TEXT, _TAB, _BREAK, _RETURN = qn("w:t"), qn("w:tab"), qn("w:br"), qn("w:cr")
 _RENDERED_BREAK, _BREAK_BEFORE = qn("w:lastRenderedPageBreak"), qn("w:pageBreakBefore")
 _TYPE = qn("w:type")
+_MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+_ALT_CONTENT, _MC_CHOICE = _MC + "AlternateContent", _MC + "Choice"
 
 
 class DocxFormat(DocumentFormat):
@@ -63,12 +65,12 @@ class _PageWriter:
         self._end_line()
 
     def _walk(self, node) -> None:
-        for child in node:
+        for child in _iter_children(node):
             if child.tag in (MATH, MATH_PARA):
                 # Equations keep their text in m:t, which the w:t branch below never sees.
-                self.line.append(f" {math_text(child)} ")
-                continue
-            if child.tag == _TEXT:
+                if eq := math_text(child):
+                    self.line.append(f" {eq} ")
+            elif child.tag == _TEXT:
                 self.line.append(child.text or "")
             elif child.tag == _TAB:
                 self.line.append(" ")
@@ -78,7 +80,8 @@ class _PageWriter:
                 self._new_page()
             elif child.tag in (_BREAK, _RETURN):
                 self._end_line()
-            self._walk(child)
+            else:
+                self._walk(child)
 
     def _table(self, table) -> None:
         # One line per row, "cell | cell", so the row/column structure survives (spec 9.2).
@@ -105,14 +108,31 @@ class _PageWriter:
             self.pages.append([])
 
 
-def _inline_text(node) -> str:
-    """A table cell paragraph's text, equations included, on one line."""
-    parts = []
+def _iter_children(node):
+    """Yield logical children, picking only mc:Choice inside mc:AlternateContent."""
     for child in node:
+        if child.tag == _ALT_CONTENT:
+            choice = child.find(_MC_CHOICE)
+            yield choice if choice is not None else child
+        else:
+            yield child
+
+
+def _collect_inline(node, parts: list[str]) -> None:
+    for child in _iter_children(node):
         if child.tag in (MATH, MATH_PARA):
-            parts.append(f" {math_text(child)} ")
+            if eq := math_text(child):
+                parts.append(f" {eq} ")
         elif child.tag == _TEXT:
             parts.append(child.text or "")
-        else:
-            parts.append(_inline_text(child))
+        elif child.tag in (_TAB, _BREAK, _RETURN):
+            parts.append(" ")
+        elif child.tag != _RENDERED_BREAK:
+            _collect_inline(child, parts)
+
+
+def _inline_text(node) -> str:
+    """A table cell paragraph's text, equations included, on one line."""
+    parts: list[str] = []
+    _collect_inline(node, parts)
     return " ".join("".join(parts).split())
