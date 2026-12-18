@@ -46,6 +46,7 @@
       "companion_mode": "buddy",
       "parental_consent": false,
       "parental_consent_at": null,
+      "language": null,
       "girlfriend_access": "hidden"
     },
     "GET /courses": [
@@ -1868,7 +1869,20 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000147/materials": {
       "node_id": "00000000-0000-0000-0000-000000000147",
-      "files": []
+      "files": [
+        {
+          "file_name": "Practice.txt",
+          "status": "suggested",
+          "pages": [
+            {
+              "source_id": "00000000-0000-0000-0000-000000000152",
+              "page": 1,
+              "confidence": 0.3,
+              "method": "auto"
+            }
+          ]
+        }
+      ]
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000147/exercises": {
       "node_id": "00000000-0000-0000-0000-000000000147",
@@ -1942,7 +1956,20 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000149/materials": {
       "node_id": "00000000-0000-0000-0000-000000000149",
-      "files": []
+      "files": [
+        {
+          "file_name": "Practice.txt",
+          "status": "suggested",
+          "pages": [
+            {
+              "source_id": "00000000-0000-0000-0000-000000000152",
+              "page": 1,
+              "confidence": 0.3,
+              "method": "auto"
+            }
+          ]
+        }
+      ]
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000149/exercises": {
       "node_id": "00000000-0000-0000-0000-000000000149",
@@ -1979,7 +2006,20 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000014a/materials": {
       "node_id": "00000000-0000-0000-0000-00000000014a",
-      "files": []
+      "files": [
+        {
+          "file_name": "Practice.txt",
+          "status": "suggested",
+          "pages": [
+            {
+              "source_id": "00000000-0000-0000-0000-000000000152",
+              "page": 1,
+              "confidence": 0.3,
+              "method": "auto"
+            }
+          ]
+        }
+      ]
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000014a/exercises": {
       "node_id": "00000000-0000-0000-0000-00000000014a",
@@ -2206,7 +2246,20 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000014f/materials": {
       "node_id": "00000000-0000-0000-0000-00000000014f",
-      "files": []
+      "files": [
+        {
+          "file_name": "Practice.txt",
+          "status": "suggested",
+          "pages": [
+            {
+              "source_id": "00000000-0000-0000-0000-000000000152",
+              "page": 1,
+              "confidence": 0.3,
+              "method": "auto"
+            }
+          ]
+        }
+      ]
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000014f/exercises": {
       "node_id": "00000000-0000-0000-0000-00000000014f",
@@ -2243,7 +2296,20 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000150/materials": {
       "node_id": "00000000-0000-0000-0000-000000000150",
-      "files": []
+      "files": [
+        {
+          "file_name": "Practice.txt",
+          "status": "suggested",
+          "pages": [
+            {
+              "source_id": "00000000-0000-0000-0000-000000000152",
+              "page": 1,
+              "confidence": 0.3,
+              "method": "auto"
+            }
+          ]
+        }
+      ]
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000150/exercises": {
       "node_id": "00000000-0000-0000-0000-000000000150",
