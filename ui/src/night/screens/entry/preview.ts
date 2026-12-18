@@ -10,9 +10,8 @@
 import { call } from "../../../api/backend";
 import type { RoadmapNode } from "../../../api/types";
 import mock from "../../../demo-data/pathly-v1-mock.json";
-import { sampleRequest } from "../../../demo/sampleRequest";
 import type { Course } from "../../data/AppData";
-import { isFreshPreview, previewRoute, previewState } from "../../data/preview";
+import { isFreshPreview, previewRoute, previewState, recordedRequest } from "../../data/preview";
 import { previewProgramMap } from "../program/preview";
 import type { ProgramMap } from "./pipeline";
 
@@ -21,7 +20,7 @@ const SAMPLE_ROADMAP = "00000000-0000-0000-0000-000000000143";
 const SAMPLE_SYLLABUS = "00000000-0000-0000-0000-00000000013b";
 const S = SAMPLE_COURSE.replace(/-/g, "\\-");
 
-const recorded = async <T,>(path: string): Promise<T> => (await sampleRequest("/api/v1" + path)).json() as Promise<T>;
+const recorded = async <T,>(path: string): Promise<T> => (await recordedRequest("/api/v1" + path)).json() as Promise<T>;
 const fail = (status: number, detail: string) => Response.json({ detail }, { status });
 
 /**

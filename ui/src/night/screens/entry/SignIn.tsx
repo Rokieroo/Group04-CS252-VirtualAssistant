@@ -7,7 +7,6 @@ import { useApp } from "../../data/AppData";
 import { navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Legend, Seg } from "../../ui/kit";
-import "./preview";
 import "./entry.css";
 
 type Mode = "login" | "register";

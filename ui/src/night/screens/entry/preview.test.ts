@@ -7,9 +7,9 @@ import { installPreview } from "../../data/preview";
 import "../program/preview";
 import "./preview";
 
-beforeEach(() => {
+beforeEach(async () => {
   sessionStorage.clear();
-  installPreview();
+  await installPreview();
 });
 afterEach(() => {
   installSampleTransport();

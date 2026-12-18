@@ -23,7 +23,6 @@ import {
   type ActiveMode,
   type Mood,
 } from "../companion";
-import "../preview";
 
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
 

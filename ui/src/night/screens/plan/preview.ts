@@ -5,8 +5,7 @@
  */
 import type { Entry, Plan, Task } from "../../../api";
 import type { Roadmap } from "../../../api/types";
-import { sampleRequest } from "../../../demo/sampleRequest";
-import { previewRoute, previewState } from "../../data/preview";
+import { previewRoute, previewState, recordedRequest } from "../../data/preview";
 
 const TASKS = "plan.tasks";
 const ENTRIES = "plan.entries";
@@ -15,7 +14,7 @@ const tasks = () => previewState.read<Task[]>(TASKS, []);
 const entries = () => previewState.read<Entry[]>(ENTRIES, []);
 const uid = () => (globalThis.crypto?.randomUUID?.() ?? `p-${Date.now()}-${Math.random().toString(16).slice(2)}`);
 const recorded = async <T>(url: URL, path: string): Promise<T | null> => {
-  const res = await sampleRequest(new URL("/api/v1" + path, url).toString());
+  const res = await recordedRequest(new URL("/api/v1" + path, url).toString());
   return res.ok ? ((await res.json()) as T) : null;
 };
 

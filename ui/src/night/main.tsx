@@ -8,13 +8,15 @@ import "./theme/fonts";
 import "./theme/tokens.css";
 import "./theme/night.css";
 
-// Without a backend the Night UI runs on recorded sample data (see data/preview.ts).
-if (!backendEnabled) installPreview();
 // Before the first render, so a saved theme mode or accent never flashes the default.
 applySavedTheme();
 
-createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <NightApp />
-  </React.StrictMode>,
+// Without a backend the Night UI runs on recorded sample data (see data/preview.ts); its routes
+// must be in place before the first request.
+void (backendEnabled ? Promise.resolve() : installPreview()).then(() =>
+  createRoot(document.getElementById("root")!).render(
+    <React.StrictMode>
+      <NightApp />
+    </React.StrictMode>,
+  ),
 );

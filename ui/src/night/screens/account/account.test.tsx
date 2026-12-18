@@ -643,7 +643,7 @@ it("keeps rows a refresh brought in while a decision was pending", async () => {
 
 it("keeps preview catalog decisions when session storage refuses writes", async () => {
   previewState.reset();
-  installPreview();
+  await installPreview();
   const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
     throw new DOMException("full", "QuotaExceededError");
   });

@@ -5,8 +5,7 @@
  * Everything else (sources, exercises, the one sample Ask question, hints level 1, reviews) comes
  * from the recording.
  */
-import { sampleRequest } from "../../../demo/sampleRequest";
-import { previewRoute, previewState } from "../../data/preview";
+import { previewRoute, previewState, recordedRequest } from "../../data/preview";
 import type { AssessmentResult, StageAssessment } from "./api";
 
 const NODE = /^\/roadmap-nodes\/([^/]+)/;
@@ -119,7 +118,7 @@ previewRoute("GET", re("/materials"), ({ match, url }) => {
   const extra = previewFiles(id(match));
   if (!extra.length) return undefined;
   return (async () => {
-    const base = await sampleRequest(url.toString(), { method: "GET" });
+    const base = await recordedRequest(url.toString(), { method: "GET" });
     const raw = (base.ok ? await base.json() : { node_id: id(match), files: [] }) as { node_id: string; files: { file_name: string }[] };
     const files = [
       ...raw.files.filter((f) => !extra.includes(f.file_name)),

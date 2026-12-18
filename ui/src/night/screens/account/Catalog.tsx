@@ -20,7 +20,6 @@ import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Card, Chip, Empty, Kicker, Skeleton, useToast, type Tone } from "../../ui/kit";
 import "./account.css";
 import { safeHost, StaffOnly } from "./Costs";
-import "./preview";
 
 const VERIFY_REASONS = ["Footer confirms an open licence", "Verified OER educational source", "Legitimate university publication", "Public domain academic notes"];
 const REJECT_REASONS = ["takedown", "paywalled / login required", "pirated or unauthorized mirror", "broken link / 404"];

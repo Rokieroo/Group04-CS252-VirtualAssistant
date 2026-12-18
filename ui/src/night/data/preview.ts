@@ -1,5 +1,4 @@
 import { installSampleTransport } from "../../api/backend";
-import { sampleRequest } from "../../demo/sampleRequest";
 
 /**
  * Preview data for the Night UI when no backend is configured (VITE_BACKEND_MODE ≠ api).
@@ -22,6 +21,10 @@ type Handler = (ctx: {
 const routes: { method: string; re: RegExp; fn: Handler }[] = [];
 
 /** Serve `method path` (path after /api/v1, e.g. /program-map) in preview. First match wins. */
+/** The recorded sample course, loaded on first use so a live (api) build never downloads it. */
+export const recordedRequest = async (url: string, init?: RequestInit) =>
+  (await import("../../demo/sampleRequest")).sampleRequest(url, init);
+
 export function previewRoute(method: string, re: RegExp, fn: Handler) {
   routes.push({ method: method.toUpperCase(), re, fn });
 }
@@ -101,7 +104,7 @@ async function answer(
   }
   // A fresh preview has no recorded course until the learner uploads one.
   if (isFreshPreview() && req.method === "GET" && req.path === "/courses") return Response.json(previewState.read("courses", []));
-  return sampleRequest(input, init);
+  return recordedRequest(input, init);
 }
 
 /** Roadmap and graph reads: they show the stage statuses the Stage page saved in this tab. */
@@ -124,10 +127,23 @@ async function withStageStatus(res: Response): Promise<Response> {
   return Response.json(data, { status: res.status, headers: res.headers });
 }
 
-export function installPreview() {
+/**
+ * Registers every screen's preview routes, then serves requests from them. The route modules
+ * load only here, so a live (api) build neither downloads nor runs them.
+ */
+export async function installPreview() {
   if (new URLSearchParams(location.search).has("fresh")) {
     previewState.reset();
     previewState.write("fresh", true);
   }
+  await Promise.all([
+    import("../screens/account/preview"),
+    import("../screens/entry/preview"),
+    import("../screens/graph/preview"),
+    import("../screens/plan/preview"),
+    import("../screens/program/preview"),
+    import("../screens/roadmap/preview"),
+    import("../screens/stage/preview"),
+  ]);
   installSampleTransport(previewTransport, true);
 }

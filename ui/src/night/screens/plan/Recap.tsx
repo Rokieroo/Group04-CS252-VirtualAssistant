@@ -1,4 +1,3 @@
-import "./preview";
 import "./plan.css";
 import { useState, type FormEvent } from "react";
 import type { Entry, Goal, Report } from "../../../api";
