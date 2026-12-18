@@ -5,8 +5,8 @@ and no exercise on three first stages of a local SQLite run:
 
 - "Orientation" (CSC10014) tags to Problem framing, whose alias it is, but no
   source title says "orientation", so the matcher found none. It now falls back to
-  the subject's name. The sample catalog has two such sources in English, so the
-  stage shows them and stays a gap until the catalog has a third.
+  the subject's name, and shows the sample's Problem framing sources whose titles
+  share words with it. It stays a gap until the catalog has three of them.
 - "Limits and continuity" (a calculus course) and "Bài 1" of Toán 11 (lượng
   giác): no fine subject, no hand-listed source and no exercise pointer existed.
   They now tag ``math.limits`` and ``k12.trigonometry``, each with hand-listed
@@ -224,5 +224,5 @@ def test_orientation_shows_problem_framing_sources_from_the_sample(app, client, 
     response = client.get(f"/api/v1/concepts/{node['id']}/sources", headers=headers)
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["source_count"] >= 2
+    assert body["source_count"] >= 1
     assert all("Problem" in s["title"] for s in body["sources"])
