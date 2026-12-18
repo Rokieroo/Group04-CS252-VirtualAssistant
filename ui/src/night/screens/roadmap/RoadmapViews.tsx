@@ -6,7 +6,7 @@
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { navigate } from "../../router";
-import { Seg, type StatusTone } from "../../ui/kit";
+import { IconButton, Seg, type StatusTone } from "../../ui/kit";
 import { StagePeek } from "./StagePeek";
 import type { Labels } from "./labels";
 import { VB_MIN_W, curve, examLayout, layoutH, short, viewBox, weekX, type Exam, type Group, type RoadmapModel, type Stage } from "./model";
@@ -150,6 +150,8 @@ function WeekCard({
 }
 
 // ---------------------------------------------------------------- graph
+const MAX_ZOOM = 4;
+
 /** Memoised: week toggles and the morph's own state changes must not re-render every node. */
 export const RoadmapGraph = memo(function RoadmapGraph({
   model,
@@ -176,6 +178,19 @@ export const RoadmapGraph = memo(function RoadmapGraph({
   // A long course (35 weeks) shrunk to the card's width is unreadable: past the short-course
   // width it keeps a readable scale and the card scrolls sideways instead.
   const minWidth = vb.w > VB_MIN_W ? Math.round(vb.w * 0.75) : undefined;
+  // Zoom and pan (#524 R2): the visible part of the viewBox, in its own units. k = 1 shows all.
+  const [cam, setCam] = useState({ k: 1, x: 0, y: 0 });
+  const place = (k: number, x: number, y: number) => {
+    const K = Math.min(MAX_ZOOM, Math.max(1, k));
+    return { k: K, x: Math.min(Math.max(0, x), vb.w - vb.w / K), y: Math.min(Math.max(0, y), vb.h - vb.h / K) };
+  };
+  // Zooming keeps the middle of the view where it is.
+  const zoom = (f: number) =>
+    setCam((c) => {
+      const k = Math.min(MAX_ZOOM, Math.max(1, c.k * f));
+      return place(k, c.x + (vb.w / c.k - vb.w / k) / 2, c.y + (vb.h / c.k - vb.h / k) / 2);
+    });
+  const drag = useRef<{ x: number; y: number; from: typeof cam } | null>(null);
   const examSlots = examLayout(exams, cols);
   const byId = new Map(stages.map((s) => [s.id, s]));
   const cyc = new Set((cycle ?? []).map(([a, b]) => `${a}>${b}`));
@@ -199,58 +214,94 @@ export const RoadmapGraph = memo(function RoadmapGraph({
       if (b === selected) near.add(a);
     });
   return (
-    <svg ref={svgRef} id="rmGraph" className={`rm-svg${selected ? " rm-focus" : ""}`} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} style={minWidth ? { minWidth } : undefined} role="group" aria-label={L.graphLabel}>
-      {weekNums.map((n) => (
-        <text key={n} className="g-week" x={weekX(n) - 8} y={150}>
-          W{n}
-        </text>
-      ))}
-      {examSlots.map(({ exam: e, x, row }) => (
-        <g key={e.id} className="g-milestone">
-          {row === 0 && <line x1={x} x2={x} y1={190} y2={530} className="rm-exam-line" />}
-          {row === 0 && <rect x={x - 8} y={170 - 8} width={16} height={16} transform={`rotate(45 ${x} ${170})`} />}
-          <text x={x} y={200 + row * 14} textAnchor="middle">
-            {short(e.title.toUpperCase(), 18)}
-            {e.week != null ? ` · W${e.week}` : ""}
+    <>
+      <div className="rm-zoom" role="group" aria-label={L.zoom}>
+        <IconButton label={L.zoomOut} onClick={() => zoom(1 / 1.4)} disabled={cam.k <= 1}>
+          −
+        </IconButton>
+        <IconButton label={L.zoomIn} onClick={() => zoom(1.4)} disabled={cam.k >= MAX_ZOOM}>
+          +
+        </IconButton>
+        <IconButton label={L.zoomFit} onClick={() => setCam({ k: 1, x: 0, y: 0 })} disabled={cam.k === 1}>
+          ⤢
+        </IconButton>
+        {cam.k > 1 && <span className="faint">{L.dragToPan}</span>}
+      </div>
+      <svg
+        ref={svgRef}
+        id="rmGraph"
+        className={`rm-svg${selected ? " rm-focus" : ""}${cam.k > 1 ? " rm-pan" : ""}`}
+        viewBox={`${vb.x + cam.x} ${vb.y + cam.y} ${vb.w / cam.k} ${vb.h / cam.k}`}
+        style={minWidth ? { minWidth } : undefined}
+        role="group"
+        aria-label={L.graphLabel}
+        onPointerDown={(e) => {
+          if (cam.k === 1 || e.button !== 0 || (e.target as Element).closest(".g-node")) return;
+          drag.current = { x: e.clientX, y: e.clientY, from: cam };
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d) return;
+          // Screen pixels to viewBox units at this zoom.
+          const u = vb.w / d.from.k / (e.currentTarget.clientWidth || vb.w);
+          setCam(place(d.from.k, d.from.x - (e.clientX - d.x) * u, d.from.y - (e.clientY - d.y) * u));
+        }}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+      >
+        {weekNums.map((n) => (
+          <text key={n} className="g-week" x={weekX(n) - 8} y={150}>
+            W{n}
           </text>
-        </g>
-      ))}
-      {allEdges.map(([a, b]) =>
-        pos[a] && pos[b] ? (
-          <path
-            key={`${a}>${b}`}
-            className={`g-edge${lit(a, b) ? " lit" : ""}${cyc.has(`${a}>${b}`) ? " cycle" : ""}${selected && (a === selected || b === selected) ? " hot" : ""}`}
-            data-e={`${a}>${b}`}
-            d={curve(pos[a], pos[b])}
-          />
-        ) : null,
-      )}
-      {laid.map((s) => {
-        const p = pos[s.id];
-        if (!p) return null;
-        const r = s.tone === "progress" ? 9 : 7;
-        return (
-          <g
-            key={s.id}
-            className={`g-node st-${s.tone}${s.id === selected ? " sel" : selected && !near.has(s.id) ? " dim" : ""}`}
-            data-id={s.id}
-            data-w={s.week ?? 0}
-            tabIndex={0}
-            role="button"
-            aria-label={`${s.title}, ${L.status[s.tone]}`}
-            aria-pressed={onSelect ? s.id === selected : undefined}
-            onClick={() => pick(s)}
-            onKeyDown={onKey(s)}
-          >
-            <circle className="halo" cx={p.x} cy={p.y} r={r * 2.4} />
-            <circle className="core" cx={p.x} cy={p.y} r={r} />
-            <text x={p.x} y={p.y + r + 15} textAnchor="middle">
-              {short(s.title, 22)}
+        ))}
+        {examSlots.map(({ exam: e, x, row }) => (
+          <g key={e.id} className="g-milestone">
+            {row === 0 && <line x1={x} x2={x} y1={190} y2={530} className="rm-exam-line" />}
+            {row === 0 && <rect x={x - 8} y={170 - 8} width={16} height={16} transform={`rotate(45 ${x} ${170})`} />}
+            <text x={x} y={200 + row * 14} textAnchor="middle">
+              {short(e.title.toUpperCase(), 18)}
+              {e.week != null ? ` · W${e.week}` : ""}
             </text>
           </g>
-        );
-      })}
-    </svg>
+        ))}
+        {allEdges.map(([a, b]) =>
+          pos[a] && pos[b] ? (
+            <path
+              key={`${a}>${b}`}
+              className={`g-edge${lit(a, b) ? " lit" : ""}${cyc.has(`${a}>${b}`) ? " cycle" : ""}${selected && (a === selected || b === selected) ? " hot" : ""}`}
+              data-e={`${a}>${b}`}
+              d={curve(pos[a], pos[b])}
+            />
+          ) : null,
+        )}
+        {laid.map((s) => {
+          const p = pos[s.id];
+          if (!p) return null;
+          const r = s.tone === "progress" ? 9 : 7;
+          return (
+            <g
+              key={s.id}
+              className={`g-node st-${s.tone}${s.id === selected ? " sel" : selected && !near.has(s.id) ? " dim" : ""}`}
+              data-id={s.id}
+              data-w={s.week ?? 0}
+              tabIndex={0}
+              role="button"
+              aria-label={`${s.title}, ${L.status[s.tone]}`}
+              aria-pressed={onSelect ? s.id === selected : undefined}
+              onClick={() => pick(s)}
+              onKeyDown={onKey(s)}
+            >
+              <circle className="halo" cx={p.x} cy={p.y} r={r * 2.4} />
+              <circle className="core" cx={p.x} cy={p.y} r={r} />
+              <text x={p.x} y={p.y + r + 15} textAnchor="middle">
+                {short(s.title, 22)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </>
   );
 });
 
