@@ -74,7 +74,7 @@ async def _seed_fixture(client: httpx.AsyncClient) -> tuple[str, str, str, str, 
         headers=headers,
         json={
             "raw_text": "\n".join(
-                f"Week {w.get('week', i + 1)}: {w.get('topic', '')}"
+                f"Week {w.get('week', i + 1)}: {', '.join(w.get('topics') or [])}"
                 for i, w in enumerate(preview["weeks"])
             ),
             "outcomes": [
@@ -101,7 +101,7 @@ async def _seed_fixture(client: httpx.AsyncClient) -> tuple[str, str, str, str, 
     rm.raise_for_status()
     rm_data = rm.json()
     rid = rm_data["id"]
-    nid = rm_data["nodes"][0]["id"]
+    nid = next(n["id"] for n in rm_data["nodes"] if n["type"] == "topic")
     return email, password, cid, rid, nid
 
 

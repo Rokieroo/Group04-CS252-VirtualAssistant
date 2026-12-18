@@ -53,7 +53,7 @@ DevOps không có trong danh sách vai trò của lớp; phần này giao cho ha
 
 ## ⚙️ Cài đặt (Setup)
 
-Yêu cầu: Python 3.10+, Git; Node.js 24 nếu làm UI.
+Yêu cầu: Python 3.11+, Git; Node.js 24 nếu làm UI.
 
 1. Tạo môi trường ảo:
 
