@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from app.companion import CompanionContext
@@ -10,6 +11,8 @@ from app.llm import LLMClient, embeddings
 from app.llm.embeddings import GeminiEmbeddingEncoder
 from app.llm.gemini import GeminiClient
 from app.vetting.judge import FAILED, judge_outcome
+from assistant.backend import config as backend_config
+from assistant.backend.config import Settings
 
 LESSON = "Recursion needs a base case. Exercise: trace fib(4) by hand."
 
@@ -83,3 +86,79 @@ def test_embedding_cache_stays_bounded_and_keeps_what_the_call_needs(monkeypatch
     assert encoder.encode("old 4") == [0.6, 0.8]
     assert encoder.encode("new 2") == [0.6, 0.8]
     assert "old 0" not in encoder.cache
+
+
+def test_embedding_cache_is_not_evicted_when_embed_call_fails(monkeypatch):
+    class FailingAfterWarmupSDK:
+        def __init__(self):
+            self.models = self
+            self.fail = False
+
+        def embed_content(self, **options):
+            if self.fail:
+                raise httpx.ReadTimeout("transient error")
+            vectors = [SimpleNamespace(values=[3.0, 4.0]) for _ in options["contents"]]
+            return SimpleNamespace(embeddings=vectors)
+
+    monkeypatch.setattr(embeddings, "MAX_CACHED", 3)
+    sdk = FailingAfterWarmupSDK()
+    encoder = GeminiEmbeddingEncoder(client=sdk)
+    encoder.prepare(["old 0", "old 1", "old 2"])
+    before = dict(encoder.cache)
+
+    sdk.fail = True
+    with pytest.raises(RuntimeError, match="embedding_unavailable"):
+        encoder.prepare(["new 1", "new 2"])
+
+    assert encoder.cache == before
+
+
+def test_embedding_cache_uses_lru_recency_when_evicting(monkeypatch):
+    monkeypatch.setattr(embeddings, "MAX_CACHED", 3)
+    encoder = GeminiEmbeddingEncoder(client=SDK())
+    encoder.prepare(["old 0", "old 1", "old 2"])
+    # Touch the oldest entry so "old 1" becomes the least-recently-used key.
+    encoder.prepare(["old 0"])
+    encoder.prepare(["new 1"])
+
+    assert list(encoder.cache) == ["old 2", "old 0", "new 1"]
+    assert "old 0" in encoder.cache
+    assert "old 1" not in encoder.cache
+
+
+def test_embedding_inconsistent_dimensions_raises_and_preserves_cache():
+    class ChangingDimSDK:
+        def __init__(self, responses):
+            self.models = self
+            self._responses = iter(responses)
+
+        def embed_content(self, **options):
+            vectors = [SimpleNamespace(values=v) for v in next(self._responses)]
+            return SimpleNamespace(embeddings=vectors)
+
+    # Mismatch within a single initial batch
+    in_batch = GeminiEmbeddingEncoder(
+        client=ChangingDimSDK([[[3.0, 4.0], [1.0, 0.0, 0.0]]])
+    )
+    with pytest.raises(ValueError, match="inconsistent_embedding_dimensions"):
+        in_batch.prepare(["a", "b"])
+    assert in_batch.cache == {}
+
+    # Mismatch against already-cached vectors leaves existing cache untouched
+    across_calls = GeminiEmbeddingEncoder(
+        client=ChangingDimSDK([[[3.0, 4.0]], [[1.0, 0.0, 0.0]]])
+    )
+    across_calls.prepare(["cached"])
+    with pytest.raises(ValueError, match="inconsistent_embedding_dimensions"):
+        across_calls.prepare(["mismatched"])
+    assert list(across_calls.cache) == ["cached"]
+
+
+def test_settings_from_env_normalizes_postgres_url_via_app_db(monkeypatch):
+    monkeypatch.setattr(backend_config, "load_dotenv", lambda: None)
+    monkeypatch.setenv("DATABASE_URL", "postgres://u:p@db:5432/app")
+    for suffix in ("API_KEY", "MODEL", "BASE_URL", "TIMEOUT_SECONDS"):
+        monkeypatch.delenv("COMPANION_LLM_" + suffix, raising=False)
+
+    assert backend_config.psycopg_url is psycopg_url
+    assert Settings.from_env().database_url == "postgresql+psycopg://u:p@db:5432/app"
