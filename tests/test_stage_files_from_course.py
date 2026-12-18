@@ -307,3 +307,11 @@ def test_english_stage_check_retrieves_vietnamese_course_pages(
     assert len(questions) >= 3
     assert all("Giao trinh VTP1.pdf" in q["source_ref"] for q in questions)
     assert all(q["source_page"] == 2 for q in questions)
+
+
+def test_bilingual_hits_deduplicate_subset_taxonomy_pairs():
+    from app.materials import count_bilingual_hits
+
+    assert count_bilingual_hits("Recursion", "Đệ quy và bài toán cơ sở") == 1
+    assert count_bilingual_hits("   ", "Đệ quy") == 0
+    assert count_bilingual_hits("Recursion", "   ") == 0

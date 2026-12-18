@@ -116,6 +116,9 @@ describe("model", () => {
     expect(guessKind("Chapter3.pdf")).toBe("slides");
     expect(guessKind("[1] Giáo trình vtp1-2023-Sep-Date9.pdf")).toBe("book");
     expect(guessKind("Đề thi giữa kỳ.pdf")).toBe("exams");
+    expect(guessKind("CS202_midterm.pdf")).toBe("exams");
+    expect(guessKind("Toan11_SGK.pdf")).toBe("book");
+    expect(guessKind("example.pdf")).toBeNull();
 
     const mats = matsFromSources([
       { id: "1", file_name: "Chapter 2.pdf", page: 1, kind: "material" },

@@ -109,9 +109,9 @@ def _compile_phrase(phrase: str) -> re.Pattern[str]:
 
 
 @lru_cache(maxsize=1)
-def _compiled_groups() -> tuple[tuple[tuple[str, re.Pattern[str]], ...], ...]:
+def _compiled_groups() -> tuple[tuple[re.Pattern[str], ...], ...]:
     groups: list[tuple[str, ...]] = list(_CONCEPT_GROUPS)
-    seen_pairs: set[frozenset[str]] = {frozenset(g) for g in groups}
+    seen_groups: list[frozenset[str]] = [frozenset(g) for g in groups]
 
     try:
         from app.catalog.taxonomy import subjects
@@ -132,50 +132,38 @@ def _compiled_groups() -> tuple[tuple[tuple[str, re.Pattern[str]], ...], ...]:
             ):
                 continue
             pair_key = frozenset((name_en, name_vi))
-            if pair_key not in seen_pairs:
-                seen_pairs.add(pair_key)
+            # Skip pairs already covered by a richer concept group so they are never double-counted.
+            if not any(pair_key <= existing for existing in seen_groups):
+                seen_groups.append(pair_key)
                 groups.append((name_en, name_vi))
     except Exception:
         log.debug("bilingual_taxonomy_unavailable", exc_info=True)
 
-    return tuple(
-        tuple((phrase, _compile_phrase(phrase)) for phrase in group)
-        for group in groups
-    )
+    return tuple(tuple(_compile_phrase(phrase) for phrase in group) for group in groups)
 
 
-def bilingual_terms(title: str) -> tuple[str, ...]:
-    """Return deduplicated cross-language concept phrases matching ``title``."""
+@lru_cache(maxsize=512)
+def _target_groups_for_title(title: str) -> tuple[tuple[re.Pattern[str], ...], ...]:
+    """For each concept group matched by ``title``, return its complementary patterns."""
     norm_title = _normalize(title)
     if not norm_title.strip():
         return ()
-    out: list[str] = []
-    seen: set[str] = set()
+    targets: list[tuple[re.Pattern[str], ...]] = []
     for group in _compiled_groups():
-        if not any(pattern.search(norm_title) for _, pattern in group):
-            continue
-        for phrase, pattern in group:
-            if pattern.search(norm_title):
-                continue
-            if phrase not in seen:
-                seen.add(phrase)
-                out.append(phrase)
-    return tuple(out)
+        unmatched = tuple(p for p in group if not p.search(norm_title))
+        if len(unmatched) < len(group) and unmatched:
+            targets.append(unmatched)
+    return tuple(targets)
 
 
 def count_bilingual_hits(title: str, page_text: str) -> int:
     """Count matched EN<->VI concept groups that also appear on ``page_text``."""
-    norm_title = _normalize(title)
-    norm_page = _normalize(page_text)
-    if not norm_title.strip() or not norm_page.strip():
+    targets = _target_groups_for_title(title)
+    if not targets:
         return 0
-    hits = 0
-    for group in _compiled_groups():
-        if not any(pattern.search(norm_title) for _, pattern in group):
-            continue
-        if any(
-            not pattern.search(norm_title) and pattern.search(norm_page)
-            for _, pattern in group
-        ):
-            hits += 1
-    return hits
+    norm_page = _normalize(page_text)
+    if not norm_page.strip():
+        return 0
+    return sum(
+        1 for patterns in targets if any(pattern.search(norm_page) for pattern in patterns)
+    )

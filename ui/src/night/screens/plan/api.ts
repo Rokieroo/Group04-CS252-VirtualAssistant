@@ -6,6 +6,7 @@
  */
 import type { BusyBlock, Entry, Goal, Notification, Plan, PlanRequest, Report, Task, Window as FreeWindow } from "../../../api";
 import { BackendError, call } from "../../../api/backend";
+import type { ApiMaterialKind } from "../../../api/courses";
 import { fetchCourseWorkspace } from "../../../api/courseWorkspace";
 import { safeUrl, type LibraryItem } from "../../../api/personalLibrary";
 import { fetchSavedSyllabus } from "../../../api/syllabus";
@@ -259,8 +260,6 @@ export const fetchReminder = () => call<{ reminder_due: boolean; seconds_to_chan
 export const isEmptyWeek = (r: Report) => !r.total_tasks && !r.planned_minutes && !r.review_count && !r.completed_minutes && !r.completed_nodes;
 
 // ------------------------------------------------------------------ Uploads and prepared courses
-
-import type { ApiMaterialKind } from "../../../api/courses";
 
 export type UploadResult = { file_name?: string; mapping_job_id?: string; warning?: string | null };
 /** POST /courses/{id}/sources as the classic My materials upload (kind=material). */

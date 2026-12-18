@@ -26,20 +26,27 @@ export function isSyllabusName(name: string): boolean {
   return /syllab|outline|de[\s_.-]*cuong/.test(foldName(name));
 }
 
+const TO_API_MATERIAL_KIND: Record<MatKind | "other", ApiMaterialKind> = {
+  slides: "slides",
+  book: "textbook",
+  exams: "past_exam",
+  other: "other",
+};
+
+const FROM_API_MATERIAL_KIND: Record<ApiMaterialKind, MatKind | null> = {
+  slides: "slides",
+  textbook: "book",
+  past_exam: "exams",
+  other: null,
+};
+
 export function toApiMaterialKind(k: MatKind | "other" | null): ApiMaterialKind | undefined {
-  if (k === "slides") return "slides";
-  if (k === "book") return "textbook";
-  if (k === "exams") return "past_exam";
-  if (k === "other") return "other";
-  return undefined;
+  return k ? TO_API_MATERIAL_KIND[k] : undefined;
 }
 
 export function fromApiMaterialKind(k?: string | null): MatKind | null | undefined {
-  if (k === "slides") return "slides";
-  if (k === "textbook") return "book";
-  if (k === "past_exam") return "exams";
-  if (k === "other") return null;
-  return undefined;
+  if (!k || !Object.hasOwn(FROM_API_MATERIAL_KIND, k)) return undefined;
+  return FROM_API_MATERIAL_KIND[k as ApiMaterialKind];
 }
 
 export function courseState(c: Pick<ProgramCourse, "roadmap_id">, mats?: CourseMats | null): CourseState {
@@ -79,9 +86,9 @@ export function matsFromSources(sources: SourcePage[], hints: Record<string, Mat
 /** Kind of an optional material from its file name, or null when it can't tell. */
 export function guessKind(name: string): MatKind | null {
   const folded = foldName(name);
-  if (/\b(?:exam|exams|midterm|final|quiz|past)\b|de[\s_.-]*(?:thi|kiem[\s_.-]*tra|on[\s_.-]*tap)|giua[\s_.-]*k[yi]|cuoi[\s_.-]*k[yi]/.test(folded))
+  if (/(?<![a-z0-9])(?:exams?|midterm|final|quiz|past)(?![a-z0-9])|de[\s_.-]*(?:thi|kiem[\s_.-]*tra|on[\s_.-]*tap)|giua[\s_.-]*k[yi]|cuoi[\s_.-]*k[yi]/.test(folded))
     return "exams";
-  if (/textbook|book|giao[\s_.-]*trinh|sach[\s_.-]*giao[\s_.-]*khoa|\bsgk\b|handbook/.test(folded))
+  if (/textbook|book|giao[\s_.-]*trinh|sach[\s_.-]*giao[\s_.-]*khoa|(?<![a-z0-9])sgk(?![a-z0-9])|handbook/.test(folded))
     return "book";
   if (/slide|lecture|deck|\.pptx?$|bai[\s_.-]*giang|(?:^|[\s_.-])(?:chapter|chuong|ch|lec)[\s_.-]*\d+/.test(folded))
     return "slides";

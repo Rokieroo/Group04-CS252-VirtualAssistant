@@ -4,7 +4,7 @@
  * Everything goes through call() from api/backend, so the bearer and preview transport apply.
  */
 import { BackendError, call } from "../../../api/backend";
-import { uploadSource } from "../../../api/courses";
+import { uploadSource, type ApiMaterialKind } from "../../../api/courses";
 import { liveCoreService, type SyllabusDraft } from "../../../api/core";
 import { fetchRoadmapGraph } from "../../../api/graph";
 import { checkSyllabusInput, uploadSyllabus } from "../../../api/syllabus";
@@ -72,7 +72,7 @@ export interface SourcePage {
   file_name: string;
   page: number;
   kind: "syllabus" | "material" | string;
-  material_kind?: "slides" | "textbook" | "past_exam" | "other" | null;
+  material_kind?: ApiMaterialKind | null;
 }
 /** A course's topics and their links, for sprouting on the background graph. */
 export interface Sprout {
@@ -119,7 +119,7 @@ export const addMaterial = (
   courseId: string,
   title: string,
   file: File,
-  materialKind?: "slides" | "textbook" | "past_exam" | "other",
+  materialKind?: ApiMaterialKind,
 ) => uploadSource(title, file, courseId, materialKind);
 
 /** The course's confirmed syllabus, or null when it has none (404). Other errors are thrown. */

@@ -74,22 +74,24 @@ def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[So
         bilingual = count_bilingual_hits(node_title or "", src.text or "")
         return direct * 2 + bilingual
 
-    def _priority(src: Source) -> tuple[int, int, int, int, int, str]:
+    scored_eligible: list[tuple[Source, int]] = []
+    for src in all_sources:
+        if not (src.text or "").strip() or src.id in rejected_set:
+            continue
+        hits = _hits(src)
+        if src.id in attached_set or hits > 0:
+            scored_eligible.append((src, hits))
+
+    def _priority(item: tuple[Source, int]) -> tuple[int, int, int, int, int, str]:
         # Contents and syllabus pages name every topic, so they win on hits alone;
         # questions written from them ask about headings instead of the subject (#532).
+        src, hits = item
         overview_rank = 1 if is_overview_page(src.text or "", src.file_name) else 0
         attached_rank = 0 if src.id in attached_set else 1
         kind_rank = 0 if src.kind == "material" else 1
-        return (overview_rank, attached_rank, kind_rank, -_hits(src), src.page, src.file_name)
+        return (overview_rank, attached_rank, kind_rank, -hits, src.page, src.file_name)
 
-    eligible = [
-        s
-        for s in all_sources
-        if (s.text or "").strip()
-        and s.id not in rejected_set
-        and (s.id in attached_set or _hits(s) > 0)
-    ]
-    ranked = sorted(eligible, key=_priority)
+    ranked = [src for src, _ in sorted(scored_eligible, key=_priority)]
     return [
         SourcePassage(
             source_ref=f"{src.file_name} · p.{src.page}",
