@@ -4,6 +4,9 @@
  * grade per assessment (grades.ts: an estimate from the learner's own evidence, never a grade),
  * what to work on next and mastery by week.
  */
+// Preview data for the endpoints read here (course insights, weekly report, course workspace).
+import "../plan/preview";
+import "../roadmap/preview";
 import "./insights.css";
 import { BackendError, call, errorMessage } from "../../../api/backend";
 import { fetchCourseWorkspace } from "../../../api/courseWorkspace";

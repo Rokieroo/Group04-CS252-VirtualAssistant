@@ -4,6 +4,7 @@
  * one title each (never split on commas); topics from the original syllabus are only hidden or
  * marked known, topics the learner added can be renamed or removed. Confirm saves it back.
  */
+import "./preview";
 import "./roadmap.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BackendError, call } from "../../../api/backend";

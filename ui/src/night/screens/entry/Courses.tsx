@@ -8,6 +8,7 @@ import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Empty, More, Skeleton, useToast } from "../../ui/kit";
 import { bindSession } from "./pipeline";
+import "./preview";
 import "./entry.css";
 
 type Activity = { title: string; minutes: number; reason: string; kind: "review" | "study"; node_id?: string | null };

@@ -1,3 +1,4 @@
+import "./preview";
 import "./plan.css";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Entry, PlanRequest, Plan, Task } from "../../../api";

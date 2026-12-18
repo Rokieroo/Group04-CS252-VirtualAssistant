@@ -21,6 +21,7 @@ import {
   type ActiveMode,
   type Mood,
 } from "./companion";
+import "./preview";
 import { loadPreferences, readStudyTime, savePreferences, saveStudyTime, StudyTimeStorageError, type StudyTime } from "./studyTime";
 
 /** #settings: study time, Mina, appearance and account (#419, #341). */

@@ -1,4 +1,4 @@
-import { installSampleTransport } from "../../api/backend";
+import { backendEnabled, installSampleTransport } from "../../api/backend";
 
 /**
  * Preview data for the Night UI when no backend is configured (VITE_BACKEND_MODE ≠ api).
@@ -20,12 +20,16 @@ type Handler = (ctx: {
 
 const routes: { method: string; re: RegExp; fn: Handler }[] = [];
 
-/** Serve `method path` (path after /api/v1, e.g. /program-map) in preview. First match wins. */
 /** The recorded sample course, loaded on first use so a live (api) build never downloads it. */
 export const recordedRequest = async (url: string, init?: RequestInit) =>
   (await import("../../demo/sampleRequest")).sampleRequest(url, init);
 
+/**
+ * Serve `method path` (path after /api/v1, e.g. /program-map) in preview. First match wins.
+ * A live (api) build never serves them, so it does not keep them either.
+ */
 export function previewRoute(method: string, re: RegExp, fn: Handler) {
+  if (backendEnabled) return;
   routes.push({ method: method.toUpperCase(), re, fn });
 }
 
@@ -127,23 +131,10 @@ async function withStageStatus(res: Response): Promise<Response> {
   return Response.json(data, { status: res.status, headers: res.headers });
 }
 
-/**
- * Registers every screen's preview routes, then serves requests from them. The route modules
- * load only here, so a live (api) build neither downloads nor runs them.
- */
-export async function installPreview() {
+export function installPreview() {
   if (new URLSearchParams(location.search).has("fresh")) {
     previewState.reset();
     previewState.write("fresh", true);
   }
-  await Promise.all([
-    import("../screens/account/preview"),
-    import("../screens/entry/preview"),
-    import("../screens/graph/preview"),
-    import("../screens/plan/preview"),
-    import("../screens/program/preview"),
-    import("../screens/roadmap/preview"),
-    import("../screens/stage/preview"),
-  ]);
   installSampleTransport(previewTransport, true);
 }

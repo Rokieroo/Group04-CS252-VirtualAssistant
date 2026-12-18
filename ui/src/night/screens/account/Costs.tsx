@@ -8,6 +8,7 @@ import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Card, Chip, Empty, Kicker, Seg, Skeleton } from "../../ui/kit";
 import "./account.css";
+import "./preview";
 
 const WINDOWS = ["7", "30", "90"] as const;
 type Window = (typeof WINDOWS)[number];

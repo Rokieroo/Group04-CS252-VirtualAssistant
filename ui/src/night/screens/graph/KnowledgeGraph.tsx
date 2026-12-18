@@ -1,3 +1,4 @@
+import "./preview";
 import "./graph.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { BackendError, call, errorMessage } from "../../../api/backend";

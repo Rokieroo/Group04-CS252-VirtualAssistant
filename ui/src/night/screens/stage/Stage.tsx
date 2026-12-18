@@ -1,3 +1,4 @@
+import "./preview";
 import "./stage.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage } from "../../../api/backend";

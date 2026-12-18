@@ -429,7 +429,7 @@ it("keeps the ranked sources on screen when a quiet search poll fails (#506)", a
 });
 
 it("saves a practice answer in the backend-free preview instead of failing", async () => {
-  await installPreview();
+  installPreview();
   const r = await submitAttempt("00000000-0000-0000-0000-000000000144", "6f052b6f-5c91-56de-a793-c35ba8aa7c2e", "End users and sponsors");
   // The recorded exercise has no automatic key: the answer is kept unmarked, as the server does.
   expect(r).toMatchObject({ exercise_id: "6f052b6f-5c91-56de-a793-c35ba8aa7c2e", correct: null });

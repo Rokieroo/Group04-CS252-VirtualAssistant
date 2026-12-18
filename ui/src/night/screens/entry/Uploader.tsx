@@ -30,6 +30,7 @@ import {
   type Problem,
   type StepFn,
 } from "./pipeline";
+import "./preview";
 import "./entry.css";
 
 export function entryLabels(vi: boolean) {

@@ -3,6 +3,7 @@
  * assessments, textbooks) from GET /courses/{id}/workspace, with a Weeks ↔ Graph morph,
  * placement test, syllabus update and AI proposals.
  */
+import "./preview";
 import "./roadmap.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackendError, call } from "../../../api/backend";
