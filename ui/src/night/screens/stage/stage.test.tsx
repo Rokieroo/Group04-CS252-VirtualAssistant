@@ -585,3 +585,44 @@ it("keeps ranked sources on screen when both endpoints fail during a quiet poll 
   expect(within(screen.getByRole("region", { name: "Verified sources" })).getByText("Merge sort and the recursion tree")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("counts suggested files in the My files badge, shows page ranges, and updates on Attach/Skip (#531)", async () => {
+  let files = [
+    { file_name: "Chapter 2.pdf", status: "suggested", pages: [{ source_id: "s1", page: 2, confidence: 0.3, method: "auto" }, { source_id: "s2", page: 3, confidence: 0.3, method: "auto" }] },
+    { file_name: "Notes.pdf", status: "suggested", pages: [{ source_id: "s3", page: 5, confidence: 0.3, method: "auto" }] },
+  ];
+  setup((m, p, b) => {
+    if (m === "GET" && p === "/roadmap-nodes/n1/materials") return { node_id: "n1", files };
+    if (m === "PUT" && p.startsWith("/roadmap-nodes/n1/materials/")) {
+      const attached = (b as { attached?: boolean } | null)?.attached;
+      if (p.endsWith("/s1")) {
+        files = attached
+          ? files.map((f) =>
+              f.file_name === "Chapter 2.pdf"
+                ? { file_name: "Chapter 2.pdf", status: "attached", pages: [{ source_id: "s1", page: 2, confidence: 1, method: "manual" }] }
+                : f,
+            )
+          : files;
+      } else if (p.endsWith("/s3") && attached === false) {
+        files = files.filter((f) => f.file_name !== "Notes.pdf");
+      }
+      return { node_id: "n1" };
+    }
+    return undefined;
+  });
+
+  const filesTab = await screen.findByRole("tab", { name: /My files/ });
+  await waitFor(() => expect(filesTab.textContent).toContain("2"));
+
+  fireEvent.click(filesTab);
+  expect(await screen.findByText(/Does Chapter 2\.pdf belong to this stage\?/)).toBeTruthy();
+  expect(screen.getByText(/p\.2–3/)).toBeTruthy();
+  expect(screen.getByText(/p\.5/)).toBeTruthy();
+
+  fireEvent.click(screen.getAllByRole("button", { name: "Skip" })[1]);
+  await waitFor(() => expect(filesTab.textContent).toContain("1"));
+
+  fireEvent.click(screen.getByRole("button", { name: "Attach" }));
+  expect(await screen.findByTestId("stage-file")).toBeTruthy();
+  expect(filesTab.textContent).toContain("1");
+});

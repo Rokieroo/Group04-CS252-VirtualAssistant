@@ -13,7 +13,7 @@ import { useCrumb } from "../../shell/Shell";
 import { Button, Card, Cite, Empty, Skeleton, Tabs, useToast } from "../../ui/kit";
 import { fetchSyllabus, recordOpen, setStageProgress, stageTone, type AssessmentResult } from "./api";
 import { useLabels } from "./labels";
-import { MyFiles } from "./MyFiles";
+import { MyFiles, countStageFiles } from "./MyFiles";
 import { Practice } from "./Practice";
 import { previewStatus } from "./preview";
 import { SourcePage, type SourceRef } from "./SourcePage";
@@ -133,7 +133,7 @@ function StageView({
 
   const exList = exercises.data?.exercises ?? [];
   const practiceN = exCount ?? exList.length;
-  const filesN = fileCount ?? (files.data ?? []).filter((f) => f.status === "attached").length;
+  const filesN = fileCount ?? countStageFiles(files.data ?? []);
 
   const mark = async (next: "self_marked" | "in_progress") => {
     setBusy(true);

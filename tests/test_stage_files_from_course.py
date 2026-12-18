@@ -194,3 +194,124 @@ def test_nfd_vietnamese_stage_title_matches_nfc_material_page(
         db.commit()
 
     assert materials(client, headers, stage_id) == [("suggested", [1], {"auto"})]
+
+
+def test_english_stage_suggests_vietnamese_course_pages_without_cross_topic_leak(
+    app, client, headers, course
+):
+    response = client.post(
+        f"/api/v1/courses/{course}/roadmap:generate",
+        headers=headers,
+        json={
+            "nodes": [
+                {"title": "Limits and continuity", "week": 1},
+                {"title": "Derivatives", "week": 2},
+                {"title": "Integrals", "week": 3},
+            ]
+        },
+    )
+    assert response.status_code == 201, response.text
+    limits_id, derivatives_id, integrals_id = [n["id"] for n in response.json()["nodes"]]
+
+    with app.state.database.sessions() as db:
+        db.add_all(
+            [
+                Source(
+                    course_id=course,
+                    file_name="Giao trinh VTP1.pdf",
+                    page=1,
+                    text="Chương 1. Giới hạn của dãy số và hàm số liên tục.",
+                    kind="material",
+                ),
+                Source(
+                    course_id=course,
+                    file_name="Giao trinh VTP1.pdf",
+                    page=2,
+                    text="Chương 2. Đạo hàm và vi phân của hàm số một biến.",
+                    kind="material",
+                ),
+                Source(
+                    course_id=course,
+                    file_name="Giao trinh VTP1.pdf",
+                    page=3,
+                    text="Chương 3. Nguyên hàm và tích phân xác định.",
+                    kind="material",
+                ),
+            ]
+        )
+        db.commit()
+
+    assert materials(client, headers, limits_id) == [("suggested", [1], {"auto"})]
+    assert materials(client, headers, derivatives_id) == [("suggested", [2], {"auto"})]
+    assert materials(client, headers, integrals_id) == [("suggested", [3], {"auto"})]
+
+
+def test_vietnamese_stage_suggests_english_course_pages(app, client, headers, course):
+    response = client.post(
+        f"/api/v1/courses/{course}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Đạo hàm và quy tắc dây chuyền", "week": 1}]},
+    )
+    assert response.status_code == 201, response.text
+    stage_id = response.json()["nodes"][0]["id"]
+
+    with app.state.database.sessions() as db:
+        db.add_all(
+            [
+                Source(
+                    course_id=course,
+                    file_name="Chapter 2.pdf",
+                    page=1,
+                    text="Derivatives and the Chain Rule for composite functions.",
+                    kind="material",
+                ),
+                Source(
+                    course_id=course,
+                    file_name="Chapter 3.pdf",
+                    page=2,
+                    text="Integrals measure area under a curve.",
+                    kind="material",
+                ),
+            ]
+        )
+        db.commit()
+
+    assert materials(client, headers, stage_id) == [("suggested", [1], {"auto"})]
+
+
+def test_english_stage_check_retrieves_vietnamese_course_pages(
+    app, client, headers, course
+):
+    derivatives, _ = stages(client, headers, course)
+    with app.state.database.sessions() as db:
+        db.add(
+            Source(
+                course_id=course,
+                file_name="Giao trinh VTP1.pdf",
+                page=2,
+                text=(
+                    "Đạo hàm của hàm số biểu diễn tốc độ biến thiên tức thời tại mỗi điểm trên đồ thị. "
+                    "Quy tắc vi phân giúp tính đạo hàm của hàm hợp thông qua tích các đạo hàm thành phần. "
+                    "Nếu hàm số khả vi tại một điểm thì hàm số đó liên tục tại chính điểm đang xét."
+                ),
+                kind="material",
+            )
+        )
+        db.commit()
+
+    assessment = client.get(
+        f"/api/v1/roadmap-nodes/{derivatives}/assessment", headers=headers
+    )
+    assert assessment.status_code == 200, assessment.text
+    questions = assessment.json()["questions"]
+    assert len(questions) >= 3
+    assert all("Giao trinh VTP1.pdf" in q["source_ref"] for q in questions)
+    assert all(q["source_page"] == 2 for q in questions)
+
+
+def test_bilingual_hits_deduplicate_subset_taxonomy_pairs():
+    from app.materials import count_bilingual_hits
+
+    assert count_bilingual_hits("Recursion", "Đệ quy và bài toán cơ sở") == 1
+    assert count_bilingual_hits("   ", "Đệ quy") == 0
+    assert count_bilingual_hits("Recursion", "   ") == 0

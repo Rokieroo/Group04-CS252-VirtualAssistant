@@ -427,3 +427,29 @@ it("renders Week and Month calendars with valid ARIA grid rows and a focusable s
   expect(within(monthRows[0]).getAllByRole("columnheader")).toHaveLength(7);
   expect(within(monthRows[1]).getAllByRole("gridcell")).toHaveLength(7);
 });
+
+it("sends auto-detected or explicit material_kind when uploading in My materials (#531)", async () => {
+  const calls: Call[] = [];
+  renderNight(<Library arg="mine" />, {
+    route: "library",
+    api: api(calls, (m, p) => {
+      if (p === "/courses/c1/sources" && m === "POST") return { file_name: "uploaded.pdf" };
+      if (p === "/courses/c1/sources") return [];
+      return undefined;
+    }),
+  });
+  await screen.findByText("No materials yet");
+  const input = screen.getByLabelText("Upload materials", { selector: "input" });
+
+  await userEvent.upload(input, new File(["x"], "Chapter 2.pdf", { type: "application/pdf" }));
+  await userEvent.upload(input, new File(["x"], "[1] Giáo trình vtp1.pdf", { type: "application/pdf" }));
+
+  fireEvent.change(screen.getByLabelText("Material type"), { target: { value: "past_exam" } });
+  await userEvent.upload(input, new File(["x"], "mystery.pdf", { type: "application/pdf" }));
+
+  const posts = calls.filter((c) => c.method === "POST" && c.path === "/courses/c1/sources");
+  expect(posts).toHaveLength(3);
+  expect((posts[0].body as FormData).get("material_kind")).toBe("slides");
+  expect((posts[1].body as FormData).get("material_kind")).toBe("textbook");
+  expect((posts[2].body as FormData).get("material_kind")).toBe("past_exam");
+});

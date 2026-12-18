@@ -14,6 +14,14 @@ import { previewFiles, setPreviewFiles } from "./preview";
  * course (POST /courses/{id}/sources) and every page is attached to this stage; suggested pages
  * wait for one tap. In preview nothing is uploaded: the names are kept for this tab only.
  */
+export function countStageFiles(files: readonly MaterialFile[]): number {
+  return new Set(
+    files
+      .filter((f) => f.status === "attached" || f.status === "suggested")
+      .map((f) => f.file_name),
+  ).size;
+}
+
 export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChanged?: () => void; onCount?: (n: number) => void }) {
   const L = useLabels();
   const toast = useToast();
@@ -21,7 +29,7 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
   const { data, error, loading, reload } = useAsync<MaterialFile[]>(
     () =>
       nodeMaterials(nodeId).then((f) => {
-        onCount?.(f.filter((x) => x.status === "attached").length);
+        onCount?.(countStageFiles(f));
         return f;
       }),
     [nodeId],
@@ -102,7 +110,10 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
           <span className="mat-ic" aria-hidden="true">
             ?
           </span>
-          <span style={{ flex: 1 }}>{L.belongs(f.file_name)}</span>
+          <span style={{ flex: 1 }}>
+            {L.belongs(f.file_name)}
+            {f.pages.length > 0 && <span className="faint"> · p.{pageRanges(f.pages.map((p) => p.page))}</span>}
+          </span>
           <Button sm onClick={() => void decide(f, true)}>
             {L.attach}
           </Button>

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useLivingGraph } from "../../graph/LivingGraph";
 import type { GraphEngine } from "../../graph/engine";
 import { renderNight } from "../../test/renderNight";
-import { blockers, courseState, dropKind, groupByTier, matsFromSources } from "./model";
+import { blockers, courseState, dropKind, groupByTier, guessKind, matsFromSources } from "./model";
 import Program from "./Program";
 import type { ProgramMap } from "./programApi";
 
@@ -108,6 +108,31 @@ describe("model", () => {
     // A course that already has its syllabus keeps it; images can never be a syllabus.
     expect(dropKind("CS202_notes.pdf", true)).toBe("other");
     expect(dropKind("CS202_board.png")).toBe("other");
+    expect(dropKind("CS202_Đề cương.docx", true)).toBe("syllabus");
+  });
+
+  it("classifies Chapter PDFs as slides, accented Vietnamese textbooks as book, and honors API material_kind (#531)", () => {
+    expect(guessKind("Chapter 1.pdf")).toBe("slides");
+    expect(guessKind("Chapter3.pdf")).toBe("slides");
+    expect(guessKind("[1] Giáo trình vtp1-2023-Sep-Date9.pdf")).toBe("book");
+    expect(guessKind("Đề thi giữa kỳ.pdf")).toBe("exams");
+    expect(guessKind("CS202_midterm.pdf")).toBe("exams");
+    expect(guessKind("Toan11_SGK.pdf")).toBe("book");
+    expect(guessKind("example.pdf")).toBeNull();
+
+    const mats = matsFromSources([
+      { id: "1", file_name: "Chapter 2.pdf", page: 1, kind: "material" },
+      { id: "2", file_name: "[1] Giáo trình vtp1-2023-Sep-Date9.pdf", page: 1, kind: "material" },
+      { id: "3", file_name: "Course syllabus_APCS_MTH251_HK1.2526.docx", page: 1, kind: "material" },
+      { id: "4", file_name: "CustomNotes.pdf", page: 1, kind: "material", material_kind: "past_exam" },
+    ]);
+    expect(mats.files).toEqual([
+      { name: "Chapter 2.pdf", kind: "slides" },
+      { name: "[1] Giáo trình vtp1-2023-Sep-Date9.pdf", kind: "book" },
+      { name: "Course syllabus_APCS_MTH251_HK1.2526.docx", kind: null },
+      { name: "CustomNotes.pdf", kind: "exams" },
+    ]);
+    expect(mats.syllabusMaterial).toBe("Course syllabus_APCS_MTH251_HK1.2526.docx");
   });
 });
 
@@ -295,5 +320,31 @@ describe("Program screen", () => {
     expect(sessionStorage.getItem("pathly.syllabusDraft.crs_c")).toBeNull();
     expect(sessionStorage.getItem("pathly.syllabusDraft.crs_b")).toBeNull();
     expect(window.location.hash).toBe("#program");
+  });
+
+  it("shows a syllabus uploaded as material in the Syllabus row on a built course and sends material_kind on upload (#531)", async () => {
+    const uploads: { kind: unknown; material_kind: unknown }[] = [];
+    const base = api([]);
+    renderNight(<Program />, {
+      route: "program",
+      api: (m, p, b) => {
+        if (m === "GET" && p === "/courses/crs_a/sources") {
+          return [{ id: "m1", file_name: "Course syllabus_APCS_MTH251_HK1.2526.docx", page: 1, kind: "material" }];
+        }
+        if (m === "POST" && p === "/courses/crs_a/sources" && b instanceof FormData) {
+          uploads.push({ kind: b.get("kind"), material_kind: b.get("material_kind") });
+          return Response.json({ file_name: "Chapter 1.pdf", pages: 2, status: "processed", material_kind: "slides" }, { status: 201 });
+        }
+        return base(m, p);
+      },
+    });
+    await waitFor(() => expect(within(card("A101")).getByText("Course syllabus_APCS_MTH251_HK1.2526.docx")).toBeTruthy());
+    expect(within(card("A101")).queryByText("Other files")).toBeNull();
+
+    const slides = new File(["x"], "Chapter 1.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByTestId("file-crs_a-slides"), { target: { files: [slides] } });
+    await waitFor(() => expect(uploads).toHaveLength(1));
+    expect(uploads[0]).toEqual({ kind: null, material_kind: "slides" });
+    await waitFor(() => expect(within(card("A101")).getByText("Chapter 1.pdf")).toBeTruthy());
   });
 });

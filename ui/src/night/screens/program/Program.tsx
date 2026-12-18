@@ -21,6 +21,7 @@ import {
   labels,
   matchCourse,
   matsFromSources,
+  toApiMaterialKind,
   type CourseMats,
   type CourseState,
   type MatKind,
@@ -223,7 +224,7 @@ export default function Program() {
             setMats((m) => ({ ...m, [c.id]: { syllabus: draft.file_name || file.name, files: m[c.id]?.files ?? [] } }));
             if (!c.roadmap_id) engine.status(courseNodeId(c.id), "ready");
           } else {
-            const res = await addMaterial(c.id, c.title, file);
+            const res = await addMaterial(c.id, c.title, file, toApiMaterialKind(kind));
             if (!guard.ok()) return true;
             const name = res.file_name || file.name;
             if (res.warning === "scanned_pdf") scanned.push(name);

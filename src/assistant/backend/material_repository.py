@@ -23,7 +23,7 @@ from app.catalog.exercises import store_private
 from app.catalog.taxonomy import ensure_taxonomy, tag_resource
 from app.llm import can_invoke_llm, get_client
 from app.llm.embeddings import get_embedding_encoder
-from app.materials import REVIEW, Node, map_pages
+from app.materials import REVIEW, Node, count_bilingual_hits, map_pages
 
 from .catalog_models import NodeMaterial, SourceSubject
 from .jobs import enqueue, handler
@@ -245,12 +245,16 @@ def keyword_pages(
     ):
         if source.id in excluded:
             continue
-        page_tokens = _tokens(f"{source.text or ''}\n{source.visual_notes or ''}")
-        hits = sum(1 for term in terms if _term_matches(term, page_tokens))
-        if hits:
-            scored.append((-hits, source.page, source.file_name, source))
-    scored.sort(key=lambda item: item[:3])
-    return [item[3] for item in scored[:KEYWORD_PAGES]]
+        combined = f"{source.text or ''}\n{source.visual_notes or ''}"
+        page_tokens = _tokens(combined)
+        direct_hits = sum(1 for term in terms if _term_matches(term, page_tokens))
+        bilingual_hits = count_bilingual_hits(node.title or "", combined)
+        if direct_hits or bilingual_hits:
+            scored.append(
+                (-(direct_hits * 2 + bilingual_hits), -direct_hits, source.page, source.file_name, source)
+            )
+    scored.sort(key=lambda item: item[:4])
+    return [item[4] for item in scored[:KEYWORD_PAGES]]
 
 
 def decide(db, node: RoadmapNode, source: Source, *, attached: bool, owner_id: str):
