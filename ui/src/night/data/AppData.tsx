@@ -161,21 +161,27 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     };
     const adopt = (next: string | null) => {
       if (mode !== "live" || next === tokenRef.current) return;
+      session.setLocal(next);
       if (next) {
-        session.set(next);
         tokenRef.current = next;
         resetAccount();
         setTokenState(next);
       } else {
-        session.clear();
         end();
       }
     };
     const onStorage = (e: StorageEvent) => {
-      if (e.key === "pathly.session") adopt(e.newValue || null);
+      if (e.key !== "pathly.session") return;
+      let next: string | null;
+      try {
+        next = typeof localStorage !== "undefined" ? localStorage.getItem("pathly.session") : e.newValue;
+      } catch {
+        next = e.newValue;
+      }
+      adopt(next || null);
     };
-    // A frozen (sleeping) tab can miss the storage event of a sign-in made in another tab:
-    // re-read the shared token when it is shown again (#529).
+    // A frozen (sleeping) tab can miss the storage event of a sign-in or sign-out made in
+    // another tab: re-read the shared token when it is shown again (#529).
     const onShow = () => {
       if (!document.hidden) adopt(session.get() || null);
     };
