@@ -24,6 +24,14 @@
 #     hardware caches and OS processes, not application caching or queues)
 #   10 capstone defense                         (ct.evaluation, ct.project)
 # tests/test_exercise_pointers.py holds the same split against the real roadmap.
+#
+# Basic stages with no pointer offline in QA's re-test (#526, R5). The chapters were
+# read from each book's sitemap, URLs only, on 2026-12-18; both books are
+# CC BY-NC-SA 4.0 in the OpenStax CMS API:
+#   Limits and continuity (math.limits)  -> Calculus Volume 1, chapter 2 (limits)
+#   Toán 11 Bài 1-4 (k12.trigonometry)   -> Algebra and Trigonometry 2e, chapter 7
+#     (angles, unit circle, trigonometric functions); English, as no Vietnamese
+#     source on the registry offers its exercises without signing in.
 pointers:
   - provider: openstax
     title: Introduction to Computer Science
@@ -60,3 +68,21 @@ pointers:
     license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
     subjects: [ct.deployment]
+
+  - provider: openstax
+    title: Calculus Volume 1
+    url: https://openstax.org/books/calculus-volume-1/pages/2-review-exercises
+    section: chapter 2
+    exercises: the Review Exercises
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [math.limits]
+
+  - provider: openstax
+    title: Algebra and Trigonometry 2e
+    url: https://openstax.org/books/algebra-and-trigonometry-2e/pages/7-review-exercises
+    section: chapter 7
+    exercises: the Review Exercises
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [k12.trigonometry]

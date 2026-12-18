@@ -87,6 +87,13 @@ Yêu cầu: Python 3.11+, Git; Node.js 24 nếu làm UI.
    python dev.py devops install-hooks
    ```
 
+5. Chạy local không có API tìm kiếm (SQLite, máy QA): nạp catalog mẫu và chỉ dẫn bài tập, nếu không tab Sources và Practice sẽ trống (#526):
+
+   ```bash
+   python dev.py db seed-catalog --sample
+   python dev.py db seed-pointers
+   ```
+
 ## 🧰 Dev CLI theo từng mảng
 
 Mọi lệnh chạy từ thư mục gốc repo, không cần cài thêm: `python dev.py <mảng> <lệnh>`. Xem đầy đủ: `python dev.py --help`, `python dev.py <mảng> --help`.
