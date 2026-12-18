@@ -14,7 +14,12 @@ from . import catalog_verification
 from .catalog_health import catalog_health
 from .costs import cost_report
 from .dependencies import DB, AdminUser
-from .pointer_repository import admin_pointer, all_pointers, retire_pointer, save_pointer
+from .pointer_repository import (
+    admin_pointer,
+    all_pointers,
+    retire_pointer,
+    save_pointer,
+)
 from .schemas import CatalogHealth, CostReport
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
