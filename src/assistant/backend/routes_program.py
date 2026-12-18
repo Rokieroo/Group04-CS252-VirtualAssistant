@@ -80,11 +80,15 @@ def post_program_map_import(
     llm: LLM,
 ):
     """Import a multi-course curriculum table and persist cycle-free prerequisites (#329)."""
+    payload = data.model_dump()
+    if "language" not in data.model_fields_set:
+        # The schema's "vi" default is not a choice: let the curriculum decide (#530).
+        payload["language"] = None
     try:
         return import_program_curriculum(
             db,
             user,
-            data.model_dump(),
+            payload,
             request.app.state.now(),
             llm=llm,
         )

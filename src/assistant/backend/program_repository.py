@@ -8,6 +8,7 @@ from datetime import datetime
 from sqlalchemy import select
 
 from app.concepts.normalize import comparison_key
+from app.language import detect_language, program_language, teaching_language
 from app.llm import LLMClient
 from app.planner.fsrs import compute_node_mastery
 from app.roadmap import (
@@ -767,7 +768,17 @@ def import_program_curriculum(
     default_level = str(payload.get("level") or user.account_level or "university")
     if default_level not in {"university", "k12"}:
         default_level = "university"
-    default_lang = str(payload.get("language") or "vi")
+    # Course language (#530): the course's own field, then a language the client set,
+    # then the curriculum's stated language of instruction, then the title's own
+    # language, then the language most titles are in.
+    raw_text = str(payload.get("raw_text") or "")
+    stated_lang = payload.get("language") if payload.get("language") in {"vi", "en"} else None
+    taught_lang = stated_lang or teaching_language(raw_text)
+    fallback_lang = (
+        taught_lang
+        or program_language("", (str(item.get("title") or "") for item in raw_courses))
+        or "vi"
+    )
 
     _reconcile_displaced_synthetic_courses(db, raw_courses, by_code, by_title)
 
@@ -821,7 +832,9 @@ def import_program_curriculum(
                         course = cand
                         if code:
                             by_code[code.casefold()] = cand
-        lang = str(item.get("language") or default_lang)
+        item_lang = item.get("language") if item.get("language") in {"vi", "en"} else None
+        title_lang = detect_language(title)
+        lang = item_lang or taught_lang or (title_lang if title_lang in {"vi", "en"} else fallback_lang)
         if course is None:
             course = Course(
                 owner_id=user.id,
