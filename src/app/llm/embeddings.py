@@ -10,6 +10,10 @@ import os
 import ssl
 
 
+# Long-running workers embed new titles every night; keep the newest vectors only.
+MAX_CACHED = 20_000
+
+
 def clean(value):
     return " ".join(str(value).split())
 
@@ -39,9 +43,11 @@ class GeminiEmbeddingEncoder:
                     },
                 ),
             )
+        wanted = {clean(t) for t in texts}
         missing = list(
             dict.fromkeys(clean(t) for t in texts if clean(t) not in self.cache)
         )
+        self._make_room(len(missing), keep=wanted)
         for start in range(0, len(missing), 100):
             batch = missing[start : start + 100]
             try:
@@ -71,6 +77,18 @@ class GeminiEmbeddingEncoder:
 
     def encode(self, value):
         return self.cache[clean(value)]
+
+    def _make_room(self, incoming: int, *, keep: set[str]) -> None:
+        """Drop the oldest vectors so the cache stays near ``MAX_CACHED``.
+
+        Vectors this call needs are kept even past the limit, since ``encode`` reads
+        them right after ``prepare``.
+        """
+        excess = len(self.cache) + incoming - MAX_CACHED
+        if excess <= 0:
+            return
+        for key in [k for k in self.cache if k not in keep][:excess]:
+            del self.cache[key]
 
 
 def get_embedding_encoder():

@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.llm import LLMClient, RetryableError, classify_llm_error, warn_live_fallback
+from app.llm import LLMClient, classify_llm_error, warn_live_fallback
 from app.llm.blocks import BLOCKS
 from app.vetting.document import collapse
 from app.vetting.injection import strip_commands
@@ -120,8 +120,10 @@ def judge_outcome(
             max_tokens=1024,
             temperature=0.0,
         ).text
-    except (RetryableError, ValueError) as exc:
-        log.warning("vetting: judge failed: %s", exc)
+    except Exception as exc:  # noqa: BLE001 - one page's LLM error must not sink the whole search
+        # Gemini raises APIError for 400/403/safety blocks and RuntimeError elsewhere;
+        # the page is marked failed and the other candidates are still judged.
+        log.warning("vetting: judge failed: %s", type(exc).__name__)
         reason = classify_llm_error(exc)
         warn_live_fallback("vetting_judge", reason, error=type(exc).__name__)
         return FAILED, reason
