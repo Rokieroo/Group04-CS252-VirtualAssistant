@@ -6,8 +6,12 @@ import { ExternalLink } from "./ExternalLink";
 
 afterEach(cleanup);
 
-it("links http(s) sources in a new tab", () => {
-  render(<ExternalLink href="https://visualgo.net/en/hashtable">VisuAlgo</ExternalLink>);
+it("links http(s) sources in a new tab and ignores unsafe target/rel overrides", () => {
+  render(
+    <ExternalLink href="https://visualgo.net/en/hashtable" target="_self" rel="opener">
+      VisuAlgo
+    </ExternalLink>,
+  );
   const a = screen.getByRole("link", { name: "VisuAlgo" });
   expect(a.getAttribute("href")).toBe("https://visualgo.net/en/hashtable");
   expect(a.getAttribute("target")).toBe("_blank");

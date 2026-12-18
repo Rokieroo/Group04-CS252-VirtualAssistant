@@ -54,6 +54,27 @@ it("says a cited page is gone and still shows its quote", async () => {
   expect(screen.getByText("“B-trees split”")).toBeTruthy();
 });
 
+it("shows missing-page alert when the requested page number is absent instead of falling back to page 1", async () => {
+  const read: string[] = [];
+  renderNight(<SourcePage courseId="c1" source={{ sourceId: "p1", page: 99, label: "Week 6 slides · p.99" }} onClose={() => {}} onRead={(id) => read.push(id)} />, {
+    route: "stage",
+    api: api([]),
+  });
+  expect(await screen.findByText("This source page could not be found.")).toBeTruthy();
+  expect(screen.queryByText("Hashing, part one.")).toBeNull();
+  expect(screen.queryByText("1 / 2")).toBeNull();
+  expect(read).toEqual([]);
+});
+
+it("shows an empty-text note when the displayed source page has only whitespace", async () => {
+  renderNight(<SourcePage courseId="c1" source={{ sourceId: "blank", page: 1, label: "Scan · p.1" }} onClose={() => {}} />, {
+    route: "stage",
+    api: api([], (_m, p) => (p === "/courses/c1/sources" ? [{ id: "blank", file_name: "Scan.pdf", kind: "material", page: 1, text: "   \n " }] : undefined)),
+  });
+  expect(await screen.findByText("No extracted text on this page yet.")).toBeTruthy();
+  expect(document.querySelector(".st-page")).toBeNull();
+});
+
 it("shows a catalog quote without reading the learner's files", async () => {
   const calls: Call[] = [];
   renderNight(<SourcePage source={{ label: "CLRS ch. 11", quote: "Open addressing" }} onClose={() => {}} />, { route: "stage", api: api(calls) });

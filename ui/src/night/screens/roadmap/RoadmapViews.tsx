@@ -184,11 +184,13 @@ export const RoadmapGraph = memo(function RoadmapGraph({
     const K = Math.min(MAX_ZOOM, Math.max(1, k));
     return { k: K, x: Math.min(Math.max(0, x), vb.w - vb.w / K), y: Math.min(Math.max(0, y), vb.h - vb.h / K) };
   };
+  const view = place(cam.k, cam.x, cam.y);
   // Zooming keeps the middle of the view where it is.
   const zoom = (f: number) =>
     setCam((c) => {
-      const k = Math.min(MAX_ZOOM, Math.max(1, c.k * f));
-      return place(k, c.x + (vb.w / c.k - vb.w / k) / 2, c.y + (vb.h / c.k - vb.h / k) / 2);
+      const cur = place(c.k, c.x, c.y);
+      const k = Math.min(MAX_ZOOM, Math.max(1, cur.k * f));
+      return place(k, cur.x + (vb.w / cur.k - vb.w / k) / 2, cur.y + (vb.h / cur.k - vb.h / k) / 2);
     });
   const drag = useRef<{ x: number; y: number; from: typeof cam } | null>(null);
   const examSlots = examLayout(exams, cols);
@@ -230,14 +232,14 @@ export const RoadmapGraph = memo(function RoadmapGraph({
       <svg
         ref={svgRef}
         id="rmGraph"
-        className={`rm-svg${selected ? " rm-focus" : ""}${cam.k > 1 ? " rm-pan" : ""}`}
-        viewBox={`${vb.x + cam.x} ${vb.y + cam.y} ${vb.w / cam.k} ${vb.h / cam.k}`}
+        className={`rm-svg${selected ? " rm-focus" : ""}${view.k > 1 ? " rm-pan" : ""}`}
+        viewBox={`${vb.x + view.x} ${vb.y + view.y} ${vb.w / view.k} ${vb.h / view.k}`}
         style={minWidth ? { minWidth } : undefined}
         role="group"
         aria-label={L.graphLabel}
         onPointerDown={(e) => {
-          if (cam.k === 1 || e.button !== 0 || (e.target as Element).closest(".g-node")) return;
-          drag.current = { x: e.clientX, y: e.clientY, from: cam };
+          if (view.k === 1 || e.button !== 0 || (e.target as Element).closest(".g-node")) return;
+          drag.current = { x: e.clientX, y: e.clientY, from: view };
           e.currentTarget.setPointerCapture?.(e.pointerId);
         }}
         onPointerMove={(e) => {

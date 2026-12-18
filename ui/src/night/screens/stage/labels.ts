@@ -148,6 +148,7 @@ const EN = {
   retry: "Retry",
   staleCheck: "This stage check was refreshed after your materials changed. Reload to continue.",
   sourceMissing: "This source page could not be found.",
+  sourceEmpty: "No extracted text on this page yet.",
   openStage: "Open its stage",
 };
 export type StageLabels = typeof EN;
@@ -288,6 +289,7 @@ const VI: StageLabels = {
   retry: "Thử lại",
   staleCheck: "Bài kiểm tra đã được làm mới sau khi tài liệu thay đổi. Tải lại để tiếp tục.",
   sourceMissing: "Không tìm thấy trang nguồn này.",
+  sourceEmpty: "Trang này chưa có văn bản được trích xuất.",
   openStage: "Mở chặng",
 };
 

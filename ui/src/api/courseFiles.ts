@@ -89,7 +89,8 @@ export async function fileInventory(path: string): Promise<Inventory> {
     );
   }
   const statuses = await jobStatuses(path, new Set(files.keys()));
-  for (const [name, status] of Object.entries(statuses)) files.get(name)!.status = status;
+  for (const [name, status] of Object.entries(statuses))
+    if (status != null) files.get(name)!.status = status;
   return { nodes, files: [...files.values()], reservedNames };
 }
 /**
@@ -99,8 +100,8 @@ export async function fileInventory(path: string): Promise<Inventory> {
 export async function jobStatuses(
   path: string,
   names?: Set<string>,
-): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
+): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
   await Promise.all(
     Object.entries(jobs(path)).map(async ([name, id]) => {
       if (names && !names.has(name)) return rememberJob(path, name);
@@ -110,8 +111,9 @@ export async function jobStatuses(
         ).status;
       } catch (e) {
         // An expired or foreign job id must not hide the whole file list.
-        // Other failures keep the id so Refresh files can still find the job.
+        // Other failures keep the id and report null so polling keeps trying instead of reloading the list.
         if (e instanceof BackendError && e.status === 404) rememberJob(path, name);
+        else out[name] = null;
       }
     }),
   );

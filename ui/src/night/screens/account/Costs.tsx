@@ -1,3 +1,4 @@
+import { domainOf } from "../../../api/personalLibrary";
 import { ExternalLink } from "../../../components/ExternalLink";
 import { useState, type ReactNode } from "react";
 import { BackendError } from "../../../api/backend";
@@ -369,7 +370,7 @@ export function HealthPanel({ days, t }: { days: number; t: T }) {
                     <ExternalLink className="acc-title" href={d.url}>
                       {d.title}
                     </ExternalLink>
-                    <div className="domain">{safeHost(d.url)}</div>
+                    <div className="domain">{domainOf(d.url) || d.url}</div>
                   </th>
                   <td className="acc-num">{d.http_status ?? "—"}</td>
                   <td className="faint acc-hint">{when(d.last_checked_at)}</td>
@@ -381,12 +382,4 @@ export function HealthPanel({ days, t }: { days: number; t: T }) {
       )}
     </div>
   );
-}
-
-export function safeHost(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
 }

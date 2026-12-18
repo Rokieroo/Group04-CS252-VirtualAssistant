@@ -1,3 +1,4 @@
+import { domainOf } from "../../../api/personalLibrary";
 import { ExternalLink } from "../../../components/ExternalLink";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
@@ -19,7 +20,7 @@ import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Card, Chip, Empty, Kicker, Skeleton, useToast, type Tone } from "../../ui/kit";
 import "./account.css";
-import { safeHost, StaffOnly } from "./Costs";
+import { StaffOnly } from "./Costs";
 import "./preview";
 
 const VERIFY_REASONS = ["Footer confirms an open licence", "Verified OER educational source", "Legitimate university publication", "Public domain academic notes"];
@@ -324,7 +325,7 @@ function CatalogPage({ t }: { t: (en: string, vi: string) => string }) {
                             {item.title}
                           </ExternalLink>
                           <div className="domain">
-                            {safeHost(item.url)} · {item.provider}
+                            {domainOf(item.url) || item.url} · {item.provider}
                           </div>
                         </td>
                         <td>

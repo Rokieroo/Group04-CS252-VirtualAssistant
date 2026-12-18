@@ -1040,3 +1040,33 @@ it("zooms the roadmap graph around its middle and pans it by dragging (#524 R2)"
   fireEvent.click(screen.getByRole("button", { name: "Show the whole roadmap" }));
   expect(vb()).toEqual([x0, y0, w0, h0]);
 });
+
+it("clamps a zoomed camera when the roadmap shrinks (#524)", () => {
+  const makeModel = (weekCount: number): RoadmapModel => ({
+    stages: Array.from({ length: weekCount }, (_, i) => ({ id: `n${i + 1}`, title: `Topic ${i + 1}`, week: i + 1, tone: "available" as const, minutes: 60, origin: "syllabus", known: null })),
+    exams: [],
+    groups: [],
+    edges: [],
+    cycle: null,
+    next: null,
+    current: null,
+    weekCount,
+    lit: 0,
+  });
+  const { container, rerender } = render(<RoadmapGraph model={makeModel(8)} L={labelsFor(false)} />);
+  const svg = container.querySelector("svg")!;
+  const vb = () => (svg.getAttribute("viewBox") ?? "").split(" ").map(Number);
+  fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+  fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+  // Pan far to the right edge of the 8-week viewBox.
+  fireEvent.pointerDown(svg, { button: 0, clientX: 5000, clientY: 50, pointerId: 1 });
+  fireEvent.pointerMove(svg, { clientX: 0, clientY: 50, pointerId: 1 });
+  fireEvent.pointerUp(svg, { pointerId: 1 });
+  rerender(<RoadmapGraph model={makeModel(2)} L={labelsFor(false)} />);
+  const small = viewBox(2);
+  const [x, y, w, h] = vb();
+  expect(x).toBeLessThanOrEqual(small.x + small.w - w + 1e-6);
+  expect(y).toBeLessThanOrEqual(small.y + small.h - h + 1e-6);
+  expect(x).toBeGreaterThanOrEqual(small.x);
+  expect(y).toBeGreaterThanOrEqual(small.y);
+});

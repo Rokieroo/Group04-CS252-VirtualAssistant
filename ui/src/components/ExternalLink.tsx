@@ -9,7 +9,7 @@ export function ExternalLink({ href, children, className, ...rest }: AnchorHTMLA
   const url = safeUrl(href);
   if (!url) return <span className={className}>{children}</span>;
   return (
-    <a target="_blank" rel="noopener noreferrer" {...rest} className={className} href={url}>
+    <a {...rest} className={className} href={url} target="_blank" rel="noopener noreferrer">
       {children}
     </a>
   );

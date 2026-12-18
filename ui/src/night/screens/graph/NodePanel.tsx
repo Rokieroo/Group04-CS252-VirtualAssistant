@@ -1,4 +1,4 @@
-import { safeUrl } from "../../../api/personalLibrary";
+import { ExternalLink } from "../../../components/ExternalLink";
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { nodeSources, pageRanges } from "../../../api/materials";
 import { fetchNodeResources } from "../../../api/resources";
@@ -157,13 +157,9 @@ export function NodePanel({
               <div className="stack" style={{ gap: 6, fontSize: 13 }}>
                 {sources.data.map((s) => (
                   <div className="src-line" key={s.key}>
-                    {safeUrl(s.url) ? (
-                      <a href={s.url ?? undefined} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "none" }}>
-                        {s.title}
-                      </a>
-                    ) : (
-                      <span>{s.title}</span>
-                    )}
+                    <ExternalLink href={s.url ?? undefined} style={{ color: "inherit", textDecoration: "none" }}>
+                      {s.title}
+                    </ExternalLink>
                     <span className="domain">{s.where}</span>
                   </div>
                 ))}

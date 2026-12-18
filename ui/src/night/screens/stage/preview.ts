@@ -6,7 +6,7 @@
  * from the recording.
  */
 import { previewRoute, previewState, recordedRequest } from "../../data/preview";
-import type { AssessmentResult, StageAssessment } from "./api";
+import type { AssessmentAttempt, AssessmentResult, StageAssessment } from "./api";
 
 const NODE = /^\/roadmap-nodes\/([^/]+)/;
 const re = (tail: string) => new RegExp(NODE.source + tail + "$");
@@ -77,12 +77,21 @@ previewRoute("GET", re("/assessment"), ({ match }) => {
   return Response.json(out);
 });
 
+previewRoute("GET", re("/assessment/attempts"), ({ match, url }) => {
+  const nodeId = id(match);
+  const raw = Number(url.searchParams.get("limit"));
+  const limit = Number.isFinite(raw) && raw > 0 ? raw : 10;
+  const mine = previewState.read<Record<string, (AssessmentAttempt & AssessmentResult)[]>>("stage.checkAttempts", {})[nodeId] ?? [];
+  return Response.json({ node_id: nodeId, attempts: mine.slice(0, limit) });
+});
+
 previewRoute("POST", re("/assessment:submit"), ({ match, body }) => {
   const answers = ((body as Record<string, unknown> | null)?.answers ?? []) as { question_id: string; selected_index?: number; answer_text?: string }[];
   const results = QUESTIONS.map((q) => ({ question_id: q.id, source_ref: "Practice.txt", source_page: 1, quote: QUOTE, ...grade(q, answers.find((x) => x.question_id === q.id)) }));
   const score = Math.round((results.filter((r) => r.correct).length / QUESTIONS.length) * 100);
   const passed = score >= 70;
-  if (passed) setPreviewStatus(id(match), "verified_passed");
+  const nodeId = id(match);
+  if (passed) setPreviewStatus(nodeId, "verified_passed");
   const out: AssessmentResult = {
     score_pct: score,
     best_test_score: score,
@@ -95,6 +104,14 @@ previewRoute("POST", re("/assessment:submit"), ({ match, body }) => {
     question_results: results,
     recommended_resources: [],
   };
+  const all = previewState.read<Record<string, (AssessmentAttempt & AssessmentResult)[]>>("stage.checkAttempts", {});
+  const mine = all[nodeId] ?? [];
+  const attempt: AssessmentAttempt & AssessmentResult = {
+    attempt_id: `pv-check-${nodeId}-${mine.length + 1}`,
+    submitted_at: new Date().toISOString(),
+    ...out,
+  };
+  previewState.write("stage.checkAttempts", { ...all, [nodeId]: [attempt, ...mine] });
   return Response.json(out);
 });
 

@@ -651,3 +651,27 @@ it("reads each course's roadmap once for the course cards and the Today card (#5
   expect(gets.filter((p) => p === "/courses/c1/roadmaps")).toHaveLength(1);
   expect(gets.filter((p) => p === "/courses/c2/roadmaps")).toHaveLength(1);
 });
+
+it("does not immediately retry a failed course roadmap in TodayCard (#524)", async () => {
+  const gets: string[] = [];
+  const topic = (id: string, title: string) => ({ id, title, type: "topic", status: "available", week: 1 });
+  renderNight(<Courses />, {
+    route: "courses",
+    api: (m, p) => {
+      if (m === "GET") gets.push(p);
+      if (p === "/me") return ME;
+      if (p === "/courses") return [{ id: "c1", title: "Data Structures", code: "CS163" }, { id: "c2", title: "Operating Systems", code: "CS202" }];
+      if (p === "/courses/c1/roadmaps") return [{ id: "r1", course_id: "c1", created_at: "2026-12-01T00:00:00Z", nodes: [topic("a1", "Arrays")] }];
+      if (p === "/courses/c2/roadmaps") return Response.json({ detail: "boom" }, { status: 503 });
+      if (p === "/today") return { day: "2026-12-10", total_minutes: 30, free_minutes: 60, items: [{ title: "Paging", minutes: 30, reason: "", kind: "study", node_id: "p1" }], deferred: [] };
+      if (p.startsWith("/reviews/due") || p === "/availability") return [];
+      if (p === "/program-map") return { courses: [] };
+      return undefined;
+    },
+  });
+  expect(await screen.findByText("Next: Arrays")).toBeTruthy();
+  const today = await screen.findByRole("region", { name: "Today" });
+  expect(await within(today).findByText("Paging")).toBeTruthy();
+  await new Promise((r) => setTimeout(r, 30));
+  expect(gets.filter((p) => p === "/courses/c2/roadmaps")).toHaveLength(1);
+});

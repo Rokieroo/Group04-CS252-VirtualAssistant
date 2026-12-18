@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fileInventory, rememberJob } from "./courseFiles";
+import { fileInventory, jobStatuses, rememberJob } from "./courseFiles";
 
 const reply = (body: unknown, status = 200) => {
   const response = { ok: status < 400, status, json: async () => body };
@@ -32,6 +32,17 @@ describe("#231 My materials job tracking", () => {
     );
     const inventory = await fileInventory("/courses/c1");
     expect(inventory.files.map((f) => f.name)).toEqual(["Notes.pdf"]);
+    expect(inventory.files[0].status).toBe("uploaded");
     expect(saved()).toEqual(left);
+  });
+
+  it("reports null on non-404 job poll failures instead of dropping the key", async () => {
+    rememberJob("/courses/c1", "Notes.pdf", "j1");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => reply({ detail: "bad gateway" }, 502)),
+    );
+    expect(await jobStatuses("/courses/c1")).toEqual({ "Notes.pdf": null });
+    expect(saved()).toEqual({ "Notes.pdf": "j1" });
   });
 });

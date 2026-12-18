@@ -100,7 +100,7 @@ const backendFileName = (raw: string) => (raw.replace(/\\/g, "/").split("/").pop
  *  '"' (WHATWG form encoding), and the backend stores those escapes as-is. */
 const wireFileName = (picked: string) => picked.replace(/\n/g, "%0A").replace(/\r/g, "%0D").replace(/"/g, "%22");
 
-const pending = (status?: string) => status === "running" || status === "queued";
+const pending = (status?: string | null) => status === "running" || status === "queued";
 /** About two minutes at one poll every 3 s, like a stage's source search (useStageSources). */
 const MAX_POLLS = 40;
 
@@ -162,9 +162,9 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
           if (polls.current >= MAX_POLLS) return setStalled(true);
           timer = setTimeout(async () => {
             polls.current++;
-            const now = await jobStatuses(path).catch(() => ({}) as Record<string, string>);
+            const now = await jobStatuses(path).catch(() => null);
             if (!active || load !== loads.current) return;
-            if (busy.some((name) => pending(now[name]))) poll();
+            if (now === null || busy.some((name) => now[name] === null || pending(now[name]))) poll();
             else setRev((n) => n + 1);
           }, 3000);
         };

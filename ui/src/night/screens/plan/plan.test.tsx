@@ -479,3 +479,34 @@ it("polls only a processing file's job, then stops at its limit and offers a ref
     vi.useRealTimers();
   }
 });
+
+it("keeps polling instead of reloading the full file list when one job poll fails (#524)", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    sessionStorage.setItem("materials.jobs:/courses/c1", JSON.stringify({ "notes.pdf": "j1" }));
+    const calls: Call[] = [];
+    let jobCalls = 0;
+    renderNight(<Library arg="mine" />, {
+      route: "library",
+      api: api(calls, (_m, p) => {
+        if (p === "/courses/c1/sources") return [{ id: "p1", file_name: "notes.pdf", page: 1, kind: "material" }];
+        if (p === "/jobs/j1") {
+          jobCalls++;
+          // First poll fails with 502; next poll reports still running.
+          return jobCalls === 2 ? new Response("{}", { status: 502 }) : { status: "running" };
+        }
+        return undefined;
+      }),
+    });
+    expect(await screen.findByText("Processing")).toBeTruthy();
+    const gets = (p: string) => calls.filter((c) => c.method === "GET" && c.path === p).length;
+    const lists = gets("/courses/c1/sources");
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(gets("/jobs/j1")).toBeGreaterThanOrEqual(3);
+    expect(gets("/courses/c1/sources")).toBe(lists);
+    expect(screen.getByText("Processing")).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});

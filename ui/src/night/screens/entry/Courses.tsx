@@ -102,7 +102,7 @@ async function stageCourses(
   nodeIds: string[],
   current: { courseId?: string; roadmap?: Roadmap | null },
   courses: Course[],
-  /** Roadmaps the page already read; only the missing or failed ones are read again. */
+  /** Roadmaps the page already read (or failed to read); only missing ones are read. */
   known?: Map<string, CourseRoadmap>,
 ): Promise<Record<string, string | null>> {
   const out: Record<string, string | null> = {};
@@ -115,8 +115,13 @@ async function stageCourses(
     const others = courses.filter((c) => c.id !== current.courseId);
     const lists = await Promise.all(
       others.map((c) => {
-        const have = known?.get(c.id);
-        return (have && "roadmap" in have ? Promise.resolve(have.roadmap) : readLatest(c.id))
+        if (known?.has(c.id)) {
+          const have = known.get(c.id)!;
+          return "roadmap" in have
+            ? Promise.resolve({ id: c.id, nodes: new Set((have.roadmap?.nodes ?? []).map((n) => n.id)) })
+            : Promise.resolve(null);
+        }
+        return readLatest(c.id)
           .then((roadmap) => ({ id: c.id, nodes: new Set((roadmap?.nodes ?? []).map((n) => n.id)) }))
           .catch(() => null);
       }),
