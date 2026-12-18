@@ -355,8 +355,9 @@ def test_docx_keeps_word_equations_as_latex_text():
         "<m:nary><m:naryPr><m:chr m:val=\"∑\"/></m:naryPr><m:sub>" + run("k=1")
         + "</m:sub><m:sup>" + run("n") + "</m:sup><m:e>" + run("k") + "</m:e></m:nary>",
     )
-    assert DocxFormat().read(saved(document)) == [
+    expected = (
         "Question 1: Find $\\lim_{x→0}\\frac{sin x}{x}$\n"
         "Question 4: Prove that ${x}^{3}+\\sqrt{x}=1$ has exactly one real root.\n"
         "$\\sum_{k=1}^{n} k$"
-    ]
+    )
+    assert DocxFormat().read(saved(document)) == [expected]
