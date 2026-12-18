@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAsync } from "../../data/useAsync";
 import { Alert, Button, Cite, IconButton, Modal, Skeleton } from "../../ui/kit";
 import { fetchCourseSources, type CourseSource } from "./api";
@@ -30,16 +30,23 @@ function Marked({ text, quote }: { text: string; quote?: string }) {
  * The cited page itself: the learner's file page from GET /courses/{id}/sources (like the classic
  * SourcePageDialog), or the quote and reference of a catalog source that has no stored page.
  */
-export function SourcePage({ courseId, source, onClose, onRead }: { courseId?: string; source: SourceRef; onClose: () => void; onRead?: () => void }) {
+export function SourcePage({
+  courseId,
+  source,
+  onClose,
+  onRead,
+}: {
+  courseId?: string;
+  source: SourceRef;
+  onClose: () => void;
+  /** Gets the id of each file page actually shown (e.g. to record a Library open). */
+  onRead?: (pageId: string) => void;
+}) {
   const L = useLabels();
   const wantsFile = Boolean(source.sourceId && courseId);
   const { data, error, loading, reload } = useAsync<CourseSource[]>(
     wantsFile
-      ? () =>
-          fetchCourseSources(courseId!).then((rows) => {
-            onRead?.();
-            return rows;
-          })
+      ? () => fetchCourseSources(courseId!)
       : null,
     [courseId, source.sourceId],
   );
@@ -55,6 +62,12 @@ export function SourcePage({ courseId, source, onClose, onRead }: { courseId?: s
   const [offset, setOffset] = useState(0);
   const index = Math.min(pages.length - 1, Math.max(0, startAt + offset));
   const current = pages[index];
+  const read = useRef(onRead);
+  read.current = onRead;
+  const shown = current?.id;
+  useEffect(() => {
+    if (shown) read.current?.(shown);
+  }, [shown]);
 
   return (
     <Modal title={current ? `${current.file_name} · p.${current.page}` : source.label} onClose={onClose} wide>

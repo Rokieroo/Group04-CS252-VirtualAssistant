@@ -89,6 +89,10 @@ export type AssessmentResult = {
 };
 export const fetchAssessment = (nodeId: string, mode: "mixed" | "mcq" = "mixed") =>
   call<StageAssessment>(`${node(nodeId)}/assessment?mode=${mode}`);
+/** One past stage check, as GET …/assessment/attempts lists it (newest first). */
+export type AssessmentAttempt = { attempt_id: string; submitted_at?: string | null; score_pct?: number | null; passed?: boolean | null };
+export const fetchAssessmentHistory = (nodeId: string) =>
+  call<{ attempts: AssessmentAttempt[] }>(`${node(nodeId)}/assessment/attempts?limit=10`).then((r) => r.attempts);
 export type StageAnswer = { question_id: string; selected_index: number } | { question_id: string; answer_text: string };
 export const submitAssessment = (nodeId: string, answers: StageAnswer[]) =>
   call<AssessmentResult>(`${node(nodeId)}/assessment:submit`, { method: "POST", body: JSON.stringify({ answers }) });
@@ -144,13 +148,6 @@ export function formatGroup(format?: string | null): "Video" | "Article" | "Inte
   return "Article";
 }
 
-export function domainOf(url?: string | null): string {
-  if (!url) return "";
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
+export { domainOf } from "../../../api/personalLibrary";
 
 export const isHttp = (url?: string | null): url is string => Boolean(url && /^https?:\/\//i.test(url));

@@ -323,6 +323,8 @@ export default function Courses() {
   // Every other course's latest roadmap, once; the course in focus already has app.roadmap.
   const others = (app.courses ?? []).map((c) => c.id).filter((id) => id !== app.course?.id);
   const roadmaps = useAsync(() => courseRoadmaps(others), [others.join("\u0000")]);
+  // Only a read that covers today's courses (not the one before the list arrived) is handed on.
+  const shared = roadmaps.data && others.every((id) => roadmaps.data!.has(id)) ? roadmaps.data : undefined;
   const cardRoadmap = (id: string): CardRoadmap => {
     if (id === app.course?.id)
       return {
@@ -390,7 +392,7 @@ export default function Courses() {
           </Button>
         </div>
       )}
-      <TodayCard L={L} vi={vi} milestones={milestones} roadmaps={roadmaps.data} />
+      <TodayCard L={L} vi={vi} milestones={milestones} roadmaps={shared} />
       {list === null ? (
         <div className="grid g3" style={{ marginTop: 16 }}>
           <Skeleton height={170} />

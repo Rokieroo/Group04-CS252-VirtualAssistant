@@ -8,7 +8,7 @@ import type { BusyBlock, Entry, Goal, Notification, Plan, PlanRequest, Report, T
 import { BackendError, call } from "../../../api/backend";
 import type { ApiMaterialKind } from "../../../api/courses";
 import { fetchCourseWorkspace } from "../../../api/courseWorkspace";
-import { safeUrl, type LibraryItem } from "../../../api/personalLibrary";
+import { domainOf, safeUrl, type LibraryItem } from "../../../api/personalLibrary";
 import { fetchSavedSyllabus } from "../../../api/syllabus";
 import type { Roadmap } from "../../../api/types";
 import { latestRoadmap } from "../../data/AppData";
@@ -98,16 +98,7 @@ export function recordLibraryOpen(id: string) {
   void call("/library/" + enc(id) + ":open", { method: "POST" }).catch(() => undefined);
 }
 
-export { safeUrl };
-export function domainOf(url?: string | null) {
-  const u = safeUrl(url);
-  if (!u) return null;
-  try {
-    return new URL(u).host.replace(/^www\./, "");
-  } catch {
-    return null;
-  }
-}
+export { domainOf, safeUrl };
 
 export const fetchSaved = () => call<LibraryItem[]>("/me/library");
 

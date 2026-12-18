@@ -327,7 +327,7 @@ it("records an exercise attempt before the solution, and a refused hint keeps th
   fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "O(log n)" } });
   fireEvent.click(screen.getByRole("button", { name: "Submit answer" }));
   expect(await screen.findByText("Not correct yet.")).toBeTruthy();
-  expect(calls.find((c) => c.path.endsWith("/attempts"))?.body).toEqual({ response: "O(log n)" });
+  expect(calls.find((c) => c.path.endsWith("/exercises/e1/attempts"))?.body).toEqual({ response: "O(log n)" });
   expect(screen.queryByTestId("hint-refusal")).toBeNull();
 
   fireEvent.click(solution);
@@ -625,4 +625,24 @@ it("counts suggested files in the My files badge, shows page ranges, and updates
   fireEvent.click(screen.getByRole("button", { name: "Attach" }));
   expect(await screen.findByTestId("stage-file")).toBeTruthy();
   expect(filesTab.textContent).toContain("1");
+});
+
+it("lists the learner's past stage checks on the Practice tab (#524 R3)", async () => {
+  setup((_m, p) =>
+    p === "/roadmap-nodes/n1/assessment/attempts"
+      ? {
+          node_id: "n1",
+          attempts: [
+            { attempt_id: "a2", submitted_at: "2026-12-17T09:30:00Z", score_pct: 80, passed: true, threshold_pct: 70, new_status: "verified_passed" },
+            { attempt_id: "a1", submitted_at: "2026-12-16T09:30:00Z", score_pct: 40, passed: false, threshold_pct: 70, new_status: "in_progress" },
+          ],
+        }
+      : undefined,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  const card = (await screen.findByText("Your stage checks")).closest(".card") as HTMLElement;
+  expect(within(card).getByText("80%")).toBeTruthy();
+  expect(within(card).getByText("Passed")).toBeTruthy();
+  expect(within(card).getByText("40%")).toBeTruthy();
+  expect(within(card).getByText("Not yet")).toBeTruthy();
 });
