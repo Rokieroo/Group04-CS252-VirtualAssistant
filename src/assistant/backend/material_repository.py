@@ -11,6 +11,7 @@ and never overrides what the learner confirmed or rejected. Each mapped file's
 numbered exercises are quoted right after it is mapped (#226), with no model.
 """
 
+import re
 from collections import defaultdict
 from datetime import datetime
 
@@ -28,6 +29,10 @@ from .models import Course, Job, Roadmap, RoadmapNode, Source
 
 MAP_JOB = "map_materials"
 ATTACHED, REJECTED = 1.0, 0.0  # confidence of the learner's own decisions
+# A page that only shares words with the node's title (#531): always a suggestion.
+KEYWORD = 0.3
+KEYWORD_PAGES = 6  # as many pages as a stage check reads for one node
+_WORD_RE = re.compile(r"[a-zA-Z0-9_À-ỹ]{3,}")  # the words a stage check matches on
 
 
 def latest_roadmap(db, course_id: str) -> Roadmap | None:
@@ -119,16 +124,33 @@ def _save(db, sources, matches):
 
 
 def node_materials(db, node: RoadmapNode) -> list[dict]:
-    """Pages attached to or suggested for ``node``, grouped by file; rejected ones left out."""
+    """Pages attached to or suggested for ``node``, grouped by file; rejected ones left out.
+
+    When nothing is mapped to the node yet, the course's own pages that share words
+    with its title are suggested: they are the pages its stage check quotes (#531).
+    """
     rows = db.execute(
         select(NodeMaterial, Source)
         .join(Source, NodeMaterial.source_id == Source.id)
-        .where(NodeMaterial.node_id == node.id, NodeMaterial.confidence > REJECTED)
-        .order_by(Source.file_name, Source.page)
+        .where(NodeMaterial.node_id == node.id)
     ).all()
+    found = [
+        (source, row.confidence, row.method)
+        for row, source in rows
+        if row.confidence > REJECTED
+    ]
+    if not found:
+        decided = {source.id for _, source in rows}
+        found = [
+            (source, KEYWORD, "auto")
+            for source in keyword_pages(db, node)
+            if source.id not in decided
+        ]
     files = {}
-    for attachment, source in rows:
-        status = "attached" if attachment.confidence >= REVIEW else "suggested"
+    for source, confidence, method in sorted(
+        found, key=lambda item: (item[0].file_name, item[0].page)
+    ):
+        status = "attached" if confidence >= REVIEW else "suggested"
         group = files.setdefault(
             (source.file_name, status),
             {"file_name": source.file_name, "status": status, "pages": []},
@@ -137,11 +159,29 @@ def node_materials(db, node: RoadmapNode) -> list[dict]:
             {
                 "source_id": source.id,
                 "page": source.page,
-                "confidence": attachment.confidence,
-                "method": attachment.method,
+                "confidence": confidence,
+                "method": method,
             }
         )
     return list(files.values())
+
+
+def keyword_pages(db, node: RoadmapNode) -> list[Source]:
+    """The learner's pages for the node's course that use the most words of its title."""
+    terms = {term.casefold() for term in _WORD_RE.findall(node.title or "")}
+    if not terms:
+        return []
+    course_id = db.scalar(select(Roadmap.course_id).where(Roadmap.id == node.roadmap_id))
+    scored = []
+    for source in db.scalars(
+        select(Source).where(Source.course_id == course_id, Source.kind == "material")
+    ):
+        text = f"{source.text or ''}\n{source.visual_notes or ''}".casefold()
+        hits = sum(1 for term in terms if term in text)
+        if hits:
+            scored.append((-hits, source.page, source.file_name, source))
+    scored.sort(key=lambda item: item[:3])
+    return [item[3] for item in scored[:KEYWORD_PAGES]]
 
 
 def decide(db, node: RoadmapNode, source: Source, *, attached: bool, owner_id: str):
