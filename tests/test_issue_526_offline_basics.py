@@ -5,14 +5,19 @@ and no exercise on three first stages of a local SQLite run:
 
 - "Orientation" (CSC10014) tags to Problem framing, whose alias it is, but no
   source title says "orientation", so the matcher found none. It now falls back to
-  the subject's name, and shows the sample's Problem framing sources whose titles
-  share words with it. It stays a gap until the catalog has three of them.
+  the subject's name, and with OpenStax and MIT OCW Problem-solving sources in
+  the sample snapshot alongside Wikipedia it reaches "ready" (>= 3 sources,
+  at most two per host).
 - "Limits and continuity" (a calculus course) and "Bài 1" of Toán 11 (lượng
   giác): no fine subject, no hand-listed source and no exercise pointer existed.
   They now tag ``math.limits`` and ``k12.trigonometry``, each with hand-listed
   sources in the course's language and level and one OpenStax exercise pointer.
+  The sample snapshot holds all 10 automated sources verified via SafeFetcher
+  (math.limits reaches "ready"; k12.trigonometry shows 2 vi.wikipedia.org sources
+  while its 2 automated=false Khan Academy videos stay pending review per ADR 004 §7).
 """
 
+from collections import Counter
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
@@ -25,7 +30,7 @@ from app.catalog.connectors.manual_yaml import ManualYamlConnector
 from app.catalog.matching import CatalogIndex
 from app.catalog.pointers import load_pointers
 from app.catalog.sources import load_sources
-from app.catalog.taxonomy import alias_subject_names, tag_node
+from app.catalog.taxonomy import alias_subject_names, encode, tag_node
 from assistant.backend.catalog_ingest import upsert_records
 from assistant.backend.catalog_snapshot import SAMPLE, load_snapshot, read_snapshot
 from assistant.backend.models import Resource, ResourceVerification
@@ -275,6 +280,46 @@ def test_alias_fallback_only_runs_when_primary_title_matches_nothing():
     assert [r["id"] for r in shared_index.match(shared_node)] == ["continuity"]
 
 
+def test_alias_fallback_ignores_stale_alias_vector():
+    """Fallback must drop node['vector'] so alias embeddings do not zero out fallback hits."""
+    model = "sha256-word-bigram-256-v1"
+    resources = [
+        {
+            "id": rid,
+            "title": title,
+            "url": f"https://{domain}/{rid}",
+            "domain": domain,
+            "tier": 1,
+            "lang": "en",
+            "level": "undergrad",
+            "is_free": True,
+            "verification_status": "verified",
+            "subjects": ["ct.framing"],
+            "vector": encode(title),
+            "vector_model": model,
+        }
+        for rid, title, domain in (
+            ("solving", "Problem solving", "en.wikipedia.org"),
+            ("statement", "Problem statement", "en.wikipedia.org"),
+            ("process", "Problem Solving Process", "ocw.mit.edu"),
+            ("book", "7.5 Problem-Solving", "openstax.org"),
+            ("other", "6.1 Problem Solving to Find Entrepreneurial Solutions", "openstax.org"),
+        )
+    ]
+    index = CatalogIndex(resources)
+    node = {
+        "title": "Orientation",
+        "language": "en",
+        "level": "undergrad",
+        "subjects": ["ct.framing"],
+        "vector": encode("Orientation"),
+        "vector_model": model,
+    }
+    matched = {r["id"] for r in index.match(node)}
+    assert {"solving", "statement", "process", "book"} <= matched
+    assert "other" not in matched
+
+
 def test_orientation_shows_problem_framing_sources_from_the_sample(
     app, client, headers, clock
 ):
@@ -295,5 +340,34 @@ def test_orientation_shows_problem_framing_sources_from_the_sample(
     response = client.get(f"/api/v1/concepts/{node['id']}/sources", headers=headers)
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["source_count"] >= 1
+    assert body["status"] == "ready"
+    assert body["source_count"] >= 3
     assert all("Problem" in s["title"] for s in body["sources"])
+    per_host = Counter(urlparse(s["url"]).netloc for s in body["sources"])
+    assert max(per_host.values()) <= 2
+
+
+def test_limits_and_trigonometry_load_from_the_sample_snapshot(
+    app, client, headers, clock
+):
+    with app.state.database.sessions() as db:
+        load_snapshot(db, read_snapshot(SAMPLE), clock[0], restamp_by="test:526")
+        db.commit()
+    found = {}
+    for stage in STAGES:
+        node = _create_stage_node(client, headers, stage)
+        response = client.get(f"/api/v1/concepts/{node['id']}/sources", headers=headers)
+        assert response.status_code == 200, response.text
+        found[stage.subject] = response.json()
+
+    limits = found["math.limits"]
+    assert limits["status"] == "ready"
+    assert limits["source_count"] >= 3
+    assert max(Counter(urlparse(s["url"]).netloc for s in limits["sources"]).values()) <= 2
+
+    # The 2 vi.khanacademy.org videos stay pending (automated: false, ADR 004 §7),
+    # so offline the sample snapshot serves the 2 verified vi.wikipedia.org articles.
+    trig = found["k12.trigonometry"]
+    assert trig["source_count"] == 2
+    assert {urlparse(s["url"]).netloc for s in trig["sources"]} == {"vi.wikipedia.org"}
+    assert trig["status"] == "insufficient"

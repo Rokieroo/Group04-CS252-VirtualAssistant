@@ -48,6 +48,26 @@ resources:
     course: Sloan School of Management
     subjects: [ct.framing, ct.project]
 
+  # Added 2026-12-19 (#526): concise Problem-solving titles from OpenStax and MIT
+  # OCW so Orientation (alias of Problem framing) reaches >= 3 sources across
+  # distinct domains (max 2 per host). Both answered 200 via SafeFetcher;
+  # College Success license confirmed via OpenStax CMS API (CC BY-NC-SA 4.0).
+  - title: "7.5 Problem-Solving"
+    url: https://openstax.org/books/college-success/pages/7-5-problem-solving
+    license: CC-BY-NC-SA-4.0
+    kind: book
+    course: College Success
+    subjects: [ct.framing]
+
+  - title: "Problem Solving Process"
+    url: https://ocw.mit.edu/courses/res-tll-004-stem-concept-videos-fall-2013/resources/problem-solving-process/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "RES.TLL-004"
+    year: 2013
+    course: STEM Concept Videos
+    subjects: [ct.framing]
+
   # --- ct.requirements: functional and non-functional requirements, MoSCoW -----
   - title: "Requirements engineering"
     url: https://en.wikipedia.org/wiki/Requirements_engineering

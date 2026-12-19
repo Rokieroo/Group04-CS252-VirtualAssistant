@@ -94,7 +94,7 @@ Yêu cầu: Python 3.11+, Git; Node.js 24 nếu làm UI.
    python dev.py db seed-pointers
    ```
 
-   Lưu ý: `seed-catalog --sample` chỉ nạp `data/catalog/snapshots/csc10014-sample.json` (không chứa `math.limits` hay `k12.trigonometry`). Các nguồn thêm tay trong `data/catalog/sources/manual.yaml` chỉ hiện trên tab `Sources` sau khi chạy bước nạp & xác minh catalog (`manual_yaml` + `verify_catalog`, vd. `python dev.py ai catalog-ingest --syllabus <id|file.gold.json> --connector manual_yaml` kèm worker `verify_catalog`).
+   Lưu ý: `seed-catalog --sample` nạp `data/catalog/snapshots/csc10014-sample.json` (gồm `CSC10014` với `Orientation` đạt `ready`, `math.limits` đã xác minh đạt `ready`, và `k12.trigonometry` với 4 bài Wikipedia tiếng Việt đã xác minh; 2 video Khan Academy vẫn ở trạng thái chờ duyệt tay vì `automated: false` theo ADR 004 §7). Khi thêm nguồn mới trong `data/catalog/sources/manual.yaml`, cần chạy `manual_yaml` + `verify_catalog` rồi xuất lại snapshot.
 
 ## 🧰 Dev CLI theo từng mảng
 

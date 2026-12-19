@@ -242,8 +242,15 @@ class CatalogIndex:
         result = self._score_query(node, pool, node["title"])
         if len(result[0]):
             return result
-        for fallback in alias_subject_names(node["title"], subjects, node["language"]):
-            candidate = self._score_query(node, pool, fallback)
+        fallbacks = alias_subject_names(node["title"], subjects, node["language"])
+        if not fallbacks:
+            return result
+        # node["vector"] encodes the alias title, not the fallback subject name.
+        fallback_node = {
+            k: v for k, v in node.items() if k not in ("vector", "vector_model")
+        }
+        for fallback in fallbacks:
+            candidate = self._score_query(fallback_node, pool, fallback)
             if len(candidate[0]):
                 return candidate
         return result
