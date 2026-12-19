@@ -13,6 +13,9 @@ let sampleTransport: Transport | undefined;
 let sampleAuthenticated = false;
 // Overrides storage until a storage write or removal succeeds (storage may be blocked or full).
 let memoryToken: string | undefined;
+// True once this tab has seen the token in localStorage, so a missing key there means another
+// tab signed out rather than localStorage being unavailable (#529).
+let shared = false;
 /** Fired when a 401 ends the current session, so the app shell can sign out. */
 export const SESSION_ENDED = "pathly:session-ended";
 
@@ -33,22 +36,36 @@ export const session = {
     if (sampleAuthenticated) return "sample-session";
     if (sampleTransport) return "";
     if (memoryToken !== undefined) return memoryToken;
+    // The shared (localStorage) sign-in wins over this tab's copy: a tab that slept or was
+    // discarded while another tab signed in again still holds the old token, and its 401 would
+    // otherwise clear the new sign-in and sign every tab out (#529).
     try {
-      const s = typeof sessionStorage !== "undefined" ? sessionStorage.getItem(SESSION) : null;
-      if (s) return s;
+      if (typeof localStorage !== "undefined") {
+        const l = localStorage.getItem(SESSION);
+        if (l) {
+          shared = true;
+          try {
+            if (typeof sessionStorage !== "undefined") sessionStorage.setItem(SESSION, l);
+          } catch {
+            /* ignore */
+          }
+          return l;
+        }
+        if (shared) {
+          try {
+            if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(SESSION);
+          } catch {
+            /* ignore */
+          }
+          return "";
+        }
+      }
     } catch {
       /* ignore */
     }
     try {
-      const l = typeof localStorage !== "undefined" ? localStorage.getItem(SESSION) : null;
-      if (l) {
-        try {
-          if (typeof sessionStorage !== "undefined") sessionStorage.setItem(SESSION, l);
-        } catch {
-          /* ignore */
-        }
-        return l;
-      }
+      const s = typeof sessionStorage !== "undefined" ? sessionStorage.getItem(SESSION) : null;
+      if (s) return s;
     } catch {
       /* ignore */
     }
@@ -58,6 +75,7 @@ export const session = {
     if (sampleTransport) return;
     memoryToken = token;
     let sessionStored = false;
+    let localStored = false;
     try {
       if (typeof sessionStorage !== "undefined") {
         sessionStorage.setItem(SESSION, token);
@@ -69,12 +87,29 @@ export const session = {
     try {
       if (typeof localStorage !== "undefined") {
         localStorage.setItem(SESSION, token);
+        localStored = true;
         if (typeof sessionStorage === "undefined") sessionStored = true;
       }
     } catch {
       /* ignore */
     }
+    shared = localStored;
     if (sessionStored) memoryToken = undefined;
+  },
+  /** Update only this tab's copy when mirroring a change made in another tab (#529). */
+  setLocal(token: string | null) {
+    if (sampleTransport) return;
+    memoryToken = token ?? "";
+    shared = true;
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        if (token) sessionStorage.setItem(SESSION, token);
+        else sessionStorage.removeItem(SESSION);
+        memoryToken = undefined;
+      }
+    } catch {
+      /* memory-only session */
+    }
   },
   clear() {
     if (sampleTransport) return;
@@ -96,7 +131,10 @@ export const session = {
     } catch {
       /* ignore */
     }
-    if (sessionCleared) memoryToken = undefined;
+    if (sessionCleared) {
+      memoryToken = undefined;
+      shared = false;
+    }
   },
 };
 
