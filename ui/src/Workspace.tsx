@@ -68,8 +68,10 @@ function Schedule({token, onUnauthorized, go, openMina, sample, k12}: SchedulePr
     weeklyRequest.current++;
     setWeekly(null); setWeeklyError(""); setWeeklySaving(false);
     setData(null); setPreview(null);
-    if (session.get() === expired) session.clear();
-    onUnauthorized?.();
+    if (session.get() === expired) {
+      session.clear();
+      onUnauthorized?.();
+    }
   }, [onUnauthorized]);
   const api = useMemo(() => new ApiClient(token, expire), [token, expire]);
   const loadWeekly = useCallback(async () => {

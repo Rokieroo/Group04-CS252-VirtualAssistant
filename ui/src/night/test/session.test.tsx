@@ -462,8 +462,6 @@ it("a tab woken from sleep uses the shared sign-in, not its stale copy, and keep
     expect(backend.session.get()).toBe("tok-new");
 
     // Signed out in another tab while sleeping: showing the tab drops to signed-out instead of using sessionStorage.
-    setItem.mockClear();
-    removeItem.mockClear();
     sessionStorage.setItem("pathly.session", "tok-old");
     localStorage.removeItem("pathly.session");
     removeItem.mockClear();
@@ -503,6 +501,91 @@ it("falls back to sessionStorage on a fresh tab when localStorage throws (#529)"
     vi.restoreAllMocks();
     sessionStorage.clear();
     localStorage.clear();
+    vi.resetModules();
+  }
+});
+
+it("wake-up sync reads localStorage even when sessionStorage throws (#529)", async () => {
+  vi.stubEnv("VITE_BACKEND_MODE", "api");
+  vi.resetModules();
+  try {
+    const getItem = Storage.prototype.getItem;
+    const setItem = Storage.prototype.setItem;
+    const removeItem = Storage.prototype.removeItem;
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, key: string) {
+      if (this === sessionStorage) throw new Error("blocked");
+      return getItem.call(this, key);
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key: string, value: string) {
+      if (this === sessionStorage) throw new Error("blocked");
+      return setItem.call(this, key, value);
+    });
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function (this: Storage, key: string) {
+      if (this === sessionStorage) throw new Error("blocked");
+      return removeItem.call(this, key);
+    });
+    const backend = await import("../../api/backend");
+    backend.installSampleTransport(undefined, false);
+    backend.session.set("tok-old");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const p = new URL(String(url), "http://x").pathname.split("/api/v1")[1] ?? "";
+        if (p === "/me") return Response.json({ name: "A", account_level: "university" });
+        if (p === "/courses") return Response.json([]);
+        return Response.json({ detail: "not_found" }, { status: 404 });
+      }),
+    );
+    const { AppDataProvider: LiveProvider, useApp: useLiveApp } = await import("../data/AppData");
+    function Status() {
+      const app = useLiveApp();
+      return <span data-testid="tok">{`${app.token ?? "none"}|${app.user?.name ?? ""}`}</span>;
+    }
+    render(
+      <LiveProvider>
+        <Status />
+      </LiveProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("tok").textContent).toBe("tok-old|A"));
+    localStorage.setItem("pathly.session", "tok-new");
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(() => expect(screen.getByTestId("tok").textContent).toBe("tok-new|A"));
+    expect(backend.session.get()).toBe("tok-new");
+    localStorage.removeItem("pathly.session");
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(() => expect(screen.getByTestId("tok").textContent).toBe("none|"));
+    expect(backend.session.get()).toBe("");
+  } finally {
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});
+
+it("classic Workspace 401 for a stale token leaves a newer shared sign-in intact (#529)", async () => {
+  vi.resetModules();
+  try {
+    const backend = await import("../../api/backend");
+    backend.installSampleTransport(undefined, false);
+    backend.session.set("tok-old");
+    localStorage.setItem("pathly.session", "tok-new");
+    const fetchMock = vi.fn(async () => Response.json({ detail: "unauthorized" }, { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { default: Workspace } = await import("../../Workspace");
+    const onUnauthorized = vi.fn();
+    render(<Workspace token="tok-old" onUnauthorized={onUnauthorized} />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("alert")?.textContent).toMatch(/unauthorized/i));
+    expect(localStorage.getItem("pathly.session")).toBe("tok-new");
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  } finally {
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.unstubAllGlobals();
     vi.resetModules();
   }
 });
