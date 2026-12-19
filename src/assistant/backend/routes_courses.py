@@ -59,6 +59,12 @@ from .models import (
     Source,
     Task,
 )
+from .rate_limit import (
+    SOURCE_VISION_PER_DAY,
+    SOURCE_VISION_PER_MINUTE,
+    enforce_rate_limit,
+    rate_limit_response,
+)
 from .roadmap_repository import (
     CycleError,
     add_course_prereq,
@@ -205,7 +211,12 @@ def _sanitize_file_name(raw: str | None) -> str:
         raise HTTPException(422, exc.code) from None
 
 
-@router.post("/courses/{course_id}/sources", response_model=UploadOut, status_code=201)
+@router.post(
+    "/courses/{course_id}/sources",
+    response_model=UploadOut,
+    status_code=201,
+    responses=rate_limit_response("PDF vision upload rate limit reached"),
+)
 def upload_source(
     course_id: str,
     # Older FastAPI (<0.163) omits "format": "binary" on bare UploadFile (#352); keep
@@ -236,6 +247,15 @@ def upload_source(
     # PDFs and photos have page images for the vision model to read.
     pdf = as_pdf(data, media_type)
     if pdf is not None and can_invoke_llm(vision):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "source_upload",
+            per_minute=SOURCE_VISION_PER_MINUTE,
+            per_day=SOURCE_VISION_PER_DAY,
+            detail="PDF vision upload rate limit reached",
+            now_fn=request.app.state.now,
+        )
         notes, upload_provider, upload_fallback = read_visuals_with_status(
             vision, pdf, len(pages), _previous_notes(db, course_id, name, len(pages))
         )

@@ -16,6 +16,7 @@ from sqlalchemy import delete, select
 from app.ingest import InvalidDocument, TextFormat
 from app.llm import (
     RetryableError,
+    can_invoke_llm,
     classify_llm_error,
     get_client,
     live_llm_configured,
@@ -51,6 +52,12 @@ from .models import (
     Source,
     Syllabus,
 )
+from .rate_limit import (
+    SYLLABUS_PARSE_PER_DAY,
+    SYLLABUS_PARSE_PER_MINUTE,
+    enforce_rate_limit,
+    rate_limit_response,
+)
 from .routes_courses import owned_course
 from .schemas import SyllabusIn, SyllabusOut, SyllabusParseIn
 from .syllabus_repository import (
@@ -73,7 +80,10 @@ def _core_attr(name: str, default):
 # --- Syllabus ----------------------------------------------------------------
 
 
-@router.post("/courses/{course_id}/syllabus:parse")
+@router.post(
+    "/courses/{course_id}/syllabus:parse",
+    responses=rate_limit_response("Syllabus parse rate limit reached"),
+)
 def preview_syllabus(
     course_id: str, data: SyllabusParseIn, db: DB, user: CurrentUser, request: Request
 ):
@@ -121,8 +131,23 @@ def preview_syllabus(
             client = _core_attr('get_client', get_client)()
         else:
             client = _core_attr('get_client', get_client)() if live_llm_configured() else None
+        check_limit = (
+            (
+                lambda: enforce_rate_limit(
+                    db,
+                    user.id,
+                    "syllabus_parse",
+                    per_minute=SYLLABUS_PARSE_PER_MINUTE,
+                    per_day=SYLLABUS_PARSE_PER_DAY,
+                    detail="Syllabus parse rate limit reached",
+                    now_fn=request.app.state.now,
+                )
+            )
+            if can_invoke_llm(client)
+            else None
+        )
         with track_llm_usage(db, "syllabus_parse", request.app.state.now()):
-            draft = parse_preview(pages, client)
+            draft = parse_preview(pages, client, before_llm=check_limit)
     except GarbledSyllabus:
         raise HTTPException(422, "garbled_syllabus") from None
     except NotASyllabus:

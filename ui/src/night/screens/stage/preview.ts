@@ -39,7 +39,7 @@ previewRoute("POST", re("/open"), () => new Response(null, { status: 204 }));
 
 /** Four questions, one of each kind, all copied from the sample's own file (Practice.txt, page 1). */
 const QUOTE = "To identify the stakeholders in a problem statement, list the end users, operational staff, project sponsors, and regulators affected by the system.";
-const SOURCE = { origin: "user_material" as const, source_id: "00000000-0000-0000-0000-000000000152", source_ref: "Practice.txt", source_page: 1, quote: QUOTE };
+const SOURCE = { origin: "user_material" as const, source_id: "00000000-0000-0000-0000-000000000182", source_ref: "Practice.txt", source_page: 1, quote: QUOTE };
 const QUESTIONS: StageAssessment["questions"] = [
   {
     id: "pv_q1",
