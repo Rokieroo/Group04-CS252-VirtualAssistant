@@ -30,7 +30,7 @@ from app.catalog.connectors.manual_yaml import ManualYamlConnector
 from app.catalog.matching import CatalogIndex
 from app.catalog.pointers import load_pointers
 from app.catalog.sources import load_sources
-from app.catalog.taxonomy import alias_subject_names, tag_node
+from app.catalog.taxonomy import alias_subject_names, encode, tag_node
 from assistant.backend.catalog_ingest import upsert_records
 from assistant.backend.catalog_snapshot import SAMPLE, load_snapshot, read_snapshot
 from assistant.backend.models import Resource, ResourceVerification
@@ -278,6 +278,46 @@ def test_alias_fallback_only_runs_when_primary_title_matches_nothing():
         "subjects": ["math.calculus", "math.limits"],
     }
     assert [r["id"] for r in shared_index.match(shared_node)] == ["continuity"]
+
+
+def test_alias_fallback_ignores_stale_alias_vector():
+    """Fallback must drop node['vector'] so alias embeddings do not zero out fallback hits."""
+    model = "sha256-word-bigram-256-v1"
+    resources = [
+        {
+            "id": rid,
+            "title": title,
+            "url": f"https://{domain}/{rid}",
+            "domain": domain,
+            "tier": 1,
+            "lang": "en",
+            "level": "undergrad",
+            "is_free": True,
+            "verification_status": "verified",
+            "subjects": ["ct.framing"],
+            "vector": encode(title),
+            "vector_model": model,
+        }
+        for rid, title, domain in (
+            ("solving", "Problem solving", "en.wikipedia.org"),
+            ("statement", "Problem statement", "en.wikipedia.org"),
+            ("process", "Problem Solving Process", "ocw.mit.edu"),
+            ("book", "7.5 Problem-Solving", "openstax.org"),
+            ("other", "6.1 Problem Solving to Find Entrepreneurial Solutions", "openstax.org"),
+        )
+    ]
+    index = CatalogIndex(resources)
+    node = {
+        "title": "Orientation",
+        "language": "en",
+        "level": "undergrad",
+        "subjects": ["ct.framing"],
+        "vector": encode("Orientation"),
+        "vector_model": model,
+    }
+    matched = {r["id"] for r in index.match(node)}
+    assert {"solving", "statement", "process", "book"} <= matched
+    assert "other" not in matched
 
 
 def test_orientation_shows_problem_framing_sources_from_the_sample(
