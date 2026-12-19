@@ -59,6 +59,11 @@ from .models import (
     Source,
     Task,
 )
+from .rate_limit import (
+    SOURCE_VISION_PER_DAY,
+    SOURCE_VISION_PER_MINUTE,
+    enforce_rate_limit,
+)
 from .roadmap_repository import (
     CycleError,
     add_course_prereq,
@@ -236,6 +241,15 @@ def upload_source(
     # PDFs and photos have page images for the vision model to read.
     pdf = as_pdf(data, media_type)
     if pdf is not None and can_invoke_llm(vision):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "source_upload",
+            per_minute=SOURCE_VISION_PER_MINUTE,
+            per_day=SOURCE_VISION_PER_DAY,
+            detail="PDF vision upload rate limit reached",
+            now_fn=request.app.state.now,
+        )
         notes, upload_provider, upload_fallback = read_visuals_with_status(
             vision, pdf, len(pages), _previous_notes(db, course_id, name, len(pages))
         )

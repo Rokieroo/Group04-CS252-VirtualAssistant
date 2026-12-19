@@ -509,6 +509,29 @@ class LLMUsage(Base):
     )
 
 
+class RateLimitEvent(Base):
+    """Admission timestamp for per-user rate limiting of heavy LLM endpoints (#550)."""
+
+    __tablename__ = "rate_limit_events"
+    __table_args__ = (
+        Index(
+            "ix_rate_limit_events_user_bucket_created",
+            "user_id",
+            "bucket",
+            "created_at",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_log_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    bucket: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=utcnow,
+        server_default=func.current_timestamp(),
+    )
+
+
 @event.listens_for(Session, "do_orm_execute")
 def _hide_archived_nodes(state):
     """Every ORM read skips archived nodes, so no query has to remember to; a

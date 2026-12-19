@@ -8,6 +8,8 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app.llm import can_invoke_llm
+
 from .dependencies import DB, LLM, CurrentUser
 from .formative_repository import get_or_create_stage_assessment
 from .gating_repository import (
@@ -26,6 +28,11 @@ from .program_repository import (
     build_program_map,
     import_program_curriculum,
     propose_and_save_course_prereqs,
+)
+from .rate_limit import (
+    PROGRAM_IMPORT_PER_DAY,
+    PROGRAM_IMPORT_PER_MINUTE,
+    enforce_rate_limit,
 )
 from .routes_courses import owned_course
 from .schemas import (
@@ -84,6 +91,20 @@ def post_program_map_import(
     if "language" not in data.model_fields_set:
         # The schema's "vi" default is not a choice: let the curriculum decide (#530).
         payload["language"] = None
+    if (
+        payload.get("auto_link_prereqs", True)
+        and can_invoke_llm(llm)
+        and (payload.get("courses") or (payload.get("raw_text") or "").strip())
+    ):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "program_import",
+            per_minute=PROGRAM_IMPORT_PER_MINUTE,
+            per_day=PROGRAM_IMPORT_PER_DAY,
+            detail="Program import rate limit reached",
+            now_fn=request.app.state.now,
+        )
     try:
         return import_program_curriculum(
             db,
