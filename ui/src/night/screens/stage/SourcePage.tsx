@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAsync } from "../../data/useAsync";
 import { Alert, Button, Cite, IconButton, Modal, Skeleton } from "../../ui/kit";
 import { fetchCourseSources, type CourseSource } from "./api";
@@ -30,16 +30,23 @@ function Marked({ text, quote }: { text: string; quote?: string }) {
  * The cited page itself: the learner's file page from GET /courses/{id}/sources (like the classic
  * SourcePageDialog), or the quote and reference of a catalog source that has no stored page.
  */
-export function SourcePage({ courseId, source, onClose, onRead }: { courseId?: string; source: SourceRef; onClose: () => void; onRead?: () => void }) {
+export function SourcePage({
+  courseId,
+  source,
+  onClose,
+  onRead,
+}: {
+  courseId?: string;
+  source: SourceRef;
+  onClose: () => void;
+  /** Gets the id of each file page actually shown (e.g. to record a Library open). */
+  onRead?: (pageId: string) => void;
+}) {
   const L = useLabels();
   const wantsFile = Boolean(source.sourceId && courseId);
   const { data, error, loading, reload } = useAsync<CourseSource[]>(
     wantsFile
-      ? () =>
-          fetchCourseSources(courseId!).then((rows) => {
-            onRead?.();
-            return rows;
-          })
+      ? () => fetchCourseSources(courseId!)
       : null,
     [courseId, source.sourceId],
   );
@@ -48,13 +55,16 @@ export function SourcePage({ courseId, source, onClose, onRead }: { courseId?: s
     if (!hit) return [];
     return data!.filter((r) => r.file_name === hit.file_name && r.kind === hit.kind).sort((a, b) => a.page - b.page);
   }, [data, source.sourceId]);
-  const startAt = Math.max(
-    0,
-    pages.findIndex((p) => (source.page != null ? p.page === source.page : p.id === source.sourceId)),
-  );
+  const startAt = pages.findIndex((p) => (source.page != null ? p.page === source.page : p.id === source.sourceId));
   const [offset, setOffset] = useState(0);
-  const index = Math.min(pages.length - 1, Math.max(0, startAt + offset));
-  const current = pages[index];
+  const index = startAt < 0 ? -1 : Math.min(pages.length - 1, Math.max(0, startAt + offset));
+  const current = index >= 0 ? pages[index] : undefined;
+  const read = useRef(onRead);
+  read.current = onRead;
+  const shown = current?.id;
+  useEffect(() => {
+    if (shown) read.current?.(shown);
+  }, [shown]);
 
   return (
     <Modal title={current ? `${current.file_name} · p.${current.page}` : source.label} onClose={onClose} wide>
@@ -76,13 +86,16 @@ export function SourcePage({ courseId, source, onClose, onRead }: { courseId?: s
           {source.quote && <p className="excerpt">“{source.quote}”</p>}
         </>
       )}
-      {current && (
-        <div className="st-page" tabIndex={0} aria-label={`${current.file_name}, page ${current.page}`}>
-          <Marked text={current.text || ""} quote={source.quote} />
-        </div>
-      )}
+      {current &&
+        (current.text?.trim() ? (
+          <div className="st-page" tabIndex={0} aria-label={`${current.file_name}, page ${current.page}`}>
+            <Marked text={current.text} quote={source.quote} />
+          </div>
+        ) : (
+          <p className="muted">{L.sourceEmpty}</p>
+        ))}
       {!wantsFile && (source.quote ? <p className="excerpt">“{source.quote}”</p> : <p className="muted">{source.label}</p>)}
-      {pages.length > 1 && (
+      {current && pages.length > 1 && (
         <div className="row between" style={{ marginTop: 12 }}>
           <Button sm disabled={index === 0} onClick={() => setOffset(offset - 1)}>
             ‹ {L.back}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { useApp } from "../../data/AppData";
 import { renderNight } from "../../test/renderNight";
-import { labelsFor } from "./labels";
+import { labelsFor, syLabelsFor } from "./labels";
 import { buildModel, COL, examLayout, short, viewBox, weekX, workspaceFromParts, type RoadmapModel } from "./model";
 import Roadmap from "./Roadmap";
 import { RoadmapGraph } from "./RoadmapViews";
@@ -1006,4 +1006,67 @@ it("truncates SVG labels on word boundaries without dangling parentheses (#505)"
   expect(short("Trees (Balanced Search Trees)", 20)).toBe("Trees…");
   expect(short("Short title", 22)).toBe("Short title");
   expect(examLayout([{ id: "a", title: "Quiz", week: 5 }, { id: "b", title: "Midterm", week: 5 }], 8).map((s) => s.row)).toEqual([0, 1]);
+});
+
+it("names the repeated topic and its weeks in Vietnamese (#524 R4)", () => {
+  const vi = syLabelsFor(true);
+  expect(vi.warning("topic_repeated", "Topic 'Hàm số' appears in multiple weeks: 22, 23", 100)).toBe('Chủ đề "Hàm số" xuất hiện ở nhiều tuần: 22, 23.');
+  expect(vi.warning("topic_repeated", "A topic repeats.", 100)).toBe("Có chủ đề xuất hiện ở nhiều tuần.");
+  expect(syLabelsFor(false).warning("topic_repeated", "Topic 'A' appears in multiple weeks: 1, 2", 100)).toBe("Topic 'A' appears in multiple weeks: 1, 2");
+});
+
+it("zooms the roadmap graph around its middle and pans it by dragging (#524 R2)", () => {
+  const stages = Array.from({ length: 4 }, (_, i) => ({ id: `n${i + 1}`, title: `Topic ${i + 1}`, week: i + 1, tone: "available" as const, minutes: 60, origin: "syllabus", known: null }));
+  const model: RoadmapModel = { stages, exams: [], groups: [], edges: [], cycle: null, next: null, current: null, weekCount: 4, lit: 0 };
+  const { container } = render(<RoadmapGraph model={model} L={labelsFor(false)} />);
+  const svg = container.querySelector("svg")!;
+  const vb = () => (svg.getAttribute("viewBox") ?? "").split(" ").map(Number);
+  const [x0, y0, w0, h0] = vb();
+  expect((screen.getByRole("button", { name: "Zoom out" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+  const [x1, y1, w1, h1] = vb();
+  expect(w1).toBeCloseTo(w0 / 1.4);
+  expect(x1 + w1 / 2).toBeCloseTo(x0 + w0 / 2);
+  expect(y1 + h1 / 2).toBeCloseTo(y0 + h0 / 2);
+  // Drag the background left: the view moves right (jsdom has no layout, so 1 px = 1 unit / zoom).
+  fireEvent.pointerDown(svg, { button: 0, clientX: 100, clientY: 50, pointerId: 1 });
+  fireEvent.pointerMove(svg, { clientX: 72, clientY: 50, pointerId: 1 });
+  fireEvent.pointerUp(svg, { pointerId: 1 });
+  expect(vb()[0]).toBeCloseTo(x1 + 28 / 1.4);
+  // A drag that starts on a stage leaves the view alone (the click opens the stage).
+  fireEvent.pointerDown(svg.querySelector(".g-node")!, { button: 0, clientX: 100, clientY: 50, pointerId: 2 });
+  fireEvent.pointerMove(svg, { clientX: 0, clientY: 50, pointerId: 2 });
+  expect(vb()[0]).toBeCloseTo(x1 + 28 / 1.4);
+  fireEvent.click(screen.getByRole("button", { name: "Show the whole roadmap" }));
+  expect(vb()).toEqual([x0, y0, w0, h0]);
+});
+
+it("clamps a zoomed camera when the roadmap shrinks (#524)", () => {
+  const makeModel = (weekCount: number): RoadmapModel => ({
+    stages: Array.from({ length: weekCount }, (_, i) => ({ id: `n${i + 1}`, title: `Topic ${i + 1}`, week: i + 1, tone: "available" as const, minutes: 60, origin: "syllabus", known: null })),
+    exams: [],
+    groups: [],
+    edges: [],
+    cycle: null,
+    next: null,
+    current: null,
+    weekCount,
+    lit: 0,
+  });
+  const { container, rerender } = render(<RoadmapGraph model={makeModel(8)} L={labelsFor(false)} />);
+  const svg = container.querySelector("svg")!;
+  const vb = () => (svg.getAttribute("viewBox") ?? "").split(" ").map(Number);
+  fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+  fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+  // Pan far to the right edge of the 8-week viewBox.
+  fireEvent.pointerDown(svg, { button: 0, clientX: 5000, clientY: 50, pointerId: 1 });
+  fireEvent.pointerMove(svg, { clientX: 0, clientY: 50, pointerId: 1 });
+  fireEvent.pointerUp(svg, { pointerId: 1 });
+  rerender(<RoadmapGraph model={makeModel(2)} L={labelsFor(false)} />);
+  const small = viewBox(2);
+  const [x, y, w, h] = vb();
+  expect(x).toBeLessThanOrEqual(small.x + small.w - w + 1e-6);
+  expect(y).toBeLessThanOrEqual(small.y + small.h - h + 1e-6);
+  expect(x).toBeGreaterThanOrEqual(small.x);
+  expect(y).toBeGreaterThanOrEqual(small.y);
 });

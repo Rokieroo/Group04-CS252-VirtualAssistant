@@ -1,8 +1,7 @@
 import { uiLanguage, type User } from "../../../api";
 import type { AdminExercisePointer, CatalogReviewItem } from "../../../api/catalog";
 import type { CatalogHealth, CostReport } from "../../../api/types";
-import { sampleRequest } from "../../../demo/sampleRequest";
-import { previewRoute, previewState } from "../../data/preview";
+import { previewRoute, previewState, recordedRequest } from "../../data/preview";
 
 /**
  * Preview-only answers for Mina, Settings and the staff pages (no backend). Mina's chat and
@@ -17,7 +16,7 @@ type Patch = Record<string, unknown>;
 const mePatch = () => previewState.read<Patch>("me", {});
 
 async function sampleMe(url: URL): Promise<Patch> {
-  const res = await sampleRequest(url.href, { method: "GET" });
+  const res = await recordedRequest(url.href, { method: "GET" });
   return res.ok ? ((await res.json()) as Patch) : {};
 }
 

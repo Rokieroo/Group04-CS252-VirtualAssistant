@@ -5,7 +5,7 @@ import { BackendError, call, errorMessage } from "../../../api/backend";
 import { fetchRoadmapGraph } from "../../../api/graph";
 import type { Roadmap } from "../../../api/types";
 import { createsCycle, type Prereq } from "../../../concepts";
-import { useApp, type Course } from "../../data/AppData";
+import { latestRoadmap, useApp, type Course } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -20,7 +20,6 @@ import { useCamera } from "./useCamera";
 const enc = encodeURIComponent;
 const TONES = Object.keys(STATUS_LABEL) as StatusTone[];
 const blockLabel = (c: Course) => (c.code && !c.title.startsWith(c.code) ? `${c.code} · ${c.title}` : c.title);
-const latest = (list: Roadmap[]) => [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
 const bare = (title: string) => title.replace(/[.\s]+$/, "");
 const prefersReduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -30,7 +29,7 @@ async function loadAllBlocks(courses: Course[], firstId?: string): Promise<Graph
   const out = await Promise.all(
     order.map(async (c): Promise<GraphBlock | Error | null> => {
       try {
-        const head = latest(await call<Roadmap[]>(`/courses/${enc(c.id)}/roadmaps`));
+        const head = latestRoadmap(await call<Roadmap[]>(`/courses/${enc(c.id)}/roadmaps`));
         if (!head) return null;
         return { courseId: c.id, label: blockLabel(c), roadmapId: head.id, graph: await fetchRoadmapGraph(head.id) };
       } catch (e) {

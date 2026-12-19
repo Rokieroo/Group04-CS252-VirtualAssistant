@@ -3,9 +3,9 @@ import { BackendError, errorMessage } from "../../../api/backend";
 import { fetchExercisePointers, fetchNodeExercises, type ExerciseCitation, type ExerciseItem } from "../../../api/exercises";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
-import { Alert, Button, Card, Cite, Empty, Skeleton, useToast } from "../../ui/kit";
+import { Alert, Button, Card, Chip, Cite, Empty, Skeleton, useToast } from "../../ui/kit";
 import { href } from "../../router";
-import { BLANK, domainOf, fetchAssessment, fetchHint, isGrounded, isHttp, kindOf, recordOpen, submitAssessment, submitAttempt, type AssessmentResult, type Hint, type StageAnswer, type StageAssessment, type StageQuestion } from "./api";
+import { BLANK, domainOf, fetchAssessment, fetchAssessmentHistory, fetchHint, isGrounded, isHttp, kindOf, recordOpen, submitAssessment, submitAttempt, type AssessmentResult, type Hint, type StageAnswer, type StageAssessment, type StageQuestion } from "./api";
 import { useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
 
@@ -474,6 +474,9 @@ export function Practice({
     [nodeId],
   );
   const pointers = useAsync(() => fetchExercisePointers(nodeId).catch(() => []), [nodeId]);
+  // Past "Test me" checks (#524 R3); read again after each check ends.
+  const history = useAsync(checking ? null : () => fetchAssessmentHistory(nodeId).catch(() => []), [nodeId, checking]);
+  const { vi } = useApp();
 
   if (checking) return <StageCheck nodeId={nodeId} onDone={onResult} onExit={() => setChecking(false)} onOpenSource={onOpenSource} onShowSources={onShowSources} />;
 
@@ -513,6 +516,20 @@ export function Practice({
           </Button>
         </div>
       </Card>
+      {(history.data ?? []).length > 0 && (
+        <Card>
+          <div className="kicker">{L.pastChecks}</div>
+          {history.data!.map((a) => (
+            <div className="pr-row" key={a.attempt_id}>
+              <span style={{ flex: 1 }}>
+                {a.submitted_at ? new Date(a.submitted_at).toLocaleString(vi ? "vi-VN" : "en-GB", { dateStyle: "medium", timeStyle: "short" }) : "—"}
+              </span>
+              <span className="mono">{a.score_pct != null ? `${Math.round(a.score_pct)}%` : "—"}</span>
+              <Chip tone={a.passed ? "teal" : "amber"}>{a.passed ? L.checkPassedTag : L.checkNotPassedTag}</Chip>
+            </div>
+          ))}
+        </Card>
+      )}
       {(pointers.data ?? []).length > 0 && (
         <Card>
           <div className="kicker">{L.pointers}</div>

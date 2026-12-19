@@ -88,22 +88,36 @@ export async function fileInventory(path: string): Promise<Inventory> {
       }),
     );
   }
+  const statuses = await jobStatuses(path, new Set(files.keys()));
+  for (const [name, status] of Object.entries(statuses))
+    if (status != null) files.get(name)!.status = status;
+  return { nodes, files: [...files.values()], reservedNames };
+}
+/**
+ * The status of each remembered mapping job, by file name: GET /jobs/{id} only, so it is cheap
+ * to poll. With `names`, a job whose file is gone is forgotten.
+ */
+export async function jobStatuses(
+  path: string,
+  names?: Set<string>,
+): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
   await Promise.all(
     Object.entries(jobs(path)).map(async ([name, id]) => {
-      const file = files.get(name);
-      if (!file) return rememberJob(path, name);
+      if (names && !names.has(name)) return rememberJob(path, name);
       try {
-        file.status = (
+        out[name] = (
           await call<{ status: string }>("/jobs/" + encodeURIComponent(id))
         ).status;
       } catch (e) {
         // An expired or foreign job id must not hide the whole file list.
-        // Other failures keep the id so Refresh files can still find the job.
+        // Other failures keep the id and report null so polling keeps trying instead of reloading the list.
         if (e instanceof BackendError && e.status === 404) rememberJob(path, name);
+        else out[name] = null;
       }
     }),
   );
-  return { nodes, files: [...files.values()], reservedNames };
+  return out;
 }
 export async function assignPage(page: FilePage, target: string) {
   const decide = (node: string, attached: boolean) =>

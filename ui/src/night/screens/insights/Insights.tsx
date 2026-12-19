@@ -8,28 +8,37 @@
 import "../plan/preview";
 import "../roadmap/preview";
 import "./insights.css";
-import { call, errorMessage } from "../../../api/backend";
+import { BackendError, call, errorMessage } from "../../../api/backend";
+import { fetchCourseWorkspace } from "../../../api/courseWorkspace";
 import { fetchRoadmapGraph } from "../../../api/graph";
 import type { Roadmap } from "../../../api/types";
-import { useApp, type Course } from "../../data/AppData";
+import { latestRoadmap, useApp, type Course } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Empty, Head, Skeleton } from "../../ui/kit";
 import { loadProgress, loadWeekly } from "../plan/api";
 import { useL } from "../plan/common";
-import { loadWorkspace } from "../roadmap/Roadmap";
+import type { Workspace } from "../roadmap/model";
+import { workspaceOfRoadmap } from "../roadmap/Roadmap";
 import { MasteryGradeChart, StatusMixChart, WeekMasteryChart } from "./Charts";
 import { estimateCourse, masteryByWeek, statusMix, type CourseEstimate } from "./grades";
 import { ProgressCard, WeeklyCard } from "./ProgressCards";
 
-/** The course's latest roadmap as a workspace (built from its parts on servers without /workspace); null without a roadmap. */
-async function courseWorkspace(course: Course) {
-  const list = await call<Roadmap[]>(`/courses/${encodeURIComponent(course.id)}/roadmaps`);
-  const latest = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+/**
+ * The course's latest roadmap as a workspace: one GET /workspace, or, on servers without it
+ * (404), built from the latest roadmap and its graph. null without a roadmap.
+ */
+async function courseWorkspace(course: Course): Promise<Workspace | null> {
+  try {
+    return (await fetchCourseWorkspace(course.id)) as Workspace;
+  } catch (e) {
+    if (!(e instanceof BackendError && e.status === 404)) throw e;
+  }
+  const latest = latestRoadmap(await call<Roadmap[]>(`/courses/${encodeURIComponent(course.id)}/roadmaps`));
   if (!latest) return null;
   const graph = await fetchRoadmapGraph(latest.id).catch(() => null);
-  return loadWorkspace(course.id, course.title, latest, graph);
+  return workspaceOfRoadmap(course.id, course.title, latest, graph);
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;

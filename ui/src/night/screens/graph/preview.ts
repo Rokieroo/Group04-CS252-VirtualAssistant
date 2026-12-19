@@ -3,8 +3,7 @@
  * sample cannot add or remove graph edges, so the learner's edits live in previewState for this
  * tab and are laid over the recorded graph when it is read again.
  */
-import { sampleRequest } from "../../../demo/sampleRequest";
-import { previewRoute, previewState } from "../../data/preview";
+import { previewRoute, previewState, recordedRequest } from "../../data/preview";
 
 type RawEdge = { parent_id: string; child_id: string; kind?: string; origin?: string; confidence?: number };
 type Edits = { added: RawEdge[]; removed: string[] };
@@ -41,7 +40,7 @@ previewRoute("GET", /^\/roadmaps\/([^/]+)\/graph$/, ({ match, url }) => {
   const edits = read(decodeURIComponent(match[1]));
   if (!edits.added.length && !edits.removed.length) return undefined;
   return (async () => {
-    const base = await sampleRequest(url.toString(), { method: "GET" });
+    const base = await recordedRequest(url.toString(), { method: "GET" });
     if (!base.ok) return base;
     const raw = (await base.json()) as { edges?: RawEdge[] } & Record<string, unknown>;
     const gone = new Set(edits.removed);

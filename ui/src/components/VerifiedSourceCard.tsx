@@ -1,3 +1,5 @@
+import { safeUrl } from "../api/personalLibrary";
+import { ExternalLink } from "./ExternalLink";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import "./VerifiedSourceCard.css";
 
@@ -111,18 +113,10 @@ export function VerifiedSourceCard({
     >
       <div className="vsc-header">
         <div className="vsc-title-area">
-          {source.url ? (
-            <a
-              href={source.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="vsc-title-link"
-            >
-              {source.title} ↗
-            </a>
-          ) : (
-            <span className="vsc-title-link">{source.title}</span>
-          )}
+          <ExternalLink href={source.url ?? undefined} className="vsc-title-link">
+            {source.title}
+            {safeUrl(source.url) ? " ↗" : ""}
+          </ExternalLink>
 
           {domain && (
             <span className="vsc-domain-chip" title="Actual domain">

@@ -1,3 +1,4 @@
+import { ExternalLink } from "../components/ExternalLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchCatalogReviewQueue,
@@ -365,14 +366,12 @@ export function AdminCatalogPage() {
               <h3 className="acp-inspector-title">{selectedItem.title}</h3>
               <div className="acp-inspector-url">
                 🌐 URL:{" "}
-                <a
+                <ExternalLink
                   href={selectedItem.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   title="Open original link in a new tab"
                 >
                   {selectedItem.url} ↗
-                </a>
+                </ExternalLink>
               </div>
             </div>
 

@@ -1,3 +1,5 @@
+import { domainOf } from "../../../api/personalLibrary";
+import { ExternalLink } from "../../../components/ExternalLink";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   addExercisePointer,
@@ -18,7 +20,7 @@ import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Card, Chip, Empty, Kicker, Skeleton, useToast, type Tone } from "../../ui/kit";
 import "./account.css";
-import { safeHost, StaffOnly } from "./Costs";
+import { StaffOnly } from "./Costs";
 import "./preview";
 
 const VERIFY_REASONS = ["Footer confirms an open licence", "Verified OER educational source", "Legitimate university publication", "Public domain academic notes"];
@@ -319,11 +321,11 @@ function CatalogPage({ t }: { t: (en: string, vi: string) => string }) {
                         onKeyDown={(e) => onRowKey(e, item, i)}
                       >
                         <td>
-                          <a className="acc-title" href={item.url} target="_blank" rel="noreferrer" tabIndex={-1}>
+                          <ExternalLink className="acc-title" href={item.url} tabIndex={-1}>
                             {item.title}
-                          </a>
+                          </ExternalLink>
                           <div className="domain">
-                            {safeHost(item.url)} · {item.provider}
+                            {domainOf(item.url) || item.url} · {item.provider}
                           </div>
                         </td>
                         <td>
@@ -443,9 +445,9 @@ function Pointers({ t }: { t: (en: string, vi: string) => string }) {
           {list.data.map((p) => (
             <li key={p.id}>
               <div style={{ minWidth: 0 }}>
-                <a className="acc-title" href={p.url} target="_blank" rel="noreferrer">
+                <ExternalLink className="acc-title" href={p.url}>
                   {p.title}
-                </a>{" "}
+                </ExternalLink>{" "}
                 <span className="muted">
                   · {p.section} · {p.exercises}
                 </span>

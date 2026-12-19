@@ -1,5 +1,4 @@
-import { installSampleTransport } from "../../api/backend";
-import { sampleRequest } from "../../demo/sampleRequest";
+import { backendEnabled, installSampleTransport } from "../../api/backend";
 
 /**
  * Preview data for the Night UI when no backend is configured (VITE_BACKEND_MODE ≠ api).
@@ -21,8 +20,16 @@ type Handler = (ctx: {
 
 const routes: { method: string; re: RegExp; fn: Handler }[] = [];
 
-/** Serve `method path` (path after /api/v1, e.g. /program-map) in preview. First match wins. */
+/** The recorded sample course, loaded on first use so a live (api) build never downloads it. */
+export const recordedRequest = async (url: string, init?: RequestInit) =>
+  (await import("../../demo/sampleRequest")).sampleRequest(url, init);
+
+/**
+ * Serve `method path` (path after /api/v1, e.g. /program-map) in preview. First match wins.
+ * A live (api) build never serves them, so it does not keep them either.
+ */
 export function previewRoute(method: string, re: RegExp, fn: Handler) {
+  if (backendEnabled) return;
   routes.push({ method: method.toUpperCase(), re, fn });
 }
 
@@ -101,7 +108,7 @@ async function answer(
   }
   // A fresh preview has no recorded course until the learner uploads one.
   if (isFreshPreview() && req.method === "GET" && req.path === "/courses") return Response.json(previewState.read("courses", []));
-  return sampleRequest(input, init);
+  return recordedRequest(input, init);
 }
 
 /** Roadmap and graph reads: they show the stage statuses the Stage page saved in this tab. */

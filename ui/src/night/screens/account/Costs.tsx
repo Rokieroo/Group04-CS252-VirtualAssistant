@@ -1,3 +1,5 @@
+import { domainOf } from "../../../api/personalLibrary";
+import { ExternalLink } from "../../../components/ExternalLink";
 import { useState, type ReactNode } from "react";
 import { BackendError } from "../../../api/backend";
 import { loadCatalogHealth, loadCosts } from "../../../api/costs";
@@ -365,10 +367,10 @@ export function HealthPanel({ days, t }: { days: number; t: T }) {
               {h.dead.map((d) => (
                 <tr key={d.id}>
                   <th scope="row" style={{ fontWeight: 400 }}>
-                    <a className="acc-title" href={d.url} target="_blank" rel="noreferrer">
+                    <ExternalLink className="acc-title" href={d.url}>
                       {d.title}
-                    </a>
-                    <div className="domain">{safeHost(d.url)}</div>
+                    </ExternalLink>
+                    <div className="domain">{domainOf(d.url) || d.url}</div>
                   </th>
                   <td className="acc-num">{d.http_status ?? "—"}</td>
                   <td className="faint acc-hint">{when(d.last_checked_at)}</td>
@@ -380,12 +382,4 @@ export function HealthPanel({ days, t }: { days: number; t: T }) {
       )}
     </div>
   );
-}
-
-export function safeHost(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
 }

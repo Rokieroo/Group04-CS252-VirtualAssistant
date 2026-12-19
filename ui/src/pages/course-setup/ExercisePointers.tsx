@@ -1,3 +1,4 @@
+import { ExternalLink } from "../../components/ExternalLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import {
@@ -89,22 +90,20 @@ export function ExercisePointers({ nodeId }: { nodeId: string }) {
               Do {pointer.exercises} at the end of {pointer.section} of{" "}
               <cite>{pointer.title}</cite> ({pointer.provider},{" "}
               {pointer.license_url ? (
-                <a href={pointer.license_url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink href={pointer.license_url}>
                   {pointer.license_name}
-                </a>
+                </ExternalLink>
               ) : (
                 pointer.license_name
               )}
               ).
             </p>
-            <a
+            <ExternalLink
               className="core-pointer-open"
               href={pointer.url}
-              target="_blank"
-              rel="noopener noreferrer"
             >
               Open in {pointer.provider}
-            </a>
+            </ExternalLink>
             <div
               className="core-exercise-actions"
               role="group"

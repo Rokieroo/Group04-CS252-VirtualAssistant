@@ -378,7 +378,7 @@ td[contenteditable]:focus{background:color-mix(in srgb,var(--lav) 7%,transparent
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* ---------- responsive ---------- */
-@media (max-width:1100px){.rm,.split{grid-template-columns:1fr}.g3{grid-template-columns:1fr 1fr}.auth{grid-template-columns:1fr}.auth-hero{display:none}}
+@media (max-width:1100px){.rm,.split{grid-template-columns:1fr}.g3{grid-template-columns:1fr 1fr}.auth{grid-template-columns:1fr;gap:20px;align-content:center}.auth-hero{justify-self:center}.auth-hero>:not(.kicker){display:none}}
 @media (max-width:720px){
   /* The bottom rail takes the height it needs (admin links included) and the page gets the rest. */
   .app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}

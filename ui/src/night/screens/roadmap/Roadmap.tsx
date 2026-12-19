@@ -36,6 +36,16 @@ export async function loadWorkspace(
   } catch (e) {
     if (!(e instanceof BackendError && e.status === 404)) throw e;
   }
+  return workspaceOfRoadmap(courseId, title, roadmap, graph);
+}
+
+/** The workspace built from a roadmap's parts, for servers without GET /workspace. */
+export async function workspaceOfRoadmap(
+  courseId: string,
+  title: string,
+  roadmap: RoadmapT | null,
+  graph: RoadmapGraphResponse | null,
+): Promise<Workspace> {
   const [edges, syllabus] = await Promise.all([
     roadmap ? call<{ parent_id: string; child_id: string; kind: string }[]>(`/roadmaps/${enc(roadmap.id)}/edges`).catch(() => []) : Promise.resolve([]),
     call<Syllabus>(`/courses/${enc(courseId)}/syllabus`).catch(() => null),

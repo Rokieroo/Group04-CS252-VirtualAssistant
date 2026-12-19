@@ -29,6 +29,11 @@ const en = {
   graph: "Graph",
   viewLabel: "Roadmap view",
   graphLabel: "Roadmap graph",
+  zoom: "Zoom the roadmap graph",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  zoomFit: "Show the whole roadmap",
+  dragToPan: "Drag to move around",
   outcomes: (n: number) => `Course outcomes (${n})`,
   courseInfo: "Course info",
   assessments: (n: number) => `Assessments (${n})`,
@@ -187,6 +192,11 @@ const vi: typeof en = {
   graph: "Đồ thị",
   viewLabel: "Kiểu xem lộ trình",
   graphLabel: "Đồ thị lộ trình",
+  zoom: "Thu phóng đồ thị lộ trình",
+  zoomIn: "Phóng to",
+  zoomOut: "Thu nhỏ",
+  zoomFit: "Xem toàn bộ lộ trình",
+  dragToPan: "Kéo để di chuyển",
   outcomes: (n) => `Mục tiêu bài học (${n})`,
   courseInfo: "Thông tin môn học",
   assessments: (n) => `Kiểm tra & đánh giá (${n})`,
@@ -493,8 +503,13 @@ const syVi: typeof syEn = {
   weightsOk: "Tổng tỉ lệ đủ 100%.",
   blocking: "Cần sửa trước khi xác nhận:",
   notices: "Lưu ý nên kiểm tra (tùy chọn):",
-  warning: (code, message, total) =>
-    code === "weights_sum" ? `Tổng tỉ lệ đang là ${total}%, cần đúng 100% (lệch tối đa 1%).` : (WARNING_VI[code] ?? message),
+  warning: (code, message, total) => {
+    if (code === "weights_sum") return `Tổng tỉ lệ đang là ${total}%, cần đúng 100% (lệch tối đa 1%).`;
+    // The server names the topic and its weeks ("Topic 'X' appears in multiple weeks: 22, 23").
+    const repeated = code === "topic_repeated" && /^Topic '(.+)' appears in multiple weeks: (.+)$/.exec(message);
+    if (repeated) return `Chủ đề "${repeated[1]}" xuất hiện ở nhiều tuần: ${repeated[2]}.`;
+    return WARNING_VI[code] ?? message;
+  },
   knownFailed: "Không cập nhật được chủ đề.",
   edited: "đã sửa",
   retry: "Thử lại",
@@ -534,6 +549,7 @@ const syVi: typeof syEn = {
   roadmapsFailed: "Không kiểm tra được môn này đã có lộ trình chưa.",
 };
 export type SyLabels = typeof syEn;
+export const syLabelsFor = (useVi: boolean): SyLabels => (useVi ? syVi : syEn);
 export function useSyLabels(): SyLabels {
-  return useApp().vi ? syVi : syEn;
+  return syLabelsFor(useApp().vi);
 }

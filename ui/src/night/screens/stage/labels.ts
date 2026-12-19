@@ -87,6 +87,9 @@ const EN = {
   answerCorrect: "Correct.",
   answerWrong: "Not correct yet.",
   pointers: "Exercises in your textbooks",
+  pastChecks: "Your stage checks",
+  checkPassedTag: "Passed",
+  checkNotPassedTag: "Not yet",
   // check
   check: "Stage check",
   qKinds: { multiple_choice: "Multiple Choice", true_false: "True / False", fill_blank: "Fill in the Blank", short_answer: "Written Answer" } as Record<string, string>,
@@ -145,6 +148,7 @@ const EN = {
   retry: "Retry",
   staleCheck: "This stage check was refreshed after your materials changed. Reload to continue.",
   sourceMissing: "This source page could not be found.",
+  sourceEmpty: "No extracted text on this page yet.",
   openStage: "Open its stage",
 };
 export type StageLabels = typeof EN;
@@ -230,6 +234,9 @@ const VI: StageLabels = {
   answerCorrect: "Chính xác.",
   answerWrong: "Chưa đúng.",
   pointers: "Bài tập trong sách",
+  pastChecks: "Các lần kiểm tra của bạn",
+  checkPassedTag: "Đạt",
+  checkNotPassedTag: "Chưa đạt",
   check: "Kiểm tra chặng",
   qKinds: { multiple_choice: "Trắc nghiệm", true_false: "Đúng / Sai", fill_blank: "Điền vào chỗ trống", short_answer: "Tự luận ngắn" },
   tf: (c) => (/^true$/i.test(c) ? "Đúng" : /^false$/i.test(c) ? "Sai" : c),
@@ -282,6 +289,7 @@ const VI: StageLabels = {
   retry: "Thử lại",
   staleCheck: "Bài kiểm tra đã được làm mới sau khi tài liệu thay đổi. Tải lại để tiếp tục.",
   sourceMissing: "Không tìm thấy trang nguồn này.",
+  sourceEmpty: "Trang này chưa có văn bản được trích xuất.",
   openStage: "Mở chặng",
 };
 

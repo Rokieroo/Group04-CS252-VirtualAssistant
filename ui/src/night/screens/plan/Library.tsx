@@ -2,7 +2,7 @@ import "./preview";
 import "./plan.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../../api/backend";
-import { fileInventory, rememberJob, type Inventory } from "../../../api/courseFiles";
+import { fileInventory, jobStatuses, rememberJob, type Inventory } from "../../../api/courseFiles";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
@@ -100,6 +100,10 @@ const backendFileName = (raw: string) => (raw.replace(/\\/g, "/").split("/").pop
  *  '"' (WHATWG form encoding), and the backend stores those escapes as-is. */
 const wireFileName = (picked: string) => picked.replace(/\n/g, "%0A").replace(/\r/g, "%0D").replace(/"/g, "%22");
 
+const pending = (status?: string | null) => status === "running" || status === "queued";
+/** About two minutes at one poll every 3 s, like a stage's source search (useStageSources). */
+const MAX_POLLS = 40;
+
 const STATUS: Record<string, [string, string, "teal" | "amber" | "red" | undefined]> = {
   uploaded: ["Uploaded", "Đã tải lên", undefined],
   queued: ["Queued", "Đang chờ", "amber"],
@@ -127,8 +131,20 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
   const [matKind, setMatKind] = useState<"" | ApiMaterialKind>("");
   const input = useRef<HTMLInputElement>(null);
   const loads = useRef(0);
+  /** Job polls since the last course pick, upload or refresh; stops at MAX_POLLS. */
+  const polls = useRef(0);
+  const [stalled, setStalled] = useState(false);
+  const refresh = () => {
+    polls.current = 0;
+    setStalled(false);
+    setRev((n) => n + 1);
+  };
 
-  useEffect(() => setNotice([]), [path]);
+  useEffect(() => {
+    setNotice([]);
+    polls.current = 0;
+    setStalled(false);
+  }, [path]);
   useEffect(() => {
     if (!id) return;
     let active = true;
@@ -140,7 +156,19 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
         if (!active || load !== loads.current) return;
         setLoaded({ path, data });
         onCount(data.files.length);
-        if (data.files.some((f) => f.status === "running" || f.status === "queued")) timer = setTimeout(() => setRev((n) => n + 1), 3000);
+        // While a file is processing, poll only its job; re-read the whole list once it ends.
+        const busy = data.files.filter((f) => pending(f.status)).map((f) => f.name);
+        const poll = () => {
+          if (polls.current >= MAX_POLLS) return setStalled(true);
+          timer = setTimeout(async () => {
+            polls.current++;
+            const now = await jobStatuses(path).catch(() => null);
+            if (!active || load !== loads.current) return;
+            if (now === null || busy.some((name) => now[name] === null || pending(now[name]))) poll();
+            else setRev((n) => n + 1);
+          }, 3000);
+        };
+        if (busy.length) poll();
       })
       .catch((e) => active && setError(errorMessage(e, L("Could not load your files.", "Không tải được tệp của bạn."))));
     return () => {
@@ -193,7 +221,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
     }
     setReplace(undefined);
     setNotice(msgs);
-    if (sent) setRev((n) => n + 1);
+    if (sent) refresh();
   }
 
   if (!courses.length)
@@ -244,8 +272,13 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
         </Alert>
       )}
       {error && (
-        <Alert tone="red" action={<Button sm onClick={() => { setError(""); setRev((n) => n + 1); }}>{L("Refresh files", "Tải lại tệp")}</Button>}>
+        <Alert tone="red" action={<Button sm onClick={() => { setError(""); refresh(); }}>{L("Refresh files", "Tải lại tệp")}</Button>}>
           {error}
+        </Alert>
+      )}
+      {stalled && (
+        <Alert action={<Button sm onClick={refresh}>{L("Refresh files", "Tải lại tệp")}</Button>}>
+          {L("Some files are still processing. Refresh later to see where their pages went.", "Một số tệp vẫn đang xử lý. Hãy tải lại sau để xem các trang được gắn vào đâu.")}
         </Alert>
       )}
       {!inv ? (
