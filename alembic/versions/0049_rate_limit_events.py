@@ -25,14 +25,14 @@ def upgrade() -> None:
         sa.Column("id", sa.String(length=36), primary_key=True),
         sa.Column(
             "user_id",
-            sa.String(length=36),
+            sa.Text(),
             sa.ForeignKey("users.id", ondelete="CASCADE"),
             nullable=False,
         ),
         sa.Column("bucket", sa.String(length=40), nullable=False),
         sa.Column(
             "created_at",
-            sa.DateTime(timezone=True),
+            sa.DateTime(),
             server_default=sa.func.current_timestamp(),
             nullable=False,
         ),

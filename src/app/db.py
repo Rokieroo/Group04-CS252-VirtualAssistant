@@ -108,6 +108,7 @@ _TABLES = (
     "prepared_course_enrollments",
     "llm_usage",
     "unknown_login_lockouts",
+    "rate_limit_events",
 )
 
 
