@@ -218,16 +218,16 @@ export const RoadmapGraph = memo(function RoadmapGraph({
   return (
     <>
       <div className="rm-zoom" role="group" aria-label={L.zoom}>
-        <IconButton label={L.zoomOut} onClick={() => zoom(1 / 1.4)} disabled={cam.k <= 1}>
+        <IconButton label={L.zoomOut} onClick={() => zoom(1 / 1.4)} disabled={view.k <= 1}>
           −
         </IconButton>
-        <IconButton label={L.zoomIn} onClick={() => zoom(1.4)} disabled={cam.k >= MAX_ZOOM}>
+        <IconButton label={L.zoomIn} onClick={() => zoom(1.4)} disabled={view.k >= MAX_ZOOM}>
           +
         </IconButton>
-        <IconButton label={L.zoomFit} onClick={() => setCam({ k: 1, x: 0, y: 0 })} disabled={cam.k === 1}>
+        <IconButton label={L.zoomFit} onClick={() => setCam({ k: 1, x: 0, y: 0 })} disabled={view.k === 1}>
           ⤢
         </IconButton>
-        {cam.k > 1 && <span className="faint">{L.dragToPan}</span>}
+        {view.k > 1 && <span className="faint">{L.dragToPan}</span>}
       </div>
       <svg
         ref={svgRef}

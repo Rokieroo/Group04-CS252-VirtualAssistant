@@ -674,4 +674,7 @@ it("does not immediately retry a failed course roadmap in TodayCard (#524)", asy
   expect(await within(today).findByText("Paging")).toBeTruthy();
   await new Promise((r) => setTimeout(r, 30));
   expect(gets.filter((p) => p === "/courses/c2/roadmaps")).toHaveLength(1);
+  // Clicking the unresolved item retries the failed roadmap lookup.
+  fireEvent.click(within(today).getByText("Paging"));
+  await waitFor(() => expect(gets.filter((p) => p === "/courses/c2/roadmaps")).toHaveLength(2));
 });

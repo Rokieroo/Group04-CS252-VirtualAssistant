@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { call } from "../../../api/backend";
 import { installPreview } from "../../data/preview";
 import { renderNight } from "../../test/renderNight";
-import { submitAttempt } from "./api";
+import { submitAssessment, submitAttempt } from "./api";
 import { citeLabel } from "./Practice";
 import Stage from "./Stage";
 
@@ -645,4 +646,44 @@ it("lists the learner's past stage checks on the Practice tab (#524 R3)", async 
   expect(within(card).getByText("Passed")).toBeTruthy();
   expect(within(card).getByText("40%")).toBeTruthy();
   expect(within(card).getByText("Not yet")).toBeTruthy();
+});
+
+it("returns preview assessment attempts newest-first and honors limit (#524)", async () => {
+  installPreview();
+  const nodeId = "pv-attempts-node";
+  await submitAssessment(nodeId, []);
+  await submitAssessment(nodeId, [
+    { question_id: "pv_q1", selected_index: 1 },
+    { question_id: "pv_q2", selected_index: 0 },
+    { question_id: "pv_q3", answer_text: "regulators" },
+    { question_id: "pv_q4", answer_text: "To serve all end users, staff, sponsors and regulators" },
+  ]);
+
+  const one = await call<{ node_id: string; attempts: Record<string, unknown>[] }>(
+    `/roadmap-nodes/${nodeId}/assessment/attempts?limit=1`,
+  );
+  expect(one.node_id).toBe(nodeId);
+  expect(one.attempts).toHaveLength(1);
+  expect(one.attempts[0]).toMatchObject({
+    attempt_id: `pv-check-${nodeId}-2`,
+    new_status: "verified_passed",
+    score_pct: 100,
+    passed: true,
+    submitted_at: expect.any(String),
+  });
+
+  const all = await call<{ node_id: string; attempts: Record<string, unknown>[] }>(
+    `/roadmap-nodes/${nodeId}/assessment/attempts?limit=10`,
+  );
+  expect(all.node_id).toBe(nodeId);
+  expect(all.attempts.map((a) => a.attempt_id)).toEqual([
+    `pv-check-${nodeId}-2`,
+    `pv-check-${nodeId}-1`,
+  ]);
+  expect(all.attempts[1]).toMatchObject({
+    new_status: "needs_review",
+    score_pct: 0,
+    passed: false,
+    submitted_at: expect.any(String),
+  });
 });

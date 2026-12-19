@@ -212,7 +212,7 @@ export function TodayCard({ L, vi, milestones, roadmaps }: { L: Labels; vi: bool
                 // session has changed, so it never pulls them back or selects a stale course.
                 const started = liveSession();
                 const guard = bindSession(() => alive.current && liveSession() === started);
-                void stageCourses([id], { courseId: course?.id, roadmap }, courses ?? [], roadmaps).then((found) => {
+                void stageCourses([id], { courseId: course?.id, roadmap }, courses ?? []).then((found) => {
                   if (guard.ok()) go(found[id] ?? null);
                 });
               }}
