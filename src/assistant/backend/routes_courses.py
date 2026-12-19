@@ -63,6 +63,7 @@ from .rate_limit import (
     SOURCE_VISION_PER_DAY,
     SOURCE_VISION_PER_MINUTE,
     enforce_rate_limit,
+    rate_limit_response,
 )
 from .roadmap_repository import (
     CycleError,
@@ -210,7 +211,12 @@ def _sanitize_file_name(raw: str | None) -> str:
         raise HTTPException(422, exc.code) from None
 
 
-@router.post("/courses/{course_id}/sources", response_model=UploadOut, status_code=201)
+@router.post(
+    "/courses/{course_id}/sources",
+    response_model=UploadOut,
+    status_code=201,
+    responses=rate_limit_response("PDF vision upload rate limit reached"),
+)
 def upload_source(
     course_id: str,
     # Older FastAPI (<0.163) omits "format": "binary" on bare UploadFile (#352); keep

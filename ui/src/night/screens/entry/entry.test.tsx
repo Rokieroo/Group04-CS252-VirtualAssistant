@@ -21,9 +21,9 @@ vi.mock("../../../api/demoParser", async (importOriginal) => {
 
 const rec = snapshot.responses as Record<string, unknown>;
 const COURSE = { id: "c1", title: "CS163 · Data Structures", code: "CS163", origin: "syllabus_import", level: "university" };
-const ROADMAP = rec["GET /roadmaps/00000000-0000-0000-0000-000000000143"] as { id: string; nodes: { id: string; type: string }[] };
-const EDGES = rec["GET /roadmaps/00000000-0000-0000-0000-000000000143/edges"];
-const SYLLABUS = rec["GET /courses/00000000-0000-0000-0000-00000000013a/syllabus"] as { raw_text: string };
+const ROADMAP = Object.entries(rec).find(([k]) => /^GET \/roadmaps\/[^/]+$/.test(k))![1] as { id: string; nodes: { id: string; type: string }[] };
+const EDGES = rec[`GET /roadmaps/${ROADMAP.id}/edges`];
+const SYLLABUS = Object.entries(rec).find(([k]) => /^GET \/courses\/[^/]+\/syllabus$/.test(k))![1] as { raw_text: string };
 const ME = { id: "u1", name: "Minh Anh", email: "a@b.co", account_level: "university", role: "learner" };
 
 beforeEach(() => {

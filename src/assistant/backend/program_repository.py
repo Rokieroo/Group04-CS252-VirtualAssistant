@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import datetime
+from types import SimpleNamespace
 
 from sqlalchemy import select
 
 from app.concepts.normalize import comparison_key
 from app.language import detect_language, program_language, teaching_language
-from app.llm import LLMClient
+from app.llm import LLMClient, can_invoke_llm
 from app.planner.fsrs import compute_node_mastery
 from app.roadmap import (
     compute_course_tiers,
@@ -722,15 +723,8 @@ def _reconcile_displaced_synthetic_courses(
         db.flush()
 
 
-def import_program_curriculum(
-    db,
-    user: User,
-    payload: dict,
-    now: datetime,
-    *,
-    llm: LLMClient | None = None,
-) -> dict:
-    """Persist multi-course curriculum courses & cycle-free prerequisites into Program Map."""
+def _resolve_raw_courses(payload: dict) -> tuple[list[dict], list[dict]]:
+    """Extract and filter non-empty course rows (and optional edges) from an import payload."""
     raw_courses = list(payload.get("courses") or [])
     raw_edges = list(payload.get("edges") or [])
     if not raw_courses and (payload.get("raw_text") or "").strip():
@@ -743,6 +737,118 @@ def import_program_curriculum(
     raw_courses = [
         item for item in raw_courses if str(item.get("title") or "").strip()
     ]
+    return raw_courses, raw_edges
+
+
+def _match_course_entry(
+    item: dict,
+    by_code: dict,
+    by_title: dict,
+    by_norm_title: dict,
+):
+    code = str(item.get("code") or "").strip()
+    title = str(item.get("title") or "").strip()
+    course = by_code.get(code.casefold()) if code else None
+    if course is not None:
+        return course
+    same_title = by_title.get(title.casefold())
+    if same_title is not None:
+        if not (
+            code and same_title.code and same_title.code.casefold() != code.casefold()
+        ):
+            return same_title
+        if is_generated_course_code(title, code) and is_generated_course_code(
+            title, same_title.code
+        ):
+            return same_title
+        if item.get("synthetic"):
+            legacy_code = legacy_arrow_course_code(title)
+            if legacy_code and same_title.code.strip().casefold() == legacy_code.casefold():
+                return same_title
+    elif item.get("synthetic"):
+        norm_key = comparison_key(title)
+        candidates = by_norm_title.get(norm_key, []) if norm_key else []
+        if len(candidates) == 1:
+            cand = candidates[0]
+            legacy_code = legacy_arrow_course_code(title)
+            cand_code = (cand.code or "").strip()
+            if not cand_code or (
+                legacy_code and cand_code.casefold() == legacy_code.casefold()
+            ):
+                return cand
+    return None
+
+
+def will_invoke_program_import_llm(
+    db,
+    user: User,
+    payload: dict,
+    llm: LLMClient | None,
+) -> bool:
+    """Return True iff importing ``payload`` will invoke ``llm`` for prerequisite linking."""
+    if not payload.get("auto_link_prereqs", True) or not can_invoke_llm(llm):
+        return False
+    raw_courses, _ = _resolve_raw_courses(payload)
+    if not raw_courses:
+        return False
+    existing_courses = list(
+        db.scalars(select(Course).where(Course.owner_id == user.id))
+    )
+    if len(existing_courses) >= 2:
+        return True
+
+    by_code = {
+        (c.code or "").strip().casefold(): SimpleNamespace(code=c.code or "", title=c.title)
+        for c in existing_courses
+        if (c.code or "").strip()
+    }
+    by_title = {
+        c.title.strip().casefold(): SimpleNamespace(code=c.code or "", title=c.title)
+        for c in existing_courses
+        if c.title
+    }
+    by_norm_title: dict[str, list] = defaultdict(list)
+    for c in existing_courses:
+        if c.title:
+            norm_key = comparison_key(c.title)
+            if norm_key:
+                by_norm_title[norm_key].append(
+                    SimpleNamespace(code=c.code or "", title=c.title)
+                )
+    total = len(existing_courses)
+    for item in raw_courses:
+        title = str(item.get("title") or "").strip()
+        if not title:
+            continue
+        code = str(item.get("code") or "").strip()
+        matched = _match_course_entry(item, by_code, by_title, by_norm_title)
+        if matched is None:
+            total += 1
+            if total >= 2:
+                return True
+            stub = SimpleNamespace(code=code, title=title)
+            if code:
+                by_code[code.casefold()] = stub
+            by_title[title.casefold()] = stub
+            norm_key = comparison_key(title)
+            if norm_key:
+                by_norm_title[norm_key].append(stub)
+        elif code and not matched.code:
+            matched.code = code
+            by_code[code.casefold()] = matched
+    return total >= 2
+
+
+def import_program_curriculum(
+    db,
+    user: User,
+    payload: dict,
+    now: datetime,
+    *,
+    llm: LLMClient | None = None,
+) -> dict:
+    """Persist multi-course curriculum courses & cycle-free prerequisites into Program Map."""
+    raw_courses, raw_edges = _resolve_raw_courses(payload)
     if not raw_courses:
         raise ValueError("no_courses")
 

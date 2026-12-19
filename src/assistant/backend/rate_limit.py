@@ -1,15 +1,16 @@
-"""Per-user DB-backed rate limiter for heavy LLM endpoints (#550).
+"""Per-user and optional global DB-backed rate limiter for heavy LLM endpoints (#550).
 
 Follows the same admission-locking and ``Retry-After`` pattern as
-``personalize_repository._enforce_propose_rate_limit``: PostgreSQL takes a
-transaction-scoped advisory lock per ``(bucket, user_id)`` so multiple API
-workers serialize admissions; SQLite uses a per-``(bucket, user_id)`` process
-lock released when the outer transaction ends.
+``personalize_repository._enforce_propose_rate_limit``: PostgreSQL takes
+transaction-scoped advisory locks in sorted key order so multiple API workers
+serialize admissions without deadlocks; SQLite uses per-key process locks
+released when the outer transaction ends.
 """
 
 from __future__ import annotations
 
 import math
+import os
 import threading
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -19,18 +20,38 @@ from sqlalchemy import delete, event, func, select
 from sqlalchemy.orm import Session
 
 from .models import RateLimitEvent, utcnow
+from .provider_quota import parse_limits
 
 SYLLABUS_PARSE_PER_MINUTE = 5
 SYLLABUS_PARSE_PER_DAY = 30
 PROGRAM_IMPORT_PER_MINUTE = 5
 PROGRAM_IMPORT_PER_DAY = 20
+PROGRAM_PREREQS_PER_MINUTE = 5
+PROGRAM_PREREQS_PER_DAY = 20
 SOURCE_VISION_PER_MINUTE = 10
 SOURCE_VISION_PER_DAY = 40
 
-_LOCAL_LOCKS: dict[tuple[str, str], threading.Lock] = {}
+LLM_DAILY_QUOTA_ENV = "LLM_DAILY_QUOTA"
+
+_LOCAL_LOCKS: dict[str, threading.Lock] = {}
 _LOCAL_LOCKS_GUARD = threading.Lock()
 _LOCAL_LOCK_TIMEOUT_SECONDS = 60
 _HELD_LOCKS_KEY = "_held_rate_limit_locks"
+
+
+def rate_limit_response(description: str) -> dict[int | str, dict[str, object]]:
+    """OpenAPI ``429`` response metadata with the ``Retry-After`` header."""
+    return {
+        429: {
+            "description": description,
+            "headers": {
+                "Retry-After": {
+                    "description": "Seconds to wait before retrying.",
+                    "schema": {"type": "integer", "minimum": 1},
+                }
+            },
+        }
+    }
 
 
 def _as_utc(dt: datetime) -> datetime:
@@ -39,8 +60,8 @@ def _as_utc(dt: datetime) -> datetime:
     return dt.astimezone(UTC)
 
 
-def _hold_local_lock(db: Session, key: tuple[str, str]) -> None:
-    held: dict[tuple[str, str], threading.Lock] = db.info.setdefault(_HELD_LOCKS_KEY, {})
+def _hold_local_lock(db: Session, key: str) -> None:
+    held: dict[str, threading.Lock] = db.info.setdefault(_HELD_LOCKS_KEY, {})
     if key in held:
         return
     with _LOCAL_LOCKS_GUARD:
@@ -59,10 +80,21 @@ def _hold_local_lock(db: Session, key: tuple[str, str]) -> None:
 def _release_local_locks(session: Session, transaction) -> None:
     if transaction.parent is not None:
         return
-    held: dict[tuple[str, str], threading.Lock] = session.info.get(_HELD_LOCKS_KEY) or {}
+    held: dict[str, threading.Lock] = session.info.get(_HELD_LOCKS_KEY) or {}
     while held:
         _, lock = held.popitem()
         lock.release()
+
+
+def _acquire_locks(db: Session, keys: list[str]) -> None:
+    is_pg = db.get_bind().dialect.name == "postgresql"
+    for key in sorted(keys):
+        if is_pg:
+            db.execute(
+                select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0)))
+            )
+        else:
+            _hold_local_lock(db, key)
 
 
 def enforce_rate_limit(
@@ -76,23 +108,23 @@ def enforce_rate_limit(
     now: datetime | None = None,
     now_fn: Callable[[], datetime] | None = None,
 ) -> datetime:
-    """Enforce per-user burst and daily quotas and commit an admission record.
+    """Enforce per-user burst/daily and optional global daily quotas.
 
-    Raises ``HTTPException(429, ..., headers={"Retry-After": ...})`` when either
-    window is full. Recording and committing immediately ensures failed/retried
-    LLM requests still count toward the user's quota.
+    Raises ``HTTPException(429, ..., headers={"Retry-After": ...})`` when any
+    window is full, rolling back so locks release immediately. Recording and
+    committing immediately on admission ensures failed/retried LLM requests
+    still count toward quota.
     """
-    lock_key = (bucket, user_id)
-    if db.get_bind().dialect.name == "postgresql":
-        db.execute(
-            select(
-                func.pg_advisory_xact_lock(
-                    func.hashtextextended(f"rate_limit:{bucket}:{user_id}", 0)
-                )
-            )
-        )
-    else:
-        _hold_local_lock(db, lock_key)
+    global_limits = parse_limits(LLM_DAILY_QUOTA_ENV, os.getenv(LLM_DAILY_QUOTA_ENV, ""))
+    has_bucket_global = bucket in global_limits
+    has_all_global = "all" in global_limits
+
+    lock_keys = [f"rate_limit:{bucket}:{user_id}"]
+    if has_bucket_global:
+        lock_keys.append(f"rate_limit:global:{bucket}")
+    if has_all_global:
+        lock_keys.append("rate_limit:global:all")
+    _acquire_locks(db, lock_keys)
 
     admitted_at = (
         now if now is not None else (now_fn() if now_fn is not None else utcnow())
@@ -101,13 +133,24 @@ def enforce_rate_limit(
     day_cutoff = now_utc - timedelta(days=1)
     minute_cutoff = now_utc - timedelta(minutes=1)
 
-    db.execute(
-        delete(RateLimitEvent).where(
-            RateLimitEvent.user_id == user_id,
-            RateLimitEvent.bucket == bucket,
-            RateLimitEvent.created_at <= day_cutoff,
+    if has_all_global:
+        db.execute(delete(RateLimitEvent).where(RateLimitEvent.created_at <= day_cutoff))
+    elif has_bucket_global:
+        db.execute(
+            delete(RateLimitEvent).where(
+                RateLimitEvent.bucket == bucket,
+                RateLimitEvent.created_at <= day_cutoff,
+            )
         )
-    )
+    else:
+        db.execute(
+            delete(RateLimitEvent).where(
+                RateLimitEvent.user_id == user_id,
+                RateLimitEvent.bucket == bucket,
+                RateLimitEvent.created_at <= day_cutoff,
+            )
+        )
+
     recent_timestamps = [
         _as_utc(ts)
         for ts in db.scalars(
@@ -121,7 +164,7 @@ def enforce_rate_limit(
         )
     ]
     minute_timestamps = [ts for ts in recent_timestamps if ts > minute_cutoff]
-    windows = [
+    windows: list[tuple[list[datetime], int, timedelta, str]] = [
         (
             minute_timestamps,
             per_minute,
@@ -135,12 +178,55 @@ def enforce_rate_limit(
             f"{detail} ({per_day} requests per day)",
         ),
     ]
+    if has_bucket_global:
+        bucket_limit = global_limits[bucket]
+        bucket_timestamps = [
+            _as_utc(ts)
+            for ts in db.scalars(
+                select(RateLimitEvent.created_at)
+                .where(
+                    RateLimitEvent.bucket == bucket,
+                    RateLimitEvent.created_at > day_cutoff,
+                )
+                .order_by(RateLimitEvent.created_at.asc())
+            )
+        ]
+        windows.append(
+            (
+                bucket_timestamps,
+                bucket_limit,
+                timedelta(days=1),
+                f"Shared daily LLM quota reached for {bucket} ({bucket_limit} requests per day)",
+            )
+        )
+    if has_all_global:
+        all_limit = global_limits["all"]
+        all_timestamps = [
+            _as_utc(ts)
+            for ts in db.scalars(
+                select(RateLimitEvent.created_at)
+                .where(RateLimitEvent.created_at > day_cutoff)
+                .order_by(RateLimitEvent.created_at.asc())
+            )
+        ]
+        windows.append(
+            (
+                all_timestamps,
+                all_limit,
+                timedelta(days=1),
+                f"Shared daily LLM quota reached ({all_limit} requests per day)",
+            )
+        )
+
     blocked = [w for w in windows if len(w[0]) >= w[1]]
     if blocked:
         retry_after = max(
-            math.ceil((stamps[len(stamps) - limit] + span - now_utc).total_seconds())
+            int(span.total_seconds())
+            if limit <= 0
+            else math.ceil((stamps[len(stamps) - limit] + span - now_utc).total_seconds())
             for stamps, limit, span, _ in blocked
         )
+        db.rollback()
         raise HTTPException(
             429, blocked[0][3], headers={"Retry-After": str(max(1, retry_after))}
         )
