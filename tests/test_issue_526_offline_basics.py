@@ -5,14 +5,19 @@ and no exercise on three first stages of a local SQLite run:
 
 - "Orientation" (CSC10014) tags to Problem framing, whose alias it is, but no
   source title says "orientation", so the matcher found none. It now falls back to
-  the subject's name, and shows the sample's Problem framing sources whose titles
-  share words with it. It stays a gap until the catalog has three of them.
+  the subject's name, and with OpenStax and MIT OCW Problem-solving sources in
+  the sample snapshot alongside Wikipedia it reaches "ready" (>= 3 sources,
+  at most two per host).
 - "Limits and continuity" (a calculus course) and "Bài 1" of Toán 11 (lượng
   giác): no fine subject, no hand-listed source and no exercise pointer existed.
   They now tag ``math.limits`` and ``k12.trigonometry``, each with hand-listed
   sources in the course's language and level and one OpenStax exercise pointer.
+  The sample snapshot holds all 10 automated sources verified via SafeFetcher
+  (math.limits reaches "ready"; k12.trigonometry shows 2 vi.wikipedia.org sources
+  while its 2 automated=false Khan Academy videos stay pending review per ADR 004 §7).
 """
 
+from collections import Counter
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
@@ -295,5 +300,34 @@ def test_orientation_shows_problem_framing_sources_from_the_sample(
     response = client.get(f"/api/v1/concepts/{node['id']}/sources", headers=headers)
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["source_count"] >= 1
+    assert body["status"] == "ready"
+    assert body["source_count"] >= 3
     assert all("Problem" in s["title"] for s in body["sources"])
+    per_host = Counter(urlparse(s["url"]).netloc for s in body["sources"])
+    assert max(per_host.values()) <= 2
+
+
+def test_limits_and_trigonometry_load_from_the_sample_snapshot(
+    app, client, headers, clock
+):
+    with app.state.database.sessions() as db:
+        load_snapshot(db, read_snapshot(SAMPLE), clock[0], restamp_by="test:526")
+        db.commit()
+    found = {}
+    for stage in STAGES:
+        node = _create_stage_node(client, headers, stage)
+        response = client.get(f"/api/v1/concepts/{node['id']}/sources", headers=headers)
+        assert response.status_code == 200, response.text
+        found[stage.subject] = response.json()
+
+    limits = found["math.limits"]
+    assert limits["status"] == "ready"
+    assert limits["source_count"] >= 3
+    assert max(Counter(urlparse(s["url"]).netloc for s in limits["sources"]).values()) <= 2
+
+    # The 2 vi.khanacademy.org videos stay pending (automated: false, ADR 004 §7),
+    # so offline the sample snapshot serves the 2 verified vi.wikipedia.org articles.
+    trig = found["k12.trigonometry"]
+    assert trig["source_count"] == 2
+    assert {urlparse(s["url"]).netloc for s in trig["sources"]} == {"vi.wikipedia.org"}
+    assert trig["status"] == "insufficient"

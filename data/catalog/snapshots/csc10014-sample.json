@@ -1,9 +1,37 @@
 {
  "format": 1,
- "exported_at": "2026-11-24T13:51:21.519572+00:00",
+ "exported_at": "2026-12-19T02:12:14.410714+00:00",
  "tables": {
   "institutions": [],
   "catalog_courses": [
+   {
+    "id": "a2399b4f-bc8e-4115-821c-e51c18139122",
+    "institution_id": null,
+    "provider": "khan_academy",
+    "external_id": "https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/solving-triangle-unit-circle",
+    "code": null,
+    "title": "Giá trị lượng giác của góc π/4",
+    "level": "k12",
+    "grade": null,
+    "language": "vi",
+    "license": "CC-BY-NC-SA-4.0",
+    "url": "https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/solving-triangle-unit-circle",
+    "year": null
+   },
+   {
+    "id": "fee16dc6-e5d2-401b-a389-577747283c3f",
+    "institution_id": null,
+    "provider": "khan_academy",
+    "external_id": "https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/trig-angle-rotations",
+    "code": null,
+    "title": "Giá trị lượng giác của hai góc hơn kém nhau π/2",
+    "level": "k12",
+    "grade": null,
+    "language": "vi",
+    "license": "CC-BY-NC-SA-4.0",
+    "url": "https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/trig-angle-rotations",
+    "year": null
+   },
    {
     "id": "366b88ee-3ed2-40f7-a8aa-42da59db06eb",
     "institution_id": null,
@@ -285,6 +313,20 @@
     "year": 2015
    },
    {
+    "id": "f6f601b3-5149-446c-8192-4e791b27f6fb",
+    "institution_id": null,
+    "provider": "mit_ocw",
+    "external_id": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/pages/1.-differentiation/part-a-definition-and-basic-rules/session-4-limits-and-continuity",
+    "code": "18.01SC",
+    "title": "Session 4: Limits and Continuity",
+    "level": "undergrad",
+    "grade": null,
+    "language": "en",
+    "license": "CC-BY-NC-SA-4.0",
+    "url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/pages/1.-differentiation/part-a-definition-and-basic-rules/session-4-limits-and-continuity/",
+    "year": 2010
+   },
+   {
     "id": "3a051ae4-fbf9-4a54-8ddf-5411190edcfd",
     "institution_id": null,
     "provider": "mit_ocw",
@@ -339,6 +381,76 @@
     "license": "CC-BY-NC-SA-4.0",
     "url": "https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/",
     "year": 2018
+   },
+   {
+    "id": "a077835c-418d-460e-9694-30dc05265271",
+    "institution_id": null,
+    "provider": "mit_ocw",
+    "external_id": "https://ocw.mit.edu/courses/res-tll-004-stem-concept-videos-fall-2013/resources/problem-solving-process",
+    "code": "RES.TLL-004",
+    "title": "Problem Solving Process",
+    "level": "undergrad",
+    "grade": null,
+    "language": "en",
+    "license": "CC-BY-NC-SA-4.0",
+    "url": "https://ocw.mit.edu/courses/res-tll-004-stem-concept-videos-fall-2013/resources/problem-solving-process/",
+    "year": 2013
+   },
+   {
+    "id": "48ea8988-33dc-40ee-aa45-b4c5af5561d8",
+    "institution_id": null,
+    "provider": "openstax",
+    "external_id": "https://openstax.org/books/calculus-volume-1/pages/2-2-the-limit-of-a-function",
+    "code": null,
+    "title": "2.2 The Limit of a Function",
+    "level": "undergrad",
+    "grade": null,
+    "language": "en",
+    "license": "CC-BY-NC-SA-4.0",
+    "url": "https://openstax.org/books/calculus-volume-1/pages/2-2-the-limit-of-a-function",
+    "year": null
+   },
+   {
+    "id": "5c2a3619-d3bf-4d3a-a77e-60756ef28e3c",
+    "institution_id": null,
+    "provider": "openstax",
+    "external_id": "https://openstax.org/books/calculus-volume-1/pages/2-3-the-limit-laws",
+    "code": null,
+    "title": "2.3 The Limit Laws",
+    "level": "undergrad",
+    "grade": null,
+    "language": "en",
+    "license": "CC-BY-NC-SA-4.0",
+    "url": "https://openstax.org/books/calculus-volume-1/pages/2-3-the-limit-laws",
+    "year": null
+   },
+   {
+    "id": "5ccfc160-58be-4742-9b86-18393b3d2532",
+    "institution_id": null,
+    "provider": "openstax",
+    "external_id": "https://openstax.org/books/calculus-volume-1/pages/2-4-continuity",
+    "code": null,
+    "title": "2.4 Continuity",
+    "level": "undergrad",
+    "grade": null,
+    "language": "en",
+    "license": "CC-BY-NC-SA-4.0",
+    "url": "https://openstax.org/books/calculus-volume-1/pages/2-4-continuity",
+    "year": null
+   },
+   {
+    "id": "a69e7a84-eade-47da-812a-17d6459d5ccd",
+    "institution_id": null,
+    "provider": "openstax",
+    "external_id": "https://openstax.org/books/college-success/pages/7-5-problem-solving",
+    "code": null,
+    "title": "7.5 Problem-Solving",
+    "level": "undergrad",
+    "grade": null,
+    "language": "en",
+    "license": "CC-BY-NC-SA-4.0",
+    "url": "https://openstax.org/books/college-success/pages/7-5-problem-solving",
+    "year": null
    },
    {
     "id": "efa4b885-d2ca-4766-8cf7-0216079c0d5a",
@@ -523,6 +635,20 @@
     "year": null
    },
    {
+    "id": "10bef3c0-4f71-4a38-abf3-4150bc04f559",
+    "institution_id": null,
+    "provider": "wikipedia",
+    "external_id": "https://en.wikipedia.org/wiki/Continuous_function",
+    "code": null,
+    "title": "Continuous function",
+    "level": "undergrad",
+    "grade": null,
+    "language": "en",
+    "license": "CC-BY-SA-4.0",
+    "url": "https://en.wikipedia.org/wiki/Continuous_function",
+    "year": null
+   },
+   {
     "id": "b02a6f79-a464-44a4-911a-8761fee7e510",
     "institution_id": null,
     "provider": "wikipedia",
@@ -660,6 +786,20 @@
     "language": "en",
     "license": "CC-BY-SA-4.0",
     "url": "https://en.wikipedia.org/wiki/Job_queue",
+    "year": null
+   },
+   {
+    "id": "c45cb429-44d4-49d9-8a6c-e6bc4e30da51",
+    "institution_id": null,
+    "provider": "wikipedia",
+    "external_id": "https://en.wikipedia.org/wiki/Limit_of_a_function",
+    "code": null,
+    "title": "Limit of a function",
+    "level": "undergrad",
+    "grade": null,
+    "language": "en",
+    "license": "CC-BY-SA-4.0",
+    "url": "https://en.wikipedia.org/wiki/Limit_of_a_function",
     "year": null
    },
    {
@@ -1095,6 +1235,62 @@
     "license": "CC-BY-SA-4.0",
     "url": "https://en.wikipedia.org/wiki/Workflow",
     "year": null
+   },
+   {
+    "id": "f37074fe-9a31-4624-a351-f53ef415a659",
+    "institution_id": null,
+    "provider": "wikipedia",
+    "external_id": "https://vi.wikipedia.org/wiki/%C4%90%C6%B0%E1%BB%9Dng_tr%C3%B2n_%C4%91%C6%A1n_v%E1%BB%8B",
+    "code": null,
+    "title": "Đường tròn đơn vị",
+    "level": "k12",
+    "grade": null,
+    "language": "vi",
+    "license": "CC-BY-SA-4.0",
+    "url": "https://vi.wikipedia.org/wiki/%C4%90%C6%B0%E1%BB%9Dng_tr%C3%B2n_%C4%91%C6%A1n_v%E1%BB%8B",
+    "year": null
+   },
+   {
+    "id": "76ee7249-2fb1-4ed3-a0ca-3e3266c96586",
+    "institution_id": null,
+    "provider": "wikipedia",
+    "external_id": "https://vi.wikipedia.org/wiki/%C4%90%E1%BA%B3ng_th%E1%BB%A9c_l%C6%B0%E1%BB%A3ng_gi%C3%A1c",
+    "code": null,
+    "title": "Đẳng thức lượng giác",
+    "level": "k12",
+    "grade": null,
+    "language": "vi",
+    "license": "CC-BY-SA-4.0",
+    "url": "https://vi.wikipedia.org/wiki/%C4%90%E1%BA%B3ng_th%E1%BB%A9c_l%C6%B0%E1%BB%A3ng_gi%C3%A1c",
+    "year": null
+   },
+   {
+    "id": "c778a834-759d-4025-bf58-af60d461b71a",
+    "institution_id": null,
+    "provider": "wikipedia",
+    "external_id": "https://vi.wikipedia.org/wiki/H%C3%A0m_l%C6%B0%E1%BB%A3ng_gi%C3%A1c",
+    "code": null,
+    "title": "Hàm lượng giác",
+    "level": "k12",
+    "grade": null,
+    "language": "vi",
+    "license": "CC-BY-SA-4.0",
+    "url": "https://vi.wikipedia.org/wiki/H%C3%A0m_l%C6%B0%E1%BB%A3ng_gi%C3%A1c",
+    "year": null
+   },
+   {
+    "id": "ae8efb17-ef94-4fbb-996b-9d792a86eac3",
+    "institution_id": null,
+    "provider": "wikipedia",
+    "external_id": "https://vi.wikipedia.org/wiki/L%C6%B0%E1%BB%A3ng_gi%C3%A1c",
+    "code": null,
+    "title": "Lượng giác",
+    "level": "k12",
+    "grade": null,
+    "language": "vi",
+    "license": "CC-BY-SA-4.0",
+    "url": "https://vi.wikipedia.org/wiki/L%C6%B0%E1%BB%A3ng_gi%C3%A1c",
+    "year": null
    }
   ],
   "resources": [
@@ -1118,7 +1314,8 @@
     "content_hash": "ce772ed0db6022c66b4e3339c2052620edd547a685c28c92cd96dcb519e8f3a4",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "cd559718-ae5b-4971-8f99-361cf71aff8c",
@@ -1140,7 +1337,8 @@
     "content_hash": "9d933da611ebfea340a048e8d3dc8b9591796df9a826c7acf6320e28521301e1",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "9defc001-469e-41ca-ae0c-29a9b03340a6",
@@ -1162,7 +1360,8 @@
     "content_hash": "61cee6b7061e70f6350362cdcbc4067597dfc57d8d2156eb0e1d17e4b56371a1",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "414e1a00-b94f-439a-bf9e-0ac080415c5d",
@@ -1184,7 +1383,8 @@
     "content_hash": "21419793925bb1e4d4ded33812e7a33b1d24796cc4d6c06f6126e70588145d9c",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "882e9003-e621-4651-9ce3-7c54fd44f5c1",
@@ -1206,7 +1406,8 @@
     "content_hash": "2aac4b3d83d376b83c4510fe18cb1f1674d0b477f72210bafc72b0f545d9d7cc",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "08ac4062-bacf-48da-a8c9-2b1168dad034",
@@ -1228,7 +1429,8 @@
     "content_hash": "678a89dd021c2adbada7b7774539f61a0ae07eb97f90d57c87d7e99e205b7686",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "68612a25-1bd1-4230-8684-be731366c7b7",
@@ -1250,7 +1452,8 @@
     "content_hash": "4360e3267c85c80d842e1829b1163ebd9d766ff2f4f5441880d648a8c339fda9",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "054cf6fa-574d-4cc0-a011-ffce485e8b04",
@@ -1272,7 +1475,8 @@
     "content_hash": "613bcfb3e73c506273c64f2c201a79df1b9febf04edd6f7ef26d676c726ed0f5",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "e14cc975-7f48-4979-8976-607377a235d5",
@@ -1294,7 +1498,8 @@
     "content_hash": "7b9e07306b5fe3022118277f2863454dce311b49c2c4efbd70c84401f1b7af76",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "5a45698f-de7f-4b8e-8b58-36dd426ee874",
@@ -1316,7 +1521,8 @@
     "content_hash": "408a6538cca6859bab99208cbdf3ca9dc06a2e4aad15696a0393facd4bf5817e",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "8f7a5489-434f-4800-ad57-200a92de5c39",
@@ -1338,7 +1544,8 @@
     "content_hash": "88d6afb99bd0a17efaa169714fd627daace28463e977750ff888b1663ff87a46",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "dc243f9f-371f-4001-a328-d2768e1239f6",
@@ -1360,7 +1567,8 @@
     "content_hash": "56e193e175397a17b25c6fbdbb00c46c89d2a35a3b9550f703448ebdf8aa2319",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "18f03dda-1d20-4f48-ac9a-ba4a5f35efd9",
@@ -1382,7 +1590,8 @@
     "content_hash": "aac84f4645b8d96cc66bbedf88cbf83f62ac23b76598794571c9539c9dc7d093",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "4bb07c79-97b1-42e3-a61c-31e92af5c324",
@@ -1404,7 +1613,31 @@
     "content_hash": "4f086fa483fe90dd2a04ba763b804552c6ad9c2ef17215db3bb6a2e2e168e19e",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
+   },
+   {
+    "id": "bfd54934-07c9-42b2-9917-444fdf59940c",
+    "url": "https://en.wikipedia.org/wiki/Continuous_function",
+    "title": "Continuous function",
+    "provider": "wikipedia",
+    "kind": "article",
+    "lang": "en",
+    "last_checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "http_status": 200,
+    "failed_checks": 0,
+    "catalog_course_id": "10bef3c0-4f71-4a38-abf3-4150bc04f559",
+    "canonical_url": "https://en.wikipedia.org/wiki/Continuous_function",
+    "domain": "en.wikipedia.org",
+    "format": "article",
+    "license": "CC-BY-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": "d4b98e640f804ca4ce7ce0ad353f240c223fc19db8bbc5544486ffaf3d8337f4",
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "verified",
+    "proficiency_level": "intermediate"
    },
    {
     "id": "a2e4cc3f-5aeb-4803-9174-c77feb96a62c",
@@ -1426,7 +1659,8 @@
     "content_hash": "4cbcf9357bbd98bc1d186ca75f03753fed27ddf66caa75a2fef29fa57a54f8fd",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "fb44141d-3729-4828-bd0a-bfc92dc19df6",
@@ -1448,7 +1682,8 @@
     "content_hash": "3e2f83f5ee55b2447dfb0577f4722ed4fb52f6a68e84f5d5e32163ef01e4391d",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "b541ac53-a273-49b3-85f7-02612606f53d",
@@ -1470,7 +1705,8 @@
     "content_hash": "cc485cfb47255cd64131388f11aaccbf618cbedc4c3a636f71fa18105398b9d2",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "28977993-b420-4f23-912f-e60bebf3bea0",
@@ -1492,7 +1728,8 @@
     "content_hash": "8422f75cb704d1560b4adfca071e58cd1b9190344f1f452cb2feccd63c123517",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "d5b4f686-4fbf-4510-9f24-1beaab1af89b",
@@ -1514,7 +1751,8 @@
     "content_hash": "5617ddfa981b354ec67ca08ee8f53e5c42c86e50e63aa921676e32a52484756c",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "08de17c3-0aa8-44dc-bd8f-e68705453ccb",
@@ -1536,7 +1774,8 @@
     "content_hash": "fc5fcc4fc0789c268697491df6294c8ae8ce7a5bd3165a747e0da70e22c8fe16",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "d6030fb1-f46c-49da-a81f-008b6dedd42b",
@@ -1558,7 +1797,8 @@
     "content_hash": "2c22013223686b87874af448ab991ba79b068863b81e8f8b9cd71cd12f29792e",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "b1de39ed-631a-45e9-ad1d-15c36000ace7",
@@ -1580,7 +1820,8 @@
     "content_hash": "f6aaaff30f0a0e860aad97112d2be896cf9e41f1ed66306ad36b365beb008ba8",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "c8ba0f20-ea89-4574-8d16-b1fd1abcec6c",
@@ -1602,7 +1843,8 @@
     "content_hash": "082a9469a2ad191a07bfc4e06d4a2ed8de99d9d5a19ccd0025c1081bdce639c2",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "fc9fc14e-3767-49cc-aea1-c8c08c672adf",
@@ -1624,7 +1866,31 @@
     "content_hash": "142ee490c4f78d5382d901da215dbb18fba4f386de305a136ae40f41e5a90e54",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
+   },
+   {
+    "id": "71f648de-3ba2-40c0-b86e-c9982dd1fd13",
+    "url": "https://en.wikipedia.org/wiki/Limit_of_a_function",
+    "title": "Limit of a function",
+    "provider": "wikipedia",
+    "kind": "article",
+    "lang": "en",
+    "last_checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "http_status": 200,
+    "failed_checks": 0,
+    "catalog_course_id": "c45cb429-44d4-49d9-8a6c-e6bc4e30da51",
+    "canonical_url": "https://en.wikipedia.org/wiki/Limit_of_a_function",
+    "domain": "en.wikipedia.org",
+    "format": "article",
+    "license": "CC-BY-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": "43023f6c1b3d9a0d72d08de06d71c63194b6689f3f7d2c061f328fe0b4de66d6",
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "verified",
+    "proficiency_level": "intermediate"
    },
    {
     "id": "58d245c4-f4a8-40f0-93c4-04398b0b8bc8",
@@ -1646,7 +1912,8 @@
     "content_hash": "9f7c80ffe64b7f97398a0928fd93815f9f9a47778d935b80f3028000f869f626",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "81d2e53c-c606-4f9d-851a-2e93427b03ee",
@@ -1668,7 +1935,8 @@
     "content_hash": "8dc0a923e3212dec125b3a417f5079885fa9db357524dbf451d8143c62f32ceb",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "363e994c-0bdc-47cc-a02b-ca52c6746709",
@@ -1690,7 +1958,8 @@
     "content_hash": "eebcb82d7b84e369e9cfc7f3c4c5ffd39d8589fbf97c966f90d4f9f76921721c",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "d4ea8df4-4bdf-416b-8a5a-bd9510674994",
@@ -1712,7 +1981,8 @@
     "content_hash": "4a6a5735876c0214088a2b08d34982a6328d9004c6b9f2436e9c456991522105",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "f67f5bbc-67b6-4c8a-9f49-cc32cdf89e34",
@@ -1734,7 +2004,8 @@
     "content_hash": "563bf550c1c27c079fc7bd051ef67544425fead4526e8cfa02bf845971d6e9e0",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "f9ec0012-a076-4990-84c9-ecb3277a8bdd",
@@ -1756,7 +2027,8 @@
     "content_hash": "951b7b3c593874e304cffbf0a89426c10c74dbc2e4941907b10f368010e54488",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "4c9fb018-e6ca-4c47-9a36-ff7b7f2d17d8",
@@ -1778,7 +2050,8 @@
     "content_hash": "67278820a5f12440223f6c54ca357c9ca3b06e8b3f3271b3de8e565825df40da",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "287e136d-faee-4c3a-aca3-2635b45b5f15",
@@ -1800,7 +2073,8 @@
     "content_hash": "e7430045570d4797a53190674929c80f053b4b2aefc6b8455322ecd74f7eab3f",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "016ae4a1-e499-4f48-9ea7-0331dca2a6c6",
@@ -1822,7 +2096,8 @@
     "content_hash": "7b72e478c2196c76fad4849f6fcaa607492cdeff12e4d1cbba5fb997b17be64a",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "df20d00a-ce1a-4888-b2e7-ed3cfd6dd772",
@@ -1844,7 +2119,8 @@
     "content_hash": "8c373832464e8547c3eb4492f0e437bfba8dd6f55ec16c9e54254cdf598ce4f5",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "5000628b-254f-4b52-b6ea-a98d0e9554e6",
@@ -1866,7 +2142,8 @@
     "content_hash": "44bccaf114a42b3bb8b407426a263f55ced9947bf14b912026378a5e901f899b",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "e372683d-f64c-4620-b0e8-2a9d869a20f2",
@@ -1888,7 +2165,8 @@
     "content_hash": "9f1e73a6102015139ad9cd78b8a14479f520ab86d58f75c04b999238a8fd774d",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "58fba26f-863c-4833-b95f-6e96542dc750",
@@ -1910,7 +2188,8 @@
     "content_hash": "1d83cbc93900f674a75de9292b1f61bce848f63ec5454899404e6734f57368e7",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "df11e0aa-3b0a-4faa-b5a5-374903e62e9a",
@@ -1932,7 +2211,8 @@
     "content_hash": "aeedd9f18142c1c670012dc7dca7fa718a6c15572eed7af5afc092b855087110",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "a8d8f9e1-7dd2-4847-ae70-d98a059016c9",
@@ -1954,7 +2234,8 @@
     "content_hash": "95f80603fb4667bf73c3c3f61123b4135d484738bba97ec7fbc324045ac3a8d5",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "d42ffd16-b00b-4ae9-b88f-decce040774f",
@@ -1976,7 +2257,8 @@
     "content_hash": "0d4d36aae70b14af19f0178631c60427eefe44333f491bf03686810f1da9a542",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "5436c6c9-b50c-494c-b98a-86cea7e298b9",
@@ -1998,7 +2280,8 @@
     "content_hash": "1e05e7af320e9964cc3affaf1a606bfa40b46d2e15b3a83cd971d0096971ebf7",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "a666b238-53c3-4c8d-af25-54ba4bd9dc12",
@@ -2020,7 +2303,8 @@
     "content_hash": "69c921b19101bb52b940f4b61e8103c49a548a08885adda198461c8db7c9c274",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "2ee0a272-a8ef-4da4-8c30-eb40b35d8b34",
@@ -2042,7 +2326,8 @@
     "content_hash": "387356ba02bf426c7910f949c4ab96554e39e15a4cce55154a2a4186eb2ef356",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "de1ccb5f-28bc-4cab-8684-b2303f404930",
@@ -2064,7 +2349,8 @@
     "content_hash": "e9706c2b4292eafb63878dc878c721992b8149a58e09ed02750e54b871c253b9",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "d2a57529-106a-4164-95f3-102c810209cb",
@@ -2086,7 +2372,8 @@
     "content_hash": "fea021394fb54de5325f6fbdc5049eda4f7b08f5d08882103e0bee11a79db2bc",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "c1be1cae-01fd-4a9b-8922-b77331ef508d",
@@ -2108,7 +2395,8 @@
     "content_hash": "e4cb8744b5ce68b705075b45d5daa63c8e9db967d86d099e0f74869a6e7bf520",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "422e4f88-e913-443b-93f5-262eafd518db",
@@ -2130,7 +2418,8 @@
     "content_hash": "d87db728b405e128587c6f83e5a3461e1c752b6a38a709e9637181f2b2164c0a",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "396693f6-5a9e-4428-b642-a653969e0e5a",
@@ -2152,7 +2441,8 @@
     "content_hash": "e049262c5b80cc8679d9f1690d783cd86ed83f8186ce12c96cb66149085e76a9",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "2c8a1a05-3332-4ea5-b201-a97dddc99efa",
@@ -2174,7 +2464,8 @@
     "content_hash": "50278e413278ac2917028203dc89b3c05b5de26ae0dc49da129714e7dcfa0761",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "94cf53df-1a17-4cd0-b0be-bb8b5243b222",
@@ -2196,7 +2487,8 @@
     "content_hash": "07d42b292d4c22fdee8bc49d6e9ba6d50fcf5eefb129e44dc7c5cc9831a9c53a",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "d8a1f8f2-a965-4382-ba6d-7f93c68cb023",
@@ -2218,7 +2510,8 @@
     "content_hash": "fffbe9e33673e204292f056e1c1555670adcbbb4628fcbe5fb02bb2306a947d1",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "bd9a82ec-05e8-49e9-ac3b-48d7729c3d80",
@@ -2240,7 +2533,8 @@
     "content_hash": "a070d89a6c656d7199e0fe286329340fa97dbaa8ccc785eb5eba4bf13e7b3089",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "8d919c7b-72b2-4ba3-a9af-e1b059a35ca5",
@@ -2262,7 +2556,8 @@
     "content_hash": "d55ef11569f8008e7e2e52eaa7c22c08461fd27643d4d2920a80373a8f0ad6cf",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "0d558d75-e037-4ac3-8faa-a831aa2b1a01",
@@ -2284,7 +2579,8 @@
     "content_hash": "ed33933cebaa2cd2c5fd8d02f27b23c80e9cb3982de242189699cfa3c9bc7bb8",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "b84921aa-6d89-44c8-832f-2014c2af05bd",
@@ -2306,7 +2602,8 @@
     "content_hash": "a78f8c7512209b8a231e30a61340a848c45c77c5faead988209b2da8fb45bef3",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "0fb06689-4738-4489-b245-e674ece3dd78",
@@ -2328,7 +2625,8 @@
     "content_hash": "e1200b702231237c7a22ff6f2be997209a5ad5c7e10d1246a740dcb474a63620",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "11edbf5d-a490-4553-9894-1140330129e1",
@@ -2350,7 +2648,8 @@
     "content_hash": "07b266cd22fe3594289fed6dbc417099a40048cd948f1e36832bc8a31605bc3b",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "7b497688-7109-4d8b-b28a-214e334cf801",
@@ -2372,7 +2671,8 @@
     "content_hash": "e1e7ff40e3a0bd0ee20fd87a820f53830e1e9f04f4da6d352fed1cffa19e4221",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "ce0e1915-8c95-4714-ad88-7b62cbb955c1",
@@ -2394,7 +2694,8 @@
     "content_hash": "4fce82423cb4f6ee5a8eb46872a50e472ca57053b8d795d6bfc6686a05da64b9",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "08109f6e-7924-443b-bfc4-4a1ee99701b7",
@@ -2416,7 +2717,8 @@
     "content_hash": "189e1df99b38dc69a82332b617bd397798c89066dcf96c0bc5ea1083276c9607",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "44791629-3d07-4e98-bee9-f236b0554484",
@@ -2438,7 +2740,8 @@
     "content_hash": "2e224b8a05bee4cf4e74e88ab04e84f84065bb9c1ba8166ea638b1f09db035ee",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "74784a72-1f0d-4edc-9c2f-e5efd6c71dae",
@@ -2460,7 +2763,31 @@
     "content_hash": "3bfb8f2fd32db9d1f494774b78e9302692dabc1d8f115ff9832cc80f5b9471a3",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
+   },
+   {
+    "id": "301cc7f4-b6f6-4f77-b592-ca08a0e12355",
+    "url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/pages/1.-differentiation/part-a-definition-and-basic-rules/session-4-limits-and-continuity/",
+    "title": "Session 4: Limits and Continuity",
+    "provider": "mit_ocw",
+    "kind": "video",
+    "lang": "en",
+    "last_checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "http_status": 200,
+    "failed_checks": 0,
+    "catalog_course_id": "f6f601b3-5149-446c-8192-4e791b27f6fb",
+    "canonical_url": "https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/pages/1.-differentiation/part-a-definition-and-basic-rules/session-4-limits-and-continuity",
+    "domain": "ocw.mit.edu",
+    "format": "video",
+    "license": "CC-BY-NC-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": "73d3c44de478978386069008c37a9e6c751dabaf42ce5e2cf58b74cf2fbbc683",
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "verified",
+    "proficiency_level": "basic"
    },
    {
     "id": "b0f71406-3d30-4ba5-9282-a61b7e9178e5",
@@ -2482,7 +2809,8 @@
     "content_hash": "e0365dee7a1605c500b20d84ef60404cc5f227e4f308b5b404074ab4b6b8898f",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "08a95d65-61f7-452e-861b-32bacb909fcf",
@@ -2504,7 +2832,8 @@
     "content_hash": "48cf02d03151b582c8732d251bbf913091cef6d30635922fe9668c43b727f01a",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "253dc6cf-0804-4934-a6ad-c1645b1ec029",
@@ -2526,7 +2855,8 @@
     "content_hash": "002eaf2b7a3365f48cf031320dc9d5d4a8d33bcf7e98896f7715074f206611a1",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "a2bb1833-2813-4e13-b9a7-b8d0ca25c954",
@@ -2548,7 +2878,123 @@
     "content_hash": "6a47bcd5f09b454e98d0d01ee9c7b47fab7f9a5270f0da48f5115dce373a2b0a",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
+   },
+   {
+    "id": "a302b9fa-2aba-425c-9328-4344176182c8",
+    "url": "https://ocw.mit.edu/courses/res-tll-004-stem-concept-videos-fall-2013/resources/problem-solving-process/",
+    "title": "Problem Solving Process",
+    "provider": "mit_ocw",
+    "kind": "video",
+    "lang": "en",
+    "last_checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "http_status": 200,
+    "failed_checks": 0,
+    "catalog_course_id": "a077835c-418d-460e-9694-30dc05265271",
+    "canonical_url": "https://ocw.mit.edu/courses/res-tll-004-stem-concept-videos-fall-2013/resources/problem-solving-process",
+    "domain": "ocw.mit.edu",
+    "format": "video",
+    "license": "CC-BY-NC-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": "705d283c9d5efafcadcb2a07a4209a04930f9e97219f751c0ef3d143191ad2bb",
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "verified",
+    "proficiency_level": "intermediate"
+   },
+   {
+    "id": "8f78a0b0-c668-4178-99dc-ad13129fba8c",
+    "url": "https://openstax.org/books/calculus-volume-1/pages/2-2-the-limit-of-a-function",
+    "title": "2.2 The Limit of a Function",
+    "provider": "openstax",
+    "kind": "book",
+    "lang": "en",
+    "last_checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "http_status": 200,
+    "failed_checks": 0,
+    "catalog_course_id": "48ea8988-33dc-40ee-aa45-b4c5af5561d8",
+    "canonical_url": "https://openstax.org/books/calculus-volume-1/pages/2-2-the-limit-of-a-function",
+    "domain": "openstax.org",
+    "format": "book",
+    "license": "CC-BY-NC-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": "52346c845e7b0320970706ca0ec70efb91283b26c0a6e14f06682338822a2996",
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "verified",
+    "proficiency_level": "intermediate"
+   },
+   {
+    "id": "9909327d-72e4-469f-8797-92a23606836a",
+    "url": "https://openstax.org/books/calculus-volume-1/pages/2-3-the-limit-laws",
+    "title": "2.3 The Limit Laws",
+    "provider": "openstax",
+    "kind": "book",
+    "lang": "en",
+    "last_checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "http_status": 200,
+    "failed_checks": 0,
+    "catalog_course_id": "5c2a3619-d3bf-4d3a-a77e-60756ef28e3c",
+    "canonical_url": "https://openstax.org/books/calculus-volume-1/pages/2-3-the-limit-laws",
+    "domain": "openstax.org",
+    "format": "book",
+    "license": "CC-BY-NC-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": "e9b12606b350b7008c1b7c769825d0f8ec8cad72724463081712796c41ee6b6c",
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "verified",
+    "proficiency_level": "intermediate"
+   },
+   {
+    "id": "e8719ee3-9cf9-4d4d-b85f-fd53e9bebbeb",
+    "url": "https://openstax.org/books/calculus-volume-1/pages/2-4-continuity",
+    "title": "2.4 Continuity",
+    "provider": "openstax",
+    "kind": "book",
+    "lang": "en",
+    "last_checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "http_status": 200,
+    "failed_checks": 0,
+    "catalog_course_id": "5ccfc160-58be-4742-9b86-18393b3d2532",
+    "canonical_url": "https://openstax.org/books/calculus-volume-1/pages/2-4-continuity",
+    "domain": "openstax.org",
+    "format": "book",
+    "license": "CC-BY-NC-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": "ed80d0155ccf6d04bf57ecf0aa4771893581bc162266da654841b4eaf64efbe6",
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "verified",
+    "proficiency_level": "intermediate"
+   },
+   {
+    "id": "89d6db46-1336-4376-b7e4-2cc01549dd87",
+    "url": "https://openstax.org/books/college-success/pages/7-5-problem-solving",
+    "title": "7.5 Problem-Solving",
+    "provider": "openstax",
+    "kind": "book",
+    "lang": "en",
+    "last_checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "http_status": 200,
+    "failed_checks": 0,
+    "catalog_course_id": "a69e7a84-eade-47da-812a-17d6459d5ccd",
+    "canonical_url": "https://openstax.org/books/college-success/pages/7-5-problem-solving",
+    "domain": "openstax.org",
+    "format": "book",
+    "license": "CC-BY-NC-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": "d38fa9b2489ba3eb55d24c6ad9af24408db28fba655922783d8b8044a35c02cd",
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "verified",
+    "proficiency_level": "intermediate"
    },
    {
     "id": "bcd2be65-30d6-4702-a7a3-fc3da36cb3b5",
@@ -2570,7 +3016,8 @@
     "content_hash": "1c9bb70ae782702d8c71eeb662378429174806606a2f66499cf96594530f8820",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "41fd3f6d-2a16-4223-bc83-527b2611a1ca",
@@ -2592,7 +3039,8 @@
     "content_hash": "54078e956f269c73e191d7fd4d70951db6efa1b98fe61ecc5ffb4e4f80d06ba9",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "638ffe54-7f78-4d6a-ba95-66d80469310d",
@@ -2614,7 +3062,8 @@
     "content_hash": "26e8aa3a2efa578de3b575f58c259b265c8b938995cdcaaf3d05d111f7366de3",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "f1df4e7d-14df-4d51-91c7-7a3853f31371",
@@ -2636,7 +3085,146 @@
     "content_hash": "7b56ec95a703b7b5282d0c823817133f4b4b71466fda398536c11c9eb39bfc52",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
+   },
+   {
+    "id": "18c0c84e-f698-4927-8e19-3d5dcb539ddd",
+    "url": "https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/solving-triangle-unit-circle",
+    "title": "Giá trị lượng giác của góc π/4",
+    "provider": "khan_academy",
+    "kind": "video",
+    "lang": "vi",
+    "last_checked_at": null,
+    "http_status": null,
+    "failed_checks": 0,
+    "catalog_course_id": "a2399b4f-bc8e-4115-821c-e51c18139122",
+    "canonical_url": "https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/solving-triangle-unit-circle",
+    "domain": "vi.khanacademy.org",
+    "format": "video",
+    "license": "CC-BY-NC-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": null,
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "pending",
+    "proficiency_level": "intermediate"
+   },
+   {
+    "id": "103bbb03-310b-464a-8f15-57b0140d3a8b",
+    "url": "https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/trig-angle-rotations",
+    "title": "Giá trị lượng giác của hai góc hơn kém nhau π/2",
+    "provider": "khan_academy",
+    "kind": "video",
+    "lang": "vi",
+    "last_checked_at": null,
+    "http_status": null,
+    "failed_checks": 0,
+    "catalog_course_id": "fee16dc6-e5d2-401b-a389-577747283c3f",
+    "canonical_url": "https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/trig-angle-rotations",
+    "domain": "vi.khanacademy.org",
+    "format": "video",
+    "license": "CC-BY-NC-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": null,
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "pending",
+    "proficiency_level": "intermediate"
+   },
+   {
+    "id": "0d4623c5-756b-45d9-8d3a-b0b712e28d2c",
+    "url": "https://vi.wikipedia.org/wiki/%C4%90%C6%B0%E1%BB%9Dng_tr%C3%B2n_%C4%91%C6%A1n_v%E1%BB%8B",
+    "title": "Đường tròn đơn vị",
+    "provider": "wikipedia",
+    "kind": "article",
+    "lang": "vi",
+    "last_checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "http_status": 200,
+    "failed_checks": 0,
+    "catalog_course_id": "f37074fe-9a31-4624-a351-f53ef415a659",
+    "canonical_url": "https://vi.wikipedia.org/wiki/%C4%90%C6%B0%E1%BB%9Dng_tr%C3%B2n_%C4%91%C6%A1n_v%E1%BB%8B",
+    "domain": "vi.wikipedia.org",
+    "format": "article",
+    "license": "CC-BY-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": "9ce2d5bc7a46541b42475373b69134a0abdddded0f2e28330d6829b6930cd942",
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "verified",
+    "proficiency_level": "intermediate"
+   },
+   {
+    "id": "da513e6e-ae29-492c-b5cc-322863a16cb2",
+    "url": "https://vi.wikipedia.org/wiki/%C4%90%E1%BA%B3ng_th%E1%BB%A9c_l%C6%B0%E1%BB%A3ng_gi%C3%A1c",
+    "title": "Đẳng thức lượng giác",
+    "provider": "wikipedia",
+    "kind": "article",
+    "lang": "vi",
+    "last_checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "http_status": 200,
+    "failed_checks": 0,
+    "catalog_course_id": "76ee7249-2fb1-4ed3-a0ca-3e3266c96586",
+    "canonical_url": "https://vi.wikipedia.org/wiki/%C4%90%E1%BA%B3ng_th%E1%BB%A9c_l%C6%B0%E1%BB%A3ng_gi%C3%A1c",
+    "domain": "vi.wikipedia.org",
+    "format": "article",
+    "license": "CC-BY-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": "089cbf64b93912171d8aa98b6d217354622b11ad03bd9a0944c04e53fc67bced",
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "verified",
+    "proficiency_level": "intermediate"
+   },
+   {
+    "id": "c50b1a8f-68c4-4484-b4ea-f5786605bb8e",
+    "url": "https://vi.wikipedia.org/wiki/H%C3%A0m_l%C6%B0%E1%BB%A3ng_gi%C3%A1c",
+    "title": "Hàm lượng giác",
+    "provider": "wikipedia",
+    "kind": "article",
+    "lang": "vi",
+    "last_checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "http_status": 200,
+    "failed_checks": 0,
+    "catalog_course_id": "c778a834-759d-4025-bf58-af60d461b71a",
+    "canonical_url": "https://vi.wikipedia.org/wiki/H%C3%A0m_l%C6%B0%E1%BB%A3ng_gi%C3%A1c",
+    "domain": "vi.wikipedia.org",
+    "format": "article",
+    "license": "CC-BY-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": "99bb987cc2722453f12446fe3621f1da72ce92c56d5e4ff830cfb9dea08350cd",
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "verified",
+    "proficiency_level": "intermediate"
+   },
+   {
+    "id": "c081a3f8-bd3e-4785-810e-2bb5c7171b83",
+    "url": "https://vi.wikipedia.org/wiki/L%C6%B0%E1%BB%A3ng_gi%C3%A1c",
+    "title": "Lượng giác",
+    "provider": "wikipedia",
+    "kind": "article",
+    "lang": "vi",
+    "last_checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "http_status": 200,
+    "failed_checks": 0,
+    "catalog_course_id": "ae8efb17-ef94-4fbb-996b-9d792a86eac3",
+    "canonical_url": "https://vi.wikipedia.org/wiki/L%C6%B0%E1%BB%A3ng_gi%C3%A1c",
+    "domain": "vi.wikipedia.org",
+    "format": "article",
+    "license": "CC-BY-SA-4.0",
+    "is_free": true,
+    "duration_min": null,
+    "content_hash": "20fa7612b64c40772cdd9f77a0a1be3e42fb9be7fb0d8cd33503dcad5563fc93",
+    "source_connector": "manual_yaml",
+    "ingested_at": "2026-12-19T02:12:14.410714+00:00",
+    "verification_status": "verified",
+    "proficiency_level": "intermediate"
    },
    {
     "id": "0f96349e-4171-4906-b006-a47357a9e3b7",
@@ -2658,7 +3246,8 @@
     "content_hash": "7b6f542c283aa327e6e630c672ef4adb7ef9557a31e428d6cecebd1d5a574cd0",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "d8b556ad-250b-40bb-8f66-716a7ee39e47",
@@ -2680,7 +3269,8 @@
     "content_hash": "e21903aa353e4fa6dedaa960659b1dc01b637b3d0e094d00dd85eedd43e50496",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "5e2dd628-0606-49a2-ac07-8d3737e75a6c",
@@ -2702,7 +3292,8 @@
     "content_hash": "7b815caddf1a9f9e59c95cf797ef60b4c529107b252e1224ff1719ce57c33e84",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "9025780d-8cb1-40bc-ad20-84a8f68b79da",
@@ -2724,7 +3315,8 @@
     "content_hash": "5fb241e31942e481b0b6366d64be6b2bc6d8a6740332f5e846fd4c23bba7c9c2",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "d82c7b55-7e6a-48e6-ad10-1f7797b083a5",
@@ -2746,7 +3338,8 @@
     "content_hash": "3909b2bce372fd0b0ade5285cdf67d87aa656469ff8b4f328f1262f9a1b2cedd",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "43b2c8bc-430e-45b2-b735-59a058e32453",
@@ -2768,7 +3361,8 @@
     "content_hash": "bdf921dc8afa885b2562f1f4cf07f9a98249bfc1257427324a436472c2758773",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "ffce9ff7-e876-4387-89f9-df76c96ec541",
@@ -2790,7 +3384,8 @@
     "content_hash": "47e1298aac839d07fae52db9df5a6848d3f37abf5831de0c4e134e8ad5fa223c",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    },
    {
     "id": "cd69976d-ce09-459e-9294-5048c3603b34",
@@ -2812,7 +3407,8 @@
     "content_hash": "8b8a54449666e7822c4a74b39711aef2ce300a430c265b5296511fe725f1e95c",
     "source_connector": "manual_yaml",
     "ingested_at": "2026-11-24T13:49:04.363804+00:00",
-    "verification_status": "verified"
+    "verification_status": "verified",
+    "proficiency_level": null
    }
   ],
   "catalog_units": [],
@@ -2860,6 +3456,12 @@
     "method": "rule:curated"
    },
    {
+    "resource_id": "0d4623c5-756b-45d9-8d3a-b0b712e28d2c",
+    "subject_id": "k12.trigonometry",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
     "resource_id": "0d558d75-e037-4ac3-8faa-a831aa2b1a01",
     "subject_id": "ct.use-cases",
     "confidence": 0.95,
@@ -2878,8 +3480,20 @@
     "method": "rule:curated"
    },
    {
+    "resource_id": "103bbb03-310b-464a-8f15-57b0140d3a8b",
+    "subject_id": "k12.trigonometry",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
     "resource_id": "11edbf5d-a490-4553-9894-1140330129e1",
     "subject_id": "ct.evaluation",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
+    "resource_id": "18c0c84e-f698-4927-8e19-3d5dcb539ddd",
+    "subject_id": "k12.trigonometry",
     "confidence": 0.95,
     "method": "rule:curated"
    },
@@ -2916,6 +3530,12 @@
    {
     "resource_id": "2ee0a272-a8ef-4da4-8c30-eb40b35d8b34",
     "subject_id": "ct.requirements",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
+    "resource_id": "301cc7f4-b6f6-4f77-b592-ca08a0e12355",
+    "subject_id": "math.limits",
     "confidence": 0.95,
     "method": "rule:curated"
    },
@@ -3034,6 +3654,12 @@
     "method": "rule:curated"
    },
    {
+    "resource_id": "71f648de-3ba2-40c0-b86e-c9982dd1fd13",
+    "subject_id": "math.limits",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
     "resource_id": "74784a72-1f0d-4edc-9c2f-e5efd6c71dae",
     "subject_id": "ct.framing",
     "confidence": 0.95,
@@ -3070,8 +3696,20 @@
     "method": "rule:curated"
    },
    {
+    "resource_id": "89d6db46-1336-4376-b7e4-2cc01549dd87",
+    "subject_id": "ct.framing",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
     "resource_id": "8d919c7b-72b2-4ba3-a9af-e1b059a35ca5",
     "subject_id": "ct.use-cases",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
+    "resource_id": "8f78a0b0-c668-4178-99dc-ad13129fba8c",
+    "subject_id": "math.limits",
     "confidence": 0.95,
     "method": "rule:curated"
    },
@@ -3094,6 +3732,12 @@
     "method": "rule:curated"
    },
    {
+    "resource_id": "9909327d-72e4-469f-8797-92a23606836a",
+    "subject_id": "math.limits",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
     "resource_id": "9defc001-469e-41ca-ae0c-29a9b03340a6",
     "subject_id": "ct.deployment",
     "confidence": 0.95,
@@ -3108,6 +3752,12 @@
    {
     "resource_id": "a2e4cc3f-5aeb-4803-9174-c77feb96a62c",
     "subject_id": "ct.deployment",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
+    "resource_id": "a302b9fa-2aba-425c-9328-4344176182c8",
+    "subject_id": "ct.framing",
     "confidence": 0.95,
     "method": "rule:curated"
    },
@@ -3166,8 +3816,26 @@
     "method": "rule:curated"
    },
    {
+    "resource_id": "bfd54934-07c9-42b2-9917-444fdf59940c",
+    "subject_id": "math.limits",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
+    "resource_id": "c081a3f8-bd3e-4785-810e-2bb5c7171b83",
+    "subject_id": "k12.trigonometry",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
     "resource_id": "c1be1cae-01fd-4a9b-8922-b77331ef508d",
     "subject_id": "ct.architecture",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
+    "resource_id": "c50b1a8f-68c4-4484-b4ea-f5786605bb8e",
+    "subject_id": "k12.trigonometry",
     "confidence": 0.95,
     "method": "rule:curated"
    },
@@ -3244,6 +3912,12 @@
     "method": "rule:curated"
    },
    {
+    "resource_id": "da513e6e-ae29-492c-b5cc-322863a16cb2",
+    "subject_id": "k12.trigonometry",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
     "resource_id": "dc243f9f-371f-4001-a328-d2768e1239f6",
     "subject_id": "ct.project",
     "confidence": 0.95,
@@ -3276,6 +3950,12 @@
    {
     "resource_id": "e372683d-f64c-4620-b0e8-2a9d869a20f2",
     "subject_id": "ct.framing",
+    "confidence": 0.95,
+    "method": "rule:curated"
+   },
+   {
+    "resource_id": "e8719ee3-9cf9-4d4d-b85f-fd53e9bebbeb",
+    "subject_id": "math.limits",
     "confidence": 0.95,
     "method": "rule:curated"
    },
@@ -6124,6 +6804,510 @@
     "details": null,
     "checked_at": "2026-11-24T13:50:40.247105+00:00",
     "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "0a5caf85-f063-4326-8f25-b3cc45ffa0cf",
+    "resource_id": "89d6db46-1336-4376-b7e4-2cc01549dd87",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "0d16a3e7-a56e-40f3-a918-6f7e6e6811ab",
+    "resource_id": "da513e6e-ae29-492c-b5cc-322863a16cb2",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "13db864e-48db-443a-b1f4-442a57cba397",
+    "resource_id": "bfd54934-07c9-42b2-9917-444fdf59940c",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "14ddd90f-3570-4ad3-a118-d009b041c317",
+    "resource_id": "9909327d-72e4-469f-8797-92a23606836a",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "14eb228b-88e6-4dfb-9c35-44e6bdcef9a0",
+    "resource_id": "0d4623c5-756b-45d9-8d3a-b0b712e28d2c",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "207afc43-56a6-489b-b183-2a325030542d",
+    "resource_id": "bfd54934-07c9-42b2-9917-444fdf59940c",
+    "check_name": "fetch",
+    "result": "pass",
+    "details": "{\"content_hash\": \"d4b98e640f804ca4ce7ce0ad353f240c223fc19db8bbc5544486ffaf3d8337f4\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "27d6d4e6-f697-4f89-80b2-75996a0a0d9f",
+    "resource_id": "bfd54934-07c9-42b2-9917-444fdf59940c",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "2a325170-f7dc-4931-9b52-bcb14d9e2db1",
+    "resource_id": "89d6db46-1336-4376-b7e4-2cc01549dd87",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "2b585efa-bd5d-434b-b071-80c0739c2405",
+    "resource_id": "103bbb03-310b-464a-8f15-57b0140d3a8b",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "320a5cbe-e13b-4715-87ce-50e97b936d8f",
+    "resource_id": "e8719ee3-9cf9-4d4d-b85f-fd53e9bebbeb",
+    "check_name": "fetch",
+    "result": "pass",
+    "details": "{\"content_hash\": \"ed80d0155ccf6d04bf57ecf0aa4771893581bc162266da654841b4eaf64efbe6\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "34f4323c-c0e9-4b84-9761-f256eb74f468",
+    "resource_id": "e8719ee3-9cf9-4d4d-b85f-fd53e9bebbeb",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "3858283c-2017-4931-8aa4-a4e67f623eb1",
+    "resource_id": "a302b9fa-2aba-425c-9328-4344176182c8",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "38c6eb10-2fcb-4913-ba5b-9a40eacdf0ef",
+    "resource_id": "da513e6e-ae29-492c-b5cc-322863a16cb2",
+    "check_name": "fetch",
+    "result": "pass",
+    "details": "{\"content_hash\": \"089cbf64b93912171d8aa98b6d217354622b11ad03bd9a0944c04e53fc67bced\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "3b1b5a4b-ed26-45a3-8b39-bb6630e3802b",
+    "resource_id": "103bbb03-310b-464a-8f15-57b0140d3a8b",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "3c14237f-1f7d-4da6-a5b2-f89999c2b440",
+    "resource_id": "9909327d-72e4-469f-8797-92a23606836a",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "405a4d1f-048f-4f96-9eec-001f856ca3db",
+    "resource_id": "301cc7f4-b6f6-4f77-b592-ca08a0e12355",
+    "check_name": "fetch",
+    "result": "pass",
+    "details": "{\"content_hash\": \"73d3c44de478978386069008c37a9e6c751dabaf42ce5e2cf58b74cf2fbbc683\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "4fd5876e-7123-4984-858b-4d13ff7a3c89",
+    "resource_id": "9909327d-72e4-469f-8797-92a23606836a",
+    "check_name": "fetch",
+    "result": "pass",
+    "details": "{\"content_hash\": \"e9b12606b350b7008c1b7c769825d0f8ec8cad72724463081712796c41ee6b6c\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "520acae1-5f0c-4f22-927e-0d797965aafd",
+    "resource_id": "71f648de-3ba2-40c0-b86e-c9982dd1fd13",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "532ed3f9-9b97-4c53-b5eb-2cd95556d60e",
+    "resource_id": "0d4623c5-756b-45d9-8d3a-b0b712e28d2c",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "54d9990e-54b9-4008-8919-5720147374b6",
+    "resource_id": "301cc7f4-b6f6-4f77-b592-ca08a0e12355",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "54fd7fad-4975-4b97-aca2-e6ae34297039",
+    "resource_id": "c50b1a8f-68c4-4484-b4ea-f5786605bb8e",
+    "check_name": "fetch",
+    "result": "pass",
+    "details": "{\"content_hash\": \"99bb987cc2722453f12446fe3621f1da72ce92c56d5e4ff830cfb9dea08350cd\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "6df9270e-b482-4e42-8390-9aae3a364d0d",
+    "resource_id": "8f78a0b0-c668-4178-99dc-ad13129fba8c",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "70ffaf52-f33b-43c2-91d2-2b6fcce32e5b",
+    "resource_id": "e8719ee3-9cf9-4d4d-b85f-fd53e9bebbeb",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "7162b5f5-d7ff-4d07-9c27-113fb354a6c9",
+    "resource_id": "18c0c84e-f698-4927-8e19-3d5dcb539ddd",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "72197788-3c12-4df8-82ea-4c035001a5b9",
+    "resource_id": "da513e6e-ae29-492c-b5cc-322863a16cb2",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "727de5f4-f034-40e6-b6dd-87e225697336",
+    "resource_id": "8f78a0b0-c668-4178-99dc-ad13129fba8c",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "72871bbf-b876-4025-8607-49400e2d0a12",
+    "resource_id": "a302b9fa-2aba-425c-9328-4344176182c8",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "7735a717-6075-4e77-8697-bb3c3668e43b",
+    "resource_id": "c50b1a8f-68c4-4484-b4ea-f5786605bb8e",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "791cd92b-cb76-4a01-a88f-5a344170b236",
+    "resource_id": "da513e6e-ae29-492c-b5cc-322863a16cb2",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "90a68598-5bcd-4038-b9bb-6fde89147f4e",
+    "resource_id": "8f78a0b0-c668-4178-99dc-ad13129fba8c",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "917d0c52-34cf-452e-8dbd-1392f1d4a8a4",
+    "resource_id": "c50b1a8f-68c4-4484-b4ea-f5786605bb8e",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "96dad0e5-cc95-4593-822e-9da56bbceb02",
+    "resource_id": "a302b9fa-2aba-425c-9328-4344176182c8",
+    "check_name": "fetch",
+    "result": "pass",
+    "details": "{\"content_hash\": \"705d283c9d5efafcadcb2a07a4209a04930f9e97219f751c0ef3d143191ad2bb\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "98047fa1-554a-44c8-b2c7-e9a93ec71825",
+    "resource_id": "18c0c84e-f698-4927-8e19-3d5dcb539ddd",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "988af82b-bff0-4755-bf94-f559b7594c3f",
+    "resource_id": "301cc7f4-b6f6-4f77-b592-ca08a0e12355",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "98c7be4d-a945-4643-9f93-ac2fc69fe569",
+    "resource_id": "71f648de-3ba2-40c0-b86e-c9982dd1fd13",
+    "check_name": "fetch",
+    "result": "pass",
+    "details": "{\"content_hash\": \"43023f6c1b3d9a0d72d08de06d71c63194b6689f3f7d2c061f328fe0b4de66d6\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "9fd3e2e3-94ac-4c50-bc37-a566f90ce9bb",
+    "resource_id": "89d6db46-1336-4376-b7e4-2cc01549dd87",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "a15c9511-b97e-417e-887e-2a0ad635494f",
+    "resource_id": "c081a3f8-bd3e-4785-810e-2bb5c7171b83",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "a625428c-644d-4a32-94da-9bb7acb77279",
+    "resource_id": "18c0c84e-f698-4927-8e19-3d5dcb539ddd",
+    "check_name": "fetch",
+    "result": "review",
+    "details": "{\"reason\": \"manual_check_required\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "b3aa9da1-e1ad-49f0-8af9-9710f36fde4d",
+    "resource_id": "18c0c84e-f698-4927-8e19-3d5dcb539ddd",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "b6163732-35ea-44b6-9fe6-945215aa423c",
+    "resource_id": "e8719ee3-9cf9-4d4d-b85f-fd53e9bebbeb",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "be007eed-1b49-40d2-973d-78ff22f45a64",
+    "resource_id": "71f648de-3ba2-40c0-b86e-c9982dd1fd13",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "c0559beb-9350-445c-8cea-d5359f0e863b",
+    "resource_id": "71f648de-3ba2-40c0-b86e-c9982dd1fd13",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "c9d41d99-d9a7-4e27-a46d-eb9803da1880",
+    "resource_id": "c081a3f8-bd3e-4785-810e-2bb5c7171b83",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "cbc53788-ff2a-4f36-ab25-e9671a31b94b",
+    "resource_id": "103bbb03-310b-464a-8f15-57b0140d3a8b",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "d623ecd0-445a-4a1a-a09b-392bcce5690e",
+    "resource_id": "0d4623c5-756b-45d9-8d3a-b0b712e28d2c",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "d9214acc-8ed0-4ab0-9a29-ab04a1f2deed",
+    "resource_id": "c081a3f8-bd3e-4785-810e-2bb5c7171b83",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "dc11730e-bb5b-426a-b550-ee65f1c908a9",
+    "resource_id": "8f78a0b0-c668-4178-99dc-ad13129fba8c",
+    "check_name": "fetch",
+    "result": "pass",
+    "details": "{\"content_hash\": \"52346c845e7b0320970706ca0ec70efb91283b26c0a6e14f06682338822a2996\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "dc6c2636-1e4b-4ecc-af89-cd4cb1e96a8a",
+    "resource_id": "103bbb03-310b-464a-8f15-57b0140d3a8b",
+    "check_name": "fetch",
+    "result": "review",
+    "details": "{\"reason\": \"manual_check_required\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "e0c76406-dfaa-4d99-a158-f991fa59090c",
+    "resource_id": "c50b1a8f-68c4-4484-b4ea-f5786605bb8e",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "e29cc699-8713-49ef-8364-a61968e83db5",
+    "resource_id": "a302b9fa-2aba-425c-9328-4344176182c8",
+    "check_name": "domain",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "e616d4cd-6d70-402e-9594-fc464b60d3d8",
+    "resource_id": "9909327d-72e4-469f-8797-92a23606836a",
+    "check_name": "license",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "ec823d61-53d9-478d-b60c-962b08941e76",
+    "resource_id": "bfd54934-07c9-42b2-9917-444fdf59940c",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "efac82a7-91f6-44d5-83d3-5c69c28eaac2",
+    "resource_id": "301cc7f4-b6f6-4f77-b592-ca08a0e12355",
+    "check_name": "metadata",
+    "result": "pass",
+    "details": null,
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "f3e6c236-53db-4982-a5e8-818dc404cc20",
+    "resource_id": "0d4623c5-756b-45d9-8d3a-b0b712e28d2c",
+    "check_name": "fetch",
+    "result": "pass",
+    "details": "{\"content_hash\": \"9ce2d5bc7a46541b42475373b69134a0abdddded0f2e28330d6829b6930cd942\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "f797aece-b5bf-4eee-bbba-6fb5f8fb5e13",
+    "resource_id": "c081a3f8-bd3e-4785-810e-2bb5c7171b83",
+    "check_name": "fetch",
+    "result": "pass",
+    "details": "{\"content_hash\": \"20fa7612b64c40772cdd9f77a0a1be3e42fb9be7fb0d8cd33503dcad5563fc93\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
+   },
+   {
+    "id": "fefee643-5719-430e-8629-6b73132a0a22",
+    "resource_id": "89d6db46-1336-4376-b7e4-2cc01549dd87",
+    "check_name": "fetch",
+    "result": "pass",
+    "details": "{\"content_hash\": \"d38fa9b2489ba3eb55d24c6ad9af24408db28fba655922783d8b8044a35c02cd\"}",
+    "checked_at": "2026-12-19T02:12:14.410714+00:00",
+    "checked_by": "job:verify_catalog"
    }
   ],
   "catalog_embeddings": [
@@ -6182,6 +7366,15 @@
     "resource_id": "08de17c3-0aa8-44dc-bd8f-e68705453ccb"
    },
    {
+    "id": "0d4623c5-756b-45d9-8d3a-b0b712e28d2c",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "fde8b57929713fba6c344a710036f25cef40f6d331b1812435a8412bb19acc57",
+    "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.3333333333333333, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.6666666666666666, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3333333333333333, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.3333333333333333, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.3333333333333333, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3333333333333333]",
+    "node_id": null,
+    "resource_id": "0d4623c5-756b-45d9-8d3a-b0b712e28d2c"
+   },
+   {
     "id": "0d558d75-e037-4ac3-8faa-a831aa2b1a01",
     "kind": "resource",
     "model": "sha256-word-bigram-256-v1",
@@ -6209,6 +7402,15 @@
     "resource_id": "0fb06689-4738-4489-b245-e674ece3dd78"
    },
    {
+    "id": "103bbb03-310b-464a-8f15-57b0140d3a8b",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "fb6b7168af5b2b5e57596a1d6c0457dea461c5436968bb0533e501408f1c64df",
+    "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1796053020267749, 0.0, 0.0, 0.0, 0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3592106040535498, 0.0, 0.0, 0.0, 0.0, 0.1796053020267749, 0.0, -0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1796053020267749, 0.0, -0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1796053020267749, 0.0, 0.1796053020267749, 0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1796053020267749, 0.0, 0.0, 0.0, -0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1796053020267749, 0.0, -0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1796053020267749, 0.0, 0.0, 0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, -0.1796053020267749, 0.1796053020267749, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "103bbb03-310b-464a-8f15-57b0140d3a8b"
+   },
+   {
     "id": "11edbf5d-a490-4553-9894-1140330129e1",
     "kind": "resource",
     "model": "sha256-word-bigram-256-v1",
@@ -6216,6 +7418,15 @@
     "vector": "[0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
     "node_id": null,
     "resource_id": "11edbf5d-a490-4553-9894-1140330129e1"
+   },
+   {
+    "id": "18c0c84e-f698-4927-8e19-3d5dcb539ddd",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "6a5a76267a77641eec54a20e8a22f0134f5c7e3595c195d544a5bfce2a2cbe0b",
+    "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2182178902359924, 0.2182178902359924, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "18c0c84e-f698-4927-8e19-3d5dcb539ddd"
    },
    {
     "id": "18f03dda-1d20-4f48-ac9a-ba4a5f35efd9",
@@ -6270,6 +7481,15 @@
     "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
     "node_id": null,
     "resource_id": "2ee0a272-a8ef-4da4-8c30-eb40b35d8b34"
+   },
+   {
+    "id": "301cc7f4-b6f6-4f77-b592-ca08a0e12355",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "6637b9fcd8cddd23fe935cab655b00ca113648f6c62b9fbcc7c100a4efba2d6f",
+    "vector": "[0.0, 0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, -0.24253562503633297, 0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, 0.0, 0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "301cc7f4-b6f6-4f77-b592-ca08a0e12355"
    },
    {
     "id": "363e994c-0bdc-47cc-a02b-ca52c6746709",
@@ -6434,6 +7654,15 @@
     "resource_id": "68612a25-1bd1-4230-8684-be731366c7b7"
    },
    {
+    "id": "71f648de-3ba2-40c0-b86e-c9982dd1fd13",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "13d9fe6edb2a0a3f0d1113e037e969406e4329f7f954a9e39141e284087b0bc5",
+    "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "71f648de-3ba2-40c0-b86e-c9982dd1fd13"
+   },
+   {
     "id": "74784a72-1f0d-4edc-9c2f-e5efd6c71dae",
     "kind": "resource",
     "model": "sha256-word-bigram-256-v1",
@@ -6470,6 +7699,15 @@
     "resource_id": "882e9003-e621-4651-9ce3-7c54fd44f5c1"
    },
    {
+    "id": "89d6db46-1336-4376-b7e4-2cc01549dd87",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "de9a809cec6d0cce895cb7d6db9261c5f0e7013523a4c8df5f1159d0d0f18fc3",
+    "vector": "[0.0, 0.0, 0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.30151134457776363, -0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "89d6db46-1336-4376-b7e4-2cc01549dd87"
+   },
+   {
     "id": "8d919c7b-72b2-4ba3-a9af-e1b059a35ca5",
     "kind": "resource",
     "model": "sha256-word-bigram-256-v1",
@@ -6477,6 +7715,15 @@
     "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0]",
     "node_id": null,
     "resource_id": "8d919c7b-72b2-4ba3-a9af-e1b059a35ca5"
+   },
+   {
+    "id": "8f78a0b0-c668-4178-99dc-ad13129fba8c",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "2fdbda98ad2516b4c67adafbe8010d4f83a192778fef0a8c370c69b99f0f8d59",
+    "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.20851441405707477, 0.0, 0.0, -0.20851441405707477, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.41702882811414954, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.20851441405707477, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.20851441405707477, 0.0, 0.0, -0.41702882811414954, 0.0, 0.0, 0.0, 0.20851441405707477, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.20851441405707477, 0.0, 0.0, 0.0, 0.0, 0.20851441405707477, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.20851441405707477, 0.0, 0.0, 0.0, 0.0, 0.20851441405707477, 0.0, 0.0, 0.0, 0.0, 0.0, 0.20851441405707477, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.20851441405707477, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.20851441405707477, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.20851441405707477, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.20851441405707477, 0.0, 0.0, -0.20851441405707477, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "8f78a0b0-c668-4178-99dc-ad13129fba8c"
    },
    {
     "id": "8f7a5489-434f-4800-ad57-200a92de5c39",
@@ -6506,6 +7753,15 @@
     "resource_id": "94cf53df-1a17-4cd0-b0be-bb8b5243b222"
    },
    {
+    "id": "9909327d-72e4-469f-8797-92a23606836a",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "dcf4b8179785070a7b7866b3f57f5b0f9a7d2000c28ffe248e70a8bb60ad96a7",
+    "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2581988897471611, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2581988897471611, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2581988897471611, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2581988897471611, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2581988897471611, 0.0, 0.0, 0.0, 0.2581988897471611, 0.0, 0.0, -0.2581988897471611, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2581988897471611, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2581988897471611, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2581988897471611, 0.0, 0.0, 0.0, -0.2581988897471611, 0.0, 0.2581988897471611, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2581988897471611, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2581988897471611, 0.0, 0.0, 0.0, 0.0, 0.2581988897471611, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "9909327d-72e4-469f-8797-92a23606836a"
+   },
+   {
     "id": "9defc001-469e-41ca-ae0c-29a9b03340a6",
     "kind": "resource",
     "model": "sha256-word-bigram-256-v1",
@@ -6531,6 +7787,15 @@
     "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
     "node_id": null,
     "resource_id": "a2e4cc3f-5aeb-4803-9174-c77feb96a62c"
+   },
+   {
+    "id": "a302b9fa-2aba-425c-9328-4344176182c8",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "74befcf78dd4529cda9d4e637de967c80de58c00c84ede9c1353ce970eda0b8a",
+    "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.24253562503633297, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, 0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24253562503633297, 0.0, -0.24253562503633297, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "a302b9fa-2aba-425c-9328-4344176182c8"
    },
    {
     "id": "a666b238-53c3-4c8d-af25-54ba4bd9dc12",
@@ -6605,6 +7870,24 @@
     "resource_id": "bd9a82ec-05e8-49e9-ac3b-48d7729c3d80"
    },
    {
+    "id": "bfd54934-07c9-42b2-9917-444fdf59940c",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "6b8da89e685f4efbfb3808c768adcb89431d64e2120d5422cdbf32351a0550bb",
+    "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "bfd54934-07c9-42b2-9917-444fdf59940c"
+   },
+   {
+    "id": "c081a3f8-bd3e-4785-810e-2bb5c7171b83",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "56abab5bef39dc426953aa6067743843d35298d08cf054c5b3f07dc3b21fd9ec",
+    "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "c081a3f8-bd3e-4785-810e-2bb5c7171b83"
+   },
+   {
     "id": "c1be1cae-01fd-4a9b-8922-b77331ef508d",
     "kind": "resource",
     "model": "sha256-word-bigram-256-v1",
@@ -6612,6 +7895,15 @@
     "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
     "node_id": null,
     "resource_id": "c1be1cae-01fd-4a9b-8922-b77331ef508d"
+   },
+   {
+    "id": "c50b1a8f-68c4-4484-b4ea-f5786605bb8e",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "394e1209aeff59dfbe4735ddf600fe0ed9984d8fbc41e86db5e3bc20b2e02e97",
+    "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.4472135954999579, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.4472135954999579, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4472135954999579, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.4472135954999579, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4472135954999579, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "c50b1a8f-68c4-4484-b4ea-f5786605bb8e"
    },
    {
     "id": "c8ba0f20-ea89-4574-8d16-b1fd1abcec6c",
@@ -6722,6 +8014,15 @@
     "resource_id": "d8b556ad-250b-40bb-8f66-716a7ee39e47"
    },
    {
+    "id": "da513e6e-ae29-492c-b5cc-322863a16cb2",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "6b39ebf0e6f45baed0d3811fa24561364eb454a62aa36415da05e945f44d94f1",
+    "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.3779644730092272, 0.0, 0.0, 0.0, 0.0, -0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.3779644730092272, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "da513e6e-ae29-492c-b5cc-322863a16cb2"
+   },
+   {
     "id": "dc243f9f-371f-4001-a328-d2768e1239f6",
     "kind": "resource",
     "model": "sha256-word-bigram-256-v1",
@@ -6774,6 +8075,15 @@
     "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5773502691896258, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
     "node_id": null,
     "resource_id": "e372683d-f64c-4620-b0e8-2a9d869a20f2"
+   },
+   {
+    "id": "e8719ee3-9cf9-4d4d-b85f-fd53e9bebbeb",
+    "kind": "resource",
+    "model": "sha256-word-bigram-256-v1",
+    "content_hash": "4f7c0d00398390294d5a6fb3920d8cf00be83419fe89a0dc7091c3220f9b81d6",
+    "vector": "[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.30151134457776363, 0.0, 0.0, 0.0, -0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.30151134457776363, 0.0, 0.0, 0.0, 0.30151134457776363, 0.0, 0.0, 0.0, 0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.30151134457776363, 0.0, 0.0, 0.0, 0.0, -0.30151134457776363, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
+    "node_id": null,
+    "resource_id": "e8719ee3-9cf9-4d4d-b85f-fd53e9bebbeb"
    },
    {
     "id": "f1df4e7d-14df-4d51-91c7-7a3853f31371",
