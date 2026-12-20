@@ -203,7 +203,8 @@ def decode_covers(value: str | None) -> list[str]:
     return [str(item) for item in parsed] if isinstance(parsed, list) else [str(parsed)]
 
 
-def _to_date(value: datetime | date | str | None) -> date | None:
+def parse_iso_date(value: datetime | date | str | None) -> date | None:
+    """Parse an ISO date/datetime string, date, or datetime into a UTC/local ``date``."""
     if value is None:
         return None
     if isinstance(value, datetime):
@@ -211,17 +212,20 @@ def _to_date(value: datetime | date | str | None) -> date | None:
     if isinstance(value, date):
         return value
     if isinstance(value, str):
-        text = value.strip()
-        if not text:
+        raw = value.strip()
+        if not raw:
             return None
         try:
-            if len(text) == 10 and text[4] == "-" and text[7] == "-":
-                return date.fromisoformat(text)
-            dt = datetime.fromisoformat(text)
+            if len(raw) == 10 and raw[4] == "-" and raw[7] == "-":
+                return date.fromisoformat(raw)
+            dt = datetime.fromisoformat(raw)
             return dt.astimezone(UTC).date() if dt.tzinfo else dt.date()
         except ValueError:
             return None
     return None
+
+
+_to_date = parse_iso_date
 
 
 def resolve_week(

@@ -10,6 +10,7 @@ from app.roadmap.builder import (
     STRICT_CONFIDENCE,
     Roadmap,
     allocate_linked_durations,
+    bloom_by_topic_title,
     build,
     build_roadmap,
     parse_prerequisites,
@@ -61,22 +62,25 @@ from app.roadmap.nodes import (
     link,
     link_outcomes,
     node_spec,
+    parse_iso_date,
     prerequisites,
     resolve_week,
     task_due_at,
     task_release_at,
     week_topics,
 )
-from app.roadmap.personalize import (
+from app.roadmap.pacing import (
     PacedCourse,
     PacedTopic,
-    PersonalizeInput,
     ProgramCoursePlanInput,
     ProgramPacingResult,
+    pace_program_courses,
+)
+from app.roadmap.personalize import (
+    PersonalizeInput,
     ProposalChange,
     RoadmapProposal,
     StageSnapshot,
-    pace_program_courses,
     propose_personalization,
     should_repropose_after_score,
 )
@@ -122,6 +126,7 @@ __all__ = [
     "StageSnapshot",
     "allocate_durations",
     "allocate_linked_durations",
+    "bloom_by_topic_title",
     "build",
     "build_roadmap",
     "calculate_duration",
@@ -152,6 +157,7 @@ __all__ = [
     "node_spec",
     "node_weight",
     "pace_program_courses",
+    "parse_iso_date",
     "parse_prerequisites",
     "prerequisites",
     "propose_course_prerequisites",

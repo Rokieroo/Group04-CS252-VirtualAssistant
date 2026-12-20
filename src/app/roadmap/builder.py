@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterable
+import math
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
@@ -22,9 +23,9 @@ from typing import Any
 from app.concepts import TopicIn, comparison_key, normalize_topics, slugify
 from app.llm import LLMClient, RetryableError
 from app.llm.blocks import BLOCKS
-from app.roadmap.duration import allocate_durations, weekly_minutes
+from app.roadmap.duration import BLOOM_WEIGHT, allocate_durations, weekly_minutes
 from app.roadmap.graph import Edge, find_cycles, node_key, topological_sort
-from app.roadmap.nodes import NodeSpec, decode_covers, resolve_week
+from app.roadmap.nodes import NodeSpec, decode_covers, link_outcomes, resolve_week
 from app.roadmap.prereq_rules import infer_prerequisites, week_sort_key
 from app.syllabus import AssessmentItem
 from app.syllabus.parse import integer, text
@@ -760,11 +761,45 @@ def resolve_weekly_budget(
     default_credits: float = 3.0,
 ) -> int:
     """Resolve weekly self-study budget in minutes from learner hours or course credits."""
-    if weekly_hours is not None and float(weekly_hours) > 0:
-        return max(30, round(float(weekly_hours) * 60))
-    if credits is not None and float(credits) > 0:
-        return weekly_minutes(float(credits))
+    if weekly_hours is not None and not isinstance(weekly_hours, bool):
+        hours = float(weekly_hours)
+        if math.isfinite(hours) and hours > 0:
+            return max(30, round(hours * 60))
+    if credits is not None and not isinstance(credits, bool):
+        cred = float(credits)
+        if math.isfinite(cred) and cred > 0:
+            return weekly_minutes(cred)
     return weekly_minutes(default_credits)
+
+
+def bloom_by_topic_title(
+    topic_titles: Iterable[str],
+    outcomes: Iterable[Any],
+    bloom_weights: Mapping[str, float] = BLOOM_WEIGHT,
+) -> dict[str, str]:
+    """Map each linked topic title to the highest Bloom level among its learning outcomes."""
+    outcome_list = list(outcomes)
+    if not outcome_list:
+        return {}
+    outcome_by_id = {o.id: o for o in outcome_list}
+    linked_outcome_ids = link_outcomes(
+        topic_titles,
+        {o.id: o.description or o.code for o in outcome_list},
+    )
+    result: dict[str, str] = {}
+    for title, oids in linked_outcome_ids.items():
+        best_bloom = max(
+            (
+                (outcome_by_id[oid].bloom_level or "understand").lower()
+                for oid in oids
+                if oid in outcome_by_id
+            ),
+            key=lambda b: bloom_weights.get(b, 1.0),
+            default=None,
+        )
+        if best_bloom is not None:
+            result[title] = best_bloom
+    return result
 
 
 def allocate_linked_durations(

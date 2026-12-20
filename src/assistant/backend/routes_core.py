@@ -33,16 +33,15 @@ from app.roadmap import (
     STRICT_CONFIDENCE,
     Edge,
     allocate_linked_durations,
+    bloom_by_topic_title,
     decode_covers,
     infer_prerequisites,
     link,
-    link_outcomes,
     node_spec,
     prerequisites,
     week_sort_key,
 )
 from app.roadmap.builder import propose_prerequisites_outcome
-from app.roadmap.duration import BLOOM_WEIGHT
 from app.roadmap.graph import would_create_cycle_adjacency
 from app.syllabus import (
     extract_topic_pages,
@@ -454,26 +453,10 @@ def _build_roadmap(
         if syllabus is not None
         else []
     )
-    outcome_bloom_by_title: dict[str, str] = {}
-    if outcomes:
-        outcome_by_id = {o.id: o for o in outcomes}
-        topic_titles = [s.title for s in linked_specs if s.kind == "topic"]
-        linked_outcome_ids = link_outcomes(
-            topic_titles,
-            {o.id: o.description or o.code for o in outcomes},
-        )
-        for title, oids in linked_outcome_ids.items():
-            best_bloom = max(
-                (
-                    (outcome_by_id[oid].bloom_level or "understand").lower()
-                    for oid in oids
-                    if oid in outcome_by_id
-                ),
-                key=lambda b: BLOOM_WEIGHT.get(b, 1.0),
-                default=None,
-            )
-            if best_bloom is not None:
-                outcome_bloom_by_title[title] = best_bloom
+    outcome_bloom_by_title = bloom_by_topic_title(
+        (s.title for s in linked_specs if s.kind == "topic"),
+        outcomes,
+    )
     credits_value = (
         course_info.credits
         if course_info is not None and course_info.credits and course_info.credits > 0

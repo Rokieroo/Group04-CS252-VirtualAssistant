@@ -237,3 +237,4 @@ def test_goal_selection_benchmark_valid_and_passes_offline():
     assert summary["passed"] == summary["total"] == len(rows), summary["results"]
     assert summary["mean_target_recall"] == 1.0
     assert summary["mean_prereq_recall"] == 1.0
+    assert summary["mean_precision"] >= 0.90

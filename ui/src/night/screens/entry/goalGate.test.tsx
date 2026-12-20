@@ -178,4 +178,29 @@ describe("Self-study gate", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Start with a document");
     expect(screen.getByTestId("entry-file")).toBeTruthy();
   });
+
+  it("omits Entry test score: 0% when no diagnostic questions were asked", async () => {
+    renderNight(<Start />, {
+      route: "start",
+      api: (method, path) => {
+        if (path === "/me") return ME;
+        if (path === "/courses") return [];
+        if (path === "/onboarding/diagnostic:start") {
+          return { diagnostic_id: "diag_0", track: "it_cs", provider: "offline", fallback_reason: null, questions: [] };
+        }
+        if (path === "/onboarding/diagnostic/diag_0:submit") {
+          return { diagnostic_summary: { score_pct: 0, skill_bands: [] }, program_map: MAP, pacing_warning: null };
+        }
+        return method === "GET" ? [] : undefined;
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "No syllabus? Start from a goal →" }));
+    fireEvent.change(screen.getByLabelText("Your goal"), { target: { value: "Discrete math" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start the test" }));
+    const skip = await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
+    expect(screen.queryByText(/Entry test score: 0%/)).toBeNull();
+    expect(await screen.findByText(/Laying out 1 course by tier/)).toBeTruthy();
+    act(() => fireEvent.click(skip));
+  });
 });

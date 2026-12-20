@@ -6,6 +6,7 @@ different workers (#407); the stored result makes a repeated submit idempotent.
 from __future__ import annotations
 
 import json
+import math
 import threading
 from dataclasses import asdict
 from datetime import datetime, timedelta
@@ -21,6 +22,7 @@ from app.onboarding import (
     DiagnosticQuestion,
     DiagnosticSession,
     grade_diagnostic_session,
+    load_domain_framework,
     resolve_goal_language,
     start_diagnostic_session,
 )
@@ -50,22 +52,36 @@ _SUBMIT_LOCKS: tuple[threading.Lock, ...] = tuple(
 # Key in the stored session JSON: the profile's weekly_hours when the test started,
 # present only when submit may save the session's hours to the profile.
 _PROFILE_HOURS_KEY = "profile_weekly_hours_at_start"
+_UNSET = object()
 
 
 def _encode_session(session: DiagnosticSession, extra: dict[str, Any] | None = None) -> str:
-    return json.dumps({**asdict(session), **(extra or {})}, ensure_ascii=False)
+    payload = asdict(session)
+    # Do not duplicate the 110-133 KB built-in domain framework in every DB row;
+    # keep it only if a custom framework dict differs from the cached built-in track.
+    try:
+        builtin = load_domain_framework(session.track)
+    except ValueError:
+        builtin = None
+    if builtin is not None and (session.framework is builtin or session.framework == builtin):
+        payload.pop("framework", None)
+    if extra:
+        payload.update(extra)
+    return json.dumps(payload, ensure_ascii=False)
 
 
-def _decode_session(payload: str) -> DiagnosticSession:
+def _decode_session(payload: str) -> tuple[DiagnosticSession, Any]:
     data = json.loads(payload)
-    data.pop(_PROFILE_HOURS_KEY, None)
+    profile_hours_at_start = data.pop(_PROFILE_HOURS_KEY, _UNSET)
+    if "framework" not in data or data["framework"] is None:
+        data["framework"] = load_domain_framework(data["track"])
     data["mapped_course_ids"] = tuple(data["mapped_course_ids"])
     data["questions"] = tuple(
         DiagnosticQuestion(**{**q, "choices": tuple(q["choices"])}) for q in data["questions"]
     )
     data.setdefault("target_deadline", None)
     data.setdefault("selection_reasons", {})
-    return DiagnosticSession(**data)
+    return DiagnosticSession(**data), profile_hours_at_start
 
 
 def _store_session(
@@ -106,7 +122,8 @@ def _get_session(user_id: str, diagnostic_id: str, db: Session) -> DiagnosticSes
     row = db.get(DiagnosticSessionRow, (user_id, diagnostic_id))
     if row is None or (row.submitted_at is None and row.expires_at <= utcnow()):
         return None
-    return _decode_session(row.session)
+    session, _ = _decode_session(row.session)
+    return session
 
 
 def start_onboarding_diagnostic(
@@ -173,15 +190,28 @@ def submit_onboarding_diagnostic(
         if row.expires_at <= utcnow():
             db.rollback()
             raise HTTPException(404, "Diagnostic session not found")
-        session = _decode_session(row.session)
+        session, profile_hours_at_start = _decode_session(row.session)
         effective_now = now or utcnow()
 
-        stored = json.loads(row.session)
-        if _PROFILE_HOURS_KEY in stored and session.weekly_hours > 0:
-            db_user = db.get(User, user.id)
-            # Save only if the profile wasn't edited elsewhere while the test was open.
-            if db_user is not None and db_user.weekly_hours == stored[_PROFILE_HOURS_KEY]:
-                db_user.weekly_hours = max(1, round(session.weekly_hours))
+        if (
+            profile_hours_at_start is not _UNSET
+            and isinstance(session.weekly_hours, (int, float))
+            and not isinstance(session.weekly_hours, bool)
+            and math.isfinite(float(session.weekly_hours))
+            and session.weekly_hours > 0
+        ):
+            # Atomic compare-and-swap update so concurrent profile edits are never overwritten.
+            saved_hours = max(2, min(30, round(session.weekly_hours)))
+            expected_cond = (
+                User.weekly_hours.is_(None)
+                if profile_hours_at_start is None
+                else User.weekly_hours == profile_hours_at_start
+            )
+            db.execute(
+                update(User)
+                .where(User.id == user.id, expected_cond)
+                .values(weekly_hours=saved_hours)
+            )
 
         graded = grade_diagnostic_session(session, answers, today=effective_now.date())
         program_map = graded["program_map"]
@@ -197,7 +227,9 @@ def submit_onboarding_diagnostic(
         for entry in program_map["courses"]:
             fw_id = entry["framework_course_id"]
             fw_node = nodes_by_id[fw_id]
-            wrong_choice_topics = set(entry.get("wrong_choice_topics", ()))
+            wrong_choice_topics = {
+                str(t).casefold().strip() for t in entry.get("wrong_choice_topics", ())
+            }
             course = Course(
                 owner_id=user.id,
                 title=entry["title"],
@@ -210,7 +242,12 @@ def submit_onboarding_diagnostic(
             db.flush()
 
             raw_credits = fw_node.get("credits")
-            credits_val = float(raw_credits) if isinstance(raw_credits, (int, float)) else None
+            credits_val = (
+                float(raw_credits)
+                if isinstance(raw_credits, (int, float))
+                and not isinstance(raw_credits, bool)
+                else None
+            )
             db.add(
                 CourseInfo(
                     course_id=course.id,
@@ -239,27 +276,29 @@ def submit_onboarding_diagnostic(
             for topic in paced_topics:
                 if topic.known == "tested":
                     node_status = "verified_passed"
-                elif topic.title in wrong_choice_topics:
+                elif topic.title.casefold().strip() in wrong_choice_topics:
                     node_status = "needs_review"
                 else:
                     node_status = "available"
-                node = RoadmapNode(
-                    roadmap_id=roadmap.id,
-                    type="topic",
-                    title=topic.title,
-                    week=topic.week,
-                    duration_minutes=topic.duration_minutes,
-                    due_at=topic.due_at,
-                    known=topic.known,
-                    status=node_status,
+                course_nodes.append(
+                    RoadmapNode(
+                        roadmap_id=roadmap.id,
+                        type="topic",
+                        title=topic.title,
+                        week=topic.week,
+                        duration_minutes=topic.duration_minutes,
+                        due_at=topic.due_at,
+                        known=topic.known,
+                        status=node_status,
+                    )
                 )
-                db.add(node)
+            if course_nodes:
+                db.add_all(course_nodes)
                 db.flush()
-                course_nodes.append(node)
-                if first_node_id is None:
-                    first_node_id = node.id
-                if first_unmastered_id is None and topic.known is None:
-                    first_unmastered_id = node.id
+                first_node_id = course_nodes[0].id
+                first_unmastered_id = next(
+                    (n.id for n in course_nodes if n.known is None), None
+                )
             tg_edges = entry.get("topic_graph_edges") or ()
             if tg_edges and course_nodes:
                 node_id_by_title = {n.title.casefold(): n.id for n in course_nodes}

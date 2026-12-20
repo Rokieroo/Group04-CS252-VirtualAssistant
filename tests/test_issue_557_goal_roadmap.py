@@ -790,3 +790,273 @@ def test_same_goal_different_diagnostic_scores_reshape_roadmap_durations_and_mas
             assert dsa_correct_b.duration_minutes < untouched_dsa_b.duration_minutes
             assert untouched_dsa_b.duration_minutes < dsa_wrong_b.duration_minutes
             assert dsa_correct_b.duration_minutes < dsa_same_topic_a.duration_minutes
+
+
+# ---------------------------------------------------------------------------
+# 5. PR #575 revision regressions: modular helpers, goal bugs, pacing, DB CAS
+# ---------------------------------------------------------------------------
+
+
+def test_single_root_course_and_goal_mapping_regressions():
+    from app.onboarding import map_goal_to_courses
+
+    dm_ids, prov, _ = map_goal_to_courses("it_cs", "discrete math", "intermediate", llm=None)
+    assert prov == "offline"
+    assert dm_ids == ["discrete_math"]
+
+    phy_ids, _, _ = map_goal_to_courses("k12_vn", "Vật lí 10 cơ học", "basic", llm=None)
+    assert phy_ids == ["p10_co_hoc"]
+
+    inf_ids, _, _ = map_goal_to_courses(
+        "k12_vn", "Ôn thi THPT môn Tin học và Python", "basic", llm=None
+    )
+    assert inf_ids
+    assert not any(cid.startswith(("m10_", "m11_", "m12_")) for cid in inf_ids)
+    assert "inf10_python_co_ban" in inf_ids
+
+    img_ids, _, _ = map_goal_to_courses(
+        "it_cs", "Train a classification model for images", "intermediate", llm=None
+    )
+    assert "ml" in img_ids
+    assert "oop" not in img_ids
+
+
+def test_llm_goal_mapping_prompt_localizes_vi_and_raises_max_tokens():
+    captured: dict = {}
+
+    class CapturingLLM:
+        def complete(self, prompt, **kwargs):
+            captured["prompt"] = prompt
+            captured["kwargs"] = kwargs
+            return LLMResult(
+                text=json.dumps(
+                    {
+                        "course_ids": ["db"],
+                        "course_reasons": {"db": "Học SQL và thiết kế CSDL."},
+                    }
+                ),
+                input_tokens=10,
+                output_tokens=20,
+                cost_usd=0.0,
+            )
+
+    expanded, _, reasons, provider, _ = _map_goal_to_courses_with_details(
+        "it_cs",
+        "Học cơ sở dữ liệu SQL",
+        "intermediate",
+        llm=CapturingLLM(),
+    )
+    assert provider == "llm"
+    assert "db" in expanded
+    assert reasons["db"] == "Học SQL và thiết kế CSDL."
+    assert "name_vi" in captured["prompt"]
+    assert "Vietnamese" in captured["prompt"]
+    assert captured["kwargs"]["max_tokens"] == 768
+
+
+def test_diagnostic_up_next_node_id_and_tier_labels_reuse():
+    from app.onboarding import (
+        DiagnosticSession,
+        grade_diagnostic_session,
+        load_domain_framework,
+    )
+
+    fw = load_domain_framework("k12_vn")
+    assert fw is load_domain_framework("k12_vn")  # lru_cache hit
+
+    session = DiagnosticSession(
+        diagnostic_id="diag_upnext",
+        track="k12_vn",
+        goal_text="Vật lí 10",
+        self_level="basic",
+        weekly_hours=6.0,
+        provider="offline",
+        fallback_reason="not_configured",
+        framework={
+            "id": "k12_vn",
+            "nodes": [
+                {
+                    "id": "c1",
+                    "code": "P10",
+                    "name": "Physics 10",
+                    "tier": 1,
+                    "topics": ["Topic 1", "Topic 2", "Topic 3"],
+                }
+            ],
+            "edges": [],
+        },
+        mapped_course_ids=("c1",),
+        questions=(),
+        language="vi",
+    )
+    graded = grade_diagnostic_session(session, [], today=FIXED_NOW.date())
+    assert all("Lớp 11" not in str(t["label"]) for t in graded["program_map"]["tiers"])
+
+    # Simulate first topic already known so up_next points at topic #2, not hardcoded _1.
+    from app.onboarding.diagnostic_bank import DiagnosticQuestion
+
+    q1 = DiagnosticQuestion(
+        id="q1",
+        course_id="c1",
+        course_code="P10",
+        topic="Topic 1",
+        tier=1,
+        prompt="Q?",
+        choices=("A", "B"),
+        correct_index=0,
+        origin="catalog",
+        source_ref="ref",
+        source_page=1,
+        quote="quote",
+        explanation="exp",
+    )
+    session_with_q = DiagnosticSession(
+        diagnostic_id="diag_upnext_2",
+        track="it_cs",
+        goal_text="Course",
+        self_level="basic",
+        weekly_hours=6.0,
+        provider="offline",
+        fallback_reason="not_configured",
+        framework={
+            "id": "it_cs",
+            "nodes": [
+                {
+                    "id": "c1",
+                    "code": "C1",
+                    "name": "Course 1",
+                    "tier": 1,
+                    "topics": ["Topic 1", "Topic 2"],
+                }
+            ],
+            "edges": [],
+        },
+        mapped_course_ids=("c1",),
+        questions=(q1, DiagnosticQuestion(**{**q1.__dict__, "id": "q2", "topic": "Topic 2"})),
+        language="en",
+    )
+    graded_partial = grade_diagnostic_session(
+        session_with_q,
+        [
+            {"question_id": "q1", "selected_index": 0, "unsure": False},
+            {"question_id": "q2", "selected_index": 1, "unsure": False},
+        ],
+        today=FIXED_NOW.date(),
+    )
+    assert graded_partial["program_map"]["up_next"]["node_id"] == "nd_c1_2"
+    assert graded_partial["program_map"]["up_next"]["title"] == "Topic 2"
+
+
+def test_pace_program_courses_edge_cases():
+    import math
+
+    empty_res = pace_program_courses([], weekly_hours=math.nan, today=FIXED_NOW.date())
+    assert empty_res.courses == {}
+    assert empty_res.weekly_hours == 6.0
+    assert empty_res.estimated_total_hours == 0.0
+    assert empty_res.estimated_weeks == 0
+
+    for bad_hours in (0, -4, math.nan, math.inf):
+        res = pace_program_courses(
+            [
+                ProgramCoursePlanInput(
+                    course_id="c1",
+                    title="Empty",
+                    tier=1,
+                    topics=(),
+                    known=False,
+                ),
+                ProgramCoursePlanInput(
+                    course_id="c2",
+                    title="Core",
+                    tier=1,
+                    topics=("Intro",),
+                    known=False,
+                ),
+            ],
+            weekly_hours=bad_hours,
+            target_deadline="2026-08-01",
+            today=FIXED_NOW.date(),
+            language="en",
+        )
+        assert res.weekly_hours == 6.0
+        assert res.courses["c1"].estimated_minutes == 0
+        assert res.courses["c1"].estimated_hours == 0.0
+        assert res.courses["c1"].scheduled_start_date is None
+        assert res.courses["c1"].scheduled_end_date is None
+        assert res.courses["c2"].scheduled_start_date == FIXED_NOW.date().isoformat()
+        assert res.pacing_warning is not None
+        assert "passed" in res.pacing_warning.lower()
+
+
+def test_bloom_by_topic_title_helper():
+    from types import SimpleNamespace
+
+    from app.roadmap import bloom_by_topic_title
+
+    outcomes = [
+        SimpleNamespace(
+            id="o1",
+            code="CLO1",
+            description="Analyze asymptotic algorithm complexity",
+            bloom_level="analyze",
+        ),
+        SimpleNamespace(
+            id="o2",
+            code="CLO2",
+            description="Evaluate algorithm complexity tradeoffs",
+            bloom_level="evaluate",
+        ),
+    ]
+    result = bloom_by_topic_title(["Algorithm complexity analysis", "Unrelated topic"], outcomes)
+    assert result == {"Algorithm complexity analysis": "evaluate"}
+    assert bloom_by_topic_title(["Anything"], []) == {}
+
+
+def test_diagnostic_session_compact_storage_and_weekly_hours_clamping(app):
+    from assistant.backend.diagnostic_repository import _decode_session, _encode_session
+    from assistant.backend.models import DiagnosticSessionRow
+
+    app.state.now = lambda: FIXED_NOW
+    with TestClient(app) as client:
+        tok_low, uid_low = _register(client, "clamp_low@example.com")
+        start_low = _start_diagnostic(client, tok_low, weekly_hours=1)
+        with app.state.database.sessions() as db:
+            row = db.get(DiagnosticSessionRow, (uid_low, start_low["diagnostic_id"]))
+            assert row is not None
+            assert len(row.session.encode("utf-8")) < 10_000
+            assert '"framework"' not in row.session
+            decoded, prev_hours = _decode_session(row.session)
+            assert prev_hours is None
+            assert decoded.framework["nodes"]
+
+        _submit_unsure(client, tok_low, start_low)
+        prefs_low = client.get("/api/v1/me/learning-preferences", headers=_auth(tok_low))
+        assert prefs_low.json()["weekly_hours"] == 2
+
+        tok_high, _ = _register(client, "clamp_high@example.com")
+        start_high = _start_diagnostic(client, tok_high, weekly_hours=50)
+        _submit_unsure(client, tok_high, start_high)
+        prefs_high = client.get("/api/v1/me/learning-preferences", headers=_auth(tok_high))
+        assert prefs_high.json()["weekly_hours"] == 30
+
+    # Custom framework dict differing from built-in is preserved on round-trip.
+    from app.onboarding import DiagnosticSession
+
+    custom_fw = {"id": "it_cs", "nodes": [{"id": "x", "name": "Custom", "tier": 1}], "edges": []}
+    custom_sess = DiagnosticSession(
+        diagnostic_id="diag_custom",
+        track="it_cs",
+        goal_text="Custom",
+        self_level="basic",
+        weekly_hours=5.0,
+        provider="offline",
+        fallback_reason="not_configured",
+        framework=custom_fw,
+        mapped_course_ids=("x",),
+        questions=(),
+    )
+    encoded = _encode_session(custom_sess)
+    assert '"framework"' in encoded
+    rehydrated, _ = _decode_session(encoded)
+    assert rehydrated.framework == custom_fw
