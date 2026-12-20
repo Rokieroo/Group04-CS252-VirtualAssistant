@@ -203,7 +203,11 @@ def test_public_dict_sanitizes_custom_question_quote_without_public_quote():
     ],
 )
 def test_explicit_goal_course_oxyz_prioritized_over_8_course_cap_with_prereqs(goal_text):
-    expected_topological = tuple(n["id"] for n in load_domain_framework("k12_vn")["nodes"])
+    expected_topological = tuple(
+        n["id"]
+        for n in load_domain_framework("k12_vn")["nodes"]
+        if n.get("subject", "math") == "math"
+    )
     assert len(expected_topological) > 8
     assert expected_topological[-1] == "m12_oxyz"
 
@@ -243,7 +247,11 @@ def test_llm_explicit_goal_courses_prioritized_when_expanded_exceeds_eight():
                 cost_usd=0.0,
             )
 
-    expected_topological = tuple(n["id"] for n in load_domain_framework("k12_vn")["nodes"])
+    expected_topological = tuple(
+        n["id"]
+        for n in load_domain_framework("k12_vn")["nodes"]
+        if n.get("subject", "math") == "math"
+    )
     session = start_diagnostic_session(
         track="k12_vn",
         goal_text="Ôn thi THPT Toán 12 và xác suất, trọng tâm Oxyz",

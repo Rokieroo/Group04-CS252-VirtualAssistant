@@ -1,115 +1,2474 @@
 {
   "id": "k12_vn",
-  "title": "Toán THPT lớp 11-12 (GDPT 2018) - draft, needs teacher review",
+  "title": "Chương trình THPT lớp 10–12 (GDPT 2018): Toán, Vật lí, Hóa học, Tin học, Tiếng Anh",
   "domain": "k12",
+  "version": "2.0",
   "nodes": [
     {
       "id": "m11_luong_giac",
+      "code": "TOAN11-LG",
+      "subject": "math",
+      "subject_vi": "Toán học",
       "name": "Hàm số lượng giác và phương trình lượng giác",
       "tier": 1,
       "grade": 11,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-11",
+      "source": {
+        "reference": "SGK Toán 11 Kết nối tri thức (Tập 1, Chương I) & GDPT 2018 (SYL-11, SYL-30)",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": [
+          "SYL-11",
+          "SYL-30",
+          "SYL-33"
+        ]
+      },
       "topics": [
         "Góc lượng giác",
         "Giá trị lượng giác",
+        "Công thức cộng và công thức nhân đôi",
+        "Công thức biến đổi tích thành tổng và tổng thành tích",
         "Hàm số lượng giác",
-        "Phương trình lượng giác cơ bản"
-      ]
+        "Tính chẵn lẻ, tuần hoàn và đồ thị hàm số lượng giác",
+        "Phương trình lượng giác cơ bản",
+        "Bài toán thực tiễn về dao động và sóng bằng lượng giác"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "m11_luong_giac_01_goc_lg",
+            "title": "Góc lượng giác",
+            "est_minutes": 60
+          },
+          {
+            "id": "m11_luong_giac_02_gia_tri_lg",
+            "title": "Giá trị lượng giác",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_luong_giac_03_cong_thuc_cong",
+            "title": "Công thức cộng và công thức nhân đôi",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_luong_giac_04_bien_doi_tich_tong",
+            "title": "Công thức biến đổi tích thành tổng và tổng thành tích",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_luong_giac_05_ham_so_lg",
+            "title": "Hàm số lượng giác",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_luong_giac_06_tinh_tuan_hoan",
+            "title": "Tính chẵn lẻ, tuần hoàn và đồ thị hàm số lượng giác",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_luong_giac_07_pt_lg_cb",
+            "title": "Phương trình lượng giác cơ bản",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_luong_giac_08_ung_dung_lg",
+            "title": "Bài toán thực tiễn về dao động và sóng bằng lượng giác",
+            "est_minutes": 60
+          }
+        ],
+        "edges": [
+          {
+            "from": "m11_luong_giac_01_goc_lg",
+            "to": "m11_luong_giac_02_gia_tri_lg",
+            "reason": "Giá trị lượng giác xác định trên đường tròn lượng giác từ số đo góc."
+          },
+          {
+            "from": "m11_luong_giac_02_gia_tri_lg",
+            "to": "m11_luong_giac_03_cong_thuc_cong",
+            "reason": "Công thức cộng và nhân đôi biến đổi các giá trị lượng giác cơ bản."
+          },
+          {
+            "from": "m11_luong_giac_03_cong_thuc_cong",
+            "to": "m11_luong_giac_04_bien_doi_tich_tong",
+            "reason": "Biến đổi tích-tổng suy ra trực tiếp từ công thức cộng."
+          },
+          {
+            "from": "m11_luong_giac_02_gia_tri_lg",
+            "to": "m11_luong_giac_05_ham_so_lg",
+            "reason": "Hàm số lượng giác mở rộng giá trị lượng giác lên tập số thực."
+          },
+          {
+            "from": "m11_luong_giac_05_ham_so_lg",
+            "to": "m11_luong_giac_06_tinh_tuan_hoan",
+            "reason": "Khảo sát chu kì và đồ thị dựa trên định nghĩa hàm số lượng giác."
+          },
+          {
+            "from": "m11_luong_giac_04_bien_doi_tich_tong",
+            "to": "m11_luong_giac_07_pt_lg_cb",
+            "reason": "Rút gọn biểu thức lượng giác đưa phương trình về dạng cơ bản."
+          },
+          {
+            "from": "m11_luong_giac_06_tinh_tuan_hoan",
+            "to": "m11_luong_giac_07_pt_lg_cb",
+            "reason": "Tập giá trị và tính tuần hoàn quyết định họ nghiệm phương trình lượng giác."
+          },
+          {
+            "from": "m11_luong_giac_07_pt_lg_cb",
+            "to": "m11_luong_giac_08_ung_dung_lg",
+            "reason": "Giải phương trình lượng giác giúp tìm thời điểm trong bài toán thực tế."
+          }
+        ]
+      }
     },
     {
       "id": "m11_day_so",
+      "code": "TOAN11-DS",
+      "subject": "math",
+      "subject_vi": "Toán học",
       "name": "Dãy số, cấp số cộng, cấp số nhân",
       "tier": 1,
       "grade": 11,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-11",
+      "source": {
+        "reference": "SGK Toán 11 Kết nối tri thức (Tập 1, Chương II) & GDPT 2018 (SYL-11, SYL-30)",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": [
+          "SYL-11",
+          "SYL-30",
+          "SYL-33"
+        ]
+      },
       "topics": [
         "Dãy số",
+        "Dãy số tăng, giảm và dãy số bị chặn",
         "Cấp số cộng",
-        "Cấp số nhân"
-      ]
+        "Số hạng tổng quát và tổng n số hạng đầu cấp số cộng",
+        "Cấp số nhân",
+        "Số hạng tổng quát và tổng n số hạng đầu cấp số nhân",
+        "Dãy số cho bằng hệ thức truy hồi",
+        "Ứng dụng cấp số trong bài toán lãi kép và tăng trưởng"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "m11_day_so_01_day_so",
+            "title": "Dãy số",
+            "est_minutes": 60
+          },
+          {
+            "id": "m11_day_so_02_day_tang_giam",
+            "title": "Dãy số tăng, giảm và dãy số bị chặn",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_day_so_03_csc",
+            "title": "Cấp số cộng",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_day_so_04_tong_csc",
+            "title": "Số hạng tổng quát và tổng n số hạng đầu cấp số cộng",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_day_so_05_csn",
+            "title": "Cấp số nhân",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_day_so_06_tong_csn",
+            "title": "Số hạng tổng quát và tổng n số hạng đầu cấp số nhân",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_day_so_07_truy_hoi",
+            "title": "Dãy số cho bằng hệ thức truy hồi",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_day_so_08_lai_kep",
+            "title": "Ứng dụng cấp số trong bài toán lãi kép và tăng trưởng",
+            "est_minutes": 60
+          }
+        ],
+        "edges": [
+          {
+            "from": "m11_day_so_01_day_so",
+            "to": "m11_day_so_02_day_tang_giam",
+            "reason": "Khảo sát tính đơn điệu và bị chặn dựa trên định nghĩa dãy số."
+          },
+          {
+            "from": "m11_day_so_01_day_so",
+            "to": "m11_day_so_03_csc",
+            "reason": "Cấp số cộng là dãy số có hiệu hai số hạng liên tiếp không đổi."
+          },
+          {
+            "from": "m11_day_so_03_csc",
+            "to": "m11_day_so_04_tong_csc",
+            "reason": "Công thức tổng cấp số cộng xây dựng từ công sai và số hạng tổng quát."
+          },
+          {
+            "from": "m11_day_so_01_day_so",
+            "to": "m11_day_so_05_csn",
+            "reason": "Cấp số nhân là dãy số có tỉ số hai số hạng liên tiếp không đổi."
+          },
+          {
+            "from": "m11_day_so_05_csn",
+            "to": "m11_day_so_06_tong_csn",
+            "reason": "Công thức tổng cấp số nhân xây dựng từ công bội và số hạng tổng quát."
+          },
+          {
+            "from": "m11_day_so_02_day_tang_giam",
+            "to": "m11_day_so_07_truy_hoi",
+            "reason": "Hệ thức truy hồi mô tả quy luật sinh số hạng tiếp theo của dãy."
+          },
+          {
+            "from": "m11_day_so_06_tong_csn",
+            "to": "m11_day_so_08_lai_kep",
+            "reason": "Bài toán lãi kép và phân rã mô hình hóa bằng cấp số nhân."
+          }
+        ]
+      }
     },
     {
       "id": "m11_gioi_han",
+      "code": "TOAN11-GH",
+      "subject": "math",
+      "subject_vi": "Toán học",
       "name": "Giới hạn, hàm số liên tục",
       "tier": 2,
       "grade": 11,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-11",
+      "source": {
+        "reference": "SGK Toán 11 Kết nối tri thức (Tập 1, Chương V) & GDPT 2018 (SYL-11, SYL-30)",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": [
+          "SYL-11",
+          "SYL-30",
+          "SYL-33"
+        ]
+      },
       "topics": [
         "Giới hạn của dãy số",
+        "Tổng cấp số nhân lùi vô hạn và giới hạn vô cực của dãy",
         "Giới hạn của hàm số",
-        "Hàm số liên tục"
-      ]
+        "Giới hạn một bên và giới hạn tại vô cực của hàm số",
+        "Khử dạng vô định 0/0, ∞/∞ và giới hạn lượng giác cơ bản",
+        "Hàm số liên tục",
+        "Tính liên tục trên khoảng, đoạn và phép toán hàm liên tục",
+        "Ứng dụng hàm số liên tục chứng minh sự tồn tại nghiệm"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "m11_gioi_han_01_gh_day",
+            "title": "Giới hạn của dãy số",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_gioi_han_02_csn_lui_vo_han",
+            "title": "Tổng cấp số nhân lùi vô hạn và giới hạn vô cực của dãy",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_gioi_han_03_gh_ham",
+            "title": "Giới hạn của hàm số",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_gioi_han_04_gh_mot_ben",
+            "title": "Giới hạn một bên và giới hạn tại vô cực của hàm số",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_gioi_han_05_khu_vo_dinh",
+            "title": "Khử dạng vô định 0/0, ∞/∞ và giới hạn lượng giác cơ bản",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_gioi_han_06_hs_lien_tuc",
+            "title": "Hàm số liên tục",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_gioi_han_07_lien_tuc_khoang",
+            "title": "Tính liên tục trên khoảng, đoạn và phép toán hàm liên tục",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_gioi_han_08_nghiem_pt",
+            "title": "Ứng dụng hàm số liên tục chứng minh sự tồn tại nghiệm",
+            "est_minutes": 75
+          }
+        ],
+        "edges": [
+          {
+            "from": "m11_gioi_han_01_gh_day",
+            "to": "m11_gioi_han_02_csn_lui_vo_han",
+            "reason": "Tổng cấp số nhân lùi vô hạn là giới hạn dãy tổng riêng."
+          },
+          {
+            "from": "m11_gioi_han_01_gh_day",
+            "to": "m11_gioi_han_03_gh_ham",
+            "reason": "Giới hạn hàm số tại điểm được định nghĩa qua dãy hội tụ."
+          },
+          {
+            "from": "m11_gioi_han_03_gh_ham",
+            "to": "m11_gioi_han_04_gh_mot_ben",
+            "reason": "Giới hạn một bên và vô cực mở rộng khái niệm giới hạn hữu hạn."
+          },
+          {
+            "from": "m11_gioi_han_04_gh_mot_ben",
+            "to": "m11_gioi_han_05_khu_vo_dinh",
+            "reason": "Kỹ thuật khử dạng vô định giúp tính các giới hạn phức tạp."
+          },
+          {
+            "from": "m11_gioi_han_03_gh_ham",
+            "to": "m11_gioi_han_06_hs_lien_tuc",
+            "reason": "Hàm số liên tục tại x0 khi giới hạn bằng giá trị hàm số."
+          },
+          {
+            "from": "m11_gioi_han_06_hs_lien_tuc",
+            "to": "m11_gioi_han_07_lien_tuc_khoang",
+            "reason": "Liên tục trên khoảng kiểm tra tính liên tục tại mọi điểm thuộc khoảng."
+          },
+          {
+            "from": "m11_gioi_han_07_lien_tuc_khoang",
+            "to": "m11_gioi_han_08_nghiem_pt",
+            "reason": "Định lý giá trị trung gian suy ra nghiệm phương trình khi f(a)f(b) < 0."
+          }
+        ]
+      }
     },
     {
       "id": "m11_dao_ham",
+      "code": "TOAN11-DH",
+      "subject": "math",
+      "subject_vi": "Toán học",
       "name": "Đạo hàm",
       "tier": 2,
       "grade": 11,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-11",
+      "source": {
+        "reference": "SGK Toán 11 Kết nối tri thức (Tập 2, Chương IX) & GDPT 2018 (SYL-11, SYL-30)",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": [
+          "SYL-11",
+          "SYL-30",
+          "SYL-33"
+        ]
+      },
       "topics": [
         "Định nghĩa đạo hàm",
+        "Ý nghĩa hình học (tiếp tuyến) và ý nghĩa vật lí của đạo hàm",
         "Quy tắc tính đạo hàm",
+        "Đạo hàm của hàm số hợp",
+        "Đạo hàm các hàm số lượng giác",
+        "Đạo hàm hàm số mũ và hàm số lôgarit",
+        "Phương trình tiếp tuyến của đồ thị hàm số",
         "Đạo hàm cấp hai"
-      ]
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "m11_dao_ham_01_dn_dao_ham",
+            "title": "Định nghĩa đạo hàm",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_dao_ham_02_y_nghia_hh_vl",
+            "title": "Ý nghĩa hình học (tiếp tuyến) và ý nghĩa vật lí của đạo hàm",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_dao_ham_03_quy_tac_dh",
+            "title": "Quy tắc tính đạo hàm",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_dao_ham_04_dh_ham_hop",
+            "title": "Đạo hàm của hàm số hợp",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_dao_ham_05_dh_lg",
+            "title": "Đạo hàm các hàm số lượng giác",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_dao_ham_06_dh_mu_log",
+            "title": "Đạo hàm hàm số mũ và hàm số lôgarit",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_dao_ham_07_pt_tiep_tuyen",
+            "title": "Phương trình tiếp tuyến của đồ thị hàm số",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_dao_ham_08_dh_cap_hai",
+            "title": "Đạo hàm cấp hai",
+            "est_minutes": 75
+          }
+        ],
+        "edges": [
+          {
+            "from": "m11_dao_ham_01_dn_dao_ham",
+            "to": "m11_dao_ham_02_y_nghia_hh_vl",
+            "reason": "Giới hạn tỉ số gia số biểu diễn hệ số góc tiếp tuyến và vận tốc tức thời."
+          },
+          {
+            "from": "m11_dao_ham_01_dn_dao_ham",
+            "to": "m11_dao_ham_03_quy_tac_dh",
+            "reason": "Quy tắc tổng, hiệu, tích, thương chứng minh từ định nghĩa đạo hàm."
+          },
+          {
+            "from": "m11_dao_ham_03_quy_tac_dh",
+            "to": "m11_dao_ham_04_dh_ham_hop",
+            "reason": "Quy tắc hàm hợp mở rộng bảng đạo hàm cho hàm lồng nhau."
+          },
+          {
+            "from": "m11_dao_ham_04_dh_ham_hop",
+            "to": "m11_dao_ham_05_dh_lg",
+            "reason": "Đạo hàm lượng giác áp dụng kết hợp với quy tắc hàm hợp."
+          },
+          {
+            "from": "m11_dao_ham_04_dh_ham_hop",
+            "to": "m11_dao_ham_06_dh_mu_log",
+            "reason": "Đạo hàm mũ và lôgarit dùng chung quy tắc đạo hàm hàm hợp."
+          },
+          {
+            "from": "m11_dao_ham_02_y_nghia_hh_vl",
+            "to": "m11_dao_ham_07_pt_tiep_tuyen",
+            "reason": "Lập phương trình tiếp tuyến kết hợp ý nghĩa hình học với quy tắc tính đạo hàm."
+          },
+          {
+            "from": "m11_dao_ham_03_quy_tac_dh",
+            "to": "m11_dao_ham_07_pt_tiep_tuyen",
+            "reason": "Tính hệ số góc tiếp tuyến cần công thức đạo hàm."
+          },
+          {
+            "from": "m11_dao_ham_05_dh_lg",
+            "to": "m11_dao_ham_08_dh_cap_hai",
+            "reason": "Đạo hàm cấp hai lấy đạo hàm thêm một lần trên các hàm sơ cấp."
+          }
+        ]
+      }
     },
     {
       "id": "m11_hinh_khong_gian",
+      "code": "TOAN11-HKG",
+      "subject": "math",
+      "subject_vi": "Toán học",
       "name": "Quan hệ song song, quan hệ vuông góc trong không gian",
       "tier": 2,
       "grade": 11,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-11",
+      "source": {
+        "reference": "SGK Toán 11 Kết nối tri thức (Chương IV & VII) & GDPT 2018 (SYL-11, SYL-30)",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": [
+          "SYL-11",
+          "SYL-30",
+          "SYL-33"
+        ]
+      },
       "topics": [
+        "Đường thẳng và mặt phẳng trong không gian, giao tuyến và thiết diện",
         "Quan hệ song song",
+        "Phép chiếu song song và biểu diễn hình không gian",
         "Quan hệ vuông góc",
-        "Góc và khoảng cách"
-      ]
+        "Hai mặt phẳng vuông góc và định lý ba đường vuông góc",
+        "Góc và khoảng cách",
+        "Góc nhị diện và góc giữa đường thẳng với mặt phẳng",
+        "Thể tích khối chóp, khối lăng trụ và khối chóp cụt"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "m11_hinh_khong_gian_01_dt_mp",
+            "title": "Đường thẳng và mặt phẳng trong không gian, giao tuyến và thiết diện",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_hinh_khong_gian_02_song_song",
+            "title": "Quan hệ song song",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_hinh_khong_gian_03_chieu_ss",
+            "title": "Phép chiếu song song và biểu diễn hình không gian",
+            "est_minutes": 60
+          },
+          {
+            "id": "m11_hinh_khong_gian_04_vuong_goc",
+            "title": "Quan hệ vuông góc",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_hinh_khong_gian_05_hai_mp_vg",
+            "title": "Hai mặt phẳng vuông góc và định lý ba đường vuông góc",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_hinh_khong_gian_06_goc_kc",
+            "title": "Góc và khoảng cách",
+            "est_minutes": 105
+          },
+          {
+            "id": "m11_hinh_khong_gian_07_goc_nhi_dien",
+            "title": "Góc nhị diện và góc giữa đường thẳng với mặt phẳng",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_hinh_khong_gian_08_the_tich_khoi",
+            "title": "Thể tích khối chóp, khối lăng trụ và khối chóp cụt",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "m11_hinh_khong_gian_01_dt_mp",
+            "to": "m11_hinh_khong_gian_02_song_song",
+            "reason": "Quan hệ song song dựa trên tiên đề xác định đường thẳng và mặt phẳng."
+          },
+          {
+            "from": "m11_hinh_khong_gian_02_song_song",
+            "to": "m11_hinh_khong_gian_03_chieu_ss",
+            "reason": "Phép chiếu song song bảo toàn tỉ số và tính song song của các đoạn thẳng."
+          },
+          {
+            "from": "m11_hinh_khong_gian_01_dt_mp",
+            "to": "m11_hinh_khong_gian_04_vuong_goc",
+            "reason": "Vuông góc trong không gian xây dựng trên vị trí tương đối đường và mặt."
+          },
+          {
+            "from": "m11_hinh_khong_gian_04_vuong_goc",
+            "to": "m11_hinh_khong_gian_05_hai_mp_vg",
+            "reason": "Hai mặt phẳng vuông góc định nghĩa thông qua đường thẳng vuông góc mặt phẳng."
+          },
+          {
+            "from": "m11_hinh_khong_gian_05_hai_mp_vg",
+            "to": "m11_hinh_khong_gian_06_goc_kc",
+            "reason": "Tính khoảng cách từ điểm đến mặt và giữa hai đường chéo nhau cần hình chiếu vuông góc."
+          },
+          {
+            "from": "m11_hinh_khong_gian_05_hai_mp_vg",
+            "to": "m11_hinh_khong_gian_07_goc_nhi_dien",
+            "reason": "Góc nhị diện đo bằng góc giữa hai tia vuông góc với cạnh nhị diện."
+          },
+          {
+            "from": "m11_hinh_khong_gian_06_goc_kc",
+            "to": "m11_hinh_khong_gian_08_the_tich_khoi",
+            "reason": "Công thức thể tích chóp và lăng trụ cần tính chiều cao (khoảng cách)."
+          }
+        ]
+      }
     },
     {
       "id": "m11_xac_suat",
+      "code": "TOAN11-XS",
+      "subject": "math",
+      "subject_vi": "Toán học",
       "name": "Tổ hợp và xác suất",
       "tier": 2,
       "grade": 11,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-11",
+      "source": {
+        "reference": "SGK Toán 11 Kết nối tri thức (Tập 2, Chương VIII) & GDPT 2018 (SYL-11, SYL-30)",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": [
+          "SYL-11",
+          "SYL-30",
+          "SYL-33"
+        ]
+      },
       "topics": [
+        "Quy tắc cộng, quy tắc nhân và tổ hợp chỉnh hợp ôn tập",
+        "Không gian mẫu, biến cố và định nghĩa cổ điển xác suất",
         "Biến cố hợp, giao",
-        "Quy tắc cộng, nhân xác suất"
-      ]
+        "Biến cố xung khắc, biến cố đối và biến cố độc lập",
+        "Quy tắc cộng, nhân xác suất",
+        "Sơ đồ hình cây và bảng phân bố trong bài toán xác suất",
+        "Xác suất có điều kiện và công thức xác suất toàn phần",
+        "Công thức Bayes và ứng dụng phân loại thực tiễn"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "m11_xac_suat_01_quy_tac_dem",
+            "title": "Quy tắc cộng, quy tắc nhân và tổ hợp chỉnh hợp ôn tập",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_xac_suat_02_khong_gian_mau",
+            "title": "Không gian mẫu, biến cố và định nghĩa cổ điển xác suất",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_xac_suat_03_bien_co_hop_giao",
+            "title": "Biến cố hợp, giao",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_xac_suat_04_xung_khac_doc_lap",
+            "title": "Biến cố xung khắc, biến cố đối và biến cố độc lập",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_xac_suat_05_quy_tac_xs",
+            "title": "Quy tắc cộng, nhân xác suất",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_xac_suat_06_so_do_cay",
+            "title": "Sơ đồ hình cây và bảng phân bố trong bài toán xác suất",
+            "est_minutes": 75
+          },
+          {
+            "id": "m11_xac_suat_07_xs_dieu_kien",
+            "title": "Xác suất có điều kiện và công thức xác suất toàn phần",
+            "est_minutes": 90
+          },
+          {
+            "id": "m11_xac_suat_08_cong_thuc_bayes",
+            "title": "Công thức Bayes và ứng dụng phân loại thực tiễn",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "m11_xac_suat_01_quy_tac_dem",
+            "to": "m11_xac_suat_02_khong_gian_mau",
+            "reason": "Tính số phần tử không gian mẫu và biến cố sử dụng quy tắc đếm."
+          },
+          {
+            "from": "m11_xac_suat_02_khong_gian_mau",
+            "to": "m11_xac_suat_03_bien_co_hop_giao",
+            "reason": "Phép toán hợp và giao thao tác trên tập con của không gian mẫu."
+          },
+          {
+            "from": "m11_xac_suat_03_bien_co_hop_giao",
+            "to": "m11_xac_suat_04_xung_khac_doc_lap",
+            "reason": "Xung khắc và độc lập phân loại quan hệ giữa hai biến cố."
+          },
+          {
+            "from": "m11_xac_suat_04_xung_khac_doc_lap",
+            "to": "m11_xac_suat_05_quy_tac_xs",
+            "reason": "Quy tắc cộng áp dụng cho biến cố hợp, quy tắc nhân cho biến cố độc lập."
+          },
+          {
+            "from": "m11_xac_suat_05_quy_tac_xs",
+            "to": "m11_xac_suat_06_so_do_cay",
+            "reason": "Sơ đồ hình cây trực quan hóa chuỗi phép thử liên tiếp."
+          },
+          {
+            "from": "m11_xac_suat_05_quy_tac_xs",
+            "to": "m11_xac_suat_07_xs_dieu_kien",
+            "reason": "Xác suất có điều kiện mở rộng quy tắc nhân cho biến cố không độc lập."
+          },
+          {
+            "from": "m11_xac_suat_07_xs_dieu_kien",
+            "to": "m11_xac_suat_08_cong_thuc_bayes",
+            "reason": "Công thức Bayes suy ra từ xác suất có điều kiện và xác suất toàn phần."
+          }
+        ]
+      }
     },
     {
       "id": "m12_khao_sat_ham_so",
+      "code": "TOAN12-KS",
+      "subject": "math",
+      "subject_vi": "Toán học",
       "name": "Ứng dụng đạo hàm khảo sát hàm số",
       "tier": 3,
       "grade": 12,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-30",
+      "source": {
+        "reference": "SGK Toán 12 Kết nối tri thức (Tập 1, Chương I) & GDPT 2018 (SYL-30)",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": [
+          "SYL-30"
+        ]
+      },
       "topics": [
         "Tính đơn điệu và cực trị",
+        "Lập bảng biến thiên và nhận diện điểm cực trị từ đồ thị f'(x)",
         "Giá trị lớn nhất, nhỏ nhất",
-        "Khảo sát và vẽ đồ thị hàm số"
-      ]
+        "Đường tiệm cận ngang, tiệm cận đứng và tiệm cận xiên",
+        "Khảo sát và vẽ đồ thị hàm số",
+        "Khảo sát hàm phân thức bậc nhất/bậc nhất và bậc hai/bậc nhất",
+        "Bài toán tương giao đồ thị và biện luận số nghiệm",
+        "Bài toán chứa tham số m về đơn điệu và cực trị",
+        "Ứng dụng đạo hàm giải bài toán tối ưu thực tiễn"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "m12_khao_sat_ham_so_01_don_dieu_cuc_tri",
+            "title": "Tính đơn điệu và cực trị",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_khao_sat_ham_so_02_bang_bien_thien",
+            "title": "Lập bảng biến thiên và nhận diện điểm cực trị từ đồ thị f'(x)",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_khao_sat_ham_so_03_gtln_gtnn",
+            "title": "Giá trị lớn nhất, nhỏ nhất",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_khao_sat_ham_so_04_tiem_can",
+            "title": "Đường tiệm cận ngang, tiệm cận đứng và tiệm cận xiên",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_khao_sat_ham_so_05_khao_sat_bac3",
+            "title": "Khảo sát và vẽ đồ thị hàm số",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_khao_sat_ham_so_06_khao_sat_phan_thuc",
+            "title": "Khảo sát hàm phân thức bậc nhất/bậc nhất và bậc hai/bậc nhất",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_khao_sat_ham_so_07_tuong_giao",
+            "title": "Bài toán tương giao đồ thị và biện luận số nghiệm",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_khao_sat_ham_so_08_tham_so_m",
+            "title": "Bài toán chứa tham số m về đơn điệu và cực trị",
+            "est_minutes": 105
+          },
+          {
+            "id": "m12_khao_sat_ham_so_09_toi_uu_thuc_te",
+            "title": "Ứng dụng đạo hàm giải bài toán tối ưu thực tiễn",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "m12_khao_sat_ham_so_01_don_dieu_cuc_tri",
+            "to": "m12_khao_sat_ham_so_02_bang_bien_thien",
+            "reason": "Bảng biến thiên tổng hợp dấu đạo hàm và vị trí cực trị."
+          },
+          {
+            "from": "m12_khao_sat_ham_so_02_bang_bien_thien",
+            "to": "m12_khao_sat_ham_so_03_gtln_gtnn",
+            "reason": "Tìm GTLN/GTNN trên đoạn dựa vào điểm cực trị và hai đầu mút."
+          },
+          {
+            "from": "m12_khao_sat_ham_so_02_bang_bien_thien",
+            "to": "m12_khao_sat_ham_so_04_tiem_can",
+            "reason": "Đường tiệm cận xác định dáng điệu đồ thị tại vô cực và điểm gián đoạn."
+          },
+          {
+            "from": "m12_khao_sat_ham_so_03_gtln_gtnn",
+            "to": "m12_khao_sat_ham_so_05_khao_sat_bac3",
+            "reason": "Khảo sát hàm số kết hợp đơn điệu, cực trị và giá trị đặc biệt."
+          },
+          {
+            "from": "m12_khao_sat_ham_so_04_tiem_can",
+            "to": "m12_khao_sat_ham_so_05_khao_sat_bac3",
+            "reason": "Vẽ đồ thị chính xác cần xác định đầy đủ các đường tiệm cận."
+          },
+          {
+            "from": "m12_khao_sat_ham_so_05_khao_sat_bac3",
+            "to": "m12_khao_sat_ham_so_06_khao_sat_phan_thuc",
+            "reason": "Hàm phân thức mở rộng quy trình khảo sát có thêm tiệm cận đứng và xiên."
+          },
+          {
+            "from": "m12_khao_sat_ham_so_06_khao_sat_phan_thuc",
+            "to": "m12_khao_sat_ham_so_07_tuong_giao",
+            "reason": "Số nghiệm phương trình f(x) = k đọc trực tiếp từ đồ thị đã khảo sát."
+          },
+          {
+            "from": "m12_khao_sat_ham_so_02_bang_bien_thien",
+            "to": "m12_khao_sat_ham_so_08_tham_so_m",
+            "reason": "Cô lập tham số m kết hợp dấu đạo hàm và bảng biến thiên."
+          },
+          {
+            "from": "m12_khao_sat_ham_so_03_gtln_gtnn",
+            "to": "m12_khao_sat_ham_so_09_toi_uu_thuc_te",
+            "reason": "Bài toán tối ưu thực tiễn quy về tìm GTLN/GTNN của hàm một biến."
+          }
+        ]
+      }
     },
     {
       "id": "m12_nguyen_ham_tich_phan",
+      "code": "TOAN12-TP",
+      "subject": "math",
+      "subject_vi": "Toán học",
       "name": "Nguyên hàm và tích phân",
       "tier": 3,
       "grade": 12,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-30",
+      "source": {
+        "reference": "SGK Toán 12 Kết nối tri thức (Tập 2, Chương IV) & GDPT 2018 (SYL-30)",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": [
+          "SYL-30"
+        ]
+      },
       "topics": [
         "Nguyên hàm",
+        "Bảng nguyên hàm các hàm số sơ cấp và tính chất tuyến tính",
+        "Phương pháp tìm nguyên hàm bằng biến đổi và đổi biến",
         "Tích phân",
-        "Ứng dụng tích phân tính diện tích, thể tích"
-      ]
+        "Tính chất tích phân và công thức Newton-Leibniz",
+        "Tích phân hàm trị tuyệt đối, hàm cho bởi nhiều công thức",
+        "Ứng dụng tích phân tính diện tích, thể tích",
+        "Thể tích vật thể và khối tròn xoay quanh trục Ox",
+        "Ứng dụng tích phân tính quãng đường và bài toán thực tiễn"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "m12_nguyen_ham_tich_phan_01_nguyen_ham",
+            "title": "Nguyên hàm",
+            "est_minutes": 75
+          },
+          {
+            "id": "m12_nguyen_ham_tich_phan_02_bang_nh",
+            "title": "Bảng nguyên hàm các hàm số sơ cấp và tính chất tuyến tính",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_nguyen_ham_tich_phan_03_nh_doi_bien",
+            "title": "Phương pháp tìm nguyên hàm bằng biến đổi và đổi biến",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_nguyen_ham_tich_phan_04_tich_phan",
+            "title": "Tích phân",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_nguyen_ham_tich_phan_05_tinh_chat_tp",
+            "title": "Tính chất tích phân và công thức Newton-Leibniz",
+            "est_minutes": 75
+          },
+          {
+            "id": "m12_nguyen_ham_tich_phan_06_tp_ham_an",
+            "title": "Tích phân hàm trị tuyệt đối, hàm cho bởi nhiều công thức",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_nguyen_ham_tich_phan_07_ud_dien_tich",
+            "title": "Ứng dụng tích phân tính diện tích, thể tích",
+            "est_minutes": 105
+          },
+          {
+            "id": "m12_nguyen_ham_tich_phan_08_the_tich_tron_xoay",
+            "title": "Thể tích vật thể và khối tròn xoay quanh trục Ox",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_nguyen_ham_tich_phan_09_ud_vat_li_kinh_te",
+            "title": "Ứng dụng tích phân tính quãng đường và bài toán thực tiễn",
+            "est_minutes": 75
+          }
+        ],
+        "edges": [
+          {
+            "from": "m12_nguyen_ham_tich_phan_01_nguyen_ham",
+            "to": "m12_nguyen_ham_tich_phan_02_bang_nh",
+            "reason": "Bảng nguyên hàm xây dựng từ phép toán ngược của bảng đạo hàm."
+          },
+          {
+            "from": "m12_nguyen_ham_tich_phan_02_bang_nh",
+            "to": "m12_nguyen_ham_tich_phan_03_nh_doi_bien",
+            "reason": "Biến đổi đại số và đổi biến đưa tích phân bất định về bảng cơ bản."
+          },
+          {
+            "from": "m12_nguyen_ham_tich_phan_02_bang_nh",
+            "to": "m12_nguyen_ham_tich_phan_04_tich_phan",
+            "reason": "Tích phân xác định tính qua hiệu giá trị nguyên hàm."
+          },
+          {
+            "from": "m12_nguyen_ham_tich_phan_04_tich_phan",
+            "to": "m12_nguyen_ham_tich_phan_05_tinh_chat_tp",
+            "reason": "Công thức Newton-Leibniz và tính chất tách cận hỗ trợ tính nhanh tích phân."
+          },
+          {
+            "from": "m12_nguyen_ham_tich_phan_03_nh_doi_bien",
+            "to": "m12_nguyen_ham_tich_phan_06_tp_ham_an",
+            "reason": "Tách khoảng theo dấu biểu thức kết hợp các kỹ thuật nguyên hàm."
+          },
+          {
+            "from": "m12_nguyen_ham_tich_phan_05_tinh_chat_tp",
+            "to": "m12_nguyen_ham_tich_phan_06_tp_ham_an",
+            "reason": "Tính chất tách cận áp dụng trực tiếp cho hàm nhiều công thức."
+          },
+          {
+            "from": "m12_nguyen_ham_tich_phan_05_tinh_chat_tp",
+            "to": "m12_nguyen_ham_tich_phan_07_ud_dien_tich",
+            "reason": "Diện tích hình phẳng giới hạn bởi đồ thị tính bằng tích phân trị tuyệt đối."
+          },
+          {
+            "from": "m12_nguyen_ham_tich_phan_07_ud_dien_tich",
+            "to": "m12_nguyen_ham_tich_phan_08_the_tich_tron_xoay",
+            "reason": "Thể tích khối tròn xoay mở rộng tích phân diện tích mặt cắt ngang."
+          },
+          {
+            "from": "m12_nguyen_ham_tich_phan_05_tinh_chat_tp",
+            "to": "m12_nguyen_ham_tich_phan_09_ud_vat_li_kinh_te",
+            "reason": "Quãng đường là tích phân của hàm vận tốc theo thời gian."
+          }
+        ]
+      }
     },
     {
       "id": "m12_oxyz",
+      "code": "TOAN12-OXYZ",
+      "subject": "math",
+      "subject_vi": "Toán học",
       "name": "Phương pháp tọa độ trong không gian",
       "tier": 3,
       "grade": 12,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-30",
+      "source": {
+        "reference": "SGK Toán 12 Kết nối tri thức (Chương II & V) & GDPT 2018 (SYL-30)",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": [
+          "SYL-30"
+        ]
+      },
       "topics": [
         "Vectơ và toạ độ trong không gian",
+        "Tích vô hướng, tích có hướng và ứng dụng tính diện tích",
         "Phương trình mặt phẳng",
-        "Phương trình đường thẳng, mặt cầu"
-      ]
+        "Vị trí tương đối hai mặt phẳng và khoảng cách từ điểm đến mặt phẳng",
+        "Phương trình đường thẳng, mặt cầu",
+        "Vị trí tương đối đường thẳng - mặt phẳng và hai đường thẳng",
+        "Công thức tính góc giữa hai đường thẳng, đường và mặt, hai mặt phẳng",
+        "Khoảng cách giữa hai đường thẳng chéo nhau và tiếp diện mặt cầu",
+        "Mô hình hóa định vị không gian 3D bằng hệ trục Oxyz"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "m12_oxyz_01_vecto_oxyz",
+            "title": "Vectơ và toạ độ trong không gian",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_oxyz_02_tich_vo_huong_co_huong",
+            "title": "Tích vô hướng, tích có hướng và ứng dụng tính diện tích",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_oxyz_03_pt_mp",
+            "title": "Phương trình mặt phẳng",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_oxyz_04_vi_tri_mp_kc",
+            "title": "Vị trí tương đối hai mặt phẳng và khoảng cách từ điểm đến mặt phẳng",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_oxyz_05_pt_dt_mc",
+            "title": "Phương trình đường thẳng, mặt cầu",
+            "est_minutes": 105
+          },
+          {
+            "id": "m12_oxyz_06_vi_tri_dt",
+            "title": "Vị trí tương đối đường thẳng - mặt phẳng và hai đường thẳng",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_oxyz_07_goc_oxyz",
+            "title": "Công thức tính góc giữa hai đường thẳng, đường và mặt, hai mặt phẳng",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_oxyz_08_kc_oxyz",
+            "title": "Khoảng cách giữa hai đường thẳng chéo nhau và tiếp diện mặt cầu",
+            "est_minutes": 90
+          },
+          {
+            "id": "m12_oxyz_09_ung_dung_oxyz",
+            "title": "Mô hình hóa định vị không gian 3D bằng hệ trục Oxyz",
+            "est_minutes": 75
+          }
+        ],
+        "edges": [
+          {
+            "from": "m12_oxyz_01_vecto_oxyz",
+            "to": "m12_oxyz_02_tich_vo_huong_co_huong",
+            "reason": "Tích vô hướng và có hướng biểu diễn trực tiếp qua tọa độ vectơ."
+          },
+          {
+            "from": "m12_oxyz_02_tich_vo_huong_co_huong",
+            "to": "m12_oxyz_03_pt_mp",
+            "reason": "Mặt phẳng xác định bởi một điểm và vectơ pháp tuyến (có thể lấy từ tích có hướng)."
+          },
+          {
+            "from": "m12_oxyz_03_pt_mp",
+            "to": "m12_oxyz_04_vi_tri_mp_kc",
+            "reason": "Khoảng cách điểm đến mặt phẳng dùng phương trình tổng quát mặt phẳng."
+          },
+          {
+            "from": "m12_oxyz_02_tich_vo_huong_co_huong",
+            "to": "m12_oxyz_05_pt_dt_mc",
+            "reason": "Đường thẳng cần vectơ chỉ phương, mặt cầu cần tâm và bán kính."
+          },
+          {
+            "from": "m12_oxyz_04_vi_tri_mp_kc",
+            "to": "m12_oxyz_06_vi_tri_dt",
+            "reason": "Xét giao điểm và vị trí tương đối giải hệ phương trình đường và mặt."
+          },
+          {
+            "from": "m12_oxyz_05_pt_dt_mc",
+            "to": "m12_oxyz_06_vi_tri_dt",
+            "reason": "Phương trình tham số đường thẳng dùng để xét giao cắt với mặt phẳng."
+          },
+          {
+            "from": "m12_oxyz_06_vi_tri_dt",
+            "to": "m12_oxyz_07_goc_oxyz",
+            "reason": "Góc trong Oxyz tính qua cosin góc giữa vectơ chỉ phương và pháp tuyến."
+          },
+          {
+            "from": "m12_oxyz_06_vi_tri_dt",
+            "to": "m12_oxyz_08_kc_oxyz",
+            "reason": "Khoảng cách đường chéo nhau và tiếp diện mặt cầu tổng hợp công thức Oxyz."
+          },
+          {
+            "from": "m12_oxyz_08_kc_oxyz",
+            "to": "m12_oxyz_09_ung_dung_oxyz",
+            "reason": "Bài toán radar, bay UAV ứng dụng tọa độ điểm, đường và mặt cầu."
+          }
+        ]
+      }
+    },
+    {
+      "id": "p10_co_hoc",
+      "code": "LY10-CH",
+      "subject": "physics",
+      "subject_vi": "Vật lí",
+      "name": "Vật lí 10: Động học, động lực học và bảo toàn năng lượng",
+      "tier": 1,
+      "grade": 10,
+      "syllabus_id": null,
+      "source": {
+        "reference": "SGK Vật lí 10 Kết nối tri thức (Chương I–VI) — GDPT 2018",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": []
+      },
+      "topics": [
+        "Đối tượng vật lí, phép đo và xử lí sai số thực nghiệm",
+        "Độ dịch chuyển, vận tốc và chuyển động thẳng biến đổi đều",
+        "Sự rơi tự do và chuyển động ném ngang",
+        "Ba định luật Newton và tổng hợp phân tích lực",
+        "Trọng lực, lực căng, lực ma sát và lực cản chất lưu",
+        "Moment lực và điều kiện cân bằng của vật rắn",
+        "Công cơ học, công suất và hiệu suất",
+        "Động năng, thế năng và định luật bảo toàn cơ năng",
+        "Động lượng, định luật bảo toàn động lượng và va chạm"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "p10_co_hoc_01_sai_so",
+            "title": "Đối tượng vật lí, phép đo và xử lí sai số thực nghiệm",
+            "est_minutes": 60
+          },
+          {
+            "id": "p10_co_hoc_02_chuyen_dong_thang",
+            "title": "Độ dịch chuyển, vận tốc và chuyển động thẳng biến đổi đều",
+            "est_minutes": 90
+          },
+          {
+            "id": "p10_co_hoc_03_roi_tu_do",
+            "title": "Sự rơi tự do và chuyển động ném ngang",
+            "est_minutes": 90
+          },
+          {
+            "id": "p10_co_hoc_04_dinh_luat_newton",
+            "title": "Ba định luật Newton và tổng hợp phân tích lực",
+            "est_minutes": 105
+          },
+          {
+            "id": "p10_co_hoc_05_luc_co_hoc",
+            "title": "Trọng lực, lực căng, lực ma sát và lực cản chất lưu",
+            "est_minutes": 90
+          },
+          {
+            "id": "p10_co_hoc_06_moment_can_bang",
+            "title": "Moment lực và điều kiện cân bằng của vật rắn",
+            "est_minutes": 75
+          },
+          {
+            "id": "p10_co_hoc_07_cong_cong_suat",
+            "title": "Công cơ học, công suất và hiệu suất",
+            "est_minutes": 75
+          },
+          {
+            "id": "p10_co_hoc_08_co_nang",
+            "title": "Động năng, thế năng và định luật bảo toàn cơ năng",
+            "est_minutes": 90
+          },
+          {
+            "id": "p10_co_hoc_09_dong_luong",
+            "title": "Động lượng, định luật bảo toàn động lượng và va chạm",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "p10_co_hoc_01_sai_so",
+            "to": "p10_co_hoc_02_chuyen_dong_thang",
+            "reason": "Kỹ năng đo và biểu diễn đồ thị phục vụ khảo sát chuyển động."
+          },
+          {
+            "from": "p10_co_hoc_02_chuyen_dong_thang",
+            "to": "p10_co_hoc_03_roi_tu_do",
+            "reason": "Rơi tự do và ném ngang là trường hợp đặc biệt của chuyển động có gia tốc không đổi."
+          },
+          {
+            "from": "p10_co_hoc_02_chuyen_dong_thang",
+            "to": "p10_co_hoc_04_dinh_luat_newton",
+            "reason": "Định luật Newton liên hệ lực tác dụng với gia tốc chuyển động."
+          },
+          {
+            "from": "p10_co_hoc_04_dinh_luat_newton",
+            "to": "p10_co_hoc_05_luc_co_hoc",
+            "reason": "Phân tích các lực cơ học thường gặp áp dụng định luật II Newton."
+          },
+          {
+            "from": "p10_co_hoc_05_luc_co_hoc",
+            "to": "p10_co_hoc_06_moment_can_bang",
+            "reason": "Cân bằng vật rắn bổ sung quy tắc moment bên cạnh tổng lực bằng 0."
+          },
+          {
+            "from": "p10_co_hoc_04_dinh_luat_newton",
+            "to": "p10_co_hoc_07_cong_cong_suat",
+            "reason": "Công cơ học đo tác dụng sinh công của lực trên độ dịch chuyển."
+          },
+          {
+            "from": "p10_co_hoc_07_cong_cong_suat",
+            "to": "p10_co_hoc_08_co_nang",
+            "reason": "Định lý động năng dẫn tới định luật bảo toàn cơ năng trong trường lực thế."
+          },
+          {
+            "from": "p10_co_hoc_04_dinh_luat_newton",
+            "to": "p10_co_hoc_09_dong_luong",
+            "reason": "Định luật II và III Newton suy ra định luật bảo toàn động lượng hệ kín."
+          }
+        ]
+      }
+    },
+    {
+      "id": "p11_dao_dong_dien",
+      "code": "LY11-DD",
+      "subject": "physics",
+      "subject_vi": "Vật lí",
+      "name": "Vật lí 11: Dao động, sóng và điện trường",
+      "tier": 2,
+      "grade": 11,
+      "syllabus_id": "SYL-13",
+      "source": {
+        "reference": "SGK Vật lí 11 Kết nối tri thức & Chương trình GDTX Vật lí 11 (SYL-13)",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": [
+          "SYL-13"
+        ]
+      },
+      "topics": [
+        "Mô tả dao động điều hòa: biên độ, chu kì, tần số và pha",
+        "Vận tốc, gia tốc và năng lượng trong dao động điều hòa",
+        "Dao động tắt dần, dao động cưỡng bức và hiện tượng cộng hưởng",
+        "Mô tả sóng, sóng dọc, sóng ngang và sóng điện từ",
+        "Giao thoa sóng, sóng dừng và thí nghiệm đo tốc độ truyền âm",
+        "Lực tương tác tĩnh điện (Định luật Coulomb)",
+        "Điện trường, cường độ điện trường và đường sức điện",
+        "Điện thế, hiệu điện thế, tụ điện và năng lượng điện trường",
+        "Cường độ dòng điện, điện trở và định luật Ohm cho mạch kín",
+        "Nguồn điện, năng lượng điện và công suất tiêu thụ"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "p11_dao_dong_dien_01_dd_dieu_hoa",
+            "title": "Mô tả dao động điều hòa: biên độ, chu kì, tần số và pha",
+            "est_minutes": 90
+          },
+          {
+            "id": "p11_dao_dong_dien_02_van_toc_gia_toc_dd",
+            "title": "Vận tốc, gia tốc và năng lượng trong dao động điều hòa",
+            "est_minutes": 90
+          },
+          {
+            "id": "p11_dao_dong_dien_03_dd_tat_dan_cong_huong",
+            "title": "Dao động tắt dần, dao động cưỡng bức và hiện tượng cộng hưởng",
+            "est_minutes": 75
+          },
+          {
+            "id": "p11_dao_dong_dien_04_song_co",
+            "title": "Mô tả sóng, sóng dọc, sóng ngang và sóng điện từ",
+            "est_minutes": 90
+          },
+          {
+            "id": "p11_dao_dong_dien_05_giao_thoa_song_dung",
+            "title": "Giao thoa sóng, sóng dừng và thí nghiệm đo tốc độ truyền âm",
+            "est_minutes": 105
+          },
+          {
+            "id": "p11_dao_dong_dien_06_coulomb",
+            "title": "Lực tương tác tĩnh điện (Định luật Coulomb)",
+            "est_minutes": 75
+          },
+          {
+            "id": "p11_dao_dong_dien_07_dien_truong",
+            "title": "Điện trường, cường độ điện trường và đường sức điện",
+            "est_minutes": 90
+          },
+          {
+            "id": "p11_dao_dong_dien_08_dien_the_tu_dien",
+            "title": "Điện thế, hiệu điện thế, tụ điện và năng lượng điện trường",
+            "est_minutes": 90
+          },
+          {
+            "id": "p11_dao_dong_dien_09_dong_dien_ohm",
+            "title": "Cường độ dòng điện, điện trở và định luật Ohm cho mạch kín",
+            "est_minutes": 90
+          },
+          {
+            "id": "p11_dao_dong_dien_10_nang_luong_cong_suat_dien",
+            "title": "Nguồn điện, năng lượng điện và công suất tiêu thụ",
+            "est_minutes": 75
+          }
+        ],
+        "edges": [
+          {
+            "from": "p11_dao_dong_dien_01_dd_dieu_hoa",
+            "to": "p11_dao_dong_dien_02_van_toc_gia_toc_dd",
+            "reason": "Vận tốc, gia tốc và cơ năng dao động tính từ phương trình li độ."
+          },
+          {
+            "from": "p11_dao_dong_dien_02_van_toc_gia_toc_dd",
+            "to": "p11_dao_dong_dien_03_dd_tat_dan_cong_huong",
+            "reason": "Cơ năng tiêu hao do ma sát giải thích dao động tắt dần và cộng hưởng."
+          },
+          {
+            "from": "p11_dao_dong_dien_01_dd_dieu_hoa",
+            "to": "p11_dao_dong_dien_04_song_co",
+            "reason": "Sóng cơ là sự lan truyền dao động trong môi trường đàn hồi."
+          },
+          {
+            "from": "p11_dao_dong_dien_04_song_co",
+            "to": "p11_dao_dong_dien_05_giao_thoa_song_dung",
+            "reason": "Giao thoa và sóng dừng là kết quả chồng chất các sóng kết hợp."
+          },
+          {
+            "from": "p11_dao_dong_dien_06_coulomb",
+            "to": "p11_dao_dong_dien_07_dien_truong",
+            "reason": "Cường độ điện trường định nghĩa là lực Coulomb trên một đơn vị điện tích thử."
+          },
+          {
+            "from": "p11_dao_dong_dien_07_dien_truong",
+            "to": "p11_dao_dong_dien_08_dien_the_tu_dien",
+            "reason": "Công của lực điện dẫn đến khái niệm điện thế và tụ điện tích trữ năng lượng."
+          },
+          {
+            "from": "p11_dao_dong_dien_08_dien_the_tu_dien",
+            "to": "p11_dao_dong_dien_09_dong_dien_ohm",
+            "reason": "Hiệu điện thế duy trì dòng điện dịch chuyển có hướng trong mạch."
+          },
+          {
+            "from": "p11_dao_dong_dien_09_dong_dien_ohm",
+            "to": "p11_dao_dong_dien_10_nang_luong_cong_suat_dien",
+            "reason": "Công suất điện và hiệu suất nguồn tính từ cường độ dòng điện và suất điện động."
+          }
+        ]
+      }
+    },
+    {
+      "id": "p12_nhiet_tu_hat_nhan",
+      "code": "LY12-NT",
+      "subject": "physics",
+      "subject_vi": "Vật lí",
+      "name": "Vật lí 12: Vật lí nhiệt, khí lí tưởng, từ trường và hạt nhân",
+      "tier": 3,
+      "grade": 12,
+      "syllabus_id": null,
+      "source": {
+        "reference": "SGK Vật lí 12 Kết nối tri thức (Chương I–IV) — GDPT 2018",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": []
+      },
+      "topics": [
+        "Cấu trúc của chất, nội năng và định luật I nhiệt động lực học",
+        "Nhiệt dung riêng, nhiệt nóng chảy và nhiệt hóa hơi riêng",
+        "Mô hình động học phân tử và các định luật chất khí (Boyle, Charles)",
+        "Phương trình trạng thái khí lí tưởng và áp suất theo động học phân tử",
+        "Từ trường, cảm ứng từ và lực từ tác dụng lên dây dẫn mang dòng điện",
+        "Từ thông và hiện tượng cảm ứng điện từ (Định luật Faraday, Lenz)",
+        "Đại cương dòng điện xoay chiều, máy biến áp và sóng điện từ",
+        "Cấu trúc hạt nhân, độ hụt khối và năng lượng liên kết",
+        "Phản ứng hạt nhân, phân hạch và nhiệt hạch",
+        "Hiện tượng phóng xạ, chu kì bán rã và ứng dụng y sinh"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "p12_nhiet_tu_hat_nhan_01_cau_truc_chat_noi_nang",
+            "title": "Cấu trúc của chất, nội năng và định luật I nhiệt động lực học",
+            "est_minutes": 90
+          },
+          {
+            "id": "p12_nhiet_tu_hat_nhan_02_nhiet_dung_chuyen_the",
+            "title": "Nhiệt dung riêng, nhiệt nóng chảy và nhiệt hóa hơi riêng",
+            "est_minutes": 90
+          },
+          {
+            "id": "p12_nhiet_tu_hat_nhan_03_khi_li_tuong",
+            "title": "Mô hình động học phân tử và các định luật chất khí (Boyle, Charles)",
+            "est_minutes": 90
+          },
+          {
+            "id": "p12_nhiet_tu_hat_nhan_04_pt_trang_thai_khi",
+            "title": "Phương trình trạng thái khí lí tưởng và áp suất theo động học phân tử",
+            "est_minutes": 90
+          },
+          {
+            "id": "p12_nhiet_tu_hat_nhan_05_tu_truong_cam_ung",
+            "title": "Từ trường, cảm ứng từ và lực từ tác dụng lên dây dẫn mang dòng điện",
+            "est_minutes": 105
+          },
+          {
+            "id": "p12_nhiet_tu_hat_nhan_06_cam_ung_dien_tu",
+            "title": "Từ thông và hiện tượng cảm ứng điện từ (Định luật Faraday, Lenz)",
+            "est_minutes": 105
+          },
+          {
+            "id": "p12_nhiet_tu_hat_nhan_07_dong_dien_xoay_chieu",
+            "title": "Đại cương dòng điện xoay chiều, máy biến áp và sóng điện từ",
+            "est_minutes": 90
+          },
+          {
+            "id": "p12_nhiet_tu_hat_nhan_08_cau_truc_hat_nhan",
+            "title": "Cấu trúc hạt nhân, độ hụt khối và năng lượng liên kết",
+            "est_minutes": 90
+          },
+          {
+            "id": "p12_nhiet_tu_hat_nhan_09_phan_ung_hat_nhan",
+            "title": "Phản ứng hạt nhân, phân hạch và nhiệt hạch",
+            "est_minutes": 90
+          },
+          {
+            "id": "p12_nhiet_tu_hat_nhan_10_phong_xa",
+            "title": "Hiện tượng phóng xạ, chu kì bán rã và ứng dụng y sinh",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "p12_nhiet_tu_hat_nhan_01_cau_truc_chat_noi_nang",
+            "to": "p12_nhiet_tu_hat_nhan_02_nhiet_dung_chuyen_the",
+            "reason": "Nhiệt lượng truyền cho vật làm thay đổi nhiệt độ hoặc chuyển thể."
+          },
+          {
+            "from": "p12_nhiet_tu_hat_nhan_01_cau_truc_chat_noi_nang",
+            "to": "p12_nhiet_tu_hat_nhan_03_khi_li_tuong",
+            "reason": "Mô hình phân tử giải thích áp suất và nhiệt độ chất khí."
+          },
+          {
+            "from": "p12_nhiet_tu_hat_nhan_03_khi_li_tuong",
+            "to": "p12_nhiet_tu_hat_nhan_04_pt_trang_thai_khi",
+            "reason": "Phương trình Clapeyron tổng hợp các đẳng quá trình của khí lí tưởng."
+          },
+          {
+            "from": "p12_nhiet_tu_hat_nhan_05_tu_truong_cam_ung",
+            "to": "p12_nhiet_tu_hat_nhan_06_cam_ung_dien_tu",
+            "reason": "Biến thiên từ thông qua mạch kín sinh ra suất điện động cảm ứng."
+          },
+          {
+            "from": "p12_nhiet_tu_hat_nhan_06_cam_ung_dien_tu",
+            "to": "p12_nhiet_tu_hat_nhan_07_dong_dien_xoay_chieu",
+            "reason": "Máy phát điện xoay chiều và máy biến áp vận hành dựa trên cảm ứng điện từ."
+          },
+          {
+            "from": "p12_nhiet_tu_hat_nhan_08_cau_truc_hat_nhan",
+            "to": "p12_nhiet_tu_hat_nhan_09_phan_ung_hat_nhan",
+            "reason": "Độ hụt khối quyết định năng lượng tỏa ra hay thu vào của phản ứng hạt nhân."
+          },
+          {
+            "from": "p12_nhiet_tu_hat_nhan_09_phan_ung_hat_nhan",
+            "to": "p12_nhiet_tu_hat_nhan_10_phong_xa",
+            "reason": "Phóng xạ là quá trình phân rã tự phát tuân theo quy luật hàm mũ."
+          }
+        ]
+      }
+    },
+    {
+      "id": "c10_cau_tao_lien_ket",
+      "code": "HOA10-CB",
+      "subject": "chemistry",
+      "subject_vi": "Hóa học",
+      "name": "Hóa học 10: Cấu tạo nguyên tử, bảng tuần hoàn và liên kết hóa học",
+      "tier": 1,
+      "grade": 10,
+      "syllabus_id": null,
+      "source": {
+        "reference": "SGK Hóa học 10 Kết nối tri thức (Chương I–VII) — GDPT 2018",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": []
+      },
+      "topics": [
+        "Thành phần nguyên tử, nguyên tố hóa học và đồng vị",
+        "Lớp, phân lớp và cấu hình electron nguyên tử",
+        "Cấu tạo bảng tuần hoàn và xu hướng biến đổi tính chất nguyên tố",
+        "Quy tắc octet và liên kết ion",
+        "Liên kết cộng hóa trị, liên kết hydrogen và tương tác van der Waals",
+        "Số oxi hóa và cân bằng phản ứng oxi hóa - khử",
+        "Biến thiên enthalpy chuẩn của phản ứng hóa học",
+        "Tốc độ phản ứng hóa học và các yếu tố ảnh hưởng",
+        "Nguyên tố nhóm VIIA (Halogen) và tính chất đơn chất, hợp chất"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "c10_cau_tao_lien_ket_01_nguyen_tu_dong_vi",
+            "title": "Thành phần nguyên tử, nguyên tố hóa học và đồng vị",
+            "est_minutes": 75
+          },
+          {
+            "id": "c10_cau_tao_lien_ket_02_cau_hinh_electron",
+            "title": "Lớp, phân lớp và cấu hình electron nguyên tử",
+            "est_minutes": 90
+          },
+          {
+            "id": "c10_cau_tao_lien_ket_03_bang_tuan_hoan",
+            "title": "Cấu tạo bảng tuần hoàn và xu hướng biến đổi tính chất nguyên tố",
+            "est_minutes": 90
+          },
+          {
+            "id": "c10_cau_tao_lien_ket_04_lien_ket_ion",
+            "title": "Quy tắc octet và liên kết ion",
+            "est_minutes": 75
+          },
+          {
+            "id": "c10_cau_tao_lien_ket_05_lien_ket_cht",
+            "title": "Liên kết cộng hóa trị, liên kết hydrogen và tương tác van der Waals",
+            "est_minutes": 90
+          },
+          {
+            "id": "c10_cau_tao_lien_ket_06_oxi_hoa_khu",
+            "title": "Số oxi hóa và cân bằng phản ứng oxi hóa - khử",
+            "est_minutes": 90
+          },
+          {
+            "id": "c10_cau_tao_lien_ket_07_nang_luong_hoa_hoc",
+            "title": "Biến thiên enthalpy chuẩn của phản ứng hóa học",
+            "est_minutes": 90
+          },
+          {
+            "id": "c10_cau_tao_lien_ket_08_toc_do_phan_ung",
+            "title": "Tốc độ phản ứng hóa học và các yếu tố ảnh hưởng",
+            "est_minutes": 75
+          },
+          {
+            "id": "c10_cau_tao_lien_ket_09_nhom_halogen",
+            "title": "Nguyên tố nhóm VIIA (Halogen) và tính chất đơn chất, hợp chất",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "c10_cau_tao_lien_ket_01_nguyen_tu_dong_vi",
+            "to": "c10_cau_tao_lien_ket_02_cau_hinh_electron",
+            "reason": "Số proton xác định số electron sắp xếp vào các lớp và phân lớp."
+          },
+          {
+            "from": "c10_cau_tao_lien_ket_02_cau_hinh_electron",
+            "to": "c10_cau_tao_lien_ket_03_bang_tuan_hoan",
+            "reason": "Cấu hình electron quyết định vị trí chu kì, nhóm trong bảng tuần hoàn."
+          },
+          {
+            "from": "c10_cau_tao_lien_ket_03_bang_tuan_hoan",
+            "to": "c10_cau_tao_lien_ket_04_lien_ket_ion",
+            "reason": "Độ âm điện và xu hướng đạt cấu hình bền giải thích liên kết ion."
+          },
+          {
+            "from": "c10_cau_tao_lien_ket_04_lien_ket_ion",
+            "to": "c10_cau_tao_lien_ket_05_lien_ket_cht",
+            "reason": "Liên kết cộng hóa trị và tương tác liên phân tử hoàn thiện lý thuyết liên kết."
+          },
+          {
+            "from": "c10_cau_tao_lien_ket_05_lien_ket_cht",
+            "to": "c10_cau_tao_lien_ket_06_oxi_hoa_khu",
+            "reason": "Phân cực liên kết xác định số oxi hóa và sự dịch chuyển electron."
+          },
+          {
+            "from": "c10_cau_tao_lien_ket_05_lien_ket_cht",
+            "to": "c10_cau_tao_lien_ket_07_nang_luong_hoa_hoc",
+            "reason": "Năng lượng liên kết dùng để ước tính biến thiên enthalpy phản ứng."
+          },
+          {
+            "from": "c10_cau_tao_lien_ket_07_nang_luong_hoa_hoc",
+            "to": "c10_cau_tao_lien_ket_08_toc_do_phan_ung",
+            "reason": "Tốc độ phản ứng phụ thuộc nồng độ, nhiệt độ và chất xúc tác."
+          },
+          {
+            "from": "c10_cau_tao_lien_ket_06_oxi_hoa_khu",
+            "to": "c10_cau_tao_lien_ket_09_nhom_halogen",
+            "reason": "Tính oxi hóa mạnh của halogen minh họa quy luật nhóm VIIA và phản ứng oxi hóa - khử."
+          }
+        ]
+      }
+    },
+    {
+      "id": "c11_can_bang_huu_co",
+      "code": "HOA11-HC",
+      "subject": "chemistry",
+      "subject_vi": "Hóa học",
+      "name": "Hóa học 11: Cân bằng hóa học, hợp chất nitrogen-sulfur và hóa hữu cơ",
+      "tier": 2,
+      "grade": 11,
+      "syllabus_id": null,
+      "source": {
+        "reference": "SGK Hóa học 11 Kết nối tri thức (Chương I–VI) — GDPT 2018",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": []
+      },
+      "topics": [
+        "Phản ứng thuận nghịch, hằng số cân bằng Kc và nguyên lí Le Chatelier",
+        "Thuyết Brønsted-Lowry về acid-base, pH và chuẩn độ dung dịch",
+        "Đơn chất nitrogen, ammonia, muối ammonium và nitric acid",
+        "Sulfur, sulfur dioxide và sulfuric acid đặc/loãng",
+        "Đại cương hóa học hữu cơ: nhóm chức, đồng đẳng, đồng phân và phổ IR/MS",
+        "Hydrocarbon no (Alkane): danh pháp, phản ứng thế và cracking",
+        "Hydrocarbon không no (Alkene, Alkyne) và phản ứng cộng, trùng hợp",
+        "Hydrocarbon thơm (Benzene, Toluene) và quy tắc thế vòng thơm",
+        "Dẫn xuất halogen, alcohol và phenol",
+        "Hợp chất carbonyl (Aldehyde, Ketone) và Carboxylic acid"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "c11_can_bang_huu_co_01_can_bang_hh",
+            "title": "Phản ứng thuận nghịch, hằng số cân bằng Kc và nguyên lí Le Chatelier",
+            "est_minutes": 90
+          },
+          {
+            "id": "c11_can_bang_huu_co_02_acid_base_ph",
+            "title": "Thuyết Brønsted-Lowry về acid-base, pH và chuẩn độ dung dịch",
+            "est_minutes": 90
+          },
+          {
+            "id": "c11_can_bang_huu_co_03_nitrogen_ammonia",
+            "title": "Đơn chất nitrogen, ammonia, muối ammonium và nitric acid",
+            "est_minutes": 90
+          },
+          {
+            "id": "c11_can_bang_huu_co_04_sulfur_h2so4",
+            "title": "Sulfur, sulfur dioxide và sulfuric acid đặc/loãng",
+            "est_minutes": 90
+          },
+          {
+            "id": "c11_can_bang_huu_co_05_dai_cuong_huu_co",
+            "title": "Đại cương hóa học hữu cơ: nhóm chức, đồng đẳng, đồng phân và phổ IR/MS",
+            "est_minutes": 105
+          },
+          {
+            "id": "c11_can_bang_huu_co_06_alkane",
+            "title": "Hydrocarbon no (Alkane): danh pháp, phản ứng thế và cracking",
+            "est_minutes": 90
+          },
+          {
+            "id": "c11_can_bang_huu_co_07_alkene_alkyne",
+            "title": "Hydrocarbon không no (Alkene, Alkyne) và phản ứng cộng, trùng hợp",
+            "est_minutes": 90
+          },
+          {
+            "id": "c11_can_bang_huu_co_08_arene",
+            "title": "Hydrocarbon thơm (Benzene, Toluene) và quy tắc thế vòng thơm",
+            "est_minutes": 90
+          },
+          {
+            "id": "c11_can_bang_huu_co_09_dan_xuat_halogen_alcohol",
+            "title": "Dẫn xuất halogen, alcohol và phenol",
+            "est_minutes": 105
+          },
+          {
+            "id": "c11_can_bang_huu_co_10_aldehyde_carboxylic",
+            "title": "Hợp chất carbonyl (Aldehyde, Ketone) và Carboxylic acid",
+            "est_minutes": 105
+          }
+        ],
+        "edges": [
+          {
+            "from": "c11_can_bang_huu_co_01_can_bang_hh",
+            "to": "c11_can_bang_huu_co_02_acid_base_ph",
+            "reason": "Cân bằng điện li của nước và acid/base yếu áp dụng hằng số cân bằng."
+          },
+          {
+            "from": "c11_can_bang_huu_co_01_can_bang_hh",
+            "to": "c11_can_bang_huu_co_03_nitrogen_ammonia",
+            "reason": "Tổng hợp ammonia theo quá trình Haber vận dụng chuyển dịch cân bằng."
+          },
+          {
+            "from": "c11_can_bang_huu_co_03_nitrogen_ammonia",
+            "to": "c11_can_bang_huu_co_04_sulfur_h2so4",
+            "reason": "Hóa học phi kim nitrogen và sulfur đều gắn với xử lí môi trường và mưa acid."
+          },
+          {
+            "from": "c11_can_bang_huu_co_05_dai_cuong_huu_co",
+            "to": "c11_can_bang_huu_co_06_alkane",
+            "reason": "Alkane là dãy đồng đẳng nền tảng để luyện danh pháp IUPAC và đồng phân."
+          },
+          {
+            "from": "c11_can_bang_huu_co_06_alkane",
+            "to": "c11_can_bang_huu_co_07_alkene_alkyne",
+            "reason": "Liên kết đôi và ba mở rộng phản ứng hữu cơ sang cộng và trùng hợp."
+          },
+          {
+            "from": "c11_can_bang_huu_co_07_alkene_alkyne",
+            "to": "c11_can_bang_huu_co_08_arene",
+            "reason": "Hệ liên hợp thơm của arene tạo tính chất khác biệt so với alkene."
+          },
+          {
+            "from": "c11_can_bang_huu_co_06_alkane",
+            "to": "c11_can_bang_huu_co_09_dan_xuat_halogen_alcohol",
+            "reason": "Thế halogen và nhóm hydroxyl gắn vào gốc hydrocarbon tạo alcohol và phenol."
+          },
+          {
+            "from": "c11_can_bang_huu_co_09_dan_xuat_halogen_alcohol",
+            "to": "c11_can_bang_huu_co_10_aldehyde_carboxylic",
+            "reason": "Oxi hóa alcohol thu được hợp chất carbonyl và carboxylic acid."
+          }
+        ]
+      }
+    },
+    {
+      "id": "c12_ester_dien_hoa",
+      "code": "HOA12-NC",
+      "subject": "chemistry",
+      "subject_vi": "Hóa học",
+      "name": "Hóa học 12: Ester-lipid, carbohydrate, amine, polymer và kim loại",
+      "tier": 3,
+      "grade": 12,
+      "syllabus_id": null,
+      "source": {
+        "reference": "SGK Hóa học 12 Kết nối tri thức (Chương I–VIII) — GDPT 2018",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": []
+      },
+      "topics": [
+        "Ester, phản ứng xà phòng hóa và chất béo (Lipid)",
+        "Carbohydrate: glucose, fructose, saccharose, tinh bột và cellulose",
+        "Amine: cấu tạo, danh pháp và tính base",
+        "Amino acid, peptide, protein và enzyme",
+        "Đại cương polymer và vật liệu chất dẻo, tơ, cao su, keo dán",
+        "Thế điện cực chuẩn, pin điện hóa Galvani và sức điện động",
+        "Quá trình điện phân dung dịch và điện phân nóng chảy",
+        "Cấu tạo, tính chất chung, tách kim loại và ăn mòn điện hóa",
+        "Nguyên tố nhóm IA, IIA và xử lí độ cứng của nước",
+        "Đại cương kim loại chuyển tiếp dãy thứ nhất và phức chất"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "c12_ester_dien_hoa_01_ester_lipid",
+            "title": "Ester, phản ứng xà phòng hóa và chất béo (Lipid)",
+            "est_minutes": 90
+          },
+          {
+            "id": "c12_ester_dien_hoa_02_carbohydrate",
+            "title": "Carbohydrate: glucose, fructose, saccharose, tinh bột và cellulose",
+            "est_minutes": 90
+          },
+          {
+            "id": "c12_ester_dien_hoa_03_amine",
+            "title": "Amine: cấu tạo, danh pháp và tính base",
+            "est_minutes": 90
+          },
+          {
+            "id": "c12_ester_dien_hoa_04_amino_acid_protein",
+            "title": "Amino acid, peptide, protein và enzyme",
+            "est_minutes": 105
+          },
+          {
+            "id": "c12_ester_dien_hoa_05_polymer",
+            "title": "Đại cương polymer và vật liệu chất dẻo, tơ, cao su, keo dán",
+            "est_minutes": 90
+          },
+          {
+            "id": "c12_ester_dien_hoa_06_pin_dien",
+            "title": "Thế điện cực chuẩn, pin điện hóa Galvani và sức điện động",
+            "est_minutes": 105
+          },
+          {
+            "id": "c12_ester_dien_hoa_07_dien_phan",
+            "title": "Quá trình điện phân dung dịch và điện phân nóng chảy",
+            "est_minutes": 90
+          },
+          {
+            "id": "c12_ester_dien_hoa_08_dai_cuong_kim_loai",
+            "title": "Cấu tạo, tính chất chung, tách kim loại và ăn mòn điện hóa",
+            "est_minutes": 90
+          },
+          {
+            "id": "c12_ester_dien_hoa_09_nhom_ia_iia",
+            "title": "Nguyên tố nhóm IA, IIA và xử lí độ cứng của nước",
+            "est_minutes": 90
+          },
+          {
+            "id": "c12_ester_dien_hoa_10_kim_loai_chuyen_tiep",
+            "title": "Đại cương kim loại chuyển tiếp dãy thứ nhất và phức chất",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "c12_ester_dien_hoa_01_ester_lipid",
+            "to": "c12_ester_dien_hoa_02_carbohydrate",
+            "reason": "Ester-lipid và carbohydrate là hai nhóm hợp chất hữu cơ sinh học chứa C, H, O."
+          },
+          {
+            "from": "c12_ester_dien_hoa_03_amine",
+            "to": "c12_ester_dien_hoa_04_amino_acid_protein",
+            "reason": "Tính base của nhóm amine kết hợp nhóm carboxyl tạo tính lưỡng tính ở amino acid."
+          },
+          {
+            "from": "c12_ester_dien_hoa_04_amino_acid_protein",
+            "to": "c12_ester_dien_hoa_05_polymer",
+            "reason": "Trùng ngưng amino acid và phản ứng trùng hợp tạo vật liệu polymer."
+          },
+          {
+            "from": "c12_ester_dien_hoa_06_pin_dien",
+            "to": "c12_ester_dien_hoa_07_dien_phan",
+            "reason": "Điện phân là quá trình oxi hóa - khử cưỡng bức ngược chiều pin Galvani."
+          },
+          {
+            "from": "c12_ester_dien_hoa_06_pin_dien",
+            "to": "c12_ester_dien_hoa_08_dai_cuong_kim_loai",
+            "reason": "Dãy thế điện cực chuẩn dự đoán phản ứng kim loại và cơ chế ăn mòn điện hóa."
+          },
+          {
+            "from": "c12_ester_dien_hoa_07_dien_phan",
+            "to": "c12_ester_dien_hoa_08_dai_cuong_kim_loai",
+            "reason": "Điện phân nóng chảy và nhiệt luyện là phương pháp chính để tách kim loại."
+          },
+          {
+            "from": "c12_ester_dien_hoa_08_dai_cuong_kim_loai",
+            "to": "c12_ester_dien_hoa_09_nhom_ia_iia",
+            "reason": "Nhóm IA, IIA minh họa kim loại hoạt động mạnh và ứng dụng thực tiễn."
+          },
+          {
+            "from": "c12_ester_dien_hoa_08_dai_cuong_kim_loai",
+            "to": "c12_ester_dien_hoa_10_kim_loai_chuyen_tiep",
+            "reason": "Kim loại chuyển tiếp mở rộng sang đa trạng thái oxi hóa và liên kết phối trí phức chất."
+          }
+        ]
+      }
+    },
+    {
+      "id": "inf10_python_co_ban",
+      "code": "TIN10-PY",
+      "subject": "informatics",
+      "subject_vi": "Tin học",
+      "name": "Tin học 10: Thông tin, mạng cơ bản và lập trình Python",
+      "tier": 1,
+      "grade": 10,
+      "syllabus_id": null,
+      "source": {
+        "reference": "SGK Tin học 10 Kết nối tri thức (Chủ đề 1–6) — GDPT 2018",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": []
+      },
+      "topics": [
+        "Thông tin, dữ liệu, biểu diễn nhị phân và đơn vị lưu trữ",
+        "Mạng máy tính, Internet, IoT và điện toán đám mây cơ bản",
+        "An toàn thông tin, bản quyền số và ứng xử trên không gian mạng",
+        "Môi trường lập trình Python, biến, kiểu dữ liệu và phép gán",
+        "Cấu trúc rẽ nhánh if-elif-else trong Python",
+        "Vòng lặp for, while và giải thuật lặp cơ bản",
+        "Kiểu danh sách (list) và xâu kí tự (string) trong Python",
+        "Thiết kế hàm, tham số và phạm vi biến trong Python",
+        "Kiểm thử chương trình, nhận diện lỗi cú pháp và lỗi logic"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "inf10_python_co_ban_01_thong_tin_nhi_phan",
+            "title": "Thông tin, dữ liệu, biểu diễn nhị phân và đơn vị lưu trữ",
+            "est_minutes": 75
+          },
+          {
+            "id": "inf10_python_co_ban_02_mang_iot_cloud",
+            "title": "Mạng máy tính, Internet, IoT và điện toán đám mây cơ bản",
+            "est_minutes": 75
+          },
+          {
+            "id": "inf10_python_co_ban_03_dao_duc_so",
+            "title": "An toàn thông tin, bản quyền số và ứng xử trên không gian mạng",
+            "est_minutes": 60
+          },
+          {
+            "id": "inf10_python_co_ban_04_bien_bieu_thuc_py",
+            "title": "Môi trường lập trình Python, biến, kiểu dữ liệu và phép gán",
+            "est_minutes": 75
+          },
+          {
+            "id": "inf10_python_co_ban_05_re_nhanh_py",
+            "title": "Cấu trúc rẽ nhánh if-elif-else trong Python",
+            "est_minutes": 75
+          },
+          {
+            "id": "inf10_python_co_ban_06_vong_lap_py",
+            "title": "Vòng lặp for, while và giải thuật lặp cơ bản",
+            "est_minutes": 90
+          },
+          {
+            "id": "inf10_python_co_ban_07_danh_sach_xau",
+            "title": "Kiểu danh sách (list) và xâu kí tự (string) trong Python",
+            "est_minutes": 90
+          },
+          {
+            "id": "inf10_python_co_ban_08_ham_py",
+            "title": "Thiết kế hàm, tham số và phạm vi biến trong Python",
+            "est_minutes": 90
+          },
+          {
+            "id": "inf10_python_co_ban_09_kiem_thu_go_loi",
+            "title": "Kiểm thử chương trình, nhận diện lỗi cú pháp và lỗi logic",
+            "est_minutes": 75
+          }
+        ],
+        "edges": [
+          {
+            "from": "inf10_python_co_ban_01_thong_tin_nhi_phan",
+            "to": "inf10_python_co_ban_02_mang_iot_cloud",
+            "reason": "Dữ liệu số hóa được truyền tải qua hạ tầng mạng và dịch vụ đám mây."
+          },
+          {
+            "from": "inf10_python_co_ban_02_mang_iot_cloud",
+            "to": "inf10_python_co_ban_03_dao_duc_so",
+            "reason": "Sử dụng mạng và tài nguyên số đòi hỏi tuân thủ an toàn và bản quyền."
+          },
+          {
+            "from": "inf10_python_co_ban_01_thong_tin_nhi_phan",
+            "to": "inf10_python_co_ban_04_bien_bieu_thuc_py",
+            "reason": "Kiểu dữ liệu lập trình biểu diễn thông tin trong bộ nhớ."
+          },
+          {
+            "from": "inf10_python_co_ban_04_bien_bieu_thuc_py",
+            "to": "inf10_python_co_ban_05_re_nhanh_py",
+            "reason": "Biểu thức logic điều khiển câu lệnh rẽ nhánh."
+          },
+          {
+            "from": "inf10_python_co_ban_05_re_nhanh_py",
+            "to": "inf10_python_co_ban_06_vong_lap_py",
+            "reason": "Vòng lặp lặp lại kiểm tra điều kiện và khối lệnh."
+          },
+          {
+            "from": "inf10_python_co_ban_06_vong_lap_py",
+            "to": "inf10_python_co_ban_07_danh_sach_xau",
+            "reason": "Duyệt danh sách và xâu kí tự sử dụng vòng lặp."
+          },
+          {
+            "from": "inf10_python_co_ban_07_danh_sach_xau",
+            "to": "inf10_python_co_ban_08_ham_py",
+            "reason": "Hàm đóng gói thuật toán xử lý danh sách và dữ liệu tái sử dụng."
+          },
+          {
+            "from": "inf10_python_co_ban_08_ham_py",
+            "to": "inf10_python_co_ban_09_kiem_thu_go_loi",
+            "reason": "Kiểm thử từng hàm với bộ dữ liệu biên giúp phát hiện lỗi logic."
+          }
+        ]
+      }
+    },
+    {
+      "id": "inf11_csdl_thuat_toan",
+      "code": "TIN11-CSDL",
+      "subject": "informatics",
+      "subject_vi": "Tin học",
+      "name": "Tin học 11: Hệ điều hành, cơ sở dữ liệu và kĩ thuật lập trình",
+      "tier": 2,
+      "grade": 11,
+      "syllabus_id": "SYL-12",
+      "source": {
+        "reference": "SGK Tin học 11 Kết nối tri thức & Chương trình GDTX Tin học 11 (SYL-12)",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": [
+          "SYL-12"
+        ]
+      },
+      "topics": [
+        "Hệ điều hành, phần mềm nguồn mở và phần mềm trên Internet",
+        "Tìm kiếm thông tin nâng cao, giao tiếp mạng và phòng tránh lừa đảo số",
+        "Giới thiệu hệ cơ sở dữ liệu, bảng, khóa chính và khóa ngoài",
+        "Hệ quản trị cơ sở dữ liệu và bảo mật dữ liệu tổ chức",
+        "Ngôn ngữ truy vấn SQL: tạo bảng, cập nhật và truy vấn SELECT/JOIN",
+        "Kĩ thuật lập trình: mảng một chiều, hai chiều và danh sách liên kết",
+        "Thuật toán tìm kiếm nhị phân và các thuật toán sắp xếp cơ bản",
+        "Đánh giá độ phức tạp thời gian và chia để trị cơ bản",
+        "Đệ quy và tổ chức dự án phần mềm nhỏ"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "inf11_csdl_thuat_toan_01_hdh_phan_mem",
+            "title": "Hệ điều hành, phần mềm nguồn mở và phần mềm trên Internet",
+            "est_minutes": 75
+          },
+          {
+            "id": "inf11_csdl_thuat_toan_02_tim_kiem_an_toan",
+            "title": "Tìm kiếm thông tin nâng cao, giao tiếp mạng và phòng tránh lừa đảo số",
+            "est_minutes": 60
+          },
+          {
+            "id": "inf11_csdl_thuat_toan_03_csdl_quan_he",
+            "title": "Giới thiệu hệ cơ sở dữ liệu, bảng, khóa chính và khóa ngoài",
+            "est_minutes": 90
+          },
+          {
+            "id": "inf11_csdl_thuat_toan_04_he_qtcsdl",
+            "title": "Hệ quản trị cơ sở dữ liệu và bảo mật dữ liệu tổ chức",
+            "est_minutes": 75
+          },
+          {
+            "id": "inf11_csdl_thuat_toan_05_sql_thuc_hanh",
+            "title": "Ngôn ngữ truy vấn SQL: tạo bảng, cập nhật và truy vấn SELECT/JOIN",
+            "est_minutes": 105
+          },
+          {
+            "id": "inf11_csdl_thuat_toan_06_mang_hai_chieu",
+            "title": "Kĩ thuật lập trình: mảng một chiều, hai chiều và danh sách liên kết",
+            "est_minutes": 90
+          },
+          {
+            "id": "inf11_csdl_thuat_toan_07_tim_kiem_sap_xep",
+            "title": "Thuật toán tìm kiếm nhị phân và các thuật toán sắp xếp cơ bản",
+            "est_minutes": 105
+          },
+          {
+            "id": "inf11_csdl_thuat_toan_08_do_phuc_tap_ktlt",
+            "title": "Đánh giá độ phức tạp thời gian và chia để trị cơ bản",
+            "est_minutes": 90
+          },
+          {
+            "id": "inf11_csdl_thuat_toan_09_de_quy_du_an",
+            "title": "Đệ quy và tổ chức dự án phần mềm nhỏ",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "inf11_csdl_thuat_toan_01_hdh_phan_mem",
+            "to": "inf11_csdl_thuat_toan_02_tim_kiem_an_toan",
+            "reason": "Sử dụng hệ điều hành và dịch vụ trực tuyến an toàn là nền tảng thao tác số."
+          },
+          {
+            "from": "inf11_csdl_thuat_toan_01_hdh_phan_mem",
+            "to": "inf11_csdl_thuat_toan_03_csdl_quan_he",
+            "reason": "Hệ cơ sở dữ liệu vận hành trên hạ tầng hệ điều hành để quản lý dữ liệu."
+          },
+          {
+            "from": "inf11_csdl_thuat_toan_03_csdl_quan_he",
+            "to": "inf11_csdl_thuat_toan_04_he_qtcsdl",
+            "reason": "Hệ quản trị CSDL thực thi mô hình quan hệ và phân quyền truy cập."
+          },
+          {
+            "from": "inf11_csdl_thuat_toan_04_he_qtcsdl",
+            "to": "inf11_csdl_thuat_toan_05_sql_thuc_hanh",
+            "reason": "SQL là công cụ chuẩn để tạo lập và khai thác CSDL quan hệ."
+          },
+          {
+            "from": "inf11_csdl_thuat_toan_06_mang_hai_chieu",
+            "to": "inf11_csdl_thuat_toan_07_tim_kiem_sap_xep",
+            "reason": "Tìm kiếm và sắp xếp thao tác trực tiếp trên mảng và danh sách."
+          },
+          {
+            "from": "inf11_csdl_thuat_toan_07_tim_kiem_sap_xep",
+            "to": "inf11_csdl_thuat_toan_08_do_phuc_tap_ktlt",
+            "reason": "Phân tích độ phức tạp giúp so sánh hiệu quả giữa các thuật toán sắp xếp/tìm kiếm."
+          },
+          {
+            "from": "inf11_csdl_thuat_toan_08_do_phuc_tap_ktlt",
+            "to": "inf11_csdl_thuat_toan_09_de_quy_du_an",
+            "reason": "Đệ quy và thiết kế mô-đun hoàn thiện kĩ năng xây dựng chương trình hoàn chỉnh."
+          }
+        ]
+      }
+    },
+    {
+      "id": "inf12_mang_web_ai",
+      "code": "TIN12-AI",
+      "subject": "informatics",
+      "subject_vi": "Tin học",
+      "name": "Tin học 12: Mạng máy tính, tạo trang web HTML/CSS và giới thiệu AI",
+      "tier": 3,
+      "grade": 12,
+      "syllabus_id": null,
+      "source": {
+        "reference": "SGK Tin học 12 Kết nối tri thức (Chủ đề 1–7) — GDPT 2018",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": []
+      },
+      "topics": [
+        "Giới thiệu Trí tuệ nhân tạo (AI), ứng dụng và cảnh báo đạo đức",
+        "Thiết bị mạng (Switch, Router, Access Point) và kết nối LAN/WLAN",
+        "Giao thức mạng, địa chỉ IP và chia sẻ tài nguyên mạng",
+        "Gìn giữ tính nhân văn và phòng ngừa rủi ro trong không gian mạng",
+        "Ngôn ngữ HTML: cấu trúc văn bản, danh sách, bảng và liên kết",
+        "Đa phương tiện và tạo biểu mẫu (Form) trên trang web HTML",
+        "Làm quen CSS: bộ chọn, màu sắc, phông chữ và mô hình hộp",
+        "Bố cục trang web với CSS và hoàn thiện dự án website cá nhân",
+        "Định hướng nghề nghiệp nhóm dịch vụ và quản trị CNTT"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "inf12_mang_web_ai_01_gioi_thieu_ai",
+            "title": "Giới thiệu Trí tuệ nhân tạo (AI), ứng dụng và cảnh báo đạo đức",
+            "est_minutes": 75
+          },
+          {
+            "id": "inf12_mang_web_ai_02_thiet_bi_mang",
+            "title": "Thiết bị mạng (Switch, Router, Access Point) và kết nối LAN/WLAN",
+            "est_minutes": 75
+          },
+          {
+            "id": "inf12_mang_web_ai_03_giao_thuc_tcpip",
+            "title": "Giao thức mạng, địa chỉ IP và chia sẻ tài nguyên mạng",
+            "est_minutes": 90
+          },
+          {
+            "id": "inf12_mang_web_ai_04_van_hoa_mang_12",
+            "title": "Gìn giữ tính nhân văn và phòng ngừa rủi ro trong không gian mạng",
+            "est_minutes": 60
+          },
+          {
+            "id": "inf12_mang_web_ai_05_html_co_ban",
+            "title": "Ngôn ngữ HTML: cấu trúc văn bản, danh sách, bảng và liên kết",
+            "est_minutes": 90
+          },
+          {
+            "id": "inf12_mang_web_ai_06_html_bieu_mau",
+            "title": "Đa phương tiện và tạo biểu mẫu (Form) trên trang web HTML",
+            "est_minutes": 75
+          },
+          {
+            "id": "inf12_mang_web_ai_07_css_dinh_dang",
+            "title": "Làm quen CSS: bộ chọn, màu sắc, phông chữ và mô hình hộp",
+            "est_minutes": 90
+          },
+          {
+            "id": "inf12_mang_web_ai_08_css_bo_cuc",
+            "title": "Bố cục trang web với CSS và hoàn thiện dự án website cá nhân",
+            "est_minutes": 90
+          },
+          {
+            "id": "inf12_mang_web_ai_09_huong_nghiep_cntt",
+            "title": "Định hướng nghề nghiệp nhóm dịch vụ và quản trị CNTT",
+            "est_minutes": 60
+          }
+        ],
+        "edges": [
+          {
+            "from": "inf12_mang_web_ai_02_thiet_bi_mang",
+            "to": "inf12_mang_web_ai_03_giao_thuc_tcpip",
+            "reason": "Giao thức TCP/IP và địa chỉ IP vận hành trên các thiết bị kết nối mạng."
+          },
+          {
+            "from": "inf12_mang_web_ai_03_giao_thuc_tcpip",
+            "to": "inf12_mang_web_ai_04_van_hoa_mang_12",
+            "reason": "Hiểu cách truyền tin trên Internet giúp nhận diện rủi ro bảo mật và giao tiếp nhân văn."
+          },
+          {
+            "from": "inf12_mang_web_ai_03_giao_thuc_tcpip",
+            "to": "inf12_mang_web_ai_05_html_co_ban",
+            "reason": "Trang web phân phối qua giao thức HTTP/TCP sử dụng cấu trúc HTML."
+          },
+          {
+            "from": "inf12_mang_web_ai_05_html_co_ban",
+            "to": "inf12_mang_web_ai_06_html_bieu_mau",
+            "reason": "Biểu mẫu và thẻ đa phương tiện mở rộng cấu trúc HTML cơ bản."
+          },
+          {
+            "from": "inf12_mang_web_ai_05_html_co_ban",
+            "to": "inf12_mang_web_ai_07_css_dinh_dang",
+            "reason": "CSS gắn quy tắc trình bày lên các phần tử HTML."
+          },
+          {
+            "from": "inf12_mang_web_ai_06_html_bieu_mau",
+            "to": "inf12_mang_web_ai_08_css_bo_cuc",
+            "reason": "Bố cục CSS kết hợp các thành phần biểu mẫu và nội dung thành website hoàn chỉnh."
+          },
+          {
+            "from": "inf12_mang_web_ai_07_css_dinh_dang",
+            "to": "inf12_mang_web_ai_08_css_bo_cuc",
+            "reason": "Mô hình hộp và bộ chọn là nền tảng dựng bố cục đa cột."
+          },
+          {
+            "from": "inf12_mang_web_ai_01_gioi_thieu_ai",
+            "to": "inf12_mang_web_ai_09_huong_nghiep_cntt",
+            "reason": "Nhận thức về AI và phát triển web hỗ trợ chọn chuyên ngành CNTT phù hợp."
+          }
+        ]
+      }
+    },
+    {
+      "id": "eng10_nen_tang",
+      "code": "ENG10-GS",
+      "subject": "english",
+      "subject_vi": "Tiếng Anh",
+      "name": "Tiếng Anh 10: Gia đình, môi trường, âm nhạc và ngữ pháp căn bản",
+      "tier": 1,
+      "grade": 10,
+      "syllabus_id": "SYL-31",
+      "source": {
+        "reference": "SGK Tiếng Anh 10 Global Success (Units 1–10) & SYL-31 (GDPT 2018)",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": [
+          "SYL-31"
+        ]
+      },
+      "topics": [
+        "Unit 1: Family Life — Present Simple vs Present Continuous & consonant blends",
+        "Unit 2: Humans and the Environment — Passive Voice, Future & Green Lifestyle",
+        "Unit 3: Music — Compound Sentences, To-infinitives & Bare Infinitives",
+        "Unit 4: For a Better Community — Past Simple vs Past Continuous",
+        "Unit 5: Inventions — Present Perfect, Gerunds and To-infinitives",
+        "Unit 6: Gender Equality — Passive Voice with Modal Verbs",
+        "Unit 7: Viet Nam and International Organisations — Comparatives & Superlatives",
+        "Unit 8: New Ways to Learn — Relative Clauses (Defining & Non-defining)",
+        "Unit 9–10: Protecting the Environment & Ecotourism — Reported Speech & Conditionals"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "eng10_nen_tang_01_u1_family",
+            "title": "Unit 1: Family Life — Present Simple vs Present Continuous & consonant blends",
+            "est_minutes": 75
+          },
+          {
+            "id": "eng10_nen_tang_02_u2_environment",
+            "title": "Unit 2: Humans and the Environment — Passive Voice, Future & Green Lifestyle",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng10_nen_tang_03_u3_music",
+            "title": "Unit 3: Music — Compound Sentences, To-infinitives & Bare Infinitives",
+            "est_minutes": 75
+          },
+          {
+            "id": "eng10_nen_tang_04_u4_community",
+            "title": "Unit 4: For a Better Community — Past Simple vs Past Continuous",
+            "est_minutes": 75
+          },
+          {
+            "id": "eng10_nen_tang_05_u5_inventions",
+            "title": "Unit 5: Inventions — Present Perfect, Gerunds and To-infinitives",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng10_nen_tang_06_u6_gender",
+            "title": "Unit 6: Gender Equality — Passive Voice with Modal Verbs",
+            "est_minutes": 75
+          },
+          {
+            "id": "eng10_nen_tang_07_u7_intl_orgs",
+            "title": "Unit 7: Viet Nam and International Organisations — Comparatives & Superlatives",
+            "est_minutes": 75
+          },
+          {
+            "id": "eng10_nen_tang_08_u8_learning",
+            "title": "Unit 8: New Ways to Learn — Relative Clauses (Defining & Non-defining)",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng10_nen_tang_09_u9_ecotourism",
+            "title": "Unit 9–10: Protecting the Environment & Ecotourism — Reported Speech & Conditionals",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "eng10_nen_tang_01_u1_family",
+            "to": "eng10_nen_tang_02_u2_environment",
+            "reason": "Nắm vững các thì hiện tại hỗ trợ chuyển đổi sang thì tương lai và câu bị động."
+          },
+          {
+            "from": "eng10_nen_tang_02_u2_environment",
+            "to": "eng10_nen_tang_03_u3_music",
+            "reason": "Mở rộng câu đơn sang câu ghép và cấu trúc động từ nguyên mẫu."
+          },
+          {
+            "from": "eng10_nen_tang_01_u1_family",
+            "to": "eng10_nen_tang_04_u4_community",
+            "reason": "So sánh hành động hiện tại với cặp thì quá khứ đơn - quá khứ tiếp diễn."
+          },
+          {
+            "from": "eng10_nen_tang_04_u4_community",
+            "to": "eng10_nen_tang_05_u5_inventions",
+            "reason": "Hiện tại hoàn thành kết nối sự kiện quá khứ với hiện tại."
+          },
+          {
+            "from": "eng10_nen_tang_02_u2_environment",
+            "to": "eng10_nen_tang_06_u6_gender",
+            "reason": "Câu bị động với động từ khuyết thiếu mở rộng từ cấu trúc bị động cơ bản."
+          },
+          {
+            "from": "eng10_nen_tang_03_u3_music",
+            "to": "eng10_nen_tang_07_u7_intl_orgs",
+            "reason": "Câu so sánh giúp diễn đạt quan điểm về tổ chức quốc tế."
+          },
+          {
+            "from": "eng10_nen_tang_03_u3_music",
+            "to": "eng10_nen_tang_08_u8_learning",
+            "reason": "Mệnh đề quan hệ nối ý phức tạp hơn so với câu ghép liên từ."
+          },
+          {
+            "from": "eng10_nen_tang_08_u8_learning",
+            "to": "eng10_nen_tang_09_u9_ecotourism",
+            "reason": "Câu tường thuật và câu điều kiện tổng hợp nền tảng ngữ pháp lớp 10."
+          }
+        ]
+      }
+    },
+    {
+      "id": "eng11_giao_tiep_hoc_thuat",
+      "code": "ENG11-GS",
+      "subject": "english",
+      "subject_vi": "Tiếng Anh",
+      "name": "Tiếng Anh 11: Thế hệ, ASEAN, biến đổi khí hậu và kĩ năng đọc viết",
+      "tier": 2,
+      "grade": 11,
+      "syllabus_id": null,
+      "source": {
+        "reference": "SGK Tiếng Anh 11 Global Success (Units 1–10) — GDPT 2018",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": []
+      },
+      "topics": [
+        "Unit 1: A Long and Healthy Life — Past Simple vs Present Perfect",
+        "Unit 2: The Generation Gap — Modal Verbs (must, have to, should)",
+        "Unit 3: Cities of the Future — Stative Verbs & Linking Verbs",
+        "Unit 4: ASEAN and Viet Nam — Gerunds as Subjects and Objects",
+        "Unit 5: Global Warming — Present & Past Participle Clauses",
+        "Unit 6: Preserving Our Heritage — To-infinitive Clauses",
+        "Unit 7: Education Options for School-leavers — Perfect Gerunds & Participles",
+        "Unit 8: Becoming Independent — Cleft Sentences with It is/was... that",
+        "Unit 9–10: Social Issues & Ecosystems — Linking Words & Compound Nouns"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "eng11_giao_tiep_hoc_thuat_01_u1_health",
+            "title": "Unit 1: A Long and Healthy Life — Past Simple vs Present Perfect",
+            "est_minutes": 75
+          },
+          {
+            "id": "eng11_giao_tiep_hoc_thuat_02_u2_generation",
+            "title": "Unit 2: The Generation Gap — Modal Verbs (must, have to, should)",
+            "est_minutes": 75
+          },
+          {
+            "id": "eng11_giao_tiep_hoc_thuat_03_u3_smart_cities",
+            "title": "Unit 3: Cities of the Future — Stative Verbs & Linking Verbs",
+            "est_minutes": 75
+          },
+          {
+            "id": "eng11_giao_tiep_hoc_thuat_04_u4_asean",
+            "title": "Unit 4: ASEAN and Viet Nam — Gerunds as Subjects and Objects",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng11_giao_tiep_hoc_thuat_05_u5_warming",
+            "title": "Unit 5: Global Warming — Present & Past Participle Clauses",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng11_giao_tiep_hoc_thuat_06_u6_heritage",
+            "title": "Unit 6: Preserving Our Heritage — To-infinitive Clauses",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng11_giao_tiep_hoc_thuat_07_u7_education",
+            "title": "Unit 7: Education Options for School-leavers — Perfect Gerunds & Participles",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng11_giao_tiep_hoc_thuat_08_u8_independent",
+            "title": "Unit 8: Becoming Independent — Cleft Sentences with It is/was... that",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng11_giao_tiep_hoc_thuat_09_u9_social_eco",
+            "title": "Unit 9–10: Social Issues & Ecosystems — Linking Words & Compound Nouns",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "eng11_giao_tiep_hoc_thuat_01_u1_health",
+            "to": "eng11_giao_tiep_hoc_thuat_02_u2_generation",
+            "reason": "Củng cố thì động từ trước khi vận dụng động từ khuyết thiếu diễn đạt nghĩa vụ."
+          },
+          {
+            "from": "eng11_giao_tiep_hoc_thuat_02_u2_generation",
+            "to": "eng11_giao_tiep_hoc_thuat_03_u3_smart_cities",
+            "reason": "Động từ nối và động từ trạng thái mở rộng độ chính xác trong miêu tả."
+          },
+          {
+            "from": "eng11_giao_tiep_hoc_thuat_03_u3_smart_cities",
+            "to": "eng11_giao_tiep_hoc_thuat_04_u4_asean",
+            "reason": "Danh động từ giúp viết câu học thuật về chủ đề khu vực và cộng đồng."
+          },
+          {
+            "from": "eng11_giao_tiep_hoc_thuat_04_u4_asean",
+            "to": "eng11_giao_tiep_hoc_thuat_05_u5_warming",
+            "reason": "Mệnh đề phân từ rút gọn câu ghép phức thành câu súc tích."
+          },
+          {
+            "from": "eng11_giao_tiep_hoc_thuat_05_u5_warming",
+            "to": "eng11_giao_tiep_hoc_thuat_06_u6_heritage",
+            "reason": "Mệnh đề to-infinitive bổ sung cách rút gọn mệnh đề quan hệ chỉ mục đích."
+          },
+          {
+            "from": "eng11_giao_tiep_hoc_thuat_05_u5_warming",
+            "to": "eng11_giao_tiep_hoc_thuat_07_u7_education",
+            "reason": "Phân từ hoàn thành nhấn mạnh trình tự thời gian trước sau giữa hai hành động."
+          },
+          {
+            "from": "eng11_giao_tiep_hoc_thuat_06_u6_heritage",
+            "to": "eng11_giao_tiep_hoc_thuat_08_u8_independent",
+            "reason": "Câu chẻ nhấn mạnh trọng tâm thông tin trong bài nói và bài luận."
+          },
+          {
+            "from": "eng11_giao_tiep_hoc_thuat_08_u8_independent",
+            "to": "eng11_giao_tiep_hoc_thuat_09_u9_social_eco",
+            "reason": "Từ nối mạch lạc và danh từ ghép hoàn thiện kĩ năng viết luận lớp 11."
+          }
+        ]
+      }
+    },
+    {
+      "id": "eng12_on_tap_nang_cao",
+      "code": "ENG12-GS",
+      "subject": "english",
+      "subject_vi": "Tiếng Anh",
+      "name": "Tiếng Anh 12: Đô thị hóa, truyền thông, hướng nghiệp và đọc hiểu học thuật",
+      "tier": 3,
+      "grade": 12,
+      "syllabus_id": null,
+      "source": {
+        "reference": "SGK Tiếng Anh 12 Global Success (Units 1–10) — GDPT 2018",
+        "curriculum": "GDPT 2018 (TT 32/2018/TT-BGDĐT)",
+        "syllabus_ids": []
+      },
+      "topics": [
+        "Unit 1: Life Stories We Admire — Past Tenses & Narrative Cohesion",
+        "Unit 2: A Multicultural World — Articles (a, an, the, zero article)",
+        "Unit 3: Green Living — Verbs with Prepositions & Relative Clauses referring to a whole sentence",
+        "Unit 4: Urbanisation — Present Perfect & Double Comparatives",
+        "Unit 5: The World of Work — Simple, Compound, and Complex Sentences",
+        "Unit 6: Artificial Intelligence — Active and Passive Causatives",
+        "Unit 7: The World of Mass Media — Adverbial Clauses of Manner and Result",
+        "Unit 8: Wildlife Conservation — Adverbial Clauses of Condition and Comparison",
+        "Unit 9–10: Career Paths & Lifelong Learning — Phrasal Verbs & Academic Reading Strategies"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "eng12_on_tap_nang_cao_01_u1_life_stories",
+            "title": "Unit 1: Life Stories We Admire — Past Tenses & Narrative Cohesion",
+            "est_minutes": 75
+          },
+          {
+            "id": "eng12_on_tap_nang_cao_02_u2_multicultural",
+            "title": "Unit 2: A Multicultural World — Articles (a, an, the, zero article)",
+            "est_minutes": 75
+          },
+          {
+            "id": "eng12_on_tap_nang_cao_03_u3_green_living",
+            "title": "Unit 3: Green Living — Verbs with Prepositions & Relative Clauses referring to a whole sentence",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng12_on_tap_nang_cao_04_u4_urbanisation",
+            "title": "Unit 4: Urbanisation — Present Perfect & Double Comparatives",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng12_on_tap_nang_cao_05_u5_work",
+            "title": "Unit 5: The World of Work — Simple, Compound, and Complex Sentences",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng12_on_tap_nang_cao_06_u6_ai_world",
+            "title": "Unit 6: Artificial Intelligence — Active and Passive Causatives",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng12_on_tap_nang_cao_07_u7_media",
+            "title": "Unit 7: The World of Mass Media — Adverbial Clauses of Manner and Result",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng12_on_tap_nang_cao_08_u8_wildlife",
+            "title": "Unit 8: Wildlife Conservation — Adverbial Clauses of Condition and Comparison",
+            "est_minutes": 90
+          },
+          {
+            "id": "eng12_on_tap_nang_cao_09_u9_career_lifelong",
+            "title": "Unit 9–10: Career Paths & Lifelong Learning — Phrasal Verbs & Academic Reading Strategies",
+            "est_minutes": 105
+          }
+        ],
+        "edges": [
+          {
+            "from": "eng12_on_tap_nang_cao_01_u1_life_stories",
+            "to": "eng12_on_tap_nang_cao_02_u2_multicultural",
+            "reason": "Kể chuyện tiểu sử kết hợp sử dụng chính xác mạo từ trong văn bản học thuật."
+          },
+          {
+            "from": "eng12_on_tap_nang_cao_02_u2_multicultural",
+            "to": "eng12_on_tap_nang_cao_03_u3_green_living",
+            "reason": "Mệnh đề quan hệ bổ nghĩa cả câu mở rộng cấu trúc câu phức."
+          },
+          {
+            "from": "eng12_on_tap_nang_cao_03_u3_green_living",
+            "to": "eng12_on_tap_nang_cao_04_u4_urbanisation",
+            "reason": "So sánh kép mô tả xu hướng biến đổi đô thị hóa trong bài đọc và biểu đồ."
+          },
+          {
+            "from": "eng12_on_tap_nang_cao_03_u3_green_living",
+            "to": "eng12_on_tap_nang_cao_05_u5_work",
+            "reason": "Tổng hợp câu đơn, ghép, phức nâng cao điểm tiêu chí đa dạng cấu trúc."
+          },
+          {
+            "from": "eng12_on_tap_nang_cao_05_u5_work",
+            "to": "eng12_on_tap_nang_cao_06_u6_ai_world",
+            "reason": "Cấu trúc truyền khiến chủ động/bị động ứng dụng vào chủ đề công nghệ."
+          },
+          {
+            "from": "eng12_on_tap_nang_cao_05_u5_work",
+            "to": "eng12_on_tap_nang_cao_07_u7_media",
+            "reason": "Mệnh đề trạng ngữ chỉ cách thức và kết quả tăng tính lập luận."
+          },
+          {
+            "from": "eng12_on_tap_nang_cao_07_u7_media",
+            "to": "eng12_on_tap_nang_cao_08_u8_wildlife",
+            "reason": "Mệnh đề trạng ngữ điều kiện và so sánh hoàn thiện hệ thống mệnh đề phụ."
+          },
+          {
+            "from": "eng12_on_tap_nang_cao_08_u8_wildlife",
+            "to": "eng12_on_tap_nang_cao_09_u9_career_lifelong",
+            "reason": "Cụm động từ và chiến lược đọc hiểu tổng hợp toàn bộ kiến thức Tiếng Anh 12."
+          }
+        ]
+      }
     }
   ],
   "edges": [
@@ -142,6 +2501,46 @@
       "from": "m11_hinh_khong_gian",
       "to": "m12_oxyz",
       "reason": "Toạ độ Oxyz biểu diễn quan hệ song song, vuông góc và khoảng cách đã học."
+    },
+    {
+      "from": "p10_co_hoc",
+      "to": "p11_dao_dong_dien",
+      "reason": "Dao động cơ và bảo toàn năng lượng dao động xây dựng trên động học, định luật Newton và cơ năng lớp 10."
+    },
+    {
+      "from": "p11_dao_dong_dien",
+      "to": "p12_nhiet_tu_hat_nhan",
+      "reason": "Từ trường, cảm ứng điện từ và sóng điện từ lớp 12 phát triển từ điện trường, dòng điện và sóng lớp 11."
+    },
+    {
+      "from": "c10_cau_tao_lien_ket",
+      "to": "c11_can_bang_huu_co",
+      "reason": "Cân bằng hóa học, acid-base và cấu trúc hợp chất hữu cơ dựa trên liên kết hóa học và tốc độ phản ứng lớp 10."
+    },
+    {
+      "from": "c11_can_bang_huu_co",
+      "to": "c12_ester_dien_hoa",
+      "reason": "Ester, carbohydrate, amine và pin điện lớp 12 phát triển từ hợp chất hữu cơ và cân bằng dung dịch lớp 11."
+    },
+    {
+      "from": "inf10_python_co_ban",
+      "to": "inf11_csdl_thuat_toan",
+      "reason": "Thuật toán tìm kiếm, sắp xếp và lập trình dữ liệu lớp 11 dựa trên cấu trúc điều khiển, danh sách và hàm Python lớp 10."
+    },
+    {
+      "from": "inf11_csdl_thuat_toan",
+      "to": "inf12_mang_web_ai",
+      "reason": "Thiết kế trang web, giao thức mạng và định hướng AI lớp 12 kế thừa kiến thức hệ điều hành, CSDL và thuật toán lớp 11."
+    },
+    {
+      "from": "eng10_nen_tang",
+      "to": "eng11_giao_tiep_hoc_thuat",
+      "reason": "Mệnh đề phân từ, danh động từ và kĩ năng đọc viết lớp 11 mở rộng từ các thì, bị động và mệnh đề quan hệ lớp 10."
+    },
+    {
+      "from": "eng11_giao_tiep_hoc_thuat",
+      "to": "eng12_on_tap_nang_cao",
+      "reason": "Đọc hiểu học thuật, mệnh đề trạng ngữ và tổng ôn kĩ năng lớp 12 phát triển trên nền ngữ pháp và từ vựng học thuật lớp 11."
     }
   ]
 }
