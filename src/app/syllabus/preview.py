@@ -288,16 +288,12 @@ def preview_syllabus(
         confidence = model_draft.confidence
         guidance_message = model_draft.guidance_message or default_guidance_message(input_type)
         classification_reason = model_draft.classification_reason
-        program_courses = (
-            list(model_draft.program_courses)
-            if model_draft.program_courses
-            else (offline_courses if input_type == "program_curriculum" else [])
-        )
-        program_edges = (
-            list(model_draft.program_edges)
-            if model_draft.program_edges
-            else (offline_edges if input_type == "program_curriculum" else [])
-        )
+        if input_type == "program_curriculum":
+            program_courses = list(model_draft.program_courses) or list(offline_courses)
+            program_edges = list(model_draft.program_edges) or list(offline_edges)
+        else:
+            program_courses = []
+            program_edges = []
     # Every edge must join two of the courses shown, whichever source each came from.
     codes = {course["code"] for course in program_courses}
     program_edges = [

@@ -378,6 +378,40 @@ def test_nfd_vietnamese_topics_dedup_and_blank_pages_citation():
 
 
 def test_program_curriculum_is_accepted_and_tagged_as_program_curriculum():
+    curriculum_pages = [
+        (
+            "CHƯƠNG TRÌNH ĐÀO TẠO NGÀNH CNTT\n"
+            "- CSC10012: Cơ sở lập trình (4 TC, BB)\n"
+            "- CSC10003: Phương pháp lập trình hướng đối tượng (4 TC, BB)\n"
+        )
+    ]
     curriculum = answer(document_kind="program_curriculum")
-    draft = extract_syllabus(FakeLLM({"<document_text>": curriculum}), PAGES)
+    draft = extract_syllabus(FakeLLM({"<document_text>": curriculum}), curriculum_pages)
     assert draft.input_type == "program_curriculum"
+
+
+def test_single_course_curriculum_override_resets_guidance_and_clears_program_courses():
+    misclassified = answer(
+        document_kind="program_curriculum",
+        input_type="program_curriculum",
+        confidence=0.98,
+        classification_reason="Mentions Program LOs.",
+        guidance_message="Program curriculum.",
+        program_courses=[
+            {
+                "code": "CSC10014",
+                "title": "Nhập môn trợ lý ảo",
+                "credits": 4,
+                "tier": 1,
+                "source_page": 1,
+            }
+        ],
+        program_edges=[],
+    )
+    draft = extract_syllabus(FakeLLM({"<document_text>": misclassified}), PAGES)
+    assert draft.input_type == "detailed_weekly"
+    assert draft.guidance_message != "Program curriculum."
+    assert draft.classification_reason != "Mentions Program LOs."
+    assert draft.confidence != 0.98
+    assert draft.program_courses == []
+    assert draft.program_edges == []
