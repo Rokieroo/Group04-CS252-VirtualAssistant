@@ -9,6 +9,7 @@ import pytest
 from conftest import make_pdf, register
 
 from app.ingest import MAX_UPLOAD_BYTES, PAGE_CHARS
+from app.ingest.pdf import _layers, _sample_indices
 from assistant.backend.models import Source
 
 
@@ -418,3 +419,41 @@ def test_upload_material_kind_and_created_at_roundtrip(
     assert lib_by_title["mat_1_slides.pdf"]["created_at"] == "2030-01-07T00:00:00Z"
     assert lib_by_title["mat_2_textbook.pdf"]["material_kind"] == "textbook"
     assert lib_by_title["plain_notes.pdf"]["material_kind"] is None
+
+
+class _FakePage:
+    def __init__(self, plain: str, layout: str):
+        self._plain = plain
+        self._layout = layout
+        self.layout_calls = 0
+
+    def extract_text(self, extraction_mode: str | None = None) -> str:
+        if extraction_mode == "layout":
+            self.layout_calls += 1
+            return self._layout
+        return self._plain
+
+
+def test_pdf_sample_indices_picks_up_to_three_representative_pages():
+    assert _sample_indices(0) == []
+    assert _sample_indices(1) == [0]
+    assert _sample_indices(2) == [0, 1]
+    assert _sample_indices(3) == [0, 1, 2]
+    assert _sample_indices(5) == [0, 2, 4]
+    assert _sample_indices(10) == [0, 5, 9]
+
+
+def test_pdf_layers_skips_full_layout_extraction_when_sample_is_clean():
+    pages = [_FakePage(f"line 1\nline 2 p{i}", f"line 1\nline 2 p{i}") for i in range(6)]
+    result = _layers(pages)
+    assert result == [f"line 1\nline 2 p{i}" for i in range(6)]
+    assert [p.layout_calls for p in pages] == [1, 0, 0, 1, 0, 1]
+
+
+def test_pdf_layers_uses_layout_mode_for_fragmented_pages_without_resampling():
+    plain = "W1\nIntro\nCLO1\nLecture"
+    layout = "W1   Intro   CLO1   Lecture"
+    pages = [_FakePage(plain, layout) for _ in range(6)]
+    result = _layers(pages)
+    assert result == ["W1 | Intro | CLO1 | Lecture"] * 6
+    assert [p.layout_calls for p in pages] == [1, 1, 1, 1, 1, 1]
