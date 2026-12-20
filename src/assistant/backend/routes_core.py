@@ -39,6 +39,7 @@ from app.roadmap import (
     prerequisites,
     week_sort_key,
 )
+from app.roadmap.duration import allocate_durations, weekly_minutes
 from app.roadmap.builder import propose_prerequisites_outcome
 from app.roadmap.graph import would_create_cycle_adjacency
 from app.syllabus import (
@@ -455,6 +456,30 @@ def _build_roadmap(
         )
         for spec in link(specs)
     ]
+    topic_nodes = [n for n in nodes if n.type == "topic"]
+    milestone_nodes = [n for n in nodes if n.type == "milestone"]
+    if not data.nodes and topic_nodes:
+        user_weekly_hours = getattr(user, "weekly_hours", None)
+        course_credits = getattr(course, "credits", None)
+        weekly_budget = (
+            round(float(user_weekly_hours) * 60)
+            if user_weekly_hours and float(user_weekly_hours) > 0
+            else (
+                weekly_minutes(float(course_credits))
+                if course_credits and float(course_credits) > 0
+                else None
+            )
+        )
+        if weekly_budget:
+            allocations = allocate_durations(
+                topic_nodes,
+                weekly_budget=weekly_budget,
+                milestones=milestone_nodes,
+            )
+            for node in topic_nodes:
+                allocated = allocations.get(node.id)
+                if allocated and allocated > 0:
+                    node.duration_minutes = allocated
     db.add_all(nodes)
     db.flush()
     persist_generated_edges(db, roadmap, nodes)
