@@ -633,11 +633,11 @@ resources:
     kind: reading
     subjects: [prog, prog.basics]
 
-  - title: "Python Tutorial: One-Dimensional Arrays, Lists and Data Structures"
+  - title: "Python Tutorial: Lists, Tuples, Sets and Dictionaries"
     url: https://docs.python.org/3/tutorial/datastructures.html
     license: ALL-RIGHTS-RESERVED
     kind: reading
-    subjects: [prog, prog.basics, ds.lists]
+    subjects: [prog, prog.basics]
 
   - title: "Python Tutorial: Input and Output (File I/O)"
     url: https://docs.python.org/3/tutorial/inputoutput.html
@@ -663,11 +663,11 @@ resources:
     course: Introduction to Computer Science and Programming in Python
     subjects: [prog, prog.basics]
 
-  - title: "C/C++ Pointers and Dynamic Memory Allocation"
+  - title: "C Pointer Declarations and Arithmetic"
     url: https://en.cppreference.com/w/c/language/pointer
     license: ALL-RIGHTS-RESERVED
     kind: reading
-    subjects: [prog, prog.basics, prog.systems]
+    subjects: [prog, prog.basics]
 
   - title: "C/C++ Structs, Strings and File I/O"
     url: https://en.cppreference.com/w/c/language/struct
@@ -780,12 +780,12 @@ resources:
     course: Calculus Volume 3
     subjects: [math.calculus]
 
-  - title: "4.7 Maxima/Minima Problems and Optimization"
+  - title: "4.7 Maxima/Minima Problems"
     url: https://openstax.org/books/calculus-volume-3/pages/4-7-maxima-minima-problems
     license: CC-BY-NC-SA-4.0
     kind: book
     course: Calculus Volume 3
-    subjects: [math.analysis, math.calculus, math.optimization]
+    subjects: [math.analysis, math.calculus]
 
   - title: "MIT 18.01SC: Derivatives, Chain Rule, Integration and Optimization"
     url: https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/
@@ -821,8 +821,8 @@ resources:
     subjects: [math.analysis, math.calculus, math.optimization]
 
   # --- math.algebra / math.linear: Linear Algebra ------------------------------
-  - title: "MIT 18.06SC: Linear Algebra — Vectors, Linear Systems and Matrix Operations"
-    url: https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/
+  - title: "MIT 18.06SC Unit I: Ax = b and the Four Subspaces"
+    url: https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/
     license: CC-BY-NC-SA-4.0
     kind: video
     code: "18.06SC"
@@ -830,7 +830,7 @@ resources:
     course: Linear Algebra
     subjects: [math.algebra, math.linear]
 
-  - title: "MIT 18.06SC: Eigenvalues, Eigenvectors and Matrix Decompositions (SVD)"
+  - title: "MIT 18.06SC Unit II: Least Squares, Determinants and Eigenvalues"
     url: https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/
     license: CC-BY-NC-SA-4.0
     kind: video
@@ -839,23 +839,32 @@ resources:
     course: Linear Algebra
     subjects: [math.linear]
 
-  - title: "11.5 Matrices and Matrix Operations for Linear Systems"
+  - title: "MIT 18.06SC Unit III: Positive Definite Matrices and Applications"
+    url: https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/positive-definite-matrices-and-applications/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "18.06SC"
+    year: 2011
+    course: Linear Algebra
+    subjects: [math.linear]
+
+  - title: "11.5 Matrices and Matrix Operations"
     url: https://openstax.org/books/algebra-and-trigonometry-2e/pages/11-5-matrices-and-matrix-operations
     license: CC-BY-NC-SA-4.0
     kind: book
     course: Algebra and Trigonometry 2e
-    subjects: [math.algebra, math.linear]
+    subjects: [math.algebra]
 
-  - title: "NumPy Linear Algebra: Vectors, Matrices, Eigenvalues and SVD Decompositions"
+  - title: "NumPy Linear Algebra Reference"
     url: https://numpy.org/doc/stable/reference/routines.linalg.html
     license: ALL-RIGHTS-RESERVED
     kind: reading
-    subjects: [math.algebra, math.linear]
+    subjects: [prog, prog.basics]
 
-  - title: "System of linear equations and vectors"
+  - title: "System of linear equations"
     url: https://en.wikipedia.org/wiki/System_of_linear_equations
     license: CC-BY-SA-4.0
-    subjects: [math.algebra, math.linear]
+    subjects: [math.algebra]
 
   - title: "Matrix operations and rank"
     url: https://en.wikipedia.org/wiki/Rank_(linear_algebra)
@@ -921,11 +930,29 @@ resources:
     kind: reading
     subjects: [ds.trees, ds.algorithms]
 
-  - title: "Open Data Structures: One-Dimensional Arrays, Lists, Stacks and Queues"
+  - title: "Open Data Structures: Chapter 1 — Introduction (Interfaces and Big-O)"
     url: https://opendatastructures.org/ods-python/1_Introduction.html
     license: CC-BY-4.0
     kind: book
+    subjects: [ds]
+
+  - title: "Open Data Structures: Chapter 2 — Array-Based Lists"
+    url: https://opendatastructures.org/ods-python/2_Array_Based_Lists.html
+    license: CC-BY-4.0
+    kind: book
     subjects: [ds, ds.lists]
+
+  - title: "Open Data Structures: Chapter 3 — Linked Lists"
+    url: https://opendatastructures.org/ods-python/3_Linked_Lists.html
+    license: CC-BY-4.0
+    kind: book
+    subjects: [ds, ds.lists]
+
+  - title: "Open Data Structures: Chapter 11 — Sorting Algorithms"
+    url: https://opendatastructures.org/ods-python/11_Sorting_Algorithms.html
+    license: CC-BY-4.0
+    kind: book
+    subjects: [ds.algorithms]
 
   - title: "Open Data Structures: Hash Tables"
     url: https://opendatastructures.org/ods-python/5_Hash_Tables.html
@@ -945,12 +972,22 @@ resources:
     kind: reading
     subjects: [ds.algorithms]
 
-  - title: "One-dimensional arrays, linked lists, stacks and queues"
+  - title: "Linked list"
     url: https://en.wikipedia.org/wiki/Linked_list
     license: CC-BY-SA-4.0
-    subjects: [ds, ds.lists]
+    subjects: [ds.lists]
 
-  - title: "Sorting and searching"
+  - title: "Stack (abstract data type)"
+    url: https://en.wikipedia.org/wiki/Stack_(abstract_data_type)
+    license: CC-BY-SA-4.0
+    subjects: [ds.lists]
+
+  - title: "Queue (abstract data type)"
+    url: https://en.wikipedia.org/wiki/Queue_(abstract_data_type)
+    license: CC-BY-SA-4.0
+    subjects: [ds.lists]
+
+  - title: "Sorting algorithm"
     url: https://en.wikipedia.org/wiki/Sorting_algorithm
     license: CC-BY-SA-4.0
     subjects: [ds.algorithms]
@@ -966,26 +1003,26 @@ resources:
     subjects: [ds]
 
   # --- math.probability / math.stats: Probability and Statistics ---------------
-  - title: "3.1 Conditional Probability and Bayes' Theorem"
+  - title: "3.1 Probability Terminology"
     url: https://openstax.org/books/introductory-statistics-2e/pages/3-1-terminology
     license: CC-BY-NC-SA-4.0
     kind: book
     course: Introductory Statistics 2e
-    subjects: [math.probability, math.stats]
+    subjects: [math.probability]
 
-  - title: "4.1 Random Variables and Expectations"
+  - title: "4.1 Probability Distribution Function for a Discrete Random Variable"
     url: https://openstax.org/books/introductory-statistics-2e/pages/4-1-probability-distribution-function-pdf-for-a-discrete-random-variable
     license: CC-BY-NC-SA-4.0
     kind: book
     course: Introductory Statistics 2e
-    subjects: [math.probability, math.stats]
+    subjects: [math.probability]
 
-  - title: "6.1 Normal and Bernoulli Distributions"
+  - title: "6.1 The Standard Normal Distribution"
     url: https://openstax.org/books/introductory-statistics-2e/pages/6-1-the-standard-normal-distribution
     license: CC-BY-NC-SA-4.0
     kind: book
     course: Introductory Statistics 2e
-    subjects: [math.probability, math.stats]
+    subjects: [math.probability]
 
   - title: "9.1 Hypothesis Testing"
     url: https://openstax.org/books/introductory-statistics-2e/pages/9-1-null-and-alternative-hypotheses
@@ -994,14 +1031,28 @@ resources:
     course: Introductory Statistics 2e
     subjects: [math.stats]
 
-  - title: "MIT 18.05: Probability, Random Variables, Bayes' Theorem and Hypothesis Testing"
-    url: https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/
+  - title: "10.3 Comparing Two Independent Population Proportions"
+    url: https://openstax.org/books/introductory-statistics-2e/pages/10-3-comparing-two-independent-population-proportions
     license: CC-BY-NC-SA-4.0
-    kind: course
+    kind: book
+    course: Introductory Statistics 2e
+    subjects: [math.stats]
+
+  - title: "11.2 Goodness-of-Fit Test"
+    url: https://openstax.org/books/introductory-statistics-2e/pages/11-2-goodness-of-fit-test
+    license: CC-BY-NC-SA-4.0
+    kind: book
+    course: Introductory Statistics 2e
+    subjects: [math.stats]
+
+  - title: "MIT 18.05 Class 3 Prep: Conditional Probability and Bayes' Theorem"
+    url: https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/resources/mit18_05_s22_class03-prep_pdf/
+    license: CC-BY-NC-SA-4.0
+    kind: reading
     code: "18.05"
     year: 2022
     course: Introduction to Probability and Statistics
-    subjects: [math.probability, math.stats]
+    subjects: [math.probability]
 
   - title: "MIT 6.041SC: Probabilistic Systems, Distributions and Maximum Likelihood"
     url: https://ocw.mit.edu/courses/6-041sc-probabilistic-systems-analysis-and-applied-probability-fall-2013/
@@ -1014,6 +1065,11 @@ resources:
 
   - title: "Conditional probability and Bayes' theorem"
     url: https://en.wikipedia.org/wiki/Bayes%27_theorem
+    license: CC-BY-SA-4.0
+    subjects: [math.probability, math.stats]
+
+  - title: "Conditional probability"
+    url: https://en.wikipedia.org/wiki/Conditional_probability
     license: CC-BY-SA-4.0
     subjects: [math.probability, math.stats]
 
@@ -1042,10 +1098,15 @@ resources:
     course: Database Systems
     subjects: [db, db.sql]
 
-  - title: "Stanford CS145: Relational Data Model and SQL"
-    url: https://web.stanford.edu/class/cs145/
+  - title: "PostgreSQL Tutorial: The SQL Language"
+    url: https://www.postgresql.org/docs/current/tutorial-sql.html
     license: ALL-RIGHTS-RESERVED
-    kind: course
+    kind: reading
+    subjects: [db, db.sql]
+
+  - title: "Relational algebra"
+    url: https://en.wikipedia.org/wiki/Relational_algebra
+    license: CC-BY-SA-4.0
     subjects: [db, db.sql]
 
   - title: "Introduction to Relational Algebra and Relational Data Model in DBMS"
@@ -1161,27 +1222,68 @@ resources:
     kind: book
     subjects: [os.files]
 
-  - title: "Ext4 File Systems and Disk Layout"
+  - title: "Ext4 Filesystem Documentation"
     url: https://www.kernel.org/doc/html/latest/filesystems/ext4/index.html
     license: ALL-RIGHTS-RESERVED
     kind: reading
     subjects: [os.files]
 
+  - title: "File system"
+    url: https://en.wikipedia.org/wiki/File_system
+    license: CC-BY-SA-4.0
+    subjects: [os.files]
+
   # --- ml / ml.supervised / ml.neural / ml.clustering: Machine Learning --------
-  - title: "MIT 6.867: Machine Learning — Regression, Regularization, Decision Trees and Neural Networks"
-    url: https://ocw.mit.edu/courses/6-867-machine-learning-fall-2006/
+  - title: "MIT 6.867 Lecture 1: Linear Classification and Perceptron"
+    url: https://ocw.mit.edu/courses/6-867-machine-learning-fall-2006/resources/lec1/
     license: CC-BY-NC-SA-4.0
-    kind: course
+    kind: reading
     code: "6.867"
     year: 2006
     course: Machine Learning
-    subjects: [ml, ml.supervised, ml.neural, ml.clustering]
+    subjects: [ml, ml.supervised]
 
-  - title: "Stanford CS229: Machine Learning — Linear and Logistic Regression, Bias-Variance and Regularization"
-    url: https://cs229.stanford.edu/
+  - title: "MIT 6.867 Lecture 4: Regularization and Logistic Regression"
+    url: https://ocw.mit.edu/courses/6-867-machine-learning-fall-2006/resources/lec4/
+    license: CC-BY-NC-SA-4.0
+    kind: reading
+    code: "6.867"
+    year: 2006
+    course: Machine Learning
+    subjects: [ml.supervised]
+
+  - title: "MIT 6.867 Lecture 5: Linear Regression, Bias and Variance"
+    url: https://ocw.mit.edu/courses/6-867-machine-learning-fall-2006/resources/lec5/
+    license: CC-BY-NC-SA-4.0
+    kind: reading
+    code: "6.867"
+    year: 2006
+    course: Machine Learning
+    subjects: [ml.supervised]
+
+  - title: "Stanford CS229 Notes: Linear Regression and Logistic Regression"
+    url: https://cs229.stanford.edu/notes2020spring/cs229-notes1.pdf
     license: ALL-RIGHTS-RESERVED
-    kind: course
-    subjects: [ml, ml.supervised, ml.neural, ml.clustering]
+    kind: reading
+    subjects: [ml, ml.supervised]
+
+  - title: "Stanford CS229 Notes: Learning Theory and Bias-Variance Tradeoff"
+    url: https://cs229.stanford.edu/notes2020spring/cs229-notes4.pdf
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ml.supervised]
+
+  - title: "Stanford CS229 Notes: Regularization and Model Selection"
+    url: https://cs229.stanford.edu/notes2020spring/cs229-notes5.pdf
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ml.supervised]
+
+  - title: "Stanford CS229 Notes: k-Means Clustering"
+    url: https://cs229.stanford.edu/notes2020spring/cs229-notes7a.pdf
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ml.clustering]
 
   - title: "4.3 Correlation and Linear Regression Analysis"
     url: https://openstax.org/books/principles-data-science/pages/4-3-correlation-and-linear-regression-analysis
@@ -1190,20 +1292,35 @@ resources:
     course: Principles of Data Science
     subjects: [ml, ml.supervised]
 
-  - title: "Principles of Data Science: Decision Trees, Clustering and Neural Networks"
+  - title: "6.1 What Is Machine Learning?"
     url: https://openstax.org/books/principles-data-science/pages/6-1-what-is-machine-learning
     license: CC-BY-NC-SA-4.0
     kind: book
     course: Principles of Data Science
-    subjects: [ml, ml.supervised, ml.clustering, ml.neural]
+    subjects: [ml]
 
-  - title: "Linear and logistic regression"
+  - title: "Logistic regression"
     url: https://en.wikipedia.org/wiki/Logistic_regression
     license: CC-BY-SA-4.0
-    subjects: [ml, ml.supervised]
+    subjects: [ml.supervised]
+
+  - title: "Matrix factorization (recommender systems)"
+    url: https://en.wikipedia.org/wiki/Matrix_factorization_(recommender_systems)
+    license: CC-BY-SA-4.0
+    subjects: [ml]
+
+  - title: "Collaborative filtering"
+    url: https://en.wikipedia.org/wiki/Collaborative_filtering
+    license: CC-BY-SA-4.0
+    subjects: [ml]
 
   - title: "Bias-variance tradeoff and regularization"
     url: https://en.wikipedia.org/wiki/Bias%E2%80%93variance_tradeoff
+    license: CC-BY-SA-4.0
+    subjects: [ml, ml.supervised]
+
+  - title: "Regularization (mathematics)"
+    url: https://en.wikipedia.org/wiki/Regularization_(mathematics)
     license: CC-BY-SA-4.0
     subjects: [ml, ml.supervised]
 
@@ -1222,21 +1339,76 @@ resources:
     license: CC-BY-SA-4.0
     subjects: [ml.neural]
 
-  # --- ai / ai.search / ai.logic / ai.nlp: Artificial Intelligence -------------
-  - title: "MIT 6.034: Artificial Intelligence — Heuristic Search, Constraint Satisfaction and Bayesian Networks"
-    url: https://ocw.mit.edu/courses/6-034-artificial-intelligence-fall-2010/
+  - title: "Neural network (machine learning)"
+    url: https://en.wikipedia.org/wiki/Artificial_neural_network
+    license: CC-BY-SA-4.0
+    subjects: [ml.neural]
+
+  - title: "MIT 6.034 Lecture 12A: Neural Nets"
+    url: https://ocw.mit.edu/courses/6-034-artificial-intelligence-fall-2010/resources/lecture-12a-neural-nets/
     license: CC-BY-NC-SA-4.0
     kind: video
     code: "6.034"
     year: 2010
     course: Artificial Intelligence
-    subjects: [ai, ai.search, ai.logic]
+    subjects: [ml.neural]
 
-  - title: "UC Berkeley CS188: Heuristic Search (A*), Adversarial Search, Bayesian Networks and Reinforcement Learning"
-    url: https://inst.eecs.berkeley.edu/~cs188/
+  # --- ai / ai.search / ai.logic / ai.nlp: Artificial Intelligence -------------
+  - title: "MIT 6.034 Lecture 5: Optimal Search, Branch and Bound, and A*"
+    url: https://ocw.mit.edu/courses/6-034-artificial-intelligence-fall-2010/resources/lecture-5-search-optimal-branch-and-bound-a/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "6.034"
+    year: 2010
+    course: Artificial Intelligence
+    subjects: [ai.search]
+
+  - title: "MIT 6.034 Lecture 7: Constraint Propagation"
+    url: https://ocw.mit.edu/courses/6-034-artificial-intelligence-fall-2010/resources/lecture-7-constraints-interpreting-line-drawings/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "6.034"
+    year: 2010
+    course: Artificial Intelligence
+    subjects: [ai.search]
+
+  - title: "MIT 6.034 Lecture 21: Probabilistic Inference"
+    url: https://ocw.mit.edu/courses/6-034-artificial-intelligence-fall-2010/resources/lecture-21-probabilistic-inference-i/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "6.034"
+    year: 2010
+    course: Artificial Intelligence
+    subjects: [ai.logic]
+
+  - title: "UC Berkeley CS188 Notes: Search (BFS, DFS, UCS, A*)"
+    url: https://inst.eecs.berkeley.edu/~cs188/textbook/search/
     license: ALL-RIGHTS-RESERVED
-    kind: course
-    subjects: [ai, ai.search, ai.logic]
+    kind: reading
+    subjects: [ai, ai.search]
+
+  - title: "UC Berkeley CS188 Notes: Adversarial Search and Games"
+    url: https://inst.eecs.berkeley.edu/~cs188/textbook/games/
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ai.search]
+
+  - title: "UC Berkeley CS188 Notes: Constraint Satisfaction Problems"
+    url: https://inst.eecs.berkeley.edu/~cs188/textbook/csp/
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ai.search]
+
+  - title: "UC Berkeley CS188 Notes: Bayesian Networks"
+    url: https://inst.eecs.berkeley.edu/~cs188/textbook/bayes-nets/
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ai.logic]
+
+  - title: "Intelligent agent"
+    url: https://en.wikipedia.org/wiki/Intelligent_agent
+    license: CC-BY-SA-4.0
+    subjects: [ai]
 
   - title: "Artificial intelligence"
     url: https://en.wikipedia.org/wiki/Artificial_intelligence
@@ -1248,32 +1420,43 @@ resources:
     license: CC-BY-SA-4.0
     subjects: [ai.search]
 
-  - title: "Constraint satisfaction and adversarial search"
+  - title: "Constraint satisfaction problem"
     url: https://en.wikipedia.org/wiki/Constraint_satisfaction_problem
     license: CC-BY-SA-4.0
     subjects: [ai.search]
 
-  - title: "Bayesian networks and probabilistic reasoning"
+  - title: "Bayesian network"
     url: https://en.wikipedia.org/wiki/Bayesian_network
     license: CC-BY-SA-4.0
-    subjects: [ai, ai.logic]
+    subjects: [ai.logic]
 
   - title: "Reinforcement learning foundations"
     url: https://en.wikipedia.org/wiki/Reinforcement_learning
     license: CC-BY-SA-4.0
     subjects: [ai]
 
+  - title: "UC Berkeley CS188 Notes: Reinforcement Learning"
+    url: https://inst.eecs.berkeley.edu/~cs188/textbook/rl/
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ai]
+
+  - title: "Markov decision process"
+    url: https://en.wikipedia.org/wiki/Markov_decision_process
+    license: CC-BY-SA-4.0
+    subjects: [ai]
+
   # --- K-12 Vietnam High School (Toán, Vật lí, Tin học — level: k12, lang: vi) -
   # Toán THPT: k12.functions, k12.geometry, k12.probability
   # (k12.trigonometry is listed above.)
-  - title: "Dãy số, cấp số cộng và cấp số nhân"
+  - title: "Cấp số cộng"
     url: https://vi.wikipedia.org/wiki/C%E1%BA%A5p_s%E1%BB%91_c%E1%BB%99ng
     license: CC-BY-SA-4.0
     lang: vi
     level: k12
     subjects: [k12.math, k12.functions]
 
-  - title: "Giới hạn của dãy số và hàm số liên tục"
+  - title: "Giới hạn (toán học)"
     url: https://vi.wikipedia.org/wiki/Gi%E1%BB%9Bi_h%E1%BA%A1n_(to%C3%A1n_h%E1%BB%8Dc)
     license: CC-BY-SA-4.0
     lang: vi
@@ -1308,16 +1491,26 @@ resources:
     level: k12
     subjects: [k12.math, k12.functions]
 
-  - title: "Hàm số liên tục"
-    url: https://vi.wikipedia.org/wiki/H%C3%A0m_s%E1%BB%91_li%C3%AAn_t%E1%BB%A5c
-    license: CC-BY-SA-4.0
+  - title: "Toán 11 KNTT Bài 17: Hàm số liên tục"
+    url: https://vietjack.com/toan-11-kn/bai-17-ham-so-lien-tuc.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
     lang: vi
     level: k12
     subjects: [k12.math, k12.functions]
 
-  - title: "Hình học không gian: quan hệ song song, vuông góc, góc và khoảng cách"
-    url: https://vi.wikipedia.org/wiki/H%C3%ACnh_h%E1%BB%8Dc_kh%C3%B4ng_gian
-    license: CC-BY-SA-4.0
+  - title: "Lý thuyết Toán 11 KNTT Bài 17: Hàm số liên tục"
+    url: https://vietjack.com/toan-11-kn/ly-thuyet-bai-17-ham-so-lien-tuc.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.functions]
+
+  - title: "Toán 11 KNTT Bài 10: Đường thẳng và mặt phẳng trong không gian"
+    url: https://vietjack.com/toan-11-kn/bai-10-duong-thang-va-mat-phang-trong-khong-gian.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
     lang: vi
     level: k12
     subjects: [k12.math, k12.geometry]
@@ -1336,9 +1529,34 @@ resources:
     level: k12
     subjects: [k12.math, k12.geometry]
 
-  - title: "Đường thẳng song song"
-    url: https://vi.wikipedia.org/wiki/%C4%90%C6%B0%E1%BB%9Dng_th%E1%BA%B3ng_song_song
-    license: CC-BY-SA-4.0
+  - title: "Toán 11 KNTT Bài 11: Hai đường thẳng song song"
+    url: https://vietjack.com/toan-11-kn/bai-11-hai-duong-thang-song-song.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Toán 11 KNTT Bài 12: Đường thẳng và mặt phẳng song song"
+    url: https://vietjack.com/toan-11-kn/bai-12-duong-thang-va-mat-phang-song-song.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Toán 11 KNTT Bài 22: Hai đường thẳng vuông góc"
+    url: https://vietjack.com/toan-11-kn/bai-22-hai-duong-thang-vuong-goc.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Toán 11 KNTT Bài 23: Đường thẳng vuông góc với mặt phẳng"
+    url: https://vietjack.com/toan-11-kn/bai-23-duong-thang-vuong-goc-voi-mat-phang.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
     lang: vi
     level: k12
     subjects: [k12.math, k12.geometry]
@@ -1371,14 +1589,38 @@ resources:
     level: k12
     subjects: [k12.math, k12.probability, math.probability, math.stats]
 
-  - title: "Xác suất có điều kiện"
-    url: https://vi.wikipedia.org/wiki/X%C3%A1c_su%E1%BA%A5t_c%C3%B3_%C4%91i%E1%BB%81u_ki%E1%BB%87n
+  - title: "Toán 12 KNTT Bài 18: Xác suất có điều kiện"
+    url: https://vietjack.com/toan-12-kn/bai-18-xac-suat-co-dieu-kien.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.probability]
+
+  - title: "Toán 11 KNTT Bài 29: Công thức cộng xác suất"
+    url: https://vietjack.com/toan-11-kn/bai-29-cong-thuc-cong-xac-suat.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.probability, math.stats]
+
+  # Vật lí THPT: k12.oscillations, k12.electricity
+  - title: "Vật Lí 11 KNTT Bài 1: Dao động điều hòa"
+    url: https://vietjack.com/vat-li-11-kn/bai-1-dao-dong-dieu-hoa.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.oscillations]
+
+  - title: "Trường hấp dẫn"
+    url: https://vi.wikipedia.org/wiki/Tr%C6%B0%E1%BB%9Dng_h%E1%BA%A5p_d%E1%BA%ABn
     license: CC-BY-SA-4.0
     lang: vi
     level: k12
-    subjects: [k12.math, k12.probability, math.probability, math.stats]
+    subjects: [k12.physics]
 
-  # Vật lí THPT: k12.oscillations, k12.electricity
   - title: "Dao động điều hòa và con lắc"
     url: https://vi.wikipedia.org/wiki/Dao_%C4%91%E1%BB%99ng_%C4%91i%E1%BB%81u_h%C3%B2a
     license: CC-BY-SA-4.0
@@ -1407,7 +1649,7 @@ resources:
     level: k12
     subjects: [k12.physics, k12.oscillations]
 
-  - title: "Điện trường, cường độ điện trường và tụ điện"
+  - title: "Điện trường"
     url: https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87n_tr%C6%B0%E1%BB%9Dng
     license: CC-BY-SA-4.0
     lang: vi
@@ -1443,21 +1685,31 @@ resources:
     subjects: [k12.physics, k12.electricity]
 
   # Tin học THPT: k12.digital
-  - title: "An toàn trên mạng và ứng xử văn hóa"
-    url: https://vi.wikipedia.org/wiki/An_to%C3%A0n_th%C3%B4ng_tin
-    license: CC-BY-SA-4.0
+  - title: "Tin học 11 KNTT Bài 9: Giao tiếp an toàn trên Internet"
+    url: https://vietjack.com/tin-hoc-11-kn/bai-9-giao-tiep-an-toan-tren-internet-khmt.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
     lang: vi
     level: k12
     subjects: [k12.it, k12.digital]
 
-  - title: "Tìm kiếm và trao đổi thông tin trên mạng"
-    url: https://vi.wikipedia.org/wiki/C%C3%B4ng_c%E1%BB%A5_t%C3%ACm_ki%E1%BA%BFm
-    license: CC-BY-SA-4.0
+  - title: "Tin học 11 KNTT Bài 7: Thực hành tìm kiếm thông tin trên Internet"
+    url: https://vietjack.com/tin-hoc-11-kn/bai-7-thuc-hanh-tim-kiem-thong-tin-tren-internet-khmt.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
     lang: vi
     level: k12
     subjects: [k12.it, k12.digital]
 
-  - title: "Hệ điều hành và phần mềm ứng dụng"
+  - title: "Tin học 11 KNTT Bài 6: Lưu trữ và chia sẻ tệp tin trên Internet"
+    url: https://vietjack.com/tin-hoc-11-kn/bai-6-luu-tru-va-chia-se-tep-tin-tren-internet-khmt.jsp
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    lang: vi
+    level: k12
+    subjects: [k12.it, k12.digital]
+
+  - title: "Phần mềm ứng dụng"
     url: https://vi.wikipedia.org/wiki/Ph%E1%BA%A7n_m%E1%BB%81m_%E1%BB%A9ng_d%E1%BB%A5ng
     license: CC-BY-SA-4.0
     lang: vi

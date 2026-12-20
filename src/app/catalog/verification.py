@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 from app.catalog.institutions import domain_of, matches_domain
 from app.catalog.sources import Provider, Sources
 from app.vetting.fetch import FetchResult
+from app.vetting.links import bad_page_reason
 from app.vetting.policy import DomainPolicy, DomainTier
 
 CHECKS = ("fetch", "domain", "license", "metadata")
@@ -59,6 +60,8 @@ def fetch_check(fetched: FetchResult | None) -> Check:
     if fetched is None:
         return Check("fetch", REVIEW, "manual_check_required")
     if fetched.ok:
+        if reason := bad_page_reason(fetched.body, fetched.content_type):
+            return Check("fetch", FAIL, reason)
         return Check("fetch", PASS)
     if fetched.error in _UNANSWERED or (fetched.status or 0) >= 500 or fetched.status == 429:
         return Check("fetch", ERROR, fetched.error or f"http_{fetched.status}")
