@@ -213,7 +213,13 @@ def test_hcmus_dotted_g_and_co_outcomes_are_extracted_offline_and_via_llm():
                     "text": "Understand four ways to represent a Function",
                     "bloom_level": "understand",
                     "source_page": 2,
-                }
+                },
+                {
+                    "code": "G1",
+                    "text": "Understand four ways to represent a Function",
+                    "bloom_level": "understand",
+                    "source_page": 2,
+                },
             ],
             "weeks": [
                 {"week": 1, "topics": ["Functions and Models"], "readings": [], "source_page": 1}
@@ -224,6 +230,31 @@ def test_hcmus_dotted_g_and_co_outcomes_are_extracted_offline_and_via_llm():
         pages,
     )
     assert checked.parsed["outcomes"] == []
-    assert any(
-        w.code == "ungrounded_field" and "CLO code" in w.message for w in checked.warnings
-    )
+    clo_warnings = [w for w in checked.warnings if w.code == "ungrounded_field" and "CLO code" in w.message]
+    assert len(clo_warnings) == 2
+
+
+def test_clo_noise_slash_levels_and_llm_anchors_for_co_and_dotted_codes():
+    from app.syllabus.anchors import find_anchors as find_extract_anchors
+
+    pages = [
+        (
+            "COURSE SYLLABUS\nMTH251 - CALCULUS I\n"
+            "Course ID: MTH251\n"
+            "Week 1: Functions.\nWeek 2: Limits.\n"
+        ),
+        (
+            "4. COURSE OUTCOMES\n"
+            "CO | Description | PLO | I/T/U\n"
+            "CO1 | Apply derivative rules to model change. | LO1, LO10 | I/T/U\n"
+            "G1.1.1 | Evaluate one-sided limits accurately. | PLO1.1, PLO2.1 | I/T\n"
+        ),
+    ]
+    offline = preview_syllabus(pages, None)
+    assert [(o["code"], o["text"]) for o in offline.parsed["outcomes"]] == [
+        ("CO1", "Apply derivative rules to model change."),
+        ("G1.1.1", "Evaluate one-sided limits accurately."),
+    ]
+    page_anchors = {a.page: a.clos for a in find_extract_anchors(pages)}
+    assert {"CO1", "G1.1.1"} <= set(page_anchors.get(2, ()))
+

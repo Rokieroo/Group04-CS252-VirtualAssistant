@@ -20,7 +20,7 @@ _LONE_WEEK_LINE = re.compile(
 )
 # Any leading symbol is a bullet: PDF text keeps Wingdings glyphs such as U+F02D.
 # "LO1" (learning outcome) is upper case only, so the Vietnamese word "lo" is not a code.
-_OUTCOME_CODE = r"((?:(?i:CLO|CK)|CO|LO)\s*\d+(?:\.\d+)*|G\d+\.\d+)"
+_OUTCOME_CODE = r"((?:(?i:CLO|CK)|CO|LO)\s*\d+(?:\.\d+)*|G\d+(?:\.\d+)+)"
 _CLO_LINE = re.compile(rf"^[^\w]*{_OUTCOME_CODE}\s*[:|.\-–]\s*(.+)$")
 _LONE_CLO_LINE = re.compile(rf"^[^\w]*{_OUTCOME_CODE}\s*[:|.\-–]?\s*$")
 _CONTENT_HEADING = re.compile(
@@ -52,7 +52,7 @@ _BARE_WEIGHT = re.compile(
 _LABEL_END = r"(?:\s*\([^)]*\))?\s*[:：|]\s*"
 # A CLO row's other columns: linked PLOs and the I/R/M contribution level.
 _CLO_NOISE = re.compile(
-    r"^(?:(?:P?LO\s*\d+|[IRMTU])(?:\s*[,;]\s*(?:P?LO\s*\d+|[IRMTU]))*[,;]?)$",
+    r"^(?:(?:P?LO\s*\d+(?:\.\d+)*|[IRMTU])(?:\s*[,;/]\s*(?:P?LO\s*\d+(?:\.\d+)*|[IRMTU]))*[,;]?)$",
     re.IGNORECASE,
 )
 # A grading table names "Weight (%)" in a header cell and puts bare numbers in its rows.
