@@ -50,6 +50,20 @@ class Output(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# Matches users.timezone VARCHAR(64); stripped so "Asia/Ho_Chi_Minh " is not
+# accepted on one OS and refused on another (#553).
+Timezone = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
+]
+
+
+def no_nul_character(value: str | None) -> str | None:
+    """PostgreSQL text cannot hold U+0000, so refuse it as a 422 instead of a 500 (#553)."""
+    if value is not None and "\x00" in value:
+        raise ValueError("Text cannot contain a null character")
+    return value
+
+
 class ProfilePatch(Input):
     name: (
         Annotated[
@@ -57,10 +71,15 @@ class ProfilePatch(Input):
         ]
         | None
     ) = None
-    timezone: str | None = None
+    timezone: Timezone | None = None
     personality: Personality | None = None
     companion_mode: CompanionMode | None = None
     language: Language | None = None
+
+    @field_validator("name")
+    @classmethod
+    def name_has_no_nul(cls, value):
+        return no_nul_character(value)
 
     @field_validator("timezone")
     @classmethod
@@ -90,8 +109,13 @@ class Register(Input):
     # Collected now for the 18+ companion gate (week 3) and K-12 accounts (week 4).
     birth_year: int
     account_level: AccountLevel = "university"
-    timezone: str = "Asia/Ho_Chi_Minh"
+    timezone: Timezone = "Asia/Ho_Chi_Minh"
     parental_consent: bool = False
+
+    @field_validator("name")
+    @classmethod
+    def name_has_no_nul(cls, value):
+        return no_nul_character(value)
 
     @field_validator("password")
     @classmethod

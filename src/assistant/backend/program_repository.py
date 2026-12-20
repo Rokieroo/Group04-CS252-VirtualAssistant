@@ -833,9 +833,13 @@ def will_invoke_program_import_llm(
             norm_key = comparison_key(title)
             if norm_key:
                 by_norm_title[norm_key].append(stub)
-        elif code and not matched.code:
-            matched.code = code
-            by_code[code.casefold()] = matched
+        elif code:
+            # Same bookkeeping as import_program_curriculum: a row matched by title
+            # (or a generated / legacy code) also owns its new code, so a later row
+            # with that code is the same course, not a new one (#553).
+            if not matched.code:
+                matched.code = code
+            by_code.setdefault(code.casefold(), matched)
     return total >= 2
 
 
