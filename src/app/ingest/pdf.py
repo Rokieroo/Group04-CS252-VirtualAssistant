@@ -55,12 +55,40 @@ def _lines(text: str) -> int:
     return sum(1 for line in text.splitlines() if line.strip())
 
 
+def _sample_indices(count: int) -> list[int]:
+    """Return up to 3 representative page indices (first, middle, last)."""
+    if count <= 3:
+        return list(range(count))
+    return sorted({0, count // 2, count - 1})
+
+
 def _layers(pages) -> list[str]:
     """Each page's text layer: pypdf's plain mode, or its layout mode for the whole file
     when plain mode broke the lines apart (text scaled through the text matrix)."""
     plain = [page.extract_text() or "" for page in pages]
+    if not pages:
+        return plain
+    sample_idxs = _sample_indices(len(pages))
+    sample_layout: dict[int, str] = {}
     try:
-        layout = [page.extract_text(extraction_mode="layout") or "" for page in pages]
+        for idx in sample_idxs:
+            sample_layout[idx] = pages[idx].extract_text(extraction_mode="layout") or ""
+    except Exception:  # noqa: BLE001 - layout mode fails on fonts plain mode reads
+        return plain
+    sample_ratios = [
+        _lines(plain[idx]) / _lines(sample_layout[idx])
+        for idx in sample_idxs
+        if _lines(sample_layout[idx])
+    ]
+    if not sample_ratios or median(sample_ratios) < FRAGMENTED:
+        return plain
+    try:
+        layout = [
+            sample_layout[idx]
+            if idx in sample_layout
+            else (pages[idx].extract_text(extraction_mode="layout") or "")
+            for idx in range(len(pages))
+        ]
     except Exception:  # noqa: BLE001 - layout mode fails on fonts plain mode reads
         return plain
     ratios = [_lines(p) / _lines(lay) for p, lay in zip(plain, layout) if _lines(lay)]
