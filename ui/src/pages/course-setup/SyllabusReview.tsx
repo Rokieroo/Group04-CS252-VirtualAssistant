@@ -1,6 +1,7 @@
 import { TabList, Tab } from "@astryxdesign/core/TabList";
 import { manuallyReviewable, warningKey } from "../../api/syllabus";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { DateField } from "../../components/DateField";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { SyllabusDraft, Warning } from "../../api/core";
 type Sections = Pick<
   SyllabusDraft,
@@ -70,6 +71,7 @@ export function SyllabusReview({
   sourceChip,
   onParseWithAi,
 }: Props) {
+  const fieldPrefix = useId();
   const nextStep = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (draft.status === "confirmed" && !busy) nextStep.current?.focus();
@@ -144,36 +146,66 @@ export function SyllabusReview({
               "term_start",
               "term_end",
               "language",
-            ].map((key) => (
-              <label key={key}>
-                {
-                  {
-                    code: "Course code",
-                    title: "Course title",
-                    credits: "Credits",
-                    term_start: "Start date",
-                    term_end: "End date",
-                    language: "Language",
-                  }[key]
-                }
-                <input
-                  type={key.startsWith("term_") ? "date" : "text"}
-                  value={draft.course?.[key]?.value ?? ""}
-                  onChange={(e) =>
-                    update({
-                      course: {
-                        ...draft.course,
-                        [key]: {
-                          ...draft.course?.[key],
-                          value: e.target.value,
+            ].map((key) => {
+              const labelText = {
+                code: "Course code",
+                title: "Course title",
+                credits: "Credits",
+                term_start: "Start date",
+                term_end: "End date",
+                language: "Language",
+              }[key]!;
+              if (key.startsWith("term_")) {
+                const fieldId = `${fieldPrefix}-course-${key}`;
+                return (
+                  <div key={key} className="core-field">
+                    <label htmlFor={fieldId}>{labelText}</label>
+                    <DateField
+                      id={fieldId}
+                      pickerLabel={
+                        k12
+                          ? `Chọn ngày cho ${labelText}`
+                          : `Pick date for ${labelText}`
+                      }
+                      value={String(draft.course?.[key]?.value ?? "")}
+                      onChange={(val) =>
+                        update({
+                          course: {
+                            ...draft.course,
+                            [key]: {
+                              ...draft.course?.[key],
+                              value: val,
+                            },
+                          },
+                        })
+                      }
+                    />
+                    {sourceChip(draft.course?.[key]?.source_page)}
+                  </div>
+                );
+              }
+              return (
+                <label key={key}>
+                  {labelText}
+                  <input
+                    type="text"
+                    value={draft.course?.[key]?.value ?? ""}
+                    onChange={(e) =>
+                      update({
+                        course: {
+                          ...draft.course,
+                          [key]: {
+                            ...draft.course?.[key],
+                            value: e.target.value,
+                          },
                         },
-                      },
-                    })
-                  }
-                />
-                {sourceChip(draft.course?.[key]?.source_page)}
-              </label>
-            ))}
+                      })
+                    }
+                  />
+                  {sourceChip(draft.course?.[key]?.source_page)}
+                </label>
+              );
+            })}
           </div>
         </details>
         <TabList
@@ -401,20 +433,27 @@ export function SyllabusReview({
                         }
                       />
                     </label>
-                    <label>
-                      Due date (instead of week)
-                      <input
-                        type="date"
+                    <div className="core-field">
+                      <label htmlFor={`${fieldPrefix}-assessment-due-${i}`}>
+                        Due date (instead of week)
+                      </label>
+                      <DateField
+                        id={`${fieldPrefix}-assessment-due-${i}`}
+                        pickerLabel={
+                          k12
+                            ? `Chọn hạn nộp cho ${a.name || `bài kiểm tra ${i + 1}`}`
+                            : `Pick due date for ${a.name || `assessment ${i + 1}`}`
+                        }
                         value={a.due_date ?? ""}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           editRow("assessments", i, {
-                            due_date: e.target.value,
+                            due_date: val,
                             resolved_week: undefined,
-                            due_week: e.target.value ? null : a.due_week,
+                            due_week: val ? null : a.due_week,
                           })
                         }
                       />
-                    </label>
+                    </div>
                     <label>
                       Type
                       <select

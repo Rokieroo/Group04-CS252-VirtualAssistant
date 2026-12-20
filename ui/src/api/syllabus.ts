@@ -69,6 +69,8 @@ const recalculated = new Set([
   "missing_due",
   "due_outside_weeks",
   "date_outside_term",
+  "invalid_due_date",
+  "invalid_term_date",
   "term_order",
   "duplicate_topic",
   "empty_week",
@@ -157,8 +159,22 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
         "assessments",
       );
   }
-  const start = String(d.course?.term_start?.value || ""),
-    end = String(d.course?.term_end?.value || "");
+  const startRaw = String(d.course?.term_start?.value || "").trim(),
+    endRaw = String(d.course?.term_end?.value || "").trim();
+  const start = startRaw ? normalizeDate(startRaw) : "",
+    end = endRaw ? normalizeDate(endRaw) : "";
+  if (startRaw && !start)
+    add(
+      "invalid_term_date",
+      "Invalid start date. Use YYYY-MM-DD or DD/MM/YYYY.",
+      "course.term_start",
+    );
+  if (endRaw && !end)
+    add(
+      "invalid_term_date",
+      "Invalid end date. Use YYYY-MM-DD or DD/MM/YYYY.",
+      "course.term_end",
+    );
   if (start && end && start > end)
     add("term_order", "Start date must be before end date.", "course");
   d.weeks.forEach((w, i) => {
@@ -196,23 +212,23 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
         "Assessment week must fall within the course schedule (1–52).",
         path,
       );
-    if (a.due_date && (!start || !end))
+    const dueRaw = String(a.due_date || "").trim();
+    const due = dueRaw ? normalizeDate(dueRaw) : "";
+    if (dueRaw && (!start || !end))
       add("unknown_term", "Term dates are incomplete to check the due date.", path, false);
-    if (a.due_date && !normalizeDate(a.due_date))
+    if (dueRaw && !due)
       add("invalid_due_date", "Invalid due date.", path);
-    if (
-      a.due_date &&
-      ((start && a.due_date < start) || (end && a.due_date > end))
-    )
+    if (due && ((start && due < start) || (end && due > end)))
       add("date_outside_term", "Assessment date falls outside the term.", path);
   });
   return result;
 }
 export function normalizeDate(value: string): string {
-  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  const local = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(value);
+  const trimmed = value.trim();
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  const local = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(trimmed);
   const iso = parts
-    ? value
+    ? trimmed
     : local
       ? local[3] +
         "-" +
@@ -321,12 +337,27 @@ export async function uploadSyllabus(
 export function confirmationPayload(d: SyllabusDraft) {
   // SyllabusIn.parsed is serialized by the existing API into raw_text, retaining
   // fields without dedicated database columns and their original evidence.
+  const course = d.course
+    ? Object.fromEntries(
+        Object.entries(d.course).map(([k, v]) => [
+          k,
+          (k === "term_start" || k === "term_end") && v?.value
+            ? { ...v, value: normalizeDate(String(v.value)) || v.value }
+            : v,
+        ]),
+      )
+    : {};
+  const assessments = d.assessments.map((a) =>
+    a.due_date
+      ? { ...a, due_date: normalizeDate(a.due_date) || a.due_date }
+      : a,
+  );
   return {
     parsed: {
-      course: d.course ?? {},
+      course,
       outcomes: d.outcomes.map((o) => ({ ...o, text: o.description })),
       weeks: d.weeks,
-      assessments: d.assessments.map((a) => ({
+      assessments: assessments.map((a) => ({
         ...a,
         title: a.name,
         due: a.due_date || (a.due_week ? `week ${a.due_week}` : null),
@@ -338,7 +369,7 @@ export function confirmationPayload(d: SyllabusDraft) {
       reviewed_warnings: d.reviewed_warnings ?? [],
     },
     learning_outcomes: d.outcomes,
-    assessments: d.assessments,
+    assessments,
   };
 }
 export async function confirmSyllabus(

@@ -1070,3 +1070,33 @@ it("clamps a zoomed camera when the roadmap shrinks (#524)", () => {
   expect(x).toBeGreaterThanOrEqual(small.x);
   expect(y).toBeGreaterThanOrEqual(small.y);
 });
+
+it("validates manually typed term dates and keeps DateField controls accessible (#565)", async () => {
+  termDraft({});
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
+  const startInput = (await screen.findByLabelText("Course start date")) as HTMLInputElement;
+  const endInput = screen.getByLabelText("Course end date") as HTMLInputElement;
+  const confirmBtn = screen.getByRole("button", { name: "Confirm syllabus" }) as HTMLButtonElement;
+
+  // Labels point via htmlFor to the text input; the calendar button is accessible and not nested in <label>.
+  expect(startInput.closest("label")).toBeNull();
+  const startPickerBtn = screen.getByRole("button", { name: "Pick date for Course start date" });
+  expect(startPickerBtn.closest("label")).toBeNull();
+  expect(startPickerBtn.getAttribute("aria-hidden")).toBeNull();
+
+  // Impossible calendar date stays editable and blocks Confirm.
+  fireEvent.change(startInput, { target: { value: "31/02/2026" } });
+  fireEvent.blur(startInput);
+  expect(startInput.value).toBe("31/02/2026");
+  expect(confirmBtn.disabled).toBe(true);
+  expect(screen.getByText(/Invalid start date/)).toBeTruthy();
+
+  // Valid DD/MM/YYYY normalizes on blur and unlocks Confirm.
+  fireEvent.change(startInput, { target: { value: "01/09/2026" } });
+  fireEvent.blur(startInput);
+  fireEvent.change(endInput, { target: { value: "31/12/2026" } });
+  fireEvent.blur(endInput);
+  expect(startInput.value).toBe("2026-09-01");
+  expect(endInput.value).toBe("2026-12-31");
+  await waitFor(() => expect(confirmBtn.disabled).toBe(false));
+});

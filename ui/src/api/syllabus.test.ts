@@ -315,7 +315,85 @@ describe("#56 warning resolution", () => {
   });
   it("normalizes only valid unambiguous dates", () => {
     expect(normalizeDate("21/12/2026")).toBe("2026-12-21");
+    expect(normalizeDate(" 21/12/2026 ")).toBe("2026-12-21");
     expect(normalizeDate("31/02/2026")).toBe("");
+    expect(normalizeDate("99/99/2026")).toBe("");
+    expect(normalizeDate("2026-13-45")).toBe("");
+  });
+  it("validates manually typed term_start/term_end and compares DD/MM/YYYY dates accurately (#565)", () => {
+    const badStart = validateDraft({
+      ...valid(),
+      course: {
+        term_start: { value: "31/02/2026" },
+        term_end: { value: "2026-12-31" },
+      },
+    });
+    expect(badStart.map((w) => w.code)).toContain("invalid_term_date");
+    expect(badStart.map((w) => w.code)).not.toContain("term_order");
+    expect(badStart.find((w) => w.code === "invalid_term_date")).toMatchObject({
+      path: "course.term_start",
+      blocking: true,
+    });
+
+    const badEnd = validateDraft({
+      ...valid(),
+      course: {
+        term_start: { value: "2026-09-01" },
+        term_end: { value: "2026-13-45" },
+      },
+    });
+    expect(badEnd.find((w) => w.code === "invalid_term_date")).toMatchObject({
+      path: "course.term_end",
+      blocking: true,
+    });
+
+    const dmyValid = validateDraft({
+      ...valid(),
+      course: {
+        term_start: { value: "01/09/2026" },
+        term_end: { value: "31/12/2026" },
+      },
+      assessments: [
+        { name: "Exam", weight: 100, due_week: null, due_date: "15/10/2026" },
+      ],
+    });
+    expect(dmyValid.filter((w) => w.blocking)).toEqual([]);
+
+    const dmyOutside = validateDraft({
+      ...valid(),
+      course: {
+        term_start: { value: "01/09/2026" },
+        term_end: { value: "31/12/2026" },
+      },
+      assessments: [
+        { name: "Exam", weight: 100, due_week: null, due_date: "05/01/2027" },
+      ],
+    });
+    expect(dmyOutside.map((w) => w.code)).toContain("date_outside_term");
+
+    const dmyReversed = validateDraft({
+      ...valid(),
+      course: {
+        term_start: { value: "31/12/2026" },
+        term_end: { value: "01/09/2026" },
+      },
+    });
+    expect(dmyReversed.map((w) => w.code)).toContain("term_order");
+
+    const payload = confirmationPayload({
+      ...valid(),
+      course: {
+        term_start: { value: "01/09/2026" },
+        term_end: { value: "31/12/2026" },
+      },
+      assessments: [
+        { name: "Exam", weight: 100, due_week: null, due_date: "15/10/2026" },
+      ],
+    });
+    expect(payload.parsed.course.term_start.value).toBe("2026-09-01");
+    expect(payload.parsed.course.term_end.value).toBe("2026-12-31");
+    expect(payload.parsed.assessments[0].due_date).toBe("2026-10-15");
+    expect(payload.assessments[0].due_date).toBe("2026-10-15");
   });
   it.each([400, 413, 415, 422, 401, 503, 0])(
     "provides a readable Vietnamese message for HTTP %s",
