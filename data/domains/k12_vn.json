@@ -589,8 +589,8 @@
         "Biến cố xung khắc, biến cố đối và biến cố độc lập",
         "Quy tắc cộng, nhân xác suất",
         "Sơ đồ hình cây và bảng phân bố trong bài toán xác suất",
-        "Xác suất có điều kiện và công thức xác suất toàn phần",
-        "Công thức Bayes và ứng dụng phân loại thực tiễn"
+        "Biến cố hợp, biến cố giao và biến cố xung khắc",
+        "Tính xác suất bằng sơ đồ cây và bảng hai chiều"
       ],
       "topic_graph": {
         "nodes": [
@@ -626,12 +626,12 @@
           },
           {
             "id": "m11_xac_suat_07_xs_dieu_kien",
-            "title": "Xác suất có điều kiện và công thức xác suất toàn phần",
+            "title": "Biến cố hợp, biến cố giao và biến cố xung khắc",
             "est_minutes": 90
           },
           {
             "id": "m11_xac_suat_08_cong_thuc_bayes",
-            "title": "Công thức Bayes và ứng dụng phân loại thực tiễn",
+            "title": "Tính xác suất bằng sơ đồ cây và bảng hai chiều",
             "est_minutes": 90
           }
         ],
@@ -664,12 +664,12 @@
           {
             "from": "m11_xac_suat_05_quy_tac_xs",
             "to": "m11_xac_suat_07_xs_dieu_kien",
-            "reason": "Xác suất có điều kiện mở rộng quy tắc nhân cho biến cố không độc lập."
+            "reason": "Quy tắc cộng và nhân xác suất gắn với việc phân biệt biến cố hợp, giao và xung khắc."
           },
           {
             "from": "m11_xac_suat_07_xs_dieu_kien",
             "to": "m11_xac_suat_08_cong_thuc_bayes",
-            "reason": "Công thức Bayes suy ra từ xác suất có điều kiện và xác suất toàn phần."
+            "reason": "Xác định đúng biến cố hợp, giao và xung khắc giúp tính xác suất trên sơ đồ cây và bảng hai chiều."
           }
         ]
       }

@@ -42,6 +42,10 @@ def test_framework_is_valid_dag(path):
     fw = json.loads(path.read_text(encoding="utf-8"))
     ids = [n["id"] for n in fw["nodes"]]
     assert len(ids) == len(set(ids)), "duplicate node ids"
+    codes = [n["code"] for n in fw["nodes"]]
+    assert len(codes) == len(set(codes)), "duplicate course codes"
+    edge_pairs = [(e["from"], e["to"]) for e in fw["edges"]]
+    assert len(edge_pairs) == len(set(edge_pairs)), "duplicate course edges"
     for e in fw["edges"]:
         assert e["from"] in ids and e["to"] in ids, f"dangling edge {e}"
     assert not _has_cycle(ids, fw["edges"]), "prerequisite cycle"
@@ -84,6 +88,10 @@ def test_every_course_has_enriched_topic_graph_and_source(path):
         assert source.get("curriculum", "").strip(), f"{cid}: missing source.curriculum"
         for syl_id in source.get("syllabus_ids", ()):
             assert syl_id in SYLLABUS_IDS, f"{cid}: unknown syllabus_id {syl_id!r}"
+        if n.get("syllabus_id"):
+            assert n["syllabus_id"] in source.get("syllabus_ids", ()), (
+                f"{cid}: syllabus_id {n['syllabus_id']!r} missing from source.syllabus_ids"
+            )
 
         tg = n.get("topic_graph")
         assert isinstance(tg, dict), f"{cid}: missing topic_graph"
@@ -103,6 +111,8 @@ def test_every_course_has_enriched_topic_graph_and_source(path):
 
         min_edges = len(tnodes) - 1 if fw["domain"] == "it_cs" else len(tnodes) - 3
         assert len(tedges) >= min_edges, f"{cid}: too few intra-course topic prereq edges"
+        tedge_pairs = [(e["from"], e["to"]) for e in tedges]
+        assert len(tedge_pairs) == len(set(tedge_pairs)), f"{cid}: duplicate topic_graph edges"
         connected_tids: set[str] = set()
         for e in tedges:
             assert e["from"] in tid_index and e["to"] in tid_index, f"{cid}: dangling edge {e}"
@@ -209,6 +219,9 @@ def test_goal_selection_benchmark_valid_and_passes_offline():
         for field in ("expected_course_ids", "expected_prereq_ids", "excluded_course_ids"):
             for cid in row[field]:
                 assert cid in fw_ids[track], f"{gid}: {field} contains unknown course {cid}"
+        assert set(row["excluded_course_ids"]).isdisjoint(
+            set(row["expected_course_ids"]) | set(row["expected_prereq_ids"])
+        ), f"{gid}: excluded_course_ids overlaps expected courses or prereqs"
 
     assert tracks == {"it_cs", "k12_vn"}
     assert languages == {"en", "vi"}

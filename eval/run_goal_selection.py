@@ -11,6 +11,8 @@ no network or LLM quota) across the 10 Vietnamese & English learner goals in
 Metrics per case:
 - target_recall: fraction of ``expected_course_ids`` present in mapped courses
 - prereq_recall: fraction of ``expected_prereq_ids`` present in mapped courses
+- precision: fraction of mapped courses in ``expected_course_ids | expected_prereq_ids``
+- extra: count of mapped courses outside ``expected_course_ids | expected_prereq_ids``
 - exclusion_violations: count of ``excluded_course_ids`` mistakenly mapped
 """
 
@@ -22,7 +24,8 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
 
 from app.onboarding.diagnostic import map_goal_to_courses
 
@@ -65,6 +68,10 @@ def evaluate_goal_cases(path: Path = DATASET) -> dict[str, Any]:
         prereq_recall = (
             (len(prereqs) - len(missing_prereqs)) / len(prereqs) if prereqs else 1.0
         )
+        relevant_set = set(expected) | set(prereqs)
+        extra_courses = [cid for cid in mapped if cid not in relevant_set]
+        precision = len(mapped_set & relevant_set) / len(mapped_set) if mapped_set else 1.0
+        extra = len(extra_courses)
         ok = not missing_targets and not missing_prereqs and not violated_exclusions
         passed += int(ok)
         results.append(
@@ -76,6 +83,8 @@ def evaluate_goal_cases(path: Path = DATASET) -> dict[str, Any]:
                 "mapped": mapped,
                 "target_recall": target_recall,
                 "prereq_recall": prereq_recall,
+                "precision": precision,
+                "extra": extra,
                 "missing_targets": missing_targets,
                 "missing_prereqs": missing_prereqs,
                 "violated_exclusions": violated_exclusions,
@@ -94,6 +103,9 @@ def evaluate_goal_cases(path: Path = DATASET) -> dict[str, Any]:
         "mean_prereq_recall": (
             sum(r["prereq_recall"] for r in results) / total if total else 0.0
         ),
+        "mean_precision": (
+            sum(r["precision"] for r in results) / total if total else 0.0
+        ),
         "results": results,
     }
 
@@ -105,6 +117,7 @@ def main() -> int:
         print(
             f"[{status}] {row['id']} ({row['track']}/{row['language']}) "
             f"target={row['target_recall']:.0%} prereq={row['prereq_recall']:.0%} "
+            f"precision={row['precision']:.0%} extra={row['extra']} "
             f"mapped={row['mapped']}"
         )
         if row["missing_targets"]:
@@ -116,7 +129,8 @@ def main() -> int:
     print(
         f"Summary: {summary['passed']}/{summary['total']} passed "
         f"(target_recall={summary['mean_target_recall']:.0%}, "
-        f"prereq_recall={summary['mean_prereq_recall']:.0%})"
+        f"prereq_recall={summary['mean_prereq_recall']:.0%}, "
+        f"mean_precision={summary['mean_precision']:.0%})"
     )
     return 0 if summary["passed"] == summary["total"] else 1
 
