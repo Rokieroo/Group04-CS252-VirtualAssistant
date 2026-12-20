@@ -6,7 +6,7 @@
  */
 import "./preview";
 import "./roadmap.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { BackendError, call } from "../../../api/backend";
 import { liveCoreService, type SyllabusDraft } from "../../../api/core";
 import { setNodeKnown } from "../../../api/placement";
@@ -40,6 +40,7 @@ const Page = ({ n, S }: { n?: number | null; S: SyLabels }) =>
   n != null ? <Chip tone="cite">{S.page(n)}</Chip> : <Chip tone="nosrc">{S.noPage}</Chip>;
 
 export default function Syllabus({ arg }: { arg?: string }) {
+  const fieldPrefix = useId();
   const { course, courses, roadmap, graph, reloadRoadmap, setCourseId, liveSession, k12 } = useApp();
   const S = useSyLabels();
   const toast = useToast();
@@ -281,7 +282,9 @@ export default function Syllabus({ arg }: { arg?: string }) {
     mark(`course.${key}`);
     update({ course: courseInfo });
   };
-  const needsTerm = draft.weeks.some((w) => w.estimated) || blocking.some((w) => w.code === "term_order" || w.path === "course" || w.path?.startsWith("course."));
+  const needsTerm =
+    draft.weeks.some((w) => w.estimated) ||
+    blocking.some((w) => w.code === "term_order" || w.code === "invalid_term_date" || w.path === "course" || w.path?.startsWith("course."));
 
   function jumpTo(target: SectionTarget) {
     if (target === "course") {
@@ -621,6 +624,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
                       <DateField
                         className="sy-cell"
                         ariaLabel={`${S.dueDate} · ${a.name || i + 1}`}
+                        pickerLabel={S.pickDate(`${S.dueDate} · ${a.name || i + 1}`)}
                         value={a.due_date ?? ""}
                         onChange={(val) => {
                           mark(`a.${i}`);
@@ -881,16 +885,28 @@ export default function Syllabus({ arg }: { arg?: string }) {
           )
             // Credits are a university idea; K-12 courses have none.
             .filter(([key]) => !(k12 && key === "credits"))
-            .map(([key, label, type]) => (
-            <label key={key} className={ed(`course.${key}`).trim()}>
-              {label}
-              {type === "date" ? (
-                <DateField value={courseField(key)} onChange={(val) => setCourseField(key, val)} />
-              ) : (
-                <input type={type} value={courseField(key)} onChange={(e) => setCourseField(key, e.target.value)} />
-              )}
-            </label>
-          ))}
+            .map(([key, label, type]) => {
+              if (type === "date") {
+                const fieldId = `${fieldPrefix}-course-${key}`;
+                return (
+                  <div key={key} className={`sy-course-field${ed(`course.${key}`)}`}>
+                    <label htmlFor={fieldId}>{label}</label>
+                    <DateField
+                      id={fieldId}
+                      pickerLabel={S.pickDate(label)}
+                      value={courseField(key)}
+                      onChange={(val) => setCourseField(key, val)}
+                    />
+                  </div>
+                );
+              }
+              return (
+                <label key={key} className={ed(`course.${key}`).trim()}>
+                  {label}
+                  <input type={type} value={courseField(key)} onChange={(e) => setCourseField(key, e.target.value)} />
+                </label>
+              );
+            })}
         </div>
       </details>
       <p className="faint sy-hint">{S.confirmHint}</p>

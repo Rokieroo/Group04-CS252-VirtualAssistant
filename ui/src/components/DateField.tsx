@@ -1,46 +1,54 @@
-import { useRef } from "react";
+import { useId, useRef } from "react";
+import { normalizeDate } from "../api/syllabus";
 
-const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const DMY_RE = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/;
-
-/** Normalize a manually typed date (YYYY-MM-DD or DD/MM/YYYY) into ISO YYYY-MM-DD. */
+/**
+ * Normalize a manually typed date (YYYY-MM-DD or DD/MM/YYYY) into ISO YYYY-MM-DD
+ * when it is a valid calendar date; keep raw trimmed text otherwise so the user
+ * can see and fix typos without losing input.
+ */
 export function normalizeDateInput(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
-  if (ISO_RE.test(trimmed)) return trimmed;
-  const dmy = DMY_RE.exec(trimmed);
-  if (dmy) {
-    const [, day, month, year] = dmy;
-    return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
-  }
-  return trimmed;
+  return normalizeDate(trimmed) || trimmed;
 }
 
-interface DateFieldProps {
+export interface DateFieldProps {
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   className?: string;
   ariaLabel?: string;
+  pickerLabel?: string;
   placeholder?: string;
+  disabled?: boolean;
 }
 
 /**
  * Editable date input that allows free typing (YYYY-MM-DD or DD/MM/YYYY) without
- * React resetting partial keystrokes, while keeping a clickable calendar picker.
+ * React resetting partial keystrokes, while keeping an accessible calendar picker.
+ * Always associate an external <label htmlFor={id}> with the text input rather
+ * than wrapping DateField inside <label>.
  */
 export function DateField({
+  id,
   value,
   onChange,
   className,
   ariaLabel,
+  pickerLabel,
   placeholder = "YYYY-MM-DD",
+  disabled,
 }: DateFieldProps) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
   const pickerRef = useRef<HTMLInputElement>(null);
-  const pickerValue = ISO_RE.test(value) ? value : "";
+  const pickerValue = normalizeDate(value);
+  const buttonLabel =
+    pickerLabel || (ariaLabel ? `Pick date for ${ariaLabel}` : "Pick date");
 
   const openPicker = () => {
     const el = pickerRef.current;
-    if (!el) return;
+    if (!el || el.disabled) return;
     if (typeof el.showPicker === "function") {
       try {
         el.showPicker();
@@ -53,15 +61,24 @@ export function DateField({
   };
 
   return (
-    <span style={{ position: "relative", display: "inline-flex", alignItems: "center", width: "100%" }}>
+    <span
+      style={{
+        position: "relative",
+        display: "inline-flex",
+        alignItems: "center",
+        width: "100%",
+      }}
+    >
       <input
+        id={inputId}
         type="text"
         inputMode="numeric"
         className={className}
         aria-label={ariaLabel}
         placeholder={placeholder}
+        disabled={disabled}
         value={value}
-        style={{ width: "100%", paddingRight: "28px" }}
+        style={{ width: "100%", paddingRight: "30px" }}
         onChange={(e) => onChange(e.target.value)}
         onBlur={(e) => {
           const normalized = normalizeDateInput(e.target.value);
@@ -73,6 +90,7 @@ export function DateField({
         type="date"
         aria-hidden="true"
         tabIndex={-1}
+        disabled={disabled}
         value={pickerValue}
         onChange={(e) => onChange(e.target.value)}
         style={{
@@ -86,24 +104,44 @@ export function DateField({
       />
       <button
         type="button"
-        aria-hidden="true"
-        tabIndex={-1}
+        disabled={disabled}
         onClick={openPicker}
-        title="Pick date"
+        aria-label={buttonLabel}
+        title={buttonLabel}
         style={{
           position: "absolute",
           right: "4px",
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          minHeight: 0,
+          minWidth: 0,
+          width: "24px",
+          height: "24px",
           background: "transparent",
           border: 0,
           padding: "2px",
           cursor: "pointer",
           color: "inherit",
-          opacity: 0.7,
+          opacity: 0.75,
           lineHeight: 1,
-          fontSize: "13px",
         }}
       >
-        📅
+        <svg
+          aria-hidden="true"
+          focusable="false"
+          width="15"
+          height="15"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect x="2" y="3" width="12" height="11" rx="2" />
+          <path d="M5 1.75V4M11 1.75V4M2 6.5h12" />
+        </svg>
       </button>
     </span>
   );

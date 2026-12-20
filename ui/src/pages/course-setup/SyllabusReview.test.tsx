@@ -207,3 +207,30 @@ it("uses school labels and protects original topics in the weekly editor", async
   await userEvent.click(screen.getByText("Xóa chủ đề 2"));
   expect(screen.getByDisplayValue("A, B")).toBeTruthy();
 });
+
+it("blocks invalid manually typed term dates and accepts DD/MM/YYYY with accessible DateField controls (#565)", async () => {
+  const user = userEvent.setup();
+  render(<Live initial={estimated} />);
+  const confirm = screen.getByRole("button", { name: "Confirm syllabus" }) as HTMLButtonElement;
+  const start = screen.getByLabelText("Start date") as HTMLInputElement;
+  const end = screen.getByLabelText("End date") as HTMLInputElement;
+
+  expect(start.closest("label")).toBeNull();
+  const pickerBtn = screen.getByRole("button", { name: "Pick date for Start date" });
+  expect(pickerBtn.closest("label")).toBeNull();
+  expect(pickerBtn.getAttribute("aria-hidden")).toBeNull();
+
+  await user.type(start, "31/02/2026");
+  await user.type(end, "30/11/2026");
+  await user.tab();
+  expect(start.value).toBe("31/02/2026");
+  expect(end.value).toBe("2026-11-30");
+  expect(confirm.disabled).toBe(true);
+  expect(screen.getByRole("alert").textContent).toMatch(/Invalid start date/);
+
+  await user.clear(start);
+  await user.type(start, "07/09/2026");
+  await user.tab();
+  expect(start.value).toBe("2026-09-07");
+  expect(confirm.disabled).toBe(false);
+});

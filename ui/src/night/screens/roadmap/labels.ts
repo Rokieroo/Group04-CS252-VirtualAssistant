@@ -395,6 +395,7 @@ const syEn = {
   termStart: "Course start date",
   termEnd: "Course end date",
   dueDate: "Due date",
+  pickDate: (label: string) => `Pick date for ${label}`,
   addOutcome: "Add outcome",
   addWeek: "Add week",
   addAssessment: "Add assessment",
@@ -435,6 +436,7 @@ const WARNING_VI: Record<string, string> = {
   outcome_empty: "Hãy nhập mô tả cho mục tiêu học tập.",
   book_empty: "Hãy nhập tên sách.",
   term_order: "Ngày bắt đầu phải trước ngày kết thúc.",
+  invalid_term_date: "Ngày môn học không hợp lệ (dùng YYYY-MM-DD hoặc DD/MM/YYYY).",
   unverified_estimate: "Hãy nhập ngày bắt đầu và kết thúc trong Thông tin môn học, hoặc bỏ chọn Tuần ước lượng.",
   assessment_empty: "Hãy nhập tên bài kiểm tra.",
   missing_due: "Bài kiểm tra chưa có tuần hoặc ngày.",
@@ -505,6 +507,10 @@ const syVi: typeof syEn = {
   notices: "Lưu ý nên kiểm tra (tùy chọn):",
   warning: (code, message, total) => {
     if (code === "weights_sum") return `Tổng tỉ lệ đang là ${total}%, cần đúng 100% (lệch tối đa 1%).`;
+    if (code === "invalid_term_date") {
+      if (/start/i.test(message)) return "Ngày bắt đầu môn học không hợp lệ (dùng YYYY-MM-DD hoặc DD/MM/YYYY).";
+      if (/end/i.test(message)) return "Ngày kết thúc môn học không hợp lệ (dùng YYYY-MM-DD hoặc DD/MM/YYYY).";
+    }
     // The server names the topic and its weeks ("Topic 'X' appears in multiple weeks: 22, 23").
     const repeated = code === "topic_repeated" && /^Topic '(.+)' appears in multiple weeks: (.+)$/.exec(message);
     if (repeated) return `Chủ đề "${repeated[1]}" xuất hiện ở nhiều tuần: ${repeated[2]}.`;
@@ -521,6 +527,7 @@ const syVi: typeof syEn = {
   termStart: "Ngày bắt đầu môn học",
   termEnd: "Ngày kết thúc môn học",
   dueDate: "Hạn nộp / ngày thi",
+  pickDate: (label) => `Chọn ngày cho ${label}`,
   addOutcome: "Thêm mục tiêu",
   addWeek: "Thêm tuần",
   addAssessment: "Thêm bài kiểm tra",
