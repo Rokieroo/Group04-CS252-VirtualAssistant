@@ -32,7 +32,6 @@ from app.ingest import (
     sanitize_file_name,
 )
 from app.items.find import find_items, save_items
-from app.language import detect_language, teaching_language
 from app.llm import (
     LLMClient,
     can_invoke_llm,
@@ -100,16 +99,7 @@ def owned_course(db, course_id: str, user_id: str) -> Course:
 
 @router.post("/courses", response_model=CourseOut, status_code=201)
 def create_course(data: CourseCreate, db: DB, user: CurrentUser):
-    payload = data.model_dump()
-    if "language" not in data.model_fields_set:
-        stated = teaching_language(data.title)
-        if stated in {"vi", "en"}:
-            payload["language"] = stated
-        elif data.level != "k12":
-            detected = detect_language(data.title)
-            if detected in {"vi", "en"}:
-                payload["language"] = detected
-    course = Course(owner_id=user.id, **payload)
+    course = Course(owner_id=user.id, **data.model_dump())
     db.add(course)
     db.commit()
     return course

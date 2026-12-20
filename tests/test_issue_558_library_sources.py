@@ -198,7 +198,7 @@ def test_infer_syllabus_language_plain_and_json():
 
 
 def test_course_creation_and_syllabus_confirmation_infer_language(app, client, headers):
-    # Omitting language on POST /courses infers from title for university courses.
+    # POST /courses keeps the default: an English title is common for Vietnamese-taught courses.
     en_course_id = client.post(
         "/api/v1/courses",
         headers=headers,
@@ -221,7 +221,7 @@ def test_course_creation_and_syllabus_confirmation_infer_language(app, client, h
     ).json()["id"]
 
     with app.state.database.sessions() as db:
-        assert db.get(Course, en_course_id).language == "en"
+        assert db.get(Course, en_course_id).language == "vi"
         assert db.get(Course, vi_course_id).language == "vi"
         assert db.get(Course, explicit_vi_id).language == "vi"
         assert db.get(Course, k12_course_id).language == "vi"
