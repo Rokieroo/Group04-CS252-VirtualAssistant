@@ -134,6 +134,25 @@ def is_meta_question(prompt: str) -> bool:
     return bool(_META_QUESTION_RE.search(unicodedata.normalize("NFC", prompt or "")))
 
 
+# Facts of the course document itself. With only a syllabus to read, a model asked about these
+# instead of the stage's subject (#579): "which week covers...", "the lab is worth __ percent".
+_SYLLABUS_TRIVIA_RE = re.compile(
+    r"\b(?:week|tuần)\s*\d+|\b(?:which|what)\s+week\b|\btuần\s+(?:nào|mấy|thứ)\b"
+    r"|\b(?:CLO|PLO|LO)\s*\d+|\blearning\s+outcomes?\b|\bchuẩn\s+đầu\s+ra\b"
+    r"|\bcourse\s+(?:outline|schedule|assessment|requires?|textbook|objectives?)\b"
+    r"|\brequired\s+(?:course\s+)?textbook\b|\bgiáo\s+trình\b"
+    r"|\b(?:midterm|final)\s+(?:exam|project)\b|\bthi\s+(?:giữa|cuối)\s+kỳ\b"
+    r"|\b(?:syllabus|đề\s+cương|môn\s+học\s+này|this\s+course)\b"
+    r"|\.(?:pdf|docx?|txt|pptx?)\b",
+    re.IGNORECASE,
+)
+
+
+def is_syllabus_trivia(prompt: str) -> bool:
+    """True when a question is about the course document (weeks, outcomes, grading, files)."""
+    return bool(_SYLLABUS_TRIVIA_RE.search(unicodedata.normalize("NFC", prompt or "")))
+
+
 def content_first(passages: Sequence[_P]) -> list[_P]:
     """Keep the given order, but move contents and overview pages behind the rest."""
     return sorted(passages, key=lambda p: is_overview_page(p.text, p.source_ref))
@@ -145,4 +164,5 @@ __all__ = [
     "is_cover_page",
     "is_meta_question",
     "is_overview_page",
+    "is_syllabus_trivia",
 ]

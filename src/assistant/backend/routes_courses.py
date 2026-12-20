@@ -120,8 +120,10 @@ def list_courses(
 @router.patch("/courses/{course_id}", response_model=CourseOut)
 def update_course(course_id: str, data: CourseUpdate, db: DB, user: CurrentUser):
     course = owned_course(db, course_id, user.id)
-    if data.hidden is not None:
-        course.hidden = data.hidden
+    changes = data.model_dump(exclude_none=True)
+    if changes:
+        for key, value in changes.items():
+            setattr(course, key, value)
         db.commit()
         db.refresh(course)
     return course

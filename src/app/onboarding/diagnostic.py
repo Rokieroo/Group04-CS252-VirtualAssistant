@@ -55,6 +55,9 @@ from app.roadmap.pacing import (
     pace_program_courses,
 )
 
+# A course counts as already known only after this many questions about it (#583).
+MIN_QUESTIONS_TO_SKIP_COURSE = 3
+
 
 @dataclass(frozen=True)
 class DiagnosticSession:
@@ -209,13 +212,17 @@ def grade_diagnostic_session(
     for edge in mapped_edges:
         parents_by_child[edge["to"]].append(edge["from"])
 
-    # Determine known courses from diagnostic answers (+ self_level calibration)
+    # Determine known courses from diagnostic answers (+ self_level calibration). One right
+    # answer proves its topic, not the course: a guess would skip a whole term (#583).
     known_ids: set[str] = set()
+    passed_ids: set[str] = set()  # right so far: enough to open the courses that follow
     for cid in session.mapped_course_ids:
         total_c = course_total.get(cid, 0)
         correct_c = course_correct.get(cid, 0)
         if total_c > 0 and (correct_c * 100 / total_c) >= 70:
-            known_ids.add(cid)
+            passed_ids.add(cid)
+            if total_c >= MIN_QUESTIONS_TO_SKIP_COURSE:
+                known_ids.add(cid)
 
     # Advanced learners who pass a Tier 2+ course infer mapped Tier 1 prerequisites as known.
     if session.self_level == "advanced":
@@ -229,6 +236,7 @@ def grade_diagnostic_session(
                         and course_total.get(p, 0) == 0
                     ):
                         known_ids.add(p)
+    passed_ids |= known_ids
 
     # Build skill bands grouped by course
     skill_bands: list[dict[str, Any]] = []
@@ -291,11 +299,14 @@ def grade_diagnostic_session(
         node = nodes_by_id[cid]
         is_known = cid in known_ids
         prereqs_unsatisfied = any(
-            p not in known_ids for p in parents_by_child.get(cid, ())
+            p not in passed_ids for p in parents_by_child.get(cid, ())
         )
+        tested = tuple(tested_topics_by_course.get(cid, ()))
         status = (
             "verified_passed"
             if is_known
+            else "in_progress"
+            if tested
             else ("locked" if prereqs_unsatisfied else "available")
         )
         paced_course = pacing.courses[cid]
@@ -308,7 +319,9 @@ def grade_diagnostic_session(
                 "title": _node_title(node, lang),
                 "tier": node["tier"],
                 "status": status,
-                "progress_pct": 100 if is_known else 0,
+                "progress_pct": (
+                    100 if is_known else round(100 * len(tested) / len(node_topics(node, lang)))
+                ),
                 "origin": "curriculum_seed",
                 "known": is_known,
                 "selection_reason": (session.selection_reasons or {}).get(cid)
@@ -316,7 +329,7 @@ def grade_diagnostic_session(
                 "estimated_hours": paced_course.estimated_hours,
                 "scheduled_start_date": paced_course.scheduled_start_date,
                 "scheduled_end_date": paced_course.scheduled_end_date,
-                "tested_topics": tuple(tested_topics_by_course.get(cid, ())),
+                "tested_topics": tested,
                 "weak_topics": tuple(weak_topics_by_course.get(cid, ())),
                 "wrong_choice_topics": tuple(wrong_choice_topics_by_course.get(cid, ())),
                 "paced_topics": paced_course.topics,

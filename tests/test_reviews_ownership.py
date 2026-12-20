@@ -130,36 +130,29 @@ def test_review_fallback_and_explicit_node_id_scoped_to_owner(client, headers, a
     )
     assert explicit_res.status_code == 404
 
-    # 2. Automatic fallback for User B without an owned node yields node_id=None
-    b_concept_res = client.post(
-        f"/api/v1/reviews/{concept_item_id}",
-        headers=b_headers,
-        json={"rating": 3},
-    )
-    assert b_concept_res.status_code == 200
-    assert b_concept_res.json()["node_id"] is None
+    # 2. Both cards come from User A's course: User B may not rate them at all (#580),
+    # not even after linking one of their own nodes to A's concept.
+    for linked in (False, True):
+        if linked:
+            _, node_b = _create_course_and_node(client, b_headers, "Owner B Course")
+            with app.state.database.sessions() as db:
+                db.execute(
+                    text("UPDATE roadmap_nodes SET concept_id = :cid WHERE id = :nid"),
+                    {"cid": concept_id, "nid": node_b},
+                )
+                db.commit()
+        for item_id in (concept_item_id, exercise_item_id):
+            res = client.post(
+                f"/api/v1/reviews/{item_id}", headers=b_headers, json={"rating": 3}
+            )
+            assert res.status_code == 404
+            assert res.json()["detail"] == "Item not found"
+    assert client.get("/api/v1/reviews/due", headers=b_headers).json() == []
 
-    b_ex_res = client.post(
-        f"/api/v1/reviews/{exercise_item_id}",
-        headers=b_headers,
-        json={"rating": 3},
-    )
-    assert b_ex_res.status_code == 200
-    assert b_ex_res.json()["node_id"] is None
-
-    # 3. Once User B owns a linked node, automatic fallback resolves to User B's node
-    _, node_b = _create_course_and_node(client, b_headers, "Owner B Course")
-    with app.state.database.sessions() as db:
-        db.execute(
-            text("UPDATE roadmap_nodes SET concept_id = :cid WHERE id = :nid"),
-            {"cid": concept_id, "nid": node_b},
+    # 3. The owner's automatic fallback still resolves to their own node
+    for item_id in (concept_item_id, exercise_item_id):
+        owned_res = client.post(
+            f"/api/v1/reviews/{item_id}", headers=headers, json={"rating": 4}
         )
-        db.commit()
-
-    b_owned_res = client.post(
-        f"/api/v1/reviews/{concept_item_id}",
-        headers=b_headers,
-        json={"rating": 4},
-    )
-    assert b_owned_res.status_code == 200
-    assert b_owned_res.json()["node_id"] == node_b
+        assert owned_res.status_code == 200
+        assert owned_res.json()["node_id"] == node_a

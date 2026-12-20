@@ -9042,11 +9042,37 @@
               }
             ],
             "title": "Hidden"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "CourseUpdate"
+        "title": "CourseUpdate",
+        "description": "Fields left out or null stay as they are."
       },
       "CourseWorkspaceOut": {
         "properties": {

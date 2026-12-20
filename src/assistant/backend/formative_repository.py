@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 import re
 import threading
 from datetime import datetime
@@ -15,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.formative import (
     DEFAULT_QUESTION_COUNT,
+    FormativeQuestion,
     SourcePassage,
     generate_formative_questions,
     is_overview_page,
@@ -28,6 +30,7 @@ from .material_repository import REJECTED
 from .models import (
     Course,
     FormativeAssessment,
+    NodeStatusEvent,
     Roadmap,
     RoadmapNode,
     Source,
@@ -193,6 +196,7 @@ def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[So
             origin="ai_formative",
             is_paginated=True,
             source_id=src.id,
+            is_outline=src.kind == "syllabus",
         )
         for src in selected
     ]
@@ -331,6 +335,41 @@ def _sources_still_usable(db, questions, course_id: str, node_id: str) -> bool:
     return present == source_ids and not rejected
 
 
+def _graded_prompts(db, existing: list[FormativeAssessment], node_id: str, user_id: str) -> list[str]:
+    """The stored set's questions once it was graded, else none.
+
+    Grading shows every answer, so taking the same set again would only test memory of the
+    result page: a retake gets other questions (#579)."""
+    ids = {row.id for row in existing}
+    for result in db.scalars(
+        select(NodeStatusEvent.result_json)
+        .where(
+            NodeStatusEvent.node_id == node_id,
+            NodeStatusEvent.user_id == user_id,
+            NodeStatusEvent.reason == "assessment_submit",
+            NodeStatusEvent.result_json.is_not(None),
+        )
+        .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
+        .limit(5)
+    ):
+        try:
+            rows = json.loads(result).get("question_results") or []
+        except (ValueError, AttributeError):
+            continue
+        if any(row.get("question_id") in ids for row in rows):
+            return [row.prompt for row in existing]
+    return []
+
+
+def _shuffled(question: FormativeQuestion, seed: str) -> tuple[list[str], int | None]:
+    """Choices in a random order, so the right one has no favourite letter (#579)."""
+    if question.kind != "multiple_choice" or question.correct_index is None:
+        return question.choices, question.correct_index
+    order = list(range(len(question.choices)))
+    random.Random(seed).shuffle(order)
+    return [question.choices[i] for i in order], order.index(question.correct_index)
+
+
 def _cached_set_matches_mode(existing: list[FormativeAssessment], mode: str) -> bool:
     if mode == "mixed":
         return any((row.kind or "multiple_choice") != "multiple_choice" for row in existing)
@@ -363,6 +402,7 @@ def get_or_create_stage_assessment(
         existing
         and _cached_set_matches_mode(existing, effective_mode)
         and _cached_set_is_valid(db, existing, course_id, node_id, title)
+        and not _graded_prompts(db, existing, node_id, user_id)
     ):
         return _cached_payload(node_id, title, existing, llm)
     # Release the connection before waiting: requests queued on the lock must not hold
@@ -372,8 +412,10 @@ def get_or_create_stage_assessment(
         for attempt in range(_GENERATION_ATTEMPTS):
             # Another request may have replaced the set while this one waited.
             existing = _stored_questions(db, node_id, user_id)
+            seen = _graded_prompts(db, existing, node_id, user_id)
             if (
                 existing
+                and not seen
                 and _cached_set_matches_mode(existing, effective_mode)
                 and _cached_set_is_valid(db, existing, course_id, node_id, title)
             ):
@@ -388,6 +430,7 @@ def get_or_create_stage_assessment(
                 language=language,
                 count=DEFAULT_QUESTION_COUNT,
                 mode=effective_mode,
+                avoid_prompts=seen,
             )
             if db.scalar(select(RoadmapNode.id).where(RoadmapNode.id == node_id)) is None:
                 db.rollback()  # archived or deleted while generating: nothing to store
@@ -401,16 +444,21 @@ def get_or_create_stage_assessment(
                 continue
             if stale_ids:
                 db.execute(delete(FormativeAssessment).where(FormativeAssessment.id.in_(stale_ids)))
+            row_ids = [str(uuid4()) for _ in generated.questions]
+            shuffled = [
+                (row_id, q, *_shuffled(q, row_id))
+                for row_id, q in zip(row_ids, generated.questions, strict=True)
+            ]
             rows = [
                 FormativeAssessment(
-                    id=str(uuid4()),
+                    id=row_id,
                     node_id=node_id,
                     user_id=user_id,
                     question_index=idx,
                     kind=q.kind,
                     prompt=q.prompt,
-                    choices_json=json.dumps(q.choices, ensure_ascii=False),
-                    correct_index=q.correct_index,
+                    choices_json=json.dumps(choices, ensure_ascii=False),
+                    correct_index=correct_index,
                     expected_answer=q.expected_answer,
                     origin=q.origin,
                     source_ref=q.source_ref,
@@ -421,7 +469,7 @@ def get_or_create_stage_assessment(
                     provider=generated.provider,
                     created_at=now or utcnow(),
                 )
-                for idx, q in enumerate(generated.questions)
+                for idx, (row_id, q, choices, correct_index) in enumerate(shuffled)
             ]
             db.add_all(rows)
             try:

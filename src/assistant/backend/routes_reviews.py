@@ -15,7 +15,7 @@ from app.planner.fsrs import schedule_card_review
 
 from .catalog_models import Exercise, Item, NodeExercise
 from .dependencies import DB, CurrentUser
-from .models import ReviewCard, ReviewLog, Roadmap, RoadmapNode
+from .models import Course, ReviewCard, ReviewLog, Roadmap, RoadmapNode, Source
 from .schemas import ReviewCardOut, ReviewResultOut, ReviewSubmitIn
 
 router = APIRouter(tags=["FSRS Spaced Repetition Reviews"])
@@ -38,7 +38,24 @@ def visible_due_cards(query, user_id: str, now):
             Item.status != "formative",
             ~Item.id.startswith("formative:"),
             (Item.exercise_id.is_(None)) | (Exercise.id.is_not(None)),
+            # A learner's own material stays theirs; catalog exercises have no owner.
+            (Exercise.owner_id.is_(None)) | (Exercise.owner_id == user_id),
         )
+    )
+
+
+def _can_review(db: DB, item: Item, user_id: str) -> bool:
+    """A card may come from the shared catalog or from the learner's own course only."""
+    if item.exercise_id is not None:
+        owner_id = db.scalar(select(Exercise.owner_id).where(Exercise.id == item.exercise_id))
+        return owner_id is None or owner_id == user_id  # catalog exercises have no owner
+    return (
+        db.scalar(
+            select(Course.id)
+            .join(Source, Source.course_id == Course.id)
+            .where(Source.id == item.source_id, Course.owner_id == user_id)
+        )
+        is not None
     )
 
 
@@ -210,7 +227,7 @@ def submit_review(
             return _replay_or_conflict(db, existing, user.id, item_id, data)
 
     item = db.get(Item, item_id)
-    if item is None:
+    if item is None or not _can_review(db, item, user.id):
         raise HTTPException(status_code=404, detail="Item not found")
 
     now = request.app.state.now()

@@ -500,7 +500,12 @@ class CourseCreate(Input):
 
 
 class CourseUpdate(Input):
+    """Fields left out or null stay as they are."""
+
     hidden: bool | None = None
+    # The course is created before its syllabus is read, named after the file (#582).
+    title: Title | None = None
+    code: str | None = Field(default=None, max_length=64)
 
 
 class CourseOut(Output):

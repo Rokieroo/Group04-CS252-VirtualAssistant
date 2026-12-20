@@ -118,14 +118,19 @@ def test_different_personas_same_goal_receive_distinct_program_maps(app):
         map_b = sub_b.json()["program_map"]
 
         assert map_a["term_progress_pct"] == 0
+        # One right answer per course proves that topic, not the whole course (#583).
         assert map_b["term_progress_pct"] > map_a["term_progress_pct"]
+        assert map_b["term_progress_pct"] < 100
+        assert map_b["up_next"] is not None
         assert any(c["status"] == "available" for c in map_a["courses"])
         # #557: the goal now also maps courses the entry test has no questions for
-        # (Networks, Web); only courses the test actually covered may be verified.
+        # (Networks, Web); only courses the test actually covered may have progress.
         tested_codes = {q["course_code"] for q in start_b["questions"]}
         assert tested_codes
         for c in map_b["courses"]:
-            assert (c["status"] == "verified_passed") == (c["code"] in tested_codes), c
+            assert c["status"] != "verified_passed", c
+            assert (c["status"] == "in_progress") == (c["code"] in tested_codes), c
+            assert (0 < c["progress_pct"] < 100) == (c["code"] in tested_codes), c
 
         # Seeded courses & roadmaps are persisted in DB for the learner
         with app.state.database.sessions() as db:
@@ -149,11 +154,7 @@ def test_different_personas_same_goal_receive_distinct_program_maps(app):
                 r_nodes = [n for n in nodes_b if n.roadmap_id == r.id]
                 assert r_nodes
                 for n in r_nodes:
-                    expected_known = (
-                        "tested"
-                        if n.title in expected_tested
-                        else ("inferred" if expected_tested else None)
-                    )
+                    expected_known = "tested" if n.title in expected_tested else None
                     assert n.known == expected_known
             db_roadmap_ids = [
                 c["roadmap_id"] for c in map_b["courses"] if c["code"] == "CS201"
@@ -162,7 +163,7 @@ def test_different_personas_same_goal_receive_distinct_program_maps(app):
             db_nodes = {n.title: n for n in nodes_b if n.roadmap_id == db_roadmap_ids[0]}
             assert db_nodes["Functional dependencies and normalization"].known == "tested"
             assert db_nodes["Functional dependencies and normalization"].week > 1
-            assert db_nodes["B+ tree index"].known == "inferred"
+            assert db_nodes["B+ tree index"].known is None
 
 
 def test_diagnostic_ownership_isolation_and_llm_goal_mapping(app):
@@ -243,7 +244,7 @@ def test_five_persona_onboarding_eval(
         assert pm["up_next"] is not None
 
 
-def test_basic_learner_keeps_verified_passed_tier2_and_submit_is_idempotent(app):
+def test_basic_learner_keeps_tested_tier2_topics_and_submit_is_idempotent(app):
     from assistant.backend.diagnostic_repository import _get_session
 
     with TestClient(app) as client:
@@ -278,7 +279,7 @@ def test_basic_learner_keeps_verified_passed_tier2_and_submit_is_idempotent(app)
         first_body = first.json()
         tier2_courses = [c for c in first_body["program_map"]["courses"] if c["tier"] >= 2]
         assert tier2_courses
-        assert any(c["status"] == "verified_passed" for c in tier2_courses)
+        assert any(c["status"] == "in_progress" for c in tier2_courses)
 
         second = client.post(
             f"/api/v1/onboarding/diagnostic/{start_body['diagnostic_id']}:submit",
