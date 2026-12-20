@@ -13,6 +13,7 @@ import { setNodeKnown } from "../../../api/placement";
 import { fetchSavedSyllabus, syllabusError, validateDraft } from "../../../api/syllabus";
 import type { Roadmap } from "../../../api/types";
 import { useApp } from "../../data/AppData";
+import { DateField } from "../../../components/DateField";
 import { generateRoadmap } from "../../data/generate";
 import { useAsync } from "../../data/useAsync";
 import { href, navigate } from "../../router";
@@ -617,14 +618,13 @@ export default function Syllabus({ arg }: { arg?: string }) {
                       />
                     </td>
                     <td>
-                      <input
-                        type="date"
+                      <DateField
                         className="sy-cell"
-                        aria-label={`${S.dueDate} · ${a.name || i + 1}`}
+                        ariaLabel={`${S.dueDate} · ${a.name || i + 1}`}
                         value={a.due_date ?? ""}
-                        onChange={(e) => {
+                        onChange={(val) => {
                           mark(`a.${i}`);
-                          update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, due_date: e.target.value || undefined } : x)) });
+                          update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, due_date: val || undefined } : x)) });
                         }}
                       />
                     </td>
@@ -884,7 +884,11 @@ export default function Syllabus({ arg }: { arg?: string }) {
             .map(([key, label, type]) => (
             <label key={key} className={ed(`course.${key}`).trim()}>
               {label}
-              <input type={type} value={courseField(key)} onChange={(e) => setCourseField(key, e.target.value)} />
+              {type === "date" ? (
+                <DateField value={courseField(key)} onChange={(val) => setCourseField(key, val)} />
+              ) : (
+                <input type={type} value={courseField(key)} onChange={(e) => setCourseField(key, e.target.value)} />
+              )}
             </label>
           ))}
         </div>
