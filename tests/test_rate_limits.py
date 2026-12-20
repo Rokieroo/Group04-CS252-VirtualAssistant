@@ -567,3 +567,46 @@ def test_enforce_rate_limit_prunes_stale_rows_and_migration_round_trips(tmp_path
         assert exc.value.status_code == 429
         assert exc.value.headers and int(exc.value.headers["Retry-After"]) >= 1
     unit_engine.dispose()
+
+
+def test_naive_timestamp_is_normalized_and_partial_lock_failure_releases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from assistant.backend import rate_limit
+
+    unit_engine = create_engine(f"sqlite:///{(tmp_path / 'edge.db').as_posix()}")
+    Base.metadata.create_all(unit_engine)
+    with Session(unit_engine) as db:
+        db.add(
+            User(
+                id="edge-u1",
+                email="edge@example.com",
+                password_hash="x",
+                name="Edge",
+                birth_year=2000,
+                account_level="university",
+            )
+        )
+        db.commit()
+        naive_now = datetime(2026, 12, 19, 12, 0)
+        admitted = enforce_rate_limit(
+            db, "edge-u1", "syllabus_parse", per_minute=5, per_day=5, detail="limit", now=naive_now
+        )
+        assert admitted == naive_now.replace(tzinfo=UTC)
+        assert db.scalars(select(RateLimitEvent)).one().created_at == admitted
+
+        busy_key = "rate_limit:syllabus_parse:edge-u2"
+        free_key = "rate_limit:global:all"
+        with rate_limit._LOCAL_LOCKS_GUARD:
+            busy_lock = rate_limit._LOCAL_LOCKS.setdefault(busy_key, threading.Lock())
+        busy_lock.acquire()
+        monkeypatch.setattr(rate_limit, "_LOCAL_LOCK_TIMEOUT_SECONDS", 0.01)
+        try:
+            with Session(unit_engine) as lock_db, pytest.raises(HTTPException) as exc:
+                rate_limit._acquire_locks(lock_db, [free_key, busy_key])
+            assert exc.value.status_code == 429
+            assert free_key not in lock_db.info.get(rate_limit._HELD_LOCKS_KEY, {})
+            assert not rate_limit._LOCAL_LOCKS[free_key].locked()
+        finally:
+            busy_lock.release()
+    unit_engine.dispose()

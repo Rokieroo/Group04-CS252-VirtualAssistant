@@ -60,10 +60,10 @@ def _as_utc(dt: datetime) -> datetime:
     return dt.astimezone(UTC)
 
 
-def _hold_local_lock(db: Session, key: str) -> None:
+def _hold_local_lock(db: Session, key: str) -> bool:
     held: dict[str, threading.Lock] = db.info.setdefault(_HELD_LOCKS_KEY, {})
     if key in held:
-        return
+        return False
     with _LOCAL_LOCKS_GUARD:
         lock = _LOCAL_LOCKS.setdefault(key, threading.Lock())
     if not lock.acquire(timeout=_LOCAL_LOCK_TIMEOUT_SECONDS):
@@ -75,6 +75,7 @@ def _hold_local_lock(db: Session, key: str) -> None:
     held[key] = lock
     if not event.contains(db, "after_transaction_end", _release_local_locks):
         event.listen(db, "after_transaction_end", _release_local_locks)
+    return True
 
 
 def _release_local_locks(session: Session, transaction) -> None:
@@ -88,13 +89,22 @@ def _release_local_locks(session: Session, transaction) -> None:
 
 def _acquire_locks(db: Session, keys: list[str]) -> None:
     is_pg = db.get_bind().dialect.name == "postgresql"
-    for key in sorted(keys):
-        if is_pg:
-            db.execute(
-                select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0)))
-            )
-        else:
-            _hold_local_lock(db, key)
+    acquired: list[str] = []
+    try:
+        for key in sorted(keys):
+            if is_pg:
+                db.execute(
+                    select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0)))
+                )
+            elif _hold_local_lock(db, key):
+                acquired.append(key)
+    except BaseException:
+        held: dict[str, threading.Lock] = db.info.get(_HELD_LOCKS_KEY) or {}
+        for key in acquired:
+            lock = held.pop(key, None)
+            if lock is not None:
+                lock.release()
+        raise
 
 
 def enforce_rate_limit(
@@ -232,7 +242,7 @@ def enforce_rate_limit(
         )
 
     db.add(
-        RateLimitEvent(user_id=user_id, bucket=bucket, created_at=admitted_at)
+        RateLimitEvent(user_id=user_id, bucket=bucket, created_at=now_utc)
     )
     db.commit()
-    return admitted_at
+    return now_utc
