@@ -29,7 +29,7 @@ _META_QUESTION_RE = re.compile(
     re.IGNORECASE,
 )
 _CONTENTS_HEADING_RE = re.compile(
-    r"^\s*(?:table\s+of\s+contents|contents|mục\s+lục)\s*$", re.IGNORECASE | re.MULTILINE
+    r"^\s*(?:table\s+of\s+contents|contents?|mục\s+lục)\s*$", re.IGNORECASE | re.MULTILINE
 )
 _REFERENCES_HEADING_RE = re.compile(
     r"^\s*(?:references|bibliography|works\s+cited|tài\s+liệu\s+tham\s+khảo)\s*:?\s*$",
