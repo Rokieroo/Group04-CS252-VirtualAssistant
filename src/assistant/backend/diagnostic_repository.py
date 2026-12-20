@@ -47,12 +47,18 @@ _SUBMIT_LOCKS: tuple[threading.Lock, ...] = tuple(
 )
 
 
-def _encode_session(session: DiagnosticSession) -> str:
-    return json.dumps(asdict(session), ensure_ascii=False)
+# Key in the stored session JSON: the profile's weekly_hours when the test started,
+# present only when submit may save the session's hours to the profile.
+_PROFILE_HOURS_KEY = "profile_weekly_hours_at_start"
+
+
+def _encode_session(session: DiagnosticSession, extra: dict[str, Any] | None = None) -> str:
+    return json.dumps({**asdict(session), **(extra or {})}, ensure_ascii=False)
 
 
 def _decode_session(payload: str) -> DiagnosticSession:
     data = json.loads(payload)
+    data.pop(_PROFILE_HOURS_KEY, None)
     data["mapped_course_ids"] = tuple(data["mapped_course_ids"])
     data["questions"] = tuple(
         DiagnosticQuestion(**{**q, "choices": tuple(q["choices"])}) for q in data["questions"]
@@ -68,6 +74,7 @@ def _store_session(
     session: DiagnosticSession,
     *,
     save_weekly_hours: bool = False,
+    profile_weekly_hours: int | None = None,
 ) -> None:
     now = utcnow()
     # The learner's expired, never-submitted sessions go as a new one starts.
@@ -78,16 +85,15 @@ def _store_session(
             DiagnosticSessionRow.submitted_at.is_(None),
         )
     )
-    if save_weekly_hours and session.weekly_hours > 0:
-        db_user = db.get(User, user_id)
-        if db_user is not None:
-            db_user.weekly_hours = max(1, round(session.weekly_hours))
     db.add(
         DiagnosticSessionRow(
             user_id=user_id,
             diagnostic_id=session.diagnostic_id,
             track=session.track,
-            session=_encode_session(session),
+            session=_encode_session(
+                session,
+                {_PROFILE_HOURS_KEY: profile_weekly_hours} if save_weekly_hours else None,
+            ),
             created_at=now,
             expires_at=now + _SESSION_TTL,
         )
@@ -125,7 +131,13 @@ def start_onboarding_diagnostic(
         target_deadline=target_deadline,
         llm=llm,
     )
-    _store_session(db, user.id, session, save_weekly_hours=save_weekly_hours)
+    _store_session(
+        db,
+        user.id,
+        session,
+        save_weekly_hours=save_weekly_hours,
+        profile_weekly_hours=user.weekly_hours,
+    )
     return {
         "diagnostic_id": session.diagnostic_id,
         "track": session.track,
@@ -164,9 +176,11 @@ def submit_onboarding_diagnostic(
         session = _decode_session(row.session)
         effective_now = now or utcnow()
 
-        if session.weekly_hours > 0:
+        stored = json.loads(row.session)
+        if _PROFILE_HOURS_KEY in stored and session.weekly_hours > 0:
             db_user = db.get(User, user.id)
-            if db_user is not None:
+            # Save only if the profile wasn't edited elsewhere while the test was open.
+            if db_user is not None and db_user.weekly_hours == stored[_PROFILE_HOURS_KEY]:
                 db_user.weekly_hours = max(1, round(session.weekly_hours))
 
         graded = grade_diagnostic_session(session, answers, today=effective_now.date())

@@ -167,6 +167,62 @@ def test_generate_roadmap_prefers_user_weekly_hours_and_preserves_explicit_node_
         assert by_title["Auto timed topic"] == 600
 
 
+def _start_diagnostic(client: TestClient, tok: str, weekly_hours: int) -> dict:
+    start = client.post(
+        "/api/v1/onboarding/diagnostic:start",
+        headers=_auth(tok),
+        json={
+            "track": "it_cs",
+            "goal_text": "Học cấu trúc dữ liệu và giải thuật",
+            "self_level": "basic",
+            "weekly_hours": weekly_hours,
+        },
+    )
+    assert start.status_code == 200, start.text
+    return start.json()
+
+
+def _submit_unsure(client: TestClient, tok: str, start_body: dict) -> None:
+    submit = client.post(
+        f"/api/v1/onboarding/diagnostic/{start_body['diagnostic_id']}:submit",
+        headers=_auth(tok),
+        json={
+            "answers": [
+                {"question_id": q["id"], "selected_index": 0, "unsure": True}
+                for q in start_body["questions"]
+            ]
+        },
+    )
+    assert submit.status_code == 200, submit.text
+
+
+def test_abandoned_diagnostic_start_leaves_weekly_hours_unchanged(app):
+    app.state.now = lambda: FIXED_NOW
+    with TestClient(app) as client:
+        tok, _ = _register(client, "abandon_hours@example.com")
+        prefs = client.patch(
+            "/api/v1/me/learning-preferences", headers=_auth(tok), json={"weekly_hours": 7}
+        )
+        assert prefs.status_code == 200, prefs.text
+        _start_diagnostic(client, tok, weekly_hours=3)
+        prefs = client.get("/api/v1/me/learning-preferences", headers=_auth(tok))
+        assert prefs.json()["weekly_hours"] == 7
+
+
+def test_diagnostic_submit_keeps_weekly_hours_edited_in_another_tab(app):
+    app.state.now = lambda: FIXED_NOW
+    with TestClient(app) as client:
+        tok, _ = _register(client, "other_tab_hours@example.com")
+        start_body = _start_diagnostic(client, tok, weekly_hours=3)
+        edited = client.patch(
+            "/api/v1/me/learning-preferences", headers=_auth(tok), json={"weekly_hours": 9}
+        )
+        assert edited.status_code == 200, edited.text
+        _submit_unsure(client, tok, start_body)
+        prefs = client.get("/api/v1/me/learning-preferences", headers=_auth(tok))
+        assert prefs.json()["weekly_hours"] == 9
+
+
 # ---------------------------------------------------------------------------
 # 2. weekly_hours persistence, tier/prereq deadline scheduling & pacing warning
 # ---------------------------------------------------------------------------
@@ -193,10 +249,10 @@ def test_diagnostic_saves_weekly_hours_schedules_in_tier_order_and_warns_tight_d
         assert start.status_code == 200, start.text
         start_body = start.json()
 
-        # weekly_hours persisted on User and visible via learning preferences.
+        # Starting the test alone leaves the profile untouched; submit saves it.
         prefs = client.get("/api/v1/me/learning-preferences", headers=_auth(tok))
         assert prefs.status_code == 200
-        assert prefs.json()["weekly_hours"] == 4
+        assert prefs.json()["weekly_hours"] is None
 
         submit = client.post(
             f"/api/v1/onboarding/diagnostic/{start_body['diagnostic_id']}:submit",
