@@ -211,10 +211,16 @@ class FormativeGenerationResult:
     fallback_reason: str | None = None
 
 
+_TYPOGRAPHY_TRANS = str.maketrans(
+    {"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-"}
+)
+
+
 def normalize_for_match(text: str) -> str:
-    """Normalize Unicode NFC, whitespace, and case for deterministic verification."""
-    nfc = unicodedata.normalize("NFC", text or "")
-    return " ".join(nfc.split()).casefold()
+    """Normalize Unicode NFKC, typography, whitespace, and case for deterministic verification."""
+    # NFKC expands PDF ligatures such as "ﬁ" -> "fi" and "ﬂ" -> "fl".
+    nfkc = unicodedata.normalize("NFKC", text or "").translate(_TYPOGRAPHY_TRANS)
+    return " ".join(nfkc.split()).casefold()
 
 
 def _normalize_answer(text: str) -> str:
@@ -298,6 +304,8 @@ _ADMIN_LINE_RE = re.compile(
     r"(?:grading|assessment|exam|score|final|midterm)\s+weights?)\b"
     r"|\bweights?\s*:"
     r"|@|https?://|\d+\s*%"
+    r"|·[^·\n]+·|\b(?:page|trang)\s+\d+\b"
+    r"|\b(?:dr|prof|mr|ms|mrs|ts|ths|pgs|gs)\.\s+[A-ZÀ-Ỹ]"
     r"|^\W*(?:course|môn\s*học|department|faculty|school|university|trường|khoa|bộ\s*môn|"
     r"semester|học\s*kỳ|ghi\s*chú|note|nguồn|tài\s*liệu\s*gốc|kế\s*hoạch|năm\s*học)\b",
     re.IGNORECASE,
@@ -654,6 +662,39 @@ def _quote_fragment_without_target(sentence: str, target: str) -> tuple[str, lis
     return None
 
 
+_DANGLING_END_RE = re.compile(
+    r"\b(?:that|which|who|and|or|to|of|in|for|with|by|can|will|may|must|should|be|is|are|was|were|the|a|an)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _unwrap_passage_lines(text: str) -> list[str]:
+    """Rejoin wrapped PDF prose lines into complete lines while dropping metadata rows."""
+    merged: list[str] = []
+    can_join = False
+    for raw_line in (text or "").splitlines():
+        line = " ".join(raw_line.split())
+        if (
+            not line
+            or _ADMIN_LINE_RE.search(line)
+            or _TOC_OR_PACING_RE.search(line)
+            or is_contents_line(line)
+        ):
+            can_join = False
+            continue
+        if (
+            can_join
+            and merged
+            and not merged[-1].endswith((".", "!", "?", ";", ":"))
+            and line[0].islower()
+        ):
+            merged[-1] = f"{merged[-1]} {line}"
+        else:
+            merged.append(line)
+        can_join = True
+    return merged
+
+
 def _collect_sentences(
     passages: Sequence[SourcePassage], language: str, topic_title: str = ""
 ) -> tuple[list[tuple[SourcePassage, str]], list[str], list[str]]:
@@ -688,15 +729,7 @@ def _collect_sentences(
     extracted_terms: list[str] = []
     sentences: list[tuple[SourcePassage, str]] = []
     for p in passages:
-        for raw_line in (p.text or "").splitlines():
-            line = " ".join(raw_line.split())
-            if (
-                not line
-                or _ADMIN_LINE_RE.search(line)
-                or _TOC_OR_PACING_RE.search(line)
-                or is_contents_line(line)
-            ):
-                continue
+        for line in _unwrap_passage_lines(p.text or ""):
             for raw_sent in _SENTENCE_SPLIT_RE.split(line):
                 sent = " ".join(raw_sent.split())
                 if (
@@ -704,6 +737,10 @@ def _collect_sentences(
                     and len(sent.split()) >= 5
                     and not _ADMIN_LINE_RE.search(sent)
                     and not _TOC_OR_PACING_RE.search(sent)
+                    and not (
+                        not sent.endswith((".", "!", "?"))
+                        and _DANGLING_END_RE.search(sent)
+                    )
                 ):
                     sentences.append((p, sent))
                     term = _extract_target_phrase(sent)
@@ -716,7 +753,27 @@ def _collect_sentences(
     sentences.sort(
         key=lambda item: (overview_by_passage[id(item[0])], -len(topic & _tokens(item[1])))
     )  # stable
-    return sentences, list(dict.fromkeys(extracted_terms + distractor_pool)), extracted_terms
+    # Interleave sentences round-robin by file within each overview tier so one file
+    # cannot claim every synthesized slot.
+    interleaved: list[tuple[SourcePassage, str]] = []
+    for is_overview in (False, True):
+        by_file: dict[str, list[tuple[SourcePassage, str]]] = {}
+        for item in sentences:
+            if overview_by_passage[id(item[0])] is is_overview:
+                file_key = item[0].source_ref.split(" · ", 1)[0]
+                by_file.setdefault(file_key, []).append(item)
+        buckets = list(by_file.values())
+        depth = 0
+        while True:
+            added = False
+            for bucket in buckets:
+                if depth < len(bucket):
+                    interleaved.append(bucket[depth])
+                    added = True
+            if not added:
+                break
+            depth += 1
+    return interleaved, list(dict.fromkeys(extracted_terms + distractor_pool)), extracted_terms
 
 
 def _explanation_for(p: SourcePassage, sent: str, language: str) -> str:
@@ -1081,7 +1138,7 @@ def _synthesize_from_passages(
 
 
 def _effective_language(passages: Sequence[SourcePassage], requested: str) -> str:
-    sample = "\n".join(p.text for p in passages[:5] if p.text)
+    sample = "\n".join(p.text for p in passages[:6] if p.text)
     if sample.strip():
         detected = detect_language(unicodedata.normalize("NFC", sample))
         if detected in {"en", "vi"}:
@@ -1098,25 +1155,32 @@ def _build_llm_prompt(
     mode: str,
 ) -> tuple[str, dict, str]:
     lang_label = "Vietnamese (vi)" if language == "vi" else "English (en)"
+    shown = passages[:6]
     wrapped = "\n".join(
         f"[page={p.source_page} ref={p.source_ref}]\n{BLOCKS.wrap('page_text', p.text[:900])}"
-        for p in passages[:5]
+        for p in shown
     )
     header = f"Topic: {topic_title}\nLanguage: {lang_label}\nTarget items: {count}\n"
+    distinct_files = {p.source_ref.split(" · ", 1)[0] for p in shown}
+    spread_hint = (
+        " Spread questions across the different source files provided rather than citing only one file."
+        if len(distinct_files) >= 2
+        else ""
+    )
     if mode == "mixed":
         instruction = (
             f"Author {count} formative items spanning multiple_choice, true_false, fill_blank, "
             f"and short_answer strictly from the passages below. Keep every prompt, choice, "
             f"expected_answer, and explanation strictly in {lang_label}; never mix English and "
             "Vietnamese. Every JSON item must include kind, source_page, and an exact quote "
-            "copied verbatim from the corresponding passage."
+            f"copied verbatim from the corresponding passage.{spread_hint}"
         )
         return FORMATIVE_MIXED_SYSTEM_PROMPT, FORMATIVE_MIXED_JSON_SCHEMA, f"{header}{instruction}\n\n{wrapped}"
     instruction = (
         f"You must generate {count} formative multiple-choice questions strictly from the passages "
         f"below. Keep every prompt, choice, and explanation strictly in {lang_label}; never mix "
         "English and Vietnamese. Each JSON item must include source_page and an exact quote "
-        "copied verbatim from the corresponding passage."
+        f"copied verbatim from the corresponding passage.{spread_hint}"
     )
     return FORMATIVE_SYSTEM_PROMPT, FORMATIVE_JSON_SCHEMA, f"{header}{instruction}\n\n{wrapped}"
 
@@ -1138,7 +1202,7 @@ def _call_llm_grounded(
             user_prompt,
             system=system_prompt,
             json_schema=json_schema,
-            max_tokens=1600,
+            max_tokens=3072,
             temperature=0.2,
         )
     except RetryableError as exc:

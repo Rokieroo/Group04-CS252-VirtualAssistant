@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+from datetime import datetime
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -23,9 +24,18 @@ from app.materials import REVIEW, count_bilingual_hits
 
 from .catalog_models import NodeMaterial
 from .material_repository import REJECTED
-from .models import Course, FormativeAssessment, Roadmap, RoadmapNode, Source, User
+from .models import (
+    Course,
+    FormativeAssessment,
+    Roadmap,
+    RoadmapNode,
+    Source,
+    User,
+    utcnow,
+)
 
 _WORD_RE = re.compile(r"[a-zA-Z0-9_À-ỹ]{3,}")
+_MAX_PASSAGES = 6
 THRESHOLD_PCT = 70
 TIME_LIMIT_SECONDS = 600
 
@@ -43,8 +53,58 @@ def _generation_lock(user_id: str, node_id: str) -> threading.RLock:
     return _GENERATION_LOCKS[hash((user_id, node_id)) % _GENERATION_LOCK_STRIPES]
 
 
-def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[SourcePassage]:
-    """Gather attached and course-local document passages ordered by relevance."""
+def _source_text(src: Source) -> str:
+    """Combine a page's extracted text and vision notes."""
+    text = (src.text or "").strip()
+    notes = (src.visual_notes or "").strip()
+    if text and notes:
+        return f"{text}\n{notes}"
+    return text or notes
+
+
+def _term_hits(term: str, text_lower: str) -> bool:
+    if term in text_lower:
+        return True
+    if len(term) < 4:
+        return False
+    if f"{term}s" in text_lower or f"{term}es" in text_lower:
+        return True
+    if term.endswith("s") and len(term) >= 5 and term[:-1] in text_lower:
+        return True
+    return term.endswith("es") and len(term) >= 6 and term[:-2] in text_lower
+
+
+def _round_robin_by_file(sources: list[Source], limit: int = _MAX_PASSAGES) -> list[Source]:
+    """Interleave ranked sources across files so one large file cannot crowd out others."""
+    by_file: dict[str, list[Source]] = {}
+    for src in sources:
+        by_file.setdefault(src.file_name, []).append(src)
+    selected: list[Source] = []
+    buckets = list(by_file.values())
+    depth = 0
+    while len(selected) < limit:
+        added = False
+        for bucket in buckets:
+            if depth < len(bucket):
+                selected.append(bucket[depth])
+                added = True
+                if len(selected) >= limit:
+                    break
+        if not added:
+            break
+        depth += 1
+    return selected
+
+
+def _eligible_sources(
+    db, node_id: str, node_title: str, course_id: str
+) -> tuple[list[Source], bool]:
+    """Return ``(ranked_sources, has_content_material)`` for a stage.
+
+    When at least one real content material page is eligible, syllabus and
+    overview/contents/reference pages are dropped completely. Otherwise, all
+    eligible sources (including syllabus) remain as a fallback.
+    """
     node_materials = list(
         db.execute(
             select(NodeMaterial.source_id, NodeMaterial.confidence)
@@ -54,6 +114,9 @@ def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[So
     )
     attached_set = {
         source_id for source_id, confidence in node_materials if confidence >= REVIEW
+    }
+    suggested_set = {
+        source_id for source_id, confidence in node_materials if REJECTED < confidence < REVIEW
     }
     rejected_set = {
         source_id for source_id, confidence in node_materials if confidence <= REJECTED
@@ -68,40 +131,61 @@ def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[So
     )
     topic_terms = {t.casefold() for t in _WORD_RE.findall(node_title or "")}
 
-    def _hits(src: Source) -> int:
-        text_lower = (src.text or "").casefold()
-        direct = sum(1 for term in topic_terms if term in text_lower)
-        bilingual = count_bilingual_hits(node_title or "", src.text or "")
+    def _hits(combined: str) -> int:
+        text_lower = combined.casefold()
+        direct = sum(1 for term in topic_terms if _term_hits(term, text_lower))
+        bilingual = count_bilingual_hits(node_title or "", combined)
         return direct * 2 + bilingual
 
-    scored_eligible: list[tuple[Source, int]] = []
+    scored_eligible: list[tuple[Source, int, str]] = []
     for src in all_sources:
-        if not (src.text or "").strip() or src.id in rejected_set:
+        combined = _source_text(src)
+        if not combined or src.id in rejected_set:
             continue
-        hits = _hits(src)
-        if src.id in attached_set or hits > 0:
-            scored_eligible.append((src, hits))
+        hits = _hits(combined)
+        if src.id in attached_set or src.id in suggested_set or hits > 0:
+            scored_eligible.append((src, hits, combined))
 
-    def _priority(item: tuple[Source, int]) -> tuple[int, int, int, int, int, str]:
+    content_materials = [
+        item
+        for item in scored_eligible
+        if item[0].kind == "material" and not is_overview_page(item[2], item[0].file_name)
+    ]
+    has_content_material = bool(content_materials)
+    chosen = content_materials if has_content_material else scored_eligible
+
+    def _priority(item: tuple[Source, int, str]) -> tuple[int, int, int, int, int, str, str]:
         # Contents and syllabus pages name every topic, so they win on hits alone;
         # questions written from them ask about headings instead of the subject (#532).
-        src, hits = item
-        overview_rank = 1 if is_overview_page(src.text or "", src.file_name) else 0
-        attached_rank = 0 if src.id in attached_set else 1
+        src, hits, combined = item
+        overview_rank = 1 if is_overview_page(combined, src.file_name) else 0
+        if src.id in attached_set:
+            attachment_tier = 0
+        elif src.id in suggested_set:
+            attachment_tier = 1
+        else:
+            attachment_tier = 2
         kind_rank = 0 if src.kind == "material" else 1
-        return (overview_rank, attached_rank, kind_rank, -hits, src.page, src.file_name)
+        return (overview_rank, attachment_tier, kind_rank, -hits, src.page, src.file_name, src.id)
 
-    ranked = [src for src, _ in sorted(scored_eligible, key=_priority)]
+    ranked = [src for src, _, _ in sorted(chosen, key=_priority)]
+    return ranked, has_content_material
+
+
+def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[SourcePassage]:
+    """Gather attached and course-local document passages balanced across files."""
+    ranked, _ = _eligible_sources(db, node_id, node_title, course_id)
+    selected = _round_robin_by_file(ranked, limit=_MAX_PASSAGES)
     return [
         SourcePassage(
             source_ref=f"{src.file_name} · p.{src.page}",
             source_page=src.page,
-            text=src.text,
+            text=_source_text(src),
             origin="ai_formative",
             is_paginated=True,
             source_id=src.id,
         )
-        for src in ranked[:6]
+        for src in selected
     ]
 
 
@@ -137,8 +221,10 @@ def _stored_questions(db, node_id: str, user_id: str) -> list[FormativeAssessmen
     )
 
 
-def _cached_set_is_valid(db, existing: list[FormativeAssessment], course_id: str, node_id: str) -> bool:
-    """Return False when any cached item's source was deleted, replaced, or rejected."""
+def _cached_set_is_valid(
+    db, existing: list[FormativeAssessment], course_id: str, node_id: str, node_title: str
+) -> bool:
+    """Return False when cached citations are stale or newer material should be tested."""
     source_ids = {row.source_id for row in existing if row.source_id}
     if any(not row.source_id for row in existing):
         return False
@@ -163,7 +249,22 @@ def _cached_set_is_valid(db, existing: list[FormativeAssessment], course_id: str
         src = sources_by_id.get(row.source_id)
         if src is None:
             return False
-        if row.source_page != src.page or not is_quote_grounded(row.quote, src.text):
+        if row.source_page != src.page or not is_quote_grounded(row.quote, _source_text(src)):
+            return False
+    eligible_sources, has_content_material = _eligible_sources(db, node_id, node_title, course_id)
+    if has_content_material:
+        for row in existing:
+            src = sources_by_id[row.source_id]
+            if src.kind != "material" or is_overview_page(_source_text(src), src.file_name):
+                return False
+        cached_at = max(
+            (row.created_at for row in existing if row.created_at is not None),
+            default=None,
+        )
+        if cached_at is not None and any(
+            src.created_at is not None and src.created_at > cached_at
+            for src in eligible_sources
+        ):
             return False
     return True
 
@@ -226,6 +327,7 @@ def get_or_create_stage_assessment(
     *,
     llm: LLMClient | None,
     mode: str = "mcq",
+    now: datetime | None = None,
 ) -> dict:
     """Return existing or newly generated cited questions for a stage (never exposes keys).
 
@@ -241,7 +343,7 @@ def get_or_create_stage_assessment(
     if (
         existing
         and _cached_set_matches_mode(existing, effective_mode)
-        and _cached_set_is_valid(db, existing, course_id, node_id)
+        and _cached_set_is_valid(db, existing, course_id, node_id, title)
     ):
         return _cached_payload(node_id, title, existing, llm)
     # Release the connection before waiting: requests queued on the lock must not hold
@@ -254,7 +356,7 @@ def get_or_create_stage_assessment(
             if (
                 existing
                 and _cached_set_matches_mode(existing, effective_mode)
-                and _cached_set_is_valid(db, existing, course_id, node_id)
+                and _cached_set_is_valid(db, existing, course_id, node_id, title)
             ):
                 return _cached_payload(node_id, title, existing, llm)
             stale_ids = [row.id for row in existing]
@@ -298,6 +400,7 @@ def get_or_create_stage_assessment(
                     quote=q.quote,
                     explanation=q.explanation,
                     provider=generated.provider,
+                    created_at=now or utcnow(),
                 )
                 for idx, q in enumerate(generated.questions)
             ]
