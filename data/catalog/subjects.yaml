@@ -117,6 +117,7 @@ subjects:
   - asynchronous
   - background workers
   - job queues
+  - rate limiting
 - id: ct.deployment
   parent_id: ct
   name: Deployment
@@ -551,7 +552,6 @@ subjects:
   - cache memories
   - assembly
   - x86
-  - pointers
   - dynamic allocation
   - pointer arithmetic
   - function pointers
