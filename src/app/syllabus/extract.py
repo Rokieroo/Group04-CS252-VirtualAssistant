@@ -28,6 +28,7 @@ from app.syllabus.anchors import (
 )
 from app.syllabus.checks import SyllabusWarning, check_syllabus
 from app.syllabus.classifier import (
+    CURRICULUM_HEADING,
     GDPT_HEADING,
     INPUT_TYPES,
     InputType,
@@ -155,7 +156,18 @@ def _classification_from_parsed(parsed: dict[str, Any], pages: list[str]) -> tup
         parsed.get("program_courses") or None,
     )
     raw_type = parsed.get("_input_type")
-    input_type: InputType = raw_type if raw_type in INPUT_TYPES else fallback.input_type
+    if (
+        raw_type == "program_curriculum"
+        and len(parsed.get("program_courses") or []) < 2
+        and pages
+        and SYLLABUS_HEADING.search(pages[0])
+        and not CURRICULUM_HEADING.search("\n".join(pages[:2]))
+    ):
+        # Guard against an LLM misclassifying a single-course syllabus (e.g. one that
+        # mentions "Program LOs" or A11/A31 assessment codes) as a program curriculum.
+        input_type: InputType = fallback.input_type
+    else:
+        input_type = raw_type if raw_type in INPUT_TYPES else fallback.input_type
     raw_conf = parsed.get("_confidence")
     confidence = (
         max(0.0, min(1.0, float(raw_conf)))
