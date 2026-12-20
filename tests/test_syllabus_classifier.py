@@ -1057,3 +1057,57 @@ def test_validate_syllabus_keeps_program_not_saved_on_program_curriculum():
     assert "program_not_saved" in {w.code for w in revalidated.warnings}
     assert not revalidated.can_confirm
 
+
+def test_single_course_syllabus_with_program_los_not_overridden_to_curriculum():
+    pages = [
+        (
+            "COURSE SYLLABUS\nCS201 - Computer Systems Programming\n"
+            "Course ID: CS201\nNumber of credits: 4\n"
+            "3. COURSE GOALS\nID | Description | Program LOs\n"
+            "G1 | Understanding bits and bytes | 1, 2\n"
+            "4. COURSE OUTCOMES\nCO | Description | I/T/U\n"
+            "G1.1 | Understanding bits and bytes, integer and float, operators | I\n"
+        ),
+        (
+            "5. TEACHING PLAN\nID | Topic | Course outcomes\n"
+            "1 | Introduction Bits and Bytes | Understanding and applying\n"
+            "6. ASSESSMENTS\nA11 | Weekly labwork | 25%\nA31 | Midterm exam | 25%\nA33 | Final exam | 50%\n"
+        ),
+    ]
+    llm_payload = json.dumps(
+        {
+            "document_kind": "program_curriculum",
+            "input_type": "program_curriculum",
+            "confidence": 0.9,
+            "classification_reason": "Mentions Program LOs.",
+            "guidance_message": "Program curriculum.",
+            "course": {
+                "code": "CS201",
+                "title": "Computer Systems Programming",
+                "credits": 4,
+                "term_start": None,
+                "term_end": None,
+                "language": "en",
+                "source_page": 1,
+            },
+            "outcomes": [
+                {
+                    "code": "G1.1",
+                    "text": "Understanding bits and bytes, integer and float, operators",
+                    "bloom_level": "understand",
+                    "source_page": 1,
+                }
+            ],
+            "weeks": [],
+            "assessments": [],
+            "textbooks": [],
+            "program_courses": [],
+            "program_edges": [],
+        }
+    )
+    preview = preview_syllabus(pages, FakeLLM({"": llm_payload}))
+    assert preview.input_type == "outcomes_or_topics"
+    assert [(o["code"], o["text"]) for o in preview.parsed["outcomes"]] == [
+        ("G1.1", "Understanding bits and bytes, integer and float, operators")
+    ]
+

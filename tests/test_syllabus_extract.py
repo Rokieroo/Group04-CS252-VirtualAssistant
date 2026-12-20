@@ -378,6 +378,13 @@ def test_nfd_vietnamese_topics_dedup_and_blank_pages_citation():
 
 
 def test_program_curriculum_is_accepted_and_tagged_as_program_curriculum():
+    curriculum_pages = [
+        (
+            "CHƯƠNG TRÌNH ĐÀO TẠO NGÀNH CNTT\n"
+            "- CSC10012: Cơ sở lập trình (4 TC, BB)\n"
+            "- CSC10003: Phương pháp lập trình hướng đối tượng (4 TC, BB)\n"
+        )
+    ]
     curriculum = answer(document_kind="program_curriculum")
-    draft = extract_syllabus(FakeLLM({"<document_text>": curriculum}), PAGES)
+    draft = extract_syllabus(FakeLLM({"<document_text>": curriculum}), curriculum_pages)
     assert draft.input_type == "program_curriculum"
