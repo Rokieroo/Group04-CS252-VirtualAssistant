@@ -307,7 +307,7 @@ def parse_five_blocks(
         course_info = _parse_course_info(payload["course_info"], present_fields=course_info_fields)
     elif "parsed" in fields:
         course_raw = parsed.get("course_info") or parsed.get("course")
-        if isinstance(course_raw, dict) and course_raw:
+        if isinstance(course_raw, dict):
             course_info = _parse_course_info(course_raw)
             if course_info.language is None:
                 # The model named no language: the document's own, not the "vi" default (#556).
@@ -315,7 +315,11 @@ def parse_five_blocks(
                 document = text(parsed.get("original_text")) or (
                     "\n".join(map(str, pages.values())) if isinstance(pages, dict) else ""
                 )
-                course_info = replace(course_info, language=document_language(document))
+                lang = document_language(document)
+                if lang is not None or course_raw:
+                    course_info = replace(course_info, language=lang)
+                else:
+                    course_info = None
 
     outcome_rows = _first_list(payload, fields, parsed, ("learning_outcomes", "outcomes"))
     outcome_pages: list[int | None] | None = None

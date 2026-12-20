@@ -30,6 +30,7 @@ import {
   normalizeDraft,
   notifyBuilds,
   pendingDraft,
+  pruneWarningsAt,
   type SectionTarget,
   type Tab,
 } from "./syllabusDraft";
@@ -169,6 +170,10 @@ export default function Syllabus({ arg }: { arg?: string }) {
   };
   const editWeek = (i: number, fn: (w: SyllabusDraft["weeks"][number]) => SyllabusDraft["weeks"][number]) =>
     update({ weeks: draft.weeks.map((w, j) => (j === i ? fn(w) : w)) });
+  const mutateDraft = (fn: (d: SyllabusDraft) => Partial<SyllabusDraft>) => {
+    setDraft((d) => (d ? { ...d, ...fn(d), status: "draft" } : d));
+    setDone(false);
+  };
   const detailsOf = (w: SyllabusDraft["weeks"][number]) => w.topics.map((_, j) => w.topic_details?.[j] ?? {});
 
   const addOutcome = () =>
@@ -350,7 +355,12 @@ export default function Syllabus({ arg }: { arg?: string }) {
                       sm
                       variant="ghost"
                       aria-label={S.removeRow(o.code || `${S.outcome} ${i + 1}`)}
-                      onClick={() => update({ outcomes: draft.outcomes.filter((_, j) => j !== i) })}
+                      onClick={() =>
+                        mutateDraft((d) => ({
+                          outcomes: d.outcomes.filter((_, j) => j !== i),
+                          ...pruneWarningsAt(d, "outcomes", i),
+                        }))
+                      }
                     >
                       {S.remove}
                     </Button>
@@ -463,7 +473,12 @@ export default function Syllabus({ arg }: { arg?: string }) {
                             sm
                             variant="ghost"
                             aria-label={S.removeRow(`${S.week} ${w.week}`)}
-                            onClick={() => update({ weeks: draft.weeks.filter((_, j) => j !== i) })}
+                            onClick={() =>
+                              mutateDraft((d) => ({
+                                weeks: d.weeks.filter((_, j) => j !== i),
+                                ...pruneWarningsAt(d, "weeks", i),
+                              }))
+                            }
                           >
                             {S.remove}
                           </Button>
@@ -498,10 +513,17 @@ export default function Syllabus({ arg }: { arg?: string }) {
                                     variant="ghost"
                                     aria-label={S.removeTopic(t)}
                                     onClick={() =>
-                                      editWeek(i, (x) => ({
-                                        ...x,
-                                        topics: x.topics.filter((_, n) => n !== j),
-                                        topic_details: detailsOf(x).filter((_, n) => n !== j),
+                                      mutateDraft((d) => ({
+                                        weeks: d.weeks.map((x, wi) =>
+                                          wi === i
+                                            ? {
+                                                ...x,
+                                                topics: x.topics.filter((_, n) => n !== j),
+                                                topic_details: detailsOf(x).filter((_, n) => n !== j),
+                                              }
+                                            : x,
+                                        ),
+                                        ...pruneWarningsAt(d, `weeks.${i}.topics`, j),
                                       }))
                                     }
                                   >
@@ -655,7 +677,12 @@ export default function Syllabus({ arg }: { arg?: string }) {
                         sm
                         variant="ghost"
                         aria-label={S.removeRow(a.name || `${S.assessment} ${i + 1}`)}
-                        onClick={() => update({ assessments: draft.assessments.filter((_, j) => j !== i) })}
+                        onClick={() =>
+                          mutateDraft((d) => ({
+                            assessments: d.assessments.filter((_, j) => j !== i),
+                            ...pruneWarningsAt(d, "assessments", i),
+                          }))
+                        }
                       >
                         {S.remove}
                       </Button>
@@ -738,7 +765,12 @@ export default function Syllabus({ arg }: { arg?: string }) {
                       sm
                       variant="ghost"
                       aria-label={S.removeRow(b.title || `${S.textbook} ${i + 1}`)}
-                      onClick={() => update({ textbooks: draft.textbooks.filter((_, j) => j !== i) })}
+                      onClick={() =>
+                        mutateDraft((d) => ({
+                          textbooks: d.textbooks.filter((_, j) => j !== i),
+                          ...pruneWarningsAt(d, "textbooks", i),
+                        }))
+                      }
                     >
                       {S.remove}
                     </Button>

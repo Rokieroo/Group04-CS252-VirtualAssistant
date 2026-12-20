@@ -135,17 +135,14 @@ def preview_syllabus(
             client = _core_attr('get_client', get_client)()
         else:
             client = _core_attr('get_client', get_client)() if live_llm_configured() else None
-        if is_live_client(client):
-            # The same file parsed again replays the stored answer: no quota spent (#556).
-            now = request.app.state.now()
-            client = CachedLLM(
-                client,
-                load=lambda key: cached_search(db, key, now),
-                save=lambda key, text: store_search(db, key, text, now),
-            )
-        check_limit = (
-            (
-                lambda: enforce_rate_limit(
+        pending_cache: list[tuple[str, str]] = []
+        now = request.app.state.now()
+        quota_error: QuotaConfigError | None = None
+
+        def _check_limit():
+            nonlocal quota_error
+            try:
+                return enforce_rate_limit(
                     db,
                     user.id,
                     "syllabus_parse",
@@ -154,17 +151,31 @@ def preview_syllabus(
                     detail="Syllabus parse rate limit reached",
                     now_fn=request.app.state.now,
                 )
+            except QuotaConfigError as exc:
+                quota_error = exc
+                raise
+
+        check_limit = _check_limit if can_invoke_llm(client) else None
+        before_llm = check_limit
+        if is_live_client(client):
+            # The same file parsed again replays the stored answer: no quota spent (#556).
+            client = CachedLLM(
+                client,
+                load=lambda key: cached_search(db, key, now),
+                save=lambda key, text: pending_cache.append((key, text)),
+                before_miss=check_limit,
             )
-            if can_invoke_llm(client)
-            else None
-        )
-        with track_llm_usage(db, "syllabus_parse", request.app.state.now()):
-            draft = parse_preview(pages, client, before_llm=check_limit)
+            before_llm = None
+        with track_llm_usage(db, "syllabus_parse", now):
+            draft = parse_preview(pages, client, before_llm=before_llm)
     except GarbledSyllabus:
         raise HTTPException(422, "garbled_syllabus") from None
     except NotASyllabus:
         raise HTTPException(422, "not_a_syllabus") from None
     except InvalidSyllabusResponse:
+        if quota_error is not None:
+            # preview.py maps ValueError to InvalidSyllabusResponse; surface bad quota config.
+            raise quota_error from None
         warn_live_fallback("syllabus_parse", "invalid_json")
         raise HTTPException(502, "invalid_llm_response") from None
     except (RetryableError, RuntimeError) as exc:
@@ -175,6 +186,10 @@ def preview_syllabus(
         raise
     except ValueError:
         raise HTTPException(422, "invalid_syllabus") from None
+    if pending_cache:
+        for key, text in pending_cache:
+            store_search(db, key, text, now)
+        db.commit()
     result = draft.to_dict()
     if override_reason is not None and result.get("provider") == "offline":
         result["fallback_reason"] = override_reason

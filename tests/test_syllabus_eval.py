@@ -220,9 +220,6 @@ def test_extract_with_retry_retries_when_model_a_503_and_model_b_404(monkeypatch
     assert calls == ["model-a", "model-b", "model-a"]
 
 
-
-
-
 def test_validation_keeps_the_gold_answers_of_real_pdf_and_docx_syllabi():
     # #556: Gemini read real PDFs right; validation dropped CLOs and weights the text layer
     # broke across lines. No LLM here, so the regression runs in CI.

@@ -29,24 +29,36 @@ class CachedLLM(LLMClient):
         inner: LLMClient,
         load: Callable[[str], str | None],
         save: Callable[[str, str], None],
+        *,
+        before_miss: Callable[[], None] | None = None,
     ):
         self.inner = inner
         self.load = load
         self.save = save
+        self.before_miss = before_miss
 
     def complete(self, prompt: str, **options) -> LLMResult:
         key = self.key(prompt, options)
-        if (text := self.load(key)) is not None:
+        text = self.load(key)
+        if isinstance(text, str):
             return LLMResult(text, 0, 0, 0.0)
+        if self.before_miss is not None:
+            self.before_miss()
         result = self.inner.complete(prompt, **options)
         if _is_json(result.text):  # a cut-off or malformed answer is asked for again
             self.save(key, result.text)
         return result
 
     def key(self, prompt: str, options: dict) -> str:
+        from app.llm.telemetry import unwrap_client
+
+        base = unwrap_client(self.inner)
         pdf = options.get("pdf")
         request = {
-            "client": type(self.inner).__name__,
+            "kind": "llm_cache_v1",
+            "client": type(base).__name__,
+            "models": tuple(getattr(base, "models", ()) or ()),
+            "thinking": getattr(base, "thinking", None),
             "prompt": prompt,
             "options": {k: v for k, v in options.items() if k not in {"pdf", "timeout_ms"}},
             "pdf": hashlib.sha256(pdf).hexdigest() if pdf else None,

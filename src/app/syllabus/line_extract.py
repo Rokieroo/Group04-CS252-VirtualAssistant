@@ -201,7 +201,10 @@ def _plain_schedule_weeks(pages: list[str]) -> dict[int, set[int]]:
     for page, content in enumerate(pages, 1):
         for line in content.splitlines():
             if _PLAIN_SCHEDULE_HEADER.match(line):
-                expected = 1
+                if expected is None:
+                    expected = 1
+            elif expected is not None and (_GOALS_STOP.match(line) or _SECTION_MARK.match(line)):
+                expected = None
             elif (
                 expected is not None
                 and expected <= MAX_WEEK

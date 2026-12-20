@@ -12,7 +12,6 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
-from itertools import pairwise
 
 from app.syllabus.extract import _HEADING_SEPARATOR_RE
 
@@ -70,27 +69,30 @@ class _Words:
     words: tuple[str, ...]
     cells: tuple[int, ...]
     positions: dict[str, tuple[int, ...]]
-    joined: frozenset[str]  # two neighbours read as one word: "algori thms"
+    joined_ends: dict[str, tuple[int, ...]]  # two neighbours read as one word -> end index
 
     @classmethod
-    def of(cls, page: str, split) -> _Words:
+    def of(cls, parts: Sequence[str], split) -> _Words:
         words: list[str] = []
         cells: list[int] = []
         positions: dict[str, list[int]] = {}
-        for cell, part in enumerate(_LAYOUT_BREAK.split(page)):
+        for cell, part in enumerate(parts):
             for word in split(part):
                 positions.setdefault(word, []).append(len(words))
                 words.append(word)
                 cells.append(cell)
+        joined_ends: dict[str, list[int]] = {}
+        for i in range(len(words) - 1):
+            joined_ends.setdefault(words[i] + words[i + 1], []).append(i + 1)
         return cls(
             tuple(words),
             tuple(cells),
             {w: tuple(p) for w, p in positions.items()},
-            frozenset(a + b for a, b in pairwise(words)),
+            {w: tuple(p) for w, p in joined_ends.items()},
         )
 
     def has(self, word: str) -> bool:
-        return word in self.positions or word in self.joined
+        return word in self.positions or word in self.joined_ends
 
 
 @dataclass(frozen=True)
@@ -104,10 +106,11 @@ class PageIndex:
 
     @classmethod
     def from_text(cls, page: str) -> PageIndex:
+        keyed = [_key(part) for part in _LAYOUT_BREAK.split(page)]
         return cls(
-            folded=_key(page),
-            exact=_Words.of(page, lambda part: _key(part).split()),
-            loose=_Words.of(page, _tokens),
+            folded=" ".join(k for k in keyed if k),
+            exact=_Words.of(keyed, str.split),
+            loose=_Words.of(keyed, _TOKEN.findall),
         )
 
 
@@ -145,16 +148,18 @@ def _run_in(words: Sequence[str], page: _Words, allowed: int) -> bool:
         (k, at, k, 0)
         for k in range(min(allowed, last) + 1)
         if not any(word.isdigit() for word in words[:k])
-        for at in reversed(page.positions.get(words[k], ()))
+        for at in reversed(
+            (*page.positions.get(words[k], ()), *page.joined_ends.get(words[k], ()))
+        )
     ]
-    best: dict[tuple[int, int], tuple[int, int]] = {}
+    best: dict[tuple[int, int, int], int] = {}
     while stack:
         k, at, missed, slack = stack.pop()
-        seen = best.get((k, at))
-        if seen is not None and seen[0] <= missed and seen[1] >= slack:
+        state = (k, at, slack)
+        if best.get(state, allowed + 1) <= missed:
             continue
-        best[(k, at)] = (missed, slack)
-        if last - k <= allowed - missed:
+        best[state] = missed
+        if last - k <= allowed - missed and not any(w.isdigit() for w in words[k + 1 :]):
             return True
         # A lost glyph drops letters; a number ("1. Hệ điều hành", "Week 9") is content.
         if missed < allowed and not words[k + 1].isdigit():  # pushed first: matches go first
@@ -197,9 +202,29 @@ def closest_passage(value: str, page: str | PageIndex) -> tuple[float, str]:
     if not wanted or not words:
         return 0.0, ""
     width = max(len(wanted) + _TABLE_GAP, 2 * len(wanted))
-    best, start = 0, 0
-    for i in range(max(1, len(words) - width + 1)):
-        found = len(wanted.intersection(words[i : i + width]))
+    counts: dict[str, int] = {}
+    found = 0
+    for i in range(min(width, len(words))):
+        w = words[i]
+        if w in wanted:
+            prev = counts.get(w, 0)
+            counts[w] = prev + 1
+            if prev == 0:
+                found += 1
+    best, start = found, 0
+    for i in range(1, max(1, len(words) - width + 1)):
+        out_w = words[i - 1]
+        if out_w in wanted:
+            c = counts[out_w] - 1
+            counts[out_w] = c
+            if c == 0:
+                found -= 1
+        in_w = words[i + width - 1]
+        if in_w in wanted:
+            prev = counts.get(in_w, 0)
+            counts[in_w] = prev + 1
+            if prev == 0:
+                found += 1
         if found > best:
             best, start = found, i
     hits = [i for i in range(start, min(start + width, len(words))) if words[i] in wanted]

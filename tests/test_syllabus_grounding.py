@@ -422,3 +422,111 @@ def test_an_id_column_numbers_the_teaching_plan_weeks():
         (1, ["Introduction to computational thinking"]),
         (2, ["Decomposition"]),
     ]
+
+
+def test_split_first_word_and_trailing_digit_protection_in_written():
+    assert written("algorithms for sorting data structures", "algori thms for sorting data structures")
+    # A trailing digit must never be silently swallowed by the early return allowance.
+    assert not written("algorithms for sorting data structures 9", "algorithms for sorting data structures 7")
+    assert not written("algorithms for sorting data structures 9", "algorithms for sorting data structures")
+
+
+def test_closest_passage_sliding_window_handles_repeats_and_late_match():
+    from app.syllabus.grounding import closest_passage
+
+    filler = " ".join(f"noise{i}" for i in range(40))
+    page = f"{filler} alpha alpha alpha {filler} alpha beta gamma delta"
+    share, passage = closest_passage("alpha beta gamma delta", page)
+    assert share == 1.0
+    assert passage == "alpha beta gamma delta"
+
+
+def test_punctuation_only_code_does_not_match_empty_string():
+    from app.syllabus.preview_validate import _code_on_page
+
+    idx = PageIndex.from_text("CLO1: Understand data structures")
+    assert not _code_on_page(":", idx)
+    assert not _code_on_page("-", idx)
+    assert _code_on_page("CLO1", idx)
+
+
+def test_ground_sections_omits_orphaned_warning_and_uses_post_filter_indices():
+    page = "Understand the fundamental principles of algorithms and complexity analysis."
+    data = {
+        "course": {},
+        "outcomes": [
+            {
+                "code": "CLO99",  # ungrounded code -> dropped
+                "text": "Understand the fundamental principles of data structures and complexity",
+                "bloom_level": "understand",
+                "source_page": 1,
+            },
+            {
+                "code": "",
+                "text": "Understand the fundamental principles of data structures and complexity",
+                "bloom_level": "understand",
+                "source_page": 1,
+            },
+        ],
+        "weeks": [],
+        "assessments": [],
+        "textbooks": [],
+    }
+    preview = validate_syllabus(data, [page]).to_dict()
+    assert len(preview["parsed"]["outcomes"]) == 1
+    assert _blocking(preview, "unverified_field") == ["outcomes.0"]
+    assert _blocking(preview, "ungrounded_field") == ["outcomes.0"]
+
+
+def test_deduplicate_chapter_headings_remaps_topic_warning_paths():
+    from app.syllabus.preview_validate import Warning, _deduplicate_chapter_headings
+
+    weeks = [
+        {"week": 1, "topics": ["Chương 1. Đại số", "1.1 Ma trận"]},
+        {"week": 2, "topics": ["Chương 1. Đại số", "1.2 Định thức"]},
+    ]
+    warnings = [
+        Warning("unverified_field", "head", True, "weeks.1.topics.0"),
+        Warning("unverified_field", "det", True, "weeks.1.topics.1"),
+    ]
+    _deduplicate_chapter_headings(weeks, warnings)
+    assert weeks[1]["topics"] == ["1.2 Định thức"]
+    assert [(w.message, w.path) for w in warnings] == [("det", "weeks.1.topics.0")]
+
+
+def test_percent_each_ignores_footnote_star_on_next_line():
+    page = "Midterm 50%\n* 2 hours allowed\nFinal 50%"
+    data = {
+        "course": {},
+        "outcomes": [],
+        "weeks": [],
+        "textbooks": [],
+        "assessments": [{"title": "Midterm", "weight": 100, "kind": "midterm", "source_page": 1}],
+    }
+    preview = validate_syllabus(data, [page]).to_dict()
+    assert "weight" not in preview["parsed"]["assessments"][0]
+    assert "assessments.0.weight" in _blocking(preview, "ungrounded_field")
+
+    # Multiplier on same line with count on next line still matches.
+    pages = ["Bài tập 2%/bài x\n5 bài\nThi cuối kỳ 90%"]
+    data_ok = {
+        "course": {},
+        "outcomes": [],
+        "weeks": [],
+        "textbooks": [],
+        "assessments": [{"title": "Bài tập", "weight": 10, "kind": "homework", "source_page": 1}],
+    }
+    assert validate_syllabus(data_ok, pages).parsed["assessments"][0]["weight"] == 10
+
+
+def test_plain_schedule_weeks_survives_repeated_header_and_stops_at_section_boundary():
+    pages = [
+        "Tuần Nội dung giảng dạy\n1\n Đệ quy\n2\n Mảng",
+        "Tuần Nội dung giảng dạy\n3\n Danh sách\nGrading\n1 Midterm\nTuần Nội dung giảng dạy\n1 Ôn tập",
+    ]
+    assert _plain_schedule_weeks(pages) == {1: {1, 2}, 2: {1, 3}}
+
+    with_mark = [
+        "Tuần Nội dung giảng dạy\n1\n Đệ quy\n◆ Tài liệu tham khảo\n2 Sách giáo khoa",
+    ]
+    assert _plain_schedule_weeks(with_mark) == {1: {1}}

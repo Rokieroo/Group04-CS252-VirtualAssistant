@@ -210,19 +210,20 @@ def _words(text: str) -> set[str]:
     return set(comparison_key(text).split())
 
 
-def _cite(row: dict, text: str, pages: list[str]) -> int:
+def _cite(row: dict, text: str, page_words: list[set[str]]) -> int:
     """The gold page, else the page sharing the most words with ``text`` (a careful reader's cite)."""
     if row.get("source_page"):
         return row["source_page"]
     wanted = _words(text)
-    return max(range(len(pages)), key=lambda i: (len(wanted & _words(pages[i])), -i)) + 1
+    return max(range(len(page_words)), key=lambda i: (len(wanted & page_words[i]), -i)) + 1
 
 
 def gold_answer(gold: dict, pages: list[str]) -> dict:
     """The gold record written as a perfect model answer, in the extractor's JSON shape."""
+    page_words = [_words(p) for p in pages]
     assessments = []
     for a in gold["assessments"]:
-        row = {"title": a["title"], "kind": a["kind"], "source_page": _cite(a, a["title"], pages)}
+        row = {"title": a["title"], "kind": a["kind"], "source_page": _cite(a, a["title"], page_words)}
         if a.get("weight") is not None:
             row["weight"] = float(a["weight"])
         if a.get("due_week"):
@@ -233,13 +234,13 @@ def gold_answer(gold: dict, pages: list[str]) -> dict:
     return {
         "outcomes": [
             {"code": o.get("code") or None, "text": o["text"], "bloom_level": o["bloom_level"],
-             "source_page": _cite(o, o["text"], pages)}
+             "source_page": _cite(o, o["text"], page_words)}
             for o in gold.get("outcomes", [])
         ],
         "weeks": [
             {"week": w["week"], "topics": [t["title"] for t in w["topics"]],
              "estimated": bool(w.get("estimated")),
-             "source_page": _cite(w, " ".join(t["title"] for t in w["topics"]), pages)}
+             "source_page": _cite(w, " ".join(t["title"] for t in w["topics"]), page_words)}
             for w in gold["weeks"]
         ],
         "assessments": assessments,
@@ -266,8 +267,9 @@ def ground_counts(gold: dict, parsed: dict, warnings: list) -> Counter:
         ]
         for t in w["topics"]:
             counts["topics_gold"] += 1
+            title_key = comparison_key(t["title"])
             counts["topics_kept"] += any(
-                comparison_key(piece) in comparison_key(t["title"]) for piece in verified
+                bool(k := comparison_key(piece)) and k in title_key for piece in verified
             )
     counts["assessments_gold"] = len(gold["assessments"])
     by_title = {
