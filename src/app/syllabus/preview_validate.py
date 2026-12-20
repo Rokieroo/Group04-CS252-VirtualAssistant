@@ -132,7 +132,7 @@ def _outcome_code_on_page(compact: str, page: str) -> bool:
     if not match:
         return False
     prefix, number = match.groups()
-    pattern = rf"(?<![A-Za-z0-9]){re.escape(prefix)}\s*{re.escape(number)}(?![A-Za-z0-9])"
+    pattern = rf"(?<!\w){re.escape(prefix)}\s*{re.escape(number)}(?!\w|\.\d)"
     return bool(re.search(pattern, page, re.IGNORECASE))
 
 

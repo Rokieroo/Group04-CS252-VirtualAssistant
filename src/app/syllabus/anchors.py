@@ -22,7 +22,7 @@ _DMY = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b")
 _ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _WEEK = re.compile(r"\b(?:week|tuần)\s*(\d{1,2})\b", re.IGNORECASE)
 _PERCENT = re.compile(r"(\d{1,3}(?:[.,]\d+)?)\s*%")
-_CLO = re.compile(r"\bCLO\s*(\d{1,2})\b", re.IGNORECASE)
+_CLO = re.compile(r"\b(?:(?i:CLO|CK)|CO|LO)\s*\d+(?:\.\d+)*\b|\bG\d+(?:\.\d+)+\b")
 _TEXTBOOKS = re.compile(r"textbooks?|references|giáo trình|tài liệu tham khảo", re.IGNORECASE)
 # Section names only a course plan uses. Real syllabi organised by chapter, topic or lecture
 # carry no week number, weight or CLO code, yet name these sections (#258).
@@ -77,7 +77,7 @@ def find_anchors(pages: list[str]) -> list[PageAnchors]:
             dates=_unique(_dates(page)),
             weeks=_unique(int(m) for m in _WEEK.findall(page) if int(m) >= 1),
             percents=_unique(float(m.replace(",", ".")) for m in _PERCENT.findall(page)),
-            clos=_unique(f"CLO{int(m)}" for m in _CLO.findall(page)),
+            clos=_unique(re.sub(r"\s+", "", m.group()).upper() for m in _CLO.finditer(page)),
         )
         if anchors.dates or anchors.weeks or anchors.percents or anchors.clos:
             found.append(anchors)
