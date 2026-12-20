@@ -229,9 +229,19 @@ def _cached_set_is_valid(
     if any(not row.source_id for row in existing):
         return False
     sources_by_id = {
-        src.id: src
-        for src in db.scalars(
-            select(Source).where(Source.course_id == course_id, Source.id.in_(source_ids))
+        row.id: row
+        for row in db.execute(
+            select(
+                Source.id,
+                Source.page,
+                Source.text,
+                Source.visual_notes,
+                Source.kind,
+                Source.file_name,
+            ).where(
+                Source.course_id == course_id,
+                Source.id.in_(source_ids),
+            )
         )
     }
     rejected_ids = set(
