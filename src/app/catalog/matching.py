@@ -25,6 +25,8 @@ from app.vetting.policy import DomainTier
 from app.vetting.score import THRESHOLD, authority, total
 
 NODE_KEYS = ("title", "language", "level")
+ALLOWED_LANGUAGES = frozenset({"en", "vi"})
+OTHER_LANGUAGE = 0.9  # ranking multiplier for an allowed non-preferred language (#558)
 MIN_COVERAGE = 0.25  # term weight a title must share with the node, of either side's total
 MIN_SIMILARITY = 0.3  # a title below that coverage must be this close in meaning
 CANDIDATES = 25  # MMR reranks the most topical eligible sources, not the whole pool
@@ -173,16 +175,29 @@ class CatalogIndex:
             ],
             dtype=float,
         )
-        # Textbooks first; then favor topical relevance + proficiency fit (higher sorts last in lexsort).
+        preferred_lang = node["language"]
+        is_preferred_lang = np.array(
+            [self.rows[idx].get("lang") == preferred_lang for idx in eligible_pool],
+            dtype=bool,
+        )
+        lang_fits = np.where(is_preferred_lang, 1.0, OTHER_LANGUAGE)
+        # Textbooks first; for K-12 prefer the primary language (vi) ahead of fallback
+        # language while still filling gaps when vi sources are insufficient (#558).
+        weighted_topic = topical[eligible_indices] * lang_fits
+        is_k12 = node["level"] in {"k12", "high_school"}
+        sort_keys = (
+            (-(weighted_topic + 0.2 * fits), -is_preferred_lang.astype(int), -textbook.astype(int))
+            if is_k12
+            else (-(weighted_topic + 0.2 * fits), -textbook.astype(int))
+        )
         ranked = []
-        for pos in np.lexsort(
-            (-(topical[eligible_indices] + 0.2 * fits), -textbook.astype(int))
-        ):
+        for pos in np.lexsort(sort_keys):
             at = eligible_indices[pos]
             row_idx = eligible_pool[pos]
             resource = self.rows[row_idx]
             resource_level = self.proficiencies[row_idx]
             fit = float(fits[pos])
+            lang_fit = float(lang_fits[pos])
             overlap = _overlap(subjects, resource["subjects"])
             breakdown = {
                 "relevance": min(
@@ -206,7 +221,8 @@ class CatalogIndex:
                     "breakdown": breakdown,
                     "reason": REASON,
                     "textbook": bool(textbook[pos]),
-                    "_topic": float(topical[at]),
+                    "_topic": float(topical[at]) * lang_fit,
+                    "_preferred_lang": bool(is_preferred_lang[pos]),
                     "_level_fit": fit,
                     "_is_free": resource.get("is_free") is not False,
                     "_vector": vector_of(at),
@@ -216,7 +232,12 @@ class CatalogIndex:
                 break
         return tuple(
             {k: v for k, v in r.items() if not k.startswith("_")}
-            for r in _diversify(ranked, limit, target_level=target_level)
+            for r in _diversify(
+                ranked,
+                limit,
+                target_level=target_level,
+                prefer_language=is_k12,
+            )
         )
 
     def _score_query(self, node, pool, query):
@@ -256,13 +277,9 @@ class CatalogIndex:
         return result
 
     def _audience(self, language, level):
-        allowed_langs = (
-            frozenset({"vi", "en"})
-            if language in ("vi", "en") and level not in ("high_school", "k12")
-            else frozenset({language})
-        )
-        return self._audiences.get((language, level), lambda: np.array(
-            [r.get("lang") in allowed_langs and r.get("level") == level for r in self.rows],
+        allowed = ALLOWED_LANGUAGES if language in ALLOWED_LANGUAGES else frozenset({language})
+        return self._audiences.get((allowed, level), lambda: np.array(
+            [r.get("lang") in allowed and r.get("level") == level for r in self.rows],
             dtype=bool,
         )).copy()
 
@@ -385,7 +402,7 @@ def _similar(left, right):
     return float(left @ right) if left.shape == right.shape else 0.0
 
 
-def _diversify(ranked, limit, *, target_level=None):
+def _diversify(ranked, limit, *, target_level=None, prefer_language=False):
     """MMR: relevance to the node minus redundancy with what is chosen, two per domain."""
     chosen, per_domain, formats = [], Counter(), set()
     # Each candidate's highest similarity to a chosen source; only a new pick can raise
@@ -405,6 +422,7 @@ def _diversify(ranked, limit, *, target_level=None):
         # MMR's relevance term combines topic similarity, diversity, proficiency fit, and free OER.
         return (
             bool(resource.get("textbook")),
+            bool(resource.get("_preferred_lang", True)) if prefer_language else True,
             0.7 * resource["_topic"]
             - 0.3 * redundancy[index]
             + diversity

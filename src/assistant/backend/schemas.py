@@ -1223,8 +1223,12 @@ class RecommendationOut(Output):
     dismissed_at: Timestamp | None = None
 
 
+RecommendationStatus = Literal["ready", "searching", "insufficient", "no_search_keys"]
+
+
 class NodeRecommendationsOut(Output):
     node_id: str
+    status: RecommendationStatus = "ready"
     recommendations: list[RecommendationOut] = Field(default_factory=list)
 
 
