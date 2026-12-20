@@ -671,6 +671,7 @@ _DANGLING_END_RE = re.compile(
 def _unwrap_passage_lines(text: str) -> list[str]:
     """Rejoin wrapped PDF prose lines into complete lines while dropping metadata rows."""
     merged: list[str] = []
+    can_join = False
     for raw_line in (text or "").splitlines():
         line = " ".join(raw_line.split())
         if (
@@ -679,15 +680,18 @@ def _unwrap_passage_lines(text: str) -> list[str]:
             or _TOC_OR_PACING_RE.search(line)
             or is_contents_line(line)
         ):
+            can_join = False
             continue
         if (
-            merged
-            and not merged[-1].endswith((".", "!", "?", ";"))
+            can_join
+            and merged
+            and not merged[-1].endswith((".", "!", "?", ";", ":"))
             and line[0].islower()
         ):
             merged[-1] = f"{merged[-1]} {line}"
         else:
             merged.append(line)
+        can_join = True
     return merged
 
 
@@ -1134,7 +1138,7 @@ def _synthesize_from_passages(
 
 
 def _effective_language(passages: Sequence[SourcePassage], requested: str) -> str:
-    sample = "\n".join(p.text for p in passages[:5] if p.text)
+    sample = "\n".join(p.text for p in passages[:6] if p.text)
     if sample.strip():
         detected = detect_language(unicodedata.normalize("NFC", sample))
         if detected in {"en", "vi"}:
@@ -1151,12 +1155,13 @@ def _build_llm_prompt(
     mode: str,
 ) -> tuple[str, dict, str]:
     lang_label = "Vietnamese (vi)" if language == "vi" else "English (en)"
+    shown = passages[:6]
     wrapped = "\n".join(
         f"[page={p.source_page} ref={p.source_ref}]\n{BLOCKS.wrap('page_text', p.text[:900])}"
-        for p in passages[:5]
+        for p in shown
     )
     header = f"Topic: {topic_title}\nLanguage: {lang_label}\nTarget items: {count}\n"
-    distinct_files = {p.source_ref.split(" · ", 1)[0] for p in passages[:5]}
+    distinct_files = {p.source_ref.split(" · ", 1)[0] for p in shown}
     spread_hint = (
         " Spread questions across the different source files provided rather than citing only one file."
         if len(distinct_files) >= 2

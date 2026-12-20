@@ -32,7 +32,8 @@ _CONTENTS_HEADING_RE = re.compile(
     r"^\s*(?:table\s+of\s+contents|contents?|mục\s+lục)\s*$", re.IGNORECASE | re.MULTILINE
 )
 _REFERENCES_HEADING_RE = re.compile(
-    r"^\s*(?:references|bibliography|works\s+cited|tài\s+liệu\s+tham\s+khảo)\s*:?\s*$",
+    r"^\s*(?:(?:[\dIVX]+(?:\.\d+)*[.)]|[-•*])\s*)?"
+    r"(?:references|bibliography|works\s+cited|tài\s+liệu\s+tham\s+khảo)\s*:?\s*$",
     re.IGNORECASE,
 )
 # "2.3 Derivatives and rates of change ........ 45" or "Chapter 3 Limits 112". A plain

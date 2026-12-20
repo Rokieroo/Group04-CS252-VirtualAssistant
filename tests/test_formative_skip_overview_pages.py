@@ -600,3 +600,46 @@ def test_running_slide_headers_and_agenda_pages_are_excluded():
         assert "LE Thanh Tung" not in combined
         assert "NGUYEN Tien Huy" not in combined
         assert "Page 7" not in combined
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "5. References\n[1] Cormen et al., Introduction to Algorithms.",
+        "6. Tài liệu tham khảo\n[1] Giáo trình Cấu trúc dữ liệu.",
+    ],
+)
+def test_numbered_references_headings_are_overview(text):
+    assert is_overview_page(text, "lecture.pdf · p.18")
+
+
+def test_unwrap_does_not_merge_across_blank_or_skipped_lines():
+    from app.formative.generator import _unwrap_passage_lines
+
+    text = (
+        "First paragraph header without period\n"
+        "\n"
+        "continuation after blank line.\n"
+        "Sentence before page footer\n"
+        "Page 6\n"
+        "lowercase after skipped footer.\n"
+        "Label:\n"
+        "lowercase after colon."
+    )
+    assert _unwrap_passage_lines(text) == [
+        "First paragraph header without period",
+        "continuation after blank line.",
+        "Sentence before page footer",
+        "lowercase after skipped footer.",
+        "Label:",
+        "lowercase after colon.",
+    ]
+
+
+def test_llm_prompt_includes_all_six_selected_passages():
+    passages = [
+        _passage(f"file_{i}.pdf · p.1", 1, f"Content passage number {i} on graphs.", f"s{i}")
+        for i in range(1, 7)
+    ]
+    _, _, prompt = _build_llm_prompt("Graphs", passages, count=4, language="en", mode="mcq")
+    assert "ref=file_6.pdf · p.1" in prompt
