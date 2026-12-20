@@ -863,3 +863,42 @@ def test_recommendation_refresh_respects_concurrent_feedback_and_discards_supers
         )
         assert [item.id for item in reused_out] == ["concurrent-winner"]
         assert db.get(ExternalResult, (discarded_hash, EXTERNAL)) is None
+
+
+def test_catalog_audience_allows_en_vi_for_university_but_isolates_k12():
+    def _row(row_id: str, lang: str, level: str) -> dict:
+        return {
+            "id": row_id,
+            "title": f"Algorithms {row_id}",
+            "url": f"https://mit.edu/{row_id}",
+            "domain": "mit.edu",
+            "lang": lang,
+            "level": level,
+            "tier": 1,
+            "is_free": True,
+            "verification_status": "verified",
+            "subjects": {"cs.algorithms"},
+            "vector": None,
+            "vector_model": None,
+            "format": "article",
+        }
+
+    index = CatalogIndex(
+        [
+            _row("vi-uni", "vi", "university"),
+            _row("en-uni", "en", "university"),
+            _row("fr-uni", "fr", "university"),
+            _row("vi-k12", "vi", "k12"),
+            _row("en-k12", "en", "k12"),
+            _row("vi-hs", "vi", "high_school"),
+            _row("en-hs", "en", "high_school"),
+        ]
+    )
+
+    def _matched_ids(language: str, level: str) -> set[str]:
+        mask = index._audience(language, level)
+        return {row["id"] for row, keep in zip(index.rows, mask) if keep}
+
+    assert _matched_ids("vi", "university") == {"vi-uni", "en-uni"}
+    assert _matched_ids("vi", "k12") == {"vi-k12"}
+    assert _matched_ids("vi", "high_school") == {"vi-hs"}
