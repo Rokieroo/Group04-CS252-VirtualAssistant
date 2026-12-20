@@ -25,9 +25,10 @@ class Database:
         pool_recycle: int = 1800,
     ):
         options: dict = {"pool_pre_ping": True}
+        is_memory_sqlite = url in {"sqlite://", "sqlite:///:memory:"}
         if url.startswith("sqlite"):
-            options["connect_args"] = {"check_same_thread": False, "timeout": 15}
-            if url in {"sqlite://", "sqlite:///:memory:"}:
+            options["connect_args"] = {"check_same_thread": False, "timeout": 30}
+            if is_memory_sqlite:
                 options["poolclass"] = StaticPool
         else:
             options["pool_size"] = pool_size
@@ -39,9 +40,12 @@ class Database:
         if self.engine.dialect.name == "sqlite":
 
             @event.listens_for(self.engine, "connect")
-            def enable_foreign_keys(connection, _):
+            def configure_sqlite(connection, _):
                 cursor = connection.cursor()
                 cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.execute("PRAGMA busy_timeout=30000")
+                if not is_memory_sqlite:
+                    cursor.execute("PRAGMA journal_mode=WAL")
                 cursor.close()
 
         self.catalog_cache = CatalogCache()

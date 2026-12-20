@@ -417,3 +417,18 @@ def test_database_url_env_and_sqlite_path_resolution(tmp_path, monkeypatch):
     assert _sqlite_path("sqlite:///file:memdb?mode=memory") is None
     assert _sqlite_path(pg_url) is None
     assert _sqlite_path("sqlite:///./local.db") == Path("./local.db")
+
+
+def test_backend_database_enables_sqlite_wal_and_busy_timeout(tmp_path):
+    from assistant.backend.database import Database
+
+    db_file = tmp_path / "wal_check.db"
+    database = Database(f"sqlite:///{db_file.as_posix()}")
+    try:
+        with database.engine.connect() as conn:
+            journal_mode = conn.execute(text("PRAGMA journal_mode")).scalar_one()
+            busy_timeout = conn.execute(text("PRAGMA busy_timeout")).scalar_one()
+        assert str(journal_mode).lower() == "wal"
+        assert int(busy_timeout) == 30000
+    finally:
+        database.engine.dispose()

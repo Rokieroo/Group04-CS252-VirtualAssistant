@@ -256,8 +256,13 @@ class CatalogIndex:
         return result
 
     def _audience(self, language, level):
+        allowed_langs = (
+            frozenset({"vi", "en"})
+            if language in ("vi", "en") and level not in ("high_school", "k12")
+            else frozenset({language})
+        )
         return self._audiences.get((language, level), lambda: np.array(
-            [r.get("lang") == language and r.get("level") == level for r in self.rows],
+            [r.get("lang") in allowed_langs and r.get("level") == level for r in self.rows],
             dtype=bool,
         )).copy()
 
