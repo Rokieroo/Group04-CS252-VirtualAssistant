@@ -58,6 +58,24 @@ function setup(arg?: string) {
 const nodeEl = (c: HTMLElement, id: string) => c.querySelector<SVGGElement>(`.g-node[data-id="${id}"]`)!;
 const panel = (c: HTMLElement) => c.querySelector<HTMLElement>(".kg-panel")!;
 
+it("picks a nearby node on a touch tap without selecting on a pan", async () => {
+  const { container } = setup();
+  await screen.findByRole("button", { name: /^Alpha,/ });
+  const svg = container.querySelector(".kg-svg")!;
+  const vp = container.querySelector(".kg-vp")!;
+  const halo = nodeEl(container, "a").querySelector(".halo")!;
+  const clientX = Number(halo.getAttribute("cx")) + 18;
+  const clientY = Number(halo.getAttribute("cy"));
+  Object.defineProperty(vp, "getScreenCTM", { value: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) });
+  const touch = { clientX, clientY, pointerId: 2, isPrimary: true, pointerType: "touch", button: 0 };
+  fireEvent.pointerDown(svg, touch);
+  fireEvent.pointerMove(svg, { ...touch, clientX: clientX + 30 });
+  fireEvent.pointerUp(svg, touch);
+  expect(container.querySelector(".kg.has-sel")).toBeNull();
+  fireEvent.pointerDown(svg, touch);
+  fireEvent.pointerUp(svg, touch);
+  await waitFor(() => expect(nodeEl(container, "a").classList.contains("sel")).toBe(true));
+});
 it("selecting a node opens the panel without remounting the svg", async () => {
   const { container } = setup();
   const alpha = await screen.findByRole("button", { name: /^Alpha,/ });

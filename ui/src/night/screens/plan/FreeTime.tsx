@@ -213,7 +213,7 @@ export function FreeTimeModal({
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (hasErrors) return;
+    if (busy || hasErrors) return;
     setBusy(true);
     setError("");
     try {
@@ -228,20 +228,20 @@ export function FreeTimeModal({
 
   const title = L("Free time", "Thời gian rảnh");
   return (
-    <Modal title={title} onClose={onClose} wide>
+    <Modal title={title} onClose={() => { if (!busy) onClose(); }} wide>
       <form className="stack" onSubmit={(e) => void save(e)}>
         <div className="row between">
           <div>
             <h3>{title}</h3>
             <p className="muted" style={{ fontSize: 12.5, margin: "4px 0 0" }}>
               {L(
-                "Set when you are free each week. Pathly applies this schedule for the next 8 weeks.",
-                "Đặt khung giờ bạn rảnh mỗi tuần. Pathly áp dụng lịch này cho 8 tuần tới.",
+                "Set when you are free each week. Pathly applies this schedule for up to 8 weeks.",
+                "Đặt khung giờ bạn rảnh mỗi tuần. Pathly áp dụng lịch này trong tối đa 8 tuần.",
               )}
               {tz ? ` (${tz})` : ""}
             </p>
           </div>
-          <Button sm variant="ghost" onClick={onClose}>
+          <Button sm variant="ghost" disabled={busy} onClick={onClose}>
             {L("Close", "Đóng")}
           </Button>
         </div>
@@ -324,6 +324,15 @@ export function FreeTimeModal({
             );
           })}
         </div>
+
+        {totalRanges * DEFAULT_HORIZON_WEEKS > MAX_AVAILABILITY_WINDOWS && (
+          <p role="status" className="muted">
+            {L(
+              `Only ${MAX_AVAILABILITY_WINDOWS} time slots can be saved. Later weeks may be skipped. Reduce the number of weekly slots to cover all 8 weeks.`,
+              `Chỉ lưu được ${MAX_AVAILABILITY_WINDOWS} khung giờ. Một số tuần cuối có thể bị bỏ qua. Hãy giảm số khung giờ mỗi tuần để lưu đủ 8 tuần.`,
+            )}
+          </p>
+        )}
 
         {error && (
           <p role="alert" className="pl-err">

@@ -1,4 +1,4 @@
-import { memo, type KeyboardEvent, type RefObject } from "react";
+import { memo, useRef, type KeyboardEvent, type RefObject } from "react";
 import { curve, labelLines, type Model } from "./model";
 
 /**
@@ -27,6 +27,9 @@ export const GraphSvg = memo(function GraphSvg({
   label: string;
 }) {
   const { pos, byId } = model;
+  // Zoom can shrink a node below a fingertip. Keep the surrounding canvas pannable
+  // and resolve only stationary taps to the nearest centre in screen pixels.
+  const tap = useRef<{ id: number; x: number; y: number } | null>(null);
   const cyc = new Set((cycle ?? []).map(([a, b]) => `${a}>${b}`));
   const drawnKeys = new Set(model.drawn.map((e) => `${e.a}>${e.b}`));
   const lit = (a: string, b: string) => {
@@ -40,7 +43,42 @@ export const GraphSvg = memo(function GraphSvg({
     }
   };
   return (
-    <svg ref={svgRef} className="kg-svg" role="group" aria-label={label}>
+    <svg
+      ref={svgRef}
+      className="kg-svg"
+      role="group"
+      aria-label={label}
+      onPointerDown={(e) => {
+        tap.current = e.isPrimary && e.button === 0 && !(e.target as Element).closest(".g-node")
+          ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+      }}
+      onPointerMove={(e) => {
+        const start = tap.current;
+        if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) tap.current = null;
+      }}
+      onPointerCancel={() => { tap.current = null; }}
+      onPointerUp={(e) => {
+        const start = tap.current;
+        tap.current = null;
+        if (!start || start.id !== e.pointerId || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) return;
+        const matrix = vpRef.current?.getScreenCTM();
+        if (!matrix) return;
+        let distance = e.pointerType === "mouse" ? 12 : 22;
+        let nearest: string | undefined;
+        for (const { id } of model.nodes) {
+          const p = pos[id];
+          if (!p) continue;
+          const dx = matrix.a * p.x + matrix.c * p.y + matrix.e - e.clientX;
+          const dy = matrix.b * p.x + matrix.d * p.y + matrix.f - e.clientY;
+          const d = Math.hypot(dx, dy);
+          if (d <= distance) {
+            nearest = id;
+            distance = d;
+          }
+        }
+        if (nearest) onPick(nearest);
+      }}
+    >
       <g ref={vpRef} className="kg-vp">
         {model.blockLabels.map((l) => (
           <text key={l.key} className="g-week kg-block" x={l.x} y={l.y}>

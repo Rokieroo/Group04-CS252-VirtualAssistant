@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderNight } from "../../test/renderNight";
 import {
   expandWeeklyPattern,
+  FreeTimeModal,
   prefillWeeklyPattern,
   validateDayRanges,
   type WeeklyPattern,
@@ -252,4 +253,35 @@ it("opens the free-time modal via #schedule/free-time and from the empty proposa
   expect(within(alert).queryByText(/Settings/i)).toBeNull();
   fireEvent.click(within(alert).getByRole("button", { name: "Set free time" }));
   expect(await screen.findByRole("dialog", { name: "Free time" })).toBeTruthy();
+});
+
+it("warns before the weekly plan would exceed the API window limit", () => {
+  const ranges = [1, 3, 5, 7].map((h) => ({ start: `0${h}:00`, end: `0${h + 1}:00` }));
+  const windows = expandWeeklyPattern(Array(7).fill(ranges), Date.now(), "UTC", 2)
+    .map((w, i) => ({ ...w, id: String(i) }));
+  renderNight(<FreeTimeModal windows={windows} tz="UTC" onClose={vi.fn()} onSaved={vi.fn()} />,
+    { route: "schedule", api: makeScheduleApi([], { windows }) });
+  expect(screen.getByText(/Later weeks may be skipped/)).toBeTruthy();
+});
+
+it("keeps the availability editor open while saving", async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => { finish = resolve; });
+  const api = makeScheduleApi([], { windows: [] });
+  const close = vi.fn();
+  const saved = vi.fn();
+  renderNight(<FreeTimeModal windows={[]} onClose={close} onSaved={saved} />, {
+    route: "schedule",
+    api: async (method, path, body) => {
+      if (method === "PUT" && path === "/availability") await pending;
+      return api(method, path, body);
+    },
+  });
+  const dialog = within(screen.getByRole("dialog", { name: "Free time" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+  fireEvent.keyDown(document, { key: "Escape" });
+  fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+  expect(close).not.toHaveBeenCalled();
+  finish();
+  await waitFor(() => expect(saved).toHaveBeenCalledWith(true));
 });
