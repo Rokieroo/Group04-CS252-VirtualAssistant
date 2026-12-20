@@ -1,312 +1,2994 @@
 {
   "id": "it_cs",
-  "title": "IT/CS core framework for FIT students",
+  "title": "IT/CS core framework for FIT & APCS students (HCMUS-grounded)",
   "domain": "it_cs",
+  "version": "2.0",
   "nodes": [
     {
       "id": "nmlt",
+      "code": "CS101",
       "name": "Introduction to Programming (NMLT)",
       "name_vi": "Nhập môn Lập trình (NMLT)",
       "tier": 1,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-16",
+      "source": {
+        "reference": "HCMUS FIT CSC10001 / APCS CS160 & HUS MAT2316 (SYL-16)",
+        "curriculum": "HCMUS FIT / APCS 2025",
+        "syllabus_ids": [
+          "SYL-16",
+          "SYL-28"
+        ]
+      },
       "clos": [
         "Write small programs using variables, data types, expressions, and I/O.",
-        "Use branching, loops, and functions to solve introductory problems."
+        "Use branching, loops, and functions to solve introductory problems.",
+        "Manipulate arrays, strings, and basic debugging tools to verify correctness."
       ],
       "clos_vi": [
         "Viết chương trình nhỏ với biến, kiểu dữ liệu, biểu thức và nhập/xuất.",
-        "Dùng cấu trúc rẽ nhánh, vòng lặp và hàm để giải bài toán đơn giản."
+        "Dùng cấu trúc rẽ nhánh, vòng lặp và hàm để giải bài toán đơn giản.",
+        "Xử lý mảng, chuỗi cơ bản và gỡ lỗi để kiểm chứng tính đúng đắn của chương trình."
       ],
       "topics": [
+        "Computing model, compilation, and standard I/O",
         "Variables and data types",
+        "Operators, expressions, and type casting",
         "Conditionals and loops",
+        "Nested loops and iterative problem solving",
         "Functions",
-        "One-dimensional arrays"
+        "Parameter passing, variable scope, and modular decomposition",
+        "One-dimensional arrays",
+        "Two-dimensional arrays and matrices",
+        "Basic character strings and structured debugging"
       ],
       "topics_vi": [
+        "Mô hình máy tính, biên dịch và nhập/xuất chuẩn",
         "Biến và kiểu dữ liệu",
+        "Toán tử, biểu thức và ép kiểu",
         "Rẽ nhánh và vòng lặp",
+        "Vòng lặp lồng nhau và giải toán bằng lặp",
         "Hàm",
-        "Mảng một chiều"
-      ]
+        "Truyền tham số, phạm vi biến và chia nhỏ bài toán",
+        "Mảng một chiều",
+        "Mảng hai chiều và ma trận",
+        "Chuỗi ký tự cơ bản và kỹ năng gỡ lỗi"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "nmlt_01_overview",
+            "title": "Computing model, compilation, and standard I/O",
+            "title_vi": "Mô hình máy tính, biên dịch và nhập/xuất chuẩn",
+            "est_minutes": 60
+          },
+          {
+            "id": "nmlt_02_vars",
+            "title": "Variables and data types",
+            "title_vi": "Biến và kiểu dữ liệu",
+            "est_minutes": 75
+          },
+          {
+            "id": "nmlt_03_expr",
+            "title": "Operators, expressions, and type casting",
+            "title_vi": "Toán tử, biểu thức và ép kiểu",
+            "est_minutes": 75
+          },
+          {
+            "id": "nmlt_04_control",
+            "title": "Conditionals and loops",
+            "title_vi": "Rẽ nhánh và vòng lặp",
+            "est_minutes": 90
+          },
+          {
+            "id": "nmlt_05_nested_loops",
+            "title": "Nested loops and iterative problem solving",
+            "title_vi": "Vòng lặp lồng nhau và giải toán bằng lặp",
+            "est_minutes": 90
+          },
+          {
+            "id": "nmlt_06_functions",
+            "title": "Functions",
+            "title_vi": "Hàm",
+            "est_minutes": 90
+          },
+          {
+            "id": "nmlt_07_scope",
+            "title": "Parameter passing, variable scope, and modular decomposition",
+            "title_vi": "Truyền tham số, phạm vi biến và chia nhỏ bài toán",
+            "est_minutes": 75
+          },
+          {
+            "id": "nmlt_08_arrays_1d",
+            "title": "One-dimensional arrays",
+            "title_vi": "Mảng một chiều",
+            "est_minutes": 90
+          },
+          {
+            "id": "nmlt_09_arrays_2d",
+            "title": "Two-dimensional arrays and matrices",
+            "title_vi": "Mảng hai chiều và ma trận",
+            "est_minutes": 90
+          },
+          {
+            "id": "nmlt_10_strings_debug",
+            "title": "Basic character strings and structured debugging",
+            "title_vi": "Chuỗi ký tự cơ bản và kỹ năng gỡ lỗi",
+            "est_minutes": 75
+          }
+        ],
+        "edges": [
+          {
+            "from": "nmlt_01_overview",
+            "to": "nmlt_02_vars",
+            "reason": "Understanding program execution precedes declaring typed variables."
+          },
+          {
+            "from": "nmlt_02_vars",
+            "to": "nmlt_03_expr",
+            "reason": "Expressions operate on typed variables and constants."
+          },
+          {
+            "from": "nmlt_03_expr",
+            "to": "nmlt_04_control",
+            "reason": "Boolean expressions drive branching and loop conditions."
+          },
+          {
+            "from": "nmlt_04_control",
+            "to": "nmlt_05_nested_loops",
+            "reason": "Nested iteration extends single-loop control flow."
+          },
+          {
+            "from": "nmlt_04_control",
+            "to": "nmlt_06_functions",
+            "reason": "Functions encapsulate reusable control-flow logic."
+          },
+          {
+            "from": "nmlt_06_functions",
+            "to": "nmlt_07_scope",
+            "reason": "Scope and parameter passing refine function design."
+          },
+          {
+            "from": "nmlt_05_nested_loops",
+            "to": "nmlt_08_arrays_1d",
+            "reason": "Traversing 1D arrays requires loop indexing."
+          },
+          {
+            "from": "nmlt_07_scope",
+            "to": "nmlt_08_arrays_1d",
+            "reason": "Array helper utilities are passed to functions."
+          },
+          {
+            "from": "nmlt_08_arrays_1d",
+            "to": "nmlt_09_arrays_2d",
+            "reason": "2D arrays generalize 1D array indexing to rows and columns."
+          },
+          {
+            "from": "nmlt_08_arrays_1d",
+            "to": "nmlt_10_strings_debug",
+            "reason": "Strings are manipulated as character sequences and debugged iteratively."
+          }
+        ]
+      }
     },
     {
       "id": "ktlt",
+      "code": "CS102",
       "name": "Programming Techniques (KTLT)",
       "name_vi": "Kỹ thuật Lập trình (KTLT)",
       "tier": 1,
       "syllabus_id": null,
+      "source": {
+        "reference": "HCMUS FIT CSC10002 (Kỹ thuật Lập trình) & APCS CS162 Foundations",
+        "curriculum": "HCMUS FIT / APCS 2025",
+        "syllabus_ids": [
+          "SYL-28",
+          "SYL-29"
+        ]
+      },
       "clos": [
         "Structure modular programs with pointers and dynamic memory allocation.",
-        "Implement recursion and work with files, strings, and structs."
+        "Implement recursion and work with files, strings, and structs.",
+        "Build pointer-based linear containers and prevent memory leaks."
       ],
       "clos_vi": [
         "Tổ chức chương trình thành hàm và module; dùng con trỏ và cấp phát động.",
-        "Cài đặt đệ quy và xử lý tệp, chuỗi, cấu trúc."
+        "Cài đặt đệ quy và xử lý tệp, chuỗi, cấu trúc.",
+        "Xây dựng cấu trúc danh sách bằng con trỏ và phòng tránh rò rỉ bộ nhớ."
       ],
       "topics": [
-        "Pointers and dynamic allocation",
-        "Recursion",
+        "Multi-file organization, headers, and build workflow",
         "Strings and structs",
-        "File I/O"
+        "Pointers and dynamic allocation",
+        "Pointer arithmetic, dynamic 2D arrays, and memory safety",
+        "Function pointers and callback patterns",
+        "Recursion",
+        "Recursive backtracking and search-space pruning",
+        "Singly and doubly linked lists with pointers",
+        "File I/O",
+        "Binary file serialization and error handling"
       ],
       "topics_vi": [
-        "Con trỏ và cấp phát động",
-        "Đệ quy",
+        "Tổ chức đa tệp, header và quy trình biên dịch",
         "Chuỗi và cấu trúc",
-        "Xử lý tệp"
-      ]
+        "Con trỏ và cấp phát động",
+        "Số học con trỏ, mảng 2 chiều động và an toàn bộ nhớ",
+        "Con trỏ hàm và mẫu callback",
+        "Đệ quy",
+        "Đệ quy quay lui và cắt tỉa không gian tìm kiếm",
+        "Danh sách liên kết đơn và đôi bằng con trỏ",
+        "Xử lý tệp",
+        "Tuần tự hóa tệp nhị phân và xử lý lỗi"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "ktlt_01_multi_file",
+            "title": "Multi-file organization, headers, and build workflow",
+            "title_vi": "Tổ chức đa tệp, header và quy trình biên dịch",
+            "est_minutes": 60
+          },
+          {
+            "id": "ktlt_02_structs",
+            "title": "Strings and structs",
+            "title_vi": "Chuỗi và cấu trúc",
+            "est_minutes": 90
+          },
+          {
+            "id": "ktlt_03_pointers",
+            "title": "Pointers and dynamic allocation",
+            "title_vi": "Con trỏ và cấp phát động",
+            "est_minutes": 120
+          },
+          {
+            "id": "ktlt_04_ptr_arrays",
+            "title": "Pointer arithmetic, dynamic 2D arrays, and memory safety",
+            "title_vi": "Số học con trỏ, mảng 2 chiều động và an toàn bộ nhớ",
+            "est_minutes": 105
+          },
+          {
+            "id": "ktlt_05_func_ptrs",
+            "title": "Function pointers and callback patterns",
+            "title_vi": "Con trỏ hàm và mẫu callback",
+            "est_minutes": 75
+          },
+          {
+            "id": "ktlt_06_recursion",
+            "title": "Recursion",
+            "title_vi": "Đệ quy",
+            "est_minutes": 90
+          },
+          {
+            "id": "ktlt_07_backtracking",
+            "title": "Recursive backtracking and search-space pruning",
+            "title_vi": "Đệ quy quay lui và cắt tỉa không gian tìm kiếm",
+            "est_minutes": 105
+          },
+          {
+            "id": "ktlt_08_linked_list",
+            "title": "Singly and doubly linked lists with pointers",
+            "title_vi": "Danh sách liên kết đơn và đôi bằng con trỏ",
+            "est_minutes": 105
+          },
+          {
+            "id": "ktlt_09_file_io",
+            "title": "File I/O",
+            "title_vi": "Xử lý tệp",
+            "est_minutes": 90
+          },
+          {
+            "id": "ktlt_10_binary_files",
+            "title": "Binary file serialization and error handling",
+            "title_vi": "Tuần tự hóa tệp nhị phân và xử lý lỗi",
+            "est_minutes": 75
+          }
+        ],
+        "edges": [
+          {
+            "from": "ktlt_01_multi_file",
+            "to": "ktlt_02_structs",
+            "reason": "Structs and strings are declared across headers and implementation files."
+          },
+          {
+            "from": "ktlt_02_structs",
+            "to": "ktlt_03_pointers",
+            "reason": "Pointers reference structs and dynamically allocated buffers."
+          },
+          {
+            "from": "ktlt_03_pointers",
+            "to": "ktlt_04_ptr_arrays",
+            "reason": "Dynamic 2D arrays and memory safety build directly on heap allocation."
+          },
+          {
+            "from": "ktlt_03_pointers",
+            "to": "ktlt_05_func_ptrs",
+            "reason": "Function pointers extend pointer syntax to executable routines."
+          },
+          {
+            "from": "ktlt_01_multi_file",
+            "to": "ktlt_06_recursion",
+            "reason": "Call stack mechanics underpin recursive function design."
+          },
+          {
+            "from": "ktlt_06_recursion",
+            "to": "ktlt_07_backtracking",
+            "reason": "Backtracking applies recursion with state restoration."
+          },
+          {
+            "from": "ktlt_04_ptr_arrays",
+            "to": "ktlt_08_linked_list",
+            "reason": "Linked lists combine structs with dynamic pointer links."
+          },
+          {
+            "from": "ktlt_02_structs",
+            "to": "ktlt_09_file_io",
+            "reason": "Text file I/O parses and formats structured records."
+          },
+          {
+            "from": "ktlt_09_file_io",
+            "to": "ktlt_10_binary_files",
+            "reason": "Binary serialization builds on standard file stream operations."
+          }
+        ]
+      }
     },
     {
       "id": "calculus",
+      "code": "MTH251",
       "name": "Calculus",
       "name_vi": "Giải tích / Vi tích phân",
       "tier": 1,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-14",
+      "source": {
+        "reference": "HCMUS APCS MTH251/MTH252 & HUST MI1122 Calculus II (SYL-14)",
+        "curriculum": "HCMUS APCS 2025",
+        "syllabus_ids": [
+          "SYL-14",
+          "SYL-28"
+        ]
+      },
       "clos": [
         "Compute derivatives, gradients, and integrals of single- and multi-variable functions.",
-        "Apply multivariable calculus and chain rule to optimization problems."
+        "Apply multivariable calculus and chain rule to optimization problems.",
+        "Analyze convergence of sequences, series, and Taylor approximations."
       ],
       "clos_vi": [
         "Tính đạo hàm, gradient và tích phân của hàm một biến và nhiều biến.",
-        "Vận dụng giải tích nhiều biến và quy tắc dây chuyền cho bài toán tối ưu."
+        "Vận dụng giải tích nhiều biến và quy tắc dây chuyền cho bài toán tối ưu.",
+        "Phân tích sự hội tụ của dãy, chuỗi và khai triển Taylor."
       ],
       "topics": [
         "Limits and continuity",
         "Derivatives and chain rule",
+        "Mean value theorem, extrema, and curve analysis",
+        "Taylor polynomials and infinite series",
+        "Definite and improper integrals",
+        "Multivariable functions and level surfaces",
         "Partial derivatives and gradients",
+        "Directional derivatives, Jacobians, and Hessians",
+        "Multiple integrals and change of variables",
         "Integration and optimization"
       ],
       "topics_vi": [
         "Giới hạn và tính liên tục",
         "Đạo hàm và quy tắc dây chuyền",
+        "Định lý giá trị trung bình, cực trị và khảo sát hàm",
+        "Đa thức Taylor và chuỗi số vô hạn",
+        "Tích phân xác định và tích phân suy rộng",
+        "Hàm nhiều biến và mặt mức",
         "Đạo hàm riêng và gradient",
+        "Đạo hàm theo hướng, ma trận Jacobian và Hessian",
+        "Tích phân bội và phép đổi biến",
         "Tích phân và tối ưu hóa"
-      ]
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "calculus_01_limits",
+            "title": "Limits and continuity",
+            "title_vi": "Giới hạn và tính liên tục",
+            "est_minutes": 90
+          },
+          {
+            "id": "calculus_02_derivatives",
+            "title": "Derivatives and chain rule",
+            "title_vi": "Đạo hàm và quy tắc dây chuyền",
+            "est_minutes": 90
+          },
+          {
+            "id": "calculus_03_diff_apps",
+            "title": "Mean value theorem, extrema, and curve analysis",
+            "title_vi": "Định lý giá trị trung bình, cực trị và khảo sát hàm",
+            "est_minutes": 90
+          },
+          {
+            "id": "calculus_04_taylor",
+            "title": "Taylor polynomials and infinite series",
+            "title_vi": "Đa thức Taylor và chuỗi số vô hạn",
+            "est_minutes": 105
+          },
+          {
+            "id": "calculus_05_riemann",
+            "title": "Definite and improper integrals",
+            "title_vi": "Tích phân xác định và tích phân suy rộng",
+            "est_minutes": 105
+          },
+          {
+            "id": "calculus_06_multivar",
+            "title": "Multivariable functions and level surfaces",
+            "title_vi": "Hàm nhiều biến và mặt mức",
+            "est_minutes": 90
+          },
+          {
+            "id": "calculus_07_partials",
+            "title": "Partial derivatives and gradients",
+            "title_vi": "Đạo hàm riêng và gradient",
+            "est_minutes": 105
+          },
+          {
+            "id": "calculus_08_jacobian",
+            "title": "Directional derivatives, Jacobians, and Hessians",
+            "title_vi": "Đạo hàm theo hướng, ma trận Jacobian và Hessian",
+            "est_minutes": 105
+          },
+          {
+            "id": "calculus_09_multi_int",
+            "title": "Multiple integrals and change of variables",
+            "title_vi": "Tích phân bội và phép đổi biến",
+            "est_minutes": 105
+          },
+          {
+            "id": "calculus_10_opt",
+            "title": "Integration and optimization",
+            "title_vi": "Tích phân và tối ưu hóa",
+            "est_minutes": 120
+          }
+        ],
+        "edges": [
+          {
+            "from": "calculus_01_limits",
+            "to": "calculus_02_derivatives",
+            "reason": "Derivatives are defined via limits of difference quotients."
+          },
+          {
+            "from": "calculus_02_derivatives",
+            "to": "calculus_03_diff_apps",
+            "reason": "Extrema and monotonicity rely on first and second derivatives."
+          },
+          {
+            "from": "calculus_02_derivatives",
+            "to": "calculus_04_taylor",
+            "reason": "Taylor series use higher-order derivatives around a point."
+          },
+          {
+            "from": "calculus_01_limits",
+            "to": "calculus_05_riemann",
+            "reason": "Riemann sums and improper integrals depend on limits."
+          },
+          {
+            "from": "calculus_01_limits",
+            "to": "calculus_06_multivar",
+            "reason": "Multivariable continuity extends single-variable limits."
+          },
+          {
+            "from": "calculus_02_derivatives",
+            "to": "calculus_07_partials",
+            "reason": "Partial derivatives apply differentiation rules per coordinate."
+          },
+          {
+            "from": "calculus_06_multivar",
+            "to": "calculus_07_partials",
+            "reason": "Gradients are defined on multivariable scalar fields."
+          },
+          {
+            "from": "calculus_07_partials",
+            "to": "calculus_08_jacobian",
+            "reason": "Jacobians and Hessians collect first and second partial derivatives."
+          },
+          {
+            "from": "calculus_05_riemann",
+            "to": "calculus_09_multi_int",
+            "reason": "Multiple integrals generalize definite integration to higher dimensions."
+          },
+          {
+            "from": "calculus_08_jacobian",
+            "to": "calculus_10_opt",
+            "reason": "Unconstrained and constrained optimization rely on gradients and Hessians."
+          },
+          {
+            "from": "calculus_09_multi_int",
+            "to": "calculus_10_opt",
+            "reason": "Continuous optimization and expectation analysis combine integration with extrema."
+          }
+        ]
+      }
     },
     {
       "id": "linear_algebra",
+      "code": "MTH261",
       "name": "Linear Algebra",
       "name_vi": "Đại số tuyến tính",
       "tier": 1,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-17",
+      "source": {
+        "reference": "HCMUS APCS MTH261, HUS MAT2400 (SYL-17), MIT 18.06SC (SYL-19)",
+        "curriculum": "HCMUS APCS 2025",
+        "syllabus_ids": [
+          "SYL-17",
+          "SYL-19",
+          "SYL-28"
+        ]
+      },
       "clos": [
         "Perform matrix operations, solve linear systems, and analyze vector spaces.",
-        "Compute eigenvalues, eigenvectors, and singular value decompositions."
+        "Compute eigenvalues, eigenvectors, and singular value decompositions.",
+        "Apply orthogonality and least-squares projections to data problems."
       ],
       "clos_vi": [
         "Thực hiện phép toán ma trận, giải hệ tuyến tính và phân tích không gian vectơ.",
-        "Tính trị riêng, vectơ riêng và phân rã giá trị kỳ dị (SVD)."
+        "Tính trị riêng, vectơ riêng và phân rã giá trị kỳ dị (SVD).",
+        "Vận dụng trực giao và phép chiếu bình phương tối thiểu cho bài toán dữ liệu."
       ],
       "topics": [
         "Vectors and linear systems",
+        "Gaussian elimination, echelon form, and LU factorization",
         "Matrix operations and rank",
+        "Vector spaces, subspaces, basis, and dimension",
+        "Linear transformations and kernel/image",
+        "Determinants and invertibility criteria",
+        "Inner products, orthogonality, and Gram-Schmidt",
+        "Orthogonal projections and least-squares approximation",
         "Eigenvalues and eigenvectors",
         "Matrix decompositions (SVD, PCA)"
       ],
       "topics_vi": [
         "Vectơ và hệ phương trình tuyến tính",
+        "Khử Gauss, dạng bậc thang và phân rã LU",
         "Phép toán ma trận và hạng ma trận",
+        "Không gian vectơ, không gian con, cơ sở và số chiều",
+        "Ánh xạ tuyến tính, hạt nhân và ảnh",
+        "Định thức và điều kiện khả nghịch",
+        "Tích vô hướng, trực giao và trực giao hóa Gram-Schmidt",
+        "Phép chiếu trực giao và xấp xỉ bình phương tối thiểu",
         "Trị riêng và vectơ riêng",
         "Phân rã ma trận (SVD, PCA)"
-      ]
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "linear_algebra_01_vectors",
+            "title": "Vectors and linear systems",
+            "title_vi": "Vectơ và hệ phương trình tuyến tính",
+            "est_minutes": 90
+          },
+          {
+            "id": "linear_algebra_02_gauss",
+            "title": "Gaussian elimination, echelon form, and LU factorization",
+            "title_vi": "Khử Gauss, dạng bậc thang và phân rã LU",
+            "est_minutes": 90
+          },
+          {
+            "id": "linear_algebra_03_matrices",
+            "title": "Matrix operations and rank",
+            "title_vi": "Phép toán ma trận và hạng ma trận",
+            "est_minutes": 90
+          },
+          {
+            "id": "linear_algebra_04_spaces",
+            "title": "Vector spaces, subspaces, basis, and dimension",
+            "title_vi": "Không gian vectơ, không gian con, cơ sở và số chiều",
+            "est_minutes": 105
+          },
+          {
+            "id": "linear_algebra_05_lin_maps",
+            "title": "Linear transformations and kernel/image",
+            "title_vi": "Ánh xạ tuyến tính, hạt nhân và ảnh",
+            "est_minutes": 90
+          },
+          {
+            "id": "linear_algebra_06_det",
+            "title": "Determinants and invertibility criteria",
+            "title_vi": "Định thức và điều kiện khả nghịch",
+            "est_minutes": 75
+          },
+          {
+            "id": "linear_algebra_07_ortho",
+            "title": "Inner products, orthogonality, and Gram-Schmidt",
+            "title_vi": "Tích vô hướng, trực giao và trực giao hóa Gram-Schmidt",
+            "est_minutes": 105
+          },
+          {
+            "id": "linear_algebra_08_least_sq",
+            "title": "Orthogonal projections and least-squares approximation",
+            "title_vi": "Phép chiếu trực giao và xấp xỉ bình phương tối thiểu",
+            "est_minutes": 105
+          },
+          {
+            "id": "linear_algebra_09_eigen",
+            "title": "Eigenvalues and eigenvectors",
+            "title_vi": "Trị riêng và vectơ riêng",
+            "est_minutes": 105
+          },
+          {
+            "id": "linear_algebra_10_svd_pca",
+            "title": "Matrix decompositions (SVD, PCA)",
+            "title_vi": "Phân rã ma trận (SVD, PCA)",
+            "est_minutes": 120
+          }
+        ],
+        "edges": [
+          {
+            "from": "linear_algebra_01_vectors",
+            "to": "linear_algebra_02_gauss",
+            "reason": "Gaussian elimination solves linear systems systematically."
+          },
+          {
+            "from": "linear_algebra_02_gauss",
+            "to": "linear_algebra_03_matrices",
+            "reason": "Row reduction determines matrix rank and inverses."
+          },
+          {
+            "from": "linear_algebra_03_matrices",
+            "to": "linear_algebra_04_spaces",
+            "reason": "Rank characterizes dimension of column and null spaces."
+          },
+          {
+            "from": "linear_algebra_04_spaces",
+            "to": "linear_algebra_05_lin_maps",
+            "reason": "Linear transformations map between vector spaces with bases."
+          },
+          {
+            "from": "linear_algebra_03_matrices",
+            "to": "linear_algebra_06_det",
+            "reason": "Determinants test square matrix invertibility."
+          },
+          {
+            "from": "linear_algebra_04_spaces",
+            "to": "linear_algebra_07_ortho",
+            "reason": "Inner products introduce angles and orthonormal bases."
+          },
+          {
+            "from": "linear_algebra_07_ortho",
+            "to": "linear_algebra_08_least_sq",
+            "reason": "Least squares projects targets onto a column space via orthogonal bases."
+          },
+          {
+            "from": "linear_algebra_06_det",
+            "to": "linear_algebra_09_eigen",
+            "reason": "Characteristic polynomials use determinants to find eigenvalues."
+          },
+          {
+            "from": "linear_algebra_07_ortho",
+            "to": "linear_algebra_10_svd_pca",
+            "reason": "Orthogonal matrices appear in spectral decomposition and SVD."
+          },
+          {
+            "from": "linear_algebra_09_eigen",
+            "to": "linear_algebra_10_svd_pca",
+            "reason": "SVD and PCA generalize eigendecomposition to rectangular data matrices."
+          }
+        ]
+      }
+    },
+    {
+      "id": "discrete_math",
+      "code": "CS250",
+      "name": "Discrete Mathematics",
+      "name_vi": "Toán rời rạc / Cấu trúc rời rạc",
+      "tier": 1,
+      "syllabus_id": "SYL-22",
+      "source": {
+        "reference": "HCMUS APCS CS250 Discrete Structures I (SYL-22) & CS251 Logic",
+        "curriculum": "HCMUS APCS 2025",
+        "syllabus_ids": [
+          "SYL-22",
+          "SYL-28"
+        ]
+      },
+      "clos": [
+        "Formalize statements using propositional and predicate logic and construct rigorous proofs.",
+        "Apply mathematical induction, combinatorics, and recurrence relations to discrete problems.",
+        "Model discrete structures using sets, relations, partial orders, graphs, and trees."
+      ],
+      "clos_vi": [
+        "Hình thức hóa phát biểu bằng logic mệnh đề, logic vị từ và xây dựng chứng minh chặt chẽ.",
+        "Vận dụng quy nạp toán học, tổ hợp và hệ thức truy hồi cho bài toán rời rạc.",
+        "Mô hình hóa cấu trúc rời rạc bằng tập hợp, quan hệ, thứ tự bộ phận, đồ thị và cây."
+      ],
+      "topics": [
+        "Propositional logic and logical equivalences",
+        "Predicates, quantifiers, and nested logical forms",
+        "Rules of inference and proof techniques",
+        "Sets, functions, cardinality, and bijections",
+        "Divisibility, modular arithmetic, and prime numbers",
+        "Mathematical induction, strong induction, and recursion",
+        "Counting principles, permutations, and combinations",
+        "Recurrence relations and generating functions",
+        "Relations, equivalence relations, and partial orderings",
+        "Graph theory fundamentals, paths, and trees"
+      ],
+      "topics_vi": [
+        "Logic mệnh đề và tương đương logic",
+        "Vị từ, lượng từ và biểu thức lượng từ lồng nhau",
+        "Quy tắc suy diễn và các phương pháp chứng minh",
+        "Tập hợp, ánh xạ, lực lượng và song ánh",
+        "Tính chia hết, số học mô-đun và số nguyên tố",
+        "Quy nạp toán học, quy nạp mạnh và định nghĩa đệ quy",
+        "Nguyên lý đếm, chỉnh hợp, hoán vị và tổ hợp",
+        "Hệ thức truy hồi và hàm sinh",
+        "Quan hệ, quan hệ tương đương và thứ tự bộ phận",
+        "Cơ sở lý thuyết đồ thị, đường đi và cây"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "discrete_math_01_prop_logic",
+            "title": "Propositional logic and logical equivalences",
+            "title_vi": "Logic mệnh đề và tương đương logic",
+            "est_minutes": 90
+          },
+          {
+            "id": "discrete_math_02_pred_logic",
+            "title": "Predicates, quantifiers, and nested logical forms",
+            "title_vi": "Vị từ, lượng từ và biểu thức lượng từ lồng nhau",
+            "est_minutes": 90
+          },
+          {
+            "id": "discrete_math_03_proofs",
+            "title": "Rules of inference and proof techniques",
+            "title_vi": "Quy tắc suy diễn và các phương pháp chứng minh",
+            "est_minutes": 105
+          },
+          {
+            "id": "discrete_math_04_sets_funcs",
+            "title": "Sets, functions, cardinality, and bijections",
+            "title_vi": "Tập hợp, ánh xạ, lực lượng và song ánh",
+            "est_minutes": 90
+          },
+          {
+            "id": "discrete_math_05_number_theory",
+            "title": "Divisibility, modular arithmetic, and prime numbers",
+            "title_vi": "Tính chia hết, số học mô-đun và số nguyên tố",
+            "est_minutes": 105
+          },
+          {
+            "id": "discrete_math_06_induction",
+            "title": "Mathematical induction, strong induction, and recursion",
+            "title_vi": "Quy nạp toán học, quy nạp mạnh và định nghĩa đệ quy",
+            "est_minutes": 105
+          },
+          {
+            "id": "discrete_math_07_counting",
+            "title": "Counting principles, permutations, and combinations",
+            "title_vi": "Nguyên lý đếm, chỉnh hợp, hoán vị và tổ hợp",
+            "est_minutes": 90
+          },
+          {
+            "id": "discrete_math_08_recurrences",
+            "title": "Recurrence relations and generating functions",
+            "title_vi": "Hệ thức truy hồi và hàm sinh",
+            "est_minutes": 105
+          },
+          {
+            "id": "discrete_math_09_relations",
+            "title": "Relations, equivalence relations, and partial orderings",
+            "title_vi": "Quan hệ, quan hệ tương đương và thứ tự bộ phận",
+            "est_minutes": 90
+          },
+          {
+            "id": "discrete_math_10_graphs_trees",
+            "title": "Graph theory fundamentals, paths, and trees",
+            "title_vi": "Cơ sở lý thuyết đồ thị, đường đi và cây",
+            "est_minutes": 105
+          }
+        ],
+        "edges": [
+          {
+            "from": "discrete_math_01_prop_logic",
+            "to": "discrete_math_02_pred_logic",
+            "reason": "Predicate logic extends propositional connectives with quantifiers."
+          },
+          {
+            "from": "discrete_math_02_pred_logic",
+            "to": "discrete_math_03_proofs",
+            "reason": "Formal proofs apply inference rules to quantified statements."
+          },
+          {
+            "from": "discrete_math_03_proofs",
+            "to": "discrete_math_04_sets_funcs",
+            "reason": "Set identities and function properties are established via formal proofs."
+          },
+          {
+            "from": "discrete_math_03_proofs",
+            "to": "discrete_math_05_number_theory",
+            "reason": "Number-theoretic properties rely on direct and contrapositive proofs."
+          },
+          {
+            "from": "discrete_math_04_sets_funcs",
+            "to": "discrete_math_06_induction",
+            "reason": "Induction proves properties indexed over natural numbers and recursive sets."
+          },
+          {
+            "from": "discrete_math_04_sets_funcs",
+            "to": "discrete_math_07_counting",
+            "reason": "Combinatorial counting measures cardinalities of finite sets."
+          },
+          {
+            "from": "discrete_math_06_induction",
+            "to": "discrete_math_08_recurrences",
+            "reason": "Recurrence relations are solved and verified via induction."
+          },
+          {
+            "from": "discrete_math_07_counting",
+            "to": "discrete_math_08_recurrences",
+            "reason": "Combinatorial problems frequently yield linear recurrence relations."
+          },
+          {
+            "from": "discrete_math_04_sets_funcs",
+            "to": "discrete_math_09_relations",
+            "reason": "Binary relations are subsets of Cartesian products of sets."
+          },
+          {
+            "from": "discrete_math_09_relations",
+            "to": "discrete_math_10_graphs_trees",
+            "reason": "Directed and undirected graphs generalize binary relations."
+          }
+        ]
+      }
     },
     {
       "id": "dsa",
+      "code": "CS163",
       "name": "Data Structures and Algorithms",
       "name_vi": "Cấu trúc dữ liệu và Giải thuật",
       "tier": 2,
       "syllabus_id": "SYL-03",
+      "source": {
+        "reference": "HCMUS APCS CS163 (SYL-32), FIT CS201 (SYL-03), APCS CS350 (SYL-23)",
+        "curriculum": "HCMUS FIT / APCS 2025",
+        "syllabus_ids": [
+          "SYL-03",
+          "SYL-23",
+          "SYL-32"
+        ]
+      },
       "clos": [
         "Analyze time and space complexity of algorithms.",
-        "Implement linear structures, trees, hash tables, and graph algorithms."
+        "Implement linear structures, trees, hash tables, and graph algorithms.",
+        "Design optimal solutions using divide-and-conquer, greedy, and dynamic programming paradigms."
       ],
       "clos_vi": [
         "Phân tích độ phức tạp thời gian và bộ nhớ của thuật toán.",
-        "Cài đặt cấu trúc dữ liệu tuyến tính, cây, bảng băm và thuật toán đồ thị."
+        "Cài đặt cấu trúc dữ liệu tuyến tính, cây, bảng băm và thuật toán đồ thị.",
+        "Thiết kế thuật toán tối ưu bằng chia để trị, tham lam và quy hoạch động."
       ],
       "topics": [
         "Complexity analysis",
         "Lists, stacks, and queues",
         "Sorting and searching",
+        "Divide-and-conquer and Master theorem",
         "Binary search trees and heaps",
+        "Balanced search trees (AVL, Red-Black, B-Tree)",
         "Hash tables",
-        "Graphs: BFS, DFS, and shortest paths"
+        "Tries and string-matching algorithms",
+        "Graphs: BFS, DFS, and shortest paths",
+        "Minimum spanning trees (Prim, Kruskal) and union-find",
+        "Greedy algorithms and Huffman coding",
+        "Dynamic programming and memoization"
       ],
       "topics_vi": [
         "Phân tích độ phức tạp",
         "Danh sách, ngăn xếp, hàng đợi",
         "Sắp xếp và tìm kiếm",
+        "Chia để trị và định lý Master",
         "Cây nhị phân tìm kiếm và heap",
+        "Cây tìm kiếm cân bằng (AVL, Đỏ-Đen, B-Tree)",
         "Bảng băm",
-        "Đồ thị: BFS, DFS, đường đi ngắn nhất"
-      ]
+        "Cây tiền tố Trie và thuật toán khớp chuỗi",
+        "Đồ thị: BFS, DFS, đường đi ngắn nhất",
+        "Cây khung nhỏ nhất (Prim, Kruskal) và Union-Find",
+        "Thuật toán tham lam và mã hóa Huffman",
+        "Quy hoạch động và ghi nhớ trạng thái"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "dsa_01_complexity",
+            "title": "Complexity analysis",
+            "title_vi": "Phân tích độ phức tạp",
+            "est_minutes": 90
+          },
+          {
+            "id": "dsa_02_linear_ds",
+            "title": "Lists, stacks, and queues",
+            "title_vi": "Danh sách, ngăn xếp, hàng đợi",
+            "est_minutes": 90
+          },
+          {
+            "id": "dsa_03_sort_search",
+            "title": "Sorting and searching",
+            "title_vi": "Sắp xếp và tìm kiếm",
+            "est_minutes": 105
+          },
+          {
+            "id": "dsa_04_divide_conquer",
+            "title": "Divide-and-conquer and Master theorem",
+            "title_vi": "Chia để trị và định lý Master",
+            "est_minutes": 105
+          },
+          {
+            "id": "dsa_05_bst_heaps",
+            "title": "Binary search trees and heaps",
+            "title_vi": "Cây nhị phân tìm kiếm và heap",
+            "est_minutes": 120
+          },
+          {
+            "id": "dsa_06_balanced_trees",
+            "title": "Balanced search trees (AVL, Red-Black, B-Tree)",
+            "title_vi": "Cây tìm kiếm cân bằng (AVL, Đỏ-Đen, B-Tree)",
+            "est_minutes": 120
+          },
+          {
+            "id": "dsa_07_hashing",
+            "title": "Hash tables",
+            "title_vi": "Bảng băm",
+            "est_minutes": 105
+          },
+          {
+            "id": "dsa_08_tries_strings",
+            "title": "Tries and string-matching algorithms",
+            "title_vi": "Cây tiền tố Trie và thuật toán khớp chuỗi",
+            "est_minutes": 90
+          },
+          {
+            "id": "dsa_09_graphs_bfs_dfs",
+            "title": "Graphs: BFS, DFS, and shortest paths",
+            "title_vi": "Đồ thị: BFS, DFS, đường đi ngắn nhất",
+            "est_minutes": 120
+          },
+          {
+            "id": "dsa_10_mst",
+            "title": "Minimum spanning trees (Prim, Kruskal) and union-find",
+            "title_vi": "Cây khung nhỏ nhất (Prim, Kruskal) và Union-Find",
+            "est_minutes": 105
+          },
+          {
+            "id": "dsa_11_greedy",
+            "title": "Greedy algorithms and Huffman coding",
+            "title_vi": "Thuật toán tham lam và mã hóa Huffman",
+            "est_minutes": 90
+          },
+          {
+            "id": "dsa_12_dp",
+            "title": "Dynamic programming and memoization",
+            "title_vi": "Quy hoạch động và ghi nhớ trạng thái",
+            "est_minutes": 120
+          }
+        ],
+        "edges": [
+          {
+            "from": "dsa_01_complexity",
+            "to": "dsa_02_linear_ds",
+            "reason": "Big-O bounds compare array vs linked list, stack, and queue operations."
+          },
+          {
+            "from": "dsa_02_linear_ds",
+            "to": "dsa_03_sort_search",
+            "reason": "Sorting and searching build on array and list abstractions."
+          },
+          {
+            "from": "dsa_01_complexity",
+            "to": "dsa_04_divide_conquer",
+            "reason": "Divide-and-conquer recurrences use asymptotic complexity analysis."
+          },
+          {
+            "from": "dsa_03_sort_search",
+            "to": "dsa_04_divide_conquer",
+            "reason": "MergeSort and QuickSort motivate the divide-and-conquer paradigm."
+          },
+          {
+            "from": "dsa_02_linear_ds",
+            "to": "dsa_05_bst_heaps",
+            "reason": "Tree traversals use stacks and queues; heaps implement priority queues."
+          },
+          {
+            "from": "dsa_05_bst_heaps",
+            "to": "dsa_06_balanced_trees",
+            "reason": "AVL, Red-Black, and B-Trees keep BST height logarithmic."
+          },
+          {
+            "from": "dsa_01_complexity",
+            "to": "dsa_07_hashing",
+            "reason": "Expected O(1) hash lookup relies on amortized complexity analysis."
+          },
+          {
+            "from": "dsa_05_bst_heaps",
+            "to": "dsa_08_tries_strings",
+            "reason": "Tries specialize tree branching for prefix and string lookup."
+          },
+          {
+            "from": "dsa_02_linear_ds",
+            "to": "dsa_09_graphs_bfs_dfs",
+            "reason": "BFS uses queues and DFS uses stacks; Dijkstra uses priority queues."
+          },
+          {
+            "from": "dsa_05_bst_heaps",
+            "to": "dsa_09_graphs_bfs_dfs",
+            "reason": "Priority queues (heaps) accelerate Dijkstra shortest paths."
+          },
+          {
+            "from": "dsa_09_graphs_bfs_dfs",
+            "to": "dsa_10_mst",
+            "reason": "Spanning trees build on graph connectivity and traversal."
+          },
+          {
+            "from": "dsa_05_bst_heaps",
+            "to": "dsa_11_greedy",
+            "reason": "Huffman coding uses a min-heap inside a greedy merge loop."
+          },
+          {
+            "from": "dsa_04_divide_conquer",
+            "to": "dsa_12_dp",
+            "reason": "Dynamic programming eliminates overlapping subproblems from recursion."
+          }
+        ]
+      }
     },
     {
       "id": "oop",
+      "code": "CS162",
       "name": "Object-Oriented Programming",
       "name_vi": "Lập trình Hướng đối tượng",
       "tier": 2,
       "syllabus_id": null,
+      "source": {
+        "reference": "HCMUS FIT CSC10003 (Phương pháp lập trình hướng đối tượng) & APCS CS202",
+        "curriculum": "HCMUS FIT / APCS 2025",
+        "syllabus_ids": [
+          "SYL-28",
+          "SYL-29"
+        ]
+      },
       "clos": [
         "Model software systems with classes, objects, and class relationships.",
-        "Apply encapsulation, inheritance, and polymorphism for extensible design."
+        "Apply encapsulation, inheritance, and polymorphism for extensible design.",
+        "Use generics, exceptions, and core design patterns to write maintainable code."
       ],
       "clos_vi": [
         "Mô hình hoá bài toán bằng lớp, đối tượng và quan hệ giữa các lớp.",
-        "Dùng đóng gói, kế thừa và đa hình để thiết kế chương trình dễ mở rộng."
+        "Dùng đóng gói, kế thừa và đa hình để thiết kế chương trình dễ mở rộng.",
+        "Vận dụng generic, xử lý ngoại lệ và mẫu thiết kế để viết mã dễ bảo trì."
       ],
       "topics": [
         "Classes and objects",
         "Encapsulation",
+        "Constructors, destructors, and resource management (RAII)",
+        "Association, aggregation, and composition",
         "Inheritance",
-        "Polymorphism and abstract classes"
+        "Polymorphism and abstract classes",
+        "Interfaces, mixins, and dependency inversion",
+        "Templates, generics, and type safety",
+        "Exception handling and defensive contracts",
+        "SOLID principles and foundational design patterns"
       ],
       "topics_vi": [
         "Lớp và đối tượng",
         "Đóng gói",
+        "Hàm dựng, hàm hủy và quản lý tài nguyên (RAII)",
+        "Quan hệ liên kết, tập hợp và thành phần",
         "Kế thừa",
-        "Đa hình và lớp trừu tượng"
-      ]
+        "Đa hình và lớp trừu tượng",
+        "Giao diện, hợp thành và đảo ngược phụ thuộc",
+        "Khuôn mẫu (templates), generics và an toàn kiểu",
+        "Xử lý ngoại lệ và hợp đồng phòng thủ",
+        "Nguyên lý SOLID và các mẫu thiết kế cơ bản"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "oop_01_classes",
+            "title": "Classes and objects",
+            "title_vi": "Lớp và đối tượng",
+            "est_minutes": 90
+          },
+          {
+            "id": "oop_02_encap",
+            "title": "Encapsulation",
+            "title_vi": "Đóng gói",
+            "est_minutes": 90
+          },
+          {
+            "id": "oop_03_lifecycle",
+            "title": "Constructors, destructors, and resource management (RAII)",
+            "title_vi": "Hàm dựng, hàm hủy và quản lý tài nguyên (RAII)",
+            "est_minutes": 90
+          },
+          {
+            "id": "oop_04_relationships",
+            "title": "Association, aggregation, and composition",
+            "title_vi": "Quan hệ liên kết, tập hợp và thành phần",
+            "est_minutes": 75
+          },
+          {
+            "id": "oop_05_inheritance",
+            "title": "Inheritance",
+            "title_vi": "Kế thừa",
+            "est_minutes": 90
+          },
+          {
+            "id": "oop_06_poly",
+            "title": "Polymorphism and abstract classes",
+            "title_vi": "Đa hình và lớp trừu tượng",
+            "est_minutes": 105
+          },
+          {
+            "id": "oop_07_interfaces",
+            "title": "Interfaces, mixins, and dependency inversion",
+            "title_vi": "Giao diện, hợp thành và đảo ngược phụ thuộc",
+            "est_minutes": 90
+          },
+          {
+            "id": "oop_08_generics",
+            "title": "Templates, generics, and type safety",
+            "title_vi": "Khuôn mẫu (templates), generics và an toàn kiểu",
+            "est_minutes": 90
+          },
+          {
+            "id": "oop_09_exceptions",
+            "title": "Exception handling and defensive contracts",
+            "title_vi": "Xử lý ngoại lệ và hợp đồng phòng thủ",
+            "est_minutes": 75
+          },
+          {
+            "id": "oop_10_solid_patterns",
+            "title": "SOLID principles and foundational design patterns",
+            "title_vi": "Nguyên lý SOLID và các mẫu thiết kế cơ bản",
+            "est_minutes": 105
+          }
+        ],
+        "edges": [
+          {
+            "from": "oop_01_classes",
+            "to": "oop_02_encap",
+            "reason": "Encapsulation restricts direct access to class state."
+          },
+          {
+            "from": "oop_02_encap",
+            "to": "oop_03_lifecycle",
+            "reason": "Constructors and destructors maintain class invariants across lifecycles."
+          },
+          {
+            "from": "oop_01_classes",
+            "to": "oop_04_relationships",
+            "reason": "Object-oriented modeling connects classes via structural relationships."
+          },
+          {
+            "from": "oop_02_encap",
+            "to": "oop_05_inheritance",
+            "reason": "Inheritance reuses and extends encapsulated base classes."
+          },
+          {
+            "from": "oop_05_inheritance",
+            "to": "oop_06_poly",
+            "reason": "Dynamic polymorphism dispatches virtual methods across class hierarchies."
+          },
+          {
+            "from": "oop_06_poly",
+            "to": "oop_07_interfaces",
+            "reason": "Interfaces decouple contracts from concrete inheritance trees."
+          },
+          {
+            "from": "oop_01_classes",
+            "to": "oop_08_generics",
+            "reason": "Generics parameterize classes and containers over types."
+          },
+          {
+            "from": "oop_03_lifecycle",
+            "to": "oop_09_exceptions",
+            "reason": "Exception safety coordinates stack unwinding with RAII cleanup."
+          },
+          {
+            "from": "oop_07_interfaces",
+            "to": "oop_10_solid_patterns",
+            "reason": "SOLID and design patterns synthesize interfaces, composition, and polymorphism."
+          }
+        ]
+      }
     },
     {
       "id": "prob_stats",
+      "code": "STAT451",
       "name": "Probability and Statistics",
       "name_vi": "Xác suất và Thống kê",
       "tier": 2,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-18",
+      "source": {
+        "reference": "HCMUS APCS STAT451/STAT452 & MIT 15.075J Statistical Thinking (SYL-18)",
+        "curriculum": "HCMUS APCS 2025",
+        "syllabus_ids": [
+          "SYL-18",
+          "SYL-28"
+        ]
+      },
       "clos": [
         "Model uncertainty with random variables, Bayes' theorem, and common distributions.",
-        "Estimate parameters via MLE/MAP and evaluate hypotheses."
+        "Estimate parameters via MLE/MAP and evaluate hypotheses.",
+        "Perform statistical regression, ANOVA, and confidence interval analysis."
       ],
       "clos_vi": [
         "Mô hình hóa bất định bằng biến ngẫu nhiên, định lý Bayes và các phân phối.",
-        "Ước lượng tham số bằng MLE/MAP và kiểm định giả thuyết."
+        "Ước lượng tham số bằng MLE/MAP và kiểm định giả thuyết.",
+        "Thực hiện hồi quy thống kê, phân tích phương sai và khoảng tin cậy."
       ],
       "topics": [
+        "Sample spaces, axioms of probability, and independence",
         "Conditional probability and Bayes' theorem",
         "Random variables and expectations",
         "Normal and Bernoulli distributions",
-        "Maximum likelihood estimation and hypothesis testing"
+        "Binomial, Poisson, exponential, and joint distributions",
+        "Law of large numbers and Central Limit Theorem",
+        "Sampling distributions and confidence intervals",
+        "Maximum likelihood estimation and hypothesis testing",
+        "Bayesian inference and MAP estimation",
+        "Simple linear regression and goodness-of-fit tests"
       ],
       "topics_vi": [
+        "Không gian mẫu, tiên đề xác suất và tính độc lập",
         "Xác suất có điều kiện và định lý Bayes",
         "Biến ngẫu nhiên và kỳ vọng",
         "Phân phối chuẩn và Bernoulli",
-        "Ước lượng hợp lý cực đại và kiểm định giả thuyết"
-      ]
+        "Phân phối nhị thức, Poisson, mũ và phân phối đồng thời",
+        "Luật số lớn và Định lý giới hạn trung tâm",
+        "Phân phối mẫu và khoảng tin cậy",
+        "Ước lượng hợp lý cực đại và kiểm định giả thuyết",
+        "Suy luận Bayes và ước lượng MAP",
+        "Hồi quy tuyến tính đơn và kiểm định mức độ phù hợp"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "prob_stats_01_axioms",
+            "title": "Sample spaces, axioms of probability, and independence",
+            "title_vi": "Không gian mẫu, tiên đề xác suất và tính độc lập",
+            "est_minutes": 75
+          },
+          {
+            "id": "prob_stats_02_bayes",
+            "title": "Conditional probability and Bayes' theorem",
+            "title_vi": "Xác suất có điều kiện và định lý Bayes",
+            "est_minutes": 90
+          },
+          {
+            "id": "prob_stats_03_rvs",
+            "title": "Random variables and expectations",
+            "title_vi": "Biến ngẫu nhiên và kỳ vọng",
+            "est_minutes": 90
+          },
+          {
+            "id": "prob_stats_04_dists",
+            "title": "Normal and Bernoulli distributions",
+            "title_vi": "Phân phối chuẩn và Bernoulli",
+            "est_minutes": 90
+          },
+          {
+            "id": "prob_stats_05_other_dists",
+            "title": "Binomial, Poisson, exponential, and joint distributions",
+            "title_vi": "Phân phối nhị thức, Poisson, mũ và phân phối đồng thời",
+            "est_minutes": 105
+          },
+          {
+            "id": "prob_stats_06_clt",
+            "title": "Law of large numbers and Central Limit Theorem",
+            "title_vi": "Luật số lớn và Định lý giới hạn trung tâm",
+            "est_minutes": 90
+          },
+          {
+            "id": "prob_stats_07_sampling",
+            "title": "Sampling distributions and confidence intervals",
+            "title_vi": "Phân phối mẫu và khoảng tin cậy",
+            "est_minutes": 90
+          },
+          {
+            "id": "prob_stats_08_mle_ht",
+            "title": "Maximum likelihood estimation and hypothesis testing",
+            "title_vi": "Ước lượng hợp lý cực đại và kiểm định giả thuyết",
+            "est_minutes": 105
+          },
+          {
+            "id": "prob_stats_09_bayes_inf",
+            "title": "Bayesian inference and MAP estimation",
+            "title_vi": "Suy luận Bayes và ước lượng MAP",
+            "est_minutes": 90
+          },
+          {
+            "id": "prob_stats_10_lin_reg_stat",
+            "title": "Simple linear regression and goodness-of-fit tests",
+            "title_vi": "Hồi quy tuyến tính đơn và kiểm định mức độ phù hợp",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "prob_stats_01_axioms",
+            "to": "prob_stats_02_bayes",
+            "reason": "Conditional probability and Bayes' rule derive from probability axioms."
+          },
+          {
+            "from": "prob_stats_02_bayes",
+            "to": "prob_stats_03_rvs",
+            "reason": "Random variables assign numerical values to random outcomes."
+          },
+          {
+            "from": "prob_stats_03_rvs",
+            "to": "prob_stats_04_dists",
+            "reason": "Bernoulli and Normal models are foundational discrete/continuous RVs."
+          },
+          {
+            "from": "prob_stats_04_dists",
+            "to": "prob_stats_05_other_dists",
+            "reason": "Joint and parametric distributions generalize basic discrete and continuous families."
+          },
+          {
+            "from": "prob_stats_05_other_dists",
+            "to": "prob_stats_06_clt",
+            "reason": "Limit theorems analyze sums and averages of i.i.d. random variables."
+          },
+          {
+            "from": "prob_stats_06_clt",
+            "to": "prob_stats_07_sampling",
+            "reason": "Confidence intervals rely on normal and t sampling distributions."
+          },
+          {
+            "from": "prob_stats_07_sampling",
+            "to": "prob_stats_08_mle_ht",
+            "reason": "Hypothesis testing and MLE formalize parameter estimation and error bounds."
+          },
+          {
+            "from": "prob_stats_02_bayes",
+            "to": "prob_stats_09_bayes_inf",
+            "reason": "MAP combines Bayes' theorem with prior distributions."
+          },
+          {
+            "from": "prob_stats_08_mle_ht",
+            "to": "prob_stats_09_bayes_inf",
+            "reason": "MAP regularizes maximum likelihood with a prior belief."
+          },
+          {
+            "from": "prob_stats_08_mle_ht",
+            "to": "prob_stats_10_lin_reg_stat",
+            "reason": "Regression inference uses t-tests, F-tests, and residual diagnostics."
+          }
+        ]
+      }
+    },
+    {
+      "id": "comp_networks",
+      "code": "CS203",
+      "name": "Computer Networks",
+      "name_vi": "Mạng máy tính",
+      "tier": 2,
+      "syllabus_id": "SYL-05",
+      "source": {
+        "reference": "HCMUS FIT CSC10008 / CS203 Computer Networks (SYL-05) & APCS CS494",
+        "curriculum": "HCMUS FIT / APCS 2025",
+        "syllabus_ids": [
+          "SYL-05",
+          "SYL-28"
+        ]
+      },
+      "clos": [
+        "Describe protocol encapsulation across the 5-layer TCP/IP stack.",
+        "Implement client-server network applications using standard socket APIs.",
+        "Analyze congestion control, subnetting, routing algorithms, and transport security."
+      ],
+      "clos_vi": [
+        "Mô tả đóng gói giao thức qua 5 tầng của chồng giao thức TCP/IP.",
+        "Cài đặt ứng dụng mạng client-server bằng API socket chuẩn.",
+        "Phân tích kiểm soát tắc nghẽn, chia mạng con, thuật toán định tuyến và bảo mật tầng truyền tải."
+      ],
+      "topics": [
+        "Network architectures, packet switching, and TCP/IP layers",
+        "Application layer: HTTP/1.1, HTTP/2, and REST semantics",
+        "DNS resolution and TCP/UDP socket programming",
+        "Transport layer multiplexing and UDP datagrams",
+        "Reliable data transfer, TCP handshake, and flow control",
+        "TCP congestion control and throughput modeling",
+        "Network data plane: IPv4, IPv6, CIDR subnetting, and NAT",
+        "Routing algorithms: Link-State (OSPF), Distance-Vector, and BGP",
+        "Link layer: CRC error detection, Ethernet switching, and Wi-Fi",
+        "Transport security: TLS/SSL handshake and firewalls"
+      ],
+      "topics_vi": [
+        "Kiến trúc mạng, chuyển mạch gói và các tầng TCP/IP",
+        "Tầng ứng dụng: HTTP/1.1, HTTP/2 và ngữ nghĩa REST",
+        "Phân giải tên miền DNS và lập trình socket TCP/UDP",
+        "Ghép kênh tầng giao vận và gói tin UDP",
+        "Truyền dữ liệu tin cậy, bắt tay TCP và điều khiển luồng",
+        "Kiểm soát tắc nghẽn TCP và mô hình hóa thông lượng",
+        "Mặt phẳng dữ liệu tầng mạng: IPv4, IPv6, chia mạng CIDR và NAT",
+        "Thuật toán định tuyến: trạng thái liên kết (OSPF), vectơ khoảng cách và BGP",
+        "Tầng liên kết: kiểm tra lỗi CRC, chuyển mạch Ethernet và mạng không dây",
+        "Bảo mật truyền tải: bắt tay TLS/SSL và tường lửa"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "comp_networks_01_stack",
+            "title": "Network architectures, packet switching, and TCP/IP layers",
+            "title_vi": "Kiến trúc mạng, chuyển mạch gói và các tầng TCP/IP",
+            "est_minutes": 90
+          },
+          {
+            "id": "comp_networks_02_app_http",
+            "title": "Application layer: HTTP/1.1, HTTP/2, and REST semantics",
+            "title_vi": "Tầng ứng dụng: HTTP/1.1, HTTP/2 và ngữ nghĩa REST",
+            "est_minutes": 90
+          },
+          {
+            "id": "comp_networks_03_dns_sockets",
+            "title": "DNS resolution and TCP/UDP socket programming",
+            "title_vi": "Phân giải tên miền DNS và lập trình socket TCP/UDP",
+            "est_minutes": 105
+          },
+          {
+            "id": "comp_networks_04_transport_udp",
+            "title": "Transport layer multiplexing and UDP datagrams",
+            "title_vi": "Ghép kênh tầng giao vận và gói tin UDP",
+            "est_minutes": 75
+          },
+          {
+            "id": "comp_networks_05_tcp_rdt",
+            "title": "Reliable data transfer, TCP handshake, and flow control",
+            "title_vi": "Truyền dữ liệu tin cậy, bắt tay TCP và điều khiển luồng",
+            "est_minutes": 105
+          },
+          {
+            "id": "comp_networks_06_tcp_cc",
+            "title": "TCP congestion control and throughput modeling",
+            "title_vi": "Kiểm soát tắc nghẽn TCP và mô hình hóa thông lượng",
+            "est_minutes": 90
+          },
+          {
+            "id": "comp_networks_07_ip_subnet",
+            "title": "Network data plane: IPv4, IPv6, CIDR subnetting, and NAT",
+            "title_vi": "Mặt phẳng dữ liệu tầng mạng: IPv4, IPv6, chia mạng CIDR và NAT",
+            "est_minutes": 105
+          },
+          {
+            "id": "comp_networks_08_routing",
+            "title": "Routing algorithms: Link-State (OSPF), Distance-Vector, and BGP",
+            "title_vi": "Thuật toán định tuyến: trạng thái liên kết (OSPF), vectơ khoảng cách và BGP",
+            "est_minutes": 105
+          },
+          {
+            "id": "comp_networks_09_link_layer",
+            "title": "Link layer: CRC error detection, Ethernet switching, and Wi-Fi",
+            "title_vi": "Tầng liên kết: kiểm tra lỗi CRC, chuyển mạch Ethernet và mạng không dây",
+            "est_minutes": 90
+          },
+          {
+            "id": "comp_networks_10_net_sec",
+            "title": "Transport security: TLS/SSL handshake and firewalls",
+            "title_vi": "Bảo mật truyền tải: bắt tay TLS/SSL và tường lửa",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "comp_networks_01_stack",
+            "to": "comp_networks_02_app_http",
+            "reason": "Application protocols ride atop layered packet-switched networks."
+          },
+          {
+            "from": "comp_networks_02_app_http",
+            "to": "comp_networks_03_dns_sockets",
+            "reason": "Sockets and DNS connect application protocols to transport endpoints."
+          },
+          {
+            "from": "comp_networks_03_dns_sockets",
+            "to": "comp_networks_04_transport_udp",
+            "reason": "UDP provides lightweight port-based multiplexing for sockets."
+          },
+          {
+            "from": "comp_networks_04_transport_udp",
+            "to": "comp_networks_05_tcp_rdt",
+            "reason": "TCP adds reliability, sequencing, and flow control over datagrams."
+          },
+          {
+            "from": "comp_networks_05_tcp_rdt",
+            "to": "comp_networks_06_tcp_cc",
+            "reason": "Congestion control adapts TCP sending windows to network load."
+          },
+          {
+            "from": "comp_networks_01_stack",
+            "to": "comp_networks_07_ip_subnet",
+            "reason": "IP addressing and forwarding implement end-to-end packet delivery."
+          },
+          {
+            "from": "comp_networks_07_ip_subnet",
+            "to": "comp_networks_08_routing",
+            "reason": "Routing protocols populate IP forwarding tables across subnets."
+          },
+          {
+            "from": "comp_networks_07_ip_subnet",
+            "to": "comp_networks_09_link_layer",
+            "reason": "Link-layer framing and ARP deliver IP packets across single hops."
+          },
+          {
+            "from": "comp_networks_05_tcp_rdt",
+            "to": "comp_networks_10_net_sec",
+            "reason": "TLS secures reliable TCP streams with authentication and encryption."
+          }
+        ]
+      }
+    },
+    {
+      "id": "computer_systems",
+      "code": "CS201-SYS",
+      "name": "Systems Programming",
+      "name_vi": "Lập trình Hệ thống",
+      "tier": 2,
+      "syllabus_id": "SYL-21",
+      "source": {
+        "reference": "HCMUS APCS CS201 Computer Systems Programming (SYL-21)",
+        "curriculum": "HCMUS APCS 2025",
+        "syllabus_ids": [
+          "SYL-21",
+          "SYL-28"
+        ]
+      },
+      "clos": [
+        "Represent integers, floating-point values, and structured data at the bit and byte level.",
+        "Read and reason about x86-64 machine code, calling conventions, and stack frames.",
+        "Optimize program locality using memory hierarchy, CPU caches, and profiling tools."
+      ],
+      "clos_vi": [
+        "Biểu diễn số nguyên, số dấu phẩy động và dữ liệu cấu trúc ở mức bit và byte.",
+        "Đọc hiểu mã máy x86-64, quy ước gọi hàm và khung ngăn xếp.",
+        "Tối ưu tính cục bộ chương trình dựa trên phân cấp bộ nhớ, bộ nhớ đệm CPU và công cụ đo hiệu năng."
+      ],
+      "topics": [
+        "Bits, bytes, endianness, and bitwise manipulation",
+        "Two's complement integers and IEEE 754 floating point",
+        "Machine-level representation: registers and x86-64 instructions",
+        "Machine control flow: condition codes, jumps, and loops",
+        "Procedures, runtime stack frames, and calling conventions",
+        "Arrays, struct alignment, and buffer overflow mechanics",
+        "Object files, static/dynamic linking, and ELF symbols",
+        "Memory hierarchy and spatial/temporal locality",
+        "CPU cache organization, associativity, and cache-friendly code",
+        "Program profiling, compiler optimizations, and virtual memory view"
+      ],
+      "topics_vi": [
+        "Bit, byte, thứ tự byte và thao tác trên bit",
+        "Số nguyên bù hai và số thực dấu phẩy động IEEE 754",
+        "Biểu diễn mức máy: thanh ghi và tập lệnh x86-64",
+        "Luồng điều khiển mức máy: cờ điều kiện, lệnh nhảy và vòng lặp",
+        "Thủ tục, khung ngăn xếp và quy ước gọi hàm",
+        "Mảng, căn lề cấu trúc và cơ chế tràn bộ đệm",
+        "Tệp đối tượng, liên kết tĩnh/động và ký hiệu ELF",
+        "Phân cấp bộ nhớ và tính cục bộ không gian/thời gian",
+        "Tổ chức bộ nhớ đệm CPU, độ kết hợp và mã thân thiện cache",
+        "Đo hiệu năng chương trình, tối ưu trình biên dịch và góc nhìn bộ nhớ ảo"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "computer_systems_01_bits_bytes",
+            "title": "Bits, bytes, endianness, and bitwise manipulation",
+            "title_vi": "Bit, byte, thứ tự byte và thao tác trên bit",
+            "est_minutes": 90
+          },
+          {
+            "id": "computer_systems_02_ints_floats",
+            "title": "Two's complement integers and IEEE 754 floating point",
+            "title_vi": "Số nguyên bù hai và số thực dấu phẩy động IEEE 754",
+            "est_minutes": 105
+          },
+          {
+            "id": "computer_systems_03_asm_basics",
+            "title": "Machine-level representation: registers and x86-64 instructions",
+            "title_vi": "Biểu diễn mức máy: thanh ghi và tập lệnh x86-64",
+            "est_minutes": 105
+          },
+          {
+            "id": "computer_systems_04_asm_control",
+            "title": "Machine control flow: condition codes, jumps, and loops",
+            "title_vi": "Luồng điều khiển mức máy: cờ điều kiện, lệnh nhảy và vòng lặp",
+            "est_minutes": 90
+          },
+          {
+            "id": "computer_systems_05_asm_procs",
+            "title": "Procedures, runtime stack frames, and calling conventions",
+            "title_vi": "Thủ tục, khung ngăn xếp và quy ước gọi hàm",
+            "est_minutes": 105
+          },
+          {
+            "id": "computer_systems_06_asm_data",
+            "title": "Arrays, struct alignment, and buffer overflow mechanics",
+            "title_vi": "Mảng, căn lề cấu trúc và cơ chế tràn bộ đệm",
+            "est_minutes": 105
+          },
+          {
+            "id": "computer_systems_07_linking",
+            "title": "Object files, static/dynamic linking, and ELF symbols",
+            "title_vi": "Tệp đối tượng, liên kết tĩnh/động và ký hiệu ELF",
+            "est_minutes": 90
+          },
+          {
+            "id": "computer_systems_08_mem_hier",
+            "title": "Memory hierarchy and spatial/temporal locality",
+            "title_vi": "Phân cấp bộ nhớ và tính cục bộ không gian/thời gian",
+            "est_minutes": 90
+          },
+          {
+            "id": "computer_systems_09_caches",
+            "title": "CPU cache organization, associativity, and cache-friendly code",
+            "title_vi": "Tổ chức bộ nhớ đệm CPU, độ kết hợp và mã thân thiện cache",
+            "est_minutes": 105
+          },
+          {
+            "id": "computer_systems_10_perf_opt",
+            "title": "Program profiling, compiler optimizations, and virtual memory view",
+            "title_vi": "Đo hiệu năng chương trình, tối ưu trình biên dịch và góc nhìn bộ nhớ ảo",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "computer_systems_01_bits_bytes",
+            "to": "computer_systems_02_ints_floats",
+            "reason": "Signed integers and IEEE 754 floats encode values in raw bit patterns."
+          },
+          {
+            "from": "computer_systems_02_ints_floats",
+            "to": "computer_systems_03_asm_basics",
+            "reason": "Machine instructions operate directly on register bit widths."
+          },
+          {
+            "from": "computer_systems_03_asm_basics",
+            "to": "computer_systems_04_asm_control",
+            "reason": "Conditional jumps and loops compile from status flags."
+          },
+          {
+            "from": "computer_systems_04_asm_control",
+            "to": "computer_systems_05_asm_procs",
+            "reason": "Procedure calls combine jump instructions with stack frame discipline."
+          },
+          {
+            "from": "computer_systems_05_asm_procs",
+            "to": "computer_systems_06_asm_data",
+            "reason": "Stack frames explain local array layouts and buffer overflow risks."
+          },
+          {
+            "from": "computer_systems_05_asm_procs",
+            "to": "computer_systems_07_linking",
+            "reason": "Linking resolves cross-module procedure symbols into executables."
+          },
+          {
+            "from": "computer_systems_01_bits_bytes",
+            "to": "computer_systems_08_mem_hier",
+            "reason": "Byte addressing motivates hierarchical storage speeds."
+          },
+          {
+            "from": "computer_systems_08_mem_hier",
+            "to": "computer_systems_09_caches",
+            "reason": "Cache hits and misses operationalize memory locality."
+          },
+          {
+            "from": "computer_systems_09_caches",
+            "to": "computer_systems_10_perf_opt",
+            "reason": "Profiling and compiler optimization tune memory and pipeline throughput."
+          }
+        ]
+      }
     },
     {
       "id": "db",
+      "code": "CS201",
       "name": "Database Systems",
       "name_vi": "Hệ cơ sở dữ liệu",
       "tier": 3,
       "syllabus_id": "SYL-02",
+      "source": {
+        "reference": "HCMUS APCS CS486 / FIT CSC10006 & CS102 Database Systems (SYL-02)",
+        "curriculum": "HCMUS FIT / APCS 2025",
+        "syllabus_ids": [
+          "SYL-02",
+          "SYL-28"
+        ]
+      },
       "clos": [
         "Design ER models and normalized relational database schemas.",
-        "Write SQL queries and explain transactions and concurrency control."
+        "Write SQL queries and explain transactions and concurrency control.",
+        "Analyze B+ tree indexing, query execution plans, and crash recovery."
       ],
       "clos_vi": [
         "Thiết kế mô hình ER và lược đồ quan hệ chuẩn hoá.",
-        "Viết truy vấn SQL và giải thích giao tác, điều khiển đồng thời."
+        "Viết truy vấn SQL và giải thích giao tác, điều khiển đồng thời.",
+        "Phân tích chỉ mục B+ tree, kế hoạch thực thi truy vấn và phục hồi sau sự cố."
       ],
       "topics": [
         "Relational data model",
+        "Entity-Relationship (ER) modeling and schema mapping",
+        "Relational algebra and tuple relational calculus",
         "SQL",
+        "Advanced SQL: aggregations, window functions, and CTEs",
         "Functional dependencies and normalization",
         "B+ tree index",
-        "Transactions and concurrency control"
+        "Query execution, cost estimation, and relational optimization",
+        "Transactions and concurrency control",
+        "Write-ahead logging, crash recovery, and distributed datastores"
       ],
       "topics_vi": [
         "Mô hình dữ liệu quan hệ",
+        "Mô hình Thực thể - Kết hợp (ER) và ánh xạ lược đồ",
+        "Đại số quan hệ và phép tính quan hệ bộ",
         "SQL",
+        "SQL nâng cao: gom nhóm, hàm cửa sổ và CTE",
         "Phụ thuộc hàm và chuẩn hoá",
         "Chỉ mục B+ tree",
-        "Giao tác và điều khiển đồng thời"
-      ]
+        "Thực thi truy vấn, ước lượng chi phí và tối ưu hóa quan hệ",
+        "Giao tác và điều khiển đồng thời",
+        "Nhật ký ghi trước (WAL), phục hồi sự cố và kho dữ liệu phân tán"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "db_01_rel_model",
+            "title": "Relational data model",
+            "title_vi": "Mô hình dữ liệu quan hệ",
+            "est_minutes": 90
+          },
+          {
+            "id": "db_02_er_design",
+            "title": "Entity-Relationship (ER) modeling and schema mapping",
+            "title_vi": "Mô hình Thực thể - Kết hợp (ER) và ánh xạ lược đồ",
+            "est_minutes": 90
+          },
+          {
+            "id": "db_03_rel_alg",
+            "title": "Relational algebra and tuple relational calculus",
+            "title_vi": "Đại số quan hệ và phép tính quan hệ bộ",
+            "est_minutes": 90
+          },
+          {
+            "id": "db_04_sql",
+            "title": "SQL",
+            "title_vi": "SQL",
+            "est_minutes": 105
+          },
+          {
+            "id": "db_05_adv_sql",
+            "title": "Advanced SQL: aggregations, window functions, and CTEs",
+            "title_vi": "SQL nâng cao: gom nhóm, hàm cửa sổ và CTE",
+            "est_minutes": 105
+          },
+          {
+            "id": "db_06_norm",
+            "title": "Functional dependencies and normalization",
+            "title_vi": "Phụ thuộc hàm và chuẩn hoá",
+            "est_minutes": 105
+          },
+          {
+            "id": "db_07_bplus",
+            "title": "B+ tree index",
+            "title_vi": "Chỉ mục B+ tree",
+            "est_minutes": 105
+          },
+          {
+            "id": "db_08_query_opt",
+            "title": "Query execution, cost estimation, and relational optimization",
+            "title_vi": "Thực thi truy vấn, ước lượng chi phí và tối ưu hóa quan hệ",
+            "est_minutes": 105
+          },
+          {
+            "id": "db_09_tx_cc",
+            "title": "Transactions and concurrency control",
+            "title_vi": "Giao tác và điều khiển đồng thời",
+            "est_minutes": 120
+          },
+          {
+            "id": "db_10_recovery",
+            "title": "Write-ahead logging, crash recovery, and distributed datastores",
+            "title_vi": "Nhật ký ghi trước (WAL), phục hồi sự cố và kho dữ liệu phân tán",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "db_01_rel_model",
+            "to": "db_02_er_design",
+            "reason": "ER diagrams translate domain entities into relational tables."
+          },
+          {
+            "from": "db_01_rel_model",
+            "to": "db_03_rel_alg",
+            "reason": "Relational algebra defines formal operations over relations."
+          },
+          {
+            "from": "db_03_rel_alg",
+            "to": "db_04_sql",
+            "reason": "SQL implements relational algebra queries declaratively."
+          },
+          {
+            "from": "db_04_sql",
+            "to": "db_05_adv_sql",
+            "reason": "Window functions and CTEs extend core SQL querying."
+          },
+          {
+            "from": "db_02_er_design",
+            "to": "db_06_norm",
+            "reason": "Normalization eliminates anomalies in relational schemas."
+          },
+          {
+            "from": "db_04_sql",
+            "to": "db_07_bplus",
+            "reason": "Indexes accelerate SQL filter and join predicates."
+          },
+          {
+            "from": "db_07_bplus",
+            "to": "db_08_query_opt",
+            "reason": "Query optimizers select between scans and B+ tree index plans."
+          },
+          {
+            "from": "db_04_sql",
+            "to": "db_09_tx_cc",
+            "reason": "Transactions guarantee ACID semantics for concurrent SQL workloads."
+          },
+          {
+            "from": "db_09_tx_cc",
+            "to": "db_10_recovery",
+            "reason": "WAL and ARIES recovery preserve transaction durability across crashes."
+          }
+        ]
+      }
     },
     {
       "id": "os",
+      "code": "CS202",
       "name": "Operating Systems",
       "name_vi": "Hệ điều hành",
       "tier": 3,
       "syllabus_id": "SYL-04",
+      "source": {
+        "reference": "HCMUS APCS CS333 / FIT CSC10007 & CS202 Operating Systems (SYL-04)",
+        "curriculum": "HCMUS FIT / APCS 2025",
+        "syllabus_ids": [
+          "SYL-04",
+          "SYL-28"
+        ]
+      },
       "clos": [
         "Explain processes, threads, and CPU scheduling algorithms.",
-        "Solve synchronization problems and evaluate virtual memory and file systems."
+        "Solve synchronization problems and evaluate virtual memory and file systems.",
+        "Analyze system calls, deadlocks, paging hardware, and storage I/O."
       ],
       "clos_vi": [
         "Giải thích tiến trình, luồng và lập lịch CPU.",
-        "Giải quyết đồng bộ hoá và đánh giá quản lý bộ nhớ ảo, hệ thống tệp."
+        "Giải quyết đồng bộ hoá và đánh giá quản lý bộ nhớ ảo, hệ thống tệp.",
+        "Phân tích lời gọi hệ thống, tắc nghẽn (deadlock), phân trang và vào/ra lưu trữ."
       ],
       "topics": [
+        "OS architectures, kernel mode, and system calls",
         "Processes and threads",
+        "Inter-process communication (pipes, shared memory, signals)",
         "CPU scheduling",
         "Synchronization",
+        "Deadlocks: prevention, avoidance, and Banker's algorithm",
+        "Main memory allocation, paging, and address translation (TLB)",
         "Virtual memory",
+        "Mass storage, RAID levels, and I/O scheduling",
         "File systems"
       ],
       "topics_vi": [
+        "Kiến trúc hệ điều hành, chế độ nhân và lời gọi hệ thống",
         "Tiến trình và luồng",
+        "Giao tiếp liên tiến trình (pipe, bộ nhớ dùng chung, tín hiệu)",
         "Lập lịch CPU",
         "Đồng bộ hoá",
+        "Tắc nghẽn (Deadlock): phòng tránh và thuật toán Banker",
+        "Quản lý bộ nhớ chính, phân trang và dịch địa chỉ (TLB)",
         "Bộ nhớ ảo",
+        "Lưu trữ khối, các mức RAID và lập lịch I/O",
         "Hệ thống tệp"
-      ]
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "os_01_os_arch",
+            "title": "OS architectures, kernel mode, and system calls",
+            "title_vi": "Kiến trúc hệ điều hành, chế độ nhân và lời gọi hệ thống",
+            "est_minutes": 75
+          },
+          {
+            "id": "os_02_proc_threads",
+            "title": "Processes and threads",
+            "title_vi": "Tiến trình và luồng",
+            "est_minutes": 105
+          },
+          {
+            "id": "os_03_ipc",
+            "title": "Inter-process communication (pipes, shared memory, signals)",
+            "title_vi": "Giao tiếp liên tiến trình (pipe, bộ nhớ dùng chung, tín hiệu)",
+            "est_minutes": 90
+          },
+          {
+            "id": "os_04_cpu_sched",
+            "title": "CPU scheduling",
+            "title_vi": "Lập lịch CPU",
+            "est_minutes": 105
+          },
+          {
+            "id": "os_05_sync",
+            "title": "Synchronization",
+            "title_vi": "Đồng bộ hoá",
+            "est_minutes": 120
+          },
+          {
+            "id": "os_06_deadlocks",
+            "title": "Deadlocks: prevention, avoidance, and Banker's algorithm",
+            "title_vi": "Tắc nghẽn (Deadlock): phòng tránh và thuật toán Banker",
+            "est_minutes": 90
+          },
+          {
+            "id": "os_07_mem_mgmt",
+            "title": "Main memory allocation, paging, and address translation (TLB)",
+            "title_vi": "Quản lý bộ nhớ chính, phân trang và dịch địa chỉ (TLB)",
+            "est_minutes": 105
+          },
+          {
+            "id": "os_08_virt_mem",
+            "title": "Virtual memory",
+            "title_vi": "Bộ nhớ ảo",
+            "est_minutes": 105
+          },
+          {
+            "id": "os_09_storage_io",
+            "title": "Mass storage, RAID levels, and I/O scheduling",
+            "title_vi": "Lưu trữ khối, các mức RAID và lập lịch I/O",
+            "est_minutes": 75
+          },
+          {
+            "id": "os_10_fs",
+            "title": "File systems",
+            "title_vi": "Hệ thống tệp",
+            "est_minutes": 105
+          }
+        ],
+        "edges": [
+          {
+            "from": "os_01_os_arch",
+            "to": "os_02_proc_threads",
+            "reason": "System calls manage process creation and thread lifecycles."
+          },
+          {
+            "from": "os_02_proc_threads",
+            "to": "os_03_ipc",
+            "reason": "IPC mechanisms coordinate data exchange among processes."
+          },
+          {
+            "from": "os_02_proc_threads",
+            "to": "os_04_cpu_sched",
+            "reason": "Schedulers multiplex runnable processes and threads onto CPUs."
+          },
+          {
+            "from": "os_02_proc_threads",
+            "to": "os_05_sync",
+            "reason": "Concurrent threads require locks, semaphores, and condition variables."
+          },
+          {
+            "from": "os_05_sync",
+            "to": "os_06_deadlocks",
+            "reason": "Improper lock ordering leads to circular-wait deadlocks."
+          },
+          {
+            "from": "os_01_os_arch",
+            "to": "os_07_mem_mgmt",
+            "reason": "Hardware MMUs isolate kernel and per-process address spaces."
+          },
+          {
+            "from": "os_07_mem_mgmt",
+            "to": "os_08_virt_mem",
+            "reason": "Demand paging and page replacement implement virtual memory."
+          },
+          {
+            "from": "os_01_os_arch",
+            "to": "os_09_storage_io",
+            "reason": "Device drivers and I/O subsystems bridge OS kernels with disks."
+          },
+          {
+            "from": "os_09_storage_io",
+            "to": "os_10_fs",
+            "reason": "File systems organize directories and inodes atop block storage."
+          }
+        ]
+      }
+    },
+    {
+      "id": "software_eng",
+      "code": "SE301",
+      "name": "Software Engineering",
+      "name_vi": "Công nghệ Phần mềm",
+      "tier": 3,
+      "syllabus_id": "SYL-06",
+      "source": {
+        "reference": "HCMUS APCS CS300 / CS423 & SE301 Software Engineering (SYL-06, SYL-26)",
+        "curriculum": "HCMUS FIT / APCS 2025",
+        "syllabus_ids": [
+          "SYL-06",
+          "SYL-26",
+          "SYL-28"
+        ]
+      },
+      "clos": [
+        "Elicit requirements, write testable user stories, and plan Agile iterations.",
+        "Design modular architectures using SOLID, clean boundaries, and version-control workflows.",
+        "Apply automated testing, refactoring, and CI/CD pipelines to ship reliable releases."
+      ],
+      "clos_vi": [
+        "Thu thập yêu cầu, viết user story kiểm thử được và lập kế hoạch lặp Agile.",
+        "Thiết kế kiến trúc mô-đun theo SOLID, tách lớp rõ ràng và quy trình Git.",
+        "Áp dụng kiểm thử tự động, tái cấu trúc mã và pipeline CI/CD để phát hành ổn định."
+      ],
+      "topics": [
+        "Software lifecycle models, Agile Scrum, and Kanban",
+        "Requirements engineering, user stories, and acceptance criteria",
+        "Version control workflows (Git Flow, trunk-based) and code review",
+        "Software architecture, clean layering, and API contracts",
+        "Design patterns and dependency management in large codebases",
+        "Unit, integration, and test-driven development (TDD)",
+        "Test coverage, mocking, and fault-based software testing",
+        "Refactoring code smells and managing technical debt",
+        "Continuous Integration, Continuous Delivery (CI/CD), and releases",
+        "Production reliability, incident postmortems, and retrospectives"
+      ],
+      "topics_vi": [
+        "Mô hình vòng đời phần mềm, Agile Scrum và Kanban",
+        "Kỹ nghệ yêu cầu, user story và tiêu chí nghiệm thu",
+        "Quy trình quản lý phiên bản Git và duyệt mã (code review)",
+        "Kiến trúc phần mềm, phân tầng sạch và hợp đồng API",
+        "Mẫu thiết kế và quản lý phụ thuộc trong hệ thống lớn",
+        "Kiểm thử đơn vị, tích hợp và phát triển hướng kiểm thử (TDD)",
+        "Độ phủ kiểm thử, mocking và kiểm thử phần mềm hệ thống",
+        "Tái cấu trúc code smell và quản lý nợ kỹ thuật",
+        "Tích hợp liên tục, triển khai liên tục (CI/CD) và phát hành",
+        "Độ tin cậy vận hành, hậu kiểm sự cố và cải tiến sprint"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "software_eng_01_sdlc_agile",
+            "title": "Software lifecycle models, Agile Scrum, and Kanban",
+            "title_vi": "Mô hình vòng đời phần mềm, Agile Scrum và Kanban",
+            "est_minutes": 75
+          },
+          {
+            "id": "software_eng_02_reqs",
+            "title": "Requirements engineering, user stories, and acceptance criteria",
+            "title_vi": "Kỹ nghệ yêu cầu, user story và tiêu chí nghiệm thu",
+            "est_minutes": 90
+          },
+          {
+            "id": "software_eng_03_git_review",
+            "title": "Version control workflows (Git Flow, trunk-based) and code review",
+            "title_vi": "Quy trình quản lý phiên bản Git và duyệt mã (code review)",
+            "est_minutes": 75
+          },
+          {
+            "id": "software_eng_04_arch_design",
+            "title": "Software architecture, clean layering, and API contracts",
+            "title_vi": "Kiến trúc phần mềm, phân tầng sạch và hợp đồng API",
+            "est_minutes": 105
+          },
+          {
+            "id": "software_eng_05_patterns_se",
+            "title": "Design patterns and dependency management in large codebases",
+            "title_vi": "Mẫu thiết kế và quản lý phụ thuộc trong hệ thống lớn",
+            "est_minutes": 105
+          },
+          {
+            "id": "software_eng_06_testing",
+            "title": "Unit, integration, and test-driven development (TDD)",
+            "title_vi": "Kiểm thử đơn vị, tích hợp và phát triển hướng kiểm thử (TDD)",
+            "est_minutes": 105
+          },
+          {
+            "id": "software_eng_07_qa_metrics",
+            "title": "Test coverage, mocking, and fault-based software testing",
+            "title_vi": "Độ phủ kiểm thử, mocking và kiểm thử phần mềm hệ thống",
+            "est_minutes": 90
+          },
+          {
+            "id": "software_eng_08_refactoring",
+            "title": "Refactoring code smells and managing technical debt",
+            "title_vi": "Tái cấu trúc code smell và quản lý nợ kỹ thuật",
+            "est_minutes": 90
+          },
+          {
+            "id": "software_eng_09_cicd",
+            "title": "Continuous Integration, Continuous Delivery (CI/CD), and releases",
+            "title_vi": "Tích hợp liên tục, triển khai liên tục (CI/CD) và phát hành",
+            "est_minutes": 90
+          },
+          {
+            "id": "software_eng_10_ops_retro",
+            "title": "Production reliability, incident postmortems, and retrospectives",
+            "title_vi": "Độ tin cậy vận hành, hậu kiểm sự cố và cải tiến sprint",
+            "est_minutes": 75
+          }
+        ],
+        "edges": [
+          {
+            "from": "software_eng_01_sdlc_agile",
+            "to": "software_eng_02_reqs",
+            "reason": "Agile backlogs organize elicited functional and non-functional requirements."
+          },
+          {
+            "from": "software_eng_01_sdlc_agile",
+            "to": "software_eng_03_git_review",
+            "reason": "Branching and review workflows govern team collaboration."
+          },
+          {
+            "from": "software_eng_02_reqs",
+            "to": "software_eng_04_arch_design",
+            "reason": "System architecture derives boundaries from core requirements."
+          },
+          {
+            "from": "software_eng_04_arch_design",
+            "to": "software_eng_05_patterns_se",
+            "reason": "Design patterns implement extensible architectural components."
+          },
+          {
+            "from": "software_eng_03_git_review",
+            "to": "software_eng_06_testing",
+            "reason": "Automated tests validate every branch and pull request."
+          },
+          {
+            "from": "software_eng_06_testing",
+            "to": "software_eng_07_qa_metrics",
+            "reason": "Mocking and coverage metrics strengthen TDD suites."
+          },
+          {
+            "from": "software_eng_06_testing",
+            "to": "software_eng_08_refactoring",
+            "reason": "Regression tests provide a safety net for safe refactoring."
+          },
+          {
+            "from": "software_eng_07_qa_metrics",
+            "to": "software_eng_09_cicd",
+            "reason": "CI/CD gates automatically run test suites before deployment."
+          },
+          {
+            "from": "software_eng_09_cicd",
+            "to": "software_eng_10_ops_retro",
+            "reason": "Continuous delivery feeds operational telemetry into sprint retrospectives."
+          }
+        ]
+      }
+    },
+    {
+      "id": "web_dev",
+      "code": "CS424",
+      "name": "Web Application Development",
+      "name_vi": "Phát triển Ứng dụng Web",
+      "tier": 3,
+      "syllabus_id": null,
+      "source": {
+        "reference": "HCMUS APCS CS424 (Phát triển ứng dụng web) & FIT Web Dev Curriculum",
+        "curriculum": "HCMUS FIT / APCS 2025",
+        "syllabus_ids": [
+          "SYL-28",
+          "SYL-29"
+        ]
+      },
+      "clos": [
+        "Build accessible, responsive frontend interfaces with semantic HTML, CSS, and TypeScript.",
+        "Design RESTful APIs, authentication flows, and persistent relational backends.",
+        "Harden web applications against OWASP vulnerabilities and optimize runtime performance."
+      ],
+      "clos_vi": [
+        "Xây dựng giao diện đáp ứng, chuẩn tiếp cận với HTML ngữ nghĩa, CSS và TypeScript.",
+        "Thiết kế REST API, luồng xác thực và tầng lưu trữ dữ liệu bền vững.",
+        "Tăng cường bảo mật ứng dụng web trước lỗ hổng OWASP và tối ưu hiệu năng chạy thực tế."
+      ],
+      "topics": [
+        "Semantic HTML5, CSS layout (Flexbox, Grid), and accessibility",
+        "Modern JavaScript/TypeScript, DOM events, and async/await",
+        "Component-driven UI frameworks, routing, and client state",
+        "HTTP semantics, REST API design, and OpenAPI contracts",
+        "Backend routing, middleware, and input validation",
+        "Database integration, ORM/migrations, and query pagination",
+        "Authentication and authorization: cookies, JWT, and RBAC",
+        "Web security hardening: XSS, CSRF, SQLi, and CORS",
+        "Caching, Web Vitals, and frontend/backend performance tuning",
+        "End-to-end testing, container builds, and web deployment"
+      ],
+      "topics_vi": [
+        "HTML5 ngữ nghĩa, bố cục CSS (Flexbox, Grid) và khả năng tiếp cận",
+        "JavaScript/TypeScript hiện đại, sự kiện DOM và bất đồng bộ async/await",
+        "Framework giao diện hướng thành phần, định tuyến và trạng thái phía client",
+        "Ngữ nghĩa HTTP, thiết kế REST API và đặc tả OpenAPI",
+        "Định tuyến phía máy chủ, middleware và kiểm tra đầu vào",
+        "Tích hợp cơ sở dữ liệu, ORM/migration và phân trang truy vấn",
+        "Xác thực và phân quyền: cookie, JWT và RBAC",
+        "Bảo mật web: phòng chống XSS, CSRF, SQLi và CORS",
+        "Bộ nhớ đệm, Web Vitals và tối ưu hiệu năng web",
+        "Kiểm thử đầu-cuối (E2E), đóng gói và triển khai web"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "web_dev_01_html_css",
+            "title": "Semantic HTML5, CSS layout (Flexbox, Grid), and accessibility",
+            "title_vi": "HTML5 ngữ nghĩa, bố cục CSS (Flexbox, Grid) và khả năng tiếp cận",
+            "est_minutes": 90
+          },
+          {
+            "id": "web_dev_02_js_ts",
+            "title": "Modern JavaScript/TypeScript, DOM events, and async/await",
+            "title_vi": "JavaScript/TypeScript hiện đại, sự kiện DOM và bất đồng bộ async/await",
+            "est_minutes": 105
+          },
+          {
+            "id": "web_dev_03_spa_state",
+            "title": "Component-driven UI frameworks, routing, and client state",
+            "title_vi": "Framework giao diện hướng thành phần, định tuyến và trạng thái phía client",
+            "est_minutes": 105
+          },
+          {
+            "id": "web_dev_04_http_rest",
+            "title": "HTTP semantics, REST API design, and OpenAPI contracts",
+            "title_vi": "Ngữ nghĩa HTTP, thiết kế REST API và đặc tả OpenAPI",
+            "est_minutes": 90
+          },
+          {
+            "id": "web_dev_05_server_routing",
+            "title": "Backend routing, middleware, and input validation",
+            "title_vi": "Định tuyến phía máy chủ, middleware và kiểm tra đầu vào",
+            "est_minutes": 90
+          },
+          {
+            "id": "web_dev_06_db_orm",
+            "title": "Database integration, ORM/migrations, and query pagination",
+            "title_vi": "Tích hợp cơ sở dữ liệu, ORM/migration và phân trang truy vấn",
+            "est_minutes": 105
+          },
+          {
+            "id": "web_dev_07_auth_session",
+            "title": "Authentication and authorization: cookies, JWT, and RBAC",
+            "title_vi": "Xác thực và phân quyền: cookie, JWT và RBAC",
+            "est_minutes": 105
+          },
+          {
+            "id": "web_dev_08_web_sec",
+            "title": "Web security hardening: XSS, CSRF, SQLi, and CORS",
+            "title_vi": "Bảo mật web: phòng chống XSS, CSRF, SQLi và CORS",
+            "est_minutes": 90
+          },
+          {
+            "id": "web_dev_09_web_perf",
+            "title": "Caching, Web Vitals, and frontend/backend performance tuning",
+            "title_vi": "Bộ nhớ đệm, Web Vitals và tối ưu hiệu năng web",
+            "est_minutes": 90
+          },
+          {
+            "id": "web_dev_10_web_deploy",
+            "title": "End-to-end testing, container builds, and web deployment",
+            "title_vi": "Kiểm thử đầu-cuối (E2E), đóng gói và triển khai web",
+            "est_minutes": 90
+          }
+        ],
+        "edges": [
+          {
+            "from": "web_dev_01_html_css",
+            "to": "web_dev_02_js_ts",
+            "reason": "Scripts manipulate semantic DOM nodes styled by CSS."
+          },
+          {
+            "from": "web_dev_02_js_ts",
+            "to": "web_dev_03_spa_state",
+            "reason": "Component frameworks build on modern JS/TS and asynchronous data fetching."
+          },
+          {
+            "from": "web_dev_02_js_ts",
+            "to": "web_dev_04_http_rest",
+            "reason": "Client apps communicate with servers via HTTP and REST JSON contracts."
+          },
+          {
+            "from": "web_dev_04_http_rest",
+            "to": "web_dev_05_server_routing",
+            "reason": "Server frameworks route and validate incoming REST requests."
+          },
+          {
+            "from": "web_dev_05_server_routing",
+            "to": "web_dev_06_db_orm",
+            "reason": "Backend handlers persist and query structured data in databases."
+          },
+          {
+            "from": "web_dev_05_server_routing",
+            "to": "web_dev_07_auth_session",
+            "reason": "Middleware enforces session/token authentication and role checks."
+          },
+          {
+            "from": "web_dev_07_auth_session",
+            "to": "web_dev_08_web_sec",
+            "reason": "Security hardening protects authenticated sessions and user inputs."
+          },
+          {
+            "from": "web_dev_03_spa_state",
+            "to": "web_dev_09_web_perf",
+            "reason": "Client rendering and API caching jointly determine Core Web Vitals."
+          },
+          {
+            "from": "web_dev_06_db_orm",
+            "to": "web_dev_09_web_perf",
+            "reason": "Efficient database queries prevent backend latency bottlenecks."
+          },
+          {
+            "from": "web_dev_08_web_sec",
+            "to": "web_dev_10_web_deploy",
+            "reason": "Automated E2E checks verify hardened builds before deployment."
+          }
+        ]
+      }
+    },
+    {
+      "id": "info_security",
+      "code": "SEC204",
+      "name": "Information Security and Cryptography",
+      "name_vi": "An toàn Thông tin và Mật mã học",
+      "tier": 3,
+      "syllabus_id": "SYL-09",
+      "source": {
+        "reference": "HCMUS APCS CS432/CS433/CS434 & SEC204 Information Security (SYL-09)",
+        "curriculum": "HCMUS FIT / APCS 2025",
+        "syllabus_ids": [
+          "SYL-09",
+          "SYL-28"
+        ]
+      },
+      "clos": [
+        "Explain security goals (CIA triad), threat models, and symmetric/asymmetric cryptography.",
+        "Verify integrity and identity using cryptographic hashes, HMACs, digital signatures, and PKI.",
+        "Identify and mitigate web, authentication, and network security vulnerabilities."
+      ],
+      "clos_vi": [
+        "Giải thích mục tiêu bảo mật (CIA), mô hình mối đe dọa và mật mã đối xứng/bất đối xứng.",
+        "Đảm bảo toàn vẹn và định danh bằng hàm băm mật mã, HMAC, chữ ký số và PKI.",
+        "Phát hiện và giảm thiểu lỗ hổng bảo mật web, xác thực và mạng."
+      ],
+      "topics": [
+        "Security principles: CIA triad, trust boundaries, and threat modeling",
+        "Symmetric cryptography: block ciphers, AES, and modes of operation",
+        "Asymmetric cryptography: modular arithmetic, RSA, and ECC",
+        "Cryptographic hash functions (SHA-256), HMAC, and password hashing",
+        "Digital signatures, X.509 certificates, and PKI",
+        "Secure channel protocols and TLS 1.3 handshake",
+        "Identity and access control: MFA, OAuth 2.0, and OIDC",
+        "Application security: OWASP Top 10, injection, and SSRF mitigation",
+        "Network defense: firewalls, IDS/IPS, and VPN tunneling",
+        "Secure SDLC, vulnerability scanning, and incident response"
+      ],
+      "topics_vi": [
+        "Nguyên lý bảo mật: bộ ba CIA, ranh giới tin cậy và mô hình mối đe dọa",
+        "Mật mã đối xứng: mã khối, AES và các chế độ hoạt động",
+        "Mật mã bất đối xứng: số học mô-đun, RSA và đường cong Elliptic",
+        "Hàm băm mật mã (SHA-256), HMAC và băm mật khẩu (Argon2)",
+        "Chữ ký số, chứng chỉ X.509 và hạ tầng khóa công khai (PKI)",
+        "Giao thức kênh truyền an toàn và bắt tay TLS 1.3",
+        "Định danh và kiểm soát truy cập: MFA, OAuth 2.0 và OIDC",
+        "Bảo mật ứng dụng: OWASP Top 10, phòng chống tiêm mã và SSRF",
+        "Phòng thủ mạng: tường lửa, IDS/IPS và đường hầm VPN",
+        "Vòng đời phát triển an toàn, quét lỗ hổng và ứng phó sự cố"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "info_security_01_cia_threat",
+            "title": "Security principles: CIA triad, trust boundaries, and threat modeling",
+            "title_vi": "Nguyên lý bảo mật: bộ ba CIA, ranh giới tin cậy và mô hình mối đe dọa",
+            "est_minutes": 75
+          },
+          {
+            "id": "info_security_02_sym_crypto",
+            "title": "Symmetric cryptography: block ciphers, AES, and modes of operation",
+            "title_vi": "Mật mã đối xứng: mã khối, AES và các chế độ hoạt động",
+            "est_minutes": 105
+          },
+          {
+            "id": "info_security_03_asym_crypto",
+            "title": "Asymmetric cryptography: modular arithmetic, RSA, and ECC",
+            "title_vi": "Mật mã bất đối xứng: số học mô-đun, RSA và đường cong Elliptic",
+            "est_minutes": 120
+          },
+          {
+            "id": "info_security_04_hash_mac",
+            "title": "Cryptographic hash functions (SHA-256), HMAC, and password hashing",
+            "title_vi": "Hàm băm mật mã (SHA-256), HMAC và băm mật khẩu (Argon2)",
+            "est_minutes": 90
+          },
+          {
+            "id": "info_security_05_sig_pki",
+            "title": "Digital signatures, X.509 certificates, and PKI",
+            "title_vi": "Chữ ký số, chứng chỉ X.509 và hạ tầng khóa công khai (PKI)",
+            "est_minutes": 105
+          },
+          {
+            "id": "info_security_06_tls_proto",
+            "title": "Secure channel protocols and TLS 1.3 handshake",
+            "title_vi": "Giao thức kênh truyền an toàn và bắt tay TLS 1.3",
+            "est_minutes": 90
+          },
+          {
+            "id": "info_security_07_authn_oauth",
+            "title": "Identity and access control: MFA, OAuth 2.0, and OIDC",
+            "title_vi": "Định danh và kiểm soát truy cập: MFA, OAuth 2.0 và OIDC",
+            "est_minutes": 90
+          },
+          {
+            "id": "info_security_08_owasp_web",
+            "title": "Application security: OWASP Top 10, injection, and SSRF mitigation",
+            "title_vi": "Bảo mật ứng dụng: OWASP Top 10, phòng chống tiêm mã và SSRF",
+            "est_minutes": 105
+          },
+          {
+            "id": "info_security_09_net_defense",
+            "title": "Network defense: firewalls, IDS/IPS, and VPN tunneling",
+            "title_vi": "Phòng thủ mạng: tường lửa, IDS/IPS và đường hầm VPN",
+            "est_minutes": 90
+          },
+          {
+            "id": "info_security_10_incident_sdlc",
+            "title": "Secure SDLC, vulnerability scanning, and incident response",
+            "title_vi": "Vòng đời phát triển an toàn, quét lỗ hổng và ứng phó sự cố",
+            "est_minutes": 75
+          }
+        ],
+        "edges": [
+          {
+            "from": "info_security_01_cia_threat",
+            "to": "info_security_02_sym_crypto",
+            "reason": "Threat models motivate confidentiality guarantees via symmetric ciphers."
+          },
+          {
+            "from": "info_security_02_sym_crypto",
+            "to": "info_security_03_asym_crypto",
+            "reason": "Key distribution challenges motivate public-key cryptography."
+          },
+          {
+            "from": "info_security_02_sym_crypto",
+            "to": "info_security_04_hash_mac",
+            "reason": "Integrity and authenticity complement symmetric confidentiality."
+          },
+          {
+            "from": "info_security_03_asym_crypto",
+            "to": "info_security_05_sig_pki",
+            "reason": "Digital signatures pair asymmetric keys with hash digests."
+          },
+          {
+            "from": "info_security_04_hash_mac",
+            "to": "info_security_05_sig_pki",
+            "reason": "Signatures sign cryptographic hashes rather than raw payloads."
+          },
+          {
+            "from": "info_security_05_sig_pki",
+            "to": "info_security_06_tls_proto",
+            "reason": "TLS combines PKI certificates, asymmetric key exchange, and symmetric AEAD."
+          },
+          {
+            "from": "info_security_04_hash_mac",
+            "to": "info_security_07_authn_oauth",
+            "reason": "Secure authentication hashes credentials and signs OAuth/OIDC tokens."
+          },
+          {
+            "from": "info_security_07_authn_oauth",
+            "to": "info_security_08_owasp_web",
+            "reason": "OWASP defenses protect authentication boundaries and untrusted inputs."
+          },
+          {
+            "from": "info_security_06_tls_proto",
+            "to": "info_security_09_net_defense",
+            "reason": "Network defenses inspect and tunnel encrypted traffic safely."
+          },
+          {
+            "from": "info_security_08_owasp_web",
+            "to": "info_security_10_incident_sdlc",
+            "reason": "Secure SDLC embeds vulnerability testing and incident playbooks into engineering."
+          }
+        ]
+      }
+    },
+    {
+      "id": "cloud_devops",
+      "code": "CS405",
+      "name": "Cloud Computing and DevOps",
+      "name_vi": "Điện toán Đám mây và DevOps",
+      "tier": 3,
+      "syllabus_id": "SYL-10",
+      "source": {
+        "reference": "CS405 Cloud Computing and DevOps Architecture (SYL-10) & HCMUS Cloud Track",
+        "curriculum": "HCMUS FIT / CS405",
+        "syllabus_ids": [
+          "SYL-10"
+        ]
+      },
+      "clos": [
+        "Architect elastic cloud compute, storage, and networking topologies.",
+        "Package and orchestrate containerized microservices with Docker and Kubernetes.",
+        "Automate infrastructure provisioning, CI/CD delivery, and production observability."
+      ],
+      "clos_vi": [
+        "Thiết kế kiến trúc tính toán, lưu trữ và mạng đám mây co giãn.",
+        "Đóng gói và điều phối microservice container hóa bằng Docker và Kubernetes.",
+        "Tự động hóa cấp phát hạ tầng, pipeline CI/CD và quan sát hệ thống sản xuất."
+      ],
+      "topics": [
+        "Cloud architecture models, virtualization, and shared responsibility",
+        "Cloud compute, object/block storage, and VPC networking",
+        "Containerization, Linux namespaces, and multi-stage Dockerfiles",
+        "Microservices communication and Docker Compose environments",
+        "Kubernetes orchestration: Pods, Deployments, Services, and Ingress",
+        "Autoscaling, ConfigMaps/Secrets, and rolling deployment strategies",
+        "Infrastructure as Code (IaC) with declarative Terraform state",
+        "Automated CI/CD pipelines, artifact registries, and policy gates",
+        "Cloud observability: structured logs, metrics, and distributed tracing",
+        "Site reliability engineering (SLOs/SLIs), resilience, and FinOps"
+      ],
+      "topics_vi": [
+        "Mô hình kiến trúc đám mây, ảo hóa và trách nhiệm chung",
+        "Tính toán đám mây, lưu trữ đối tượng/khối và mạng VPC",
+        "Container hóa, namespace Linux và Dockerfile đa tầng",
+        "Giao tiếp microservice và môi trường Docker Compose",
+        "Điều phối Kubernetes: Pod, Deployment, Service và Ingress",
+        "Tự động mở rộng, quản lý bí mật và chiến lược triển khai cuốn chiếu",
+        "Hạ tầng dưới dạng mã (IaC) với Terraform khai báo",
+        "Pipeline CI/CD tự động, kho artifact và cổng kiểm soát chất lượng",
+        "Quan sát đám mây: log có cấu trúc, chỉ số Prometheus và tracing phân tán",
+        "Kỹ nghệ độ tin cậy (SLO/SLI), chịu lỗi và tối ưu chi phí FinOps"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "cloud_devops_01_cloud_arch",
+            "title": "Cloud architecture models, virtualization, and shared responsibility",
+            "title_vi": "Mô hình kiến trúc đám mây, ảo hóa và trách nhiệm chung",
+            "est_minutes": 75
+          },
+          {
+            "id": "cloud_devops_02_cloud_compute_store",
+            "title": "Cloud compute, object/block storage, and VPC networking",
+            "title_vi": "Tính toán đám mây, lưu trữ đối tượng/khối và mạng VPC",
+            "est_minutes": 90
+          },
+          {
+            "id": "cloud_devops_03_docker",
+            "title": "Containerization, Linux namespaces, and multi-stage Dockerfiles",
+            "title_vi": "Container hóa, namespace Linux và Dockerfile đa tầng",
+            "est_minutes": 105
+          },
+          {
+            "id": "cloud_devops_04_compose_micro",
+            "title": "Microservices communication and Docker Compose environments",
+            "title_vi": "Giao tiếp microservice và môi trường Docker Compose",
+            "est_minutes": 90
+          },
+          {
+            "id": "cloud_devops_05_k8s_core",
+            "title": "Kubernetes orchestration: Pods, Deployments, Services, and Ingress",
+            "title_vi": "Điều phối Kubernetes: Pod, Deployment, Service và Ingress",
+            "est_minutes": 120
+          },
+          {
+            "id": "cloud_devops_06_k8s_scale",
+            "title": "Autoscaling, ConfigMaps/Secrets, and rolling deployment strategies",
+            "title_vi": "Tự động mở rộng, quản lý bí mật và chiến lược triển khai cuốn chiếu",
+            "est_minutes": 105
+          },
+          {
+            "id": "cloud_devops_07_iac",
+            "title": "Infrastructure as Code (IaC) with declarative Terraform state",
+            "title_vi": "Hạ tầng dưới dạng mã (IaC) với Terraform khai báo",
+            "est_minutes": 105
+          },
+          {
+            "id": "cloud_devops_08_cicd_cloud",
+            "title": "Automated CI/CD pipelines, artifact registries, and policy gates",
+            "title_vi": "Pipeline CI/CD tự động, kho artifact và cổng kiểm soát chất lượng",
+            "est_minutes": 90
+          },
+          {
+            "id": "cloud_devops_09_observability",
+            "title": "Cloud observability: structured logs, metrics, and distributed tracing",
+            "title_vi": "Quan sát đám mây: log có cấu trúc, chỉ số Prometheus và tracing phân tán",
+            "est_minutes": 105
+          },
+          {
+            "id": "cloud_devops_10_sre_cost",
+            "title": "Site reliability engineering (SLOs/SLIs), resilience, and FinOps",
+            "title_vi": "Kỹ nghệ độ tin cậy (SLO/SLI), chịu lỗi và tối ưu chi phí FinOps",
+            "est_minutes": 75
+          }
+        ],
+        "edges": [
+          {
+            "from": "cloud_devops_01_cloud_arch",
+            "to": "cloud_devops_02_cloud_compute_store",
+            "reason": "Virtualization concepts underpin cloud VMs, storage, and virtual networks."
+          },
+          {
+            "from": "cloud_devops_01_cloud_arch",
+            "to": "cloud_devops_03_docker",
+            "reason": "OS-level container isolation contrasts with hypervisor VMs."
+          },
+          {
+            "from": "cloud_devops_03_docker",
+            "to": "cloud_devops_04_compose_micro",
+            "reason": "Multi-container systems compose individually built container images."
+          },
+          {
+            "from": "cloud_devops_04_compose_micro",
+            "to": "cloud_devops_05_k8s_core",
+            "reason": "Kubernetes orchestrates multi-service containers across cluster nodes."
+          },
+          {
+            "from": "cloud_devops_05_k8s_core",
+            "to": "cloud_devops_06_k8s_scale",
+            "reason": "Production clusters add autoscaling, secret management, and safe rollouts."
+          },
+          {
+            "from": "cloud_devops_02_cloud_compute_store",
+            "to": "cloud_devops_07_iac",
+            "reason": "IaC declaratively provisions cloud networks, compute, and managed stores."
+          },
+          {
+            "from": "cloud_devops_06_k8s_scale",
+            "to": "cloud_devops_08_cicd_cloud",
+            "reason": "CI/CD builds immutable container artifacts and deploys to clusters."
+          },
+          {
+            "from": "cloud_devops_07_iac",
+            "to": "cloud_devops_08_cicd_cloud",
+            "reason": "Automated pipelines coordinate infrastructure and application changes."
+          },
+          {
+            "from": "cloud_devops_06_k8s_scale",
+            "to": "cloud_devops_09_observability",
+            "reason": "Observability instruments running services with logs, metrics, and traces."
+          },
+          {
+            "from": "cloud_devops_09_observability",
+            "to": "cloud_devops_10_sre_cost",
+            "reason": "SLOs, alerting, and cost budgets depend on production telemetry."
+          }
+        ]
+      }
     },
     {
       "id": "ml",
+      "code": "CS414",
       "name": "Machine Learning",
       "name_vi": "Máy học (Machine Learning)",
       "tier": 3,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-08",
+      "source": {
+        "reference": "HCMUS APCS CS414 (Máy học) & CS315 Applied Machine Learning (SYL-08)",
+        "curriculum": "HCMUS FIT / APCS 2025",
+        "syllabus_ids": [
+          "SYL-08",
+          "SYL-28"
+        ]
+      },
       "clos": [
         "Train and evaluate supervised models for regression and classification.",
-        "Prevent overfitting with regularization, cross-validation, and neural architectures."
+        "Prevent overfitting with regularization, cross-validation, and neural architectures.",
+        "Apply unsupervised learning, ensembles, and reproducible evaluation workflows."
       ],
       "clos_vi": [
         "Huấn luyện và đánh giá các mô hình học có giám sát cho hồi quy và phân loại.",
-        "Kiểm soát quá khớp bằng chuẩn hóa, kiểm định chéo và mạng nơ-ron."
+        "Kiểm soát quá khớp bằng chuẩn hóa, kiểm định chéo và mạng nơ-ron.",
+        "Vận dụng học không giám sát, mô hình kết hợp (ensemble) và quy trình đánh giá tái lập."
       ],
       "topics": [
+        "ML problem framing, feature engineering, and data splitting",
         "Linear and logistic regression",
+        "Loss functions, gradient descent, and stochastic optimization",
         "Bias-variance tradeoff and regularization",
+        "Cross-validation, ROC/PR curves, and model selection",
+        "Support Vector Machines (SVM) and kernel methods",
         "Decision trees, ensembles, and clustering",
-        "Neural networks and backpropagation"
+        "Dimensionality reduction (PCA) and matrix factorization",
+        "Neural networks and backpropagation",
+        "Model calibration, data drift monitoring, and ML fairness"
       ],
       "topics_vi": [
+        "Đặt bài toán máy học, kỹ nghệ đặc trưng và chia tập dữ liệu",
         "Hồi quy tuyến tính và hồi quy logistic",
+        "Hàm mất mát, hạ gradient và tối ưu ngẫu nhiên",
         "Đánh đổi bias-variance và chuẩn hóa",
+        "Kiểm định chéo, đường cong ROC/PR và chọn mô hình",
+        "Máy vectơ hỗ trợ (SVM) và phương pháp hạt nhân (kernel)",
         "Cây quyết định, ensemble và phân cụm",
-        "Mạng nơ-ron và lan truyền ngược"
-      ]
+        "Giảm chiều dữ liệu (PCA) và phân rã ma trận",
+        "Mạng nơ-ron và lan truyền ngược",
+        "Hiệu chỉnh mô hình, giám sát trôi dữ liệu và công bằng trong ML"
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "ml_01_ml_workflow",
+            "title": "ML problem framing, feature engineering, and data splitting",
+            "title_vi": "Đặt bài toán máy học, kỹ nghệ đặc trưng và chia tập dữ liệu",
+            "est_minutes": 90
+          },
+          {
+            "id": "ml_02_lin_log_reg",
+            "title": "Linear and logistic regression",
+            "title_vi": "Hồi quy tuyến tính và hồi quy logistic",
+            "est_minutes": 105
+          },
+          {
+            "id": "ml_03_grad_opt",
+            "title": "Loss functions, gradient descent, and stochastic optimization",
+            "title_vi": "Hàm mất mát, hạ gradient và tối ưu ngẫu nhiên",
+            "est_minutes": 105
+          },
+          {
+            "id": "ml_04_bias_var",
+            "title": "Bias-variance tradeoff and regularization",
+            "title_vi": "Đánh đổi bias-variance và chuẩn hóa",
+            "est_minutes": 105
+          },
+          {
+            "id": "ml_05_eval_metrics",
+            "title": "Cross-validation, ROC/PR curves, and model selection",
+            "title_vi": "Kiểm định chéo, đường cong ROC/PR và chọn mô hình",
+            "est_minutes": 90
+          },
+          {
+            "id": "ml_06_svm_kernels",
+            "title": "Support Vector Machines (SVM) and kernel methods",
+            "title_vi": "Máy vectơ hỗ trợ (SVM) và phương pháp hạt nhân (kernel)",
+            "est_minutes": 105
+          },
+          {
+            "id": "ml_07_trees_ens",
+            "title": "Decision trees, ensembles, and clustering",
+            "title_vi": "Cây quyết định, ensemble và phân cụm",
+            "est_minutes": 120
+          },
+          {
+            "id": "ml_08_dim_red",
+            "title": "Dimensionality reduction (PCA) and matrix factorization",
+            "title_vi": "Giảm chiều dữ liệu (PCA) và phân rã ma trận",
+            "est_minutes": 90
+          },
+          {
+            "id": "ml_09_nn_backprop",
+            "title": "Neural networks and backpropagation",
+            "title_vi": "Mạng nơ-ron và lan truyền ngược",
+            "est_minutes": 120
+          },
+          {
+            "id": "ml_10_mlops_ethics",
+            "title": "Model calibration, data drift monitoring, and ML fairness",
+            "title_vi": "Hiệu chỉnh mô hình, giám sát trôi dữ liệu và công bằng trong ML",
+            "est_minutes": 75
+          }
+        ],
+        "edges": [
+          {
+            "from": "ml_01_ml_workflow",
+            "to": "ml_02_lin_log_reg",
+            "reason": "Clean train/val/test splits and features feed regression and classification."
+          },
+          {
+            "from": "ml_02_lin_log_reg",
+            "to": "ml_03_grad_opt",
+            "reason": "Gradient descent optimizes regression and cross-entropy objectives."
+          },
+          {
+            "from": "ml_03_grad_opt",
+            "to": "ml_04_bias_var",
+            "reason": "Regularization penalties constrain optimization to reduce variance."
+          },
+          {
+            "from": "ml_04_bias_var",
+            "to": "ml_05_eval_metrics",
+            "reason": "Cross-validation and classification metrics tune regularization strength."
+          },
+          {
+            "from": "ml_04_bias_var",
+            "to": "ml_06_svm_kernels",
+            "reason": "Large-margin classifiers control capacity with regularization and kernels."
+          },
+          {
+            "from": "ml_05_eval_metrics",
+            "to": "ml_07_trees_ens",
+            "reason": "Ensembles (Random Forest, Gradient Boosting) balance bias and variance."
+          },
+          {
+            "from": "ml_01_ml_workflow",
+            "to": "ml_08_dim_red",
+            "reason": "PCA and factorization uncover latent structure in high-dimensional features."
+          },
+          {
+            "from": "ml_03_grad_opt",
+            "to": "ml_09_nn_backprop",
+            "reason": "Backpropagation applies chain-rule gradient descent to layered networks."
+          },
+          {
+            "from": "ml_04_bias_var",
+            "to": "ml_09_nn_backprop",
+            "reason": "Dropout and weight decay regularize deep neural architectures."
+          },
+          {
+            "from": "ml_05_eval_metrics",
+            "to": "ml_10_mlops_ethics",
+            "reason": "Production monitoring tracks offline validation metrics against live drift."
+          }
+        ]
+      }
     },
     {
       "id": "ai",
+      "code": "CS420",
       "name": "Artificial Intelligence",
       "name_vi": "Trí tuệ nhân tạo",
       "tier": 3,
-      "syllabus_id": null,
+      "syllabus_id": "SYL-07",
+      "source": {
+        "reference": "HCMUS APCS CS420 (Trí tuệ nhân tạo) & AI101 Intro to AI (SYL-07)",
+        "curriculum": "HCMUS FIT / APCS 2025",
+        "syllabus_ids": [
+          "SYL-07",
+          "SYL-28"
+        ]
+      },
       "clos": [
         "Formulate search problems and apply informed heuristic search and adversarial game search.",
-        "Represent uncertainty with probabilistic reasoning and Markov decision processes."
+        "Represent uncertainty with probabilistic reasoning and Markov decision processes.",
+        "Design logical agents, planning systems, and foundational reinforcement learning policies."
       ],
       "clos_vi": [
         "Phát biểu bài toán tìm kiếm và áp dụng tìm kiếm heuristic, đối kháng.",
-        "Biểu diễn bất định bằng suy luận xác suất và quá trình quyết định Markov."
+        "Biểu diễn bất định bằng suy luận xác suất và quá trình quyết định Markov.",
+        "Thiết kế tác tử logic, hệ lập kế hoạch và chính sách học tăng cường cơ bản."
       ],
       "topics": [
+        "Intelligent agents, PEAS environments, and state-space formulation",
         "Uninformed and heuristic search (A*)",
+        "Local search: hill climbing, simulated annealing, and genetic search",
         "Constraint satisfaction and adversarial search",
+        "Propositional and first-order logic knowledge representation",
+        "Classical planning (STRIPS/PDDL) and automated reasoning",
         "Bayesian networks and probabilistic reasoning",
+        "Temporal probabilistic models: Markov chains and HMMs",
+        "Markov Decision Processes (MDPs), value iteration, and policy iteration",
         "Reinforcement learning foundations"
       ],
       "topics_vi": [
+        "Tác tử thông minh, môi trường PEAS và biểu diễn không gian trạng thái",
         "Tìm kiếm mù và tìm kiếm heuristic (A*)",
+        "Tìm kiếm cục bộ: leo đồi, tôi luyện mô phỏng và giải thuật di truyền",
         "Thỏa mãn ràng buộc và tìm kiếm đối kháng",
+        "Biểu diễn tri thức bằng logic mệnh đề và logic bậc nhất",
+        "Lập kế hoạch cổ điển (STRIPS/PDDL) và suy luận tự động",
         "Mạng Bayes và suy luận xác suất",
+        "Mô hình xác suất theo thời gian: xích Markov và HMM",
+        "Quá trình quyết định Markov (MDP), lặp giá trị và lặp chính sách",
         "Nền tảng học tăng cường"
-      ]
+      ],
+      "topic_graph": {
+        "nodes": [
+          {
+            "id": "ai_01_agents",
+            "title": "Intelligent agents, PEAS environments, and state-space formulation",
+            "title_vi": "Tác tử thông minh, môi trường PEAS và biểu diễn không gian trạng thái",
+            "est_minutes": 75
+          },
+          {
+            "id": "ai_02_search_astar",
+            "title": "Uninformed and heuristic search (A*)",
+            "title_vi": "Tìm kiếm mù và tìm kiếm heuristic (A*)",
+            "est_minutes": 120
+          },
+          {
+            "id": "ai_03_local_search",
+            "title": "Local search: hill climbing, simulated annealing, and genetic search",
+            "title_vi": "Tìm kiếm cục bộ: leo đồi, tôi luyện mô phỏng và giải thuật di truyền",
+            "est_minutes": 90
+          },
+          {
+            "id": "ai_04_csp_adv",
+            "title": "Constraint satisfaction and adversarial search",
+            "title_vi": "Thỏa mãn ràng buộc và tìm kiếm đối kháng",
+            "est_minutes": 120
+          },
+          {
+            "id": "ai_05_logic_kr",
+            "title": "Propositional and first-order logic knowledge representation",
+            "title_vi": "Biểu diễn tri thức bằng logic mệnh đề và logic bậc nhất",
+            "est_minutes": 105
+          },
+          {
+            "id": "ai_06_planning",
+            "title": "Classical planning (STRIPS/PDDL) and automated reasoning",
+            "title_vi": "Lập kế hoạch cổ điển (STRIPS/PDDL) và suy luận tự động",
+            "est_minutes": 90
+          },
+          {
+            "id": "ai_07_bayes_net",
+            "title": "Bayesian networks and probabilistic reasoning",
+            "title_vi": "Mạng Bayes và suy luận xác suất",
+            "est_minutes": 120
+          },
+          {
+            "id": "ai_08_hmm_temporal",
+            "title": "Temporal probabilistic models: Markov chains and HMMs",
+            "title_vi": "Mô hình xác suất theo thời gian: xích Markov và HMM",
+            "est_minutes": 90
+          },
+          {
+            "id": "ai_09_mdp",
+            "title": "Markov Decision Processes (MDPs), value iteration, and policy iteration",
+            "title_vi": "Quá trình quyết định Markov (MDP), lặp giá trị và lặp chính sách",
+            "est_minutes": 105
+          },
+          {
+            "id": "ai_10_rl_found",
+            "title": "Reinforcement learning foundations",
+            "title_vi": "Nền tảng học tăng cường",
+            "est_minutes": 105
+          }
+        ],
+        "edges": [
+          {
+            "from": "ai_01_agents",
+            "to": "ai_02_search_astar",
+            "reason": "State-space search operationalizes goal-based intelligent agents."
+          },
+          {
+            "from": "ai_02_search_astar",
+            "to": "ai_03_local_search",
+            "reason": "Local search scales optimization when path history is unnecessary."
+          },
+          {
+            "from": "ai_02_search_astar",
+            "to": "ai_04_csp_adv",
+            "reason": "Adversarial Minimax/Alpha-Beta and CSP backtracking build on tree search."
+          },
+          {
+            "from": "ai_01_agents",
+            "to": "ai_05_logic_kr",
+            "reason": "Knowledge-based agents encode domain facts in formal logic."
+          },
+          {
+            "from": "ai_05_logic_kr",
+            "to": "ai_06_planning",
+            "reason": "Classical planners use logical preconditions and effects to synthesize plans."
+          },
+          {
+            "from": "ai_01_agents",
+            "to": "ai_07_bayes_net",
+            "reason": "Probabilistic agents handle partial observability and noisy sensors."
+          },
+          {
+            "from": "ai_07_bayes_net",
+            "to": "ai_08_hmm_temporal",
+            "reason": "Dynamic Bayesian networks and HMMs extend probabilistic reasoning over time."
+          },
+          {
+            "from": "ai_08_hmm_temporal",
+            "to": "ai_09_mdp",
+            "reason": "MDPs add actions and rewards to Markov state transitions."
+          },
+          {
+            "from": "ai_09_mdp",
+            "to": "ai_10_rl_found",
+            "reason": "Model-free RL (Q-learning, TD) solves MDPs with unknown transitions."
+          }
+        ]
+      }
     }
   ],
   "edges": [
@@ -381,6 +3063,90 @@
       "to": "ai",
       "reason": "Bayesian reasoning and decision-making under uncertainty rely on probability.",
       "reason_vi": "Suy luận Bayes và ra quyết định dưới bất định dựa trên xác suất."
+    },
+    {
+      "from": "ktlt",
+      "to": "computer_systems",
+      "reason": "Systems programming builds on C pointers, structs, and explicit memory layout from KTLT.",
+      "reason_vi": "Lập trình hệ thống dựa trên con trỏ, cấu trúc và quản lý bộ nhớ tường minh từ KTLT."
+    },
+    {
+      "from": "ktlt",
+      "to": "comp_networks",
+      "reason": "Socket programming and packet buffers rely on structured I/O and pointers from KTLT.",
+      "reason_vi": "Lập trình socket và bộ đệm gói tin dựa trên vào/ra cấu trúc và con trỏ từ KTLT."
+    },
+    {
+      "from": "dsa",
+      "to": "comp_networks",
+      "reason": "Link-state routing (Dijkstra) and packet queues build on graph algorithms and queues.",
+      "reason_vi": "Định tuyến trạng thái liên kết (Dijkstra) và hàng đợi gói tin dựa trên đồ thị và hàng đợi."
+    },
+    {
+      "from": "oop",
+      "to": "software_eng",
+      "reason": "Clean architecture, SOLID design, and patterns extend object-oriented modeling.",
+      "reason_vi": "Kiến trúc sạch, nguyên lý SOLID và mẫu thiết kế mở rộng mô hình hướng đối tượng."
+    },
+    {
+      "from": "dsa",
+      "to": "software_eng",
+      "reason": "Scalable system design and performance testing depend on algorithmic complexity.",
+      "reason_vi": "Thiết kế hệ thống mở rộng và kiểm thử hiệu năng dựa trên độ phức tạp thuật toán."
+    },
+    {
+      "from": "oop",
+      "to": "web_dev",
+      "reason": "Component UIs and backend service layers use modular object-oriented design.",
+      "reason_vi": "Giao diện thành phần và tầng dịch vụ backend vận dụng thiết kế mô-đun hướng đối tượng."
+    },
+    {
+      "from": "comp_networks",
+      "to": "web_dev",
+      "reason": "HTTP, DNS, REST APIs, and TLS are foundational to web application architecture.",
+      "reason_vi": "HTTP, DNS, REST API và TLS là nền tảng của kiến trúc ứng dụng web."
+    },
+    {
+      "from": "db",
+      "to": "web_dev",
+      "reason": "Full-stack web services persist relational data using SQL schemas and transactions.",
+      "reason_vi": "Dịch vụ web toàn phần lưu trữ dữ liệu quan hệ bằng lược đồ SQL và giao tác."
+    },
+    {
+      "from": "discrete_math",
+      "to": "info_security",
+      "reason": "Modular arithmetic, prime number theory, and formal logic underpin modern cryptography.",
+      "reason_vi": "Số học mô-đun, lý thuyết số nguyên tố và logic hình thức là nền tảng của mật mã học."
+    },
+    {
+      "from": "comp_networks",
+      "to": "info_security",
+      "reason": "TLS, firewalls, and intrusion defense require understanding TCP/IP protocols.",
+      "reason_vi": "TLS, tường lửa và phòng thủ xâm nhập đòi hỏi nắm vững giao thức TCP/IP."
+    },
+    {
+      "from": "os",
+      "to": "info_security",
+      "reason": "Privilege isolation, memory safety, and access control rely on OS kernel concepts.",
+      "reason_vi": "Cô lập đặc quyền, an toàn bộ nhớ và kiểm soát truy cập dựa trên kiến thức nhân hệ điều hành."
+    },
+    {
+      "from": "os",
+      "to": "cloud_devops",
+      "reason": "Containers, Linux namespaces, and virtualization build directly on OS primitives.",
+      "reason_vi": "Container, namespace Linux và ảo hóa xây dựng trực tiếp trên cơ chế hệ điều hành."
+    },
+    {
+      "from": "comp_networks",
+      "to": "cloud_devops",
+      "reason": "Cloud VPCs, load balancers, DNS, and Kubernetes ingress depend on networking.",
+      "reason_vi": "Mạng VPC đám mây, cân bằng tải, DNS và Kubernetes ingress dựa trên mạng máy tính."
+    },
+    {
+      "from": "software_eng",
+      "to": "cloud_devops",
+      "reason": "CI/CD automation, release workflows, and reliability gates extend software engineering.",
+      "reason_vi": "Tự động hóa CI/CD, quy trình phát hành và kiểm soát độ tin cậy mở rộng công nghệ phần mềm."
     }
   ]
 }
