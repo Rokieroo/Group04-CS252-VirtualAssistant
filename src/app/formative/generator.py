@@ -217,9 +217,10 @@ _TYPOGRAPHY_TRANS = str.maketrans(
 
 
 def normalize_for_match(text: str) -> str:
-    """Normalize Unicode NFC, typography, whitespace, and case for deterministic verification."""
-    nfc = unicodedata.normalize("NFC", text or "").translate(_TYPOGRAPHY_TRANS)
-    return " ".join(nfc.split()).casefold()
+    """Normalize Unicode NFKC, typography, whitespace, and case for deterministic verification."""
+    # NFKC expands PDF ligatures such as "ﬁ" -> "fi" and "ﬂ" -> "fl".
+    nfkc = unicodedata.normalize("NFKC", text or "").translate(_TYPOGRAPHY_TRANS)
+    return " ".join(nfkc.split()).casefold()
 
 
 def _normalize_answer(text: str) -> str:
@@ -303,7 +304,8 @@ _ADMIN_LINE_RE = re.compile(
     r"(?:grading|assessment|exam|score|final|midterm)\s+weights?)\b"
     r"|\bweights?\s*:"
     r"|@|https?://|\d+\s*%"
-    r"|·[^·\n]+·|^\s*(?:page|trang)\s+\d+\s*$"
+    r"|·[^·\n]+·|\b(?:page|trang)\s+\d+\b"
+    r"|\b(?:dr|prof|mr|ms|mrs|ts|ths|pgs|gs)\.\s+[A-ZÀ-Ỹ]"
     r"|^\W*(?:course|môn\s*học|department|faculty|school|university|trường|khoa|bộ\s*môn|"
     r"semester|học\s*kỳ|ghi\s*chú|note|nguồn|tài\s*liệu\s*gốc|kế\s*hoạch|năm\s*học)\b",
     re.IGNORECASE,

@@ -566,6 +566,37 @@ def test_offline_unwraps_pdf_lines_and_skips_dot_metadata():
 def test_is_quote_grounded_tolerates_curly_quotes_and_dashes():
     from app.formative.generator import is_quote_grounded
 
-    passage = "It’s a “smart” range: weeks 1–2 — clear goals."
-    quote = "It's a \"smart\" range: weeks 1-2 - clear goals."
+    passage = "It’s a “smart” range: weeks 1–2 — clear goals. Ill-de\ufb01ned problems."
+    quote = "It's a \"smart\" range: weeks 1-2 - clear goals. Ill-defined problems."
     assert is_quote_grounded(quote, passage)
+
+
+def test_running_slide_headers_and_agenda_pages_are_excluded():
+    agenda = (
+        "Dr. NGUYEN Tien Huy CSC10014 – Computational Thinking Page 2"
+        "Dr. LE Thanh Tung CSC10014 – Computational Thinking Page 2\n"
+        "Content\n1 Why this course?\n2 Positioning & outcomes\n3 The 8-week syllabus"
+    )
+    assert is_overview_page(agenda, "CSC10014_2026_Week01_Course_Orientation.pdf · p.2")
+
+    slide_with_header = (
+        "Dr. LE Thanh Tung CSC10014 – Computational Thinking Page 7"
+        "Dr. LE Thanh Tung CSC10014 – Computational Thinking Page 7\n"
+        "Decomposition breaks a complex software problem into independent modules.\n"
+        "Automated tests verify edge cases before merging feature branches.\n"
+        "Code reviews catch logic bugs and improve maintainability across teams."
+    )
+    result = generate_formative_questions(
+        "Foundations of Computational Thinking",
+        [_passage("CSC10014_2026_Week07_Testing_Evaluation.pdf · p.7", 7, slide_with_header, "w7")],
+        llm=None,
+        language="en",
+        count=4,
+        mode="mixed",
+    )
+    assert len(result.questions) >= 3
+    for q in result.questions:
+        combined = f"{q.prompt} {q.quote}"
+        assert "LE Thanh Tung" not in combined
+        assert "NGUYEN Tien Huy" not in combined
+        assert "Page 7" not in combined
