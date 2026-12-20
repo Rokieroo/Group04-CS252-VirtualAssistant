@@ -865,7 +865,7 @@ def test_recommendation_refresh_respects_concurrent_feedback_and_discards_supers
         assert db.get(ExternalResult, (discarded_hash, EXTERNAL)) is None
 
 
-def test_catalog_audience_allows_en_vi_for_university_but_isolates_k12():
+def test_catalog_audience_allows_en_vi_but_keeps_level_and_other_languages_apart():
     def _row(row_id: str, lang: str, level: str) -> dict:
         return {
             "id": row_id,
@@ -900,5 +900,5 @@ def test_catalog_audience_allows_en_vi_for_university_but_isolates_k12():
         return {row["id"] for row, keep in zip(index.rows, mask) if keep}
 
     assert _matched_ids("vi", "university") == {"vi-uni", "en-uni"}
-    assert _matched_ids("vi", "k12") == {"vi-k12"}
-    assert _matched_ids("vi", "high_school") == {"vi-hs"}
+    assert _matched_ids("vi", "k12") == {"vi-k12", "en-k12"}  # vi ranks first (#558)
+    assert _matched_ids("vi", "high_school") == {"vi-hs", "en-hs"}

@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from .dependencies import DB, CurrentUser
 from .models import Roadmap, RoadmapNode
 from .recommendations_repository import (
-    get_or_generate_node_recommendations,
+    get_or_generate_node_recommendations_with_status,
     record_recommendation_event,
     summarize_roadmap_recommendations,
 )
@@ -39,10 +39,12 @@ def get_node_recommendations(
     if roadmap is None or roadmap.user_id != user.id:
         raise HTTPException(404, "Roadmap node not found")
 
-    recommendations = get_or_generate_node_recommendations(
+    recommendations, status = get_or_generate_node_recommendations_with_status(
         db, node, user.id, request.app.state.now(), limit=limit
     )
-    return NodeRecommendationsOut(node_id=node.id, recommendations=recommendations)
+    return NodeRecommendationsOut(
+        node_id=node.id, status=status, recommendations=recommendations
+    )
 
 
 @router.post(
