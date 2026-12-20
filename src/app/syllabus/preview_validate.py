@@ -126,11 +126,23 @@ def _ground_course_fields(ctx: _ValidationContext, course: dict) -> None:
             del course[field_name]
 
 
+def _outcome_code_on_page(compact: str, page: str) -> bool:
+    """True when a compact alphanumeric outcome code (e.g. G1, G1.1, CO1, SO1) is printed on page."""
+    match = re.fullmatch(r"([A-Za-z]{1,6})(\d+(?:\.\d+)*)", compact)
+    if not match:
+        return False
+    prefix, number = match.groups()
+    pattern = rf"(?<!\w){re.escape(prefix)}\s*{re.escape(number)}(?!\w|\.\d)"
+    return bool(re.search(pattern, page, re.IGNORECASE))
+
+
 def _ground_outcome(ctx: _ValidationContext, row: dict, page_num: int, path: str) -> bool:
     code = (row.get("code") or "").strip()
     if code:
-        codes = {a.value for a in find_anchors([ctx.page_text(page_num)]) if a.kind == "clo"}
-        if re.sub(r"\s+", "", code).upper() not in codes:
+        page = ctx.page_text(page_num)
+        compact = re.sub(r"\s+", "", code)
+        codes = {a.value for a in find_anchors([page]) if a.kind == "clo"}
+        if compact.upper() not in codes and not _outcome_code_on_page(compact, page):
             ctx.warn("ungrounded_field", "CLO code was not found on the source page.", path)
             return False
         row["code"] = code
