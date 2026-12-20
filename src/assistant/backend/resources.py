@@ -87,7 +87,7 @@ make_fetcher = SafeFetcher
 
 def external_search_configured() -> bool:
     """True when a keyed provider (web or YouTube search) or a custom search factory is set."""
-    return make_search is not default_search or bool(WebSearch()._key() or YouTubeSearch()._key())
+    return make_search is not default_search or WebSearch().is_configured() or YouTubeSearch().is_configured()
 
 
 SEARCHES_PER_HOUR = 20  # per learner: searches cost provider quota and judge calls

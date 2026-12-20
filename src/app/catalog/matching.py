@@ -184,9 +184,10 @@ class CatalogIndex:
         # Textbooks first; for K-12 prefer the primary language (vi) ahead of fallback
         # language while still filling gaps when vi sources are insufficient (#558).
         weighted_topic = topical[eligible_indices] * lang_fits
+        is_k12 = node["level"] in {"k12", "high_school"}
         sort_keys = (
             (-(weighted_topic + 0.2 * fits), -is_preferred_lang.astype(int), -textbook.astype(int))
-            if node["level"] == "k12"
+            if is_k12
             else (-(weighted_topic + 0.2 * fits), -textbook.astype(int))
         )
         ranked = []
@@ -235,7 +236,7 @@ class CatalogIndex:
                 ranked,
                 limit,
                 target_level=target_level,
-                prefer_language=node["level"] == "k12",
+                prefer_language=is_k12,
             )
         )
 

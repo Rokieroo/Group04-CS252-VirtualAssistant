@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from typing import TypeVar
 
 from fastapi import APIRouter, HTTPException, Request
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from app.ingest import InvalidDocument, TextFormat
 from app.language import infer_syllabus_language
@@ -51,6 +51,7 @@ from .models import (
     CourseInfo,
     CourseTextbook,
     LearningOutcome,
+    Recommendation,
     Roadmap,
     RoadmapNode,
     Source,
@@ -356,6 +357,7 @@ def _save_syllabus(
         syllabus.guidance_message = blocks.guidance_message
 
     course = db.get(Course, course_id)
+    previous_course_language = course.language if course is not None else None
     info = db.get(CourseInfo, course_id)
     had_existing_info = info is not None
     previous_term_start = info.term_start if info is not None else None
@@ -565,6 +567,20 @@ def _save_syllabus(
             if had_existing_info and writes_course_info and "course_info" not in data.model_fields_set
             else None,
             tb_rows,
+        )
+    if course is not None and course.language != previous_course_language:
+        node_ids_subq = (
+            select(RoadmapNode.id)
+            .join(Roadmap, Roadmap.id == RoadmapNode.roadmap_id)
+            .where(Roadmap.course_id == course_id)
+        )
+        db.execute(
+            update(Recommendation)
+            .where(
+                Recommendation.node_id.in_(node_ids_subq),
+                Recommendation.dismissed_at.is_(None),
+            )
+            .values(dismissed_at=now or datetime.now(UTC))
         )
     db.commit()
     _refresh_sources_after_save(db, course_id, source_refreshes, now)

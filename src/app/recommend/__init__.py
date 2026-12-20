@@ -12,6 +12,7 @@ MMR then picks a set that mixes formats under the domain limit (spec 11.5).
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
@@ -20,7 +21,7 @@ from app.catalog.matching import OTHER_LANGUAGE, stem
 from app.catalog.proficiency import classify_proficiency_heuristic, proficiency_fit
 from app.catalog.taxonomy import cosine, encode, normalize
 from app.curator import select_shown
-from app.curator.selection import FORMAT_NAMES
+from app.curator.selection import FORMAT_NAMES, MAX_PER_DOMAIN
 from app.search import canonical_url
 from app.vetting import THRESHOLD, Learner, Node, ScoredResource
 
@@ -142,12 +143,39 @@ def recommend(
             * oer_mul,
         )
         eligible[resource.url] = replace(candidate, resource=replace(resource, score=score))
-    chosen = select_shown(
-        (c.resource for c in eligible.values()),
-        pinned=[c.resource for c in own],
-        est_minutes=node.est_minutes,
-        top_k=limit,
-    )
+    is_k12 = learner.k12 or learner.level in {"k12", "high_school"}
+    preferred = learner.langs[0] if learner.langs else ("vi" if is_k12 else "")
+    if is_k12 and preferred:
+        # K-12 learners see preferred-language (vi) sources strictly ahead of fallback (en).
+        pref_res = [c.resource for c in eligible.values() if c.resource.lang == preferred]
+        other_res = [c.resource for c in eligible.values() if c.resource.lang != preferred]
+        chosen = select_shown(
+            pref_res,
+            pinned=[c.resource for c in own],
+            est_minutes=node.est_minutes,
+            top_k=limit,
+        )
+        if len(chosen.resources) < limit and other_res:
+            used_domains = Counter(r.domain for r in chosen.resources if not r.pinned)
+            seen_per_domain: Counter[str] = Counter()
+            fallback_pool = []
+            for res in sorted(other_res, key=lambda r: r.score, reverse=True):
+                if used_domains[res.domain] + seen_per_domain[res.domain] < MAX_PER_DOMAIN:
+                    fallback_pool.append(res)
+                    seen_per_domain[res.domain] += 1
+            chosen = select_shown(
+                fallback_pool,
+                pinned=chosen.resources,
+                est_minutes=node.est_minutes,
+                top_k=limit,
+            )
+    else:
+        chosen = select_shown(
+            (c.resource for c in eligible.values()),
+            pinned=[c.resource for c in own],
+            est_minutes=node.est_minutes,
+            top_k=limit,
+        )
     by_url = {c.resource.url: c for c in own} | eligible
     return [_recommendation(node, by_url[r.url]) for r in chosen.resources]
 

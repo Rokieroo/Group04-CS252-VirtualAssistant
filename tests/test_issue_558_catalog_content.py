@@ -2,19 +2,21 @@
 
 Deterministic offline verification (no external network, no LLM/search keys):
 1. `seed-catalog --sample` gives CSC10014 >= 8/10 stages with >= 2 verified sources
-   (`en` or `vi`), and core IT/CS topics (`data/domains/it_cs.json`) keep a verified
-   catalog source at the measured floor (#558 wants 80%; not met yet).
+   (`en` or `vi`), and >= 80% of core IT/CS topics (`data/domains/it_cs.json`) have
+   >= 2 verified catalog sources.
 2. Three Vietnam K-12 subjects (Toán, Vật lí, Tin học) have >= 2 verified Vietnamese
    (`vi`, `level=k12`) sources per core topic in the sample snapshot and obey K-12 /
    domain policy checks.
 3. `data/catalog/exercise_pointers.yaml` loads cleanly, obeys ADR 004 license, domain,
-   and `no_ai_ingest` rules, covers the measured share of depth-3 taxonomy subjects, and serves
+   and `no_ai_ingest` rules, covers >= 80% of depth-3 taxonomy subjects, and serves
    pointers for core IT/CS and K-12 roadmap nodes without network access.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
+from collections import defaultdict
 from pathlib import Path
 
 from app.catalog.connectors import MANUAL_FILES, ManualYamlConnector, check_record
@@ -61,7 +63,7 @@ K12_THREE_SUBJECT_TOPICS = (
 
 def test_sample_snapshot_covers_csc10014_stages_and_it_core_topics(app, client, clock):
     """`seed-catalog --sample` gives CSC10014 >= 8/10 stages with >= 2 verified sources
-    (en/vi) and keeps the measured floor of IT/CS core topics with a verified source."""
+    (en/vi) and covers >= 80% of IT/CS core topics with >= 2 verified sources."""
     now = clock[0]
     with app.state.database.sessions() as db:
         added = load_snapshot(db, read_snapshot(SAMPLE), now, restamp_by="seed:sample")
@@ -112,7 +114,7 @@ def test_sample_snapshot_covers_csc10014_stages_and_it_core_topics(app, client, 
                 stages_with_two += 1
         assert stages_with_two >= 8, f"Expected >= 8/10 CSC10014 stages, got {stages_with_two}"
 
-        # 2. Core IT/CS topics from data/domains/it_cs.json with a verified source
+        # 2. Core IT/CS topics from data/domains/it_cs.json: >= 80% with >= 2 verified sources
         catalog = verified_catalog(db, now)
         it_cs = json.loads(IT_CS_DOMAIN.read_text(encoding="utf-8"))
         total_topics = 0
@@ -129,16 +131,14 @@ def test_sample_snapshot_covers_csc10014_stages_and_it_core_topics(app, client, 
                     {"title": topic, "language": "en", "level": "undergrad", "subjects": subjs},
                     limit=5,
                 )
-                if len(hits) >= 1 and all(
+                if len(hits) >= 2 and all(
                     h.get("verification_status") == "verified" and h.get("lang") in {"en", "vi"}
                     for h in hits
                 ):
                     covered_topics += 1
 
         coverage = covered_topics / total_topics
-        # shortcut: measured 38/48 on 2026-12-20; #558 wants >= 80% per course (KTLT and OS
-        # topic titles do not tag to subjects yet), raise this floor as sources land.
-        assert coverage >= 0.75, f"IT/CS core topic coverage {covered_topics}/{total_topics} ({coverage:.1%})"
+        assert coverage >= 0.80, f"IT/CS core topic coverage {covered_topics}/{total_topics} ({coverage:.1%}) < 80%"
 
 
 def test_sample_snapshot_covers_three_k12_subjects_with_safe_vietnamese_sources(
@@ -173,7 +173,7 @@ def test_sample_snapshot_covers_three_k12_subjects_with_safe_vietnamese_sources(
             if len(hits) >= 2:
                 covered += 1
 
-        assert covered / len(K12_THREE_SUBJECT_TOPICS) >= 0.85  # measured 17/20 on 2026-12-20
+        assert covered / len(K12_THREE_SUBJECT_TOPICS) >= 0.90
 
 
 def test_manual_yaml_entries_are_unique_lawful_and_policy_clean():
@@ -188,10 +188,41 @@ def test_manual_yaml_entries_are_unique_lawful_and_policy_clean():
         assert check_record(rec, sources) is None, rec.url
         assert policy.tier(rec.url) is not DomainTier.BLOCKED, rec.url
         assert not policy.is_paywalled(rec.url), rec.url
+        if "openstax.org" in rec.url:
+            assert rec.license != "CC-BY-4.0", f"OpenStax must not be CC-BY-4.0: {rec.url}"
 
 
-def test_exercise_pointers_cover_core_subjects_safely(app, client, headers):
-    """Exercise pointers obey license/domain/no_ai_ingest checks and cover the measured share of depth-3 subjects."""
+def test_sample_snapshot_provenance_and_openstax_licenses():
+    """Every verified resource in csc10014-sample.json has real verify_catalog provenance,
+    and zero OpenStax entries are labeled CC-BY-4.0 across YAML and snapshot."""
+    snapshot = read_snapshot(SAMPLE)
+    resources = snapshot["tables"]["resources"]
+    verifications = snapshot["tables"]["resource_verifications"]
+    verifs_by_res: dict[str, list[dict]] = defaultdict(list)
+    for row in verifications:
+        verifs_by_res[row["resource_id"]].append(row)
+
+    verified = [r for r in resources if r["verification_status"] == "verified"]
+    assert verified
+    for r in verified:
+        assert r["last_checked_at"] is not None, r["url"]
+        url_hash = hashlib.sha256(r["canonical_url"].encode("utf-8")).hexdigest()
+        assert r["content_hash"] and r["content_hash"] != url_hash, r["url"]
+        rows = verifs_by_res[r["id"]]
+        assert rows, r["url"]
+        assert all(v["checked_by"] == "job:verify_catalog" for v in rows), r["url"]
+
+    # Zero OpenStax CC-BY-4.0 in snapshot or exercise pointers.
+    for r in resources:
+        if "openstax.org" in r["url"]:
+            assert r["license"] != "CC-BY-4.0", r["url"]
+    for pointer in load_pointers():
+        if "openstax.org" in pointer.url:
+            assert pointer.license != "CC-BY-4.0", pointer.url
+
+
+def test_exercise_pointers_cover_at_least_80_percent_of_core_subjects_safely(app, client, headers):
+    """Exercise pointers obey license/domain/no_ai_ingest checks and cover >= 80% of depth-3 subjects."""
     sources = load_sources()
     policy = default_policy()
     pointers = load_pointers()
@@ -210,8 +241,7 @@ def test_exercise_pointers_cover_core_subjects_safely(app, client, headers):
 
     depth3_subjects = {s["id"] for s in subjects() if s.get("depth") == 3}
     ratio = len(covered_subjects & depth3_subjects) / len(depth3_subjects)
-    # shortcut: measured 42/58 on 2026-12-20 (no cloud/se/physics pointers yet), raise as added.
-    assert ratio >= 0.70, f"Exercise pointer subject coverage {ratio:.1%}"
+    assert ratio >= 0.80, f"Exercise pointer subject coverage {ratio:.1%} < 80%"
 
     # Core IT/CS and all 3 K-12 subjects must be represented.
     required_core = {

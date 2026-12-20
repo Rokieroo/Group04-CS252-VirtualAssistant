@@ -14,12 +14,13 @@ from sqlalchemy import create_engine, select, text
 
 from alembic import command
 from app.catalog.matching import OTHER_LANGUAGE, CatalogIndex
-from app.language import infer_syllabus_language
+from app.language import document_language, infer_syllabus_language
 from app.recommend import recommend
+from app.search import WebSearch, YouTubeSearch
 from app.vetting import Learner, Node
 from app.vetting.filters import content_failure
 from assistant.backend.database import Database
-from assistant.backend.models import Course, CourseInfo, Job
+from assistant.backend.models import Course, CourseInfo, Job, Recommendation, Roadmap
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -171,6 +172,70 @@ def test_recommend_applies_other_language_multiplier_to_catalog_rows():
     assert shown[1].score == round(0.9 * OTHER_LANGUAGE, 3)
 
 
+def test_k12_ranks_vi_strictly_ahead_of_higher_scoring_en():
+    # K-12 CatalogIndex also recognizes level="high_school".
+    hs_index = CatalogIndex(
+        [
+            _catalog_row("en-hs", "Binary Search Trees", lang="en", level="high_school", subject="k12.cs"),
+            _catalog_row("vi-hs", "Binary Search Trees", lang="vi", level="high_school", subject="k12.cs"),
+        ]
+    )
+    hs_match = hs_index.match(
+        {"title": "Binary Search Trees", "language": "vi", "level": "high_school", "subjects": ["k12.cs"]},
+        limit=2,
+    )
+    assert [r["id"] for r in hs_match] == ["vi-hs", "en-hs"]
+
+    # In recommend(), en (0.90 * 0.9 = 0.81) must NOT jump ahead of verified vi (0.75) for K-12.
+    db_rows = [
+        {
+            "kind": "catalog",
+            "id": "cat-en-high",
+            "title": "Ham so bac hai",
+            "url": "https://openstax.org/quadratic-en",
+            "provider": "openstax",
+            "institution": "OpenStax",
+            "format": "reading",
+            "lang": "en",
+            "duration_min": 20,
+            "score": 0.90,
+            "reason": "matched",
+        },
+        {
+            "kind": "catalog",
+            "id": "cat-vi-ok",
+            "title": "Ham so bac hai",
+            "url": "https://vi.wikipedia.org/ham-so-bac-hai",
+            "provider": "wiki",
+            "institution": "Wikipedia",
+            "format": "reading",
+            "lang": "vi",
+            "duration_min": 20,
+            "score": 0.75,
+            "reason": "matched",
+        },
+    ]
+    k12_learner = Learner(langs=("vi", "en"), level="k12", k12=True)
+    shown = recommend(
+        Node("Ham so bac hai"),
+        k12_learner,
+        database=db_rows,
+        external=lambda: (),
+        limit=5,
+    )
+    assert [r.source_id for r in shown] == ["cat-vi-ok", "cat-en-high"]
+
+    # Even with limit=1, the verified vi source keeps the slot instead of being crowded out by en.
+    shown_one = recommend(
+        Node("Ham so bac hai"),
+        k12_learner,
+        database=db_rows,
+        external=lambda: (),
+        limit=1,
+    )
+    assert [r.source_id for r in shown_one] == ["cat-vi-ok"]
+
+
 # --- 2. Course language detection & backfill migration (#558) ----------------
 
 
@@ -194,6 +259,17 @@ def test_infer_syllabus_language_plain_and_json():
         }
     )
     assert infer_syllabus_language(parsed_explicit) == "vi"
+    parsed_source_pages = json.dumps(
+        {
+            "source_pages": {
+                "1": "1.8. Ngôn ngữ giảng dạy: Tiếng Anh\nWeek 1: Intro",
+                "2": "Week 2: Graphs",
+            }
+        }
+    )
+    assert infer_syllabus_language(parsed_source_pages) == "en"
+    assert document_language("Language of instruction: English\nNội dung tiếng Việt") == "en"
+    assert document_language("Cấu trúc dữ liệu và giải thuật cơ bản") == "vi"
     assert infer_syllabus_language("") is None
 
 
@@ -270,6 +346,7 @@ def test_migration_0051_backfills_course_language_from_syllabus(tmp_path):
                 ("c-en-json", "CS103", "vi"),
                 ("c-vi-plain", "CS104", "vi"),
                 ("c-no-syl", "CS105", "vi"),
+                ("c-en-keep", "CS106", "en"),
             ]
             for cid, title, lang in courses:
                 conn.execute(
@@ -305,6 +382,14 @@ def test_migration_0051_backfills_course_language_from_syllabus(tmp_path):
                     ),
                 ),
                 ("s4", "c-vi-plain", "Tuần 1: Cấu trúc dữ liệu và giải thuật cơ bản"),
+                (
+                    "s5",
+                    "c-en-keep",
+                    (
+                        "Trường Đại học Khoa học Tự nhiên\nKhoa Công nghệ Thông tin\n"
+                        "Đề cương chi tiết học phần\nTuần 1: Giới thiệu môn học"
+                    ),
+                ),
             ]
             for sid, cid, raw in syllabi:
                 conn.execute(
@@ -318,6 +403,17 @@ def test_migration_0051_backfills_course_language_from_syllabus(tmp_path):
         with engine.begin() as conn:
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")
+
+        # Running the backfill helper a second time must be idempotent.
+        import importlib.util
+
+        mig_path = ROOT / "alembic" / "versions" / "0051_course_language_backfill.py"
+        spec = importlib.util.spec_from_file_location("mig_0051", mig_path)
+        assert spec and spec.loader
+        mig_0051 = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mig_0051)
+        with engine.begin() as conn:
+            mig_0051._backfill_course_languages(conn)
 
         with engine.connect() as conn:
             course_langs = dict(
@@ -333,6 +429,7 @@ def test_migration_0051_backfills_course_language_from_syllabus(tmp_path):
             "c-en-json": "en",
             "c-vi-plain": "vi",
             "c-no-syl": "vi",
+            "c-en-keep": "en",
         }
         assert course_langs == expected
         assert info_langs == expected
@@ -355,6 +452,8 @@ def test_recommendations_status_ready_searching_no_search_keys_and_insufficient(
     app, client, clock, headers, monkeypatch
 ):
     _clear_search_key_env(monkeypatch)
+    assert WebSearch().is_configured() is False
+    assert YouTubeSearch().is_configured() is False
 
     # 1. ready: >= 3 verified catalog sources.
     _, ready_node = roadmap_with_catalog(
@@ -376,7 +475,7 @@ def test_recommendations_status_ready_searching_no_search_keys_and_insufficient(
     assert body_ready["status"] == "ready"
     assert len(body_ready["recommendations"]) == 3
 
-    # 2. no_search_keys: 0 catalog matches and no external search API keys configured.
+    # 2. searching: keyless search_resources job is queued even without web/YT API keys.
     uncovered_course = client.post(
         "/api/v1/courses",
         headers=headers,
@@ -389,6 +488,20 @@ def test_recommendations_status_ready_searching_no_search_keys_and_insufficient(
     ).json()
     empty_node = uncovered_rm["nodes"][0]["id"]
 
+    resp_keyless_searching = client.get(
+        f"/api/v1/roadmap-nodes/{empty_node}/recommendations", headers=headers
+    )
+    assert resp_keyless_searching.status_code == 200, resp_keyless_searching.text
+    body_keyless_searching = resp_keyless_searching.json()
+    assert body_keyless_searching["status"] == "searching"
+    assert body_keyless_searching["recommendations"] == []
+
+    # 3. no_search_keys: job completed with 0 results and no external search API keys configured.
+    with app.state.database.sessions() as db:
+        for job in db.scalars(select(Job).where(Job.kind == "search_resources")).all():
+            job.status = "done"
+        db.commit()
+
     resp_no_keys = client.get(
         f"/api/v1/roadmap-nodes/{empty_node}/recommendations", headers=headers
     )
@@ -397,15 +510,34 @@ def test_recommendations_status_ready_searching_no_search_keys_and_insufficient(
     assert body_no_keys["status"] == "no_search_keys"
     assert body_no_keys["recommendations"] == []
 
-    # 3. searching: search API key is set and the search_resources job is queued.
+    # 4. searching (keyed): search API key is set and an active search job is queued.
     monkeypatch.setenv("WEB_SEARCH_API_KEY", "test-search-key")
+    assert WebSearch().is_configured() is True
+    with app.state.database.sessions() as db:
+        job = db.scalar(select(Job).where(Job.kind == "search_resources"))
+        assert job is not None
+        job.status = "queued"
+        db.commit()
     resp_searching = client.get(
         f"/api/v1/roadmap-nodes/{empty_node}/recommendations", headers=headers
     )
     assert resp_searching.status_code == 200, resp_searching.text
     assert resp_searching.json()["status"] == "searching"
 
-    # 4. insufficient: search job completed with 0 usable results, no active search job left.
+    # Also verify the legacy dedupe_key=None payload fallback path.
+    with app.state.database.sessions() as db:
+        from assistant.backend.recommendations_repository import _has_active_search_job
+
+        job = db.scalar(select(Job).where(Job.kind == "search_resources"))
+        assert job is not None
+        orig_dedupe = job.dedupe_key
+        job.dedupe_key = None
+        db.flush()
+        assert _has_active_search_job(db, empty_node, job.user_id) is True
+        job.dedupe_key = orig_dedupe
+        db.commit()
+
+    # 5. insufficient: search job completed with 0 usable results, no active search job left.
     with app.state.database.sessions() as db:
         for job in db.scalars(select(Job).where(Job.kind == "search_resources")).all():
             job.status = "done"
@@ -417,6 +549,60 @@ def test_recommendations_status_ready_searching_no_search_keys_and_insufficient(
     assert resp_insuff.status_code == 200, resp_insuff.text
     assert resp_insuff.json()["status"] == "insufficient"
     assert resp_insuff.json()["recommendations"] == []
+
+
+def test_syllabus_language_flip_dismisses_stale_recommendations(
+    app, client, clock, headers
+):
+    roadmap_id, node_id = roadmap_with_catalog(
+        client,
+        headers,
+        app,
+        clock[0],
+        ["Binary Search Trees lecture notes"],
+    )
+    # Force course to default vi and fetch recommendations so active rows exist.
+    with app.state.database.sessions() as db:
+        course_id = db.get(Roadmap, roadmap_id).course_id
+        course = db.get(Course, course_id)
+        course.language = "vi"
+        db.commit()
+
+    resp = client.get(f"/api/v1/roadmap-nodes/{node_id}/recommendations", headers=headers)
+    assert resp.status_code == 200
+    assert len(resp.json()["recommendations"]) >= 1
+
+    with app.state.database.sessions() as db:
+        active_before = db.scalars(
+            select(Recommendation).where(
+                Recommendation.node_id == node_id,
+                Recommendation.dismissed_at.is_(None),
+            )
+        ).all()
+        assert active_before
+        old_ids = {r.id for r in active_before}
+
+    # Saving an English syllabus flips course.language vi -> en and dismisses stale recs.
+    syl = client.post(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={
+            "raw_text": (
+                "1.8. Ngôn ngữ giảng dạy: Tiếng Anh\n"
+                "Week 1: Binary Search Trees and Balanced Trees\n"
+            )
+        },
+    )
+    assert syl.status_code == 201, syl.text
+    with app.state.database.sessions() as db:
+        assert db.get(Course, course_id).language == "en"
+        still_active = db.scalars(
+            select(Recommendation).where(
+                Recommendation.id.in_(old_ids),
+                Recommendation.dismissed_at.is_(None),
+            )
+        ).all()
+        assert still_active == []
 
 
 # --- 4. SQLite WAL & busy_timeout from #570, under API + worker load -------------------------------------

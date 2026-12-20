@@ -86,6 +86,23 @@ def _syllabus_text_samples(doc: dict) -> tuple[str | None, str, str]:
         if isinstance(val, str) and val.strip():
             primary = val.strip()
             break
+    if not primary:
+        raw_pages = doc.get("source_pages")
+        page_texts: list[str] = []
+        if isinstance(raw_pages, dict):
+            page_texts = [
+                val.strip()
+                for val in raw_pages.values()
+                if isinstance(val, str) and val.strip()
+            ]
+        elif isinstance(raw_pages, list):
+            page_texts = [
+                val.strip()
+                for val in raw_pages
+                if isinstance(val, str) and val.strip()
+            ]
+        if page_texts:
+            primary = "\n".join(page_texts)
 
     weeks = doc.get("weeks")
     if isinstance(weeks, list):
@@ -146,12 +163,8 @@ def infer_syllabus_language(raw_text: str | None) -> str | None:
                         return stated
             for sample in (primary, structured):
                 if sample:
-                    detected = detect_language(sample)
-                    if detected in {"vi", "en"}:
+                    detected = document_language(sample)
+                    if detected is not None:
                         return detected
             return None
-    stated = teaching_language(text)
-    if stated in {"vi", "en"}:
-        return stated
-    detected = detect_language(text)
-    return detected if detected in {"vi", "en"} else None
+    return document_language(text)

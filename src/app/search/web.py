@@ -67,6 +67,10 @@ class WebSearch(SearchProvider):
                 return value
         return ""
 
+    def is_configured(self) -> bool:
+        """Return True when an API key is available for external web search."""
+        return bool(self._key())
+
     def search(
         self,
         query: str,

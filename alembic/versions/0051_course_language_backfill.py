@@ -150,54 +150,75 @@ def _infer_syllabus_language(raw_text: str | None) -> str | None:
     return detected if detected in {"vi", "en"} else None
 
 
+_BATCH_SIZE = 500
+
+
+def _flush_batch(bind: sa.Connection, course_ids: list[str]) -> None:
+    if not course_ids:
+        return
+    params = [{"lang": "en", "cid": cid} for cid in course_ids]
+    bind.execute(
+        sa.text(
+            "UPDATE courses SET language = :lang "
+            "WHERE id = :cid AND (language IS NULL OR language = 'vi')"
+        ),
+        params,
+    )
+    bind.execute(
+        sa.text(
+            "UPDATE course_info SET language = :lang "
+            "WHERE course_id = :cid AND (language IS NULL OR language = 'vi')"
+        ),
+        params,
+    )
+    course_ids.clear()
+
+
 def _backfill_course_languages(bind: sa.Connection | None = None) -> None:
     if bind is None:
         if context.is_offline_mode() or op.get_context().as_sql:
             op.execute(
-                "-- Skipped courses.language backfill (0050) in offline SQL mode. "
+                "-- Skipped courses.language backfill (0051) in offline SQL mode. "
                 "Run `alembic upgrade head` online, or call "
                 "_backfill_course_languages(connection) inside a transaction."
             )
             return
         bind = op.get_bind()
 
-    course_langs = {
-        course_id: language
-        for course_id, language in bind.execute(
-            sa.text("SELECT id, language FROM courses")
-        ).all()
-    }
-    if not course_langs:
-        return
+    query = sa.text(
+        """
+        WITH ranked_syllabi AS (
+            SELECT
+                s.course_id,
+                s.raw_text,
+                ROW_NUMBER() OVER (
+                    PARTITION BY s.course_id
+                    ORDER BY s.created_at DESC, s.id DESC
+                ) AS rn
+            FROM syllabi s
+            INNER JOIN courses c ON c.id = s.course_id
+            WHERE (c.language IS NULL OR c.language = 'vi')
+              AND s.raw_text IS NOT NULL
+              AND TRIM(s.raw_text) != ''
+        )
+        SELECT course_id, raw_text
+        FROM ranked_syllabi
+        WHERE rn = 1
+        """
+    )
 
-    latest_raw_by_course: dict[str, str] = {}
-    for course_id, raw_text in bind.execute(
-        sa.text(
-            "SELECT course_id, raw_text FROM syllabi "
-            "ORDER BY created_at DESC, id DESC"
-        )
-    ).all():
-        if course_id not in latest_raw_by_course and raw_text and raw_text.strip():
-            latest_raw_by_course[course_id] = raw_text
+    to_update: list[str] = []
+    with bind.execution_options(stream_results=True).execute(query) as result:
+        for course_id, raw_text in result:
+            if _infer_syllabus_language(raw_text) == "en":
+                to_update.append(course_id)
 
-    for course_id, raw_text in latest_raw_by_course.items():
-        current_lang = course_langs.get(course_id)
-        if current_lang is None:
-            continue
-        inferred = _infer_syllabus_language(raw_text)
-        if inferred not in {"vi", "en"} or inferred == current_lang:
-            continue
-        bind.execute(
-            sa.text("UPDATE courses SET language = :lang WHERE id = :cid"),
-            {"lang": inferred, "cid": course_id},
-        )
-        bind.execute(
-            sa.text(
-                "UPDATE course_info SET language = :lang "
-                "WHERE course_id = :cid AND (language IS NULL OR language = :old_lang)"
-            ),
-            {"lang": inferred, "cid": course_id, "old_lang": current_lang},
-        )
+    batch: list[str] = []
+    for course_id in to_update:
+        batch.append(course_id)
+        if len(batch) >= _BATCH_SIZE:
+            _flush_batch(bind, batch)
+    _flush_batch(bind, batch)
 
 
 def upgrade() -> None:
