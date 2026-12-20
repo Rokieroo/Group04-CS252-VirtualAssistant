@@ -208,10 +208,11 @@ def _backfill_course_languages(bind: sa.Connection | None = None) -> None:
     )
 
     to_update: list[str] = []
-    with bind.execution_options(stream_results=True).execute(query) as result:
-        for course_id, raw_text in result:
-            if _infer_syllabus_language(raw_text) == "en":
-                to_update.append(course_id)
+    with bind.execute(query) as result:
+        while rows := result.fetchmany(_BATCH_SIZE):
+            for course_id, raw_text in rows:
+                if _infer_syllabus_language(raw_text) == "en":
+                    to_update.append(course_id)
 
     batch: list[str] = []
     for course_id in to_update:

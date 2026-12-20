@@ -403,6 +403,7 @@ def test_migration_0051_backfills_course_language_from_syllabus(tmp_path):
         with engine.begin() as conn:
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")
+            assert not conn.get_execution_options().get("stream_results")
 
         # Running the backfill helper a second time must be idempotent.
         import importlib.util
@@ -414,6 +415,7 @@ def test_migration_0051_backfills_course_language_from_syllabus(tmp_path):
         spec.loader.exec_module(mig_0051)
         with engine.begin() as conn:
             mig_0051._backfill_course_languages(conn)
+            assert not conn.get_execution_options().get("stream_results")
 
         with engine.connect() as conn:
             course_langs = dict(
