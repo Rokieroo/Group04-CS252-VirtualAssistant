@@ -235,7 +235,10 @@ def test_a_server_that_refuses_head_does_not_hide_the_pointer(app, client, heade
     seed(app)
     for day in range(3):
         with app.state.database.sessions() as db:
-            assert maintenance.check_pointer_links(db, {}, clock[0] + timedelta(days=day))["dead"] == 0
+            while (
+                res := maintenance.check_pointer_links(db, {}, clock[0] + timedelta(days=day))
+            )["checked"]:
+                assert res["dead"] == 0
             db.commit()
     assert [p["section"] for p in pointers(client, headers, node["id"])] == ["chapter 2"]
 

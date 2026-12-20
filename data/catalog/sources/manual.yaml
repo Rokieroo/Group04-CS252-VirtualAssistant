@@ -581,48 +581,48 @@ resources:
 
   # === Issue #558: Core IT/CS courses & 3 K-12 subjects ========================
   # Vetted sources across MIT OCW, OpenStax, Python/PostgreSQL/MDN/cppreference
-  # docs, Stanford/Princeton/UW-Madison/Berkeley courseware, Wikipedia, and
-  # Wikibooks (strictly following ADR 004 and data/policy/catalog_sources.yaml).
+  # docs, Stanford/Princeton/UW-Madison/Berkeley courseware, and Wikipedia
+  # (strictly following ADR 004 and data/policy/catalog_sources.yaml).
 
   # --- prog / prog.basics / prog.systems: NMLT & KTLT --------------------------
-  - title: "2.1 Variables and Data Types"
-    url: https://openstax.org/books/introduction-python-programming/pages/2-1-variables-and-expressions
-    license: CC-BY-4.0
+  - title: "1.3 Variables and Data Types"
+    url: https://openstax.org/books/introduction-python-programming/pages/1-3-variables
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Introduction to Python Programming
     subjects: [prog, prog.basics]
 
-  - title: "4.1 Conditionals and Loops"
-    url: https://openstax.org/books/introduction-python-programming/pages/4-1-while-loop
-    license: CC-BY-4.0
+  - title: "5.1 While Loop"
+    url: https://openstax.org/books/introduction-python-programming/pages/5-1-while-loop
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Introduction to Python Programming
     subjects: [prog, prog.basics]
 
-  - title: "5.1 Defining Functions"
-    url: https://openstax.org/books/introduction-python-programming/pages/5-1-defining-functions
-    license: CC-BY-4.0
+  - title: "6.1 Defining Functions"
+    url: https://openstax.org/books/introduction-python-programming/pages/6-1-defining-functions
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Introduction to Python Programming
     subjects: [prog, prog.basics]
 
-  - title: "6.1 Strings and Lists"
-    url: https://openstax.org/books/introduction-python-programming/pages/6-1-strings
-    license: CC-BY-4.0
+  - title: "8.1 String Operations"
+    url: https://openstax.org/books/introduction-python-programming/pages/8-1-string-operations
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Introduction to Python Programming
     subjects: [prog, prog.basics]
 
   - title: "12.1 Recursion Basics"
     url: https://openstax.org/books/introduction-python-programming/pages/12-1-recursion-basics
-    license: CC-BY-4.0
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Introduction to Python Programming
     subjects: [prog, prog.basics]
 
   - title: "14.1 File I/O: Reading and Writing Files"
     url: https://openstax.org/books/introduction-python-programming/pages/14-1-reading-from-files
-    license: CC-BY-4.0
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Introduction to Python Programming
     subjects: [prog, prog.basics]
@@ -703,14 +703,14 @@ resources:
   # --- prog.oop: Object-Oriented Programming -----------------------------------
   - title: "11.1 Classes and Objects"
     url: https://openstax.org/books/introduction-python-programming/pages/11-1-object-oriented-programming-basics
-    license: CC-BY-4.0
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Introduction to Python Programming
     subjects: [prog, prog.oop]
 
-  - title: "13.1 Inheritance and Polymorphism"
-    url: https://openstax.org/books/introduction-python-programming/pages/13-1-inheriting-attributes
-    license: CC-BY-4.0
+  - title: "13.1 Inheritance Basics"
+    url: https://openstax.org/books/introduction-python-programming/pages/13-1-inheritance-basics
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Introduction to Python Programming
     subjects: [prog.oop]
@@ -968,28 +968,28 @@ resources:
   # --- math.probability / math.stats: Probability and Statistics ---------------
   - title: "3.1 Conditional Probability and Bayes' Theorem"
     url: https://openstax.org/books/introductory-statistics-2e/pages/3-1-terminology
-    license: CC-BY-4.0
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Introductory Statistics 2e
     subjects: [math.probability, math.stats]
 
   - title: "4.1 Random Variables and Expectations"
     url: https://openstax.org/books/introductory-statistics-2e/pages/4-1-probability-distribution-function-pdf-for-a-discrete-random-variable
-    license: CC-BY-4.0
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Introductory Statistics 2e
     subjects: [math.probability, math.stats]
 
   - title: "6.1 Normal and Bernoulli Distributions"
     url: https://openstax.org/books/introductory-statistics-2e/pages/6-1-the-standard-normal-distribution
-    license: CC-BY-4.0
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Introductory Statistics 2e
     subjects: [math.probability, math.stats]
 
   - title: "9.1 Hypothesis Testing"
     url: https://openstax.org/books/introductory-statistics-2e/pages/9-1-null-and-alternative-hypotheses
-    license: CC-BY-4.0
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Introductory Statistics 2e
     subjects: [math.stats]
@@ -1162,7 +1162,7 @@ resources:
     subjects: [os.files]
 
   - title: "Ext4 File Systems and Disk Layout"
-    url: https://ext4.wiki.kernel.org/index.php/Ext4_Disk_Layout
+    url: https://www.kernel.org/doc/html/latest/filesystems/ext4/index.html
     license: ALL-RIGHTS-RESERVED
     kind: reading
     subjects: [os.files]
@@ -1178,21 +1178,21 @@ resources:
     subjects: [ml, ml.supervised, ml.neural, ml.clustering]
 
   - title: "Stanford CS229: Machine Learning — Linear and Logistic Regression, Bias-Variance and Regularization"
-    url: https://cs229.stanford.edu/main_notes.pdf
+    url: https://cs229.stanford.edu/
     license: ALL-RIGHTS-RESERVED
-    kind: reading
+    kind: course
     subjects: [ml, ml.supervised, ml.neural, ml.clustering]
 
-  - title: "Principles of Data Science: Linear and Logistic Regression"
-    url: https://openstax.org/books/principles-data-science/pages/4-1-what-is-linear-regression
-    license: CC-BY-4.0
+  - title: "4.3 Correlation and Linear Regression Analysis"
+    url: https://openstax.org/books/principles-data-science/pages/4-3-correlation-and-linear-regression-analysis
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Principles of Data Science
     subjects: [ml, ml.supervised]
 
   - title: "Principles of Data Science: Decision Trees, Clustering and Neural Networks"
     url: https://openstax.org/books/principles-data-science/pages/6-1-what-is-machine-learning
-    license: CC-BY-4.0
+    license: CC-BY-NC-SA-4.0
     kind: book
     course: Principles of Data Science
     subjects: [ml, ml.supervised, ml.clustering, ml.neural]
@@ -1238,11 +1238,9 @@ resources:
     kind: course
     subjects: [ai, ai.search, ai.logic]
 
-  - title: "13.1 Artificial Intelligence Foundations, Search and Reasoning"
-    url: https://openstax.org/books/introduction-computer-science/pages/13-1-artificial-intelligence-foundations
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introduction to Computer Science
+  - title: "Artificial intelligence"
+    url: https://en.wikipedia.org/wiki/Artificial_intelligence
+    license: CC-BY-SA-4.0
     subjects: [ai, ai.search, ai.logic, ai.nlp]
 
   - title: "Uninformed and heuristic search (A*)"
@@ -1296,26 +1294,23 @@ resources:
     level: k12
     subjects: [k12.math, k12.functions]
 
-  - title: "Dãy số, cấp số cộng, cấp số nhân (Wikibooks)"
-    url: https://vi.wikibooks.org/wiki/S%C3%A1ch_to%C3%A1n/%C4%90%E1%BA%A1i_s%E1%BB%91/D%C3%A3y_s%E1%BB%91
+  - title: "Cấp số nhân"
+    url: https://vi.wikipedia.org/wiki/C%E1%BA%A5p_s%E1%BB%91_nh%C3%A2n
     license: CC-BY-SA-4.0
-    kind: book
     lang: vi
     level: k12
     subjects: [k12.math, k12.functions]
 
-  - title: "Giới hạn của dãy số và hàm số liên tục (Wikibooks)"
-    url: https://vi.wikibooks.org/wiki/S%C3%A1ch_to%C3%A1n/Gi%E1%BA%A3i_t%C3%ADch/Gi%E1%BB%9Bi_h%E1%BA%A1n
+  - title: "Giới hạn của dãy số"
+    url: https://vi.wikipedia.org/wiki/Gi%E1%BB%9Bi_h%E1%BA%A1n_c%E1%BB%A7a_d%C3%A3y_s%E1%BB%91
     license: CC-BY-SA-4.0
-    kind: book
     lang: vi
     level: k12
     subjects: [k12.math, k12.functions]
 
-  - title: "Đạo hàm và đạo hàm cấp hai (Wikibooks)"
-    url: https://vi.wikibooks.org/wiki/S%C3%A1ch_to%C3%A1n/Gi%E1%BA%A3i_t%C3%ADch/%C4%90%E1%BA%A1o_h%C3%A0m
+  - title: "Hàm số liên tục"
+    url: https://vi.wikipedia.org/wiki/H%C3%A0m_s%E1%BB%91_li%C3%AAn_t%E1%BB%A5c
     license: CC-BY-SA-4.0
-    kind: book
     lang: vi
     level: k12
     subjects: [k12.math, k12.functions]
@@ -1334,10 +1329,30 @@ resources:
     level: k12
     subjects: [k12.math, k12.geometry]
 
-  - title: "Sách toán THPT: Quan hệ song song, vuông góc, góc và khoảng cách trong không gian"
-    url: https://vi.wikibooks.org/wiki/S%C3%A1ch_to%C3%A1n/H%C3%ACnh_h%E1%BB%8Dc/H%C3%ACnh_h%E1%BB%8Dc_kh%C3%B4ng_gian
+  - title: "Hình học giải tích"
+    url: https://vi.wikipedia.org/wiki/H%C3%ACnh_h%E1%BB%8Dc_gi%E1%BA%A3i_t%C3%ADch
     license: CC-BY-SA-4.0
-    kind: book
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Đường thẳng song song"
+    url: https://vi.wikipedia.org/wiki/%C4%90%C6%B0%E1%BB%9Dng_th%E1%BA%B3ng_song_song
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Vuông góc"
+    url: https://vi.wikipedia.org/wiki/Vu%C3%B4ng_g%C3%B3c
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Khoảng cách Euclid"
+    url: https://vi.wikipedia.org/wiki/Kho%E1%BA%A3ng_c%C3%A1ch_Euclid
+    license: CC-BY-SA-4.0
     lang: vi
     level: k12
     subjects: [k12.math, k12.geometry]
@@ -1349,10 +1364,16 @@ resources:
     level: k12
     subjects: [k12.math, k12.probability, math.probability, math.stats]
 
-  - title: "Sách toán THPT: Tổ hợp, biến cố hợp giao và xác suất"
-    url: https://vi.wikibooks.org/wiki/S%C3%A1ch_to%C3%A1n/X%C3%A1c_su%E1%BA%A5t_th%E1%BB%91ng_k%C3%AA
+  - title: "Tổ hợp (toán học)"
+    url: https://vi.wikipedia.org/wiki/T%E1%BB%95_h%E1%BB%A3p_(to%C3%A1n_h%E1%BB%8Dc)
     license: CC-BY-SA-4.0
-    kind: book
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.probability, math.probability, math.stats]
+
+  - title: "Xác suất có điều kiện"
+    url: https://vi.wikipedia.org/wiki/X%C3%A1c_su%E1%BA%A5t_c%C3%B3_%C4%91i%E1%BB%81u_ki%E1%BB%87n
+    license: CC-BY-SA-4.0
     lang: vi
     level: k12
     subjects: [k12.math, k12.probability, math.probability, math.stats]
@@ -1372,10 +1393,16 @@ resources:
     level: k12
     subjects: [k12.physics, k12.oscillations]
 
-  - title: "Vật lí THPT: Dao động điều hòa, con lắc, sóng cơ và giao thoa sóng"
-    url: https://vi.wikibooks.org/wiki/V%E1%BA%ADt_l%C3%BD/Dao_%C4%91%E1%BB%99ng_v%C3%A0_s%C3%B3ng
+  - title: "Giao thoa sóng"
+    url: https://vi.wikipedia.org/wiki/Giao_thoa_s%C3%B3ng
     license: CC-BY-SA-4.0
-    kind: book
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.oscillations]
+
+  - title: "Dao động"
+    url: https://vi.wikipedia.org/wiki/Dao_%C4%91%E1%BB%99ng
+    license: CC-BY-SA-4.0
     lang: vi
     level: k12
     subjects: [k12.physics, k12.oscillations]
@@ -1394,18 +1421,23 @@ resources:
     level: k12
     subjects: [k12.physics, k12.electricity]
 
-  - title: "Điện trường, cường độ điện trường và tụ điện (Wikibooks)"
-    url: https://vi.wikibooks.org/wiki/V%E1%BA%ADt_l%C3%BD/%C4%90i%E1%BB%87n_tr%C6%B0%E1%BB%9Dng
+  - title: "Tụ điện"
+    url: https://vi.wikipedia.org/wiki/T%E1%BB%A5_%C4%91i%E1%BB%87n
     license: CC-BY-SA-4.0
-    kind: book
     lang: vi
     level: k12
     subjects: [k12.physics, k12.electricity]
 
-  - title: "Dòng điện không đổi và định luật Ohm (Wikibooks)"
-    url: https://vi.wikibooks.org/wiki/V%E1%BA%ADt_l%C3%BD/%C4%90i%E1%BB%87n_h%E1%BB%8Dc
+  - title: "Điện trở và điện dẫn"
+    url: https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87n_tr%E1%BB%9F_v%C3%A0_%C4%91i%E1%BB%87n_d%E1%BA%ABn
     license: CC-BY-SA-4.0
-    kind: book
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.electricity]
+
+  - title: "Dòng điện"
+    url: https://vi.wikipedia.org/wiki/D%C3%B2ng_%C4%91i%E1%BB%87n
+    license: CC-BY-SA-4.0
     lang: vi
     level: k12
     subjects: [k12.physics, k12.electricity]
@@ -1432,26 +1464,30 @@ resources:
     level: k12
     subjects: [k12.it, k12.digital]
 
-  - title: "An toàn trên mạng và bảo mật thông tin (Wikibooks)"
-    url: https://vi.wikibooks.org/wiki/Tin_h%E1%BB%8Dc_ph%E1%BB%95_th%C3%B4ng/An_to%C3%A0n_th%C3%B4ng_tin
+  - title: "An ninh mạng"
+    url: https://vi.wikipedia.org/wiki/An_ninh_m%E1%BA%A1ng
     license: CC-BY-SA-4.0
-    kind: book
     lang: vi
     level: k12
     subjects: [k12.it, k12.digital]
 
-  - title: "Tìm kiếm và trao đổi thông tin trên mạng (Wikibooks)"
-    url: https://vi.wikibooks.org/wiki/Tin_h%E1%BB%8Dc_ph%E1%BB%95_th%C3%B4ng/An_to%C3%A0n_s%E1%BB%91
+  - title: "Thư điện tử"
+    url: https://vi.wikipedia.org/wiki/Th%C6%B0_%C4%91i%E1%BB%87n_t%E1%BB%AD
     license: CC-BY-SA-4.0
-    kind: book
     lang: vi
     level: k12
     subjects: [k12.it, k12.digital]
 
-  - title: "Phần mềm ứng dụng, chỉnh sửa ảnh và làm video (Wikibooks)"
-    url: https://vi.wikibooks.org/wiki/Tin_h%E1%BB%8Dc_ph%E1%BB%95_th%C3%B4ng/Ph%E1%BA%A7n_m%E1%BB%81m_%E1%BB%A9ng_d%E1%BB%A5ng
+  - title: "Hệ điều hành"
+    url: https://vi.wikipedia.org/wiki/H%E1%BB%87_%C4%91i%E1%BB%81u_h%C3%A0nh
     license: CC-BY-SA-4.0
-    kind: book
+    lang: vi
+    level: k12
+    subjects: [k12.it, k12.digital]
+
+  - title: "Phần mềm"
+    url: https://vi.wikipedia.org/wiki/Ph%E1%BA%A7n_m%E1%BB%81m
+    license: CC-BY-SA-4.0
     lang: vi
     level: k12
     subjects: [k12.it, k12.digital]

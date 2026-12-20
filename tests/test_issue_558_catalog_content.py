@@ -14,7 +14,9 @@ Deterministic offline verification (no external network, no LLM/search keys):
 
 from __future__ import annotations
 
+import hashlib
 import json
+from collections import defaultdict
 from pathlib import Path
 
 from app.catalog.connectors import MANUAL_FILES, ManualYamlConnector, check_record
@@ -186,6 +188,37 @@ def test_manual_yaml_entries_are_unique_lawful_and_policy_clean():
         assert check_record(rec, sources) is None, rec.url
         assert policy.tier(rec.url) is not DomainTier.BLOCKED, rec.url
         assert not policy.is_paywalled(rec.url), rec.url
+        if "openstax.org" in rec.url:
+            assert rec.license != "CC-BY-4.0", f"OpenStax must not be CC-BY-4.0: {rec.url}"
+
+
+def test_sample_snapshot_provenance_and_openstax_licenses():
+    """Every verified resource in csc10014-sample.json has real verify_catalog provenance,
+    and zero OpenStax entries are labeled CC-BY-4.0 across YAML and snapshot."""
+    snapshot = read_snapshot(SAMPLE)
+    resources = snapshot["tables"]["resources"]
+    verifications = snapshot["tables"]["resource_verifications"]
+    verifs_by_res: dict[str, list[dict]] = defaultdict(list)
+    for row in verifications:
+        verifs_by_res[row["resource_id"]].append(row)
+
+    verified = [r for r in resources if r["verification_status"] == "verified"]
+    assert verified
+    for r in verified:
+        assert r["last_checked_at"] is not None, r["url"]
+        url_hash = hashlib.sha256(r["canonical_url"].encode("utf-8")).hexdigest()
+        assert r["content_hash"] and r["content_hash"] != url_hash, r["url"]
+        rows = verifs_by_res[r["id"]]
+        assert rows, r["url"]
+        assert all(v["checked_by"] == "job:verify_catalog" for v in rows), r["url"]
+
+    # Zero OpenStax CC-BY-4.0 in snapshot or exercise pointers.
+    for r in resources:
+        if "openstax.org" in r["url"]:
+            assert r["license"] != "CC-BY-4.0", r["url"]
+    for pointer in load_pointers():
+        if "openstax.org" in pointer.url:
+            assert pointer.license != "CC-BY-4.0", pointer.url
 
 
 def test_exercise_pointers_cover_at_least_80_percent_of_core_subjects_safely(app, client, headers):

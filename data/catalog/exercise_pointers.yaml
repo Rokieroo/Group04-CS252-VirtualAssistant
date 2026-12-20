@@ -99,7 +99,7 @@ pointers:
     exercises: the Review Questions
     license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
-    subjects: [prog.systems]
+    subjects: [ds, ds.lists, ds.trees, ds.algorithms]
 
   - provider: openstax
     title: Introduction to Computer Science
@@ -108,7 +108,7 @@ pointers:
     exercises: the Review Questions
     license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
-    subjects: [net, net.protocols, net.link]
+    subjects: [prog.systems]
 
   - provider: openstax
     title: Introduction to Computer Science
@@ -117,7 +117,7 @@ pointers:
     exercises: the Review Questions
     license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
-    subjects: [os, os.process, os.memory, os.files]
+    subjects: [prog.systems]
 
   - provider: openstax
     title: Introduction to Computer Science
@@ -126,7 +126,7 @@ pointers:
     exercises: the Review Questions
     license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
-    subjects: [ds, ds.lists, ds.trees, ds.algorithms]
+    subjects: [os, os.process, os.memory, os.files]
 
   - provider: openstax
     title: Introduction to Computer Science
@@ -148,38 +148,38 @@ pointers:
 
   - provider: openstax
     title: Introduction to Computer Science
-    url: https://openstax.org/books/introduction-computer-science/pages/11-review-questions
-    section: chapter 11
-    exercises: the Review Questions
-    license: CC-BY-NC-SA-4.0
-    no_ai_ingest: true
-    subjects: [sec, sec.crypto, sec.access]
-
-  - provider: openstax
-    title: Introduction to Computer Science
     url: https://openstax.org/books/introduction-computer-science/pages/13-review-questions
     section: chapter 13
     exercises: the Review Questions
     license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
-    subjects: [ai, ai.search, ai.logic, ai.nlp, ml, ml.supervised]
+    subjects: [cloud, cloud.virtual, cloud.distributed, cloud.services]
 
-  # --- OpenStax Introduction to Python Programming (CC-BY-4.0) -------------------
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/14-review-questions
+    section: chapter 14
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [sec, sec.crypto, sec.access]
+
+  # --- OpenStax Introduction to Python Programming (CC-BY-NC-SA-4.0) -------------
   - provider: openstax
     title: Introduction to Python Programming
-    url: https://openstax.org/books/introduction-python-programming/pages/2-chapter-summary
+    url: https://openstax.org/books/introduction-python-programming/pages/2-9-chapter-summary
     section: chapter 2
     exercises: the Practice Problems
-    license: CC-BY-4.0
+    license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
     subjects: [prog, prog.basics]
 
   - provider: openstax
     title: Introduction to Python Programming
-    url: https://openstax.org/books/introduction-python-programming/pages/11-chapter-summary
+    url: https://openstax.org/books/introduction-python-programming/pages/11-6-chapter-summary
     section: chapter 11
     exercises: the Practice Problems
-    license: CC-BY-4.0
+    license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
     subjects: [prog.oop]
 
@@ -213,19 +213,19 @@ pointers:
 
   - provider: openstax
     title: Introductory Statistics 2e
-    url: https://openstax.org/books/introductory-statistics-2e/pages/3-review
+    url: https://openstax.org/books/introductory-statistics-2e/pages/3-chapter-review
     section: chapter 3
     exercises: the Chapter Review exercises
-    license: CC-BY-4.0
+    license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
     subjects: [math.probability, math.stats, k12.probability]
 
   - provider: openstax
     title: Introductory Statistics 2e
-    url: https://openstax.org/books/introductory-statistics-2e/pages/9-review
+    url: https://openstax.org/books/introductory-statistics-2e/pages/9-chapter-review
     section: chapter 9
     exercises: the Chapter Review exercises
-    license: CC-BY-4.0
+    license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
     subjects: [math.stats]
 
@@ -249,55 +249,55 @@ pointers:
 
   - provider: openstax
     title: University Physics Volume 1
-    url: https://openstax.org/books/university-physics-volume-1/pages/5-review
+    url: https://openstax.org/books/university-physics-volume-1/pages/5-problems
     section: chapter 5
-    exercises: the Chapter Review problems
-    license: CC-BY-4.0
+    exercises: the Problems
+    license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
     subjects: [physics.mechanics, physics.classical]
 
   - provider: openstax
     title: University Physics Volume 1
-    url: https://openstax.org/books/university-physics-volume-1/pages/15-review
+    url: https://openstax.org/books/university-physics-volume-1/pages/15-problems
     section: chapter 15
-    exercises: the Chapter Review problems
-    license: CC-BY-4.0
+    exercises: the Problems
+    license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
     subjects: [physics.oscillations, k12.oscillations]
 
   - provider: openstax
     title: University Physics Volume 1
-    url: https://openstax.org/books/university-physics-volume-1/pages/16-review
+    url: https://openstax.org/books/university-physics-volume-1/pages/16-problems
     section: chapter 16
-    exercises: the Chapter Review problems
-    license: CC-BY-4.0
+    exercises: the Problems
+    license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
     subjects: [physics.oscillations, k12.oscillations]
 
   - provider: openstax
     title: University Physics Volume 2
-    url: https://openstax.org/books/university-physics-volume-2/pages/1-review
+    url: https://openstax.org/books/university-physics-volume-2/pages/1-problems
     section: chapter 1
-    exercises: the Chapter Review problems
-    license: CC-BY-4.0
+    exercises: the Problems
+    license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
     subjects: [physics.thermodynamics, physics.heat]
 
   - provider: openstax
     title: University Physics Volume 2
-    url: https://openstax.org/books/university-physics-volume-2/pages/5-review
+    url: https://openstax.org/books/university-physics-volume-2/pages/5-problems
     section: chapter 5
-    exercises: the Chapter Review problems
-    license: CC-BY-4.0
+    exercises: the Problems
+    license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
     subjects: [physics.em, physics.electrostatics, k12.electricity]
 
   - provider: openstax
     title: University Physics Volume 2
-    url: https://openstax.org/books/university-physics-volume-2/pages/10-review
+    url: https://openstax.org/books/university-physics-volume-2/pages/10-problems
     section: chapter 10
-    exercises: the Chapter Review problems
-    license: CC-BY-4.0
+    exercises: the Problems
+    license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
     subjects: [physics.circuits, k12.electricity]
 
@@ -340,7 +340,7 @@ pointers:
 
   - provider: mit_ocw
     title: "MIT 18.05: Introduction to Probability and Statistics"
-    url: https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/assignments/
+    url: https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/problem-sets/
     section: Problem Sets 1-11
     exercises: Probability and statistical inference problem sets
     license: CC-BY-NC-SA-4.0
@@ -394,7 +394,7 @@ pointers:
 
   - provider: mit_ocw
     title: "MIT 6.005: Software Construction"
-    url: https://ocw.mit.edu/courses/6-005-software-construction-spring-2016/pages/assignments/
+    url: https://ocw.mit.edu/courses/6-005-software-construction-spring-2016/pages/problem-sets/
     section: Problem Sets 0-4
     exercises: Testing, specifications, and software construction sets
     license: CC-BY-NC-SA-4.0
@@ -403,7 +403,7 @@ pointers:
 
   - provider: mit_ocw
     title: "MIT 6.824: Distributed Computer Systems Engineering"
-    url: https://ocw.mit.edu/courses/6-824-distributed-computer-systems-engineering-spring-2006/pages/assignments/
+    url: https://ocw.mit.edu/courses/6-824-distributed-computer-systems-engineering-spring-2006/pages/labs/
     section: Labs 1-8
     exercises: Distributed systems and fault-tolerance labs
     license: CC-BY-NC-SA-4.0

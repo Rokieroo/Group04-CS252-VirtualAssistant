@@ -276,7 +276,8 @@ def test_bundled_sample_gives_a_new_csc10014_roadmap_catalog_sources_at_once(
 def test_seed_catalog_command_loads_the_sample_once(tmp_path, monkeypatch, capsys):
     from devcli.__main__ import build_parser
 
+    expected_resources = len(read_snapshot(SAMPLE)["tables"]["resources"])
     monkeypatch.setenv("DATABASE_URL", "sqlite:///" + (tmp_path / "dev.db").as_posix())
     args = build_parser().parse_args(["db", "seed-catalog", "--sample"])
-    assert args.func(args) == 0 and "'resources': 224" in capsys.readouterr().out
+    assert args.func(args) == 0 and f"'resources': {expected_resources}" in capsys.readouterr().out
     assert args.func(args) == 0 and "no new rows" in capsys.readouterr().out
