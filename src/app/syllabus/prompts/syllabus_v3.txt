@@ -34,7 +34,7 @@ Return one JSON object with classification fields and extracted content:
 
 1. course: code, title, credits (number), term_start and term_end (YYYY-MM-DD), language
    ("vi" or "en"), and source_page.
-2. outcomes: each explicitly coded learning outcome (e.g. "CLO1", "CK1", "LO1"), or at most
+2. outcomes: each explicitly coded learning outcome (e.g. "CLO1", "CK1", "LO1", "CO1", "G1.1"), or at most
    10 concise top-level objectives when uncoded, with code, text, bloom_level (one of
    remember, understand, apply, analyze, evaluate, create, judged from the verb), source_page.
    Do not copy dozens of granular K-12 "Yêu cầu cần đạt" sub-bullets into outcomes; put teaching

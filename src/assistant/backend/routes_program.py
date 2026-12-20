@@ -178,7 +178,14 @@ def get_stage_assessment(
     # Most reads serve the stored set, so only a read that generated is logged (#433).
     with track_llm_usage(db, "exercise_gen", request.app.state.now(), keep_empty=False):
         assessment = get_or_create_stage_assessment(
-            db, node, roadmap, course, user, llm=llm, mode=mode
+            db,
+            node,
+            roadmap,
+            course,
+            user,
+            llm=llm,
+            mode=mode,
+            now=request.app.state.now(),
         )
     assessment["last_attempt"] = latest_stage_assessment_summary(db, node, user.id)
     return assessment

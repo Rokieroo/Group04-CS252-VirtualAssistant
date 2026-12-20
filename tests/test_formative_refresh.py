@@ -156,23 +156,25 @@ def test_refresh_serves_a_set_stored_concurrently_instead_of_deleting_it(app, cl
 def test_source_rejected_mid_generation_selects_sources_again(app, client, monkeypatch):
     headers, course_id, node_id = _stage(app, client, "reject@example.com")
     with app.state.database.sessions() as db:
-        db.add(Source(id="reject-notes", course_id=course_id, kind="material",
-                      file_name="notes.pdf", page=2, text=_NOTES_TEXT))
+        db.add(Source(id="reject-notes-1", course_id=course_id, kind="material",
+                      file_name="notes_a.pdf", page=1, text=_GRAPH_TEXT))
+        db.add(Source(id="reject-notes-2", course_id=course_id, kind="material",
+                      file_name="notes_b.pdf", page=2, text=_NOTES_TEXT))
         db.commit()
 
-    def reject_syllabus(call):
+    def reject_first_material(call):
         if call == 1:
             with app.state.database.sessions() as db:
-                db.add(NodeMaterial(node_id=node_id, source_id="reject@example.com-syl",
+                db.add(NodeMaterial(node_id=node_id, source_id="reject-notes-1",
                                     confidence=0.0, method="manual"))
                 db.commit()
 
-    calls = _patch_generator(monkeypatch, reject_syllabus)
+    calls = _patch_generator(monkeypatch, reject_first_material)
     res = client.get(f"/api/v1/roadmap-nodes/{node_id}/assessment", headers=headers)
     assert res.status_code == 200, res.text
     assert len(calls) == 2
     questions = res.json()["questions"]
-    assert questions and all(q["source_id"] == "reject-notes" for q in questions)
+    assert questions and all(q["source_id"] == "reject-notes-2" for q in questions)
 
 
 def test_stage_archived_mid_generation_stores_nothing(app, client, monkeypatch):
