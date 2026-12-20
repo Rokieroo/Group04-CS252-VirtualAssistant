@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import delete, select
 
 from app.ingest import InvalidDocument, TextFormat
+from app.language import infer_syllabus_language
 from app.llm import (
     CachedLLM,
     RetryableError,
@@ -362,14 +363,25 @@ def _save_syllabus(
     # so saving an older syllabus cannot clobber newer metadata or term_start (#408).
     latest = latest_syllabus(db, course_id)
     writes_course_info = info is None or latest is None or latest.id == syllabus.id
+    explicit_course_info_lang = (
+        "course_info" in data.model_fields_set
+        and data.course_info is not None
+        and "language" in data.course_info.model_fields_set
+    )
+    preserve_course_info = (
+        is_parsed_revision
+        and had_existing_info
+        and "course_info" not in data.model_fields_set
+    )
     if blocks.course_info is not None and writes_course_info:
-        preserve = (
-            is_parsed_revision
-            and had_existing_info
-            and "course_info" not in data.model_fields_set
-        )
         info = _apply_course_info(
-            db, course_id, syllabus, course, info, blocks.course_info, preserve=preserve
+            db,
+            course_id,
+            syllabus,
+            course,
+            info,
+            blocks.course_info,
+            preserve=preserve_course_info,
         )
     elif info is None and course is not None:
         info = CourseInfo(
@@ -380,6 +392,24 @@ def _save_syllabus(
             language=course.language,
         )
         db.add(info)
+
+    # Infer course language from syllabus text when not explicitly set/cleared (#558).
+    parsed_explicit_lang = (
+        blocks.course_info is not None and blocks.course_info.language in {"vi", "en"}
+    )
+    if (
+        writes_course_info
+        and course is not None
+        and parts.raw_text is not None
+        and not preserve_course_info
+        and not explicit_course_info_lang
+        and not parsed_explicit_lang
+    ):
+        inferred_lang = infer_syllabus_language(syllabus.raw_text)
+        if inferred_lang in {"vi", "en"}:
+            course.language = inferred_lang
+            if info is not None:
+                info.language = inferred_lang
 
     outcome_rows: list[LearningOutcome] | None = None
     if parts.outcomes is not None or (

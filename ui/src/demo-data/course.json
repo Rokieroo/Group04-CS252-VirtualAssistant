@@ -94,7 +94,7 @@
         "code": "CSC10014",
         "title": "Problem Framing and Solution Architecture",
         "credits": 4.0,
-        "language": "vi",
+        "language": "en",
         "term_start": null,
         "term_end": null,
         "description": "",
@@ -1764,6 +1764,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000174/recommendations": {
       "node_id": "00000000-0000-0000-0000-000000000174",
+      "status": "ready",
       "recommendations": [
         {
           "id": "00000000-0000-0000-0000-000000000187",
@@ -1816,6 +1817,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000175/recommendations": {
       "node_id": "00000000-0000-0000-0000-000000000175",
+      "status": "no_search_keys",
       "recommendations": []
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000175/resources": {
@@ -1853,6 +1855,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000176/recommendations": {
       "node_id": "00000000-0000-0000-0000-000000000176",
+      "status": "no_search_keys",
       "recommendations": []
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000176/resources": {
@@ -1903,6 +1906,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000177/recommendations": {
       "node_id": "00000000-0000-0000-0000-000000000177",
+      "status": "no_search_keys",
       "recommendations": []
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000177/resources": {
@@ -1940,6 +1944,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000178/recommendations": {
       "node_id": "00000000-0000-0000-0000-000000000178",
+      "status": "no_search_keys",
       "recommendations": []
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000178/resources": {
@@ -1990,6 +1995,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000179/recommendations": {
       "node_id": "00000000-0000-0000-0000-000000000179",
+      "status": "no_search_keys",
       "recommendations": []
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000179/resources": {
@@ -2061,6 +2067,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000017a/recommendations": {
       "node_id": "00000000-0000-0000-0000-00000000017a",
+      "status": "no_search_keys",
       "recommendations": []
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000017a/resources": {
@@ -2098,6 +2105,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000017b/recommendations": {
       "node_id": "00000000-0000-0000-0000-00000000017b",
+      "status": "no_search_keys",
       "recommendations": []
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000017b/resources": {
@@ -2135,6 +2143,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000017c/recommendations": {
       "node_id": "00000000-0000-0000-0000-00000000017c",
+      "status": "no_search_keys",
       "recommendations": []
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000017c/resources": {
@@ -2193,6 +2202,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000017d/recommendations": {
       "node_id": "00000000-0000-0000-0000-00000000017d",
+      "status": "no_search_keys",
       "recommendations": []
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000017d/resources": {
@@ -2230,6 +2240,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000017e/recommendations": {
       "node_id": "00000000-0000-0000-0000-00000000017e",
+      "status": "no_search_keys",
       "recommendations": []
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000017e/resources": {
@@ -2280,6 +2291,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000017f/recommendations": {
       "node_id": "00000000-0000-0000-0000-00000000017f",
+      "status": "no_search_keys",
       "recommendations": []
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-00000000017f/resources": {
@@ -2351,6 +2363,7 @@
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000180/recommendations": {
       "node_id": "00000000-0000-0000-0000-000000000180",
+      "status": "no_search_keys",
       "recommendations": []
     },
     "GET /roadmap-nodes/00000000-0000-0000-0000-000000000180/resources": {

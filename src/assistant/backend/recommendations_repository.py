@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.catalog.proficiency import target_proficiency_from_learner
 from app.curator import Curation
-from app.recommend import NO_FEEDBACK, VERIFICATION, Feedback, recommend
+from app.recommend import ENOUGH, NO_FEEDBACK, VERIFICATION, Feedback, recommend
 from app.search import canonical_url
 from app.vetting import Node
 
@@ -28,6 +28,7 @@ from .catalog_repository import nodes_sources, verified_catalog
 from .models import (
     Course,
     ExternalResult,
+    Job,
     LearningOutcome,
     Recommendation,
     RecommendationEvent,
@@ -40,7 +41,13 @@ from .models import (
     utcnow,
 )
 from .program_repository import batched_node_mastery
-from .resources import _outcomes, learner_for, request_searches, search_signature
+from .resources import (
+    _outcomes,
+    external_search_configured,
+    learner_for,
+    request_searches,
+    search_signature,
+)
 from .schemas import (
     RecommendationEventOut,
     RecommendationOut,
@@ -623,6 +630,61 @@ def get_or_generate_node_recommendations(
     return get_or_generate_nodes_recommendations(
         db, [node], user_id, now, limit=limit
     )[node.id]
+
+
+def _has_active_search_job(db: Session, node_id: str, user_id: str) -> bool:
+    payloads = db.scalars(
+        select(Job.payload).where(
+            Job.kind == "search_resources",
+            Job.status.in_(("queued", "running")),
+            Job.user_id == user_id,
+        )
+    ).all()
+    for payload in payloads:
+        try:
+            data = json.loads(payload)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(data, dict) and data.get("node_id") == node_id:
+            return True
+    return False
+
+
+def node_recommendations_status(
+    db: Session,
+    node_id: str,
+    user_id: str,
+    recommendations: Sequence[RecommendationOut],
+    *,
+    limit: int = 5,
+) -> str:
+    """Explicit readiness state for ``GET /roadmap-nodes/{id}/recommendations`` (#558)."""
+    if len(recommendations) >= min(ENOUGH, max(1, limit)):
+        return "ready"
+    configured = external_search_configured()
+    active_search = _has_active_search_job(db, node_id, user_id)
+    if recommendations:
+        return "searching" if active_search and configured else "ready"
+    if not configured:
+        return "no_search_keys"
+    return "searching" if active_search else "insufficient"
+
+
+def get_or_generate_node_recommendations_with_status(
+    db: Session,
+    node: RoadmapNode,
+    user_id: str,
+    now: datetime,
+    limit: int = 5,
+) -> tuple[list[RecommendationOut], str]:
+    """Return ``(recommendations, status)`` for one roadmap node (#558)."""
+    recommendations = get_or_generate_node_recommendations(
+        db, node, user_id, now, limit=limit
+    )
+    status = node_recommendations_status(
+        db, node.id, user_id, recommendations, limit=limit
+    )
+    return recommendations, status
 
 
 def _ref(db: Session, item, now: datetime) -> str:

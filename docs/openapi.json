@@ -11431,6 +11431,17 @@
             "type": "string",
             "title": "Node Id"
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "searching",
+              "insufficient",
+              "no_search_keys"
+            ],
+            "title": "Status",
+            "default": "ready"
+          },
           "recommendations": {
             "items": {
               "$ref": "#/components/schemas/RecommendationOut"

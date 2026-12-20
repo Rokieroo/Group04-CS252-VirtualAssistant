@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
-from app.catalog.matching import stem
+from app.catalog.matching import OTHER_LANGUAGE, stem
 from app.catalog.proficiency import classify_proficiency_heuristic, proficiency_fit
 from app.catalog.taxonomy import cosine, encode, normalize
 from app.curator import select_shown
@@ -39,7 +39,6 @@ __all__ = [
 VERIFICATION = {"user_material": "private", "catalog": "verified", "external": "unverified"}
 STRONG = 0.8  # spec 11.8: a source this good counts towards stopping the search
 ENOUGH = 3  # strong database sources that make an external search unnecessary
-OTHER_LANGUAGE = 0.9  # fit of a page in an allowed language other than the learner's first
 SIMILAR_PENALTY = 0.3  # share of score lost by a copy of a source the learner found unhelpful
 _FILLER = {"and", "the", "for", "with", "from", "into", "cua", "va", "cac", "trong"}
 
@@ -201,10 +200,13 @@ def _host(url: str) -> str:
 def _fit(lang: str, learner: Learner) -> float:
     """Pages in the learner's first language fit best; other allowed ones a little less.
 
-    Level and language are already hard filters upstream (the catalog's audience
-    match, vetting's language rule and judged ``level_fit``), so only preference is left.
+    Level and K-12 safety remain hard filters upstream; catalog and vetting allow both
+    ``en`` and ``vi`` and rank the preferred language higher with ``OTHER_LANGUAGE`` (#558).
     """
-    return 1.0 if not lang or not learner.langs or lang == learner.langs[0] else OTHER_LANGUAGE
+    if not lang:
+        return 1.0
+    preferred = learner.langs[0] if learner.langs else ("vi" if learner.k12 else "")
+    return 1.0 if not preferred or lang == preferred else OTHER_LANGUAGE
 
 
 def _feedback(title: str, unhelpful: list[list[float]]) -> float:
