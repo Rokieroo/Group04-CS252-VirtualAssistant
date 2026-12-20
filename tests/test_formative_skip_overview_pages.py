@@ -245,4 +245,260 @@ def test_node_passages_ranks_material_ahead_of_higher_hit_contents_and_syllabus(
         passages = _node_passages(
             db, node_id, "Derivatives Chain Rule Differentiation", course["id"]
         )
-    assert [p.source_id for p in passages] == ["src-lesson", "src-toc", "src-syl"]
+    assert [p.source_id for p in passages] == ["src-lesson"]
+
+
+@pytest.mark.parametrize(
+    ("text", "ref"),
+    [
+        ("References\n1. Stewart, Calculus, 7th Edition.\n2. Apostol, Calculus Vol. 1.", "ch2.pdf · p.12"),
+        ("Tài liệu tham khảo:\n[1] Giáo trình giải tích.\n[2] Bài tập toán cao cấp.", "notes.pdf · p.20"),
+        ("Bibliography\nSmith (2020) Intro to Graphs.", "book.pdf · p.99"),
+    ],
+)
+def test_reference_and_bibliography_pages_are_overview(text, ref):
+    assert is_overview_page(text, ref)
+
+
+def test_node_passages_falls_back_to_syllabus_when_no_content_material(app, client):
+    token = register(client, email="fallback_syl@example.com")["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Calculus", "code": "MTH251", "language": "en"},
+    ).json()
+    rm = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Derivatives Chain Rule", "week": 2, "type": "topic"}]},
+    ).json()
+    node_id = rm["nodes"][0]["id"]
+    with app.state.database.sessions() as db:
+        db.add(
+            Source(
+                id="src-syl-only",
+                course_id=course["id"],
+                kind="syllabus",
+                file_name="Course syllabus_MTH251.docx",
+                page=1,
+                text=(
+                    "Course description: Derivatives and chain rule fundamentals.\n"
+                    "Course learning outcomes: Apply the chain rule to composite functions."
+                ),
+            )
+        )
+        db.commit()
+        passages = _node_passages(db, node_id, "Derivatives Chain Rule", course["id"])
+    assert [p.source_id for p in passages] == ["src-syl-only"]
+
+
+def test_node_passages_round_robins_files_and_includes_suggested_and_visual_notes(app, client):
+    from assistant.backend.catalog_models import NodeMaterial
+
+    token = register(client, email="roundrobin@example.com")["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Calculus", "code": "MTH251", "language": "en"},
+    ).json()
+    rm = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Chain Rule Derivatives", "week": 2, "type": "topic"}]},
+    ).json()
+    node_id = rm["nodes"][0]["id"]
+    with app.state.database.sessions() as db:
+        for i in range(1, 7):
+            db.add(
+                Source(
+                    id=f"file-a-{i}",
+                    course_id=course["id"],
+                    kind="material",
+                    file_name="lecture_a.pdf",
+                    page=i,
+                    text=f"Chain rule derivatives explanation and worked example {i}.",
+                )
+            )
+        db.add(
+            Source(
+                id="file-b-1",
+                course_id=course["id"],
+                kind="material",
+                file_name="slides_b.pdf",
+                page=1,
+                text="Overview diagram of composite functions.",
+                visual_notes="Chain rule diagram showing outer and inner derivatives.",
+            )
+        )
+        db.add(
+            Source(
+                id="file-c-1",
+                course_id=course["id"],
+                kind="material",
+                file_name="exercises_c.pdf",
+                page=1,
+                text="Problem set 1: compute the rate of change for nested trigonometric curves.",
+            )
+        )
+        db.flush()
+        db.add(
+            NodeMaterial(
+                node_id=node_id,
+                source_id="file-c-1",
+                confidence=0.3,
+                method="auto",
+            )
+        )
+        db.commit()
+        passages = _node_passages(db, node_id, "Chain Rule Derivatives", course["id"])
+    assert len(passages) == 6
+    file_names = {p.source_ref.split(" · ", 1)[0] for p in passages}
+    assert file_names == {"lecture_a.pdf", "slides_b.pdf", "exercises_c.pdf"}
+    visual_passage = next(p for p in passages if p.source_id == "file-b-1")
+    assert "Chain rule diagram" in visual_passage.text
+
+
+def test_offline_synthesis_spreads_questions_across_multiple_files():
+    passages = [
+        _passage(
+            "lecture_a.pdf · p.1",
+            1,
+            (
+                "The chain rule differentiates composite functions using outer and inner factors. "
+                "Power rules compute polynomial derivatives quickly for monomial terms. "
+                "Product rules differentiate multiplied functions with two symmetric terms."
+            ),
+            "a1",
+        ),
+        _passage(
+            "slides_b.pdf · p.2",
+            2,
+            (
+                "Implicit differentiation finds derivatives when variables appear inside equations. "
+                "Logarithmic differentiation simplifies complex exponential products before taking slopes. "
+                "Tangent lines approximate smooth curves linearly near a chosen point."
+            ),
+            "b1",
+        ),
+    ]
+    result = generate_formative_questions(
+        "Chain Rule Differentiation",
+        passages,
+        llm=None,
+        language="en",
+        count=4,
+    )
+    assert len(result.questions) == 4
+    source_ids = {q.source_id for q in result.questions}
+    assert source_ids == {"a1", "b1"}
+
+
+def test_stage_assessment_cache_refreshes_on_new_material_and_upgrades_from_syllabus(app, client):
+    from datetime import timedelta
+
+    token = register(client, email="cache_upgrade@example.com")["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    course = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Algorithms", "code": "CS200", "language": "en"},
+    ).json()
+    rm = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Graph Traversal", "week": 1, "type": "topic"}]},
+    ).json()
+    node_id = rm["nodes"][0]["id"]
+    base_time = app.state.now()
+
+    # 1. Start with syllabus only -> quiz cites syllabus
+    with app.state.database.sessions() as db:
+        db.add(
+            Source(
+                id="syl-1",
+                course_id=course["id"],
+                kind="syllabus",
+                file_name="syllabus.pdf",
+                page=1,
+                text=(
+                    "Graph Traversal uses breadth-first search with a queue for shortest paths. "
+                    "Depth-first search explores vertices recursively using a discovery stack. "
+                    "Topological ordering sequences directed acyclic graphs in linear time."
+                ),
+                created_at=base_time - timedelta(minutes=10),
+            )
+        )
+        db.commit()
+
+    r1 = client.get(f"/api/v1/roadmap-nodes/{node_id}/assessment", headers=headers)
+    assert r1.status_code == 200
+    q1 = r1.json()["questions"]
+    assert len(q1) == 3
+    assert all(q["source_id"] == "syl-1" for q in q1)
+
+    # 2. Add real material A -> cached syllabus quiz must upgrade to material A
+    with app.state.database.sessions() as db:
+        db.add(
+            Source(
+                id="mat-a",
+                course_id=course["id"],
+                kind="material",
+                file_name="notes_a.pdf",
+                page=1,
+                text=(
+                    "Graph Traversal explores vertices across adjacency lists systematically. "
+                    "Queues maintain frontier vertices during breadth-first search execution. "
+                    "Stacks support backtracking during recursive depth-first graph exploration."
+                ),
+                created_at=base_time - timedelta(minutes=5),
+            )
+        )
+        db.commit()
+
+    r2 = client.get(f"/api/v1/roadmap-nodes/{node_id}/assessment", headers=headers)
+    assert r2.status_code == 200
+    q2 = r2.json()["questions"]
+    assert len(q2) == 3
+    assert all(q["source_id"] == "mat-a" for q in q2)
+
+    # 3. Simulate quiz q2 created earlier, then material B added before r3 (and before now)
+    from sqlalchemy import update
+
+    from assistant.backend.models import FormativeAssessment
+
+    with app.state.database.sessions() as db:
+        db.execute(
+            update(FormativeAssessment)
+            .where(FormativeAssessment.node_id == node_id)
+            .values(created_at=base_time - timedelta(minutes=2))
+        )
+        db.add(
+            Source(
+                id="mat-b",
+                course_id=course["id"],
+                kind="material",
+                file_name="notes_b.pdf",
+                page=1,
+                text=(
+                    "Graph Traversal detects cycles using three-color vertex marking arrays. "
+                    "Connected components partition undirected graphs into maximal reachable sets. "
+                    "Topological sorting orders directed acyclic graphs without backward edges."
+                ),
+                created_at=base_time - timedelta(minutes=1),
+            )
+        )
+        db.commit()
+
+    r3 = client.get(f"/api/v1/roadmap-nodes/{node_id}/assessment", headers=headers)
+    assert r3.status_code == 200
+    q3 = r3.json()["questions"]
+    assert 3 <= len(q3) <= 5
+    assert {q["source_id"] for q in q3} == {"mat-a", "mat-b"}
+
+    # 4. Repeating GET with no newer sources serves the cached set (no regeneration)
+    r4 = client.get(f"/api/v1/roadmap-nodes/{node_id}/assessment", headers=headers)
+    assert r4.status_code == 200
+    q4 = r4.json()["questions"]
+    assert [q["id"] for q in q4] == [q["id"] for q in q3]

@@ -716,7 +716,27 @@ def _collect_sentences(
     sentences.sort(
         key=lambda item: (overview_by_passage[id(item[0])], -len(topic & _tokens(item[1])))
     )  # stable
-    return sentences, list(dict.fromkeys(extracted_terms + distractor_pool)), extracted_terms
+    # Interleave sentences round-robin by file within each overview tier so one file
+    # cannot claim every synthesized slot.
+    interleaved: list[tuple[SourcePassage, str]] = []
+    for is_overview in (False, True):
+        by_file: dict[str, list[tuple[SourcePassage, str]]] = {}
+        for item in sentences:
+            if overview_by_passage[id(item[0])] is is_overview:
+                file_key = item[0].source_ref.split(" · ", 1)[0]
+                by_file.setdefault(file_key, []).append(item)
+        buckets = list(by_file.values())
+        depth = 0
+        while True:
+            added = False
+            for bucket in buckets:
+                if depth < len(bucket):
+                    interleaved.append(bucket[depth])
+                    added = True
+            if not added:
+                break
+            depth += 1
+    return interleaved, list(dict.fromkeys(extracted_terms + distractor_pool)), extracted_terms
 
 
 def _explanation_for(p: SourcePassage, sent: str, language: str) -> str:
@@ -1103,20 +1123,26 @@ def _build_llm_prompt(
         for p in passages[:5]
     )
     header = f"Topic: {topic_title}\nLanguage: {lang_label}\nTarget items: {count}\n"
+    distinct_files = {p.source_ref.split(" · ", 1)[0] for p in passages[:5]}
+    spread_hint = (
+        " Spread questions across the different source files provided rather than citing only one file."
+        if len(distinct_files) >= 2
+        else ""
+    )
     if mode == "mixed":
         instruction = (
             f"Author {count} formative items spanning multiple_choice, true_false, fill_blank, "
             f"and short_answer strictly from the passages below. Keep every prompt, choice, "
             f"expected_answer, and explanation strictly in {lang_label}; never mix English and "
             "Vietnamese. Every JSON item must include kind, source_page, and an exact quote "
-            "copied verbatim from the corresponding passage."
+            f"copied verbatim from the corresponding passage.{spread_hint}"
         )
         return FORMATIVE_MIXED_SYSTEM_PROMPT, FORMATIVE_MIXED_JSON_SCHEMA, f"{header}{instruction}\n\n{wrapped}"
     instruction = (
         f"You must generate {count} formative multiple-choice questions strictly from the passages "
         f"below. Keep every prompt, choice, and explanation strictly in {lang_label}; never mix "
         "English and Vietnamese. Each JSON item must include source_page and an exact quote "
-        "copied verbatim from the corresponding passage."
+        f"copied verbatim from the corresponding passage.{spread_hint}"
     )
     return FORMATIVE_SYSTEM_PROMPT, FORMATIVE_JSON_SCHEMA, f"{header}{instruction}\n\n{wrapped}"
 

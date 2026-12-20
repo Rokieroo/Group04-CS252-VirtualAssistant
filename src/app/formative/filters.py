@@ -31,6 +31,10 @@ _META_QUESTION_RE = re.compile(
 _CONTENTS_HEADING_RE = re.compile(
     r"^\s*(?:table\s+of\s+contents|contents|mục\s+lục)\s*$", re.IGNORECASE | re.MULTILINE
 )
+_REFERENCES_HEADING_RE = re.compile(
+    r"^\s*(?:references|bibliography|works\s+cited|tài\s+liệu\s+tham\s+khảo)\s*:?\s*$",
+    re.IGNORECASE,
+)
 # "2.3 Derivatives and rates of change ........ 45" or "Chapter 3 Limits 112". A plain
 # "1. Find f(2) when x = 4" exercise line is not one: it needs leaders, a chapter word
 # or a two-level number, and no "=" or "?".
@@ -58,6 +62,12 @@ _OVERVIEW_MARKERS = (
     "đề cương",
     "kế hoạch giảng dạy",
     "phương pháp đánh giá",
+    "grading rubric",
+    "course schedule",
+    "attendance policy",
+    "lịch trình giảng dạy",
+    "đánh giá học phần",
+    "tài liệu học tập",
 )
 _SYLLABUS_NAME_RE = re.compile(r"syllabus|đề\s*cương|de[\s_-]*cuong|outline", re.IGNORECASE)
 
@@ -84,6 +94,8 @@ def is_overview_page(text: str, source_ref: str = "") -> bool:
     if _CONTENTS_HEADING_RE.search(body):
         return True
     lines = [line for line in body.splitlines() if line.strip()]
+    if any(_REFERENCES_HEADING_RE.match(line) for line in lines[:3]):
+        return True
     entries = sum(1 for line in lines if _CONTENTS_LINE_RE.match(line))
     if entries >= 4 and entries * 2 >= len(lines):
         return True
