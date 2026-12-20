@@ -56,19 +56,20 @@ def _lines(text: str) -> int:
 
 
 def _sample_indices(count: int) -> list[int]:
-    """Return up to 3 representative page indices (first, middle, last)."""
+    """Return up to 3 representative page indices (interior quartiles for 4+ pages)."""
     if count <= 3:
         return list(range(count))
-    return sorted({0, count // 2, count - 1})
+    return [count // 4, count // 2, (3 * count) // 4]
 
 
 def _layers(pages) -> list[str]:
     """Each page's text layer: pypdf's plain mode, or its layout mode for the whole file
     when plain mode broke the lines apart (text scaled through the text matrix)."""
     plain = [page.extract_text() or "" for page in pages]
-    if not pages:
+    non_empty = [idx for idx, text in enumerate(plain) if _lines(text)]
+    if not non_empty:
         return plain
-    sample_idxs = _sample_indices(len(pages))
+    sample_idxs = [non_empty[i] for i in _sample_indices(len(non_empty))]
     sample_layout: dict[int, str] = {}
     try:
         for idx in sample_idxs:

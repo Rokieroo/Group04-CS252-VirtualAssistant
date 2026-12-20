@@ -121,6 +121,17 @@ def _contains(value: str, page: str | PageIndex) -> bool:
     return needle in _key(page) or _wrapped_in(needle.split(), page)
 
 
+def _contains_any(value: str, pages: Sequence[PageIndex]) -> bool:
+    """True when ``value`` appears verbatim or wrapped across table cells on any page."""
+    needle = _key(value)
+    if not needle:
+        return False
+    if any(needle in page.folded for page in pages):
+        return True
+    words = needle.split()
+    return any(_wrapped_in(words, page) for page in pages)
+
+
 def grounded_pieces(value: str, pages: Sequence[str | PageIndex]) -> list[str]:
     """The longest runs of ``value`` written on one of ``pages``, split where the model
     joined them; a lone count ("2 tiết") or one word is not a topic of its own."""
@@ -140,16 +151,12 @@ def grounded_pieces(value: str, pages: Sequence[str | PageIndex]) -> list[str]:
             if (
                 len(piece.split()) >= 2
                 and not _LESSON_LENGTH.fullmatch(piece)
+                and _contains_any(piece, indexed)
             ):
-                needle = _key(piece)
-                if needle and (
-                    any(needle in page.folded for page in indexed)
-                    or any(_wrapped_in(needle.split(), page) for page in indexed)
-                ):
-                    if piece not in pieces:
-                        pieces.append(piece)
-                    i = j + 1
-                    break
+                if piece not in pieces:
+                    pieces.append(piece)
+                i = j + 1
+                break
         else:
             i += 1
     return pieces

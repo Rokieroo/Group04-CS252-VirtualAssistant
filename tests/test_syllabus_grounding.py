@@ -249,3 +249,42 @@ def test_deduplicated_grounded_pieces_in_same_week_do_not_warn_ungrounded():
     preview = validate_syllabus(data, [page]).to_dict()
     assert preview["parsed"]["weeks"][0]["topics"] == ["Chủ đề 11A", "1. Hệ điều hành"]
     assert not _blocking(preview, "ungrounded_field")
+
+
+def test_grounded_pieces_bounds_long_comma_separated_lookahead_and_matches_valid_pieces(
+    monkeypatch,
+):
+    from app.syllabus import grounding as grounding_mod
+
+    max_checked_spans = 0
+    checks = 0
+    original = grounding_mod._contains_any
+
+    def spy(candidate, pages):
+        nonlocal max_checked_spans, checks
+        checks += 1
+        max_checked_spans = max(max_checked_spans, len(candidate.split(",")))
+        return original(candidate, pages)
+
+    monkeypatch.setattr(grounding_mod, "_contains_any", spy)
+
+    items = [f"missing topic {i}" for i in range(25)]
+    items[2] = "valid early topic"
+    items[20] = "valid late topic"
+    value = ", ".join(items)
+    pages = ["Syllabus covers valid early topic and later valid late topic."]
+
+    assert grounded_pieces(value, pages) == ["valid early topic", "valid late topic"]
+    assert max_checked_spans <= grounding_mod._MAX_PIECE_SPANS
+    assert checks < len(items) * (len(items) + 1) // 2
+
+
+def test_grounded_pieces_wrapped_table_fallback_matches_when_substring_fails():
+    pages = [
+        "Introduction and overview without matching terms.",
+        "Course covers binary search\nCLO1 | trees in practice. | PLO2",
+    ]
+    piece = "binary search trees in practice"
+    needle = " ".join(piece.split()).casefold()
+    assert all(needle not in PageIndex.from_text(p).folded for p in pages)
+    assert grounded_pieces(f"Invented prefix - {piece}", pages) == [piece]

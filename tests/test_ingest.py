@@ -439,15 +439,17 @@ def test_pdf_sample_indices_picks_up_to_three_representative_pages():
     assert _sample_indices(1) == [0]
     assert _sample_indices(2) == [0, 1]
     assert _sample_indices(3) == [0, 1, 2]
-    assert _sample_indices(5) == [0, 2, 4]
-    assert _sample_indices(10) == [0, 5, 9]
+    assert _sample_indices(4) == [1, 2, 3]
+    assert _sample_indices(5) == [1, 2, 3]
+    assert _sample_indices(6) == [1, 3, 4]
+    assert _sample_indices(10) == [2, 5, 7]
 
 
 def test_pdf_layers_skips_full_layout_extraction_when_sample_is_clean():
     pages = [_FakePage(f"line 1\nline 2 p{i}", f"line 1\nline 2 p{i}") for i in range(6)]
     result = _layers(pages)
     assert result == [f"line 1\nline 2 p{i}" for i in range(6)]
-    assert [p.layout_calls for p in pages] == [1, 0, 0, 1, 0, 1]
+    assert [p.layout_calls for p in pages] == [0, 1, 0, 1, 1, 0]
 
 
 def test_pdf_layers_uses_layout_mode_for_fragmented_pages_without_resampling():
@@ -457,3 +459,42 @@ def test_pdf_layers_uses_layout_mode_for_fragmented_pages_without_resampling():
     result = _layers(pages)
     assert result == ["W1 | Intro | CLO1 | Lecture"] * 6
     assert [p.layout_calls for p in pages] == [1, 1, 1, 1, 1, 1]
+
+
+def test_pdf_layers_all_empty_pages_make_zero_layout_calls():
+    pages = [_FakePage("", "") for _ in range(5)]
+    assert _layers(pages) == [""] * 5
+    assert [p.layout_calls for p in pages] == [0] * 5
+
+
+def test_pdf_layers_clean_cover_and_last_page_still_select_layout_for_fragmented_body():
+    clean_cover = "Course Syllabus\nDepartment of CS"
+    clean_last = "End of Document\nReferences"
+    frag_plain = "W1\nIntro\nCLO1\nLecture"
+    frag_layout = "W1   Intro   CLO1   Lecture"
+    pages = [
+        _FakePage(clean_cover, clean_cover),
+        *(_FakePage(frag_plain, frag_layout) for _ in range(4)),
+        _FakePage(clean_last, clean_last),
+    ]
+    result = _layers(pages)
+    assert result == [
+        clean_cover,
+        *["W1 | Intro | CLO1 | Lecture"] * 4,
+        clean_last,
+    ]
+    assert [p.layout_calls for p in pages] == [1, 1, 1, 1, 1, 1]
+
+
+def test_pdf_layers_falls_back_to_plain_when_layout_sampling_raises():
+    class _FailingLayoutPage(_FakePage):
+        def extract_text(self, extraction_mode: str | None = None) -> str:
+            if extraction_mode == "layout":
+                self.layout_calls += 1
+                raise RuntimeError("font error in layout mode")
+            return self._plain
+
+    plain = "W1\nIntro\nCLO1\nLecture"
+    pages = [_FailingLayoutPage(plain, "") for _ in range(5)]
+    assert _layers(pages) == [plain] * 5
+    assert sum(p.layout_calls for p in pages) == 1
