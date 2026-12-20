@@ -1,5 +1,6 @@
 import { TabList, Tab } from "@astryxdesign/core/TabList";
 import { manuallyReviewable, warningKey } from "../../api/syllabus";
+import { DateField } from "../../components/DateField";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SyllabusDraft, Warning } from "../../api/core";
 type Sections = Pick<
@@ -156,21 +157,38 @@ export function SyllabusReview({
                     language: "Language",
                   }[key]
                 }
-                <input
-                  type={key.startsWith("term_") ? "date" : "text"}
-                  value={draft.course?.[key]?.value ?? ""}
-                  onChange={(e) =>
-                    update({
-                      course: {
-                        ...draft.course,
-                        [key]: {
-                          ...draft.course?.[key],
-                          value: e.target.value,
+                {key.startsWith("term_") ? (
+                  <DateField
+                    value={String(draft.course?.[key]?.value ?? "")}
+                    onChange={(val) =>
+                      update({
+                        course: {
+                          ...draft.course,
+                          [key]: {
+                            ...draft.course?.[key],
+                            value: val,
+                          },
                         },
-                      },
-                    })
-                  }
-                />
+                      })
+                    }
+                  />
+                ) : (
+                  <input
+                    type="text"
+                    value={draft.course?.[key]?.value ?? ""}
+                    onChange={(e) =>
+                      update({
+                        course: {
+                          ...draft.course,
+                          [key]: {
+                            ...draft.course?.[key],
+                            value: e.target.value,
+                          },
+                        },
+                      })
+                    }
+                  />
+                )}
                 {sourceChip(draft.course?.[key]?.source_page)}
               </label>
             ))}
@@ -403,14 +421,13 @@ export function SyllabusReview({
                     </label>
                     <label>
                       Due date (instead of week)
-                      <input
-                        type="date"
+                      <DateField
                         value={a.due_date ?? ""}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           editRow("assessments", i, {
-                            due_date: e.target.value,
+                            due_date: val,
                             resolved_week: undefined,
-                            due_week: e.target.value ? null : a.due_week,
+                            due_week: val ? null : a.due_week,
                           })
                         }
                       />
