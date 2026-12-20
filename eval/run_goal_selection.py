@@ -65,6 +65,8 @@ def evaluate_goal_cases(path: Path = DATASET) -> dict[str, Any]:
         prereq_recall = (
             (len(prereqs) - len(missing_prereqs)) / len(prereqs) if prereqs else 1.0
         )
+        # Share of mapped courses that are expected targets or their prerequisites.
+        precision = len(mapped_set & {*expected, *prereqs}) / len(mapped_set) if mapped_set else 0.0
         ok = not missing_targets and not missing_prereqs and not violated_exclusions
         passed += int(ok)
         results.append(
@@ -76,6 +78,7 @@ def evaluate_goal_cases(path: Path = DATASET) -> dict[str, Any]:
                 "mapped": mapped,
                 "target_recall": target_recall,
                 "prereq_recall": prereq_recall,
+                "precision": precision,
                 "missing_targets": missing_targets,
                 "missing_prereqs": missing_prereqs,
                 "violated_exclusions": violated_exclusions,
@@ -94,6 +97,7 @@ def evaluate_goal_cases(path: Path = DATASET) -> dict[str, Any]:
         "mean_prereq_recall": (
             sum(r["prereq_recall"] for r in results) / total if total else 0.0
         ),
+        "mean_precision": sum(r["precision"] for r in results) / total if total else 0.0,
         "results": results,
     }
 
@@ -116,7 +120,8 @@ def main() -> int:
     print(
         f"Summary: {summary['passed']}/{summary['total']} passed "
         f"(target_recall={summary['mean_target_recall']:.0%}, "
-        f"prereq_recall={summary['mean_prereq_recall']:.0%})"
+        f"prereq_recall={summary['mean_prereq_recall']:.0%}, "
+        f"precision={summary['mean_precision']:.0%})"
     )
     return 0 if summary["passed"] == summary["total"] else 1
 

@@ -422,6 +422,10 @@ def _stem_token(tok: str) -> str:
     return tok
 
 
+# Courses scoring below this share of the best BM25 score are dropped (precision vs recall, eval/run_goal_selection.py).
+_GOAL_MATCH_RATIO = 0.6
+
+
 def _bm25_tokens(text: str) -> list[str]:
     """Tokenize EN/VI text with punctuation stripping and phrase-weighted bigrams for BM25.
 
@@ -830,7 +834,7 @@ def _map_goal_to_courses_with_details(
     top_score = max(candidate_scores.values(), default=0.0)
     matched: set[str] = set()
     for cid, score in candidate_scores.items():
-        if cid in alias_matched_ids or top_score <= 0.0 or score >= top_score * 0.25:
+        if cid in alias_matched_ids or top_score <= 0.0 or score >= top_score * _GOAL_MATCH_RATIO:
             matched.add(cid)
 
     expanded = _expand_with_prereqs(matched, edges, all_ids)

@@ -41,7 +41,7 @@ const MAP = {
   up_next: null,
   term_progress_pct: 0,
   tiers: [{ tier: 1, label: "Foundation" }],
-  courses: [{ id: "crs_1", roadmap_id: "rm_1", code: "CS161", title: "Intro to Programming", tier: 1, status: "available", progress_pct: 0, origin: "curriculum_seed" }],
+  courses: [{ id: "crs_1", roadmap_id: "rm_1", code: "CS161", title: "Intro to Programming", tier: 1, status: "available", progress_pct: 0, origin: "curriculum_seed", selection_reason: "Matches your backend goal" }],
   edges: [],
 };
 
@@ -61,7 +61,7 @@ function api(calls: { method: string; path: string; body: unknown }[], me: Recor
     if (path === "/onboarding/diagnostic:start") return start;
     if (path === "/onboarding/diagnostic/diag_1:submit") {
       seeded = true;
-      return { diagnostic_summary: { score_pct: 50, skill_bands: [{ area: "Programming Basics", level: "intermediate", score_pct: 50 }] }, program_map: MAP };
+      return { diagnostic_summary: { score_pct: 50, skill_bands: [{ area: "Programming Basics", level: "intermediate", score_pct: 50 }] }, program_map: MAP, pacing_warning: "Needs 12 h/week to finish by your deadline." };
     }
     return undefined;
   };
@@ -120,6 +120,9 @@ describe("Self-study gate", () => {
         { question_id: "dq_2", selected_index: null, unsure: true },
       ],
     });
+    // #557: the pacing warning and why each course was picked reach the learner.
+    expect(await screen.findByText("Needs 12 h/week to finish by your deadline.")).toBeTruthy();
+    expect(await screen.findByText(/Intro to Programming: Matches your backend goal/, undefined, { timeout: 3000 })).toBeTruthy();
     act(() => fireEvent.click(skip));
     await waitFor(() => expect(location.hash).toBe("#program"), { timeout: 3000 });
   });

@@ -41,6 +41,8 @@ export interface DiagnosticResult<Map> {
     skill_bands: { area: string; level: SelfLevel; score_pct: number }[];
   };
   program_map: Map;
+  /** Set when the chosen weekly hours cannot finish the plan by the deadline (#557). */
+  pacing_warning?: string | null;
 }
 
 export function startDiagnostic(body: {

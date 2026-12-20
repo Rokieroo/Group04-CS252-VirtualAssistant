@@ -36,6 +36,8 @@ export interface ProgramCourse {
   status?: string | null;
   progress_pct?: number | null;
   origin?: string | null;
+  /** Why the goal-first gate picked this course (#557); only on the diagnostic result. */
+  selection_reason?: string | null;
 }
 export interface ProgramEdge {
   parent_course_id: string;
