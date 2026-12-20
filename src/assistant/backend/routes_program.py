@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
+
+from app.llm import can_invoke_llm
 
 from .dependencies import DB, LLM, CurrentUser
 from .formative_repository import get_or_create_stage_assessment
@@ -26,6 +28,15 @@ from .program_repository import (
     build_program_map,
     import_program_curriculum,
     propose_and_save_course_prereqs,
+    will_invoke_program_import_llm,
+)
+from .rate_limit import (
+    PROGRAM_IMPORT_PER_DAY,
+    PROGRAM_IMPORT_PER_MINUTE,
+    PROGRAM_PREREQS_PER_DAY,
+    PROGRAM_PREREQS_PER_MINUTE,
+    enforce_rate_limit,
+    rate_limit_response,
 )
 from .routes_courses import owned_course
 from .schemas import (
@@ -71,7 +82,12 @@ def get_program_map(request: Request, db: DB, user: CurrentUser):
     return build_program_map(db, user, request.app.state.now())
 
 
-@router.post("/program-map:import", response_model=ProgramMapViewOut, status_code=201)
+@router.post(
+    "/program-map:import",
+    response_model=ProgramMapViewOut,
+    status_code=201,
+    responses=rate_limit_response("Program import rate limit reached"),
+)
 def post_program_map_import(
     data: ProgramImportIn,
     request: Request,
@@ -84,6 +100,16 @@ def post_program_map_import(
     if "language" not in data.model_fields_set:
         # The schema's "vi" default is not a choice: let the curriculum decide (#530).
         payload["language"] = None
+    if will_invoke_program_import_llm(db, user, payload, llm):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "program_import",
+            per_minute=PROGRAM_IMPORT_PER_MINUTE,
+            per_day=PROGRAM_IMPORT_PER_DAY,
+            detail="Program import rate limit reached",
+            now_fn=request.app.state.now,
+        )
     try:
         return import_program_curriculum(
             db,
@@ -96,14 +122,38 @@ def post_program_map_import(
         raise HTTPException(422, str(exc)) from None
 
 
-@router.post("/program-map/prereqs:propose", response_model=ProgramPrereqProposeOut)
+@router.post(
+    "/program-map/prereqs:propose",
+    response_model=ProgramPrereqProposeOut,
+    responses=rate_limit_response("Prerequisite proposal rate limit reached"),
+)
 def post_program_prereqs_propose(
+    request: Request,
     db: DB,
     user: CurrentUser,
     llm: LLM,
     persist: bool = Query(True),
 ):
     """Infer cycle-free cross-course prerequisite edges across owned courses (#329)."""
+    if can_invoke_llm(llm):
+        course_count = (
+            db.scalar(
+                select(func.count())
+                .select_from(Course)
+                .where(Course.owner_id == user.id)
+            )
+            or 0
+        )
+        if course_count >= 2:
+            enforce_rate_limit(
+                db,
+                user.id,
+                "program_prereqs",
+                per_minute=PROGRAM_PREREQS_PER_MINUTE,
+                per_day=PROGRAM_PREREQS_PER_DAY,
+                detail="Prerequisite proposal rate limit reached",
+                now_fn=request.app.state.now,
+            )
     return propose_and_save_course_prereqs(db, user, llm=llm, persist=persist)
 
 

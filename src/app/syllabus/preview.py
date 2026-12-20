@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Callable
 
 from app.ingest.pdf import GARBLED_MIN as _GARBLED_MIN
 from app.ingest.pdf import garbled_char_count
@@ -191,7 +192,12 @@ def _preview_contract(parsed: dict) -> dict:
     }
 
 
-def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> SyllabusPreview:
+def preview_syllabus(
+    pages: list[str],
+    client: LLMClient | None = None,
+    *,
+    before_llm: Callable[[], None] | None = None,
+) -> SyllabusPreview:
     """Extract syllabus/curriculum parts; uncited fields are removed and become warnings.
 
     A client is always explicit: offline extraction never silently invokes a provider.
@@ -254,6 +260,8 @@ def preview_syllabus(pages: list[str], client: LLMClient | None = None) -> Sylla
         program_courses = offline_courses if input_type == "program_curriculum" else []
         program_edges = offline_edges if input_type == "program_curriculum" else []
     else:
+        if before_llm is not None:
+            before_llm()
         try:
             model_draft = extract_with_llm(
                 _CheckedClient(
