@@ -578,3 +578,876 @@ resources:
     level: k12
     course: "Toán lớp 11 (Việt Nam)"
     subjects: [k12.trigonometry]
+
+  # === Issue #558: Core IT/CS courses & 3 K-12 subjects ========================
+  # Vetted sources across MIT OCW, OpenStax, Python/PostgreSQL/MDN/cppreference
+  # docs, Stanford/Princeton/UW-Madison/Berkeley courseware, Wikipedia, and
+  # Wikibooks (strictly following ADR 004 and data/policy/catalog_sources.yaml).
+
+  # --- prog / prog.basics / prog.systems: NMLT & KTLT --------------------------
+
+  - title: "12.1 Recursion basics"
+    url: https://openstax.org/books/introduction-python-programming/pages/12-1-recursion-basics
+    license: CC-BY-4.0
+    kind: book
+    course: Introduction to Python Programming
+    subjects: [prog, prog.basics]
+
+  - title: "14.1 Reading from files"
+    url: https://openstax.org/books/introduction-python-programming/pages/14-1-reading-from-files
+    license: CC-BY-4.0
+    kind: book
+    course: Introduction to Python Programming
+    subjects: [prog, prog.basics]
+
+  - title: "4. More Control Flow Tools"
+    url: https://docs.python.org/3/tutorial/controlflow.html
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [prog, prog.basics]
+
+  - title: "5. Data Structures"
+    url: https://docs.python.org/3/tutorial/datastructures.html
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [prog, prog.basics, ds.lists]
+
+  - title: "7. Input and output"
+    url: https://docs.python.org/3/tutorial/inputoutput.html
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [prog, prog.basics]
+
+  - title: "Lecture 2: Branching and Iteration"
+    url: https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-2-branching-and-iteration/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "6.0001"
+    year: 2016
+    course: Introduction to Computer Science and Programming in Python
+    subjects: [prog, prog.basics]
+
+  - title: "Lecture 4: Decomposition, Abstraction, and Functions"
+    url: https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-4-decomposition-abstraction-and-functions/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "6.0001"
+    year: 2016
+    course: Introduction to Computer Science and Programming in Python
+    subjects: [prog, prog.basics]
+
+  - title: "Pointer declaration"
+    url: https://en.cppreference.com/w/c/language/pointer
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [prog, prog.basics, prog.systems]
+
+  - title: "Struct declaration"
+    url: https://en.cppreference.com/w/c/language/struct
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [prog, prog.basics, prog.systems]
+
+  - title: "Variable (high-level programming language)"
+    url: https://en.wikipedia.org/wiki/Variable_(computer_science)
+    license: CC-BY-SA-4.0
+    subjects: [prog, prog.basics]
+
+  - title: "Control flow"
+    url: https://en.wikipedia.org/wiki/Control_flow
+    license: CC-BY-SA-4.0
+    subjects: [prog, prog.basics]
+
+  - title: "Function (computer programming)"
+    url: https://en.wikipedia.org/wiki/Function_(computer_programming)
+    license: CC-BY-SA-4.0
+    subjects: [prog, prog.basics]
+
+  - title: "Recursion (computer science)"
+    url: https://en.wikipedia.org/wiki/Recursion_(computer_science)
+    license: CC-BY-SA-4.0
+    subjects: [prog, prog.basics, ds.algorithms]
+
+  - title: "Pointer (computer programming)"
+    url: https://en.wikipedia.org/wiki/Pointer_(computer_programming)
+    license: CC-BY-SA-4.0
+    subjects: [prog, prog.basics]
+
+  # --- prog.oop: Object-Oriented Programming -----------------------------------
+  - title: "11.1 Object-oriented programming basics"
+    url: https://openstax.org/books/introduction-python-programming/pages/11-1-object-oriented-programming-basics
+    license: CC-BY-4.0
+    kind: book
+    course: Introduction to Python Programming
+    subjects: [prog, prog.oop]
+
+  - title: "9. Classes"
+    url: https://docs.python.org/3/tutorial/classes.html
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [prog, prog.oop]
+
+  - title: "Object-oriented programming"
+    url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Advanced_JavaScript_objects/Object-oriented_programming
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [prog, prog.oop]
+
+  - title: "Lecture 9: Python Classes and Inheritance"
+    url: https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-9-python-classes-and-inheritance/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "6.0001"
+    year: 2016
+    course: Introduction to Computer Science and Programming in Python
+    subjects: [prog, prog.oop]
+
+  - title: "Encapsulation (computer programming)"
+    url: https://en.wikipedia.org/wiki/Encapsulation_(computer_programming)
+    license: CC-BY-SA-4.0
+    subjects: [prog.oop]
+
+  - title: "Inheritance (object-oriented programming)"
+    url: https://en.wikipedia.org/wiki/Inheritance_(object-oriented_programming)
+    license: CC-BY-SA-4.0
+    subjects: [prog.oop]
+
+  - title: "Polymorphism (computer science)"
+    url: https://en.wikipedia.org/wiki/Polymorphism_(computer_science)
+    license: CC-BY-SA-4.0
+    subjects: [prog.oop]
+
+  # --- math.calculus / math.analysis / math.optimization: Calculus -------------
+  - title: "3.1 Defining the Derivative"
+    url: https://openstax.org/books/calculus-volume-1/pages/3-1-defining-the-derivative
+    license: CC-BY-NC-SA-4.0
+    kind: book
+    course: Calculus Volume 1
+    subjects: [math.analysis, math.calculus]
+
+  - title: "3.6 The Chain Rule"
+    url: https://openstax.org/books/calculus-volume-1/pages/3-6-the-chain-rule
+    license: CC-BY-NC-SA-4.0
+    kind: book
+    course: Calculus Volume 1
+    subjects: [math.calculus]
+
+  - title: "5.2 The Definite Integral"
+    url: https://openstax.org/books/calculus-volume-1/pages/5-2-the-definite-integral
+    license: CC-BY-NC-SA-4.0
+    kind: book
+    course: Calculus Volume 1
+    subjects: [math.analysis, math.calculus]
+
+  - title: "4.3 Partial Derivatives"
+    url: https://openstax.org/books/calculus-volume-3/pages/4-3-partial-derivatives
+    license: CC-BY-NC-SA-4.0
+    kind: book
+    course: Calculus Volume 3
+    subjects: [math.calculus]
+
+  - title: "4.7 Maxima/Minima Problems"
+    url: https://openstax.org/books/calculus-volume-3/pages/4-7-maxima-minima-problems
+    license: CC-BY-NC-SA-4.0
+    kind: book
+    course: Calculus Volume 3
+    subjects: [math.analysis, math.calculus, math.optimization]
+
+  - title: "Single Variable Calculus"
+    url: https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "18.01SC"
+    year: 2010
+    course: Single Variable Calculus
+    subjects: [math.analysis, math.calculus, math.optimization]
+
+  - title: "Multivariable Calculus"
+    url: https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "18.02SC"
+    year: 2010
+    course: Multivariable Calculus
+    subjects: [math.analysis, math.calculus]
+
+  - title: "Derivative"
+    url: https://en.wikipedia.org/wiki/Derivative
+    license: CC-BY-SA-4.0
+    subjects: [math.calculus]
+
+  - title: "Partial derivative"
+    url: https://en.wikipedia.org/wiki/Partial_derivative
+    license: CC-BY-SA-4.0
+    subjects: [math.calculus]
+
+  - title: "Integral"
+    url: https://en.wikipedia.org/wiki/Integral
+    license: CC-BY-SA-4.0
+    subjects: [math.analysis, math.calculus, math.optimization]
+
+  # --- math.algebra / math.linear: Linear Algebra ------------------------------
+  - title: "Linear Algebra"
+    url: https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "18.06SC"
+    year: 2011
+    course: Linear Algebra
+    subjects: [math.algebra, math.linear]
+
+  - title: "Unit II: Least Squares, Determinants and Eigenvalues"
+    url: https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "18.06SC"
+    year: 2011
+    course: Linear Algebra
+    subjects: [math.linear]
+
+  - title: "11.5 Matrices and Matrix Operations"
+    url: https://openstax.org/books/algebra-and-trigonometry-2e/pages/11-5-matrices-and-matrix-operations
+    license: CC-BY-NC-SA-4.0
+    kind: book
+    course: Algebra and Trigonometry 2e
+    subjects: [math.algebra, math.linear]
+
+  - title: "Linear algebra"
+    url: https://numpy.org/doc/stable/reference/routines.linalg.html
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [math.algebra, math.linear]
+
+  - title: "System of linear equations"
+    url: https://en.wikipedia.org/wiki/System_of_linear_equations
+    license: CC-BY-SA-4.0
+    subjects: [math.algebra, math.linear]
+
+  - title: "Rank (linear algebra)"
+    url: https://en.wikipedia.org/wiki/Rank_(linear_algebra)
+    license: CC-BY-SA-4.0
+    subjects: [math.linear]
+
+  - title: "Eigenvalues and eigenvectors"
+    url: https://en.wikipedia.org/wiki/Eigenvalues_and_eigenvectors
+    license: CC-BY-SA-4.0
+    subjects: [math.linear]
+
+  - title: "Singular value decomposition"
+    url: https://en.wikipedia.org/wiki/Singular_value_decomposition
+    license: CC-BY-SA-4.0
+    subjects: [math.linear]
+
+  # --- ds / ds.lists / ds.trees / ds.algorithms: Data Structures & Algorithms --
+  - title: "Introduction to Algorithms"
+    url: https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "6.006"
+    year: 2020
+    course: Introduction to Algorithms
+    subjects: [ds, ds.algorithms]
+
+  - title: "Big-O Algorithm Complexity Cheat Sheet (Know Thy Complexities!) @ericdrowell"
+    url: https://www.bigocheatsheet.com/
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ds, ds.algorithms]
+
+  - title: "Lecture 16: Dijkstra"
+    url: https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/resources/lecture-16-dijkstra/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "6.006"
+    year: 2011
+    course: Introduction to Algorithms
+    subjects: [ds.algorithms, ds.trees]
+
+  - title: "Balanced Search Trees"
+    url: https://algs4.cs.princeton.edu/33balanced/
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ds.trees]
+
+  - title: "AVL Tree Visualzation"
+    url: https://www.cs.usfca.edu/~galles/visualization/AVLtree.html
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ds.trees]
+
+  - title: "CS106B Heaps"
+    url: https://web.stanford.edu/class/archive/cs/cs106b/cs106b.1206/lectures/heaps/
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ds.trees]
+
+  - title: "Undirected Graphs"
+    url: https://algs4.cs.princeton.edu/41graph/
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ds.trees, ds.algorithms]
+
+  - title: "1. Introduction"
+    url: https://opendatastructures.org/ods-python/1_Introduction.html
+    license: CC-BY-4.0
+    kind: book
+    subjects: [ds, ds.lists]
+
+  - title: "5. Hash Tables"
+    url: https://opendatastructures.org/ods-python/5_Hash_Tables.html
+    license: CC-BY-4.0
+    kind: book
+    subjects: [ds]
+
+  - title: "Breadth First Search"
+    url: https://cp-algorithms.com/graph/breadth-first-search.html
+    license: CC-BY-SA-4.0
+    kind: reading
+    subjects: [ds.trees, ds.algorithms]
+
+  - title: "Dijkstra"
+    url: https://cp-algorithms.com/graph/dijkstra.html
+    license: CC-BY-SA-4.0
+    kind: reading
+    subjects: [ds.algorithms]
+
+  - title: "Linked list"
+    url: https://en.wikipedia.org/wiki/Linked_list
+    license: CC-BY-SA-4.0
+    subjects: [ds, ds.lists]
+
+  - title: "Sorting algorithm"
+    url: https://en.wikipedia.org/wiki/Sorting_algorithm
+    license: CC-BY-SA-4.0
+    subjects: [ds.algorithms]
+
+  - title: "Binary heap"
+    url: https://en.wikipedia.org/wiki/Binary_heap
+    license: CC-BY-SA-4.0
+    subjects: [ds.trees]
+
+  - title: "Hash table"
+    url: https://en.wikipedia.org/wiki/Hash_table
+    license: CC-BY-SA-4.0
+    subjects: [ds]
+
+  # --- math.probability / math.stats: Probability and Statistics ---------------
+  - title: "3.1 Terminology"
+    url: https://openstax.org/books/introductory-statistics-2e/pages/3-1-terminology
+    license: CC-BY-4.0
+    kind: book
+    course: Introductory Statistics 2e
+    subjects: [math.probability, math.stats]
+
+  - title: "4.1 Probability Distribution Function (PDF) for a Discrete Random Variable"
+    url: https://openstax.org/books/introductory-statistics-2e/pages/4-1-probability-distribution-function-pdf-for-a-discrete-random-variable
+    license: CC-BY-4.0
+    kind: book
+    course: Introductory Statistics 2e
+    subjects: [math.probability, math.stats]
+
+  - title: "6.1 The Standard Normal Distribution"
+    url: https://openstax.org/books/introductory-statistics-2e/pages/6-1-the-standard-normal-distribution
+    license: CC-BY-4.0
+    kind: book
+    course: Introductory Statistics 2e
+    subjects: [math.probability, math.stats]
+
+  - title: "9.1 Null and Alternative Hypotheses"
+    url: https://openstax.org/books/introductory-statistics-2e/pages/9-1-null-and-alternative-hypotheses
+    license: CC-BY-4.0
+    kind: book
+    course: Introductory Statistics 2e
+    subjects: [math.stats]
+
+  - title: "Introduction to Probability and Statistics"
+    url: https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/
+    license: CC-BY-NC-SA-4.0
+    kind: course
+    code: "18.05"
+    year: 2022
+    course: Introduction to Probability and Statistics
+    subjects: [math.probability, math.stats]
+
+  - title: "Probabilistic Systems Analysis and Applied Probability"
+    url: https://ocw.mit.edu/courses/6-041sc-probabilistic-systems-analysis-and-applied-probability-fall-2013/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "6.041SC"
+    year: 2013
+    course: Probabilistic Systems Analysis and Applied Probability
+    subjects: [math.probability, math.stats]
+
+  - title: "Bayes' theorem"
+    url: https://en.wikipedia.org/wiki/Bayes%27_theorem
+    license: CC-BY-SA-4.0
+    subjects: [math.probability, math.stats]
+
+  - title: "Random variable"
+    url: https://en.wikipedia.org/wiki/Random_variable
+    license: CC-BY-SA-4.0
+    subjects: [math.probability]
+
+  - title: "Normal distribution"
+    url: https://en.wikipedia.org/wiki/Normal_distribution
+    license: CC-BY-SA-4.0
+    subjects: [math.probability]
+
+  - title: "Maximum likelihood estimation"
+    url: https://en.wikipedia.org/wiki/Maximum_likelihood_estimation
+    license: CC-BY-SA-4.0
+    subjects: [math.stats]
+
+  # --- db / db.sql / db.design / db.transactions: Database Systems -------------
+  - title: "Database Systems"
+    url: https://ocw.mit.edu/courses/6-830-database-systems-fall-2010/
+    license: CC-BY-NC-SA-4.0
+    kind: course
+    code: "6.830"
+    year: 2010
+    course: Database Systems
+    subjects: [db, db.sql]
+
+  - title: "Introduction to Relational Algebra in DBMS"
+    url: https://www.geeksforgeeks.org/introduction-of-relational-algebra-in-dbms/
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [db, db.sql]
+
+  - title: "Introduction to Database Normalization"
+    url: https://www.geeksforgeeks.org/database-normalization-introduction/
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [db.design]
+
+  - title: "Boyce–Codd normal form"
+    url: https://en.wikipedia.org/wiki/Boyce%E2%80%93Codd_normal_form
+    license: CC-BY-SA-4.0
+    subjects: [db.design]
+
+  - title: "Use The Index, Luke: SQL Indexing and Tuning e-Book"
+    url: https://use-the-index-luke.com/
+    license: ALL-RIGHTS-RESERVED
+    kind: book
+    subjects: [db, db.sql, db.transactions, ds.trees]
+
+  - title: "Part 7"
+    url: https://cstack.github.io/db_tutorial/parts/part7.html
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [db, db.transactions, ds.trees]
+
+  - title: "PostgreSQL Documentation: 13.2. Transaction Isolation"
+    url: https://www.postgresql.org/docs/current/transaction-iso.html
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [db.transactions]
+
+  - title: "Query Planning"
+    url: https://www.sqlite.org/queryplanner.html
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [db.sql]
+
+  # --- os / os.process / os.memory / os.files: Operating Systems ---------------
+  - title: "OSTEP Chapter 4: The Abstraction: The Process"
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-intro.pdf
+    license: ALL-RIGHTS-RESERVED
+    kind: book
+    subjects: [os, os.process]
+
+  - title: "OSTEP Chapter 8: Scheduling: The Multi-Level Feedback Queue"
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-sched-mlfq.pdf
+    license: ALL-RIGHTS-RESERVED
+    kind: book
+    subjects: [os.process]
+
+  - title: "CPU Scheduling in Operating Systems"
+    url: https://www.geeksforgeeks.org/cpu-scheduling-in-operating-systems/
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [os.process]
+
+  - title: "OSTEP: Semaphores"
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/threads-sema.pdf
+    license: ALL-RIGHTS-RESERVED
+    kind: book
+    subjects: [os.process]
+
+  - title: "The Little Book of Semaphores"
+    url: https://greenteapress.com/semaphores/LittleBookOfSemaphores.pdf
+    license: CC-BY-NC-SA-4.0
+    kind: book
+    subjects: [os.process]
+
+  - title: "Deadlock (computer science)"
+    url: https://en.wikipedia.org/wiki/Coffman_conditions
+    license: CC-BY-SA-4.0
+    subjects: [os.process]
+
+  - title: "OSTEP: Paging: Introduction"
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-paging.pdf
+    license: ALL-RIGHTS-RESERVED
+    kind: book
+    subjects: [os.memory]
+
+  - title: "Introduction to Paging"
+    url: https://os.phil-opp.com/paging-introduction/
+    license: CC-BY-4.0
+    kind: reading
+    subjects: [os.memory]
+
+  - title: "Page Table Management"
+    url: https://www.kernel.org/doc/gorman/html/understand/understand006.html
+    license: ALL-RIGHTS-RESERVED
+    kind: book
+    subjects: [os.memory]
+
+  - title: "OSTEP: File System Implementation"
+    url: https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf
+    license: ALL-RIGHTS-RESERVED
+    kind: book
+    subjects: [os.files]
+
+  - title: "Ext4 Disk Layout"
+    url: https://ext4.wiki.kernel.org/index.php/Ext4_Disk_Layout
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [os.files]
+
+  # --- ml / ml.supervised / ml.neural / ml.clustering: Machine Learning --------
+  - title: "Machine Learning"
+    url: https://ocw.mit.edu/courses/6-867-machine-learning-fall-2006/
+    license: CC-BY-NC-SA-4.0
+    kind: course
+    code: "6.867"
+    year: 2006
+    course: Machine Learning
+    subjects: [ml, ml.supervised, ml.neural, ml.clustering]
+
+  - title: "Stanford CS229 Lecture Notes"
+    url: https://cs229.stanford.edu/main_notes.pdf
+    license: ALL-RIGHTS-RESERVED
+    kind: reading
+    subjects: [ml, ml.supervised, ml.neural, ml.clustering]
+
+  - title: "6.1 What Is Machine Learning?"
+    url: https://openstax.org/books/principles-data-science/pages/6-1-what-is-machine-learning
+    license: CC-BY-4.0
+    kind: book
+    course: Principles of Data Science
+    subjects: [ml, ml.supervised, ml.clustering, ml.neural]
+
+  - title: "Logistic regression"
+    url: https://en.wikipedia.org/wiki/Logistic_regression
+    license: CC-BY-SA-4.0
+    subjects: [ml, ml.supervised]
+
+  - title: "Bias–variance tradeoff"
+    url: https://en.wikipedia.org/wiki/Bias%E2%80%93variance_tradeoff
+    license: CC-BY-SA-4.0
+    subjects: [ml, ml.supervised]
+
+  - title: "Decision tree learning"
+    url: https://en.wikipedia.org/wiki/Decision_tree_learning
+    license: CC-BY-SA-4.0
+    subjects: [ml.supervised, ml.clustering]
+
+  - title: "Cluster analysis"
+    url: https://en.wikipedia.org/wiki/Cluster_analysis
+    license: CC-BY-SA-4.0
+    subjects: [ml.clustering]
+
+  - title: "Backpropagation"
+    url: https://en.wikipedia.org/wiki/Backpropagation
+    license: CC-BY-SA-4.0
+    subjects: [ml.neural]
+
+  # --- ai / ai.search / ai.logic / ai.nlp: Artificial Intelligence -------------
+  - title: "Artificial Intelligence"
+    url: https://ocw.mit.edu/courses/6-034-artificial-intelligence-fall-2010/
+    license: CC-BY-NC-SA-4.0
+    kind: video
+    code: "6.034"
+    year: 2010
+    course: Artificial Intelligence
+    subjects: [ai, ai.search, ai.logic]
+
+  - title: "CS188 Home Page"
+    url: https://inst.eecs.berkeley.edu/~cs188/
+    license: ALL-RIGHTS-RESERVED
+    kind: course
+    subjects: [ai, ai.search, ai.logic]
+
+  - title: "A* search algorithm"
+    url: https://en.wikipedia.org/wiki/A*_search_algorithm
+    license: CC-BY-SA-4.0
+    subjects: [ai.search]
+
+  - title: "Constraint satisfaction problem"
+    url: https://en.wikipedia.org/wiki/Constraint_satisfaction_problem
+    license: CC-BY-SA-4.0
+    subjects: [ai.search]
+
+  - title: "Bayesian network"
+    url: https://en.wikipedia.org/wiki/Bayesian_network
+    license: CC-BY-SA-4.0
+    subjects: [ai, ai.logic]
+
+  - title: "Reinforcement learning"
+    url: https://en.wikipedia.org/wiki/Reinforcement_learning
+    license: CC-BY-SA-4.0
+    subjects: [ai]
+
+  # --- K-12 Vietnam High School (Toán, Vật lí, Tin học — level: k12, lang: vi) -
+  # Toán THPT: k12.functions, k12.geometry, k12.probability
+  # (k12.trigonometry is listed above.)
+  - title: "Cấp số cộng"
+    url: https://vi.wikipedia.org/wiki/C%E1%BA%A5p_s%E1%BB%91_c%E1%BB%99ng
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.functions]
+
+  - title: "Giới hạn (toán học)"
+    url: https://vi.wikipedia.org/wiki/Gi%E1%BB%9Bi_h%E1%BA%A1n_(to%C3%A1n_h%E1%BB%8Dc)
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.functions]
+
+  - title: "Đạo hàm"
+    url: https://vi.wikipedia.org/wiki/%C4%90%E1%BA%A1o_h%C3%A0m
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.functions]
+
+  - title: "Tích phân"
+    url: https://vi.wikipedia.org/wiki/T%C3%ADch_ph%C3%A2n
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.functions]
+
+  - title: "Hình học không gian"
+    url: https://vi.wikipedia.org/wiki/H%C3%ACnh_h%E1%BB%8Dc_kh%C3%B4ng_gian
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Hệ tọa độ Descartes"
+    url: https://vi.wikipedia.org/wiki/H%E1%BB%87_t%E1%BB%8Da_%C4%91%E1%BB%99_Descartes
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Xác suất"
+    url: https://vi.wikipedia.org/wiki/X%C3%A1c_su%E1%BA%A5t
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.probability, math.probability, math.stats]
+
+  # Vật lí THPT: k12.oscillations, k12.electricity
+  - title: "Dao động điều hòa"
+    url: https://vi.wikipedia.org/wiki/Dao_%C4%91%E1%BB%99ng_%C4%91i%E1%BB%81u_h%C3%B2a
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.oscillations]
+
+  - title: "Sóng cơ học"
+    url: https://vi.wikipedia.org/wiki/S%C3%B3ng_c%C6%A1_h%E1%BB%8Dc
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.oscillations]
+
+  - title: "Điện trường"
+    url: https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87n_tr%C6%B0%E1%BB%9Dng
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.electricity]
+
+  - title: "Định luật Ohm"
+    url: https://vi.wikipedia.org/wiki/%C4%90%E1%BB%8Bnh_lu%E1%BA%ADt_Ohm
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.electricity]
+
+  # Tin học THPT: k12.digital
+  - title: "An toàn thông tin"
+    url: https://vi.wikipedia.org/wiki/An_to%C3%A0n_th%C3%B4ng_tin
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.it, k12.digital]
+
+  - title: "Công cụ tìm kiếm"
+    url: https://vi.wikipedia.org/wiki/C%C3%B4ng_c%E1%BB%A5_t%C3%ACm_ki%E1%BA%BFm
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.it, k12.digital]
+
+  - title: "Phần mềm ứng dụng"
+    url: https://vi.wikipedia.org/wiki/Ph%E1%BA%A7n_m%E1%BB%81m_%E1%BB%A9ng_d%E1%BB%A5ng
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.it, k12.digital]
+
+  # Second Vietnamese sources per K-12 topic: vi.wikipedia articles checked live
+  # on 2026-12-20 (HTTP 200; titles as each page states them).
+
+  - title: "Dãy số thực"
+    url: https://vi.wikipedia.org/wiki/D%C3%A3y_s%E1%BB%91_th%E1%BB%B1c
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.functions]
+
+  - title: "Cấp số nhân"
+    url: https://vi.wikipedia.org/wiki/C%E1%BA%A5p_s%E1%BB%91_nh%C3%A2n
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.functions]
+
+  - title: "Song song"
+    url: https://vi.wikipedia.org/wiki/Song_song
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Mặt phẳng (toán học)"
+    url: https://vi.wikipedia.org/wiki/M%E1%BA%B7t_ph%E1%BA%B3ng_%28to%C3%A1n_h%E1%BB%8Dc%29
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Vuông góc"
+    url: https://vi.wikipedia.org/wiki/Vu%C3%B4ng_g%C3%B3c
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Khoảng cách"
+    url: https://vi.wikipedia.org/wiki/Kho%E1%BA%A3ng_c%C3%A1ch
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Hình chóp"
+    url: https://vi.wikipedia.org/wiki/H%C3%ACnh_ch%C3%B3p
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.geometry]
+
+  - title: "Tổ hợp"
+    url: https://vi.wikipedia.org/wiki/T%E1%BB%95_h%E1%BB%A3p
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.probability]
+
+  - title: "Chỉnh hợp"
+    url: https://vi.wikipedia.org/wiki/Ch%E1%BB%89nh_h%E1%BB%A3p
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.probability]
+
+  - title: "Hoán vị"
+    url: https://vi.wikipedia.org/wiki/Ho%C3%A1n_v%E1%BB%8B
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.math, k12.probability]
+
+  - title: "Dao động"
+    url: https://vi.wikipedia.org/wiki/Dao_%C4%91%E1%BB%99ng
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.oscillations]
+
+  - title: "Con lắc"
+    url: https://vi.wikipedia.org/wiki/Con_l%E1%BA%AFc
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.oscillations]
+
+  - title: "Sóng"
+    url: https://vi.wikipedia.org/wiki/S%C3%B3ng
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.oscillations]
+
+  - title: "Giao thoa"
+    url: https://vi.wikipedia.org/wiki/Giao_thoa
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.oscillations]
+
+  - title: "Sóng dừng"
+    url: https://vi.wikipedia.org/wiki/S%C3%B3ng_d%E1%BB%ABng
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.oscillations]
+
+  - title: "Tụ điện"
+    url: https://vi.wikipedia.org/wiki/T%E1%BB%A5_%C4%91i%E1%BB%87n
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.electricity]
+
+  - title: "Cường độ điện trường"
+    url: https://vi.wikipedia.org/wiki/C%C6%B0%E1%BB%9Dng_%C4%91%E1%BB%99_%C4%91i%E1%BB%87n_tr%C6%B0%E1%BB%9Dng
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.electricity]
+
+  - title: "Lực tĩnh điện"
+    url: https://vi.wikipedia.org/wiki/L%E1%BB%B1c_t%C4%A9nh_%C4%91i%E1%BB%87n
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.physics, k12.electricity]
+
+  - title: "Phần mềm"
+    url: https://vi.wikipedia.org/wiki/Ph%E1%BA%A7n_m%E1%BB%81m
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.it]
+
+  - title: "Phần mềm ác ý"
+    url: https://vi.wikipedia.org/wiki/Ph%E1%BA%A7n_m%E1%BB%81m_%C3%A1c_%C3%BD
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.it, k12.digital]
+
+  - title: "Mật khẩu"
+    url: https://vi.wikipedia.org/wiki/M%E1%BA%ADt_kh%E1%BA%A9u
+    license: CC-BY-SA-4.0
+    lang: vi
+    level: k12
+    subjects: [k12.it, k12.digital]
