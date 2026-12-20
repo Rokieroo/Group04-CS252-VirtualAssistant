@@ -61,6 +61,11 @@ _WEIGHT_VALUE = re.compile(r"(\d{1,3}(?:[.,]\d+)?)\s*%?")
 _ROW_NUMBER = re.compile(r"^(?:no\.?|stt|tt|số\s*tt|#)$", re.IGNORECASE)
 _NUMBERED_HEADING = re.compile(r"^\d+(?:\.\d+)*\.?\s+\D")
 _SCHEDULE_WEEK_COL = re.compile(r"^(?:week|tuần|buổi|session)$", re.IGNORECASE)
+_SCHEDULE_ID_COL = re.compile(r"^id$", re.IGNORECASE)
+_SCHEDULE_SECTION_HEADING = re.compile(
+    r"schedule|tentative|weekly|lịch\s*(?:học|trình|giảng)|kế\s*hoạch\s*(?:giảng|dạy)|course\s+(?:content|outline)",
+    re.IGNORECASE,
+)
 _SCHEDULE_TOPIC_COL = re.compile(
     r"topic|content|subject|module|nội\s+dung|chủ\s+đề|bài\s+học",
     re.IGNORECASE,
@@ -190,12 +195,27 @@ def _schedule_table_weeks(pages: list[str]) -> list[dict]:
     weeks: list[dict] = []
     week_col: int | None = None
     topic_col: int | None = None
+    in_schedule_section = False
     for page, content in enumerate(pages, 1):
         for line in content.splitlines():
+            stripped = line.strip()
             cells = [cell.strip() for cell in line.split("|")]
+            if len(cells) == 1 and stripped:
+                if _SCHEDULE_SECTION_HEADING.search(stripped):
+                    in_schedule_section = True
+                elif _NUMBERED_HEADING.match(stripped):
+                    in_schedule_section = False
+                    week_col = topic_col = None
+                    continue
             if len(cells) > 1 and not any(_WEIGHT_CELL.search(cell) for cell in cells):
                 w_idx = next(
-                    (i for i, cell in enumerate(cells) if _SCHEDULE_WEEK_COL.match(cell)), None
+                    (
+                        i
+                        for i, cell in enumerate(cells)
+                        if _SCHEDULE_WEEK_COL.match(cell)
+                        or (in_schedule_section and _SCHEDULE_ID_COL.match(cell))
+                    ),
+                    None,
                 )
                 t_idx = next(
                     (
@@ -209,9 +229,6 @@ def _schedule_table_weeks(pages: list[str]) -> list[dict]:
                     week_col, topic_col = w_idx, t_idx
                     continue
             if week_col is not None and any(_WEIGHT_CELL.search(cell) for cell in cells):
-                week_col = topic_col = None
-                continue
-            if len(cells) == 1 and _NUMBERED_HEADING.match(line.strip()):
                 week_col = topic_col = None
                 continue
             if (

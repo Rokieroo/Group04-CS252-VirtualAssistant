@@ -190,10 +190,44 @@ def test_rows_that_repeat_by_design(title, exam, review):
         ("2.1. Ứng dụng trong hình học phẳng", False),
         ("Part Introduction", False),
         ("Chapters of history", False),
+        ("Case study", True),
+        ("Case studies", True),
+        ("Case study 2", True),
+        ("Case study (Team)", True),
+        ("Case study.", True),
+        ("Case study on Graphs", False),
     ],
 )
 def test_a_chapter_heading_repeats_over_its_weeks(title, heading):
     assert repeats_by_design(title) is heading
+
+
+def test_schedule_table_accepts_id_week_column():
+    from app.syllabus.line_extract import _schedule_table_weeks
+
+    # Bare ID | Content without a schedule heading must not invent weeks.
+    unrelated = [
+        (
+            "Reading List\n"
+            "ID | Content | Notes\n"
+            "1 | Read Chapter 1 | Required\n"
+        )
+    ]
+    assert _schedule_table_weeks(unrelated) == []
+
+    schedule = [
+        (
+            "Course Schedule\n"
+            "ID | Topic | Notes\n"
+            "1 | Foundations of Computational Thinking | Intro\n"
+            "2 | Case study | Team\n"
+        )
+    ]
+    rows = _schedule_table_weeks(schedule)
+    assert [(r["week"], r["topics"]) for r in rows] == [
+        (1, ["Foundations of Computational Thinking"]),
+        (2, ["Case study"]),
+    ]
 
 
 def test_calendar_schedule_ending_with_exam_week_allows_due_on_that_week():

@@ -394,3 +394,7 @@ def test_search_keys_come_from_the_environment_and_stay_out_of_repr(monkeypatch)
         "search-placeholder",
     )
     assert "placeholder" not in repr(settings)
+
+    monkeypatch.delenv("SEARCH_API_KEY", raising=False)
+    monkeypatch.setenv("WEB_SEARCH_API_KEY", "web-placeholder")
+    assert Settings.from_env().search_api_key == "web-placeholder"

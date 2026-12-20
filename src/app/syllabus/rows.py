@@ -35,6 +35,11 @@ _CHAPTER = re.compile(
     r"(?:chương|chapter|unit|phần|part|module|chủ\s*đề|chuyên\s*đề)\s+(?:\d+[\w.-]*|[ivx]+)\b",
     re.IGNORECASE,
 )
+# A recurring activity row ("Case study", "Case studies", "Case study 1").
+_RECURRING_ACTIVITY = re.compile(
+    r"^\s*case\s+stud(?:y|ies)(?:\s+(?:\d+[\w.-]*|[ivx]+))?[.:;]?\s*$",
+    re.IGNORECASE,
+)
 
 
 def _words(title: str) -> set[str]:
@@ -65,6 +70,9 @@ def is_chapter_heading(title: str) -> bool:
 def repeats_by_design(title: str) -> bool:
     """A row a schedule may hold in several weeks without being a duplicate topic."""
     if is_chapter_heading(title):
+        return True
+    stripped = _PARENTHESIZED.sub(" ", unicodedata.normalize("NFC", title)).strip()
+    if _RECURRING_ACTIVITY.match(stripped):
         return True
     words = _words(title)
     return _matches_row_vocab(words, _EXAM_WORDS, _EXAM_ANCHORS) or _matches_row_vocab(

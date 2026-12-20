@@ -407,9 +407,9 @@ def test_search_run_recording_failure_keeps_results(catalog_dir: Path):
 def test_web_search_error_fallback_headers_and_payload_shapes(monkeypatch):
     import httpx
 
-    from app.search.web import WebSearch
+    from app.search.web import SEARCH_KEY_ENV_VARS, WebSearch
 
-    for name in ("WEB_SEARCH_API_KEY", "SERPER_API_KEY", "BRAVE_SEARCH_API_KEY", "TAVILY_API_KEY"):
+    for name in SEARCH_KEY_ENV_VARS:
         monkeypatch.delenv(name, raising=False)
 
     # Skips unsupported kind, blank query, and missing key
@@ -418,6 +418,11 @@ def test_web_search_error_fallback_headers_and_payload_shapes(monkeypatch):
     assert no_key.search("   ") == []
     assert no_key.search("graphs") == []
     assert no_key.last_error == "missing_api_key"
+
+    # SEARCH_API_KEY fallback matches backend Settings.from_env()
+    monkeypatch.setenv("SEARCH_API_KEY", "  fallback-search-key  ")
+    assert WebSearch()._key() == "fallback-search-key"
+    monkeypatch.delenv("SEARCH_API_KEY", raising=False)
 
     # Env var fallback + endpoint-specific auth headers + nested web.results + cap
     monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "env-brave-key")

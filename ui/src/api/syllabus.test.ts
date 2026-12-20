@@ -448,6 +448,10 @@ describe("rows a schedule repeats on purpose", () => {
     expect(validateDraft(draft).map((w) => w.code)).not.toContain("duplicate_topic");
     expect(repeatsByDesign("Review of pointers")).toBe(false);
     expect(repeatsByDesign("Recurrence Relations and Midterm Exam")).toBe(false);
+    expect(repeatsByDesign("Case study")).toBe(true);
+    expect(repeatsByDesign("Case studies")).toBe(true);
+    expect(repeatsByDesign("Case study.")).toBe(true);
+    expect(repeatsByDesign("Case study on Graphs")).toBe(false);
   });
 
   it("lets a chapter heading head each of its weeks", () => {

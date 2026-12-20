@@ -23,6 +23,22 @@ log = logging.getLogger("app.search.web")
 DEFAULT_WEB_SEARCH_URL = "https://google.serper.dev/search"
 DEFAULT_MAX_RESULTS = 5
 DEFAULT_TIMEOUT = 10.0
+SEARCH_KEY_ENV_VARS = (
+    "WEB_SEARCH_API_KEY",
+    "SERPER_API_KEY",
+    "BRAVE_SEARCH_API_KEY",
+    "TAVILY_API_KEY",
+    "SEARCH_API_KEY",
+)
+
+
+def read_search_api_key() -> str:
+    """Return the first configured web-search API key, stripped of whitespace."""
+    for name in SEARCH_KEY_ENV_VARS:
+        value = os.getenv(name, "").strip()
+        if value:
+            return value
+    return ""
 
 
 class WebSearch(SearchProvider):
@@ -56,16 +72,7 @@ class WebSearch(SearchProvider):
     def _key(self) -> str:
         if self.api_key:
             return self.api_key
-        for name in (
-            "WEB_SEARCH_API_KEY",
-            "SERPER_API_KEY",
-            "BRAVE_SEARCH_API_KEY",
-            "TAVILY_API_KEY",
-        ):
-            value = os.getenv(name, "").strip()
-            if value:
-                return value
-        return ""
+        return read_search_api_key()
 
     def search(
         self,

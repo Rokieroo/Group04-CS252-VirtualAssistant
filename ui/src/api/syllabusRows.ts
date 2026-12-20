@@ -35,6 +35,9 @@ const REVIEW_WORDS = new Set([
 // A chapter taught over several weeks heads each of them ("Chương 2. …", "Chapter 3: Trees").
 const CHAPTER =
   /^(?:chương|chapter|unit|phần|part|module|chủ\s*đề|chuyên\s*đề)\s+(?:\d+[\p{L}\p{N}.-]*|[ivx]+)(?![\p{L}\p{N}_])/iu;
+// A recurring activity row ("Case study", "Case studies", "Case study 1").
+const RECURRING_ACTIVITY =
+  /^\s*case\s+stud(?:y|ies)(?:\s+(?:\d+[\p{L}\p{N}.-]*|[ivx]+))?[.:;]?\s*$/iu;
 
 function extractTitleWords(title: string): Set<string> {
   return new Set(
@@ -76,6 +79,8 @@ export function isChapterHeading(title: string): boolean {
 /** A schedule row allowed to recur across weeks without triggering duplicate_topic. */
 export function repeatsByDesign(title: string): boolean {
   if (isChapterHeading(title)) return true;
+  const stripped = title.normalize("NFC").replace(/\([^)]*\)/g, " ").trim();
+  if (RECURRING_ACTIVITY.test(stripped)) return true;
   const words = extractTitleWords(title);
   return (
     matchesRowVocab(words, EXAM_WORDS, EXAM_ANCHORS) ||

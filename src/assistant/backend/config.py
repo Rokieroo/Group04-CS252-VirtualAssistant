@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from dotenv import load_dotenv
 
 from app.db import psycopg_url
+from app.search.web import read_search_api_key
 
 
 def _flag(value: str) -> bool:
@@ -83,7 +84,7 @@ class Settings:
             llm_model=os.getenv("COMPANION_LLM_MODEL", ""),
             llm_timeout_seconds=float(os.getenv("COMPANION_LLM_TIMEOUT_SECONDS", "15")),
             youtube_api_key=os.getenv("YOUTUBE_API_KEY", ""),
-            search_api_key=os.getenv("SEARCH_API_KEY", ""),
+            search_api_key=read_search_api_key(),
             run_migrations=_flag(os.getenv("RUN_MIGRATIONS", "1")),
             db_pool_size=int(os.getenv("DB_POOL_SIZE", "5")),
             db_max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "5")),
