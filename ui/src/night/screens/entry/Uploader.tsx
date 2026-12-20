@@ -363,13 +363,18 @@ export function useLaunch() {
       const score = Math.round(res.diagnostic_summary?.score_pct ?? 0);
       const bands = (res.diagnostic_summary?.skill_bands ?? []).slice(0, 2);
       const level = (l: string) => (vi ? ({ basic: "cơ bản", intermediate: "trung bình", advanced: "nâng cao" } as Record<string, string>)[l] ?? l : l);
+      const showScore = bands.length > 0 || score > 0;
       const lines = vi
-        ? [`Điểm bài kiểm tra: ${score}%`, ...bands.map((b) => `${b.area} · ${level(b.level)}`), `Xếp ${n} môn theo tầng`, "Nối điều kiện tiên quyết giữa các môn"]
-        : [`Entry test score: ${score}%`, ...bands.map((b) => `${b.area} · ${level(b.level)}`), `Laying out ${n} course${n === 1 ? "" : "s"} by tier`, "Linking course prerequisites"];
+        ? [...(showScore ? [`Điểm bài kiểm tra: ${score}%`] : []), ...bands.map((b) => `${b.area} · ${level(b.level)}`), `Xếp ${n} môn theo tầng`, "Nối điều kiện tiên quyết giữa các môn"]
+        : [...(showScore ? [`Entry test score: ${score}%`] : []), ...bands.map((b) => `${b.area} · ${level(b.level)}`), `Laying out ${n} course${n === 1 ? "" : "s"} by tier`, "Linking course prerequisites"];
+      // Why each course was picked (#557), for the first few so the steps stay short.
+      const reasons = map.courses.filter((c) => c.selection_reason).slice(0, 3);
+      lines.push(...reasons.map((c) => `${c.title}: ${c.selection_reason}`));
       const name = vi ? "Lộ trình của bạn" : "Your roadmap";
       playCurriculum({ map, pages: 0, name }, vi ? "Từ mục tiêu của bạn" : "From your goal", lines);
+      if (res.pacing_warning) toast(res.pacing_warning);
     },
-    [playCurriculum, vi],
+    [playCurriculum, toast, vi],
   );
 
   return { run, launch, playGoal, fail: (problem: Problem) => setRun({ phase: "error", problem }), reset: () => setRun({ phase: "idle" }), L };

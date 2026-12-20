@@ -949,7 +949,7 @@ def test_generate_roadmap_allocates_durations_from_course_credits_when_weekly_ho
     assert week2[0]["duration_minutes"] == 360
 
 
-def test_generate_roadmap_skips_duration_allocation_for_explicit_nodes(app, client, headers):
+def test_generate_roadmap_allocates_explicit_nodes_and_keeps_given_minutes(app, client, headers):
     from assistant.backend.models import CourseInfo
 
     pref_res = client.patch(
@@ -983,4 +983,5 @@ def test_generate_roadmap_skips_duration_allocation_for_explicit_nodes(app, clie
     assert r_res.status_code == 201, r_res.text
     by_title = {n["title"]: n for n in r_res.json()["nodes"]}
     assert by_title["SQL Basics"]["duration_minutes"] == 45
-    assert by_title["Indexing"]["duration_minutes"] == 60
+    # #557: hand-entered topics without minutes share the 5 h/week budget too.
+    assert by_title["Indexing"]["duration_minutes"] == 150

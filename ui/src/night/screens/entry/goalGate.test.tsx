@@ -41,7 +41,7 @@ const MAP = {
   up_next: null,
   term_progress_pct: 0,
   tiers: [{ tier: 1, label: "Foundation" }],
-  courses: [{ id: "crs_1", roadmap_id: "rm_1", code: "CS161", title: "Intro to Programming", tier: 1, status: "available", progress_pct: 0, origin: "curriculum_seed" }],
+  courses: [{ id: "crs_1", roadmap_id: "rm_1", code: "CS161", title: "Intro to Programming", tier: 1, status: "available", progress_pct: 0, origin: "curriculum_seed", selection_reason: "Matches your backend goal" }],
   edges: [],
 };
 
@@ -61,7 +61,7 @@ function api(calls: { method: string; path: string; body: unknown }[], me: Recor
     if (path === "/onboarding/diagnostic:start") return start;
     if (path === "/onboarding/diagnostic/diag_1:submit") {
       seeded = true;
-      return { diagnostic_summary: { score_pct: 50, skill_bands: [{ area: "Programming Basics", level: "intermediate", score_pct: 50 }] }, program_map: MAP };
+      return { diagnostic_summary: { score_pct: 50, skill_bands: [{ area: "Programming Basics", level: "intermediate", score_pct: 50 }] }, program_map: MAP, pacing_warning: "Needs 12 h/week to finish by your deadline." };
     }
     return undefined;
   };
@@ -120,6 +120,9 @@ describe("Self-study gate", () => {
         { question_id: "dq_2", selected_index: null, unsure: true },
       ],
     });
+    // #557: the pacing warning and why each course was picked reach the learner.
+    expect(await screen.findByText("Needs 12 h/week to finish by your deadline.")).toBeTruthy();
+    expect(await screen.findByText(/Intro to Programming: Matches your backend goal/, undefined, { timeout: 3000 })).toBeTruthy();
     act(() => fireEvent.click(skip));
     await waitFor(() => expect(location.hash).toBe("#program"), { timeout: 3000 });
   });
@@ -174,5 +177,30 @@ describe("Self-study gate", () => {
     fireEvent.click(screen.getByRole("button", { name: "← Upload a document instead" }));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Start with a document");
     expect(screen.getByTestId("entry-file")).toBeTruthy();
+  });
+
+  it("omits Entry test score: 0% when no diagnostic questions were asked", async () => {
+    renderNight(<Start />, {
+      route: "start",
+      api: (method, path) => {
+        if (path === "/me") return ME;
+        if (path === "/courses") return [];
+        if (path === "/onboarding/diagnostic:start") {
+          return { diagnostic_id: "diag_0", track: "it_cs", provider: "offline", fallback_reason: null, questions: [] };
+        }
+        if (path === "/onboarding/diagnostic/diag_0:submit") {
+          return { diagnostic_summary: { score_pct: 0, skill_bands: [] }, program_map: MAP, pacing_warning: null };
+        }
+        return method === "GET" ? [] : undefined;
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "No syllabus? Start from a goal →" }));
+    fireEvent.change(screen.getByLabelText("Your goal"), { target: { value: "Discrete math" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start the test" }));
+    const skip = await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
+    expect(screen.queryByText(/Entry test score: 0%/)).toBeNull();
+    expect(await screen.findByText(/Laying out 1 course by tier/)).toBeTruthy();
+    act(() => fireEvent.click(skip));
   });
 });

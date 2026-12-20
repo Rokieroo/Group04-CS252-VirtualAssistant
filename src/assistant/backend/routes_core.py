@@ -32,6 +32,8 @@ from app.planner import diff
 from app.roadmap import (
     STRICT_CONFIDENCE,
     Edge,
+    allocate_linked_durations,
+    bloom_by_topic_title,
     decode_covers,
     infer_prerequisites,
     link,
@@ -40,7 +42,6 @@ from app.roadmap import (
     week_sort_key,
 )
 from app.roadmap.builder import propose_prerequisites_outcome
-from app.roadmap.duration import allocate_durations, weekly_minutes
 from app.roadmap.graph import would_create_cycle_adjacency
 from app.syllabus import (
     extract_topic_pages,
@@ -438,6 +439,47 @@ def _build_roadmap(
     )
     db.add(roadmap)
     db.flush()
+    explicit_duration_indices = {
+        idx for idx, spec in enumerate(specs) if spec.duration_minutes is not None
+    }
+    linked_specs = link(specs)
+    course_info = db.get(CourseInfo, course_id)
+    outcomes = (
+        list(
+            db.scalars(
+                select(LearningOutcome).where(LearningOutcome.syllabus_id == syllabus.id)
+            )
+        )
+        if syllabus is not None
+        else []
+    )
+    outcome_bloom_by_title = bloom_by_topic_title(
+        (s.title for s in linked_specs if s.kind == "topic"),
+        outcomes,
+    )
+    credits_value = (
+        course_info.credits
+        if course_info is not None and course_info.credits and course_info.credits > 0
+        else None
+    )
+    has_duration_signal = (
+        (user.weekly_hours is not None and user.weekly_hours > 0)
+        or credits_value is not None
+    )
+    # Allocate real weekly durations for all syllabus-derived roadmaps and whenever
+    # learner weekly_hours or course credits exist; preserve caller-supplied bare
+    # `data.nodes` fixtures when no duration signal is configured.
+    if not data.nodes or has_duration_signal:
+        allocated_specs = allocate_linked_durations(
+            linked_specs,
+            explicit_indices=explicit_duration_indices,
+            weekly_hours=user.weekly_hours,
+            credits=credits_value,
+            term_start=course_info.term_start if course_info is not None else created_at,
+            outcome_bloom_by_title=outcome_bloom_by_title,
+        )
+    else:
+        allocated_specs = linked_specs
     nodes = [
         RoadmapNode(
             id=spec.id,
@@ -455,32 +497,9 @@ def _build_roadmap(
                 else topic_pages.get((spec.week, spec.title.casefold()))
             ),
         )
-        for spec in link(specs)
+        for spec in allocated_specs
     ]
     topic_nodes = [n for n in nodes if n.type == "topic"]
-    milestone_nodes = [n for n in nodes if n.type == "milestone"]
-    if not data.nodes and topic_nodes:
-        user_weekly_hours = getattr(user, "weekly_hours", None)
-        if user_weekly_hours and float(user_weekly_hours) > 0:
-            weekly_budget = round(float(user_weekly_hours) * 60)
-        else:
-            course_info = db.get(CourseInfo, course_id)
-            course_credits = course_info.credits if course_info is not None else None
-            weekly_budget = (
-                weekly_minutes(float(course_credits))
-                if course_credits and float(course_credits) > 0
-                else None
-            )
-        if weekly_budget:
-            allocations = allocate_durations(
-                topic_nodes,
-                weekly_budget=weekly_budget,
-                milestones=milestone_nodes,
-            )
-            for node in topic_nodes:
-                allocated = allocations.get(node.id)
-                if allocated and allocated > 0:
-                    node.duration_minutes = allocated
     db.add_all(nodes)
     db.flush()
     persist_generated_edges(db, roadmap, nodes)
@@ -497,11 +516,6 @@ def _build_roadmap(
         and not syllabus.raw_text.lstrip().startswith("{")
         and topic_nodes
     ):
-        outcomes = list(
-            db.scalars(
-                select(LearningOutcome).where(LearningOutcome.syllabus_id == syllabus.id)
-            )
-        )
         extracted = extract_course_concepts(
             {
                 "weeks": [

@@ -118,9 +118,14 @@ def test_different_personas_same_goal_receive_distinct_program_maps(app):
         map_b = sub_b.json()["program_map"]
 
         assert map_a["term_progress_pct"] == 0
-        assert map_b["term_progress_pct"] == 100
+        assert map_b["term_progress_pct"] > map_a["term_progress_pct"]
         assert any(c["status"] == "available" for c in map_a["courses"])
-        assert all(c["status"] == "verified_passed" for c in map_b["courses"])
+        # #557: the goal now also maps courses the entry test has no questions for
+        # (Networks, Web); only courses the test actually covered may be verified.
+        tested_codes = {q["course_code"] for q in start_b["questions"]}
+        assert tested_codes
+        for c in map_b["courses"]:
+            assert (c["status"] == "verified_passed") == (c["code"] in tested_codes), c
 
         # Seeded courses & roadmaps are persisted in DB for the learner
         with app.state.database.sessions() as db:
@@ -144,7 +149,11 @@ def test_different_personas_same_goal_receive_distinct_program_maps(app):
                 r_nodes = [n for n in nodes_b if n.roadmap_id == r.id]
                 assert r_nodes
                 for n in r_nodes:
-                    expected_known = "tested" if n.title in expected_tested else "inferred"
+                    expected_known = (
+                        "tested"
+                        if n.title in expected_tested
+                        else ("inferred" if expected_tested else None)
+                    )
                     assert n.known == expected_known
             db_roadmap_ids = [
                 c["roadmap_id"] for c in map_b["courses"] if c["code"] == "CS201"

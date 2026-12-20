@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterable
+import math
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
@@ -22,9 +23,9 @@ from typing import Any
 from app.concepts import TopicIn, comparison_key, normalize_topics, slugify
 from app.llm import LLMClient, RetryableError
 from app.llm.blocks import BLOCKS
-from app.roadmap.duration import allocate_durations, weekly_minutes
+from app.roadmap.duration import BLOOM_WEIGHT, allocate_durations, weekly_minutes
 from app.roadmap.graph import Edge, find_cycles, node_key, topological_sort
-from app.roadmap.nodes import NodeSpec, decode_covers, resolve_week
+from app.roadmap.nodes import NodeSpec, decode_covers, link_outcomes, resolve_week
 from app.roadmap.prereq_rules import infer_prerequisites, week_sort_key
 from app.syllabus import AssessmentItem
 from app.syllabus.parse import integer, text
@@ -753,12 +754,117 @@ def _due_at_for(
     return now + WEEK * effective_week
 
 
+def resolve_weekly_budget(
+    *,
+    weekly_hours: float | None = None,
+    credits: float | None = None,
+    default_credits: float = 3.0,
+) -> int:
+    """Resolve weekly self-study budget in minutes from learner hours or course credits."""
+    if weekly_hours is not None and not isinstance(weekly_hours, bool):
+        hours = float(weekly_hours)
+        if math.isfinite(hours) and hours > 0:
+            return max(30, round(hours * 60))
+    if credits is not None and not isinstance(credits, bool):
+        cred = float(credits)
+        if math.isfinite(cred) and cred > 0:
+            return weekly_minutes(cred)
+    return weekly_minutes(default_credits)
+
+
+def bloom_by_topic_title(
+    topic_titles: Iterable[str],
+    outcomes: Iterable[Any],
+    bloom_weights: Mapping[str, float] = BLOOM_WEIGHT,
+) -> dict[str, str]:
+    """Map each linked topic title to the highest Bloom level among its learning outcomes."""
+    outcome_list = list(outcomes)
+    if not outcome_list:
+        return {}
+    outcome_by_id = {o.id: o for o in outcome_list}
+    linked_outcome_ids = link_outcomes(
+        topic_titles,
+        {o.id: o.description or o.code for o in outcome_list},
+    )
+    result: dict[str, str] = {}
+    for title, oids in linked_outcome_ids.items():
+        best_bloom = max(
+            (
+                (outcome_by_id[oid].bloom_level or "understand").lower()
+                for oid in oids
+                if oid in outcome_by_id
+            ),
+            key=lambda b: bloom_weights.get(b, 1.0),
+            default=None,
+        )
+        if best_bloom is not None:
+            result[title] = best_bloom
+    return result
+
+
+def allocate_linked_durations(
+    linked_specs: list[NodeSpec],
+    *,
+    explicit_indices: set[int] | frozenset[int] = frozenset(),
+    weekly_hours: float | None = None,
+    credits: float | None = None,
+    term_start: datetime | date | str | None = None,
+    outcome_bloom_by_title: dict[str, str] | None = None,
+    review_bonus: float = 0.20,
+) -> list[NodeSpec]:
+    """Allocate weekly study durations to linked topic specs while preserving explicit values."""
+    if not linked_specs:
+        return []
+    budget = resolve_weekly_budget(weekly_hours=weekly_hours, credits=credits)
+    topic_weeks = [s.week for s in linked_specs if s.kind == "topic" and s.week is not None]
+    bloom_map = outcome_bloom_by_title or {}
+    topic_specs = [
+        replace(s, bloom_level=bloom_map[s.title])
+        if s.bloom_level == "understand" and s.title in bloom_map
+        else s
+        for s in linked_specs
+        if s.kind == "topic"
+    ]
+    milestone_specs = [
+        s
+        if s.week is not None
+        else replace(
+            s,
+            week=resolve_week(
+                s.week,
+                due_date=s.due_at,
+                term_start=term_start,
+                topic_weeks=topic_weeks,
+                is_milestone=True,
+            ),
+        )
+        for s in linked_specs
+        if s.kind == "milestone"
+    ]
+    durations = allocate_durations(
+        topic_specs,
+        weekly_budget=budget,
+        milestones=milestone_specs,
+        review_bonus=review_bonus,
+    )
+    updated: list[NodeSpec] = []
+    for idx, spec in enumerate(linked_specs):
+        if spec.kind == "topic" and idx not in explicit_indices:
+            allocated = durations.get(spec.id, spec.duration_minutes or 60)
+            minutes = max(15, allocated) if budget > 0 else allocated
+            updated.append(replace(spec, duration_minutes=minutes))
+        else:
+            updated.append(spec)
+    return updated
+
+
 def build_roadmap(
     topics: Iterable[Any],
     milestones: Iterable[Any] | None = None,
     llm: LLMClient | None = None,
     *,
     credits: float = 3,
+    weekly_hours: float | None = None,
     weekly_budget: int | None = None,
     prereq_edges: Iterable[Any] | None = None,
     use_canonical_rules: bool = True,
@@ -911,9 +1017,18 @@ def build_roadmap(
 
     # Review time goes to the week before each milestone's effective week, resolved ones included.
     resolved_of = {row["id"]: row["resolved_week"] for row in milestone_rows}
+    effective_weekly_budget = (
+        weekly_budget
+        if weekly_budget is not None
+        else (
+            resolve_weekly_budget(weekly_hours=weekly_hours, credits=credits)
+            if weekly_hours is not None
+            else weekly_minutes(credits)
+        )
+    )
     durations = allocate_durations(
         topic_nodes,
-        weekly_budget=weekly_budget if weekly_budget is not None else weekly_minutes(credits),
+        weekly_budget=effective_weekly_budget,
         milestones=[
             node if node.week is not None else replace(node, week=resolved_of.get(node.id))
             for node in milestone_nodes

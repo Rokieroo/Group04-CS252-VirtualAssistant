@@ -516,3 +516,41 @@ def propose_personalization(
         summary=summary[:500],
         changes=changes,
     )
+
+
+# Program-level onboarding pacing & deadline scheduling moved to app.roadmap.pacing (#557).
+from app.roadmap.pacing import (
+    KNOWN_INFERRED_SCALE,
+    KNOWN_TESTED_SCALE,
+    LEVEL_PACE_MULTIPLIER,
+    TIER_BASE_TOPIC_MINUTES,
+    WEAK_TOPIC_SCALE,
+    PacedCourse,
+    PacedTopic,
+    ProgramCoursePlanInput,
+    ProgramPacingResult,
+    pace_program_courses,
+)
+
+__all__ = [
+    "ALLOWED_ACTIONS",
+    "KNOWN_INFERRED_SCALE",
+    "KNOWN_TESTED_SCALE",
+    "LEVEL_PACE_MULTIPLIER",
+    "PROPOSAL_SCHEMA",
+    "TIER_BASE_TOPIC_MINUTES",
+    "WEAK_TOPIC_SCALE",
+    "PacedCourse",
+    "PacedTopic",
+    "PersonalizeInput",
+    "ProficiencyLevel",
+    "ProgramCoursePlanInput",
+    "ProgramPacingResult",
+    "ProposalAction",
+    "ProposalChange",
+    "RoadmapProposal",
+    "StageSnapshot",
+    "pace_program_courses",
+    "propose_personalization",
+    "should_repropose_after_score",
+]
