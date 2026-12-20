@@ -156,18 +156,22 @@ def _classification_from_parsed(parsed: dict[str, Any], pages: list[str]) -> tup
         parsed.get("program_courses") or None,
     )
     raw_type = parsed.get("_input_type")
+    head = "\n".join(pages[:2])
     if (
         raw_type == "program_curriculum"
         and len(parsed.get("program_courses") or []) < 2
-        and pages
-        and SYLLABUS_HEADING.search(pages[0])
-        and not CURRICULUM_HEADING.search("\n".join(pages[:2]))
+        and SYLLABUS_HEADING.search(head)
+        and not CURRICULUM_HEADING.search(head)
     ):
         # Guard against an LLM misclassifying a single-course syllabus (e.g. one that
         # mentions "Program LOs" or A11/A31 assessment codes) as a program curriculum.
-        input_type: InputType = fallback.input_type
-    else:
-        input_type = raw_type if raw_type in INPUT_TYPES else fallback.input_type
+        return (
+            fallback.input_type,
+            fallback.confidence,
+            fallback.guidance_message,
+            fallback.reason,
+        )
+    input_type: InputType = raw_type if raw_type in INPUT_TYPES else fallback.input_type
     raw_conf = parsed.get("_confidence")
     confidence = (
         max(0.0, min(1.0, float(raw_conf)))
@@ -259,6 +263,9 @@ def extract_syllabus(llm: LLMClient, pages: list[str]) -> SyllabusDraft:
     input_type, confidence, guidance, reason = _classification_from_parsed(parsed, pages)
     program_courses = list(parsed.pop("program_courses", []))
     program_edges = list(parsed.pop("program_edges", []))
+    if input_type != "program_curriculum":
+        program_courses = []
+        program_edges = []
     for meta_key in ("_input_type", "_confidence", "_guidance_message", "_classification_reason"):
         parsed.pop(meta_key, None)
     warnings = (

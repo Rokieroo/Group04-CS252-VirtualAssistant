@@ -1105,9 +1105,94 @@ def test_single_course_syllabus_with_program_los_not_overridden_to_curriculum():
             "program_edges": [],
         }
     )
+    fallback = classify_syllabus_pages(pages)
     preview = preview_syllabus(pages, FakeLLM({"": llm_payload}))
     assert preview.input_type == "outcomes_or_topics"
+    assert preview.confidence == fallback.confidence
+    assert preview.guidance_message == fallback.guidance_message
+    assert preview.guidance_message != "Program curriculum."
+    assert preview.classification_reason == fallback.reason
+    assert preview.classification_reason != "Mentions Program LOs."
+    assert preview.program_courses == []
+    assert preview.program_edges == []
+    assert "program_not_saved" not in {w.code for w in preview.warnings}
     assert [(o["code"], o["text"]) for o in preview.parsed["outcomes"]] == [
         ("G1.1", "Understanding bits and bytes, integer and float, operators")
     ]
+
+
+def test_curriculum_override_clears_single_program_course_and_handles_page_2_heading():
+    pages = [
+        "VIETNAM NATIONAL UNIVERSITY - HO CHI MINH CITY\nFaculty of Information Technology\n",
+        (
+            "COURSE SYLLABUS\nCS201 - Computer Systems Programming\n"
+            "Course ID: CS201\nNumber of credits: 4\n"
+            "CLO1: Understanding bits and bytes\n"
+            "Week 1: Bits and Bytes\nWeek 2: Machine Programming\n"
+            "Midterm 30% (Week 1), Final 70% (Week 2)\n"
+        ),
+    ]
+    llm_payload = json.dumps(
+        {
+            "document_kind": "program_curriculum",
+            "input_type": "program_curriculum",
+            "confidence": 0.99,
+            "classification_reason": "Mentions Program LOs.",
+            "guidance_message": "Program curriculum.",
+            "course": {
+                "code": "CS201",
+                "title": "Computer Systems Programming",
+                "credits": 4,
+                "term_start": None,
+                "term_end": None,
+                "language": None,
+                "source_page": 2,
+            },
+            "outcomes": [
+                {
+                    "code": "CLO1",
+                    "text": "Understanding bits and bytes",
+                    "bloom_level": "understand",
+                    "source_page": 2,
+                }
+            ],
+            "weeks": [
+                {"week": 1, "topics": ["Bits and Bytes"], "readings": [], "estimated": False, "source_page": 2},
+                {"week": 2, "topics": ["Machine Programming"], "readings": [], "estimated": False, "source_page": 2},
+            ],
+            "assessments": [
+                {"title": "Midterm", "kind": "midterm", "weight": 30, "due_week": 1, "due_date": None, "source_page": 2},
+                {"title": "Final", "kind": "final", "weight": 70, "due_week": 2, "due_date": None, "source_page": 2},
+            ],
+            "textbooks": [],
+            "program_courses": [
+                {
+                    "code": "CS201",
+                    "title": "Computer Systems Programming",
+                    "credits": 4,
+                    "tier": 2,
+                    "source_page": 2,
+                }
+            ],
+            "program_edges": [],
+        }
+    )
+    fallback = classify_syllabus_pages(pages)
+    draft = extract_syllabus(FakeLLM({"": llm_payload}), pages)
+    assert draft.input_type == fallback.input_type == "detailed_weekly"
+    assert draft.confidence == fallback.confidence
+    assert draft.guidance_message == fallback.guidance_message
+    assert draft.classification_reason == fallback.reason
+    assert draft.program_courses == []
+    assert draft.program_edges == []
+
+    preview = preview_syllabus(pages, FakeLLM({"": llm_payload}))
+    assert preview.input_type == fallback.input_type == "detailed_weekly"
+    assert preview.confidence == fallback.confidence
+    assert preview.guidance_message == fallback.guidance_message
+    assert preview.classification_reason == fallback.reason
+    assert preview.program_courses == []
+    assert preview.program_edges == []
+    assert "program_not_saved" not in {w.code for w in preview.warnings}
+    assert preview.can_confirm
 
