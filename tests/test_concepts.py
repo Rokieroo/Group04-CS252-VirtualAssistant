@@ -272,6 +272,20 @@ def test_failed_llm_is_reported_not_shown_as_an_empty_deck(app, client, headers,
     assert stored(app, course) == []
 
 
+def test_a_syllabus_without_concepts_does_not_stop_the_other_files(app, client, headers, course):
+    for name, page in (("a_syllabus.pdf", "Week one intro"), ("week01.pdf", "Solution ladder")):
+        files = {"file": (name, make_pdf(page), "application/pdf")}
+        assert client.post(f"/api/v1/courses/{course}/sources", headers=headers,
+                           files=files).status_code == 201
+    llm = FakeLLM({"Week one intro": answer(),
+                   "Solution ladder": answer(concept("solution-ladder", [1]))})
+    only_syllabus = propose(app, client, headers, course, llm, file_name="a_syllabus.pdf")
+    assert (only_syllabus.status_code, only_syllabus.json()["concepts"]) == (200, [])
+    every_file = propose(app, client, headers, course, llm)
+    assert every_file.status_code == 200, every_file.text
+    assert [c["slug"] for c in every_file.json()["concepts"]] == ["solution-ladder"]
+
+
 def test_propose_needs_uploaded_pages(app, client, headers, course):
     response = propose(app, client, headers, course, FakeLLM(), file_name="missing.pdf")
     assert (response.status_code, response.json()["detail"]) == (404, "no_sources")

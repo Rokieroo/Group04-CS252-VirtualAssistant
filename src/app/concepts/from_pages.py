@@ -117,12 +117,15 @@ def parse_concepts(answer: str, pages: set[int]) -> list[dict]:
 
 
 def extract_concepts(llm: LLMClient, pages: list[str], visuals: list[str] | None = None,
-                     previous: list[dict] | None = None) -> list[dict]:
+                     previous: list[dict] | None = None,
+                     failed: list[list[int]] | None = None) -> list[dict]:
     """Propose concepts for one deck; ``pages[0]`` is page 1.
 
     ``visuals`` holds the vision model's note per page (see visual.py), "" for none.
     ``previous`` holds concepts proposed earlier for this deck: each window revises the
     ones citing its pages instead of starting over.
+    ``failed``, when given, receives the page numbers of every window the model could not
+    read, so a caller can tell a deck without concepts (a syllabus) from a failed call.
     Windows run PARALLEL at a time; a batch is told the concepts found by earlier batches.
     """
     system = _prompt(EXTRACT_PROMPT)
@@ -147,6 +150,8 @@ def extract_concepts(llm: LLMClient, pages: list[str], visuals: list[str] | None
             return parse_concepts(answer, set(numbers))
         except (ValueError, RetryableError) as exc:  # bad JSON, or quota/network after retries
             log.warning("concepts: skipped pages %d-%d: %s", numbers[0], numbers[-1], exc)
+            if failed is not None:
+                failed.append(numbers)
             return []
 
     readable = [numbers for numbers in windows(len(pages))
