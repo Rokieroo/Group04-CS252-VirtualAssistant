@@ -1,4 +1,4 @@
-"""Schedule rows that are not a topic of their own: an exam, a review session, or a chapter heading.
+"""Schedule rows that are not a topic of their own: an exam, a review session, a recurring activity, or a chapter heading.
 
 Shared by the syllabus checks (a "Review" or chapter heading row may repeat across weeks),
 schedule validation (isolated exam rows among estimated chapters do not cap assessment weeks),
@@ -27,6 +27,9 @@ _EXAM_ANCHORS = frozenset({
 # A review row: "Review", "Ôn tập", "Ôn tập cuối kỳ", "Final review", "Revision".
 _REVIEW_ANCHORS = frozenset({"review", "revision", "recap", "ôn"})
 _REVIEW_WORDS = _EXAM_WORDS | _REVIEW_ANCHORS | {"tập", "and", "q", "a", "session", "course"}
+# A recurring activity row: "Case study" in weeks 4, 7 and 9 (FIT@HCMUS CSC10014, #556).
+_ACTIVITY_ANCHORS = frozenset({"case", "huống"})
+_ACTIVITY_WORDS = _ACTIVITY_ANCHORS | {"study", "studies", "nghiên", "cứu", "tình"}
 _PARENTHESIZED = re.compile(r"\([^)]*\)")
 
 # A chapter heading ("Chương 2. Ứng dụng…", "Chapter 3: Trees"): a chapter taught over
@@ -67,8 +70,10 @@ def repeats_by_design(title: str) -> bool:
     if is_chapter_heading(title):
         return True
     words = _words(title)
-    return _matches_row_vocab(words, _EXAM_WORDS, _EXAM_ANCHORS) or _matches_row_vocab(
-        words, _REVIEW_WORDS, _REVIEW_ANCHORS
+    return (
+        _matches_row_vocab(words, _EXAM_WORDS, _EXAM_ANCHORS)
+        or _matches_row_vocab(words, _REVIEW_WORDS, _REVIEW_ANCHORS)
+        or _matches_row_vocab(words, _ACTIVITY_WORDS, _ACTIVITY_ANCHORS)
     )
 
 

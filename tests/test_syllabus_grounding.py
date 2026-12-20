@@ -19,7 +19,7 @@ from app.syllabus.grounding import (
     grounded_pieces,
     written,
 )
-from app.syllabus.line_extract import _plain_schedule_weeks
+from app.syllabus.line_extract import _plain_schedule_weeks, _schedule_table_weeks
 from app.syllabus.rows import (
     calendar_week_bound,
     is_exam_only_week,
@@ -392,3 +392,33 @@ def test_a_grading_row_a_page_break_cuts_keeps_its_title_weight_and_week(cited):
     assert (final["weight"], final["due"]) == (50, "Week 17")
     assert not _blocking(preview, "unverified_field")
     assert not _blocking(preview, "ungrounded_field")
+
+
+def test_a_per_item_weight_a_page_break_cuts_counts_in_total():
+    # Outside a parsed grading table, "2%/bài x" ends one page and "5 bài" starts the next.
+    pages = ["Bài tập cá nhân làm trên lớp 10-20 phút 2%/bài x", "5 bài\nThi cuối kỳ 90%"]
+    data = {
+        "course": {}, "outcomes": [], "weeks": [], "textbooks": [],
+        "assessments": [
+            {"title": "Bài tập cá nhân làm trên lớp 10-20 phút", "weight": 10, "kind": "quiz",
+             "source_page": 1},
+        ],
+    }
+    assert validate_syllabus(data, pages).parsed["assessments"][0]["weight"] == 10
+
+
+def test_a_recurring_case_study_row_is_not_a_duplicate_topic():
+    # FIT@HCMUS CSC10014 teaching plan: "Case study" in weeks 4, 7 and 9 (#556).
+    assert repeats_by_design("Case study")
+    assert repeats_by_design("Nghiên cứu tình huống")
+    assert not repeats_by_design("Case study: library management system")
+
+
+def test_an_id_column_numbers_the_teaching_plan_weeks():
+    # FIT@HCMUS CSC10014 "5. TEACHING PLAN" heads its week column "ID" (#556).
+    page = "5. TEACHING PLAN\nID | Topic\n1 | Introduction to computational thinking\n2 | Decomposition"
+    weeks = _schedule_table_weeks([page])
+    assert [(w["week"], w["topics"]) for w in weeks] == [
+        (1, ["Introduction to computational thinking"]),
+        (2, ["Decomposition"]),
+    ]

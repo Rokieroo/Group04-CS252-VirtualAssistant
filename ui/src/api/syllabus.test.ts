@@ -526,6 +526,9 @@ describe("rows a schedule repeats on purpose", () => {
     expect(validateDraft(draft).map((w) => w.code)).not.toContain("duplicate_topic");
     expect(repeatsByDesign("Review of pointers")).toBe(false);
     expect(repeatsByDesign("Recurrence Relations and Midterm Exam")).toBe(false);
+    // FIT@HCMUS CSC10014 holds "Case study" in weeks 4, 7 and 9 (#556).
+    expect(repeatsByDesign("Case study")).toBe(true);
+    expect(repeatsByDesign("Case study: library management system")).toBe(false);
   });
 
   it("lets a chapter heading head each of its weeks", () => {

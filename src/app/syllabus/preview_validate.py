@@ -257,7 +257,8 @@ def _ground_week(ctx: _ValidationContext, row: dict, page_num: int, path: str) -
 
 
 def _ground_assessment(ctx: _ValidationContext, row: dict, page_num: int, path: str) -> bool:
-    page = ctx.page_text(page_num)
+    # Read on into the neighbours like in_table and due: "2%/bài x" | page break | "5 bài".
+    page = "\n".join(ctx.page_text(n) for n in sorted(ctx.nearby_pages(page_num)))
     # A grading table puts "%" in its header: "Thi giữa kỳ | 30 | …" (#291);
     # only a number in its weight column grounds a weight, never another table's.
     name = _key(row.get("title", ""))

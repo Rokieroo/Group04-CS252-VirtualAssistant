@@ -60,7 +60,8 @@ _WEIGHT_CELL = re.compile(r"weight|tỉ trọng|trọng số", re.IGNORECASE)
 _WEIGHT_VALUE = re.compile(r"(\d{1,3}(?:[.,]\d+)?)\s*%?")
 _ROW_NUMBER = re.compile(r"^(?:no\.?|stt|tt|số\s*tt|#)$", re.IGNORECASE)
 _NUMBERED_HEADING = re.compile(r"^\d+(?:\.\d+)*\.?\s+\D")
-_SCHEDULE_WEEK_COL = re.compile(r"^(?:week|tuần|buổi|session)$", re.IGNORECASE)
+# "ID | Topic" numbers the teaching plan's weeks 1..11 (FIT@HCMUS CSC10014, #556).
+_SCHEDULE_WEEK_COL = re.compile(r"^(?:week|tuần|buổi|session|id)$", re.IGNORECASE)
 _SCHEDULE_TOPIC_COL = re.compile(
     r"topic|content|subject|module|nội\s+dung|chủ\s+đề|bài\s+học",
     re.IGNORECASE,
