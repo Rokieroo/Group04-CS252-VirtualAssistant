@@ -12070,7 +12070,9 @@
           "timezone": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
               },
               {
                 "type": "null"
@@ -13458,6 +13460,8 @@
           },
           "timezone": {
             "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
             "title": "Timezone",
             "default": "Asia/Ho_Chi_Minh"
           },

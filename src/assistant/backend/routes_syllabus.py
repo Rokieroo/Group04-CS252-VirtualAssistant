@@ -52,6 +52,7 @@ from .models import (
     Source,
     Syllabus,
 )
+from .provider_quota import QuotaConfigError
 from .rate_limit import (
     SYLLABUS_PARSE_PER_DAY,
     SYLLABUS_PARSE_PER_MINUTE,
@@ -158,6 +159,9 @@ def preview_syllabus(
     except (RetryableError, RuntimeError) as exc:
         warn_live_fallback("syllabus_parse", classify_llm_error(exc), error=type(exc).__name__)
         raise HTTPException(503, "llm_unavailable") from None
+    except QuotaConfigError:
+        # A malformed LLM_DAILY_QUOTA is the deploy's fault, not the file's (#553).
+        raise
     except ValueError:
         raise HTTPException(422, "invalid_syllabus") from None
     result = draft.to_dict()

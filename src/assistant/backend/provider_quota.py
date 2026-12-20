@@ -18,13 +18,21 @@ DAILY_ENV = "PROVIDER_DAILY_QUOTA"
 LEARNER_ENV = "PROVIDER_LEARNER_DAILY_QUOTA"
 
 
+class QuotaConfigError(ValueError):
+    """A quota environment variable is malformed: a deploy error, not bad user input."""
+
+
 def parse_limits(name: str, value: str) -> dict[str, int]:
-    """``"youtube=90, web=2000"`` -> ``{"youtube": 90, "web": 2000}``."""
+    """``"youtube=90, web=2000"`` -> ``{"youtube": 90, "web": 2000}``.
+
+    Raises ``QuotaConfigError`` (a ``ValueError``) so routes that turn a
+    ``ValueError`` into a 422 can let a broken config surface as a 500 (#553).
+    """
     limits = {}
     for pair in filter(None, (part.strip() for part in value.split(","))):
         provider, _, calls = (piece.strip() for piece in pair.partition("="))
         if not provider or not calls.isdigit():
-            raise ValueError(f"{name} must look like 'youtube=90,web=2000', got {pair!r}")
+            raise QuotaConfigError(f"{name} must look like 'youtube=90,web=2000', got {pair!r}")
         limits[provider] = int(calls)
     return limits
 
