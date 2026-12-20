@@ -5,6 +5,7 @@ import { BackendError, errorMessage } from "../../../api/backend";
 import { isMinor, validateAuth, type AuthErrors, type AuthForm } from "../../../auth";
 import { useApp } from "../../data/AppData";
 import { claimAccountStorage } from "../../data/endSession";
+import { claimUnsaved } from "../../data/unsaved";
 import { navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Legend, Seg, type StatusTone } from "../../ui/kit";
@@ -165,6 +166,7 @@ export default function SignIn() {
       const target = returnTo;
       const { token, userId } = await authenticate(form, mode);
       if (userId) claimAccountStorage(userId);
+      claimUnsaved(userId);
       setToken(token);
       if (target && target.id !== "signin") navigate(target.id, target.arg, true);
       else navigate("courses");

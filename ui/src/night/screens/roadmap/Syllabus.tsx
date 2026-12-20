@@ -16,6 +16,7 @@ import { useApp } from "../../data/AppData";
 import { DateField } from "../../../components/DateField";
 import { generateRoadmap } from "../../data/generate";
 import { useAsync } from "../../data/useAsync";
+import { readUnsaved, syllabusKey, useUnsaved } from "../../data/unsaved";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Chip, Empty, Head, Skeleton, Tabs, useToast } from "../../ui/kit";
@@ -68,6 +69,8 @@ export default function Syllabus({ arg }: { arg?: string }) {
   );
   const [draft, setDraft] = useState<SyllabusDraft | null>(null);
   const [edited, setEdited] = useState<Set<string>>(new Set());
+  // The course `draft` was loaded for: it trails `courseId` while another course is loading.
+  const [draftCourse, setDraftCourse] = useState(courseId);
   const [tab, setTab] = useState<Tab>("weeks");
   const [courseOpen, setCourseOpen] = useState<boolean | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -100,13 +103,21 @@ export default function Syllabus({ arg }: { arg?: string }) {
   activeCourse.current = courseId;
   useEffect(() => {
     if (saved.data !== undefined) {
-      setDraft(saved.data);
-      setEdited(new Set());
+      // Edits put aside when this learner's session expired are newer than any saved copy.
+      const back = readUnsaved<{ draft: SyllabusDraft; edited: Set<string> }>(syllabusKey(activeCourse.current));
+      setDraftCourse(activeCourse.current);
+      setDraft(back?.draft ?? saved.data);
+      setEdited(back?.edited ?? new Set());
       setCourseOpen(undefined);
       setDone(false);
       setError("");
+      if (back) toast(S.restored);
     }
+    // Runs once per load; the toast and its language must not reload the form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved.data]);
+  const unsaved = useMemo(() => ({ draft, edited }), [draft, edited]);
+  useUnsaved(syllabusKey(draftCourse), unsaved, draft?.status === "draft");
 
   const warnings = useMemo(() => {
     if (!draft) return [];

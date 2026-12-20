@@ -116,6 +116,7 @@ const EN = {
   noQuestions: "No stage check for this stage yet",
   noQuestionsSub: "We only ask questions copied from a cited source, and none are ready for this stage.",
   answerAll: "Answer every question to submit.",
+  answersRestored: "Your answers are back. Finish the check and submit.",
   basicSources: "Start with these",
   // files
   filesEmpty: "No files for this stage yet.",
@@ -282,6 +283,7 @@ const VI: StageLabels = {
   noQuestions: "Chặng này chưa có bài kiểm tra",
   noQuestionsSub: "Pathly chỉ dùng câu hỏi chép từ nguồn có trích dẫn, và chặng này chưa có câu nào.",
   answerAll: "Trả lời hết các câu để nộp bài.",
+  answersRestored: "Đã khôi phục các câu bạn trả lời. Hãy làm tiếp rồi nộp bài.",
   basicSources: "Bắt đầu với các nguồn này",
   filesEmpty: "Chặng này chưa có tệp nào.",
   dropTitle: "Thêm slide, ghi chú hoặc đề cũ",

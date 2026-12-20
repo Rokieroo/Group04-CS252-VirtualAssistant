@@ -3,6 +3,7 @@ import { BackendError, errorMessage } from "../../../api/backend";
 import { fetchExercisePointers, fetchNodeExercises, type ExerciseCitation, type ExerciseItem } from "../../../api/exercises";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
+import { checkKey, readUnsaved, useUnsaved } from "../../data/unsaved";
 import { Alert, Button, Card, Chip, Cite, Empty, Skeleton, useToast } from "../../ui/kit";
 import { href } from "../../router";
 import { BLANK, domainOf, fetchAssessment, fetchAssessmentHistory, fetchHint, isGrounded, isHttp, kindOf, recordOpen, submitAssessment, submitAttempt, type AssessmentResult, type Hint, type StageAnswer, type StageAssessment, type StageQuestion } from "./api";
@@ -177,11 +178,13 @@ function StageCheck({
   const { reloadRoadmap, roadmap } = useApp();
   const { data, error, loading, reload } = useAsync<StageAssessment>(() => fetchAssessment(nodeId), [nodeId]);
   // A choice index for multiple choice / true-false, the learner's text for fill-in and written answers.
-  const [answers, setAnswers] = useState<Record<string, number | string>>({});
+  // Answers given before this learner's session expired are kept (same questions until graded).
+  const [answers, setAnswers] = useState<Record<string, number | string>>(() => readUnsaved(checkKey(nodeId)) ?? {});
   const [result, setResult] = useState<AssessmentResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [staleCheck, setStaleCheck] = useState(false);
+  useUnsaved(checkKey(nodeId), answers, !result && Object.keys(answers).length > 0);
 
   if (loading) return <Skeleton height={220} />;
   if (error)

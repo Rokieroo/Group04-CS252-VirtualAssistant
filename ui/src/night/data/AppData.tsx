@@ -4,6 +4,7 @@ import { backendEnabled, BackendError, call, session, SESSION_ENDED } from "../.
 import { fetchRoadmapGraph, type RoadmapGraphResponse } from "../../api/graph";
 import type { Roadmap } from "../../api/types";
 import { parseHash, type Route } from "../router";
+import { forgetUnsaved, suspendUnsaved } from "./unsaved";
 
 /** A course as GET /courses returns it. */
 export interface Course {
@@ -140,6 +141,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [gen, setGen] = useState(0);
   const genRef = useRef(0);
   const tokenRef = useRef(token);
+  const userRef = useRef(user);
+  userRef.current = user;
   const coursesRef = useRef(courses);
   coursesRef.current = courses;
   /** Start a new generation and drop everything the previous account owned. */
@@ -178,6 +181,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     if (token && mode === "live") void call("/auth/logout", { method: "POST" }).catch(() => {});
     session.clear();
+    forgetUnsaved();
     tokenRef.current = null;
     setSessionExpired(false);
     setReturnTo(null);
@@ -188,9 +192,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const end = (expired: boolean) => {
       if (expired) {
+        // Only the first report of an expiry still has the learner's work on screen.
+        if (tokenRef.current) suspendUnsaved(userRef.current?.id);
         setReturnTo(safeInternalRoute(location.hash));
         setSessionExpired(true);
       } else {
+        forgetUnsaved();
         setReturnTo(null);
         setSessionExpired(false);
       }
@@ -203,6 +210,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (mode !== "live" || next === tokenRef.current) return;
       session.setLocal(next);
       if (next) {
+        forgetUnsaved(); // another tab signed in, perhaps as someone else
         tokenRef.current = next;
         setSessionExpired(false);
         setReturnTo(null);
