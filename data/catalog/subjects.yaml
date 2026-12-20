@@ -3,8 +3,8 @@ references:
 - https://www.acm.org/publications/class-2012
 - https://mathscinet.ams.org/mathscinet/msc/msc2020.html
 - https://moet.gov.vn/
-note: Project labels inspired by these subject families; not a verbatim copy of a
-  classification. K-12 coverage starts with mathematics.
+note: Project labels inspired by these subject families; not a verbatim copy of a classification. K-12
+  coverage starts with mathematics.
 subjects:
 - id: computing
   parent_id: null
@@ -152,6 +152,11 @@ subjects:
   - relational database
   - database management system
   - DBMS
+  - ORM
+  - write-ahead logging
+  - crash recovery
+  - distributed datastores
+  - query pagination
 - id: db.sql
   parent_id: db
   name: SQL
@@ -242,6 +247,11 @@ subjects:
   - divide and conquer
   - greedy algorithms
   - kĩ thuật lập trình
+  - minimum spanning tree
+  - union find
+  - Huffman coding
+  - string matching
+  - Master theorem
 - id: os
   parent_id: computing
   name: Operating systems
@@ -333,6 +343,14 @@ subjects:
   - border gateway protocol
   - OSPF
   - open shortest path first
+  - packet switching
+  - TCP/IP
+  - REST semantics
+  - TLS handshake
+  - congestion control
+  - socket programming
+  - middleware
+  - backend routing
 - id: net.link
   parent_id: net
   name: Link layer
@@ -357,6 +375,13 @@ subjects:
   - version control
   - git
   - branching
+  - Git Flow
+  - code review
+  - technical debt
+  - code smells
+  - postmortems
+  - retrospectives
+  - component-driven UI
 - id: se.testing
   parent_id: se
   name: Software testing
@@ -384,6 +409,8 @@ subjects:
   - performance testing
   - API testing
   - BDD
+  - mocking
+  - fault-based
 - id: se.process
   parent_id: se
   name: Software process
@@ -393,6 +420,7 @@ subjects:
   - agile
   - scrum
   - software lifecycle
+  - Kanban
 - id: ai
   parent_id: computing
   name: Artificial intelligence
@@ -403,6 +431,18 @@ subjects:
   - LLM
   - large language model
   - AI risk
+  - PEAS
+  - hill climbing
+  - simulated annealing
+  - genetic search
+  - STRIPS
+  - PDDL
+  - Markov chains
+  - HMM
+  - Markov Decision Processes
+  - MDP
+  - value iteration
+  - policy iteration
 - id: ai.search
   parent_id: ai
   name: Search strategies
@@ -461,6 +501,19 @@ subjects:
   - C programming
   - control flow
   - loops and arrays
+  - recursion
+  - backtracking
+  - type casting
+  - parameter passing
+  - variable scope
+  - nested loops
+  - HTML5
+  - CSS
+  - Flexbox
+  - JavaScript
+  - TypeScript
+  - DOM events
+  - async/await
 - id: prog.oop
   parent_id: prog
   name: Object-oriented programming
@@ -476,6 +529,15 @@ subjects:
   - inheritance
   - polymorphism
   - encapsulation
+  - RAII
+  - constructors
+  - destructors
+  - composition
+  - aggregation
+  - generics
+  - templates
+  - mixins
+  - dependency inversion
 - id: prog.systems
   parent_id: prog
   name: Systems programming
@@ -489,6 +551,21 @@ subjects:
   - cache memories
   - assembly
   - x86
+  - pointers
+  - dynamic allocation
+  - pointer arithmetic
+  - function pointers
+  - callback patterns
+  - structs
+  - binary file serialization
+  - file I/O
+  - multi-file
+  - build workflow
+  - memory safety
+  - pipelining
+  - instruction set
+  - linking
+  - virtual memory
 - id: ml
   parent_id: computing
   name: Machine learning
@@ -496,6 +573,15 @@ subjects:
   depth: 2
   aliases:
   - CS315
+  - stochastic optimization
+  - cross-validation
+  - ROC
+  - SVM
+  - support vector
+  - PCA
+  - matrix factorization
+  - data drift
+  - ML fairness
 - id: ml.supervised
   parent_id: ml
   name: Supervised learning
@@ -531,6 +617,19 @@ subjects:
   - OWASP
   - web security
   - application security
+  - CIA triad
+  - threat modeling
+  - XSS
+  - CSRF
+  - SQLi
+  - CORS
+  - SSRF
+  - firewalls
+  - IDS
+  - VPN
+  - secure SDLC
+  - vulnerability scanning
+  - incident response
 - id: sec.crypto
   parent_id: sec
   name: Cryptography
@@ -546,6 +645,15 @@ subjects:
   - public key
   - MD5
   - SHA1
+  - AES
+  - block ciphers
+  - RSA
+  - ECC
+  - SHA-256
+  - HMAC
+  - X.509
+  - symmetric cryptography
+  - asymmetric cryptography
 - id: sec.access
   parent_id: sec
   name: Access control
@@ -555,6 +663,12 @@ subjects:
   - authentication
   - authorization
   - security policy
+  - MFA
+  - OAuth
+  - OIDC
+  - JWT
+  - RBAC
+  - cookies
 - id: cloud
   parent_id: computing
   name: Cloud computing
@@ -562,6 +676,13 @@ subjects:
   depth: 2
   aliases:
   - CS405
+  - Terraform
+  - Infrastructure as Code
+  - observability
+  - distributed tracing
+  - FinOps
+  - SLOs
+  - SLIs
 - id: cloud.virtual
   parent_id: cloud
   name: Virtualization
@@ -570,6 +691,9 @@ subjects:
   aliases:
   - hypervisor
   - container
+  - Dockerfiles
+  - Linux namespaces
+  - shared responsibility
 - id: cloud.distributed
   parent_id: cloud
   name: Distributed systems
@@ -589,6 +713,8 @@ subjects:
   - PaaS
   - SaaS
   - serverless
+  - VPC
+  - object storage
 - id: math
   parent_id: null
   name: Mathematics
@@ -662,6 +788,13 @@ subjects:
   - graphs and trees
   - mathematics for computer science
   - lý thuyết đồ thị
+  - predicates
+  - quantifiers
+  - counting principles
+  - generating functions
+  - modular arithmetic
+  - divisibility
+  - graph theory
 - id: math.analysis
   parent_id: math
   name: Mathematical analysis

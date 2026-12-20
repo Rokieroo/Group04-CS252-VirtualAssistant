@@ -1,1493 +1,3374 @@
-# Hand-added catalog sources (ADR 004, issue #98), read by the manual_yaml
-# connector. Entries reach learners only after verification (#101); unlike
-# ../computer_science.yaml, the internal catalog search does not read this file.
-#
-# CSC10014 (Problem Framing and Solution Architecture) teaches course-specific
-# topics no provider sitemap labels, so its sources are listed here with the
-# taxonomy labels (data/catalog/subjects.yaml) a reviewer checked. Each URL
-# answered 200 with the given title on 2026-11-05. Licenses: Wikipedia text is
-# CC BY-SA 4.0; MIT OCW and OpenStax pages are CC BY-NC-SA 4.0 (per book, from
-# the OpenStax API); vendor guides state no open license, so link only.
-# Format: src/app/catalog/connectors/manual_yaml.py.
 resources:
-  # --- ct.framing: problem framing --------------------------------------------
-  - title: "Problem statement"
-    url: https://en.wikipedia.org/wiki/Problem_statement
-    license: CC-BY-SA-4.0
-    subjects: [ct.framing]
-
-  - title: "Problem solving"
-    url: https://en.wikipedia.org/wiki/Problem_solving
-    license: CC-BY-SA-4.0
-    subjects: [ct.framing]
-
-  - title: "6.1 Problem Solving to Find Entrepreneurial Solutions"
-    url: https://openstax.org/books/entrepreneurship/pages/6-1-problem-solving-to-find-entrepreneurial-solutions
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Entrepreneurship
-    subjects: [ct.framing]
-
-  - title: "Fundamentals of Systems Engineering"
-    url: https://ocw.mit.edu/courses/16-842-fundamentals-of-systems-engineering-fall-2015/
-    license: CC-BY-NC-SA-4.0
-    kind: course
-    code: "16.842"
-    year: 2015
-    level: grad
-    course: Aeronautics and Astronautics
-    subjects: [ct.framing, ct.requirements]
-
-  - title: "Product Design and Development"
-    url: https://ocw.mit.edu/courses/15-783j-product-design-and-development-spring-2006/
-    license: CC-BY-NC-SA-4.0
-    kind: course
-    code: "15.783J"
-    year: 2006
-    level: grad
-    course: Sloan School of Management
-    subjects: [ct.framing, ct.project]
-
-  # Added 2026-12-19 (#526): concise Problem-solving titles from OpenStax and MIT
-  # OCW so Orientation (alias of Problem framing) reaches >= 3 sources across
-  # distinct domains (max 2 per host). Both answered 200 via SafeFetcher;
-  # College Success license confirmed via OpenStax CMS API (CC BY-NC-SA 4.0).
-  - title: "7.5 Problem-Solving"
-    url: https://openstax.org/books/college-success/pages/7-5-problem-solving
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: College Success
-    subjects: [ct.framing]
-
-  - title: "Problem Solving Process"
-    url: https://ocw.mit.edu/courses/res-tll-004-stem-concept-videos-fall-2013/resources/problem-solving-process/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "RES.TLL-004"
-    year: 2013
-    course: STEM Concept Videos
-    subjects: [ct.framing]
-
-  # --- ct.requirements: functional and non-functional requirements, MoSCoW -----
-  - title: "Requirements engineering"
-    url: https://en.wikipedia.org/wiki/Requirements_engineering
-    license: CC-BY-SA-4.0
-    subjects: [ct.requirements]
-
-  - title: "Functional requirement"
-    url: https://en.wikipedia.org/wiki/Functional_requirement
-    license: CC-BY-SA-4.0
-    subjects: [ct.requirements]
-
-  - title: "Non-functional requirement"
-    url: https://en.wikipedia.org/wiki/Non-functional_requirement
-    license: CC-BY-SA-4.0
-    subjects: [ct.requirements]
-
-  - title: "MoSCoW method"
-    url: https://en.wikipedia.org/wiki/MoSCoW_method
-    license: CC-BY-SA-4.0
-    subjects: [ct.requirements]
-
-  - title: "Requirements elicitation"
-    url: https://en.wikipedia.org/wiki/Requirements_elicitation
-    license: CC-BY-SA-4.0
-    subjects: [ct.requirements]
-
-  - title: "Software requirements specification"
-    url: https://en.wikipedia.org/wiki/Software_requirements_specification
-    license: CC-BY-SA-4.0
-    subjects: [ct.requirements]
-
-  - title: "9.2 Software Engineering Process"
-    url: https://openstax.org/books/introduction-computer-science/pages/9-2-software-engineering-process
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introduction to Computer Science
-    subjects: [ct.requirements, ct.use-cases]
-
-  - title: "Software Engineering Concepts"
-    url: https://ocw.mit.edu/courses/16-355j-software-engineering-concepts-fall-2005/
-    license: CC-BY-NC-SA-4.0
-    kind: course
-    code: "16.355J"
-    year: 2005
-    level: grad
-    course: Aeronautics and Astronautics
-    subjects: [ct.requirements]
-
-  # --- ct.ladder: manual work, automation and AI as solution tiers -------------
-  - title: "Automation"
-    url: https://en.wikipedia.org/wiki/Automation
-    license: CC-BY-SA-4.0
-    subjects: [ct.ladder]
-
-  - title: "Low-code development platform"
-    url: https://en.wikipedia.org/wiki/Low-code_development_platform
-    license: CC-BY-SA-4.0
-    subjects: [ct.ladder]
-
-  - title: "Robotic process automation"
-    url: https://en.wikipedia.org/wiki/Robotic_process_automation
-    license: CC-BY-SA-4.0
-    subjects: [ct.ladder]
-
-  - title: "Business process automation"
-    url: https://en.wikipedia.org/wiki/Business_process_automation
-    license: CC-BY-SA-4.0
-    subjects: [ct.ladder]
-
-  - title: "Human Supervisory Control of Automated Systems"
-    url: https://ocw.mit.edu/courses/16-422-human-supervisory-control-of-automated-systems-spring-2004/
-    license: CC-BY-NC-SA-4.0
-    kind: course
-    code: "16.422"
-    year: 2004
-    level: grad
-    course: Aeronautics and Astronautics
-    subjects: [ct.ladder, ct.pipelines]
-
-  # --- ct.use-cases: use case diagrams, include vs extend ----------------------
-  - title: "Use case"
-    url: https://en.wikipedia.org/wiki/Use_case
-    license: CC-BY-SA-4.0
-    subjects: [ct.use-cases]
-
-  - title: "Use case diagram"
-    url: https://en.wikipedia.org/wiki/Use_case_diagram
-    license: CC-BY-SA-4.0
-    subjects: [ct.use-cases]
-
-  - title: "Unified Modeling Language"
-    url: https://en.wikipedia.org/wiki/Unified_Modeling_Language
-    license: CC-BY-SA-4.0
-    subjects: [ct.use-cases]
-
-  - title: "UML Use Case Diagrams"
-    url: https://www.uml-diagrams.org/use-case-diagrams.html
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.use-cases]
-
-  - title: "What is Use Case Diagram?"
-    url: https://www.visual-paradigm.com/guide/uml-unified-modeling-language/what-is-use-case-diagram/
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.use-cases]
-
-  # --- ct.pipelines: success pipelines, human-in-the-loop, checkpoints ---------
-  - title: "Human-in-the-loop"
-    url: https://en.wikipedia.org/wiki/Human-in-the-loop
-    license: CC-BY-SA-4.0
-    subjects: [ct.pipelines]
-
-  - title: "Pipeline (software)"
-    url: https://en.wikipedia.org/wiki/Pipeline_(software)
-    license: CC-BY-SA-4.0
-    subjects: [ct.pipelines]
-
-  - title: "Workflow"
-    url: https://en.wikipedia.org/wiki/Workflow
-    license: CC-BY-SA-4.0
-    subjects: [ct.pipelines]
-
-  - title: "People + AI Guidebook"
-    url: https://pair.withgoogle.com/guidebook/
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.pipelines]
-
-  - title: "Guidelines for Human-AI Interaction"
-    url: https://www.microsoft.com/en-us/research/project/guidelines-for-human-ai-interaction/
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.pipelines]
-
-  # Added 2026-11-24 (each answered 200 with this title): a week node names several
-  # concepts, so each label needs pages beyond Wikipedia's two per node.
-  - title: "Pipes and Filters pattern"
-    url: https://learn.microsoft.com/en-us/azure/architecture/patterns/pipes-and-filters
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.pipelines]
-
-  - title: "What Is Human In The Loop (HITL)?"
-    url: https://www.ibm.com/think/topics/human-in-the-loop
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.pipelines]
-
-  # --- ct.project: milestone report, capstone, project defense -----------------
-  - title: "Capstone course"
-    url: https://en.wikipedia.org/wiki/Capstone_course
-    license: CC-BY-SA-4.0
-    subjects: [ct.project]
-
-  - title: "Project-based learning"
-    url: https://en.wikipedia.org/wiki/Project-based_learning
-    license: CC-BY-SA-4.0
-    subjects: [ct.project]
-
-  - title: "Space Systems Engineering"
-    url: https://ocw.mit.edu/courses/16-83x-space-systems-engineering-spring-2002-spring-2003/
-    license: CC-BY-NC-SA-4.0
-    kind: course
-    code: "16.83X"
-    year: 2003
-    course: Aeronautics and Astronautics
-    subjects: [ct.project]
-
-  - title: "Product Engineering Process"
-    url: https://ocw.mit.edu/courses/2-009-product-engineering-process-fall-2021/
-    license: CC-BY-NC-SA-4.0
-    kind: course
-    code: "2.009"
-    year: 2021
-    course: Mechanical Engineering
-    subjects: [ct.project, ct.framing]
-
-  - title: "Nuclear Systems Design Project"
-    url: https://ocw.mit.edu/courses/22-033-nuclear-systems-design-project-fall-2011/
-    license: CC-BY-NC-SA-4.0
-    kind: course
-    code: "22.033"
-    year: 2011
-    course: Nuclear Science and Engineering
-    subjects: [ct.project]
-
-  - title: "Technical report"
-    url: https://en.wikipedia.org/wiki/Technical_report
-    license: CC-BY-SA-4.0
-    subjects: [ct.project]
-
-  - title: "Presentation"
-    url: https://en.wikipedia.org/wiki/Presentation
-    license: CC-BY-SA-4.0
-    subjects: [ct.project]
-
-  - title: "Milestone (project management)"
-    url: https://en.wikipedia.org/wiki/Milestone_(project_management)
-    license: CC-BY-SA-4.0
-    subjects: [ct.project]
-
-  # Weeks 4-9 of CSC10014 became their own roadmap nodes (#94); each URL below
-  # answered 200 with the given title on 2026-11-23. Matching shows at most two
-  # sources per domain, so every label also lists pages beyond Wikipedia.
-
-  # --- ct.architecture: system architecture, API design, data modeling, safeguards ---
-
-  - title: "Software architecture"
-    url: https://en.wikipedia.org/wiki/Software_architecture
-    license: CC-BY-SA-4.0
-    subjects: [ct.architecture]
-
-  - title: "API"
-    url: https://en.wikipedia.org/wiki/API
-    license: CC-BY-SA-4.0
-    subjects: [ct.architecture]
-
-  - title: "Data modeling"
-    url: https://en.wikipedia.org/wiki/Data_modeling
-    license: CC-BY-SA-4.0
-    subjects: [ct.architecture]
-
-  - title: "Defensive programming"
-    url: https://en.wikipedia.org/wiki/Defensive_programming
-    license: CC-BY-SA-4.0
-    subjects: [ct.architecture]
-
-  - title: "Multitier architecture"
-    url: https://en.wikipedia.org/wiki/Multitier_architecture
-    license: CC-BY-SA-4.0
-    subjects: [ct.architecture]
-
-  - title: "REST"
-    url: https://en.wikipedia.org/wiki/REST
-    license: CC-BY-SA-4.0
-    subjects: [ct.architecture]
-
-  - title: "API"
-    url: https://developer.mozilla.org/en-US/docs/Glossary/API
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.architecture]
-
-  # --- ct.evaluation: engineering quality, red-teaming, benchmark datasets ---
-
-  - title: "Software quality"
-    url: https://en.wikipedia.org/wiki/Software_quality
-    license: CC-BY-SA-4.0
-    subjects: [ct.evaluation]
-
-  - title: "Red team"
-    url: https://en.wikipedia.org/wiki/Red_team
-    license: CC-BY-SA-4.0
-    subjects: [ct.evaluation]
-
-  - title: "Benchmark (computing)"
-    url: https://en.wikipedia.org/wiki/Benchmark_(computing)
-    license: CC-BY-SA-4.0
-    subjects: [ct.evaluation]
-
-  - title: "Training, validation, and test data sets"
-    url: https://en.wikipedia.org/wiki/Training,_validation,_and_test_data_sets
-    license: CC-BY-SA-4.0
-    subjects: [ct.evaluation]
-
-  - title: "Adversarial machine learning"
-    url: https://en.wikipedia.org/wiki/Adversarial_machine_learning
-    license: CC-BY-SA-4.0
-    subjects: [ct.evaluation]
-
-  - title: "Precision and recall"
-    url: https://en.wikipedia.org/wiki/Precision_and_recall
-    license: CC-BY-SA-4.0
-    subjects: [ct.evaluation]
-
-  - title: "Planning red teaming for large language models (LLMs) and their applications"
-    url: https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/red-teaming
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.evaluation]
-
-  - title: "What is Red Teaming?"
-    url: https://www.ibm.com/think/topics/red-teaming
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.evaluation]
-
-  - title: "LLM Evaluation"
-    url: https://www.ibm.com/think/insights/llm-evaluation
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.evaluation]
-
-  # --- ct.retrieval: retrieval integration, LLM interface, citations ------
-
-  - title: "Information retrieval"
-    url: https://en.wikipedia.org/wiki/Information_retrieval
-    license: CC-BY-SA-4.0
-    subjects: [ct.retrieval]
-
-  - title: "Retrieval-augmented generation"
-    url: https://en.wikipedia.org/wiki/Retrieval-augmented_generation
-    license: CC-BY-SA-4.0
-    subjects: [ct.retrieval]
-
-  - title: "Okapi BM25"
-    url: https://en.wikipedia.org/wiki/Okapi_BM25
-    license: CC-BY-SA-4.0
-    subjects: [ct.retrieval]
-
-  - title: "Evaluation measures (information retrieval)"
-    url: https://en.wikipedia.org/wiki/Evaluation_measures_(information_retrieval)
-    license: CC-BY-SA-4.0
-    subjects: [ct.retrieval]
-
-  - title: "Citation"
-    url: https://en.wikipedia.org/wiki/Citation
-    license: CC-BY-SA-4.0
-    subjects: [ct.retrieval]
-
-  - title: "What is Retrieval Augmented Generation (RAG)?"
-    url: https://www.elastic.co/what-is/retrieval-augmented-generation
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.retrieval]
-
-  - title: "Citations"
-    url: https://platform.claude.com/docs/en/build-with-claude/citations
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.retrieval]
-
-  - title: "What is RAG (Retrieval Augmented Generation)?"
-    url: https://www.ibm.com/think/topics/retrieval-augmented-generation
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.retrieval]
-
-  # --- ct.performance: optimization, caching, asynchronous job queues -----
-
-  - title: "Program optimization"
-    url: https://en.wikipedia.org/wiki/Program_optimization
-    license: CC-BY-SA-4.0
-    subjects: [ct.performance]
-
-  - title: "Profiling (computer programming)"
-    url: https://en.wikipedia.org/wiki/Profiling_(computer_programming)
-    license: CC-BY-SA-4.0
-    subjects: [ct.performance]
-
-  - title: "Cache (computing)"
-    url: https://en.wikipedia.org/wiki/Cache_(computing)
-    license: CC-BY-SA-4.0
-    subjects: [ct.performance]
-
-  - title: "Message queue"
-    url: https://en.wikipedia.org/wiki/Message_queue
-    license: CC-BY-SA-4.0
-    subjects: [ct.performance]
-
-  - title: "Job queue"
-    url: https://en.wikipedia.org/wiki/Job_queue
-    license: CC-BY-SA-4.0
-    subjects: [ct.performance]
-
-  - title: "Asynchronous I/O"
-    url: https://en.wikipedia.org/wiki/Asynchronous_I/O
-    license: CC-BY-SA-4.0
-    subjects: [ct.performance]
-
-  - title: "HTTP caching"
-    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.performance]
-
-  - title: "Performance Engineering of Software Systems"
-    url: https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/
-    license: CC-BY-NC-SA-4.0
-    kind: course
-    code: "6.172"
-    year: 2018
-    course: Electrical Engineering and Computer Science
-    subjects: [ct.performance]
-
-  # --- ct.deployment: staging, CI/CD, containers --------------------------
-
-  - title: "Software deployment"
-    url: https://en.wikipedia.org/wiki/Software_deployment
-    license: CC-BY-SA-4.0
-    subjects: [ct.deployment]
-
-  - title: "Deployment environment"
-    url: https://en.wikipedia.org/wiki/Deployment_environment
-    license: CC-BY-SA-4.0
-    subjects: [ct.deployment]
-
-  - title: "Continuous integration"
-    url: https://en.wikipedia.org/wiki/Continuous_integration
-    license: CC-BY-SA-4.0
-    subjects: [ct.deployment]
-
-  - title: "Continuous delivery"
-    url: https://en.wikipedia.org/wiki/Continuous_delivery
-    license: CC-BY-SA-4.0
-    subjects: [ct.deployment]
-
-  - title: "CI/CD"
-    url: https://en.wikipedia.org/wiki/CI/CD
-    license: CC-BY-SA-4.0
-    subjects: [ct.deployment]
-
-  - title: "Docker (software)"
-    url: https://en.wikipedia.org/wiki/Docker_(software)
-    license: CC-BY-SA-4.0
-    subjects: [ct.deployment]
-
-  - title: "Docker Compose"
-    url: https://docs.docker.com/compose/
-    license: ALL-RIGHTS-RESERVED
-    subjects: [ct.deployment]
-
-  # === Basic stages that had no source offline (#526, R5) ======================
-  # QA re-test 2026-12-17 (docs/qa/reports/lifecycle-round-2-2026-12-15.md, 5.2)
-  # found no source and no exercise on "Limits and continuity" (a calculus stage)
-  # and "Bài 1" of Toán 11 (33_k12_toan_11_teacher_plan). Entries below were
-  # checked on 2026-12-18: the OpenStax URLs come from each book's sitemap
-  # (openstax.org/rex/sitemaps/<book>.xml) and the licenses from the OpenStax
-  # CMS API (Calculus Volume 1 and Algebra and Trigonometry 2e: CC BY-NC-SA 4.0);
-  # the MIT OCW page states CC BY-NC-SA 4.0; Wikipedia articles were found by
-  # search on their own wiki. The two Khan Academy videos (Vietnamese "Toán lớp 11
-  # (Việt Nam)" course, lesson "Giá trị lượng giác của góc") come from the
-  # vi.khanacademy.org sitemap, with titles read on the lesson page, which states
-  # CC BY-NC-SA 4.0. As every entry here, they reach learners only after
-  # verification (#101).
-
-  # --- math.limits: limits and continuity (university, English) ----------------
-  - title: "Limit of a function"
-    url: https://en.wikipedia.org/wiki/Limit_of_a_function
-    license: CC-BY-SA-4.0
-    subjects: [math.limits]
-
-  - title: "Continuous function"
-    url: https://en.wikipedia.org/wiki/Continuous_function
-    license: CC-BY-SA-4.0
-    subjects: [math.limits]
-
-  - title: "Session 4: Limits and Continuity"
-    url: https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/pages/1.-differentiation/part-a-definition-and-basic-rules/session-4-limits-and-continuity/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "18.01SC"
-    year: 2010
-    course: Single Variable Calculus
-    subjects: [math.limits]
-
-  - title: "2.2 The Limit of a Function"
-    url: https://openstax.org/books/calculus-volume-1/pages/2-2-the-limit-of-a-function
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Calculus Volume 1
-    subjects: [math.limits]
-
-  - title: "2.3 The Limit Laws"
-    url: https://openstax.org/books/calculus-volume-1/pages/2-3-the-limit-laws
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Calculus Volume 1
-    subjects: [math.limits]
-
-  - title: "2.4 Continuity"
-    url: https://openstax.org/books/calculus-volume-1/pages/2-4-continuity
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Calculus Volume 1
-    subjects: [math.limits]
-
-  # --- k12.trigonometry: Toán 11, chương I lượng giác (K-12, Vietnamese) --------
-  - title: "Lượng giác"
-    url: https://vi.wikipedia.org/wiki/L%C6%B0%E1%BB%A3ng_gi%C3%A1c
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.trigonometry]
-
-  - title: "Hàm lượng giác"
-    url: https://vi.wikipedia.org/wiki/H%C3%A0m_l%C6%B0%E1%BB%A3ng_gi%C3%A1c
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.trigonometry]
-
-  - title: "Đường tròn đơn vị"
-    url: https://vi.wikipedia.org/wiki/%C4%90%C6%B0%E1%BB%9Dng_tr%C3%B2n_%C4%91%C6%A1n_v%E1%BB%8B
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.trigonometry]
-
-  - title: "Đẳng thức lượng giác"
-    url: https://vi.wikipedia.org/wiki/%C4%90%E1%BA%B3ng_th%E1%BB%A9c_l%C6%B0%E1%BB%A3ng_gi%C3%A1c
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.trigonometry]
-
-  - title: "Giá trị lượng giác của góc π/4"
-    url: https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/solving-triangle-unit-circle
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    lang: vi
-    level: k12
-    course: "Toán lớp 11 (Việt Nam)"
-    subjects: [k12.trigonometry]
-
-  - title: "Giá trị lượng giác của hai góc hơn kém nhau π/2"
-    url: https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/trig-angle-rotations
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    lang: vi
-    level: k12
-    course: "Toán lớp 11 (Việt Nam)"
-    subjects: [k12.trigonometry]
-
-  # === Issue #558: Core IT/CS courses & 3 K-12 subjects ========================
-  # Vetted sources across MIT OCW, OpenStax, Python/PostgreSQL/MDN/cppreference
-  # docs, Stanford/Princeton/UW-Madison/Berkeley courseware, and Wikipedia
-  # (strictly following ADR 004 and data/policy/catalog_sources.yaml).
-
-  # --- prog / prog.basics / prog.systems: NMLT & KTLT --------------------------
-  - title: "1.3 Variables and Data Types"
-    url: https://openstax.org/books/introduction-python-programming/pages/1-3-variables
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introduction to Python Programming
-    subjects: [prog, prog.basics]
-
-  - title: "5.1 While Loop"
-    url: https://openstax.org/books/introduction-python-programming/pages/5-1-while-loop
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introduction to Python Programming
-    subjects: [prog, prog.basics]
-
-  - title: "6.1 Defining Functions"
-    url: https://openstax.org/books/introduction-python-programming/pages/6-1-defining-functions
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introduction to Python Programming
-    subjects: [prog, prog.basics]
-
-  - title: "8.1 String Operations"
-    url: https://openstax.org/books/introduction-python-programming/pages/8-1-string-operations
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introduction to Python Programming
-    subjects: [prog, prog.basics]
-
-  - title: "12.1 Recursion Basics"
-    url: https://openstax.org/books/introduction-python-programming/pages/12-1-recursion-basics
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introduction to Python Programming
-    subjects: [prog, prog.basics]
-
-  - title: "14.1 File I/O: Reading and Writing Files"
-    url: https://openstax.org/books/introduction-python-programming/pages/14-1-reading-from-files
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introduction to Python Programming
-    subjects: [prog, prog.basics]
-
-  - title: "Python Tutorial: Control Flow, Conditionals and Loops"
-    url: https://docs.python.org/3/tutorial/controlflow.html
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [prog, prog.basics]
-
-  - title: "Python Tutorial: One-Dimensional Arrays, Lists and Data Structures"
-    url: https://docs.python.org/3/tutorial/datastructures.html
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [prog, prog.basics, ds.lists]
-
-  - title: "Python Tutorial: Input and Output (File I/O)"
-    url: https://docs.python.org/3/tutorial/inputoutput.html
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [prog, prog.basics]
-
-  - title: "MIT 6.0001: Variables, Data Types, Conditionals and Loops"
-    url: https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-2-branching-and-iteration/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "6.0001"
-    year: 2016
-    course: Introduction to Computer Science and Programming in Python
-    subjects: [prog, prog.basics]
-
-  - title: "MIT 6.0001: Decomposition, Functions and Recursion"
-    url: https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-4-decomposition-abstraction-and-functions/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "6.0001"
-    year: 2016
-    course: Introduction to Computer Science and Programming in Python
-    subjects: [prog, prog.basics]
-
-  - title: "C/C++ Pointers and Dynamic Memory Allocation"
-    url: https://en.cppreference.com/w/c/language/pointer
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [prog, prog.basics, prog.systems]
-
-  - title: "C/C++ Structs, Strings and File I/O"
-    url: https://en.cppreference.com/w/c/language/struct
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [prog, prog.basics, prog.systems]
-
-  - title: "Variable (computer science) and data types"
-    url: https://en.wikipedia.org/wiki/Variable_(computer_science)
-    license: CC-BY-SA-4.0
-    subjects: [prog, prog.basics]
-
-  - title: "Control flow: conditionals and loops"
-    url: https://en.wikipedia.org/wiki/Control_flow
-    license: CC-BY-SA-4.0
-    subjects: [prog, prog.basics]
-
-  - title: "Function (computer programming)"
-    url: https://en.wikipedia.org/wiki/Function_(computer_programming)
-    license: CC-BY-SA-4.0
-    subjects: [prog, prog.basics]
-
-  - title: "Recursion (computer science)"
-    url: https://en.wikipedia.org/wiki/Recursion_(computer_science)
-    license: CC-BY-SA-4.0
-    subjects: [prog, prog.basics, ds.algorithms]
-
-  - title: "Pointers and dynamic memory allocation"
-    url: https://en.wikipedia.org/wiki/Pointer_(computer_programming)
-    license: CC-BY-SA-4.0
-    subjects: [prog, prog.basics]
-
-  # --- prog.oop: Object-Oriented Programming -----------------------------------
-  - title: "11.1 Classes and Objects"
-    url: https://openstax.org/books/introduction-python-programming/pages/11-1-object-oriented-programming-basics
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introduction to Python Programming
-    subjects: [prog, prog.oop]
-
-  - title: "13.1 Inheritance Basics"
-    url: https://openstax.org/books/introduction-python-programming/pages/13-1-inheritance-basics
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introduction to Python Programming
-    subjects: [prog.oop]
-
-  - title: "Python Tutorial: Classes, Objects, Encapsulation and Inheritance"
-    url: https://docs.python.org/3/tutorial/classes.html
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [prog, prog.oop]
-
-  - title: "Object-Oriented Programming: Classes, Encapsulation, Inheritance and Polymorphism"
-    url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Advanced_JavaScript_objects/Object-oriented_programming
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [prog, prog.oop]
-
-  - title: "MIT 6.0001: Classes, Objects and Inheritance"
-    url: https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-9-python-classes-and-inheritance/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "6.0001"
-    year: 2016
-    course: Introduction to Computer Science and Programming in Python
-    subjects: [prog, prog.oop]
-
-  - title: "Encapsulation (computer programming)"
-    url: https://en.wikipedia.org/wiki/Encapsulation_(computer_programming)
-    license: CC-BY-SA-4.0
-    subjects: [prog.oop]
-
-  - title: "Inheritance (object-oriented programming)"
-    url: https://en.wikipedia.org/wiki/Inheritance_(object-oriented_programming)
-    license: CC-BY-SA-4.0
-    subjects: [prog.oop]
-
-  - title: "Polymorphism and abstract classes"
-    url: https://en.wikipedia.org/wiki/Polymorphism_(computer_science)
-    license: CC-BY-SA-4.0
-    subjects: [prog.oop]
-
-  # --- math.calculus / math.analysis / math.optimization: Calculus -------------
-  - title: "3.1 Defining the Derivative and Chain Rule"
-    url: https://openstax.org/books/calculus-volume-1/pages/3-1-defining-the-derivative
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Calculus Volume 1
-    subjects: [math.analysis, math.calculus]
-
-  - title: "3.6 The Chain Rule for Derivatives"
-    url: https://openstax.org/books/calculus-volume-1/pages/3-6-the-chain-rule
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Calculus Volume 1
-    subjects: [math.calculus]
-
-  - title: "5.2 The Definite Integral and Integration"
-    url: https://openstax.org/books/calculus-volume-1/pages/5-2-the-definite-integral
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Calculus Volume 1
-    subjects: [math.analysis, math.calculus]
-
-  - title: "4.3 Partial Derivatives and Gradients"
-    url: https://openstax.org/books/calculus-volume-3/pages/4-3-partial-derivatives
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Calculus Volume 3
-    subjects: [math.calculus]
-
-  - title: "4.7 Maxima/Minima Problems and Optimization"
-    url: https://openstax.org/books/calculus-volume-3/pages/4-7-maxima-minima-problems
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Calculus Volume 3
-    subjects: [math.analysis, math.calculus, math.optimization]
-
-  - title: "MIT 18.01SC: Derivatives, Chain Rule, Integration and Optimization"
-    url: https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "18.01SC"
-    year: 2010
-    course: Single Variable Calculus
-    subjects: [math.analysis, math.calculus, math.optimization]
-
-  - title: "MIT 18.02SC: Partial Derivatives and Gradients"
-    url: https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "18.02SC"
-    year: 2010
-    course: Multivariable Calculus
-    subjects: [math.analysis, math.calculus]
-
-  - title: "Derivative and chain rule"
-    url: https://en.wikipedia.org/wiki/Derivative
-    license: CC-BY-SA-4.0
-    subjects: [math.calculus]
-
-  - title: "Partial derivative and gradient"
-    url: https://en.wikipedia.org/wiki/Partial_derivative
-    license: CC-BY-SA-4.0
-    subjects: [math.calculus]
-
-  - title: "Integral and mathematical optimization"
-    url: https://en.wikipedia.org/wiki/Integral
-    license: CC-BY-SA-4.0
-    subjects: [math.analysis, math.calculus, math.optimization]
-
-  # --- math.algebra / math.linear: Linear Algebra ------------------------------
-  - title: "MIT 18.06SC: Linear Algebra — Vectors, Linear Systems and Matrix Operations"
-    url: https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "18.06SC"
-    year: 2011
-    course: Linear Algebra
-    subjects: [math.algebra, math.linear]
-
-  - title: "MIT 18.06SC: Eigenvalues, Eigenvectors and Matrix Decompositions (SVD)"
-    url: https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "18.06SC"
-    year: 2011
-    course: Linear Algebra
-    subjects: [math.linear]
-
-  - title: "11.5 Matrices and Matrix Operations for Linear Systems"
-    url: https://openstax.org/books/algebra-and-trigonometry-2e/pages/11-5-matrices-and-matrix-operations
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Algebra and Trigonometry 2e
-    subjects: [math.algebra, math.linear]
-
-  - title: "NumPy Linear Algebra: Vectors, Matrices, Eigenvalues and SVD Decompositions"
-    url: https://numpy.org/doc/stable/reference/routines.linalg.html
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [math.algebra, math.linear]
-
-  - title: "System of linear equations and vectors"
-    url: https://en.wikipedia.org/wiki/System_of_linear_equations
-    license: CC-BY-SA-4.0
-    subjects: [math.algebra, math.linear]
-
-  - title: "Matrix operations and rank"
-    url: https://en.wikipedia.org/wiki/Rank_(linear_algebra)
-    license: CC-BY-SA-4.0
-    subjects: [math.linear]
-
-  - title: "Eigenvalues and eigenvectors"
-    url: https://en.wikipedia.org/wiki/Eigenvalues_and_eigenvectors
-    license: CC-BY-SA-4.0
-    subjects: [math.linear]
-
-  - title: "Matrix decompositions: Singular value decomposition (SVD) and PCA"
-    url: https://en.wikipedia.org/wiki/Singular_value_decomposition
-    license: CC-BY-SA-4.0
-    subjects: [math.linear]
-
-  # --- ds / ds.lists / ds.trees / ds.algorithms: Data Structures & Algorithms --
-  - title: "MIT 6.006: Introduction to Algorithms — Complexity Analysis, Sorting and Searching"
-    url: https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "6.006"
-    year: 2020
-    course: Introduction to Algorithms
-    subjects: [ds, ds.algorithms]
-
-  - title: "Big-O Cheat Sheet: Algorithmic Complexity Analysis and Sorting"
-    url: https://www.bigocheatsheet.com/
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [ds, ds.algorithms]
-
-  - title: "MIT 6.006: Lecture 16 — Dijkstra Shortest Paths"
-    url: https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/resources/lecture-16-dijkstra/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "6.006"
-    year: 2011
-    course: Introduction to Algorithms
-    subjects: [ds.algorithms, ds.trees]
-
-  - title: "Princeton Algorithms: Balanced Binary Search Trees"
-    url: https://algs4.cs.princeton.edu/33balanced/
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [ds.trees]
-
-  - title: "USFCA Visualization: Balanced Binary Search Trees (AVL)"
-    url: https://www.cs.usfca.edu/~galles/visualization/AVLtree.html
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [ds.trees]
-
-  - title: "Stanford CS106B: Priority Queues and Binary Heaps"
-    url: https://web.stanford.edu/class/archive/cs/cs106b/cs106b.1206/lectures/heaps/
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [ds.trees]
-
-  - title: "Graphs, BFS and DFS (Princeton)"
-    url: https://algs4.cs.princeton.edu/41graph/
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [ds.trees, ds.algorithms]
-
-  - title: "Open Data Structures: One-Dimensional Arrays, Lists, Stacks and Queues"
-    url: https://opendatastructures.org/ods-python/1_Introduction.html
-    license: CC-BY-4.0
-    kind: book
-    subjects: [ds, ds.lists]
-
-  - title: "Open Data Structures: Hash Tables"
-    url: https://opendatastructures.org/ods-python/5_Hash_Tables.html
-    license: CC-BY-4.0
-    kind: book
-    subjects: [ds]
-
-  - title: "Breadth-first search (BFS) on graphs"
-    url: https://cp-algorithms.com/graph/breadth-first-search.html
-    license: CC-BY-SA-4.0
-    kind: reading
-    subjects: [ds.trees, ds.algorithms]
-
-  - title: "Dijkstra shortest paths algorithm"
-    url: https://cp-algorithms.com/graph/dijkstra.html
-    license: CC-BY-SA-4.0
-    kind: reading
-    subjects: [ds.algorithms]
-
-  - title: "One-dimensional arrays, linked lists, stacks and queues"
-    url: https://en.wikipedia.org/wiki/Linked_list
-    license: CC-BY-SA-4.0
-    subjects: [ds, ds.lists]
-
-  - title: "Sorting and searching"
-    url: https://en.wikipedia.org/wiki/Sorting_algorithm
-    license: CC-BY-SA-4.0
-    subjects: [ds.algorithms]
-
-  - title: "Binary search trees and binary heaps"
-    url: https://en.wikipedia.org/wiki/Binary_heap
-    license: CC-BY-SA-4.0
-    subjects: [ds.trees]
-
-  - title: "Hash tables"
-    url: https://en.wikipedia.org/wiki/Hash_table
-    license: CC-BY-SA-4.0
-    subjects: [ds]
-
-  # --- math.probability / math.stats: Probability and Statistics ---------------
-  - title: "3.1 Conditional Probability and Bayes' Theorem"
-    url: https://openstax.org/books/introductory-statistics-2e/pages/3-1-terminology
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introductory Statistics 2e
-    subjects: [math.probability, math.stats]
-
-  - title: "4.1 Random Variables and Expectations"
-    url: https://openstax.org/books/introductory-statistics-2e/pages/4-1-probability-distribution-function-pdf-for-a-discrete-random-variable
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introductory Statistics 2e
-    subjects: [math.probability, math.stats]
-
-  - title: "6.1 Normal and Bernoulli Distributions"
-    url: https://openstax.org/books/introductory-statistics-2e/pages/6-1-the-standard-normal-distribution
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introductory Statistics 2e
-    subjects: [math.probability, math.stats]
-
-  - title: "9.1 Hypothesis Testing"
-    url: https://openstax.org/books/introductory-statistics-2e/pages/9-1-null-and-alternative-hypotheses
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Introductory Statistics 2e
-    subjects: [math.stats]
-
-  - title: "MIT 18.05: Probability, Random Variables, Bayes' Theorem and Hypothesis Testing"
-    url: https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/
-    license: CC-BY-NC-SA-4.0
-    kind: course
-    code: "18.05"
-    year: 2022
-    course: Introduction to Probability and Statistics
-    subjects: [math.probability, math.stats]
-
-  - title: "MIT 6.041SC: Probabilistic Systems, Distributions and Maximum Likelihood"
-    url: https://ocw.mit.edu/courses/6-041sc-probabilistic-systems-analysis-and-applied-probability-fall-2013/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "6.041SC"
-    year: 2013
-    course: Probabilistic Systems Analysis and Applied Probability
-    subjects: [math.probability, math.stats]
-
-  - title: "Conditional probability and Bayes' theorem"
-    url: https://en.wikipedia.org/wiki/Bayes%27_theorem
-    license: CC-BY-SA-4.0
-    subjects: [math.probability, math.stats]
-
-  - title: "Random variables and expectations"
-    url: https://en.wikipedia.org/wiki/Random_variable
-    license: CC-BY-SA-4.0
-    subjects: [math.probability]
-
-  - title: "Normal and Bernoulli distributions"
-    url: https://en.wikipedia.org/wiki/Normal_distribution
-    license: CC-BY-SA-4.0
-    subjects: [math.probability]
-
-  - title: "Maximum likelihood estimation and hypothesis testing"
-    url: https://en.wikipedia.org/wiki/Maximum_likelihood_estimation
-    license: CC-BY-SA-4.0
-    subjects: [math.stats]
-
-  # --- db / db.sql / db.design / db.transactions: Database Systems -------------
-  - title: "MIT 6.830: Database Systems — Relational Data Model and SQL"
-    url: https://ocw.mit.edu/courses/6-830-database-systems-fall-2010/
-    license: CC-BY-NC-SA-4.0
-    kind: course
-    code: "6.830"
-    year: 2010
-    course: Database Systems
-    subjects: [db, db.sql]
-
-  - title: "Stanford CS145: Relational Data Model and SQL"
-    url: https://web.stanford.edu/class/cs145/
-    license: ALL-RIGHTS-RESERVED
-    kind: course
-    subjects: [db, db.sql]
-
-  - title: "Introduction to Relational Algebra and Relational Data Model in DBMS"
-    url: https://www.geeksforgeeks.org/introduction-of-relational-algebra-in-dbms/
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [db, db.sql]
-
-  - title: "Database Normalization and Functional Dependencies (1NF, 2NF, 3NF, BCNF)"
-    url: https://www.geeksforgeeks.org/database-normalization-introduction/
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [db.design]
-
-  - title: "Boyce–Codd normal form: functional dependencies and normalization"
-    url: https://en.wikipedia.org/wiki/Boyce%E2%80%93Codd_normal_form
-    license: CC-BY-SA-4.0
-    subjects: [db.design]
-
-  - title: "Use The Index, Luke: SQL and B+ Tree Index Tuning"
-    url: https://use-the-index-luke.com/
-    license: ALL-RIGHTS-RESERVED
-    kind: book
-    subjects: [db, db.sql, db.transactions, ds.trees]
-
-  - title: "Part 7: Introduction to the B-Tree and B+ Tree Index"
-    url: https://cstack.github.io/db_tutorial/parts/part7.html
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [db, db.transactions, ds.trees]
-
-  - title: "PostgreSQL 13.2: Transactions and Concurrency Control Isolation"
-    url: https://www.postgresql.org/docs/current/transaction-iso.html
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [db.transactions]
-
-  - title: "Jepsen: Database Transactions and Concurrency Control Analyses"
-    url: https://jepsen.io/analyses
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [db.transactions]
-
-  - title: "SQLite Query Optimization and SQL Execution Plans"
-    url: https://www.sqlite.org/queryplanner.html
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [db.sql]
-
-  # --- os / os.process / os.memory / os.files: Operating Systems ---------------
-  - title: "OSTEP: Processes and Threads (CPU Virtualization)"
-    url: https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-intro.pdf
-    license: ALL-RIGHTS-RESERVED
-    kind: book
-    subjects: [os, os.process]
-
-  - title: "Linux Kernel Documentation: Processes and Threads"
-    url: https://www.kernel.org/doc/html/latest/process/index.html
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [os, os.process]
-
-  - title: "OSTEP: CPU Scheduling Algorithms (MLFQ)"
-    url: https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-sched-mlfq.pdf
-    license: ALL-RIGHTS-RESERVED
-    kind: book
-    subjects: [os.process]
-
-  - title: "CPU Scheduling in Operating Systems"
-    url: https://www.geeksforgeeks.org/cpu-scheduling-in-operating-systems/
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [os.process]
-
-  - title: "OSTEP: Synchronization and Semaphores"
-    url: https://pages.cs.wisc.edu/~remzi/OSTEP/threads-sema.pdf
-    license: ALL-RIGHTS-RESERVED
-    kind: book
-    subjects: [os.process]
-
-  - title: "The Little Book of Semaphores: Synchronization"
-    url: https://greenteapress.com/semaphores/LittleBookOfSemaphores.pdf
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    subjects: [os.process]
-
-  - title: "Synchronization and Coffman deadlock conditions"
-    url: https://en.wikipedia.org/wiki/Coffman_conditions
-    license: CC-BY-SA-4.0
-    subjects: [os.process]
-
-  - title: "OSTEP: Virtual Memory and Demand Paging"
-    url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-paging.pdf
-    license: ALL-RIGHTS-RESERVED
-    kind: book
-    subjects: [os.memory]
-
-  - title: "Introduction to Virtual Memory and Paging"
-    url: https://os.phil-opp.com/paging-introduction/
-    license: CC-BY-4.0
-    kind: reading
-    subjects: [os.memory]
-
-  - title: "Linux Virtual Memory: Page Table Management"
-    url: https://www.kernel.org/doc/gorman/html/understand/understand006.html
-    license: ALL-RIGHTS-RESERVED
-    kind: book
-    subjects: [os.memory]
-
-  - title: "OSTEP: File Systems Implementation"
-    url: https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf
-    license: ALL-RIGHTS-RESERVED
-    kind: book
-    subjects: [os.files]
-
-  - title: "Ext4 File Systems and Disk Layout"
-    url: https://www.kernel.org/doc/html/latest/filesystems/ext4/index.html
-    license: ALL-RIGHTS-RESERVED
-    kind: reading
-    subjects: [os.files]
-
-  # --- ml / ml.supervised / ml.neural / ml.clustering: Machine Learning --------
-  - title: "MIT 6.867: Machine Learning — Regression, Regularization, Decision Trees and Neural Networks"
-    url: https://ocw.mit.edu/courses/6-867-machine-learning-fall-2006/
-    license: CC-BY-NC-SA-4.0
-    kind: course
-    code: "6.867"
-    year: 2006
-    course: Machine Learning
-    subjects: [ml, ml.supervised, ml.neural, ml.clustering]
-
-  - title: "Stanford CS229: Machine Learning — Linear and Logistic Regression, Bias-Variance and Regularization"
-    url: https://cs229.stanford.edu/
-    license: ALL-RIGHTS-RESERVED
-    kind: course
-    subjects: [ml, ml.supervised, ml.neural, ml.clustering]
-
-  - title: "4.3 Correlation and Linear Regression Analysis"
-    url: https://openstax.org/books/principles-data-science/pages/4-3-correlation-and-linear-regression-analysis
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Principles of Data Science
-    subjects: [ml, ml.supervised]
-
-  - title: "Principles of Data Science: Decision Trees, Clustering and Neural Networks"
-    url: https://openstax.org/books/principles-data-science/pages/6-1-what-is-machine-learning
-    license: CC-BY-NC-SA-4.0
-    kind: book
-    course: Principles of Data Science
-    subjects: [ml, ml.supervised, ml.clustering, ml.neural]
-
-  - title: "Linear and logistic regression"
-    url: https://en.wikipedia.org/wiki/Logistic_regression
-    license: CC-BY-SA-4.0
-    subjects: [ml, ml.supervised]
-
-  - title: "Bias-variance tradeoff and regularization"
-    url: https://en.wikipedia.org/wiki/Bias%E2%80%93variance_tradeoff
-    license: CC-BY-SA-4.0
-    subjects: [ml, ml.supervised]
-
-  - title: "Decision trees, ensembles and clustering"
-    url: https://en.wikipedia.org/wiki/Decision_tree_learning
-    license: CC-BY-SA-4.0
-    subjects: [ml.supervised, ml.clustering]
-
-  - title: "Cluster analysis (clustering)"
-    url: https://en.wikipedia.org/wiki/Cluster_analysis
-    license: CC-BY-SA-4.0
-    subjects: [ml.clustering]
-
-  - title: "Neural networks and backpropagation"
-    url: https://en.wikipedia.org/wiki/Backpropagation
-    license: CC-BY-SA-4.0
-    subjects: [ml.neural]
-
-  # --- ai / ai.search / ai.logic / ai.nlp: Artificial Intelligence -------------
-  - title: "MIT 6.034: Artificial Intelligence — Heuristic Search, Constraint Satisfaction and Bayesian Networks"
-    url: https://ocw.mit.edu/courses/6-034-artificial-intelligence-fall-2010/
-    license: CC-BY-NC-SA-4.0
-    kind: video
-    code: "6.034"
-    year: 2010
-    course: Artificial Intelligence
-    subjects: [ai, ai.search, ai.logic]
-
-  - title: "UC Berkeley CS188: Heuristic Search (A*), Adversarial Search, Bayesian Networks and Reinforcement Learning"
-    url: https://inst.eecs.berkeley.edu/~cs188/
-    license: ALL-RIGHTS-RESERVED
-    kind: course
-    subjects: [ai, ai.search, ai.logic]
-
-  - title: "Artificial intelligence"
-    url: https://en.wikipedia.org/wiki/Artificial_intelligence
-    license: CC-BY-SA-4.0
-    subjects: [ai, ai.search, ai.logic, ai.nlp]
-
-  - title: "Uninformed and heuristic search (A*)"
-    url: https://en.wikipedia.org/wiki/A*_search_algorithm
-    license: CC-BY-SA-4.0
-    subjects: [ai.search]
-
-  - title: "Constraint satisfaction and adversarial search"
-    url: https://en.wikipedia.org/wiki/Constraint_satisfaction_problem
-    license: CC-BY-SA-4.0
-    subjects: [ai.search]
-
-  - title: "Bayesian networks and probabilistic reasoning"
-    url: https://en.wikipedia.org/wiki/Bayesian_network
-    license: CC-BY-SA-4.0
-    subjects: [ai, ai.logic]
-
-  - title: "Reinforcement learning foundations"
-    url: https://en.wikipedia.org/wiki/Reinforcement_learning
-    license: CC-BY-SA-4.0
-    subjects: [ai]
-
-  # --- K-12 Vietnam High School (Toán, Vật lí, Tin học — level: k12, lang: vi) -
-  # Toán THPT: k12.functions, k12.geometry, k12.probability
-  # (k12.trigonometry is listed above.)
-  - title: "Dãy số, cấp số cộng và cấp số nhân"
-    url: https://vi.wikipedia.org/wiki/C%E1%BA%A5p_s%E1%BB%91_c%E1%BB%99ng
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.functions]
-
-  - title: "Giới hạn của dãy số và hàm số liên tục"
-    url: https://vi.wikipedia.org/wiki/Gi%E1%BB%9Bi_h%E1%BA%A1n_(to%C3%A1n_h%E1%BB%8Dc)
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.functions]
-
-  - title: "Đạo hàm và quy tắc tính đạo hàm"
-    url: https://vi.wikipedia.org/wiki/%C4%90%E1%BA%A1o_h%C3%A0m
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.functions]
-
-  - title: "Nguyên hàm và tích phân"
-    url: https://vi.wikipedia.org/wiki/T%C3%ADch_ph%C3%A2n
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.functions]
-
-  - title: "Cấp số nhân"
-    url: https://vi.wikipedia.org/wiki/C%E1%BA%A5p_s%E1%BB%91_nh%C3%A2n
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.functions]
-
-  - title: "Giới hạn của dãy số"
-    url: https://vi.wikipedia.org/wiki/Gi%E1%BB%9Bi_h%E1%BA%A1n_c%E1%BB%A7a_d%C3%A3y_s%E1%BB%91
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.functions]
-
-  - title: "Hàm số liên tục"
-    url: https://vi.wikipedia.org/wiki/H%C3%A0m_s%E1%BB%91_li%C3%AAn_t%E1%BB%A5c
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.functions]
-
-  - title: "Hình học không gian: quan hệ song song, vuông góc, góc và khoảng cách"
-    url: https://vi.wikipedia.org/wiki/H%C3%ACnh_h%E1%BB%8Dc_kh%C3%B4ng_gian
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.geometry]
-
-  - title: "Phương pháp tọa độ trong không gian Oxyz"
-    url: https://vi.wikipedia.org/wiki/H%E1%BB%87_t%E1%BB%8Da_%C4%91%E1%BB%99_Descartes
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.geometry]
-
-  - title: "Hình học giải tích"
-    url: https://vi.wikipedia.org/wiki/H%C3%ACnh_h%E1%BB%8Dc_gi%E1%BA%A3i_t%C3%ADch
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.geometry]
-
-  - title: "Đường thẳng song song"
-    url: https://vi.wikipedia.org/wiki/%C4%90%C6%B0%E1%BB%9Dng_th%E1%BA%B3ng_song_song
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.geometry]
-
-  - title: "Vuông góc"
-    url: https://vi.wikipedia.org/wiki/Vu%C3%B4ng_g%C3%B3c
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.geometry]
-
-  - title: "Khoảng cách Euclid"
-    url: https://vi.wikipedia.org/wiki/Kho%E1%BA%A3ng_c%C3%A1ch_Euclid
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.geometry]
-
-  - title: "Tổ hợp và quy tắc cộng, nhân xác suất"
-    url: https://vi.wikipedia.org/wiki/X%C3%A1c_su%E1%BA%A5t
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.probability, math.probability, math.stats]
-
-  - title: "Tổ hợp (toán học)"
-    url: https://vi.wikipedia.org/wiki/T%E1%BB%95_h%E1%BB%A3p_(to%C3%A1n_h%E1%BB%8Dc)
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.probability, math.probability, math.stats]
-
-  - title: "Xác suất có điều kiện"
-    url: https://vi.wikipedia.org/wiki/X%C3%A1c_su%E1%BA%A5t_c%C3%B3_%C4%91i%E1%BB%81u_ki%E1%BB%87n
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.math, k12.probability, math.probability, math.stats]
-
-  # Vật lí THPT: k12.oscillations, k12.electricity
-  - title: "Dao động điều hòa và con lắc"
-    url: https://vi.wikipedia.org/wiki/Dao_%C4%91%E1%BB%99ng_%C4%91i%E1%BB%81u_h%C3%B2a
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.physics, k12.oscillations]
-
-  - title: "Sóng cơ, giao thoa sóng và sóng dừng"
-    url: https://vi.wikipedia.org/wiki/S%C3%B3ng_c%C6%A1_h%E1%BB%8Dc
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.physics, k12.oscillations]
-
-  - title: "Giao thoa sóng"
-    url: https://vi.wikipedia.org/wiki/Giao_thoa_s%C3%B3ng
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.physics, k12.oscillations]
-
-  - title: "Dao động"
-    url: https://vi.wikipedia.org/wiki/Dao_%C4%91%E1%BB%99ng
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.physics, k12.oscillations]
-
-  - title: "Điện trường, cường độ điện trường và tụ điện"
-    url: https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87n_tr%C6%B0%E1%BB%9Dng
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.physics, k12.electricity]
-
-  - title: "Dòng điện không đổi, định luật Ohm và công suất điện"
-    url: https://vi.wikipedia.org/wiki/%C4%90%E1%BB%8Bnh_lu%E1%BA%ADt_Ohm
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.physics, k12.electricity]
-
-  - title: "Tụ điện"
-    url: https://vi.wikipedia.org/wiki/T%E1%BB%A5_%C4%91i%E1%BB%87n
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.physics, k12.electricity]
-
-  - title: "Điện trở và điện dẫn"
-    url: https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87n_tr%E1%BB%9F_v%C3%A0_%C4%91i%E1%BB%87n_d%E1%BA%ABn
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.physics, k12.electricity]
-
-  - title: "Dòng điện"
-    url: https://vi.wikipedia.org/wiki/D%C3%B2ng_%C4%91i%E1%BB%87n
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.physics, k12.electricity]
-
-  # Tin học THPT: k12.digital
-  - title: "An toàn trên mạng và ứng xử văn hóa"
-    url: https://vi.wikipedia.org/wiki/An_to%C3%A0n_th%C3%B4ng_tin
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.it, k12.digital]
-
-  - title: "Tìm kiếm và trao đổi thông tin trên mạng"
-    url: https://vi.wikipedia.org/wiki/C%C3%B4ng_c%E1%BB%A5_t%C3%ACm_ki%E1%BA%BFm
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.it, k12.digital]
-
-  - title: "Hệ điều hành và phần mềm ứng dụng"
-    url: https://vi.wikipedia.org/wiki/Ph%E1%BA%A7n_m%E1%BB%81m_%E1%BB%A9ng_d%E1%BB%A5ng
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.it, k12.digital]
-
-  - title: "An ninh mạng"
-    url: https://vi.wikipedia.org/wiki/An_ninh_m%E1%BA%A1ng
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.it, k12.digital]
-
-  - title: "Thư điện tử"
-    url: https://vi.wikipedia.org/wiki/Th%C6%B0_%C4%91i%E1%BB%87n_t%E1%BB%AD
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.it, k12.digital]
-
-  - title: "Hệ điều hành"
-    url: https://vi.wikipedia.org/wiki/H%E1%BB%87_%C4%91i%E1%BB%81u_h%C3%A0nh
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.it, k12.digital]
-
-  - title: "Phần mềm"
-    url: https://vi.wikipedia.org/wiki/Ph%E1%BA%A7n_m%E1%BB%81m
-    license: CC-BY-SA-4.0
-    lang: vi
-    level: k12
-    subjects: [k12.it, k12.digital]
+- title: Problem statement
+  url: https://en.wikipedia.org/wiki/Problem_statement
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.framing
+- title: Problem solving
+  url: https://en.wikipedia.org/wiki/Problem_solving
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.framing
+- title: 6.1 Problem Solving to Find Entrepreneurial Solutions
+  url: https://openstax.org/books/entrepreneurship/pages/6-1-problem-solving-to-find-entrepreneurial-solutions
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Entrepreneurship
+  subjects:
+  - ct.framing
+- title: Fundamentals of Systems Engineering
+  url: https://ocw.mit.edu/courses/16-842-fundamentals-of-systems-engineering-fall-2015/
+  license: CC-BY-NC-SA-4.0
+  kind: course
+  code: '16.842'
+  year: 2015
+  level: grad
+  course: Aeronautics and Astronautics
+  subjects:
+  - ct.framing
+  - ct.requirements
+- title: Product Design and Development
+  url: https://ocw.mit.edu/courses/15-783j-product-design-and-development-spring-2006/
+  license: CC-BY-NC-SA-4.0
+  kind: course
+  code: 15.783J
+  year: 2006
+  level: grad
+  course: Sloan School of Management
+  subjects:
+  - ct.framing
+  - ct.project
+- title: 7.5 Problem-Solving
+  url: https://openstax.org/books/college-success/pages/7-5-problem-solving
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: College Success
+  subjects:
+  - ct.framing
+- title: Problem Solving Process
+  url: https://ocw.mit.edu/courses/res-tll-004-stem-concept-videos-fall-2013/resources/problem-solving-process/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: RES.TLL-004
+  year: 2013
+  course: STEM Concept Videos
+  subjects:
+  - ct.framing
+- title: Requirements engineering
+  url: https://en.wikipedia.org/wiki/Requirements_engineering
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.requirements
+- title: Functional requirement
+  url: https://en.wikipedia.org/wiki/Functional_requirement
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.requirements
+- title: Non-functional requirement
+  url: https://en.wikipedia.org/wiki/Non-functional_requirement
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.requirements
+- title: MoSCoW method
+  url: https://en.wikipedia.org/wiki/MoSCoW_method
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.requirements
+- title: Requirements elicitation
+  url: https://en.wikipedia.org/wiki/Requirements_elicitation
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.requirements
+- title: Software requirements specification
+  url: https://en.wikipedia.org/wiki/Software_requirements_specification
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.requirements
+- title: 9.2 Software Engineering Process
+  url: https://openstax.org/books/introduction-computer-science/pages/9-2-software-engineering-process
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introduction to Computer Science
+  subjects:
+  - ct.requirements
+  - ct.use-cases
+- title: Software Engineering Concepts
+  url: https://ocw.mit.edu/courses/16-355j-software-engineering-concepts-fall-2005/
+  license: CC-BY-NC-SA-4.0
+  kind: course
+  code: 16.355J
+  year: 2005
+  level: grad
+  course: Aeronautics and Astronautics
+  subjects:
+  - ct.requirements
+- title: Automation
+  url: https://en.wikipedia.org/wiki/Automation
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.ladder
+- title: Low-code development platform
+  url: https://en.wikipedia.org/wiki/Low-code_development_platform
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.ladder
+- title: Robotic process automation
+  url: https://en.wikipedia.org/wiki/Robotic_process_automation
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.ladder
+- title: Business process automation
+  url: https://en.wikipedia.org/wiki/Business_process_automation
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.ladder
+- title: Human Supervisory Control of Automated Systems
+  url: https://ocw.mit.edu/courses/16-422-human-supervisory-control-of-automated-systems-spring-2004/
+  license: CC-BY-NC-SA-4.0
+  kind: course
+  code: '16.422'
+  year: 2004
+  level: grad
+  course: Aeronautics and Astronautics
+  subjects:
+  - ct.ladder
+  - ct.pipelines
+- title: Use case
+  url: https://en.wikipedia.org/wiki/Use_case
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.use-cases
+- title: Use case diagram
+  url: https://en.wikipedia.org/wiki/Use_case_diagram
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.use-cases
+- title: Unified Modeling Language
+  url: https://en.wikipedia.org/wiki/Unified_Modeling_Language
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.use-cases
+- title: UML Use Case Diagrams
+  url: https://www.uml-diagrams.org/use-case-diagrams.html
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.use-cases
+- title: What is Use Case Diagram?
+  url: https://www.visual-paradigm.com/guide/uml-unified-modeling-language/what-is-use-case-diagram/
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.use-cases
+- title: Human-in-the-loop
+  url: https://en.wikipedia.org/wiki/Human-in-the-loop
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.pipelines
+- title: Pipeline (software)
+  url: https://en.wikipedia.org/wiki/Pipeline_(software)
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.pipelines
+- title: Workflow
+  url: https://en.wikipedia.org/wiki/Workflow
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.pipelines
+- title: People + AI Guidebook
+  url: https://pair.withgoogle.com/guidebook/
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.pipelines
+- title: Guidelines for Human-AI Interaction
+  url: https://www.microsoft.com/en-us/research/project/guidelines-for-human-ai-interaction/
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.pipelines
+- title: Pipes and Filters pattern
+  url: https://learn.microsoft.com/en-us/azure/architecture/patterns/pipes-and-filters
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.pipelines
+- title: What Is Human In The Loop (HITL)?
+  url: https://www.ibm.com/think/topics/human-in-the-loop
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.pipelines
+- title: Capstone course
+  url: https://en.wikipedia.org/wiki/Capstone_course
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.project
+- title: Project-based learning
+  url: https://en.wikipedia.org/wiki/Project-based_learning
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.project
+- title: Space Systems Engineering
+  url: https://ocw.mit.edu/courses/16-83x-space-systems-engineering-spring-2002-spring-2003/
+  license: CC-BY-NC-SA-4.0
+  kind: course
+  code: 16.83X
+  year: 2003
+  course: Aeronautics and Astronautics
+  subjects:
+  - ct.project
+- title: Product Engineering Process
+  url: https://ocw.mit.edu/courses/2-009-product-engineering-process-fall-2021/
+  license: CC-BY-NC-SA-4.0
+  kind: course
+  code: '2.009'
+  year: 2021
+  course: Mechanical Engineering
+  subjects:
+  - ct.project
+  - ct.framing
+- title: Nuclear Systems Design Project
+  url: https://ocw.mit.edu/courses/22-033-nuclear-systems-design-project-fall-2011/
+  license: CC-BY-NC-SA-4.0
+  kind: course
+  code: '22.033'
+  year: 2011
+  course: Nuclear Science and Engineering
+  subjects:
+  - ct.project
+- title: Technical report
+  url: https://en.wikipedia.org/wiki/Technical_report
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.project
+- title: Presentation
+  url: https://en.wikipedia.org/wiki/Presentation
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.project
+- title: Milestone (project management)
+  url: https://en.wikipedia.org/wiki/Milestone_(project_management)
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.project
+- title: Software architecture
+  url: https://en.wikipedia.org/wiki/Software_architecture
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.architecture
+- title: API
+  url: https://en.wikipedia.org/wiki/API
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.architecture
+- title: Data modeling
+  url: https://en.wikipedia.org/wiki/Data_modeling
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.architecture
+- title: Defensive programming
+  url: https://en.wikipedia.org/wiki/Defensive_programming
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.architecture
+- title: Multitier architecture
+  url: https://en.wikipedia.org/wiki/Multitier_architecture
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.architecture
+- title: REST
+  url: https://en.wikipedia.org/wiki/REST
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.architecture
+- title: API
+  url: https://developer.mozilla.org/en-US/docs/Glossary/API
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.architecture
+- title: Software quality
+  url: https://en.wikipedia.org/wiki/Software_quality
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.evaluation
+- title: Red team
+  url: https://en.wikipedia.org/wiki/Red_team
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.evaluation
+- title: Benchmark (computing)
+  url: https://en.wikipedia.org/wiki/Benchmark_(computing)
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.evaluation
+- title: Training, validation, and test data sets
+  url: https://en.wikipedia.org/wiki/Training,_validation,_and_test_data_sets
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.evaluation
+- title: Adversarial machine learning
+  url: https://en.wikipedia.org/wiki/Adversarial_machine_learning
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.evaluation
+- title: Precision and recall
+  url: https://en.wikipedia.org/wiki/Precision_and_recall
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.evaluation
+- title: Planning red teaming for large language models (LLMs) and their applications
+  url: https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/red-teaming
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.evaluation
+- title: What is Red Teaming?
+  url: https://www.ibm.com/think/topics/red-teaming
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.evaluation
+- title: LLM Evaluation
+  url: https://www.ibm.com/think/insights/llm-evaluation
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.evaluation
+- title: Information retrieval
+  url: https://en.wikipedia.org/wiki/Information_retrieval
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.retrieval
+- title: Retrieval-augmented generation
+  url: https://en.wikipedia.org/wiki/Retrieval-augmented_generation
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.retrieval
+- title: Okapi BM25
+  url: https://en.wikipedia.org/wiki/Okapi_BM25
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.retrieval
+- title: Evaluation measures (information retrieval)
+  url: https://en.wikipedia.org/wiki/Evaluation_measures_(information_retrieval)
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.retrieval
+- title: Citation
+  url: https://en.wikipedia.org/wiki/Citation
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.retrieval
+- title: What is Retrieval Augmented Generation (RAG)?
+  url: https://www.elastic.co/what-is/retrieval-augmented-generation
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.retrieval
+- title: Citations
+  url: https://platform.claude.com/docs/en/build-with-claude/citations
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.retrieval
+- title: What is RAG (Retrieval Augmented Generation)?
+  url: https://www.ibm.com/think/topics/retrieval-augmented-generation
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.retrieval
+- title: Program optimization
+  url: https://en.wikipedia.org/wiki/Program_optimization
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.performance
+- title: Profiling (computer programming)
+  url: https://en.wikipedia.org/wiki/Profiling_(computer_programming)
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.performance
+- title: Cache (computing)
+  url: https://en.wikipedia.org/wiki/Cache_(computing)
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.performance
+- title: Message queue
+  url: https://en.wikipedia.org/wiki/Message_queue
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.performance
+- title: Job queue
+  url: https://en.wikipedia.org/wiki/Job_queue
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.performance
+- title: Asynchronous I/O
+  url: https://en.wikipedia.org/wiki/Asynchronous_I/O
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.performance
+- title: HTTP caching
+  url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.performance
+- title: Performance Engineering of Software Systems
+  url: https://ocw.mit.edu/courses/6-172-performance-engineering-of-software-systems-fall-2018/
+  license: CC-BY-NC-SA-4.0
+  kind: course
+  code: '6.172'
+  year: 2018
+  course: Electrical Engineering and Computer Science
+  subjects:
+  - ct.performance
+- title: Software deployment
+  url: https://en.wikipedia.org/wiki/Software_deployment
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.deployment
+- title: Deployment environment
+  url: https://en.wikipedia.org/wiki/Deployment_environment
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.deployment
+- title: Continuous integration
+  url: https://en.wikipedia.org/wiki/Continuous_integration
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.deployment
+- title: Continuous delivery
+  url: https://en.wikipedia.org/wiki/Continuous_delivery
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.deployment
+- title: CI/CD
+  url: https://en.wikipedia.org/wiki/CI/CD
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.deployment
+- title: Docker (software)
+  url: https://en.wikipedia.org/wiki/Docker_(software)
+  license: CC-BY-SA-4.0
+  subjects:
+  - ct.deployment
+- title: Docker Compose
+  url: https://docs.docker.com/compose/
+  license: ALL-RIGHTS-RESERVED
+  subjects:
+  - ct.deployment
+- title: Limit of a function
+  url: https://en.wikipedia.org/wiki/Limit_of_a_function
+  license: CC-BY-SA-4.0
+  subjects:
+  - math.limits
+- title: Continuous function
+  url: https://en.wikipedia.org/wiki/Continuous_function
+  license: CC-BY-SA-4.0
+  subjects:
+  - math.limits
+- title: 'Session 4: Limits and Continuity'
+  url: https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/pages/1.-differentiation/part-a-definition-and-basic-rules/session-4-limits-and-continuity/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: 18.01SC
+  year: 2010
+  course: Single Variable Calculus
+  subjects:
+  - math.limits
+- title: 2.2 The Limit of a Function
+  url: https://openstax.org/books/calculus-volume-1/pages/2-2-the-limit-of-a-function
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Calculus Volume 1
+  subjects:
+  - math.limits
+- title: 2.3 The Limit Laws
+  url: https://openstax.org/books/calculus-volume-1/pages/2-3-the-limit-laws
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Calculus Volume 1
+  subjects:
+  - math.limits
+- title: 2.4 Continuity
+  url: https://openstax.org/books/calculus-volume-1/pages/2-4-continuity
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Calculus Volume 1
+  subjects:
+  - math.limits
+- title: Lượng giác
+  url: https://vi.wikipedia.org/wiki/L%C6%B0%E1%BB%A3ng_gi%C3%A1c
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.trigonometry
+- title: Hàm lượng giác
+  url: https://vi.wikipedia.org/wiki/H%C3%A0m_l%C6%B0%E1%BB%A3ng_gi%C3%A1c
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.trigonometry
+- title: Đường tròn đơn vị
+  url: https://vi.wikipedia.org/wiki/%C4%90%C6%B0%E1%BB%9Dng_tr%C3%B2n_%C4%91%C6%A1n_v%E1%BB%8B
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.trigonometry
+- title: Đẳng thức lượng giác
+  url: https://vi.wikipedia.org/wiki/%C4%90%E1%BA%B3ng_th%E1%BB%A9c_l%C6%B0%E1%BB%A3ng_gi%C3%A1c
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.trigonometry
+- title: Giá trị lượng giác của góc π/4
+  url: https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/solving-triangle-unit-circle
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  lang: vi
+  level: k12
+  course: Toán lớp 11 (Việt Nam)
+  subjects:
+  - k12.trigonometry
+- title: Giá trị lượng giác của hai góc hơn kém nhau π/2
+  url: https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:ham-so-luong-giac-va-phuong-trinh-luong-giac-toan-lop-11-kntt/xe94abefcd88472f9:gia-tri-luong-giac-cua-goc-toan-lop-11-kntt/v/trig-angle-rotations
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  lang: vi
+  level: k12
+  course: Toán lớp 11 (Việt Nam)
+  subjects:
+  - k12.trigonometry
+- title: 1.3 Variables and Data Types
+  url: https://openstax.org/books/introduction-python-programming/pages/1-3-variables
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introduction to Python Programming
+  subjects:
+  - prog
+  - prog.basics
+- title: 5.1 While Loop
+  url: https://openstax.org/books/introduction-python-programming/pages/5-1-while-loop
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introduction to Python Programming
+  subjects:
+  - prog
+  - prog.basics
+- title: 6.1 Defining Functions
+  url: https://openstax.org/books/introduction-python-programming/pages/6-1-defining-functions
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introduction to Python Programming
+  subjects:
+  - prog
+  - prog.basics
+- title: 8.1 String Operations
+  url: https://openstax.org/books/introduction-python-programming/pages/8-1-string-operations
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introduction to Python Programming
+  subjects:
+  - prog
+  - prog.basics
+- title: 12.1 Recursion Basics
+  url: https://openstax.org/books/introduction-python-programming/pages/12-1-recursion-basics
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introduction to Python Programming
+  subjects:
+  - prog
+  - prog.basics
+- title: '14.1 File I/O: Reading and Writing Files'
+  url: https://openstax.org/books/introduction-python-programming/pages/14-1-reading-from-files
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introduction to Python Programming
+  subjects:
+  - prog
+  - prog.basics
+- title: 'Python Tutorial: Control Flow, Conditionals and Loops'
+  url: https://docs.python.org/3/tutorial/controlflow.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - prog
+  - prog.basics
+- title: 5. Data Structures — Python documentation
+  url: https://docs.python.org/3/tutorial/datastructures.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - prog.basics
+- title: 'Python Tutorial: Input and Output (File I/O)'
+  url: https://docs.python.org/3/tutorial/inputoutput.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - prog
+  - prog.basics
+- title: 'MIT 6.0001: Variables, Data Types, Conditionals and Loops'
+  url: https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-2-branching-and-iteration/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: '6.0001'
+  year: 2016
+  course: Introduction to Computer Science and Programming in Python
+  subjects:
+  - prog
+  - prog.basics
+- title: 'MIT 6.0001: Decomposition, Functions and Recursion'
+  url: https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-4-decomposition-abstraction-and-functions/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: '6.0001'
+  year: 2016
+  course: Introduction to Computer Science and Programming in Python
+  subjects:
+  - prog
+  - prog.basics
+- title: C/C++ Pointers and Dynamic Memory Allocation
+  url: https://en.cppreference.com/w/c/language/pointer
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - prog
+  - prog.basics
+  - prog.systems
+- title: C/C++ Structs, Strings and File I/O
+  url: https://en.cppreference.com/w/c/language/struct
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - prog
+  - prog.basics
+  - prog.systems
+- title: Variable (computer science) and data types
+  url: https://en.wikipedia.org/wiki/Variable_(computer_science)
+  license: CC-BY-SA-4.0
+  subjects:
+  - prog
+  - prog.basics
+- title: 'Control flow: conditionals and loops'
+  url: https://en.wikipedia.org/wiki/Control_flow
+  license: CC-BY-SA-4.0
+  subjects:
+  - prog
+  - prog.basics
+- title: Function (computer programming)
+  url: https://en.wikipedia.org/wiki/Function_(computer_programming)
+  license: CC-BY-SA-4.0
+  subjects:
+  - prog
+  - prog.basics
+- title: Recursion (computer science)
+  url: https://en.wikipedia.org/wiki/Recursion_(computer_science)
+  license: CC-BY-SA-4.0
+  subjects:
+  - prog
+  - prog.basics
+  - ds.algorithms
+- title: Pointers and dynamic memory allocation
+  url: https://en.wikipedia.org/wiki/Pointer_(computer_programming)
+  license: CC-BY-SA-4.0
+  subjects:
+  - prog
+  - prog.basics
+- title: 11.1 Classes and Objects
+  url: https://openstax.org/books/introduction-python-programming/pages/11-1-object-oriented-programming-basics
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introduction to Python Programming
+  subjects:
+  - prog
+  - prog.oop
+- title: 13.1 Inheritance Basics
+  url: https://openstax.org/books/introduction-python-programming/pages/13-1-inheritance-basics
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introduction to Python Programming
+  subjects:
+  - prog.oop
+- title: 'Python Tutorial: Classes, Objects, Encapsulation and Inheritance'
+  url: https://docs.python.org/3/tutorial/classes.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - prog
+  - prog.oop
+- title: 'Object-Oriented Programming: Classes, Encapsulation, Inheritance and Polymorphism'
+  url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Advanced_JavaScript_objects/Object-oriented_programming
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - prog
+  - prog.oop
+- title: 'MIT 6.0001: Classes, Objects and Inheritance'
+  url: https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-9-python-classes-and-inheritance/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: '6.0001'
+  year: 2016
+  course: Introduction to Computer Science and Programming in Python
+  subjects:
+  - prog
+  - prog.oop
+- title: Encapsulation (computer programming)
+  url: https://en.wikipedia.org/wiki/Encapsulation_(computer_programming)
+  license: CC-BY-SA-4.0
+  subjects:
+  - prog.oop
+- title: Inheritance (object-oriented programming)
+  url: https://en.wikipedia.org/wiki/Inheritance_(object-oriented_programming)
+  license: CC-BY-SA-4.0
+  subjects:
+  - prog.oop
+- title: Polymorphism and abstract classes
+  url: https://en.wikipedia.org/wiki/Polymorphism_(computer_science)
+  license: CC-BY-SA-4.0
+  subjects:
+  - prog.oop
+- title: 3.1 Defining the Derivative and Chain Rule
+  url: https://openstax.org/books/calculus-volume-1/pages/3-1-defining-the-derivative
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Calculus Volume 1
+  subjects:
+  - math.analysis
+  - math.calculus
+- title: 3.6 The Chain Rule for Derivatives
+  url: https://openstax.org/books/calculus-volume-1/pages/3-6-the-chain-rule
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Calculus Volume 1
+  subjects:
+  - math.calculus
+- title: 5.2 The Definite Integral and Integration
+  url: https://openstax.org/books/calculus-volume-1/pages/5-2-the-definite-integral
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Calculus Volume 1
+  subjects:
+  - math.analysis
+  - math.calculus
+- title: 4.3 Partial Derivatives and Gradients
+  url: https://openstax.org/books/calculus-volume-3/pages/4-3-partial-derivatives
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Calculus Volume 3
+  subjects:
+  - math.calculus
+- title: 'MIT 18.01SC: Derivatives, Chain Rule, Integration and Optimization'
+  url: https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: 18.01SC
+  year: 2010
+  course: Single Variable Calculus
+  subjects:
+  - math.analysis
+  - math.calculus
+  - math.optimization
+- title: 'MIT 18.02SC: Partial Derivatives and Gradients'
+  url: https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: 18.02SC
+  year: 2010
+  course: Multivariable Calculus
+  subjects:
+  - math.analysis
+  - math.calculus
+- title: Derivative and chain rule
+  url: https://en.wikipedia.org/wiki/Derivative
+  license: CC-BY-SA-4.0
+  subjects:
+  - math.calculus
+- title: Partial derivative and gradient
+  url: https://en.wikipedia.org/wiki/Partial_derivative
+  license: CC-BY-SA-4.0
+  subjects:
+  - math.calculus
+- title: 'MIT 18.06SC: Linear Algebra — Vectors, Linear Systems and Matrix Operations'
+  url: https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: 18.06SC
+  year: 2011
+  course: Linear Algebra
+  subjects:
+  - math.algebra
+  - math.linear
+- title: 'MIT 18.06SC: Eigenvalues, Eigenvectors and Matrix Decompositions (SVD)'
+  url: https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: 18.06SC
+  year: 2011
+  course: Linear Algebra
+  subjects:
+  - math.linear
+- title: System of linear equations and vectors
+  url: https://en.wikipedia.org/wiki/System_of_linear_equations
+  license: CC-BY-SA-4.0
+  subjects:
+  - math.algebra
+  - math.linear
+- title: Matrix operations and rank
+  url: https://en.wikipedia.org/wiki/Rank_(linear_algebra)
+  license: CC-BY-SA-4.0
+  subjects:
+  - math.linear
+- title: Eigenvalues and eigenvectors
+  url: https://en.wikipedia.org/wiki/Eigenvalues_and_eigenvectors
+  license: CC-BY-SA-4.0
+  subjects:
+  - math.linear
+- title: 'Matrix decompositions: Singular value decomposition (SVD) and PCA'
+  url: https://en.wikipedia.org/wiki/Singular_value_decomposition
+  license: CC-BY-SA-4.0
+  subjects:
+  - math.linear
+- title: 'MIT 6.006: Introduction to Algorithms — Complexity Analysis, Sorting and Searching'
+  url: https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: '6.006'
+  year: 2020
+  course: Introduction to Algorithms
+  subjects:
+  - ds
+  - ds.algorithms
+- title: 'Big-O Cheat Sheet: Algorithmic Complexity Analysis and Sorting'
+  url: https://www.bigocheatsheet.com/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ds
+  - ds.algorithms
+- title: 'MIT 6.006: Lecture 16 — Dijkstra Shortest Paths'
+  url: https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/resources/lecture-16-dijkstra/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: '6.006'
+  year: 2011
+  course: Introduction to Algorithms
+  subjects:
+  - ds.algorithms
+  - ds.trees
+- title: 'Princeton Algorithms: Balanced Binary Search Trees'
+  url: https://algs4.cs.princeton.edu/33balanced/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ds.trees
+- title: 'USFCA Visualization: Balanced Binary Search Trees (AVL)'
+  url: https://www.cs.usfca.edu/~galles/visualization/AVLtree.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ds.trees
+- title: 'Stanford CS106B: Priority Queues and Binary Heaps'
+  url: https://web.stanford.edu/class/archive/cs/cs106b/cs106b.1206/lectures/heaps/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ds.trees
+- title: Graphs, BFS and DFS (Princeton)
+  url: https://algs4.cs.princeton.edu/41graph/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - ds.trees
+  - ds.algorithms
+- title: 'Open Data Structures: Hash Tables'
+  url: https://opendatastructures.org/ods-python/5_Hash_Tables.html
+  license: CC-BY-4.0
+  kind: book
+  subjects:
+  - ds
+- title: Breadth-first search (BFS) on graphs
+  url: https://cp-algorithms.com/graph/breadth-first-search.html
+  license: CC-BY-SA-4.0
+  kind: reading
+  subjects:
+  - ds.trees
+  - ds.algorithms
+- title: Dijkstra shortest paths algorithm
+  url: https://cp-algorithms.com/graph/dijkstra.html
+  license: CC-BY-SA-4.0
+  kind: reading
+  subjects:
+  - ds.algorithms
+- title: One-dimensional arrays, linked lists, stacks and queues
+  url: https://en.wikipedia.org/wiki/Linked_list
+  license: CC-BY-SA-4.0
+  subjects:
+  - ds
+  - ds.lists
+- title: Binary search trees and binary heaps
+  url: https://en.wikipedia.org/wiki/Binary_heap
+  license: CC-BY-SA-4.0
+  subjects:
+  - ds.trees
+- title: Hash tables
+  url: https://en.wikipedia.org/wiki/Hash_table
+  license: CC-BY-SA-4.0
+  subjects:
+  - ds
+- title: 3.1 Conditional Probability and Bayes' Theorem
+  url: https://openstax.org/books/introductory-statistics-2e/pages/3-1-terminology
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introductory Statistics 2e
+  subjects:
+  - math.probability
+  - math.stats
+- title: 4.1 Random Variables and Expectations
+  url: https://openstax.org/books/introductory-statistics-2e/pages/4-1-probability-distribution-function-pdf-for-a-discrete-random-variable
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introductory Statistics 2e
+  subjects:
+  - math.probability
+  - math.stats
+- title: 6.1 Normal and Bernoulli Distributions
+  url: https://openstax.org/books/introductory-statistics-2e/pages/6-1-the-standard-normal-distribution
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introductory Statistics 2e
+  subjects:
+  - math.probability
+  - math.stats
+- title: 9.1 Hypothesis Testing
+  url: https://openstax.org/books/introductory-statistics-2e/pages/9-1-null-and-alternative-hypotheses
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Introductory Statistics 2e
+  subjects:
+  - math.stats
+- title: 'MIT 18.05: Probability, Random Variables, Bayes'' Theorem and Hypothesis Testing'
+  url: https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/
+  license: CC-BY-NC-SA-4.0
+  kind: course
+  code: '18.05'
+  year: 2022
+  course: Introduction to Probability and Statistics
+  subjects:
+  - math.probability
+  - math.stats
+- title: 'MIT 6.041SC: Probabilistic Systems, Distributions and Maximum Likelihood'
+  url: https://ocw.mit.edu/courses/6-041sc-probabilistic-systems-analysis-and-applied-probability-fall-2013/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: 6.041SC
+  year: 2013
+  course: Probabilistic Systems Analysis and Applied Probability
+  subjects:
+  - math.probability
+  - math.stats
+- title: Conditional probability and Bayes' theorem
+  url: https://en.wikipedia.org/wiki/Bayes%27_theorem
+  license: CC-BY-SA-4.0
+  subjects:
+  - math.probability
+  - math.stats
+- title: Random variables and expectations
+  url: https://en.wikipedia.org/wiki/Random_variable
+  license: CC-BY-SA-4.0
+  subjects:
+  - math.probability
+- title: Normal and Bernoulli distributions
+  url: https://en.wikipedia.org/wiki/Normal_distribution
+  license: CC-BY-SA-4.0
+  subjects:
+  - math.probability
+- title: Maximum likelihood estimation and hypothesis testing
+  url: https://en.wikipedia.org/wiki/Maximum_likelihood_estimation
+  license: CC-BY-SA-4.0
+  subjects:
+  - math.stats
+- title: 'MIT 6.830: Database Systems — Relational Data Model and SQL'
+  url: https://ocw.mit.edu/courses/6-830-database-systems-fall-2010/
+  license: CC-BY-NC-SA-4.0
+  kind: course
+  code: '6.830'
+  year: 2010
+  course: Database Systems
+  subjects:
+  - db
+  - db.sql
+- title: Introduction to Relational Algebra and Relational Data Model in DBMS
+  url: https://www.geeksforgeeks.org/introduction-of-relational-algebra-in-dbms/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - db
+  - db.sql
+- title: Database Normalization and Functional Dependencies (1NF, 2NF, 3NF, BCNF)
+  url: https://www.geeksforgeeks.org/database-normalization-introduction/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - db.design
+- title: 'Boyce–Codd normal form: functional dependencies and normalization'
+  url: https://en.wikipedia.org/wiki/Boyce%E2%80%93Codd_normal_form
+  license: CC-BY-SA-4.0
+  subjects:
+  - db.design
+- title: 'Use The Index, Luke: SQL and B+ Tree Index Tuning'
+  url: https://use-the-index-luke.com/
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - db
+  - db.sql
+  - db.transactions
+  - ds.trees
+- title: 'Part 7: Introduction to the B-Tree and B+ Tree Index'
+  url: https://cstack.github.io/db_tutorial/parts/part7.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - db
+  - db.transactions
+  - ds.trees
+- title: 'PostgreSQL 13.2: Transactions and Concurrency Control Isolation'
+  url: https://www.postgresql.org/docs/current/transaction-iso.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - db.transactions
+- title: SQLite Query Optimization and SQL Execution Plans
+  url: https://www.sqlite.org/queryplanner.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - db.sql
+- title: 'OSTEP: Processes and Threads (CPU Virtualization)'
+  url: https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-intro.pdf
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - os
+  - os.process
+- title: 'Linux Kernel Documentation: Processes and Threads'
+  url: https://www.kernel.org/doc/html/latest/process/index.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - os
+  - os.process
+- title: 'OSTEP: CPU Scheduling Algorithms (MLFQ)'
+  url: https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-sched-mlfq.pdf
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - os.process
+- title: CPU Scheduling in Operating Systems
+  url: https://www.geeksforgeeks.org/cpu-scheduling-in-operating-systems/
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - os.process
+- title: 'OSTEP: Synchronization and Semaphores'
+  url: https://pages.cs.wisc.edu/~remzi/OSTEP/threads-sema.pdf
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - os.process
+- title: 'The Little Book of Semaphores: Synchronization'
+  url: https://greenteapress.com/semaphores/LittleBookOfSemaphores.pdf
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  subjects:
+  - os.process
+- title: Synchronization and Coffman deadlock conditions
+  url: https://en.wikipedia.org/wiki/Coffman_conditions
+  license: CC-BY-SA-4.0
+  subjects:
+  - os.process
+- title: 'OSTEP: Virtual Memory and Demand Paging'
+  url: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-paging.pdf
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - os.memory
+- title: Introduction to Virtual Memory and Paging
+  url: https://os.phil-opp.com/paging-introduction/
+  license: CC-BY-4.0
+  kind: reading
+  subjects:
+  - os.memory
+- title: 'Linux Virtual Memory: Page Table Management'
+  url: https://www.kernel.org/doc/gorman/html/understand/understand006.html
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - os.memory
+- title: 'OSTEP: File Systems Implementation'
+  url: https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf
+  license: ALL-RIGHTS-RESERVED
+  kind: book
+  subjects:
+  - os.files
+- title: Ext4 File Systems and Disk Layout
+  url: https://www.kernel.org/doc/html/latest/filesystems/ext4/index.html
+  license: ALL-RIGHTS-RESERVED
+  kind: reading
+  subjects:
+  - os.files
+- title: 'MIT 6.867: Machine Learning — Regression, Regularization, Decision Trees and Neural Networks'
+  url: https://ocw.mit.edu/courses/6-867-machine-learning-fall-2006/
+  license: CC-BY-NC-SA-4.0
+  kind: course
+  code: '6.867'
+  year: 2006
+  course: Machine Learning
+  subjects:
+  - ml
+  - ml.supervised
+  - ml.neural
+  - ml.clustering
+- title: 4.3 Correlation and Linear Regression Analysis
+  url: https://openstax.org/books/principles-data-science/pages/4-3-correlation-and-linear-regression-analysis
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Principles of Data Science
+  subjects:
+  - ml
+  - ml.supervised
+- title: 'Principles of Data Science: Decision Trees, Clustering and Neural Networks'
+  url: https://openstax.org/books/principles-data-science/pages/6-1-what-is-machine-learning
+  license: CC-BY-NC-SA-4.0
+  kind: book
+  course: Principles of Data Science
+  subjects:
+  - ml
+  - ml.supervised
+  - ml.clustering
+  - ml.neural
+- title: Linear and logistic regression
+  url: https://en.wikipedia.org/wiki/Logistic_regression
+  license: CC-BY-SA-4.0
+  subjects:
+  - ml
+  - ml.supervised
+- title: Bias-variance tradeoff and regularization
+  url: https://en.wikipedia.org/wiki/Bias%E2%80%93variance_tradeoff
+  license: CC-BY-SA-4.0
+  subjects:
+  - ml
+  - ml.supervised
+- title: Decision trees, ensembles and clustering
+  url: https://en.wikipedia.org/wiki/Decision_tree_learning
+  license: CC-BY-SA-4.0
+  subjects:
+  - ml.supervised
+  - ml.clustering
+- title: Cluster analysis (clustering)
+  url: https://en.wikipedia.org/wiki/Cluster_analysis
+  license: CC-BY-SA-4.0
+  subjects:
+  - ml.clustering
+- title: Neural networks and backpropagation
+  url: https://en.wikipedia.org/wiki/Backpropagation
+  license: CC-BY-SA-4.0
+  subjects:
+  - ml.neural
+- title: 'MIT 6.034: Artificial Intelligence — Heuristic Search, Constraint Satisfaction and Bayesian Networks'
+  url: https://ocw.mit.edu/courses/6-034-artificial-intelligence-fall-2010/
+  license: CC-BY-NC-SA-4.0
+  kind: video
+  code: '6.034'
+  year: 2010
+  course: Artificial Intelligence
+  subjects:
+  - ai
+  - ai.search
+  - ai.logic
+- title: Artificial intelligence
+  url: https://en.wikipedia.org/wiki/Artificial_intelligence
+  license: CC-BY-SA-4.0
+  subjects:
+  - ai
+  - ai.search
+  - ai.logic
+  - ai.nlp
+- title: Uninformed and heuristic search (A*)
+  url: https://en.wikipedia.org/wiki/A*_search_algorithm
+  license: CC-BY-SA-4.0
+  subjects:
+  - ai.search
+- title: Constraint satisfaction and adversarial search
+  url: https://en.wikipedia.org/wiki/Constraint_satisfaction_problem
+  license: CC-BY-SA-4.0
+  subjects:
+  - ai.search
+- title: Bayesian networks and probabilistic reasoning
+  url: https://en.wikipedia.org/wiki/Bayesian_network
+  license: CC-BY-SA-4.0
+  subjects:
+  - ai
+  - ai.logic
+- title: Reinforcement learning foundations
+  url: https://en.wikipedia.org/wiki/Reinforcement_learning
+  license: CC-BY-SA-4.0
+  subjects:
+  - ai
+- title: Dãy số, cấp số cộng và cấp số nhân
+  url: https://vi.wikipedia.org/wiki/C%E1%BA%A5p_s%E1%BB%91_c%E1%BB%99ng
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.functions
+- title: Giới hạn của dãy số và hàm số liên tục
+  url: https://vi.wikipedia.org/wiki/Gi%E1%BB%9Bi_h%E1%BA%A1n_(to%C3%A1n_h%E1%BB%8Dc)
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.functions
+- title: Đạo hàm và quy tắc tính đạo hàm
+  url: https://vi.wikipedia.org/wiki/%C4%90%E1%BA%A1o_h%C3%A0m
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.functions
+- title: Nguyên hàm và tích phân
+  url: https://vi.wikipedia.org/wiki/T%C3%ADch_ph%C3%A2n
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.functions
+- title: Cấp số nhân
+  url: https://vi.wikipedia.org/wiki/C%E1%BA%A5p_s%E1%BB%91_nh%C3%A2n
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.functions
+- title: Giới hạn của dãy số
+  url: https://vi.wikipedia.org/wiki/Gi%E1%BB%9Bi_h%E1%BA%A1n_c%E1%BB%A7a_d%C3%A3y_s%E1%BB%91
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.functions
+- title: Hàm số liên tục
+  url: https://vi.wikipedia.org/wiki/H%C3%A0m_s%E1%BB%91_li%C3%AAn_t%E1%BB%A5c
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.functions
+- title: 'Hình học không gian: quan hệ song song, vuông góc, góc và khoảng cách'
+  url: https://vi.wikipedia.org/wiki/H%C3%ACnh_h%E1%BB%8Dc_kh%C3%B4ng_gian
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.geometry
+- title: Phương pháp tọa độ trong không gian Oxyz
+  url: https://vi.wikipedia.org/wiki/H%E1%BB%87_t%E1%BB%8Da_%C4%91%E1%BB%99_Descartes
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.geometry
+- title: Hình học giải tích
+  url: https://vi.wikipedia.org/wiki/H%C3%ACnh_h%E1%BB%8Dc_gi%E1%BA%A3i_t%C3%ADch
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.geometry
+- title: Đường thẳng song song
+  url: https://vi.wikipedia.org/wiki/%C4%90%C6%B0%E1%BB%9Dng_th%E1%BA%B3ng_song_song
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.geometry
+- title: Vuông góc
+  url: https://vi.wikipedia.org/wiki/Vu%C3%B4ng_g%C3%B3c
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.geometry
+- title: Khoảng cách Euclid
+  url: https://vi.wikipedia.org/wiki/Kho%E1%BA%A3ng_c%C3%A1ch_Euclid
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.geometry
+- title: Tổ hợp và quy tắc cộng, nhân xác suất
+  url: https://vi.wikipedia.org/wiki/X%C3%A1c_su%E1%BA%A5t
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.probability
+  - math.probability
+  - math.stats
+- title: Tổ hợp (toán học)
+  url: https://vi.wikipedia.org/wiki/T%E1%BB%95_h%E1%BB%A3p_(to%C3%A1n_h%E1%BB%8Dc)
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.probability
+  - math.probability
+  - math.stats
+- title: Xác suất có điều kiện
+  url: https://vi.wikipedia.org/wiki/X%C3%A1c_su%E1%BA%A5t_c%C3%B3_%C4%91i%E1%BB%81u_ki%E1%BB%87n
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.math
+  - k12.probability
+  - math.probability
+  - math.stats
+- title: Dao động điều hòa và con lắc
+  url: https://vi.wikipedia.org/wiki/Dao_%C4%91%E1%BB%99ng_%C4%91i%E1%BB%81u_h%C3%B2a
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.physics
+  - k12.oscillations
+- title: Sóng cơ, giao thoa sóng và sóng dừng
+  url: https://vi.wikipedia.org/wiki/S%C3%B3ng_c%C6%A1_h%E1%BB%8Dc
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.physics
+  - k12.oscillations
+- title: Giao thoa sóng
+  url: https://vi.wikipedia.org/wiki/Giao_thoa_s%C3%B3ng
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.physics
+  - k12.oscillations
+- title: Dao động
+  url: https://vi.wikipedia.org/wiki/Dao_%C4%91%E1%BB%99ng
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.physics
+  - k12.oscillations
+- title: Điện trường, cường độ điện trường và tụ điện
+  url: https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87n_tr%C6%B0%E1%BB%9Dng
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.physics
+  - k12.electricity
+- title: Dòng điện không đổi, định luật Ohm và công suất điện
+  url: https://vi.wikipedia.org/wiki/%C4%90%E1%BB%8Bnh_lu%E1%BA%ADt_Ohm
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.physics
+  - k12.electricity
+- title: Tụ điện
+  url: https://vi.wikipedia.org/wiki/T%E1%BB%A5_%C4%91i%E1%BB%87n
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.physics
+  - k12.electricity
+- title: Điện trở và điện dẫn
+  url: https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87n_tr%E1%BB%9F_v%C3%A0_%C4%91i%E1%BB%87n_d%E1%BA%ABn
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.physics
+  - k12.electricity
+- title: Dòng điện
+  url: https://vi.wikipedia.org/wiki/D%C3%B2ng_%C4%91i%E1%BB%87n
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.physics
+  - k12.electricity
+- title: An toàn trên mạng và ứng xử văn hóa
+  url: https://vi.wikipedia.org/wiki/An_to%C3%A0n_th%C3%B4ng_tin
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.it
+  - k12.digital
+- title: Tìm kiếm và trao đổi thông tin trên mạng
+  url: https://vi.wikipedia.org/wiki/C%C3%B4ng_c%E1%BB%A5_t%C3%ACm_ki%E1%BA%BFm
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.it
+  - k12.digital
+- title: Hệ điều hành và phần mềm ứng dụng
+  url: https://vi.wikipedia.org/wiki/Ph%E1%BA%A7n_m%E1%BB%81m_%E1%BB%A9ng_d%E1%BB%A5ng
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.it
+  - k12.digital
+- title: An ninh mạng
+  url: https://vi.wikipedia.org/wiki/An_ninh_m%E1%BA%A1ng
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.it
+  - k12.digital
+- title: Thư điện tử
+  url: https://vi.wikipedia.org/wiki/Th%C6%B0_%C4%91i%E1%BB%87n_t%E1%BB%AD
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.it
+  - k12.digital
+- title: Hệ điều hành
+  url: https://vi.wikipedia.org/wiki/H%E1%BB%87_%C4%91i%E1%BB%81u_h%C3%A0nh
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.it
+  - k12.digital
+- title: Phần mềm
+  url: https://vi.wikipedia.org/wiki/Ph%E1%BA%A7n_m%E1%BB%81m
+  license: CC-BY-SA-4.0
+  lang: vi
+  level: k12
+  subjects:
+  - k12.it
+  - k12.digital
+- title: Type conversion
+  url: https://en.wikipedia.org/wiki/Type_conversion
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: Operator (computer programming)
+  url: https://en.wikipedia.org/wiki/Operator_(computer_programming)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: Loop (statement)
+  url: https://en.wikipedia.org/wiki/For_loop
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: Scope (computer programming)
+  url: https://en.wikipedia.org/wiki/Scope_(computer_science)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: Parameter (computer programming)
+  url: https://en.wikipedia.org/wiki/Parameter_(computer_programming)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: Modular programming
+  url: https://en.wikipedia.org/wiki/Modular_programming
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: Backtracking
+  url: https://en.wikipedia.org/wiki/Backtracking
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+  - ds.algorithms
+- title: HTML5
+  url: https://en.wikipedia.org/wiki/HTML5
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: Flexbox
+  url: https://en.wikipedia.org/wiki/CSS_Flexible_Box_Layout
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: CSS grid layout
+  url: https://en.wikipedia.org/wiki/CSS_Grid_Layout
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: JavaScript
+  url: https://en.wikipedia.org/wiki/JavaScript
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: TypeScript
+  url: https://en.wikipedia.org/wiki/TypeScript
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: Document Object Model
+  url: https://en.wikipedia.org/wiki/Document_Object_Model
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: Async/await
+  url: https://en.wikipedia.org/wiki/Async/await
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.basics
+- title: C dynamic memory allocation
+  url: https://en.wikipedia.org/wiki/C_dynamic_memory_allocation
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Function pointer
+  url: https://en.wikipedia.org/wiki/Function_pointer
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: struct (C programming language)
+  url: https://en.wikipedia.org/wiki/Struct_(C_programming_language)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: C file input/output
+  url: https://en.wikipedia.org/wiki/C_file_input/output
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Serialization
+  url: https://en.wikipedia.org/wiki/Serialization
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: include guard
+  url: https://en.wikipedia.org/wiki/Include_guard
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Make (software)
+  url: https://en.wikipedia.org/wiki/Make_(software)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Linker (computing)
+  url: https://en.wikipedia.org/wiki/Linker_(computing)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Instruction set architecture
+  url: https://en.wikipedia.org/wiki/Instruction_set_architecture
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Instruction pipelining
+  url: https://en.wikipedia.org/wiki/Instruction_pipelining
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: CPU cache
+  url: https://en.wikipedia.org/wiki/CPU_cache
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Call stack
+  url: https://en.wikipedia.org/wiki/Call_stack
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Assembly language
+  url: https://en.wikipedia.org/wiki/Assembly_language
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Constructor (object-oriented programming)
+  url: https://en.wikipedia.org/wiki/Constructor_(object-oriented_programming)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.oop
+- title: Destructor (computer programming)
+  url: https://en.wikipedia.org/wiki/Destructor_(computer_programming)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.oop
+- title: Resource acquisition is initialization
+  url: https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.oop
+- title: Object composition
+  url: https://en.wikipedia.org/wiki/Object_composition
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.oop
+- title: Interface (object-oriented programming)
+  url: https://en.wikipedia.org/wiki/Interface_(object-oriented_programming)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.oop
+- title: Mixin
+  url: https://en.wikipedia.org/wiki/Mixin
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.oop
+- title: Exception handling
+  url: https://en.wikipedia.org/wiki/Exception_handling
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.oop
+- title: Dependency inversion principle
+  url: https://en.wikipedia.org/wiki/Dependency_inversion_principle
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.oop
+  - se
+- title: SOLID
+  url: https://en.wikipedia.org/wiki/SOLID
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.oop
+  - se
+- title: Propositional logic
+  url: https://en.wikipedia.org/wiki/Propositional_calculus
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+- title: Logical equivalence
+  url: https://en.wikipedia.org/wiki/Logical_equivalence
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+- title: First-order logic
+  url: https://en.wikipedia.org/wiki/First-order_logic
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+  - ai.logic
+- title: Quantifier (logic)
+  url: https://en.wikipedia.org/wiki/Quantifier_(logic)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+  - math.algebra
+- title: Rule of inference
+  url: https://en.wikipedia.org/wiki/Rule_of_inference
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+- title: Mathematical proof
+  url: https://en.wikipedia.org/wiki/Mathematical_proof
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+  - ai.logic
+- title: Mathematical induction
+  url: https://en.wikipedia.org/wiki/Mathematical_induction
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+- title: Bijection
+  url: https://en.wikipedia.org/wiki/Bijection
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+  - math.algebra
+- title: Cardinality
+  url: https://en.wikipedia.org/wiki/Cardinality
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+  - math.algebra
+- title: Modular arithmetic
+  url: https://en.wikipedia.org/wiki/Modular_arithmetic
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+  - math.algebra
+- title: Divisibility rule
+  url: https://en.wikipedia.org/wiki/Divisibility_rule
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+  - math.algebra
+- title: Prime number
+  url: https://en.wikipedia.org/wiki/Prime_number
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+  - math.algebra
+- title: Combinatorics
+  url: https://en.wikipedia.org/wiki/Combinatorics
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+- title: Permutation
+  url: https://en.wikipedia.org/wiki/Permutation
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+- title: Combination
+  url: https://en.wikipedia.org/wiki/Combination
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+- title: Recurrence relation
+  url: https://en.wikipedia.org/wiki/Recurrence_relation
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+- title: Generating function
+  url: https://en.wikipedia.org/wiki/Generating_function
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+- title: Equivalence relation
+  url: https://en.wikipedia.org/wiki/Equivalence_relation
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+- title: Partially ordered set
+  url: https://en.wikipedia.org/wiki/Partially_ordered_set
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+- title: Graph theory
+  url: https://en.wikipedia.org/wiki/Graph_theory
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+  - math.algebra
+- title: Tree (graph theory)
+  url: https://en.wikipedia.org/wiki/Tree_(graph_theory)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+- title: Mathematics for Computer Science | Electrical Engineering and Computer Science
+  url: https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-fall-2010/
+  license: CC-BY-NC-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+  - math.algebra
+- title: Gaussian elimination
+  url: https://en.wikipedia.org/wiki/Gaussian_elimination
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+  - math.algebra
+- title: LU decomposition
+  url: https://en.wikipedia.org/wiki/LU_decomposition
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+  - math.algebra
+- title: Vector space
+  url: https://en.wikipedia.org/wiki/Vector_space
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+- title: Linear subspace
+  url: https://en.wikipedia.org/wiki/Linear_subspace
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+- title: Basis (linear algebra)
+  url: https://en.wikipedia.org/wiki/Basis_(linear_algebra)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+- title: Linear map
+  url: https://en.wikipedia.org/wiki/Linear_map
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+- title: Determinant
+  url: https://en.wikipedia.org/wiki/Determinant
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+- title: Invertible matrix
+  url: https://en.wikipedia.org/wiki/Invertible_matrix
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+- title: Inner product space
+  url: https://en.wikipedia.org/wiki/Inner_product_space
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+- title: Gram–Schmidt process
+  url: https://en.wikipedia.org/wiki/Gram%E2%80%93Schmidt_process
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+- title: Projection (linear algebra)
+  url: https://en.wikipedia.org/wiki/Orthogonal_projection
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+- title: Least squares
+  url: https://en.wikipedia.org/wiki/Least_squares
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+- title: Mean value theorem
+  url: https://en.wikipedia.org/wiki/Mean_value_theorem
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.calculus
+  - math.analysis
+- title: Taylor series
+  url: https://en.wikipedia.org/wiki/Taylor_series
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.calculus
+  - math.analysis
+- title: Function of several real variables
+  url: https://en.wikipedia.org/wiki/Function_of_several_real_variables
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.calculus
+  - math.analysis
+- title: Directional derivative
+  url: https://en.wikipedia.org/wiki/Directional_derivative
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.calculus
+- title: Jacobian matrix and determinant
+  url: https://en.wikipedia.org/wiki/Jacobian_matrix_and_determinant
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.calculus
+- title: Hessian matrix
+  url: https://en.wikipedia.org/wiki/Hessian_matrix
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.calculus
+- title: Maximum and minimum
+  url: https://en.wikipedia.org/wiki/Maximum_and_minimum
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.calculus
+  - math.analysis
+- title: Divide-and-conquer algorithm
+  url: https://en.wikipedia.org/wiki/Divide-and-conquer_algorithm
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ds
+  - ds.algorithms
+- title: Master theorem (analysis of algorithms)
+  url: https://en.wikipedia.org/wiki/Master_theorem_(analysis_of_algorithms)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ds
+  - ds.algorithms
+- title: Trie
+  url: https://en.wikipedia.org/wiki/Trie
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ds
+  - ds.algorithms
+  - ds.trees
+- title: String-searching algorithm
+  url: https://en.wikipedia.org/wiki/String-searching_algorithm
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ds
+  - ds.algorithms
+- title: Minimum spanning tree
+  url: https://en.wikipedia.org/wiki/Minimum_spanning_tree
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ds
+  - ds.algorithms
+- title: Kruskal's algorithm
+  url: https://en.wikipedia.org/wiki/Kruskal%27s_algorithm
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ds
+  - ds.algorithms
+- title: Disjoint-set data structure
+  url: https://en.wikipedia.org/wiki/Disjoint-set_data_structure
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ds
+  - ds.algorithms
+- title: Greedy algorithm
+  url: https://en.wikipedia.org/wiki/Greedy_algorithm
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ds
+  - ds.algorithms
+- title: Huffman coding
+  url: https://en.wikipedia.org/wiki/Huffman_coding
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ds
+  - ds.algorithms
+- title: Dynamic programming
+  url: https://en.wikipedia.org/wiki/Dynamic_programming
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ds
+  - ds.algorithms
+- title: Memoization
+  url: https://en.wikipedia.org/wiki/Memoization
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ds
+  - ds.algorithms
+- title: Doubly linked list
+  url: https://en.wikipedia.org/wiki/Doubly_linked_list
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ds
+  - ds.lists
+- title: Law of large numbers
+  url: https://en.wikipedia.org/wiki/Law_of_large_numbers
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.stats
+  - math.probability
+- title: Central limit theorem
+  url: https://en.wikipedia.org/wiki/Central_limit_theorem
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.stats
+  - math.probability
+- title: Sampling distribution
+  url: https://en.wikipedia.org/wiki/Sampling_distribution
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.stats
+  - math.probability
+- title: Confidence interval
+  url: https://en.wikipedia.org/wiki/Confidence_interval
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.stats
+  - math.probability
+- title: Maximum a posteriori estimation
+  url: https://en.wikipedia.org/wiki/Maximum_a_posteriori_estimation
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.stats
+  - ai.logic
+- title: Simple linear regression
+  url: https://en.wikipedia.org/wiki/Simple_linear_regression
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.stats
+  - ml.supervised
+- title: Packet switching
+  url: https://en.wikipedia.org/wiki/Packet_switching
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: Internet protocol suite
+  url: https://en.wikipedia.org/wiki/Internet_protocol_suite
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: OSI model
+  url: https://en.wikipedia.org/wiki/OSI_model
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: HTTP
+  url: https://en.wikipedia.org/wiki/HTTP
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: Domain Name System
+  url: https://en.wikipedia.org/wiki/Domain_Name_System
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: Transmission Control Protocol
+  url: https://en.wikipedia.org/wiki/Transmission_Control_Protocol
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: User Datagram Protocol
+  url: https://en.wikipedia.org/wiki/User_Datagram_Protocol
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: TCP congestion control
+  url: https://en.wikipedia.org/wiki/TCP_congestion_control
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: IPv4
+  url: https://en.wikipedia.org/wiki/IPv4
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: IPv6
+  url: https://en.wikipedia.org/wiki/IPv6
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: Classless Inter-Domain Routing
+  url: https://en.wikipedia.org/wiki/Classless_Inter-Domain_Routing
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: Open Shortest Path First
+  url: https://en.wikipedia.org/wiki/Open_Shortest_Path_First
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: Border Gateway Protocol
+  url: https://en.wikipedia.org/wiki/Border_Gateway_Protocol
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: Ethernet
+  url: https://en.wikipedia.org/wiki/Ethernet
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.link
+- title: Medium access control
+  url: https://en.wikipedia.org/wiki/Medium_access_control
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.link
+- title: Wi-Fi
+  url: https://en.wikipedia.org/wiki/Wi-Fi
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.link
+- title: Transport Layer Security
+  url: https://en.wikipedia.org/wiki/Transport_Layer_Security
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec.crypto
+- title: Web framework
+  url: https://en.wikipedia.org/wiki/Web_framework
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: Middleware
+  url: https://en.wikipedia.org/wiki/Middleware
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: Single-page application
+  url: https://en.wikipedia.org/wiki/Single-page_application
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+  - se
+- title: Query optimization
+  url: https://en.wikipedia.org/wiki/Query_optimization
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - db
+  - db.sql
+- title: Write-ahead logging
+  url: https://en.wikipedia.org/wiki/Write-ahead_logging
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - db
+  - db.transactions
+- title: Distributed database
+  url: https://en.wikipedia.org/wiki/Distributed_database
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud.distributed
+- title: Object–relational mapping
+  url: https://en.wikipedia.org/wiki/Object%E2%80%93relational_mapping
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - db
+- title: Schema migration
+  url: https://en.wikipedia.org/wiki/Database_migration
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - db
+- title: Pagination
+  url: https://en.wikipedia.org/wiki/Pagination
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - db
+- title: Operating system
+  url: https://en.wikipedia.org/wiki/Operating_system
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - os
+- title: System call
+  url: https://en.wikipedia.org/wiki/System_call
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - os
+- title: Inter-process communication
+  url: https://en.wikipedia.org/wiki/Inter-process_communication
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - os
+  - os.process
+- title: Deadlock (computer science)
+  url: https://en.wikipedia.org/wiki/Deadlock_(computer_science)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - os
+  - os.process
+- title: Banker's algorithm
+  url: https://en.wikipedia.org/wiki/Banker%27s_algorithm
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - os.process
+- title: Translation lookaside buffer
+  url: https://en.wikipedia.org/wiki/Translation_lookaside_buffer
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - os
+  - os.memory
+- title: RAID
+  url: https://en.wikipedia.org/wiki/RAID
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - os
+  - os.files
+- title: Software development process
+  url: https://en.wikipedia.org/wiki/Software_development_process
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+  - se.process
+- title: Agile software development
+  url: https://en.wikipedia.org/wiki/Agile_software_development
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+  - se.process
+- title: Scrum (project management)
+  url: https://en.wikipedia.org/wiki/Scrum_(software_development)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+  - se.process
+- title: Kanban (development)
+  url: https://en.wikipedia.org/wiki/Kanban_(development)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+  - se.process
+- title: Git
+  url: https://en.wikipedia.org/wiki/Git
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+- title: Version control
+  url: https://en.wikipedia.org/wiki/Version_control
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+- title: Code review
+  url: https://en.wikipedia.org/wiki/Code_review
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+- title: Software design pattern
+  url: https://en.wikipedia.org/wiki/Software_design_pattern
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+- title: Test-driven development
+  url: https://en.wikipedia.org/wiki/Test-driven_development
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+  - se.testing
+- title: Code coverage
+  url: https://en.wikipedia.org/wiki/Code_coverage
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+  - se.testing
+- title: Mock object
+  url: https://en.wikipedia.org/wiki/Mock_object
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+  - se.testing
+- title: Code refactoring
+  url: https://en.wikipedia.org/wiki/Code_refactoring
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+- title: Technical debt
+  url: https://en.wikipedia.org/wiki/Technical_debt
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+- title: Code smell
+  url: https://en.wikipedia.org/wiki/Code_smell
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+- title: Site reliability engineering
+  url: https://en.wikipedia.org/wiki/Site_reliability_engineering
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+  - cloud
+- title: Postmortem documentation
+  url: https://en.wikipedia.org/wiki/Postmortem_documentation
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+- title: Information security
+  url: https://en.wikipedia.org/wiki/Information_security
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: Threat model
+  url: https://en.wikipedia.org/wiki/Threat_model
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: Symmetric-key algorithm
+  url: https://en.wikipedia.org/wiki/Symmetric-key_algorithm
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: Advanced Encryption Standard
+  url: https://en.wikipedia.org/wiki/Advanced_Encryption_Standard
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: Block cipher mode of operation
+  url: https://en.wikipedia.org/wiki/Block_cipher_mode_of_operation
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: Public-key cryptography
+  url: https://en.wikipedia.org/wiki/Public-key_cryptography
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: RSA cryptosystem
+  url: https://en.wikipedia.org/wiki/RSA_(cryptosystem)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: Elliptic-curve cryptography
+  url: https://en.wikipedia.org/wiki/Elliptic-curve_cryptography
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: SHA-2
+  url: https://en.wikipedia.org/wiki/SHA-2
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: HMAC
+  url: https://en.wikipedia.org/wiki/HMAC
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: Digital signature
+  url: https://en.wikipedia.org/wiki/Digital_signature
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: X.509
+  url: https://en.wikipedia.org/wiki/X.509
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: Public key infrastructure
+  url: https://en.wikipedia.org/wiki/Public_key_infrastructure
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: Multi-factor authentication
+  url: https://en.wikipedia.org/wiki/Multi-factor_authentication
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.access
+- title: OAuth
+  url: https://en.wikipedia.org/wiki/OAuth
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.access
+- title: JSON Web Token
+  url: https://en.wikipedia.org/wiki/JSON_Web_Token
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.access
+- title: Role-based access control
+  url: https://en.wikipedia.org/wiki/Role-based_access_control
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.access
+- title: HTTP cookie
+  url: https://en.wikipedia.org/wiki/HTTP_cookie
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.access
+- title: Cross-site scripting
+  url: https://en.wikipedia.org/wiki/Cross-site_scripting
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: Cross-site request forgery
+  url: https://en.wikipedia.org/wiki/Cross-site_request_forgery
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: SQL injection
+  url: https://en.wikipedia.org/wiki/SQL_injection
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: Cross-origin resource sharing
+  url: https://en.wikipedia.org/wiki/Cross-origin_resource_sharing
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: Server-side request forgery
+  url: https://en.wikipedia.org/wiki/Server-side_request_forgery
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: Firewall (computing)
+  url: https://en.wikipedia.org/wiki/Firewall_(computing)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: Intrusion detection system
+  url: https://en.wikipedia.org/wiki/Intrusion_detection_system
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: Virtual private network
+  url: https://en.wikipedia.org/wiki/Virtual_private_network
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: Vulnerability management
+  url: https://en.wikipedia.org/wiki/Vulnerability_management
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: Computer security incident management
+  url: https://en.wikipedia.org/wiki/Computer_security_incident_management
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: Cloud computing
+  url: https://en.wikipedia.org/wiki/Cloud_computing
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+  - cloud.services
+- title: Virtualization
+  url: https://en.wikipedia.org/wiki/Virtualization
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+  - cloud.virtual
+- title: Containerization (computing)
+  url: https://en.wikipedia.org/wiki/Containerization_(computing)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+  - cloud.virtual
+- title: Linux namespaces
+  url: https://en.wikipedia.org/wiki/Linux_namespaces
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+  - cloud.virtual
+- title: Infrastructure as code
+  url: https://en.wikipedia.org/wiki/Infrastructure_as_code
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+- title: Terraform (software)
+  url: https://en.wikipedia.org/wiki/Terraform_(software)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+- title: Observability (software)
+  url: https://en.wikipedia.org/wiki/Observability_(software)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+- title: Tracing (software)
+  url: https://en.wikipedia.org/wiki/Tracing_(software)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+- title: Service-level objective
+  url: https://en.wikipedia.org/wiki/Service-level_objective
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+- title: Virtual private cloud
+  url: https://en.wikipedia.org/wiki/Virtual_private_cloud
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+  - cloud.services
+  - net
+- title: Object storage
+  url: https://en.wikipedia.org/wiki/Object_storage
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+  - cloud.services
+  - os.files
+- title: Gradient descent
+  url: https://en.wikipedia.org/wiki/Gradient_descent
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ml
+- title: Stochastic gradient descent
+  url: https://en.wikipedia.org/wiki/Stochastic_gradient_descent
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ml
+- title: Cross-validation (statistics)
+  url: https://en.wikipedia.org/wiki/Cross-validation_(statistics)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ml
+- title: Receiver operating characteristic
+  url: https://en.wikipedia.org/wiki/Receiver_operating_characteristic
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ml
+- title: Support vector machine
+  url: https://en.wikipedia.org/wiki/Support_vector_machine
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ml
+- title: Principal component analysis
+  url: https://en.wikipedia.org/wiki/Principal_component_analysis
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ml
+  - ml.clustering
+- title: Matrix factorization (recommender systems)
+  url: https://en.wikipedia.org/wiki/Matrix_factorization_(recommender_systems)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ml
+  - ml.clustering
+  - math.linear
+- title: Concept drift
+  url: https://en.wikipedia.org/wiki/Concept_drift
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ml
+- title: Intelligent agent
+  url: https://en.wikipedia.org/wiki/Intelligent_agent
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ai
+- title: Hill climbing
+  url: https://en.wikipedia.org/wiki/Hill_climbing
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ai
+  - ai.search
+- title: Simulated annealing
+  url: https://en.wikipedia.org/wiki/Simulated_annealing
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ai
+  - ai.search
+- title: Genetic algorithm
+  url: https://en.wikipedia.org/wiki/Genetic_algorithm
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ai
+  - ai.search
+- title: Automated planning and scheduling
+  url: https://en.wikipedia.org/wiki/Automated_planning_and_scheduling
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ai
+- title: Stanford Research Institute Problem Solver
+  url: https://en.wikipedia.org/wiki/Stanford_Research_Institute_Problem_Solver
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ai
+- title: Markov chain
+  url: https://en.wikipedia.org/wiki/Markov_chain
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ai
+  - math.stats
+- title: Hidden Markov model
+  url: https://en.wikipedia.org/wiki/Hidden_Markov_model
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ai
+- title: Markov decision process
+  url: https://en.wikipedia.org/wiki/Markov_decision_process
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ai
+- title: Markov decision process
+  url: https://en.wikipedia.org/wiki/Value_iteration
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ai
+- title: Taylor series
+  url: https://en.wikipedia.org/wiki/Taylor_polynomial
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.calculus
+  - math.analysis
+- title: Rolle's theorem
+  url: https://en.wikipedia.org/wiki/Rolle%27s_theorem
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.calculus
+  - math.analysis
+- title: Level set
+  url: https://en.wikipedia.org/wiki/Level_set
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.calculus
+  - math.analysis
+- title: Projection (linear algebra)
+  url: https://en.wikipedia.org/wiki/Projection_(linear_algebra)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+- title: Invertible matrix
+  url: https://en.wikipedia.org/wiki/Matrix_inverse
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.linear
+- title: Structural induction
+  url: https://en.wikipedia.org/wiki/Structural_induction
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - math.discrete
+  - prog.basics
+- title: Branch and bound
+  url: https://en.wikipedia.org/wiki/Branch_and_bound
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog.basics
+  - ds.algorithms
+- title: Include directive
+  url: https://en.wikipedia.org/wiki/Header_file
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog.systems
+- title: Binary file
+  url: https://en.wikipedia.org/wiki/Binary_file
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog.systems
+- title: Generic programming
+  url: https://en.wikipedia.org/wiki/Generic_programming
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.oop
+- title: Class diagram
+  url: https://en.wikipedia.org/wiki/Class_diagram
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog.oop
+- title: Design by contract
+  url: https://en.wikipedia.org/wiki/Design_by_contract
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.oop
+- title: Endianness
+  url: https://en.wikipedia.org/wiki/Endianness
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Bitwise operation
+  url: https://en.wikipedia.org/wiki/Bitwise_operation
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Two's complement
+  url: https://en.wikipedia.org/wiki/Two%27s_complement
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: IEEE 754
+  url: https://en.wikipedia.org/wiki/IEEE_754
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Calling convention
+  url: https://en.wikipedia.org/wiki/Calling_convention
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+  - ds.lists
+- title: Buffer overflow
+  url: https://en.wikipedia.org/wiki/Buffer_overflow
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog.systems
+  - ds.lists
+  - sec
+- title: Data structure alignment
+  url: https://en.wikipedia.org/wiki/Data_structure_alignment
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog.systems
+  - ds.lists
+- title: Executable and Linkable Format
+  url: https://en.wikipedia.org/wiki/Executable_and_Linkable_Format
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog.systems
+- title: Cache replacement policies
+  url: https://en.wikipedia.org/wiki/Cache_replacement_policies
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - prog
+  - prog.systems
+- title: Distance-vector routing protocol
+  url: https://en.wikipedia.org/wiki/Distance-vector_routing_protocol
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: Link-state routing protocol
+  url: https://en.wikipedia.org/wiki/Link-state_routing_protocol
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - net
+  - net.protocols
+- title: Entity–relationship model
+  url: https://en.wikipedia.org/wiki/Entity%E2%80%93relationship_model
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - db
+  - db.design
+- title: Relational schema
+  url: https://en.wikipedia.org/wiki/Relational_schema
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - db
+  - db.design
+- title: Relational algebra
+  url: https://en.wikipedia.org/wiki/Relational_algebra
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - db
+  - db.sql
+- title: Tuple relational calculus
+  url: https://en.wikipedia.org/wiki/Tuple_relational_calculus
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - db
+  - db.sql
+- title: Window function (SQL)
+  url: https://en.wikipedia.org/wiki/Window_function_(SQL)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - db
+  - db.sql
+- title: Hierarchical and recursive queries in SQL
+  url: https://en.wikipedia.org/wiki/Hierarchical_and_recursive_queries_in_SQL
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - db
+  - db.sql
+- title: Query plan
+  url: https://en.wikipedia.org/wiki/Query_plan
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - db
+  - db.sql
+- title: Kernel (operating system)
+  url: https://en.wikipedia.org/wiki/Kernel_(operating_system)
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - os
+- title: Component-based software engineering
+  url: https://en.wikipedia.org/wiki/Component-based_software_engineering
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+- title: Data validation
+  url: https://en.wikipedia.org/wiki/Data_validation
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+- title: Access control
+  url: https://en.wikipedia.org/wiki/Access_control
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.access
+- title: Cryptographic hash function
+  url: https://en.wikipedia.org/wiki/Cryptographic_hash_function
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: Certificate authority
+  url: https://en.wikipedia.org/wiki/Certificate_authority
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec
+  - sec.crypto
+- title: Transport Layer Security
+  url: https://en.wikipedia.org/wiki/TLS_1.3
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec.crypto
+- title: Diffie–Hellman key exchange
+  url: https://en.wikipedia.org/wiki/Diffie%E2%80%93Hellman_key_exchange
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - sec.crypto
+  - math.discrete
+- title: Hypervisor
+  url: https://en.wikipedia.org/wiki/Hypervisor
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+  - cloud.virtual
+- title: Service level indicator
+  url: https://en.wikipedia.org/wiki/Service-level_indicator
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - cloud
+- title: Kernel method
+  url: https://en.wikipedia.org/wiki/Kernel_method
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ml
+- title: Model selection
+  url: https://en.wikipedia.org/wiki/Model_selection
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ml
+- title: Dimensionality reduction
+  url: https://en.wikipedia.org/wiki/Dimensionality_reduction
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ml
+  - ml.clustering
+- title: Rational agent
+  url: https://en.wikipedia.org/wiki/Rational_agent
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ai
+- title: Knowledge representation and reasoning
+  url: https://en.wikipedia.org/wiki/Knowledge_representation_and_reasoning
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - ai
+  - ai.logic
+- title: User story
+  url: https://en.wikipedia.org/wiki/User_story
+  license: CC-BY-SA-4.0
+  lang: en
+  level: undergrad
+  subjects:
+  - se
+  - ct.requirements

@@ -232,8 +232,9 @@ def _course(db, owner: User, stem: str, nodes: list[tuple[str, int]]):
                     level=level)
     db.add(course)
     db.flush()
-    syllabus = Syllabus(course_id=course.id,
-                        raw_text=(SYLLABUS_DIR / f"{stem}.txt").read_text(encoding="utf-8"))
+    txt_path = SYLLABUS_DIR / f"{stem}.txt"
+    raw_text = txt_path.read_text(encoding="utf-8") if txt_path.exists() else ""
+    syllabus = Syllabus(course_id=course.id, raw_text=raw_text)
     db.add(syllabus)
     db.flush()
     db.add_all(LearningOutcome(syllabus_id=syllabus.id, code=o["code"],
