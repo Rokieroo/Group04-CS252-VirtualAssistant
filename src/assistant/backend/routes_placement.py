@@ -132,7 +132,18 @@ def onboarding_diagnostic_start(data: DiagnosticStartIn, db: DB, user: CurrentUs
     """Map learner goal onto domain courses and start a 5-8 question cited diagnostic (#330)."""
     # Release the DB connection back to the pool before synchronous LLM goal mapping;
     # the session is reopened only to store the started diagnostic.
-    _ = (user.id, user.account_level)
+    explicit_weekly_hours = "weekly_hours" in data.model_fields_set
+    effective_weekly_hours = (
+        data.weekly_hours
+        if explicit_weekly_hours
+        else (
+            float(user.weekly_hours)
+            if user.weekly_hours is not None
+            else data.weekly_hours
+        )
+    )
+    should_save_weekly_hours = explicit_weekly_hours or user.weekly_hours is None
+    _ = (user.id, user.account_level, user.weekly_hours)
     db.expunge(user)
     db.close()
     return start_onboarding_diagnostic(
@@ -140,8 +151,9 @@ def onboarding_diagnostic_start(data: DiagnosticStartIn, db: DB, user: CurrentUs
         track=data.track,
         goal_text=data.goal_text,
         self_level=data.self_level,
-        weekly_hours=data.weekly_hours,
+        weekly_hours=effective_weekly_hours,
         target_deadline=data.target_deadline,
+        save_weekly_hours=should_save_weekly_hours,
         llm=get_client(),
         db=db,
     )
@@ -154,6 +166,7 @@ def onboarding_diagnostic_start(data: DiagnosticStartIn, db: DB, user: CurrentUs
 def onboarding_diagnostic_submit(
     diagnostic_id: str,
     data: DiagnosticSubmitIn,
+    request: Request,
     db: DB,
     user: CurrentUser,
 ):
@@ -168,4 +181,5 @@ def onboarding_diagnostic_submit(
         user,
         diagnostic_id,
         [a.model_dump() for a in data.answers],
+        now=request.app.state.now(),
     )

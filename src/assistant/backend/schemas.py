@@ -1318,6 +1318,12 @@ class SkillBandOut(Output):
 class DiagnosticSummaryOut(Output):
     score_pct: float
     skill_bands: list[SkillBandOut]
+    weekly_hours: float | None = None
+    target_deadline: str | None = None
+    estimated_total_hours: float | None = None
+    estimated_weeks: int | None = None
+    required_weekly_hours: float | None = None
+    pacing_warning: str | None = None
 
 
 class ProgramTierOut(Output):
@@ -1341,6 +1347,10 @@ class ProgramCourseOut(Output):
     ]
     progress_pct: int
     origin: Literal["curriculum_seed", "syllabus_import"]
+    selection_reason: str | None = None
+    estimated_hours: float | None = None
+    scheduled_start_date: str | None = None
+    scheduled_end_date: str | None = None
 
 
 class ProgramEdgeOut(Output):
@@ -1372,6 +1382,7 @@ class ProgramMapOut(Output):
 class DiagnosticSubmitOut(Output):
     diagnostic_summary: DiagnosticSummaryOut
     program_map: ProgramMapOut
+    pacing_warning: str | None = None
 
 
 class ProgramMapUpNextOut(Output):
