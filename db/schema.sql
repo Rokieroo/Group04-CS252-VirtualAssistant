@@ -885,7 +885,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0049_rate_limit_events'
+SELECT '0050_rate_limit_global_idx'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -1001,3 +1001,5 @@ CREATE TABLE IF NOT EXISTS rate_limit_events (
 );
 
 CREATE INDEX IF NOT EXISTS ix_rate_limit_events_user_bucket_created ON rate_limit_events (user_id, bucket, created_at);
+CREATE INDEX IF NOT EXISTS ix_rate_limit_events_bucket_created ON rate_limit_events (bucket, created_at);
+CREATE INDEX IF NOT EXISTS ix_rate_limit_events_created ON rate_limit_events (created_at);

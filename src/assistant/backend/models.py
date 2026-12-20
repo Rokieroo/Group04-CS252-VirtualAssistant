@@ -520,6 +520,9 @@ class RateLimitEvent(Base):
             "bucket",
             "created_at",
         ),
+        # Shared LLM_DAILY_QUOTA counts and the 24 h prune (#553).
+        Index("ix_rate_limit_events_bucket_created", "bucket", "created_at"),
+        Index("ix_rate_limit_events_created", "created_at"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_log_id)
