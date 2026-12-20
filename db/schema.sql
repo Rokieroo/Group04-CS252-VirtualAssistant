@@ -885,7 +885,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0048_user_language'
+SELECT '0049_rate_limit_events'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -991,3 +991,13 @@ CREATE TABLE IF NOT EXISTS unknown_login_lockouts (
 );
 
 CREATE INDEX IF NOT EXISTS ix_unknown_login_lockouts_updated_at ON unknown_login_lockouts (updated_at);
+
+-- Per-user and optional shared rate-limit admissions for heavy LLM endpoints (#550).
+CREATE TABLE IF NOT EXISTS rate_limit_events (
+    id         VARCHAR(36) PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    bucket     VARCHAR(40) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS ix_rate_limit_events_user_bucket_created ON rate_limit_events (user_id, bucket, created_at);

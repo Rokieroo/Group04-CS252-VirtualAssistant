@@ -75,8 +75,8 @@ describe("kept drafts", () => {
 
 describe("course pipeline", () => {
   const rec = snapshot.responses as Record<string, unknown>;
-  const SYLLABUS = rec["GET /courses/00000000-0000-0000-0000-00000000013a/syllabus"] as { raw_text: string };
-  const ROADMAP = rec["GET /roadmaps/00000000-0000-0000-0000-000000000143"] as { id: string };
+  const SYLLABUS = Object.entries(rec).find(([k]) => /^GET \/courses\/[^/]+\/syllabus$/.test(k))![1] as { raw_text: string };
+  const ROADMAP = Object.entries(rec).find(([k]) => /^GET \/roadmaps\/[^/]+$/.test(k))![1] as { id: string };
 
   it("keeps a committed roadmap when its edges cannot be read, and does not save (delete) edges", async () => {
     const calls: string[] = [];

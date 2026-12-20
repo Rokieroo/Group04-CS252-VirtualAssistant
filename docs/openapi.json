@@ -606,6 +606,18 @@
               }
             }
           },
+          "429": {
+            "description": "PDF vision upload rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1111,6 +1123,18 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "429": {
+            "description": "Syllabus parse rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
               }
             }
           },
@@ -5456,6 +5480,18 @@
               }
             }
           },
+          "429": {
+            "description": "Program import rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1.0
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -5506,6 +5542,18 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProgramPrereqProposeOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Prerequisite proposal rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -15110,13 +15158,6 @@
             "type": "string",
             "title": "New Status"
           },
-          "unlocked_next_node_ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Unlocked Next Node Ids"
-          },
           "weak_topics": {
             "items": {
               "type": "string"
@@ -15139,6 +15180,13 @@
               }
             ],
             "title": "Recommended Level"
+          },
+          "unlocked_next_node_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unlocked Next Node Ids"
           },
           "question_results": {
             "items": {
