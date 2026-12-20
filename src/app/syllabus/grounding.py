@@ -33,6 +33,7 @@ _LAYOUT_BREAK = re.compile(r"[\n|]")
 _PIECE_BREAK = re.compile(r"\s+[-–—]\s+|:\s+|;\s*|,\s+|\s*\(|\)\s*")
 _PIECE_TRIM = " \t,;:-–—()."
 _LESSON_LENGTH = re.compile(r"\d+\s*(?:tiết|t|periods?|hours?|giờ|h)", re.IGNORECASE)
+_MAX_PIECE_SPANS = 16
 
 
 def _key(value: str) -> str:
@@ -131,19 +132,24 @@ def grounded_pieces(value: str, pages: Sequence[str | PageIndex]) -> list[str]:
     pieces: list[str] = []
     i = 0
     while i < len(spans):
-        for j in range(len(spans) - 1, i - 1, -1):
+        end = min(len(spans) - 1, i + _MAX_PIECE_SPANS - 1)
+        for j in range(end, i - 1, -1):
             piece = value[spans[i][0] : spans[j][1]].strip(_PIECE_TRIM)
             if piece.count("(") > piece.count(")"):  # "Bài 4: … (2 tiết" ends at its ")"
                 piece += ")"
             if (
                 len(piece.split()) >= 2
                 and not _LESSON_LENGTH.fullmatch(piece)
-                and any(_contains(piece, page) for page in indexed)
             ):
-                if piece not in pieces:
-                    pieces.append(piece)
-                i = j + 1
-                break
+                needle = _key(piece)
+                if needle and (
+                    any(needle in page.folded for page in indexed)
+                    or any(_wrapped_in(needle.split(), page) for page in indexed)
+                ):
+                    if piece not in pieces:
+                        pieces.append(piece)
+                    i = j + 1
+                    break
         else:
             i += 1
     return pieces
