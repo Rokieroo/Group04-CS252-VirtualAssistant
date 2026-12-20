@@ -13,6 +13,7 @@ from collections.abc import Callable
 
 from app.ingest.pdf import GARBLED_MIN as _GARBLED_MIN
 from app.ingest.pdf import garbled_char_count
+from app.language import detect_language
 from app.llm import LLMClient
 from app.llm.telemetry import is_live_client
 from app.syllabus.anchors import SYLLABUS_HEADING
@@ -35,6 +36,7 @@ from app.syllabus.line_extract import (
     _grading_rows,
     _line_extract,
     _schedule_table_weeks,
+    source_drop_warnings,
 )
 from app.syllabus.preview_models import (
     _UNIT_LINE,
@@ -42,6 +44,7 @@ from app.syllabus.preview_models import (
     Anchor,
     InvalidSyllabusResponse,
     SyllabusPreview,
+    SyllabusTooLong,
     Warning,
     _check_pages,
     _contains,
@@ -61,6 +64,7 @@ __all__ = [
     "GarbledSyllabus",
     "InvalidSyllabusResponse",
     "SyllabusPreview",
+    "SyllabusTooLong",
     "Warning",
     "_chapter_lesson_scopes",
     "_chapter_table_topics",
@@ -289,7 +293,10 @@ def preview_syllabus(
         ]
         input_type = model_draft.input_type
         confidence = model_draft.confidence
-        guidance_message = model_draft.guidance_message or default_guidance_message(input_type)
+        doc_lang = "en" if detect_language(joined_pages) == "en" else "vi"
+        guidance_message = model_draft.guidance_message or default_guidance_message(
+            input_type, language=doc_lang
+        )
         classification_reason = model_draft.classification_reason
         if input_type == "program_curriculum":
             program_courses = list(model_draft.program_courses) or list(offline_courses)
@@ -308,6 +315,7 @@ def preview_syllabus(
     warnings = (
         prior_warnings
         + warnings
+        + source_drop_warnings(pages, is_program_curriculum=(input_type == "program_curriculum"))
         + _program_warnings(program_courses, input_type=input_type)
     )
     if garbled:

@@ -11,6 +11,7 @@ from typing import Literal
 
 from pydantic import ValidationError
 
+from app.language import detect_language
 from app.syllabus.extract import NotASyllabus
 from app.syllabus.grounding import (
     REVIEW_SHARE,
@@ -148,10 +149,60 @@ class _ValidationContext:
         return self.spread_indexes[page_num]
 
 
+_LANGUAGE_ALIASES = {
+    "vi": "vi",
+    "vietnamese": "vi",
+    "tiếng việt": "vi",
+    "tieng viet": "vi",
+    "en": "en",
+    "english": "en",
+    "tiếng anh": "en",
+    "tieng anh": "en",
+}
+
+
+_LANGUAGE_LABEL_RE = re.compile(
+    r"(?:language(?:\s+of\s+instruction)?|ngôn\s*ngữ(?:\s+(?:giảng\s*dạy|đào\s*tạo))?)\s*[:\-–—]\s*"
+    r"(vi|en|vietnamese|english|tiếng\s*việt|tiếng\s*anh)\b",
+    re.IGNORECASE,
+)
+
+
+def _language_printed_on_page(raw_lang: str, page_text: str) -> bool:
+    if not raw_lang or not page_text.strip():
+        return False
+    if len(raw_lang) > 2:
+        return bool(re.search(rf"(?<!\w){re.escape(raw_lang)}(?!\w)", page_text, re.IGNORECASE))
+    target = _LANGUAGE_ALIASES.get(raw_lang.casefold())
+    return any(
+        _LANGUAGE_ALIASES.get(" ".join(m.group(1).split()).casefold()) == target
+        for m in _LANGUAGE_LABEL_RE.finditer(page_text)
+    )
+
+
 def _ground_course_fields(ctx: _ValidationContext, course: dict) -> None:
     # Course metadata has a separate page for every field (it can span several pages).
     for field_name, row in list(course.items()):
         path = f"course.{field_name}"
+        if field_name == "language":
+            # Inferred metadata: never block on it; verify printed value or fall back to detected language.
+            raw_lang = str(row["value"]).strip()
+            page = row.get("source_page")
+            printed = (
+                page is not None
+                and 1 <= page <= len(ctx.pages)
+                and _language_printed_on_page(raw_lang, ctx.page_text(page))
+            )
+            if not printed:
+                detected = detect_language("\n".join(ctx.pages))
+                normalized = _LANGUAGE_ALIASES.get(raw_lang.casefold())
+                if normalized is not None and normalized == detected:
+                    row["value"] = normalized
+                elif detected in {"vi", "en"}:
+                    row["value"] = detected
+                else:
+                    del course[field_name]
+            continue
         page_num = ctx.cited_page_num(row, path)
         if page_num is None:
             del course[field_name]
@@ -376,8 +427,16 @@ def _validate_assessments_summary(ctx: _ValidationContext, assessments: list[dic
             False,
         )
         return
+    if not any(a.get("weight") is not None for a in assessments):
+        ctx.warn(
+            "missing_weights",
+            "No assessment weights are specified; add them if the course uses weighted grading.",
+            "assessments",
+            False,
+        )
+        return
     total = sum(a.get("weight", 0) for a in assessments)
-    if any("weight" not in a for a in assessments) or abs(total - 100) > 1 + 1e-9:
+    if any(a.get("weight") is None for a in assessments) or abs(total - 100) > 1 + 1e-9:
         ctx.warn("weights_sum", f"Total weight is {total:g}%; must be 100% ± 1.", "assessments")
 
 

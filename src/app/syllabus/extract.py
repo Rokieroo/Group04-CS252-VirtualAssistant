@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from app.concepts import BLOOM_LEVELS
+from app.language import detect_language
 from app.llm import LLMClient
 from app.llm.blocks import BLOCKS
 from app.syllabus.anchors import (
@@ -34,6 +35,7 @@ from app.syllabus.classifier import (
     InputType,
     classify_syllabus_pages,
     default_guidance_message,
+    extract_explicit_program_edges,
     extract_program_courses,
     fallback_course_code,
     grade_course_code,
@@ -178,7 +180,14 @@ def _classification_from_parsed(parsed: dict[str, Any], pages: list[str]) -> tup
         if isinstance(raw_conf, int | float) and not isinstance(raw_conf, bool)
         else fallback.confidence
     )
-    guidance = text(parsed.get("_guidance_message")) or default_guidance_message(input_type)
+    doc_lang = "en" if detect_language("\n".join(pages)) == "en" else "vi"
+    guidance = text(parsed.get("_guidance_message"))
+    if (
+        not guidance
+        or (doc_lang == "en" and detect_language(guidance) == "vi")
+        or (doc_lang == "vi" and detect_language(guidance) == "en")
+    ):
+        guidance = default_guidance_message(input_type, language=doc_lang)
     reason = text(parsed.get("_classification_reason")) or fallback.reason
     return input_type, confidence, guidance, reason
 
@@ -266,6 +275,15 @@ def extract_syllabus(llm: LLMClient, pages: list[str]) -> SyllabusDraft:
     if input_type != "program_curriculum":
         program_courses = []
         program_edges = []
+    else:
+        kept_codes = {c["code"] for c in program_courses}
+        explicit_doc_edges = [
+            e
+            for e in extract_explicit_program_edges(pages)
+            if {e["parent_course_code"], e["child_course_code"]} <= kept_codes
+        ]
+        if explicit_doc_edges:
+            program_edges = explicit_doc_edges
     for meta_key in ("_input_type", "_confidence", "_guidance_message", "_classification_reason"):
         parsed.pop(meta_key, None)
     warnings = (

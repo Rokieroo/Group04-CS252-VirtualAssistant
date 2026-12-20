@@ -27,6 +27,7 @@ __all__ = [
     "InvalidSyllabusResponse",
     "PageIndex",
     "SyllabusPreview",
+    "SyllabusTooLong",
     "Warning",
     "_check_pages",
     "_contains",
@@ -57,6 +58,12 @@ _UNIT_LINE = re.compile(
 
 class InvalidSyllabusResponse(ValueError):
     code = "invalid_llm_response"
+
+
+class SyllabusTooLong(ValueError):
+    """Raised when the syllabus text exceeds the 120,000-character parsing limit."""
+
+    code = "syllabus_too_long"
 
 
 @dataclass(frozen=True)
@@ -139,4 +146,4 @@ def _check_pages(pages: list[str]) -> None:
     if not isinstance(pages, list) or not pages or not all(isinstance(page, str) for page in pages):
         raise ValueError("Provide a nonempty list of page strings")
     if sum(len(page) for page in pages) > _MAX_CHARS:
-        raise ValueError("Syllabus exceeds the 120000-character parsing limit")
+        raise SyllabusTooLong("Syllabus exceeds the 120000-character parsing limit")
