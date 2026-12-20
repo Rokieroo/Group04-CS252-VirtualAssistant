@@ -16,6 +16,9 @@
 > | Mina trả lời đúng ngôn ngữ | 3/10 câu tiếng Anh | 14/14 câu cả hai thứ tiếng |
 > | Bật chế độ 18+ | 1 cú bấm | có hộp xác nhận, Hủy thì không gọi API |
 > | Nút bị Mina che | có | không |
+> | Hết phiên khi đang sửa đề cương hoặc làm bài kiểm tra | mất hết | cùng tài khoản đăng nhập lại thì còn nguyên |
+> | `concepts:propose` với file đề cương | 503 | 200, và không chặn các file khác |
+> | Nút Report nguồn | chỉ gửi "not_helpful" | lưu lý do "report", ẩn nguồn |
 >
 > Đợt kiểm tra lại tìm thêm 5 lỗi, đã sửa hết:
 >
@@ -24,7 +27,9 @@
 > - Hết phiên đăng nhập làm mất tâm trạng và giờ học đã lưu của chính người đó. Giờ chỉ xóa khi tài khoản khác đăng nhập.
 > - Nút "Sort weeks" làm dấu "đã xem lại" nhảy sang dòng khác.
 >
-> Mã đã gộp với `main` ở commit 6504122 (gồm PR #574 và #575) trước lần chạy cuối.
+> Mã đã gộp với `main` ở commit 6504122 (gồm PR #574 và #575). Sau khi gộp đã chạy lại với AI thật: nạp file, kiểm tra đầu vào, kiểm tra chặng, mở cảnh, ngôn ngữ của Mina (14/14) và "Update existing".
+>
+> Phần đang sửa chỉ nằm trong bộ nhớ của tab. Nó bị xóa khi đăng xuất, khi người khác đăng nhập, hoặc khi tải lại trang. Các hộp thoại nhỏ (giờ rảnh, thêm việc) chưa được giữ.
 
 - Ngày: 2026-12-20. Bản test: commit `4049535`.
 - Môi trường: backend, giao diện và database riêng (SQLite). AI thật là Gemini, 85 lượt gọi được ghi nhận, khoảng 0,03 USD. Không có key YouTube hay tìm kiếm web, và không chạy worker.
