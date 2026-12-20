@@ -15,10 +15,12 @@ from sqlalchemy import delete, select
 
 from app.ingest import InvalidDocument, TextFormat
 from app.llm import (
+    CachedLLM,
     RetryableError,
     can_invoke_llm,
     classify_llm_error,
     get_client,
+    is_live_client,
     live_llm_configured,
     warn_live_fallback,
 )
@@ -38,6 +40,7 @@ from app.syllabus import (
 from app.syllabus.goals import goals_syllabus
 from app.syllabus.preview import Warning
 
+from .cache import cached_search, store_search
 from .catalog_repository import refresh_node_sources
 from .dependencies import DB, CurrentUser
 from .llm_usage import track_llm_usage
@@ -132,6 +135,14 @@ def preview_syllabus(
             client = _core_attr('get_client', get_client)()
         else:
             client = _core_attr('get_client', get_client)() if live_llm_configured() else None
+        if is_live_client(client):
+            # The same file parsed again replays the stored answer: no quota spent (#556).
+            now = request.app.state.now()
+            client = CachedLLM(
+                client,
+                load=lambda key: cached_search(db, key, now),
+                save=lambda key, text: store_search(db, key, text, now),
+            )
         check_limit = (
             (
                 lambda: enforce_rate_limit(

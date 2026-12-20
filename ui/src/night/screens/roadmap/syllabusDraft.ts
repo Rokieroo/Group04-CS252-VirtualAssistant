@@ -87,7 +87,13 @@ function groupWarningsBySection<TTarget extends SectionTarget | null>(
     const { target, label } = resolveSection(w.path);
     const reviewable = options.collapseReviewable && manuallyReviewable.has(w.code);
     const targetKey = target ?? "all";
-    const key = reviewable ? `${w.code}:${targetKey}` : `${w.code}:${targetKey}:${w.message}`;
+    // A value kept for review shows its own closest page text, so it is never merged.
+    const key =
+      w.code === "unverified_field"
+        ? `${w.code}:${w.path}`
+        : reviewable
+          ? `${w.code}:${targetKey}`
+          : `${w.code}:${targetKey}:${w.message}`;
     const existing = groups.get(key) ?? {
       code: w.code,
       message: w.message,
@@ -119,6 +125,8 @@ export function groupBlocking(
     let text = g.message;
     if (g.code === "missing_source") text = S.missingSourceMsg(whereLabel);
     else if (g.code === "ungrounded_field") text = S.ungroundedMsg(whereLabel);
+    else if (g.code === "unverified_field")
+      text = S.unverifiedMsg(whereLabel, g.message.match(/"(.*)"/)?.[1] ?? "");
     else if (weekWhere) text = `${weekWhere}: ${g.message}`;
     const keys = [...new Set(g.keys)];
     return {

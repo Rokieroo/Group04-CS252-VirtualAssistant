@@ -185,6 +185,33 @@ def _grading_rows(pages: list[str]) -> list[tuple[int, str, str, str]]:
     return rows
 
 
+# A schedule table the text layer left without cell marks: "Tuần Nội dung giảng dạy …"
+# heads it and each row starts with its week number, counting up from 1 (VNU INT2203, #556).
+_PLAIN_SCHEDULE_HEADER = re.compile(
+    r"^\s*(?:tuần|week)\s+(?:nội\s+dung|content|topics?)\b", re.IGNORECASE
+)
+_PLAIN_SCHEDULE_ROW = re.compile(r"^\s*(\d{1,2})(?:\s+\S.*)?$")  # "1" or "8 Thi giữa kì"
+
+
+def _plain_schedule_weeks(pages: list[str]) -> dict[int, set[int]]:
+    """Week numbers by page of a schedule table without cell marks."""
+    weeks: dict[int, set[int]] = {}
+    expected: int | None = None
+    for page, content in enumerate(pages, 1):
+        for line in content.splitlines():
+            if _PLAIN_SCHEDULE_HEADER.match(line):
+                expected = 1
+            elif (
+                expected is not None
+                and expected <= MAX_WEEK
+                and (match := _PLAIN_SCHEDULE_ROW.match(line))
+                and int(match.group(1)) == expected
+            ):
+                weeks.setdefault(page, set()).add(expected)
+                expected += 1
+    return weeks
+
+
 def _schedule_table_weeks(pages: list[str]) -> list[dict]:
     """Extract numbered weekly schedule rows from pipe-delimited tables."""
     weeks: list[dict] = []

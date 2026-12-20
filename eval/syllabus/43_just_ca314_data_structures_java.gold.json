@@ -1,0 +1,216 @@
+{
+  "id": "SYL-43",
+  "course_code": "CA314",
+  "course_name": "Data Structures Using Java",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "language": "en",
+  "level": "university",
+  "learning_outcomes": [
+    {
+      "code": "",
+      "description": "Apply abstract data types and JAVA OOP Principles in designing data structures.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "",
+      "description": "Design, analyze and implement the different data structures such as stacks, queues, linked list and the best use of each structure.",
+      "bloom_level": "create"
+    },
+    {
+      "code": "",
+      "description": "Being able to use essential algorithms, such as recursion, searching and sorting algorithms, to solve real world problems.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "",
+      "description": "Write JAVA programs to efficiently manipulate, store and retrieve data.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "",
+      "description": "Have the basic knowledge to analyze the performance of different algorithms and data structures.",
+      "bloom_level": "analyze"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Objects and Classes",
+      "estimated": true,
+      "source_page": 1,
+      "topics": [
+        {
+          "title": "Objects and Classes",
+          "origin": "syllabus",
+          "source_page": 1
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Introduction to Collections Stacks",
+      "estimated": true,
+      "source_page": 1,
+      "topics": [
+        {
+          "title": "Introduction to Collections Stacks",
+          "origin": "syllabus",
+          "source_page": 1
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Linked Structures -Stacks",
+      "estimated": true,
+      "source_page": 1,
+      "topics": [
+        {
+          "title": "Linked Structures -Stacks",
+          "origin": "syllabus",
+          "source_page": 1
+        }
+      ]
+    },
+    {
+      "week": 8,
+      "topic": "Queues",
+      "estimated": true,
+      "source_page": 1,
+      "topics": [
+        {
+          "title": "Queues",
+          "origin": "syllabus",
+          "source_page": 1
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Recursion",
+      "estimated": true,
+      "source_page": 1,
+      "topics": [
+        {
+          "title": "Recursion",
+          "origin": "syllabus",
+          "source_page": 1
+        }
+      ]
+    },
+    {
+      "week": 12,
+      "topic": "Searching and Sorting",
+      "estimated": true,
+      "source_page": 1,
+      "topics": [
+        {
+          "title": "Searching and Sorting",
+          "origin": "syllabus",
+          "source_page": 1
+        }
+      ]
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Midterm Exam",
+      "title": "Midterm Exam",
+      "kind": "midterm",
+      "weight": 30.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 13,
+      "source_page": 1
+    },
+    {
+      "name": "Final Exam",
+      "title": "Final Exam",
+      "kind": "final",
+      "weight": 40.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 13,
+      "source_page": 1
+    },
+    {
+      "name": "Lab Assignments",
+      "title": "Lab Assignments",
+      "kind": "lab",
+      "weight": 20.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 13,
+      "source_page": 1
+    },
+    {
+      "name": "Quizzes",
+      "title": "Quizzes",
+      "kind": "quiz",
+      "weight": 10.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 13,
+      "source_page": 1
+    }
+  ],
+  "course_info": {
+    "code": "CA314",
+    "title": "Data Structures Using Java",
+    "credits": null,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": 1
+  },
+  "outcomes": [
+    {
+      "code": "",
+      "text": "Apply abstract data types and JAVA OOP Principles in designing data structures.",
+      "bloom_level": "apply",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Design, analyze and implement the different data structures such as stacks, queues, linked list and the best use of each structure.",
+      "bloom_level": "create",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Being able to use essential algorithms, such as recursion, searching and sorting algorithms, to solve real world problems.",
+      "bloom_level": "apply",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Write JAVA programs to efficiently manipulate, store and retrieve data.",
+      "bloom_level": "apply",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Have the basic knowledge to analyze the performance of different algorithms and data structures.",
+      "bloom_level": "analyze",
+      "source_page": 1
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Java Software Structures Designing and Using Data Structures",
+      "authors": "John Lewis & Joseph Chase",
+      "required": true,
+      "url": null,
+      "source_page": 1
+    }
+  ],
+  "meta": {
+    "raw_source": true,
+    "labelled_by": "one rater (#556); needs a second rater"
+  }
+}

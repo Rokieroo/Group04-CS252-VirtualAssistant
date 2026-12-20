@@ -13,6 +13,7 @@ import os
 from typing import Literal
 
 from app.llm.base import LLMClient, RetryableError
+from app.llm.cached import CachedLLM
 from app.llm.fake import FakeLLM
 from app.llm.metered import MeteredLLM
 
@@ -45,9 +46,9 @@ def live_llm_configured() -> bool:
 
 
 def unwrap_client(llm: LLMClient | None) -> LLMClient | None:
-    """Peel MeteredLLM wrappers to inspect the underlying client."""
+    """Peel MeteredLLM and CachedLLM wrappers to inspect the underlying client."""
     current = llm
-    while isinstance(current, MeteredLLM):
+    while isinstance(current, MeteredLLM | CachedLLM):
         current = current.inner
     return current
 

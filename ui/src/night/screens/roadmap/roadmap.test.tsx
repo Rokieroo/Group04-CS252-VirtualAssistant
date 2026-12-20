@@ -725,6 +725,36 @@ it("hides raw backend grounding logs, groups repeated week warnings, jumps to se
   await waitFor(() => expect(confirmBtn.disabled).toBe(false));
 });
 
+it("shows each value kept for review with its closest page text until the learner keeps it (#556)", async () => {
+  sessionStorage.setItem(
+    "pathly.syllabusDraft.c1",
+    JSON.stringify({
+      course_id: "c1",
+      status: "draft",
+      weeks: [{ week: 1, topics: ["Intro"] }],
+      outcomes: [
+        { code: "CLO1", description: "Analyse sorting algorithms" },
+        { code: "CLO2", description: "Design hash tables" },
+      ],
+      assessments: [{ name: "Final", weight: 100, due_week: 1 }],
+      textbooks: [],
+      warnings: [
+        { code: "unverified_field", message: 'Not written word for word on page 2; the closest text there is "analyse sorting and searching algorithms". Keep it or remove it.', blocking: true, path: "outcomes.0" },
+        { code: "unverified_field", message: 'Not written word for word on page 2; the closest text there is "design and use hash tables". Keep it or remove it.', blocking: true, path: "outcomes.1" },
+      ],
+    }),
+  );
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
+  const confirmBtn = (await screen.findByRole("button", { name: "Confirm syllabus" })) as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(true);
+  expect(screen.getByText(/“analyse sorting and searching algorithms”/)).toBeTruthy();
+  expect(screen.getByText(/“design and use hash tables”/)).toBeTruthy();
+  const acks = screen.getAllByLabelText("I checked the source page and verified these values.");
+  expect(acks).toHaveLength(2);
+  acks.forEach((box) => fireEvent.click(box));
+  await waitFor(() => expect(confirmBtn.disabled).toBe(false));
+});
+
 it("supports adding, editing, and removing rows across all 5 syllabus blocks", async () => {
   let posted: {
     parsed: {

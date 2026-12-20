@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
+
+from app.language import document_language
 
 _WEEK = re.compile(r"(?:week|tuần)\s*(\d+)", re.IGNORECASE)
 _ISO_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
@@ -307,6 +309,13 @@ def parse_five_blocks(
         course_raw = parsed.get("course_info") or parsed.get("course")
         if isinstance(course_raw, dict) and course_raw:
             course_info = _parse_course_info(course_raw)
+            if course_info.language is None:
+                # The model named no language: the document's own, not the "vi" default (#556).
+                pages = parsed.get("source_pages")
+                document = text(parsed.get("original_text")) or (
+                    "\n".join(map(str, pages.values())) if isinstance(pages, dict) else ""
+                )
+                course_info = replace(course_info, language=document_language(document))
 
     outcome_rows = _first_list(payload, fields, parsed, ("learning_outcomes", "outcomes"))
     outcome_pages: list[int | None] | None = None

@@ -12,10 +12,19 @@ from typing import Literal
 from pydantic import ValidationError
 
 from app.syllabus.extract import NotASyllabus
-from app.syllabus.grounding import PageIndex, _contains, _key, grounded_pieces
+from app.syllabus.grounding import (
+    REVIEW_SHARE,
+    PageIndex,
+    _contains,
+    _key,
+    closest_passage,
+    grounded_pieces,
+    written,
+)
 from app.syllabus.line_extract import (
     _chapter_lesson_scopes,
     _grading_rows,
+    _plain_schedule_weeks,
     _schedule_table_weeks,
 )
 from app.syllabus.preview_models import (
@@ -36,6 +45,12 @@ _BLOOM = frozenset({"remember", "understand", "apply", "analyze", "evaluate", "c
 _VALID_INPUT_TYPES = frozenset({"detailed_weekly", "outcomes_or_topics", "program_curriculum"})
 _KINDS = frozenset({"quiz", "midterm", "final", "project", "homework", "other"})
 _SECTIONS = ("outcomes", "weeks", "assessments", "textbooks")
+# "2%/bài x 5 bài": a component worth 10% in all (HCMUS CTT101, #556).
+_PERCENT_EACH = re.compile(r"(\d+(?:[.,]\d+)?)\s*%\s*(?:/\s*\w+\s*)?[x×*]\s*(\d+)", re.IGNORECASE)
+
+
+def _number(text: str) -> float:
+    return float(text.replace(",", "."))
 
 
 @dataclass
@@ -48,6 +63,7 @@ class _ValidationContext:
     schedule_table_weeks: dict[int, set[int]]
     numbered_weeks: bool
     warnings: list[Warning] = field(default_factory=list)
+    spread_indexes: dict[int, PageIndex] = field(default_factory=dict)
 
     @classmethod
     def build(cls, pages: list[str]) -> _ValidationContext:
@@ -60,6 +76,8 @@ class _ValidationContext:
         table_weeks: dict[int, set[int]] = defaultdict(set)
         for row in _schedule_table_weeks(pages):
             table_weeks[row["source_page"]].add(row["week"])
+        for page, numbers in _plain_schedule_weeks(pages).items():
+            table_weeks[page] |= numbers
 
         numbered_weeks = bool(table_weeks) or any(_WEEK.search(p) for p in pages)
         return cls(
@@ -72,6 +90,21 @@ class _ValidationContext:
 
     def warn(self, code: str, message: str, path: str, blocking: bool = True) -> None:
         self.warnings.append(Warning(code, message, blocking, path))
+
+    def keep_unverified(self, value: str, page_num: int, path: str) -> bool:
+        """Keep a value most of whose words are close together on the page, for the
+        learner to keep or remove against that passage; a deleted value cannot be
+        confirmed back (#556). A value not on the page at all is still dropped."""
+        share, passage = closest_passage(value, self.page_index(page_num))
+        if share < REVIEW_SHARE:
+            return False
+        self.warn(
+            "unverified_field",
+            f'Not written word for word on page {page_num}; the closest text there is '
+            f'"{passage}". Keep it or remove it.',
+            path,
+        )
+        return True
 
     def cited_page_num(self, row: dict, path: str) -> int | None:
         page = row.get("source_page")
@@ -90,14 +123,23 @@ class _ValidationContext:
     def page_index(self, page_num: int) -> PageIndex:
         return self.page_indexes[page_num - 1]
 
+    def nearby_pages(self, page_num: int) -> list[int]:
+        # A row a PDF page break cuts in two keeps one page for the whole row: "2.1 …" of
+        # week 4 sits on page 4, its chapter heading on page 3; "Thi cuối kỳ | 50" on page 2,
+        # "(Final Examination)" on page 3 (HUST MI2010, #556).
+        return [n for n in (page_num, page_num - 1, page_num + 1) if 1 <= n <= len(self.pages)]
+
     def nearby_indexes(self, page_num: int) -> list[PageIndex]:
-        # A week row a PDF page break cuts in two keeps one page for the whole
-        # row: "2.1 …" of week 4 sits on page 4, its chapter heading on page 3.
-        return [
-            self.page_index(n)
-            for n in (page_num, page_num - 1, page_num + 1)
-            if 1 <= n <= len(self.pages)
-        ]
+        return [self.page_index(n) for n in self.nearby_pages(page_num)]
+
+    def spread_index(self, page_num: int) -> PageIndex:
+        """The cited page read on into its neighbours, for a value a page break cuts."""
+        if page_num not in self.spread_indexes:
+            near = sorted(self.nearby_pages(page_num))
+            self.spread_indexes[page_num] = PageIndex.from_text(
+                "\n".join(self.page_text(n) for n in near)
+            )
+        return self.spread_indexes[page_num]
 
 
 def _ground_course_fields(ctx: _ValidationContext, course: dict) -> None:
@@ -120,7 +162,7 @@ def _ground_course_fields(ctx: _ValidationContext, course: dict) -> None:
             if valid:
                 row["value"] = target.isoformat()
         else:
-            valid = _contains(value, ctx.page_index(page_num))
+            valid = written(value, ctx.page_index(page_num))
         if not valid:
             ctx.warn("ungrounded_field", "Field was not found on the source page.", path)
             del course[field_name]
@@ -136,13 +178,22 @@ def _outcome_code_on_page(compact: str, page: str) -> bool:
     return bool(re.search(pattern, page, re.IGNORECASE))
 
 
+def _code_on_page(code: str, index: PageIndex) -> bool:
+    """A code as the page writes it: "CLO 1", or "8.1", "1.3.1", "CĐR1.1" (#556)."""
+    return re.search(rf"(?<![\w.]){re.escape(_key(code))}(?![\w]|\.\d)", index.folded) is not None
+
+
 def _ground_outcome(ctx: _ValidationContext, row: dict, page_num: int, path: str) -> bool:
     code = (row.get("code") or "").strip()
     if code:
         page = ctx.page_text(page_num)
         compact = re.sub(r"\s+", "", code)
         codes = {a.value for a in find_anchors([page]) if a.kind == "clo"}
-        if compact.upper() not in codes and not _outcome_code_on_page(compact, page):
+        if (
+            compact.upper() not in codes
+            and not _outcome_code_on_page(compact, page)
+            and not _code_on_page(code, ctx.page_index(page_num))
+        ):
             ctx.warn("ungrounded_field", "CLO code was not found on the source page.", path)
             return False
         row["code"] = code
@@ -179,9 +230,15 @@ def _ground_week(ctx: _ValidationContext, row: dict, page_num: int, path: str) -
             if any(_contains(value, idx) for idx in around):
                 grounded.append(value)
                 continue
+            # Pieces first: a topic the model joined with its chapter is two topics.
             raw_pieces = grounded_pieces(value, around)
             if not raw_pieces:
-                lost = True
+                if any(written(value, idx) for idx in around) or ctx.keep_unverified(
+                    value, page_num, f"{path}.{field_name}.{len(grounded)}"
+                ):
+                    grounded.append(value)
+                else:
+                    lost = True
                 continue
             for piece in raw_pieces:
                 if piece not in grounded:
@@ -206,7 +263,8 @@ def _ground_assessment(ctx: _ValidationContext, row: dict, page_num: int, path: 
     name = _key(row.get("title", ""))
     in_table = [
         weight
-        for title_key, weight in ctx.graded_by_page.get(page_num, ())
+        for near in ctx.nearby_pages(page_num)
+        for title_key, weight in ctx.graded_by_page.get(near, ())
         # The model joins a bilingual row's two lines: "Thi giữa kỳ
         # (Midterm Examination)" for the row "Thi giữa kỳ | 30".
         if name == title_key or name.startswith(title_key + " (")
@@ -215,6 +273,7 @@ def _ground_assessment(ctx: _ValidationContext, row: dict, page_num: int, path: 
         math.isclose(row["weight"], value)
         for value in [
             *(float(m.group(1).replace(",", ".")) for m in _PERCENT.finditer(page)),
+            *(_number(m.group(1)) * int(m.group(2)) for m in _PERCENT_EACH.finditer(page)),
             *in_table,
         ]
     ):
@@ -224,7 +283,7 @@ def _ground_assessment(ctx: _ValidationContext, row: dict, page_num: int, path: 
         row["kind"] = "other"
     if row.get("due"):
         week, day = _WEEK.fullmatch(row["due"]), parse_date(row["due"])
-        anchors = find_anchors([page])
+        anchors = find_anchors([ctx.page_text(n) for n in ctx.nearby_pages(page_num)])
         valid = (
             week and int(week.group(1)) in {a.value for a in anchors if a.kind == "week"}
         ) or (
@@ -241,7 +300,7 @@ def _ground_assessment(ctx: _ValidationContext, row: dict, page_num: int, path: 
 
 
 def _ground_textbook(ctx: _ValidationContext, row: dict, page_num: int, path: str) -> bool:
-    if row.get("authors") and not _contains(row["authors"], ctx.page_index(page_num)):
+    if row.get("authors") and not written(row["authors"], ctx.page_index(page_num)):
         row.pop("authors")
         ctx.warn(
             "ungrounded_field",
@@ -269,7 +328,11 @@ def _ground_sections(ctx: _ValidationContext, parsed: dict) -> None:
             if page_num is None:
                 continue
             primary = row.get("text") if section == "outcomes" else row.get("title")
-            if primary is not None and not _contains(primary, ctx.page_index(page_num)):
+            if (
+                primary is not None
+                and not written(primary, ctx.spread_index(page_num))
+                and not ctx.keep_unverified(primary, page_num, path)
+            ):
                 ctx.warn("ungrounded_field", "Content was not found on the source page.", path)
                 continue
             if ground_row(ctx, row, page_num, path):

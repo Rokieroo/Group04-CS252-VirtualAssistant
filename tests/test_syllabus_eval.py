@@ -221,3 +221,13 @@ def test_extract_with_retry_retries_when_model_a_503_and_model_b_404(monkeypatch
 
 
 
+
+
+def test_validation_keeps_the_gold_answers_of_real_pdf_and_docx_syllabi():
+    # #556: Gemini read real PDFs right; validation dropped CLOs and weights the text layer
+    # broke across lines. No LLM here, so the regression runs in CI.
+    import run_syllabus
+
+    golds = [(f, json.loads(f.read_text(encoding="utf-8"))) for f in sorted(DATASET.glob("*.gold.json"))]
+    assert sum(run_syllabus.document_for(f).suffix != ".txt" for f, _ in golds) >= 15
+    assert run_syllabus.ground_gold(golds) == 0
