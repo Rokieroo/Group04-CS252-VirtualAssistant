@@ -206,7 +206,7 @@ def preview_syllabus(
     _check_pages(pages)
     anchors = find_anchors(pages)
     offline_courses, offline_edges = extract_program_courses(pages)
-    fallback = _line_extract(pages)
+    fallback = _line_extract(pages) if client is None else None
     joined_pages = "\n".join(pages)
     # A lecture mentioning a week number in prose is not a weekly syllabus table.
     header = (
@@ -236,12 +236,15 @@ def preview_syllabus(
     signature = (
         any(a.kind == "clo" for a in anchors)
         or len({a.value for a in anchors if a.kind == "week"}) >= 2
-        or bool(fallback["assessments"])
         or declared
         or unit_count >= 2
         or len(offline_courses) >= 3
-        or (bool(header) and (bool(fallback["weeks"]) or client is not None))
+        or (bool(header) and client is not None)
     )
+    if not signature:
+        if fallback is None:
+            fallback = _line_extract(pages)
+        signature = bool(fallback["assessments"]) or (bool(header) and bool(fallback["weeks"]))
     garbled = _garbled_characters(pages) >= _GARBLED_MIN
     if not signature:
         if garbled:
