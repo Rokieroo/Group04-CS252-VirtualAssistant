@@ -55,6 +55,7 @@ from .material_repository import enqueue_mapping
 from .models import (
     Assessment,
     Course,
+    CourseInfo,
     LearningOutcome,
     Notification,
     Roadmap,
@@ -460,16 +461,16 @@ def _build_roadmap(
     milestone_nodes = [n for n in nodes if n.type == "milestone"]
     if not data.nodes and topic_nodes:
         user_weekly_hours = getattr(user, "weekly_hours", None)
-        course_credits = getattr(course, "credits", None)
-        weekly_budget = (
-            round(float(user_weekly_hours) * 60)
-            if user_weekly_hours and float(user_weekly_hours) > 0
-            else (
+        if user_weekly_hours and float(user_weekly_hours) > 0:
+            weekly_budget = round(float(user_weekly_hours) * 60)
+        else:
+            course_info = db.get(CourseInfo, course_id)
+            course_credits = course_info.credits if course_info is not None else None
+            weekly_budget = (
                 weekly_minutes(float(course_credits))
                 if course_credits and float(course_credits) > 0
                 else None
             )
-        )
         if weekly_budget:
             allocations = allocate_durations(
                 topic_nodes,
@@ -488,7 +489,6 @@ def _build_roadmap(
     # and app.roadmap.builder strict prerequisite edge extraction (#329).
     provider = "offline"
     fallback_reason: str | None = "not_configured"
-    topic_nodes = [n for n in nodes if n.type == "topic"]
     # A confirmed syllabus stores its parsed JSON, not the original pages; its topic
     # citations already came from that JSON, so only plain text is searched here.
     if (
