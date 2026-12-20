@@ -6,3 +6,5 @@ deploy/** text eol=lf
 db/postgres/** text eol=lf
 *.pdf binary
 *.docx binary
+# QA upload files must reach the parser exactly as written (encodings, line endings).
+qa-giang-vien/files/** -text
