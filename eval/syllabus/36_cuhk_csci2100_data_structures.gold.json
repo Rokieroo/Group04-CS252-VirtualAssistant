@@ -1,0 +1,123 @@
+{
+  "id": "SYL-36",
+  "course_code": "CSCI2100",
+  "course_name": "Data Structures",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
+  "offline_parse": false,
+  "weeks_inferred": false,
+  "language": "en",
+  "level": "university",
+  "learning_outcomes": [
+    {
+      "code": "",
+      "description": "To be able to implement the following data structures as abstract data types in a high level programming language: stack, queue, hash table, list, binary search tree (including AVL tree, red black tree and splay tree), B-tree, trie, disjoint set, graph (including minimum spanning tree and shortest path);",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "",
+      "description": "To be able to use appropriate data structures in different applications;",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "",
+      "description": "To be able to implement abstract data types;",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "",
+      "description": "To be able to analyse the complexity of simple algorithms (such as searching and sorting);",
+      "bloom_level": "analyze"
+    }
+  ],
+  "weeks": [],
+  "assessments": [
+    {
+      "name": "Essay test or exam",
+      "title": "Essay test or exam",
+      "kind": "final",
+      "weight": 50.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": null,
+      "source_page": 3
+    },
+    {
+      "name": "Others",
+      "title": "Others",
+      "kind": "other",
+      "weight": 25.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": null,
+      "source_page": 3
+    },
+    {
+      "name": "Short answer test or exam",
+      "title": "Short answer test or exam",
+      "kind": "quiz",
+      "weight": 25.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": null,
+      "source_page": 3
+    }
+  ],
+  "course_info": {
+    "code": "CSCI2100",
+    "title": "Data Structures",
+    "credits": 3,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": 1
+  },
+  "outcomes": [
+    {
+      "code": "",
+      "text": "To be able to implement the following data structures as abstract data types in a high level programming language: stack, queue, hash table, list, binary search tree (including AVL tree, red black tree and splay tree), B-tree, trie, disjoint set, graph (including minimum spanning tree and shortest path);",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "",
+      "text": "To be able to use appropriate data structures in different applications;",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "",
+      "text": "To be able to implement abstract data types;",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "",
+      "text": "To be able to analyse the complexity of simple algorithms (such as searching and sorting);",
+      "bloom_level": "analyze",
+      "source_page": 2
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Fundamentals of Data Structures in C",
+      "authors": "Horowitz, Sahni and Freed",
+      "required": false,
+      "url": null,
+      "source_page": 3
+    },
+    {
+      "title": "Data Structures and Algorithm Analysis in C++",
+      "authors": "Weiss",
+      "required": false,
+      "url": null,
+      "source_page": 3
+    }
+  ],
+  "meta": {
+    "raw_source": true,
+    "labelled_by": "one rater (#556); needs a second rater"
+  }
+}

@@ -61,6 +61,7 @@ export const warningKey = (w: Warning) => `${w.code}:${w.path || ""}`;
 export const manuallyReviewable = new Set([
   "missing_source",
   "ungrounded_field",
+  "unverified_field",
 ]);
 const recalculated = new Set([
   "weights_sum",

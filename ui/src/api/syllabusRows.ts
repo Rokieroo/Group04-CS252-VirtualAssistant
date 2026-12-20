@@ -32,6 +32,9 @@ const REVIEW_WORDS = new Set([
   "session",
   "course",
 ]);
+// A recurring activity row: "Case study" in weeks 4, 7 and 9 (FIT@HCMUS CSC10014, #556).
+const ACTIVITY_ANCHORS = ["case", "huống"];
+const ACTIVITY_WORDS = new Set([...ACTIVITY_ANCHORS, "study", "studies", "nghiên", "cứu", "tình"]);
 // A chapter taught over several weeks heads each of them ("Chương 2. …", "Chapter 3: Trees").
 const CHAPTER =
   /^(?:chương|chapter|unit|phần|part|module|chủ\s*đề|chuyên\s*đề)\s+(?:\d+[\p{L}\p{N}.-]*|[ivx]+)(?![\p{L}\p{N}_])/iu;
@@ -79,7 +82,8 @@ export function repeatsByDesign(title: string): boolean {
   const words = extractTitleWords(title);
   return (
     matchesRowVocab(words, EXAM_WORDS, EXAM_ANCHORS) ||
-    matchesRowVocab(words, REVIEW_WORDS, REVIEW_ANCHORS)
+    matchesRowVocab(words, REVIEW_WORDS, REVIEW_ANCHORS) ||
+    matchesRowVocab(words, ACTIVITY_WORDS, ACTIVITY_ANCHORS)
   );
 }
 

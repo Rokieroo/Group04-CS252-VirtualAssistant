@@ -60,7 +60,8 @@ _WEIGHT_CELL = re.compile(r"weight|tỉ trọng|trọng số", re.IGNORECASE)
 _WEIGHT_VALUE = re.compile(r"(\d{1,3}(?:[.,]\d+)?)\s*%?")
 _ROW_NUMBER = re.compile(r"^(?:no\.?|stt|tt|số\s*tt|#)$", re.IGNORECASE)
 _NUMBERED_HEADING = re.compile(r"^\d+(?:\.\d+)*\.?\s+\D")
-_SCHEDULE_WEEK_COL = re.compile(r"^(?:week|tuần|buổi|session)$", re.IGNORECASE)
+# "ID | Topic" numbers the teaching plan's weeks 1..11 (FIT@HCMUS CSC10014, #556).
+_SCHEDULE_WEEK_COL = re.compile(r"^(?:week|tuần|buổi|session|id)$", re.IGNORECASE)
 _SCHEDULE_TOPIC_COL = re.compile(
     r"topic|content|subject|module|nội\s+dung|chủ\s+đề|bài\s+học",
     re.IGNORECASE,
@@ -183,6 +184,36 @@ def _grading_rows(pages: list[str]) -> list[tuple[int, str, str, str]]:
                     if total >= 100 - 1e-6:  # a grading table adds up to 100%
                         column = None
     return rows
+
+
+# A schedule table the text layer left without cell marks: "Tuần Nội dung giảng dạy …"
+# heads it and each row starts with its week number, counting up from 1 (VNU INT2203, #556).
+_PLAIN_SCHEDULE_HEADER = re.compile(
+    r"^\s*(?:tuần|week)\s+(?:nội\s+dung|content|topics?)\b", re.IGNORECASE
+)
+_PLAIN_SCHEDULE_ROW = re.compile(r"^\s*(\d{1,2})(?:\s+\S.*)?$")  # "1" or "8 Thi giữa kì"
+
+
+def _plain_schedule_weeks(pages: list[str]) -> dict[int, set[int]]:
+    """Week numbers by page of a schedule table without cell marks."""
+    weeks: dict[int, set[int]] = {}
+    expected: int | None = None
+    for page, content in enumerate(pages, 1):
+        for line in content.splitlines():
+            if _PLAIN_SCHEDULE_HEADER.match(line):
+                if expected is None:
+                    expected = 1
+            elif expected is not None and (_GOALS_STOP.match(line) or _SECTION_MARK.match(line)):
+                expected = None
+            elif (
+                expected is not None
+                and expected <= MAX_WEEK
+                and (match := _PLAIN_SCHEDULE_ROW.match(line))
+                and int(match.group(1)) == expected
+            ):
+                weeks.setdefault(page, set()).add(expected)
+                expected += 1
+    return weeks
 
 
 def _schedule_table_weeks(pages: list[str]) -> list[dict]:

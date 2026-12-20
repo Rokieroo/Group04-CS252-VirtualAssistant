@@ -1,0 +1,208 @@
+{
+  "id": "SYL-41",
+  "course_code": "191032079",
+  "course_name": "Tin 1",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "language": "vi",
+  "level": "university",
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Nhớ và hiểu được các khái niệm cơ bản về máy tính. Liệt kê các thao tác cơ bản trong việc sử dụng máy tính, các khái niệm liên quan đến mạng máy tính. Chỉ rõ được thao tác chuẩn xác trong quá trình sử dụng máy tính. Phân biệt các loại mạng máy tính.",
+      "bloom_level": "remember"
+    },
+    {
+      "code": "CLO2",
+      "description": "Liệt kê được các thao tác soạn thảo văn bản với Microsoft Word. Liệt kê được các thao tác thiết kế một trang trình chiếu với Microsoft PowerPoint.",
+      "bloom_level": "remember"
+    },
+    {
+      "code": "CLO3",
+      "description": "Áp dụng linh hoạt Microsoft Word và Microsoft Powerpoint vào thực tế.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO4",
+      "description": "Nhận biết được các kỹ năng làm việc trên máy tính.",
+      "bloom_level": "remember"
+    },
+    {
+      "code": "CLO5",
+      "description": "Chỉ ra được các kỹ năng làm việc với Micorsoft Word. Trình bày được các kỹ năng làm việc với Microsoft Powerpoint.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CLO6",
+      "description": "Có kỹ năng sử dụng thành thạo máy tính. Kỹ năng vận dụng Micosoft Word và Powerpoint vào thực tế.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO7",
+      "description": "Có năng lực tự xử lý khi làm việc với máy tính. Có năng lực phân tích văn bản, bản trình chiếu để thiết kế phù hợp.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO8",
+      "description": "Có khả năng tích cực tìm tòi, học hỏi trong quá trình làm việc với máy tính. Tự tin áp dụng những kỹ năng đã học để phân tích và thiết kế một văn bản hoặc một trang trình chiếu.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Chương 1. Những khái niệm cơ bản.",
+      "estimated": true,
+      "source_page": 3,
+      "topics": [
+        {
+          "title": "Chương 1. Những khái niệm cơ bản.",
+          "origin": "syllabus",
+          "source_page": 3
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Chương 2: Hệ điều hành Window.",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "Chương 2: Hệ điều hành Window.",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Chương 3: Mạng máy tính",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "Chương 3: Mạng máy tính",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Chương 4. Hệ soạn thảo văn bản word (microsoft word)",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "Chương 4. Hệ soạn thảo văn bản word (microsoft word)",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Chương 5. Hệ trình diễn PowerPoint.",
+      "estimated": true,
+      "source_page": 5,
+      "topics": [
+        {
+          "title": "Chương 5. Hệ trình diễn PowerPoint.",
+          "origin": "syllabus",
+          "source_page": 5
+        }
+      ]
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Đánh giá quá trình",
+      "title": "Đánh giá quá trình",
+      "kind": "other",
+      "weight": 40.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": 14
+    },
+    {
+      "name": "Đánh giá cuối kỳ",
+      "title": "Đánh giá cuối kỳ",
+      "kind": "final",
+      "weight": 60.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": 15
+    }
+  ],
+  "course_info": {
+    "code": "191032079",
+    "title": "Tin 1",
+    "credits": 2,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": 1
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Nhớ và hiểu được các khái niệm cơ bản về máy tính. Liệt kê các thao tác cơ bản trong việc sử dụng máy tính, các khái niệm liên quan đến mạng máy tính. Chỉ rõ được thao tác chuẩn xác trong quá trình sử dụng máy tính. Phân biệt các loại mạng máy tính.",
+      "bloom_level": "remember",
+      "source_page": 2
+    },
+    {
+      "code": "CLO2",
+      "text": "Liệt kê được các thao tác soạn thảo văn bản với Microsoft Word. Liệt kê được các thao tác thiết kế một trang trình chiếu với Microsoft PowerPoint.",
+      "bloom_level": "remember",
+      "source_page": 2
+    },
+    {
+      "code": "CLO3",
+      "text": "Áp dụng linh hoạt Microsoft Word và Microsoft Powerpoint vào thực tế.",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "CLO4",
+      "text": "Nhận biết được các kỹ năng làm việc trên máy tính.",
+      "bloom_level": "remember",
+      "source_page": 2
+    },
+    {
+      "code": "CLO5",
+      "text": "Chỉ ra được các kỹ năng làm việc với Micorsoft Word. Trình bày được các kỹ năng làm việc với Microsoft Powerpoint.",
+      "bloom_level": "understand",
+      "source_page": 2
+    },
+    {
+      "code": "CLO6",
+      "text": "Có kỹ năng sử dụng thành thạo máy tính. Kỹ năng vận dụng Micosoft Word và Powerpoint vào thực tế.",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "CLO7",
+      "text": "Có năng lực tự xử lý khi làm việc với máy tính. Có năng lực phân tích văn bản, bản trình chiếu để thiết kế phù hợp.",
+      "bloom_level": "analyze",
+      "source_page": 2
+    },
+    {
+      "code": "CLO8",
+      "text": "Có khả năng tích cực tìm tòi, học hỏi trong quá trình làm việc với máy tính. Tự tin áp dụng những kỹ năng đã học để phân tích và thiết kế một văn bản hoặc một trang trình chiếu.",
+      "bloom_level": "apply",
+      "source_page": 3
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [],
+  "meta": {
+    "raw_source": true,
+    "labelled_by": "one rater (#556); needs a second rater"
+  }
+}

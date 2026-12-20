@@ -1,0 +1,568 @@
+{
+  "id": "SYL-35",
+  "course_code": "INT2203",
+  "course_name": "Cấu trúc dữ liệu và giải thuật",
+  "input_type": "detailed_weekly",
+  "domain": "it_cs",
+  "offline_parse": false,
+  "weeks_inferred": false,
+  "language": "vi",
+  "level": "university",
+  "learning_outcomes": [
+    {
+      "code": "1.3.1",
+      "description": "Hiểu và vận dụng được các kiến thức liên quan đến cấu trúc dữ liệu về mảng, danh sách liên kết, hàng đợi, ngăn xếp, cây nhị phân, bảng băm",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "1.3.2",
+      "description": "Vận dụng được các thuật toán cơ bản liên quan đến sắp xếp, tìm kiếm và các thuật toán khác trên các cấu trúc dữ liệu",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "1.5.7",
+      "description": "Biết cách cập nhật các kiến thức hiện đại trong ngành Khoa học Máy tính",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "2.1.1.2",
+      "description": "Lập trình thành thạo và biết sử dụng các công cụ phần mềm hỗ trợ.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "2.1.1.5",
+      "description": "Biết tìm kiếm, cập nhật, tổng hợp, khai thác thông tin.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "2.1.1.6",
+      "description": "Đọc hiểu tài liệu tiếng Anh chuyên ngành.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "2.1.2.1",
+      "description": "Có kỹ năng phát hiện vấn đề.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "2.1.2.2",
+      "description": "Có kỹ năng đánh giá và phân tích vấn đề.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "2.1.2.4",
+      "description": "Có kỹ năng mô hình hóa.",
+      "bloom_level": "create"
+    },
+    {
+      "code": "2.1.3.1",
+      "description": "Có kỹ năng thiết lập giả thiết.",
+      "bloom_level": "create"
+    },
+    {
+      "code": "2.1.3.4",
+      "description": "Có kỹ năng áp dụng kiến thức vào thực tế.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "2.1.4.1",
+      "description": "Có tư duy logic.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "2.2.2.1",
+      "description": "Biết hợp tác với các thành viên khác trong nhóm.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Giới thiệu về cấu trúc dữ liệu và giải thuật; Giới thiệu các bài toán, các ứng dụng liên quan đến CTDL&GT; Giới thiệu các yếu tố ảnh hưởng đến tính hiệu quả của một chương trình",
+      "estimated": false,
+      "source_page": 5,
+      "topics": [
+        {
+          "title": "Giới thiệu về cấu trúc dữ liệu và giải thuật",
+          "origin": "syllabus",
+          "source_page": 5
+        },
+        {
+          "title": "Giới thiệu các bài toán, các ứng dụng liên quan đến CTDL&GT",
+          "origin": "syllabus",
+          "source_page": 5
+        },
+        {
+          "title": "Giới thiệu các yếu tố ảnh hưởng đến tính hiệu quả của một chương trình",
+          "origin": "syllabus",
+          "source_page": 5
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Khái niệm kiểu dữ liệu trừu tượng; Mảng; Danh sách liên kết đơn/đôi; Ngăn xếp; Hàng đợi; Danh sách ưu tiên",
+      "estimated": false,
+      "source_page": 5,
+      "topics": [
+        {
+          "title": "Khái niệm kiểu dữ liệu trừu tượng",
+          "origin": "syllabus",
+          "source_page": 5
+        },
+        {
+          "title": "Mảng",
+          "origin": "syllabus",
+          "source_page": 5
+        },
+        {
+          "title": "Danh sách liên kết đơn/đôi",
+          "origin": "syllabus",
+          "source_page": 5
+        },
+        {
+          "title": "Ngăn xếp",
+          "origin": "syllabus",
+          "source_page": 5
+        },
+        {
+          "title": "Hàng đợi",
+          "origin": "syllabus",
+          "source_page": 5
+        },
+        {
+          "title": "Danh sách ưu tiên",
+          "origin": "syllabus",
+          "source_page": 5
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Đệ quy; So sánh đệ quy với vòng lặp",
+      "estimated": false,
+      "source_page": 5,
+      "topics": [
+        {
+          "title": "Đệ quy",
+          "origin": "syllabus",
+          "source_page": 5
+        },
+        {
+          "title": "So sánh đệ quy với vòng lặp",
+          "origin": "syllabus",
+          "source_page": 5
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Đánh giá thuật toán dựa trên thực nghiệm và phân tích lý thuyết; Phân tích tiệm cận; Ký hiệu Ô-lớn; Đánh giá độ phức tạp thuật toán dựa vào Ô-lớn",
+      "estimated": false,
+      "source_page": 5,
+      "topics": [
+        {
+          "title": "Đánh giá thuật toán dựa trên thực nghiệm và phân tích lý thuyết",
+          "origin": "syllabus",
+          "source_page": 5
+        },
+        {
+          "title": "Phân tích tiệm cận",
+          "origin": "syllabus",
+          "source_page": 5
+        },
+        {
+          "title": "Ký hiệu Ô-lớn",
+          "origin": "syllabus",
+          "source_page": 5
+        },
+        {
+          "title": "Đánh giá độ phức tạp thuật toán dựa vào Ô-lớn",
+          "origin": "syllabus",
+          "source_page": 5
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Giới thiệu bài toán sắp xếp; Bubble sort; Merge sort & quicksort; Heap sort; Bucket sort; Radix sort",
+      "estimated": false,
+      "source_page": 6,
+      "topics": [
+        {
+          "title": "Giới thiệu bài toán sắp xếp",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Bubble sort",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Merge sort & quicksort",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Heap sort",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Bucket sort",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Radix sort",
+          "origin": "syllabus",
+          "source_page": 6
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Giới thiệu về đồ thị; Các khái niệm cơ bản về đồ thị; Các bài toán và ứng dụng của đồ thị",
+      "estimated": false,
+      "source_page": 6,
+      "topics": [
+        {
+          "title": "Giới thiệu về đồ thị",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Các khái niệm cơ bản về đồ thị",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Các bài toán và ứng dụng của đồ thị",
+          "origin": "syllabus",
+          "source_page": 6
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "topic": "Duyệt theo chiều rộng; Duyệt theo chiều sâu",
+      "estimated": false,
+      "source_page": 6,
+      "topics": [
+        {
+          "title": "Duyệt theo chiều rộng",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Duyệt theo chiều sâu",
+          "origin": "syllabus",
+          "source_page": 6
+        }
+      ]
+    },
+    {
+      "week": 9,
+      "topic": "Giới thiệu về cây; Duyệt giữa; Duyệt sau; Duyệt trước",
+      "estimated": false,
+      "source_page": 6,
+      "topics": [
+        {
+          "title": "Giới thiệu về cây",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Duyệt giữa",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Duyệt sau",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Duyệt trước",
+          "origin": "syllabus",
+          "source_page": 6
+        }
+      ]
+    },
+    {
+      "week": 10,
+      "topic": "Thuật toán tìm kiếm nhị phân trên mảng; Cây tìm kiếm nhị phân; Cây cân bằng; Cây AVL",
+      "estimated": false,
+      "source_page": 6,
+      "topics": [
+        {
+          "title": "Thuật toán tìm kiếm nhị phân trên mảng",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Cây tìm kiếm nhị phân",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Cây cân bằng",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Cây AVL",
+          "origin": "syllabus",
+          "source_page": 6
+        }
+      ]
+    },
+    {
+      "week": 11,
+      "topic": "Giới thiệu về cây bao trùm; Thuật toán Kruskal; Thuật toán Prim-Jarnik",
+      "estimated": false,
+      "source_page": 6,
+      "topics": [
+        {
+          "title": "Giới thiệu về cây bao trùm",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Thuật toán Kruskal",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Thuật toán Prim-Jarnik",
+          "origin": "syllabus",
+          "source_page": 6
+        }
+      ]
+    },
+    {
+      "week": 12,
+      "topic": "Giới thiệu về bài toán đường đi ngắn nhất; Giới thiệu thuật toán Dijkstra; Các thuật toán tìm đường đi ngắn nhất khác",
+      "estimated": false,
+      "source_page": 6,
+      "topics": [
+        {
+          "title": "Giới thiệu về bài toán đường đi ngắn nhất",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Giới thiệu thuật toán Dijkstra",
+          "origin": "syllabus",
+          "source_page": 6
+        },
+        {
+          "title": "Các thuật toán tìm đường đi ngắn nhất khác",
+          "origin": "syllabus",
+          "source_page": 6
+        }
+      ]
+    },
+    {
+      "week": 13,
+      "topic": "Cấu trúc map và dictionary; Bảng băm và ứng dụng; Xâu",
+      "estimated": false,
+      "source_page": 7,
+      "topics": [
+        {
+          "title": "Cấu trúc map và dictionary",
+          "origin": "syllabus",
+          "source_page": 7
+        },
+        {
+          "title": "Bảng băm và ứng dụng",
+          "origin": "syllabus",
+          "source_page": 7
+        },
+        {
+          "title": "Xâu",
+          "origin": "syllabus",
+          "source_page": 7
+        }
+      ]
+    },
+    {
+      "week": 14,
+      "topic": "Giới thiệu thiết kế thuật toán; Giới thiệu các thuật toán tối ưu; Thuật toán quy hoạch động; Giới thiệu các thuật toán gần đúng",
+      "estimated": false,
+      "source_page": 7,
+      "topics": [
+        {
+          "title": "Giới thiệu thiết kế thuật toán",
+          "origin": "syllabus",
+          "source_page": 7
+        },
+        {
+          "title": "Giới thiệu các thuật toán tối ưu",
+          "origin": "syllabus",
+          "source_page": 7
+        },
+        {
+          "title": "Thuật toán quy hoạch động",
+          "origin": "syllabus",
+          "source_page": 7
+        },
+        {
+          "title": "Giới thiệu các thuật toán gần đúng",
+          "origin": "syllabus",
+          "source_page": 7
+        }
+      ]
+    },
+    {
+      "week": 15,
+      "topic": "Tổng kết và ôn tập",
+      "estimated": false,
+      "source_page": 7,
+      "topics": [
+        {
+          "title": "Tổng kết và ôn tập",
+          "origin": "syllabus",
+          "source_page": 7
+        }
+      ]
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Thực hành",
+      "title": "Thực hành",
+      "kind": "lab",
+      "weight": 20.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 16,
+      "source_page": 7
+    },
+    {
+      "name": "Thi giữa kì",
+      "title": "Thi giữa kì",
+      "kind": "midterm",
+      "weight": 20.0,
+      "due_week": 8,
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": 7
+    },
+    {
+      "name": "Thi kết thúc môn học",
+      "title": "Thi kết thúc môn học",
+      "kind": "final",
+      "weight": 60.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 16,
+      "source_page": 7
+    }
+  ],
+  "course_info": {
+    "code": "INT2203",
+    "title": "Cấu trúc dữ liệu và giải thuật",
+    "credits": 3,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": 1
+  },
+  "outcomes": [
+    {
+      "code": "1.3.1",
+      "text": "Hiểu và vận dụng được các kiến thức liên quan đến cấu trúc dữ liệu về mảng, danh sách liên kết, hàng đợi, ngăn xếp, cây nhị phân, bảng băm",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "1.3.2",
+      "text": "Vận dụng được các thuật toán cơ bản liên quan đến sắp xếp, tìm kiếm và các thuật toán khác trên các cấu trúc dữ liệu",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "1.5.7",
+      "text": "Biết cách cập nhật các kiến thức hiện đại trong ngành Khoa học Máy tính",
+      "bloom_level": "understand",
+      "source_page": 2
+    },
+    {
+      "code": "2.1.1.2",
+      "text": "Lập trình thành thạo và biết sử dụng các công cụ phần mềm hỗ trợ.",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "2.1.1.5",
+      "text": "Biết tìm kiếm, cập nhật, tổng hợp, khai thác thông tin.",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "2.1.1.6",
+      "text": "Đọc hiểu tài liệu tiếng Anh chuyên ngành.",
+      "bloom_level": "understand",
+      "source_page": 2
+    },
+    {
+      "code": "2.1.2.1",
+      "text": "Có kỹ năng phát hiện vấn đề.",
+      "bloom_level": "analyze",
+      "source_page": 2
+    },
+    {
+      "code": "2.1.2.2",
+      "text": "Có kỹ năng đánh giá và phân tích vấn đề.",
+      "bloom_level": "analyze",
+      "source_page": 2
+    },
+    {
+      "code": "2.1.2.4",
+      "text": "Có kỹ năng mô hình hóa.",
+      "bloom_level": "create",
+      "source_page": 2
+    },
+    {
+      "code": "2.1.3.1",
+      "text": "Có kỹ năng thiết lập giả thiết.",
+      "bloom_level": "create",
+      "source_page": 2
+    },
+    {
+      "code": "2.1.3.4",
+      "text": "Có kỹ năng áp dụng kiến thức vào thực tế.",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "2.1.4.1",
+      "text": "Có tư duy logic.",
+      "bloom_level": "analyze",
+      "source_page": 2
+    },
+    {
+      "code": "2.2.2.1",
+      "text": "Biết hợp tác với các thành viên khác trong nhóm.",
+      "bloom_level": "apply",
+      "source_page": 2
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Cấu trúc dữ liệu và giải thuật",
+      "authors": "Đinh Mạnh Tường",
+      "required": true,
+      "url": null,
+      "source_page": 4
+    }
+  ],
+  "meta": {
+    "raw_source": true,
+    "labelled_by": "one rater (#556); needs a second rater"
+  }
+}

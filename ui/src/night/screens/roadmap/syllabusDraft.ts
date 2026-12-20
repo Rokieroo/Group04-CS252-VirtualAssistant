@@ -56,15 +56,53 @@ export function formatWeekPaths(
   weeks: SyllabusDraft["weeks"],
   S: SyLabels,
 ): string {
-  const rows = paths.map((p) => /^weeks\.(\d+)$/.exec(p)?.[1]);
+  const rows = paths.map((p) => /^weeks\.(\d+)(?:\.|$)/.exec(p)?.[1]);
   if (!paths.length || !rows.every(Boolean)) return "";
   const nums = [...new Set(rows.map((r) => weeks[Number(r)]?.week ?? Number(r) + 1))].sort(
     (a, b) => a - b,
   );
+  if (nums.length === 1) return `${S.week} ${nums[0]}`;
   if (nums.length > 1 && nums.every((n, i) => !i || n === nums[i - 1] + 1)) {
     return S.weeksRange(`${nums[0]}–${nums[nums.length - 1]}`);
   }
   return S.weeksRange(nums.join(", "));
+}
+
+function remapIndexedPath(
+  path: string | undefined,
+  prefix: string,
+  removedIndex: number,
+): string | null | undefined {
+  if (!path) return path;
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`^${escaped}\\.(\\d+)((?:\\..+)?)$`).exec(path);
+  if (!match) return path;
+  const idx = Number(match[1]);
+  if (idx === removedIndex) return null;
+  if (idx > removedIndex) return `${prefix}.${idx - 1}${match[2]}`;
+  return path;
+}
+
+/** Drop unverified_field warnings for a deleted item and re-index later siblings. */
+export function pruneWarningsAt(
+  draft: SyllabusDraft,
+  prefix: string,
+  removedIndex: number,
+): Pick<SyllabusDraft, "warnings" | "reviewed_warnings"> {
+  const warnings = draft.warnings.flatMap((w) => {
+    if (w.code !== "unverified_field") return [w];
+    const nextPath = remapIndexedPath(w.path, prefix, removedIndex);
+    if (nextPath === null) return [];
+    return nextPath === w.path ? [w] : [{ ...w, path: nextPath }];
+  });
+  const sep = "unverified_field:";
+  const reviewed_warnings = draft.reviewed_warnings?.flatMap((key) => {
+    if (!key.startsWith(sep)) return [key];
+    const nextPath = remapIndexedPath(key.slice(sep.length), prefix, removedIndex);
+    if (nextPath === null) return [];
+    return [`${sep}${nextPath}`];
+  });
+  return reviewed_warnings !== undefined ? { warnings, reviewed_warnings } : { warnings };
 }
 
 type RawWarningBucket<TTarget extends SectionTarget | null> = {
@@ -87,7 +125,13 @@ function groupWarningsBySection<TTarget extends SectionTarget | null>(
     const { target, label } = resolveSection(w.path);
     const reviewable = options.collapseReviewable && manuallyReviewable.has(w.code);
     const targetKey = target ?? "all";
-    const key = reviewable ? `${w.code}:${targetKey}` : `${w.code}:${targetKey}:${w.message}`;
+    // A value kept for review shows its own closest page text, so it is never merged.
+    const key =
+      w.code === "unverified_field"
+        ? `${w.code}:${w.path}`
+        : reviewable
+          ? `${w.code}:${targetKey}`
+          : `${w.code}:${targetKey}:${w.message}`;
     const existing = groups.get(key) ?? {
       code: w.code,
       message: w.message,
@@ -119,6 +163,8 @@ export function groupBlocking(
     let text = g.message;
     if (g.code === "missing_source") text = S.missingSourceMsg(whereLabel);
     else if (g.code === "ungrounded_field") text = S.ungroundedMsg(whereLabel);
+    else if (g.code === "unverified_field")
+      text = S.unverifiedMsg(whereLabel, g.message.match(/"(.*)"/)?.[1] ?? "");
     else if (weekWhere) text = `${weekWhere}: ${g.message}`;
     const keys = [...new Set(g.keys)];
     return {

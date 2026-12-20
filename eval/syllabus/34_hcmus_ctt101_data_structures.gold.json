@@ -1,0 +1,257 @@
+{
+  "id": "SYL-34",
+  "course_code": "CTT101",
+  "course_name": "Cấu trúc dữ liệu và giải thuật",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "language": "vi",
+  "level": "university",
+  "learning_outcomes": [
+    {
+      "code": "",
+      "description": "Hiểu được vai trò của việc tổ chức dữ liệu trong một đề án tin học cũng như mối quan hệ giữa giải thuật và cấu trúc dữ liệu (CTDL).",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "",
+      "description": "Phân tích được những ưu, khuyết điểm của từng loại cấu trúc dữ liệu, đánh giá tổng quan độ phức tạp của giải thuật trên CTDL đó.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "",
+      "description": "Tổ chức được cấu trúc dữ liệu (vận dụng CTDL cũ và/hoặc xây dựng CTDL mới) phù hợp với tình huống sử dụng trong thực tế khi triển khai một bài toán.",
+      "bloom_level": "create"
+    },
+    {
+      "code": "",
+      "description": "Cài đặt được các CTDL và giải thuật cơ bản đã được trình bày trong phần nội dung môn học bằng C/C++.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "",
+      "description": "Đọc hiểu tài liệu tham khảo tiếng Việt, tiếng Anh được cung cấp.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "",
+      "description": "Tổ chức làm việc nhóm, phân công công việc, kỹ năng trình bày và viết báo cáo.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Chương 1. Giới thiệu tổng quan (Introduction)",
+      "estimated": true,
+      "source_page": 3,
+      "topics": [
+        {
+          "title": "Chương 1. Giới thiệu tổng quan (Introduction)",
+          "origin": "syllabus",
+          "source_page": 3
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Chương 2. Các thuật toán sắp xếp (Sorting)",
+      "estimated": true,
+      "source_page": 3,
+      "topics": [
+        {
+          "title": "Chương 2. Các thuật toán sắp xếp (Sorting)",
+          "origin": "syllabus",
+          "source_page": 3
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Chương 3. Các thuật toán tìm kiếm (Searching)",
+      "estimated": true,
+      "source_page": 3,
+      "topics": [
+        {
+          "title": "Chương 3. Các thuật toán tìm kiếm (Searching)",
+          "origin": "syllabus",
+          "source_page": 3
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Chương 4. Các khái niệm cơ bản về cấu trúc dữ liệu (Basic Concepts)",
+      "estimated": true,
+      "source_page": 3,
+      "topics": [
+        {
+          "title": "Chương 4. Các khái niệm cơ bản về cấu trúc dữ liệu (Basic Concepts)",
+          "origin": "syllabus",
+          "source_page": 3
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Chương 5. Các cấu trúc dữ liệu (Data Structures)",
+      "estimated": true,
+      "source_page": 3,
+      "topics": [
+        {
+          "title": "Chương 5. Các cấu trúc dữ liệu (Data Structures)",
+          "origin": "syllabus",
+          "source_page": 3
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Chương 6. Đối sánh chuỗi (String Matching)",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "Chương 6. Đối sánh chuỗi (String Matching)",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "topic": "Chương 7. Các thuật toán nén dữ liệu (Data Encoding)",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "Chương 7. Các thuật toán nén dữ liệu (Data Encoding)",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Bài tập cá nhân làm trên lớp 10-20 phút",
+      "title": "Bài tập cá nhân làm trên lớp 10-20 phút",
+      "kind": "quiz",
+      "weight": 10.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": 4
+    },
+    {
+      "name": "Bài tập nhóm làm trên lớp 30 phút",
+      "title": "Bài tập nhóm làm trên lớp 30 phút",
+      "kind": "homework",
+      "weight": 10.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": 4
+    },
+    {
+      "name": "Bài tập dạng project cá nhân nộp qua hệ thống Moodle",
+      "title": "Bài tập dạng project cá nhân nộp qua hệ thống Moodle",
+      "kind": "project",
+      "weight": 20.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": 4
+    },
+    {
+      "name": "Kiểm tra giữa kỳ: thực hành tại phòng lab",
+      "title": "Kiểm tra giữa kỳ: thực hành tại phòng lab",
+      "kind": "midterm",
+      "weight": 20.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": 4
+    },
+    {
+      "name": "Thi lý thuyết cuối kỳ (tự luận)",
+      "title": "Thi lý thuyết cuối kỳ (tự luận)",
+      "kind": "final",
+      "weight": 30.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": 4
+    }
+  ],
+  "course_info": {
+    "code": "CTT101",
+    "title": "Cấu trúc dữ liệu và giải thuật",
+    "credits": 4,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": 1
+  },
+  "outcomes": [
+    {
+      "code": "",
+      "text": "Hiểu được vai trò của việc tổ chức dữ liệu trong một đề án tin học cũng như mối quan hệ giữa giải thuật và cấu trúc dữ liệu (CTDL).",
+      "bloom_level": "understand",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Phân tích được những ưu, khuyết điểm của từng loại cấu trúc dữ liệu, đánh giá tổng quan độ phức tạp của giải thuật trên CTDL đó.",
+      "bloom_level": "analyze",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Tổ chức được cấu trúc dữ liệu (vận dụng CTDL cũ và/hoặc xây dựng CTDL mới) phù hợp với tình huống sử dụng trong thực tế khi triển khai một bài toán.",
+      "bloom_level": "create",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Cài đặt được các CTDL và giải thuật cơ bản đã được trình bày trong phần nội dung môn học bằng C/C++.",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "",
+      "text": "Đọc hiểu tài liệu tham khảo tiếng Việt, tiếng Anh được cung cấp.",
+      "bloom_level": "understand",
+      "source_page": 2
+    },
+    {
+      "code": "",
+      "text": "Tổ chức làm việc nhóm, phân công công việc, kỹ năng trình bày và viết báo cáo.",
+      "bloom_level": "apply",
+      "source_page": 2
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Introduction to Algorithms",
+      "authors": "Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest",
+      "required": true,
+      "url": null,
+      "source_page": 2
+    },
+    {
+      "title": "Data Structures and Algorithms in C++",
+      "authors": "Adam Drozdek",
+      "required": true,
+      "url": null,
+      "source_page": 2
+    }
+  ],
+  "meta": {
+    "raw_source": true,
+    "labelled_by": "one rater (#556); needs a second rater"
+  }
+}

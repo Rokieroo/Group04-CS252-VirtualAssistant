@@ -1,0 +1,339 @@
+{
+  "id": "SYL-42",
+  "course_code": "CMP-338",
+  "course_name": "Data Structures & Algorithms",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "language": "en",
+  "level": "university",
+  "learning_outcomes": [
+    {
+      "code": "",
+      "description": "Improve skills in object-oriented programming",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "",
+      "description": "Improve understanding of recursive methods",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "",
+      "description": "Understand a core group of basic data structures as enumerated in topics below",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "",
+      "description": "Be able to conceptualize many programming issues at a higher level through data structures",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "",
+      "description": "Know the tradeoffs of each studied data structure so as to employ the appropriate one for a given situation",
+      "bloom_level": "evaluate"
+    },
+    {
+      "code": "",
+      "description": "Be able to write parameterized data structures using generics",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "",
+      "description": "Be able to design algorithms that incorporate data structures for efficient handling of data",
+      "bloom_level": "create"
+    },
+    {
+      "code": "",
+      "description": "Be able to code algorithms involving data structures using an object oriented programming language",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "",
+      "description": "Be able to analyze new data structures and their algorithms for asymptotic behavior",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "",
+      "description": "Achieve a level of maturity in the subject so that further study of data structures can be pursued independently",
+      "bloom_level": "understand"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Abstract Data Types (ADTs) - Specification and Implementation; Asymptotic Analysis and Notation: “Big-O”; Sorting: Merge Sort, Quick Sort, Radix Sort",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "Abstract Data Types (ADTs) - Specification and Implementation",
+          "origin": "syllabus",
+          "source_page": 4
+        },
+        {
+          "title": "Asymptotic Analysis and Notation: “Big-O”",
+          "origin": "syllabus",
+          "source_page": 4
+        },
+        {
+          "title": "Sorting: Merge Sort, Quick Sort, Radix Sort",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "A simple List ADT; Implementing a List using Linked Nodes; Implementing a List using an Array",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "A simple List ADT",
+          "origin": "syllabus",
+          "source_page": 4
+        },
+        {
+          "title": "Implementing a List using Linked Nodes",
+          "origin": "syllabus",
+          "source_page": 4
+        },
+        {
+          "title": "Implementing a List using an Array",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "The Stack ADT; Application: Evaluation of Algebraic Expressions",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "The Stack ADT",
+          "origin": "syllabus",
+          "source_page": 4
+        },
+        {
+          "title": "Application: Evaluation of Algebraic Expressions",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "The Queue ADT; Circular Array Implementation",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "The Queue ADT",
+          "origin": "syllabus",
+          "source_page": 4
+        },
+        {
+          "title": "Circular Array Implementation",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Definitions and Properties for Binary Tree and Binary Search Tree; Preorder, Inorder, Postorder tree traversal; Using a BST to Implement Treesort",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "Definitions and Properties for Binary Tree and Binary Search Tree",
+          "origin": "syllabus",
+          "source_page": 4
+        },
+        {
+          "title": "Preorder, Inorder, Postorder tree traversal",
+          "origin": "syllabus",
+          "source_page": 4
+        },
+        {
+          "title": "Using a BST to Implement Treesort",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Definitions of Max-Heaps and Min-Heaps; Using a Heap to Implement Heapsort",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "Definitions of Max-Heaps and Min-Heaps",
+          "origin": "syllabus",
+          "source_page": 4
+        },
+        {
+          "title": "Using a Heap to Implement Heapsort",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 7,
+      "topic": "Graph ADT and Definitions; Graph Traversal: Breadth First and Depth First Traversal (BFS), (DFS); Shortest Path: Dijkstra’s Algorithm",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "Graph ADT and Definitions",
+          "origin": "syllabus",
+          "source_page": 4
+        },
+        {
+          "title": "Graph Traversal: Breadth First and Depth First Traversal (BFS), (DFS)",
+          "origin": "syllabus",
+          "source_page": 4
+        },
+        {
+          "title": "Shortest Path: Dijkstra’s Algorithm",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Participation Activities From zyBooks Textbook",
+      "title": "Participation Activities From zyBooks Textbook",
+      "kind": "homework",
+      "weight": 10.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": 3
+    },
+    {
+      "name": "Homework",
+      "title": "Homework",
+      "kind": "homework",
+      "weight": 30.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 8,
+      "source_page": 3
+    },
+    {
+      "name": "Midterm Exam",
+      "title": "Midterm Exam",
+      "kind": "midterm",
+      "weight": 30.0,
+      "due_week": null,
+      "due_date": "2024-10-30",
+      "resolved_week": 8,
+      "source_page": 3
+    },
+    {
+      "name": "Final Exam",
+      "title": "Final Exam",
+      "kind": "final",
+      "weight": 30.0,
+      "due_week": null,
+      "due_date": "2024-12-16",
+      "resolved_week": 8,
+      "source_page": 3
+    }
+  ],
+  "course_info": {
+    "code": "CMP-338",
+    "title": "Data Structures & Algorithms",
+    "credits": 4,
+    "language": "en",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": 1
+  },
+  "outcomes": [
+    {
+      "code": "",
+      "text": "Improve skills in object-oriented programming",
+      "bloom_level": "apply",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Improve understanding of recursive methods",
+      "bloom_level": "understand",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Understand a core group of basic data structures as enumerated in topics below",
+      "bloom_level": "understand",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Be able to conceptualize many programming issues at a higher level through data structures",
+      "bloom_level": "analyze",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Know the tradeoffs of each studied data structure so as to employ the appropriate one for a given situation",
+      "bloom_level": "evaluate",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Be able to write parameterized data structures using generics",
+      "bloom_level": "apply",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Be able to design algorithms that incorporate data structures for efficient handling of data",
+      "bloom_level": "create",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Be able to code algorithms involving data structures using an object oriented programming language",
+      "bloom_level": "apply",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Be able to analyze new data structures and their algorithms for asymptotic behavior",
+      "bloom_level": "analyze",
+      "source_page": 1
+    },
+    {
+      "code": "",
+      "text": "Achieve a level of maturity in the subject so that further study of data structures can be pursued independently",
+      "bloom_level": "understand",
+      "source_page": 1
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Data Abstraction and Problem Solving with Java: Walls and Mirrors",
+      "authors": "Frank M. Carrano and Janet J. Prichard",
+      "required": false,
+      "url": null,
+      "source_page": 3
+    }
+  ],
+  "meta": {
+    "raw_source": true,
+    "labelled_by": "one rater (#556); needs a second rater"
+  }
+}

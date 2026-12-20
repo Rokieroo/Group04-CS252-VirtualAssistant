@@ -3,7 +3,10 @@
 CatalogCache: the verified catalog (public data), one snapshot per process.
 Search cache: search results in the database, shared by every user and worker that
 studies the same node for 7 days (spec 11.8). Keys are node signatures built from
-course data only (app.search.node_signature), so no user data is shared.
+course data only (app.search.node_signature), so no user data is shared. A syllabus
+parse also stores the model's answer here under the hash of its whole prompt (#556): only
+a request carrying the same document text gets it back, and it holds nothing but what
+that document says.
 """
 
 import json

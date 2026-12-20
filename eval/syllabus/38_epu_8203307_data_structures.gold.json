@@ -1,0 +1,170 @@
+{
+  "id": "SYL-38",
+  "course_code": "8203307",
+  "course_name": "Nhập môn cấu trúc dữ liệu và giải thuật",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "language": "vi",
+  "level": "university",
+  "learning_outcomes": [
+    {
+      "code": "8.1",
+      "description": "Nắm rõ các khái niệm và tầm quan trọng của giải thuật, cách tổ chức dữ liệu, kiểu dữ liệu trừu tượng và đánh giá độ phức tạp thuật toán",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "8.2",
+      "description": "Có khả năng thiết kế các thuật toán ( ý tưởng, cài đặt, đánh giá độ phức tạp) về danh sách, cây, tập hợp",
+      "bloom_level": "create"
+    },
+    {
+      "code": "8.3",
+      "description": "Áp dụng các thuật toán trong lập trình để giải quyết một số bài toán sử dụng ngôn ngữ C/C++",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "8.4",
+      "description": "Có khả năng tư duy logic về cách tổ chức các cấu trúc dữ liệu phù hợp với từng bài toán cụ thể",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "8.5",
+      "description": "Đọc hiểu được các tài liệu tham khảo tiếng Việt và tiếng Anh",
+      "bloom_level": "understand"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Chương 1: Giới thiệu",
+      "estimated": true,
+      "source_page": 1,
+      "topics": [
+        {
+          "title": "Chương 1: Giới thiệu",
+          "origin": "syllabus",
+          "source_page": 1
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Chương 2: Danh sách",
+      "estimated": true,
+      "source_page": 2,
+      "topics": [
+        {
+          "title": "Chương 2: Danh sách",
+          "origin": "syllabus",
+          "source_page": 2
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Chương 3: Mô hình dữ liệu cây",
+      "estimated": true,
+      "source_page": 2,
+      "topics": [
+        {
+          "title": "Chương 3: Mô hình dữ liệu cây",
+          "origin": "syllabus",
+          "source_page": 2
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Chương 4: Mô hình dữ liệu tập hợp",
+      "estimated": true,
+      "source_page": 2,
+      "topics": [
+        {
+          "title": "Chương 4: Mô hình dữ liệu tập hợp",
+          "origin": "syllabus",
+          "source_page": 2
+        }
+      ]
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Kiểm tra – đánh giá thường xuyên, kiểm tra định kỳ",
+      "title": "Kiểm tra – đánh giá thường xuyên, kiểm tra định kỳ",
+      "kind": "quiz",
+      "weight": 30.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 5,
+      "source_page": 2
+    },
+    {
+      "name": "Thi cuối kỳ",
+      "title": "Thi cuối kỳ",
+      "kind": "final",
+      "weight": 70.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 5,
+      "source_page": 3
+    }
+  ],
+  "course_info": {
+    "code": "8203307",
+    "title": "Nhập môn cấu trúc dữ liệu và giải thuật",
+    "credits": 2,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": 1
+  },
+  "outcomes": [
+    {
+      "code": "8.1",
+      "text": "Nắm rõ các khái niệm và tầm quan trọng của giải thuật, cách tổ chức dữ liệu, kiểu dữ liệu trừu tượng và đánh giá độ phức tạp thuật toán",
+      "bloom_level": "understand",
+      "source_page": 1
+    },
+    {
+      "code": "8.2",
+      "text": "Có khả năng thiết kế các thuật toán ( ý tưởng, cài đặt, đánh giá độ phức tạp) về danh sách, cây, tập hợp",
+      "bloom_level": "create",
+      "source_page": 1
+    },
+    {
+      "code": "8.3",
+      "text": "Áp dụng các thuật toán trong lập trình để giải quyết một số bài toán sử dụng ngôn ngữ C/C++",
+      "bloom_level": "apply",
+      "source_page": 1
+    },
+    {
+      "code": "8.4",
+      "text": "Có khả năng tư duy logic về cách tổ chức các cấu trúc dữ liệu phù hợp với từng bài toán cụ thể",
+      "bloom_level": "analyze",
+      "source_page": 1
+    },
+    {
+      "code": "8.5",
+      "text": "Đọc hiểu được các tài liệu tham khảo tiếng Việt và tiếng Anh",
+      "bloom_level": "understand",
+      "source_page": 1
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Cấu trúc dữ liệu và giải thuật",
+      "authors": "Đinh Mạnh Tường",
+      "required": true,
+      "url": null,
+      "source_page": 1
+    }
+  ],
+  "meta": {
+    "raw_source": true,
+    "labelled_by": "one rater (#556); needs a second rater"
+  }
+}

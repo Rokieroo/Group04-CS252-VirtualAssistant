@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 
 from app.llm.base import LLMClient, LLMResult, ModelNotFoundError, RetryableError
+from app.llm.cached import CachedLLM
 from app.llm.fake import FakeLLM
 from app.llm.metered import MeteredLLM
 from app.llm.telemetry import (
@@ -22,6 +23,7 @@ DEFAULT_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")  # or
 DEFAULT_VISION_MODELS = ("gemini-3.1-flash-lite",)  # read PDF pages as images
 
 __all__ = [
+    "CachedLLM",
     "FakeLLM",
     "LLMClient",
     "LLMResult",

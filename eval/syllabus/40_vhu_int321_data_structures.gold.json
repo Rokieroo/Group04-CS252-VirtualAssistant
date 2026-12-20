@@ -1,0 +1,283 @@
+{
+  "id": "SYL-40",
+  "course_code": "INT321",
+  "course_name": "Cấu trúc dữ liệu và giải thuật",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "language": "vi",
+  "level": "university",
+  "learning_outcomes": [
+    {
+      "code": "CLO1",
+      "description": "Giải quyết vấn đề dựa trên các kỹ năng định lượng và kiến thức về logic cơ bản.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO2",
+      "description": "Phân tích các vấn đề trong thực tế dựa trên kiến thức cơ bản về khoa học tự nhiên, phương pháp tính toán.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO3",
+      "description": "Trình bày được các kiến thức trải nghiệm ngành nghề, các kiến thức cơ bản và phương pháp học tập của chuyên ngành.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CLO4",
+      "description": "Sử dụng các ngôn ngữ lập trình thông dụng, kỹ thuật lập trình, phương pháp lập trình, công nghệ lập trình thông dụng, tổ chức dữ liệu và thuật toán. Giải quyết các vấn đề cơ bản trong lĩnh vực công nghệ thông tin",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO5",
+      "description": "Hiểu rõ kiến thức môn học, hệ điều hành. Phát hiện và sửa đổi, giải quyết được các lỗi lập trình.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CLO6",
+      "description": "Tham gia làm việc nhóm và có những đóng góp mang lại hiệu quả.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO7",
+      "description": "Sử dụng các ứng dụng CNTT thành thạo.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO8",
+      "description": "Xác định, so sánh các công nghệ mới, các xu thế phát triển trong quá trình học tập.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CLO9",
+      "description": "Thực hiện thành thạo các kỹ năng nghiệp vụ chuyên môn, chuyên ngành.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO10",
+      "description": "Giữ gìn đạo đức nghề nghiệp.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO11",
+      "description": "Có ý thức đóng góp tạo ra những sản phẩm có giá trị, góp phần thúc đẩy sự phát triển khoa học và kỹ thuật đất nước.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CLO12",
+      "description": "Có thói quen học tập suốt đời.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Chương 1 TỔNG QUAN VỀ CẤU TRÚC DỮ LIỆU VÀ GIẢI THUẬT",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "Chương 1 TỔNG QUAN VỀ CẤU TRÚC DỮ LIỆU VÀ GIẢI THUẬT",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Chương 2 THUẬT TOÁN SẮP XẾP",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "Chương 2 THUẬT TOÁN SẮP XẾP",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Chương 3 TÌM KIẾM",
+      "estimated": true,
+      "source_page": 4,
+      "topics": [
+        {
+          "title": "Chương 3 TÌM KIẾM",
+          "origin": "syllabus",
+          "source_page": 4
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Chương 4 DANH SÁCH LIÊN KẾT",
+      "estimated": true,
+      "source_page": 5,
+      "topics": [
+        {
+          "title": "Chương 4 DANH SÁCH LIÊN KẾT",
+          "origin": "syllabus",
+          "source_page": 5
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Chương 5 STACK VÀ QUEUE",
+      "estimated": true,
+      "source_page": 5,
+      "topics": [
+        {
+          "title": "Chương 5 STACK VÀ QUEUE",
+          "origin": "syllabus",
+          "source_page": 5
+        }
+      ]
+    },
+    {
+      "week": 6,
+      "topic": "Chương 6 CẤU TRÚC CÂY",
+      "estimated": true,
+      "source_page": 5,
+      "topics": [
+        {
+          "title": "Chương 6 CẤU TRÚC CÂY",
+          "origin": "syllabus",
+          "source_page": 5
+        }
+      ]
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Điểm chuyên cần",
+      "title": "Điểm chuyên cần",
+      "kind": "other",
+      "weight": 10.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 7,
+      "source_page": 9
+    },
+    {
+      "name": "Điểm thi thực hành",
+      "title": "Điểm thi thực hành",
+      "kind": "lab",
+      "weight": 30.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 7,
+      "source_page": 9
+    },
+    {
+      "name": "Điểm thi kết thúc học phần",
+      "title": "Điểm thi kết thúc học phần",
+      "kind": "final",
+      "weight": 60.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 7,
+      "source_page": 9
+    }
+  ],
+  "course_info": {
+    "code": "INT321",
+    "title": "Cấu trúc dữ liệu và giải thuật",
+    "credits": 3,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": 1
+  },
+  "outcomes": [
+    {
+      "code": "CLO1",
+      "text": "Giải quyết vấn đề dựa trên các kỹ năng định lượng và kiến thức về logic cơ bản.",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "CLO2",
+      "text": "Phân tích các vấn đề trong thực tế dựa trên kiến thức cơ bản về khoa học tự nhiên, phương pháp tính toán.",
+      "bloom_level": "analyze",
+      "source_page": 2
+    },
+    {
+      "code": "CLO3",
+      "text": "Trình bày được các kiến thức trải nghiệm ngành nghề, các kiến thức cơ bản và phương pháp học tập của chuyên ngành.",
+      "bloom_level": "understand",
+      "source_page": 2
+    },
+    {
+      "code": "CLO4",
+      "text": "Sử dụng các ngôn ngữ lập trình thông dụng, kỹ thuật lập trình, phương pháp lập trình, công nghệ lập trình thông dụng, tổ chức dữ liệu và thuật toán. Giải quyết các vấn đề cơ bản trong lĩnh vực công nghệ thông tin",
+      "bloom_level": "apply",
+      "source_page": 2
+    },
+    {
+      "code": "CLO5",
+      "text": "Hiểu rõ kiến thức môn học, hệ điều hành. Phát hiện và sửa đổi, giải quyết được các lỗi lập trình.",
+      "bloom_level": "understand",
+      "source_page": 3
+    },
+    {
+      "code": "CLO6",
+      "text": "Tham gia làm việc nhóm và có những đóng góp mang lại hiệu quả.",
+      "bloom_level": "apply",
+      "source_page": 3
+    },
+    {
+      "code": "CLO7",
+      "text": "Sử dụng các ứng dụng CNTT thành thạo.",
+      "bloom_level": "apply",
+      "source_page": 3
+    },
+    {
+      "code": "CLO8",
+      "text": "Xác định, so sánh các công nghệ mới, các xu thế phát triển trong quá trình học tập.",
+      "bloom_level": "analyze",
+      "source_page": 3
+    },
+    {
+      "code": "CLO9",
+      "text": "Thực hiện thành thạo các kỹ năng nghiệp vụ chuyên môn, chuyên ngành.",
+      "bloom_level": "apply",
+      "source_page": 3
+    },
+    {
+      "code": "CLO10",
+      "text": "Giữ gìn đạo đức nghề nghiệp.",
+      "bloom_level": "apply",
+      "source_page": 3
+    },
+    {
+      "code": "CLO11",
+      "text": "Có ý thức đóng góp tạo ra những sản phẩm có giá trị, góp phần thúc đẩy sự phát triển khoa học và kỹ thuật đất nước.",
+      "bloom_level": "apply",
+      "source_page": 3
+    },
+    {
+      "code": "CLO12",
+      "text": "Có thói quen học tập suốt đời.",
+      "bloom_level": "apply",
+      "source_page": 3
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Giáo trình Cấu Trúc Dữ Liệu",
+      "authors": "Trần Hạnh Nhi, Dương Anh Đức",
+      "required": true,
+      "url": null,
+      "source_page": 9
+    }
+  ],
+  "meta": {
+    "raw_source": true,
+    "labelled_by": "one rater (#556); needs a second rater"
+  }
+}

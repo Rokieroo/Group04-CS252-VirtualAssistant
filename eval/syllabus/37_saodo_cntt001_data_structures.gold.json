@@ -1,0 +1,204 @@
+{
+  "id": "SYL-37",
+  "course_code": "CNTT 001",
+  "course_name": "Cấu trúc dữ liệu và giải thuật",
+  "input_type": "outcomes_or_topics",
+  "domain": "it_cs",
+  "offline_parse": false,
+  "weeks_inferred": true,
+  "language": "vi",
+  "level": "university",
+  "learning_outcomes": [
+    {
+      "code": "CĐR1.1",
+      "description": "Trình bày được các kiến thức về thuật toán và cấu trúc dữ liệu như: Các khái niệm, độ phức tạp thuật toán, cấu trúc dữ liệu đơn giản, thuật toán sắp xếp và tìm kiếm, cây nhị phân, cân bằng hoàn toàn, cây AVL, đồ thị.",
+      "bloom_level": "understand"
+    },
+    {
+      "code": "CĐR1.2",
+      "description": "Vận dụng kiến thức về cấu trúc dữ liệu, giải thuật, chiến lược thiết kế giải thuật để giải bài toán trên máy tính.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CĐR2.1",
+      "description": "Biểu diễn được bài toán thực tế bằng cấu trúc dữ liệu phù hợp sử dụng: Mảng, danh sách liên kết, ngăn xếp, hàng đợi, cây hoặc đồ thị.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CĐR2.2",
+      "description": "Phân tích cơ sở dữ liệu để lựa chọn hoặc thiết kế được giải thuật phù hợp cho bài toán.",
+      "bloom_level": "analyze"
+    },
+    {
+      "code": "CĐR3.1",
+      "description": "Có khả năng làm việc độc lập hoặc làm việc theo nhóm, chịu trách nhiệm cá nhân và trách nhiệm đối với nhóm trong điều kiện làm việc thay đổi.",
+      "bloom_level": "apply"
+    },
+    {
+      "code": "CĐR3.2",
+      "description": "Tự tin khi trình bày các vấn đề, phương pháp giải bài toán.",
+      "bloom_level": "apply"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1,
+      "topic": "Chương 1. Thuật toán và cấu trúc dữ liệu",
+      "estimated": true,
+      "source_page": 6,
+      "topics": [
+        {
+          "title": "Chương 1. Thuật toán và cấu trúc dữ liệu",
+          "origin": "syllabus",
+          "source_page": 6
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "topic": "Chương 2. Các cấu trúc dữ liệu cơ bản",
+      "estimated": true,
+      "source_page": 7,
+      "topics": [
+        {
+          "title": "Chương 2. Các cấu trúc dữ liệu cơ bản",
+          "origin": "syllabus",
+          "source_page": 7
+        }
+      ]
+    },
+    {
+      "week": 3,
+      "topic": "Chương 3. Sắp xếp và tìm kiếm",
+      "estimated": true,
+      "source_page": 7,
+      "topics": [
+        {
+          "title": "Chương 3. Sắp xếp và tìm kiếm",
+          "origin": "syllabus",
+          "source_page": 7
+        }
+      ]
+    },
+    {
+      "week": 4,
+      "topic": "Chương 4. Cây (tree)",
+      "estimated": true,
+      "source_page": 8,
+      "topics": [
+        {
+          "title": "Chương 4. Cây (tree)",
+          "origin": "syllabus",
+          "source_page": 8
+        }
+      ]
+    },
+    {
+      "week": 5,
+      "topic": "Chương 5. Đồ thị",
+      "estimated": true,
+      "source_page": 9,
+      "topics": [
+        {
+          "title": "Chương 5. Đồ thị",
+          "origin": "syllabus",
+          "source_page": 9
+        }
+      ]
+    }
+  ],
+  "assessments": [
+    {
+      "name": "Điểm kiểm tra thường xuyên; điểm đánh giá nhận thức và thái độ; điểm chuyên cần.",
+      "title": "Điểm kiểm tra thường xuyên; điểm đánh giá nhận thức và thái độ; điểm chuyên cần.",
+      "kind": "other",
+      "weight": 20.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": 5
+    },
+    {
+      "name": "Điểm kiểm tra giữa học phần",
+      "title": "Điểm kiểm tra giữa học phần",
+      "kind": "midterm",
+      "weight": 30.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": 5
+    },
+    {
+      "name": "Điểm thi kết thúc học phần",
+      "title": "Điểm thi kết thúc học phần",
+      "kind": "final",
+      "weight": 50.0,
+      "due_week": null,
+      "due_date": null,
+      "resolved_week": 6,
+      "source_page": 6
+    }
+  ],
+  "course_info": {
+    "code": "CNTT 001",
+    "title": "Cấu trúc dữ liệu và giải thuật",
+    "credits": 3,
+    "language": "vi",
+    "term_start": null,
+    "term_end": null,
+    "description": null,
+    "source_page": 1
+  },
+  "outcomes": [
+    {
+      "code": "CĐR1.1",
+      "text": "Trình bày được các kiến thức về thuật toán và cấu trúc dữ liệu như: Các khái niệm, độ phức tạp thuật toán, cấu trúc dữ liệu đơn giản, thuật toán sắp xếp và tìm kiếm, cây nhị phân, cân bằng hoàn toàn, cây AVL, đồ thị.",
+      "bloom_level": "understand",
+      "source_page": 3
+    },
+    {
+      "code": "CĐR1.2",
+      "text": "Vận dụng kiến thức về cấu trúc dữ liệu, giải thuật, chiến lược thiết kế giải thuật để giải bài toán trên máy tính.",
+      "bloom_level": "apply",
+      "source_page": 3
+    },
+    {
+      "code": "CĐR2.1",
+      "text": "Biểu diễn được bài toán thực tế bằng cấu trúc dữ liệu phù hợp sử dụng: Mảng, danh sách liên kết, ngăn xếp, hàng đợi, cây hoặc đồ thị.",
+      "bloom_level": "apply",
+      "source_page": 4
+    },
+    {
+      "code": "CĐR2.2",
+      "text": "Phân tích cơ sở dữ liệu để lựa chọn hoặc thiết kế được giải thuật phù hợp cho bài toán.",
+      "bloom_level": "analyze",
+      "source_page": 4
+    },
+    {
+      "code": "CĐR3.1",
+      "text": "Có khả năng làm việc độc lập hoặc làm việc theo nhóm, chịu trách nhiệm cá nhân và trách nhiệm đối với nhóm trong điều kiện làm việc thay đổi.",
+      "bloom_level": "apply",
+      "source_page": 4
+    },
+    {
+      "code": "CĐR3.2",
+      "text": "Tự tin khi trình bày các vấn đề, phương pháp giải bài toán.",
+      "bloom_level": "apply",
+      "source_page": 4
+    }
+  ],
+  "program_courses": [],
+  "textbooks": [
+    {
+      "title": "Cấu trúc dữ liệu và thuật toán",
+      "authors": "Nguyễn Đức Nghĩa",
+      "required": true,
+      "url": null,
+      "source_page": 6
+    }
+  ],
+  "meta": {
+    "raw_source": true,
+    "labelled_by": "one rater (#556); needs a second rater"
+  }
+}

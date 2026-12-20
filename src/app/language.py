@@ -40,6 +40,13 @@ def teaching_language(text: str) -> str | None:
     return "en" if stated in {"tiếng anh", "english"} else "vi"
 
 
+def document_language(text: str) -> str | None:
+    """`en` or `vi` for a whole document: its stated language of instruction, else the
+    language of its letters; None when neither tells."""
+    language = teaching_language(text) or detect_language(text)
+    return language if language in {"en", "vi"} else None
+
+
 def program_language(raw_text: str, titles: Iterable[str]) -> str | None:
     """A curriculum's language: the stated language of instruction, else most titles'."""
     stated = teaching_language(raw_text)

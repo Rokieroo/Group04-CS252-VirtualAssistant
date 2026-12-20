@@ -410,6 +410,8 @@ const syEn = {
   weeksRange: (range: string) => `Weeks ${range}`,
   ungroundedMsg: (where: string) =>
     `Some extracted details in ${where} could not be matched to the source page — please review and edit if needed.`,
+  unverifiedMsg: (where: string, passage: string) =>
+    `A value in ${where} is not written word for word on its page. Closest text there: “${passage}”. Tick to keep it, or delete it.`,
   missingSourceMsg: (where: string) =>
     `Some extracted details in ${where} have no verified source page — please check and edit if needed.`,
   estimated: "Estimated week",
@@ -542,6 +544,8 @@ const syVi: typeof syEn = {
   weeksRange: (range) => `Tuần ${range}`,
   ungroundedMsg: (where) =>
     `Một số nội dung trong phần ${where} chưa đối chiếu được với trang nguồn — vui lòng kiểm tra và chỉnh sửa nếu cần.`,
+  unverifiedMsg: (where, passage) =>
+    `Một giá trị trong phần ${where} không khớp nguyên văn với trang nguồn. Đoạn gần nhất: “${passage}”. Đánh dấu để giữ, hoặc xóa giá trị đó.`,
   missingSourceMsg: (where) =>
     `Một số nội dung trong phần ${where} chưa có trang nguồn xác thực — vui lòng kiểm tra và chỉnh sửa nếu cần.`,
   estimated: "Tuần ước tính",

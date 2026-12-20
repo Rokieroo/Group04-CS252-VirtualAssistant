@@ -8,6 +8,7 @@ import { labelsFor, syLabelsFor } from "./labels";
 import { buildModel, COL, examLayout, short, viewBox, weekX, workspaceFromParts, type RoadmapModel } from "./model";
 import Roadmap from "./Roadmap";
 import { RoadmapGraph } from "./RoadmapViews";
+import { formatWeekPaths, pruneWarningsAt } from "./syllabusDraft";
 import Syllabus from "./Syllabus";
 
 const me = { id: "u1", name: "Minh Anh", email: "m@example.com", account_level: "university" };
@@ -725,6 +726,36 @@ it("hides raw backend grounding logs, groups repeated week warnings, jumps to se
   await waitFor(() => expect(confirmBtn.disabled).toBe(false));
 });
 
+it("shows each value kept for review with its closest page text until the learner keeps it (#556)", async () => {
+  sessionStorage.setItem(
+    "pathly.syllabusDraft.c1",
+    JSON.stringify({
+      course_id: "c1",
+      status: "draft",
+      weeks: [{ week: 1, topics: ["Intro"] }],
+      outcomes: [
+        { code: "CLO1", description: "Analyse sorting algorithms" },
+        { code: "CLO2", description: "Design hash tables" },
+      ],
+      assessments: [{ name: "Final", weight: 100, due_week: 1 }],
+      textbooks: [],
+      warnings: [
+        { code: "unverified_field", message: 'Not written word for word on page 2; the closest text there is "analyse sorting and searching algorithms". Keep it or remove it.', blocking: true, path: "outcomes.0" },
+        { code: "unverified_field", message: 'Not written word for word on page 2; the closest text there is "design and use hash tables". Keep it or remove it.', blocking: true, path: "outcomes.1" },
+      ],
+    }),
+  );
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
+  const confirmBtn = (await screen.findByRole("button", { name: "Confirm syllabus" })) as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(true);
+  expect(screen.getByText(/“analyse sorting and searching algorithms”/)).toBeTruthy();
+  expect(screen.getByText(/“design and use hash tables”/)).toBeTruthy();
+  const acks = screen.getAllByLabelText("I checked the source page and verified these values.");
+  expect(acks).toHaveLength(2);
+  acks.forEach((box) => fireEvent.click(box));
+  await waitFor(() => expect(confirmBtn.disabled).toBe(false));
+});
+
 it("supports adding, editing, and removing rows across all 5 syllabus blocks", async () => {
   let posted: {
     parsed: {
@@ -1069,6 +1100,102 @@ it("clamps a zoomed camera when the roadmap shrinks (#524)", () => {
   expect(y).toBeLessThanOrEqual(small.y + small.h - h + 1e-6);
   expect(x).toBeGreaterThanOrEqual(small.x);
   expect(y).toBeGreaterThanOrEqual(small.y);
+});
+
+it("formats nested week topic warning paths as the week label", () => {
+  const weeks = [
+    { week: 1, topics: ["Intro"] },
+    { week: 2, topics: ["Arrays"] },
+    { week: 3, topics: ["Trees", "Graphs"] },
+  ];
+  expect(formatWeekPaths(["weeks.2.topics.1"], weeks, syLabelsFor(false))).toBe("Week 3");
+  expect(formatWeekPaths(["weeks.0.topics.0", "weeks.1"], weeks, syLabelsFor(false))).toBe("Weeks 1–2");
+});
+
+it("prunes and re-indexes unverified_field warnings and reviewed keys on week removal", () => {
+  const draft = {
+    id: "",
+    course_id: "c1",
+    file_name: "s.pdf",
+    pages: 1,
+    raw_text: "",
+    status: "draft" as const,
+    outcomes: [],
+    weeks: [],
+    assessments: [],
+    textbooks: [],
+    warnings: [
+      { code: "unverified_field", message: "w0", blocking: true, path: "weeks.0.topics.0" },
+      { code: "unverified_field", message: "w1", blocking: true, path: "weeks.1.topics.1" },
+      { code: "unverified_field", message: "w2", blocking: true, path: "weeks.2" },
+    ],
+    reviewed_warnings: ["unverified_field:weeks.0.topics.0", "unverified_field:weeks.1.topics.1"],
+  };
+  const next = pruneWarningsAt(draft, "weeks", 0);
+  expect(next.warnings.map((w) => w.path)).toEqual(["weeks.0.topics.1", "weeks.1"]);
+  expect(next.reviewed_warnings).toEqual(["unverified_field:weeks.0.topics.1"]);
+});
+
+it("clears and re-indexes unverified_field warnings when deleting rows in Syllabus", async () => {
+  sessionStorage.setItem(
+    "pathly.syllabusDraft.c1",
+    JSON.stringify({
+      course_id: "c1",
+      status: "draft",
+      weeks: [
+        { week: 1, topics: ["Custom bad", "Custom ok"], topic_details: [{ origin: "user_custom" }, { origin: "user_custom" }] },
+        { week: 2, topics: ["Custom week"], topic_details: [{ origin: "user_custom" }] },
+      ],
+      outcomes: [
+        { code: "CLO1", description: "Bad outcome", source_page: 1 },
+        { code: "CLO2", description: "Second outcome", source_page: 1 },
+      ],
+      assessments: [
+        { name: "Quiz", weight: 50, due_week: 1, source_page: 1 },
+        { name: "Final", weight: 50, due_week: 2, source_page: 1 },
+      ],
+      textbooks: [
+        { title: "Book A", author: "Author A", required: true, source_page: 1 },
+        { title: "Book B", author: "Author B", required: true, source_page: 1 },
+      ],
+      warnings: [
+        { code: "unverified_field", message: 'Not written word for word; "close clo1"', blocking: true, path: "outcomes.0" },
+        { code: "unverified_field", message: 'Not written word for word; "close clo2"', blocking: true, path: "outcomes.1" },
+        { code: "unverified_field", message: 'Not written word for word; "close topic"', blocking: true, path: "weeks.0.topics.0" },
+        { code: "unverified_field", message: 'Not written word for word; "close assess"', blocking: true, path: "assessments.0" },
+        { code: "unverified_field", message: 'Not written word for word; "close book"', blocking: true, path: "textbooks.0" },
+      ],
+      reviewed_warnings: ["unverified_field:outcomes.1"],
+    }),
+  );
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
+  const confirmBtn = (await screen.findByRole("button", { name: "Confirm syllabus" })) as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(true);
+
+  // Deleting the unverified custom topic clears its warning.
+  expect(screen.getByText(/close topic/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Remove topic Custom bad" }));
+  await waitFor(() => expect(screen.queryByText(/close topic/)).toBeNull());
+
+  // Deleting outcomes.0 clears its warning while keeping outcomes.1 (now outcomes.0) reviewed!
+  const tabs = screen.getByRole("tablist", { name: "Syllabus sections" });
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Outcomes/ }));
+  expect(screen.getByText(/close clo1/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Remove CLO1" }));
+  await waitFor(() => expect(screen.queryByText(/close clo1/)).toBeNull());
+  expect(screen.queryByText(/close clo2/)).toBeNull();
+
+  // Deleting assessments.0 clears its warning.
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Assessments/ }));
+  expect(screen.getByText(/close assess/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Remove Quiz" }));
+  await waitFor(() => expect(screen.queryByText(/close assess/)).toBeNull());
+
+  // Deleting textbooks.0 clears its warning.
+  fireEvent.click(within(tabs).getByRole("tab", { name: /Textbooks/ }));
+  expect(screen.getByText(/close book/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Remove Book A" }));
+  await waitFor(() => expect(screen.queryByText(/close book/)).toBeNull());
 });
 
 it("validates manually typed term dates and keeps DateField controls accessible (#565)", async () => {

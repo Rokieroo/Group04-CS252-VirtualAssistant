@@ -34,6 +34,7 @@ from app.concepts import comparison_key
 from app.ingest import detect_media_type, extract_pages
 from app.llm import ModelNotFoundError, RetryableError, get_client, is_live_client
 from app.syllabus import INPUT_TYPES, NotASyllabus, extract_syllabus, preview_syllabus
+from app.syllabus.preview_validate import _validate
 
 DATASET = ROOT / "eval" / "syllabus"
 FIELDS = ("weeks", "topics", "milestones", "weights")
@@ -205,6 +206,115 @@ def classification_summary(records: list[tuple[str, str]]) -> dict:
     }
 
 
+def _words(text: str) -> set[str]:
+    return set(comparison_key(text).split())
+
+
+def _cite(row: dict, text: str, page_words: list[set[str]]) -> int:
+    """The gold page, else the page sharing the most words with ``text`` (a careful reader's cite)."""
+    if row.get("source_page"):
+        return row["source_page"]
+    wanted = _words(text)
+    return max(range(len(page_words)), key=lambda i: (len(wanted & page_words[i]), -i)) + 1
+
+
+def gold_answer(gold: dict, pages: list[str]) -> dict:
+    """The gold record written as a perfect model answer, in the extractor's JSON shape."""
+    page_words = [_words(p) for p in pages]
+    assessments = []
+    for a in gold["assessments"]:
+        row = {"title": a["title"], "kind": a["kind"], "source_page": _cite(a, a["title"], page_words)}
+        if a.get("weight") is not None:
+            row["weight"] = float(a["weight"])
+        if a.get("due_week"):
+            row["due"] = f"Week {a['due_week']}"
+        elif a.get("due_date"):
+            row["due"] = a["due_date"]
+        assessments.append(row)
+    return {
+        "outcomes": [
+            {"code": o.get("code") or None, "text": o["text"], "bloom_level": o["bloom_level"],
+             "source_page": _cite(o, o["text"], page_words)}
+            for o in gold.get("outcomes", [])
+        ],
+        "weeks": [
+            {"week": w["week"], "topics": [t["title"] for t in w["topics"]],
+             "estimated": bool(w.get("estimated")),
+             "source_page": _cite(w, " ".join(t["title"] for t in w["topics"]), page_words)}
+            for w in gold["weeks"]
+        ],
+        "assessments": assessments,
+    }
+
+
+GROUNDED = ("outcomes", "topics", "assessments")
+
+
+def ground_counts(gold: dict, parsed: dict, warnings: list) -> Counter:
+    """How much of the gold answer validation keeps as verified, per section."""
+    flagged = {w.path for w in warnings if w.code == "unverified_field"}
+    counts: Counter = Counter()
+    counts["outcomes_gold"] = len(gold.get("outcomes", []))
+    counts["outcomes_kept"] = sum(
+        f"outcomes.{i}" not in flagged for i in range(len(parsed["outcomes"]))
+    )
+    weeks = {w["week"]: (i, w) for i, w in enumerate(parsed["weeks"])}
+    for w in gold["weeks"]:
+        index, kept = weeks.get(w["week"], (None, {"topics": []}))
+        verified = [
+            t for j, t in enumerate(kept["topics"])
+            if f"weeks.{index}.topics.{j}" not in flagged
+        ]
+        for t in w["topics"]:
+            counts["topics_gold"] += 1
+            title_key = comparison_key(t["title"])
+            counts["topics_kept"] += any(
+                bool(k := comparison_key(piece)) and k in title_key for piece in verified
+            )
+    counts["assessments_gold"] = len(gold["assessments"])
+    by_title = {
+        a["title"]: a for i, a in enumerate(parsed["assessments"])
+        if f"assessments.{i}" not in flagged
+    }
+    for a in gold["assessments"]:
+        kept = by_title.get(a["title"])
+        counts["assessments_kept"] += kept is not None and (
+            a.get("weight") is None or "weight" in kept
+        )
+    return counts
+
+
+def _ratio(counts: Counter, name: str) -> float:
+    return counts[f"{name}_kept"] / counts[f"{name}_gold"] if counts[f"{name}_gold"] else 1.0
+
+
+def ground_gold(golds: list[tuple[Path, dict]]) -> int:
+    """Pass each gold answer through preview validation: no LLM, so it runs in CI (#556).
+
+    Gemini reads real PDFs well; what lost CLOs and weights was validation rejecting correct
+    answers whose wording the PDF text layer breaks across lines and cells.
+    """
+    raw: Counter = Counter()
+    print("| syllabus | file | " + " | ".join(GROUNDED) + " | blocking |")
+    print("| --- | --- |" + " ---: |" * (len(GROUNDED) + 1))
+    for gold_file, gold in golds:
+        path, pages = _read_document_pages(gold_file)
+        parsed, warnings = _validate(gold_answer(gold, pages), pages)
+        counts = ground_counts(gold, parsed, warnings)
+        if path.suffix != ".txt":
+            raw += counts
+        blocking = sum(w.blocking for w in warnings)
+        cells = " | ".join(
+            f"{counts[f'{n}_kept']}/{counts[f'{n}_gold']}" for n in GROUNDED
+        )
+        print(f"| {gold['id']} | {path.suffix} | {cells} | {blocking} |")
+    ratios = {name: _ratio(raw, name) for name in GROUNDED}
+    print("\nRaw PDF/DOCX kept: " + ", ".join(f"{n} {v:.1%}" for n, v in ratios.items()))
+    ok = min(ratios.values()) >= TARGET
+    print(f"Target >= {TARGET:.0%} kept in every section: {'met' if ok else 'not met'}")
+    return 0 if ok else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dir", type=Path, default=DATASET)
@@ -213,6 +323,12 @@ def main() -> int:
         "--offline",
         action="store_true",
         help="run deterministic preview_syllabus(..., None) instead of live LLM extraction",
+    )
+    parser.add_argument(
+        "--ground-gold",
+        action="store_true",
+        help="validate each gold answer against its document's pages (no LLM) and report "
+        "how much of it is kept",
     )
     parser.add_argument("--refuse", type=Path, action="append", default=[],
                         help="a file that must be refused as not_a_syllabus (repeatable)")
@@ -229,6 +345,8 @@ def main() -> int:
     if unmigrated:
         print("Gold records without input_type (migrate them per SCHEMA.md): " + ", ".join(unmigrated))
         return 1
+    if args.ground_gold:
+        return ground_gold(golds)
 
     llm = None
     if not args.offline:
