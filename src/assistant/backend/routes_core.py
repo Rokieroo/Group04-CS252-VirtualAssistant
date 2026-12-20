@@ -39,8 +39,8 @@ from app.roadmap import (
     prerequisites,
     week_sort_key,
 )
-from app.roadmap.duration import allocate_durations, weekly_minutes
 from app.roadmap.builder import propose_prerequisites_outcome
+from app.roadmap.duration import allocate_durations, weekly_minutes
 from app.roadmap.graph import would_create_cycle_adjacency
 from app.syllabus import (
     extract_topic_pages,
