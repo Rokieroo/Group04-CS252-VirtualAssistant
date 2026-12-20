@@ -18,6 +18,7 @@ from test_catalog_verification import make_admin
 
 from app.catalog.demand import SyllabusDemand
 from app.catalog.pointers import Pointer, load_pointers
+from app.catalog.sources import load_sources
 from app.llm import FakeLLM
 from app.vetting import fetch, links
 from assistant.backend import maintenance
@@ -79,9 +80,15 @@ def mastery(client, headers, roadmap_id, node_id):
 
 
 def test_the_reviewed_pointers_are_valid_link_only_and_no_ai_ingest():
+    sources = load_sources()
     loaded = load_pointers()
     assert loaded and len({p.id for p in loaded}) == len(loaded)
-    assert all(p.no_ai_ingest and p.license == "CC-BY-NC-SA-4.0" for p in loaded)
+    assert all(
+        p.no_ai_ingest
+        and p.provider in sources.providers
+        and p.license in sources.providers[p.provider].licenses
+        for p in loaded
+    )
 
 
 @pytest.mark.parametrize("field", ["prompt", "choices", "answer", "solution"])
@@ -171,16 +178,27 @@ def test_a_no_ai_ingest_page_is_never_downloaded_or_prompted(app, client, header
     )
     assert reviewed.status_code == 201, reviewed.text
     client.get(f"/api/v1/roadmaps/{roadmap['id']}/graph", headers=headers)
+    sources = load_sources()
+    all_pointers = load_pointers()
+    automated_pointers = [p for p in all_pointers if sources.providers[p.provider].automated]
+    manual_hosts = {
+        httpx.URL(p.url).host for p in all_pointers if not sources.providers[p.provider].automated
+    }
     with app.state.database.sessions() as db:
-        assert maintenance.check_pointer_links(db, {}, clock[0])["checked"] == len(load_pointers())
+        total_checked = 0
+        while (batch := maintenance.check_pointer_links(db, {}, clock[0])["checked"]) > 0:
+            total_checked += batch
+        assert total_checked == len(automated_pointers)
         db.commit()
 
-    openstax = [r for r in requests if r[1] == "openstax.org"]
-    assert {path for _, _, path in openstax} == {
-        httpx.URL(p.url).path for p in load_pointers()
+    automated_hosts = {httpx.URL(p.url).host for p in automated_pointers}
+    checked = [r for r in requests if r[1] in automated_hosts]
+    assert {(host, path) for _, host, path in checked} == {
+        (httpx.URL(p.url).host, httpx.URL(p.url).path) for p in automated_pointers
     }
-    assert {method for method, _, _ in openstax} == {"HEAD"}  # the status, never the page
-    leaked = [p for p in prompts for pointer in load_pointers() if pointer.url in p]
+    assert {method for method, _, _ in checked} == {"HEAD"}  # the status, never the page
+    assert not any(host in manual_hosts for _, host, _ in requests)  # automated=false skipped
+    leaked = [p for p in prompts for pointer in all_pointers if pointer.url in p]
     assert not leaked and not any("openstax" in p.casefold() for p in prompts)
 
 
@@ -205,7 +223,8 @@ def test_a_dead_pointer_stops_showing_after_two_checks(app, client, headers, clo
     seed(app)
     for day in range(2):
         with app.state.database.sessions() as db:
-            maintenance.check_pointer_links(db, {}, clock[0] + timedelta(days=day))
+            while maintenance.check_pointer_links(db, {}, clock[0] + timedelta(days=day))["checked"]:
+                pass
             db.commit()
         assert bool(pointers(client, headers, node["id"])) is (day == 0)
 
