@@ -852,3 +852,135 @@ def test_attempt_score_nudge_is_linked_to_roadmap_and_deleted_with_course(
     assert deleted.status_code == 204
     with app.state.database.sessions() as db:
         assert db.scalars(select(Notification)).all() == []
+
+
+def test_generate_roadmap_allocates_durations_from_user_weekly_hours(app, client, headers):
+    from assistant.backend.models import CourseInfo
+
+    pref_res = client.patch(
+        "/api/v1/me/learning-preferences",
+        headers=headers,
+        json={"weekly_hours": 5},
+    )
+    assert pref_res.status_code == 200, pref_res.text
+
+    c_res = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Algorithms", "language": "en", "level": "university"},
+    )
+    assert c_res.status_code == 201, c_res.text
+    course_id = c_res.json()["id"]
+    with app.state.database.sessions() as db:
+        db.add(CourseInfo(course_id=course_id, credits=2))
+        db.commit()
+
+    s_res = client.post(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={
+            "raw_text": (
+                "Week 1: Asymptotic Analysis; Recurrences\n"
+                "Week 2: Sorting"
+            ),
+        },
+    )
+    assert s_res.status_code == 201, s_res.text
+
+    r_res = client.post(
+        f"/api/v1/courses/{course_id}/roadmap:generate",
+        headers=headers,
+        json={},
+    )
+    assert r_res.status_code == 201, r_res.text
+    nodes = r_res.json()["nodes"]
+    week1 = [n for n in nodes if n["type"] == "topic" and n["week"] == 1]
+    week2 = [n for n in nodes if n["type"] == "topic" and n["week"] == 2]
+    assert len(week1) == 2
+    assert len(week2) == 1
+    assert sum(n["duration_minutes"] for n in week1) == 300
+    assert week2[0]["duration_minutes"] == 300
+
+
+def test_generate_roadmap_allocates_durations_from_course_credits_when_weekly_hours_unset(
+    app, client, headers
+):
+    from assistant.backend.models import CourseInfo
+
+    pref_res = client.get("/api/v1/me/learning-preferences", headers=headers)
+    assert pref_res.status_code == 200, pref_res.text
+    assert pref_res.json()["weekly_hours"] is None
+
+    c_res = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Operating Systems", "language": "en", "level": "university"},
+    )
+    assert c_res.status_code == 201, c_res.text
+    course_id = c_res.json()["id"]
+    with app.state.database.sessions() as db:
+        db.add(CourseInfo(course_id=course_id, credits=3))
+        db.commit()
+
+    s_res = client.post(
+        f"/api/v1/courses/{course_id}/syllabus",
+        headers=headers,
+        json={
+            "raw_text": (
+                "Week 1: Processes; Threads\n"
+                "Week 2: Scheduling"
+            ),
+        },
+    )
+    assert s_res.status_code == 201, s_res.text
+
+    r_res = client.post(
+        f"/api/v1/courses/{course_id}/roadmap:generate",
+        headers=headers,
+        json={},
+    )
+    assert r_res.status_code == 201, r_res.text
+    nodes = r_res.json()["nodes"]
+    week1 = [n for n in nodes if n["type"] == "topic" and n["week"] == 1]
+    week2 = [n for n in nodes if n["type"] == "topic" and n["week"] == 2]
+    assert len(week1) == 2
+    assert len(week2) == 1
+    assert sum(n["duration_minutes"] for n in week1) == 360
+    assert week2[0]["duration_minutes"] == 360
+
+
+def test_generate_roadmap_skips_duration_allocation_for_explicit_nodes(app, client, headers):
+    from assistant.backend.models import CourseInfo
+
+    pref_res = client.patch(
+        "/api/v1/me/learning-preferences",
+        headers=headers,
+        json={"weekly_hours": 5},
+    )
+    assert pref_res.status_code == 200, pref_res.text
+
+    c_res = client.post(
+        "/api/v1/courses",
+        headers=headers,
+        json={"title": "Databases", "language": "en", "level": "university"},
+    )
+    assert c_res.status_code == 201, c_res.text
+    course_id = c_res.json()["id"]
+    with app.state.database.sessions() as db:
+        db.add(CourseInfo(course_id=course_id, credits=3))
+        db.commit()
+
+    r_res = client.post(
+        f"/api/v1/courses/{course_id}/roadmap:generate",
+        headers=headers,
+        json={
+            "nodes": [
+                {"title": "SQL Basics", "week": 1, "type": "topic", "duration_minutes": 45},
+                {"title": "Indexing", "week": 1, "type": "topic"},
+            ]
+        },
+    )
+    assert r_res.status_code == 201, r_res.text
+    by_title = {n["title"]: n for n in r_res.json()["nodes"]}
+    assert by_title["SQL Basics"]["duration_minutes"] == 45
+    assert by_title["Indexing"]["duration_minutes"] == 60
