@@ -211,9 +211,14 @@ class FormativeGenerationResult:
     fallback_reason: str | None = None
 
 
+_TYPOGRAPHY_TRANS = str.maketrans(
+    {"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-"}
+)
+
+
 def normalize_for_match(text: str) -> str:
-    """Normalize Unicode NFC, whitespace, and case for deterministic verification."""
-    nfc = unicodedata.normalize("NFC", text or "")
+    """Normalize Unicode NFC, typography, whitespace, and case for deterministic verification."""
+    nfc = unicodedata.normalize("NFC", text or "").translate(_TYPOGRAPHY_TRANS)
     return " ".join(nfc.split()).casefold()
 
 
@@ -298,6 +303,7 @@ _ADMIN_LINE_RE = re.compile(
     r"(?:grading|assessment|exam|score|final|midterm)\s+weights?)\b"
     r"|\bweights?\s*:"
     r"|@|https?://|\d+\s*%"
+    r"|·[^·\n]+·|^\s*(?:page|trang)\s+\d+\s*$"
     r"|^\W*(?:course|môn\s*học|department|faculty|school|university|trường|khoa|bộ\s*môn|"
     r"semester|học\s*kỳ|ghi\s*chú|note|nguồn|tài\s*liệu\s*gốc|kế\s*hoạch|năm\s*học)\b",
     re.IGNORECASE,
@@ -654,6 +660,35 @@ def _quote_fragment_without_target(sentence: str, target: str) -> tuple[str, lis
     return None
 
 
+_DANGLING_END_RE = re.compile(
+    r"\b(?:that|which|who|and|or|to|of|in|for|with|by|can|will|may|must|should|be|is|are|was|were|the|a|an)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _unwrap_passage_lines(text: str) -> list[str]:
+    """Rejoin wrapped PDF prose lines into complete lines while dropping metadata rows."""
+    merged: list[str] = []
+    for raw_line in (text or "").splitlines():
+        line = " ".join(raw_line.split())
+        if (
+            not line
+            or _ADMIN_LINE_RE.search(line)
+            or _TOC_OR_PACING_RE.search(line)
+            or is_contents_line(line)
+        ):
+            continue
+        if (
+            merged
+            and not merged[-1].endswith((".", "!", "?", ";"))
+            and line[0].islower()
+        ):
+            merged[-1] = f"{merged[-1]} {line}"
+        else:
+            merged.append(line)
+    return merged
+
+
 def _collect_sentences(
     passages: Sequence[SourcePassage], language: str, topic_title: str = ""
 ) -> tuple[list[tuple[SourcePassage, str]], list[str], list[str]]:
@@ -688,15 +723,7 @@ def _collect_sentences(
     extracted_terms: list[str] = []
     sentences: list[tuple[SourcePassage, str]] = []
     for p in passages:
-        for raw_line in (p.text or "").splitlines():
-            line = " ".join(raw_line.split())
-            if (
-                not line
-                or _ADMIN_LINE_RE.search(line)
-                or _TOC_OR_PACING_RE.search(line)
-                or is_contents_line(line)
-            ):
-                continue
+        for line in _unwrap_passage_lines(p.text or ""):
             for raw_sent in _SENTENCE_SPLIT_RE.split(line):
                 sent = " ".join(raw_sent.split())
                 if (
@@ -704,6 +731,10 @@ def _collect_sentences(
                     and len(sent.split()) >= 5
                     and not _ADMIN_LINE_RE.search(sent)
                     and not _TOC_OR_PACING_RE.search(sent)
+                    and not (
+                        not sent.endswith((".", "!", "?"))
+                        and _DANGLING_END_RE.search(sent)
+                    )
                 ):
                     sentences.append((p, sent))
                     term = _extract_target_phrase(sent)
@@ -1164,7 +1195,7 @@ def _call_llm_grounded(
             user_prompt,
             system=system_prompt,
             json_schema=json_schema,
-            max_tokens=1600,
+            max_tokens=3072,
             temperature=0.2,
         )
     except RetryableError as exc:

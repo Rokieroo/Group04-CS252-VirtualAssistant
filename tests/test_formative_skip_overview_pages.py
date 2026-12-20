@@ -502,3 +502,70 @@ def test_stage_assessment_cache_refreshes_on_new_material_and_upgrades_from_syll
     assert r4.status_code == 200
     q4 = r4.json()["questions"]
     assert [q["id"] for q in q4] == [q["id"] for q in q3]
+
+
+GIT_COVER_P1 = (
+    "CSC10014 · Git & GitHub for Team Projects\n"
+    "CSC10014 · COMPUTATIONAL THINKING · 2026\n"
+    "Git & GitHub\nfor Team Projects\n"
+    "Practical Track · Lab 1–2 companion · Project: Smart Virtual Assistant\n"
+    "Faculty of Information Technology · University of Science, VNU-HCM\n"
+    "Instructor: Dr. LE Thanh Tung\n"
+    "Page 1"
+)
+LAB2_COVER_P1 = (
+    "CSC10014 · Lab 2 · Git Collaboration\n"
+    "CSC10014 · PRACTICAL TRACK · 2026\n"
+    "Lab 2\nGit Collaboration, Issues & Pull Requests\n"
+    "Practical Track · Week 2 · 2.5–3 h · Team of 4\n"
+    "Faculty of Information Technology · University of Science, VNU-HCM\n"
+    "Instructor: Dr. LE Thanh Tung\n"
+    "Page 1"
+)
+LAB2_BODY_P6 = (
+    "Part A — From Charter to Backlog\n"
+    "A project charter says what the team wants. A backlog says who does which small, checkable piece next.\n"
+    "Decomposition is Computational Thinking applied to teamwork: split a large goal into parts that can be\n"
+    "built, tested and tracked independently.\n"
+    "Version control records every validated change so teammates can review diffs reliably.\n"
+    "Pull requests isolate feature branches until automated checks pass."
+)
+
+
+def test_slide_cover_pages_are_overview():
+    assert is_overview_page(GIT_COVER_P1, "2026_Git_GitHub_Tutorial.pdf · p.1")
+    assert is_overview_page(LAB2_COVER_P1, "2026_Lab02_Git_Collaboration_Tutorial.pdf · p.1")
+    assert not is_overview_page(LAB2_BODY_P6, "2026_Lab02_Git_Collaboration_Tutorial.pdf · p.6")
+
+
+def test_offline_unwraps_pdf_lines_and_skips_dot_metadata():
+    passages = [
+        _passage("2026_Git_GitHub_Tutorial.pdf · p.1", 1, GIT_COVER_P1, "git-p1"),
+        _passage("2026_Lab02_Git_Collaboration_Tutorial.pdf · p.1", 1, LAB2_COVER_P1, "lab-p1"),
+        _passage("2026_Lab02_Git_Collaboration_Tutorial.pdf · p.6", 6, LAB2_BODY_P6, "lab-p6"),
+    ]
+    result = generate_formative_questions(
+        "Foundations of Computational Thinking",
+        passages,
+        llm=None,
+        language="en",
+        count=4,
+        mode="mixed",
+    )
+    assert len(result.questions) >= 3
+    for q in result.questions:
+        assert q.source_id == "lab-p6"
+        assert "CSC10014" not in q.prompt
+        assert "Track · Week 2" not in q.prompt
+        assert not q.prompt.rstrip().endswith("that can be")
+    assert any(
+        "built, tested and tracked independently." in q.explanation for q in result.questions
+    )
+
+
+def test_is_quote_grounded_tolerates_curly_quotes_and_dashes():
+    from app.formative.generator import is_quote_grounded
+
+    passage = "It’s a “smart” range: weeks 1–2 — clear goals."
+    quote = "It's a \"smart\" range: weeks 1-2 - clear goals."
+    assert is_quote_grounded(quote, passage)

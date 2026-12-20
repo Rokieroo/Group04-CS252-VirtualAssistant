@@ -70,6 +70,19 @@ _OVERVIEW_MARKERS = (
     "tài liệu học tập",
 )
 _SYLLABUS_NAME_RE = re.compile(r"syllabus|đề\s*cương|de[\s_-]*cuong|outline", re.IGNORECASE)
+_COVER_PAGE_MARKERS = (
+    "instructor:",
+    "lecturer:",
+    "giảng viên:",
+    "faculty of ",
+    "university of ",
+    "khoa công nghệ",
+    "trường đại học",
+    "practical track",
+    "team of ",
+)
+_METADATA_DOT_LINE_RE = re.compile(r"·[^·\n]+·")
+_PROSE_SENTENCE_RE = re.compile(r"[A-Za-zÀ-ỹ][^.!?\n]{30,}[.!?]")
 
 
 class _PassageLike(Protocol):
@@ -85,13 +98,25 @@ def is_contents_line(line: str) -> bool:
     return bool(_CONTENTS_LINE_RE.match(unicodedata.normalize("NFC", line or "")))
 
 
+def is_cover_page(text: str) -> bool:
+    """True for a slide deck or tutorial title/cover page rather than lesson prose."""
+    body = unicodedata.normalize("NFC", text or "")
+    if len(_PROSE_SENTENCE_RE.findall(body)) >= 2:
+        return False
+    lines = [line for line in body.splitlines() if line.strip()]
+    lowered = body.casefold()
+    marker_hits = sum(marker in lowered for marker in _COVER_PAGE_MARKERS)
+    has_dot_meta = any(_METADATA_DOT_LINE_RE.search(line) for line in lines)
+    return marker_hits >= 2 or (marker_hits >= 1 and has_dot_meta)
+
+
 def is_overview_page(text: str, source_ref: str = "") -> bool:
-    """True for a contents page or a syllabus/overview page rather than course content."""
+    """True for a contents page, cover slide, or syllabus/overview page rather than course content."""
     ref = unicodedata.normalize("NFC", source_ref or "")
     if _SYLLABUS_NAME_RE.search(ref):
         return True
     body = unicodedata.normalize("NFC", text or "")
-    if _CONTENTS_HEADING_RE.search(body):
+    if _CONTENTS_HEADING_RE.search(body) or is_cover_page(body):
         return True
     lines = [line for line in body.splitlines() if line.strip()]
     if any(_REFERENCES_HEADING_RE.match(line) for line in lines[:3]):
@@ -116,6 +141,7 @@ def content_first(passages: Sequence[_P]) -> list[_P]:
 __all__ = [
     "content_first",
     "is_contents_line",
+    "is_cover_page",
     "is_meta_question",
     "is_overview_page",
 ]
