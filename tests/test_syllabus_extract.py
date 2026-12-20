@@ -7,8 +7,14 @@ from pathlib import Path
 
 import pytest
 
+import app.syllabus.preview as preview_mod
 from app.llm import FakeLLM
-from app.syllabus import NotASyllabus, check_syllabus, extract_syllabus
+from app.syllabus import (
+    NotASyllabus,
+    check_syllabus,
+    extract_syllabus,
+    preview_syllabus,
+)
 from app.syllabus.anchors import (
     find_anchors,
     looks_like_syllabus,
@@ -415,3 +421,43 @@ def test_single_course_curriculum_override_resets_guidance_and_clears_program_co
     assert draft.confidence != 0.98
     assert draft.program_courses == []
     assert draft.program_edges == []
+
+
+def test_preview_syllabus_defers_line_extract_when_client_present_and_signature_true(monkeypatch):
+    calls = 0
+    original = preview_mod._line_extract
+
+    def tracked(pages):
+        nonlocal calls
+        calls += 1
+        return original(pages)
+
+    monkeypatch.setattr(preview_mod, "_line_extract", tracked)
+    preview = preview_syllabus(PAGES, client=FakeLLM({"<document_text>": answer()}))
+    assert calls == 0
+    assert preview.parsed["weeks"]
+
+
+def test_preview_syllabus_falls_back_to_line_extract_when_initial_signature_false(monkeypatch):
+    calls = 0
+    original = preview_mod._line_extract
+
+    def tracked(pages):
+        nonlocal calls
+        calls += 1
+        return original(pages)
+
+    monkeypatch.setattr(preview_mod, "_line_extract", tracked)
+    assessment_only = ["Midterm exam 30%\nFinal exam 70%"]
+    raw = answer(
+        course=course(source_page=1),
+        outcomes=[],
+        weeks=[],
+        assessments=[
+            assessment("Midterm exam", 30, page=1),
+            assessment("Final exam", 70, page=1),
+        ],
+    )
+    preview = preview_syllabus(assessment_only, client=FakeLLM({"<document_text>": raw}))
+    assert calls == 1
+    assert len(preview.parsed["assessments"]) == 2

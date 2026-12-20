@@ -6,6 +6,7 @@ import json
 import re
 import threading
 from datetime import datetime
+from typing import Protocol
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -53,7 +54,15 @@ def _generation_lock(user_id: str, node_id: str) -> threading.RLock:
     return _GENERATION_LOCKS[hash((user_id, node_id)) % _GENERATION_LOCK_STRIPES]
 
 
-def _source_text(src: Source) -> str:
+class _SourceTextLike(Protocol):
+    @property
+    def text(self) -> str | None: ...
+
+    @property
+    def visual_notes(self) -> str | None: ...
+
+
+def _source_text(src: _SourceTextLike) -> str:
     """Combine a page's extracted text and vision notes."""
     text = (src.text or "").strip()
     notes = (src.visual_notes or "").strip()
@@ -229,9 +238,19 @@ def _cached_set_is_valid(
     if any(not row.source_id for row in existing):
         return False
     sources_by_id = {
-        src.id: src
-        for src in db.scalars(
-            select(Source).where(Source.course_id == course_id, Source.id.in_(source_ids))
+        row.id: row
+        for row in db.execute(
+            select(
+                Source.id,
+                Source.page,
+                Source.text,
+                Source.visual_notes,
+                Source.kind,
+                Source.file_name,
+            ).where(
+                Source.course_id == course_id,
+                Source.id.in_(source_ids),
+            )
         )
     }
     rejected_ids = set(

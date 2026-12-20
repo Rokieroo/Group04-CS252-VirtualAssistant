@@ -33,6 +33,7 @@ _LAYOUT_BREAK = re.compile(r"[\n|]")
 _PIECE_BREAK = re.compile(r"\s+[-–—]\s+|:\s+|;\s*|,\s+|\s*\(|\)\s*")
 _PIECE_TRIM = " \t,;:-–—()."
 _LESSON_LENGTH = re.compile(r"\d+\s*(?:tiết|t|periods?|hours?|giờ|h)", re.IGNORECASE)
+_MAX_PIECE_SPANS = 16
 
 
 def _key(value: str) -> str:
@@ -120,6 +121,17 @@ def _contains(value: str, page: str | PageIndex) -> bool:
     return needle in _key(page) or _wrapped_in(needle.split(), page)
 
 
+def _contains_any(value: str, pages: Sequence[PageIndex]) -> bool:
+    """True when ``value`` appears verbatim or wrapped across table cells on any page."""
+    needle = _key(value)
+    if not needle:
+        return False
+    if any(needle in page.folded for page in pages):
+        return True
+    words = needle.split()
+    return any(_wrapped_in(words, page) for page in pages)
+
+
 def grounded_pieces(value: str, pages: Sequence[str | PageIndex]) -> list[str]:
     """The longest runs of ``value`` written on one of ``pages``, split where the model
     joined them; a lone count ("2 tiết") or one word is not a topic of its own."""
@@ -131,14 +143,15 @@ def grounded_pieces(value: str, pages: Sequence[str | PageIndex]) -> list[str]:
     pieces: list[str] = []
     i = 0
     while i < len(spans):
-        for j in range(len(spans) - 1, i - 1, -1):
+        end = min(len(spans) - 1, i + _MAX_PIECE_SPANS - 1)
+        for j in range(end, i - 1, -1):
             piece = value[spans[i][0] : spans[j][1]].strip(_PIECE_TRIM)
             if piece.count("(") > piece.count(")"):  # "Bài 4: … (2 tiết" ends at its ")"
                 piece += ")"
             if (
                 len(piece.split()) >= 2
                 and not _LESSON_LENGTH.fullmatch(piece)
-                and any(_contains(piece, page) for page in indexed)
+                and _contains_any(piece, indexed)
             ):
                 if piece not in pieces:
                     pieces.append(piece)
