@@ -3,6 +3,52 @@ import { useLivingGraph } from "../graph/LivingGraph";
 import { clearDrafts } from "../screens/entry/drafts";
 import { useApp } from "./AppData";
 
+const ACCOUNT_STORAGE_KEYS = [
+  "pathly.night.studyTime",
+  "pathly.night.minaMood",
+  "pathly.night.guide.hidden",
+  "pathly.night.hiddenCourses",
+  "pathly.preview.tutorial-enrollment.v1",
+] as const;
+
+const ACCOUNT_STORAGE_PREFIXES = ["pathly.mina.trigger."] as const;
+
+/** Whose settings this browser holds: the account id of the last sign-in. */
+const ACCOUNT_OWNER_KEY = "pathly.night.accountOwner";
+
+/**
+ * Call when an account signs in. Settings kept in this browser belong to one learner: another
+ * account starts from the defaults (#584), while the same learner coming back, for example
+ * after the hourly session expiry, keeps theirs. Device preferences (theme, accent, Mina's
+ * position) always stay.
+ */
+export function claimAccountStorage(userId: string) {
+  try {
+    if (localStorage.getItem(ACCOUNT_OWNER_KEY) === userId) return;
+    clearAccountStorage();
+    localStorage.setItem(ACCOUNT_OWNER_KEY, userId);
+  } catch {
+    /* localStorage unavailable or blocked: nothing was kept either */
+  }
+}
+
+function clearAccountStorage() {
+  try {
+    if (typeof localStorage === "undefined") return;
+    for (const key of ACCOUNT_STORAGE_KEYS) {
+      if (localStorage.getItem(key) !== null) localStorage.removeItem(key);
+    }
+    const prefixed: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && ACCOUNT_STORAGE_PREFIXES.some((p) => k.startsWith(p))) prefixed.push(k);
+    }
+    for (const k of prefixed) localStorage.removeItem(k);
+  } catch {
+    /* localStorage unavailable or blocked */
+  }
+}
+
 /**
  * Ends the previous learner's work when their session ends: a running build (which would
  * re-add their nodes), the background graph and any unconfirmed syllabus drafts.

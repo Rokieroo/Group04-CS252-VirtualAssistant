@@ -1,11 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { call, installSampleTransport, session } from "../../../api/backend";
+import { BackendError, call, installSampleTransport, session } from "../../../api/backend";
 import type { SyllabusDraft } from "../../../api/core";
 import snapshot from "../../../demo-data/course.json";
 import { buildKey, forgetBuildKey, generateRoadmap } from "../../data/generate";
 import { draftKey, dropDraft, keepDraft, readDraft } from "./drafts";
-import { bindSession, describeProblem, runCoursePipeline, runCurriculumPipeline, sameInput, SessionChanged } from "./pipeline";
+import {
+  bindSession,
+  describeProblem,
+  detectKind,
+  detectLevelMismatch,
+  looksLikeCurriculum,
+  runCoursePipeline,
+  runCurriculumPipeline,
+  sameInput,
+  SessionChanged,
+} from "./pipeline";
 
 const DRAFT = { id: "", course_id: "c9", weeks: [], outcomes: [], assessments: [], warnings: [] } as unknown as SyllabusDraft;
 
@@ -154,5 +164,308 @@ describe("idempotent roadmap generation and header merging", () => {
     expect(sentKeys[0]).toBeTruthy();
     expect(sentKeys[1]).toBe(sentKeys[0]);
     expect(buildKey("c9", "s9")).toBe(sentKeys[0]);
+  });
+});
+
+describe("update existing course preserves progress (bug 1)", () => {
+  const rec = snapshot.responses as Record<string, unknown>;
+  const SYLLABUS = Object.entries(rec).find(([k]) => /^GET \/courses\/[^/]+\/syllabus$/.test(k))![1] as { raw_text: string };
+  const ROADMAP = Object.entries(rec).find(([k]) => /^GET \/roadmaps\/[^/]+$/.test(k))![1] as { id: string; nodes: { id: string; type: string }[] };
+  const existing = { id: "c1", title: "Data Structures", code: "CS163", level: "university" };
+
+  it("applies syllabus changes to the newest roadmap instead of generating a new one", async () => {
+    const calls: string[] = [];
+    let appliedBody: unknown = null;
+    installSampleTransport(async (url, init = {}) => {
+      const p = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+      const m = (init.method || "GET").toUpperCase();
+      calls.push(`${m} ${p}`);
+      if (p === "/courses/c1/syllabus:parse")
+        return Response.json({ parsed: JSON.parse(SYLLABUS.raw_text), warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } });
+      if (p === "/courses/c1/syllabus") return Response.json({ id: "s2" }, { status: 201 });
+      if (p === "/courses/c1/roadmaps") return Response.json([{ ...ROADMAP, id: "r-new", course_id: "c1" }, { ...ROADMAP, id: "r-old", course_id: "c1" }]);
+      if (p === "/roadmaps/r-new/syllabus-changes")
+        return Response.json({
+          roadmap_id: "r-new",
+          changes: [
+            { key: "k1", action: "add", kind: "topic", title: "Tries", week: 5, node_id: null, before_title: null, before_week: null },
+            { key: "k2", action: "update", kind: "topic", title: "Graphs", week: 6, node_id: "n2", before_title: "Graphs", before_week: 5 },
+          ],
+          schedule: { moved: [], added: [], dropped: [] },
+          can_undo: false,
+        });
+      if (p === "/roadmaps/r-new/syllabus-changes:apply") {
+        appliedBody = JSON.parse(String(init.body));
+        return Response.json({ ...ROADMAP, id: "r-new", course_id: "c1" });
+      }
+      if (p === "/roadmaps/r-new/edges") return Response.json([]);
+      return Response.json({ detail: "not_found" }, { status: 404 });
+    }, true);
+
+    const out = await runCoursePipeline("Week 1 — Arrays", { level: "university", existing }, () => {});
+    expect(out.status).toBe("built");
+    if (out.status !== "built") return;
+    expect(out.progressKept).toBe(true);
+    expect(out.roadmap.id).toBe("r-new");
+    expect(appliedBody).toEqual({ accept: ["k1", "k2"] });
+    expect(calls).not.toContain("POST /courses/c1/roadmap:generate");
+    expect(calls).not.toContain("POST /courses");
+  });
+
+  it("opens the existing roadmap without calling :apply when there are no syllabus changes", async () => {
+    const calls: string[] = [];
+    installSampleTransport(async (url, init = {}) => {
+      const p = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+      const m = (init.method || "GET").toUpperCase();
+      calls.push(`${m} ${p}`);
+      if (p === "/courses/c1/syllabus:parse")
+        return Response.json({ parsed: JSON.parse(SYLLABUS.raw_text), warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } });
+      if (p === "/courses/c1/syllabus") return Response.json({ id: "s2" }, { status: 201 });
+      if (p === "/courses/c1/roadmaps") return Response.json([{ ...ROADMAP, id: "r1", course_id: "c1" }]);
+      if (p === "/roadmaps/r1/syllabus-changes")
+        return Response.json({ roadmap_id: "r1", changes: [], schedule: { moved: [], added: [], dropped: [] }, can_undo: false });
+      if (p === "/roadmaps/r1/edges") return Response.json([]);
+      return Response.json({ detail: "not_found" }, { status: 404 });
+    }, true);
+
+    const out = await runCoursePipeline("Week 1 — Arrays", { level: "university", existing }, () => {});
+    expect(out.status).toBe("built");
+    if (out.status !== "built") return;
+    expect(out.progressKept).toBe(true);
+    expect(out.roadmap.id).toBe("r1");
+    expect(calls).not.toContain("POST /roadmaps/r1/syllabus-changes:apply");
+    expect(calls).not.toContain("POST /courses/c1/roadmap:generate");
+  });
+
+  it("still generates a roadmap when the existing course has none yet", async () => {
+    const calls: string[] = [];
+    installSampleTransport(async (url, init = {}) => {
+      const p = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+      const m = (init.method || "GET").toUpperCase();
+      calls.push(`${m} ${p}`);
+      if (p === "/courses/c1/syllabus:parse")
+        return Response.json({ parsed: JSON.parse(SYLLABUS.raw_text), warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } });
+      if (p === "/courses/c1/syllabus") return Response.json({ id: "s2" }, { status: 201 });
+      if (p === "/courses/c1/roadmaps") return Response.json([]);
+      if (p === "/courses/c1/roadmap:generate") return Response.json({ ...ROADMAP, id: "r-gen", course_id: "c1" }, { status: 201 });
+      if (p === "/roadmaps/r-gen/edges") return Response.json([]);
+      return Response.json({ detail: "not_found" }, { status: 404 });
+    }, true);
+
+    const out = await runCoursePipeline("Week 1 — Arrays", { level: "university", existing }, () => {});
+    expect(out.status).toBe("built");
+    if (out.status !== "built") return;
+    expect(out.progressKept).toBeUndefined();
+    expect(calls).toContain("POST /courses/c1/roadmap:generate");
+  });
+});
+
+describe("cleanup of rejected uploads (bug 2)", () => {
+  it.each([
+    ["400 on source upload", 400, "invalid_file", "sources"],
+    ["415 on source upload", 415, "unsupported_type", "sources"],
+    ["422 scanned_pdf on source upload", 200, "scanned_pdf", "sources"],
+    ["422 not_a_syllabus on parse", 422, "not_a_syllabus", "parse"],
+  ])("deletes a newly created course on definitive refusal (%s)", async (_label, status, detail, stage) => {
+    const calls: string[] = [];
+    installSampleTransport(async (url, init = {}) => {
+      const u = new URL(url, "http://x");
+      const p = (u.pathname.split("/api/v1")[1] ?? "") + u.search;
+      const m = (init.method || "GET").toUpperCase();
+      calls.push(`${m} ${p}`);
+      if (m === "POST" && p === "/courses") return Response.json({ id: "c-bad", title: "bad", level: "university" });
+      if (stage === "sources" && p === "/courses/c-bad/sources") {
+        if (detail === "scanned_pdf") return Response.json({ file_name: "scan.pdf", pages: 2, warning: "scanned_pdf" });
+        return Response.json({ detail }, { status });
+      }
+      if (p === "/courses/c-bad/sources") return Response.json({ file_name: "bad.txt", pages: 1 });
+      if (stage === "parse" && p === "/courses/c-bad/syllabus:parse") return Response.json({ detail }, { status });
+      if (m === "DELETE" && p === "/courses/c-bad?confirm=true") return new Response(null, { status: 204 });
+      return Response.json({ detail: "not_found" }, { status: 404 });
+    }, true);
+
+    const err = await runCoursePipeline(new File(["x"], "bad.pdf", { type: "application/pdf" }), { level: "university" }, () => {}).catch((e) => e);
+    expect(err).toBeInstanceOf(BackendError);
+    expect(err.code).toBe(detail);
+    expect(calls).toContain("DELETE /courses/c-bad?confirm=true");
+  });
+
+  it("keeps the original error when DELETE cleanup fails", async () => {
+    installSampleTransport(async (url, init = {}) => {
+      const u = new URL(url, "http://x");
+      const p = (u.pathname.split("/api/v1")[1] ?? "") + u.search;
+      const m = (init.method || "GET").toUpperCase();
+      if (m === "POST" && p === "/courses") return Response.json({ id: "c-bad", title: "bad", level: "university" });
+      if (p === "/courses/c-bad/sources") return Response.json({ file_name: "bad.txt", pages: 1 });
+      if (p === "/courses/c-bad/syllabus:parse") return Response.json({ detail: "syllabus_too_long" }, { status: 422 });
+      if (m === "DELETE") return Response.json({ detail: "boom" }, { status: 500 });
+      return Response.json({ detail: "not_found" }, { status: 404 });
+    }, true);
+
+    const err = await runCoursePipeline(new File(["x"], "bad.txt", { type: "text/plain" }), { level: "university" }, () => {}).catch((e) => e);
+    expect(err).toBeInstanceOf(BackendError);
+    expect(err.code).toBe("syllabus_too_long");
+  });
+
+  it.each([401, 408, 429, 503])("keeps a newly created course on retryable HTTP %s", async (status) => {
+    const calls: string[] = [];
+    installSampleTransport(async (url, init = {}) => {
+      const u = new URL(url, "http://x");
+      const p = (u.pathname.split("/api/v1")[1] ?? "") + u.search;
+      const m = (init.method || "GET").toUpperCase();
+      calls.push(`${m} ${p}`);
+      if (m === "POST" && p === "/courses") return Response.json({ id: "c-tmp", title: "tmp", level: "university" });
+      if (p === "/courses/c-tmp/sources") return Response.json({ detail: "retry" }, { status });
+      return Response.json({ detail: "not_found" }, { status: 404 });
+    }, true);
+
+    await expect(runCoursePipeline(new File(["x"], "ok.txt", { type: "text/plain" }), { level: "university" }, () => {})).rejects.toThrow();
+    expect(calls.some((c) => c.startsWith("DELETE"))).toBe(false);
+  });
+
+  it("never deletes a pre-existing course on definitive refusal", async () => {
+    const calls: string[] = [];
+    installSampleTransport(async (url, init = {}) => {
+      const u = new URL(url, "http://x");
+      const p = (u.pathname.split("/api/v1")[1] ?? "") + u.search;
+      const m = (init.method || "GET").toUpperCase();
+      calls.push(`${m} ${p}`);
+      if (p === "/courses/c-old/sources") return Response.json({ file_name: "bad.txt", pages: 1 });
+      if (p === "/courses/c-old/syllabus:parse") return Response.json({ detail: "not_a_syllabus" }, { status: 422 });
+      return Response.json({ detail: "not_found" }, { status: 404 });
+    }, true);
+
+    const existing = { id: "c-old", title: "Existing", code: "CS101", level: "university" };
+    await expect(runCoursePipeline(new File(["x"], "bad.txt", { type: "text/plain" }), { level: "university", existing }, () => {})).rejects.toThrow();
+    expect(calls.some((c) => c.startsWith("DELETE"))).toBe(false);
+  });
+});
+
+describe("5-digit course codes and syllabus_too_long (bugs 3 & 4)", () => {
+  it("detects A04 5-digit curriculum as curriculum and keeps A01–A03 and 2-de-cuong-kho/*.txt as subject", async () => {
+    const load = (m: string) => import(/* @vite-ignore */ m);
+    const fs = (await load("node:fs")) as {
+      readFileSync(p: string): Uint8Array;
+      readdirSync(p: string): string[];
+    };
+    const path = (await load("node:path")) as {
+      join(...parts: string[]): string;
+      resolve(...parts: string[]): string;
+    };
+    const proc = (await load("node:process")) as { cwd(): string };
+    const qaRoot = path.resolve(proc.cwd(), "..", "qa-giang-vien", "files");
+    const readBytes = (rel: string): Uint8Array<ArrayBuffer> => {
+      const u = fs.readFileSync(path.join(qaRoot, rel));
+      const out = new Uint8Array(new ArrayBuffer(u.byteLength));
+      out.set(u);
+      return out;
+    };
+    const readTxt = (rel: string) => {
+      const bytes = readBytes(rel);
+      return bytes[0] === 0xff && bytes[1] === 0xfe
+        ? new TextDecoder("utf-16le").decode(bytes.subarray(2))
+        : new TextDecoder("utf-8").decode(bytes);
+    };
+
+    const a04 = readTxt("1-de-cuong-hop-le/A04_khung_chuong_trinh_KHMT.txt");
+    expect(looksLikeCurriculum(a04)).toBe(true);
+    // Neutral file name proves detection comes from the 5-digit course codes, not the file name.
+    expect(await detectKind(new File([a04], "document.txt", { type: "text/plain" }), "auto")).toBe("curriculum");
+
+    // A01 (PDF), A02 (DOCX), A03 (TXT) must stay "subject".
+    const a01 = readBytes("1-de-cuong-hop-le/A01_CSC14003_tri_tue_nhan_tao.pdf");
+    const a02 = readBytes("1-de-cuong-hop-le/A02_CS333_operating_systems.docx");
+    const a03 = readTxt("1-de-cuong-hop-le/A03_CS333_operating_systems.txt");
+    expect(await detectKind(new File([a01], "A01_CSC14003_tri_tue_nhan_tao.pdf", { type: "application/pdf" }), "auto")).toBe("subject");
+    expect(await detectKind(new File([a02], "A02_CS333_operating_systems.docx"), "auto")).toBe("subject");
+    expect(looksLikeCurriculum(a03)).toBe(false);
+    expect(await detectKind(new File([a03], "A03_CS333_operating_systems.txt", { type: "text/plain" }), "auto")).toBe("subject");
+
+    const hardFiles = fs.readdirSync(path.join(qaRoot, "2-de-cuong-kho")).filter((f) => f.endsWith(".txt"));
+    expect(hardFiles.length).toBeGreaterThanOrEqual(7);
+    for (const name of hardFiles) {
+      const text = readTxt(path.join("2-de-cuong-kho", name));
+      expect(looksLikeCurriculum(text), name).toBe(false);
+      expect(await detectKind(new File([text], name, { type: "text/plain" }), "auto"), name).toBe("subject");
+    }
+
+    expect(detectLevelMismatch("k12", new File(["x"], "CSC10001_syllabus.txt", { type: "text/plain" }))).toBe("k12_uploaded_uni");
+    expect(detectLevelMismatch("k12", "CSC10001 Nhập môn lập trình")).toBe("k12_uploaded_uni");
+  });
+
+  it("maps syllabus_too_long to a clear limit message in English and Vietnamese", () => {
+    const err = new BackendError(422, "syllabus_too_long");
+    const en = describeProblem(err, { vi: false });
+    expect(en.kind).toBe("text");
+    expect(en.title).toMatch(/120,000 characters/);
+    expect(en.title).not.toMatch(/doesn’t look like a syllabus/i);
+    expect(en.detail).toMatch(/syllabus pages/i);
+
+    const vi = describeProblem(err, { vi: true });
+    expect(vi.kind).toBe("text");
+    expect(vi.title).toMatch(/120\.000 ký tự/);
+    expect(vi.detail).toMatch(/trang đề cương/i);
+  });
+});
+
+describe("syncing parsed course title and code (bug 7)", () => {
+  const parsed = {
+    course: { title: { value: "Operating Systems", source_page: 1 }, code: { value: "CS333", source_page: 1 } },
+    outcomes: [],
+    weeks: [{ week: 1, topics: ["Processes"], source_page: 1 }],
+    assessments: [{ title: "Final", weight: 100, due_week: 1, source_page: 1 }],
+    textbooks: [],
+  };
+
+  it("patches title (and omits unchanged code) after parsing a newly created course", async () => {
+    const patches: unknown[] = [];
+    installSampleTransport(async (url, init = {}) => {
+      const p = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+      const m = (init.method || "GET").toUpperCase();
+      if (m === "POST" && p === "/courses")
+        return Response.json({ id: "c7", title: "A03 CS333 operating systems", code: "CS333", level: "university" });
+      if (p === "/courses/c7/sources") return Response.json({ file_name: "A03_CS333_operating_systems.txt", pages: 1 });
+      if (p === "/courses/c7/syllabus:parse")
+        return Response.json({ parsed, warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } });
+      if (m === "PATCH" && p === "/courses/c7") {
+        const body = JSON.parse(String(init.body));
+        patches.push(body);
+        return Response.json({ id: "c7", title: body.title ?? "A03 CS333 operating systems", code: body.code ?? "CS333", level: "university" });
+      }
+      if (p === "/courses/c7/syllabus") return Response.json({ id: "s7" }, { status: 201 });
+      if (p === "/courses/c7/roadmap:generate") return Response.json({ id: "r7", course_id: "c7", nodes: [] }, { status: 201 });
+      if (p === "/roadmaps/r7/edges") return Response.json([]);
+      return Response.json({ detail: "not_found" }, { status: 404 });
+    }, true);
+
+    const out = await runCoursePipeline(new File(["x"], "A03_CS333_operating_systems.txt", { type: "text/plain" }), { level: "university" }, () => {});
+    expect(out.status).toBe("built");
+    expect(patches).toEqual([{ title: "Operating Systems" }]);
+    expect(out.course.title).toBe("Operating Systems");
+  });
+
+  it("patches both title and code when code was missing, and survives a failed PATCH", async () => {
+    const patches: unknown[] = [];
+    installSampleTransport(async (url, init = {}) => {
+      const p = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+      const m = (init.method || "GET").toUpperCase();
+      if (m === "POST" && p === "/courses")
+        return Response.json({ id: "c8", title: "syllabus", code: null, level: "university" });
+      if (p === "/courses/c8/sources") return Response.json({ file_name: "syllabus.txt", pages: 1 });
+      if (p === "/courses/c8/syllabus:parse")
+        return Response.json({ parsed, warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } });
+      if (m === "PATCH" && p === "/courses/c8") {
+        patches.push(JSON.parse(String(init.body)));
+        return Response.json({ detail: "not_allowed" }, { status: 500 });
+      }
+      if (p === "/courses/c8/syllabus") return Response.json({ id: "s8" }, { status: 201 });
+      if (p === "/courses/c8/roadmap:generate") return Response.json({ id: "r8", course_id: "c8", nodes: [] }, { status: 201 });
+      if (p === "/roadmaps/r8/edges") return Response.json([]);
+      return Response.json({ detail: "not_found" }, { status: 404 });
+    }, true);
+
+    const out = await runCoursePipeline(new File(["x"], "syllabus.txt", { type: "text/plain" }), { level: "university" }, () => {});
+    expect(out.status).toBe("built");
+    expect(patches).toEqual([{ title: "Operating Systems", code: "CS333" }]);
   });
 });

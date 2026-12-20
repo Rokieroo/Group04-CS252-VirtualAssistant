@@ -64,9 +64,20 @@ test("marking a stage studied shows on the roadmap graph", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("schedule shows the free time budget from Settings", async ({ page }) => {
+test("schedule shows the free time the learner set, and offers to set it when there is none", async ({ page }) => {
   await page.goto("/#schedule");
-  await expect(page.getByText(/Free time: [1-9][\d.]* h\/week/)).toBeVisible();
+  // No windows yet: the Settings budget must not be shown as if it were bookable time (#581).
+  await expect(page.getByText(/h\/week/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Set free time", exact: true }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Free time" });
+  await dialog.getByRole("button", { name: "Add range for Monday" }).click();
+  await dialog.getByLabel("Monday range 1 start").fill("19:00");
+  await dialog.getByLabel("Monday range 1 end").fill("21:00");
+  await dialog.getByRole("button", { name: "Copy to weekdays" }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Next week" }).click();
+  await expect(page.getByRole("button", { name: "Free time: 10 h/week" })).toBeVisible();
 });
 
 test("the rail has only the four tabs and Settings", async ({ page }) => {

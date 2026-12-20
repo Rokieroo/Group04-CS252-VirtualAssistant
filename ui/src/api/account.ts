@@ -5,7 +5,7 @@ import { BackendError, call, session } from "./backend";
 export type Authenticate = (
   form: AuthForm,
   mode: "login" | "register",
-) => Promise<{ token: string }>;
+) => Promise<{ token: string; userId?: string }>;
 
 export function assertValid(form: AuthForm, mode: "login" | "register") {
   if (Object.keys(validateAuth(form, mode)).length)
@@ -30,7 +30,7 @@ export const authenticate: Authenticate = async (form, mode) => {
           account_level: form.level,
           parental_consent: isMinor(form.birthYear) && !!form.parentalConsent,
         };
-  const send = (payload: object) => call<{ access_token: string }>(
+  const send = (payload: object) => call<{ access_token: string; user?: { id: string } }>(
     mode === "login" ? "/auth/login" : "/auth/register",
     { method: "POST", body: JSON.stringify(payload) },
   );
@@ -44,5 +44,5 @@ export const authenticate: Authenticate = async (form, mode) => {
     throw e;
   });
   session.set(auth.access_token);
-  return { token: auth.access_token };
+  return { token: auth.access_token, userId: auth.user?.id };
 };

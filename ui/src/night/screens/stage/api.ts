@@ -123,6 +123,12 @@ export const fetchRecommendations = (nodeId: string) =>
 export type RecommendationEvent = "shown" | "opened" | "helpful" | "not_helpful" | "pinned";
 export const sendRecommendationEvent = (id: string, event: RecommendationEvent) =>
   call(`/recommendations/${encodeURIComponent(id)}/events`, { method: "POST", body: JSON.stringify({ event }) });
+/** POST /roadmap-nodes/{node_id}/sources:feedback (#432): stores helpfulness + optional reason and hides on thumbs-down/report. */
+export type SourceFeedbackOut = { status: "ok"; hidden: boolean };
+export const sendSourceFeedback = (
+  nodeId: string,
+  body: { source_key: string; helpful: boolean; reason?: string | null },
+) => call<SourceFeedbackOut>(`${node(nodeId)}/sources:feedback`, { method: "POST", body: JSON.stringify(body) });
 /** The recommendation row behind a ranked source (catalog:/material: id, or the same URL). */
 export function matchRecommendation(recs: Recommendation[], source: { id: string; url: string | null }): Recommendation | undefined {
   return recs.find((r) => r.resource_ref === `catalog:${source.id}` || r.resource_ref === `material:${source.id}`) ?? (source.url ? recs.find((r) => r.url === source.url) : undefined);

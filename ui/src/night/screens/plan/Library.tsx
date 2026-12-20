@@ -8,7 +8,7 @@ import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Chip, Empty, Head, Modal, Skeleton, Tabs, useToast } from "../../ui/kit";
-import { countMaterials, loadCourseBooks, readEnrollment, uploadMaterial, writeEnrollment } from "./api";
+import { countMaterials, enrollPreparedCourse, fetchPreparedCourses, leavePreparedCourse, loadCourseBooks, uploadMaterial, type PreparedCourse } from "./api";
 import { SourceReader, useL } from "./common";
 import { LibrarySaved } from "./LibrarySaved";
 import { guessKind, toApiMaterialKind, type ApiMaterialKind } from "../program/model";
@@ -26,6 +26,7 @@ export default function Library({ arg }: { arg?: string }) {
   const onSaved = useCallback((n: number) => count("saved")(n), [count]);
   const onMine = useCallback((n: number) => count("mine")(n), [count]);
   const onBooks = useCallback((n: number) => count("books")(n), [count]);
+  const onPrepared = useCallback((n: number) => count("prepared")(n), [count]);
   // Every tab shows its count from the start, as in the design: the course in focus is counted
   // up front; a tab that loads its own list then keeps its count current.
   const { courses, course } = useApp();
@@ -58,7 +59,7 @@ export default function Library({ arg }: { arg?: string }) {
         {tab === "saved" && <LibrarySaved onCount={onSaved} />}
         {tab === "mine" && <MyMaterials onCount={onMine} />}
         {tab === "books" && <Textbooks onCount={onBooks} />}
-        {tab === "prepared" && <Prepared />}
+        {tab === "prepared" && <Prepared onCount={onPrepared} />}
       </div>
     </>
   );
@@ -254,7 +255,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
             type="file"
             multiple
             hidden
-            accept=".pdf,.docx,.pptx,.txt,.md"
+            accept=".pdf,.docx,.pptx,.txt"
             aria-label={L("Upload materials", "Tải tài liệu lên")}
             onChange={(e) => {
               const files = [...(e.target.files ?? [])];
@@ -388,57 +389,106 @@ const LESSONS: [string, string, string, string][] = [
   ["Plan your study time", "Lên lịch học", "Set your free time, then let Schedule place stages around your classes. Work that could not fit is shown too.", "Đặt thời gian rảnh, Lịch học sẽ xếp các bước học quanh giờ lên lớp. Phần chưa xếp được cũng được hiện ra."],
 ];
 
-function Prepared() {
+const BUILTIN_GETTING_STARTED = "builtin:getting-started:v1";
+
+function Prepared({ onCount }: { onCount: (n: number) => void }) {
   const L = useL();
   const toast = useToast();
-  const [enrolled, setEnrolled] = useState(readEnrollment);
-  const [open, setOpen] = useState(false);
+  const prepared = useAsync(() => fetchPreparedCourses(), []);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const enrol = (next: boolean) => {
+
+  useEffect(() => {
+    if (prepared.data) onCount(prepared.data.length);
+  }, [prepared.data, onCount]);
+
+  const displayTitle = (c: PreparedCourse) =>
+    c.id === BUILTIN_GETTING_STARTED ? L("Getting Started", "Bắt đầu với Pathly") : c.title;
+
+  const displayLessons = (c: PreparedCourse) =>
+    c.id === BUILTIN_GETTING_STARTED
+      ? LESSONS.map(([en, vi, ten, tvi]) => ({ title: L(en, vi), text: L(ten, tvi) }))
+      : c.lessons;
+
+  async function toggle(c: PreparedCourse) {
+    const next = !c.enrolled;
+    setBusyId(c.id);
+    setError("");
     try {
-      writeEnrollment(next);
-      setEnrolled(next);
-      setError("");
-      toast(next ? L("Getting Started enrolled.", "Đã đăng ký Bắt đầu với Pathly.") : L("Getting Started removed from Roadmap. It remains available in Library.", "Đã gỡ khỏi Lộ trình. Khoá học vẫn còn trong Thư viện."));
-    } catch {
-      setError(L("Could not save enrollment in this browser. Please enable site storage and retry.", "Không lưu được đăng ký trên trình duyệt này. Hãy bật lưu trữ trang và thử lại."));
+      const updated = next ? await enrollPreparedCourse(c.id) : await leavePreparedCourse(c.id);
+      prepared.setData((prev) => (prev ? prev.map((item) => (item.id === c.id ? updated : item)) : prev));
+      const title = displayTitle(updated);
+      toast(
+        updated.enrolled
+          ? L(`${title} enrolled.`, `Đã đăng ký ${title}.`)
+          : L(`You left ${title}. You can enrol again here.`, `Bạn đã rời ${title}. Bạn có thể đăng ký lại tại đây.`),
+      );
+    } catch (e) {
+      setError(errorMessage(e, L("Could not update enrollment.", "Không cập nhật được trạng thái đăng ký.")));
+    } finally {
+      setBusyId(null);
     }
-  };
+  }
+
+  if (prepared.error)
+    return (
+      <Alert tone="red" action={<Button sm onClick={prepared.reload}>{L("Retry", "Thử lại")}</Button>}>
+        {prepared.error}
+      </Alert>
+    );
+  if (!prepared.data)
+    return (
+      <div role="status" aria-label={L("Loading prepared courses…", "Đang tải khoá học có sẵn…")}>
+        <Skeleton height={120} />
+      </div>
+    );
+  if (!prepared.data.length)
+    return <Empty title={L("No prepared courses available", "Chưa có khoá học có sẵn")} />;
+
+  const active = prepared.data.find((c) => c.id === openId) ?? null;
   return (
     <>
       {error && <Alert tone="red">{error}</Alert>}
       <div className="grid g2">
-        <div className="card">
-          <div className="row between">
-            <h3>{L("Getting Started", "Bắt đầu với Pathly")}</h3>
-            {enrolled && <Chip tone="teal">{L("enrolled", "đã đăng ký")}</Chip>}
-          </div>
-          <p className="muted" style={{ fontSize: 13 }}>
-            {L(`${LESSONS.length} short lessons on how Pathly works · verified`, `${LESSONS.length} bài ngắn về cách dùng Pathly · đã kiểm duyệt`)}
-          </p>
-          <div className="row">
-            <Button sm variant={enrolled ? undefined : "primary"} onClick={() => enrol(!enrolled)}>
-              {enrolled ? L("Leave", "Rời khoá") : L("Enrol", "Đăng ký")}
-            </Button>
-            <Button sm variant="ghost" onClick={() => setOpen(true)}>
-              {L("View lessons", "Xem bài học")}
-            </Button>
-          </div>
-        </div>
+        {prepared.data.map((c) => {
+          const title = displayTitle(c);
+          const lessons = displayLessons(c);
+          const busy = busyId === c.id;
+          return (
+            <div className="card" key={c.id}>
+              <div className="row between">
+                <h3>{title}</h3>
+                {c.enrolled && <Chip tone="teal">{L("enrolled", "đã đăng ký")}</Chip>}
+              </div>
+              <p className="muted" style={{ fontSize: 13 }}>
+                {L(`${lessons.length} short lessons on how Pathly works · verified`, `${lessons.length} bài ngắn về cách dùng Pathly · đã kiểm duyệt`)}
+              </p>
+              <div className="row">
+                <Button sm variant={c.enrolled ? undefined : "primary"} disabled={busy} onClick={() => void toggle(c)}>
+                  {c.enrolled ? L("Leave", "Rời khoá") : L("Enrol", "Đăng ký")}
+                </Button>
+                <Button sm variant="ghost" onClick={() => setOpenId(c.id)}>
+                  {L("View lessons", "Xem bài học")}
+                </Button>
+              </div>
+            </div>
+          );
+        })}
       </div>
-      {open && (
-        <Modal title={L("Getting Started", "Bắt đầu với Pathly")} onClose={() => setOpen(false)}>
+      {active && (
+        <Modal title={displayTitle(active)} onClose={() => setOpenId(null)}>
           <div className="row between" style={{ marginBottom: 12 }}>
-            <h3>{L("Getting Started", "Bắt đầu với Pathly")}</h3>
-            <Button sm variant="ghost" onClick={() => setOpen(false)}>
+            <h3>{displayTitle(active)}</h3>
+            <Button sm variant="ghost" onClick={() => setOpenId(null)}>
               {L("Close", "Đóng")}
             </Button>
           </div>
           <ol className="stack pl-lessons">
-            {LESSONS.map(([en, vi, ten, tvi]) => (
-              <li key={en}>
-                <b>{L(en, vi)}</b>
-                <p className="muted">{L(ten, tvi)}</p>
+            {displayLessons(active).map((lesson) => (
+              <li key={lesson.title}>
+                <b>{lesson.title}</b>
+                <p className="muted">{lesson.text}</p>
               </li>
             ))}
           </ol>

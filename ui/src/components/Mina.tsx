@@ -29,6 +29,160 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 const MENU_HALF_WIDTH = 92;
 // Room the options menu needs above Mina.
 const MENU_HEIGHT = 158;
+const OVERLAP_INTERVAL_MS = 250;
+const MODAL_SELECTOR = '.modal:not([hidden]), [role="dialog"][aria-modal="true"]:not([hidden]), dialog[open]';
+const INTERACTIVE_SELECTOR =
+  'button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="radio"], [role="switch"]';
+
+export type HRange = { left: number; right: number };
+export type Box = HRange & { top: number; bottom: number };
+
+function findClearWithPad(
+  current: number,
+  width: number,
+  minCenter: number,
+  maxCenter: number,
+  blockers: readonly HRange[],
+  pad: number,
+): number | null {
+  const half = width / 2 + pad;
+  const forbidden = blockers
+    .map((b) => ({ start: b.left - half, end: b.right + half }))
+    .filter((f) => f.end > minCenter && f.start < maxCenter)
+    .sort((a, b) => a.start - b.start);
+
+  const merged: { start: number; end: number }[] = [];
+  for (const f of forbidden) {
+    const prev = merged[merged.length - 1];
+    if (prev && f.start <= prev.end) prev.end = Math.max(prev.end, f.end);
+    else merged.push({ ...f });
+  }
+
+  const clear: { start: number; end: number }[] = [];
+  let cursor = minCenter;
+  for (const f of merged) {
+    if (f.start >= cursor) clear.push({ start: cursor, end: Math.min(f.start, maxCenter) });
+    cursor = Math.max(cursor, f.end);
+  }
+  if (cursor <= maxCenter) clear.push({ start: cursor, end: maxCenter });
+
+  let best: number | null = null;
+  let bestDist = Infinity;
+  for (const gap of clear) {
+    if (gap.start > gap.end) continue;
+    const candidate = clamp(current, gap.start, gap.end);
+    const dist = Math.abs(candidate - current);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+/**
+ * Find the nearest horizontal center inside [minCenter, maxCenter] where a box of `width`
+ * covers none of `blockers`. Returns `current` if already clear, or `null` if no spot fits.
+ */
+export function findNearestClearX(
+  current: number,
+  width: number,
+  minCenter: number,
+  maxCenter: number,
+  blockers: readonly HRange[],
+): number | null {
+  if (minCenter > maxCenter) return null;
+  const clamped = clamp(current, minCenter, maxCenter);
+  const half = width / 2;
+  if (!blockers.some((b) => clamped + half > b.left && clamped - half < b.right)) return clamped;
+  return (
+    findClearWithPad(clamped, width, minCenter, maxCenter, blockers, 2) ??
+    findClearWithPad(clamped, width, minCenter, maxCenter, blockers, 0)
+  );
+}
+
+const CENTRE_HALF = 22;
+// Room kept around a control while Mina walks, so it is already free when she reaches it:
+// she moves between two overlap checks.
+const WALKING_LEAD = 28;
+
+/**
+ * The part of a control Mina must not cover. A narrow control is protected whole. One at least
+ * three times her width (a week row, a full-width answer) keeps plenty of room beside her, so
+ * only its middle, where people aim, is protected: otherwise she could never be clicked on a
+ * page made of full-width rows.
+ */
+export function protectedZone<T extends HRange>(control: T, minaWidth: number): T {
+  if (control.right - control.left < minaWidth * 3) return control;
+  const centre = (control.left + control.right) / 2;
+  return { ...control, left: centre - CENTRE_HALF, right: centre + CENTRE_HALF };
+}
+
+/**
+ * Clip path for Mina's clickable layer: her whole box except the zones of the controls under
+ * her. A click on a control reaches it, and the rest of Mina still opens her menu, also when
+ * there is no clear spot for her to move to (a phone).
+ */
+export function hitPath(mina: Box, zones: readonly Box[]): string {
+  const box = (l: number, t: number, r: number, b: number) => `M${l} ${t}H${r}V${b}H${l}Z`;
+  const width = Math.round(mina.right - mina.left);
+  const height = Math.round(mina.bottom - mina.top);
+  // Even-odd holes would fill again where two zones overlap, so each one is a separate row cut.
+  const ys = [...new Set([0, height, ...zones.flatMap((z) => [z.top - mina.top, z.bottom - mina.top])]
+    .map((y) => Math.round(clamp(y, 0, height))))].sort((a, b) => a - b);
+  let d = "";
+  for (let i = 0; i + 1 < ys.length; i++) {
+    const [top, bottom] = [ys[i], ys[i + 1]];
+    const holes = zones
+      .filter((z) => z.top - mina.top < bottom && z.bottom - mina.top > top)
+      .map((z) => [Math.round(z.left - mina.left), Math.round(z.right - mina.left)])
+      .sort((a, b) => a[0] - b[0]);
+    let x = 0;
+    for (const [l, r] of holes) {
+      if (l > x) d += box(x, top, Math.min(l, width), bottom);
+      x = Math.max(x, r);
+    }
+    if (x < width) d += box(x, top, width, bottom);
+  }
+  return `path("${d || "M0 0Z"}")`;
+}
+
+function collectBlockers(
+  rail: HTMLElement,
+  buttonRect: DOMRect,
+  viewport: { width: number; height: number },
+): { blockers: Box[]; viewBounds: HRange | null } {
+  const view = document.getElementById("view");
+  if (!view) return { blockers: [], viewBounds: null };
+  const vr = view.getBoundingClientRect();
+  const clipLeft = Math.max(0, vr.left);
+  const clipRight = Math.min(viewport.width, vr.right);
+  const clipTop = Math.max(0, vr.top);
+  const clipBottom = Math.min(viewport.height, vr.bottom);
+  const viewBounds = clipRight > clipLeft ? { left: clipLeft, right: clipRight } : null;
+  if (clipRight <= clipLeft || clipBottom <= clipTop) return { blockers: [], viewBounds };
+
+  const blockers: Box[] = [];
+  for (const el of view.querySelectorAll<HTMLElement>(INTERACTIVE_SELECTOR)) {
+    if (rail.contains(el)) continue;
+    if (el instanceof HTMLInputElement && el.type === "hidden") continue;
+    if (el.closest("[hidden], [aria-hidden='true']")) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0 || (r.width <= 1 && r.height <= 1)) continue;
+    const left = Math.max(r.left, clipLeft);
+    const right = Math.min(r.right, clipRight);
+    const top = Math.max(r.top, clipTop);
+    const bottom = Math.min(r.bottom, clipBottom);
+    if (right <= left || bottom <= top) continue;
+    if (bottom <= buttonRect.top || top >= buttonRect.bottom) continue;
+    // Fields inside a collapsed <details> keep a layout box but are not on screen.
+    if (typeof el.checkVisibility === "function" && !el.checkVisibility()) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === "hidden" || cs.display === "none" || cs.pointerEvents === "none" || Number(cs.opacity) === 0) continue;
+    blockers.push({ left, right, top, bottom });
+  }
+  return { blockers, viewBounds };
+}
 
 /**
  * The window's inner size without its scrollbars: window.innerWidth counts a vertical
@@ -121,6 +275,7 @@ export function Mina({
   const localLauncher = useRef<HTMLButtonElement>(null);
   const launcher = panelLauncher ?? localLauncher;
   const path = useRef<HTMLDivElement>(null);
+  const hit = useRef<HTMLElement>(null);
   const firstOption = useRef<HTMLButtonElement>(null);
   const redraw = useRef<() => void>(null);
   const anchor = useRef<Point>(null);
@@ -286,6 +441,81 @@ export function Mina({
 
   useEffect(() => { redraw.current?.(); }, [menu, pose, typing, mood]);
 
+  // Periodically (~4x/sec, never per frame) ensure Mina doesn't cover interactive controls
+  // inside #view or sit above an open modal. Skipped while being dragged or while her menu is open.
+  useEffect(() => {
+    if (!launcherMode) return;
+    const rail = path.current;
+    if (!rail) return;
+    if (menu || pose === "dragging") {
+      rail.dataset.avoiding = "false";
+      return;
+    }
+    const reduced = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+    const check = () => {
+      const currentRail = path.current;
+      const button = launcher.current;
+      if (!currentRail || !button) return;
+      const modalOpen = Boolean(document.querySelector(MODAL_SELECTOR));
+      currentRail.dataset.behindModal = String(modalOpen);
+      if (modalOpen || press.current?.dragging) {
+        currentRail.dataset.avoiding = "false";
+        return;
+      }
+      const btnRect = button.getBoundingClientRect();
+      if (btnRect.width <= 0 || btnRect.height <= 0) {
+        currentRail.dataset.avoiding = "false";
+        return;
+      }
+      const viewport = viewportSize();
+      const { blockers, viewBounds } = collectBlockers(currentRail, btnRect, viewport);
+      const centerPx = (btnRect.left + btnRect.right) / 2;
+      const half = btnRect.width / 2;
+      const covers = (b: HRange) => centerPx + half > b.left && centerPx - half < b.right;
+      const still = pose !== "walking" || Boolean(reduced?.matches);
+      const lead = still ? 0 : WALKING_LEAD;
+      const zones = blockers.map((b) => {
+        const zone = protectedZone(b, btnRect.width);
+        return { ...zone, left: zone.left - lead, right: zone.right + lead };
+      });
+      // Walking, she only yields while over a protected part. Standing still, she also moves off
+      // wide rows when there is a fully clear spot.
+      if (!(still ? blockers : zones).some(covers)) {
+        currentRail.dataset.avoiding = "false";
+        return;
+      }
+      if (still) {
+        const railBox = currentRail.getBoundingClientRect();
+        if (railBox.width > 0) {
+          const minCenter = viewBounds && viewBounds.right - viewBounds.left >= btnRect.width
+            ? Math.max(half, viewBounds.left + half)
+            : half;
+          const maxCenter = viewBounds && viewBounds.right - viewBounds.left >= btnRect.width
+            ? Math.min(viewport.width - half, viewBounds.right - half)
+            : Math.max(minCenter, viewport.width - half);
+          const target = findNearestClearX(centerPx, btnRect.width, minCenter, maxCenter, blockers)
+            ?? findNearestClearX(centerPx, btnRect.width, minCenter, maxCenter, zones);
+          if (target !== null) {
+            const { minX, maxX } = viewportBounds(railBox, { offsetWidth: btnRect.width, offsetHeight: btnRect.height }, viewport);
+            placement.current.x = clamp((target - railBox.left) / railBox.width * 100, minX, maxX);
+            currentRail.style.setProperty("--mina-position", `${placement.current.x}%`);
+            const menuCenter = clamp(target, MENU_HALF_WIDTH + 8, viewport.width - MENU_HALF_WIDTH - 8);
+            currentRail.style.setProperty("--mina-menu-left", `${menuCenter - railBox.left}px`);
+            currentRail.dataset.avoiding = "false";
+            redraw.current?.();
+            return;
+          }
+        }
+      }
+      hit.current?.style.setProperty("clip-path", hitPath(btnRect, zones));
+      currentRail.dataset.avoiding = "true";
+    };
+
+    check();
+    const timer = window.setInterval(check, OVERLAP_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [launcherMode, launcher, menu, pose]);
+
   useEffect(() => {
     if (!menu) return;
     firstOption.current?.focus({ preventScroll: true });
@@ -343,6 +573,10 @@ export function Mina({
 
   function choose(next: "walking" | "seated") {
     setMenu(false);
+    if (next === "walking") {
+      placement.current.lift = 0;
+      path.current?.style.setProperty("--mina-lift", "0px");
+    }
     setPose(next);
     writeStoredLauncher(next, placement.current.x);
     launcher.current?.focus({ preventScroll: true });
@@ -391,6 +625,7 @@ export function Mina({
         {!ready && <span>{panelLauncher ? "Mina" : options}</span>}
         {hasSuggestion && <i id="mina-notice" className="mina-notice" role="img"
           aria-label={k12 ? "Có gợi ý học tập" : "Study suggestion available"} />}
+        <i ref={hit} className="mina-hit" aria-hidden="true" />
       </button>
       {menu && <div className="mina-menu" id={optionsId} role="group" aria-label={options}>
         {canSit && <button type="button" onClick={() => choose("seated")}>{k12 ? "Ngồi xuống" : "Sit down"}</button>}

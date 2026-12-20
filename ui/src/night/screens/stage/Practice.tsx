@@ -302,7 +302,13 @@ function StageCheck({
                 )}
                 <div style={{ marginTop: 4 }}>{q.explanation}</div>
                 {q.quote && <p className="excerpt">“{q.quote}”</p>}
-                <Cite>{citeLabel({ title: q.source_ref, page: q.source_page })}</Cite>
+                <button
+                  type="button"
+                  className="chip cite"
+                  onClick={() => onOpenSource({ sourceId: orig?.source_id ?? null, page: q.source_page ?? null, label: citeLabel({ title: q.source_ref, page: q.source_page }), quote: q.quote ?? undefined })}
+                >
+                  {citeLabel({ title: q.source_ref, page: q.source_page })}
+                </button>
               </div>
             );
           })}
@@ -372,13 +378,8 @@ function StageCheck({
               <span className="kicker">{L.questionOf(i + 1, data.questions.length)}</span>
               <span className="chip st-kind">{L.qKinds[kindOf(q)]}</span>
             </span>
-            <button
-              type="button"
-              className="chip cite"
-              onClick={() => onOpenSource({ sourceId: q.source_id ?? null, page: q.source_page ?? null, label: citeLabel({ title: q.source_ref, page: q.source_page }), quote: q.quote })}
-            >
-              {citeLabel({ title: q.source_ref, page: q.source_page })}
-            </button>
+            {/* Named, not opened: the cited line holds the answer. The result links to it. */}
+            <Cite>{citeLabel({ title: q.source_ref, page: q.source_page })}</Cite>
           </div>
           <QuestionInput q={q} value={answers[q.id]} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
         </fieldset>
@@ -389,7 +390,7 @@ function StageCheck({
         </Alert>
       )}
       <div className="row between">
-        <span className="faint" style={{ fontSize: 12.5 }}>{all ? L.practiceLine : L.answerAll}</span>
+        <span className="faint" style={{ fontSize: 12.5 }}>{all ? L.checkLine : L.answerAll}</span>
         <Button variant="primary" disabled={!all || busy} onClick={() => void submit()}>
           {busy ? L.submitting : L.submit}
         </Button>

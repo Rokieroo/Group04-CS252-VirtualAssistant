@@ -3,12 +3,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { useApp } from "../../data/AppData";
+import { useMina } from "../../shell/mina";
 import { renderNight } from "../../test/renderNight";
 import { labelsFor, syLabelsFor } from "./labels";
 import { buildModel, COL, examLayout, short, viewBox, weekX, workspaceFromParts, type RoadmapModel } from "./model";
 import Roadmap from "./Roadmap";
 import { RoadmapGraph } from "./RoadmapViews";
-import { formatWeekPaths, pruneWarningsAt } from "./syllabusDraft";
+import { formatWeekPaths, pruneWarningsAt, sortDraftWeeks } from "./syllabusDraft";
 import Syllabus from "./Syllabus";
 
 const me = { id: "u1", name: "Minh Anh", email: "m@example.com", account_level: "university" };
@@ -1136,6 +1137,31 @@ it("prunes and re-indexes unverified_field warnings and reviewed keys on week re
   expect(next.reviewed_warnings).toEqual(["unverified_field:weeks.0.topics.1"]);
 });
 
+it("keeps unverified_field warnings and reviewed ticks on their own row when weeks are sorted and merged", () => {
+  const flag = (path: string) => ({ code: "unverified_field", message: path, blocking: true, path });
+  const next = sortDraftWeeks({
+    id: "",
+    course_id: "c1",
+    file_name: "s.pdf",
+    pages: 1,
+    raw_text: "",
+    status: "draft" as const,
+    outcomes: [],
+    weeks: [
+      { week: 3, topics: ["Trees"] },
+      { week: 1, topics: ["Intro", "Arrays"] },
+      { week: 3, topics: ["trees", "Heaps"] },
+    ],
+    assessments: [],
+    textbooks: [],
+    warnings: [flag("weeks.0.topics.0"), flag("weeks.1.topics.1"), flag("weeks.2.topics.1"), flag("weeks.2"), flag("outcomes.0")],
+    reviewed_warnings: ["unverified_field:weeks.1.topics.1", "unverified_field:outcomes.0"],
+  });
+  expect(next.weeks.map((w) => [w.week, w.topics])).toEqual([[1, ["Intro", "Arrays"]], [3, ["Trees", "Heaps"]]]);
+  expect(next.warnings.map((w) => w.path)).toEqual(["weeks.1.topics.0", "weeks.0.topics.1", "weeks.1.topics.1", "weeks.1", "outcomes.0"]);
+  expect(next.reviewed_warnings).toEqual(["unverified_field:weeks.0.topics.1", "unverified_field:outcomes.0"]);
+});
+
 it("clears and re-indexes unverified_field warnings when deleting rows in Syllabus", async () => {
   sessionStorage.setItem(
     "pathly.syllabusDraft.c1",
@@ -1226,4 +1252,210 @@ it("validates manually typed term dates and keeps DateField controls accessible 
   expect(startInput.value).toBe("2026-09-01");
   expect(endInput.value).toBe("2026-12-31");
   await waitFor(() => expect(confirmBtn.disabled).toBe(false));
+});
+
+it("lets learners edit week numbers and sort/merge duplicate out-of-order weeks (bug 5)", async () => {
+  sessionStorage.setItem(
+    "pathly.syllabusDraft.c1",
+    JSON.stringify({
+      course_id: "c1",
+      status: "draft",
+      weeks: [
+        { week: 1, topics: ["Network models"], topic_details: [{ origin: "syllabus", source_page: 1 }], source_page: 1 },
+        { week: 3, topics: ["Application layer"], topic_details: [{ origin: "syllabus", hidden: true, source_page: 2 }], source_page: 2 },
+        { week: 3, topics: ["Transport layer"], topic_details: [{ origin: "user_custom", source_page: 3 }], source_page: 3 },
+        { week: 2, topics: ["Physical media"], topic_details: [{ origin: "syllabus", source_page: 1 }], source_page: 1 },
+        { week: 60, topics: ["Quantum networking"], topic_details: [{ origin: "syllabus", source_page: 2 }], source_page: 2 },
+        { week: 5, topics: ["Routing algorithms"], topic_details: [{ origin: "syllabus", source_page: 2 }], source_page: 2 },
+        { week: 5, topics: ["Routing algorithms"], topic_details: [{ origin: "syllabus", source_page: 2 }], source_page: 2 },
+      ],
+      outcomes: [],
+      assessments: [{ name: "Final", weight: 100, due_week: 5 }],
+      textbooks: [],
+      warnings: [],
+    }),
+  );
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
+  const confirmBtn = (await screen.findByRole("button", { name: "Confirm syllabus" })) as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(true);
+
+  fireEvent.click(screen.getByRole("button", { name: "Sort weeks" }));
+  // Duplicate W3 rows merged (both topics kept with hidden + origin), duplicate W5 deduped, sorted W1, W2, W3, W5, W60.
+  expect((screen.getByLabelText("Week number, row 1") as HTMLInputElement).value).toBe("1");
+  expect((screen.getByLabelText("Week number, row 2") as HTMLInputElement).value).toBe("2");
+  expect((screen.getByLabelText("Week number, row 3") as HTMLInputElement).value).toBe("3");
+  expect((screen.getByLabelText("Week number, row 4") as HTMLInputElement).value).toBe("5");
+  expect((screen.getByLabelText("Week number, row 5") as HTMLInputElement).value).toBe("60");
+  // Original syllabus topics stay read-only and hidden state is preserved.
+  expect((screen.getByDisplayValue("Application layer") as HTMLInputElement).readOnly).toBe(true);
+  expect((screen.getByLabelText("Hide Application layer") as HTMLInputElement).checked).toBe(true);
+  expect((screen.getByDisplayValue("Transport layer") as HTMLInputElement).readOnly).toBe(false);
+  expect(screen.getAllByDisplayValue("Routing algorithms")).toHaveLength(1);
+
+  // Edit out-of-range week 60 to week 6 -> unlocks Confirm!
+  fireEvent.change(screen.getByLabelText("Week number, row 5"), { target: { value: "6" } });
+  await waitFor(() => expect(confirmBtn.disabled).toBe(false));
+});
+
+it("avoids contradicting green 100% banner on out-of-range weights and allows all-empty weights (bug 6)", async () => {
+  sessionStorage.setItem(
+    "pathly.syllabusDraft.c1",
+    JSON.stringify({
+      course_id: "c1",
+      status: "draft",
+      weeks: [{ week: 1, topics: ["Intro"] }],
+      outcomes: [],
+      assessments: [
+        { name: "Homework", weight: -10, due_week: 1 },
+        { name: "Final", weight: 110, due_week: 1 },
+        { name: "Bonus", weight: 0, due_week: 1 },
+      ],
+      textbooks: [],
+      warnings: [],
+    }),
+  );
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
+  const confirmBtn = (await screen.findByRole("button", { name: "Confirm syllabus" })) as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(true);
+  expect(screen.queryByText(/Total weight is 100%/)).toBeNull();
+  expect(screen.getAllByText(/between 0% and 100%/i).length).toBeGreaterThan(0);
+
+  fireEvent.click(within(screen.getByRole("tablist", { name: "Syllabus sections" })).getByRole("tab", { name: /Assessments/ }));
+  expect(screen.queryByText("Weights add up to 100%.")).toBeNull();
+  expect(screen.getAllByText(/between 0% and 100%/i).length).toBeGreaterThan(0);
+
+  // Clearing all weights unblocks Confirm and does not show green 100%.
+  fireEvent.change(screen.getByLabelText("Weight · Homework"), { target: { value: "" } });
+  fireEvent.change(screen.getByLabelText("Weight · Final"), { target: { value: "" } });
+  fireEvent.change(screen.getByLabelText("Weight · Bonus"), { target: { value: "" } });
+  await waitFor(() => expect(confirmBtn.disabled).toBe(false));
+  expect(screen.queryByText("Weights add up to 100%.")).toBeNull();
+  expect(screen.getByText(/No assessment weights are set/i)).toBeTruthy();
+});
+
+it("patches the course title and refreshes courses when Course title is edited and confirmed (bug 7)", async () => {
+  const patches: unknown[] = [];
+  let courseLoads = 0;
+  const saved = {
+    id: "s1",
+    course_id: "c1",
+    created_at: "2026-01-01T00:00:00Z",
+    raw_text: JSON.stringify({
+      course: { code: { value: "CS163" }, title: { value: "Algorithms" } },
+      outcomes: [],
+      weeks: [{ week: 1, topics: ["Big-O"] }],
+      assessments: [{ name: "Exam", weight: 100, due_week: 1 }],
+      textbooks: [],
+    }),
+    learning_outcomes: [],
+    assessments: [{ name: "Exam", weight: 100, due_week: 1 }],
+  };
+  const api = base((m, p, b) => {
+    if (m === "GET" && p === "/courses") {
+      courseLoads++;
+      return courses;
+    }
+    if (m === "GET" && p === "/courses/c1/syllabus") return saved;
+    if (m === "PUT" && p === "/courses/c1/syllabus/s1") return saved;
+    if (m === "PATCH" && p === "/courses/c1") {
+      patches.push(b);
+      return { ...courses[0], ...(b as Record<string, unknown>) };
+    }
+    return undefined;
+  });
+
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  await screen.findByDisplayValue("Big-O");
+  const beforeLoads = courseLoads;
+  fireEvent.change(screen.getByLabelText("Course title"), { target: { value: "Operating Systems" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm syllabus" }));
+  await waitFor(() => expect(patches).toEqual([{ title: "Operating Systems" }]));
+  await waitFor(() => expect(courseLoads).toBeGreaterThan(beforeLoads));
+});
+
+it("names the specific Course information fields in grounding warnings in English and Vietnamese (bug 8)", async () => {
+  const draft = {
+    course_id: "c1",
+    status: "draft",
+    weeks: [{ week: 1, topics: ["Intro"] }],
+    outcomes: [],
+    assessments: [{ name: "Exam", weight: 100, due_week: 1 }],
+    textbooks: [],
+    warnings: [
+      { code: "ungrounded_field", message: "Field was not found on the source page.", blocking: true, path: "course.code" },
+      { code: "ungrounded_field", message: "Field was not found on the source page.", blocking: true, path: "course.title" },
+      { code: "ungrounded_field", message: "Field was not found on the source page.", blocking: true, path: "course.credits" },
+      { code: "ungrounded_field", message: "Field was not found on the source page.", blocking: true, path: "course.term_start" },
+      { code: "ungrounded_field", message: "Field was not found on the source page.", blocking: true, path: "course.term_end" },
+      { code: "ungrounded_field", message: "Field was not found on the source page.", blocking: true, path: "course.language" },
+    ],
+  };
+  sessionStorage.setItem("pathly.syllabusDraft.c1", JSON.stringify(draft));
+  const enView = renderNight(<Syllabus arg="c1" />, { route: "syllabus", api: base() });
+  expect(
+    await screen.findByText(/Course information \(Course code, Course title, Credits, Course start date, Course end date, Language\)/),
+  ).toBeTruthy();
+  enView.unmount();
+
+  sessionStorage.setItem("pathly.syllabusDraft.c1", JSON.stringify(draft));
+  renderNight(<Syllabus arg="c1" />, {
+    route: "syllabus",
+    api: base((_m, p) => (p === "/me" ? { ...me, account_level: "k12" } : undefined)),
+  });
+  expect(
+    await screen.findByText(/Thông tin môn học \(Mã môn, Tên môn học, Số tín chỉ, Ngày bắt đầu môn học, Ngày kết thúc môn học, Ngôn ngữ\)/),
+  ).toBeTruthy();
+});
+
+it("omits the raw course UUID from Proposals Ask Mina prompts while keeping courseId in context", async () => {
+  const uuid = "4b746d13-1111-2222-3333-444444444444";
+  const osCourses = [{ id: uuid, title: "Operating Systems", code: "CS301" }];
+  const osRoadmap = { ...roadmap, course_id: uuid, title: "Operating Systems" };
+  const osWorkspace = { ...workspace, course_info: { id: uuid, title: "Operating Systems", code: "CS301" } };
+  const seen: { courseId?: string; prompt?: string }[] = [];
+
+  function Probe() {
+    const { context } = useMina();
+    if (context.prompt && seen.at(-1)?.prompt !== context.prompt) {
+      seen.push({ courseId: context.courseId, prompt: context.prompt });
+    }
+    return null;
+  }
+
+  const api = base((m, p) => {
+    if (p === "/courses") return osCourses;
+    if (p === `/courses/${uuid}/roadmaps`) return [osRoadmap];
+    if (p === `/courses/${uuid}/workspace`) return osWorkspace;
+    if (m === "POST" && p === `/courses/${uuid}/roadmap:propose`) {
+      return {
+        proposal_id: "p1",
+        summary: "Adjust timing.",
+        changes: [{ node_id: "n2", action: "adjust_minutes", reason: "Fits budget.", to_value: 45 }],
+      };
+    }
+    return undefined;
+  });
+
+  renderNight(
+    <>
+      <Probe />
+      <Roadmap />
+    </>,
+    { route: "roadmap", api },
+  );
+  await screen.findByRole("heading", { name: "Operating Systems" });
+  fireEvent.change(screen.getByLabelText("Learning goal"), { target: { value: "Focus on scheduling" } });
+  fireEvent.click(screen.getByRole("button", { name: "Ask Mina to fix" }));
+  await waitFor(() => expect(seen).toHaveLength(1));
+  expect(seen[0].courseId).toBe(uuid);
+  expect(seen[0].prompt).toBe("Help me revise the roadmap for Operating Systems. Focus on scheduling");
+  expect(seen[0].prompt).not.toContain(uuid);
+
+  fireEvent.click(screen.getByRole("button", { name: "Get suggestions" }));
+  const change = await screen.findByRole("group", { name: "Merge sort" });
+  fireEvent.click(within(change).getByRole("button", { name: "Ask Mina" }));
+  await waitFor(() => expect(seen).toHaveLength(2));
+  expect(seen[1].courseId).toBe(uuid);
+  expect(seen[1].prompt).toContain("Help me revise the roadmap for Operating Systems.");
+  expect(seen[1].prompt).not.toContain(uuid);
 });

@@ -276,8 +276,21 @@ export async function uploadMaterial(
   }
 }
 
-/** Built-in prepared course (classic TutorialCourses). Enrollment is kept in this browser until a catalog contract lands. */
-// Prepared-course enrolment is local until the API exists (backend gap #430).
+export interface PreparedLesson {
+  title: string;
+  text: string;
+}
+export interface PreparedCourse {
+  id: string;
+  title: string;
+  lessons: PreparedLesson[];
+  enrolled: boolean;
+}
+export const fetchPreparedCourses = () => call<PreparedCourse[]>("/prepared-courses");
+export const enrollPreparedCourse = (id: string) => call<PreparedCourse>(`/prepared-courses/${enc(id)}/enrollment`, { method: "PUT" });
+export const leavePreparedCourse = (id: string) => call<PreparedCourse>(`/prepared-courses/${enc(id)}/enrollment`, { method: "DELETE" });
+
+/** Preview-only localStorage fallback for built-in prepared course enrollment (live mode uses /prepared-courses). */
 export const PREPARED_KEY = "pathly.preview.tutorial-enrollment.v1";
 export function readEnrollment(): boolean {
   try {

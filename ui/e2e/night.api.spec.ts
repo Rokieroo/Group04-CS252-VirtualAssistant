@@ -10,10 +10,15 @@ const syllabusPath = resolve(
 );
 
 async function openMinaChat(page: Page) {
-  const launcher = page.locator('button.mina-launcher[data-ready="true"]');
-  await expect(launcher).toBeVisible({ timeout: 15_000 });
-  await launcher.click({ force: true });
-  await page.getByRole("button", { name: "Open chat", exact: true }).click();
+  await expect(page.locator('button.mina-launcher[data-ready="true"]')).toBeVisible({ timeout: 15_000 });
+  // Walking over a control, Mina lets clicks through to it; she takes them again once past it.
+  const launcher = page.locator('.mina-path[data-avoiding="false"] button.mina-launcher');
+  const openChat = page.getByRole("button", { name: "Open chat", exact: true });
+  await expect(async () => {
+    await launcher.click({ force: true, timeout: 1_000 });
+    await expect(openChat).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+  await openChat.click();
   await expect(page.locator("#mina-panel")).toBeVisible();
 }
 

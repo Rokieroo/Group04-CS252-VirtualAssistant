@@ -13,7 +13,7 @@ export type PanelMsg = { bad: boolean; text: ReactNode } | null;
 type SourceLine = { key: string; title: string; where: string; url?: string | null };
 
 /** Catalog resources first; else the node's ranked sources (own uploads labelled as such). */
-async function loadSources(id: string): Promise<SourceLine[]> {
+async function loadSources(id: string, labels: { yourUpload: string; catalog: string }): Promise<SourceLine[]> {
   const [res, src] = await Promise.allSettled([fetchNodeResources(id), nodeSources(id)]);
   const out: SourceLine[] = [];
   if (res.status === "fulfilled")
@@ -21,7 +21,7 @@ async function loadSources(id: string): Promise<SourceLine[]> {
   if (!out.length && src.status === "fulfilled")
     for (const s of src.value.sources ?? [])
       if (s.personal_state !== "hidden")
-        out.push({ key: "s" + s.id, title: s.title, where: s.kind === "user_material" ? "your upload" : s.provider || s.institution || "catalog", url: s.url });
+        out.push({ key: "s" + s.id, title: s.title, where: s.kind === "user_material" ? labels.yourUpload : s.provider || s.institution || labels.catalog, url: s.url });
   if (!out.length && res.status === "rejected" && src.status === "rejected") throw res.reason;
   return out.slice(0, 3);
 }
@@ -53,7 +53,7 @@ export function NodePanel({
   /** Runs as the stage link is followed (before the route changes). */
   onStage?: (node: KNode) => void;
 }) {
-  const sources = useAsync(node.milestone ? null : () => loadSources(node.id), [node.id, node.milestone]);
+  const sources = useAsync(node.milestone ? null : () => loadSources(node.id, t), [node.id, node.milestone, vi]);
   const [pick, setPick] = useState("");
   const parents = model.drawn.filter((e) => e.b === node.id).map((e) => model.byId.get(e.a)).filter((n): n is KNode => !!n);
   const children = model.drawn.filter((e) => e.a === node.id).map((e) => model.byId.get(e.b)).filter((n): n is KNode => !!n);
@@ -70,8 +70,12 @@ export function NodePanel({
       {n.title}
     </a>
   );
-  const cite = node.pages.length ? `Syllabus p.${pageRanges(node.pages)}` : "Syllabus";
+  const cite = node.pages.length ? t.syllabusPage(pageRanges(node.pages)) : t.syllabus;
   const due = node.dueAt ? new Date(node.dueAt) : null;
+  const dueText =
+    due && !Number.isNaN(due.getTime())
+      ? t.milestoneDue(due.toLocaleDateString(vi ? "vi-VN" : undefined, { month: "short", day: "numeric" }))
+      : "";
 
   return (
     <>
@@ -92,8 +96,8 @@ export function NodePanel({
       <p className="muted" style={{ margin: 0 }}>
         {node.summary ||
           (node.milestone
-            ? `${due && !Number.isNaN(due.getTime()) ? `Due ${due.toLocaleDateString(undefined, { month: "short", day: "numeric" })}. ` : ""}${node.week != null ? `Placed at week ${node.week} from your syllabus.` : "Not scheduled yet: the syllabus gives no week or term start for it."}`
-            : `${node.week != null ? `Week ${node.week} of ` : "Unscheduled in "}${node.courseLabel}${node.estMinutes ? `, about ${node.estMinutes} min of study` : ""}.`)}{" "}
+            ? `${dueText}${node.week != null ? t.milestoneWeek(node.week) : t.milestoneUnscheduled}`
+            : `${node.week != null ? t.topicWeek(node.week, node.courseLabel) : t.topicUnscheduled(node.courseLabel)}${node.estMinutes ? t.aboutMinutes(node.estMinutes) : ""}.`)}{" "}
         <Cite>{cite}</Cite>
       </p>
       {!node.milestone && (
@@ -126,7 +130,7 @@ export function NodePanel({
               parents.map((p) => (
                 <div className="rel-row" key={p.id}>
                   {link(p)}
-                  <button type="button" className="btn ghost sm" disabled={busy} onClick={() => onRemove(p.id)} aria-label={`${t.remove} prerequisite ${p.title}`}>
+                  <button type="button" className="btn ghost sm" disabled={busy} onClick={() => onRemove(p.id)} aria-label={t.removePrereqLabel(p.title)}>
                     {t.remove}
                   </button>
                 </div>
@@ -150,7 +154,7 @@ export function NodePanel({
             {sources.loading && !sources.data ? (
               <Skeleton height={56} />
             ) : sources.error ? (
-              <Alert tone="red" action={<Button sm onClick={sources.reload}>Retry</Button>}>
+              <Alert tone="red" action={<Button sm onClick={sources.reload}>{t.retry}</Button>}>
                 {sources.error}
               </Alert>
             ) : sources.data?.length ? (
@@ -168,12 +172,12 @@ export function NodePanel({
               <div className="alert">
                 <span aria-hidden="true">!</span>
                 <div>
-                  <b>No verified source yet.</b> We’re still checking candidates for this concept. Upload your own notes to study it now.
+                  <b>{t.noVerifiedTitle}</b> {t.noVerifiedBody}
                 </div>
               </div>
             ) : (
               <span className="faint" style={{ fontSize: 13 }}>
-                Sources are still being checked.
+                {t.stillChecking}
               </span>
             )}
           </div>

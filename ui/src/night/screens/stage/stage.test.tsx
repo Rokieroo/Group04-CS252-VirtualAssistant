@@ -147,7 +147,7 @@ it("marks the stage as studied once a check passed before, and undoes it through
 
 async function takeCheck() {
   fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
-  expect(await screen.findByText("Every item is copied from a cited source. Pathly never writes questions.")).toBeTruthy();
+  expect(await screen.findByText("Every item is copied from a cited source.")).toBeTruthy();
   expect((await screen.findAllByText("Week4_slides.pdf · p.12")).length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole("button", { name: "Start practice" }));
   fireEvent.click(await screen.findByRole("radio", { name: /O\(n\)$/ }));
@@ -187,7 +187,9 @@ it("asks varied question kinds and sends a choice index or the learner's text fo
   expect(await screen.findByText("Multiple Choice")).toBeTruthy();
   expect(screen.getByText("True / False")).toBeTruthy();
   expect(screen.getByText("Written Answer")).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: "Week4_slides.pdf · p.12" })).toHaveLength(4);
+  // Each question names its page, but nothing opens it (the answer is there) before grading.
+  expect(screen.getAllByText("Week4_slides.pdf · p.12")).toHaveLength(4);
+  expect(screen.queryByRole("button", { name: "Week4_slides.pdf · p.12" })).toBeNull();
   const submit = screen.getByRole("button", { name: "Submit answers" }) as HTMLButtonElement;
   fireEvent.click(screen.getByRole("radio", { name: /O\(n\)$/ }));
   fireEvent.click(screen.getByRole("radio", { name: "True" }));
@@ -343,7 +345,7 @@ it("fails then passes the stage check on the UI: each result refreshes the roadm
     if (p !== "/roadmap-nodes/n1/assessment:submit") return undefined;
     tries++;
     return tries === 1
-      ? { score_pct: 0, best_test_score: 0, passed: false, threshold_pct: 70, new_status: "needs_review", recommended_level: "basic", question_results: [], recommended_resources: [] }
+      ? { score_pct: 0, best_test_score: 0, passed: false, threshold_pct: 70, new_status: "needs_review", recommended_level: "basic", question_results: [{ question_id: "q1", correct: false, selected_index: 0, correct_index: 1, explanation: "Merging is linear.", source_ref: "Week4_slides.pdf", source_page: 12, quote: "Merging takes linear time." }], recommended_resources: [] }
       : { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 70, new_status: "verified_passed", unlocked_next_node_ids: ["n2"], recommended_level: "intermediate", question_results: [], recommended_resources: [] };
   });
   const reloads = () => calls.filter((c) => c.path === "/courses/c1/roadmaps").length;
@@ -353,14 +355,16 @@ it("fails then passes the stage check on the UI: each result refreshes the roadm
   const afterFail = reloads();
   await waitFor(() => expect(reloads()).toBeGreaterThan(1));
 
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  // The question's citation opens the cited page and logs the open.
+  // Only a graded question's citation opens the cited page (it shows the answer), and logs it.
   fireEvent.click(await screen.findByRole("button", { name: "Week4_slides.pdf · p.12" }));
   expect(await screen.findByRole("dialog", { name: "Week4_slides.pdf · p.12" })).toBeTruthy();
   await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/roadmap-nodes/n1/open")).toBe(true));
   fireEvent.keyDown(document, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Week4_slides.pdf · p.12" })).toBeNull());
 
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect((await screen.findAllByText("Week4_slides.pdf · p.12")).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("button", { name: "Week4_slides.pdf · p.12" })).toBeNull();
   fireEvent.click(await screen.findByRole("radio", { name: /O\(n\)$/ }));
   fireEvent.click(screen.getByRole("button", { name: "Submit answers" }));
   await screen.findByRole("heading", { name: "Mastered" });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { ChatReply, CompanionStatus, CompanionTrigger, Message, User } from "../../../../api";
 import { call, errorMessage } from "../../../../api/backend";
@@ -9,10 +9,11 @@ import { useApp, useT } from "../../../data/AppData";
 import { useLivingGraph } from "../../../graph/LivingGraph";
 import { navigate, ROUTES, type RouteId } from "../../../router";
 import { useMina, type MinaContext } from "../../../shell/mina";
-import { Alert, Skeleton, Wiki } from "../../../ui/kit";
+import { Alert, Button, Modal, Skeleton, useToast, Wiki } from "../../../ui/kit";
 import "../account.css";
 import {
   activeModeOf,
+  adultConfirmCopy,
   girlfriendAccess,
   modeOptions,
   MOOD_EVENT,
@@ -55,6 +56,91 @@ function ctaRoute(page: string | null): RouteId | null {
   return (ROUTES as string[]).includes(id) ? (id as RouteId) : null;
 }
 
+const PAGE_LABELS: Partial<Record<RouteId, { en: string; vi: string }>> = {
+  roadmap: { en: "Roadmap", vi: "Lộ trình" },
+  schedule: { en: "Schedule", vi: "Lịch học" },
+  library: { en: "Library", vi: "Thư viện" },
+  insights: { en: "Insights", vi: "Phân tích" },
+  review: { en: "Review", vi: "Ôn tập" },
+  recap: { en: "Recap", vi: "Tổng kết" },
+  courses: { en: "Courses", vi: "Môn học" },
+  program: { en: "Program", vi: "Chương trình" },
+  settings: { en: "Settings", vi: "Cài đặt" },
+  graph: { en: "Graph", vi: "Đồ thị" },
+  upload: { en: "Upload", vi: "Tải lên" },
+};
+
+const INLINE_MD = /\*\*([^\s*](?:[^*]*?[^\s*])?)\*\*|\*([^\s*](?:[^*\n]*?[^\s*])?)\*/g;
+
+function renderInline(line: string, prefix: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  let last = 0;
+  let match: RegExpExecArray | null;
+  INLINE_MD.lastIndex = 0;
+  while ((match = INLINE_MD.exec(line)) !== null) {
+    if (match.index > last) out.push(line.slice(last, match.index));
+    if (match[1] !== undefined) out.push(<strong key={`${prefix}-b-${match.index}`}>{match[1]}</strong>);
+    else if (match[2] !== undefined) out.push(<em key={`${prefix}-i-${match.index}`}>{match[2]}</em>);
+    last = match.index + match[0].length;
+  }
+  if (last < line.length) out.push(line.slice(last));
+  return out;
+}
+
+/** Safe React formatter for assistant replies: **bold**, *italic*, line breaks and "- " bullets. */
+function formatAssistantReply(content: string): ReactNode {
+  const lines = content.split(/\r?\n/);
+  const blocks: ReactNode[] = [];
+  let para: string[] = [];
+  let list: string[] = [];
+
+  const flushPara = () => {
+    if (!para.length) return;
+    const idx = blocks.length;
+    blocks.push(
+      <p key={`p-${idx}`} className="acc-md-p">
+        {para.map((line, i) => (
+          <Fragment key={i}>
+            {i > 0 && <br />}
+            {renderInline(line, `p-${idx}-${i}`)}
+          </Fragment>
+        ))}
+      </p>,
+    );
+    para = [];
+  };
+
+  const flushList = () => {
+    if (!list.length) return;
+    const idx = blocks.length;
+    blocks.push(
+      <ul key={`ul-${idx}`} className="acc-md-list">
+        {list.map((item, i) => (
+          <li key={i}>{renderInline(item, `li-${idx}-${i}`)}</li>
+        ))}
+      </ul>,
+    );
+    list = [];
+  };
+
+  for (const line of lines) {
+    const bullet = /^\s*-\s+(.+)$/.exec(line);
+    if (bullet) {
+      flushPara();
+      list.push(bullet[1]);
+    } else if (!line.trim()) {
+      flushPara();
+      flushList();
+    } else {
+      flushList();
+      para.push(line);
+    }
+  }
+  flushPara();
+  flushList();
+  return blocks.length ? blocks : content;
+}
+
 /**
  * Mina (#341): the floating orb launcher and the glass companion panel, mounted once in the app
  * shell. Any screen opens her with useMina().open({ courseId, nodeId, topic, prompt }); a prompt
@@ -66,6 +152,7 @@ export default function Mina() {
   const graph = useLivingGraph();
   const { vi } = app;
   const t = useT();
+  const toast = useToast();
 
   // #chat hands Mina a dock: the same panel then fills the page beside the rail.
   const docked = Boolean(mina.dock);
@@ -84,6 +171,7 @@ export default function Mina() {
   const [draft, setDraft] = useState("");
   const [mood, setMoodState] = useState<Mood>(readMood);
   const [modeBusy, setModeBusy] = useState(false);
+  const [confirmAdult, setConfirmAdult] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [dismissedKinds, setDismissedKinds] = useState<Set<string>>(() => new Set());
   const [menuOpen, setMenuOpen] = useState(false);
@@ -264,7 +352,8 @@ export default function Mina() {
     navigate("chat");
   };
   const collapse = () => {
-    mina.open(ctx);
+    const { courseId: c, nodeId, topic } = ctx;
+    mina.open(c || nodeId || topic ? { courseId: c, nodeId, topic } : {});
     location.hash = mina.chatFrom;
   };
   const toggle = () => {
@@ -273,19 +362,32 @@ export default function Mina() {
     mina.open(c || nodeId || topic ? { courseId: c, nodeId, topic } : {});
   };
 
-  async function switchMode(next: ActiveMode | "off") {
+  async function switchMode(next: ActiveMode | "off", adultConfirmed = false) {
     if (sending.current || modeBusy || next === activeMode) return;
+    if (next === "girlfriend" && access === "confirm" && !adultConfirmed) {
+      setConfirmAdult(true);
+      return;
+    }
     setModeBusy(true);
     setError("");
     setConfirmClear(false);
     try {
-      const me = await saveCompanionMode(next, access);
+      const me = await saveCompanionMode(next, access, adultConfirmed);
       epoch.current += 1;
       if (!alive.current) return;
       setProfile(me);
       app.setUser(me);
+      if (next === "off") {
+        mina.close();
+        toast(t("Mina is off. You can turn her back on any time in Settings.", "Đã tắt Mina. Bạn có thể bật lại bất cứ lúc nào trong Cài đặt."));
+        const focusView = () => document.getElementById("view")?.focus({ preventScroll: true });
+        focusView();
+        requestAnimationFrame(() => {
+          if (!document.activeElement || document.activeElement === document.body) focusView();
+        });
+      }
       setMessages(me.companion_mode !== "off" ? await call<Message[]>("/ai/messages") : []);
-      void loadStatus();
+      if (me.companion_mode !== "off") void loadStatus();
     } catch (e) {
       if (alive.current) setError(errorMessage(e, t("Couldn't change Mina's mode. Please try again.", "Chưa đổi được chế độ của Mina. Thử lại nhé.")));
     } finally {
@@ -495,11 +597,16 @@ export default function Mina() {
               <b>{visibleTrigger.title}</b>
               <div>{visibleTrigger.message}</div>
               <div className="row" style={{ gap: 6, marginTop: 8 }}>
-                {ctaRoute(visibleTrigger.cta_page) && (
-                  <button type="button" className="btn sm" onClick={() => navigate(ctaRoute(visibleTrigger.cta_page)!)}>
-                    {t("Open", "Mở")} {visibleTrigger.cta_page}
-                  </button>
-                )}
+                {(() => {
+                  const route = ctaRoute(visibleTrigger.cta_page);
+                  if (!route) return null;
+                  const label = PAGE_LABELS[route]?.[vi ? "vi" : "en"] ?? visibleTrigger.cta_page;
+                  return (
+                    <button type="button" className="btn sm" onClick={() => navigate(route)}>
+                      {t("Open", "Mở")} {label}
+                    </button>
+                  );
+                })()}
                 <button
                   type="button"
                   className="btn sm ghost"
@@ -577,7 +684,7 @@ export default function Mina() {
             {messages.map((m) => (
               <div key={m.id} className={`bubble${m.role === "user" ? " me" : ""}`}>
                 <span className="sr">{m.role === "user" ? t("You", "Bạn") : "Mina"}: </span>
-                {m.content}
+                {m.role === "assistant" ? formatAssistantReply(m.content) : m.content}
               </div>
             ))}
             {outgoing && (
@@ -651,12 +758,41 @@ export default function Mina() {
     </section>
   );
 
+  const adultCopy = adultConfirmCopy(vi);
+
   return (
     <>
       {!hidden && !open && (
         <MinaSprite onOpen={toggle} panelLauncher={launcher} k12={vi} hasSuggestion={Boolean(suggestion) && !open} />
       )}
       {docked && mina.dock ? createPortal(panel, mina.dock) : panel}
+      {confirmAdult && (
+        <Modal title={adultCopy.title} onClose={() => setConfirmAdult(false)}>
+          <div className="stack">
+            <div>
+              <h3>{adultCopy.title}</h3>
+              <p className="muted" style={{ fontSize: 13, margin: "4px 0 0" }}>
+                {adultCopy.body}
+              </p>
+            </div>
+            <div className="row" style={{ justifyContent: "flex-end" }}>
+              {/* Cancel comes first, so the dialog opens with focus on the safe choice. */}
+              <Button variant="ghost" onClick={() => setConfirmAdult(false)}>
+                {adultCopy.cancel}
+              </Button>
+              <Button
+                disabled={modeBusy || Boolean(outgoing)}
+                onClick={() => {
+                  setConfirmAdult(false);
+                  void switchMode("girlfriend", true);
+                }}
+              >
+                {adultCopy.confirm}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }

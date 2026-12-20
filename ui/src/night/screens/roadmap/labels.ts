@@ -108,7 +108,7 @@ const en = {
   applying: "Applying…",
   dismissProposal: "Dismiss suggestions",
   askMinaFix: "Ask Mina to fix",
-  minaRevise: (c: string, id: string, goal: string) => `Help me revise the roadmap for ${c} (${id}). ${goal}`.trim(),
+  minaRevise: (c: string, goal: string) => `Help me revise the roadmap for ${c}. ${goal}`.trim(),
   revisePrefix: (t: string, d: string) => `Revise ${t} — ${d}: `,
   applied: "Selected changes applied.",
   gone: "Proposal unavailable or expired. Check the roadmap before requesting new suggestions.",
@@ -270,7 +270,7 @@ const vi: typeof en = {
   applying: "Đang áp dụng…",
   dismissProposal: "Bỏ qua đề xuất",
   askMinaFix: "Nhờ Mina sửa",
-  minaRevise: (c, id, goal) => `Nhờ Mina sửa lộ trình môn ${c} (${id}). ${goal}`.trim(),
+  minaRevise: (c, goal) => `Nhờ Mina sửa lộ trình môn ${c}. ${goal}`.trim(),
   revisePrefix: (t, d) => `Điều chỉnh ${t} — ${d}: `,
   applied: "Đã áp dụng các thay đổi đã chọn.",
   gone: "Đề xuất không còn khả dụng. Kiểm tra lộ trình trước khi yêu cầu lại.",
@@ -380,6 +380,10 @@ const syEn = {
   noTextbooks: "No textbooks were found.",
   weightsOff: (n: number) => `Weights add up to ${n}%, not 100%.`,
   weightsOk: "Weights add up to 100%.",
+  weightRange: "Each assessment weight must be between 0% and 100%.",
+  weightsUnset: "No assessment weights are set (optional if your syllabus does not list percentages).",
+  sortWeeks: "Sort weeks",
+  weekNumberLabel: (row: number) => `Week number, row ${row}`,
   blocking: "Fix these before confirming:",
   notices: "Notes to check (optional):",
   /** A validator/backend warning in the learner's language (messages arrive in English). */
@@ -430,6 +434,8 @@ const WARNING_VI: Record<string, string> = {
   weeks_empty: "Hãy thêm ít nhất một tuần học.",
   week_order: "Các tuần phải tăng dần, không trùng và nằm trong khoảng 1–52.",
   weeks_order: "Các tuần phải tăng dần, không trùng và nằm trong khoảng 1–52.",
+  weight_range: "Tỉ lệ mỗi bài kiểm tra phải nằm trong khoảng 0%–100%.",
+  missing_weights: "Chưa có tỉ lệ điểm cho các bài kiểm tra.",
   missing_weeks: "Lịch học đang thiếu một số tuần.",
   missing_assessments: "Chưa tìm thấy bài kiểm tra nào, hãy xem lại đề cương.",
   empty_week: "Mỗi tuần cần ít nhất một chủ đề.",
@@ -505,6 +511,10 @@ const syVi: typeof syEn = {
   noTextbooks: "Không tìm thấy sách.",
   weightsOff: (n) => `Tổng tỉ lệ là ${n}%, chưa đủ 100%.`,
   weightsOk: "Tổng tỉ lệ đủ 100%.",
+  weightRange: "Tỉ lệ mỗi bài kiểm tra phải nằm trong khoảng 0%–100%.",
+  weightsUnset: "Chưa nhập tỉ lệ điểm (tùy chọn nếu đề cương không ghi phần trăm).",
+  sortWeeks: "Sắp xếp tuần",
+  weekNumberLabel: (row) => `Số tuần, dòng ${row}`,
   blocking: "Cần sửa trước khi xác nhận:",
   notices: "Lưu ý nên kiểm tra (tùy chọn):",
   warning: (code, message, total) => {
@@ -516,6 +526,15 @@ const syVi: typeof syEn = {
     // The server names the topic and its weeks ("Topic 'X' appears in multiple weeks: 22, 23").
     const repeated = code === "topic_repeated" && /^Topic '(.+)' appears in multiple weeks: (.+)$/.exec(message);
     if (repeated) return `Chủ đề "${repeated[1]}" xuất hiện ở nhiều tuần: ${repeated[2]}.`;
+    const undated = code === "assessment_without_due" && /^(.+): missing due week or due date$/.exec(message)?.[1];
+    if (undated) return `${undated}: chưa có tuần hoặc ngày.`;
+    // What the server left out of the draft, with the values it names (#582).
+    const weeksOut = code === "invalid_week_dropped" && message.split(": ")[1]?.match(/\d+/g)?.join(", ");
+    if (weeksOut) return `Đã bỏ các tuần nằm ngoài khoảng 1–52: ${weeksOut}.`;
+    const weightsOut = code === "invalid_weight_ignored" && /: (.+)\.$/.exec(message)?.[1];
+    if (weightsOut) return `Đã bỏ các tỉ lệ nằm ngoài khoảng 0–100%: ${weightsOut}.`;
+    const creditsOut = code === "conflicting_credits" && /\(([^)]+)\)/.exec(message)?.[1];
+    if (creditsOut) return `Tài liệu ghi nhiều số tín chỉ khác nhau (${creditsOut}), hãy kiểm tra lại.`;
     return WARNING_VI[code] ?? message;
   },
   knownFailed: "Không cập nhật được chủ đề.",

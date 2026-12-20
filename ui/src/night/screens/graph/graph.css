@@ -14,7 +14,7 @@
   .kg-steps.on{animation:none}
 }
 .kg.has-sel .kg-list{right:404px}
-.kg .kg-panel{padding-bottom:96px}
+.kg .kg-panel{padding-bottom:200px}
 @media (max-width:900px){.kg.has-sel .kg-list{right:24px}}
 /* Opening or closing the panel changes no layout (#418): the toolbar always keeps clear of the
    panel's column (its search box shrinks before anything wraps), and the legend moves aside with
@@ -25,3 +25,5 @@
 .kg.has-sel .kg-legend{transform:translateX(-300px)}
 .kg-panel:focus{outline:none}
 @media (max-width:900px){.kg .kg-tools,.kg.has-sel .kg-tools{right:24px}.kg.has-sel .kg-legend{transform:none}}
+/* Phones: the legend takes the whole width, so the zoom buttons move above it, to the right. */
+@media (max-width:640px){.kg .kg-legend,.kg.has-sel .kg-legend{left:16px;right:16px}.kg .kg-zoom{left:auto;right:16px;bottom:auto;top:200px}}

@@ -31,6 +31,7 @@ import {
   notifyBuilds,
   pendingDraft,
   pruneWarningsAt,
+  sortDraftWeeks,
   type SectionTarget,
   type Tab,
 } from "./syllabusDraft";
@@ -42,7 +43,7 @@ const Page = ({ n, S }: { n?: number | null; S: SyLabels }) =>
 
 export default function Syllabus({ arg }: { arg?: string }) {
   const fieldPrefix = useId();
-  const { course, courses, roadmap, graph, reloadRoadmap, setCourseId, liveSession, k12 } = useApp();
+  const { course, courses, roadmap, graph, reloadRoadmap, reloadCourses, setCourseId, liveSession, k12 } = useApp();
   const S = useSyLabels();
   const toast = useToast();
   const courseId = arg || course?.id || "";
@@ -109,7 +110,10 @@ export default function Syllabus({ arg }: { arg?: string }) {
 
   const warnings = useMemo(() => {
     if (!draft) return [];
-    const total = draft.assessments.reduce((n, a) => n + (Number(a.weight) || 0), 0);
+    const total = draft.assessments.reduce(
+      (n, a) => n + (a.weight != null && Number.isFinite(a.weight) ? a.weight : 0),
+      0,
+    );
     return validateDraft(draft).map((w) => ({ ...w, message: S.warning(w.code, w.message, total) }));
   }, [draft, S]);
   const blocking = useMemo(() => warnings.filter((w) => w.blocking), [warnings]);
@@ -188,7 +192,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
   };
   const addAssessment = () =>
     update({
-      assessments: [...draft.assessments, { name: "", weight: 0, due_week: null }],
+      assessments: [...draft.assessments, { name: "", weight: undefined, due_week: null }],
     });
   const addTextbook = () =>
     update({
@@ -206,6 +210,11 @@ export default function Syllabus({ arg }: { arg?: string }) {
     }
   }
 
+  const sortWeeks = () => {
+    setEdited((prev) => new Set([...prev].filter((k) => !k.startsWith("w."))));
+    update(sortDraftWeeks(draft));
+  };
+
   async function confirm() {
     // `done` clears on the next edit: nothing new to save until then.
     if (!draft || done || blocking.length) return;
@@ -213,6 +222,20 @@ export default function Syllabus({ arg }: { arg?: string }) {
     setError("");
     try {
       const next = await liveCoreService.confirm({ ...cleanDraft(draft), course_id: draft.course_id ?? courseId });
+      const editedTitle = edited.has("course.title") ? String(draft.course?.title?.value ?? "").trim() : "";
+      const editedCode = edited.has("course.code") ? String(draft.course?.code?.value ?? "").trim() : "";
+      const patch: { title?: string; code?: string } = {};
+      if (editedTitle && editedTitle !== (courseLabel?.title ?? "").trim()) patch.title = editedTitle;
+      if (editedCode && editedCode !== (courseLabel?.code ?? "").trim()) patch.code = editedCode;
+      if (Object.keys(patch).length > 0) {
+        const patched = await call(`/courses/${encodeURIComponent(courseId)}`, {
+          method: "PATCH",
+          body: JSON.stringify(patch),
+        })
+          .then(() => true)
+          .catch(() => false);
+        if (patched) await reloadCourses();
+      }
       setDraft(normalizeDraft(next));
       dropDraft(courseId);
       setEdited(new Set());
@@ -301,8 +324,16 @@ export default function Syllabus({ arg }: { arg?: string }) {
     tabsCardRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }
 
-  const total = draft.assessments.reduce((n, a) => n + (Number(a.weight) || 0), 0);
-  const weightsOff = draft.assessments.length > 0 && Math.abs(total - 100) > 1;
+  const hasAnyWeight = draft.assessments.some((a) => a.weight != null);
+  const weightOutOfRange = draft.assessments.some(
+    (a) => a.weight != null && (!Number.isFinite(a.weight) || a.weight < 0 || a.weight > 100),
+  );
+  const total = draft.assessments.reduce(
+    (n, a) => n + (a.weight != null && Number.isFinite(a.weight) ? a.weight : 0),
+    0,
+  );
+  const weightsSumOff = hasAnyWeight && (!Number.isFinite(total) || Math.abs(total - 100) > 1 + 1e-9);
+  const weightsOff = weightOutOfRange || weightsSumOff;
   const ed = (k: string) => (edited.has(k) ? " edited" : "");
 
   let body = null;
@@ -438,10 +469,10 @@ export default function Syllabus({ arg }: { arg?: string }) {
                 )}
               </div>
             )}
-            <table>
+            <table className="sy-weeks">
               <thead>
                 <tr>
-                  <th style={{ width: 90 }}>{S.week}</th>
+                  <th style={{ width: 115 }}>{S.week}</th>
                   <th>{S.topics}</th>
                   <th style={{ width: 110 }}>{S.source}</th>
                 </tr>
@@ -453,7 +484,22 @@ export default function Syllabus({ arg }: { arg?: string }) {
                   return (
                     <tr key={i}>
                       <td className="mono">
-                        <div>W{w.week}</div>
+                        <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+                          <span aria-hidden="true">W</span>
+                          <input
+                            type="number"
+                            className="sy-num"
+                            min={1}
+                            max={52}
+                            aria-label={S.weekNumberLabel(i + 1)}
+                            value={Number.isFinite(w.week) ? w.week : ""}
+                            onChange={(e) => {
+                              mark(`w.${i}.num`);
+                              const v = e.target.value === "" ? Number.NaN : Number(e.target.value);
+                              editWeek(i, (x) => ({ ...x, week: v }));
+                            }}
+                          />
+                        </div>
                         {(w.estimated || edited.has(`w.${i}.est`)) && (
                           <label className="sy-check" style={{ display: "flex", fontFamily: "inherit" }}>
                             <input
@@ -591,7 +637,14 @@ export default function Syllabus({ arg }: { arg?: string }) {
         {draft.assessments.length ? (
           <>
             <div className="sy-warn">
-              {weightsOff ? (
+              {!hasAnyWeight ? (
+                <Alert icon="i">{S.weightsUnset}</Alert>
+              ) : weightOutOfRange ? (
+                <Alert>
+                  <b>{S.weightRange}</b>
+                  {weightsSumOff ? ` ${S.weightsOff(total)}` : ""}
+                </Alert>
+              ) : weightsSumOff ? (
                 <Alert>
                   <b>{S.weightsOff(total)}</b>
                 </Alert>
@@ -661,10 +714,11 @@ export default function Syllabus({ arg }: { arg?: string }) {
                         min={0}
                         max={100}
                         aria-label={`${S.weight} · ${a.name || i + 1}`}
-                        value={a.weight}
+                        value={a.weight ?? ""}
                         onChange={(e) => {
                           mark(`a.${i}`);
-                          update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, weight: Number(e.target.value) } : x)) });
+                          const v = e.target.value === "" ? undefined : Number(e.target.value);
+                          update({ assessments: draft.assessments.map((x, j) => (j === i ? { ...x, weight: v } : x)) });
                         }}
                       />{" "}
                       %
@@ -805,7 +859,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
             </div>
             {weightsOff && tab !== "assess" && (
               <Button sm variant="ghost" onClick={() => setTab("assess")}>
-                {S.weightsOff(total)} →
+                {weightOutOfRange ? S.weightRange : S.weightsOff(total)} →
               </Button>
             )}
           </div>
@@ -857,6 +911,11 @@ export default function Syllabus({ arg }: { arg?: string }) {
                     <Button sm variant="ghost" onClick={() => jumpTo(item.target)}>
                       {S.jumpTo(item.sectionLabel)}
                     </Button>
+                    {(item.code === "week_order" || item.code === "weeks_order") && (
+                      <Button sm variant="ghost" onClick={sortWeeks}>
+                        {S.sortWeeks}
+                      </Button>
+                    )}
                     {item.reviewable && (
                       <label className="sy-check">
                         <input

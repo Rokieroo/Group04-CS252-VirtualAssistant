@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderNight } from "../../test/renderNight";
 import Library from "./Library";
 import Recap from "./Recap";
-import Schedule from "./Schedule";
+import Schedule, { formatTodayReason } from "./Schedule";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -199,7 +199,8 @@ it("offers a new plan after missed sessions and shows today's deferred work", as
   // The plan uses the account's study budget once the server keeps it (#428).
   const replan = calls.find((c) => c.path === "/schedule/replan");
   expect(replan?.body).toMatchObject({ daily_limit_minutes: 120, weekly_limit_minutes: 720 });
-  expect(screen.getByRole("link", { name: /Free time: 12 h\/week/ }).getAttribute("href")).toBe("#settings");
+  // Without availability windows, the header offers "Set free time" instead of showing the study budget.
+  expect(screen.getByRole("button", { name: "Set free time" })).toBeTruthy();
 });
 
 it("warns when a planned session overlaps a busy block", async () => {
@@ -509,4 +510,197 @@ it("keeps polling instead of reloading the full file list when one job poll fail
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("scrolls and focuses the proposal answer after clicking Plan my week, respecting prefers-reduced-motion", async () => {
+  const scrollSpy = vi.fn();
+  const origScroll = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = scrollSpy;
+  const origMatch = window.matchMedia;
+  window.matchMedia = ((q: string) => ({
+    matches: q.includes("prefers-reduced-motion"),
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia;
+  try {
+    renderNight(<Schedule />, { route: "schedule", api: scheduleApi({}) });
+    const planBtn = await screen.findByRole("button", { name: "Plan my week" });
+    fireEvent.click(planBtn);
+    const status = await screen.findByRole("status", { name: "Proposed plan" });
+    await waitFor(() => expect(scrollSpy).toHaveBeenCalledWith({ behavior: "auto", block: "nearest" }));
+    expect(document.activeElement).toBe(status);
+  } finally {
+    HTMLElement.prototype.scrollIntoView = origScroll;
+    window.matchMedia = origMatch;
+  }
+});
+
+it("counts and lists today's planned and completed own-task sessions in the Today strip", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2026-12-10T12:00:00.000Z"));
+    const entries = [
+      { id: "e1", task_id: "t1", starts_at: "2026-12-10T09:00:00.000Z", ends_at: "2026-12-10T10:00:00.000Z", status: "completed", actual_minutes: 60 },
+      { id: "e2", task_id: "t1", starts_at: "2026-12-10T15:00:00.000Z", ends_at: "2026-12-10T15:45:00.000Z", status: "planned", actual_minutes: 0 },
+    ];
+    renderNight(<Schedule />, {
+      route: "schedule",
+      api: scheduleApi({
+        "/schedule": entries,
+        "/today": { day: "2026-12-10", total_minutes: 0, free_minutes: 0, items: [], deferred: [] },
+      }),
+    });
+    const strip = await screen.findByLabelText("Daily plan");
+    await waitFor(() => expect(within(strip).queryByText("No sessions planned for today.")).toBeNull());
+    expect(within(strip).getByText("105 of 105 free minutes planned")).toBeTruthy();
+    expect(within(strip).getAllByRole("button", { name: /Quicksort/ })).toHaveLength(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("extends WeekCalendar hours for late-night and midnight-crossing sessions without overlapping them", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2026-12-10T12:00:00.000Z"));
+    const entries = [
+      { id: "late1", task_id: "t1", starts_at: "2026-12-10T22:08:00.000Z", ends_at: "2026-12-10T23:08:00.000Z", status: "planned", actual_minutes: 0 },
+      { id: "late2", task_id: "t1", starts_at: "2026-12-10T23:08:00.000Z", ends_at: "2026-12-10T23:38:00.000Z", status: "planned", actual_minutes: 0 },
+      { id: "mid", task_id: "t1", starts_at: "2026-12-11T23:30:00.000Z", ends_at: "2026-12-12T00:30:00.000Z", status: "planned", actual_minutes: 0 },
+    ];
+    renderNight(<Schedule />, { route: "schedule", api: scheduleApi({ "/schedule": entries }) });
+    const grid = await screen.findByRole("grid", { name: "Week calendar" });
+    // Drawn hours expand to cover 0:00..23:00 (up to 24:00)
+    expect(within(grid).getByText("0:00")).toBeTruthy();
+    expect(within(grid).getByText("23:00")).toBeTruthy();
+
+    const s1 = within(grid).getByRole("button", { name: /22:08–23:08/ });
+    const s2 = within(grid).getByRole("button", { name: /23:08–23:38/ });
+    const top1 = parseFloat(s1.style.top);
+    const height1 = parseFloat(s1.style.height);
+    const top2 = parseFloat(s2.style.top);
+    expect(top2).toBeGreaterThanOrEqual(top1 + height1);
+
+    // Midnight-crossing session appears on both Dec 11 (23:30–24:00) and Dec 12 (0:00–0:30)
+    expect(within(grid).getByRole("button", { name: /23:30–24:00/ })).toBeTruthy();
+    expect(within(grid).getByRole("button", { name: /0:00–0:30/ })).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("draws dashed proposed sessions in Month view", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2026-12-10T10:00:00.000Z"));
+    renderNight(<Schedule />, {
+      route: "schedule",
+      api: scheduleApi({
+        "/schedule/replan": {
+          committed: false,
+          expired_sessions: 0,
+          entries: [{ task_id: "t1", starts_at: "2026-12-11T14:00:00.000Z", ends_at: "2026-12-11T15:00:00.000Z" }],
+          unscheduled: [],
+        },
+      }),
+    });
+    fireEvent.click(await screen.findByRole("tab", { name: "Month" }));
+    fireEvent.click(screen.getByRole("button", { name: "Plan my week" }));
+    await screen.findByRole("status", { name: "Proposed plan" });
+    const monthGrid = screen.getByRole("grid", { name: "Month calendar" });
+    const ghost = monthGrid.querySelector(".ev.ghost");
+    expect(ghost).toBeTruthy();
+    expect(ghost?.textContent).toContain("Quicksort");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("requires a whole integer of minutes in Check-in before enabling Complete", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2026-12-10T15:00:00.000Z"));
+    const calls: Call[] = [];
+    const entry = { id: "e1", task_id: "t1", starts_at: "2026-12-10T13:00:00.000Z", ends_at: "2026-12-10T14:00:00.000Z", status: "planned", actual_minutes: 0 };
+    renderNight(<Schedule />, {
+      route: "schedule",
+      api: scheduleApi({ "/schedule": [entry], "/schedule/e1/check-in": { ...entry, status: "completed", actual_minutes: 30 } }, calls),
+    });
+    const grid = await screen.findByRole("grid", { name: "Week calendar" });
+    fireEvent.click(within(grid).getByRole("button", { name: /Quicksort/ }));
+    const dialog = screen.getByRole("dialog", { name: "Quicksort" });
+    const input = within(dialog).getByLabelText("Minutes studied") as HTMLInputElement;
+    expect(input.step).toBe("1");
+
+    const complete = within(dialog).getByRole("button", { name: "Complete" }) as HTMLButtonElement;
+    fireEvent.change(input, { target: { value: "30.5" } });
+    expect(complete.disabled).toBe(true);
+    expect(within(dialog).getByRole("alert").textContent).toMatch(/whole number/i);
+    expect(calls.some((c) => c.path === "/schedule/e1/check-in")).toBe(false);
+
+    fireEvent.change(input, { target: { value: "30" } });
+    expect(complete.disabled).toBe(false);
+    fireEvent.click(complete);
+    await waitFor(() => expect(calls.some((c) => c.path === "/schedule/e1/check-in")).toBe(true));
+    expect(calls.find((c) => c.path === "/schedule/e1/check-in")?.body).toEqual({ status: "completed", actual_minutes: 30 });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("translates deferred reasons and strips FSRS jargon in English and Vietnamese", () => {
+  expect(formatTodayReason("4 FSRS review cards due", false)).toBe("4 review cards due");
+  expect(formatTodayReason("4 FSRS review cards due", true)).toBe("4 thẻ ôn tập đến hạn");
+  expect(formatTodayReason("This stage's study week has started · due in 3 days", false)).toBe("This stage's study week has started · due in 3 days");
+  expect(formatTodayReason("This stage's study week has started · due in 3 days", true)).toBe("Tuần học của bước này đã bắt đầu · hạn còn 3 ngày");
+});
+
+it("uses /prepared-courses API for Leave/Enrol, handles errors, shows true toast, and omits .md from upload accept", async () => {
+  const calls: Call[] = [];
+  let enrolled = true;
+  let failNext = false;
+  renderNight(<Library arg="prepared" />, {
+    route: "library",
+    api: api(calls, (m, p) => {
+      if (p === "/prepared-courses" && m === "GET") {
+        return [{ id: "builtin:getting-started:v1", title: "Getting Started", lessons: [], enrolled }];
+      }
+      if (p === "/prepared-courses/builtin%3Agetting-started%3Av1/enrollment") {
+        if (failNext) return new Response(JSON.stringify({ detail: "Server error" }), { status: 500 });
+        enrolled = m === "PUT";
+        return { id: "builtin:getting-started:v1", title: "Getting Started", lessons: [], enrolled };
+      }
+      if (p === "/courses/c1/sources") return [];
+      return undefined;
+    }),
+  });
+
+  const leaveBtn = await screen.findByRole("button", { name: "Leave" });
+  expect(screen.getByText("enrolled")).toBeTruthy();
+
+  // Error path: keeps enrolled state and shows alert
+  failNext = true;
+  fireEvent.click(leaveBtn);
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.getByText("enrolled")).toBeTruthy();
+
+  // Success path: DELETE calls backend, updates UI, shows accurate toast, does not leak into localStorage
+  failNext = false;
+  fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+  expect(await screen.findByText("You left Getting Started. You can enrol again here.")).toBeTruthy();
+  expect(screen.queryByText("enrolled")).toBeNull();
+  expect(calls.some((c) => c.method === "DELETE" && c.path === "/prepared-courses/builtin%3Agetting-started%3Av1/enrollment")).toBe(true);
+  expect(localStorage.getItem("pathly.preview.tutorial-enrollment.v1")).toBeNull();
+
+  // Re-enrol via PUT
+  fireEvent.click(screen.getByRole("button", { name: "Enrol" }));
+  expect(await screen.findByText("enrolled")).toBeTruthy();
+  expect(calls.some((c) => c.method === "PUT" && c.path === "/prepared-courses/builtin%3Agetting-started%3Av1/enrollment")).toBe(true);
+
+  // Bug 10: My materials upload input must not accept .md
+  fireEvent.click(screen.getByRole("tab", { name: /My materials/ }));
+  const input = (await screen.findByLabelText("Upload materials", { selector: "input" })) as HTMLInputElement;
+  expect(input.accept).not.toContain(".md");
+  expect(input.accept).toBe(".pdf,.docx,.pptx,.txt");
 });

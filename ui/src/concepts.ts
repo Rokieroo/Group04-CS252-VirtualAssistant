@@ -19,10 +19,10 @@ export type Graph = { concepts: Concept[]; prereqs: Prereq[] };
 
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 /** Lecture material the backend reads page by page (#114); the server checks content too. */
-export const UPLOAD_TYPES = /\.(pdf|docx|pptx|jpe?g|png)$/i;
-export const UPLOAD_ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png";
+export const UPLOAD_TYPES = /\.(pdf|docx|pptx|jpe?g|png|txt)$/i;
+export const UPLOAD_ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png,.txt";
 export const ERRORS = {
-  not_pdf: "Only PDF, Word (DOCX), PowerPoint (PPTX) or photo (JPG/PNG) files are supported.",
+  not_pdf: "Only PDF, Word (DOCX), PowerPoint (PPTX), photo (JPG/PNG) or plain-text (.txt) files are supported.",
   file_too_large: "This file is larger than 20 MB. Split or compress it first.",
   invalid_pdf: "This PDF is damaged or cannot be opened.",
   // Backend codes for any upload type (#49, #114): PDF, DOCX, PPTX, JPG/PNG and .txt.

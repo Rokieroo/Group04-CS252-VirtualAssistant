@@ -10,10 +10,10 @@ import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Empty, IconButton, Legend, Seg, Skeleton, STATUS_LABEL, type StatusTone } from "../../ui/kit";
-import { copyFor, statusLabel } from "./copy";
+import { copyFor, statusLabel, statusLabels } from "./copy";
 import { GraphSvg, paintGraph } from "./GraphSvg";
 import { ListView } from "./ListView";
-import { buildModel, defaultFocus, paintState, pathBetween, type Filter, type GraphBlock, type KNode, type Scope } from "./model";
+import { buildModel, defaultFocus, matchesQuery, paintState, pathBetween, type Filter, type GraphBlock, type KNode, type Scope } from "./model";
 import { NodePanel, type PanelMsg } from "./NodePanel";
 import { useCamera } from "./useCamera";
 
@@ -98,6 +98,9 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const pinRef = useRef<HTMLDivElement | null>(null);
+  const listBtnRef = useRef<HTMLButtonElement | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const lastClosedId = useRef<string | null>(null);
   const live = useRef({ sel, list, scope, model });
   live.current = { sel, list, scope, model };
   const pending = useRef<{ id: string; focus: boolean; was: boolean } | null>(null);
@@ -116,6 +119,12 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
 
   const select = useCallback((id: string | null, focus = false) => {
     const was = live.current.sel;
+    if (!was && id) {
+      const active = document.activeElement as HTMLElement | null;
+      openerRef.current = active && !panelRef.current?.contains(active) ? active : null;
+    } else if (was && !id) {
+      lastClosedId.current = was;
+    }
     setSel(id);
     setMsg(null);
     setCycle(null);
@@ -202,6 +211,44 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
   const selNode = sel ? model.byId.get(sel) ?? null : null;
   if (selNode) lastShown.current = selNode;
   const shown = selNode ?? lastShown.current;
+  const open = !!selNode;
+
+  // Move focus into the panel when it opens (essential when List view unmounts the opener),
+  // and return focus to the opener, the closed SVG node, or the List view button when it closes.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    const prev = wasOpen.current;
+    wasOpen.current = open;
+    if (open && !prev) {
+      panelRef.current?.focus({ preventScroll: true });
+    } else if (!open && prev) {
+      const opener = openerRef.current;
+      openerRef.current = null;
+      if (opener && opener.isConnected && opener !== document.body) {
+        opener.focus({ preventScroll: true });
+        return;
+      }
+      const closedId = lastClosedId.current;
+      const nodeEl = closedId
+        ? [...(svgRef.current?.querySelectorAll<SVGGElement>(".g-node") ?? [])].find((el) => el.dataset.id === closedId)
+        : undefined;
+      if (nodeEl) nodeEl.focus({ preventScroll: true });
+      else listBtnRef.current?.focus({ preventScroll: true });
+    }
+  }, [open]);
+
+  // Allow Escape to close the details panel from anywhere on the screen.
+  useEffect(() => {
+    if (!open) return;
+    const onWindowKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      select(null);
+    };
+    window.addEventListener("keydown", onWindowKey);
+    return () => window.removeEventListener("keydown", onWindowKey);
+  }, [open, select]);
 
   // ---- toolbar ----
   const changeScope = (s: Scope) => {
@@ -315,7 +362,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
         const p = e.detail?.path;
         return refuse(p && p.length > 1 ? (p.slice(1).map((id, i) => [p[i], id]) as [string, string][]) : null);
       }
-      setMsg({ bad: true, text: errorMessage(e, "Could not add that prerequisite. Please try again.") });
+      setMsg({ bad: true, text: errorMessage(e, t.addPrereqFailed) });
       return false;
     } finally {
       setBusy(false);
@@ -333,7 +380,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
       if (stillOn(child.id))
         setMsg(fresh ? { bad: false, text: t.prereqRemoved(bare(parent.title)) } : staleMessage(localRef.current?.roadmapId ?? child.roadmapId, child.id));
     } catch (e) {
-      if (stillOn(child.id)) setMsg({ bad: true, text: errorMessage(e, "Could not remove that prerequisite. Please try again.") });
+      if (stillOn(child.id)) setMsg({ bad: true, text: errorMessage(e, t.removePrereqFailed) });
     } finally {
       setBusy(false);
     }
@@ -351,7 +398,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     return (
       <div className="kg-state">
         <Empty title={t.noCourse} action={<Button variant="primary" href="#upload">{t.addCourse}</Button>}>
-          Upload a syllabus and Pathly maps its concepts here.
+          {t.noCourseBody}
         </Empty>
       </div>
     );
@@ -359,7 +406,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     return (
       <div className="kg-state">
         <Empty title={t.noRoadmap} action={<Button href="#roadmap">{t.back}</Button>}>
-          Build the roadmap for {course.code || course.title} first, then its knowledge graph appears here.
+          {t.noRoadmapBody(course.code || course.title)}
         </Empty>
       </div>
     );
@@ -367,7 +414,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
     return (
       <div className="kg-state">
         <Alert tone="red" action={<Button sm onClick={one.reload}>{t.retry}</Button>}>
-          Could not load the knowledge graph. {one.error}
+          {t.loadFailed(one.error)}
         </Alert>
       </div>
     );
@@ -378,7 +425,6 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
       select(null);
     }
   };
-  const open = !!selNode;
 
   return (
     <div className={`kg${open ? " has-sel" : ""}`} onKeyDown={onKey}>
@@ -387,7 +433,25 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
           <a className="btn sm" href="#roadmap">
             ← {t.back}
           </a>
-          <input className="search" type="search" placeholder={t.search} aria-label={t.searchLabel} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input
+            className="search"
+            type="search"
+            placeholder={t.search}
+            aria-label={t.searchLabel}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && q.trim()) {
+                const first =
+                  model.nodes.find((n) => !paint.dim.has(n.id)) ??
+                  model.nodes.find((n) => (filter === "all" || n.tone === filter) && matchesQuery(n, q));
+                if (first) {
+                  e.preventDefault();
+                  select(first.id, true);
+                }
+              }
+            }}
+          />
           <Seg<Scope>
             label={t.scope}
             value={scope}
@@ -416,7 +480,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
               </option>
             ))}
           </select>
-          <button type="button" className="btn sm" aria-pressed={list} onClick={() => setList((v) => !v)}>
+          <button ref={listBtnRef} type="button" className="btn sm" aria-pressed={list} onClick={() => setList((v) => !v)}>
             {list ? t.graphView : t.listView}
           </button>
           {scope === "all" && all.loading && <span className="chip">{t.allLoading}</span>}
@@ -429,7 +493,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
 
         {model.nodes.length === 0 ? (
           <div className="kg-state">
-            <Empty title={t.empty}>Concepts appear here once the roadmap has been built from your syllabus.</Empty>
+            <Empty title={t.empty}>{t.emptyBody}</Empty>
           </div>
         ) : list ? (
           <ListView model={model} visible={(n) => !paint.dim.has(n.id)} sel={sel} vi={app.vi} t={t} onOpen={(id) => select(id, true)} />
@@ -442,7 +506,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
             onPick={pick}
             statusText={statusText}
             reduce={reduce}
-            label={`${t.crumb}. Use List view for a keyboard and screen reader friendly table.`}
+            label={t.svgLabel}
           />
         )}
 
@@ -460,7 +524,7 @@ export default function KnowledgeGraph({ arg }: { arg?: string }) {
           </div>
         )}
         <div className="card tight kg-legend">
-          <Legend />
+          <Legend labels={statusLabels(app.vi)} />
           <div className="faint mono" style={{ fontSize: 10.5, marginTop: 8 }}>
             {t.hint}
           </div>
