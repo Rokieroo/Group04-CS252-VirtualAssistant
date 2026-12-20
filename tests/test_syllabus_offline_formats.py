@@ -111,3 +111,119 @@ def test_week_numbers_past_the_limit_are_skipped_not_a_server_error():
     text = HEADER + "".join(f"Tuần {n}: Chủ đề số {n}.\n" for n in range(1, 100))
     preview = preview_syllabus([text], None)  # used to raise InvalidSyllabusResponse (502)
     assert [w for w, _ in _weeks(preview)] == list(range(1, 53))
+
+
+def test_hcmus_dotted_g_and_co_outcomes_are_extracted_offline_and_via_llm():
+    import json
+
+    from app.llm import FakeLLM
+
+    pages = [
+        (
+            "COURSE SYLLABUS\nMTH251 - CALCULUS I\n"
+            "Course ID: MTH251\nNumber of credits: 4\n"
+            "Week 1: Functions and Models.\nWeek 2: Limits and Derivatives.\n"
+        ),
+        (
+            "4. COURSE OUTCOMES\n"
+            "CO | Description | I/T/U\n"
+            "G1.1 | Understand four ways to represent a Function | I\n"
+            "G1.2 | One-to-one functions and the Inverse of a Function. | I, T\n"
+            "G3.1 | Understand the concept of Limits and Continuity. | I, T\n"
+        ),
+    ]
+    offline = preview_syllabus(pages, None)
+    assert [(o["code"], o["text"]) for o in offline.parsed["outcomes"]] == [
+        ("G1.1", "Understand four ways to represent a Function"),
+        ("G1.2", "One-to-one functions and the Inverse of a Function."),
+        ("G3.1", "Understand the concept of Limits and Continuity."),
+    ]
+
+    llm_response = json.dumps(
+        {
+            "document_kind": "syllabus",
+            "input_type": "detailed_weekly",
+            "confidence": 0.95,
+            "classification_reason": "Weekly schedule with course outcomes.",
+            "guidance_message": "Da nhan dien de cuong theo tuan.",
+            "course": {
+                "code": "MTH251",
+                "title": "CALCULUS I",
+                "credits": 4,
+                "term_start": None,
+                "term_end": None,
+                "language": "en",
+                "source_page": 1,
+            },
+            "outcomes": [
+                {
+                    "code": "G1.1",
+                    "text": "Understand four ways to represent a Function",
+                    "bloom_level": "understand",
+                    "source_page": 2,
+                },
+                {
+                    "code": "G1.2",
+                    "text": "One-to-one functions and the Inverse of a Function.",
+                    "bloom_level": "understand",
+                    "source_page": 2,
+                },
+                {
+                    "code": "CLO1",
+                    "text": "Invented outcome code not printed on page 2.",
+                    "bloom_level": "understand",
+                    "source_page": 2,
+                },
+            ],
+            "weeks": [
+                {
+                    "week": 1,
+                    "topics": ["Functions and Models"],
+                    "readings": [],
+                    "estimated": False,
+                    "source_page": 1,
+                },
+                {
+                    "week": 2,
+                    "topics": ["Limits and Derivatives"],
+                    "readings": [],
+                    "estimated": False,
+                    "source_page": 1,
+                },
+            ],
+            "assessments": [],
+            "textbooks": [],
+            "program_courses": [],
+            "program_edges": [],
+        }
+    )
+    llm_preview = preview_syllabus(pages, FakeLLM({"": llm_response}))
+    assert [(o["code"], o["text"]) for o in llm_preview.parsed["outcomes"]] == [
+        ("G1.1", "Understand four ways to represent a Function"),
+        ("G1.2", "One-to-one functions and the Inverse of a Function."),
+    ]
+    from app.syllabus.preview_validate import validate_syllabus
+
+    checked = validate_syllabus(
+        {
+            "course": {"code": {"value": "MTH251", "source_page": 1}},
+            "outcomes": [
+                {
+                    "code": "CLO1",
+                    "text": "Understand four ways to represent a Function",
+                    "bloom_level": "understand",
+                    "source_page": 2,
+                }
+            ],
+            "weeks": [
+                {"week": 1, "topics": ["Functions and Models"], "readings": [], "source_page": 1}
+            ],
+            "assessments": [],
+            "textbooks": [],
+        },
+        pages,
+    )
+    assert checked.parsed["outcomes"] == []
+    assert any(
+        w.code == "ungrounded_field" and "CLO code" in w.message for w in checked.warnings
+    )
