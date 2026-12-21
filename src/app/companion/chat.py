@@ -38,6 +38,12 @@ from app.companion.offline import (
     render_offline_reply,
 )
 from app.companion.persona import COMMON_PROMPT, MODES, PERSONALITIES, SYSTEM_PROMPT
+from app.companion.pronouns import (
+    VietnamesePronouns,
+    has_unchosen_vietnamese_pronoun,
+    replace_unchosen_vietnamese_pronouns,
+    resolve_vietnamese_pronouns,
+)
 from app.language import detect_language
 from app.llm.base import LLMResult
 from app.llm.usage import record_usage
@@ -302,8 +308,15 @@ class Companion:
             if require_live:
                 raise ProviderUnavailable("No chat model is configured.")
             return self._offline(context, "not_configured", language=language, message=message)
+        # Names and titles from the learner's data may contain "Anh" without addressing anyone.
+        names = [context.name, *_snapshot_titles(context.facts())] if language == "vi" else []
+        pronouns = (
+            resolve_vietnamese_pronouns(message, context.history, names)
+            if language == "vi"
+            else None
+        )
         try:
-            text = self.provider.complete(self._messages(context, message, language))
+            text = self.provider.complete(self._messages(context, message, language, pronouns))
         except ProviderUnavailable as exc:
             logger.warning("Companion provider unavailable (%s)", exc)
             if require_live:
@@ -327,6 +340,7 @@ class Companion:
         else:
             in_tok, out_tok, cost = None, None, None
         text = text[:MAX_REPLY_CHARS]
+        correction: str | None = None
         if (
             not is_girlfriend
             and context.language is None
@@ -336,7 +350,20 @@ class Companion:
         ):
             # An earlier message in the other language can pull the whole reply along (#578):
             # ask once for the same reply in the language of this message.
-            rewritten = self._in_language(context, message, language, text)
+            name = "Vietnamese" if language == "vi" else "English"
+            correction = f"Write that same reply entirely in {name}."
+        elif (
+            language == "vi"
+            and pronouns is not None
+            and has_unchosen_vietnamese_pronoun(text, pronouns, names)
+        ):
+            correction = (
+                "Viết lại đúng câu trả lời đó, giữ nguyên nội dung, nhưng tự xưng "
+                f'"{pronouns.self_term}" và gọi người học là "{pronouns.user_term}".'
+            )
+        if correction is not None:
+            # At most one retry a turn, whichever rule asked for it.
+            rewritten = self._rewrite(context, message, language, text, correction, pronouns)
             rewrite_usage = getattr(self.provider, "last_usage", None)
             if isinstance(rewrite_usage, tuple) and len(rewrite_usage) == 3:
                 r_in, r_out, r_cost = rewrite_usage
@@ -347,6 +374,24 @@ class Companion:
                 cost = None if cost is None or r_cost is None else cost + r_cost
             if rewritten is not None:
                 text = rewritten
+        def _safety_violation(candidate: str) -> str | None:
+            if is_girlfriend:
+                return mina_reply_violation(candidate)
+            return companion_safety_violation(candidate, allow_protective_warning=True)
+
+        # Check safety guards BEFORE pronoun rewriting so rewriting can never mask a violation.
+        pre_violation = _safety_violation(text)
+        if pre_violation is not None:
+            return CompanionReply(
+                GUARD_REPLIES[pre_violation][language],
+                "offline",
+                pre_violation,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                cost_usd=cost,
+            )
+        if language == "vi" and pronouns is not None:
+            text = replace_unchosen_vietnamese_pronouns(text, pronouns, names)
         if is_girlfriend:
             violation = mina_reply_violation(text)
             if violation is not None:
@@ -396,17 +441,22 @@ class Companion:
             cost_usd=cost,
         )
 
-    def _in_language(
-        self, context: CompanionContext, message: str, language: MinaLanguage, text: str
+    def _rewrite(
+        self,
+        context: CompanionContext,
+        message: str,
+        language: MinaLanguage,
+        text: str,
+        correction: str,
+        pronouns: VietnamesePronouns | None = None,
     ) -> str | None:
-        """The reply written again in ``language``, or None when that did not work either."""
-        name = "Vietnamese" if language == "vi" else "English"
+        """The reply written again after ``correction``, or None when it is not usable."""
         try:
             rewritten = self.provider.complete(
                 [
-                    *self._messages(context, message, language),
+                    *self._messages(context, message, language, pronouns),
                     {"role": "assistant", "content": text},
-                    {"role": "user", "content": f"Write that same reply entirely in {name}."},
+                    {"role": "user", "content": correction},
                 ]
             )[:MAX_REPLY_CHARS]
         except ProviderUnavailable:
@@ -414,7 +464,12 @@ class Companion:
         return None if _clearly_other_language(rewritten, language, context) else rewritten
 
     @staticmethod
-    def _messages(context: CompanionContext, message: str, language: MinaLanguage | None) -> list[dict]:
+    def _messages(
+        context: CompanionContext,
+        message: str,
+        language: MinaLanguage | None,
+        pronouns: VietnamesePronouns | None = None,
+    ) -> list[dict]:
         system = [MODES[context.mode], PERSONALITIES[context.personality]]
         if context.mode != "girlfriend":
             system.insert(0, SYSTEM_PROMPT)
@@ -439,6 +494,13 @@ class Companion:
                 "Use Vietnamese pronouns only in Vietnamese replies."
             )
             system.extend((COMMON_PROMPT, language_prompt))
+        if language == "vi":
+            pair = pronouns or resolve_vietnamese_pronouns(message, context.history)
+            system.append(
+                f'In Vietnamese, call yourself "{pair.self_term}" and the learner '
+                f'"{pair.user_term}" for this whole turn, even if earlier assistant replies '
+                "used another pair. Never guess the learner's gender."
+            )
         safe_message = (message or "")[:MAX_REPLY_CHARS]
         return [
             {"role": "system", "content": "\n".join(system)},

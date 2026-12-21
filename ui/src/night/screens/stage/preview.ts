@@ -5,6 +5,7 @@
  * Everything else (sources, exercises, the one sample Ask question, hints level 1, reviews) comes
  * from the recording.
  */
+import { DEFAULT_PASS_THRESHOLD_PCT } from "../../../api/types";
 import { previewRoute, previewState, recordedRequest } from "../../data/preview";
 import type { AssessmentAttempt, AssessmentResult, PracticeOut, PracticeQuestion, StageAssessment } from "./api";
 
@@ -80,7 +81,7 @@ previewRoute("GET", re("/assessment"), async ({ match }) => {
     .flatMap(([, rows]) => rows as { id: string; file_name: string; page: number; text: string }[]);
   const source = pages.find((p) => p.file_name === SOURCE.source_ref && p.page === SOURCE.source_page && p.text?.includes(QUOTE));
   const questions = QUESTIONS.map((q) => ({ ...q, source_id: source?.id ?? null }));
-  const out: StageAssessment = { node_id: id(match), title: "Stage check", threshold_pct: 70, time_limit_seconds: 600, questions };
+  const out: StageAssessment = { node_id: id(match), title: "Stage check", threshold_pct: DEFAULT_PASS_THRESHOLD_PCT, time_limit_seconds: 600, questions };
   return Response.json(out);
 });
 
@@ -161,14 +162,14 @@ previewRoute("POST", re("/assessment:submit"), ({ match, body }) => {
   const answers = ((body as Record<string, unknown> | null)?.answers ?? []) as { question_id: string; selected_index?: number; answer_text?: string }[];
   const results = QUESTIONS.map((q) => ({ question_id: q.id, source_ref: "Practice.txt", source_page: 1, quote: QUOTE, ...grade(q, answers.find((x) => x.question_id === q.id)) }));
   const score = Math.round((results.filter((r) => r.correct).length / QUESTIONS.length) * 100);
-  const passed = score >= 70;
+  const passed = score >= DEFAULT_PASS_THRESHOLD_PCT;
   const nodeId = id(match);
   if (passed) setPreviewStatus(nodeId, "verified_passed");
   const out: AssessmentResult = {
     score_pct: score,
     best_test_score: score,
     passed,
-    threshold_pct: 70,
+    threshold_pct: DEFAULT_PASS_THRESHOLD_PCT,
     new_status: passed ? "verified_passed" : "needs_review",
     unlocked_next_node_ids: [],
     weak_topics: passed ? [] : ["Problem framing"],

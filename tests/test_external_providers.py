@@ -316,3 +316,155 @@ def test_open_api_search_strips_web_filetype_operator_and_default_search_include
         "youtube",
         "web",
     ]
+
+
+def test_web_and_youtube_candidates_reach_learner_recommendations_with_fake_clients():
+    """Trace Serper web + YouTube search through vetting, curation, and recommend()."""
+    import json
+
+    from app.finder import find_resources
+    from app.llm.base import LLMClient, LLMResult
+    from app.recommend import recommend
+    from app.search import WebSearch, YouTubeSearch
+    from app.vetting import Learner, Node
+    from app.vetting.fetch import FetchResult
+    from app.vetting.policy import default_policy
+
+    web_url = "https://cs.stanford.edu/lectures/graph-algorithms"
+    yt_url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    blocked_url = "https://www.chegg.com/homework-help/graph-algorithms"
+    adult_yt_url = "https://www.youtube.com/watch?v=adult00001"
+
+    web_payload = {
+        "organic": [
+            {
+                "link": web_url,
+                "title": "Graph Algorithms Lecture Notes",
+                "snippet": "Breadth-first search and shortest paths in weighted graphs.",
+            },
+            {
+                "link": blocked_url,
+                "title": "Graph Algorithms Homework Answers",
+                "snippet": "Copied solutions.",
+            },
+        ]
+    }
+    yt_payload = {
+        "items": [
+            {
+                "id": {"videoId": "dQw4w9WgXcQ"},
+                "snippet": {
+                    "title": "MIT 6.006 Graph Search BFS and DFS Lecture",
+                    "description": (
+                        "This university lecture explains breadth-first search, depth-first search, "
+                        "and shortest path algorithms on graphs with worked examples."
+                    ),
+                },
+            },
+            {
+                "id": {"videoId": "adult00001"},
+                "snippet": {
+                    "title": "NSFW Adult Video 18+ Graphs",
+                    "description": "Explicit adult content not fit for learners.",
+                },
+            },
+        ]
+    }
+
+    web_client = httpx.Client(
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, json=web_payload))
+    )
+    yt_client = httpx.Client(
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, json=yt_payload))
+    )
+
+    web_html = (
+        b"<!doctype html><html lang='en'><body><article>"
+        b"<h1>Graph Algorithms Lecture Notes</h1>"
+        b"<p>Breadth-first search explores vertices in layers and finds shortest paths in "
+        b"unweighted graphs, while Dijkstra computes shortest paths when edge weights are "
+        b"non-negative. Depth-first search classifies tree, back, forward and cross edges.</p>"
+        b"</article></body></html>"
+    )
+    yt_html = b"<!doctype html><html lang='en'><body><title>MIT 6.006 Graph Search</title></body></html>"
+
+    class FakeSafeFetcher:
+        policy = default_policy()
+
+        def fetch(self, url: str) -> FetchResult:
+            if url == blocked_url:
+                return FetchResult(url=url, error="blocked_domain")
+            if url == web_url:
+                return FetchResult(
+                    url=url, final_url=url, status=200, content_type="text/html; charset=utf-8", body=web_html
+                )
+            if url in {yt_url, adult_yt_url}:
+                return FetchResult(
+                    url=url, final_url=url, status=200, content_type="text/html; charset=utf-8", body=yt_html
+                )
+            return FetchResult(url=url, status=404)
+
+    class GroundedJudgeLLM(LLMClient):
+        def complete(self, prompt: str, **kwargs) -> LLMResult:
+            if "Breadth-first search explores vertices" in prompt:
+                quote = "Breadth-first search explores vertices in layers and finds shortest paths"
+            else:
+                quote = "This university lecture explains breadth-first search, depth-first search"
+            return LLMResult(
+                text=json.dumps({
+                    "relevance": 4,
+                    "level_fit": 4,
+                    "pedagogy": 4,
+                    "evidence_quote": quote,
+                    "reason": "Directly teaches BFS, DFS and graph shortest paths.",
+                }),
+                input_tokens=10,
+                output_tokens=10,
+                cost_usd=0.0,
+            )
+
+    try:
+        service = SearchService(
+            [
+                WikipediaSearch(client=Client(WIKI)),
+                YouTubeSearch(api_key="yt-fake", client=yt_client),
+                WebSearch(api_key="serper-fake", client=web_client),
+            ],
+            max_results=10,
+        )
+        node = Node(
+            title="Graph Algorithms: BFS and Shortest Paths",
+            outcomes=("Apply BFS and Dijkstra on graphs",),
+            est_minutes=60,
+        )
+        learner = Learner(langs=("en", "vi"), level="undergrad", k12=True)
+        found = find_resources(
+            node,
+            learner,
+            course="Algorithms",
+            search=service,
+            llm=GroundedJudgeLLM(),
+            fetcher=FakeSafeFetcher(),
+        )
+    finally:
+        web_client.close()
+        yt_client.close()
+
+    kept_urls = {r.url for r in found.curation.resources}
+    assert web_url in kept_urls
+    assert yt_url in kept_urls
+    # Blocked piracy/chegg domain and K-12 adult video MUST remain dropped.
+    assert blocked_url not in kept_urls
+    assert adult_yt_url not in kept_urls
+
+    recs = recommend(
+        node,
+        learner,
+        database=[],
+        external=lambda: found.curation.resources + found.curation.reserve,
+        limit=5,
+    )
+    rec_urls = {rec.url for rec in recs}
+    assert web_url in rec_urls
+    assert yt_url in rec_urls
+    assert {rec.format for rec in recs if rec.url in {web_url, yt_url}} == {"reading", "video"}

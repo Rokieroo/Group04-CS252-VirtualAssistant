@@ -104,7 +104,7 @@ Mọi lệnh chạy từ thư mục gốc repo, không cần cài thêm: `python
 | --- | --- | --- |
 | UI/UX | `python dev.py ui install \| dev \| build \| test` | Chạy các script npm của frontend trong `ui/` |
 | AI | `python dev.py ai benchmark validate \| stats` | Kiểm tra / thống kê `eval/benchmark.jsonl` |
-| AI | `python dev.py ai catalog-ingest --syllabus <id\|file.gold.json> [--benchmark] [--connector <tên>]` | Nạp nguồn catalog (MIT OCW, OpenStax, Open Yale, YAML thêm tay) cho môn của syllabus, rồi báo số ứng viên mỗi chặng; chạy lại không tạo dòng mới (#98) |
+| AI | `python dev.py ai catalog-ingest --syllabus <id\|file.gold.json> [--benchmark] [--connector <tên>]` | Nạp nguồn catalog (MIT OCW, OpenStax, Open Yale, YAML thêm tay, và `youtube_university` khi có `YOUTUBE_API_KEY`) cho môn của syllabus, rồi báo số ứng viên mỗi chặng; chạy lại không tạo dòng mới (#98) |
 | AI | `python dev.py ai tag-catalog` | Gắn taxonomy/vector cho nguồn đã nhập; embedding Gemini là tùy chọn, mặc định offline |
 | AI | `python dev.py ai concepts <file.pdf>` | Đề xuất concept/chủ đề từ một file PDF |
 | AI | `python dev.py ai items --concepts <file.json> <file.pdf>` | Trích bài tập có sẵn từ tài liệu, kèm trang; không gọi AI soạn đề (#115) |
@@ -129,9 +129,11 @@ Mọi lệnh chạy từ thư mục gốc repo, không cần cài thêm: `python
 Cách nhanh nhất là Docker Compose (Postgres + API + worker cho tác vụ nền như phân tích syllabus và tìm nguồn):
 
 ```bash
-cp .env.example .env       # điền LLM_API_KEY, YOUTUBE_API_KEY, SEARCH_API_KEY nếu có
+cp .env.example .env       # điền LLM_API_KEY, YOUTUBE_API_KEY, WEB_SEARCH_API_KEY nếu có
 docker compose up --build -d
 ```
+
+> **Tìm kiếm Google & YouTube:** Google Custom Search JSON API không nhận khách hàng mới và đóng cửa ngày **2027-01-01**, nên Pathly dùng **Serper** (`WEB_SEARCH_API_KEY`) cho tìm kiếm Google và **YouTube Data API v3** (`YOUTUBE_API_KEY`) cho tìm video + nạp catalog `youtube_university`. Xem hướng dẫn lấy key, hạn mức quota và lệnh nạp catalog tại [docs/notes/devops/DEPLOYMENT.md](docs/notes/devops/DEPLOYMENT.md#step-7-enabling-youtube--google-web-search-youtube_api_key-web_search_api_key).
 
 Service `catalog-seed` nạp catalog mẫu một lần, nên tải syllabus CSC10014 là roadmap có nguồn catalog ngay. Không có API key thì để `LLM_PROVIDER=fake`: luồng vẫn chạy với dữ liệu giả lập để phát triển và test. Frontend:
 

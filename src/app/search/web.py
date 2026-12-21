@@ -1,9 +1,11 @@
 """One external web-search API adapter (spec 11.2).
 
-The default endpoint is Serper (a small JSON API that works well for
-Vietnamese and English queries).  Set ``WEB_SEARCH_API_URL`` to a compatible
-endpoint if the team chooses another vendor; response parsing also accepts the
-common Brave, Google Custom Search, and Tavily shapes.
+The default endpoint is Serper (``https://google.serper.dev/search``), which
+returns Google search results for Vietnamese and English queries.  Google's own
+Custom Search JSON API accepts no new customers and shuts down on 2027-01-01,
+so Serper is the Google search provider.  Set ``WEB_SEARCH_API_URL`` to a
+compatible endpoint if the team chooses another vendor; response parsing also
+accepts the common Brave, Google Custom Search, and Tavily shapes.
 """
 
 from __future__ import annotations
@@ -17,12 +19,49 @@ import httpx
 
 from app.search.base import Candidate, SearchProvider
 from app.search.http import error_code, plain_text
+from app.search.pii_filter import filter_pii
 
 log = logging.getLogger("app.search.web")
 
 DEFAULT_WEB_SEARCH_URL = "https://google.serper.dev/search"
 DEFAULT_MAX_RESULTS = 5
 DEFAULT_TIMEOUT = 10.0
+
+_WEB_SEARCH_KEY_ENVS = (
+    "WEB_SEARCH_API_KEY",
+    "SERPER_API_KEY",
+    "BRAVE_SEARCH_API_KEY",
+    "TAVILY_API_KEY",
+    "SEARCH_API_KEY",
+)
+
+
+def web_search_api_key(explicit: str | None = None) -> str:
+    """Resolve an external web-search API key using canonical env precedence."""
+    if explicit and explicit.strip():
+        return explicit.strip()
+    for name in _WEB_SEARCH_KEY_ENVS:
+        value = os.getenv(name, "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _validate_https_url(url: str) -> str:
+    parts = urlsplit(url)
+    if parts.scheme.casefold() != "https" or not parts.hostname or parts.username or parts.password:
+        raise ValueError("WEB_SEARCH_API_URL must use https://")
+    return url
+
+
+def web_search_api_url(explicit: str | None = None) -> str:
+    """Resolve and validate ``WEB_SEARCH_API_URL`` (empty string when unset)."""
+    url = (
+        (explicit or "").strip()
+        or os.getenv("WEB_SEARCH_API_URL", "").strip()
+        or os.getenv("SERPER_API_URL", "").strip()
+    )
+    return _validate_https_url(url) if url else ""
 
 
 class WebSearch(SearchProvider):
@@ -42,30 +81,14 @@ class WebSearch(SearchProvider):
         timeout: float = DEFAULT_TIMEOUT,
     ):
         self.api_key = api_key
-        self.endpoint = (
-            endpoint
-            or os.getenv("WEB_SEARCH_API_URL")
-            or os.getenv("SERPER_API_URL")
-            or DEFAULT_WEB_SEARCH_URL
-        )
+        self.endpoint = web_search_api_url(endpoint) or DEFAULT_WEB_SEARCH_URL
         self.client = client
         self.max_results = max(1, max_results)
         self.timeout = timeout
         self.last_error: str | None = None
 
     def _key(self) -> str:
-        if self.api_key:
-            return self.api_key
-        for name in (
-            "WEB_SEARCH_API_KEY",
-            "SERPER_API_KEY",
-            "BRAVE_SEARCH_API_KEY",
-            "TAVILY_API_KEY",
-        ):
-            value = os.getenv(name, "").strip()
-            if value:
-                return value
-        return ""
+        return web_search_api_key(self.api_key)
 
     def is_configured(self) -> bool:
         """Return True when an API key is available for external web search."""
@@ -81,7 +104,8 @@ class WebSearch(SearchProvider):
     ) -> list[Candidate]:
         if kind and kind.casefold() == "video":
             return []
-        if not query.strip():
+        cleaned = " ".join(filter_pii(query or "").split())
+        if not cleaned:
             return []
         api_key = self._key()
         if not api_key:
@@ -92,7 +116,7 @@ class WebSearch(SearchProvider):
             response = self._request(
                 api_key,
                 {
-                    "q": query,
+                    "q": cleaned,
                     "num": self.max_results,
                     "hl": lang,
                     "safe": "active" if safe else "off",
@@ -108,11 +132,11 @@ class WebSearch(SearchProvider):
             return []
 
     def _request(self, api_key: str, body: dict[str, Any]) -> Any:
-        host = urlsplit(self.endpoint).netloc.casefold()
+        host = (urlsplit(self.endpoint).hostname or "").casefold()
         headers = {"Content-Type": "application/json"}
-        if "tavily.com" in host:
+        if host == "tavily.com" or host.endswith(".tavily.com"):
             headers["Authorization"] = f"Bearer {api_key}"
-        elif "brave" in host:
+        elif host == "brave.com" or host.endswith(".brave.com") or ".brave." in host or host.startswith("brave."):
             headers["X-Subscription-Token"] = api_key
         else:
             # Serper and Serper-compatible endpoints.
@@ -170,4 +194,11 @@ class WebSearch(SearchProvider):
 WebSearchProvider = WebSearch
 WebProvider = WebSearch
 
-__all__ = ["DEFAULT_WEB_SEARCH_URL", "WebProvider", "WebSearch", "WebSearchProvider"]
+__all__ = [
+    "DEFAULT_WEB_SEARCH_URL",
+    "WebProvider",
+    "WebSearch",
+    "WebSearchProvider",
+    "web_search_api_key",
+    "web_search_api_url",
+]

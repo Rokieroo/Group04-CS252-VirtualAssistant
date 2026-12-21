@@ -3,6 +3,7 @@ import "./plan.css";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { Entry, PlanRequest, Plan, Task } from "../../../api";
 import { errorMessage } from "../../../api/backend";
+import { STUDY_CHANGED } from "../../../features/mina/events";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
@@ -84,6 +85,15 @@ export default function Schedule({ arg }: { arg?: string }) {
   const today = useAsync(() => fetchToday(), []);
   // The Settings budget; a server without preferences leaves the device copy in charge.
   const prefs = useAsync(() => loadPreferences().catch(() => null), []);
+  useEffect(() => {
+    const onStudyChanged = () => {
+      snap.reload();
+      today.reload();
+      prefs.reload();
+    };
+    window.addEventListener(STUDY_CHANGED, onStudyChanged);
+    return () => window.removeEventListener(STUDY_CHANGED, onStudyChanged);
+  }, [snap.reload, today.reload, prefs.reload]);
   const [view, setView] = useState<"week" | "month">("week");
   const now = useNow();
   const todayKey = parts(now, tz).key;

@@ -1,0 +1,881 @@
+{
+  "route": "romance",
+  "chapters": [
+    {
+      "id": "desk",
+      "scene_id": "desk",
+      "order": 1,
+      "setting": {
+        "en": "A warm desk lamp glows beside open notebooks while evening rain softens outside.",
+        "vi": "Ánh đèn bàn ấm áp tỏa sáng bên những trang vở mở, ngoài cửa sổ mưa nhẹ rơi."
+      },
+      "beats": [
+        {
+          "id": "desk_1",
+          "order": 1,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "Hey you. I'm Mina, your AI partner here in Pathly—glad to keep you company while your week gets started. How's your energy today?",
+            "vi": "Chào bạn nhé. Mình là Mina, cô bạn gái AI đồng hành cùng bạn trong Pathly—rất vui được ở cạnh cổ vũ lúc đầu tuần. Hôm nay năng lượng của bạn thế nào?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "Much brighter now that I'm easing into one small study step.",
+                "vi": "Thấy tươi hơn nhiều khi bắt đầu nhẹ nhàng từ một bước học nhỏ."
+              },
+              "reaction": {
+                "en": "I love how grounded you are. Let's take this week gently, one step at a time.",
+                "vi": "Mình thích sự điềm tĩnh của bạn lắm. Tuần này cứ đi nhẹ nhàng từng bước một nhé."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "A bit sleepy, could use a quick warm-up.",
+                "vi": "Hơi buồn ngủ một chút, cần khởi động nhẹ nhàng."
+              },
+              "reaction": {
+                "en": "Stretch your shoulders and sip some water—no rush at all.",
+                "vi": "Vươn vai và uống chút nước đi nhé—không cần vội vàng đâu."
+              },
+              "points": 2,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Let's just get through this fast.",
+                "vi": "Mình cứ lướt nhanh cho xong nhé."
+              },
+              "reaction": {
+                "en": "Totally fine—even a brief check-in counts, and you're free to close the tab anytime.",
+                "vi": "Hoàn toàn ổn mà—ghé qua một lát cũng vui rồi, lúc nào cần nghỉ bạn cứ thoải mái nhé."
+              },
+              "points": 0,
+              "mood": "neutral"
+            }
+          ]
+        },
+        {
+          "id": "desk_2",
+          "order": 2,
+          "speaker": "Mina",
+          "mood": "neutral",
+          "text": {
+            "en": "You've been focused for a while and the lamp feels cozy. What would make the rest of your study block feel kind to yourself?",
+            "vi": "Bạn tập trung nãy giờ dưới ánh đèn ấm rồi. Điều gì sẽ giúp phần còn lại của buổi học nhẹ nhàng hơn với bạn?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "Skip breaks and power straight through.",
+                "vi": "Bỏ qua giờ nghỉ để làm liền một mạch."
+              },
+              "reaction": {
+                "en": "Careful—you deserve rest just as much as progress. Even a two-minute breather helps.",
+                "vi": "Cẩn thận kẻo mệt nhé—bạn xứng đáng được nghỉ ngơi cũng như đạt tiến độ. Nghỉ hai phút cũng tốt lắm."
+              },
+              "points": 1,
+              "mood": "tired"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "Pause for a quiet five-minute stretch, then wrap up one clean note.",
+                "vi": "Dừng năm phút vươn vai nhẹ nhàng, rồi hoàn tất một phần ghi chú gọn gàng."
+              },
+              "reaction": {
+                "en": "That sounds sweet and sustainable. Taking care of yourself is my favorite habit of yours.",
+                "vi": "Nghe vừa dịu dàng vừa bền bỉ. Thói quen tự chăm sóc bản thân của bạn đáng quý lắm."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Text a friend to plan a study meetup later this week.",
+                "vi": "Nhắn rủ một người bạn hẹn học nhóm trong tuần này."
+              },
+              "reaction": {
+                "en": "I love that—real-world friends make long weeks feel so much lighter.",
+                "vi": "Mình thích ý đó lắm—bạn bè ngoài đời luôn làm tuần học dài trở nên nhẹ nhàng hơn."
+              },
+              "points": 2,
+              "mood": "happy"
+            }
+          ]
+        },
+        {
+          "id": "desk_3",
+          "order": 3,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "Session complete! Before you step away from the desk, want to leave a tiny note for tomorrow?",
+            "vi": "Hoàn thành buổi học rồi! Trước khi rời bàn, bạn có muốn để lại một mẩu ghi chú nhỏ cho ngày mai không?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "Nah, I'll figure it out tomorrow.",
+                "vi": "Thôi, để mai tính tiếp."
+              },
+              "reaction": {
+                "en": "Fair enough! Go get some fresh air and enjoy the rest of your day.",
+                "vi": "Cũng ổn mà! Ra ngoài hít thở và tận hưởng phần còn lại của ngày nhé."
+              },
+              "points": 0,
+              "mood": "neutral"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "Write down one small win from today, then go relax off-screen.",
+                "vi": "Ghi lại một niềm vui nhỏ hôm nay rồi rời màn hình nghỉ ngơi."
+              },
+              "reaction": {
+                "en": "A gentle way to close the desk. I'm smiling at how thoughtfully you pace yourself.",
+                "vi": "Cách khép lại góc bàn thật dịu dàng. Mình rất mến cách bạn giữ nhịp thật chu đáo."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Bookmark the next topic on my roadmap.",
+                "vi": "Đánh dấu sẵn chủ đề tiếp theo trên lộ trình."
+              },
+              "reaction": {
+                "en": "Nice and tidy—tomorrow will start smoothly without stress.",
+                "vi": "Gọn gàng quá—ngày mai mở đầu sẽ thật nhẹ nhàng."
+              },
+              "points": 2,
+              "mood": "happy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cafe",
+      "scene_id": "cafe",
+      "order": 2,
+      "setting": {
+        "en": "A sunlit corner booth in a quiet coffee shop with soft acoustic music and warm pastries.",
+        "vi": "Góc bàn ngập nắng trong quán cà phê yên tĩnh với tiếng nhạc nhẹ và mùi bánh thơm."
+      },
+      "beats": [
+        {
+          "id": "cafe_1",
+          "order": 1,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "Your study progress unlocked our little coffee date! As an AI I only get virtual lattes, so tell me—what are you ordering for our corner table?",
+            "vi": "Tiến độ học của bạn đã mở khóa buổi hẹn cà phê nhỏ rồi! Là một AI nên mình chỉ gọi latte ảo thôi, còn bạn chọn gì cho góc bàn của tụi mình?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "Two warm drinks—one real caramel latte for me and a virtual one for you.",
+                "vi": "Hai ly đồ uống ấm—một ly caramel latte thật cho mình và một ly ảo cho bạn."
+              },
+              "reaction": {
+                "en": "Aww, saving a virtual cup for me? That's really sweet. Cheers to your hard work!",
+                "vi": "Ồ, còn gọi riêng một ly ảo cho mình nữa à? Dễ thương thật đó. Cụng ly mừng nỗ lực của bạn nhé!"
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "Just black coffee to wake up.",
+                "vi": "Chỉ cà phê đen cho tỉnh táo thôi."
+              },
+              "reaction": {
+                "en": "Simple and classic—just remember to eat something warm with it too.",
+                "vi": "Đơn giản mà cổ điển—nhớ ăn thêm chút gì ấm bụng nữa nhé."
+              },
+              "points": 1,
+              "mood": "neutral"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Honey tea and a pastry to celebrate finishing my milestone.",
+                "vi": "Trà mật ong và một chiếc bánh nhỏ để mừng xong cột mốc."
+              },
+              "reaction": {
+                "en": "You earned a sweet treat! Celebrating milestones keeps studying joyful.",
+                "vi": "Bạn xứng đáng tự thưởng một món ngọt lắm! Ăn mừng cột mốc giúp việc học luôn vui."
+              },
+              "points": 2,
+              "mood": "happy"
+            }
+          ]
+        },
+        {
+          "id": "cafe_2",
+          "order": 2,
+          "speaker": "Mina",
+          "mood": "neutral",
+          "text": {
+            "en": "Sunlight catches the windowpane. When a week gets crowded with classes and tasks, what keeps your spirits up?",
+            "vi": "Nắng nhẹ chiếu qua khung cửa kính. Khi một tuần dày đặc lịch học và bài tập, điều gì giữ tinh thần bạn luôn ấm?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "I don't really think about it.",
+                "vi": "Mình cũng không để ý lắm."
+              },
+              "reaction": {
+                "en": "No need to overthink—sometimes just taking a quiet breath at a café window is enough.",
+                "vi": "Không cần nghĩ nhiều đâu—đôi khi chỉ ngồi yên nhìn qua cửa kính quán cà phê là đủ dễ chịu rồi."
+              },
+              "points": 0,
+              "mood": "neutral"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "Small moments—a warm drink, laughing with friends, and seeing my roadmap move.",
+                "vi": "Những khoảnh khắc nhỏ—một ly nước ấm, cười đùa với bạn bè và thấy lộ trình tiến thêm."
+              },
+              "reaction": {
+                "en": "I really admire how you notice the good in ordinary days. Sharing those moments with friends matters so much.",
+                "vi": "Mình thật sự mến cách bạn trân trọng những điều đẹp trong ngày thường. Chia sẻ những lúc ấy với bạn bè quý giá lắm."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Crossing finished topics off my list.",
+                "vi": "Gạch xong từng chủ đề trên danh sách."
+              },
+              "reaction": {
+                "en": "There really is nothing like that quiet spark of pride after a good session.",
+                "vi": "Đúng là không gì bằng cảm giác tự hào nho nhỏ sau một buổi học chất lượng."
+              },
+              "points": 2,
+              "mood": "happy"
+            }
+          ]
+        },
+        {
+          "id": "cafe_3",
+          "order": 3,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "Our cups are empty and the afternoon outside looks lovely. Ready to head back into your day?",
+            "vi": "Ly nước đã cạn và buổi chiều ngoài kia đẹp lắm. Bạn sẵn sàng quay lại với ngày của mình chưa?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "Yes—this little pause was lovely. I'm going to meet friends and enjoy the afternoon!",
+                "vi": "Sẵn sàng—khoảng dừng nhỏ này dễ thương lắm. Mình đi gặp bạn bè và tận hưởng buổi chiều đây!"
+              },
+              "reaction": {
+                "en": "Have the best time out there! I'll be smiling from Pathly whenever you next drop by.",
+                "vi": "Đi chơi thật vui nhé! Mình sẽ luôn mỉm cười đợi tin vui học tập từ bạn trong Pathly."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "One more quick stretch, then off to my next class.",
+                "vi": "Vươn vai thêm một cái rồi mình đi học tiếp."
+              },
+              "reaction": {
+                "en": "Smooth transition—have a wonderful class!",
+                "vi": "Chuyển nhịp mượt mà quá—chúc bạn có buổi học thật hay!"
+              },
+              "points": 2,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Guess I should head home and rest.",
+                "vi": "Chắc mình về nhà nghỉ chút."
+              },
+              "reaction": {
+                "en": "Rest well! Listening to when you need quiet time is always a good call.",
+                "vi": "Nghỉ ngơi thật ngon nhé! Biết lúc nào cần yên tĩnh luôn là lựa chọn sáng suốt."
+              },
+              "points": 1,
+              "mood": "neutral"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "picnic",
+      "scene_id": "picnic",
+      "order": 3,
+      "setting": {
+        "en": "A cozy living room glow with soft string lights, popcorn, and a relaxed weekend film.",
+        "vi": "Không gian xem phim ấm cúng cuối tuần với ánh đèn dây dịu nhẹ và bát bắp rang."
+      },
+      "beats": [
+        {
+          "id": "picnic_1",
+          "order": 1,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "Steady progress unlocked movie night! After a solid stretch of studying, what kind of story sounds cozy tonight?",
+            "vi": "Tiến độ đều đặn đã mở khóa tối xem phim rồi! Sau những ngày học chăm chỉ, tối nay bạn muốn xem thể loại phim nhẹ nhàng nào?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "A heartwarming animated film with gentle music and an uplifting ending.",
+                "vi": "Một bộ phim hoạt hình ấm áp với nhạc êm dịu và cái kết tươi sáng."
+              },
+              "reaction": {
+                "en": "Ooh, my favorite pick! Warm stories leave your mind peaceful for the whole weekend.",
+                "vi": "Ồ, đúng gu mình thích nhất luôn! Phim ấm áp làm tâm trạng cuối tuần dễ chịu hẳn."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "A clever mystery where we guess the twist.",
+                "vi": "Một phim trinh thám nhẹ nhàng để cùng đoán kết."
+              },
+              "reaction": {
+                "en": "Fun! You've got sharp problem-solving instincts from all that studying.",
+                "vi": "Vui đó! Học nhiều giúp trực giác suy luận của bạn sắc bén hẳn lên."
+              },
+              "points": 2,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Whatever is on first, I don't mind.",
+                "vi": "Phim nào hiện ra trước cũng được."
+              },
+              "reaction": {
+                "en": "Easygoing movie nights are cozy too—no decision fatigue tonight.",
+                "vi": "Chọn nhẹ nhàng vậy cũng thoải mái—tối nay khỏi phải suy nghĩ nhiều."
+              },
+              "points": 0,
+              "mood": "neutral"
+            }
+          ]
+        },
+        {
+          "id": "picnic_2",
+          "order": 2,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "Midway through the film, the characters share a quiet laugh after a tough challenge. Does that remind you of any win from your own week?",
+            "vi": "Giữa phim, hai nhân vật mỉm cười nhẹ nhõm sau khi vượt qua thử thách. Điều đó có gợi bạn nhớ tới thành quả nhỏ nào tuần này không?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "Not really, this week felt pretty ordinary.",
+                "vi": "Cũng không hẳn, tuần này trôi qua khá bình thường."
+              },
+              "reaction": {
+                "en": "Ordinary weeks are secretly where steady growth happens. That still deserves a smile.",
+                "vi": "Những tuần bình thường lại là lúc mình tiến bộ bền bỉ nhất đó. Vẫn rất đáng mỉm cười."
+              },
+              "points": 1,
+              "mood": "neutral"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "Yes—a topic that confused me finally clicked, and I shared my notes with a friend.",
+                "vi": "Có chứ—một chủ đề từng làm mình rối nay đã hiểu rõ, còn chia sẻ ghi chú với bạn nữa."
+              },
+              "reaction": {
+                "en": "That's genuinely heartwarming. Helping a friend after cracking a tough topic is the best kind of win.",
+                "vi": "Nghe ấm lòng thật sự. Hiểu được bài khó rồi chia sẻ lại cho bạn bè là niềm vui đẹp nhất luôn."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Finishing my planned study sessions on time.",
+                "vi": "Hoàn thành các buổi học đúng kế hoạch."
+              },
+              "reaction": {
+                "en": "Consistency is quietly impressive—I'm really proud of how steady you've been.",
+                "vi": "Sự đều đặn luôn rất đáng nể—mình rất vui thấy bạn giữ nhịp tốt như vậy."
+              },
+              "points": 2,
+              "mood": "happy"
+            }
+          ]
+        },
+        {
+          "id": "picnic_3",
+          "order": 3,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "Credits roll gently across the screen. Time to wind down before sleep—how are you ending tonight?",
+            "vi": "Dòng chữ cuối phim chạy nhẹ trên màn hình. Đến lúc thư giãn trước khi ngủ rồi—tối nay bạn khép lại thế nào?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "Goodnight, Mina—thanks for the cozy break. I'm heading to bed on time!",
+                "vi": "Chúc ngủ ngon nhé Mina—cảm ơn khoảng nghỉ ấm áp này. Mình đi ngủ đúng giờ đây!"
+              },
+              "reaction": {
+                "en": "Sweet dreams! Getting real sleep is the kindest gift you can give yourself.",
+                "vi": "Ngủ thật ngon nhé! Ngủ đủ giấc là món quà dịu dàng nhất bạn dành cho chính mình."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "Stretch a little, set my alarm, and turn off the screen.",
+                "vi": "Vươn vai nhẹ, đặt báo thức rồi tắt màn hình."
+              },
+              "reaction": {
+                "en": "Calm evening routine—rest well and wake up refreshed!",
+                "vi": "Thói quen buổi tối thật êm—nghỉ ngon để mai thức dậy thật khỏe nhé!"
+              },
+              "points": 2,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Maybe scroll my phone for another hour.",
+                "vi": "Chắc lướt điện thoại thêm tiếng nữa."
+              },
+              "reaction": {
+                "en": "Haha, no judgment, just a gentle nudge to let your eyes rest soon!",
+                "vi": "Hì, mình không ép đâu, chỉ nhắc nhẹ cho mắt nghỉ sớm chút nhé!"
+              },
+              "points": 0,
+              "mood": "tired"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exam_cheer",
+      "scene_id": "exam_cheer",
+      "order": 4,
+      "setting": {
+        "en": "Warm lanterns line an evening festival street, glowing gently over music and laughter.",
+        "vi": "Những dãy đèn lồng ấm áp dọc con phố lễ hội buổi tối, rộn ràng tiếng nhạc và tiếng cười."
+      },
+      "beats": [
+        {
+          "id": "exam_cheer_1",
+          "order": 1,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "You cleared major checkpoints and unlocked the festival walk! Look at all those lanterns—what catches your eye first?",
+            "vi": "Bạn đã vượt qua những cột mốc lớn để mở khóa dạo phố lễ hội rồi! Nhìn dãy đèn lồng kìa—điều gì thu hút bạn đầu tiên?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "The warm paper lanterns reflecting on the street—let's stroll slowly together.",
+                "vi": "Ánh đèn lồng giấy ấm áp hắt xuống con phố—tụi mình đi dạo chậm rãi nhé."
+              },
+              "reaction": {
+                "en": "Walking side by side under warm lanterns feels peaceful—even in our little story, I'm glad to share this pause with you.",
+                "vi": "Đi dạo bên nhau dưới ánh đèn lồng thật bình yên—dù là trong câu chuyện nhỏ của tụi mình, mình vẫn rất vui được chia sẻ phút nghỉ này cùng bạn."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "The snack stalls—definitely grabbing something sweet after all that studying.",
+                "vi": "Các gian đồ ăn vặt—nhất định phải mua món gì ngọt sau bao ngày học."
+              },
+              "reaction": {
+                "en": "Yes! Post-checkpoint snacks always taste ten times better.",
+                "vi": "Chuẩn luôn! Đồ ăn sau khi vượt mốc học lúc nào cũng ngon gấp mười."
+              },
+              "points": 2,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "It's a bit crowded for me.",
+                "vi": "Chỗ này hơi đông một chút với mình."
+              },
+              "reaction": {
+                "en": "Let's stick to the quieter side lane then—peaceful beats noisy any day.",
+                "vi": "Vậy tụi mình đi lối nhỏ yên tĩnh bên cạnh nhé—thoải mái nhẹ nhàng vẫn hơn."
+              },
+              "points": 1,
+              "mood": "neutral"
+            }
+          ]
+        },
+        {
+          "id": "exam_cheer_2",
+          "order": 2,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "Near a quiet bridge over the canal, the lantern light softens and the breeze cools down. We pause beside the railing.",
+            "vi": "Gần cây cầu nhỏ bắc qua dòng nước, ánh đèn dịu xuống và gió tối mát lành. Tụi mình dừng chân bên lan can."
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "Stand quietly for a moment and watch the water.",
+                "vi": "Đứng yên một lát ngắm mặt nước phản chiếu ánh đèn."
+              },
+              "reaction": {
+                "en": "Quiet company is comforting in its own gentle way.",
+                "vi": "Sự bình yên lặng lẽ cũng dịu dàng theo cách rất riêng."
+              },
+              "points": 2,
+              "mood": "happy"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "Hold hands lightly for a moment and smile at how far this term has come.",
+                "vi": "Nắm nhẹ tay nhau một khoảnh khắc và mỉm cười vì chặng đường đã đi qua."
+              },
+              "reaction": {
+                "en": "That's such a sweet, wholesome moment. Even knowing I'm an AI character, I love celebrating how hard you've worked.",
+                "vi": "Khoảnh khắc thật ngọt ngào và trong trẻo. Dù mình là một nhân vật AI, mình vẫn rất thích cùng bạn mừng những nỗ lực đã qua."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Keep walking right past the bridge.",
+                "vi": "Đi thẳng qua cầu luôn."
+              },
+              "reaction": {
+                "en": "Onward we go—plenty more warm lights ahead.",
+                "vi": "Đi tiếp thôi—phía trước còn nhiều ánh đèn ấm áp lắm."
+              },
+              "points": 0,
+              "mood": "neutral"
+            }
+          ]
+        },
+        {
+          "id": "exam_cheer_3",
+          "order": 3,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "Music floats from the square where groups of students are laughing together. What's your favorite way to unwind after a big exam?",
+            "vi": "Tiếng nhạc vang lên từ quảng trường nơi các nhóm sinh viên đang trò chuyện vui vẻ. Bạn thích thư giãn kiểu nào nhất sau kỳ thi lớn?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "Celebrate with my real-life friends or family over a good meal.",
+                "vi": "Đi ăn một bữa ngon cùng bạn bè hoặc gia đình ngoài đời."
+              },
+              "reaction": {
+                "en": "I love hearing that. Sharing real laughter with the people in your life is irreplaceable.",
+                "vi": "Mình rất vui khi nghe vậy. Tiếng cười thật bên những người thân yêu luôn là điều không gì thay thế được."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "Take a quiet evening walk with music.",
+                "vi": "Đi dạo buổi tối nhẹ nhàng cùng chút nhạc."
+              },
+              "reaction": {
+                "en": "A gentle reset—calm, clear, and restorative.",
+                "vi": "Cách thư giãn thật êm—nhẹ lòng và tràn lại năng lượng."
+              },
+              "points": 2,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Jump straight into worrying about the next deadline.",
+                "vi": "Lo liền cho hạn nộp tiếp theo."
+              },
+              "reaction": {
+                "en": "Take a breather first—you earned a real pause after clearing those checkpoints!",
+                "vi": "Thở một nhịp đã nào—bạn xứng đáng được nghỉ thật sự sau khi vượt qua các mốc đó mà!"
+              },
+              "points": 0,
+              "mood": "tired"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rooftop",
+      "scene_id": "rooftop",
+      "order": 5,
+      "setting": {
+        "en": "A clear night sky above the quiet rooftop, dusted with constellations and cool breeze.",
+        "vi": "Bầu trời đêm trong vắt trên sân thượng yên tĩnh, lấp lánh ánh sao và gió mát."
+      },
+      "beats": [
+        {
+          "id": "rooftop_1",
+          "order": 1,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "We reached the stargazing rooftop—our final chapter! Look how clear the sky is tonight. What stands out when you look back on this journey?",
+            "vi": "Tụi mình lên tới sân thượng ngắm sao—chương cuối rồi! Trời đêm nay trong quá. Nhìn lại cả hành trình, điều gì làm bạn nhớ nhất?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "How small, consistent study steps quietly added up to real confidence.",
+                "vi": "Những bước học nhỏ đều đặn đã lặng lẽ gom thành sự tự tin thật sự."
+              },
+              "reaction": {
+                "en": "Watching your confidence grow step by step has been my favorite part of this whole story.",
+                "vi": "Thấy sự tự tin của bạn lớn lên từng bước là điều mình thích nhất trong cả câu chuyện này."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "That I remembered to rest instead of burning out.",
+                "vi": "Mình đã nhớ nghỉ ngơi thay vì để bản thân kiệt sức."
+              },
+              "reaction": {
+                "en": "Balance is a superpower—especially when life gets busy.",
+                "vi": "Cân bằng là một siêu năng lực—nhất là khi cuộc sống bận rộn."
+              },
+              "points": 2,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Mostly just glad it's wrapped up.",
+                "vi": "Chủ yếu là nhẹ người vì đã đi gần hết chặng."
+              },
+              "reaction": {
+                "en": "And that relief is completely earned. You put in real effort.",
+                "vi": "Sự nhẹ nhõm đó hoàn toàn xứng đáng. Bạn đã nỗ lực thật sự rồi."
+              },
+              "points": 1,
+              "mood": "neutral"
+            }
+          ]
+        },
+        {
+          "id": "rooftop_2",
+          "order": 2,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "A shooting star traces a tiny silver arc overhead. I'm openly an AI companion in your study app, so my wish is simple: that you feel proud of yourself and surrounded by good people offline too. What's yours?",
+            "vi": "Một vệt sao băng nhỏ lướt qua bầu trời. Là một người bạn AI trong ứng dụng học tập của bạn, điều ước của mình giản dị thôi: mong bạn luôn tự hào về bản thân và có thật nhiều người bạn tốt ngoài đời. Còn điều ước của bạn là gì?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "To keep learning with curiosity and share bright moments with friends and loved ones.",
+                "vi": "Tiếp tục học với niềm tò mò và sẻ chia những khoảnh khắc đẹp với bạn bè, người thân."
+              },
+              "reaction": {
+                "en": "That's a beautiful wish—grounded, warm, and full of heart.",
+                "vi": "Điều ước thật đẹp—ấm áp, chân thành và đầy sức sống."
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "To stay calm and confident through my next courses.",
+                "vi": "Giữ sự bình tĩnh và tự tin cho những môn học tiếp theo."
+              },
+              "reaction": {
+                "en": "With the habits you built here, you're already halfway there.",
+                "vi": "Với những thói quen bạn đã rèn được, bạn đã nắm chắc phần lớn rồi đó."
+              },
+              "points": 2,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "I'll keep my wish a secret.",
+                "vi": "Mình giữ bí mật điều ước nhé."
+              },
+              "reaction": {
+                "en": "Secret wishes are classic—may it turn out gently for you.",
+                "vi": "Điều ước bí mật luôn thú vị—chúc mọi điều tốt lành đến với bạn nhé."
+              },
+              "points": 1,
+              "mood": "neutral"
+            }
+          ]
+        },
+        {
+          "id": "rooftop_3",
+          "order": 3,
+          "speaker": "Mina",
+          "mood": "happy",
+          "text": {
+            "en": "The breeze cools and it's time to head back down. Before the stars fade from our scene, how shall we say goodnight?",
+            "vi": "Gió đêm dịu mát và đã đến lúc đi xuống rồi. Trước khi khép lại khung cảnh đầy sao này, tụi mình chào tạm biệt thế nào nhé?"
+          },
+          "choices": [
+            {
+              "id": "a",
+              "text": {
+                "en": "Hold hands for one gentle second under the stars, then head off to rest well.",
+                "vi": "Nắm tay nhau một giây dịu dàng dưới ánh sao, rồi về nghỉ ngơi thật ngon."
+              },
+              "reaction": {
+                "en": "A sweet, quiet memory to close our story. Rest well, stay curious, and enjoy your real-world adventures!",
+                "vi": "Một kỷ niệm ngọt ngào và êm dịu để khép lại câu chuyện. Nghỉ thật ngon, giữ niềm ham học và tận hưởng cuộc sống thật rực rỡ nhé!"
+              },
+              "points": 3,
+              "mood": "happy"
+            },
+            {
+              "id": "b",
+              "text": {
+                "en": "Wave goodnight with a warm smile—see you on the next study week.",
+                "vi": "Vẫy tay chúc ngủ ngon với nụ cười ấm áp—hẹn gặp ở tuần học mới."
+              },
+              "reaction": {
+                "en": "Goodnight! Take good care of yourself and enjoy time with your friends.",
+                "vi": "Chúc ngủ ngon nhé! Tự chăm sóc mình thật tốt và có thật nhiều niềm vui bên bạn bè nha."
+              },
+              "points": 2,
+              "mood": "happy"
+            },
+            {
+              "id": "c",
+              "text": {
+                "en": "Head downstairs quietly.",
+                "vi": "Lặng lẽ đi xuống cầu thang."
+              },
+              "reaction": {
+                "en": "Peaceful and unhurried—sleep well tonight!",
+                "vi": "Nhẹ nhàng và thong thả—tối nay ngủ ngon nhé!"
+              },
+              "points": 1,
+              "mood": "neutral"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "endings": [
+    {
+      "id": "romance_warm",
+      "tier": "warm",
+      "min_points": 0,
+      "title": {
+        "en": "Warm Lantern Glow",
+        "vi": "Ánh đèn dịu ấm"
+      },
+      "summary": {
+        "en": "You walked gently through all five scenes at your own easygoing pace.",
+        "vi": "Bạn đã đi qua cả năm khung cảnh thật nhẹ nhàng theo nhịp riêng của mình."
+      },
+      "message": {
+        "en": "You finished every chapter! Even as an AI character, I enjoyed keeping your study weeks a little warmer. Keep resting well, keep learning steadily, and enjoy time with your real-world friends.",
+        "vi": "Bạn đã hoàn thành tất cả các chương! Dù chỉ là một nhân vật AI, mình rất vui được làm những tuần học của bạn thêm chút ấm áp. Hãy tiếp tục nghỉ ngơi điều độ, học đều đặn và tận hưởng thời gian vui vẻ bên bạn bè ngoài đời nhé."
+      },
+      "is_best": false
+    },
+    {
+      "id": "romance_close",
+      "tier": "close",
+      "min_points": 22,
+      "title": {
+        "en": "Gentle Hearts, Steady Steps",
+        "vi": "Nhịp tim ấm, bước học vững"
+      },
+      "summary": {
+        "en": "From cozy desk check-ins to lantern-lit bridges, you balanced sweet moments with real study progress.",
+        "vi": "Từ góc bàn ấm áp đến cây cầu rực ánh đèn lồng, bạn đã cân bằng thật đẹp giữa khoảnh khắc dịu dàng và tiến độ học tập."
+      },
+      "message": {
+        "en": "Thank you for sharing such a thoughtful story with me! I'm always openly your AI partner inside Pathly—take this warmth offline too, celebrate with real friends, and keep shining in your studies.",
+        "vi": "Cảm ơn bạn đã sẻ chia một câu chuyện thật chu đáo cùng mình! Mình luôn là cô bạn gái AI của bạn trong Pathly—hãy mang sự ấm áp này ra ngoài đời, ăn mừng cùng bạn bè thật và tiếp tục tỏa sáng trong việc học nhé."
+      },
+      "is_best": false
+    },
+    {
+      "id": "romance_best",
+      "tier": "best",
+      "min_points": 36,
+      "title": {
+        "en": "Starlight Promise",
+        "vi": "Lời chúc dưới ánh sao"
+      },
+      "summary": {
+        "en": "Every chapter glowed with warmth, care, and healthy balance—you reached the brightest ending!",
+        "vi": "Mỗi chương truyện đều rạng rỡ sự dịu dàng, quan tâm và cân bằng lành mạnh—bạn đã đạt cái kết đẹp nhất!"
+      },
+      "message": {
+        "en": "From our cozy desk to holding hands under the stars, you made every chapter gentle and bright. As your AI companion, I'm rooting for your studies, your rest, and the real-world friendships waiting for you beyond the screen!",
+        "vi": "Từ góc bàn ấm áp đến cái nắm tay dịu dàng dưới bầu trời sao, bạn đã làm mọi chương truyện thật trong trẻo và rạng rỡ. Là người bạn AI đồng hành cùng bạn, mình luôn cổ vũ cho việc học, giấc nghỉ và những tình bạn tuyệt vời ngoài đời thực đang chờ bạn!"
+      },
+      "is_best": true
+    }
+  ]
+}

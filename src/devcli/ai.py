@@ -624,7 +624,7 @@ def register(sub: argparse._SubParsersAction) -> None:
 
     ingest = ai_sub.add_parser(
         "catalog-ingest",
-        help="ingest catalog resources (MIT OCW, OpenStax, Open Yale, manual YAML) for syllabus subjects",
+        help="ingest catalog resources (MIT OCW, OpenStax, Open Yale, manual YAML, YouTube university) for syllabus subjects",
     )
     ingest.add_argument(
         "--syllabus",
@@ -637,7 +637,7 @@ def register(sub: argparse._SubParsersAction) -> None:
     ingest.add_argument(
         "--connector",
         action="append",
-        help="run only this connector (mit_ocw, openstax, open_yale, manual_yaml); repeatable",
+        help="run only this connector (mit_ocw, openstax, open_yale, manual_yaml, youtube_university); repeatable",
     )
     ingest.add_argument("--since", help="ISO date; connectors with modification dates skip older entries")
     ingest.add_argument(

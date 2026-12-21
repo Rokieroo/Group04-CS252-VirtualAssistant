@@ -69,7 +69,8 @@ def test_proficiency_classification_heuristic_and_scripted_llm():
     )
 
     assert target_proficiency_from_learner(test_score=55.0) == "basic"
-    assert target_proficiency_from_learner(test_score=75.0) == "intermediate"
+    assert target_proficiency_from_learner(test_score=75.0) == "basic"
+    assert target_proficiency_from_learner(test_score=80.0) == "intermediate"
     assert target_proficiency_from_learner(test_score=90.0) == "advanced"
     assert proficiency_fit("basic", "basic") == 1.0
     assert proficiency_fit("basic", "advanced") < proficiency_fit("intermediate", "advanced")
@@ -134,7 +135,7 @@ def test_catalog_index_adapts_level_fit_and_oer_priority():
     baseline = index.match(base_node, limit=3)
     assert all(item["breakdown"]["level_fit"] == 1.0 for item in baseline)
 
-    # Low test score (<70 -> basic): free basic OER ranks before paid basic and advanced
+    # Low test score (<80 -> basic): free basic OER ranks before paid basic and advanced
     struggling = index.match({**base_node, "best_test_score": 55.0}, limit=3)
     assert struggling[0]["id"] == "res-basic"
     assert struggling[0]["breakdown"]["level_fit"] == 1.0
@@ -307,7 +308,7 @@ def test_assessment_submit_drives_adaptive_recommendations_api(app, client, cloc
             )
         }
 
-    # Failing quiz (<70%) recommends basic resource first
+    # Failing quiz (<80%) recommends basic resource first
     fail_sub = client.post(
         f"/api/v1/roadmap-nodes/{node_id}/assessment:submit",
         headers=headers,
@@ -902,3 +903,20 @@ def test_catalog_audience_allows_en_vi_but_keeps_level_and_other_languages_apart
     assert _matched_ids("vi", "university") == {"vi-uni", "en-uni"}
     assert _matched_ids("vi", "k12") == {"vi-k12", "en-k12"}  # vi ranks first (#558)
     assert _matched_ids("vi", "high_school") == {"vi-hs", "en-hs"}
+
+
+def test_app_catalog_imports_without_circular_import():
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+    result = subprocess.run(
+        [sys.executable, "-c", "import app.catalog"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr

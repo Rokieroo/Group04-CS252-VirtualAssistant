@@ -123,3 +123,16 @@ it("excludes milestone entries from stage counts, status mix, mastery and assess
   ]);
   expect(weeks[1].mastery).toBeCloseTo(0.4);
 });
+
+it("lists stages scoring below the 80% pass mark in weakest", () => {
+  const est = estimateCourse(
+    ws(
+      [
+        stage("s75", 1, { best_test_score: 75 }),
+        stage("s80", 2, { best_test_score: 80, status: "verified_passed" }),
+      ],
+      [],
+    ),
+  );
+  expect(est.weakest.map((w) => w.id)).toEqual(["s75"]);
+});

@@ -32,6 +32,8 @@ from .models import (
     Goal,
     Job,
     Membership,
+    MinaAchievement,
+    MinaStoryChoice,
     NodeStatusEvent,
     Notification,
     Recommendation,
@@ -630,6 +632,35 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
         )
     ]
 
+    mina_story_choices_data = [
+        {
+            "id": row.id,
+            "route": row.route,
+            "chapter_id": row.chapter_id,
+            "beat_id": row.beat_id,
+            "choice_id": row.choice_id,
+            "points": row.points,
+            "created_at": str(row.created_at),
+        }
+        for row in db.scalars(
+            select(MinaStoryChoice)
+            .where(MinaStoryChoice.user_id == user_id)
+            .order_by(MinaStoryChoice.created_at)
+        )
+    ]
+
+    mina_achievements_data = [
+        {
+            "achievement_id": row.achievement_id,
+            "unlocked_at": str(row.unlocked_at),
+        }
+        for row in db.scalars(
+            select(MinaAchievement)
+            .where(MinaAchievement.user_id == user_id)
+            .order_by(MinaAchievement.unlocked_at)
+        )
+    ]
+
     return {
         "exported_at": request.app.state.now().isoformat(),
         "user": profile_data,
@@ -647,6 +678,8 @@ def export_user_data(user: CurrentUser, db: DB, request: Request):
         "exercise_attempts": attempts_data,
         "pointer_reviews": pointer_reviews_data,
         "placements": placements_data,
+        "mina_story_choices": mina_story_choices_data,
+        "mina_achievements": mina_achievements_data,
         "personal_library": library_items(db, user.id, request.app.state.now()),
     }
 
@@ -686,6 +719,8 @@ def _cascade_delete_user(database, user_id: str) -> None:
         tx.execute(delete(Availability).where(Availability.user_id == user_id))
         tx.execute(delete(BusyBlock).where(BusyBlock.user_id == user_id))
         tx.execute(delete(Job).where(Job.user_id == user_id))
+        tx.execute(delete(MinaStoryChoice).where(MinaStoryChoice.user_id == user_id))
+        tx.execute(delete(MinaAchievement).where(MinaAchievement.user_id == user_id))
         tx.execute(delete(ChatMessage).where(ChatMessage.user_id == user_id))
         tx.execute(delete(Notification).where(Notification.user_id == user_id))
         tx.execute(delete(Roadmap).where(Roadmap.user_id == user_id))

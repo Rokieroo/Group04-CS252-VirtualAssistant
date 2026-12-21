@@ -82,7 +82,7 @@ function setup(over: (m: string, p: string, b: unknown) => unknown = () => undef
         return {
           node_id: "n1",
           title: "Merge sort",
-          threshold_pct: 70,
+          threshold_pct: 80,
           questions: [{ id: "q1", prompt: "What does merging two sorted runs cost?", choices: ["O(1)", "O(n)", "O(n²)"], origin: "user_material", source_ref: "Week4_slides.pdf", source_page: 12, quote: "Merging takes linear time." }],
         };
       return undefined;
@@ -117,12 +117,12 @@ it("groups sources into your files, verified sources and unverified suggestions"
 it("keeps Mark as studied locked until a stage check passes; Test me opens the check", async () => {
   setup((m, p) =>
     p === "/roadmap-nodes/n1/assessment:submit"
-      ? { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 70, new_status: "verified_passed", recommended_level: "intermediate", question_results: [], recommended_resources: [] }
+      ? { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 80, new_status: "verified_passed", recommended_level: "intermediate", question_results: [], recommended_resources: [] }
       : undefined,
   );
   const mark = (await screen.findByRole("button", { name: "Mark as studied" })) as HTMLButtonElement;
   expect(mark.disabled).toBe(true);
-  expect(screen.getByText(/Pass the stage check \(70% or more\) to unlock Mark as studied/)).toBeTruthy();
+  expect(screen.getByText(/Pass the stage check \(80% or more\) to unlock Mark as studied/)).toBeTruthy();
   // Test me jumps straight into the stage check on the Practice tab.
   fireEvent.click(screen.getByRole("button", { name: "Test me" }));
   expect(screen.getByRole("tab", { name: /Practice/ }).getAttribute("aria-selected")).toBe("true");
@@ -134,7 +134,7 @@ it("keeps Mark as studied locked until a stage check passes; Test me opens the c
 });
 
 it("marks the stage as studied once a check passed before, and undoes it through the progress endpoint", async () => {
-  // A stage whose best check already passed (≥70%) but went back to review: Mark as studied is open.
+  // A stage whose best check already passed (≥80%) but went back to review: Mark as studied is open.
   const calls = setup((_m, p) =>
     p === "/courses/c1/roadmaps" ? [{ ...ROADMAP, nodes: ROADMAP.nodes.map((n) => (n.id === "n1" ? { ...n, best_test_score: 80 } : n)) }] : undefined,
   );
@@ -163,7 +163,7 @@ it("asks varied question kinds and sends a choice index or the learner's text fo
       ? {
           node_id: "n1",
           title: "Merge sort",
-          threshold_pct: 70,
+          threshold_pct: 80,
           questions: [
             { id: "a", kind: "multiple_choice", prompt: "Cost of merging?", choices: ["O(1)", "O(n)"], ...src },
             { id: "b", kind: "true_false", prompt: "Merging is linear.", choices: ["True", "False"], ...src },
@@ -173,10 +173,10 @@ it("asks varied question kinds and sends a choice index or the learner's text fo
         }
       : p === "/roadmap-nodes/n1/assessment:submit"
         ? {
-            score_pct: 75,
-            best_test_score: 75,
+            score_pct: 80,
+            best_test_score: 80,
             passed: true,
-            threshold_pct: 70,
+            threshold_pct: 80,
             new_status: "verified_passed",
             recommended_level: "intermediate",
             question_results: [{ question_id: "c", correct: false, answer_text: "constant", expected_answer: "linear", explanation: "Each element is visited once.", source_ref: "Week4_slides.pdf", source_page: 12, quote: "Merging takes linear time." }],
@@ -219,7 +219,7 @@ it("asks varied question kinds and sends a choice index or the learner's text fo
 it("a passed stage check shows Mastered and reloads the roadmap", async () => {
   const calls = setup((m, p) =>
     p === "/roadmap-nodes/n1/assessment:submit"
-      ? { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 70, new_status: "verified_passed", recommended_level: "intermediate", question_results: [], recommended_resources: [] }
+      ? { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 80, new_status: "verified_passed", recommended_level: "intermediate", question_results: [], recommended_resources: [] }
       : undefined,
   );
   await takeCheck();
@@ -236,7 +236,7 @@ it("a failed stage check shows basic sources and Try again", async () => {
           score_pct: 0,
           best_test_score: 0,
           passed: false,
-          threshold_pct: 70,
+          threshold_pct: 80,
           new_status: "needs_review",
           recommended_level: "basic",
           question_results: [],
@@ -259,7 +259,7 @@ it("uses Vietnamese labels for K-12 learners", async () => {
 it("trusts the server's passed flag over the score (no client-side pass)", async () => {
   setup((m, p) =>
     p === "/roadmap-nodes/n1/assessment:submit"
-      ? { score_pct: 80, best_test_score: 80, passed: false, threshold_pct: 70, new_status: "needs_review", recommended_level: "intermediate", question_results: [], recommended_resources: [] }
+      ? { score_pct: 80, best_test_score: 80, passed: false, threshold_pct: 80, new_status: "needs_review", recommended_level: "intermediate", question_results: [], recommended_resources: [] }
       : undefined,
   );
   await takeCheck();
@@ -270,7 +270,7 @@ it("trusts the server's passed flag over the score (no client-side pass)", async
 it("refuses a stage check whose AI question has no source page or quote (ADR 004)", async () => {
   const calls = setup((m, p) =>
     p === "/roadmap-nodes/n1/assessment"
-      ? { node_id: "n1", title: "Merge sort", threshold_pct: 70, questions: [{ id: "q1", prompt: "Cost?", choices: ["O(1)", "O(n)"], origin: "ai_formative", source_ref: "Week4_slides.pdf", source_page: null, quote: "Merging takes linear time.", location: "" }] }
+      ? { node_id: "n1", title: "Merge sort", threshold_pct: 80, questions: [{ id: "q1", prompt: "Cost?", choices: ["O(1)", "O(n)"], origin: "ai_formative", source_ref: "Week4_slides.pdf", source_page: null, quote: "Merging takes linear time.", location: "" }] }
       : undefined,
   );
   fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
@@ -346,8 +346,8 @@ it("fails then passes the stage check on the UI: each result refreshes the roadm
     if (p !== "/roadmap-nodes/n1/assessment:submit") return undefined;
     tries++;
     return tries === 1
-      ? { score_pct: 0, best_test_score: 0, passed: false, threshold_pct: 70, new_status: "needs_review", recommended_level: "basic", question_results: [{ question_id: "q1", correct: false, selected_index: 0, correct_index: 1, explanation: "Merging is linear.", source_ref: "Week4_slides.pdf", source_page: 12, quote: "Merging takes linear time." }], recommended_resources: [] }
-      : { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 70, new_status: "verified_passed", unlocked_next_node_ids: ["n2"], recommended_level: "intermediate", question_results: [], recommended_resources: [] };
+      ? { score_pct: 0, best_test_score: 0, passed: false, threshold_pct: 80, new_status: "needs_review", recommended_level: "basic", question_results: [{ question_id: "q1", correct: false, selected_index: 0, correct_index: 1, explanation: "Merging is linear.", source_ref: "Week4_slides.pdf", source_page: 12, quote: "Merging takes linear time." }], recommended_resources: [] }
+      : { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 80, new_status: "verified_passed", unlocked_next_node_ids: ["n2"], recommended_level: "intermediate", question_results: [], recommended_resources: [] };
   });
   const reloads = () => calls.filter((c) => c.path === "/courses/c1/roadmaps").length;
   await takeCheck();
@@ -388,7 +388,7 @@ it("ignores a Mark as studied reply that lands after a passed stage check", asyn
   setup((m, p) => {
     if (m === "PATCH" && p === "/roadmap-nodes/n1/progress") return late.then(() => ({ node_id: "n1", status: "self_marked", course_progress_pct: 30 }));
     if (p === "/roadmap-nodes/n1/assessment:submit")
-      return { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 70, new_status: "verified_passed", recommended_level: "intermediate", question_results: [], recommended_resources: [] };
+      return { score_pct: 100, best_test_score: 100, passed: true, threshold_pct: 80, new_status: "verified_passed", recommended_level: "intermediate", question_results: [], recommended_resources: [] };
     return undefined;
   });
   fireEvent.click(await screen.findByRole("button", { name: "Mark as studied" }));
@@ -490,7 +490,7 @@ it("shows the learner's choice and accepted choice when a multiple-choice stage 
           score_pct: 0,
           best_test_score: 0,
           passed: false,
-          threshold_pct: 70,
+          threshold_pct: 80,
           new_status: "needs_review",
           recommended_level: "basic",
           question_results: [
@@ -525,7 +525,7 @@ it("offers a reload button when submitting a stale stage check (409 assessment_c
       return {
         node_id: "n1",
         title: "Merge sort",
-        threshold_pct: 70,
+        threshold_pct: 80,
         questions: [
           {
             id: `q${fetches}`,
@@ -645,8 +645,8 @@ it("lists the learner's past stage checks on the Practice tab (#524 R3)", async 
       ? {
           node_id: "n1",
           attempts: [
-            { attempt_id: "a2", submitted_at: "2026-12-17T09:30:00Z", score_pct: 80, passed: true, threshold_pct: 70, new_status: "verified_passed" },
-            { attempt_id: "a1", submitted_at: "2026-12-16T09:30:00Z", score_pct: 40, passed: false, threshold_pct: 70, new_status: "in_progress" },
+            { attempt_id: "a2", submitted_at: "2026-12-17T09:30:00Z", score_pct: 80, passed: true, threshold_pct: 80, new_status: "verified_passed" },
+            { attempt_id: "a1", submitted_at: "2026-12-16T09:30:00Z", score_pct: 40, passed: false, threshold_pct: 80, new_status: "in_progress" },
           ],
         }
       : undefined,
@@ -695,8 +695,18 @@ it("returns preview assessment attempts newest-first and honors limit (#524)", a
     new_status: "needs_review",
     score_pct: 0,
     passed: false,
+    threshold_pct: 80,
     submitted_at: expect.any(String),
   });
+
+  // Preview requires 80%: 3/4 (75%) fails, while 4/4 (100%) passes.
+  const partial = await submitAssessment("pv-threshold-node", [
+    { question_id: "pv_q1", selected_index: 1 },
+    { question_id: "pv_q2", selected_index: 0 },
+    { question_id: "pv_q3", answer_text: "regulators" },
+    { question_id: "pv_q4", answer_text: "no" },
+  ]);
+  expect(partial).toMatchObject({ score_pct: 75, passed: false, threshold_pct: 80 });
 });
 
 it("creates ungraded AI practice, explains the answer with its source, and asks for new questions next time", async () => {

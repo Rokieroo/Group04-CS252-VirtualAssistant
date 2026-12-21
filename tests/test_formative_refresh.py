@@ -204,6 +204,16 @@ def test_concurrent_first_fetches_generate_once(app, client, monkeypatch):
             release.wait(5)
 
     calls = _patch_generator(monkeypatch, block_first)
+    real_lock = formative_repository._generation_lock
+    lock_calls, queued = [], threading.Event()
+
+    def lock(*args):
+        lock_calls.append(1)
+        if len(lock_calls) == 2:
+            queued.set()
+        return real_lock(*args)
+
+    monkeypatch.setattr(formative_repository, "_generation_lock", lock)
     results = {}
 
     def fetch(name):
@@ -214,7 +224,9 @@ def test_concurrent_first_fetches_generate_once(app, client, monkeypatch):
     assert entered.wait(5)
     second = threading.Thread(target=fetch, args=("b",))
     second.start()
-    second.join(0.3)  # waits on the single-flight lock instead of generating too
+    # b must read before a stores: on the shared in-memory SQLite connection a read during
+    # a's commit could see a partial set, so wait until b queues on the lock, not a fixed time.
+    assert queued.wait(5)
     release.set()
     first.join(5)
     second.join(5)

@@ -1,4 +1,5 @@
 import type { CourseWorkspace } from "../../../api/courseWorkspace";
+import { DEFAULT_PASS_THRESHOLD_PCT } from "../../../api/types";
 import { stageTone } from "../roadmap/model";
 
 /**
@@ -46,7 +47,7 @@ export type CourseEstimate = {
   checks: number;
   verified: number;
   total: number;
-  /** Up to three stages scoring under 70%, weakest first. */
+  /** Up to three stages scoring under the pass mark (80%), weakest first. */
   weakest: { id: string; title: string; score: number }[];
 };
 
@@ -66,7 +67,7 @@ export function estimateCourse(ws: WsLike): CourseEstimate {
   const checks = stages.filter((s) => s.best_test_score != null);
   const weakest = stages
     .map((s) => ({ id: s.node_id, title: s.title, score: stageScore(s) }))
-    .filter((s): s is { id: string; title: string; score: number } => s.score != null && s.score < 0.7)
+    .filter((s): s is { id: string; title: string; score: number } => s.score != null && s.score < DEFAULT_PASS_THRESHOLD_PCT / 100)
     .sort((a, b) => a.score - b.score)
     .slice(0, 3);
   return {

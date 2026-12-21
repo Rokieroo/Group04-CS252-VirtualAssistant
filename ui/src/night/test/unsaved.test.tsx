@@ -43,7 +43,7 @@ const api = (m: string, p: string, b: unknown) => {
     return COURSE;
   }
   if (m === "GET" && ["/tasks", "/goals", "/availability", "/busy-blocks", "/schedule", "/notifications"].includes(p)) return [];
-  if (p === "/roadmap-nodes/n1/assessment") return { node_id: "n1", title: "Merge sort", threshold_pct: 70, questions: [QUESTION] };
+  if (p === "/roadmap-nodes/n1/assessment") return { node_id: "n1", title: "Merge sort", threshold_pct: 80, questions: [QUESTION] };
   return undefined;
 };
 

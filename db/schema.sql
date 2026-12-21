@@ -885,7 +885,7 @@ CREATE TABLE IF NOT EXISTS catalog_state (
 );
 
 INSERT INTO alembic_version (version_num)
-SELECT '0052_course_title_backfill'
+SELECT '0053_mina_story_achievements'
 WHERE NOT EXISTS (SELECT 1 FROM alembic_version);
 
 CREATE TABLE IF NOT EXISTS formative_assessments (
@@ -1003,3 +1003,23 @@ CREATE TABLE IF NOT EXISTS rate_limit_events (
 CREATE INDEX IF NOT EXISTS ix_rate_limit_events_user_bucket_created ON rate_limit_events (user_id, bucket, created_at);
 CREATE INDEX IF NOT EXISTS ix_rate_limit_events_bucket_created ON rate_limit_events (bucket, created_at);
 CREATE INDEX IF NOT EXISTS ix_rate_limit_events_created ON rate_limit_events (created_at);
+
+-- Companion Mina visual-novel story choices and persistent achievements.
+CREATE TABLE IF NOT EXISTS mina_story_choices (
+    id         VARCHAR(36) PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    route      VARCHAR(16) NOT NULL,
+    chapter_id VARCHAR(40) NOT NULL,
+    beat_id    VARCHAR(64) NOT NULL,
+    choice_id  VARCHAR(64) NOT NULL,
+    points     INTEGER NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_mina_story_choices_user_route_beat UNIQUE (user_id, route, beat_id)
+);
+
+CREATE TABLE IF NOT EXISTS mina_achievements (
+    user_id        TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    achievement_id VARCHAR(64) NOT NULL,
+    unlocked_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, achievement_id)
+);

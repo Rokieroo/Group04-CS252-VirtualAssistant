@@ -154,6 +154,10 @@ class _Upsert:
             # Keep proficiency updates separate from subject-retag detection so filling
             # a missing proficiency_level never strips LLM tags or semantic vectors.
             retag = _assign(row, metadata_values)
+            if row.ingested_at != self.now:
+                # Refresh timestamp for API freshness policies (e.g. YouTube <= 30 days)
+                # without counting an unchanged record as a metadata update.
+                row.ingested_at = self.now
             prof_changed = False
             if (
                 row.proficiency_level is None
@@ -281,23 +285,26 @@ def ingest(
     Records read before the failure stay staged: the upsert is idempotent, so the
     next run simply goes over them again. So do the records left unread when the
     ``time.monotonic()`` ``deadline`` or a domain's hourly budget runs out.
+
+    The provider is read to the end before the first row is written: reading takes
+    minutes, and on SQLite an open write blocks every other one, sign-ups included.
     """
     report = IngestReport(connector.name)
     records = connector.fetch(subjects, since)
+    read: list[CatalogRecord] = []
     try:
-        upsert_records(
-            db,
-            records if deadline is None else _until(records, deadline, report),
-            connector=connector.name,
-            now=now,
-            sources=sources,
-            report=report,
-            llm=llm,
-        )
+        # Records yielded before an error stay in ``read``.
+        read.extend(records if deadline is None else _until(records, deadline, report))
     except ConnectorError as exc:
         report.error = exc.reason
     except RateBudgetExceeded:
         report.error = "rate_budget"
+    upsert_records(
+        db, read, connector=connector.name, now=now, sources=sources, report=report, llm=llm
+    )
+    skip_reason = getattr(connector, "last_skip_reason", None)
+    if skip_reason and report.error is None and report.records == 0:
+        report.skipped[skip_reason] += 1
     return report
 
 

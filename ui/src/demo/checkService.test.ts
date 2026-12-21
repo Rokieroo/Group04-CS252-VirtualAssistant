@@ -7,6 +7,7 @@ describe("demo learning checks", () => {
     const service = createDemoCheckService();
     const check = await service.load({ id: "past", courseId: "english" });
     expect(check.questions).toHaveLength(4);
+    expect(check.threshold_pct).toBe(80);
     expect(
       check.questions.every((q) => !("correct" in q) && !("explanation" in q)),
     ).toBe(true);
@@ -16,13 +17,19 @@ describe("demo learning checks", () => {
     }));
     expect(
       await service.submit(check, { attemptId: "a1", answers }),
-    ).toMatchObject({ score: 100, passed: true });
+    ).toMatchObject({ score: 100, passed: true, threshold_pct: 80 });
+    expect(
+      await service.submit(check, {
+        attemptId: "a1b",
+        answers: answers.map((a, i) => (i === 0 ? { ...a, optionId: "o0" } : a)),
+      }),
+    ).toMatchObject({ score: 75, passed: false, threshold_pct: 80 });
     expect(
       await service.submit(check, {
         attemptId: "a2",
         answers: answers.map((a) => ({ ...a, optionId: "o0" })),
       }),
-    ).toMatchObject({ score: 25, passed: false });
+    ).toMatchObject({ score: 25, passed: false, threshold_pct: 80 });
   });
   it("labels non-English questions as a workflow demo and rejects incomplete or duplicate answers", async () => {
     const service = createDemoCheckService();

@@ -1,11 +1,14 @@
 import { minaAccess } from "../features/mina/access";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { applyCompanionAction, cardLanguageFor } from "../features/mina/applyAction";
 import { MinaFrame } from "../features/mina/frame";
 import { focusFirstMenuItem, moveMenuFocus } from "../features/mina/menuKeys";
+import { MinaActionCard } from "../features/mina/MinaActionCard";
 import {
   ApiClient,
   type ChatReply,
+  type CompanionAction,
   type CompanionMode,
   type CompanionStatus,
   type CompanionTrigger,
@@ -114,6 +117,8 @@ export function MinaChat({
   const [syncFailed, setSyncFailed] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement>(null);
   const mountedRef = useRef(true);
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
   const refreshSeqRef = useRef(0);
   const historyEpochRef = useRef(0);
   const pendingCountRef = useRef(0);
@@ -132,13 +137,14 @@ export function MinaChat({
   }, []);
 
   const loadStatus = useCallback(async () => {
+    const statusToken = token;
     try {
       const next = await api.request<CompanionStatus>("/api/v1/ai/status");
-      if (mountedRef.current) setStatus(next);
+      if (mountedRef.current && tokenRef.current === statusToken) setStatus(next);
     } catch {
       // Optional enrichment endpoint; chat still operates if unavailable.
     }
-  }, [api]);
+  }, [api, token]);
 
   const refresh = useCallback(async () => {
     if (sendingRef.current || clearingRef.current) {
@@ -258,6 +264,24 @@ export function MinaChat({
       ) ?? null
     );
   }, [dismissedKinds, status]);
+
+  const applyProposedAction = useCallback(
+    async (action: CompanionAction) => {
+      const applyToken = token;
+      const result = await applyCompanionAction(action, (path, method, body) =>
+        api.request(`/api/v1${path}`, method, body),
+      );
+      if (!mountedRef.current || tokenRef.current !== applyToken) return result;
+      if (result.updatedUser) {
+        const updated = result.updatedUser;
+        setUser((current) => (current ? { ...current, ...updated } : updated));
+        onProfileChange?.(updated);
+      }
+      await loadStatus();
+      return result;
+    },
+    [api, loadStatus, onProfileChange, token],
+  );
 
   async function switchMode(next: CompanionMode) {
     if (sendingRef.current) return;
@@ -531,6 +555,20 @@ export function MinaChat({
               banner={banner}
               starterPrompts={!isOff ? STARTER_PROMPTS[activeMode] : undefined}
               mood={mood}
+              renderMessageActions={(msg) =>
+                msg.actions && msg.actions.length > 0 ? (
+                  <div className="mina-action-cards">
+                    {msg.actions.map((action, index) => (
+                      <MinaActionCard
+                        key={`${msg.id}-action-${index}`}
+                        action={action}
+                        language={cardLanguageFor(user, action)}
+                        onApply={applyProposedAction}
+                      />
+                    ))}
+                  </div>
+                ) : null
+              }
               onSend={(message, selectedMood, reset, restore, retry) =>
                 run(async () => {
                   const sendEpoch = historyEpochRef.current;
@@ -562,6 +600,9 @@ export function MinaChat({
                       id: crypto.randomUUID(),
                       role: "assistant",
                       content: response.reply,
+                      ...(response.actions && response.actions.length > 0
+                        ? { actions: response.actions }
+                        : {}),
                     };
                     if (historyEpochRef.current === sendEpoch) {
                       setMessages((history) => [...history, userMessage, reply]);

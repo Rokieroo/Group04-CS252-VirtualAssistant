@@ -69,6 +69,9 @@ EXPECTED_TABLES = {
     "schedule_entries",
     "notifications",
     "chat_messages",
+    # Mina's story and achievements (migration 0053).
+    "mina_story_choices",
+    "mina_achievements",
     "alembic_version",
     "catalog_embeddings",
     "catalog_state",

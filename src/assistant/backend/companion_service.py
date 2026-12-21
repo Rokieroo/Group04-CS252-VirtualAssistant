@@ -8,7 +8,7 @@ from datetime import UTC, datetime, time, timedelta
 from inspect import signature
 from typing import Any
 from unicodedata import combining, normalize
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -17,27 +17,68 @@ from sqlalchemy.orm import Session
 
 from app.companion import (
     DAILY_CHAT_LIMIT_MINUTES,
+    AvailabilityWindow,
     Companion,
+    CompanionAction,
     CompanionContext,
+    CurrentSettings,
     NextSession,
     PendingTask,
     companion_mode,
     compute_daily_chat_minutes,
     compute_triggers,
     compute_unlocks,
+    detect_action_language,
+    format_action_confirmation_reply,
     girlfriend_access_state,
     girlfriend_mode_allowed,
+    parse_companion_actions,
 )
-from app.companion.chat import ProviderTimeout, ProviderUnavailable
-from app.companion.mina import mina_language
+from app.companion.chat import (
+    ProviderTimeout,
+    ProviderUnavailable,
+    resolve_reply_language,
+)
+from app.companion.mina import (
+    SCOPE_REPLY,
+    mina_greeting,
+    mina_language,
+    outside_mina_scope,
+)
 from app.llm import get_client
 from app.planner import minutes
 from app.safety import SAFE_REDACTION_MESSAGE, build_crisis_reply
 
 from .companion_context import _live_context_snapshot
-from .models import ChatMessage, Course, Roadmap, RoadmapNode, ScheduleEntry, Task, User
+from .models import (
+    Availability,
+    ChatMessage,
+    Course,
+    Roadmap,
+    RoadmapNode,
+    ScheduleEntry,
+    Task,
+    User,
+)
 from .planning_service import _to_study, progress_report
-from .schemas import ChatOut, ChatRequest, CompanionStatusOut
+from .schemas import (
+    ActionDiffOut,
+    AddBusyBlockActionOut,
+    AddBusyBlockActionPayload,
+    AvailabilityWindowPayload,
+    ChatOut,
+    ChatRequest,
+    CompanionActionOut,
+    CompanionStatusOut,
+    ReplanScheduleActionOut,
+    ReplanScheduleActionPayload,
+    SetAvailabilityActionOut,
+    SetAvailabilityActionPayload,
+    UpdatePreferencesActionOut,
+    UpdatePreferencesActionPayload,
+    UpdateProfileActionOut,
+    UpdateProfileActionPayload,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -399,6 +440,96 @@ def _format_roadmap_proposal_reply(
     )
 
 
+def _current_user_settings(db: Session, user: User) -> CurrentSettings:
+    availability_rows = db.scalars(
+        select(Availability)
+        .where(Availability.user_id == user.id)
+        .order_by(Availability.starts_at)
+    ).all()
+    return CurrentSettings(
+        language=user.language,
+        personality=user.personality,
+        weekly_reminder=bool(user.weekly_reminder),
+        guide_enabled=bool(user.guide_enabled),
+        weekly_hours=user.weekly_hours,
+        max_daily_minutes=user.max_daily_minutes,
+        account_level=user.account_level,
+        availability=tuple(
+            AvailabilityWindow(starts_at=row.starts_at, ends_at=row.ends_at)
+            for row in availability_rows
+        ),
+    )
+
+
+def _user_zone(timezone_name: str | None) -> ZoneInfo | type[UTC]:
+    if not timezone_name:
+        return UTC
+    try:
+        return ZoneInfo(timezone_name)
+    except ZoneInfoNotFoundError:
+        return UTC
+
+
+def _serialize_companion_actions(
+    actions: tuple[CompanionAction, ...],
+) -> list[CompanionActionOut]:
+    serialized: list[CompanionActionOut] = []
+    for action in actions:
+        changes = [
+            ActionDiffOut(label=diff.label, before=diff.before, after=diff.after)
+            for diff in action.changes
+        ]
+        if action.kind == "update_preferences":
+            serialized.append(
+                UpdatePreferencesActionOut(
+                    title=action.title,
+                    changes=changes,
+                    payload=UpdatePreferencesActionPayload(**action.payload),
+                )
+            )
+        elif action.kind == "update_profile":
+            serialized.append(
+                UpdateProfileActionOut(
+                    title=action.title,
+                    changes=changes,
+                    payload=UpdateProfileActionPayload(**action.payload),
+                )
+            )
+        elif action.kind == "add_busy_block":
+            serialized.append(
+                AddBusyBlockActionOut(
+                    title=action.title,
+                    changes=changes,
+                    payload=AddBusyBlockActionPayload(**action.payload),
+                )
+            )
+        elif action.kind == "set_availability":
+            serialized.append(
+                SetAvailabilityActionOut(
+                    title=action.title,
+                    changes=changes,
+                    payload=SetAvailabilityActionPayload(
+                        windows=[
+                            AvailabilityWindowPayload(**w)
+                            for w in action.payload["windows"]
+                        ],
+                        keep_sessions=bool(action.payload.get("keep_sessions", False)),
+                    ),
+                )
+            )
+        elif action.kind == "replan_schedule":
+            serialized.append(
+                ReplanScheduleActionOut(
+                    title=action.title,
+                    changes=changes,
+                    payload=ReplanScheduleActionPayload(**action.payload),
+                )
+            )
+        else:
+            raise ValueError(f"Unknown companion action kind: {action.kind}")
+    return serialized
+
+
 def companion_reply(
     db: Session,
     user: User,
@@ -408,8 +539,10 @@ def companion_reply(
     mode: str,
     now_fn: Callable[[], datetime] | None = None,
 ) -> ChatOut:
-    """One chat turn: gather read-only facts, ask the companion, store both messages."""
-    local_date = now.astimezone(ZoneInfo(user.timezone)).date()
+    """One chat turn: gather read-only facts, handle deterministic turns, else ask the companion."""
+    user_zone = _user_zone(user.timezone)
+    local_now = now.astimezone(user_zone)
+    local_date = local_now.date()
     report = progress_report(
         db, user, local_date - timedelta(days=local_date.weekday())
     )
@@ -432,38 +565,97 @@ def companion_reply(
         .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
         .limit(10)
     ).all()
-    snapshot = _live_context_snapshot(db, user, data.course_id, data.context_snapshot, now)
-    context = CompanionContext(
-        name=user.name,
-        timezone=user.timezone,
-        mood=data.mood,
-        mode=mode,
-        personality=user.personality,
-        weekly_progress=report.model_dump(mode="json"),
-        pending_tasks=[
-            PendingTask(
-                task.title, task.due_at, task.duration_minutes - task.completed_minutes
-            )
-            for task in tasks
-        ],
-        next_session=NextSession(
-            db.get(Task, next_entry.task_id).title, next_entry.starts_at
+    history_pairs = [(row.role, row.content) for row in reversed(history)]
+
+    reply_text: str | None = None
+    reply_provider = "offline"
+    reply_fallback_reason: str | None = None
+    proposed_actions: list[CompanionActionOut] = []
+    handled_by_action = False
+    blocked_by_girlfriend_guard = False
+
+    if mode == "girlfriend":
+        lang = resolve_reply_language(data.message or "", user.account_level, user.language)
+        if outside_mina_scope(data.message or "", history_pairs):
+            reply_text = SCOPE_REPLY[lang]
+            reply_fallback_reason = "mina_scope"
+            blocked_by_girlfriend_guard = True
+        else:
+            greeting = mina_greeting(data.message or "", lang)
+            if greeting is not None:
+                reply_text = greeting
+                reply_fallback_reason = "mina_greeting"
+                blocked_by_girlfriend_guard = True
+
+    if not blocked_by_girlfriend_guard:
+        current_settings = _current_user_settings(db, user)
+        parsed = parse_companion_actions(
+            data.message or "",
+            current_settings,
+            local_now,
+            user.timezone,
         )
-        if next_entry
-        else None,
-        history=[(row.role, row.content) for row in reversed(history)],
-        account_level=user.account_level,
-        context_snapshot=snapshot,
-        language=user.language,
-    )
-    try:
-        reply = companion.reply(context, data.message, require_live=data.require_live)
-    except ProviderTimeout as exc:
-        raise HTTPException(504, "The chat model took too long. Please try sending your message again.") from exc
-    except ProviderUnavailable as exc:
-        raise HTTPException(503, "Pathly could not reach the chat model. Your message was not sent. Please try again.") from exc
-    reply_text = reply.text
-    if mode != "girlfriend" and _has_direct_roadmap_personalize_intent(data.message or ""):
+        if parsed.actions:
+            action_lang = detect_action_language(data.message or "", current_settings)
+            reply_text = format_action_confirmation_reply(parsed.actions, action_lang)
+            extra_notes = [n for n in (parsed.settings_redirect, parsed.clarification) if n]
+            if extra_notes:
+                reply_text = "\n\n".join([reply_text, *extra_notes])
+            proposed_actions = _serialize_companion_actions(parsed.actions)
+            handled_by_action = True
+        elif parsed.settings_redirect:
+            reply_text = parsed.settings_redirect
+            handled_by_action = True
+        elif parsed.clarification:
+            reply_text = parsed.clarification
+            handled_by_action = True
+
+    if reply_text is None:
+        snapshot = _live_context_snapshot(
+            db, user, data.course_id, data.context_snapshot, now
+        )
+        context = CompanionContext(
+            name=user.name,
+            timezone=user.timezone,
+            mood=data.mood,
+            mode=mode,
+            personality=user.personality,
+            weekly_progress=report.model_dump(mode="json"),
+            pending_tasks=[
+                PendingTask(
+                    task.title, task.due_at, task.duration_minutes - task.completed_minutes
+                )
+                for task in tasks
+            ],
+            next_session=NextSession(
+                db.get(Task, next_entry.task_id).title, next_entry.starts_at
+            )
+            if next_entry
+            else None,
+            history=history_pairs,
+            account_level=user.account_level,
+            context_snapshot=snapshot,
+            language=user.language,
+        )
+        try:
+            reply = companion.reply(context, data.message, require_live=data.require_live)
+        except ProviderTimeout as exc:
+            raise HTTPException(
+                504, "The chat model took too long. Please try sending your message again."
+            ) from exc
+        except ProviderUnavailable as exc:
+            raise HTTPException(
+                503,
+                "Pathly could not reach the chat model. Your message was not sent. Please try again.",
+            ) from exc
+        reply_text = reply.text
+        reply_provider = reply.provider
+        reply_fallback_reason = reply.fallback_reason
+    if (
+        not handled_by_action
+        and mode != "girlfriend"
+        and _has_direct_roadmap_personalize_intent(data.message or "")
+    ):
         target_course, owned_courses = _resolve_proposal_course(db, user, data)
         if target_course is None:
             if len(owned_courses) > 1:
@@ -523,14 +715,15 @@ def companion_reply(
     db.commit()
     return ChatOut(
         reply=reply_text,
-        provider=reply.provider,
-        fallback_reason=reply.fallback_reason,
+        provider=reply_provider,
+        fallback_reason=reply_fallback_reason,
+        actions=proposed_actions,
     )
 
 
 def companion_daily_minutes(db: Session, user: User, now: datetime) -> float:
     """Compute active companion chat minutes for the user's current local day."""
-    zone = ZoneInfo(user.timezone)
+    zone = _user_zone(user.timezone)
     local_date = now.astimezone(zone).date()
     day_start_utc = datetime.combine(local_date, time.min, zone).astimezone(UTC)
     day_end_utc = day_start_utc + timedelta(days=1)
@@ -554,7 +747,7 @@ def companion_status(
     db: Session, user: User, now: datetime, girlfriend_enabled: bool
 ) -> CompanionStatusOut:
     """Return Mina's current mode, daily wellbeing cap, study triggers, and scene unlocks."""
-    zone = ZoneInfo(user.timezone)
+    zone = _user_zone(user.timezone)
     local_date = now.astimezone(zone).date()
     day_start_utc = datetime.combine(local_date, time.min, zone).astimezone(UTC)
     day_end_utc = day_start_utc + timedelta(days=1)

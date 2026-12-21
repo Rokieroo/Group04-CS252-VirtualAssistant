@@ -5,7 +5,7 @@ describe("pathly-v1 mock contract (#315)", () => {
   it("loads IT/CS and K-12 workspaces with roadmap_id, edges, resolved finals, and anti-cheat citations", () => {
     const mock = loadPathlyV1Mock();
     expect(mock.contract_version).toBe("pathly-v1");
-    expect(mock.gating_pass_threshold).toBe(70);
+    expect(mock.gating_pass_threshold).toBe(80);
 
     for (const workspace of Object.values(mock.course_workspaces)) {
       expect(workspace.roadmap_id).toBeTruthy();

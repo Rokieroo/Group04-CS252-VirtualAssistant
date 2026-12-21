@@ -23,9 +23,15 @@ from datetime import time as clock
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.catalog.connectors import CONNECTORS, ConnectorError, build_connectors
+from app.catalog.connectors import (
+    CONNECTORS,
+    KEYED_CONNECTORS,
+    ConnectorError,
+    build_connectors,
+)
 from app.catalog.sources import load_sources
 from app.catalog.taxonomy import subjects as taxonomy
+from app.search.youtube_client import youtube_api_key
 
 from . import catalog_verification
 from .catalog_ingest import ingest
@@ -49,6 +55,21 @@ def broad_subjects() -> list[str]:
     return [row["id"] for row in taxonomy() if row.get("depth") == 2]
 
 
+_KEYED_CONFIGURED = {
+    "youtube_university": lambda: bool(youtube_api_key()),
+}
+
+
+def active_connectors() -> tuple[str, ...]:
+    """Connectors scheduled by background jobs: always keyless ones, plus keyed ones when set."""
+    names = list(CONNECTORS)
+    for name in KEYED_CONNECTORS:
+        check = _KEYED_CONFIGURED.get(name)
+        if check is not None and check():
+            names.append(name)
+    return tuple(names)
+
+
 def schedule_nightly(db: Session, now: datetime) -> None:
     """Queue tonight's gap filling and this month's full re-read of each connector.
 
@@ -59,8 +80,9 @@ def schedule_nightly(db: Session, now: datetime) -> None:
     night = tonight(now)
     enqueue(db, FILL, now=now, dedupe_key=f"{FILL}:{now.date().isoformat()}", run_after=night)
     month = now.strftime("%Y-%m")
+    connectors = active_connectors()
     for subject in broad_subjects():
-        for connector in CONNECTORS:
+        for connector in connectors:
             queue_ingest(db, connector, subject, now, period=month, run_after=night)
 
 
@@ -98,10 +120,11 @@ def fill_gaps(db: Session, payload: dict, now: datetime) -> dict:
     matched = rematch_insufficient(db, now)
     gaps = gap_subjects(db)
     today = now.date().isoformat()
+    connectors = active_connectors()
     queued = sum(
         queue_ingest(db, connector, subject, now, period=today)
         for subject in gaps
-        for connector in CONNECTORS
+        for connector in connectors
     )
     return {**matched, "subjects": gaps, "ingest_jobs": queued}
 

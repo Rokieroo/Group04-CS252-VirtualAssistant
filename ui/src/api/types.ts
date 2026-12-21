@@ -1,3 +1,6 @@
+/** Fallback pass mark matching backend PASS_THRESHOLD_PCT when an API response omits threshold_pct. */
+export const DEFAULT_PASS_THRESHOLD_PCT = 80;
+
 /** Proposed learning-check contract. Backend owners must review before deployment. */
 export type Citation = { sourceId: string; fileName: string; page: number };
 export type Question = {
@@ -11,6 +14,7 @@ export type LearningCheck = {
   sessionId: string;
   title: string;
   kind: "subject" | "workflow-demo";
+  threshold_pct?: number;
   questions: Question[];
 };
 export type Answer = { questionId: string; optionId: string };
@@ -19,6 +23,7 @@ export type CheckResult = {
   sessionId: string;
   score: number;
   passed: boolean;
+  threshold_pct?: number;
   feedback: string;
   explanations: { questionId: string; text: string }[];
 };
@@ -236,6 +241,12 @@ export type GapRun = {
   ingest_jobs: number;
 };
 
+export type ProviderStatus = {
+  configured: boolean;
+  requires_key: boolean;
+  kind: "search" | "catalog" | "catalog+search";
+};
+
 export type CatalogHealth = {
   days: number;
   insufficient_nodes: number;
@@ -245,4 +256,5 @@ export type CatalogHealth = {
   dead_links: number;
   dead: DeadLink[];
   gap_runs: GapRun[];
+  providers?: Record<string, ProviderStatus>;
 };

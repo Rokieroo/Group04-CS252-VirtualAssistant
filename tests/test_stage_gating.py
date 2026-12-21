@@ -147,7 +147,7 @@ def test_strict_gating_fail_then_pass_unlocks_and_syncs_fsrs(app, client, clock)
                 .order_by(FormativeAssessment.question_index)
             )
         )
-        # Ensure we have 5 questions or grade using exact answer key to test <70% then >=70%
+        # Ensure we have 5 questions or grade using exact answer key to test <80% then >=80%
         src = Source(
             course_id=course["id"],
             file_name="notes.txt",
@@ -190,7 +190,7 @@ def test_strict_gating_fail_then_pass_unlocks_and_syncs_fsrs(app, client, clock)
     pm_sm = client.get("/api/v1/program-map", headers=headers).json()
     assert (pm_sm["up_next"] or {}).get("node_id") != node_b["id"]  # still locked
 
-    # Submit failing answers (e.g. 1/4 = 25% < 70%) -> needs_review, basic, still locked
+    # Submit failing answers (e.g. 1/3 = 33.3% < 80%) -> needs_review, basic, still locked
     fail_answers = [
         {
             "question_id": q["id"],
@@ -208,14 +208,14 @@ def test_strict_gating_fail_then_pass_unlocks_and_syncs_fsrs(app, client, clock)
     assert fail_resp.status_code == 200, fail_resp.text
     fail_body = fail_resp.json()
     assert fail_body["passed"] is False
-    assert fail_body["score_pct"] < 70.0
+    assert fail_body["score_pct"] < 80.0
     assert fail_body["new_status"] == "needs_review"
     assert fail_body["recommended_level"] == "basic"
     assert fail_body["unlocked_next_node_ids"] == []
     assert len(fail_body["weak_topics"]) >= 1
     assert len(fail_body["question_results"]) == len(questions)
 
-    # Submit passing answers (all correct = 100% >= 70%) -> verified_passed + unlocks node_b + FSRS card
+    # Submit passing answers (all correct = 100% >= 80%) -> verified_passed + unlocks node_b + FSRS card
     pass_answers = [
         {"question_id": q["id"], "selected_index": key_map[q["id"]]}
         for q in questions
@@ -247,7 +247,7 @@ def test_strict_gating_fail_then_pass_unlocks_and_syncs_fsrs(app, client, clock)
     assert no_downgrade.status_code == 200
     assert no_downgrade.json()["status"] == "verified_passed"
 
-    # Failing a retake (< 70%) on an already verified_passed stage keeps verified_passed,
+    # Failing a retake (< 80%) on an already verified_passed stage keeps verified_passed,
     # preserves best_test_score, and keeps the child stage unlocked
     retake_resp = client.post(
         f"/api/v1/roadmap-nodes/{node_a['id']}/assessment:submit",
@@ -257,7 +257,7 @@ def test_strict_gating_fail_then_pass_unlocks_and_syncs_fsrs(app, client, clock)
     assert retake_resp.status_code == 200, retake_resp.text
     retake_body = retake_resp.json()
     assert retake_body["passed"] is False
-    assert retake_body["score_pct"] < 70.0
+    assert retake_body["score_pct"] < 80.0
     assert retake_body["best_test_score"] == 100.0
     assert retake_body["new_status"] == "verified_passed"
 
@@ -265,7 +265,7 @@ def test_strict_gating_fail_then_pass_unlocks_and_syncs_fsrs(app, client, clock)
     ws_after = client.get(f"/api/v1/courses/{course['id']}/workspace", headers=headers).json()
     stages_after = {s["node_id"]: s for s in ws_after["stages"]}
     assert stages_after[node_a["id"]]["status"] == "verified_passed"
-    assert stages_after[node_a["id"]]["mastery"] >= 0.7
+    assert stages_after[node_a["id"]]["mastery"] >= 0.8
     assert stages_after[node_b["id"]]["gate_locked"] is False
     assert stages_after[node_b["id"]]["status"] == "available"
 

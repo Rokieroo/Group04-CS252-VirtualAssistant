@@ -1191,5 +1191,50 @@ class NodeStatusEvent(Base):
     )
 
 
+class MinaStoryChoice(Base):
+    """Persisted visual-novel choices for Mina's story, isolated per user and route."""
+
+    __tablename__ = "mina_story_choices"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    route: Mapped[str] = mapped_column(String(16), nullable=False)
+    chapter_id: Mapped[str] = mapped_column(String(40), nullable=False)
+    beat_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    choice_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    points: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=utcnow,
+        server_default=func.current_timestamp(),
+        nullable=False,
+    )
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "route",
+            "beat_id",
+            name="uq_mina_story_choices_user_route_beat",
+        ),
+    )
+
+
+class MinaAchievement(Base):
+    """Earned companion achievements; once unlocked, a badge stays unlocked."""
+
+    __tablename__ = "mina_achievements"
+    user_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    achievement_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    unlocked_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=utcnow,
+        server_default=func.current_timestamp(),
+        nullable=False,
+    )
+
+
 # Register graph/exercise extensions on the canonical schema metadata.
 from . import catalog_models  # noqa: F401

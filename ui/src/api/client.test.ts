@@ -86,11 +86,16 @@ describe("learning service boundary", () => {
     const parsed = parseCheck(
       {
         ...checkFixture,
+        threshold_pct: 85,
         questions: [{ ...checkFixture.questions[0], correct: "went" }],
       },
       "past",
     );
     expect(parsed.questions[0]).not.toHaveProperty("correct");
+    expect(parsed.threshold_pct).toBe(85);
+    expect(
+      parseResult({ ...resultFixture, threshold_pct: 85 }, parsed).threshold_pct,
+    ).toBe(85);
   });
   it("rejects invalid or unrelated grading results", () => {
     for (const score of [NaN, Infinity, -1, 101])

@@ -120,7 +120,7 @@ _SCHEDULE_CHANGE_CLAIM = re.compile(
     rf"\b(?:i (?:(?:have|ve|just|already|successfully) )*{_SCHEDULE_CHANGE} "
     rf"(?:your |the )?(?:study session|session|block|schedule|class|appointment|calendar|[\w\s]{{1,25}}\bblock)"
     rf"|your (?:study session|session|block|schedule|appointment) (?:was|has been) {_SCHEDULE_CHANGE}"
-    r"|(?:em|minh|toi|to) (?:(?:da|vua|da vua|da giup ban) )?"
+    r"|(?:em|minh|toi|to|anh|chi) (?:(?:da|vua|da vua|da giup ban) )?"
     r"(?:doi|chuyen|huy|cap nhat|xep lai|sap xep lai|dich|lui|doi lai) "
     r"(?:(?:cho (?:ban|anh|em|cau) )?(?:buoi hoc|lich hoc|lich|buoi hen|khung gio|tiet hoc))"
     r"|(?:buoi hoc|lich hoc|lich|buoi hen|khung gio) cua (?:ban|anh|em|cau) "
@@ -191,11 +191,18 @@ GUARD_REPLIES = {
 }
 
 
-def fold_text(text: str) -> str:
-    """Fold case, Vietnamese diacritics (including đ -> d), and punctuation into ASCII words."""
+def fold_text(text: str, *, keep_punct: bool = False) -> str:
+    """Fold case and Vietnamese diacritics (including đ -> d) into ASCII.
+
+    When ``keep_punct`` is True, dashes/apostrophes are normalized to ASCII while
+    punctuation used by dates and times (``:``, ``/``, ``-``, ``.``, ``,``) is kept.
+    """
     # URL slugs truncate to 80 characters. Scan the whole message or reply here.
     decomposed = normalize("NFKD", (text or "").casefold().replace("đ", "d"))
     unaccented = "".join(char for char in decomposed if not combining(char))
+    if keep_punct:
+        unaccented = unaccented.replace("–", "-").replace("—", "-").replace("’", "'")
+        return re.sub(r"\s+", " ", unaccented).strip()
     return re.sub(r"[^a-z0-9]+", " ", unaccented).strip()
 
 
@@ -450,3 +457,18 @@ def matches_mina_language(reply: str, language: MinaLanguage) -> bool:
         and bool(_ENGLISH_WORD.search(reply.casefold()))
         and not _VIETNAMESE_ADDRESS.search(reply.casefold())
     )
+
+
+# ---------------------------------------------------------------------------
+# Vietnamese pronoun helpers live in ``app.companion.pronouns``; re-export
+# them here so existing imports keep working.
+# ---------------------------------------------------------------------------
+from app.companion.pronouns import (  # noqa: F401
+    DEFAULT_VIETNAMESE_PRONOUNS,
+    VietnamesePronouns,
+    _find_protected_spans,
+    _pronoun_choice_in_user_message,
+    has_unchosen_vietnamese_pronoun,
+    replace_unchosen_vietnamese_pronouns,
+    resolve_vietnamese_pronouns,
+)

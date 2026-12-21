@@ -50,6 +50,7 @@ from app.onboarding.goal_mapper import (
     _strip_diacritics,
     map_goal_to_courses,
 )
+from app.roadmap.gating import PASS_THRESHOLD_PCT
 from app.roadmap.pacing import (
     ProgramCoursePlanInput,
     pace_program_courses,
@@ -219,7 +220,7 @@ def grade_diagnostic_session(
     for cid in session.mapped_course_ids:
         total_c = course_total.get(cid, 0)
         correct_c = course_correct.get(cid, 0)
-        if total_c > 0 and (correct_c * 100 / total_c) >= 70:
+        if total_c > 0 and (correct_c * 100 / total_c) >= PASS_THRESHOLD_PCT:
             passed_ids.add(cid)
             if total_c >= MIN_QUESTIONS_TO_SKIP_COURSE:
                 known_ids.add(cid)

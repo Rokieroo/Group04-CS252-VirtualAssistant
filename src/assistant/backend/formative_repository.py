@@ -30,6 +30,7 @@ from app.onboarding.frameworks import (
     load_domain_framework,
     node_topics,
 )
+from app.roadmap import PASS_THRESHOLD_PCT
 from app.vetting.injection import strip_commands
 
 from .catalog_models import NodeMaterial
@@ -47,7 +48,7 @@ from .models import (
 
 _WORD_RE = re.compile(r"[a-zA-Z0-9_À-ỹ]{3,}")
 _MAX_PASSAGES = 6
-THRESHOLD_PCT = 70
+THRESHOLD_PCT = PASS_THRESHOLD_PCT
 TIME_LIMIT_SECONDS = 600
 
 
@@ -697,6 +698,7 @@ def generate_practice(
         passages,
         llm=llm,
         language=language,
+        count=DEFAULT_QUESTION_COUNT,
         mode="mcq",
         avoid_prompts=[*check, *sanitized_avoid],
     )

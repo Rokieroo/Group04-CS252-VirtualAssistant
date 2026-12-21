@@ -89,4 +89,42 @@ describe("learning check user flow", () => {
     finish(resultFixture);
     await waitFor(() => expect(onComplete).not.toHaveBeenCalled());
   });
+  it("renders threshold_pct from the API instead of a hard-coded 70%", async () => {
+    const checkWithThreshold = { ...checkFixture, threshold_pct: 80 };
+    setup({ load: async () => checkWithThreshold, submit: vi.fn() });
+    expect(await screen.findByText(/Score at least 80%/)).toBeTruthy();
+    expect(screen.queryByText(/70%/)).toBeNull();
+  });
+  it("uses threshold_pct in demo mode and never falls back to a hard-coded 70%", async () => {
+    const demoWithThreshold = { ...checkFixture, threshold_pct: 85 };
+    const { rerender } = render(
+      <LearningCheck
+        session={session}
+        mode="demo"
+        serviceFactory={async () => ({
+          load: async () => demoWithThreshold,
+          submit: vi.fn(),
+        })}
+        onComplete={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText(/Score at least 85%/)).toBeTruthy();
+    expect(screen.queryByText(/70%/)).toBeNull();
+
+    rerender(
+      <LearningCheck
+        session={{ id: "other", courseId: "english" }}
+        mode="demo"
+        serviceFactory={async () => ({
+          load: async () => checkFixture,
+          submit: vi.fn(),
+        })}
+        onComplete={vi.fn()}
+      />,
+    );
+    expect(
+      await screen.findByText(/Answer every question to verify this demo session\./),
+    ).toBeTruthy();
+    expect(screen.queryByText(/70%/)).toBeNull();
+  });
 });

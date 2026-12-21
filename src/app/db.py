@@ -109,6 +109,8 @@ _TABLES = (
     "llm_usage",
     "unknown_login_lockouts",
     "rate_limit_events",
+    "mina_story_choices",
+    "mina_achievements",
 )
 
 

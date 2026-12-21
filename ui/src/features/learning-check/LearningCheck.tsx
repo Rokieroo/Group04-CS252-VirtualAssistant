@@ -17,6 +17,13 @@ type Props = {
   serviceFactory?: () => Promise<LearningCheckService>;
 };
 
+function readThresholdPct(
+  value: { threshold_pct?: number } | null | undefined,
+): number | undefined {
+  const raw = value?.threshold_pct;
+  return typeof raw === "number" && Number.isFinite(raw) ? raw : undefined;
+}
+
 export function LearningCheck({
   session,
   mode,
@@ -142,6 +149,7 @@ export function LearningCheck({
         <Button onClick={() => setReload((n) => n + 1)}>Check again</Button>
       </div>
     );
+  const thresholdPct = readThresholdPct(result) ?? readThresholdPct(check);
   return (
     <section aria-label="Learning check" className="learning-check">
       {check.kind === "workflow-demo" && (
@@ -152,8 +160,12 @@ export function LearningCheck({
       )}
       <p>
         {mode === "demo"
-          ? "Answer every question. Score at least 70% to verify this demo session."
-          : "Answer every question. Your learning service will grade this attempt."}
+          ? thresholdPct !== undefined
+            ? `Answer every question. Score at least ${thresholdPct}% to verify this demo session.`
+            : "Answer every question to verify this demo session."
+          : thresholdPct !== undefined
+            ? `Answer every question. Score at least ${thresholdPct}% to pass. Your learning service will grade this attempt.`
+            : "Answer every question. Your learning service will grade this attempt."}
       </p>
       <form
         onSubmit={(e) => {

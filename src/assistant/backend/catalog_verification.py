@@ -192,9 +192,12 @@ def verify_resource(
     fetcher,
     sources: Sources | None = None,
     domains: list[str] | None = None,
+    only_open: bool = False,
 ) -> str:
-    """Check one resource and record the run: verified | rejected | review | retry."""
-    resource = db.get(Resource, resource_id)
+    """Check one resource and record the run: verified | rejected | review | retry | skipped."""
+    resource = db.get(Resource, resource_id, populate_existing=True)
+    if resource is None or (only_open and resource.verification_status not in OPEN):
+        return "skipped"
     sources = sources or load_sources()
     facts = _facts(db, resource)
     registered = sources.provider_of(resource.url)
@@ -233,6 +236,13 @@ def verify_resource(
     return "retry" if any(c.result == rules.ERROR for c in checks) else "review"
 
 
+class _Pages(dict):
+    """Pages already read, served to ``verify_resource`` in place of a live fetcher."""
+
+    def fetch(self, url: str):
+        return self[url]
+
+
 @lru_cache(maxsize=4)
 def _shared_throttle(rates: tuple[tuple[str, float], ...]) -> DomainThrottle:
     """One per worker process, so spacing and the hourly budget hold across the
@@ -251,28 +261,53 @@ def verify_catalog(db: Session, payload: dict, now: datetime) -> dict:
 
     The chain counts what it verified, and its last job has the nodes still short
     of sources matched again (#105), so new sources reach learners without a wait.
+
+    Pages are read before anything is written, and each verdict is committed on its
+    own: on SQLite an open write blocks every other one, sign-ups included. A job that
+    dies midway is safe to repeat, since ``due`` skips what is already checked.
     """
-    stale = mark_stale(db, now)
     batch = due(db, now)
+    targets = [(resource.id, resource.url) for resource in batch]
     sources = load_sources()
     domains = known_domains(db, sources)
-    outcomes, deferred = Counter(), False
+    db.commit()
+    db.expire_all()
+    pages, readable, deferred = _Pages(), [], False
     with open_fetcher(sources) as fetcher:
-        for resource in batch:
+        for resource_id, url in targets:
+            registered = sources.provider_of(url)
             try:
-                outcomes[
-                    verify_resource(
-                        db, resource.id, now, fetcher=fetcher, sources=sources, domains=domains
-                    )
-                ] += 1
+                if registered is None or registered.automated:
+                    pages[url] = fetcher.fetch(url)
             except RateBudgetExceeded:
-                deferred = True  # raised before the resource was touched
+                deferred = True  # this one and the rest wait for the next job
                 break
+            readable.append(resource_id)
+    # Count only automated fetches (entries recorded in `pages`).
+    unanswered = [rules.fetch_check(page).result == rules.ERROR for page in pages.values()]
+    if len(unanswered) >= 3 and all(unanswered):
+        raise NetworkDown  # nothing is recorded; retried with backoff
+    stale = mark_stale(db, now)
+    outcomes = Counter()
+    for resource_id in readable:
+        verdict = verify_resource(
+            db,
+            resource_id,
+            now,
+            fetcher=pages,
+            sources=sources,
+            domains=domains,
+            only_open=True,
+        )
+        if verdict == "skipped":
+            continue
+        outcomes[verdict] += 1
+        db.commit()
+    if stale and not outcomes:
+        db.commit()
     checked = sum(outcomes.values())
-    if checked >= 3 and outcomes["retry"] == checked:
-        raise NetworkDown  # rolled back, so nothing is recorded; retried with backoff
     verified = payload.get("verified", 0) + outcomes["verified"]
-    if deferred or len(batch) == BATCH:
+    if deferred or len(targets) == BATCH or stale:
         later = now + BUDGET_WAIT if deferred else None
         enqueue(db, KIND, {"verified": verified}, now=now, run_after=later)
     elif verified:

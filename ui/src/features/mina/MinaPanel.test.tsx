@@ -19,7 +19,7 @@ it("offers review only for the matching course below the pass threshold", () => 
   const result = { course_id: "a", last_test_score_pct: 0 } as CourseInsightsOut;
   expect(reviewPrompt(result, "a")).toContain("0%");
   expect(reviewPrompt(result, "b")).toBe("");
-  expect(reviewPrompt({ ...result, last_test_score_pct: 70 }, "a")).toBe("");
+  expect(reviewPrompt({ ...result, last_test_score_pct: 80 }, "a")).toBe("");
   expect(reviewPrompt({ ...result, last_test_score_pct: null }, "a")).toBe("");
 });
 
@@ -250,4 +250,68 @@ it("lets the chat move its options into the small panel's title bar", () => {
   );
   const header = document.querySelector("#mina-panel > header")!;
   expect(header.contains(screen.getByRole("button", { name: "Chat options" }))).toBe(true);
+});
+
+it("opens Story and Achievements inside the panel while preserving chat draft and showing unlock notices", async () => {
+  vi.mocked(call).mockReset().mockResolvedValueOnce({
+    language: "en",
+    unlocked_count: 1,
+    total_count: 8,
+    newly_unlocked: ["first_message"],
+    items: [
+      {
+        id: "first_message",
+        category: "chat",
+        title: "First Hello",
+        description: "Send your first message to Mina.",
+        current: 1,
+        target: 1,
+        unlocked: true,
+        unlocked_at: "2030-01-07T00:00:00Z",
+      },
+    ],
+  });
+
+  const onClose = vi.fn();
+  const panel = (docked: boolean) => (
+    <MinaPanel context={{}} label="Roadmap" hidden={false} docked={docked} onOpen={vi.fn()} onClose={onClose}>
+      <textarea aria-label="Draft" />
+    </MinaPanel>
+  );
+  const { rerender } = render(panel(false));
+  expect(screen.queryByRole("button", { name: "Mina’s achievements" })).toBeNull();
+  rerender(panel(true));
+
+  const draft = screen.getByLabelText("Draft") as HTMLTextAreaElement;
+  fireEvent.change(draft, { target: { value: "keep this chat draft" } });
+
+  fireEvent.click(screen.getByRole("button", { name: "Mina’s achievements" }));
+  expect(await screen.findByRole("heading", { name: "First Hello" })).toBeTruthy();
+  // Non-blocking achievement unlock notice appears inside the panel
+  expect(screen.getByRole("status").textContent).toContain("First Hello");
+
+  // Escape closes the subview back to chat without minimizing the panel
+  fireEvent.keyDown(document.getElementById("mina-panel")!, { key: "Escape" });
+  expect(onClose).not.toHaveBeenCalled();
+  expect((screen.getByLabelText("Draft") as HTMLTextAreaElement).value).toBe("keep this chat draft");
+
+  // Dismissing the non-blocking notice clears it
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss achievement notice" }));
+  expect(screen.queryByText(/Achievement unlocked:/)).toBeNull();
+});
+
+it("passes explicit Vietnamese language to labels and avoids the heart glyph for K-12", () => {
+  const { rerender } = render(
+    <MinaPanel context={{}} label="Roadmap" hidden={false} docked language="vi" onOpen={vi.fn()} onClose={vi.fn()}>
+      <textarea aria-label="Draft" />
+    </MinaPanel>,
+  );
+  expect(screen.getByRole("button", { name: "Câu chuyện của Mina" }).textContent).toContain("♡");
+
+  rerender(
+    <MinaPanel context={{}} label="Roadmap" hidden={false} docked k12 language="vi" onOpen={vi.fn()} onClose={vi.fn()}>
+      <textarea aria-label="Draft" />
+    </MinaPanel>,
+  );
+  expect(screen.getByRole("button", { name: "Câu chuyện của Mina" }).textContent).not.toContain("♡");
 });

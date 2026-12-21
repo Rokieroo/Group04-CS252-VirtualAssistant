@@ -1,6 +1,6 @@
 {
   "contract_version": "pathly-v1",
-  "gating_pass_threshold": 70,
+  "gating_pass_threshold": 80,
   "label_maps": {
     "university": {
       "course_info": "Course info",
@@ -410,7 +410,7 @@
       "tone": "nudge",
       "provider": "offline",
       "fallback_reason": null,
-      "message_vi": "Bạn đã mở học Tuần 6 cách đây gần 2 ngày và đạt 50% ở bài test gần nhất. Ôn nhanh 25 phút tài liệu cơ bản về Hash Tables rồi làm lại để đạt 70% mở khóa Tuần 7 nhé!"
+      "message_vi": "Bạn đã mở học Tuần 6 cách đây gần 2 ngày và đạt 50% ở bài test gần nhất. Ôn nhanh 25 phút tài liệu cơ bản về Hash Tables rồi làm lại để đạt 80% mở khóa Tuần 7 nhé!"
     }
   },
   "roadmap_proposal_sample": {
@@ -431,7 +431,7 @@
   "stage_assessment_sample": {
     "node_id": "nd_cs163_w6",
     "title": "Hash Tables & Collision Resolution",
-    "threshold_pct": 70,
+    "threshold_pct": 80,
     "time_limit_seconds": 600,
     "provider": "offline",
     "fallback_reason": "mock_fixture",
@@ -464,7 +464,7 @@
     "score_pct": 50,
     "best_test_score": 50,
     "passed": false,
-    "threshold_pct": 70,
+    "threshold_pct": 80,
     "new_status": "needs_review",
     "unlocked_next_node_ids": [],
     "weak_topics": ["Collision resolution (chaining vs open addressing)"],
@@ -506,7 +506,7 @@
   "companion_sample": {
     "mode": "girlfriend",
     "girlfriend_access": "available",
-    "reply": "Đừng buồn vì 50% ở bài Hash Tables nha, mình thấy bạn mới mở học gần 2 ngày thôi. Xem lại phần xử lý đụng độ cơ bản khoảng 25 phút rồi làm lại cho qua 70% nhé!",
+    "reply": "Đừng buồn vì 50% ở bài Hash Tables nha, mình thấy bạn mới mở học gần 2 ngày thôi. Xem lại phần xử lý đụng độ cơ bản khoảng 25 phút rồi làm lại cho qua 80% nhé!",
     "provider": "offline",
     "fallback_reason": "mock_fixture",
     "safety_flag": false

@@ -1,9 +1,16 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { ChatReply, CompanionStatus, CompanionTrigger, Message, User } from "../../../../api";
+import type { ChatReply, CompanionAction, CompanionStatus, CompanionTrigger, Language, Message, User } from "../../../../api";
 import { call, errorMessage } from "../../../../api/backend";
 import { Mina as MinaSprite } from "../../../../components/Mina";
+import { applyCompanionAction, cardLanguageFor } from "../../../../features/mina/applyAction";
 import { focusFirstMenuItem, moveMenuFocus } from "../../../../features/mina/menuKeys";
+import { MinaActionCard } from "../../../../features/mina/MinaActionCard";
+import { extractUnlockedNotices, type AchievementsPayload } from "../../../../api/companion";
+import { MinaAchievements } from "../../../../features/mina/MinaAchievements";
+import { MinaStory } from "../../../../features/mina/MinaStory";
+import { MinaScenesSidebar } from "./MinaScenesSidebar";
+import { useUnlockNotices } from "../../../../features/mina/useUnlockNotices";
 import { useStudySuggestion } from "../../../../features/mina/suggestions";
 import { useApp, useT } from "../../../data/AppData";
 import { useLivingGraph } from "../../../graph/LivingGraph";
@@ -150,7 +157,9 @@ export default function Mina() {
   const app = useApp();
   const mina = useMina();
   const graph = useLivingGraph();
-  const { vi } = app;
+  const { vi, liveSession, setUser: setAppUser } = app;
+  const viRef = useRef(vi);
+  viRef.current = vi;
   const t = useT();
   const toast = useToast();
 
@@ -175,11 +184,16 @@ export default function Mina() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [dismissedKinds, setDismissedKinds] = useState<Set<string>>(() => new Set());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeView, setActiveView] = useState<"chat" | "story" | "achievements">("chat");
+  const [storySceneReq, setStorySceneReq] = useState<{ id: string | null; seq: number }>({ id: null, seq: 0 });
+  const { items: unlockedNotices, show: handleUnlocked, clear: clearUnlocked, hold: noticeHold } = useUnlockNotices();
   const menuWrap = useRef<HTMLDivElement>(null);
+  const backBtn = useRef<HTMLButtonElement>(null);
 
   const alive = useRef(true);
   const sending = useRef(false);
   const epoch = useRef(0);
+  const lastSession = useRef(app.session);
   const handled = useRef<number | undefined>(undefined);
   const launcher = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -199,6 +213,9 @@ export default function Mina() {
   const activeNodeTitle = ctx.nodeId ? ctx.topic : undefined;
 
   const user = profile ?? app.user;
+  const userRef = useRef<User | null>(user);
+  userRef.current = user;
+  const lang: Language = vi ? "vi" : "en";
   const access = girlfriendAccess(user, status);
   const activeMode = activeModeOf(user, access);
   const isOff = activeMode === "off";
@@ -218,23 +235,39 @@ export default function Mina() {
     }
   }, []);
 
+  const checkAchievements = useCallback(
+    async (expectedSession: number) => {
+      try {
+        const res = await call<AchievementsPayload>("/ai/companion/achievements");
+        if (!alive.current || liveSession() !== expectedSession) return;
+        const notices = extractUnlockedNotices(res);
+        if (notices.length > 0) handleUnlocked(notices);
+      } catch {
+        /* optional: chat keeps working if achievements endpoint is unavailable */
+      }
+    },
+    [liveSession, handleUnlocked],
+  );
+
   const load = useCallback(async () => {
+    const loadSession = liveSession();
     setLoading(true);
     setLoadError("");
     try {
       const me = await call<User>("/me");
       const history = me.companion_mode !== "off" ? await call<Message[]>("/ai/messages") : [];
-      if (!alive.current) return;
+      if (!alive.current || liveSession() !== loadSession) return;
       epoch.current += 1;
       setProfile(me);
       setMessages(history);
       if (me.companion_mode !== "off") void loadStatus();
     } catch (e) {
-      if (alive.current) setLoadError(errorMessage(e, vi ? "Không mở được cuộc trò chuyện với Mina." : "Couldn't open Mina's chat."));
+      if (alive.current && liveSession() === loadSession)
+        setLoadError(errorMessage(e, viRef.current ? "Không mở được cuộc trò chuyện với Mina." : "Couldn't open Mina's chat."));
     } finally {
-      if (alive.current) setLoading(false);
+      if (alive.current && liveSession() === loadSession) setLoading(false);
     }
-  }, [loadStatus, vi]);
+  }, [liveSession, loadStatus]);
 
   // Load the conversation the first time Mina opens, not in the background.
   useEffect(() => {
@@ -243,6 +276,44 @@ export default function Mina() {
   useEffect(() => {
     if (started) void load();
   }, [started, load]);
+
+  // Session switch (sign-out / different learner): drop all in-memory messages, cards and notices.
+  useEffect(() => {
+    if (lastSession.current === app.session) return;
+    lastSession.current = app.session;
+    sending.current = false;
+    epoch.current += 1;
+    setProfile(null);
+    setStatus(null);
+    setMessages([]);
+    setOutgoing(null);
+    setDraft("");
+    setError("");
+    setNotice("");
+    setConfirmClear(false);
+    setActiveView("chat");
+    setStorySceneReq((prev) => ({ id: null, seq: prev.seq + 1 }));
+    clearUnlocked();
+    if (started) void load();
+  }, [app.session, started, load, clearUnlocked]);
+
+  useEffect(() => {
+    // Story and Achievements need the room of #chat; the small panel only chats.
+    if ((isOff || !docked) && activeView !== "chat") {
+      setActiveView("chat");
+      setStorySceneReq((prev) => ({ id: null, seq: prev.seq + 1 }));
+    }
+  }, [isOff, docked, activeView]);
+
+  const prevView = useRef(activeView);
+  useEffect(() => {
+    if (activeView !== "chat" && prevView.current !== activeView) {
+      backBtn.current?.focus({ preventScroll: true });
+    } else if (activeView === "chat" && prevView.current !== "chat" && open) {
+      input.current?.focus({ preventScroll: true });
+    }
+    prevView.current = activeView;
+  }, [activeView, open]);
 
   // Settings changed Mina's mode or personality: pick up the new conversation.
   const appMode = app.user?.companion_mode;
@@ -260,6 +331,33 @@ export default function Mina() {
     return () => window.removeEventListener(MOOD_EVENT, on);
   }, []);
 
+  const applyProposedAction = useCallback(
+    async (action: CompanionAction) => {
+      const applySession = liveSession();
+      const result = await applyCompanionAction(action, (path, method, payload) =>
+        call(path, {
+          method,
+          ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
+        }),
+      );
+      if (!alive.current || liveSession() !== applySession) return result;
+      if (result.updatedUser) {
+        const current = userRef.current;
+        const merged: User = {
+          ...(current ?? {}),
+          ...result.updatedUser,
+          girlfriend_access:
+            result.updatedUser.girlfriend_access ?? current?.girlfriend_access,
+        };
+        setProfile(merged);
+        setAppUser(merged);
+      }
+      await loadStatus();
+      return result;
+    },
+    [liveSession, setAppUser, loadStatus],
+  );
+
   const send = useCallback(
     async (text: string) => {
       const message = text.trim();
@@ -268,6 +366,7 @@ export default function Mina() {
       setError("");
       setNotice("");
       const sentEpoch = epoch.current;
+      const sentSession = liveSession();
       const sent: Message = { id: uid(), role: "user", content: message };
       setOutgoing(sent);
       try {
@@ -281,28 +380,35 @@ export default function Mina() {
             context_snapshot: courseId && activeNodeTitle ? { active_node_title: activeNodeTitle.slice(0, 200) } : undefined,
           }),
         });
-        if (!alive.current) return true;
+        if (!alive.current || liveSession() !== sentSession) return true;
         if (epoch.current === sentEpoch) {
           const mine = r.safety_flag ? { ...sent, content: vi ? "[Đã lọc nội dung vì an toàn]" : "[Content filtered for safety]" } : sent;
-          setMessages((h) => [...h, mine, { id: uid(), role: "assistant", content: r.reply }]);
+          const replyMsg: Message = {
+            id: uid(),
+            role: "assistant",
+            content: r.reply,
+            ...(r.actions && r.actions.length > 0 ? { actions: r.actions } : {}),
+          };
+          setMessages((h) => [...h, mine, replyMsg]);
         }
         if (r.provider === "offline" && r.fallback_reason && r.fallback_reason !== "daily_limit_reached")
           setNotice(t("Mina's AI service is unavailable right now, so this reply comes from offline mode.", "Dịch vụ AI của Mina đang bận, câu trả lời này là bản ngoại tuyến."));
         void loadStatus();
+        void checkAchievements(sentSession);
         return true;
       } catch (e) {
-        if (alive.current) {
+        if (alive.current && liveSession() === sentSession) {
           setError(errorMessage(e, t("Mina couldn't answer. Please try again.", "Mina chưa trả lời được. Thử lại nhé.")));
           if (epoch.current === sentEpoch) setDraft((d) => d || message);
         }
         return false;
       } finally {
-        sending.current = false;
-        if (alive.current) setOutgoing(null);
+        if (liveSession() === sentSession) sending.current = false;
+        if (alive.current && liveSession() === sentSession) setOutgoing(null);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mood, activeMode, courseId, activeNodeTitle, vi, loadStatus],
+    [liveSession, mood, activeMode, courseId, activeNodeTitle, vi, loadStatus, checkAchievements],
   );
 
   // A screen asked Mina something: send it once per request.
@@ -492,12 +598,24 @@ export default function Mina() {
     </div>
   );
 
+  const openStory = (sceneId: string | null = null) => {
+    setMenuOpen(false);
+    setStorySceneReq((prev) => ({ id: sceneId, seq: prev.seq + 1 }));
+    setActiveView("story");
+  };
+  const toggleView = (view: "story" | "achievements") => {
+    setMenuOpen(false);
+    setStorySceneReq((prev) => ({ id: null, seq: prev.seq + 1 }));
+    setActiveView((current) => (current === view ? "chat" : view));
+  };
+
   const panel = (
     <section
       className="mina acc-mina"
       id="mina-panel"
       aria-label="Mina"
       data-docked={docked}
+      data-view={activeView}
       hidden={!open}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -510,6 +628,12 @@ export default function Mina() {
           setMenuOpen(false);
           return;
         }
+        if (activeView !== "chat") {
+          e.stopPropagation();
+          e.preventDefault();
+          setActiveView("chat");
+          return;
+        }
         if (!docked) {
           e.stopPropagation();
           minimise();
@@ -517,64 +641,121 @@ export default function Mina() {
       }}
     >
       {/* Mina leans on the panel's top edge; on #chat she sits above the scenes instead. */}
-      <aside className="acc-mina-side" aria-hidden={!docked || undefined}>
-        <MinaSprite typing={Boolean(outgoing)} mood={mood} />
-        {docked && ready && !isOff && scenes.length > 0 && (
-          <div className="acc-scenes">
-            <div className="row between" style={{ marginBottom: 8 }}>
-              <span className="kicker">{t("Hangouts", "Điểm hẹn")}</span>
-              <span className="faint mono" style={{ fontSize: 10.5 }}>
-                {status!.unlocks.unlocked_count}/{status!.unlocks.total_scenes}
-              </span>
-            </div>
-            <div className="scenes">
-              {scenes.map((s) => (
-                <div key={s.id} className={`scene ${s.unlocked ? "open" : s === nextScene ? "next" : "lock"}`} title={s.description}>
-                  <b>{s.title}</b>
-                  {s.unlocked ? (
-                    <span className="faint">{t("Unlocked", "Đã mở")}</span>
-                  ) : s === nextScene ? (
-                    <span className="muted">
-                      {status!.unlocks.next_unlock_nodes_remaining} {t("stages to go", "chặng nữa")}
-                    </span>
-                  ) : (
-                    <span>{s.description}</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </aside>
+      <MinaScenesSidebar
+        docked={docked}
+        ready={ready}
+        isOff={isOff}
+        activeView={activeView}
+        typing={Boolean(outgoing)}
+        mood={mood}
+        scenes={scenes}
+        nextScene={nextScene}
+        unlockedCount={status?.unlocks?.unlocked_count ?? 0}
+        totalScenes={status?.unlocks?.total_scenes ?? 0}
+        nextUnlockNodesRemaining={status?.unlocks?.next_unlock_nodes_remaining ?? 0}
+        t={t}
+        onOpenScene={openStory}
+      />
 
       <div className="acc-mina-bar">
         {docked && (
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="acc-mina-title">
             <h3>Mina</h3>
             <div className="faint mono acc-mina-sub">
               {t("AI study companion", "Bạn đồng hành học tập AI")} · {modeName}
             </div>
           </div>
         )}
-        {options}
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={docked ? t("Back to the small chat", "Thu về khung nhỏ") : t("Full screen", "Mở toàn màn hình")}
-          title={docked ? t("Back to the small chat", "Thu về khung nhỏ") : t("Full screen", "Mở toàn màn hình")}
-          onClick={docked ? collapse : expand}
-        >
-          {docked ? "⤡" : "⤢"}
-        </button>
-        {!docked && (
-          <button type="button" className="icon-btn" aria-label={t("Minimise Mina", "Thu nhỏ Mina")} title={t("Minimise", "Thu nhỏ")} onClick={minimise}>
-            −
-          </button>
+        {docked && !isOff && (
+          <div className="acc-mina-tabs">
+            <button
+              type="button"
+              className="btn sm ghost acc-mina-nav-btn"
+              aria-pressed={activeView === "story"}
+              onClick={() => toggleView("story")}
+            >
+              {t("Story", "Câu chuyện")}
+            </button>
+            <button
+              type="button"
+              className="btn sm ghost acc-mina-nav-btn"
+              aria-pressed={activeView === "achievements"}
+              onClick={() => toggleView("achievements")}
+            >
+              {t("Achievements", "Thành tựu")}
+            </button>
+          </div>
         )}
+        <div className="acc-mina-controls">
+          {options}
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={docked ? t("Back to the small chat", "Thu về khung nhỏ") : t("Full screen", "Mở toàn màn hình")}
+            title={docked ? t("Back to the small chat", "Thu về khung nhỏ") : t("Full screen", "Mở toàn màn hình")}
+            onClick={docked ? collapse : expand}
+          >
+            {docked ? "⤡" : "⤢"}
+          </button>
+          {!docked && (
+            <button type="button" className="icon-btn" aria-label={t("Minimise Mina", "Thu nhỏ Mina")} title={t("Minimise", "Thu nhỏ")} onClick={minimise}>
+              −
+            </button>
+          )}
+        </div>
       </div>
 
       {started && (
-        <div className="mina-body acc-mina-body" ref={body}>
+        <div className="acc-mina-stage">
+          {unlockedNotices.length > 0 && (
+            <div className="acc-ach-notice" {...noticeHold} role="status" aria-live="polite">
+              <span>
+                {t("Achievement unlocked: ", "Thành tựu mới: ")}
+                <strong>{unlockedNotices.map((item) => item.title).join(", ")}</strong>
+              </span>
+              <button
+                type="button"
+                className="icon-btn acc-ach-dismiss"
+                aria-label={t("Dismiss achievement notice", "Đóng thông báo thành tựu")}
+                onClick={() => clearUnlocked()}
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {activeView !== "chat" && (
+            <div className="acc-mina-subview">
+              <div className="acc-mina-subview-bar">
+                <button
+                  ref={backBtn}
+                  type="button"
+                  className="btn sm ghost acc-mina-back"
+                  onClick={() => setActiveView("chat")}
+                >
+                  ← {t("Back to chat", "Quay lại trò chuyện")}
+                </button>
+              </div>
+              {activeView === "story" ? (
+                <MinaStory
+                  key={activeMode}
+                  k12={app.k12}
+                  language={lang}
+                  initialSceneId={storySceneReq.id}
+                  sceneRequestSeq={storySceneReq.seq}
+                  onUnlocked={handleUnlocked}
+                />
+              ) : (
+                <MinaAchievements
+                  k12={app.k12}
+                  language={lang}
+                  onUnlocked={handleUnlocked}
+                />
+              )}
+            </div>
+          )}
+
+          <div className="mina-body acc-mina-body" ref={body} hidden={activeView !== "chat"}>
           {ctx.topic && (
             <div className="faint acc-mina-topic">
               {t("About", "Về")} <Wiki>{ctx.topic}</Wiki>
@@ -685,6 +866,18 @@ export default function Mina() {
               <div key={m.id} className={`bubble${m.role === "user" ? " me" : ""}`}>
                 <span className="sr">{m.role === "user" ? t("You", "Bạn") : "Mina"}: </span>
                 {m.role === "assistant" ? formatAssistantReply(m.content) : m.content}
+                {m.role === "assistant" && m.actions && m.actions.length > 0 && (
+                  <div className="mina-action-cards">
+                    {m.actions.map((action, index) => (
+                      <MinaActionCard
+                        key={`${m.id}-action-${index}`}
+                        action={action}
+                        language={cardLanguageFor(user, action)}
+                        onApply={applyProposedAction}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
             {outgoing && (
@@ -730,11 +923,12 @@ export default function Mina() {
               {t("High-school accounts can use Buddy or Mentor mode.", "Tài khoản phổ thông dùng được chế độ Bạn học hoặc Người hướng dẫn.")}
             </p>
           )}
+          </div>
         </div>
       )}
 
       {ready && !isOff && (
-        <form className="row acc-compose" onSubmit={(e) => void submit(e)}>
+        <form className="row acc-compose" hidden={activeView !== "chat"} onSubmit={(e) => void submit(e)}>
           <textarea
             ref={input}
             rows={1}

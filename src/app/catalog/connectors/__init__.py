@@ -19,10 +19,16 @@ from app.catalog.connectors.base import (
 from app.catalog.connectors.manual_yaml import ManualYamlConnector
 from app.catalog.connectors.mit_ocw import MitOcwConnector
 from app.catalog.connectors.openstax import OpenStaxConnector
+from app.catalog.connectors.youtube import (
+    DEFAULT_CHANNELS_FILE as YOUTUBE_CHANNELS_FILE,
+)
+from app.catalog.connectors.youtube import YouTubeCatalogConnector
 from app.catalog.sources import Provider, Sources, load_sources
 
 __all__ = [
     "CONNECTORS",
+    "KEYED_CONNECTORS",
+    "YOUTUBE_CHANNELS_FILE",
     "CatalogConnector",
     "CatalogRecord",
     "ConnectorError",
@@ -31,6 +37,8 @@ __all__ = [
     "MitOcwConnector",
     "OpenStaxConnector",
     "UnitRecord",
+    "YouTubeCatalogConnector",
+    "all_connector_names",
     "build_connectors",
     "check_record",
     "labels",
@@ -66,16 +74,29 @@ CONNECTORS: dict[str, Factory] = {
     "manual_yaml": lambda fetcher, sources: ManualYamlConnector(MANUAL_FILES, sources),
 }
 
+# Connectors that require an external API key (skip cleanly when unset).
+KEYED_CONNECTORS: dict[str, Factory] = {
+    "youtube_university": lambda fetcher, sources: YouTubeCatalogConnector(
+        _automated(sources.providers["youtube_university"], "api"), fetcher
+    ),
+}
+
+
+def all_connector_names() -> tuple[str, ...]:
+    """Every registered connector name (keyless first, then keyed)."""
+    return tuple(CONNECTORS) + tuple(KEYED_CONNECTORS)
+
 
 def build_connectors(
     fetcher: Fetcher,
     names: Iterable[str] | None = None,
     sources: Sources | None = None,
 ) -> list[CatalogConnector]:
-    """The named connectors (default: all), in the order given."""
+    """The named connectors (default: all registered connectors), in the order given."""
     sources = sources or load_sources()
-    chosen = list(names or CONNECTORS)
-    unknown = [name for name in chosen if name not in CONNECTORS]
+    registry = {**CONNECTORS, **KEYED_CONNECTORS}
+    chosen = list(names or registry)
+    unknown = [name for name in chosen if name not in registry]
     if unknown:
         raise ConnectorError("unknown_connector_" + unknown[0])
-    return [CONNECTORS[name](fetcher, sources) for name in chosen]
+    return [registry[name](fetcher, sources) for name in chosen]
