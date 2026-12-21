@@ -81,6 +81,7 @@ body[data-screen="chat"] #view{padding-bottom:22px}
 .mina.acc-mina[data-docked="true"] .acc-log .bubble{max-width:min(720px,85%);font-size:14.5px}
 .acc-scenes .scenes{grid-template-columns:1fr 1fr}
 .acc-scenes .scene{aspect-ratio:auto;min-height:86px;justify-content:flex-start;gap:4px}
+.acc-scenes .scene.open{background:color-mix(in srgb,var(--lav) 16%,transparent)}
 .acc-scenes .acc-scene-btn{text-align:left;cursor:pointer;color:var(--text);font:inherit;transition:border-color .15s,transform .15s}
 .acc-scenes .acc-scene-btn:is(:hover,:focus-visible){border-color:var(--lav);outline:2px solid color-mix(in srgb,var(--lav) 45%,transparent);outline-offset:1px}
 @media (max-width:720px){

@@ -193,3 +193,18 @@ it("moves focus to the new line and never shows a choice as picked before the po
   fireEvent.click(screen.getByRole("button", { name: "Desk is ready to go!" }), { detail: 2 });
   expect(call).toHaveBeenCalledTimes(2);
 });
+
+it.each(["friendship", "romance"] as const)("draws one Mina inside a scene of her own in every %s chapter", async (route) => {
+  const pictures = new Set<string>();
+  for (const scene of ["desk", "cafe", "picnic", "exam_cheer", "rooftop"]) {
+    const story = sampleStory({ route });
+    story.chapters[0].scene_id = scene;
+    vi.mocked(call).mockResolvedValueOnce(story);
+    const { container, unmount } = render(<MinaStory />);
+    await screen.findByText("A sunlit desk.");
+    expect(container.querySelectorAll(".mina-expression")).toHaveLength(1);
+    pictures.add(container.querySelector(".mina-story-scenery")!.innerHTML);
+    unmount();
+  }
+  expect(pictures.size).toBe(5);
+});

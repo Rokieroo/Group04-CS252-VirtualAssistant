@@ -642,7 +642,8 @@ export default function Mina() {
     >
       {/* Mina leans on the panel's top edge; on #chat she sits above the scenes instead. */}
       <aside className="acc-mina-side" aria-hidden={!docked || undefined}>
-        <MinaSprite typing={Boolean(outgoing)} mood={mood} />
+        {/* The story draws Mina in its own scene: never two of her on one screen. */}
+        {activeView !== "story" && <MinaSprite typing={Boolean(outgoing)} mood={mood} />}
         {docked && ready && !isOff && scenes.length > 0 && (
           <div className="acc-scenes">
             <div className="row between" style={{ marginBottom: 8 }}>

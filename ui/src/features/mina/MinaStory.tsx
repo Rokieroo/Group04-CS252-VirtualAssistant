@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Language } from "../../api";
 import { call, errorMessage } from "../../api/backend";
 import { MinaExpression } from "./MinaExpression";
+import { StoryScene } from "./StoryScene";
 import "./story.css";
 
 export type StoryChoiceOption = {
@@ -333,13 +334,14 @@ export function MinaStory({
         </div>
       ) : (
         <div className="mina-story-stage" data-scene={sceneId}>
+          <StoryScene sceneId={sceneId} route={story.route}>
+            <div className="mina-story-character">
+              <MinaExpression mood={mood} />
+            </div>
+          </StoryScene>
           <div className="mina-story-scene-meta">
             <strong>{sceneTitle}</strong>
             <small>{sceneSetting}</small>
-          </div>
-
-          <div className="mina-story-character">
-            <MinaExpression mood={mood} />
           </div>
 
           {reaction ? (

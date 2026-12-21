@@ -980,6 +980,9 @@ it("opens Story and Achievements from header buttons, keeps draft on Back and Es
   fireEvent.change(composer, { target: { value: "keep my night draft" } });
   fireEvent.click(screen.getByRole("button", { name: "Story" }));
   expect(await screen.findByText("Morning! Ready for a small study step?")).toBeTruthy();
+  // One Mina on screen: the story's own, not a second one on the panel's edge.
+  await waitFor(() => expect(document.querySelectorAll(".mina-expression")).toHaveLength(1));
+  expect(document.querySelectorAll(".mina-portrait")).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: /Back to chat/ }));
   expect((screen.getByRole("textbox", { name: "Message Mina" }) as HTMLTextAreaElement).value).toBe("keep my night draft");
   expect(screen.getByText("Sure!")).toBeTruthy();
