@@ -342,7 +342,7 @@ export default function Mina() {
           ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
         }),
       );
-      if (!alive.current || liveSession() !== applySession) return;
+      if (!alive.current || liveSession() !== applySession) return result;
       if (result.updatedUser) {
         const current = userRef.current;
         const merged: User = {
@@ -355,6 +355,7 @@ export default function Mina() {
         setAppUser(merged);
       }
       await loadStatus();
+      return result;
     },
     [liveSession, setAppUser, loadStatus],
   );

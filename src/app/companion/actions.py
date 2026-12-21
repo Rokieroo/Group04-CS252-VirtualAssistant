@@ -780,6 +780,11 @@ def _detect_period_hint(raw_clause: str, folded: str) -> Literal["morning", "noo
     return None
 
 
+_RANGE_END_TOMORROW_RE = re.compile(
+    r"\b(?:den|toi|to|until)\s+\d{1,2}[^,;]{0,12}?\b(?:(?:sang\s+|ngay\s+)?mai|hom sau|tomorrow)\b"
+)
+
+
 def _parse_date_from_clause(
     raw_clause: str, folded_clause: str, local_now: datetime
 ) -> tuple[date | None, bool, str | None]:
@@ -790,6 +795,9 @@ def _parse_date_from_clause(
     """
     text = _fold_keep_punct(raw_clause)
     today = local_now.date()
+    # In "23h toi nay den 1h sang mai" the day of the start counts, not the end's.
+    if re.search(r"\b(?:hom nay|toi nay|dem nay|tonight|today)\b", folded_clause):
+        folded_clause = _RANGE_END_TOMORROW_RE.sub(" ", folded_clause)
 
     # 1. Explicit ISO date YYYY-MM-DD
     iso_m = re.search(r"\b(20\d{2})-(\d{1,2})-(\d{1,2})\b", text)
@@ -853,7 +861,7 @@ def _parse_date_from_clause(
     # 4. Relative days
     if re.search(r"\b(?:ngay kia|ngay mot|day after tomorrow)\b", folded_clause):
         return today + timedelta(days=2), False, None
-    if re.search(r"\b(?:ngay mai|sang mai|trua mai|chieu mai|toi mai|tomorrow)\b", folded_clause):
+    if re.search(r"\b(?:ngay mai|sang mai|trua mai|chieu mai|toi mai|dem mai|tomorrow)\b", folded_clause):
         return today + timedelta(days=1), False, None
     if re.search(
         r"\b(?:hom nay|sang nay|trua nay|chieu nay|toi nay|today|tonight|"
@@ -930,6 +938,8 @@ def _extract_time_range(
     scrubbed = re.sub(r"\b\d{1,2}/\d{1,2}(?:/20\d{2})?\b", " ", scrubbed)
     scrubbed = re.sub(r"\bthu\s*[2-7]\b", " ", scrubbed)
     scrubbed = re.sub(r"\bt[2-7]\b", " ", scrubbed)
+    # "23h toi nay den 1h sang mai": the day words sit between an hour and "den".
+    scrubbed = re.sub(r"\b(sang|trua|chieu|toi|dem)\s+(?:nay|mai|hom sau)\b", r"\1", scrubbed)
 
     period_hint = _detect_period_hint(raw_clause, folded_clause)
 
@@ -1024,7 +1034,11 @@ def _extract_time_range(
             else "That time range isn't valid. Please check the start and end time."
         )
 
+    ends_at_night = match.group("e_meridiem") in (None, "am", "sang", "dem")
     if (eh, em) <= (sh, sm):
+        # "22h den 1h", "11pm to 1am": the window runs past midnight.
+        if sh >= 18 and eh_raw <= 6 and ends_at_night:
+            return (sh, sm, 24 + eh_raw, em), None
         return None, (
             "Giờ kết thúc phải sau giờ bắt đầu. Bạn hãy kiểm tra lại khung giờ nhé."
             if lang == "vi"
@@ -1077,9 +1091,9 @@ def _build_local_interval(
     is_weekday_relative: bool,
 ) -> tuple[datetime, datetime]:
     start_dt = datetime(target_date.year, target_date.month, target_date.day, sh, sm, tzinfo=zone)
-    if eh == 24:
+    if eh >= 24:
         next_day = target_date + timedelta(days=1)
-        end_dt = datetime(next_day.year, next_day.month, next_day.day, 0, 0, tzinfo=zone)
+        end_dt = datetime(next_day.year, next_day.month, next_day.day, eh - 24, em, tzinfo=zone)
     else:
         end_dt = datetime(target_date.year, target_date.month, target_date.day, eh, em, tzinfo=zone)
     if is_weekday_relative and start_dt <= local_now:

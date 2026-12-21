@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CompanionAction } from "../../api";
+import { applyCompanionAction, type ActionRequester } from "./applyAction";
 import { MinaActionCard } from "./MinaActionCard";
 
 afterEach(() => {
@@ -82,4 +83,17 @@ describe("MinaActionCard", () => {
     expect((await screen.findByRole("status")).textContent).toBe("Applied");
     expect(onApply).toHaveBeenCalledTimes(2);
   });
+});
+
+it("says so when a replan placed no session instead of claiming a new plan", async () => {
+  const replan = {
+    kind: "replan_schedule", title: "Xếp lại lịch học", changes: [],
+    payload: { starts_at: "2030-01-07T00:00:00Z", ends_at: "2030-01-13T00:00:00Z", commit: true },
+  } as unknown as CompanionAction;
+  const request = vi.fn(async () => ({ entries: [], empty_reason: "no_availability" }));
+  render(<MinaActionCard action={replan} language="vi"
+    onApply={(action) => applyCompanionAction(action, request as ActionRequester)} />);
+  fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+  expect((await screen.findByRole("status")).textContent).toContain("chưa có giờ rảnh");
+  expect(screen.queryByText("Đã áp dụng")).toBeNull();
 });

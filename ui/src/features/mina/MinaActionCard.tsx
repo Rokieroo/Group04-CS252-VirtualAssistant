@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { CompanionAction, Language } from "../../api";
+import type { ApplyActionResult } from "./applyAction";
 import "./MinaActionCard.css";
 
 export type ActionCardStatus = "pending" | "applying" | "applied" | "cancelled" | "error";
@@ -13,6 +14,8 @@ const COPY = {
     cancelled: "Cancelled",
     retry: "Retry",
     failed: "Could not apply this change. Please try again.",
+    no_availability: "No session was planned: you have no free time this week. Add some in Schedule, or tell me when you are free.",
+    nothing_due: "No session was planned: there is nothing left to schedule in this period.",
     fromTo: (before: string, after: string) => `${before} to ${after}`,
   },
   vi: {
@@ -23,6 +26,8 @@ const COPY = {
     cancelled: "Đã hủy",
     retry: "Thử lại",
     failed: "Không thể áp dụng thay đổi này. Vui lòng thử lại.",
+    no_availability: "Chưa xếp được buổi nào vì bạn chưa có giờ rảnh trong khoảng này. Hãy thêm giờ rảnh ở Lịch học, hoặc nhắn mình biết khi nào bạn rảnh.",
+    nothing_due: "Chưa xếp buổi nào vì không còn phần học nào cần xếp trong khoảng này.",
     fromTo: (before: string, after: string) => `từ ${before} thành ${after}`,
   },
 } as const;
@@ -34,11 +39,12 @@ export function MinaActionCard({
 }: {
   action: CompanionAction;
   language?: Language;
-  onApply: (action: CompanionAction) => Promise<void>;
+  onApply: (action: CompanionAction) => Promise<ApplyActionResult | void>;
 }) {
   const titleId = useId();
   const [status, setStatus] = useState<ActionCardStatus>("pending");
   const [error, setError] = useState("");
+  const [nothingPlanned, setNothingPlanned] = useState<ApplyActionResult["nothingPlanned"]>();
   const inFlightRef = useRef(false);
   const mountedRef = useRef(true);
   const copy = COPY[language];
@@ -63,8 +69,9 @@ export function MinaActionCard({
     setStatus("applying");
     setError("");
     try {
-      await onApply(action);
+      const result = await onApply(action);
       if (mountedRef.current) {
+        setNothingPlanned(result?.nothingPlanned);
         setStatus("applied");
       }
     } catch (caught) {
@@ -123,7 +130,7 @@ export function MinaActionCard({
 
       {status === "applied" && (
         <p role="status" className="mina-action-card-status applied">
-          {copy.applied}
+          {nothingPlanned ? copy[nothingPlanned] : copy.applied}
         </p>
       )}
 

@@ -781,3 +781,23 @@ def test_daily_limit_keeps_priority_and_returns_no_actions(app, monkeypatch):
         body = resp.json()
         assert body["fallback_reason"] == "daily_limit_reached"
         assert body["actions"] == []
+
+
+@pytest.mark.parametrize(("message", "start", "end"), [
+    ("mình bận từ 23h tối nay đến 1h sáng mai", "2026-12-22T16:00:00Z", "2026-12-22T18:00:00Z"),
+    ("mình bận tối nay từ 22h đến 1h", "2026-12-22T15:00:00Z", "2026-12-22T18:00:00Z"),
+    ("I'm busy tomorrow from 10pm to 1am", "2026-12-23T15:00:00Z", "2026-12-23T18:00:00Z"),
+    ("mình bận từ 8h đến 10h sáng mai", "2026-12-23T01:00:00Z", "2026-12-23T03:00:00Z"),
+])
+def test_busy_time_may_run_past_midnight(message, start, end):
+    from zoneinfo import ZoneInfo
+
+    from app.companion import CurrentSettings, parse_companion_actions
+
+    settings = CurrentSettings(
+        language="vi", personality="warm", weekly_reminder=True, guide_enabled=True,
+        weekly_hours=8, max_daily_minutes=120, account_level="university", availability=(),
+    )
+    now = datetime(2026, 12, 22, 9, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))
+    [action] = parse_companion_actions(message, settings, now, "Asia/Ho_Chi_Minh").actions
+    assert (action.payload["starts_at"], action.payload["ends_at"]) == (start, end)

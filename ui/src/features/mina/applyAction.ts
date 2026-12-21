@@ -10,6 +10,8 @@ export type ActionRequester = <T = unknown>(
 export type ApplyActionResult = {
   kind: CompanionAction["kind"];
   updatedUser?: User;
+  /** A replan that placed no session, and why: "applied" alone would claim a new plan. */
+  nothingPlanned?: "no_availability" | "nothing_due";
 };
 
 const VI_CARD_CHAR_RE =
@@ -67,7 +69,13 @@ export async function applyCompanionAction(
   ) {
     payload.starts_at = new Date(currentMinute).toISOString();
   }
-  await request("/schedule/replan", "POST", payload);
+  const plan = await request<{ entries?: unknown[]; empty_reason?: string | null } | undefined>(
+    "/schedule/replan", "POST", payload,
+  );
   notifyStudyChange();
-  return { kind: action.kind };
+  if (plan?.entries?.length !== 0) return { kind: action.kind };
+  return {
+    kind: action.kind,
+    nothingPlanned: plan.empty_reason === "no_availability" ? "no_availability" : "nothing_due",
+  };
 }

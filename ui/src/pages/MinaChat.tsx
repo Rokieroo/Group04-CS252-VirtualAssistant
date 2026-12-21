@@ -275,6 +275,7 @@ export function MinaChat({
         onProfileChange?.(updated);
       }
       await loadStatus();
+      return result;
     },
     [api, loadStatus, onProfileChange],
   );
