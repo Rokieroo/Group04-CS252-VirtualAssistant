@@ -177,6 +177,31 @@ def _choice_key(text: str) -> str:
     return " ".join(normalized.split()).strip(" .,:;!?")
 
 
+_PLACEHOLDER_CHOICE_RE = re.compile(
+    r"^\s*(?:"
+    r"n/?a|tbd|todo|none|other|unknown|null|undefined"
+    r"|option\s*[a-d1-4]|choice\s*[a-d1-4]"
+    r"|đáp\s+án\s+(?:khác|[a-d1-4])|phương\s+án\s+(?:khác|[a-d1-4])"
+    r"|[-_.?…\s]+"
+    r")\s*[.!?]?\s*$",
+    re.IGNORECASE,
+)
+
+
+def has_placeholder_choice(choices: Sequence[str]) -> bool:
+    """True when any choice is a meaningless placeholder (e.g. N/A, TBD, Option A)."""
+    return any(bool(_PLACEHOLDER_CHOICE_RE.match(unicodedata.normalize("NFC", c or ""))) for c in choices)
+
+
+def is_weak_prompt(prompt: str) -> bool:
+    """True when a prompt is too short or terse to assess real understanding."""
+    cleaned = unicodedata.normalize("NFC", prompt or "").strip()
+    if len(cleaned) < 15:
+        return True
+    words = [w for w in re.findall(r"[A-Za-z0-9À-ỹ]+", cleaned) if w]
+    return len(words) < 4
+
+
 def has_duplicate_choices(choices: Sequence[str]) -> bool:
     """True when two or more choices collide after normalization."""
     keys = [_choice_key(choice) for choice in choices]
@@ -191,10 +216,12 @@ def has_position_dependent_choice(choices: Sequence[str]) -> bool:
 __all__ = [
     "content_first",
     "has_duplicate_choices",
+    "has_placeholder_choice",
     "has_position_dependent_choice",
     "is_contents_line",
     "is_cover_page",
     "is_meta_question",
     "is_overview_page",
     "is_syllabus_trivia",
+    "is_weak_prompt",
 ]
