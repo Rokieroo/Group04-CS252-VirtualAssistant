@@ -7,10 +7,10 @@
   - **ADR-004 Option B:** AI-authored formative questions (`origin = "ai_formative"`) are permitted in diagnostic & stage tests **only** when every question carries verifiable `source_ref` + `quote` + `source_page` (`source_page >= 1` is mandatory for all paginated documents — `user_material` and PDF/slide/book `ai_formative`; `source_page: null` is permitted only for verified non-paginated HTML `catalog` resources that still provide `source_ref` + verbatim `quote`, matching `db/schema.sql`'s `ck_exercise_source`).
   - **Anti-Cheat Rule (No Leaked Answers):** Question-fetch endpoints (`POST /api/v1/onboarding/diagnostic:start`, `GET /api/v1/roadmap-nodes/{node_id}/assessment`) **MUST NEVER** return `correct_index`, answer keys, or solution hints. Grading, `correct_index`, and cited `explanation` are returned only in `:submit` responses.
   - **Anti-"Final Exam in Week 1" Rule:** The API, Timeline and Graph MUST use the same `resolved_week`. An explicit `due_week` takes precedence. Otherwise, when both dates are known, use `floor((due_date - term_start).days / 7) + 1` for dates on or after term start. A date before term start gives `resolved_week: null` (unscheduled), even with topic weeks. If `term_start` or `due_date` is null, use `max(topic_week) + 1`, or `null` if there are no topic weeks. Neither backend nor frontend may default an unweeked assessment to Week `1`.
-  - **Gating Threshold:** `gating_pass_threshold = 70` (percentage).
+  - **Gating Threshold:** `gating_pass_threshold = 80` (percentage).
   - **Opaque IDs:** All entity IDs (`course_id`, `roadmap_id`, `node_id`, `syllabus_id`, `proposal_id`) are opaque strings (UUIDs in PostgreSQL/SQLite, prefixed strings in mock JSON). Frontend MUST NOT parse prefixes like `crs_`, `rm_`, or `nd_`.
   - **Gating & Progress Edge-Case Rules (`PTH-12`):**
-    1. *Unlocking:* `self_marked` records manual study progress but does **not** unlock gated next stages; only `verified_passed` (`>= 70%`) or placement `known` unlocks the next gated stage.
+    1. *Unlocking:* `self_marked` records manual study progress but does **not** unlock gated next stages; only `verified_passed` (`>= 80%`) or placement `known` unlocks the next gated stage.
     2. *Retake:* Once a stage is `verified_passed`, retaking the test with a lower score never downgrades status and always keeps the highest `best_test_score`.
     3. *Course `progress_pct`:* Computed as `round(completed_canonical_stages / total_canonical_stages * 100)` where `completed` = `verified_passed` or `self_marked` (`user_custom` topics do not inflate or dilute canonical syllabus progress, and milestones such as exams are not stages, #580).
     4. *Retake questions:* Grading shows every answer, so the first `GET .../assessment` after a graded attempt returns a new question set (#579). An ungraded set stays the same between reads.
@@ -43,7 +43,7 @@
   "companion_mode": "off | buddy | mentor | girlfriend",
   "girlfriend_access": "hidden | locked | confirm | available",
   "provider": "llm | offline",
-  "gating_pass_threshold": 70
+  "gating_pass_threshold": 80
 }
 ```
 
@@ -476,7 +476,7 @@ When a learner uploads a multi-course curriculum table (e.g. university degree f
 {
   "node_id": "nd_cs163_w6",
   "title": "Hash Tables & Collision Resolution",
-  "threshold_pct": 70,
+  "threshold_pct": 80,
   "time_limit_seconds": 600,
   "provider": "llm",
   "fallback_reason": null,
@@ -515,7 +515,7 @@ When a learner uploads a multi-course curriculum table (e.g. university degree f
   "score_pct": 50,
   "best_test_score": 50,
   "passed": false,
-  "threshold_pct": 70,
+  "threshold_pct": 80,
   "new_status": "needs_review",
   "unlocked_next_node_ids": [],
   "weak_topics": ["Collision resolution (chaining vs open addressing)"],
@@ -656,7 +656,7 @@ When a learner uploads a multi-course curriculum table (e.g. university degree f
   "tone": "nudge",
   "provider": "offline",
   "fallback_reason": null,
-  "message_vi": "Bạn đã mở học Tuần 6 cách đây gần 2 ngày và đạt 50% ở bài test gần nhất. Ôn nhanh 25 phút tài liệu cơ bản về Hash Tables rồi làm lại để đạt 70% mở khóa Tuần 7 nhé!"
+  "message_vi": "Bạn đã mở học Tuần 6 cách đây gần 2 ngày và đạt 50% ở bài test gần nhất. Ôn nhanh 25 phút tài liệu cơ bản về Hash Tables rồi làm lại để đạt 80% mở khóa Tuần 7 nhé!"
 }
 ```
 
@@ -690,7 +690,7 @@ When a learner uploads a multi-course curriculum table (e.g. university degree f
 
 ```json
 {
-  "reply": "Đừng buồn vì 50% ở bài Hash Tables nha, mình thấy bạn mới mở học gần 2 ngày thôi. Xem lại phần xử lý đụng độ cơ bản khoảng 25 phút rồi làm lại cho qua 70% nhé!",
+  "reply": "Đừng buồn vì 50% ở bài Hash Tables nha, mình thấy bạn mới mở học gần 2 ngày thôi. Xem lại phần xử lý đụng độ cơ bản khoảng 25 phút rồi làm lại cho qua 80% nhé!",
   "provider": "llm",
   "fallback_reason": null,
   "safety_flag": false

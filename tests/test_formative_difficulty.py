@@ -573,3 +573,137 @@ def test_stage_assessment_80_pct_threshold_legacy_passed_preservation_and_retake
     assert hist["attempts"][0]["passed"] is True
     assert hist["attempts"][0]["score_pct"] == 75.0
     assert hist["attempts"][0]["threshold_pct"] == 70
+
+
+# ---------------------------------------------------------------------------
+# Requirement 5: Regression tests for unified quality gate & fallback order
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "choices",
+    [
+        ["n", "n!", "2^n"],
+        [".5", "5", "50"],
+        ["!=", "=", "=="],
+        [":=", "=", "+="],
+        [".py", "py", ".pyc"],
+        [".", "*", "+", "?"],
+        ["x + y", "x - y", "x * y"],
+        ["-5", "5", "0"],
+        ["a == b", "a != b", "a = b"],
+        ["f(x)", "f'(x)", "g(x)"],
+        ["[1, 2]", "(1, 2)", "{1, 2}"],
+    ],
+)
+def test_quality_gate_preserves_pr610_and_math_operator_sets(choices):
+    assert mcq_quality_issue(choices, 0) is None
+    assert passes_mcq_quality_gate(choices, 0) is True
+    for i in range(len(choices)):
+        for j in range(i + 1, len(choices)):
+            assert not are_near_duplicate_choices(choices[i], choices[j]), (
+                choices[i],
+                choices[j],
+            )
+
+
+def test_quality_gate_accepts_bare_a_and_b_and_sentence_substrings():
+    assert not is_all_or_none_choice("A and B")
+    assert passes_mcq_quality_gate(["A and B", "C and D", "E and F"], 0) is True
+
+    sentence_choice = "All of the statements inside the try block execute"
+    assert not is_all_or_none_choice(sentence_choice)
+    assert (
+        passes_mcq_quality_gate(
+            [
+                sentence_choice,
+                "Only the first statement inside the try block runs",
+                "None of the statements inside the catch block wait",
+            ],
+            0,
+        )
+        is True
+    )
+
+
+def test_quality_gate_rejects_placeholder_choices():
+    assert mcq_quality_issue(["Stack", "Queue", "N/A"], 0) == "placeholder_choice"
+    assert not passes_mcq_quality_gate(["Stack", "Queue", "N/A"], 0)
+
+
+def test_offline_retake_exhausts_unseen_length_flagged_before_recycling_graded_prompts():
+    # First 3 sentences pass strict length check; next 3 unseen sentences trigger length
+    # giveaway on a very long technical token. Retake avoiding the first 3 must return
+    # the 3 unseen sentences rather than recycling any already-graded prompt.
+    passages = [
+        SourcePassage(
+            source_ref="notes.txt · p.1",
+            source_page=1,
+            text=(
+                "Quicksort partitions arrays around a chosen pivot efficiently. "
+                "Mergesort splits input arrays and merges sorted halves stably. "
+                "Heapsort extracts extreme elements from a binary heap cleanly. "
+                "Systems enforce microarchitectural-synchronization during failover. "
+                "Kernels coordinate hypervisor-paravirtualization across guest cores. "
+                "Databases apply serializable-snapshot-isolation across transactions."
+            ),
+            source_id="src-retake",
+        )
+    ]
+    first = generate_formative_questions(
+        "Systems Review", passages, llm=None, language="en", count=3
+    )
+    assert len(first.questions) == 3
+    seen = [q.prompt for q in first.questions]
+
+    retake = generate_formative_questions(
+        "Systems Review",
+        passages,
+        llm=None,
+        language="en",
+        count=3,
+        avoid_prompts=seen,
+    )
+    assert len(retake.questions) == 3
+    assert set(seen).isdisjoint({q.prompt for q in retake.questions})
+
+
+def test_outline_only_retains_length_flagged_llm_items_as_last_resort():
+    outline = SourcePassage(
+        source_ref="Pathly_course_outline.txt · p.1",
+        source_page=1,
+        text="1. Hash Tables and Collision Resolution",
+        source_id="src-outline",
+        is_outline=True,
+    )
+    long_items = {
+        "questions": [
+            {
+                "prompt": f"Which statement best explains hashing property {idx} in practice?",
+                "choices": [
+                    f"Stores colliding entries inside dynamic linked lists at bucket {idx} with amortized lookup",
+                    "Open array",
+                    "Binary heap",
+                    "Linear scan",
+                ],
+                "correct_index": 0,
+                "source_ref": "Pathly_course_outline.txt · p.1",
+                "source_page": 1,
+                "quote": "1. Hash Tables and Collision Resolution",
+                "explanation": f"Because property {idx} matches separate chaining behavior.",
+            }
+            for idx in range(1, 4)
+        ]
+    }
+    res = generate_formative_questions(
+        "Hash Tables and Collision Resolution",
+        [outline],
+        llm=FakeLLM({"Topic:": json.dumps(long_items)}),
+        language="en",
+        count=3,
+    )
+    assert len(res.questions) == 3
+    assert all(q.origin == "ai_formative" for q in res.questions)
+    assert all(passes_mcq_quality_gate(q.choices, q.correct_index, check_length=False) for q in res.questions)
+    assert all(is_length_giveaway(q.choices, q.correct_index) for q in res.questions)
+

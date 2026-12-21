@@ -119,7 +119,10 @@ def target_proficiency_from_learner(
     if explicit_level in _LEVEL_INDEX:
         return explicit_level
     if test_score is not None:
-        if test_score < 70.0:
+        # Lazy import avoids a circular dependency (app.roadmap.nodes imports app.catalog.matching).
+        from app.roadmap.gating import PASS_THRESHOLD_PCT
+
+        if test_score < float(PASS_THRESHOLD_PCT):
             return "basic"
         if test_score < 85.0:
             return "intermediate"

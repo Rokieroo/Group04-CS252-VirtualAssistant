@@ -661,6 +661,7 @@ def generate_practice(
         passages,
         llm=llm,
         language=language,
+        count=DEFAULT_QUESTION_COUNT,
         mode="mcq",
         avoid_prompts=[*check, *sanitized_avoid],
     )
