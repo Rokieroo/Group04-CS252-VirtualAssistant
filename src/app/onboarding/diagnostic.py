@@ -320,7 +320,7 @@ def grade_diagnostic_session(
                 "tier": node["tier"],
                 "status": status,
                 "progress_pct": (
-                    100 if is_known else round(100 * len(tested) / len(node_topics(node, lang)))
+                    100 if is_known else round(100 * len(tested) / max(1, len(node_topics(node, lang))))
                 ),
                 "origin": "curriculum_seed",
                 "known": is_known,

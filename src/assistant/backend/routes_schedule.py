@@ -61,20 +61,14 @@ def put_availability(
         for start, end in windows
     ]
     db.add_all(rows)
-    # Changing availability explicitly invalidates only future, unchecked sessions.
-    now = request.app.state.now()
-    if data.keep_sessions:
-        for entry in db.scalars(
-            select(ScheduleEntry).where(
-                ScheduleEntry.user_id == user.id,
-                ScheduleEntry.status == "planned",
-                ScheduleEntry.starts_at >= now,
-            )
-        ).all():
-            if not any(s <= entry.starts_at and entry.ends_at <= e for s, e in windows):
-                db.delete(entry)
-    else:
-        invalidate_future(db, user.id, now)
+    # Changing availability explicitly invalidates only future, unchecked sessions;
+    # ``keep_sessions`` keeps those that still fit the new windows (#581).
+    invalidate_future(
+        db,
+        user.id,
+        request.app.state.now(),
+        keep_within=windows if data.keep_sessions else None,
+    )
     db.commit()
     return rows
 

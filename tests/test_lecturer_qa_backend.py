@@ -377,3 +377,8 @@ def test_only_built_in_courses_get_an_outline(app, account):
             db.flush()
             ensure_course_outline(db, course, None)
         assert db.scalars(select(Source.id)).all() == []
+
+
+def test_a_pronoun_does_not_make_an_unrelated_goal_broad():
+    with pytest.raises(GoalNotCoveredError):
+        map_goal_to_courses("k12_vn", "Anh muốn học nấu ăn", "basic")

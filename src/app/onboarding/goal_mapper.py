@@ -47,7 +47,8 @@ _BROAD_GOAL_CUES: dict[str, tuple[str, ...]] = {
         "cong nghe thong tin", "cntt", "khoa hoc may tinh", "ung dung",
     ),
     "k12_vn": (
-        "toan", "ly", "vat li", "hoa", "tin", "tieng anh", "anh", "lop", "thpt", "on thi",
+        # Not bare "anh": it is also a pronoun, and "tieng anh" covers English.
+        "toan", "ly", "vat li", "hoa", "tin", "tieng anh", "lop", "thpt", "on thi",
         "tot nghiep", "dai hoc", "hoc ky", "math", "physics", "chemistry", "english",
         "informatics", "grade", "high school", "exam",
     ),

@@ -399,9 +399,11 @@ def _graded_prompts(db, existing: list[FormativeAssessment], node_id: str, user_
     """The stored set's questions once it was graded, else none.
 
     Grading shows every answer, so taking the same set again would only test memory of the
-    result page: a retake gets other questions (#579)."""
-    ids = {row.id for row in existing}
-    for result in db.scalars(
+    result page: a retake gets other questions (#579). Every submit stores its result, so
+    the latest one tells whether it graded this set."""
+    if not existing:
+        return []
+    latest = db.scalar(
         select(NodeStatusEvent.result_json)
         .where(
             NodeStatusEvent.node_id == node_id,
@@ -410,23 +412,18 @@ def _graded_prompts(db, existing: list[FormativeAssessment], node_id: str, user_
             NodeStatusEvent.result_json.is_not(None),
         )
         .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
-        .limit(5)
-    ):
-        try:
-            rows = json.loads(result).get("question_results") or []
-        except (ValueError, AttributeError):
-            continue
-        if any(row.get("question_id") in ids for row in rows):
-            return [row.prompt for row in existing]
-    return []
+        .limit(1)
+    )
+    graded = {row.get("question_id") for row in json.loads(latest or "{}").get("question_results") or []}
+    return [row.prompt for row in existing] if graded & {row.id for row in existing} else []
 
 
-def _shuffled(question: FormativeQuestion, seed: str) -> tuple[list[str], int | None]:
-    """Choices in a random order, so the right one has no favourite letter (#579)."""
+def _shuffled(question: FormativeQuestion) -> tuple[list[str], int | None]:
+    """Choices in an order set by the prompt, so the right one has no favourite letter (#579)."""
     if question.kind != "multiple_choice" or question.correct_index is None:
         return question.choices, question.correct_index
     order = list(range(len(question.choices)))
-    random.Random(seed).shuffle(order)
+    random.Random(question.prompt).shuffle(order)
     return [question.choices[i] for i in order], order.index(question.correct_index)
 
 
@@ -505,14 +502,10 @@ def get_or_create_stage_assessment(
                 continue
             if stale_ids:
                 db.execute(delete(FormativeAssessment).where(FormativeAssessment.id.in_(stale_ids)))
-            row_ids = [str(uuid4()) for _ in generated.questions]
-            shuffled = [
-                (row_id, q, *_shuffled(q, row_id))
-                for row_id, q in zip(row_ids, generated.questions, strict=True)
-            ]
+            shuffled = [(q, *_shuffled(q)) for q in generated.questions]
             rows = [
                 FormativeAssessment(
-                    id=row_id,
+                    id=str(uuid4()),
                     node_id=node_id,
                     user_id=user_id,
                     question_index=idx,
@@ -530,7 +523,7 @@ def get_or_create_stage_assessment(
                     provider=generated.provider,
                     created_at=now or utcnow(),
                 )
-                for idx, (row_id, q, choices, correct_index) in enumerate(shuffled)
+                for idx, (q, choices, correct_index) in enumerate(shuffled)
             ]
             db.add_all(rows)
             try:

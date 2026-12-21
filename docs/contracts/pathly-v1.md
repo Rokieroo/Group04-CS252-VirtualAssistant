@@ -79,6 +79,7 @@ Both `university` (IT/CS) and `k12` (THPT Việt Nam) share the exact same layou
 ```
 
 - `self_level` uses `proficiency_level` (`"basic" | "intermediate" | "advanced"`).
+- A goal no course of the track covers ("learn to cook") returns `422 {"detail": "goal_not_covered"}` instead of a quiz.
 
 **Response (`200 OK`):**
 

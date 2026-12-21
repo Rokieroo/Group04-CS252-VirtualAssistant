@@ -1263,8 +1263,8 @@ def _call_llm_grounded(
     language: str,
     mode: str = "mcq",
     avoid_prompts: Sequence[str] = (),
+    anchor: tuple[SourcePassage, str] | None = None,
 ) -> tuple[list[FormativeQuestion], str | None]:
-    anchor = outline_anchor(topic_title, passages)
     system_prompt, json_schema, user_prompt = _build_llm_prompt(
         topic_title, passages, count=count, language=language, mode=mode,
         anchor=anchor, avoid_prompts=avoid_prompts,
@@ -1348,7 +1348,8 @@ def generate_formative_questions(
     """
     target = max(MIN_QUESTION_COUNT, min(MAX_QUESTION_COUNT, count))
     passages = _content_first(passages)
-    if can_invoke_llm(llm) and outline_anchor(topic_title, passages):
+    anchor = outline_anchor(topic_title, passages)
+    if can_invoke_llm(llm) and anchor:
         # Choice questions only, so a full set: guessing 70% of four passes one time in seven.
         target = MAX_QUESTION_COUNT
     effective_mode = "mixed" if mode == "mixed" else "mcq"
@@ -1365,9 +1366,10 @@ def generate_formative_questions(
             language=effective_language,
             mode=effective_mode,
             avoid_prompts=avoid_prompts,
+            anchor=anchor,
         )
         verified.extend(llm_items)
-        if err == "ungrounded_llm_output" and outline_anchor(topic_title, passages):
+        if err == "ungrounded_llm_output" and anchor:
             # An outline has nothing to build a template question from but itself (#579),
             # so ask the model once more for the missing items.
             more, retry_err = _call_llm_grounded(
@@ -1378,6 +1380,7 @@ def generate_formative_questions(
                 language=effective_language,
                 mode=effective_mode,
                 avoid_prompts=[*avoid_prompts, *(q.prompt for q in verified)],
+                anchor=anchor,
             )
             verified.extend(more[: target - len(verified)])
             if len(verified) >= MIN_QUESTION_COUNT and retry_err in (None, "ungrounded_llm_output"):
@@ -1397,6 +1400,8 @@ def generate_formative_questions(
             verified = verified[:1]
         fallback_reason = err or ("mixed_diversity_fill" if not diverse_enough else "offline")
 
+    # Templates top up a short set; questions the learner has seen come back only when
+    # nothing else reaches the minimum.
     for avoided in (set(avoid_prompts), set()) if avoid_prompts else (set(),):
         if len(verified) >= MIN_QUESTION_COUNT:
             break
