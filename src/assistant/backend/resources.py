@@ -392,6 +392,9 @@ def search_resources(db: Session, payload: dict, now: datetime) -> dict:
         curation, stats = Curation.from_dict(cached), None
     else:
         service = make_search(db, remaining_calls(db, roadmap.user_id, now))
+        # The source refresh above wrote rows. Searching takes up to a minute, and an open
+        # write would block every other request on SQLite (and this stage's on PostgreSQL).
+        db.commit()
         curation, stats = _search(target, learner, course, service)
         # Results a quota cut short would stand in for a full search for 7 days.
         if not getattr(service, "last_skipped", None):

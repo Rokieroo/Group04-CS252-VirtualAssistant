@@ -2,7 +2,8 @@
 
 import json
 
-from sqlalchemy import select
+import pytest
+from sqlalchemy import event, select
 from test_lecturer_qa_backend import _goal_first_stage
 
 from app.llm import LLMResult
@@ -111,3 +112,34 @@ def test_a_learners_job_runs_before_queued_upkeep(app, account, clock):
                        user_id=account["user"]["id"], dedupe_key="s")
         db.flush()
         assert _claim(db, now) == mine.id
+
+
+def test_a_search_holds_no_write_while_it_waits_for_the_web(client, app, headers, monkeypatch):
+    from assistant.backend import resources
+    from assistant.backend.models import Roadmap
+
+    node = _goal_first_stage(client, headers)["up_next"]["node_id"]
+    open_writes = []
+
+    def slow(target, learner, course, service):
+        open_writes.append(bool(session.new or session.dirty or session.in_transaction_write))
+        raise RuntimeError("stop here")
+
+    with app.state.database.sessions() as session:
+        session.in_transaction_write = False
+
+        @event.listens_for(session, "after_flush")
+        def wrote(*_):
+            session.in_transaction_write = True
+
+        @event.listens_for(session, "after_commit")
+        def released(*_):
+            session.in_transaction_write = False
+
+        monkeypatch.setattr(resources, "_search", slow)
+        monkeypatch.setattr(resources, "needs_external", lambda sources: True)
+        session.get(Roadmap, session.get(RoadmapNode, node).roadmap_id).title = "touched"
+        session.flush()
+        with pytest.raises(RuntimeError, match="stop here"):
+            resources.search_resources(session, {"node_id": node}, app.state.now())
+    assert open_writes == [False]
