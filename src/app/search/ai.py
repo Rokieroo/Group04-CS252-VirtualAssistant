@@ -51,7 +51,11 @@ SYSTEM = (
 
 
 class AISearch(SearchProvider):
-    """One model call per search; failures are recorded and degrade to ``[]``."""
+    """One model call per search; failures are recorded and degrade to ``[]``.
+
+    Callers reusing an instance must zero ``last_llm_calls`` and ``last_llm_cost_usd``
+    before each search.
+    """
 
     name = "ai"
     topic_lookup = True

@@ -569,3 +569,76 @@ def test_node_deleted_before_cache_hit_link_returns_node_deleted(
     with app.state.database.sessions() as db:
         result = resources.search_resources(db, {"node_id": node_id}, app.state.now())
     assert result == {"status": "node_deleted"}
+
+
+def test_practice_node_deleted_during_generation_returns_404(client, app, headers, monkeypatch):
+    from assistant.backend.models import NodeStatusEvent
+
+    node_id = _goal_first_stage(client, headers)["up_next"]["node_id"]
+
+    def fake(title, passages, *, avoid_prompts, **kwargs):
+        with app.state.database.sessions() as other:
+            other.delete(other.get(RoadmapNode, node_id))
+            other.commit()
+        p = passages[0]
+        return type("R", (), {
+            "questions": [
+                formative_repository.FormativeQuestion(
+                    prompt="Post-delete prompt?",
+                    choices=["a", "b", "c", "d"],
+                    correct_index=0,
+                    origin="ai_formative",
+                    source_ref=p.source_ref,
+                    source_page=1,
+                    quote=title,
+                    explanation="because",
+                    source_id=p.source_id,
+                )
+            ],
+            "provider": "llm",
+            "fallback_reason": None,
+        })
+
+    monkeypatch.setattr(formative_repository, "generate_formative_questions", fake)
+    res = client.post(f"/api/v1/roadmap-nodes/{node_id}/practice:generate", headers=headers, json={})
+    assert res.status_code == 404
+    with app.state.database.sessions() as db:
+        assert db.scalars(
+            select(NodeStatusEvent).where(NodeStatusEvent.reason == "practice_generated")
+        ).all() == []
+
+
+def test_practice_seen_prompts_orders_deterministically_under_frozen_clock(client, app, headers):
+    from assistant.backend.models import NodeStatusEvent
+
+    node_id = _goal_first_stage(client, headers)["up_next"]["node_id"]
+    frozen = app.state.now()
+    with app.state.database.sessions() as db:
+        user_id = db.scalar(select(formative_repository.User.id))
+        for i in range(45):
+            formative_repository._record_practice_prompts(
+                db, user_id, node_id, [f"p{i:02d}"], now=frozen
+            )
+        rows = db.scalars(
+            select(NodeStatusEvent)
+            .where(NodeStatusEvent.node_id == node_id, NodeStatusEvent.reason == "practice_generated")
+            .order_by(NodeStatusEvent.created_at.asc(), NodeStatusEvent.id.asc())
+        ).all()
+        assert len(rows) == 40
+        assert all(len(r.id) <= 36 for r in rows)
+        assert all("user_id" not in json.loads(r.result_json) for r in rows)
+        assert formative_repository._practice_seen_prompts(db, user_id, node_id) == [
+            f"p{i:02d}" for i in range(5, 45)
+        ]
+
+
+def test_search_service_resets_ai_counters_on_empty_query():
+    model = Model([page("https://en.wikipedia.org/wiki/Hash_table", "Hash table")], cost_usd=0.002)
+    ai = AISearch(lambda: model)
+    service = SearchService([ai], max_results=5)
+    service.search(queries=["hash table"])
+    assert ai.last_llm_calls == 1
+    assert ai.last_llm_cost_usd == pytest.approx(0.002)
+    assert service.search(queries=["   "]) == []
+    assert ai.last_llm_calls == 0
+    assert ai.last_llm_cost_usd == 0.0

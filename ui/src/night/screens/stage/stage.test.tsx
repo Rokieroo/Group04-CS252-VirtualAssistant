@@ -738,7 +738,10 @@ it("caps accumulated long practice prompts before sending avoid", async () => {
   }
   const bodies = calls.filter((c) => c.path.endsWith("practice:generate")).map((c) => c.body as { avoid: string[] });
   const last = bodies.at(-1)!.avoid;
-  expect(last.length).toBeLessThanOrEqual(25);
+  const promptFor = (k: number) => `${String(k).padStart(2, "0")}${"x".repeat(208)}`;
+  expect(last).toHaveLength(19);
+  expect(last).toContain(promptFor(20));
+  expect(last).not.toContain(promptFor(1));
   expect(last.reduce((total, prompt) => total + prompt.length, 0)).toBeLessThanOrEqual(4000);
 });
 

@@ -60,19 +60,35 @@ _GENERATION_LOCKS: tuple[threading.RLock, ...] = tuple(
 _GENERATION_ATTEMPTS = 2
 _PRACTICE_SEEN_MAX_PROMPTS = 40
 _SIMILARITY_THRESHOLD = 0.75
+_PRACTICE_EVENT_LOCK = threading.Lock()
+_last_practice_event_us = 0
+
+
+def _practice_event_id(ts: datetime) -> str:
+    """Time-ordered id fitting String(36) so same-timestamp batches sort deterministically."""
+    global _last_practice_event_us
+    ts_us = int(ts.timestamp() * 1_000_000)
+    with _PRACTICE_EVENT_LOCK:
+        ts_us = max(ts_us, _last_practice_event_us + 1)
+        _last_practice_event_us = ts_us
+    return f"{ts_us:014x}-{uuid4().hex[:21]}"
+
+
 def _record_practice_prompts(
     db, user_id: str, node_id: str, prompts: list[str], *, now: datetime | None = None
 ) -> None:
     cleaned = list(dict.fromkeys(p.strip() for p in prompts if p and p.strip()))
     if not cleaned:
         return
+    ts = now or utcnow()
     db.add(NodeStatusEvent(
-        id=str(uuid4()), node_id=node_id, user_id=user_id,
+        id=_practice_event_id(ts), node_id=node_id, user_id=user_id,
         from_status=None, to_status="practice_generated", reason="practice_generated",
-        result_json=json.dumps({"user_id": user_id, "prompts": cleaned}, ensure_ascii=False),
-        created_at=now or utcnow(),
+        result_json=json.dumps({"prompts": cleaned}, ensure_ascii=False),
+        created_at=ts,
     ))
     db.flush()
+    # Keep at most 40 rows (worst case: 40 single-prompt batches).
     older = db.scalars(
         select(NodeStatusEvent.id)
         .where(NodeStatusEvent.node_id == node_id, NodeStatusEvent.user_id == user_id,
@@ -99,7 +115,7 @@ def _practice_seen_prompts(db, user_id: str, node_id: str) -> list[str]:
             payload = json.loads(event.result_json or "{}")
         except ValueError:
             continue
-        if payload.get("user_id") == user_id and isinstance(payload.get("prompts"), list):
+        if isinstance(payload.get("prompts"), list):
             prompts.extend(p for p in payload["prompts"] if isinstance(p, str))
     return list(dict.fromkeys(reversed(prompts)))[-_PRACTICE_SEEN_MAX_PROMPTS:]
 
@@ -582,8 +598,8 @@ def get_or_create_stage_assessment(
                 return _cached_payload(node_id, title, existing, llm)
             stale_ids = [row.id for row in existing]
             passages = _node_passages(db, node_id, title, course_id)
-            db.rollback()  # end the read transaction: hold no lock during generation
             avoid_prompts = [*seen, *_practice_seen_prompts(db, user_id, node_id)]
+            db.rollback()  # end the read transaction: hold no lock during generation
             generated = generate_formative_questions(
                 title,
                 passages,
@@ -697,6 +713,9 @@ def generate_practice(
         (avoided_questions if _is_reserved_prompt(q.prompt, avoid_norm, avoid_tokens) else questions).append(item)
     if not questions:
         questions = avoided_questions
+    if db.scalar(select(RoadmapNode.id).where(RoadmapNode.id == node_id)) is None:
+        db.rollback()  # archived or deleted while generating: nothing to store
+        raise HTTPException(404, "Roadmap node not found")
     _record_practice_prompts(db, user_id, node_id, [q["prompt"] for q in questions], now=now)
     return {
         "node_id": node_id, "provider": made.provider,
