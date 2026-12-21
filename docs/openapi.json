@@ -1151,6 +1151,65 @@
         }
       }
     },
+    "/api/v1/syllabus:draft": {
+      "post": {
+        "tags": [
+          "Syllabus and roadmap"
+        ],
+        "summary": "Draft Goal Syllabus",
+        "description": "Draft an outline with the model for a goal no course covers (#588).\n\nCreates the course, marked ``origin = \"ai_draft\"``, but saves no syllabus and no source:\nthe learner confirms the outline first, and stage checks may never quote it (ADR 004).\nGating is soft, since a stage has no check to pass until the learner adds material.",
+        "operationId": "draft_goal_syllabus_api_v1_syllabus_draft_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyllabusDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyllabusDraftOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Syllabus parse rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1.0
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/courses/{course_id}/syllabus": {
       "get": {
         "tags": [
@@ -12294,7 +12353,8 @@
             "type": "string",
             "enum": [
               "curriculum_seed",
-              "syllabus_import"
+              "syllabus_import",
+              "ai_draft"
             ],
             "title": "Origin"
           },
@@ -15825,6 +15885,108 @@
           "roadmap_id"
         ],
         "title": "SyllabusChangesOut"
+      },
+      "SyllabusDraftIn": {
+        "properties": {
+          "goal_text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Goal Text"
+          },
+          "self_level": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Self Level",
+            "default": "basic"
+          },
+          "weekly_hours": {
+            "type": "number",
+            "maximum": 80.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Weekly Hours",
+            "default": 6.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "goal_text"
+        ],
+        "title": "SyllabusDraftIn",
+        "description": "A goal no course covers, for an AI-drafted outline (#588)."
+      },
+      "SyllabusDraftOut": {
+        "properties": {
+          "course": {
+            "$ref": "#/components/schemas/CourseOut"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/SyllabusDraftOutcome"
+            },
+            "type": "array",
+            "title": "Outcomes"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/SyllabusDraftWeek"
+            },
+            "type": "array",
+            "title": "Weeks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course",
+          "outcomes",
+          "weeks"
+        ],
+        "title": "SyllabusDraftOut",
+        "description": "The new course and its unsaved outline: the learner reviews it before anything is built."
+      },
+      "SyllabusDraftOutcome": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "SyllabusDraftOutcome"
+      },
+      "SyllabusDraftWeek": {
+        "properties": {
+          "week": {
+            "type": "integer",
+            "title": "Week"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week",
+          "topics"
+        ],
+        "title": "SyllabusDraftWeek"
       },
       "SyllabusIn": {
         "properties": {

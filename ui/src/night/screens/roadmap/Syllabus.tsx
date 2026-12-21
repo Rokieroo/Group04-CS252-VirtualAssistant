@@ -163,6 +163,9 @@ export default function Syllabus({ arg }: { arg?: string }) {
       </Empty>
     );
 
+  const aiDraft = courseLabel?.origin === "ai_draft";
+  // Nothing cites an AI outline, so its topics can be reworded or removed until it is first saved.
+  const freeTopics = aiDraft && !draft.id;
   const mark = (key: string) => setEdited((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
   const update = (patch: Partial<SyllabusDraft>) => {
     setDraft((d) => (d ? { ...d, ...patch, status: "draft" } : d));
@@ -423,7 +426,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
       <>
         {draft.weeks.length ? (
           <>
-            <p className="faint sy-protected-hint">{S.protectedHint}</p>
+            <p className="faint sy-protected-hint">{freeTopics ? S.aiDraftTopics : S.protectedHint}</p>
             {(estIdx.length > 0 || hideTargets.length > 0) && (
               <div className="sy-bulk">
                 {estIdx.length > 0 && (
@@ -535,6 +538,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
                           {w.topics.map((t, j) => {
                             const d = details[j];
                             const custom = d.origin === "user_custom";
+                            const editable = custom || freeTopics;
                             const stage = !custom ? stageByTitle.get(t.trim().toLocaleLowerCase()) : undefined;
                             const isKnown = stage ? (knownOverride[stage.id] ?? stage.known) : false;
                             const k = `w.${i}.${j}`;
@@ -544,16 +548,16 @@ export default function Syllabus({ arg }: { arg?: string }) {
                                   type="text"
                                   aria-label={S.topicLabel(w.week, j + 1)}
                                   value={t}
-                                  readOnly={!custom}
-                                  title={custom ? undefined : S.original}
+                                  readOnly={!editable}
+                                  title={editable ? undefined : aiDraft ? S.aiDraft : S.original}
                                   onChange={(e) => {
                                     mark(k);
                                     const value = e.target.value; // one title; commas stay inside it
                                     editWeek(i, (x) => ({ ...x, topics: x.topics.map((v, n) => (n === j ? value : v)) }));
                                   }}
                                 />
-                                <Chip tone={custom ? "lav" : undefined}>{custom ? S.custom : S.original}</Chip>
-                                {custom ? (
+                                <Chip tone={custom ? "lav" : undefined}>{custom ? S.custom : aiDraft ? S.aiDraft : S.original}</Chip>
+                                {editable ? (
                                   <Button
                                     sm
                                     variant="ghost"
@@ -848,7 +852,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
     <div className="sy">
       <Head
         title={S.title}
-        sub={S.sub}
+        sub={aiDraft ? S.aiDraftSub : S.sub}
         actions={
           <div className="stack sy-actions">
             <div className="row">
@@ -865,6 +869,13 @@ export default function Syllabus({ arg }: { arg?: string }) {
           </div>
         }
       />
+      {aiDraft && (
+        <div className="sy-warn">
+          <Alert>
+            <b>{S.aiDraft}</b> · {S.aiDraftNote}
+          </Alert>
+        </div>
+      )}
       {canBuild && (
         <div className="sy-warn">
           <Alert
