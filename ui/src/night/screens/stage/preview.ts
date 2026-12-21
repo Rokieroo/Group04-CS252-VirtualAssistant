@@ -39,7 +39,7 @@ previewRoute("POST", re("/open"), () => new Response(null, { status: 204 }));
 
 /** Four questions, one of each kind, all copied from the sample's own file (Practice.txt, page 1). */
 const QUOTE = "To identify the stakeholders in a problem statement, list the end users, operational staff, project sponsors, and regulators affected by the system.";
-const SOURCE = { origin: "user_material" as const, source_id: "00000000-0000-0000-0000-000000000766", source_ref: "Practice.txt", source_page: 1, quote: QUOTE };
+const SOURCE = { origin: "user_material" as const, source_ref: "Practice.txt", source_page: 1, quote: QUOTE };
 const QUESTIONS: StageAssessment["questions"] = [
   {
     id: "pv_q1",
@@ -72,8 +72,15 @@ function grade(q: (typeof QUESTIONS)[number], a: { selected_index?: number; answ
   };
 }
 
-previewRoute("GET", re("/assessment"), ({ match }) => {
-  const out: StageAssessment = { node_id: id(match), title: "Stage check", threshold_pct: 70, time_limit_seconds: 600, questions: QUESTIONS };
+previewRoute("GET", re("/assessment"), async ({ match }) => {
+  // The catalog seed changes the UUIDs each time the sample is exported.
+  const { responses } = (await import("../../../demo-data/course.json")).default;
+  const pages = Object.entries(responses as Record<string, unknown>)
+    .filter(([path]) => path.startsWith("GET /courses/") && path.endsWith("/sources"))
+    .flatMap(([, rows]) => rows as { id: string; file_name: string; page: number; text: string }[]);
+  const source = pages.find((p) => p.file_name === SOURCE.source_ref && p.page === SOURCE.source_page && p.text?.includes(QUOTE));
+  const questions = QUESTIONS.map((q) => ({ ...q, source_id: source?.id ?? null }));
+  const out: StageAssessment = { node_id: id(match), title: "Stage check", threshold_pct: 70, time_limit_seconds: 600, questions };
   return Response.json(out);
 });
 

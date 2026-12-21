@@ -15,11 +15,8 @@ import { isFreshPreview, previewRoute, previewState, recordedRequest } from "../
 import { previewProgramMap } from "../program/preview";
 import type { ProgramMap } from "./pipeline";
 
-export const SAMPLE_COURSE = "00000000-0000-0000-0000-00000000074e";
-const SAMPLE_ROADMAP = "00000000-0000-0000-0000-000000000757";
-const SAMPLE_SYLLABUS = "00000000-0000-0000-0000-00000000074f";
-const S = SAMPLE_COURSE.replace(/-/g, "\\-");
-
+// Snapshot UUIDs change when the catalog is reseeded. Curriculum IDs use the separate crs_ routes.
+const S = "([0-9a-f-]{36})";
 const recorded = async <T,>(path: string): Promise<T> => (await recordedRequest("/api/v1" + path)).json() as Promise<T>;
 const fail = (status: number, detail: string) => Response.json({ detail }, { status });
 
@@ -43,7 +40,8 @@ previewRoute("POST", /^\/auth\/(login|register)$/, () => Response.json({ access_
 
 previewRoute("POST", /^\/courses$/, async () => {
   const all = await recorded<Course[]>("/courses");
-  const course = all.find((c) => c.id === SAMPLE_COURSE)!;
+  const course = all.find((c) => c.code === "CSC10014");
+  if (!course) return fail(404, "course_not_found");
   addPreviewCourses([course]);
   return Response.json(course, { status: 201 });
 });
@@ -55,10 +53,10 @@ previewRoute("POST", new RegExp(`^/courses/${S}/sources$`), ({ body }) => {
   return Response.json({ file_name: name, pages: 8, warning: /scan/i.test(name) ? "scanned_pdf" : null }, { status: 201 });
 });
 
-previewRoute("POST", new RegExp(`^/courses/${S}/syllabus:parse$`), async ({ body }) => {
+previewRoute("POST", new RegExp(`^/courses/${S}/syllabus:parse$`), async ({ body, match }) => {
   const req = (body && !(body instanceof FormData) ? body : {}) as { file_name?: string; text?: string };
   if (/notsy/i.test(req.file_name ?? "")) return fail(422, "not_a_syllabus");
-  const saved = await recorded<{ raw_text: string }>(`/courses/${SAMPLE_COURSE}/syllabus`);
+  const saved = await recorded<{ raw_text: string }>(`/courses/${match[1]}/syllabus`);
   return Response.json({
     parsed: JSON.parse(saved.raw_text),
     warnings: [],
@@ -69,14 +67,16 @@ previewRoute("POST", new RegExp(`^/courses/${S}/syllabus:parse$`), async ({ body
   });
 });
 
-previewRoute("POST", new RegExp(`^/courses/${S}/syllabus$`), () =>
-  Response.json({ id: SAMPLE_SYLLABUS, syllabus_id: SAMPLE_SYLLABUS, course_id: SAMPLE_COURSE }, { status: 201 }),
-);
+previewRoute("POST", new RegExp(`^/courses/${S}/syllabus$`), async ({ match }) => {
+  const { id } = await recorded<{ id: string }>(`/courses/${match[1]}/syllabus`);
+  return Response.json({ id, syllabus_id: id, course_id: match[1] }, { status: 201 });
+});
 
-previewRoute("POST", new RegExp(`^/courses/${S}/roadmap:generate$`), async () =>
-  Response.json(await recorded(`/roadmaps/${SAMPLE_ROADMAP}`), { status: 201 }),
-);
-
+previewRoute("POST", new RegExp(`^/courses/${S}/roadmap:generate$`), async ({ match }) => {
+  const [roadmap] = await recorded<{ id: string }[]>(`/courses/${match[1]}/roadmaps`);
+  if (!roadmap) return fail(404, "roadmap_not_found");
+  return Response.json(await recorded(`/roadmaps/${roadmap.id}`), { status: 201 });
+});
 previewRoute("POST", /^\/program-map:import$/, () => {
   const map = mock.program_map as unknown as ProgramMap;
   addPreviewCourses(
