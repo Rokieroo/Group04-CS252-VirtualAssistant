@@ -451,3 +451,232 @@ def test_judge_receives_course_context():
     )
     assert "Course: Touch Typing" in seen["prompt"]
     assert verdict.relevance == 1.0
+
+
+def test_ai_search_accumulates_calls_and_cost_across_direct_searches():
+    model = Model([page("https://en.wikipedia.org/wiki/Hash_table", "Hash table")], cost_usd=0.0025)
+    ai = AISearch(lambda: model)
+    ai.search("Hash tables", lang="en")
+    ai.search("Binary trees", lang="en")
+    assert ai.last_llm_calls == 2
+    assert ai.last_llm_cost_usd == pytest.approx(0.005)
+
+
+def test_practice_seen_prompts_persists_across_sessions_and_hides_from_history(
+    client, app, headers, monkeypatch
+):
+    node = _goal_first_stage(client, headers)["up_next"]["node_id"]
+
+    def fake(title, passages, *, avoid_prompts, **kwargs):
+        p = passages[0]
+        return type("R", (), {
+            "questions": [
+                formative_repository.FormativeQuestion(
+                    prompt="Cross-worker prompt?",
+                    choices=["a", "b", "c", "d"],
+                    correct_index=0,
+                    origin="ai_formative",
+                    source_ref=p.source_ref,
+                    source_page=1,
+                    quote=title,
+                    explanation="because",
+                    source_id=p.source_id,
+                )
+            ],
+            "provider": "offline",
+            "fallback_reason": None,
+        })
+
+    monkeypatch.setattr(formative_repository, "generate_formative_questions", fake)
+    res = client.post(f"/api/v1/roadmap-nodes/{node}/practice:generate", headers=headers, json={})
+    assert res.status_code == 200
+    assert [q["prompt"] for q in res.json()["questions"]] == ["Cross-worker prompt?"]
+
+    with app.state.database.sessions() as other_db:
+        user_id = other_db.scalar(select(formative_repository.User.id))
+        assert "Cross-worker prompt?" in formative_repository._practice_seen_prompts(
+            other_db, user_id, node
+        )
+
+    attempts = client.get(f"/api/v1/roadmap-nodes/{node}/assessment/attempts", headers=headers)
+    assert attempts.status_code == 200
+    assert attempts.json()["attempts"] == []
+
+
+def test_practice_soft_filters_sanitized_avoid_and_falls_back_when_all_avoided(
+    client, headers, monkeypatch
+):
+    node = _goal_first_stage(client, headers)["up_next"]["node_id"]
+    returned: list[str] = []
+
+    def fake(title, passages, *, avoid_prompts, **kwargs):
+        p = passages[0]
+        return type("R", (), {
+            "questions": [
+                formative_repository.FormativeQuestion(
+                    prompt=prompt,
+                    choices=["a", "b", "c", "d"],
+                    correct_index=0,
+                    origin="ai_formative",
+                    source_ref=p.source_ref,
+                    source_page=1,
+                    quote=title,
+                    explanation="because",
+                    source_id=p.source_id,
+                )
+                for prompt in returned
+            ],
+            "provider": "llm",
+            "fallback_reason": None,
+        })
+
+    monkeypatch.setattr(formative_repository, "generate_formative_questions", fake)
+    returned[:] = ["Already seen question?", "Brand new question?"]
+    first = client.post(
+        f"/api/v1/roadmap-nodes/{node}/practice:generate",
+        headers=headers,
+        json={"avoid": ["Already seen question?"]},
+    )
+    assert first.status_code == 200
+    assert [q["prompt"] for q in first.json()["questions"]] == ["Brand new question?"]
+
+    returned[:] = ["Already seen question?"]
+    fallback = client.post(
+        f"/api/v1/roadmap-nodes/{node}/practice:generate",
+        headers=headers,
+        json={"avoid": ["Already seen question?"]},
+    )
+    assert fallback.status_code == 200
+    assert [q["prompt"] for q in fallback.json()["questions"]] == ["Already seen question?"]
+
+
+def test_node_deleted_before_cache_hit_link_returns_node_deleted(
+    client, app, headers, monkeypatch
+):
+    from app.curator import Curation
+
+    node_id = _goal_first_stage(client, headers)["up_next"]["node_id"]
+
+    def delete_during_cache_read(db, signature, now):
+        with app.state.database.sessions() as other:
+            other.delete(other.get(RoadmapNode, node_id))
+            other.commit()
+        return {"status": "empty", "resources": [], "reserve": [], "gaps": []}
+
+    monkeypatch.setattr(resources, "cached_search", delete_during_cache_read)
+    monkeypatch.setattr(resources, "needs_external", lambda sources: True)
+    monkeypatch.setattr(Curation, "from_dict", staticmethod(lambda _: Curation("empty", [])))
+    with app.state.database.sessions() as db:
+        result = resources.search_resources(db, {"node_id": node_id}, app.state.now())
+    assert result == {"status": "node_deleted"}
+
+
+def test_practice_node_deleted_during_generation_returns_404(client, app, headers, monkeypatch):
+    from assistant.backend.models import NodeStatusEvent
+
+    node_id = _goal_first_stage(client, headers)["up_next"]["node_id"]
+
+    def fake(title, passages, *, avoid_prompts, **kwargs):
+        with app.state.database.sessions() as other:
+            other.delete(other.get(RoadmapNode, node_id))
+            other.commit()
+        p = passages[0]
+        return type("R", (), {
+            "questions": [
+                formative_repository.FormativeQuestion(
+                    prompt="Post-delete prompt?",
+                    choices=["a", "b", "c", "d"],
+                    correct_index=0,
+                    origin="ai_formative",
+                    source_ref=p.source_ref,
+                    source_page=1,
+                    quote=title,
+                    explanation="because",
+                    source_id=p.source_id,
+                )
+            ],
+            "provider": "llm",
+            "fallback_reason": None,
+        })
+
+    monkeypatch.setattr(formative_repository, "generate_formative_questions", fake)
+    res = client.post(f"/api/v1/roadmap-nodes/{node_id}/practice:generate", headers=headers, json={})
+    assert res.status_code == 404
+    with app.state.database.sessions() as db:
+        assert db.scalars(
+            select(NodeStatusEvent).where(NodeStatusEvent.reason == "practice_generated")
+        ).all() == []
+
+
+def test_practice_seen_prompts_orders_deterministically_under_frozen_clock(client, app, headers):
+    from assistant.backend.models import NodeStatusEvent
+
+    node_id = _goal_first_stage(client, headers)["up_next"]["node_id"]
+    frozen = app.state.now()
+    with app.state.database.sessions() as db:
+        user_id = db.scalar(select(formative_repository.User.id))
+        for i in range(45):
+            formative_repository._record_practice_prompts(
+                db, user_id, node_id, [f"p{i:02d}"], now=frozen
+            )
+        rows = db.scalars(
+            select(NodeStatusEvent)
+            .where(NodeStatusEvent.node_id == node_id, NodeStatusEvent.reason == "practice_generated")
+            .order_by(NodeStatusEvent.created_at.asc(), NodeStatusEvent.id.asc())
+        ).all()
+        assert len(rows) == 40
+        assert all(len(r.id) <= 36 for r in rows)
+        assert all("user_id" not in json.loads(r.result_json) for r in rows)
+        assert formative_repository._practice_seen_prompts(db, user_id, node_id) == [
+            f"p{i:02d}" for i in range(5, 45)
+        ]
+
+
+def test_practice_seen_prompts_deduplicates_newest_first_and_preserves_batch_order(
+    client, app, headers
+):
+    node_id = _goal_first_stage(client, headers)["up_next"]["node_id"]
+    frozen = app.state.now()
+    batches = [
+        ["b0_extra", "b0_0", "b0_1", "b0_2", "b0_3", "b0_4"],
+        *([f"b{i}_{j}" for j in range(5)] for i in range(1, 7)),
+        ["b7_0", "  B0_1  ", "b0_2", "b7_3", "b7_4"],
+        ["b8_0", "b8_1"],
+    ]
+    with app.state.database.sessions() as db:
+        user_id = db.scalar(select(formative_repository.User.id))
+        for batch in batches:
+            formative_repository._record_practice_prompts(
+                db, user_id, node_id, batch, now=frozen
+            )
+        seen = formative_repository._practice_seen_prompts(db, user_id, node_id)
+
+    expected = [
+        "b0_0",
+        "b0_3",
+        "b0_4",
+        *(f"b{i}_{j}" for i in range(1, 7) for j in range(5)),
+        "b7_0",
+        "B0_1",
+        "b0_2",
+        "b7_3",
+        "b7_4",
+        "b8_0",
+        "b8_1",
+    ]
+    assert len(seen) == 40
+    assert seen == expected
+    assert "b0_1" not in seen
+    assert "b0_extra" not in seen
+
+
+def test_search_service_resets_ai_counters_on_empty_query():
+    model = Model([page("https://en.wikipedia.org/wiki/Hash_table", "Hash table")], cost_usd=0.002)
+    ai = AISearch(lambda: model)
+    service = SearchService([ai], max_results=5)
+    service.search(queries=["hash table"])
+    assert ai.last_llm_calls == 1
+    assert ai.last_llm_cost_usd == pytest.approx(0.002)
+    assert service.search(queries=["   "]) == []
+    assert ai.last_llm_calls == 0
+    assert ai.last_llm_cost_usd == 0.0

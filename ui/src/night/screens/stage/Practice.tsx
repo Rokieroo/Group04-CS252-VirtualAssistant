@@ -172,10 +172,29 @@ function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s
     setBusy(true);
     setError(null);
     try {
-      const { questions } = await generatePractice(nodeId, seen.slice(-25));
+      const avoid: string[] = [];
+      let chars = 0;
+      for (const prompt of [...seen].reverse()) {
+        if (avoid.length >= 25) break;
+        if (chars + prompt.length > 4000) continue;
+        avoid.unshift(prompt);
+        chars += prompt.length;
+      }
+      const { questions } = await generatePractice(nodeId, avoid);
       setSet(questions);
       setPicked({});
-      setSeen((s) => [...s, ...questions.map((q) => q.prompt.slice(0, 300))].slice(-25));
+      setSeen((s) => {
+        const next = [...s, ...questions.map((q) => q.prompt.slice(0, 300))];
+        const deduped: string[] = [];
+        const used = new Set<string>();
+        for (const prompt of next.reverse()) {
+          if (used.has(prompt)) continue;
+          used.add(prompt);
+          deduped.push(prompt);
+          if (deduped.length >= 25) break;
+        }
+        return deduped.reverse();
+      });
     } catch (e) {
       setError(e instanceof BackendError && e.status === 429 ? L.aiPracticeLimit : L.aiPracticeFailed);
     } finally {
