@@ -7,6 +7,7 @@ import { nodeMaterials } from "../../../api/materials";
 import type { RoadmapNode } from "../../../api/types";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
+import { checkKey, readUnsaved } from "../../data/unsaved";
 import { useLivingGraph } from "../../graph/LivingGraph";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
@@ -67,9 +68,16 @@ function StageView({
   const L = useLabels();
   const toast = useToast();
   const living = useLivingGraph();
-  const [tab, setTab] = useState<Tab>("sources");
+  // A stage check cut off by an expired session: reopen it with the answers already given.
+  const [resumeCheck] = useState(() => readUnsaved(checkKey(node.id)) !== null);
+  const [tab, setTab] = useState<Tab>(resumeCheck ? "practice" : "sources");
   // A panel stays mounted once opened, so switching tabs keeps a half-done practice or upload.
-  const [opened, setOpened] = useState<ReadonlySet<Tab>>(() => new Set<Tab>(["sources"]));
+  const [opened, setOpened] = useState<ReadonlySet<Tab>>(() => new Set<Tab>(resumeCheck ? ["sources", "practice"] : ["sources"]));
+  useEffect(() => {
+    if (resumeCheck) toast(L.answersRestored);
+    // Once, when the stage opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const openTab = useCallback((next: Tab) => {
     setTab(next);
     setOpened((prev) => (prev.has(next) ? prev : new Set([...prev, next])));
@@ -112,7 +120,7 @@ function StageView({
   const status = override ?? node.status;
   // Mark as studied unlocks once a stage check passed: now (the server's verdict) or before (best score).
   const [checkPassed, setCheckPassed] = useState(() => (node.best_test_score ?? -1) >= PASS_PCT);
-  const [checkStart, setCheckStart] = useState(0);
+  const [checkStart, setCheckStart] = useState(resumeCheck ? 1 : 0);
   const testMe = () => {
     openTab("practice");
     setCheckStart((n) => n + 1);

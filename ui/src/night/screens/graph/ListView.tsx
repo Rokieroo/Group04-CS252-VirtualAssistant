@@ -29,21 +29,21 @@ export function ListView({
   return (
     <div className="card kg-list" role="region" aria-label={t.listView}>
       <table>
-        <caption className="sr-only">Concepts in prerequisite order, with week, status and mastery</caption>
+        <caption className="sr-only">{t.listCaption}</caption>
         <thead>
           <tr>
-            <th scope="col">Concept</th>
-            <th scope="col">Week</th>
-            <th scope="col">Status</th>
+            <th scope="col">{t.colConcept}</th>
+            <th scope="col">{t.colWeek}</th>
+            <th scope="col">{t.colStatus}</th>
             <th scope="col">{t.learnFirst}</th>
-            <th scope="col">Mastery</th>
+            <th scope="col">{t.colMastery}</th>
           </tr>
         </thead>
         <tbody>
           {rows.length === 0 ? (
             <tr>
               <td colSpan={5} className="muted">
-                No concepts match the current filters.
+                {t.noMatches}
               </td>
             </tr>
           ) : (
@@ -55,12 +55,12 @@ export function ListView({
                     {n.title}
                   </button>
                 </td>
-                <td className="mono">{n.week != null ? `W${n.week}` : "—"}</td>
+                <td className="mono">{n.week != null ? t.weekShort(n.week) : "—"}</td>
                 <td>
                   <Status tone={n.tone} label={statusLabel(n.tone, vi, STATUS_LABEL)} />
                 </td>
                 <td className="muted" style={{ fontSize: 12.5 }}>
-                  {prereqs(n.id) || "None"}
+                  {prereqs(n.id) || t.none}
                 </td>
                 <td className="mono">{n.milestone ? "—" : `${Math.round(n.mastery * 100)}%`}</td>
               </tr>

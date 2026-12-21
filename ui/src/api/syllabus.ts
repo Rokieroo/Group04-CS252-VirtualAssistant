@@ -33,7 +33,7 @@ type Parsed = {
   weeks: (Omit<SyllabusDraft["weeks"][number], "topics"> & { topics: (string | ({ title: string } & import("./core").TopicDetail))[] })[];
   assessments: {
     title: string;
-    weight?: number;
+    weight?: number | null;
     due?: string;
     due_week?: number | null;
     due_date?: string;
@@ -65,6 +65,8 @@ export const manuallyReviewable = new Set([
 ]);
 const recalculated = new Set([
   "weights_sum",
+  "weight_range",
+  "missing_weights",
   "week_order",
   "weeks_order",
   "missing_due",
@@ -148,17 +150,32 @@ export function validateDraft(d: SyllabusDraft): Warning[] {
       add("book_empty", "Enter the textbook title.", `textbooks.${i}`);
   });
   if (d.assessments.length) {
-    const sum = d.assessments.reduce((n, a) => n + a.weight, 0);
-    if (
-      !Number.isFinite(sum) ||
-      Math.abs(sum - 100) > 1 + 1e-9 ||
-      d.assessments.some((a) => a.weight < 0 || a.weight > 100)
-    )
+    const weighted = d.assessments.filter((a) => a.weight != null);
+    if (!weighted.length) {
       add(
-        "weights_sum",
-        `Total weight is ${sum}%; expected 100% ± 1.`,
+        "missing_weights",
+        "No assessment weights were specified.",
         "assessments",
+        false,
       );
+    } else {
+      const outOfRange = weighted.some(
+        (a) => !Number.isFinite(a.weight!) || a.weight! < 0 || a.weight! > 100,
+      );
+      if (outOfRange)
+        add(
+          "weight_range",
+          "Each assessment weight must be between 0% and 100%.",
+          "assessments",
+        );
+      const sum = weighted.reduce((n, a) => n + a.weight!, 0);
+      if (!Number.isFinite(sum) || Math.abs(sum - 100) > 1 + 1e-9)
+        add(
+          "weights_sum",
+          `Total weight is ${sum}%; expected 100% ± 1.`,
+          "assessments",
+        );
+    }
   }
   const startRaw = String(d.course?.term_start?.value || "").trim(),
     endRaw = String(d.course?.term_end?.value || "").trim();
@@ -315,7 +332,7 @@ export async function uploadSyllabus(
     })),
     assessments: p.assessments.map((a) => ({
       name: a.title,
-      weight: a.weight ?? 0,
+      weight: a.weight ?? undefined,
       resolved_week: a.resolved_week,
       due_week: a.due_week ?? (a.due?.match(/^(?:week|tuần)\s*(\d+)$/i)
         ? Number(a.due.match(/\d+/)![0])
@@ -361,6 +378,7 @@ export function confirmationPayload(d: SyllabusDraft) {
       assessments: assessments.map((a) => ({
         ...a,
         title: a.name,
+        weight: a.weight ?? null,
         due: a.due_date || (a.due_week ? `week ${a.due_week}` : null),
       })),
       textbooks: d.textbooks.map((b) => ({ ...b, authors: b.author })),
@@ -388,12 +406,36 @@ export async function confirmSyllabus(
   );
   return { ...d, id: saved.id, course_id: id, status: "confirmed" };
 }
+
+/** Sum of the weights the learner can see (unset or unreadable weights add nothing). */
+export const weightTotal = (assessments: SyllabusDraft["assessments"]) =>
+  assessments.reduce((n, a) => n + (a.weight != null && Number.isFinite(a.weight) ? a.weight : 0), 0);
+
+type Named = { id: string; title?: string | null; code?: string | null };
+
+/**
+ * Give a course the title and code its syllabus header names (empty values change nothing).
+ * Returns the renamed course, or null when nothing differed.
+ */
+export async function renameCourse<C extends Named>(course: C, header: { title?: unknown; code?: unknown }): Promise<C | null> {
+  const patch: { title?: string; code?: string } = {};
+  const title = String(header.title ?? "").trim();
+  const code = String(header.code ?? "").trim();
+  if (title && title !== (course.title ?? "").trim()) patch.title = title;
+  if (code && code !== (course.code ?? "").trim()) patch.code = code;
+  if (!Object.keys(patch).length) return null;
+  const saved = await call<C | null>(`/courses/${encodeURIComponent(course.id)}`, { method: "PATCH", body: JSON.stringify(patch) });
+  return saved?.id ? saved : { ...course, ...patch };
+}
+
 export function syllabusError(error: unknown): string {
   if (!(error instanceof BackendError))
     return error instanceof Error
       ? error.message
       : "Something went wrong. Please try again.";
   const codes: Record<string, string> = {
+    syllabus_too_long:
+      "This document is too long (limit 120,000 characters). Upload only the syllabus pages.",
     not_a_syllabus:
       "This does not look like a syllabus. Choose the right document or paste syllabus text.",
     garbled_syllabus:
@@ -462,6 +504,10 @@ export function restoreSavedSyllabus(saved: Syllabus): SyllabusDraft {
       return {
         ...p,
         ...a,
+        weight:
+          p && p.weight === null && a.weight === 0
+            ? undefined
+            : (a.weight ?? p?.weight ?? undefined),
         kind: a.kind ?? p?.kind,
         due_date: a.due_date ?? p?.due_date,
         source_page: a.source_page ?? p?.source_page,

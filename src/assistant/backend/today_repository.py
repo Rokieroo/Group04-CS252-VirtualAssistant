@@ -22,6 +22,7 @@ from app.roadmap import Edge, prerequisites, task_due_at, task_release_at
 from app.roadmap.nodes import DEFAULT_MINUTES
 
 from .catalog_models import RoadmapEdge
+from .gating_repository import DONE_STATUSES
 from .models import (
     Availability,
     BusyBlock,
@@ -34,6 +35,7 @@ from .models import (
 )
 from .recommendations_repository import get_or_generate_nodes_recommendations
 from .roadmap_repository import node_resolved_weeks
+from .routes_reviews import visible_due_cards
 from .schemas import TodayItemOut, TodayOut
 
 SOURCES_PER_ITEM = 2
@@ -137,9 +139,9 @@ def _learner_day(
         edges=_prerequisite_edges(db, list(roadmaps), nodes),
         reviews=[
             DueReview(card.item_id, card.due_at, card.node_id)
+            # The cards the Review page shows, so Today never announces hidden ones (#580).
             for card in db.scalars(
-                select(ReviewCard)
-                .where(ReviewCard.user_id == user.id, ReviewCard.due_at < ends)
+                visible_due_cards(select(ReviewCard), user.id, ends)
                 .order_by(ReviewCard.due_at)
                 .limit(MAX_REVIEWS)
             )
@@ -177,7 +179,7 @@ def _study_node(
     planned_tasks: set[str],
     resolved_week: int | None = None,
 ) -> StudyNode:
-    """Done means completed or already known (#166). A scheduled node keeps its task's
+    """Done means completed, passed, marked as studied or already known (#166, #580). A scheduled node keeps its task's
     deadline and remaining minutes; an unscheduled one counts its weeks from the
     roadmap's creation, as scheduling would, and keeps duration.py's estimate."""
     if task is not None:
@@ -195,7 +197,9 @@ def _study_node(
         title=node.title,
         kind=node.type,
         minutes=left,
-        done=node.known is not None or (task is not None and task.status == "completed"),
+        done=node.known is not None
+        or node.status in DONE_STATUSES
+        or (task is not None and task.status == "completed"),
         due_at=due,
         release_at=task_release_at(node.week, due, resolved_week=resolved_week) if due else None,
         planned_today=task is not None and task.id in planned_tasks,

@@ -3,15 +3,18 @@
  * replan, check-ins, course insights and material uploads for the recorded sample course.
  * The recording has GET /tasks, /schedule … but no writes; these keep writes in sessionStorage.
  */
-import type { Entry, Plan, Task } from "../../../api";
+import type { Entry, Plan, Task, Window as FreeWindow } from "../../../api";
 import type { Roadmap } from "../../../api/types";
 import { previewRoute, previewState, recordedRequest } from "../../data/preview";
+import { BUILTIN_PREPARED_ID, readEnrollment, writeEnrollment } from "./api";
 
 const TASKS = "plan.tasks";
 const ENTRIES = "plan.entries";
+const WINDOWS = "plan.windows";
 const UPLOADS = "plan.uploads";
 const tasks = () => previewState.read<Task[]>(TASKS, []);
 const entries = () => previewState.read<Entry[]>(ENTRIES, []);
+const windows = () => previewState.read<FreeWindow[]>(WINDOWS, []);
 const uid = () => (globalThis.crypto?.randomUUID?.() ?? `p-${Date.now()}-${Math.random().toString(16).slice(2)}`);
 const recorded = async <T>(url: URL, path: string): Promise<T | null> => {
   const res = await recordedRequest(new URL("/api/v1" + path, url).toString());
@@ -49,6 +52,33 @@ previewRoute("PATCH", /^\/tasks\/([^/]+)$/, ({ match, body }) => {
 });
 
 previewRoute("GET", /^\/schedule$/, () => Response.json(entries()));
+previewRoute("GET", /^\/availability$/, () => Response.json(windows()));
+previewRoute("PUT", /^\/availability$/, ({ body }) => {
+  if (!body || body instanceof FormData || !Array.isArray(body.windows)) return undefined;
+  const next: FreeWindow[] = (body.windows as { starts_at: string; ends_at: string }[]).map((w) => ({
+    id: uid(),
+    starts_at: String(w.starts_at),
+    ends_at: String(w.ends_at),
+  }));
+  previewState.write(WINDOWS, next);
+  const now = Date.now();
+  if (!body.keep_sessions) previewState.write(ENTRIES, entries().filter((e) => e.status !== "planned" || Date.parse(e.starts_at) < now));
+  return Response.json(next);
+});
+
+const previewPreparedCourse = (enrolled: boolean) => ({ id: BUILTIN_PREPARED_ID, title: "Getting Started", lessons: [], enrolled });
+previewRoute("GET", /^\/prepared-courses$/, () => Response.json([previewPreparedCourse(readEnrollment())]));
+const setEnrollment = (enrolled: boolean) => ({ match }: { match: RegExpMatchArray }) => {
+  if (decodeURIComponent(match[1]) !== BUILTIN_PREPARED_ID) return notFound();
+  try {
+    writeEnrollment(enrolled);
+    return Response.json(previewPreparedCourse(enrolled));
+  } catch {
+    return Response.json({ detail: "Could not save enrollment in this browser." }, { status: 500 });
+  }
+};
+previewRoute("PUT", /^\/prepared-courses\/([^/]+)\/enrollment$/, setEnrollment(true));
+previewRoute("DELETE", /^\/prepared-courses\/([^/]+)\/enrollment$/, setEnrollment(false));
 
 /** Place each pending task's remaining minutes at 19:00 on the following days. */
 previewRoute("POST", /^\/schedule\/replan$/, ({ body }) => {

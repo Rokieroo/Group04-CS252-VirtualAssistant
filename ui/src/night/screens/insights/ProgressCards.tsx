@@ -108,7 +108,7 @@ export function WeeklyCard({ weekly }: { weekly: ReturnType<typeof useAsync<Awai
     <section className="card" aria-label={L("This week's progress", "Tiến độ tuần này")}>
       <div className="row between">
         <h3>{L("This week", "Tuần này")}</h3>
-        <a href={href("recap")} className="faint" style={{ fontSize: 12.5 }}>
+        <a href={href("recap")} className="faint pl-recap" style={{ fontSize: 12.5 }}>
           {L("Weekly recap →", "Tổng kết tuần →")}
         </a>
       </div>

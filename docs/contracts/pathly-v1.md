@@ -12,7 +12,10 @@
   - **Gating & Progress Edge-Case Rules (`PTH-12`):**
     1. *Unlocking:* `self_marked` records manual study progress but does **not** unlock gated next stages; only `verified_passed` (`>= 70%`) or placement `known` unlocks the next gated stage.
     2. *Retake:* Once a stage is `verified_passed`, retaking the test with a lower score never downgrades status and always keeps the highest `best_test_score`.
-    3. *Course `progress_pct`:* Computed as `round(completed_canonical_stages / total_canonical_stages * 100)` where `completed` = `verified_passed` or `self_marked` (`user_custom` topics do not inflate or dilute canonical syllabus progress).
+    3. *Course `progress_pct`:* Computed as `round(completed_canonical_stages / total_canonical_stages * 100)` where `completed` = `verified_passed` or `self_marked` (`user_custom` topics do not inflate or dilute canonical syllabus progress, and milestones such as exams are not stages, #580).
+    4. *Retake questions:* Grading shows every answer, so the first `GET .../assessment` after a graded attempt returns a new question set (#579). An ungraded set stays the same between reads.
+    5. *Syllabus-only courses:* When the course has no study material, questions test the stage's topic and cite the syllabus line that names it (`source_page` + `quote`); the `explanation` must say why the answer is right (#579).
+    6. *Entry test:* A right answer marks its own topic as tested. A whole course counts as known only after at least 3 questions about it (#583).
   - **LLM Telemetry (`#327`):** AI-backed endpoints include additive `provider: "llm" | "offline"` and `fallback_reason: str | None` so callers and QA can distinguish live model execution from deterministic offline fallbacks.
 - **Note on Examples:** Specific values in the payloads below (`CS163`, `Hash Tables`, `Week 6`, scores, etc.) are **illustrative examples only** — the **JSON field names, types, endpoints, and enums** are the binding contract for all teams.
 
@@ -76,6 +79,7 @@ Both `university` (IT/CS) and `k12` (THPT Việt Nam) share the exact same layou
 ```
 
 - `self_level` uses `proficiency_level` (`"basic" | "intermediate" | "advanced"`).
+- A goal no course of the track covers ("learn to cook") returns `422 {"detail": "goal_not_covered"}` instead of a quiz.
 
 **Response (`200 OK`):**
 

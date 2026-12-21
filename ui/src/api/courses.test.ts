@@ -178,14 +178,16 @@ describe("concept extraction against the real backend", () => {
     expect(api.store.has("pathly.session")).toBe(false);
 
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
-    await expect(api.uploadSource("CSC10014", pdf())).rejects.toThrow("Cannot reach the server");
+    await expect(api.uploadSource("CSC10014", pdf())).rejects.toThrow("Cannot reach Pathly. Check your connection and try again.");
   });
 
-  it("still rejects a non-PDF before any request", async () => {
+  it("rejects unsupported formats before any request and allows plain-text (.txt)", async () => {
     const api = await live(happyBackend);
-    const text = new File(["hi"], "notes.txt", { type: "text/plain" });
-    await expect(api.uploadSource("CSC10014", text)).rejects.toEqual(new api.ApiError("not_pdf"));
+    const md = new File(["# hi"], "notes.md", { type: "text/markdown" });
+    await expect(api.uploadSource("CSC10014", md)).rejects.toEqual(new api.ApiError("not_pdf"));
     expect(api.calls).toEqual([]);
+    const text = new File(["hi"], "notes.txt", { type: "text/plain" });
+    await expect(api.uploadSource("CSC10014", text)).resolves.toMatchObject({ status: "processed" });
   });
 });
 

@@ -15,10 +15,12 @@
 import { BackendError, call, session } from "../../../api/backend";
 import { liveCoreService, type RoadmapDraft, type SyllabusDraft, type Warning } from "../../../api/core";
 import { readPages } from "../../../api/demoParser";
-import { syllabusError, validateDraft } from "../../../api/syllabus";
+import { renameCourse, syllabusError, validateDraft } from "../../../api/syllabus";
+import { applySyllabusChanges, fetchSyllabusChanges } from "../../../api/syllabusUpdate";
+import type { Roadmap } from "../../../api/types";
 import type { Level } from "../../../auth";
-import type { Course } from "../../data/AppData";
-import { generateRoadmap } from "../../data/generate";
+import { latestRoadmap, type Course } from "../../data/AppData";
+import { generateRoadmap, withEdges } from "../../data/generate";
 import { keepDraft } from "./drafts";
 
 export type Kind = "auto" | "subject" | "curriculum";
@@ -70,7 +72,7 @@ const CURRICULUM_WORDS = /curriculum|programme|program of study|study plan|chư�
 
 /** True when a text reads like a degree plan: many different course codes and plan words. */
 export function looksLikeCurriculum(text: string) {
-  const codes = new Set((text.match(/\b[A-Z]{2,5}\s?\d{3,4}[A-Z]?\b/g) ?? []).map((c) => c.replace(/\s/g, "")));
+  const codes = new Set((text.match(/\b[A-Z]{2,5}\s?\d{3,5}[A-Z]?\b/g) ?? []).map((c) => c.replace(/\s/g, "")));
   return codes.size >= 6 && CURRICULUM_WORDS.test(text);
 }
 
@@ -114,7 +116,7 @@ export function findDuplicateCourse(courses: Course[] | null | undefined, input:
 }
 
 const K12_CUE = /\b(thpt|gdtx|lớp\s*(?:10|11|12)|lop\s*(?:10|11|12)|toán\s*(?:10|11|12)|toan\s*(?:10|11|12)|vật\s*l[ýí]\s*(?:10|11|12)|hóa\s*học\s*(?:10|11|12)|ngữ\s*văn\s*(?:10|11|12)|tiếng\s*anh\s*(?:10|11|12)|trung\s*học\s*phổ\s*thông)\b/i;
-const UNI_CUE = /\b(university|đại\s*học|dai\s*hoc|tín\s*chỉ|credits?|clo\s*\d|[A-Z]{2,5}\s?\d{3,4}[A-Z]?)\b/i;
+const UNI_CUE = /\b(university|đại\s*học|dai\s*hoc|tín\s*chỉ|credits?|clo\s*\d|[A-Z]{2,5}\s?\d{3,5}[A-Z]?)\b/i;
 
 /** Returns a soft warning key when the file/text clearly looks meant for the other account level (#443). */
 export function detectLevelMismatch(accountLevel: Level, input: File | string): "k12_uploaded_uni" | "uni_uploaded_k12" | null {
@@ -126,8 +128,15 @@ export function detectLevelMismatch(accountLevel: Level, input: File | string): 
   return null;
 }
 
+const DEFINITIVE_REFUSAL = new Set([400, 413, 415, 422]);
+
+/** True when the server definitively rejected the file or content and retrying it cannot help. */
+export function isDefinitiveRefusal(e: unknown): boolean {
+  return e instanceof BackendError && DEFINITIVE_REFUSAL.has(e.status);
+}
+
 export type CourseOutcome =
-  | { status: "built"; course: Course; draft: SyllabusDraft; roadmap: RoadmapDraft; pages: number }
+  | { status: "built"; course: Course; draft: SyllabusDraft; roadmap: RoadmapDraft; pages: number; progressKept?: boolean }
   | { status: "review"; course: Course; draft: SyllabusDraft; warnings: Warning[] };
 
 export { draftKey } from "./drafts";
@@ -220,35 +229,57 @@ export async function runCoursePipeline(
   if (typeof input === "string") checkText(input);
   else checkFile(input);
   const { title, code } = courseNaming(input);
+  const createdHere = !existing;
   guard.check();
-  const course =
+  let course =
     existing ??
     (await call<Course>("/courses", {
       method: "POST",
       body: JSON.stringify({ title, ...(code ? { code } : {}), level }),
     }));
   onCourse?.(course);
-  let storedAs: string | undefined;
+  let draft: SyllabusDraft;
   let pages = 1;
-  if (typeof input !== "string") {
-    const body = new FormData();
-    body.append("file", input);
-    body.append("kind", "syllabus");
-    guard.check();
-    const up = await call<{ file_name: string; pages: number; warning?: string | null }>(
-      `/courses/${encodeURIComponent(course.id)}/sources`,
-      { method: "POST", body },
-    );
-    if (up.warning === "scanned_pdf") throw new BackendError(422, "scanned_pdf");
-    storedAs = up.file_name;
-    pages = up.pages;
-  }
-  step(0, typeof input === "string" ? undefined : `${pages} page${pages === 1 ? "" : "s"}`);
+  try {
+    let storedAs: string | undefined;
+    if (typeof input !== "string") {
+      const body = new FormData();
+      body.append("file", input);
+      body.append("kind", "syllabus");
+      guard.check();
+      const up = await call<{ file_name: string; pages: number; warning?: string | null }>(
+        `/courses/${encodeURIComponent(course.id)}/sources`,
+        { method: "POST", body },
+      );
+      if (up.warning === "scanned_pdf") throw new BackendError(422, "scanned_pdf");
+      storedAs = up.file_name;
+      pages = up.pages;
+    }
+    step(0, typeof input === "string" ? undefined : `${pages} page${pages === 1 ? "" : "s"}`);
 
-  // storedAs: parse the copy just stored instead of uploading the file a second time.
-  guard.check();
-  const draft = await liveCoreService.upload(input, { courseId: course.id, goals, storedAs });
-  step(1, `${draft.weeks.length} weeks · ${draft.outcomes.length} outcomes · ${draft.assessments.length} assessments`);
+    // storedAs: parse the copy just stored instead of uploading the file a second time.
+    guard.check();
+    draft = await liveCoreService.upload(input, { courseId: course.id, goals, storedAs });
+    step(1, `${draft.weeks.length} weeks · ${draft.outcomes.length} outcomes · ${draft.assessments.length} assessments`);
+  } catch (e) {
+    if (createdHere && isDefinitiveRefusal(e) && guard.ok()) {
+      await call(`/courses/${encodeURIComponent(course.id)}?confirm=true`, { method: "DELETE" }).catch(() => {});
+    }
+    throw e;
+  }
+
+  if (createdHere) {
+    try {
+      guard.check();
+      const renamed = await renameCourse(course, { title: draft.course?.title?.value, code: draft.course?.code?.value });
+      if (renamed) {
+        course = renamed;
+        onCourse?.(course);
+      }
+    } catch (e) {
+      if (e instanceof SessionChanged) throw e; // naming is best effort: the build goes on
+    }
+  }
 
   const blocking = validateDraft(draft).filter((w) => w.blocking);
   if (blocking.length) {
@@ -261,6 +292,23 @@ export async function runCoursePipeline(
   guard.check();
   const saved = await liveCoreService.confirm(draft);
   step(2);
+  if (existing) {
+    // Updating a course keeps its roadmap (and the learner's progress on it): apply the changes.
+    guard.check();
+    const current = latestRoadmap(await call<Roadmap[]>(`/courses/${encodeURIComponent(course.id)}/roadmaps`));
+    if (current) {
+      guard.check();
+      const { changes } = await fetchSyllabusChanges(current.id);
+      guard.check();
+      const updated = changes.length ? await applySyllabusChanges(current.id, changes.map((c) => c.key)) : current;
+      guard.check();
+      const { roadmap } = await withEdges(updated);
+      const topics = roadmap.nodes.filter((n) => n.type === "topic").length;
+      step(3, `${topics} stage${topics === 1 ? "" : "s"}`);
+      step(4, `${roadmap.edges.length} link${roadmap.edges.length === 1 ? "" : "s"}`);
+      return { status: "built", course, draft: saved, roadmap, pages, progressKept: true };
+    }
+  }
   guard.check();
   // The server commits the roadmap before it answers: a failed edges read afterwards is not a
   // failed build (a retry would generate a second roadmap).
@@ -336,6 +384,10 @@ export function describeProblem(e: unknown, { vi = false, file, curriculum = fal
     return vi
       ? { kind: "text", title: "Tài liệu có hơn 200.000 ký tự, quá dài để đọc một lần.", detail: "Hãy tải lên bản ngắn hơn, ví dụ chỉ danh sách môn học và điều kiện tiên quyết." }
       : { kind: "text", title: "This document has more than 200,000 characters of text, too long to read at once.", detail: "Upload a shorter version, for example only the course list and prerequisites." };
+  if (code === "syllabus_too_long")
+    return vi
+      ? { kind: "text", title: "Tài liệu vượt quá giới hạn 120.000 ký tự nên quá dài.", detail: "Hãy chỉ tải lên các trang đề cương (hoặc dán phần nội dung đề cương)." }
+      : { kind: "text", title: "This document is too long (limit 120,000 characters).", detail: "Upload only the syllabus pages, or paste the syllabus section instead." };
   if (code === "file_too_large" || err?.status === 413)
     return vi
       ? { kind: "big", title: mb ? `Tệp nặng ${mb} MB. Giới hạn là 20 MB.` : "Tệp vượt quá 20 MB.", detail: "Hãy nén PDF, hoặc chỉ tải lên các trang đề cương." }

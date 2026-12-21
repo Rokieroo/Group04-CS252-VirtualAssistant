@@ -22,6 +22,10 @@ from app.roadmap import (
     week_topics,
 )
 from app.roadmap.program import _filter_cycle_free_edges
+from app.syllabus.classifier import (
+    extract_program_curriculum_fallback,
+    strip_course_metadata,
+)
 from app.syllabus.synthetic_codes import (
     is_generated_course_code,
     legacy_arrow_course_code,
@@ -728,9 +732,63 @@ def _resolve_raw_courses(payload: dict) -> tuple[list[dict], list[dict]]:
     raw_courses = list(payload.get("courses") or [])
     raw_edges = list(payload.get("edges") or [])
     if not raw_courses and (payload.get("raw_text") or "").strip():
-        extracted_courses, extracted_edges = extract_program_curriculum(
-            str(payload["raw_text"])
-        )
+        raw_text = str(payload["raw_text"])
+        extracted_courses, extracted_edges = extract_program_curriculum(raw_text)
+        if not any(c.get("synthetic") for c in extracted_courses):
+            seen_edges = {
+                (
+                    str(e.get("parent_course_code") or "").strip().upper(),
+                    str(e.get("child_course_code") or "").strip().upper(),
+                )
+                for e in extracted_edges
+            }
+            by_code: dict[str, dict] = {}
+            cleaned_courses: list[dict] = []
+            for course in extracted_courses:
+                code = str(course.get("code") or "").strip().upper()
+                title, credits, row_prereqs = strip_course_metadata(
+                    str(course.get("title") or "")
+                )
+                updated = {
+                    **course,
+                    "title": title or str(course.get("title") or "").strip(),
+                    "credits": course.get("credits") if course.get("credits") is not None else credits,
+                }
+                if code:
+                    by_code[code] = updated
+                cleaned_courses.append(updated)
+                for parent in row_prereqs:
+                    if code and parent != code and (parent, code) not in seen_edges:
+                        seen_edges.add((parent, code))
+                        extracted_edges.append(
+                            {
+                                "parent_course_code": parent,
+                                "child_course_code": code,
+                                "origin": "curriculum_seed",
+                                "reason": f"Curriculum specifies {parent} as prerequisite for {code}.",
+                            }
+                        )
+            fb_courses, fb_edges = extract_program_curriculum_fallback(raw_text)
+            for fb in fb_courses:
+                code = str(fb.get("code") or "").strip().upper()
+                if code and code in by_code:
+                    if by_code[code].get("credits") is None and fb.get("credits") is not None:
+                        by_code[code]["credits"] = fb["credits"]
+                    if by_code[code].get("semester") is None and fb.get("semester") is not None:
+                        by_code[code]["semester"] = fb["semester"]
+                else:
+                    if code:
+                        by_code[code] = fb
+                    cleaned_courses.append(fb)
+            for edge in fb_edges:
+                pair = (
+                    str(edge.get("parent_course_code") or "").strip().upper(),
+                    str(edge.get("child_course_code") or "").strip().upper(),
+                )
+                if pair not in seen_edges:
+                    seen_edges.add(pair)
+                    extracted_edges.append(edge)
+            extracted_courses = cleaned_courses
         raw_courses = extracted_courses
         if not raw_edges:
             raw_edges = extracted_edges
@@ -788,8 +846,8 @@ def will_invoke_program_import_llm(
     """Return True iff importing ``payload`` will invoke ``llm`` for prerequisite linking."""
     if not payload.get("auto_link_prereqs", True) or not can_invoke_llm(llm):
         return False
-    raw_courses, _ = _resolve_raw_courses(payload)
-    if not raw_courses:
+    raw_courses, raw_edges = _resolve_raw_courses(payload)
+    if not raw_courses or raw_edges:
         return False
     existing_courses = list(
         db.scalars(select(Course).where(Course.owner_id == user.id))
@@ -1050,7 +1108,12 @@ def import_program_curriculum(
     _save_course_edges(db, user.id, accepted)
 
     imported_ids = {c.id for c in imported_courses}
-    if payload.get("auto_link_prereqs", True) and imported_ids and len(all_user_courses) >= 2:
+    if (
+        payload.get("auto_link_prereqs", True)
+        and not raw_edges
+        and imported_ids
+        and len(all_user_courses) >= 2
+    ):
         current_pairs = _existing_course_edges(db, all_ids)
         inferred, _, _ = propose_course_prerequisites(
             [{"id": c.id, "code": c.code or "", "title": c.title} for c in all_user_courses],

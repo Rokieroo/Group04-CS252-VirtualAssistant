@@ -595,3 +595,54 @@ describe("rows a schedule repeats on purpose", () => {
     ).toContain("due_outside_weeks");
   });
 });
+
+describe("assessment weight edge cases and syllabus_too_long (bugs 4 & 6)", () => {
+  it("reports out-of-range weights without claiming total weight is 100% expected 100% ± 1", () => {
+    const warnings = validateDraft({
+      ...valid(),
+      assessments: [
+        { name: "HW", weight: -10, due_week: 1 },
+        { name: "Final", weight: 110, due_week: 2 },
+        { name: "Bonus", weight: 0, due_week: 2 },
+      ],
+    });
+    expect(warnings.map((w) => w.code)).toContain("weight_range");
+    expect(warnings.map((w) => w.code)).not.toContain("weights_sum");
+    expect(warnings.find((w) => w.code === "weight_range")?.blocking).toBe(true);
+  });
+
+  it("does not block when all assessments have empty/null weights, but requires 100% when some have weights", async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      reply({
+        ...preview,
+        warnings: [],
+        parsed: {
+          ...preview.parsed,
+          assessments: [
+            { title: "Midterm", weight: null, due_week: 1, source_page: 2 },
+            { title: "Final", due_week: 2, source_page: 2 },
+          ],
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const parsed = await uploadSyllabus("Unweighted syllabus");
+    expect(parsed.assessments.map((a) => a.weight)).toEqual([undefined, undefined]);
+    const unweightedWarnings = validateDraft(parsed);
+    expect(unweightedWarnings.filter((w) => w.blocking)).toEqual([]);
+    expect(unweightedWarnings.find((w) => w.code === "missing_weights")?.blocking).toBe(false);
+
+    const partial = validateDraft({
+      ...parsed,
+      assessments: [
+        { name: "Midterm", weight: 40, due_week: 1 },
+        { name: "Final", weight: undefined, due_week: 2 },
+      ],
+    });
+    expect(partial.find((w) => w.code === "weights_sum")?.blocking).toBe(true);
+  });
+
+  it("maps syllabus_too_long in syllabusError", () => {
+    expect(syllabusError(new BackendError(422, "syllabus_too_long"))).toMatch(/120,000 characters/);
+  });
+});

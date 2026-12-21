@@ -2,7 +2,6 @@ import "./preview";
 import "./program.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackendError, errorMessage } from "../../../api/backend";
-import { ApiError } from "../../../api/courses";
 import type { SyllabusDraft } from "../../../api/core";
 import { syllabusError } from "../../../api/syllabus";
 import { useApp } from "../../data/AppData";
@@ -12,6 +11,7 @@ import { navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Chip, Empty, Skeleton, useToast } from "../../ui/kit";
 import { scrollBehavior } from "../../ui/motion";
+import { formatUploadError, stageLabels } from "../stage/labels";
 import { CourseCard, type CardActions } from "./CourseCard";
 import {
   courseName,
@@ -62,16 +62,6 @@ const saveHint = (courseId: string, name: string, kind: MatKind) => {
     /* hints are only a nicety */
   }
 };
-
-function materialError(e: unknown, vi: boolean) {
-  if (e instanceof ApiError) {
-    if (e.code === "not_pdf" || e.code === "unsupported_type")
-      return vi ? "Chỉ nhận tệp PDF, DOCX, PPTX hoặc ảnh." : "Use a PDF, DOCX, PPTX or image file.";
-    if (e.code === "file_too_large") return vi ? "Tệp lớn hơn 20 MB." : "The file is larger than 20 MB.";
-    if (e.code === "upload_in_progress") return vi ? "Tệp đang được xử lý, thử lại sau ít phút." : "That file is still being processed. Try again in a moment.";
-  }
-  return syllabusError(e);
-}
 
 /**
  * Your roadmap (#337): every course of the programme by tier, with what each still needs.
@@ -211,10 +201,12 @@ export default function Program() {
       setFlag(c.id, kind);
       setErr(c.id, null);
       let added = 0;
+      let current = files[0]?.name ?? "";
       const scanned: string[] = [];
       try {
         for (const file of kind === "syllabus" ? files.slice(0, 1) : files) {
           guard.check();
+          current = file.name;
           if (kind === "syllabus") {
             const draft = await addSyllabus(c.id, file, guard);
             if (!guard.ok()) return true;
@@ -256,7 +248,7 @@ export default function Program() {
           );
       } catch (e) {
         if (!guard.ok()) return true;
-        setErr(c.id, kind === "syllabus" ? syllabusError(e) : materialError(e, vi));
+        setErr(c.id, kind === "syllabus" ? syllabusError(e) : formatUploadError(e, current, stageLabels(vi)));
       } finally {
         locks.current.delete(c.id);
         setFlag(c.id, null);

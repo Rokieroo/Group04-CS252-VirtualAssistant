@@ -889,17 +889,19 @@ def test_formative_cards_stay_attached_to_owning_stage_with_shared_concept(app, 
             list(db.scalars(select(ReviewLog).where(ReviewLog.node_id == stage_a)))
         )
 
-    # Repeat submit on Stage A updates Stage A's cards without touching Stage B's cards.
-    _fetch_and_submit(stage_a)
+    # A retake on Stage A gets its own questions (#579): Stage A's cards are updated and
+    # extended without touching Stage B's cards.
+    items_a2 = _fetch_and_submit(stage_a)
+    assert set(items_a2).isdisjoint(items_a)
     with app.state.database.sessions() as db:
         cards_a2 = list(db.scalars(select(ReviewCard).where(ReviewCard.node_id == stage_a)))
         cards_b2 = list(db.scalars(select(ReviewCard).where(ReviewCard.node_id == stage_b)))
-        assert sorted(c.item_id for c in cards_a2) == sorted(items_a)
+        assert sorted(c.item_id for c in cards_a2) == sorted(items_a + items_a2)
         assert sorted(c.item_id for c in cards_b2) == sorted(items_b)
         logs_a_after = len(
             list(db.scalars(select(ReviewLog).where(ReviewLog.node_id == stage_a)))
         )
-        assert logs_a_after == logs_a_before + len(items_a)
+        assert logs_a_after == logs_a_before + len(items_a) + len(items_a2)
 
 
 # --- Item D: Schedule-only cards excluded from /reviews/due BEFORE LIMIT ------------------

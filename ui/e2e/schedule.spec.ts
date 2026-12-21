@@ -6,7 +6,7 @@ test("Schedule & Insights: today tasks, custom task creation, and study-test ins
   const errors = trackPageErrors(page);
   await page.goto("/#schedule");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Schedule");
-  await expect(page.getByText(/Free time: [1-9][\d.]* h\/week/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Set free time", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Your tasks" })).toBeVisible();
 
   await page.getByRole("button", { name: "Add task" }).click();

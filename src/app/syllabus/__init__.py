@@ -31,6 +31,7 @@ from app.syllabus.preview import (
     GarbledSyllabus,
     InvalidSyllabusResponse,
     SyllabusPreview,
+    SyllabusTooLong,
     preview_syllabus,
     validate_syllabus,
 )
@@ -51,6 +52,7 @@ __all__ = [
     "SyllabusDraft",
     "SyllabusParts",
     "SyllabusPreview",
+    "SyllabusTooLong",
     "SyllabusWarning",
     "TextbookBlock",
     "check_syllabus",

@@ -5,10 +5,11 @@ import { useApp, useT } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
 import { SignOutButton } from "../../shell/SignOutButton";
-import { Alert, Button, Card, Head, Kicker, Seg, Skeleton, ThemeIcon, useToast } from "../../ui/kit";
+import { Alert, Button, Card, Head, Kicker, Modal, Seg, Skeleton, ThemeIcon, useToast } from "../../ui/kit";
 import "./account.css";
 import { ACCENTS, THEMES, accentSwatch, setAccent, setThemeMode, useAccent, useThemeMode } from "../../theme/theme";
 import {
+  adultConfirmCopy,
   girlfriendAccess,
   modeOptions,
   MOODS,
@@ -107,8 +108,10 @@ export default function Settings() {
   const [lastMode, setLastMode] = useState<ActiveMode>(mode === "off" ? "buddy" : mode);
   const [minaBusy, setMinaBusy] = useState(false);
   const [minaError, setMinaError] = useState("");
+  const [confirmAdult, setConfirmAdult] = useState(false);
   const [mood, setMood] = useState<Mood>(readMood);
   const modes = modeOptions(vi, access);
+  const adultCopy = adultConfirmCopy(vi);
 
   // PATCH /me answers a UserOut without `girlfriend_access`: keep the profile's value so the
   // Girlfriend option (and the mode itself) don't vanish after any save.
@@ -119,12 +122,16 @@ export default function Settings() {
     return merged;
   }
 
-  async function chooseMode(next: CompanionMode) {
+  async function chooseMode(next: CompanionMode, adultConfirmed = false) {
     if (minaBusy || next === mode) return;
+    if (next === "girlfriend" && access === "confirm" && !adultConfirmed) {
+      setConfirmAdult(true);
+      return;
+    }
     setMinaBusy(true);
     setMinaError("");
     try {
-      const saved = await saveCompanionMode(next, access);
+      const saved = await saveCompanionMode(next, access, adultConfirmed);
       // Remember the mode being left, so turning Mina back on restores it.
       setLastMode(next === "off" ? (mode === "off" ? lastMode : (mode as ActiveMode)) : (next as ActiveMode));
       app.setUser(keepProfile(saved));
@@ -199,7 +206,7 @@ export default function Settings() {
                   type="range"
                   min={2}
                   max={30}
-                  step={0.5}
+                  step={1}
                   value={time.weeklyHours}
                   aria-label={t("Free hours per week", "Số giờ rảnh mỗi tuần")}
                   onChange={(e) => {
@@ -237,13 +244,13 @@ export default function Settings() {
                 <b>{t("Pick free slots on a calendar", "Chọn giờ rảnh trên lịch")}</b>
                 <div className="muted acc-hint">{t("Instead of a weekly total.", "Thay cho tổng số giờ mỗi tuần.")}</div>
               </div>
-              <Button sm href="#schedule">
-                {t("Open schedule", "Mở lịch học")}
+              <Button sm href="#schedule/free-time">
+                {t("Set free time", "Đặt giờ rảnh")}
               </Button>
             </div>
             <div className="set-row">
               <div>
-                <b>{t("Monday reminder & Sunday recap", "Nhắc thứ Hai & tổng kết Chủ nhật")}</b>
+                <b>{t("Sunday recap reminder", "Nhắc tổng kết Chủ nhật")}</b>
                 {reminderError && <div className="acc-hint" style={{ color: "var(--red)" }} role="alert">{reminderError}</div>}
               </div>
               {prefs.loading && !prefs.data ? (
@@ -254,7 +261,7 @@ export default function Settings() {
                   className="switch"
                   role="switch"
                   aria-checked={Boolean(prefs.data?.weekly_reminder)}
-                  aria-label={t("Weekly messages", "Tin nhắn hằng tuần")}
+                  aria-label={t("Sunday recap reminder", "Nhắc tổng kết Chủ nhật")}
                   disabled={!prefs.data || reminderBusy}
                   onClick={() => void toggleReminder()}
                 />
@@ -295,7 +302,7 @@ export default function Settings() {
                   </div>
                   <Seg
                     label={t("Mina's mode", "Chế độ của Mina")}
-                    options={modes.map((m) => [m.id, m.label] as const)}
+                    options={modes.map((m) => [m.id, m.id === "girlfriend" && access === "confirm" ? `${m.label} (18+)` : m.label] as const)}
                     value={mode as ActiveMode}
                     onChange={(v) => void chooseMode(v)}
                   />
@@ -429,6 +436,33 @@ export default function Settings() {
           </div>
         </Card>
       </div>
+      {confirmAdult && (
+        <Modal title={adultCopy.title} onClose={() => setConfirmAdult(false)}>
+          <div className="stack">
+            <div>
+              <h3>{adultCopy.title}</h3>
+              <p className="muted" style={{ fontSize: 13, margin: "4px 0 0" }}>
+                {adultCopy.body}
+              </p>
+            </div>
+            <div className="row" style={{ justifyContent: "flex-end" }}>
+              {/* Cancel comes first, so the dialog opens with focus on the safe choice. */}
+              <Button variant="ghost" onClick={() => setConfirmAdult(false)}>
+                {adultCopy.cancel}
+              </Button>
+              <Button
+                disabled={minaBusy}
+                onClick={() => {
+                  setConfirmAdult(false);
+                  void chooseMode("girlfriend", true);
+                }}
+              >
+                {adultCopy.confirm}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

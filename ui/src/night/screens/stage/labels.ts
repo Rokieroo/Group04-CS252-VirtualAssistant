@@ -1,3 +1,6 @@
+import { BackendError, errorMessage } from "../../../api/backend";
+import { ApiError } from "../../../api/courses";
+import { ERRORS } from "../../../concepts";
 import { useApp } from "../../data/AppData";
 
 /**
@@ -54,6 +57,7 @@ const EN = {
   report: "Report",
   reported: "Thanks. We’ll re-check this source.",
   thanks: "Thanks for the feedback.",
+  feedbackFailed: "Could not save feedback.",
   feedbackUnavailable: "Feedback for this source is not available yet.",
   ungrounded: "This check is missing its source citations",
   ungroundedSub: "Every question must quote the page it comes from. Try again later or study from the sources.",
@@ -74,7 +78,8 @@ const EN = {
   license: "License",
   kinds: { mcq: "Multiple Choice", numeric: "Numeric", short: "Short Answer", proof: "Proof", code: "Code" } as Record<string, string>,
   // practice
-  practiceLine: "Every item is copied from a cited source. Pathly never writes questions.",
+  practiceLine: "Every item is copied from a cited source.",
+  checkLine: "Questions are written by AI for this stage. Each one cites the page it is based on.",
   startPractice: "Start practice",
   noExercises: "No cited exercises for this stage yet",
   noExercisesSub: "Add a past exam or problem set in My files and its exercises show up here.",
@@ -114,14 +119,24 @@ const EN = {
   noQuestions: "No stage check for this stage yet",
   noQuestionsSub: "We only ask questions copied from a cited source, and none are ready for this stage.",
   answerAll: "Answer every question to submit.",
+  answersRestored: "Your answers are back. Finish the check and submit.",
   basicSources: "Start with these",
   // files
   filesEmpty: "No files for this stage yet.",
   dropTitle: "Add slides, notes or past exams",
-  dropSub: "They rank above web sources for answers and practice.",
+  dropSub: "PDF, DOCX, PPTX, JPG/PNG or TXT. They rank above web sources for answers and practice.",
   choose: "Choose files",
   uploading: (n: string) => `Uploading ${n}…`,
   added: (n: number) => `Added ${n} file${n > 1 ? "s" : ""} to this stage.`,
+  unreadableSaved: (names: string, many: boolean) =>
+    many
+      ? `Saved ${names}, but their text could not be read, so they will not be used for questions.`
+      : `Saved ${names}, but its text could not be read, so it will not be used for questions.`,
+  unreadableTag: "text not readable",
+  // The upload error sentences the rest of the app shows (concepts.ts), plus a lost connection.
+  uploadErrors: { ...ERRORS, unreachable: "Cannot reach Pathly. Check your connection and try again." } as Record<string, string>,
+  uploadFailed: (name: string) => `Could not upload ${name}.`,
+  updateFileFailed: "Could not update this file.",
   belongs: (f: string) => `Does ${f} belong to this stage?`,
   attach: "Attach",
   skip: "Skip",
@@ -153,6 +168,7 @@ const EN = {
 };
 export type StageLabels = typeof EN;
 
+const VI_UNSUPPORTED = "Chỉ hỗ trợ tệp PDF, DOCX, PPTX, ảnh JPG/PNG và văn bản thuần (.txt).";
 const VI: StageLabels = {
   ...EN,
   stage: "Chặng",
@@ -202,6 +218,7 @@ const VI: StageLabels = {
   report: "Báo cáo",
   reported: "Cảm ơn bạn. Pathly sẽ kiểm tra lại nguồn này.",
   thanks: "Cảm ơn góp ý của bạn.",
+  feedbackFailed: "Không thể gửi phản hồi.",
   feedbackUnavailable: "Chưa thể gửi góp ý cho nguồn này.",
   ungrounded: "Bài kiểm tra này thiếu trích dẫn nguồn",
   ungroundedSub: "Mỗi câu hỏi phải trích đúng trang nguồn. Hãy thử lại sau hoặc học từ các nguồn.",
@@ -221,7 +238,8 @@ const VI: StageLabels = {
   verifiedTag: "đã xác minh",
   license: "Giấy phép",
   kinds: { mcq: "Trắc nghiệm", numeric: "Tính số", short: "Trả lời ngắn", proof: "Chứng minh", code: "Lập trình" },
-  practiceLine: "Mọi câu đều chép từ nguồn có trích dẫn. Pathly không tự viết câu hỏi.",
+  practiceLine: "Mọi câu đều chép từ nguồn có trích dẫn.",
+  checkLine: "Các câu hỏi do AI tạo cho chặng học này. Mỗi câu đều trích dẫn trang tài liệu làm căn cứ.",
   startPractice: "Bắt đầu luyện tập",
   noExercises: "Chặng này chưa có bài tập có trích dẫn",
   noExercisesSub: "Thêm đề cũ hoặc bài tập ở tab Tệp của tôi để có bài luyện ở đây.",
@@ -260,13 +278,29 @@ const VI: StageLabels = {
   noQuestions: "Chặng này chưa có bài kiểm tra",
   noQuestionsSub: "Pathly chỉ dùng câu hỏi chép từ nguồn có trích dẫn, và chặng này chưa có câu nào.",
   answerAll: "Trả lời hết các câu để nộp bài.",
+  answersRestored: "Đã khôi phục các câu bạn trả lời. Hãy làm tiếp rồi nộp bài.",
   basicSources: "Bắt đầu với các nguồn này",
   filesEmpty: "Chặng này chưa có tệp nào.",
   dropTitle: "Thêm slide, ghi chú hoặc đề cũ",
-  dropSub: "Tệp của bạn được ưu tiên hơn nguồn web khi trả lời và luyện tập.",
+  dropSub: "PDF, DOCX, PPTX, ảnh JPG/PNG hoặc TXT. Tệp của bạn được ưu tiên hơn nguồn web khi trả lời và luyện tập.",
   choose: "Chọn tệp",
   uploading: (n) => `Đang tải ${n}…`,
   added: (n) => `Đã thêm ${n} tệp vào chặng này.`,
+  unreadableSaved: (names) => `Đã lưu ${names}, nhưng không đọc được chữ nên sẽ không dùng để tạo câu hỏi.`,
+  unreadableTag: "không đọc được chữ",
+  uploadErrors: {
+    not_pdf: VI_UNSUPPORTED,
+    unsupported_type: VI_UNSUPPORTED,
+    file_too_large: "Tệp này lớn hơn 20 MB. Hãy chia nhỏ hoặc nén trước khi tải lên.",
+    invalid_pdf: "Tệp PDF này bị hỏng hoặc không mở được.",
+    invalid_file: "Tệp này bị hỏng hoặc không có văn bản đọc được.",
+    scanned_pdf: "Không đọc được chữ trong tệp này. Bạn có thể dán nội dung trang vào thay thế.",
+    upload_in_progress: "Tệp này đang được tải lên. Hãy chờ hoàn tất.",
+    concepts_unavailable: "Pathly tạm thời không đọc được tệp này. Hãy thử lại sau.",
+    unreachable: "Không thể kết nối tới Pathly. Kiểm tra kết nối mạng rồi thử lại.",
+  },
+  uploadFailed: (name) => `Không thể tải lên ${name}.`,
+  updateFileFailed: "Không thể cập nhật tệp này.",
   belongs: (f) => `${f} có thuộc chặng này không?`,
   attach: "Gắn vào",
   skip: "Bỏ qua",
@@ -293,6 +327,22 @@ const VI: StageLabels = {
   openStage: "Mở chặng",
 };
 
+export const stageLabels = (vi: boolean): StageLabels => (vi ? VI : EN);
+
 export function useLabels(): StageLabels {
-  return useApp().vi ? VI : EN;
+  return stageLabels(useApp().vi);
+}
+
+const isCode = (s: string) => /^[a-z0-9_]+$/i.test(s);
+
+/** Map upload errors to human sentences in the active language, never exposing a raw code. */
+export function formatUploadError(e: unknown, fileName: string, L: StageLabels): string {
+  if (e instanceof ApiError) return L.uploadErrors[e.code] ?? L.uploadFailed(fileName);
+  if (e instanceof BackendError) {
+    if (e.status === 0) return L.uploadErrors.unreachable;
+    if (L.uploadErrors[e.code]) return L.uploadErrors[e.code];
+    if (isCode(e.code)) return L.uploadFailed(fileName);
+  }
+  const msg = errorMessage(e, L.uploadFailed(fileName));
+  return isCode(msg) ? L.uploadFailed(fileName) : msg;
 }

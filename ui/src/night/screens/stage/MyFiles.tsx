@@ -2,11 +2,12 @@ import { useRef, useState, type DragEvent } from "react";
 import { errorMessage } from "../../../api/backend";
 import { uploadSource } from "../../../api/courses";
 import { decideMaterial, nodeMaterials, pageRanges, type MaterialFile } from "../../../api/materials";
+import { UPLOAD_ACCEPT } from "../../../concepts";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { Alert, Button, Card, Skeleton, useToast } from "../../ui/kit";
 import { attachUpload } from "./api";
-import { useLabels } from "./labels";
+import { formatUploadError, useLabels } from "./labels";
 import { previewFiles, setPreviewFiles } from "./preview";
 
 /**
@@ -37,10 +38,13 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  // Per stage: StageView is keyed by the node, so another stage starts with an empty list.
+  const [unreadable, setUnreadable] = useState<string[]>([]);
 
   const add = async (files: File[]) => {
     if (!files.length || !course) return;
     let done = 0;
+    const unreadableNow: string[] = [];
     for (const f of files) {
       setBusy(f.name);
       try {
@@ -48,16 +52,22 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
         else {
           // The server sanitises the file name; its pages are stored under the name it returns.
           const up = await uploadSource(course.title, f, course.id);
-          await attachUpload(course.id, nodeId, up.file_name || f.name);
+          const name = up.file_name || f.name;
+          await attachUpload(course.id, nodeId, name);
+          if (up.warning === "scanned_pdf") unreadableNow.push(name);
         }
         done++;
       } catch (e) {
-        toast(errorMessage(e, `Could not upload ${f.name}.`));
+        toast(formatUploadError(e, f.name, L));
       }
     }
     setBusy(null);
+    if (unreadableNow.length) {
+      setUnreadable((prev) => [...new Set([...prev, ...unreadableNow])]);
+    }
     if (done) {
-      toast(L.added(done));
+      if (unreadableNow.length === done) toast(L.unreadableSaved(unreadableNow.join(", "), unreadableNow.length > 1));
+      else toast(L.added(done));
       reload();
       onChanged?.();
     }
@@ -67,10 +77,11 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
     try {
       if (mode === "preview" && previewFiles(nodeId).includes(file.file_name)) setPreviewFiles(nodeId, previewFiles(nodeId).filter((n) => n !== file.file_name));
       else await decideMaterial(nodeId, file, attached);
+      if (!attached) setUnreadable((prev) => prev.filter((n) => n !== file.file_name));
       reload();
       onChanged?.();
     } catch (e) {
-      toast(errorMessage(e, "Could not update this file."));
+      toast(errorMessage(e, L.updateFileFailed));
     }
   };
 
@@ -90,21 +101,34 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
           {error}
         </Alert>
       )}
-      {!loading && !error && !attached.length && !suggested.length && <p className="muted" style={{ margin: "0 0 10px" }}>{L.filesEmpty}</p>}
-      {attached.map((f) => (
-        <div className="pr-row" key={f.file_name} data-testid="stage-file">
-          <span className="mat-ic" style={{ background: "var(--teal)", color: "var(--ink)", border: 0 }} aria-hidden="true">
-            ✓
-          </span>
-          <span style={{ flex: 1 }}>
-            {f.file_name}
-            {f.pages.length > 0 && <span className="faint"> · p.{pageRanges(f.pages.map((p) => p.page))}</span>}
-          </span>
-          <Button sm variant="ghost" onClick={() => void decide(f, false)}>
-            {L.remove}
-          </Button>
+      {unreadable.length > 0 && (
+        <div style={{ marginBottom: 10 }}>
+          <Alert>{L.unreadableSaved(unreadable.join(", "), unreadable.length > 1)}</Alert>
         </div>
-      ))}
+      )}
+      {!loading && !error && !attached.length && !suggested.length && <p className="muted" style={{ margin: "0 0 10px" }}>{L.filesEmpty}</p>}
+      {attached.map((f) => {
+        const noText = unreadable.includes(f.file_name);
+        return (
+          <div className="pr-row" key={f.file_name} data-testid="stage-file">
+            <span
+              className="mat-ic"
+              style={{ background: noText ? "var(--amber)" : "var(--teal)", color: "var(--ink)", border: 0 }}
+              aria-hidden="true"
+            >
+              {noText ? "!" : "✓"}
+            </span>
+            <span style={{ flex: 1 }}>
+              {f.file_name}
+              {f.pages.length > 0 && <span className="faint"> · p.{pageRanges(f.pages.map((p) => p.page))}</span>}
+              {noText && <span className="faint"> · {L.unreadableTag}</span>}
+            </span>
+            <Button sm variant="ghost" onClick={() => void decide(f, false)}>
+              {L.remove}
+            </Button>
+          </div>
+        );
+      })}
       {suggested.map((f) => (
         <div className="pr-row" key={"s:" + f.file_name}>
           <span className="mat-ic" aria-hidden="true">
@@ -145,7 +169,7 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
           multiple
           hidden
           aria-label={L.choose}
-          accept=".pdf,.docx,.pptx,.txt,.md"
+          accept={UPLOAD_ACCEPT}
           onChange={(e) => {
             void add([...(e.target.files ?? [])]);
             e.target.value = "";

@@ -20,6 +20,19 @@
   user-select: none;
   pointer-events: auto;
 }
+.mina-path[data-avoiding="true"] .mina-launcher {
+  pointer-events: none;
+}
+/* While she stands over a control only this layer takes clicks, cut out around the control. */
+.mina-hit { position: absolute; inset: 0; pointer-events: none; }
+.mina-path[data-avoiding="true"] .mina-hit { pointer-events: auto; }
+.mina-path[data-behind-modal="true"] {
+  z-index: 0;
+}
+.mina-path[data-behind-modal="true"] .mina-launcher,
+.mina-path[data-behind-modal="true"] .mina-hit {
+  pointer-events: none;
+}
 .mina-launcher canvas, .mina-portrait canvas { display: block; width: 100%; height: auto; }
 .mina-launcher[data-ready="false"] { width: max-content; max-width: 120px; }
 .mina-launcher[data-ready="false"] canvas { display: none; }
@@ -35,7 +48,7 @@
 .mina-path[data-pose="dragging"] .mina-launcher { cursor: grabbing; }
 .mina-launcher:focus-visible { outline: 3px solid var(--color-primary-ink); outline-offset: 2px; }
 .mina-portrait { max-width: 240px; margin: 0 auto; transition: filter 220ms ease; }
-@media (prefers-reduced-motion: reduce) { .mina-portrait { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mina-portrait, .mina-launcher { transition: none; } }
 /* The drawing ends at the canvas bottom: whatever sits right below is her armrest. */
 .mina-portrait canvas { margin: -26% 0 0; }
 .mina-portrait[data-mood="happy"] { filter: saturate(1.06); }

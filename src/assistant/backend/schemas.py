@@ -260,6 +260,8 @@ class TimeRange(Input):
 
 class AvailabilityPut(Input):
     windows: list[TimeRange] = Field(max_length=200)
+    # Extending free time: keep the planned sessions that still fit the new windows (#581).
+    keep_sessions: bool = False
 
 
 class WindowOut(Output):
@@ -500,7 +502,12 @@ class CourseCreate(Input):
 
 
 class CourseUpdate(Input):
+    """Fields left out or null stay as they are."""
+
     hidden: bool | None = None
+    # The course is created before its syllabus is read, named after the file (#582).
+    title: Title | None = None
+    code: str | None = Field(default=None, max_length=64)
 
 
 class CourseOut(Output):

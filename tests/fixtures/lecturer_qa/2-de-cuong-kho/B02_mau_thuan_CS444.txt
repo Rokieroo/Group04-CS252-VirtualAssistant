@@ -1,0 +1,20 @@
+COURSE SYLLABUS
+Course: Computer Networks
+Course Code: CS444
+Credits: 3
+Credits: 5
+
+WEEKLY SCHEDULE
+Week 1: Network models and layering
+Week 3: Application layer protocols
+Week 3: Transport layer, TCP and UDP
+Week 2: Physical media
+Week 60: Quantum networking
+Week 0: Orientation
+Week 5: Routing algorithms
+Week 5: Routing algorithms
+
+ASSESSMENT
+Midterm exam: 60% (week 4)
+Final exam: 70% (week 2)
+Homework: -10%

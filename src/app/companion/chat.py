@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from time import monotonic
 from typing import Literal
+from unicodedata import normalize
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
@@ -326,6 +327,23 @@ class Companion:
         else:
             in_tok, out_tok, cost = None, None, None
         text = text[:MAX_REPLY_CHARS]
+        if (
+            not is_girlfriend
+            and context.language is None
+            # A very short message ("Báo cáo") can be too little to tell its language by.
+            and not _clearly_other_language(message, language, context)
+            and _clearly_other_language(text, language, context)
+        ):
+            # An earlier message in the other language can pull the whole reply along (#578):
+            # ask once for the same reply in the language of this message.
+            rewritten = self._in_language(context, message, language, text)
+            if rewritten is not None:
+                text = rewritten
+                usage = getattr(self.provider, "last_usage", None)
+                if isinstance(usage, tuple) and len(usage) == 3:
+                    in_tok = (in_tok or 0) + usage[0]
+                    out_tok = (out_tok or 0) + usage[1]
+                    cost = None if cost is None or usage[2] is None else cost + usage[2]
         if is_girlfriend:
             violation = mina_reply_violation(text)
             if violation is not None:
@@ -375,6 +393,23 @@ class Companion:
             cost_usd=cost,
         )
 
+    def _in_language(
+        self, context: CompanionContext, message: str, language: MinaLanguage, text: str
+    ) -> str | None:
+        """The reply written again in ``language``, or None when that did not work either."""
+        name = "Vietnamese" if language == "vi" else "English"
+        try:
+            rewritten = self.provider.complete(
+                [
+                    *self._messages(context, message, language),
+                    {"role": "assistant", "content": text},
+                    {"role": "user", "content": f"Write that same reply entirely in {name}."},
+                ]
+            )[:MAX_REPLY_CHARS]
+        except ProviderUnavailable:
+            return None
+        return None if _clearly_other_language(rewritten, language, context) else rewritten
+
     @staticmethod
     def _messages(context: CompanionContext, message: str, language: MinaLanguage | None) -> list[dict]:
         system = [MODES[context.mode], PERSONALITIES[context.personality]]
@@ -389,8 +424,9 @@ class Companion:
                 )
             else:
                 system.append(
-                    f"Reply in {turn_lang} for this turn, matching the learner's language "
-                    "and referencing supplied progress facts accurately."
+                    f"Reply in {turn_lang} for this turn, the language of the learner's last "
+                    "message, even if earlier messages or the context use another language, "
+                    "and reference supplied progress facts accurately."
                 )
         else:
             reply_language = "Vietnamese" if language == "vi" else "English"
@@ -448,6 +484,17 @@ def _strip_context_proper_nouns(text: str, context: CompanionContext) -> str:
     for noun in sorted({n.strip() for n in nouns if n and n.strip()}, key=len, reverse=True):
         cleaned = re.sub(rf"(?<!\w){re.escape(noun)}(?!\w)", " ", cleaned, flags=re.IGNORECASE)
     return cleaned
+
+
+def _clearly_other_language(text: str, language: MinaLanguage, context: CompanionContext) -> bool:
+    """True only when a reply is plainly not in ``language``: short or mixed text passes,
+    because asking again costs the learner a second wait."""
+    words = normalize("NFC", _strip_context_proper_nouns(text, context)).split()
+    # Nearly every Vietnamese sentence marks a third of its words; an English one, none.
+    marked = sum(any(ch.isalpha() and not ch.isascii() for ch in word) for word in words)
+    if language == "vi":
+        return len(words) >= 6 and marked == 0
+    return marked >= max(2, len(words) / 4)
 
 
 def _matches_reply_language(text: str, language: MinaLanguage, context: CompanionContext) -> bool:

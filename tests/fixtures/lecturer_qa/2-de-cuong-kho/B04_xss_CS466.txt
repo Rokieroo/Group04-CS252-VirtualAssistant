@@ -1,0 +1,14 @@
+COURSE SYLLABUS
+Course: <script>alert('xss-title')</script> Compilers
+Course Code: CS466
+Credits: 3
+
+WEEKLY SCHEDULE
+Week 1: <img src=x onerror="alert('xss-week')"> Lexical analysis
+Week 2: Parsing [[javascript:alert(1)]] and grammars
+Week 3: Semantic analysis
+Week 4: Code generation
+
+ASSESSMENT
+Midterm exam: 40% (week 3)
+Final exam: 60% (week 4)

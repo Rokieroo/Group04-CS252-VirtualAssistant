@@ -127,6 +127,11 @@ Giữ quy tắc spec 12.2 cho ngân hàng bài tập chính: đề bài chỉ đ
 2. Mọi câu hỏi `ai_formative` **bắt buộc** phải kèm `source_page` và đoạn trích `quote` kiểm chứng được từ tài liệu của người học hoặc nguồn catalog đã xác minh.
 3. Gắn nhãn `origin = "ai_formative"` rõ ràng trên API và giao diện để người học phân biệt với bài tập nguyên văn của giáo trình.
 
+**Đề xuất, chờ nhóm duyệt (2026-12-21, `#579`): môn chỉ có đề cương.** Khi chặng không có tài liệu học hay nguồn đã xác minh nào ngoài đề cương, `quote` là dòng đề cương nêu tên chủ đề. Trích dẫn này chỉ chứng minh câu hỏi **đúng chủ đề**, không chứng minh **đáp án**: đáp án là kiến thức của mô hình. Vì vậy:
+- phần giải thích sau khi chấm phải nêu vì sao đáp án đúng; không hỏi về tuần, trọng số hay thông tin hành chính của đề cương;
+- có tài liệu học thì luôn ưu tiên tài liệu, và đáp án phải tìm thấy trong đoạn trích;
+- rủi ro chấp nhận: đáp án có thể sai mà trích dẫn không phát hiện được.
+
 **Chỉ dẫn bài tập (#227).** Link + vị trí được lưu thành `exercise_pointers` (`src/app/catalog/pointers.py`): URL, chương/mục, số bài, giấy phép và cờ `no_ai_ingest`. Bảng không có cột đề, lựa chọn hay đáp án; API từ chối mọi trường thừa và link ngoài domain của provider. Chỉ dẫn được nhập tay (trang quản lý catalog, hoặc `data/catalog/exercise_pointers.yaml` qua PR) và gắn vào node qua subject. Không code path nào tải trang của chỉ dẫn: job `check_pointer_links` chỉ gửi `HEAD` mỗi ngày; nguồn có `no_ai_ingest` (OpenStax cấm đưa sách vào mô hình ngôn ngữ khi chưa xin phép) không bao giờ vào prompt. Người học làm bài ở trang gốc rồi tự chấm mức tự tin 1–4; lần tự chấm đó được lập lịch FSRS (`pointer_reviews`) và tính vào mastery của node.
 
 Lý do không mở rộng cho CC BY-NC-SA dù sản phẩm phi thương mại (spec 16): định nghĩa "thương mại" khác nhau giữa các bên (Open Yale coi cả việc nhận quảng cáo là thương mại), và điều khoản ShareAlike áp lên tác phẩm phái sinh. Chỉ lưu link giữ ta an toàn nếu sản phẩm đổi mô hình sau này.

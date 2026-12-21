@@ -60,6 +60,9 @@ export function gateLabels(vi: boolean) {
     retry: vi ? "Thử lại" : "Try again",
     fallback: vi ? "Dựng một môn từ mục tiêu này" : "Build one course from this goal",
     failStart: vi ? "Chưa chuẩn bị được bài kiểm tra." : "We couldn’t prepare your test.",
+    notCovered: vi ? "Pathly chưa có môn nào cho mục tiêu này." : "Pathly has no courses for this goal yet.",
+    notCoveredIt: vi ? "Hiện Pathly hỗ trợ Công nghệ thông tin và Khoa học máy tính, ví dụ lập trình web, thuật toán, học máy. Hãy viết lại mục tiêu, hoặc tải đề cương môn của bạn lên." : "Goals work for IT and computer science for now, such as web development, algorithms or machine learning. Try rewording your goal, or upload a syllabus for your subject.",
+    notCoveredK12: vi ? "Hiện Pathly hỗ trợ các môn THPT như Toán, Lý, Hoá, Tin, Tiếng Anh. Hãy viết lại mục tiêu, ví dụ “Ôn Toán 11 thi học kỳ”." : "Goals work for high-school subjects for now, such as Math, Physics, Chemistry, Informatics and English. Try rewording it, for example “Prepare for my Math 11 exam”.",
     failSubmit: vi ? "Chưa chấm được bài." : "We couldn’t score your answers.",
     offline: vi ? "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại." : "The server can’t be reached. Check your connection and try again.",
     later: vi ? "Thử lại sau ít phút, hoặc dựng một môn từ mục tiêu này." : "Try again in a moment, or build one course from this goal.",
@@ -184,7 +187,7 @@ export function GoalGate({
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, DiagnosticAnswer>>({});
   const [loading, setLoading] = useState<"start" | "submit" | null>(null);
-  const [error, setError] = useState<{ title: string; detail: string; retry: () => void } | null>(null);
+  const [error, setError] = useState<{ title: string; detail: string; retry?: () => void } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -258,7 +261,11 @@ export function GoalGate({
       setStep("test");
     } catch (e) {
       if (!guard.ok() || !alive.current) return;
-      setError({ ...failure(e, L.failStart, L), retry: () => void start() });
+      if (e instanceof BackendError && e.status === 422 && e.code === "goal_not_covered") {
+        // Nothing to retry: the goal itself has to change, so go back to it.
+        setStep("goal");
+        setError({ title: L.notCovered, detail: app.k12 ? L.notCoveredK12 : L.notCoveredIt });
+      } else setError({ ...failure(e, L.failStart, L), retry: () => void start() });
     } finally {
       if (alive.current) setLoading((l) => (l === "start" ? null : l));
     }
@@ -272,6 +279,7 @@ export function GoalGate({
 
   const onGoal = (e: FormEvent) => {
     e.preventDefault();
+    setError(null);
     if (goal.trim()) setStep("level");
   };
 
@@ -290,9 +298,11 @@ export function GoalGate({
         <Alert
           tone="red"
           action={
-            <Button sm onClick={error.retry} disabled={busy}>
-              {L.retry}
-            </Button>
+            error.retry && (
+              <Button sm onClick={error.retry} disabled={busy}>
+                {L.retry}
+              </Button>
+            )
           }
         >
           <b>{error.title}</b>
@@ -302,7 +312,7 @@ export function GoalGate({
               {error.detail}
             </>
           )}
-          {goal.trim() && (
+          {error.retry && goal.trim() && (
             <div className="en-gate-alt">
               <button type="button" className="en-link" onClick={() => onFallback(goal.trim())} disabled={busy}>
                 {L.fallback}

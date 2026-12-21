@@ -35,10 +35,20 @@ def check_syllabus(parsed: dict[str, Any]) -> list[SyllabusWarning]:
 
 
 def _weights(assessments: list[dict]) -> list[SyllabusWarning]:
-    total = sum(a["weight"] or 0 for a in assessments)
-    if not assessments or abs(total - 100) <= WEIGHT_TOLERANCE:
+    if not assessments:
         return []
-    return [SyllabusWarning("weights_sum", f"Total assessment weight is {total:g}%", blocking=True)]
+    if all(a.get("weight") is None for a in assessments):
+        return [
+            SyllabusWarning(
+                "missing_weights",
+                "No assessment weights are specified; add them if the course uses weighted grading.",
+                blocking=False,
+            )
+        ]
+    total = sum(a["weight"] or 0 for a in assessments)
+    if any(a.get("weight") is None for a in assessments) or abs(total - 100) > WEIGHT_TOLERANCE + 1e-9:
+        return [SyllabusWarning("weights_sum", f"Total assessment weight is {total:g}%", blocking=True)]
+    return []
 
 
 def _week_order(weeks: list[dict]) -> list[SyllabusWarning]:

@@ -11,6 +11,7 @@ from typing import Literal
 
 from pydantic import ValidationError
 
+from app.language import document_language
 from app.syllabus.extract import NotASyllabus
 from app.syllabus.grounding import (
     REVIEW_SHARE,
@@ -152,6 +153,13 @@ def _ground_course_fields(ctx: _ValidationContext, course: dict) -> None:
     # Course metadata has a separate page for every field (it can span several pages).
     for field_name, row in list(course.items()):
         path = f"course.{field_name}"
+        if field_name == "language":
+            # Inferred metadata never blocks: the stated language of instruction, else the text's.
+            if language := document_language("\n".join(ctx.pages)):
+                row["value"] = language
+            else:
+                del course[field_name]
+            continue
         page_num = ctx.cited_page_num(row, path)
         if page_num is None:
             del course[field_name]
@@ -376,8 +384,16 @@ def _validate_assessments_summary(ctx: _ValidationContext, assessments: list[dic
             False,
         )
         return
+    if not any(a.get("weight") is not None for a in assessments):
+        ctx.warn(
+            "missing_weights",
+            "No assessment weights are specified; add them if the course uses weighted grading.",
+            "assessments",
+            False,
+        )
+        return
     total = sum(a.get("weight", 0) for a in assessments)
-    if any("weight" not in a for a in assessments) or abs(total - 100) > 1 + 1e-9:
+    if any(a.get("weight") is None for a in assessments) or abs(total - 100) > 1 + 1e-9:
         ctx.warn("weights_sum", f"Total weight is {total:g}%; must be 100% ± 1.", "assessments")
 
 

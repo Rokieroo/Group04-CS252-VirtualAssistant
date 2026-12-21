@@ -353,15 +353,14 @@ def test_user_b_isolation_from_user_a_reviews_and_mastery(client, headers, test_
     b_graph = client.get(f"/api/v1/roadmaps/{roadmap_id}/graph", headers=b_headers)
     assert b_graph.status_code == 404
 
-    # User B cannot submit review for User A without creating their own independent card
+    # The card comes from User A's own course: User B may neither rate it nor read it (#580)
     b_rev = client.post(
         f"/api/v1/reviews/{item_id}",
         headers=b_headers,
         json={"rating": 1},  # User B rates Again
     )
-    assert b_rev.status_code == 200
-    b_data = b_rev.json()
-    assert b_data["rating"] == 1
+    assert b_rev.status_code == 404
+    assert b_rev.json()["detail"] == "Item not found"
 
     # Verify User A's review card was untouched (stability and rating remain from User A's Good)
     a_due = client.get("/api/v1/reviews/due", headers=headers)

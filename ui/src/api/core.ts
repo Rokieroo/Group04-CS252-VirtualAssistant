@@ -28,7 +28,7 @@ export type Outcome = {
 };
 export type AssessmentRow = {
   name: string;
-  weight: number;
+  weight?: number;
   due_week: number | null;
   resolved_week?: number | null;
   due_date?: string;

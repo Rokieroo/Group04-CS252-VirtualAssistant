@@ -19,6 +19,7 @@ import {
   detectKind,
   detectLevelMismatch,
   findDuplicateCourse,
+  isDefinitiveRefusal,
   looksLikeCurriculum,
   runCoursePipeline,
   runCurriculumPipeline,
@@ -66,6 +67,7 @@ export function entryLabels(vi: boolean) {
       ? ["Đọc từng trang", "Tìm các môn học", "Nối điều kiện tiên quyết giữa các môn"]
       : ["Read the pages", "Find the courses", "Link course prerequisites"],
     review: vi ? "Đề cương cần bạn kiểm tra trước khi dựng bản đồ." : "Check the syllabus before we build the map.",
+    progressKept: vi ? "Đã cập nhật đề cương — tiến độ học của bạn vẫn được giữ nguyên." : "Syllabus updated — your earned progress was kept.",
     courseReady: vi ? "Bản đồ môn học đã sẵn sàng" : "Your course map is ready",
     courseNext: vi ? "Đang mở lộ trình" : "Opening your roadmap",
     programReady: vi ? "Lộ trình của bạn đã sẵn sàng" : "Your roadmap is ready",
@@ -333,6 +335,7 @@ export function useLaunch() {
           navigate("syllabus", out.course.id);
           return;
         }
+        if (out.progressKept) toast(L.progressKept);
         playCourse(out, name);
       } catch (e) {
         if (e instanceof SessionChanged || !guard.ok()) {
@@ -341,18 +344,21 @@ export function useLaunch() {
           if (alive.current) setRun({ phase: "idle" });
           return;
         }
+        const refused = isDefinitiveRefusal(e);
         let retry: (() => void) | undefined;
-        if (created) {
+        if (created && !refused) {
           // The course was created before the failure: keep it for a retry of this same
           // input, and list it.
-          orphan.current = { course: created, input, goals };
+          if (!reuse) orphan.current = { course: created, input, goals };
           retry = () => void launch(input, chosen, { goals, existing: reuse });
           void app.reloadCourses();
+        } else if (refused) {
+          orphan.current = null;
         }
         if (alive.current) setRun({ phase: "error", problem: describeProblem(e, { vi, file, curriculum: kind === "curriculum" }), retry });
       }
     },
-    [app, vi, toast, L.review, playCourse, playCurriculum, sessionAt],
+    [app, vi, toast, L.review, L.progressKept, playCourse, playCurriculum, sessionAt],
   );
 
   /** The self-study gate's result (#330): the seeded programme, played like a curriculum. */

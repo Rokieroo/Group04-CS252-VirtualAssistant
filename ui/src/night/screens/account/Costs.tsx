@@ -2,8 +2,8 @@ import { domainOf } from "../../../api/personalLibrary";
 import { ExternalLink } from "../../../components/ExternalLink";
 import { useState, type ReactNode } from "react";
 import { BackendError } from "../../../api/backend";
-import { loadCatalogHealth, loadCosts } from "../../../api/costs";
-import type { CatalogHealth, CostReport } from "../../../api/types";
+import { costTotals, dailyTotalUsd, loadCatalogHealth, loadCosts, type CostReport } from "../../../api/costs";
+import type { CatalogHealth } from "../../../api/types";
 import { useApp, useT } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
@@ -99,8 +99,12 @@ type T = (en: string, vi: string) => string;
 
 function CostBody({ report, t }: { report: CostReport; t: T }) {
   const { totals } = report;
+  const { spentUsd, llmCostUsd, searchCostUsd, llmCalls } = costTotals(report);
   const hit = totals.searches ? totals.cache_hits / totals.searches : 0;
-  const maxDay = Math.max(0, ...report.daily.map((d) => d.cost_usd));
+  const dailyRows = report.daily.map((d) => ({ ...d, ai: d.llm_cost_usd ?? 0, total: dailyTotalUsd(d, totals) }));
+  const maxDay = Math.max(0, ...dailyRows.map((d) => d.total));
+  const features = report.by_feature ?? [];
+  const featureTotal = features.reduce((a, f) => a + f.cost_usd, 0);
   const nodeTotal = report.nodes.reduce((a, n) => a + n.cost_usd, 0);
   const providerTotal = report.providers.reduce((a, p) => a + p.cost_usd, 0);
   return (
@@ -115,16 +119,17 @@ function CostBody({ report, t }: { report: CostReport; t: T }) {
       <div className="grid g3" aria-label={t("Totals", "Tổng")}>
         <Card className="stat">
           <span className="kicker">{t("Spent", "Đã chi")}</span>
-          <b>{usd(totals.cost_usd)}</b>
+          <b>{usd(spentUsd)}</b>
           <span className="muted acc-hint">
-            {t("AI", "AI")} {usd(totals.llm_cost_usd)} · {t("search", "tìm kiếm")} {usd(totals.search_cost_usd)}
+            {t("AI", "AI")} {usd(llmCostUsd)} · {t("search", "tìm kiếm")} {usd(searchCostUsd)}
           </span>
         </Card>
         <Card className="stat">
           <span className="kicker">{t("Per search", "Mỗi lượt tìm")}</span>
           <b>{usd(totals.cost_per_search_usd)}</b>
           <span className="muted acc-hint">
-            {num(totals.searches)} {t("searches", "lượt tìm")} · {num(totals.llm_calls_today)} {t("AI calls today", "lượt AI hôm nay")}
+            {num(totals.searches)} {t("searches", "lượt tìm")} · {num(llmCalls)} {t("AI calls", "lượt AI")}
+            {totals.llm_calls_today > 0 ? ` (${num(totals.llm_calls_today)} ${t("today", "hôm nay")})` : ""}
           </span>
         </Card>
         <Card className="stat">
@@ -136,7 +141,7 @@ function CostBody({ report, t }: { report: CostReport; t: T }) {
 
       <Card className="acc-section acc-table">
         <h2>{t("Spend per day", "Chi phí theo ngày")}</h2>
-        {report.daily.length === 0 ? (
+        {dailyRows.length === 0 ? (
           <Empty title={t("No spend yet", "Chưa có chi phí")} />
         ) : (
           <table>
@@ -144,18 +149,52 @@ function CostBody({ report, t }: { report: CostReport; t: T }) {
               <tr>
                 <th scope="col">{t("Day", "Ngày")}</th>
                 <th scope="col" className="acc-num">{t("Searches", "Lượt tìm")}</th>
+                <th scope="col" className="acc-num">{t("AI cost", "Chi phí AI")}</th>
                 <th scope="col" className="acc-num">{t("Cost", "Chi phí")}</th>
                 <th scope="col" className="acc-share">{t("Share", "Tỉ lệ")}</th>
               </tr>
             </thead>
             <tbody>
-              {report.daily.map((d) => (
+              {dailyRows.map((d) => (
                 <tr key={d.day}>
                   <th scope="row" className="mono" style={{ fontWeight: 400 }}>{d.day}</th>
                   <td className="acc-num">{num(d.searches)}</td>
-                  <td className="acc-num">{usd(d.cost_usd)}</td>
+                  <td className="acc-num">{usd(d.ai)}</td>
+                  <td className="acc-num">{usd(d.total)}</td>
                   <td className="acc-share">
-                    <Bar value={maxDay ? d.cost_usd / maxDay : 0} />
+                    <Bar value={maxDay ? d.total / maxDay : 0} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+
+      <Card className="acc-section acc-table">
+        <h2>{t("By feature", "Theo tính năng")}</h2>
+        {features.length === 0 ? (
+          <Empty title={t("No AI feature usage yet", "Chưa có lượt dùng AI")} />
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{t("Feature", "Tính năng")}</th>
+                <th scope="col" className="acc-num">{t("Uses", "Lượt dùng")}</th>
+                <th scope="col" className="acc-num">{t("AI calls", "Lượt AI")}</th>
+                <th scope="col" className="acc-num">{t("Cost", "Chi phí")}</th>
+                <th scope="col" className="acc-share">{t("Share", "Tỉ lệ")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {features.map((f) => (
+                <tr key={f.feature}>
+                  <th scope="row" style={{ fontWeight: 400 }}>{f.feature}</th>
+                  <td className="acc-num">{num(f.uses)}</td>
+                  <td className="acc-num">{num(f.llm_calls)}</td>
+                  <td className="acc-num">{usd(f.cost_usd)}</td>
+                  <td className="acc-share">
+                    <Bar value={featureTotal ? f.cost_usd / featureTotal : 0} />
                   </td>
                 </tr>
               ))}

@@ -3,6 +3,8 @@ import { uiLanguage, type CompanionMode, type User } from "../../api";
 import { backendEnabled, BackendError, call, session, SESSION_ENDED } from "../../api/backend";
 import { fetchRoadmapGraph, type RoadmapGraphResponse } from "../../api/graph";
 import type { Roadmap } from "../../api/types";
+import { parseHash, type Route } from "../router";
+import { forgetUnsaved, setUnsavedOwner, suspendUnsaved } from "./unsaved";
 
 /** A course as GET /courses returns it. */
 export interface Course {
@@ -35,6 +37,10 @@ export interface AppData {
   liveSession: () => number;
   setToken: (t: string | null) => void;
   signOut: () => void;
+  /** True when the session ended due to a 401 expiry (never on normal sign-out). */
+  sessionExpired: boolean;
+  /** Internal #hash route to return to after signing back in from an expired session. */
+  returnTo: Route | null;
   user: User | null;
   /** A K-12 account (safety rules and K-12 content). Not the language: use `vi` for that. */
   k12: boolean;
@@ -80,6 +86,14 @@ export function useT() {
 export const latestRoadmap = (list: Roadmap[]): Roadmap | null =>
   [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
 
+/** Accept only a known internal #hash route (never external URLs or #signin). */
+export function safeInternalRoute(hash: string): Route | null {
+  if (!hash.startsWith("#") || hash.startsWith("#//")) return null;
+  const parsed = parseHash(hash);
+  if (!parsed || parsed.id === "signin") return null;
+  return parsed;
+}
+
 const COURSE_KEY = "pathly.night.course";
 const readCourse = () => {
   const params = new URLSearchParams(location.search);
@@ -108,6 +122,8 @@ const readCourse = () => {
 export function AppDataProvider({ children }: { children: ReactNode }) {
   const mode: AppData["mode"] = backendEnabled ? "live" : "preview";
   const [token, setTokenState] = useState<string | null>(() => session.get() || null);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [returnTo, setReturnTo] = useState<Route | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [userError, setUserError] = useState<string | null>(null);
   const [userRun, setUserRun] = useState(0);
@@ -125,6 +141,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [gen, setGen] = useState(0);
   const genRef = useRef(0);
   const tokenRef = useRef(token);
+  const userRef = useRef(user);
+  userRef.current = user;
+  useEffect(() => setUnsavedOwner(user?.id), [user]);
   const coursesRef = useRef(courses);
   coursesRef.current = courses;
   /** Start a new generation and drop everything the previous account owned. */
@@ -144,8 +163,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const setToken = useCallback(
     (t: string | null) => {
-      if (t) session.set(t);
-      else session.clear();
+      if (t) {
+        session.set(t);
+        setSessionExpired(false);
+        setReturnTo(null);
+      } else {
+        session.clear();
+      }
       if (t !== tokenRef.current) {
         tokenRef.current = t;
         resetAccount();
@@ -158,26 +182,43 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     if (token && mode === "live") void call("/auth/logout", { method: "POST" }).catch(() => {});
     session.clear();
+    forgetUnsaved();
     tokenRef.current = null;
+    setSessionExpired(false);
+    setReturnTo(null);
     setTokenState(null);
     resetAccount();
   }, [token, mode, resetAccount]);
 
   useEffect(() => {
-    const end = () => {
+    const end = (expired: boolean) => {
+      if (expired) {
+        // Only the first report of an expiry still has the learner's work on screen.
+        if (tokenRef.current) suspendUnsaved(userRef.current?.id);
+        setReturnTo(safeInternalRoute(location.hash));
+        setSessionExpired(true);
+      } else {
+        forgetUnsaved();
+        setReturnTo(null);
+        setSessionExpired(false);
+      }
       tokenRef.current = null;
       setTokenState(null);
       resetAccount();
     };
+    const onExpired = () => end(true);
     const adopt = (next: string | null) => {
       if (mode !== "live" || next === tokenRef.current) return;
       session.setLocal(next);
       if (next) {
+        forgetUnsaved(); // another tab signed in, perhaps as someone else
         tokenRef.current = next;
+        setSessionExpired(false);
+        setReturnTo(null);
         resetAccount();
         setTokenState(next);
       } else {
-        end();
+        end(false);
       }
     };
     const readSharedSession = (fallback: () => string | null): string | null => {
@@ -197,11 +238,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     const onShow = () => {
       if (!document.hidden) adopt(readSharedSession(() => session.get()) || null);
     };
-    window.addEventListener(SESSION_ENDED, end);
+    window.addEventListener(SESSION_ENDED, onExpired);
     window.addEventListener("storage", onStorage);
     document.addEventListener("visibilitychange", onShow);
     return () => {
-      window.removeEventListener(SESSION_ENDED, end);
+      window.removeEventListener(SESSION_ENDED, onExpired);
       window.removeEventListener("storage", onStorage);
       document.removeEventListener("visibilitychange", onShow);
     };
@@ -357,6 +398,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       liveSession,
       setToken,
       signOut,
+      sessionExpired,
+      returnTo,
       user,
       k12: user?.account_level === "k12",
       vi: uiLanguage(user) === "vi",
@@ -375,7 +418,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       reloadRoadmapIfSelected,
       roadmapError,
     }),
-    [mode, token, gen, liveSession, setToken, signOut, user, userError, reloadUser, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap, reloadRoadmapIfSelected, roadmapError],
+    [mode, token, gen, liveSession, setToken, signOut, sessionExpired, returnTo, user, userError, reloadUser, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap, reloadRoadmapIfSelected, roadmapError],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

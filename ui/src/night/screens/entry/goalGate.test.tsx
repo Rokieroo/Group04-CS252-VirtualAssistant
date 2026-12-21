@@ -148,6 +148,20 @@ describe("Self-study gate", () => {
     expect(calls.find((c) => c.method === "POST" && c.path === "/courses")?.body).toMatchObject({ title: "Python basics" });
   });
 
+  it("returns to the goal and says what is supported when no course fits it", async () => {
+    const refusal = Response.json({ detail: "goal_not_covered" }, { status: 422 });
+    renderNight(<Start />, { route: "start", api: api([], ME, refusal) });
+    fireEvent.click(screen.getByRole("button", { name: "No syllabus? Start from a goal →" }));
+    fireEvent.change(screen.getByLabelText("Your goal"), { target: { value: "grandmaster chess" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start the test" }));
+    expect(await screen.findByText("Pathly has no courses for this goal yet.")).toBeTruthy();
+    expect((screen.getByLabelText("Your goal") as HTMLTextAreaElement).value).toBe("grandmaster chess");
+    // Asking again, or building one course from it, would only fail the same way.
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Build one course from this goal" })).toBeNull();
+  });
+
   it("asks in Vietnamese and sends the K-12 track for K-12 learners", async () => {
     const calls: { method: string; path: string; body: unknown }[] = [];
     renderNight(<Start />, { route: "start", api: api(calls, { ...ME, account_level: "k12" }) });

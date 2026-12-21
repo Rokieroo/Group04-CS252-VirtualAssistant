@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 import re
 import threading
 from datetime import datetime
@@ -15,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.formative import (
     DEFAULT_QUESTION_COUNT,
+    FormativeQuestion,
     SourcePassage,
     generate_formative_questions,
     is_overview_page,
@@ -22,12 +24,18 @@ from app.formative import (
 )
 from app.llm import LLMClient, can_invoke_llm
 from app.materials import REVIEW, count_bilingual_hits
+from app.onboarding.frameworks import (
+    COURSE_CODE_MAP,
+    load_domain_framework,
+    node_topics,
+)
 
 from .catalog_models import NodeMaterial
 from .material_repository import REJECTED
 from .models import (
     Course,
     FormativeAssessment,
+    NodeStatusEvent,
     Roadmap,
     RoadmapNode,
     Source,
@@ -181,6 +189,61 @@ def _eligible_sources(
     return ranked, has_content_material
 
 
+OUTLINE_FILE = "Pathly_course_outline.txt"
+
+
+def _framework_node(course: Course) -> dict | None:
+    """The built-in curriculum entry a goal-first course was seeded from."""
+    framework = load_domain_framework("k12_vn" if course.level == "k12" else "it_cs")
+    for entry in framework["nodes"]:
+        if (entry.get("code") or COURSE_CODE_MAP.get(entry["id"], entry["id"].upper())) == course.code:
+            return entry
+    return None
+
+
+def ensure_course_outline(db, course: Course, now: datetime | None) -> None:
+    """Give a built-in course its curated outline as a source, so its stages have a check.
+
+    Goal-first courses start without any document, and a stage without a check can never be
+    passed, which locked the whole course. Only the repository's own curriculum is stored,
+    with the syllabus it was taken from: never an AI outline (``origin = "ai_draft"``)."""
+    if course.origin != "curriculum_seed":
+        return
+    if db.scalar(select(Source.id).where(Source.course_id == course.id).limit(1)):
+        return
+    entry = _framework_node(course)
+    if entry is None:
+        return
+    language = "vi" if course.language == "vi" else "en"
+    vi = language == "vi"
+    reference = (entry.get("source") or {}).get("reference") or ""
+    clos = (entry.get("clos_vi") if vi else None) or entry.get("clos") or []
+    lines = [
+        f"{'Đề cương môn' if vi else 'Course outline'}: {course.title}",
+        *([f"{'Nguồn' if vi else 'Source'}: {reference}"] if reference else []),
+        "",
+        "Chủ đề" if vi else "Topics",
+        *(f"{i}. {topic}" for i, topic in enumerate(node_topics(entry, language), 1)),
+        "",
+        "Chuẩn đầu ra" if vi else "Learning outcomes",
+        *(f"- {clo}" for clo in clos),
+    ]
+    db.add(
+        Source(
+            course_id=course.id,
+            file_name=OUTLINE_FILE,
+            page=1,
+            text="\n".join(lines),
+            kind="syllabus",
+            created_at=now or utcnow(),
+        )
+    )
+    try:
+        db.commit()
+    except IntegrityError:  # another stage of this course stored it first
+        db.rollback()
+
+
 def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[SourcePassage]:
     """Gather attached and course-local document passages balanced across files."""
     ranked, _ = _eligible_sources(db, node_id, node_title, course_id)
@@ -193,6 +256,7 @@ def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[So
             origin="ai_formative",
             is_paginated=True,
             source_id=src.id,
+            is_outline=src.kind == "syllabus",
         )
         for src in selected
     ]
@@ -331,6 +395,38 @@ def _sources_still_usable(db, questions, course_id: str, node_id: str) -> bool:
     return present == source_ids and not rejected
 
 
+def _graded_prompts(db, existing: list[FormativeAssessment], node_id: str, user_id: str) -> list[str]:
+    """The stored set's questions once it was graded, else none.
+
+    Grading shows every answer, so taking the same set again would only test memory of the
+    result page: a retake gets other questions (#579). Every submit stores its result, so
+    the latest one tells whether it graded this set."""
+    if not existing:
+        return []
+    latest = db.scalar(
+        select(NodeStatusEvent.result_json)
+        .where(
+            NodeStatusEvent.node_id == node_id,
+            NodeStatusEvent.user_id == user_id,
+            NodeStatusEvent.reason == "assessment_submit",
+            NodeStatusEvent.result_json.is_not(None),
+        )
+        .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
+        .limit(1)
+    )
+    graded = {row.get("question_id") for row in json.loads(latest or "{}").get("question_results") or []}
+    return [row.prompt for row in existing] if graded & {row.id for row in existing} else []
+
+
+def _shuffled(question: FormativeQuestion) -> tuple[list[str], int | None]:
+    """Choices in an order set by the prompt, so the right one has no favourite letter (#579)."""
+    if question.kind != "multiple_choice" or question.correct_index is None:
+        return question.choices, question.correct_index
+    order = list(range(len(question.choices)))
+    random.Random(question.prompt).shuffle(order)
+    return [question.choices[i] for i in order], order.index(question.correct_index)
+
+
 def _cached_set_matches_mode(existing: list[FormativeAssessment], mode: str) -> bool:
     if mode == "mixed":
         return any((row.kind or "multiple_choice") != "multiple_choice" for row in existing)
@@ -357,12 +453,14 @@ def get_or_create_stage_assessment(
     """
     node_id, title, user_id = node.id, node.title, user.id
     course_id, language = course.id, course.language or "vi"
+    ensure_course_outline(db, course, now)
     effective_mode = "mixed" if mode == "mixed" else "mcq"
     existing = _stored_questions(db, node_id, user_id)
     if (
         existing
         and _cached_set_matches_mode(existing, effective_mode)
         and _cached_set_is_valid(db, existing, course_id, node_id, title)
+        and not _graded_prompts(db, existing, node_id, user_id)
     ):
         return _cached_payload(node_id, title, existing, llm)
     # Release the connection before waiting: requests queued on the lock must not hold
@@ -372,8 +470,10 @@ def get_or_create_stage_assessment(
         for attempt in range(_GENERATION_ATTEMPTS):
             # Another request may have replaced the set while this one waited.
             existing = _stored_questions(db, node_id, user_id)
+            seen = _graded_prompts(db, existing, node_id, user_id)
             if (
                 existing
+                and not seen
                 and _cached_set_matches_mode(existing, effective_mode)
                 and _cached_set_is_valid(db, existing, course_id, node_id, title)
             ):
@@ -388,6 +488,7 @@ def get_or_create_stage_assessment(
                 language=language,
                 count=DEFAULT_QUESTION_COUNT,
                 mode=effective_mode,
+                avoid_prompts=seen,
             )
             if db.scalar(select(RoadmapNode.id).where(RoadmapNode.id == node_id)) is None:
                 db.rollback()  # archived or deleted while generating: nothing to store
@@ -401,6 +502,7 @@ def get_or_create_stage_assessment(
                 continue
             if stale_ids:
                 db.execute(delete(FormativeAssessment).where(FormativeAssessment.id.in_(stale_ids)))
+            shuffled = [(q, *_shuffled(q)) for q in generated.questions]
             rows = [
                 FormativeAssessment(
                     id=str(uuid4()),
@@ -409,8 +511,8 @@ def get_or_create_stage_assessment(
                     question_index=idx,
                     kind=q.kind,
                     prompt=q.prompt,
-                    choices_json=json.dumps(q.choices, ensure_ascii=False),
-                    correct_index=q.correct_index,
+                    choices_json=json.dumps(choices, ensure_ascii=False),
+                    correct_index=correct_index,
                     expected_answer=q.expected_answer,
                     origin=q.origin,
                     source_ref=q.source_ref,
@@ -421,7 +523,7 @@ def get_or_create_stage_assessment(
                     provider=generated.provider,
                     created_at=now or utcnow(),
                 )
-                for idx, q in enumerate(generated.questions)
+                for idx, (q, choices, correct_index) in enumerate(shuffled)
             ]
             db.add_all(rows)
             try:

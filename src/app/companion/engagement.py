@@ -27,6 +27,10 @@ class SceneDefinition:
     buddy_description: str
     girlfriend_title: str
     girlfriend_description: str
+    buddy_title_vi: str
+    buddy_description_vi: str
+    girlfriend_title_vi: str
+    girlfriend_description_vi: str
 
 
 SCENES: tuple[SceneDefinition, ...] = (
@@ -36,6 +40,10 @@ SCENES: tuple[SceneDefinition, ...] = (
         buddy_description="Starting spot alongside your weekly roadmap.",
         girlfriend_title="Cozy Desk",
         girlfriend_description="Quiet desk check-ins while you start the week.",
+        buddy_title_vi="Bàn học",
+        buddy_description_vi="Điểm khởi đầu bên lộ trình hằng tuần của bạn.",
+        girlfriend_title_vi="Góc bàn ấm áp",
+        girlfriend_description_vi="Hỏi thăm nhẹ nhàng bên bàn học đầu tuần.",
     ),
     SceneDefinition(
         id="cafe",
@@ -43,6 +51,10 @@ SCENES: tuple[SceneDefinition, ...] = (
         buddy_description="Unlocked after 5 completed topics or 1 milestone.",
         girlfriend_title="Coffee Date",
         girlfriend_description="Unlocked after 5 completed topics or 1 milestone.",
+        buddy_title_vi="Quán cà phê trong trường",
+        buddy_description_vi="Mở khi xong 5 chủ đề hoặc 1 cột mốc.",
+        girlfriend_title_vi="Hẹn cà phê",
+        girlfriend_description_vi="Mở khi xong 5 chủ đề hoặc 1 cột mốc.",
     ),
     SceneDefinition(
         id="picnic",
@@ -50,6 +62,10 @@ SCENES: tuple[SceneDefinition, ...] = (
         buddy_description="Unlocked with steady roadmap progress.",
         girlfriend_title="Movie Night",
         girlfriend_description="Unlocked with steady roadmap progress.",
+        buddy_title_vi="Dã ngoại công viên",
+        buddy_description_vi="Mở khi bạn tiến đều trên lộ trình.",
+        girlfriend_title_vi="Tối xem phim",
+        girlfriend_description_vi="Mở khi bạn tiến đều trên lộ trình.",
     ),
     SceneDefinition(
         id="exam_cheer",
@@ -57,6 +73,10 @@ SCENES: tuple[SceneDefinition, ...] = (
         buddy_description="Unlocked as you clear major study checkpoints.",
         girlfriend_title="Festival Walk",
         girlfriend_description="Unlocked as you clear major study checkpoints.",
+        buddy_title_vi="Cổ vũ ngày thi",
+        buddy_description_vi="Mở khi bạn vượt qua các mốc học lớn.",
+        girlfriend_title_vi="Dạo phố lễ hội",
+        girlfriend_description_vi="Mở khi bạn vượt qua các mốc học lớn.",
     ),
     SceneDefinition(
         id="rooftop",
@@ -64,6 +84,10 @@ SCENES: tuple[SceneDefinition, ...] = (
         buddy_description="Unlocked after completing most of your journey.",
         girlfriend_title="Stargazing",
         girlfriend_description="Unlocked after completing most of your journey.",
+        buddy_title_vi="Sân thượng thư viện",
+        buddy_description_vi="Mở khi bạn đi gần hết chặng đường.",
+        girlfriend_title_vi="Ngắm sao",
+        girlfriend_description_vi="Mở khi bạn đi gần hết chặng đường.",
     ),
 )
 
@@ -90,24 +114,25 @@ def daily_limit_reply(language: Literal["en", "vi"]) -> str:
     return DAILY_LIMIT_REPLY[language]
 
 
-def compute_unlocks(done_nodes: int, done_milestones: int, mode: str) -> dict:
-    """Compute study-earned scene unlocks (Spec 12.6: 1 milestone or 5 done nodes per unlock)."""
+def compute_unlocks(
+    done_nodes: int, done_milestones: int, mode: str, language: Literal["en", "vi"] = "en"
+) -> dict:
+    """Compute study-earned scene unlocks (Spec 12.6: 1 milestone or 5 done topics per unlock).
+
+    ``done_nodes`` counts topics only; a milestone already earns a scene of its own."""
     safe_nodes = max(0, done_nodes)
     safe_milestones = max(0, done_milestones)
     unlocked_count = min(len(SCENES), 1 + safe_milestones + (safe_nodes // 5))
     next_unlock_nodes_remaining = (
         0 if unlocked_count >= len(SCENES) else 5 - (safe_nodes % 5)
     )
-    use_girlfriend_labels = mode == "girlfriend"
+    tone = "girlfriend" if mode == "girlfriend" else "buddy"
+    suffix = "_vi" if language == "vi" else ""
     scenes = [
         {
             "id": scene.id,
-            "title": scene.girlfriend_title if use_girlfriend_labels else scene.buddy_title,
-            "description": (
-                scene.girlfriend_description
-                if use_girlfriend_labels
-                else scene.buddy_description
-            ),
+            "title": getattr(scene, f"{tone}_title{suffix}"),
+            "description": getattr(scene, f"{tone}_description{suffix}"),
             "unlocked": idx < unlocked_count,
         }
         for idx, scene in enumerate(SCENES)
@@ -129,16 +154,21 @@ def compute_triggers(
     streak_days: int,
     missed_sessions_7d: int,
     daily_goal_met: bool,
+    language: Literal["en", "vi"] = "en",
 ) -> list[dict]:
     """Build prioritized, grounded proactive study triggers for Mina."""
+    vi = language == "vi"
     triggers: list[dict] = []
     if recent_milestone_title:
         triggers.append(
             {
                 "kind": "milestone",
-                "title": "Milestone cleared",
+                "title": "Đã qua một cột mốc" if vi else "Milestone cleared",
                 "message": (
-                    f"Nice work completing “{recent_milestone_title}”! "
+                    f"Bạn đã hoàn thành “{recent_milestone_title}”, giỏi lắm! "
+                    "Lộ trình của bạn đang tiến đều."
+                    if vi
+                    else f"Nice work completing “{recent_milestone_title}”! "
                     "You unlocked steady progress on your roadmap."
                 ),
                 "cta_page": "Roadmap",
@@ -148,9 +178,13 @@ def compute_triggers(
         triggers.append(
             {
                 "kind": "streak",
-                "title": f"{streak_days}-day study streak",
+                "title": (
+                    f"Chuỗi học {streak_days} ngày" if vi else f"{streak_days}-day study streak"
+                ),
                 "message": (
-                    f"You’ve stayed on schedule for {streak_days} days in a row. "
+                    f"Bạn đã học đúng lịch {streak_days} ngày liên tiếp. Giữ nhịp này nhé!"
+                    if vi
+                    else f"You’ve stayed on schedule for {streak_days} days in a row. "
                     "Keep up the steady pace!"
                 ),
                 "cta_page": None,
@@ -161,9 +195,12 @@ def compute_triggers(
         triggers.append(
             {
                 "kind": "node_done",
-                "title": "Progress recorded",
+                "title": "Đã ghi nhận tiến độ" if vi else "Progress recorded",
                 "message": (
-                    f"You wrapped up {done_nodes_recent} {unit} on your roadmap. "
+                    f"Bạn đã xong {done_nodes_recent} chủ đề trên lộ trình. "
+                    "Nghỉ một chút hay trò chuyện nhé?"
+                    if vi
+                    else f"You wrapped up {done_nodes_recent} {unit} on your roadmap. "
                     "Ready for a quick breather or a chat?"
                 ),
                 "cta_page": "Roadmap",
@@ -173,9 +210,12 @@ def compute_triggers(
         triggers.append(
             {
                 "kind": "checkin",
-                "title": "Gentle check-in",
+                "title": "Hỏi thăm nhẹ" if vi else "Gentle check-in",
                 "message": (
-                    "Looks like a couple of sessions slipped this week—no pressure at all. "
+                    "Tuần này có vài buổi học bị lỡ, không sao đâu. "
+                    "Bạn muốn xem thử lịch điều chỉnh không?"
+                    if vi
+                    else "Looks like a couple of sessions slipped this week—no pressure at all. "
                     "Want to preview an adjusted plan in Schedule?"
                 ),
                 "cta_page": "Schedule",
@@ -185,9 +225,11 @@ def compute_triggers(
         triggers.append(
             {
                 "kind": "daily_goal",
-                "title": "Daily goal reached",
+                "title": "Đạt mục tiêu hôm nay" if vi else "Daily goal reached",
                 "message": (
-                    "You hit today’s study goal. Take a well-deserved break and rest your eyes."
+                    "Bạn đã đạt mục tiêu học hôm nay. Nghỉ ngơi và cho mắt thư giãn nhé."
+                    if vi
+                    else "You hit today’s study goal. Take a well-deserved break and rest your eyes."
                 ),
                 "cta_page": None,
             }
