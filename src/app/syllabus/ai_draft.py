@@ -23,7 +23,15 @@ def is_k12_blocked(goal: str) -> bool:
     return has_adult_topic(goal) or bool(_K12_GAMBLING.search(fold_ascii_words(goal)))
 
 
-_is_k12_blocked = is_k12_blocked
+def has_k12_blocked_content(value: object) -> bool:
+    """Recursively scan all string values in a draft/confirm payload for K-12 blocked terms."""
+    if isinstance(value, str):
+        return is_k12_blocked(value)
+    if isinstance(value, dict):
+        return any(has_k12_blocked_content(v) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(has_k12_blocked_content(v) for v in value)
+    return False
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -49,7 +57,7 @@ class GoalNotDraftable(ValueError):
 
 
 def _clean(value: object, limit: int) -> str:
-    return " ".join(str(value or "").split())[:limit].strip()
+    return " ".join(str(value or "").replace("\x00", "").split())[:limit].strip()
 
 
 def draft_syllabus(
@@ -62,7 +70,7 @@ def draft_syllabus(
     k12: bool,
 ) -> dict[str, Any]:
     """A weekly outline ``{"title", "outcomes", "weeks"}`` for ``goal``."""
-    if k12 and _is_k12_blocked(goal):
+    if k12 and is_k12_blocked(goal):
         raise GoalNotDraftable(goal)
     audience = "a high-school student under 18" if k12 else "an adult self-learner"
     system = (
@@ -133,4 +141,7 @@ def draft_syllabus(
         raise InvalidSyllabusResponse("unusable outline") from exc
     if not title or len(weeks) < MIN_WEEKS:
         raise InvalidSyllabusResponse("outline too short")
-    return {"title": title, "outcomes": outcomes, "weeks": weeks}
+    result = {"title": title, "outcomes": outcomes, "weeks": weeks}
+    if k12 and has_k12_blocked_content(result):
+        raise GoalNotDraftable(goal)
+    return result

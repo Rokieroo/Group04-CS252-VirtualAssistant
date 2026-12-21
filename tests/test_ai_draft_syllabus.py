@@ -339,3 +339,98 @@ def test_k12_cannot_bypass_safety_via_direct_confirm(client):
     )
     assert ok.status_code == 201, ok.text
     assert ok.json()["course"]["level"] == "k12"
+
+
+def test_k12_draft_rejects_blocked_llm_output_for_innocent_goal():
+    for bad in (
+        outline(title="Casino mastery"),
+        outline(outcomes=["Learn ca do bong da"]),
+        outline(weeks=[{"topics": ["Opening principles", "hentai art"]}, *({"topics": [f"Topic {n}"]} for n in range(2, 6))]),
+    ):
+        with pytest.raises(GoalNotDraftable):
+            draft(bad, goal="study skills", k12=True)
+
+
+def test_draft_strips_nul_characters_from_llm_output():
+    result, _ = draft(
+        outline(
+            title="Chess\x00 mastery",
+            outcomes=["Win\x00 endgames"],
+            weeks=[{"topics": ["Opening\x00 principles"]}, *({"topics": [f"Topic {n}"]} for n in range(2, 6))],
+        )
+    )
+    assert "\x00" not in json.dumps(result)
+    assert result["title"] == "Chess mastery"
+    assert result["outcomes"] == ["Win endgames"]
+    assert result["weeks"][0]["topics"] == ["Opening principles"]
+
+
+def test_k12_locally_blocked_goal_does_not_consume_rate_limit_quota(live, client):
+    k12 = _k12_headers(client)
+    live(outline())
+    for _ in range(SYLLABUS_PARSE_PER_MINUTE + 2):
+        res = request(client, k12, goal="hoc danh bac online")
+        assert (res.status_code, res.json()["detail"]) == (422, "goal_not_draftable")
+    allowed = request(client, k12, goal="solve 18+20")
+    assert allowed.status_code == 200, allowed.text
+
+
+@pytest.mark.parametrize(
+    "syllabus_payload",
+    [
+        {"parsed": {"outcomes": "hoc danh bac online", "weeks": "not-a-list"}},
+        {"parsed": {"weeks": "not-a-list", "course": {"title": {"value": "casino betting"}}}},
+        {"learning_outcomes": [{"code": "CLO1", "description": "hentai art"}]},
+        {"raw_text": "Learn ca do bong da"},
+        {"assessments": [{"name": "gambling quiz"}]},
+        {"textbooks": [{"title": "xxx videos guide"}]},
+    ],
+)
+def test_k12_confirm_recursively_scans_payload_without_500(client, syllabus_payload):
+    k12 = _k12_headers(client)
+    res = client.post(
+        "/api/v1/syllabus:draft/confirm",
+        headers=k12,
+        json={
+            "title": "Safe title",
+            "level": "k12",
+            "language": "vi",
+            "syllabus": syllabus_payload,
+        },
+    )
+    assert (res.status_code, res.json()["detail"]) == (422, "goal_not_draftable")
+    assert client.get("/api/v1/courses", headers=k12).json() == []
+
+
+def test_k12_confirm_handles_innocent_non_list_parsed_weeks(client):
+    k12 = _k12_headers(client)
+    res = client.post(
+        "/api/v1/syllabus:draft/confirm",
+        headers=k12,
+        json={
+            "title": "Math practice",
+            "level": "k12",
+            "language": "en",
+            "syllabus": {"parsed": {"outcomes": "Solve equations", "weeks": "not-a-list"}},
+        },
+    )
+    assert res.status_code == 201, res.text
+
+
+def test_nul_character_rejected_in_draft_and_confirm_schemas(live, client, headers):
+    live(outline())
+    bad_draft = request(client, headers, goal="chess\x00mastery")
+    assert bad_draft.status_code == 422
+
+    bad_confirm = client.post(
+        "/api/v1/syllabus:draft/confirm",
+        headers=headers,
+        json={
+            "title": "Chess\x00mastery",
+            "level": "university",
+            "language": "en",
+            "syllabus": {},
+        },
+    )
+    assert bad_confirm.status_code == 422
+    assert client.get("/api/v1/courses", headers=headers).json() == []

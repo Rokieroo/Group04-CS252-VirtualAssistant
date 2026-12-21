@@ -180,7 +180,9 @@ export default function Syllabus({ arg }: { arg?: string }) {
       </Empty>
     );
 
-  const aiDraft = isUnsavedAiDraft || courseLabel?.origin === "ai_draft";
+  const isAiDraftCourse = courseLabel?.origin === "ai_draft";
+  const hasUploadedSource = draft.pages > 0 || Object.keys(draft.source_pages ?? {}).length > 0;
+  const aiDraft = isUnsavedAiDraft || (isAiDraftCourse && !hasUploadedSource);
   // Nothing cites an AI outline, so its topics can be reworded or removed until it is first saved.
   const freeTopics = aiDraft && !draft.id;
   const mark = (key: string) => setEdited((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
@@ -280,7 +282,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
           code: edited.has("course.code") ? draft.course?.code?.value : "",
         },
       ).catch(() => null);
-      if (renamed || aiDraft) await reloadCourses();
+      if (renamed || isAiDraftCourse) await reloadCourses();
       setDraft(normalizeDraft(next));
       dropDraft(courseId);
       setEdited(new Set());

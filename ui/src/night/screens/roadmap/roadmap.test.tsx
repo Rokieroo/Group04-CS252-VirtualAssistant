@@ -1680,3 +1680,74 @@ it("confirms an unsaved AI draft at #syllabus/ai-draft via syllabus:draft/confir
   expect((confirmBody as unknown as { syllabus: { parsed: { weeks: { topics: string[] }[] } } }).syllabus.parsed.weeks[0].topics).toEqual(["Openings"]);
   await waitFor(() => expect(location.hash).toBe("#syllabus/crs_new"));
 });
+
+it("keeps a zero-course learner on #syllabus/ai-draft inside NightApp instead of redirecting to #start", async () => {
+  onTestFinished(() => {
+    document.body.className = "";
+    location.hash = "";
+  });
+  keepDraft("ai-draft", {
+    id: "",
+    course_id: "",
+    course: { title: { value: "Chess mastery" }, language: { value: "en" } },
+    ai_draft: { level: "university", language: "en" },
+    raw_text: "",
+    file_name: "",
+    pages: 0,
+    status: "draft",
+    warnings: [],
+    outcomes: [],
+    weeks: [{ week: 1, topics: ["Openings"] }],
+    assessments: [],
+    textbooks: [],
+  });
+  installSampleTransport(async (url) => {
+    const p = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+    if (p === "/me") return Response.json(me);
+    if (p === "/courses") return Response.json([]);
+    return Response.json({ detail: "not_found" }, { status: 404 });
+  }, true);
+  if (typeof window.matchMedia !== "function")
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  location.hash = "#syllabus/ai-draft";
+  render(<NightApp />);
+
+  expect(await screen.findByText(/AI wrote this outline/)).toBeTruthy();
+  expect(screen.getByDisplayValue("Openings")).toBeTruthy();
+  expect(location.hash).toBe("#syllabus/ai-draft");
+});
+
+it("treats an uploaded real syllabus on an ai_draft course as Original syllabus and reloads courses on confirm", async () => {
+  let courseLoads = 0;
+  keepDraft("c1", {
+    id: "",
+    course_id: "c1",
+    course: { title: { value: "Algorithms" } },
+    raw_text: "",
+    file_name: "syllabus.pdf",
+    pages: 2,
+    source_pages: { 1: "Week 1: Recursion", 2: "Assessment" },
+    status: "draft",
+    warnings: [],
+    outcomes: [],
+    weeks: [{ week: 1, topics: ["Recursion"], source_page: 1 }],
+    assessments: [],
+    textbooks: [],
+  });
+  const api = base((m, p) => {
+    if (p === "/courses") {
+      courseLoads++;
+      return [{ ...courses[0], origin: "ai_draft", gating_mode: "soft" }];
+    }
+    if (m === "POST" && p === "/courses/c1/syllabus") return { id: "s10", course_id: "c1" };
+    return undefined;
+  });
+  renderNight(<Syllabus arg="c1" />, { route: "syllabus", api });
+  const topic = (await screen.findByDisplayValue("Recursion")) as HTMLInputElement;
+  expect(topic.readOnly).toBe(true);
+  expect(screen.getByText("Original syllabus")).toBeTruthy();
+  expect(screen.queryByText(/AI wrote this outline/)).toBeNull();
+  const before = courseLoads;
+  fireEvent.click(screen.getByRole("button", { name: "Confirm syllabus" }));
+  await waitFor(() => expect(courseLoads).toBeGreaterThan(before));
+});

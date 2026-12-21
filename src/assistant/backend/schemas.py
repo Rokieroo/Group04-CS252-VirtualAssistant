@@ -696,6 +696,11 @@ class SyllabusDraftIn(Input):
     self_level: Literal["basic", "intermediate", "advanced"] = "basic"
     weekly_hours: float = Field(default=6.0, gt=0, le=80)
 
+    @field_validator("goal_text")
+    @classmethod
+    def goal_text_has_no_nul(cls, value):
+        return no_nul_character(value)
+
 
 class SyllabusDraftOutcome(BaseModel):
     code: str
@@ -724,6 +729,11 @@ class SyllabusDraftConfirmIn(Input):
     level: AccountLevel = "university"
     language: Language = "en"
     syllabus: SyllabusIn
+
+    @field_validator("title")
+    @classmethod
+    def title_has_no_nul(cls, value):
+        return no_nul_character(value)
 
 
 class RoadmapNodeIn(FlexibleInput):

@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppDataProvider, useApp } from "./data/AppData";
+import { AI_DRAFT_ID } from "../api/onboarding";
 import { useEndSessionWork } from "./data/endSession";
 import { conceptStatus, courseGraph, courseHubId } from "./graph/data";
 import { LivingGraphProvider, useLivingGraph } from "./graph/LivingGraph";
@@ -50,9 +51,10 @@ function Router() {
 
   // Where a route actually goes: sign-in first, the blank upload page until there is a course.
   let id: RouteId = route.id;
+  const isAiDraftReview = id === "syllabus" && route.arg === AI_DRAFT_ID;
   if (!signedIn) id = "signin";
   else if (id === "signin") id = noCourses ? "start" : "courses";
-  else if (noCourses && !["start", "upload", "settings", "chat", "catalog", "costs"].includes(id)) id = "start";
+  else if (noCourses && !isAiDraftReview && !["start", "upload", "settings", "chat", "catalog", "costs"].includes(id)) id = "start";
   // Staff screens need a loaded admin profile: a failed /me is not a pass.
   if (STAFF.includes(id) && (app.userError || (app.user && app.user.role !== "admin"))) id = "courses";
   // #chat is only Mina: with her off, go back to where full screen was opened from.

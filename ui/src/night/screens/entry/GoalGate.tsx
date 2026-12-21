@@ -282,6 +282,7 @@ export function GoalGate({
   }, [bind, app.k12, goal, level, hours, submit, L]);
 
   const draft = async () => {
+    if (!goal.trim()) return;
     const guard = bind();
     setLoading("draft");
     setError(null);
@@ -348,7 +349,7 @@ export function GoalGate({
               </Button>
             ) : (
               error.draft && (
-                <Button sm onClick={() => void draft()} disabled={busy}>
+                <Button sm onClick={() => void draft()} disabled={busy || !goal.trim()}>
                   {L.draftWithAi}
                 </Button>
               )

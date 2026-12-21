@@ -40,7 +40,12 @@ from app.syllabus import (
 from app.syllabus import (
     preview_syllabus as parse_preview,
 )
-from app.syllabus.ai_draft import GoalNotDraftable, draft_syllabus, is_k12_blocked
+from app.syllabus.ai_draft import (
+    GoalNotDraftable,
+    draft_syllabus,
+    has_k12_blocked_content,
+    is_k12_blocked,
+)
 from app.syllabus.goals import goals_syllabus
 from app.syllabus.preview import Warning
 
@@ -242,6 +247,8 @@ def draft_goal_syllabus(data: SyllabusDraftIn, db: DB, user: CurrentUser, reques
     if not can_invoke_llm(client):
         raise HTTPException(503, "llm_unavailable")
     k12 = user.account_level == "k12"
+    if k12 and is_k12_blocked(data.goal_text):
+        raise HTTPException(422, "goal_not_draftable")
     language = resolve_goal_language("k12_vn" if k12 else "it_cs", data.goal_text)
     enforce_rate_limit(
         db,
@@ -295,27 +302,8 @@ def confirm_draft_syllabus(
     so stage checks may never quote the AI outline (ADR 004).
     """
     k12 = user.account_level == "k12"
-    if k12:
-        parsed = data.syllabus.parsed if isinstance(data.syllabus.parsed, dict) else {}
-        texts = [data.title]
-        course_info = parsed.get("course_info")
-        if isinstance(course_info, dict) and isinstance(course_info.get("title"), str):
-            texts.append(course_info["title"])
-        for row in parsed.get("outcomes") or []:
-            if isinstance(row, dict) and isinstance(row.get("text"), str):
-                texts.append(row["text"])
-            elif isinstance(row, str):
-                texts.append(row)
-        for row in parsed.get("weeks") or []:
-            if isinstance(row, dict):
-                for topic in row.get("topics") or []:
-                    if isinstance(topic, str):
-                        texts.append(topic)
-        for row in data.syllabus.outcomes or []:
-            if isinstance(row.text, str):
-                texts.append(row.text)
-        if any(is_k12_blocked(text) for text in texts):
-            raise HTTPException(422, "goal_not_draftable")
+    if k12 and has_k12_blocked_content({"title": data.title, "syllabus": data.syllabus.model_dump()}):
+        raise HTTPException(422, "goal_not_draftable")
     course = Course(
         owner_id=user.id,
         title=data.title,
