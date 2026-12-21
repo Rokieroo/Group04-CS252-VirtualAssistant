@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.curator import Curation
 from app.finder import SearchStats, find_resources
-from app.llm import get_client
+from app.llm import get_client, live_llm_configured
 from app.recommend import STRONG, needs_external
 from app.search import (
     CatalogSearch,
@@ -32,8 +32,10 @@ from app.search import (
     WebSearch,
     YouTubeSearch,
     canonical_url,
+    filter_pii,
     node_signature,
 )
+from app.search.ai import AISearch
 from app.search.openalex import OpenAlexSearch
 from app.search.openstax import OpenStaxSearch
 from app.search.wikipedia import WikibooksSearch, WikipediaSearch
@@ -68,6 +70,8 @@ def default_search(db: Session, quota: Mapping[str, int]) -> SearchService:
     return SearchService(
         [
             CatalogSearch(session=db),
+            # Early: only the first results are vetted, and broad ones fill the list.
+            AISearch(lambda: make_llm()),
             WikipediaSearch(),
             WikibooksSearch(),
             OpenStaxSearch(),
@@ -86,8 +90,14 @@ make_llm = get_client
 make_fetcher = SafeFetcher
 
 def external_search_configured() -> bool:
-    """True when a keyed provider (web or YouTube search) or a custom search factory is set."""
-    return make_search is not default_search or WebSearch().is_configured() or YouTubeSearch().is_configured()
+    """True when web or YouTube search has a key, the model can suggest pages, or a custom
+    search factory is set."""
+    return (
+        make_search is not default_search
+        or WebSearch().is_configured()
+        or YouTubeSearch().is_configured()
+        or live_llm_configured()
+    )
 
 
 SEARCHES_PER_HOUR = 20  # per learner: searches cost provider quota and judge calls
@@ -238,7 +248,10 @@ def search_signature(
     """
     if outcomes is None:
         outcomes = _outcomes(db, course.id)
-    return node_signature(node.title, list(outcomes), course.level, course.language)
+    # The course is part of the key: one short stage title can belong to two fields.
+    return node_signature(
+        f"{node.title} · {course.title}", list(outcomes), course.level, course.language
+    )
 
 
 def learner_for(
@@ -367,7 +380,9 @@ def search_resources(db: Session, payload: dict, now: datetime) -> dict:
         return {"search_id": search.id, "status": selection["status"], "shown": selection["source_count"],
                 "cache_hit": False, "cost_usd": 0.0, "catalog_sufficient": True}
     outcomes = _outcomes(db, course.id)
-    target = Node(node.title, outcomes, node.duration_minutes)
+    target = Node(
+        node.title, outcomes, node.duration_minutes, course=filter_pii(course.title)
+    )
     learner = learner_for(course, user)
 
     signature = search_signature(db, node, course, outcomes=outcomes)

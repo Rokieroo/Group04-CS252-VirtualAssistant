@@ -16,6 +16,8 @@
     4. *Retake questions:* Grading shows every answer, so the first `GET .../assessment` after a graded attempt returns a new question set (#579). An ungraded set stays the same between reads.
     5. *Syllabus-only courses:* When the course has no study material, questions test the stage's topic and cite the syllabus line that names it (`source_page` + `quote`); the `explanation` must say why the answer is right (#579).
     6. *Entry test:* A right answer marks its own topic as tested. A whole course counts as known only after at least 3 questions about it (#583).
+
+    7. *AI practice (#600):* `POST /roadmap-nodes/{id}/practice:generate` returns a new ungraded set in the `ai_formative` lane, cited like the stage check and never stored. It carries its answers, so it never repeats a question of the current check, and it never changes progress.
   - **LLM Telemetry (`#327`):** AI-backed endpoints include additive `provider: "llm" | "offline"` and `fallback_reason: str | None` so callers and QA can distinguish live model execution from deterministic offline fallbacks.
 - **Note on Examples:** Specific values in the payloads below (`CS163`, `Hash Tables`, `Week 6`, scores, etc.) are **illustrative examples only** — the **JSON field names, types, endpoints, and enums** are the binding contract for all teams.
 

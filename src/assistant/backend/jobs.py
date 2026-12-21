@@ -111,7 +111,8 @@ def _claim(db: Session, now: datetime) -> str | None:
     candidates = db.scalars(
         select(Job.id)
         .where(Job.status == "queued", Job.run_after <= now)
-        .order_by(Job.run_after, Job.id)
+        # A learner is waiting for their own job; nightly upkeep can run after it.
+        .order_by(Job.user_id.is_(None), Job.run_after, Job.id)
         .limit(5)
     ).all()
     for job_id in candidates:

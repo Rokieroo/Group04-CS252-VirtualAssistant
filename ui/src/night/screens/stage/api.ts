@@ -98,6 +98,20 @@ export const submitAssessment = (nodeId: string, answers: StageAnswer[]) =>
   call<AssessmentResult>(`${node(nodeId)}/assessment:submit`, { method: "POST", body: JSON.stringify({ answers }) });
 
 
+/** An ungraded AI question: it carries its answer, since practice never changes progress (#600). */
+export type PracticeQuestion = {
+  prompt: string;
+  choices: string[];
+  correct_index: number;
+  explanation: string;
+  source_id: string | null;
+  source_ref: string;
+  source_page: number;
+  quote: string;
+};
+export const generatePractice = (nodeId: string, avoid: string[]) =>
+  call<{ questions: PracticeQuestion[] }>(`${node(nodeId)}/practice:generate`, { method: "POST", body: JSON.stringify({ avoid }) });
+
 export type Hint = { level: number; content: string; refused: boolean; reason: string | null; citation: ExerciseCitation };
 export const fetchHint = (nodeId: string, exerciseId: string, level: number) =>
   call<Hint>(`${node(nodeId)}/exercises/${encodeURIComponent(exerciseId)}/hints`, { method: "POST", body: JSON.stringify({ level }) });

@@ -308,6 +308,7 @@ def test_open_api_search_strips_web_filetype_operator_and_default_search_include
         names = [getattr(p, "name", "") for p in service.providers]
     assert names == [
         "catalog",
+        "ai",
         "wikipedia",
         "wikibooks",
         "openstax",

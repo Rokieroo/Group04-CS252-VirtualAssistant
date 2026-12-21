@@ -698,3 +698,21 @@ it("returns preview assessment attempts newest-first and honors limit (#524)", a
     submitted_at: expect.any(String),
   });
 });
+
+it("creates ungraded AI practice, explains the answer with its source, and asks for new questions next time", async () => {
+  const q = (prompt: string) => ({ prompt, choices: ["O(1)", "O(n)"], correct_index: 1, explanation: "Each element moves once.", source_id: "p1", source_ref: "Week4_slides.pdf", source_page: 12, quote: "Merging takes linear time." });
+  let n = 0;
+  const calls = setup((m, p) => (m === "POST" && p === "/roadmap-nodes/n1/practice:generate" ? { questions: [q(`Question ${++n}?`)] } : undefined));
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create practice questions" }));
+  const box = within(await screen.findByTestId("ai-practice-q"));
+  expect(box.queryByText(/Each element moves once/)).toBeNull();
+  fireEvent.click(box.getByRole("radio", { name: /O\(1\)/ }));
+  expect(box.getByText("Not quite. Answer: O(n)")).toBeTruthy();
+  expect(box.getByText(/Each element moves once/)).toBeTruthy();
+  expect(box.getByRole("button", { name: /Week4_slides\.pdf/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "New set" }));
+  await screen.findByText(/Question 2\?/);
+  expect(calls.filter((c) => c.path.endsWith("practice:generate")).map((c) => c.body)).toEqual([{ avoid: [] }, { avoid: ["Question 1?"] }]);
+  expect(calls.some((c) => c.path.endsWith("assessment:submit"))).toBe(false);
+});

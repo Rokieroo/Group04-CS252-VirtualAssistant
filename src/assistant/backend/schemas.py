@@ -1513,6 +1513,35 @@ class StageQuestionOut(Output):
     quote: str
 
 
+class PracticeIn(Input):
+    # Prompts already practised, so a new set asks something else.
+    avoid: list[Annotated[str, StringConstraints(max_length=1000)]] = Field(
+        default_factory=list, max_length=60
+    )
+
+
+class PracticeQuestionOut(BaseModel):
+    """An ungraded AI question. It carries its answer: practice never changes progress."""
+
+    prompt: str
+    choices: list[str]
+    correct_index: int
+    explanation: str
+    origin: Literal["ai_formative"]
+    source_id: str | None = None
+    location: str
+    source_ref: str
+    source_page: int
+    quote: str
+
+
+class PracticeOut(BaseModel):
+    node_id: str
+    provider: Literal["llm", "offline"]
+    fallback_reason: str | None = None
+    questions: list[PracticeQuestionOut]
+
+
 class StageAssessmentAttemptSummaryOut(Output):
     """Anti-cheat safe summary of the latest stage assessment attempt."""
 

@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from app.llm import can_invoke_llm
 
 from .dependencies import DB, LLM, CurrentUser
-from .formative_repository import get_or_create_stage_assessment
+from .formative_repository import generate_practice, get_or_create_stage_assessment
 from .gating_repository import (
     latest_stage_assessment_summary,
     open_stage_material,
@@ -31,6 +31,8 @@ from .program_repository import (
     will_invoke_program_import_llm,
 )
 from .rate_limit import (
+    PRACTICE_PER_DAY,
+    PRACTICE_PER_MINUTE,
     PROGRAM_IMPORT_PER_DAY,
     PROGRAM_IMPORT_PER_MINUTE,
     PROGRAM_PREREQS_PER_DAY,
@@ -45,6 +47,8 @@ from .schemas import (
     CourseWorkspaceOut,
     LibraryOpenIn,
     LibraryOut,
+    PracticeIn,
+    PracticeOut,
     PreparedCourseOut,
     ProgramImportIn,
     ProgramMapViewOut,
@@ -189,6 +193,33 @@ def get_stage_assessment(
         )
     assessment["last_attempt"] = latest_stage_assessment_summary(db, node, user.id)
     return assessment
+
+
+@router.post(
+    "/roadmap-nodes/{node_id}/practice:generate",
+    response_model=PracticeOut,
+    responses=rate_limit_response("Practice rate limit reached"),
+)
+def post_practice(
+    node_id: str, data: PracticeIn, request: Request, db: DB, user: CurrentUser, llm: LLM
+):
+    """Write a new set of cited, ungraded practice questions for a stage (#600)."""
+    node, _, course = _owned_node_context(db, node_id, user.id)
+    if can_invoke_llm(llm):
+        enforce_rate_limit(
+            db,
+            user.id,
+            "practice",
+            per_minute=PRACTICE_PER_MINUTE,
+            per_day=PRACTICE_PER_DAY,
+            detail="Practice rate limit reached",
+            now_fn=request.app.state.now,
+        )
+        db.commit()
+    with track_llm_usage(db, "practice_gen", request.app.state.now(), keep_empty=False):
+        return generate_practice(
+            db, node, course, user, llm=llm, avoid=data.avoid, now=request.app.state.now()
+        )
 
 
 @router.get(

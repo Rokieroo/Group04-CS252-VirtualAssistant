@@ -535,3 +535,45 @@ def get_or_create_stage_assessment(
                 continue
             return _payload(node_id, title, generated.provider, generated.fallback_reason, rows)
     raise HTTPException(409, "assessment_sources_changed")
+
+
+def generate_practice(
+    db,
+    node: RoadmapNode,
+    course: Course,
+    user: User,
+    *,
+    llm: LLMClient | None,
+    avoid: list[str],
+    now: datetime | None = None,
+) -> dict:
+    """Fresh ungraded questions for a stage, cited like its check and never stored (#600).
+
+    They come with their answers, so none may repeat a question of the stage check."""
+    node_id, title = node.id, node.title
+    language = course.language or "vi"
+    ensure_course_outline(db, course, now)
+    check = [row.prompt for row in _stored_questions(db, node_id, user.id)]
+    passages = _node_passages(db, node_id, title, course.id)
+    db.rollback()  # hold no transaction while the model writes
+    made = generate_formative_questions(
+        title, passages, llm=llm, language=language, mode="mcq", avoid_prompts=[*check, *avoid]
+    )
+    reserved = {" ".join(p.casefold().split()) for p in check}
+    questions = []
+    for q in made.questions:
+        if q.correct_index is None or q.source_page is None:
+            continue
+        if " ".join(q.prompt.casefold().split()) in reserved:
+            continue
+        choices, correct = _shuffled(q)
+        questions.append({
+            "prompt": q.prompt, "choices": choices, "correct_index": correct,
+            "explanation": q.explanation, "source_id": q.source_id,
+            "location": f"p.{q.source_page}", "origin": "ai_formative",
+            "source_ref": q.source_ref, "source_page": q.source_page, "quote": q.quote,
+        })
+    return {
+        "node_id": node_id, "provider": made.provider,
+        "fallback_reason": made.fallback_reason, "questions": questions,
+    }
