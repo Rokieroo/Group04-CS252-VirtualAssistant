@@ -57,6 +57,14 @@ _BARE_WEIGHT = re.compile(
 # Table-shaped syllabi (#291), as PDF text joins their cells with " | ":
 # "Mã học phần (Course code) | MI1122": a label, an optional gloss, then the value.
 _LABEL_END = r"(?:\s*\([^)]*\))?\s*[:：|]\s*"
+# "Số tín chỉ: 3" / "Khối lượng: 3 tín chỉ": the credits label and its value.
+_CREDITS_LABEL = (
+    r"(?:(?:(?:number of )?credits|tín chỉ|số tín chỉ)"
+    + _LABEL_END
+    + r"(\d+(?:[.,]\d+)?)|(?:khối lượng|workload)"
+    + _LABEL_END
+    + r"(\d+(?:[.,]\d+)?)\s*(?:tín chỉ|credits?))"
+)
 # A CLO row's other columns: linked PLOs and the I/R/M contribution level.
 _CLO_NOISE = re.compile(
     r"^(?:(?:P?LO\s*\d+(?:\.\d+)*|[IRMTU])(?:\s*[,;/]\s*(?:P?LO\s*\d+(?:\.\d+)*|[IRMTU]))*[,;]?)$",
@@ -439,56 +447,50 @@ def _is_structural_line(line: str) -> bool:
     )
 
 
-def _valid_weight(raw: str) -> bool:
+def _weight_value(raw: str) -> float | None:
+    """A printed weight ("30", "-10", "− 5", "12,5") as a number, else None."""
     try:
-        value = float(raw.replace(",", "."))
+        return float(raw.replace("−", "-").replace(" ", "").replace(",", "."))
     except ValueError:
-        return False
-    return 0.0 <= value <= 100.0
+        return None
+
+
+def _valid_weight(raw: str) -> bool:
+    value = _weight_value(raw)
+    return value is not None and 0 <= value <= 100
+
+
+# source_drop_warnings re-reads the rows the parser drops: any week number, signed weights.
+_SIGNED_NUMBER = r"[−-]?\s*\d+(?:[.,]\d+)?"
+_ANY_WEEK_LINE = re.compile(
+    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(-?\d+){_WEEK_DATES}\s*[:|.\-–]\s*(.+)$",
+    re.IGNORECASE,
+)
+_ANY_LONE_WEEK_LINE = re.compile(
+    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(-?\d+){_WEEK_DATES}\s*[:|.\-–]?\s*$",
+    re.IGNORECASE,
+)
+_SIGNED_LABELLED_WEIGHT = re.compile(
+    rf"^\s*{_LEADING_BULLET}(.+?)\s*[:|]\s*({_SIGNED_NUMBER})\s*%(.*)$"
+)
+_SIGNED_BARE_WEIGHT = re.compile(
+    rf"^\s*{_LEADING_BULLET}([^\d%|:−-]{{2,40}}?)\s+({_SIGNED_NUMBER})\s*%\s*$"
+)
+_SIGNED_CELL_WEIGHT = re.compile(rf"^({_SIGNED_NUMBER})\s*%?$")
 
 
 def source_drop_warnings(
     pages: list[str], *, is_program_curriculum: bool = False
 ) -> list[Warning]:
     """Emit non-blocking warnings for out-of-range weeks, bad weights, and conflicting credits."""
-    any_week_line = re.compile(
-        rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(-?\d+){_WEEK_DATES}\s*[:|.\-–]\s*(.+)$",
-        re.IGNORECASE,
-    )
-    any_lone_week_line = re.compile(
-        rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(-?\d+){_WEEK_DATES}\s*[:|.\-–]?\s*$",
-        re.IGNORECASE,
-    )
-    labelled_weight_re = re.compile(
-        rf"^\s*{_LEADING_BULLET}(.+?)\s*[:|]\s*([−-]\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*%(.*)$"
-    )
-    bare_signed_weight_re = re.compile(
-        rf"^\s*{_LEADING_BULLET}([^\d%|:−-]{{2,40}}?)\s+([−-]\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*%\s*$"
-    )
-    signed_cell_weight_re = re.compile(r"^([−-]?\s*\d+(?:[.,]\d+)?)\s*%?$")
-    credits_inline_re = re.compile(
-        r"^(?:(?:(?:number of )?credits|tín chỉ|số tín chỉ)"
-        + _LABEL_END
-        + r"(\d+(?:[.,]\d+)?)|(?:khối lượng|workload)"
-        + _LABEL_END
-        + r"(\d+(?:[.,]\d+)?)\s*(?:tín chỉ|credits?))\b",
-        re.IGNORECASE,
-    )
-
     invalid_weeks: list[int] = []
     bad_weights: list[float] = []
     credit_values: list[float] = []
 
-    def _add_unique(bucket: list, item) -> None:
-        if item not in bucket:
-            bucket.append(item)
-
-    def _parse_signed(raw: str) -> float | None:
-        cleaned = raw.replace("−", "-").replace(" ", "").replace(",", ".")
-        try:
-            return float(cleaned)
-        except ValueError:
-            return None
+    def note_weight(raw: str) -> None:
+        value = _weight_value(raw)
+        if value is not None and not 0 <= value <= 100:
+            bad_weights.append(value)
 
     weight_col: int | None = None
     title_col = 0
@@ -507,19 +509,19 @@ def source_drop_warnings(
                     if not _is_structural_line(field_line) and not SYLLABUS_HEADING.search(field_line):
                         cm = re.match(r"(\d+(?:[.,]\d+)?)", field_line.split("|")[0].strip())
                         if cm:
-                            _add_unique(credit_values, float(cm.group(1).replace(",", ".")))
-                if cm_in := credits_inline_re.match(field_line):
+                            credit_values.append(float(cm.group(1).replace(",", ".")))
+                if cm_in := re.match(_CREDITS_LABEL + r"\b", field_line, re.IGNORECASE):
                     val_str = next(g for g in cm_in.groups() if g)
-                    _add_unique(credit_values, float(val_str.replace(",", ".")))
+                    credit_values.append(float(val_str.replace(",", ".")))
                 elif "|" not in field_line and _LONE_COURSE_LABELS["credits"].fullmatch(field_line):
                     pending_credits = True
 
             # 2. Out-of-range weeks (outside 1..MAX_WEEK)
-            week_match = any_week_line.match(line) or any_lone_week_line.match(line)
+            week_match = _ANY_WEEK_LINE.match(line) or _ANY_LONE_WEEK_LINE.match(line)
             if week_match:
                 week_num = int(week_match.group(1))
                 if not 1 <= week_num <= MAX_WEEK:
-                    _add_unique(invalid_weeks, week_num)
+                    invalid_weeks.append(week_num)
 
             # 3. Ignored negative or >100% assessment weights
             cells = [cell.strip() for cell in line.split("|")]
@@ -543,30 +545,25 @@ def source_drop_warnings(
             elif (
                 weight_col is not None
                 and len(cells) > max(weight_col, title_col)
-                and (cw := signed_cell_weight_re.fullmatch(cells[weight_col]))
+                and (cw := _SIGNED_CELL_WEIGHT.fullmatch(cells[weight_col]))
+                and re.search(r"[^\W\d_]", cells[title_col])
             ):
-                val = _parse_signed(cw.group(1))
-                if val is not None and (val < 0 or val > 100) and re.search(r"[^\W\d_]", cells[title_col]):
-                    _add_unique(bad_weights, val)
+                note_weight(cw.group(1))
 
-            assess_line = week_match.group(2).strip() if (week_match and week_match.lastindex and week_match.lastindex >= 2) else line
-            if wm := labelled_weight_re.match(assess_line):
+            assess_line = week_match.group(2).strip() if week_match and week_match.lastindex == 2 else line
+            if wm := _SIGNED_LABELLED_WEIGHT.match(assess_line):
                 if not week_match or _ASSESSMENT_HINT.search(wm.group(1)):
-                    val = _parse_signed(wm.group(2))
-                    if val is not None and (val < 0 or val > 100):
-                        _add_unique(bad_weights, val)
+                    note_weight(wm.group(2))
             elif (
                 not week_match
-                and (wm := bare_signed_weight_re.match(line))
+                and (wm := _SIGNED_BARE_WEIGHT.match(line))
                 and _ASSESSMENT_HINT.search(wm.group(1))
             ):
-                val = _parse_signed(wm.group(2))
-                if val is not None and (val < 0 or val > 100):
-                    _add_unique(bad_weights, val)
+                note_weight(wm.group(2))
 
     warnings: list[Warning] = []
     if invalid_weeks:
-        joined_weeks = ", ".join(f"Week {w}" for w in invalid_weeks)
+        joined_weeks = ", ".join(f"Week {w}" for w in dict.fromkeys(invalid_weeks))
         warnings.append(
             Warning(
                 "invalid_week_dropped",
@@ -576,7 +573,7 @@ def source_drop_warnings(
             )
         )
     if bad_weights:
-        joined_weights = ", ".join(f"{w:g}%" for w in bad_weights)
+        joined_weights = ", ".join(f"{w:g}%" for w in dict.fromkeys(bad_weights))
         warnings.append(
             Warning(
                 "invalid_weight_ignored",
@@ -585,8 +582,8 @@ def source_drop_warnings(
                 "assessments",
             )
         )
-    if len(credit_values) > 1:
-        joined_credits = ", ".join(f"{v:g}" for v in credit_values)
+    if len(set(credit_values)) > 1:
+        joined_credits = ", ".join(f"{v:g}" for v in dict.fromkeys(credit_values))
         warnings.append(
             Warning(
                 "conflicting_credits",
@@ -606,11 +603,7 @@ def _line_extract(pages: list[str]) -> dict:
         "title": r"(?:course title|course|tên (?:môn|học phần|ngành)|môn(?:\s+học)?)"
         + _LABEL_END
         + r"(.+)",
-        "credits": r"(?:(?:(?:number of )?credits|tín chỉ|số tín chỉ)"
-        + _LABEL_END
-        + r"(\d+(?:[.,]\d+)?)|(?:khối lượng|workload)"
-        + _LABEL_END
-        + r"(\d+(?:[.,]\d+)?)\s*(?:tín chỉ|credits?))",
+        "credits": _CREDITS_LABEL,
         "term_start": r"(?:term start|ngày bắt đầu)" + _LABEL_END + r"(.+)",
         "term_end": r"(?:term end|ngày kết thúc)" + _LABEL_END + r"(.+)",
     }

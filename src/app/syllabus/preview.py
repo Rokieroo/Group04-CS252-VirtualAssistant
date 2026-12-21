@@ -293,9 +293,8 @@ def preview_syllabus(
         ]
         input_type = model_draft.input_type
         confidence = model_draft.confidence
-        doc_lang = "en" if detect_language(joined_pages) == "en" else "vi"
         guidance_message = model_draft.guidance_message or default_guidance_message(
-            input_type, language=doc_lang
+            input_type, language=detect_language(joined_pages)
         )
         classification_reason = model_draft.classification_reason
         if input_type == "program_curriculum":

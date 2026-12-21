@@ -67,11 +67,6 @@ _BARE_CODE = re.compile(r"^\s*(?:[-•*]\s*|\d+[.)]\s*)?([A-Z]{2,6}\d{3,5}[A-Z]?
 _WS_COURSE = re.compile(
     r"^\s*(?:(?P<num>\d+[.)])\s+|[-•*]\s*)?(?P<code>[A-Z]{2,6}\d{3,5}[A-Z]?)\s+(?P<tail>.+?)\s*$"
 )
-_COURSE_CREDITS = re.compile(
-    r"(\d+(?:[.,]\d+)?)\s*(?:TC|tín\s*chỉ|credits?|cr)\b",
-    re.IGNORECASE,
-)
-_PAREN_META = re.compile(r"\s*\([^)]*(?:TC|tín\s*chỉ|credits?|BB|TC\b)[^)]*\)\s*$", re.IGNORECASE)
 _PREREQ_TAIL_RE = re.compile(
     r"(?:[\s,;]*[-–—]\s*|\s*[,;]\s*|\s*\(\s*|\s+)"
     r"(?:prerequisites?|prereqs?|prior[-\s]*courses?|tiên\s*quyết|học\s*trước|học\s*phần\s*trước)"
@@ -93,6 +88,10 @@ _EXPLICIT_CREDITS_TAIL = re.compile(
     re.IGNORECASE,
 )
 _BARE_TRAILING_CREDITS = re.compile(r"\s+(\d{1,2}(?:[.,]\d+)?)\s*$")
+_TITLE_TRIM = " -–—:;,"
+# Labelled credits ("4 TC") above 20 are a typo; an unlabelled column above 12 is not credits.
+_MAX_CREDITS = 20
+_MAX_BARE_CREDITS = 12
 _SERIES_TITLE_TAIL = re.compile(
     r"(?:giải\s*tích|vi\s*tích\s*phân|vật\s*l[ýí]|h[óo]a\s*học|thể\s*dục|"
     r"tiếng\s*anh|anh\s*văn|toán|tin\s*học|lớp|grade|part|phần|module|level|tập|"
@@ -191,7 +190,7 @@ class ClassificationResult:
 
 
 def default_guidance_message(input_type: InputType, language: str = "vi") -> str:
-    """Return the standard UI guidance string for ``input_type`` in ``language`` (vi/en)."""
+    """Return the standard UI guidance string for ``input_type``: English for ``en``, else Vietnamese."""
     if language == "en":
         return _GUIDANCE_MESSAGES_EN[input_type]
     return _GUIDANCE_MESSAGES[input_type]
@@ -292,52 +291,52 @@ def strip_course_metadata(
     credits: float | None = None
     prereqs: list[str] = []
 
-    for _ in range(4):
-        changed = False
+    # Tails come in any order ("(4 TC, BB) - Tiên quyết: X"): peel them until none is left.
+    while True:
+        before = text
         if m := _PREREQ_TAIL_RE.search(text):
-            for tok in _CODE_TOKEN.findall(m.group(1)):
-                code = tok.upper()
-                if _is_valid_course_code(code) and code not in prereqs:
-                    prereqs.append(code)
-            text = text[: m.start()].strip(" -–—:;,")
-            changed = True
-        if m := _PAREN_CREDITS_TAIL.search(text):
-            val = float(m.group(1).replace(",", "."))
-            if credits is None and 0 < val <= 20:
-                credits = val
-            text = text[: m.start()].strip(" -–—:;,")
-            changed = True
-        if m := _PAREN_TYPE_TAIL.search(text):
-            text = text[: m.start()].strip(" -–—:;,")
-            changed = True
-        if m := _EXPLICIT_CREDITS_TAIL.search(text):
-            val = float(m.group(1).replace(",", "."))
-            if credits is None and 0 < val <= 20:
-                credits = val
-            text = text[: m.start()].strip(" -–—:;,")
-            changed = True
-        if not changed:
+            prereqs += [code for code in _prereq_codes(m.group(1)) if code not in prereqs]
+            text = text[: m.start()].strip(_TITLE_TRIM)
+        for pattern in (_PAREN_CREDITS_TAIL, _PAREN_TYPE_TAIL, _EXPLICIT_CREDITS_TAIL):
+            if m := pattern.search(text):
+                if pattern is not _PAREN_TYPE_TAIL:
+                    credits = credits or _credits(m.group(1))
+                text = text[: m.start()].strip(_TITLE_TRIM)
+        if text == before:
             break
 
+    # A bare trailing number is credits only in a numbered list, and never a series number.
     if allow_bare_credits and credits is None and (m := _BARE_TRAILING_CREDITS.search(text)):
-        val = float(m.group(1).replace(",", "."))
         prefix = text[: m.start()].strip()
-        if (
-            prefix
-            and 0 < val <= 12
-            and re.search(r"[^\W\d_]", prefix)
-            and not _SERIES_TITLE_TAIL.search(prefix)
-        ):
-            credits = val
-            text = prefix.strip(" -–—:;,")
+        value = _credits(m.group(1), _MAX_BARE_CREDITS)
+        if value and re.search(r"[^\W\d_]", prefix) and not _SERIES_TITLE_TAIL.search(prefix):
+            credits = value
+            text = prefix
 
-    return text.strip(" -–—:;,"), credits, prereqs
+    return text.strip(_TITLE_TRIM), credits, prereqs
+
+
+def _credits(raw: str, limit: float = _MAX_CREDITS) -> float | None:
+    """``raw`` as a plausible credit count ("4", "3,5"), else None."""
+    value = float(raw.replace(",", "."))
+    return value if 0 < value <= limit else None
+
+
+def _prereq_codes(text: str) -> list[str]:
+    """Course codes named in a prerequisite clause, in order, without CLO/PLO-style codes."""
+    return [code for code in dict.fromkeys(_CODE_TOKEN.findall(text)) if _is_valid_course_code(code)]
+
+
+_NUMBERED_WORD = re.compile(r"\d+[^\W\d_]")
 
 
 def _looks_like_prose(value: str) -> bool:
     """True when a whitespace-separated candidate tail reads like prose rather than a course title."""
     s = value.strip()
-    if not s or not s[0].isalpha() or s[0].islower():
+    first = s.split()[0] if s else ""
+    # A title opens with a capital, a mixed-case word ("iOS") or a number fused to letters ("3D").
+    mixed_case = first[:1].islower() and first != first.lower()
+    if not (first[:1].isupper() or mixed_case or _NUMBERED_WORD.match(first)):
         return True
     if _PREREQ_LINE.match(s) or _PROSE_SENTENCE_RE.search(s):
         return True
@@ -382,35 +381,42 @@ def _scan_table_cells(
     semester: int | None = None
     for cell in extra:
         if pm := _PREREQ_LINE.search(cell):
-            for tok in _CODE_TOKEN.findall(pm.group(1)):
-                p = tok.upper()
-                if _is_valid_course_code(p) and p != code and p not in prereqs:
-                    prereqs.append(p)
+            prereqs += [p for p in _prereq_codes(pm.group(1)) if p not in prereqs]
         elif sm := _SEMESTER_CELL_RE.match(cell):
             sem = int(sm.group(1))
             if 1 <= sem <= 20:
                 semester = sem
         elif cm := _CELL_CREDITS_RE.match(cell):
-            val = float(cm.group(1).replace(",", "."))
-            if credits is None and 0 < val <= 20:
-                credits = val
+            credits = credits or _credits(cm.group(1))
     if not title or not re.search(r"[^\W\d_]", title):
         return None
     return code, title, credits, semester, prereqs
 
 
 def _extract_program_internal(
-    pages: list[str], *, include_semester: bool = False
+    pages: list[str], *, raw_text: bool = False
 ) -> tuple[list[dict], list[dict], list[dict]]:
-    """Return ``(courses, all_edges, explicit_prereq_edges)`` from curriculum pages."""
+    """Return ``(courses, all_edges, explicit_prereq_edges)`` from curriculum pages.
+
+    ``raw_text`` marks one unsplit pasted text: its "--- page N ---" markers number the
+    pages and each course keeps its semester. Real page lists cite their own page index.
+    """
     courses_by_code: dict[str, dict] = {}
     grade_hits: dict[tuple[str, int], tuple[str, int]] = {}
     prereq_mentions: list[tuple[str, str]] = []
-    deferred_plain: list[tuple[str, str, int, int | None, int | None]] = []
+    deferred_plain: list[dict] = []
     active_tier: int | None = None
     active_semester: int | None = None
     last_code: str | None = None
     doc_prefix = _subject_prefix(pages)
+
+    def _entry(
+        code: str, title: str, credits: float | None, tier: int, page_no: int, semester: int | None
+    ) -> dict:
+        entry = {"code": code, "title": title, "credits": credits, "tier": tier, "source_page": page_no}
+        if raw_text:
+            entry["semester"] = semester
+        return entry
 
     def _record_course(
         code: str,
@@ -421,27 +427,22 @@ def _extract_program_internal(
         row_prereqs: list[str],
     ) -> None:
         nonlocal last_code
-        if code in courses_by_code:
-            existing = courses_by_code[code]
-            if existing["credits"] is None and credits is not None:
+        if existing := courses_by_code.get(code):
+            if existing["credits"] is None:
                 existing["credits"] = credits
-            if include_semester and existing.get("semester") is None and semester is not None:
+            if raw_text and existing["semester"] is None:
                 existing["semester"] = semester
         else:
-            entry: dict = {
-                "code": code,
-                "title": title,
-                "credits": credits,
-                "tier": _infer_tier(code, active_tier),
-                "source_page": page_no,
-            }
-            if include_semester:
-                entry["semester"] = semester
-            courses_by_code[code] = entry
-        for parent in row_prereqs:
-            if parent != code:
-                prereq_mentions.append((parent, code))
+            courses_by_code[code] = _entry(
+                code, title, credits, _infer_tier(code, active_tier), page_no, semester
+            )
+        prereq_mentions.extend((parent, code) for parent in row_prereqs if parent != code)
         last_code = code
+
+    def _record_row(row: tuple[str, str, float | None, int | None, list[str]]) -> None:
+        code, title, credits, row_sem, row_prereqs = row
+        semester = row_sem if row_sem is not None else active_semester
+        _record_course(code, title, credits, current_page, semester, row_prereqs)
 
     for page_no, content in enumerate(pages, start=1):
         lines = content.splitlines()
@@ -452,7 +453,7 @@ def _extract_program_internal(
             if not raw:
                 i += 1
                 continue
-            if pm_page := _PAGE_MARKER_RE.match(raw):
+            if raw_text and (pm_page := _PAGE_MARKER_RE.match(raw)):
                 current_page = int(pm_page.group(1))
                 i += 1
                 continue
@@ -474,17 +475,8 @@ def _extract_program_internal(
                     if "|" in raw
                     else [c.strip() for c in re.split(r"\t+", raw) if c.strip()]
                 )
-                parsed_table = _scan_table_cells(sep_parts)
-                if parsed_table is not None:
-                    code, title, credits, row_sem, row_prereqs = parsed_table
-                    _record_course(
-                        code,
-                        title,
-                        credits,
-                        current_page,
-                        row_sem if row_sem is not None else active_semester,
-                        row_prereqs,
-                    )
+                if parsed_table := _scan_table_cells(sep_parts):
+                    _record_row(parsed_table)
                     i += 1
                     continue
 
@@ -515,9 +507,7 @@ def _extract_program_internal(
                         if _BARE_CODE.match(nxt):
                             break
                         if re.fullmatch(r"\d+(?:[.,]\d+)?", nxt):
-                            val = float(nxt.replace(",", "."))
-                            if credits is None and 0 < val <= 12:
-                                credits = val
+                            credits = credits or _credits(nxt, _MAX_BARE_CREDITS)
                             j += 1
                             continue
                         if len(nxt) <= 4 and re.fullmatch(r"(?:BB|TC|Tự\s*chọn)", nxt, re.IGNORECASE):
@@ -542,21 +532,10 @@ def _extract_program_internal(
                     continue
 
             # 4. Multi-space columnar row: "CSC10001  Nhập môn lập trình  4"
-            multi_cols = re.split(r"\s{2,}", raw)
-            if len(multi_cols) >= 2:
-                parsed_cols = _scan_table_cells(multi_cols)
-                if parsed_cols is not None:
-                    code, title, credits, row_sem, row_prereqs = parsed_cols
-                    _record_course(
-                        code,
-                        title,
-                        credits,
-                        current_page,
-                        row_sem if row_sem is not None else active_semester,
-                        row_prereqs,
-                    )
-                    i += 1
-                    continue
+            if parsed_cols := _scan_table_cells(re.split(r"\s{2,}", raw)):
+                _record_row(parsed_cols)
+                i += 1
+                continue
 
             # 5. Whitespace-separated course row:
             # "CSC10001 Nhập môn lập trình - 4 tín chỉ", "1. CSC10001 Nhập môn lập trình 4"
@@ -574,9 +553,14 @@ def _extract_program_internal(
                                 code, title, credits, current_page, active_semester, row_prereqs
                             )
                         else:
-                            deferred_plain.append(
-                                (code, title, current_page, active_tier, active_semester)
-                            )
+                            deferred_plain.append(_entry(
+                                code,
+                                title,
+                                None,
+                                _infer_tier(code, active_tier),
+                                current_page,
+                                active_semester,
+                            ))
                         i += 1
                         continue
 
@@ -591,27 +575,18 @@ def _extract_program_internal(
                 grade_hits.setdefault((prefix, grade), (raw[:120], current_page))
 
             if last_code and (pm := _PREREQ_LINE.search(raw)):
-                for token in _CODE_TOKEN.findall(pm.group(1)):
-                    parent = token.upper()
-                    if parent != last_code and _is_valid_course_code(parent):
-                        prereq_mentions.append((parent, last_code))
+                prereq_mentions.extend(
+                    (parent, last_code)
+                    for parent in _prereq_codes(pm.group(1))
+                    if parent != last_code
+                )
             i += 1
 
     # Admit plain whitespace "CODE Title" rows without credits/table/number layout only
     # when the document contains at least 3 rows of that shape.
     if len(deferred_plain) >= 3:
-        for code, title, pg, tier_hint, sem in deferred_plain:
-            if code not in courses_by_code:
-                entry = {
-                    "code": code,
-                    "title": title,
-                    "credits": None,
-                    "tier": _infer_tier(code, tier_hint),
-                    "source_page": pg,
-                }
-                if include_semester:
-                    entry["semester"] = sem
-                courses_by_code[code] = entry
+        for entry in deferred_plain:
+            courses_by_code.setdefault(entry["code"], entry)
 
     courses = list(courses_by_code.values())
     has_curriculum = bool(CURRICULUM_HEADING.search("\n".join(pages[:2])))
@@ -620,16 +595,7 @@ def _extract_program_internal(
         tier_map = {10: 1, 11: 2, 12: 3}
         for prefix, grade in sorted(grade_hits):
             title, pg = grade_hits[(prefix, grade)]
-            entry = {
-                "code": f"{prefix}-{grade}",
-                "title": title,
-                "credits": None,
-                "tier": tier_map[grade],
-                "source_page": pg,
-            }
-            if include_semester:
-                entry["semester"] = None
-            courses.append(entry)
+            courses.append(_entry(f"{prefix}-{grade}", title, None, tier_map[grade], pg, None))
 
     known_codes = {c["code"] for c in courses}
     explicit_edges: list[dict] = []
@@ -667,19 +633,19 @@ def extract_program_courses(pages: list[str]) -> tuple[list[dict], list[dict]]:
 
     Every extracted course cites a real ``source_page`` in ``1..len(pages)``.
     """
-    courses, edges, _ = _extract_program_internal(pages, include_semester=False)
+    courses, edges, _ = _extract_program_internal(pages)
     return courses, edges
 
 
 def extract_explicit_program_edges(pages: list[str]) -> list[dict]:
     """Return prerequisite edges explicitly stated in curriculum pages (origin ``curriculum_seed``)."""
-    _, _, explicit_edges = _extract_program_internal(pages, include_semester=False)
+    _, _, explicit_edges = _extract_program_internal(pages)
     return explicit_edges
 
 
 def extract_program_curriculum_fallback(raw_text: str) -> tuple[list[dict], list[dict]]:
     """Extract curriculum courses (with semester/credits) and explicit edges from raw text."""
-    courses, edges, _ = _extract_program_internal([raw_text or ""], include_semester=True)
+    courses, edges, _ = _extract_program_internal([raw_text or ""], raw_text=True)
     return courses, edges
 
 
@@ -726,7 +692,7 @@ def classify_syllabus_pages(
         isinstance(w, dict) and w.get("estimated") is True for w in (parsed_weeks or ())
     )
 
-    doc_lang = "en" if detect_language(joined) == "en" else "vi"
+    doc_lang = detect_language(joined)
 
     # 1. Program curriculum: curriculum heading + multi-course structure (or >=5 distinct courses),
     # and NOT a single-course pacing table or a dense unit-by-unit single-subject guide (e.g. GDTX Lớp 11).

@@ -182,11 +182,8 @@ def _classification_from_parsed(parsed: dict[str, Any], pages: list[str]) -> tup
     )
     doc_lang = "en" if detect_language("\n".join(pages)) == "en" else "vi"
     guidance = text(parsed.get("_guidance_message"))
-    if (
-        not guidance
-        or (doc_lang == "en" and detect_language(guidance) == "vi")
-        or (doc_lang == "vi" and detect_language(guidance) == "en")
-    ):
+    # The model sometimes answers in the other language: use our message in the document's.
+    if not guidance or detect_language(guidance) == ("vi" if doc_lang == "en" else "en"):
         guidance = default_guidance_message(input_type, language=doc_lang)
     reason = text(parsed.get("_classification_reason")) or fallback.reason
     return input_type, confidence, guidance, reason

@@ -20,8 +20,13 @@ from app.syllabus import (
     preview_syllabus,
     validate_syllabus,
 )
+from app.syllabus.classifier import extract_program_curriculum_fallback
 from assistant.backend import routes_core
-from assistant.backend.models import Source
+from assistant.backend.models import Source, User
+from assistant.backend.program_repository import (
+    import_program_curriculum,
+    will_invoke_program_import_llm,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 QA_FILES = ROOT / "tests" / "fixtures" / "lecturer_qa"
@@ -126,11 +131,12 @@ def test_bug1_2_3_a04_and_a05_program_map_import_courses_credits_and_exact_edges
         ),
     ],
 )
-def test_bug1_additional_program_table_and_whitespace_layouts(client, raw_text, expected):
+def test_bug1_additional_program_table_and_whitespace_layouts(
+    client, headers, raw_text, expected
+):
     courses, _ = extract_program_courses([raw_text])
     assert {c["code"]: (c["title"], c["credits"]) for c in courses} == expected
 
-    headers = _auth(client, f"layout-{abs(hash(raw_text)) % 100000}@example.com")
     resp = client.post(
         "/api/v1/program-map:import",
         headers=headers,
@@ -162,6 +168,26 @@ def test_bug1_rejects_prose_prereq_lines_clo_plo_and_too_few_plain_rows(client):
     )
     assert resp.status_code == 422
     assert resp.json()["detail"] == "no_courses"
+
+
+def test_page_markers_number_pasted_text_but_never_real_pages():
+    text = "--- page 3 ---\nCSC10001: Nhập môn lập trình (4 TC)\nCSC10002: Kỹ thuật lập trình (4 TC)\n"
+    # A page list cites its own page index: a printed "page 3" on page 1 of 2 is not a page.
+    courses, _ = extract_program_courses([text, "Phụ lục"])
+    assert [c["source_page"] for c in courses] == [1, 1]
+    # One pasted text has no pages of its own, so its markers number them.
+    courses, _ = extract_program_curriculum_fallback(text)
+    assert [c["source_page"] for c in courses] == [3, 3]
+
+
+def test_titles_opening_with_mixed_case_or_numbered_words_are_courses_not_prose():
+    text = (
+        "CSC10002 iOS Development - 3 tín chỉ\n"
+        "CSC10003 3D Graphics - 4 tín chỉ\n"
+        "CSC10005 and the course covers sorting - 4 tín chỉ\n"
+    )
+    courses, _ = extract_program_curriculum_fallback(text)
+    assert [c["title"] for c in courses] == ["iOS Development", "3D Graphics"]
 
 
 def test_bug2_credit_and_prereq_tail_variants_stripped_and_credits_stored(client):
@@ -215,12 +241,6 @@ def test_bug3_explicit_prereqs_suppress_llm_linking_but_unlinked_curriculum_stil
             )
         }
     )
-    from assistant.backend.models import User
-    from assistant.backend.program_repository import (
-        import_program_curriculum,
-        will_invoke_program_import_llm,
-    )
-
     _auth(client, "bug3-llm@example.com")
     with app.state.database.sessions() as db:
         user = db.query(User).filter(User.email == "bug3-llm@example.com").one()
@@ -411,18 +431,14 @@ def test_bug5_unweighted_assessments_non_blocking_across_preview_checks_and_save
     assert not any(w.blocking and w.path == "assessments" for w in preview.warnings)
 
     # 3. Partial weights still block in both checks.py and preview_validate.py
-    partial = json.loads(
-        json.dumps(
-            {
-                "course": {"term_start": None, "term_end": None},
-                "weeks": [],
-                "assessments": [
-                    {"title": "Midterm", "kind": "midterm", "weight": 40, "due_week": 1, "due_date": None, "source_page": 1},
-                    {"title": "Final", "kind": "final", "weight": None, "due_week": 2, "due_date": None, "source_page": 1},
-                ],
-            }
-        )
-    )
+    partial = {
+        "course": {"term_start": None, "term_end": None},
+        "weeks": [],
+        "assessments": [
+            {"title": "Midterm", "kind": "midterm", "weight": 40, "due_week": 1, "due_date": None, "source_page": 1},
+            {"title": "Final", "kind": "final", "weight": None, "due_week": 2, "due_date": None, "source_page": 1},
+        ],
+    }
     chk_warnings = check_syllabus(partial)
     assert any(w.code == "weights_sum" and w.blocking for w in chk_warnings)
 
@@ -516,8 +532,7 @@ def test_bug7_b02_silent_drops_emit_non_blocking_warnings(client):
     # 1. Out-of-range weeks (Week 60, Week 0)
     assert "invalid_week_dropped" in by_code, preview.warnings
     assert by_code["invalid_week_dropped"].blocking is False
-    assert "60" in by_code["invalid_week_dropped"].message
-    assert "0" in by_code["invalid_week_dropped"].message
+    assert "Week 60, Week 0" in by_code["invalid_week_dropped"].message
 
     # 2. Negative weight (-10%)
     assert "invalid_weight_ignored" in by_code, preview.warnings
@@ -527,8 +542,7 @@ def test_bug7_b02_silent_drops_emit_non_blocking_warnings(client):
     # 3. Conflicting credits (3 and 5)
     assert "conflicting_credits" in by_code, preview.warnings
     assert by_code["conflicting_credits"].blocking is False
-    assert "3" in by_code["conflicting_credits"].message
-    assert "5" in by_code["conflicting_credits"].message
+    assert "(3, 5)" in by_code["conflicting_credits"].message
 
     # Also verify >100% weight does not crash offline parsing and emits non-blocking warning
     over_weight_doc = (
