@@ -1640,6 +1640,8 @@ it("preserves genesis nodes in NightApp when post-build roadmap reload takes lon
   const c1Topics = [{ id: "n1", type: "topic", title: "Arrays", week: 1, status: "available" }];
   const c1Roadmap = { ...roadmap, id: "r1", course_id: "c1", nodes: c1Topics };
   let built = false;
+  let initialLoads = 0;
+  let graphLoaded = false;
   let releaseReload!: () => void;
   const reloadGate = new Promise<void>((r) => (releaseReload = r));
   installSampleTransport(async (url, init = {}) => {
@@ -1653,6 +1655,7 @@ it("preserves genesis nodes in NightApp when post-build roadmap reload takes lon
         await reloadGate;
         return Response.json([c1Roadmap]);
       }
+      initialLoads++;
       return Response.json([]);
     }
     if (m === "POST" && p === "/courses/c1/roadmap:generate") {
@@ -1660,7 +1663,10 @@ it("preserves genesis nodes in NightApp when post-build roadmap reload takes lon
       return Response.json(c1Roadmap);
     }
     if (p === "/roadmaps/r1/edges") return Response.json([]);
-    if (p === "/roadmaps/r1/graph") return Response.json({ nodes: c1Topics, edges: [] });
+    if (p === "/roadmaps/r1/graph") {
+      graphLoaded = true;
+      return Response.json({ nodes: c1Topics, edges: [] });
+    }
     if (p === "/courses/c1/workspace") return Response.json({ ...workspace, roadmap_id: "r1", stages: [stage("n1", "Arrays", 1)] });
     return Response.json({ detail: "not_found" }, { status: 404 });
   }, true);
@@ -1668,6 +1674,7 @@ it("preserves genesis nodes in NightApp when post-build roadmap reload takes lon
   location.hash = "#syllabus/c1";
   render(<NightApp />);
 
+  await waitFor(() => expect(initialLoads).toBeGreaterThanOrEqual(2));
   fireEvent.click(await screen.findByRole("button", { name: "Build roadmap" }));
   const skip = await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
   act(() => fireEvent.click(skip));
@@ -1676,6 +1683,6 @@ it("preserves genesis nodes in NightApp when post-build roadmap reload takes lon
   expect(document.getElementById("backdrop")?.textContent).toContain("Arrays");
 
   act(() => releaseReload());
-  await new Promise((r) => setTimeout(r, 30));
+  await waitFor(() => expect(graphLoaded).toBe(true));
   expect(document.getElementById("backdrop")?.textContent).toContain("Arrays");
 });

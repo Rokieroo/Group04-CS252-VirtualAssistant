@@ -195,7 +195,7 @@ export default function Program() {
     };
   }, []);
   const graph = useProgramGraph({ map, states, sprouts, t, vi, onOpen: open, onAddMaterials: focusCard, onShow: show });
-  const { engine, genesis, focus, syncNow, isBuilding } = graph;
+  const { engine, genesis, focus, syncNow } = graph;
 
   const setFlag = (id: string, v: string | null) => setBusy((b) => ({ ...b, [id]: v }));
   const setErr = (id: string, v: string | null) => setErrors((b) => ({ ...b, [id]: v }));
@@ -317,7 +317,6 @@ export default function Program() {
           return;
         }
         const id = courseNodeId(c.id);
-        if (!engine.has(id) && !isBuilding()) syncNow();
         animating = true;
         genesis({
           focus: id,
@@ -384,7 +383,7 @@ export default function Program() {
         }
       }
     },
-    [drafts, mats, engine, genesis, syncNow, isBuilding, vi, reload, reloadCourses, toast, bindRun],
+    [drafts, mats, engine, genesis, syncNow, vi, reload, reloadCourses, toast, bindRun],
   );
 
   const edgeError = (e: unknown) =>

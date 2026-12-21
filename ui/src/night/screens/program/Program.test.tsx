@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from "react";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { SESSION_ENDED } from "../../../api/backend";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -377,8 +378,14 @@ describe("Program screen", () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     let courseLoads = 0;
+    let hide!: () => void;
+    function Host() {
+      const [on, setOn] = useState(true);
+      hide = () => setOn(false);
+      return on ? <Program /> : null;
+    }
     const base = api([]);
-    const { unmount } = renderNight(<Program />, {
+    renderNight(<Host />, {
       route: "program",
       api: (m, p) => {
         if (m === "GET" && p === "/courses") {
@@ -402,12 +409,9 @@ describe("Program screen", () => {
 
     const before = courseLoads;
     window.location.hash = "#library";
-    unmount();
-    await act(async () => {
-      release();
-      await new Promise((r) => setTimeout(r, 30));
-    });
-    expect(courseLoads).toBeGreaterThan(before);
+    act(() => hide());
+    act(() => release());
+    await waitFor(() => expect(courseLoads).toBeGreaterThan(before));
     expect(document.body.classList.contains("building")).toBe(false);
     expect(screen.queryByRole("button", { name: "Skip animation" })).toBeNull();
     expect(window.location.hash).toBe("#library");

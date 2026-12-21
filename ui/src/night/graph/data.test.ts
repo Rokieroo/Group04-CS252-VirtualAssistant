@@ -347,10 +347,12 @@ describe("programme map → living graph", () => {
       addEventListener() {},
       removeEventListener() {},
     })) as unknown as typeof window.matchMedia;
+    let host: HTMLDivElement | null = null;
+    let engine: GraphEngine | null = null;
     try {
-      const host = document.createElement("div");
+      host = document.createElement("div");
       document.body.appendChild(host);
-      const engine = new GraphEngine();
+      engine = new GraphEngine();
       engine.mount(host);
       engine.focusId = "hub";
       engine.node({ id: "hub", kind: "hub", label: "CS163", r: 7 });
@@ -362,23 +364,24 @@ describe("programme map → living graph", () => {
       expect(engine.running).toBe(true);
       frames.splice(0).forEach((cb) => cb(32));
       expect(host.querySelector("#gLinks line")?.classList.contains("hl")).toBe(true);
-      engine.unmount();
-      host.remove();
     } finally {
+      engine?.unmount();
+      host?.remove();
+      document.body.className = "";
       globalThis.requestAnimationFrame = origRaf;
       globalThis.cancelAnimationFrame = origCancel;
       window.matchMedia = origMatchMedia;
     }
   });
 
-  it("advances progress to 85% without repeating line index 2 when genesis has 4 lines", () => {
+  it("keeps genesis lines monotonic without repeating on 4-line multi-step builds or jumping backwards on 3-line builds", () => {
     vi.useFakeTimers();
     onTestFinished(() => {
       cleanup();
       vi.useRealTimers();
       document.body.className = "";
     });
-    function FourLineProbe() {
+    function LineProbe({ lines, steps }: { lines: string[]; steps: number }) {
       const lg = useLivingGraph();
       return createElement(
         "button",
@@ -386,9 +389,9 @@ describe("programme map → living graph", () => {
           onClick: () =>
             lg.genesis({
               kicker: "k",
-              title: "Four lines",
-              lines: ["L0", "L1", "L2", "L3"],
-              steps: [() => {}],
+              title: "Lines",
+              lines,
+              steps: Array.from({ length: steps }, () => () => {}),
               doneTitle: "Done",
               doneLine: "Open",
             }),
@@ -396,12 +399,54 @@ describe("programme map → living graph", () => {
         "go",
       );
     }
-    render(createElement(AppDataProvider, null, createElement(LivingGraphProvider, null, createElement(FourLineProbe))));
+
+    // 4-line multi-step build: L0 -> L1 (step 0) -> L2 (step 2) -> wrapLine keeps L2 at 85% (no repeat) -> L3 at 96%.
+    const first = render(createElement(AppDataProvider, null, createElement(LivingGraphProvider, null, createElement(LineProbe, { lines: ["L0", "L1", "L2", "L3"], steps: 4 }))));
+    const lineEl = () => document.querySelector(".genesis .gn-line")!;
+    const pctEl = () => (document.querySelector(".genesis .bar > i") as HTMLElement).style.width;
     fireEvent.click(screen.getByText("go"));
-    // leadIn (240) + firstStep (280) = 520ms -> step 0 sets L1 at 82%; wrapLine (+480 = 1000ms) sets 85% without jumping to L2.
-    act(() => void vi.advanceTimersByTime(1050));
-    expect(document.querySelector(".genesis .gn-line")?.textContent).toBe("L1");
-    expect((document.querySelector(".genesis .bar > i") as HTMLElement)?.style.width).toBe("85%");
+    const obs4 = new MutationObserver(() => {});
+    obs4.observe(lineEl(), { childList: true, characterData: true, subtree: true });
+    expect(lineEl().textContent).toBe("L0");
+    act(() => void vi.advanceTimersByTime(520));
+    expect(lineEl().textContent).toBe("L1");
+    expect(pctEl()).toBe("30%");
+    act(() => void vi.advanceTimersByTime(320));
+    expect(lineEl().textContent).toBe("L2");
+    expect(pctEl()).toBe("65%");
+    obs4.takeRecords();
+    act(() => void vi.advanceTimersByTime(640));
+    expect(lineEl().textContent).toBe("L2");
+    expect(pctEl()).toBe("85%");
+    expect(obs4.takeRecords()).toHaveLength(0);
+    act(() => void vi.advanceTimersByTime(420));
+    expect(lineEl().textContent).toBe("L3");
+    expect(pctEl()).toBe("96%");
+    obs4.disconnect();
+    act(() => void vi.advanceTimersByTime(5000));
+    first.unmount();
+
+    // 3-line multi-step build: L0 -> L1 (step 0) -> L2 (step 2) -> wrapLine(1, 85) must not jump backwards to L1.
+    render(createElement(AppDataProvider, null, createElement(LivingGraphProvider, null, createElement(LineProbe, { lines: ["L0", "L1", "L2"], steps: 4 }))));
+    fireEvent.click(screen.getByText("go"));
+    const obs3 = new MutationObserver(() => {});
+    obs3.observe(lineEl(), { childList: true, characterData: true, subtree: true });
+    expect(lineEl().textContent).toBe("L0");
+    act(() => void vi.advanceTimersByTime(520));
+    expect(lineEl().textContent).toBe("L1");
+    act(() => void vi.advanceTimersByTime(320));
+    expect(lineEl().textContent).toBe("L2");
+    expect(pctEl()).toBe("65%");
+    obs3.takeRecords();
+    act(() => void vi.advanceTimersByTime(640));
+    expect(lineEl().textContent).toBe("L2");
+    expect(pctEl()).toBe("85%");
+    expect(obs3.takeRecords()).toHaveLength(0);
+    act(() => void vi.advanceTimersByTime(420));
+    expect(lineEl().textContent).toBe("L2");
+    expect(pctEl()).toBe("96%");
+    expect(obs3.takeRecords()).toHaveLength(0);
+    obs3.disconnect();
     act(() => void vi.advanceTimersByTime(5000));
   });
 });

@@ -74,8 +74,6 @@ interface LivingGraphApi {
   genesis: (o: GenesisOptions) => { cancel: () => void };
   /** Stop every build without finishing it (the session ended). */
   abortGenesis: () => void;
-  /** Synchronous check for an active genesis job (avoids one-render lag behind `building`). */
-  isBuilding: () => boolean;
   building: boolean;
   exploring: boolean;
   setExploring: (on: boolean) => void;
@@ -172,8 +170,16 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
         t += dt * sp;
         T.push(window.setTimeout(fn, t));
       };
-      const setLine = (i: number, pct?: number) =>
-        setGn((g) => g && { ...g, line: o.lines[Math.max(0, Math.min(i, o.lines.length - 1))] ?? g.line, pct: pct ?? g.pct });
+      let shownLine = 0;
+      const setLine = (i: number, pct?: number) => {
+        const next = Math.min(i, o.lines.length - 1);
+        if (next > shownLine) {
+          shownLine = next;
+          setGn((g) => g && { ...g, line: o.lines[next] ?? g.line, pct: pct ?? g.pct });
+        } else if (pct !== undefined) {
+          setPct(pct);
+        }
+      };
       const setPct = (pct: number) =>
         setGn((g) => g && { ...g, pct: Math.min(100, Math.max(g.pct, pct)) });
       setExploringState(false);
@@ -203,7 +209,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
           else setPct(pct);
         }),
       );
-      at(GENESIS_PACING.wrapLineMs, () => (o.lines.length <= 4 ? setPct(85) : setLine(o.lines.length - 2, 85)));
+      at(GENESIS_PACING.wrapLineMs, () => setLine(o.lines.length - 2, 85));
       const afterList = o.after ?? [];
       const afterGap = adaptiveGap(afterList.length, GENESIS_PACING.afterBudgetMs, GENESIS_PACING.afterMinMs, GENESIS_PACING.afterMaxMs);
       afterList.forEach((f, i) =>
@@ -272,8 +278,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
         },
       };
     };
-    const isBuilding = () => active !== null;
-    return { run, abort, isBuilding };
+    return { run, abort };
   }, [engine]);
 
   useEffect(() => () => genesis.abort(), [genesis]);
@@ -301,7 +306,6 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
       mode,
       genesis: genesis.run,
       abortGenesis: genesis.abort,
-      isBuilding: genesis.isBuilding,
       building,
       exploring,
       setExploring,

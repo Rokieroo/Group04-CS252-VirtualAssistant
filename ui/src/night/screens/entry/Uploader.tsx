@@ -204,7 +204,7 @@ export function useLaunch() {
                   return;
                 }
                 app.setCourseId(c.id);
-                if (app.course?.id === c.id) void app.reloadRoadmap();
+                void app.reloadRoadmapIfSelected(c.id, { reset: true });
                 setPending(c.id);
               });
             };
