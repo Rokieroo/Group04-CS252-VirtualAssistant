@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 from app.catalog.institutions import domain_of, matches_domain
 from app.catalog.sources import Provider, Sources
 from app.vetting.fetch import FetchResult
+from app.vetting.links import empty_page
 from app.vetting.policy import DomainPolicy, DomainTier
 
 CHECKS = ("fetch", "domain", "license", "metadata")
@@ -58,6 +59,8 @@ def fetch_check(fetched: FetchResult | None) -> Check:
     """``None``: the provider may not be fetched by a program (ADR 004 section 7)."""
     if fetched is None:
         return Check("fetch", REVIEW, "manual_check_required")
+    if fetched.ok and empty_page(fetched.body):  # answers 200, teaches nothing (#577)
+        return Check("fetch", FAIL, "empty_page")
     if fetched.ok:
         return Check("fetch", PASS)
     if fetched.error in _UNANSWERED or (fetched.status or 0) >= 500 or fetched.status == 429:

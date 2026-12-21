@@ -99,6 +99,8 @@ def test_fetch_check_tells_dead_pages_from_unanswered_ones():
     # ADR 004 section 9: robots.txt sends it to a person, not to `rejected`.
     assert rules.fetch_check(page(WEB, status=None, error="robots")).result == "review"
     assert rules.fetch_check(None) == rules.Check("fetch", "review", "manual_check_required")
+    listing = page(WEB, body=b"<html><title>Index of /class/cs145</title></html>")
+    assert rules.fetch_check(listing) == rules.Check("fetch", "fail", "empty_page")
 
 
 def test_domain_check_refuses_blocked_mismatched_and_impersonating_hosts():
