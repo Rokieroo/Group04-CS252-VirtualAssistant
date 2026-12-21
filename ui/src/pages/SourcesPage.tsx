@@ -2,6 +2,7 @@ import "./personal-learning.css";
 import { useEffect, useState } from "react";
 import { SourcePageDialog } from "./course-setup/SourcePageDialog";
 import { Button } from "../components/Button";
+import { ExternalLink } from "../components/ExternalLink";
 import { pageLabels, type Page } from "../navigation";
 import { call, errorMessage } from "../api/backend";
 import {
@@ -50,9 +51,9 @@ function SavedItem({
     <article className="card core-panel">
       <h3>{item.title}</h3>
       {linkUrl && (
-        <a href={linkUrl} target="_blank" rel="noreferrer">
+        <ExternalLink href={linkUrl}>
           Open source
-        </a>
+        </ExternalLink>
       )}
       {item.page != null && (
         <button onClick={() => setReading(true)}>Read page {item.page}</button>

@@ -1,5 +1,6 @@
 import { call } from "../api/backend";
 import { safeUrl } from "../api/personalLibrary";
+import { ExternalLink } from "../components/ExternalLink";
 
 // Opening a resource must still work on servers without the #324 tracking route.
 export function recordLibraryOpen(id: string) {
@@ -15,9 +16,9 @@ export function LibraryLink({ item, track }: {
   if (!href) return <>{item.title}</>;
   const record = () => { if (track) recordLibraryOpen(item.id); };
   return (
-    <a href={href} target="_blank" rel="noreferrer" onClick={record}
+    <ExternalLink href={href} onClick={record}
       onAuxClick={event => { if (event.button === 1) record(); }}>
       {item.title}
-    </a>
+    </ExternalLink>
   );
 }
