@@ -110,6 +110,69 @@ const IDLE_PAUSE = 15000;
 const RECENT_MOVE = 1200;
 /** Milliseconds `settle` may block the main thread before handing over to the animation. */
 const SETTLE_BUDGET = 24;
+
+export type FitMode = "off" | "build" | "explore";
+
+const SPAWN = {
+  goldenAngle: 2.399963,
+  centerThreshold: 20,
+  fanSlots: 7,
+  fanCenter: 3,
+  fanStep: 0.42,
+  hubDist: 72,
+  childDist: 58,
+  orphanDist: 16,
+} as const;
+
+const CAMERA = {
+  padX: 110,
+  padTop: 96,
+  padBottom: 96,
+  padBottomBuild: 184,
+  snapDeadband: 8,
+  easeRate: 0.12,
+  easeEpsilon: 1.5,
+} as const;
+
+const PHYSICS = {
+  smooth: { damp: 0.85, repulsion: 7000, maxRepulsion: 4.5, maxSpeed: 7 },
+  fast: { damp: 0.82, repulsion: 9000, maxRepulsion: 8, maxSpeed: Infinity },
+  largeCount: 24,
+  cutoffSmall: 260_000,
+  cutoffLarge: 520_000,
+  labelPadX: 112,
+  labelPadY: 34,
+  labelPush: 0.45,
+  springK: 0.035,
+  gravityX: 0.0011,
+  gravityY: 0.0028,
+  hubPull: 0.02,
+  pinPull: 0.05,
+  driftAmp: 0.02,
+} as const;
+
+function spawnPosition(
+  parent: GNode | undefined,
+  kind: GKind | undefined,
+  index: number,
+  lim: { minX: number; maxX: number; minY: number; maxY: number },
+): { x: number; y: number } {
+  const golden = index * SPAWN.goldenAngle;
+  if (parent) {
+    const dx = parent.x - W / 2;
+    const dy = parent.y - H / 2;
+    const base = Math.hypot(dx, dy) < SPAWN.centerThreshold ? golden : Math.atan2(dy, dx);
+    const spread = parent.kind === "hub" ? golden : base + ((index % SPAWN.fanSlots) - SPAWN.fanCenter) * SPAWN.fanStep;
+    const dist = parent.kind === "hub" ? SPAWN.hubDist : SPAWN.childDist;
+    return {
+      x: Math.max(lim.minX, Math.min(lim.maxX, parent.x + Math.cos(spread) * dist)),
+      y: Math.max(lim.minY, Math.min(lim.maxY, parent.y + Math.sin(spread) * dist)),
+    };
+  }
+  if (kind === "hub") return { x: W / 2, y: H / 2 };
+  return { x: W / 2 + Math.cos(golden) * SPAWN.orphanDist, y: H / 2 + Math.sin(golden) * SPAWN.orphanDist };
+}
+
 const linkKey = (a: string, b: string) => a + "\u0000" + b;
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
@@ -135,8 +198,10 @@ export class GraphEngine {
   private vbKey = `0 0 ${W} ${H}`;
   private mq: MediaQueryList | null = null;
   private reduced = false;
-  /** Explore mode shows the whole graph (meet) instead of filling the screen (slice). */
-  private fit = false;
+  /** Build / explore modes show the whole graph (meet) instead of filling the screen (slice). */
+  private fitMode: FitMode = "off";
+  private focusDirty = false;
+  private vbEasing = false;
   private settleJob = 0;
   private settleTimer = 0;
   private frameN = 0;
@@ -153,7 +218,8 @@ export class GraphEngine {
   mode: "empty" | "subject" | "curriculum" = "empty";
 
   mount(host: HTMLElement) {
-    host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">
+    const par = this.fitMode !== "off" ? "xMidYMid meet" : "xMidYMid slice";
+    host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="${par}">
       <defs><radialGradient id="hubG"><stop offset="0" stop-color="var(--hub-core)"/><stop offset=".4" stop-color="var(--lav)" stop-opacity=".55"/><stop offset="1" stop-color="var(--violet)" stop-opacity="0"/></radialGradient></defs>
       <circle id="gCursor" r="170" fill="url(#hubG)" opacity="0"/><g id="gLinks"></g><g id="gNodes"></g></svg>`;
     this.svg = host.querySelector("svg")!;
@@ -271,7 +337,7 @@ export class GraphEngine {
   }
 
   get live() {
-    return document.body.classList.contains("building");
+    return this.fitMode !== "off";
   }
   has(id: string) {
     return this.by.has(id);
@@ -284,27 +350,7 @@ export class GraphEngine {
     const existing = this.by.get(o.id);
     if (existing) return existing;
     const p = near ? this.by.get(near) : undefined;
-    const idx = this.nodes.length;
-    const golden = idx * 2.399963;
-    let startX: number;
-    let startY: number;
-    if (p) {
-      const dx = p.x - W / 2;
-      const dy = p.y - H / 2;
-      const nearCenter = Math.hypot(dx, dy) < 20;
-      const base = nearCenter ? golden : Math.atan2(dy, dx);
-      const spread = p.kind === "hub" ? golden : base + ((idx % 7) - 3) * 0.42;
-      const dist = p.kind === "hub" ? 72 : 58;
-      const clamped = this.clamp({ x: p.x + Math.cos(spread) * dist, y: p.y + Math.sin(spread) * dist });
-      startX = clamped.x;
-      startY = clamped.y;
-    } else if (o.kind === "hub") {
-      startX = W / 2;
-      startY = H / 2;
-    } else {
-      startX = W / 2 + Math.cos(golden) * 16;
-      startY = H / 2 + Math.sin(golden) * 16;
-    }
+    const { x: startX, y: startY } = spawnPosition(p, o.kind, this.nodes.length, this.bounds());
     const r = o.r ?? 4.5;
     const g = document.createElementNS(NS, "g") as SVGGElement;
     const tf = `translate(${startX.toFixed(1)} ${startY.toFixed(1)})`;
@@ -341,7 +387,7 @@ export class GraphEngine {
     this.enter(g);
     this.nodes.push(n);
     this.by.set(n.id, n);
-    if (this.focusId) this.hover = undefined as unknown as null;
+    if (this.focusId || this.hover) this.focusDirty = true;
     this.changed();
     if (this.svg) {
       this.lastActive = now();
@@ -370,7 +416,7 @@ export class GraphEngine {
     const len = b.kind === "course" ? 250 : cls.includes("spoke") ? 170 : cls.includes("pre") ? 230 : 100;
     this.links.push({ a, b, len, cls, el, at: x1 + " " + y1 + " " + x2 + " " + y2 });
     this.linkSet.add(key);
-    if (this.focusId) this.hover = undefined as unknown as null;
+    if (this.focusId || this.hover) this.focusDirty = true;
   }
 
   status(id: string, s: GStatus) {
@@ -479,9 +525,8 @@ export class GraphEngine {
       // Consumers (the rail's Roadmap link) follow the mode even when the node count is unchanged.
       this.changed();
     }
-    // New or removed links around the focused node must light up on the next frame, which only
-    // re-highlights when the focus changes: drop the cached focus.
-    if (fresh.length || removed || this.links.length !== linksBefore) this.hover = undefined as unknown as null;
+    // New or removed links around the focused node must light up on the next frame.
+    if (fresh.length || removed || this.links.length !== linksBefore) this.focusDirty = true;
     // With reduced motion there is no live animation to finish the layout, so settle it fully here.
     if (fresh.length) this.settle(this.reduced || fresh.length === nodes.length ? 400 : 120);
     // Nothing changed (a re-render with the same data): leave a settled graph alone.
@@ -551,7 +596,8 @@ export class GraphEngine {
   private syncViewBox(force = false) {
     if (!this.svg) return;
     const defaultKey = `0 0 ${W} ${H}`;
-    if (!this.fit || this.nodes.length <= 1) {
+    if (this.fitMode === "off" || this.nodes.length <= 1) {
+      this.vbEasing = false;
       if (this.vbKey !== defaultKey) {
         this.vb = { x: 0, y: 0, w: W, h: H };
         this.vbKey = defaultKey;
@@ -571,29 +617,37 @@ export class GraphEngine {
       if (n.y < minY) minY = n.y;
       if (n.y > maxY) maxY = n.y;
     }
-    const padBottom = this.live && !document.body.classList.contains("exploring") ? 184 : 96;
-    minX -= 110;
-    maxX += 110;
-    minY -= 96;
+    const padBottom = this.fitMode === "build" ? CAMERA.padBottomBuild : CAMERA.padBottom;
+    minX -= CAMERA.padX;
+    maxX += CAMERA.padX;
+    minY -= CAMERA.padTop;
     maxY += padBottom;
     const nw = Math.max(W, Math.round(maxX - minX));
     const nh = Math.max(H, Math.round(maxY - minY));
     const nx = Math.round((minX + maxX) / 2 - nw / 2);
     const ny = Math.round((minY + maxY) / 2 - nh / 2);
     const cur = this.vb;
-    if (force || this.reduced || this.vbKey === defaultKey) {
-      if (!force && this.vbKey !== defaultKey && Math.abs(nx - cur.x) <= 8 && Math.abs(ny - cur.y) <= 8 && Math.abs(nw - cur.w) <= 8 && Math.abs(nh - cur.h) <= 8) return;
+    const withinDeadband =
+      Math.abs(nx - cur.x) <= CAMERA.snapDeadband &&
+      Math.abs(ny - cur.y) <= CAMERA.snapDeadband &&
+      Math.abs(nw - cur.w) <= CAMERA.snapDeadband &&
+      Math.abs(nh - cur.h) <= CAMERA.snapDeadband;
+    if (force) {
+      this.vbEasing = false;
+      this.vb = { x: nx, y: ny, w: nw, h: nh };
+    } else if (this.reduced) {
+      this.vbEasing = false;
+      if (this.vbKey !== defaultKey && withinDeadband) return;
       this.vb = { x: nx, y: ny, w: nw, h: nh };
     } else {
-      const k = 0.12;
-      const ease = (a: number, b: number) => (Math.abs(b - a) <= 1.5 ? b : a + (b - a) * k);
-      this.vb = { x: ease(cur.x, nx), y: ease(cur.y, ny), w: ease(cur.w, nw), h: ease(cur.h, nh) };
+      if (!this.vbEasing && withinDeadband) return;
+      const ease = (a: number, b: number) =>
+        Math.abs(b - a) <= CAMERA.easeEpsilon ? b : a + (b - a) * CAMERA.easeRate;
+      const next = { x: ease(cur.x, nx), y: ease(cur.y, ny), w: ease(cur.w, nw), h: ease(cur.h, nh) };
+      this.vb = next;
+      this.vbEasing = next.x !== nx || next.y !== ny || next.w !== nw || next.h !== nh;
     }
-    const rx = Math.round(this.vb.x);
-    const ry = Math.round(this.vb.y);
-    const rw = Math.round(this.vb.w);
-    const rh = Math.round(this.vb.h);
-    const nextKey = `${rx} ${ry} ${rw} ${rh}`;
+    const nextKey = `${Math.round(this.vb.x)} ${Math.round(this.vb.y)} ${Math.round(this.vb.w)} ${Math.round(this.vb.h)}`;
     if (nextKey === this.vbKey) return;
     this.vbKey = nextKey;
     this.svg.setAttribute("viewBox", nextKey);
@@ -610,19 +664,19 @@ export class GraphEngine {
     }
     const R = this.box;
     const { w, h } = this.vb;
-    const s = (this.fit ? Math.min(R.width / w, R.height / h) : Math.max(R.width / w, R.height / h)) || 1;
+    const s = (this.fitMode !== "off" ? Math.min(R.width / w, R.height / h) : Math.max(R.width / w, R.height / h)) || 1;
     const f = { R, s, ox: (R.width - w * s) / 2, oy: (R.height - h * s) / 2 };
     this.rect = f;
     return f;
   }
   /**
-   * Fit the whole graph in the viewport (explore mode, so every node can be reached on a phone)
-   * or fill the screen with it (the backdrop). Drawing and hit testing switch together.
+   * Fit the whole graph in the viewport (build/explore modes) or fill the screen with it (off).
+   * Drawing and hit testing switch together.
    */
-  setFit(on: boolean) {
-    if (this.fit === on) return;
-    this.fit = on;
-    this.svg?.setAttribute("preserveAspectRatio", on ? "xMidYMid meet" : "xMidYMid slice");
+  setFit(mode: FitMode) {
+    if (this.fitMode === mode) return;
+    this.fitMode = mode;
+    this.svg?.setAttribute("preserveAspectRatio", mode !== "off" ? "xMidYMid meet" : "xMidYMid slice");
     this.syncViewBox(true);
     this.render(true);
     this.frameListeners.forEach((fn) => fn());
@@ -654,10 +708,11 @@ export class GraphEngine {
     const cy = H / 2;
     const drift = !this.reduced;
     const lim = this.bounds();
-    const scale = N.length > 24 ? Math.min(2.4, Math.sqrt(N.length / 24)) : 1;
+    const scale = N.length > PHYSICS.largeCount ? Math.min(2.4, Math.sqrt(N.length / PHYSICS.largeCount)) : 1;
     const gScale = 1 / scale;
-    const cutoff = N.length > 24 ? 520000 : 260000;
-    const damp = smooth ? 0.85 : 0.82;
+    const cutoff = N.length > PHYSICS.largeCount ? PHYSICS.cutoffLarge : PHYSICS.cutoffSmall;
+    const { damp, repulsion, maxRepulsion, maxSpeed } = smooth ? PHYSICS.smooth : PHYSICS.fast;
+    const maxSpeed2 = maxSpeed * maxSpeed;
     this.t++;
     for (let i = 0; i < N.length; i++)
       for (let j = i + 1; j < N.length; j++) {
@@ -667,13 +722,13 @@ export class GraphEngine {
         let dy = b.y - a.y;
         const d2 = dx * dx + dy * dy || 0.01;
         if (d2 > cutoff) continue;
-        if (Math.abs(dx) < 112 && Math.abs(dy) < 34) {
-          const lf = (1 - Math.abs(dy) / 34) * 0.45 * this.alpha;
+        if (Math.abs(dx) < PHYSICS.labelPadX && Math.abs(dy) < PHYSICS.labelPadY) {
+          const lf = (1 - Math.abs(dy) / PHYSICS.labelPadY) * PHYSICS.labelPush * this.alpha;
           const sy = dy >= 0 ? 1 : -1;
           a.vy -= sy * lf;
           b.vy += sy * lf;
         }
-        const f = (smooth ? Math.min(7000 / d2, 4.5) : Math.min(9000 / d2, 8)) * this.alpha;
+        const f = Math.min(repulsion / d2, maxRepulsion) * this.alpha;
         const d = Math.sqrt(d2);
         dx /= d;
         dy /= d;
@@ -686,7 +741,7 @@ export class GraphEngine {
       const dx = l.b.x - l.a.x;
       const dy = l.b.y - l.a.y;
       const d = Math.hypot(dx, dy) || 0.01;
-      const f = (d - l.len * scale) * 0.035 * this.alpha;
+      const f = (d - l.len * scale) * PHYSICS.springK * this.alpha;
       l.a.vx += (dx / d) * f;
       l.a.vy += (dy / d) * f;
       l.b.vx -= (dx / d) * f;
@@ -699,27 +754,27 @@ export class GraphEngine {
         n.vx = n.vy = 0;
         return;
       }
-      n.vx += (cx - n.x) * 0.0011 * gScale * this.alpha;
-      n.vy += (cy - n.y) * 0.0028 * gScale * this.alpha;
+      n.vx += (cx - n.x) * PHYSICS.gravityX * gScale * this.alpha;
+      n.vy += (cy - n.y) * PHYSICS.gravityY * gScale * this.alpha;
       if (n.kind === "hub" && this.mode !== "curriculum") {
-        n.vx += (cx - n.x) * 0.02;
-        n.vy += (cy - n.y) * 0.02;
+        n.vx += (cx - n.x) * PHYSICS.hubPull;
+        n.vy += (cy - n.y) * PHYSICS.hubPull;
       }
       if (n.pin) {
-        n.vx += (n.pin.x - n.x) * 0.05;
-        n.vy += (n.pin.y - n.y) * 0.05;
+        n.vx += (n.pin.x - n.x) * PHYSICS.pinPull;
+        n.vy += (n.pin.y - n.y) * PHYSICS.pinPull;
       }
       // Organic drift, always on (but tiny); off for reduced motion.
       if (drift) {
-        n.vx += Math.sin(this.t * 0.006 + n.ph) * 0.02;
-        n.vy += Math.cos(this.t * 0.0045 + n.ph * 1.7) * 0.02;
+        n.vx += Math.sin(this.t * 0.006 + n.ph) * PHYSICS.driftAmp;
+        n.vy += Math.cos(this.t * 0.0045 + n.ph * 1.7) * PHYSICS.driftAmp;
       }
       n.vx *= damp;
       n.vy *= damp;
       if (smooth) {
         const v2 = n.vx * n.vx + n.vy * n.vy;
-        if (v2 > 49) {
-          const s = 7 / Math.sqrt(v2);
+        if (v2 > maxSpeed2) {
+          const s = maxSpeed / Math.sqrt(v2);
           n.vx *= s;
           n.vy *= s;
         }
@@ -761,8 +816,7 @@ export class GraphEngine {
     const live = this.live;
     const recent = live && !!this.mouse && t - this.lastMove < RECENT_MOVE;
     const dragging = this.nodes.some((n) => n.drag);
-    const focusPending = this.hover === (undefined as unknown as null);
-    const active = this.alpha > SETTLED || dragging || recent || focusPending;
+    const active = this.alpha > SETTLED || dragging || recent || this.focusDirty || this.vbEasing;
     if (!active) {
       // Settled: nothing to do while the tab idles, otherwise drift at a reduced frame rate.
       if (this.reduced || !this.nodes.length || t - this.lastActive > IDLE_PAUSE) return;
@@ -791,7 +845,8 @@ export class GraphEngine {
     // Obsidian-style hover: the nearest node and its neighbours light up, the rest dim.
     const best = m ? this.nearest(m, 30) : null;
     const focus = best ?? (this.focusId ? this.by.get(this.focusId) ?? null : null);
-    if (focus !== this.hover) {
+    if (this.focusDirty || focus !== this.hover) {
+      this.focusDirty = false;
       this.hover = focus;
       const nb = new Set(focus ? [focus.id] : []);
       if (focus)
@@ -819,7 +874,7 @@ export class GraphEngine {
 
   /** Force a repaint of hover/focus state (after focusId changes). */
   refocus() {
-    this.hover = undefined as unknown as null;
+    this.focusDirty = true;
     this.heat(0.15);
   }
 }

@@ -1,5 +1,10 @@
-import type { SyllabusDraft, TopicDetail, Warning } from "../../../api/core";
+import { call } from "../../../api/backend";
+import { liveCoreService, type SyllabusDraft, type TopicDetail, type Warning } from "../../../api/core";
 import { manuallyReviewable, warningKey } from "../../../api/syllabus";
+import type { Roadmap } from "../../../api/types";
+import { latestRoadmap } from "../../data/AppData";
+import { generateRoadmap } from "../../data/generate";
+import type { EdgeLike } from "../../graph/data";
 import { readDraft } from "../entry/drafts";
 import type { SyLabels } from "./labels";
 
@@ -249,6 +254,47 @@ export function pendingDraft(courseId: string): SyllabusDraft | null {
   } catch {
     return null;
   }
+}
+
+export type CommitRoadmapResult =
+  | { ok: true; nodes: Roadmap["nodes"]; edges: EdgeLike[] }
+  | { ok: false; error: unknown; roadmaps: Roadmap[] | null };
+
+/**
+ * Generate and save a course roadmap from a confirmed syllabus.
+ * On a failed POST that may still have committed (lost reply), checks GET /roadmaps before
+ * reporting failure so a retry never creates a duplicate roadmap. Returns null if the session ended.
+ */
+export async function commitSyllabusRoadmap(
+  draftId: string,
+  courseId: string,
+  roadmapsPath: string,
+  isCurrentSession: () => boolean,
+): Promise<CommitRoadmapResult | null> {
+  let committed = false;
+  let built: { nodes: Roadmap["nodes"]; edges: EdgeLike[] } | null = null;
+  try {
+    const { roadmap: generated, edgesRead } = await generateRoadmap(draftId, courseId);
+    committed = true;
+    built = generated;
+    // save() deletes every stored edge missing from its list: only with the edges actually read.
+    if (edgesRead) built = await liveCoreService.save(generated);
+  } catch (error) {
+    // Once committed, the roadmap exists: a failed edge re-sync is not a failed build.
+    if (!committed) {
+      const list = await call<Roadmap[]>(roadmapsPath).catch(() => null);
+      if (!isCurrentSession()) return null;
+      if (!list?.length) return { ok: false, error, roadmaps: list };
+      const latest = latestRoadmap(list);
+      if (latest) {
+        const edges = await call<EdgeLike[]>(`/roadmaps/${encodeURIComponent(latest.id)}/edges`).catch(() => []);
+        if (!isCurrentSession()) return null;
+        built = { nodes: latest.nodes, edges };
+      }
+    }
+  }
+  if (!isCurrentSession()) return null;
+  return { ok: true, nodes: built?.nodes ?? [], edges: built?.edges ?? [] };
 }
 
 /** Module-level registry so navigating away and back keeps an in-flight roadmap build locked (#443). */

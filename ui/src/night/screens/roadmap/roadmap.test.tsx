@@ -2,13 +2,15 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { installSampleTransport } from "../../../api/backend";
 import { useApp } from "../../data/AppData";
+import NightApp from "../../NightApp";
 import { renderNight } from "../../test/renderNight";
 import { labelsFor, syLabelsFor } from "./labels";
 import { buildModel, COL, examLayout, short, viewBox, weekX, workspaceFromParts, type RoadmapModel } from "./model";
 import Roadmap from "./Roadmap";
 import { RoadmapGraph } from "./RoadmapViews";
-import { formatWeekPaths, pruneWarningsAt } from "./syllabusDraft";
+import { activeBuilds, formatWeekPaths, pruneWarningsAt } from "./syllabusDraft";
 import Syllabus from "./Syllabus";
 
 const me = { id: "u1", name: "Minh Anh", email: "m@example.com", account_level: "university" };
@@ -1260,6 +1262,9 @@ it("plays the genesis construction animation when building a roadmap with topics
 });
 
 it("cancels genesis cleanly without navigating when leaving #syllabus mid-animation", async () => {
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const populatedRoadmap = {
     ...roadmap,
     nodes: [{ id: "n1", type: "topic", title: "Graphs", week: 1, status: "available" }],
@@ -1290,9 +1295,66 @@ it("cancels genesis cleanly without navigating when leaving #syllabus mid-animat
   renderNight(<Leave />, { route: "syllabus", api });
   fireEvent.click(await screen.findByRole("button", { name: "Build roadmap" }));
   await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
-  location.hash = "#library";
-  fireEvent.click(screen.getByRole("button", { name: "leave" }));
-  await new Promise((r) => setTimeout(r, 30));
-  expect(document.body.classList.contains("building")).toBe(false);
-  expect(location.hash).toBe("#library");
+  vi.useFakeTimers();
+  try {
+    location.hash = "#library";
+    fireEvent.click(screen.getByRole("button", { name: "leave" }));
+    await act(async () => {
+      vi.advanceTimersByTime(10000);
+    });
+    expect(document.body.classList.contains("building")).toBe(false);
+    expect(activeBuilds.size).toBe(0);
+    expect(location.hash).toBe("#library");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps genesis nodes across #syllabus → #roadmap handoff and prevents cross-course node bleed in NightApp", async () => {
+  onTestFinished(() => {
+    document.body.className = "";
+    location.hash = "";
+  });
+  const c1Topics = [{ id: "n1", type: "topic", title: "Arrays", week: 1, status: "available" }];
+  const c1Roadmap = { ...roadmap, id: "r1", course_id: "c1", nodes: c1Topics };
+  const c2Course = { id: "c2", title: "Networks", code: "CS200" };
+  let built = false;
+  installSampleTransport(async (url, init = {}) => {
+    const p = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+    const m = (init.method || "GET").toUpperCase();
+    if (p === "/me") return Response.json(me);
+    if (p === "/courses") return Response.json([...courses, c2Course]);
+    if (p === "/courses/c1/syllabus") return Response.json(savedSyllabus);
+    if (p === "/courses/c1/roadmaps") return Response.json(built ? [c1Roadmap] : []);
+    if (m === "POST" && p === "/courses/c1/roadmap:generate") {
+      built = true;
+      return Response.json(c1Roadmap);
+    }
+    if (p === "/roadmaps/r1/edges") return Response.json([]);
+    if (p === "/roadmaps/r1/graph") return Response.json({ nodes: c1Topics, edges: [] });
+    if (p === "/courses/c1/workspace") return Response.json({ ...workspace, roadmap_id: "r1", stages: [stage("n1", "Arrays", 1)] });
+    if (p === "/courses/c2/roadmaps") return Response.json([]);
+    if (p === "/courses/c2/workspace") return Response.json({ ...workspace, roadmap_id: null, course_info: c2Course, stages: [] });
+    return Response.json({ detail: "not_found" }, { status: 404 });
+  }, true);
+  if (typeof window.matchMedia !== "function")
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  localStorage.setItem("pathly.night.course", "c1");
+  location.hash = "#syllabus/c1";
+  render(<NightApp />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Build roadmap" }));
+  const skip = await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
+  expect(document.getElementById("backdrop")?.textContent).toContain("CS163");
+  act(() => fireEvent.click(skip));
+  // Completing/skipping places all topics before the roadmap refresh lands.
+  expect(document.getElementById("backdrop")?.textContent).toContain("Arrays");
+  await waitFor(() => expect(location.hash).toBe("#roadmap/c1"), { timeout: 3000 });
+  expect(document.getElementById("backdrop")?.textContent).toContain("Arrays");
+
+  // Switching to c2 (which has no roadmap yet) must never render c1's topics under c2's hub.
+  const switcher = await screen.findByRole("combobox", { name: "Course" });
+  fireEvent.change(switcher, { target: { value: "c2" } });
+  await waitFor(() => expect(location.hash).toBe("#roadmap/c2"));
+  await waitFor(() => expect(document.getElementById("backdrop")?.textContent).not.toContain("Arrays"));
 });

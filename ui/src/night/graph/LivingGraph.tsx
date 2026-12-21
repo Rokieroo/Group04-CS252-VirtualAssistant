@@ -26,10 +26,33 @@ export interface GenesisOptions {
   after?: (() => void)[];
   doneTitle: string;
   doneLine: string;
-  /** Milliseconds between steps (default 240; use ~520 for a handful of courses). */
+  /** Milliseconds between steps (default adapts to step count via GENESIS_PACING). */
   gap?: number;
+  /** Node to highlight during this genesis job (avoids mutating engine.focusId while another job runs). */
+  focus?: string | null;
   onDone?: () => void;
 }
+
+const GENESIS_PACING = {
+  leadInMs: 240,
+  stepsBudgetMs: 2400,
+  stepMinMs: 55,
+  stepMaxMs: 160,
+  firstStepExtraMs: 120,
+  firstStepMaxMs: 280,
+  afterBudgetMs: 650,
+  afterMinMs: 20,
+  afterMaxMs: 55,
+  afterLeadMs: 180,
+  wrapLineMs: 480,
+  finalLineMs: 420,
+  doneTitleMs: 1120,
+  finishMs: 1140,
+  fadeOutMs: 500,
+} as const;
+
+const adaptiveGap = (count: number, budget: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, Math.round(budget / Math.max(1, count))));
 
 /** What explore mode shows for a node it can't describe by itself. */
 export interface NodeCard {
@@ -92,16 +115,18 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
     });
     return () => {
       off();
+      document.body.classList.remove("building", "exploring");
+      engine.setFit("off");
       engine.unmount();
     };
   }, [engine]);
 
   useLayoutEffect(() => {
-    const active = building || exploring;
-    document.body.classList.toggle("building", active);
+    const mode = exploring ? "explore" : building ? "build" : "off";
+    document.body.classList.toggle("building", mode !== "off");
     document.body.classList.toggle("exploring", exploring);
-    engine.setFit(active);
-    engine.heat(active ? 0.35 : 0.25);
+    engine.setFit(mode);
+    engine.heat(mode !== "off" ? 0.35 : 0.25);
   }, [building, exploring, engine]);
 
   // One genesis owns the overlay, the timers and `building` at a time. A second call while one
@@ -137,13 +162,13 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
       const T: number[] = [];
       job.timers = T;
       const sp = reduce() ? 0.25 : 1;
-      let t = 240 * sp;
+      let t = GENESIS_PACING.leadInMs * sp;
       const at = (dt: number, fn: () => void) => {
         t += dt * sp;
         T.push(window.setTimeout(fn, t));
       };
       const setLine = (i: number, pct?: number) =>
-        setGn((g) => g && { ...g, line: o.lines[Math.min(i, o.lines.length - 1)] ?? g.line, pct: pct ?? g.pct });
+        setGn((g) => g && { ...g, line: o.lines[Math.max(0, Math.min(i, o.lines.length - 1))] ?? g.line, pct: pct ?? g.pct });
       const setPct = (pct: number) =>
         setGn((g) => g && { ...g, pct: Math.min(100, Math.max(g.pct, pct)) });
       setExploringState(false);
@@ -161,8 +186,8 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
         engine.heat(0.52);
       });
       const stepCount = o.steps.length;
-      const gap = o.gap ?? Math.max(55, Math.min(160, Math.round(2400 / Math.max(1, stepCount))));
-      const firstStep = stepCount > 0 ? Math.min(280, gap + 120) : 0;
+      const gap = o.gap ?? adaptiveGap(stepCount, GENESIS_PACING.stepsBudgetMs, GENESIS_PACING.stepMinMs, GENESIS_PACING.stepMaxMs);
+      const firstStep = stepCount > 0 ? Math.min(GENESIS_PACING.firstStepMaxMs, gap + GENESIS_PACING.firstStepExtraMs) : 0;
       o.steps.forEach((f, i) =>
         at(i ? gap : firstStep, () => {
           f();
@@ -173,17 +198,17 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
           else setPct(pct);
         }),
       );
-      at(480, () => setLine(o.lines.length - 2, 85));
+      at(GENESIS_PACING.wrapLineMs, () => setLine(o.lines.length - 2, 85));
       const afterList = o.after ?? [];
-      const afterGap = Math.max(20, Math.min(55, Math.round(650 / Math.max(1, afterList.length))));
+      const afterGap = adaptiveGap(afterList.length, GENESIS_PACING.afterBudgetMs, GENESIS_PACING.afterMinMs, GENESIS_PACING.afterMaxMs);
       afterList.forEach((f, i) =>
-        at(i ? afterGap : 180, () => {
+        at(i ? afterGap : GENESIS_PACING.afterLeadMs, () => {
           f();
           setPct(Math.round(85 + ((i + 1) / afterList.length) * 10));
         }),
       );
-      at(420, () => setLine(o.lines.length - 1, 96));
-      at(1120, () => setGn((g) => g && { ...g, title: o.doneTitle, line: o.doneLine, pct: 100, done: true }));
+      at(GENESIS_PACING.finalLineMs, () => setLine(o.lines.length - 1, 96));
+      at(GENESIS_PACING.doneTitleMs, () => setGn((g) => g && { ...g, title: o.doneTitle, line: o.doneLine, pct: 100, done: true }));
       const finish = (cancel: boolean) => {
         if (job.state !== "running") return;
         job.state = "done";
@@ -201,13 +226,13 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
           outTimer = window.setTimeout(() => {
             outTimer = 0;
             setGn((g) => (g?.out ? null : g));
-          }, 500);
+          }, GENESIS_PACING.fadeOutMs);
         }
         if (!cancel) o.onDone?.();
       };
       job.finish = finish;
       skipRef.current = () => finish(false);
-      at(1140, () => finish(false));
+      at(GENESIS_PACING.finishMs, () => finish(false));
     };
     /**
      * Drop every build at once (sign-out or an expired session): clear the running job's timers,
@@ -228,7 +253,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
       setGn(null);
     };
     const run = (o: GenesisOptions) => {
-      const job: Job = { o, focus: engine.focusId, state: "queued" };
+      const job: Job = { o, focus: o.focus !== undefined ? o.focus : engine.focusId, state: "queued" };
       if (active) queue.push(job);
       else start(job);
       return {
@@ -242,10 +267,10 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
         },
       };
     };
-    return { run, abort, clearOut };
+    return { run, abort };
   }, [engine]);
 
-  useEffect(() => () => genesis.clearOut(), [genesis]);
+  useEffect(() => () => genesis.abort(), [genesis]);
 
   const focus = useCallback(
     (id: string | null) => {

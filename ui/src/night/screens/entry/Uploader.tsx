@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import type { Level } from "../../../auth";
 import { useApp, type Course } from "../../data/AppData";
-import { prepareCourseGenesis } from "../../graph/data";
+import { courseGenesisOptions } from "../../graph/data";
 import { useLivingGraph } from "../../graph/LivingGraph";
 import { navigate } from "../../router";
 import { Alert, Button, Seg, useToast } from "../../ui/kit";
@@ -66,8 +66,6 @@ export function entryLabels(vi: boolean) {
       ? ["Đọc từng trang", "Tìm các môn học", "Nối điều kiện tiên quyết giữa các môn"]
       : ["Read the pages", "Find the courses", "Link course prerequisites"],
     review: vi ? "Đề cương cần bạn kiểm tra trước khi dựng bản đồ." : "Check the syllabus before we build the map.",
-    courseReady: vi ? "Bản đồ môn học đã sẵn sàng" : "Your course map is ready",
-    courseNext: vi ? "Đang mở lộ trình" : "Opening your roadmap",
     programReady: vi ? "Lộ trình của bạn đã sẵn sàng" : "Your roadmap is ready",
     programNext: vi ? "Tiếp theo: thêm tài liệu cho từng môn" : "Next: add materials for each course",
     analyze: vi ? "Phân tích & tạo lộ trình" : "Analyze & build",
@@ -168,51 +166,50 @@ export function useLaunch() {
       const sameSession = guard.ok;
       const { engine } = lg;
       const c = out.course;
-      const topics = out.roadmap.nodes.filter((n) => n.type === "topic");
-      // The same nodes the background syncs afterwards, built in prerequisite order:
-      // course hub → week (when a week has several concepts) → concept.
-      const { steps, after } = prepareCourseGenesis(engine, c, topics, out.roadmap.edges, { vi });
       const d = out.draft;
-      const links = out.roadmap.edges.length;
-      const lines = vi
-        ? [`Đọc ${out.pages} trang`, `Tìm thấy ${d.weeks.length} tuần · ${d.outcomes.length} mục tiêu · ${d.assessments.length} bài kiểm tra`, `Dựng ${topics.length} chặng`, `Nối ${links} điều kiện tiên quyết`, "Xếp các chặng vào thời gian rảnh"]
-        : [`Reading ${out.pages} page${out.pages === 1 ? "" : "s"}`, `Found ${d.weeks.length} weeks · ${d.outcomes.length} outcomes · ${d.assessments.length} assessments`, `Mapping ${topics.length} stages`, `Linking ${links} prerequisites`, "Placing stages into your free time"];
       setRun({ phase: "genesis" });
-      const g = lg.genesis({
-        kicker,
-        title: c.title,
-        lines,
-        steps,
-        after,
-        doneTitle: L.courseReady,
-        doneLine: L.courseNext,
-        onDone: () => {
-          cancelRef.current = null;
-          const open = () => {
-            void app.reloadCourses().then((list) => {
-              // Signed out, or left the screen meanwhile: keep the refreshed list, change nothing else.
-              if (!sameSession() || !alive.current) return;
-              if (!list.some((x) => x.id === c.id)) {
-                // The list did not load (or lacks the course): leave the busy state so the
-                // learner can retry instead of waiting on a course that is not listed.
-                setRun({
-                  phase: "error",
-                  problem: L.listFailed,
-                  retry: () => {
-                    setRun({ phase: "genesis" });
-                    open();
-                  },
-                });
-                return;
-              }
-              app.setCourseId(c.id);
-              if (app.course?.id === c.id) void app.reloadRoadmap();
-              setPending(c.id);
-            });
-          };
-          open();
-        },
-      });
+      const g = lg.genesis(
+        courseGenesisOptions({
+          engine,
+          course: c,
+          topics: out.roadmap.nodes,
+          edges: out.roadmap.edges,
+          kicker,
+          counts: {
+            weeks: d.weeks.length,
+            outcomes: d.outcomes.length,
+            assessments: d.assessments.length,
+            pages: out.pages,
+          },
+          vi,
+          onDone: () => {
+            cancelRef.current = null;
+            const open = () => {
+              void app.reloadCourses().then((list) => {
+                // Signed out, or left the screen meanwhile: keep the refreshed list, change nothing else.
+                if (!sameSession() || !alive.current) return;
+                if (!list.some((x) => x.id === c.id)) {
+                  // The list did not load (or lacks the course): leave the busy state so the
+                  // learner can retry instead of waiting on a course that is not listed.
+                  setRun({
+                    phase: "error",
+                    problem: L.listFailed,
+                    retry: () => {
+                      setRun({ phase: "genesis" });
+                      open();
+                    },
+                  });
+                  return;
+                }
+                app.setCourseId(c.id);
+                if (app.course?.id === c.id) void app.reloadRoadmap();
+                setPending(c.id);
+              });
+            };
+            open();
+          },
+        }),
+      );
       // Leaving the page mid-animation: the course exists, so still list and select it.
       cancelRef.current = () => {
         g.cancel();
@@ -221,7 +218,7 @@ export function useLaunch() {
         });
       };
     },
-    [lg, app, vi, L.courseReady, L.courseNext, L.listFailed, sessionAt],
+    [lg, app, vi, L.listFailed, sessionAt],
   );
 
   const playCurriculum = useCallback(

@@ -41,7 +41,7 @@ import {
   type ProgramCourse,
   type Sprout,
 } from "./programApi";
-import { courseNodeId, programGraph, sproutSteps, useProgramGraph } from "./useProgramGraph";
+import { courseNodeId, sproutSteps, useProgramGraph } from "./useProgramGraph";
 
 // Material kind is kept per browser until the upload API takes it (backend gap #429).
 const HINTS_KEY = "pathly.night.program.kinds";
@@ -197,8 +197,17 @@ export default function Program() {
     },
     [setCourseId],
   );
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const graph = useProgramGraph({ map, states, sprouts, t, vi, onOpen: open, onAddMaterials: focusCard, onShow: show });
-  const { engine, genesis, focus } = graph;
+  const { engine, genesis, focus, syncNow } = graph;
+  const buildingRef = useRef(graph.building);
+  buildingRef.current = graph.building;
 
   const setFlag = (id: string, v: string | null) => setBusy((b) => ({ ...b, [id]: v }));
   const setErr = (id: string, v: string | null) => setErrors((b) => ({ ...b, [id]: v }));
@@ -311,14 +320,17 @@ export default function Program() {
         retire();
         confirmedFor.current.delete(c.id);
         setBuilt((b) => ({ ...b, [c.id]: res.roadmapId }));
-        const id = courseNodeId(c.id);
-        if (!engine.has(id) && map) {
-          const { nodes, links } = programGraph(map, states, sprouts, vi ? "Chương trình của bạn" : "Your programme", vi);
-          engine.sync(nodes, links, "curriculum");
+        if (!mounted.current) {
+          // Left #program before the build finished: refresh shared state without hijacking the active screen.
+          void appRef.current.reloadRoadmapIfSelected(c.id);
+          void reloadCourses();
+          return;
         }
-        engine.focusId = id;
+        const id = courseNodeId(c.id);
+        if (!engine.has(id) && !buildingRef.current) syncNow();
         animating = true;
         genesis({
+          focus: id,
           kicker: mats[c.id]?.syllabus || courseName(c),
           title: c.code ? `${c.code} · ${c.title}` : c.title,
           lines: vi
@@ -379,7 +391,7 @@ export default function Program() {
         }
       }
     },
-    [drafts, mats, engine, genesis, vi, reload, reloadCourses, toast, bindRun, map, states, sprouts],
+    [drafts, mats, engine, genesis, syncNow, vi, reload, reloadCourses, toast, bindRun],
   );
 
   const edgeError = (e: unknown) =>

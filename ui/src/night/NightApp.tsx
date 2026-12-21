@@ -13,7 +13,7 @@ import { Alert, Button, ToastProvider } from "./ui/kit";
 /** Screens shown without rail/top bar. */
 const BARE: RouteId[] = ["signin", "start"];
 /** Screens where the background graph is not the course graph (or is hidden). */
-const OWN_GRAPH: RouteId[] = ["signin", "start", "upload", "program"];
+const OWN_GRAPH: RouteId[] = ["signin", "start", "upload", "program", "syllabus"];
 const NO_EXPLORE: RouteId[] = ["signin", "start", "upload", "graph", "chat"];
 const STAFF: RouteId[] = ["catalog", "costs"];
 
@@ -74,10 +74,16 @@ function Router() {
       if (noCourses) engine.clear();
       return;
     }
-    // While the selected course's roadmap or graph is still loading (e.g. right after genesis
-    // hands off to #roadmap), keep the nodes already built for this course instead of wiping them.
-    if (app.roadmap === undefined) return;
-    if (app.roadmap && !g && engine.has(courseHubId(course.id)) && engine.nodes.length > 1) return;
+    const roadmapMatches =
+      app.roadmap !== undefined &&
+      (app.roadmap === null || !app.roadmap.course_id || app.roadmap.course_id === course.id);
+    const hasThisCourse = engine.has(courseHubId(course.id));
+    // Stale roadmap from the previous course (before AppDataProvider's effect clears it) or still loading:
+    if (!roadmapMatches) {
+      if (!hasThisCourse) engine.clear();
+      return;
+    }
+    if (app.roadmap && !g && hasThisCourse && engine.nodes.length > 1) return;
     const { nodes, links } = courseGraph(course, g?.nodes ?? [], g?.edges ?? [], { vi: app.vi });
     engine.sync(nodes, links, "subject");
   }, [signedIn, id, course, app.roadmap, g, engine, building, noCourses, app.vi]);

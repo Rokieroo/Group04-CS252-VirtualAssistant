@@ -20,7 +20,7 @@ const allSheets = readSheets(SRC_ROOT);
 const theme = () => sheets.find((s) => s.path.endsWith("theme/night.css"))!.text;
 const tokens = () => sheets.find((s) => s.path.endsWith("theme/tokens.css"))!.text;
 
-const STATIC_TOKENS = new Set(["--sans", "--mono", "--serif", "--r", "--r-sm"]);
+const STATIC_TOKENS = new Set(["--sans", "--mono", "--serif", "--r", "--r-sm", "--ease-out"]);
 
 function parseTokenMap(blockBody: string): Map<string, string> {
   const map = new Map<string, string>();
