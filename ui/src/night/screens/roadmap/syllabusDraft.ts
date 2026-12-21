@@ -353,9 +353,7 @@ export function cleanDraft(d: SyllabusDraft): SyllabusDraft {
   return {
     ...d,
     weeks: d.weeks.map((w) => {
-      const keep = w.topics.map(
-        (t, j) => Boolean(t.trim()) || w.topic_details?.[j]?.origin !== "user_custom",
-      );
+      const keep = w.topics.map((t) => Boolean(t.trim()));
       return {
         ...w,
         topics: w.topics.filter((_, j) => keep[j]),

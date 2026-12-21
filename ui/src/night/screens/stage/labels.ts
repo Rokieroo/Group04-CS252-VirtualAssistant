@@ -116,6 +116,8 @@ const EN = {
   noQuestions: "No stage check for this stage yet",
   noQuestionsSub: "We only ask questions copied from a cited source, and none are ready for this stage.",
   answerAll: "Answer every question to submit.",
+  noQuestionsAi: "AI drafted this course, so there is nothing to quote yet. Add your own slides, notes or book pages in My files and questions will come from them.",
+  softMark: "No check needed yet: mark this stage as studied to open the next one.",
   answersRestored: "Your answers are back. Finish the check and submit.",
   basicSources: "Start with these",
   // files
@@ -283,6 +285,8 @@ const VI: StageLabels = {
   noQuestions: "Chặng này chưa có bài kiểm tra",
   noQuestionsSub: "Pathly chỉ dùng câu hỏi chép từ nguồn có trích dẫn, và chặng này chưa có câu nào.",
   answerAll: "Trả lời hết các câu để nộp bài.",
+  noQuestionsAi: "Môn này do AI soạn nên chưa có gì để trích dẫn. Hãy thêm slide, ghi chú hoặc trang sách ở mục Tệp của tôi, câu hỏi sẽ lấy từ đó.",
+  softMark: "Chưa cần làm bài kiểm tra: đánh dấu đã học để mở chặng tiếp theo.",
   answersRestored: "Đã khôi phục các câu bạn trả lời. Hãy làm tiếp rồi nộp bài.",
   basicSources: "Bắt đầu với các nguồn này",
   filesEmpty: "Chặng này chưa có tệp nào.",

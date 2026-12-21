@@ -25,6 +25,7 @@ from app.llm import (
     live_llm_configured,
     warn_live_fallback,
 )
+from app.onboarding.frameworks import resolve_goal_language
 from app.roadmap import resolve_week, week_topics
 from app.syllabus import (
     GarbledSyllabus,
@@ -39,6 +40,7 @@ from app.syllabus import (
 from app.syllabus import (
     preview_syllabus as parse_preview,
 )
+from app.syllabus.ai_draft import GoalNotDraftable, draft_syllabus
 from app.syllabus.goals import goals_syllabus
 from app.syllabus.preview import Warning
 
@@ -66,7 +68,13 @@ from .rate_limit import (
     rate_limit_response,
 )
 from .routes_courses import owned_course
-from .schemas import SyllabusIn, SyllabusOut, SyllabusParseIn
+from .schemas import (
+    SyllabusDraftIn,
+    SyllabusDraftOut,
+    SyllabusIn,
+    SyllabusOut,
+    SyllabusParseIn,
+)
 from .syllabus_repository import (
     latest_syllabus,
     syllabus_children,
@@ -214,6 +222,71 @@ def preview_syllabus(
         **result,
         "file_name": data.file_name,
         "source_pages": {number: text for number, text in enumerate(pages, 1)},
+    }
+
+
+@router.post(
+    "/syllabus:draft",
+    response_model=SyllabusDraftOut,
+    status_code=201,
+    responses=rate_limit_response("Syllabus parse rate limit reached"),
+)
+def draft_goal_syllabus(data: SyllabusDraftIn, db: DB, user: CurrentUser, request: Request):
+    """Draft an outline with the model for a goal no course covers (#588).
+
+    Creates the course, marked ``origin = "ai_draft"``, but saves no syllabus and no source:
+    the learner confirms the outline first, and stage checks may never quote it (ADR 004).
+    Gating is soft, since a stage has no check to pass until the learner adds material.
+    """
+    client = _core_attr("get_client", get_client)()
+    if not can_invoke_llm(client):
+        raise HTTPException(503, "llm_unavailable")
+    user_id, k12 = user.id, user.account_level == "k12"
+    language = resolve_goal_language("k12_vn" if k12 else "it_cs", data.goal_text)
+    enforce_rate_limit(
+        db,
+        user_id,
+        "syllabus_parse",
+        per_minute=SYLLABUS_PARSE_PER_MINUTE,
+        per_day=SYLLABUS_PARSE_PER_DAY,
+        detail="Syllabus parse rate limit reached",
+        now_fn=request.app.state.now,
+    )
+    db.commit()  # hold no connection while the model writes
+    try:
+        with track_llm_usage(db, "syllabus_draft", request.app.state.now()):
+            outline = draft_syllabus(
+                client,
+                data.goal_text,
+                level=data.self_level,
+                weekly_hours=data.weekly_hours,
+                language=language,
+                k12=k12,
+            )
+    except GoalNotDraftable:
+        raise HTTPException(422, "goal_not_draftable") from None
+    except InvalidSyllabusResponse:
+        warn_live_fallback("syllabus_draft", "invalid_json")
+        raise HTTPException(502, "invalid_llm_response") from None
+    except (RetryableError, RuntimeError) as exc:
+        warn_live_fallback("syllabus_draft", classify_llm_error(exc), error=type(exc).__name__)
+        raise HTTPException(503, "llm_unavailable") from None
+    course = Course(
+        owner_id=user_id,
+        title=outline["title"],
+        origin="ai_draft",
+        level="k12" if k12 else "university",
+        language=language,
+        gating_mode="soft",
+    )
+    db.add(course)
+    db.commit()
+    return {
+        "course": course,
+        "outcomes": [
+            {"code": f"CLO{i}", "text": text} for i, text in enumerate(outline["outcomes"], 1)
+        ],
+        "weeks": outline["weeks"],
     }
 
 
