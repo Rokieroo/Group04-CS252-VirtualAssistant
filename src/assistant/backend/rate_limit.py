@@ -107,6 +107,28 @@ def _acquire_locks(db: Session, keys: list[str]) -> None:
         raise
 
 
+def _global_daily_limits() -> dict[str, int]:
+    return parse_limits(LLM_DAILY_QUOTA_ENV, os.getenv(LLM_DAILY_QUOTA_ENV, ""))
+
+
+def exceeds_rate_limit_window(
+    bucket: str,
+    *,
+    per_minute: int,
+    per_day: int,
+    units: int,
+) -> bool:
+    """Return True when ``units`` can never fit in a single positive quota window."""
+    cost = max(1, int(units))
+    global_limits = _global_daily_limits()
+    limits = [per_minute, per_day]
+    if bucket in global_limits:
+        limits.append(global_limits[bucket])
+    if "all" in global_limits:
+        limits.append(global_limits["all"])
+    return any(limit > 0 and cost > limit for limit in limits)
+
+
 def enforce_rate_limit(
     db: Session,
     user_id: str,
@@ -128,7 +150,7 @@ def enforce_rate_limit(
     (for example, one per 20-page PDF vision chunk).
     """
     cost = max(1, int(units))
-    global_limits = parse_limits(LLM_DAILY_QUOTA_ENV, os.getenv(LLM_DAILY_QUOTA_ENV, ""))
+    global_limits = _global_daily_limits()
     has_bucket_global = bucket in global_limits
     has_all_global = "all" in global_limits
 
@@ -233,15 +255,21 @@ def enforce_rate_limit(
 
     blocked = [w for w in windows if len(w[0]) + cost > w[1]]
     if blocked:
-        retry_after = max(
-            int(span.total_seconds())
-            if limit <= 0 or cost > limit
-            else math.ceil((stamps[len(stamps) + cost - limit - 1] + span - now_utc).total_seconds())
-            for stamps, limit, span, _ in blocked
-        )
+        blocked_retries = [
+            (
+                int(span.total_seconds())
+                if limit <= 0 or cost > limit
+                else math.ceil(
+                    (stamps[len(stamps) + cost - limit - 1] + span - now_utc).total_seconds()
+                ),
+                msg,
+            )
+            for stamps, limit, span, msg in blocked
+        ]
+        retry_after, message = max(blocked_retries, key=lambda item: item[0])
         db.rollback()
         raise HTTPException(
-            429, blocked[0][3], headers={"Retry-After": str(max(1, retry_after))}
+            429, message, headers={"Retry-After": str(max(1, retry_after))}
         )
 
     for _ in range(cost):
