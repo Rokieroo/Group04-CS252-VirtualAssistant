@@ -4,7 +4,7 @@
  * sprouting around their course node. This screen owns the background (NightApp does not
  * sync it on #program) and registers how explore mode describes these nodes.
  */
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { GLinkInput, GNodeInput, GraphEngine } from "../../graph/engine";
 import { useLivingGraph, type Describe } from "../../graph/LivingGraph";
 import { courseName, type CourseState, type Labels } from "./model";
@@ -108,8 +108,14 @@ export function useProgramGraph({
   // Clear the highlight when leaving the page.
   useEffect(() => () => focus(null), [focus]);
 
-  const ref = useRef({ map, states, t, onOpen, onAddMaterials, onShow });
-  ref.current = { map, states, t, onOpen, onAddMaterials, onShow };
+  const ref = useRef({ map, states, sprouts, hubLabel, vi, t, onOpen, onAddMaterials, onShow });
+  ref.current = { map, states, sprouts, hubLabel, vi, t, onOpen, onAddMaterials, onShow };
+  const syncNow = useCallback(() => {
+    const { map: m, states: st, sprouts: sp, hubLabel: hl, vi: isVi } = ref.current;
+    if (!m) return;
+    const { nodes, links } = programGraph(m, st, sp, hl, isVi);
+    engine.sync(nodes, links, "curriculum");
+  }, [engine]);
   useEffect(() => {
     const describe: Describe = (n) => {
       const { map: m, states: st, t: tt, onOpen: open, onAddMaterials: add, onShow: show } = ref.current;
@@ -152,5 +158,5 @@ export function useProgramGraph({
     return () => window.clearTimeout(id);
   }, [graph, setDescribe, vi]);
 
-  return graph;
+  return { ...graph, syncNow };
 }
