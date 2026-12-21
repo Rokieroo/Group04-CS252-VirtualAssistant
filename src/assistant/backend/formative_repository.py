@@ -109,15 +109,26 @@ def _practice_seen_prompts(db, user_id: str, node_id: str) -> list[str]:
         .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
         .limit(_PRACTICE_SEEN_MAX_PROMPTS)
     )
-    prompts = []
+    recent: list[str] = []
+    seen_norm: set[str] = set()
     for event in rows:
         try:
             payload = json.loads(event.result_json or "{}")
         except ValueError:
             continue
-        if isinstance(payload.get("prompts"), list):
-            prompts.extend(p for p in payload["prompts"] if isinstance(p, str))
-    return list(dict.fromkeys(reversed(prompts)))[-_PRACTICE_SEEN_MAX_PROMPTS:]
+        batch = payload.get("prompts")
+        if not isinstance(batch, list):
+            continue
+        for p in reversed(batch):
+            if not isinstance(p, str):
+                continue
+            norm = normalize_for_match(p)
+            if norm and norm not in seen_norm:
+                seen_norm.add(norm)
+                recent.append(p)
+                if len(recent) >= _PRACTICE_SEEN_MAX_PROMPTS:
+                    return list(reversed(recent))
+    return list(reversed(recent))
 
 
 def _prompt_tokens(prompt: str) -> set[str]:

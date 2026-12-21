@@ -632,6 +632,44 @@ def test_practice_seen_prompts_orders_deterministically_under_frozen_clock(clien
         ]
 
 
+def test_practice_seen_prompts_deduplicates_newest_first_and_preserves_batch_order(
+    client, app, headers
+):
+    node_id = _goal_first_stage(client, headers)["up_next"]["node_id"]
+    frozen = app.state.now()
+    batches = [
+        ["b0_extra", "b0_0", "b0_1", "b0_2", "b0_3", "b0_4"],
+        *([f"b{i}_{j}" for j in range(5)] for i in range(1, 7)),
+        ["b7_0", "  B0_1  ", "b0_2", "b7_3", "b7_4"],
+        ["b8_0", "b8_1"],
+    ]
+    with app.state.database.sessions() as db:
+        user_id = db.scalar(select(formative_repository.User.id))
+        for batch in batches:
+            formative_repository._record_practice_prompts(
+                db, user_id, node_id, batch, now=frozen
+            )
+        seen = formative_repository._practice_seen_prompts(db, user_id, node_id)
+
+    expected = [
+        "b0_0",
+        "b0_3",
+        "b0_4",
+        *(f"b{i}_{j}" for i in range(1, 7) for j in range(5)),
+        "b7_0",
+        "B0_1",
+        "b0_2",
+        "b7_3",
+        "b7_4",
+        "b8_0",
+        "b8_1",
+    ]
+    assert len(seen) == 40
+    assert seen == expected
+    assert "b0_1" not in seen
+    assert "b0_extra" not in seen
+
+
 def test_search_service_resets_ai_counters_on_empty_query():
     model = Model([page("https://en.wikipedia.org/wiki/Hash_table", "Hash table")], cost_usd=0.002)
     ai = AISearch(lambda: model)

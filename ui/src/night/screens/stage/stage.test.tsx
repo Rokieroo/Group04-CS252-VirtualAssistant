@@ -768,6 +768,27 @@ it("returns cited Practice.txt items from preview /practice:generate and honors 
   expect(second.questions.map((q) => q.prompt)).not.toContain(first.questions[0].prompt);
 });
 
+it("deduplicates repeated prompts newest-first in avoid across practice sets", async () => {
+  const q = (prompt: string) => ({ prompt, choices: ["O(1)", "O(n)"], correct_index: 1, explanation: "e", source_id: "p1", source_ref: "Week4_slides.pdf", source_page: 12, quote: "quote" });
+  const responses = [[q("Q1?"), q("Q2?")], [q("Q1?")], [q("Q3?")]];
+  let idx = 0;
+  const calls = setup((m, p) => (m === "POST" && p === "/roadmap-nodes/n1/practice:generate" ? { questions: responses[idx++] ?? [] } : undefined));
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create practice questions" }));
+  await screen.findByText(/Q1\?/);
+  await screen.findByText(/Q2\?/);
+  fireEvent.click(screen.getByRole("button", { name: "New set" }));
+  await waitFor(() => expect(screen.queryByText(/Q2\?/)).toBeNull());
+  expect(screen.getByText(/Q1\?/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "New set" }));
+  await screen.findByText(/Q3\?/);
+  expect(calls.filter((c) => c.path.endsWith("practice:generate")).map((c) => c.body)).toEqual([
+    { avoid: [] },
+    { avoid: ["Q1?", "Q2?"] },
+    { avoid: ["Q2?", "Q1?"] },
+  ]);
+});
+
 it("enables Mark as studied on soft gating and keeps it disabled on strict gating (#588)", async () => {
   const softCalls = setup((_m, p) =>
     p === "/courses" ? [{ id: "c1", title: "Chess mastery", origin: "ai_draft", gating_mode: "soft" }] : undefined,
