@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createElement } from "react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { AppDataProvider } from "../data/AppData";
 import { programGraph } from "../screens/program/useProgramGraph";
 import type { ProgramMap } from "../screens/program/programApi";
 import { buildSteps, courseGenesisOptions, courseGraph, courseHubId, genesisOrder, weekNodeId } from "./data";
 import { GraphEngine } from "./engine";
+import { LivingGraphProvider, useLivingGraph } from "./LivingGraph";
 
 const COURSE = { id: "c1", title: "CS163 · Data Structures", code: "CS163" };
 const topic = (id: string, week: number, status = "not_started", extra: Record<string, unknown> = {}) => ({
@@ -273,5 +277,131 @@ describe("programme map → living graph", () => {
     expect(optsVi.lines).toHaveLength(4);
     expect(optsVi.lines[1]).toBe("Dựng 2 chặng");
     expect(optsVi.doneTitle).toBe("Bản đồ môn học đã sẵn sàng");
+  });
+
+  it("defers courseGenesisOptions setup until its turn so a queued build never wipes the active job", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      cleanup();
+      vi.useRealTimers();
+      document.body.className = "";
+    });
+    const done: string[] = [];
+    function QueueProbe() {
+      const lg = useLivingGraph();
+      const start = (id: string, code: string, title: string, topicTitle: string) =>
+        lg.genesis(
+          courseGenesisOptions({
+            engine: lg.engine,
+            course: { id, code, title },
+            topics: [{ id: `${id}-t1`, title: topicTitle, type: "topic", week: 1, status: "available" }],
+            edges: [],
+            kicker: `${code}.pdf`,
+            counts: { weeks: 1, outcomes: 0, assessments: 0 },
+            onDone: () => done.push(id),
+          }),
+        );
+      return createElement(
+        "div",
+        null,
+        createElement("button", { onClick: () => start("c1", "CS101", "Course One", "Alpha") }, "one"),
+        createElement("button", { onClick: () => start("c2", "CS202", "Course Two", "Beta") }, "two"),
+      );
+    }
+    render(createElement(AppDataProvider, null, createElement(LivingGraphProvider, null, createElement(QueueProbe))));
+    const backdrop = () => document.getElementById("backdrop")?.textContent ?? "";
+    const overlayTitle = () => document.querySelector(".genesis .gn-name")?.textContent;
+    fireEvent.click(screen.getByText("one"));
+    expect(backdrop()).toContain("CS101");
+    expect(overlayTitle()).toBe("Course One");
+
+    fireEvent.click(screen.getByText("two"));
+    expect(backdrop()).toContain("CS101");
+    expect(backdrop()).not.toContain("CS202");
+    expect(overlayTitle()).toBe("Course One");
+
+    act(() => void vi.advanceTimersByTime(5200));
+    expect(done).toEqual(["c1"]);
+    expect(backdrop()).toContain("CS202");
+    expect(backdrop()).not.toContain("CS101");
+    expect(overlayTitle()).toBe("Course Two");
+
+    act(() => void vi.advanceTimersByTime(5200));
+    expect(done).toEqual(["c1", "c2"]);
+    expect(backdrop()).toContain("Beta");
+  });
+
+  it("wakes a paused reduced-motion engine inside link() so newly added focused links highlight", () => {
+    const frames: FrameRequestCallback[] = [];
+    const origRaf = globalThis.requestAnimationFrame;
+    const origCancel = globalThis.cancelAnimationFrame;
+    const origMatchMedia = window.matchMedia;
+    globalThis.requestAnimationFrame = (cb) => {
+      frames.push(cb);
+      return frames.length;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes("prefers-reduced-motion"),
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const engine = new GraphEngine();
+      engine.mount(host);
+      engine.focusId = "hub";
+      engine.node({ id: "hub", kind: "hub", label: "CS163", r: 7 });
+      engine.node({ id: "t1", label: "Arrays" }, "hub");
+      frames.splice(0).forEach((cb) => cb(16));
+      expect(engine.running).toBe(false);
+
+      engine.link("hub", "t1", "spoke");
+      expect(engine.running).toBe(true);
+      frames.splice(0).forEach((cb) => cb(32));
+      expect(host.querySelector("#gLinks line")?.classList.contains("hl")).toBe(true);
+      engine.unmount();
+      host.remove();
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
+      globalThis.cancelAnimationFrame = origCancel;
+      window.matchMedia = origMatchMedia;
+    }
+  });
+
+  it("advances progress to 85% without repeating line index 2 when genesis has 4 lines", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      cleanup();
+      vi.useRealTimers();
+      document.body.className = "";
+    });
+    function FourLineProbe() {
+      const lg = useLivingGraph();
+      return createElement(
+        "button",
+        {
+          onClick: () =>
+            lg.genesis({
+              kicker: "k",
+              title: "Four lines",
+              lines: ["L0", "L1", "L2", "L3"],
+              steps: [() => {}],
+              doneTitle: "Done",
+              doneLine: "Open",
+            }),
+        },
+        "go",
+      );
+    }
+    render(createElement(AppDataProvider, null, createElement(LivingGraphProvider, null, createElement(FourLineProbe))));
+    fireEvent.click(screen.getByText("go"));
+    // leadIn (240) + firstStep (280) = 520ms -> step 0 sets L1 at 82%; wrapLine (+480 = 1000ms) sets 85% without jumping to L2.
+    act(() => void vi.advanceTimersByTime(1050));
+    expect(document.querySelector(".genesis .gn-line")?.textContent).toBe("L1");
+    expect((document.querySelector(".genesis .bar > i") as HTMLElement)?.style.width).toBe("85%");
+    act(() => void vi.advanceTimersByTime(5000));
   });
 });

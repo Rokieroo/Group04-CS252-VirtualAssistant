@@ -250,7 +250,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
         return;
       }
       // Refresh the selected course immediately (avoids stale `course` closure when courses finish loading late).
-      const refresh = reloadRoadmapIfSelected(courseId);
+      const refresh = reloadRoadmapIfSelected(courseId, { reset: true });
       const topics = result.nodes.filter((n) => n.type === "topic");
       const openRoadmap = () => {
         if (!owns()) return;

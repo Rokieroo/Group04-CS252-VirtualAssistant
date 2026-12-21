@@ -1,3 +1,4 @@
+import { resolveRoadmapWeeks } from "../../../api/assessmentWeek";
 import { call } from "../../../api/backend";
 import { liveCoreService, type SyllabusDraft, type TopicDetail, type Warning } from "../../../api/core";
 import { manuallyReviewable, warningKey } from "../../../api/syllabus";
@@ -289,7 +290,7 @@ export async function commitSyllabusRoadmap(
       if (latest) {
         const edges = await call<EdgeLike[]>(`/roadmaps/${encodeURIComponent(latest.id)}/edges`).catch(() => []);
         if (!isCurrentSession()) return null;
-        built = { nodes: latest.nodes, edges };
+        built = { nodes: resolveRoadmapWeeks(latest.nodes), edges };
       }
     }
   }

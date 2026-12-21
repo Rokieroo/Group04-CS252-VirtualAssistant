@@ -138,24 +138,25 @@ export function buildSteps(engine: GraphEngine, nodes: GNodeInput[], links: GLin
 }
 
 /**
- * Reset the background engine to the course's hub node and prepare the genesis steps/status
- * illuminations so upload and syllabus-build play the exact same construction sequence.
+ * Prepare lazy engine setup, genesis steps, and status illuminations so upload and syllabus-build
+ * play the exact same construction sequence without wiping an active job before this one starts.
  */
-export function prepareCourseGenesis(
+function prepareCourseGenesis(
   engine: GraphEngine,
   course: CourseLike,
   topics: TopicLike[],
   edges: EdgeLike[],
   { vi = false }: { vi?: boolean } = {},
 ) {
-  const topicNodes = topics.filter((n) => !n.type || n.type === "topic");
-  const { nodes, links } = courseGraph(course, topicNodes, edges, { vi, fresh: true });
-  engine.clear();
-  engine.mode = "subject";
-  engine.node(nodes[0]);
+  const { nodes, links } = courseGraph(course, topics, edges, { vi, fresh: true });
   return {
+    setup: () => {
+      engine.clear();
+      engine.mode = "subject";
+      engine.node(nodes[0]);
+    },
     steps: buildSteps(engine, nodes.slice(1), links),
-    after: topicNodes.map((n) => () => engine.status(n.id, conceptStatus(n))),
+    after: topics.map((n) => () => engine.status(n.id, conceptStatus(n))),
   };
 }
 
@@ -182,7 +183,7 @@ export function courseGenesisOptions({
   onDone,
 }: CourseGenesisInput): GenesisOptions {
   const topicNodes = topics.filter((n) => !n.type || n.type === "topic");
-  const { steps, after } = prepareCourseGenesis(engine, course, topicNodes, edges, { vi });
+  const { setup, steps, after } = prepareCourseGenesis(engine, course, topicNodes, edges, { vi });
   const links = edges.length;
   const lead =
     counts.pages != null
@@ -207,6 +208,7 @@ export function courseGenesisOptions({
     kicker,
     title: course.title,
     lines,
+    setup,
     steps,
     after,
     doneTitle: vi ? "Bản đồ môn học đã sẵn sàng" : "Your course map is ready",

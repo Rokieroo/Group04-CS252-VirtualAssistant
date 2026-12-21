@@ -10,7 +10,7 @@ import { labelsFor, syLabelsFor } from "./labels";
 import { buildModel, COL, examLayout, short, viewBox, weekX, workspaceFromParts, type RoadmapModel } from "./model";
 import Roadmap from "./Roadmap";
 import { RoadmapGraph } from "./RoadmapViews";
-import { activeBuilds, formatWeekPaths, pruneWarningsAt } from "./syllabusDraft";
+import { activeBuilds, commitSyllabusRoadmap, formatWeekPaths, pruneWarningsAt } from "./syllabusDraft";
 import Syllabus from "./Syllabus";
 
 const me = { id: "u1", name: "Minh Anh", email: "m@example.com", account_level: "university" };
@@ -1337,8 +1337,13 @@ it("keeps genesis nodes across #syllabus → #roadmap handoff and prevents cross
     if (p === "/courses/c2/workspace") return Response.json({ ...workspace, roadmap_id: null, course_info: c2Course, stages: [] });
     return Response.json({ detail: "not_found" }, { status: 404 });
   }, true);
-  if (typeof window.matchMedia !== "function")
+  const origMatchMedia = window.matchMedia;
+  if (typeof window.matchMedia !== "function") {
     window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    onTestFinished(() => {
+      window.matchMedia = origMatchMedia;
+    });
+  }
   localStorage.setItem("pathly.night.course", "c1");
   location.hash = "#syllabus/c1";
   render(<NightApp />);
@@ -1357,4 +1362,88 @@ it("keeps genesis nodes across #syllabus → #roadmap handoff and prevents cross
   fireEvent.change(switcher, { target: { value: "c2" } });
   await waitFor(() => expect(location.hash).toBe("#roadmap/c2"));
   await waitFor(() => expect(document.getElementById("backdrop")?.textContent).not.toContain("Arrays"));
+});
+
+it("resolves milestone weeks and edges in commitSyllabusRoadmap lost-reply recovery", async () => {
+  const recovered = {
+    ...roadmap,
+    id: "r_rec",
+    nodes: [
+      { id: "t1", type: "topic", title: "Trees", week: 3 },
+      { id: "m1", type: "milestone", title: "Final", week: null },
+    ],
+  };
+  let committed = false;
+  installSampleTransport(async (url, init = {}) => {
+    const p = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+    const m = (init.method || "GET").toUpperCase();
+    if (m === "POST" && p === "/courses/c1/roadmap:generate") {
+      committed = true;
+      return Response.json({ detail: "gateway" }, { status: 502 });
+    }
+    if (m === "GET" && p === "/courses/c1/roadmaps") return Response.json(committed ? [recovered] : []);
+    if (m === "GET" && p === "/roadmaps/r_rec/edges") return Response.json([{ parent_id: "t1", child_id: "m1", kind: "covers" }]);
+    return Response.json({ detail: "not_found" }, { status: 404 });
+  }, true);
+
+  const res = await commitSyllabusRoadmap("s1", "c1", "/courses/c1/roadmaps", () => true);
+  expect(res?.ok).toBe(true);
+  if (!res?.ok) return;
+  expect(res.nodes.find((n) => n.id === "m1")?.week).toBe(4);
+  expect(res.edges).toEqual([{ parent_id: "t1", child_id: "m1", kind: "covers" }]);
+});
+
+it("preserves genesis nodes in NightApp when post-build roadmap reload takes longer than 1500ms from null", async () => {
+  onTestFinished(() => {
+    document.body.className = "";
+    location.hash = "";
+  });
+  const origMatchMedia = window.matchMedia;
+  if (typeof window.matchMedia !== "function") {
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    onTestFinished(() => {
+      window.matchMedia = origMatchMedia;
+    });
+  }
+  const c1Topics = [{ id: "n1", type: "topic", title: "Arrays", week: 1, status: "available" }];
+  const c1Roadmap = { ...roadmap, id: "r1", course_id: "c1", nodes: c1Topics };
+  let built = false;
+  let releaseReload!: () => void;
+  const reloadGate = new Promise<void>((r) => (releaseReload = r));
+  installSampleTransport(async (url, init = {}) => {
+    const p = new URL(url, "http://x").pathname.split("/api/v1")[1] ?? "";
+    const m = (init.method || "GET").toUpperCase();
+    if (p === "/me") return Response.json(me);
+    if (p === "/courses") return Response.json(courses);
+    if (p === "/courses/c1/syllabus") return Response.json(savedSyllabus);
+    if (p === "/courses/c1/roadmaps") {
+      if (built) {
+        await reloadGate;
+        return Response.json([c1Roadmap]);
+      }
+      return Response.json([]);
+    }
+    if (m === "POST" && p === "/courses/c1/roadmap:generate") {
+      built = true;
+      return Response.json(c1Roadmap);
+    }
+    if (p === "/roadmaps/r1/edges") return Response.json([]);
+    if (p === "/roadmaps/r1/graph") return Response.json({ nodes: c1Topics, edges: [] });
+    if (p === "/courses/c1/workspace") return Response.json({ ...workspace, roadmap_id: "r1", stages: [stage("n1", "Arrays", 1)] });
+    return Response.json({ detail: "not_found" }, { status: 404 });
+  }, true);
+  localStorage.setItem("pathly.night.course", "c1");
+  location.hash = "#syllabus/c1";
+  render(<NightApp />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Build roadmap" }));
+  const skip = await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
+  act(() => fireEvent.click(skip));
+  // Post-build reload is still pending past the 1500ms handoff timeout; navigation proceeds while roadmap is undefined.
+  await waitFor(() => expect(location.hash).toBe("#roadmap/c1"), { timeout: 3500 });
+  expect(document.getElementById("backdrop")?.textContent).toContain("Arrays");
+
+  act(() => releaseReload());
+  await new Promise((r) => setTimeout(r, 30));
+  expect(document.getElementById("backdrop")?.textContent).toContain("Arrays");
 });

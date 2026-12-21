@@ -22,6 +22,8 @@ export interface GenesisOptions {
   kicker: string;
   title: string;
   lines: string[];
+  /** Runs when this job takes ownership of the overlay, so queued jobs never wipe an active one. */
+  setup?: () => void;
   steps: (() => void)[];
   after?: (() => void)[];
   doneTitle: string;
@@ -72,6 +74,8 @@ interface LivingGraphApi {
   genesis: (o: GenesisOptions) => { cancel: () => void };
   /** Stop every build without finishing it (the session ended). */
   abortGenesis: () => void;
+  /** Synchronous check for an active genesis job (avoids one-render lag behind `building`). */
+  isBuilding: () => boolean;
   building: boolean;
   exploring: boolean;
   setExploring: (on: boolean) => void;
@@ -158,6 +162,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
       clearOut();
       job.state = "running";
       active = job;
+      o.setup?.();
       engine.focusId = job.focus;
       const T: number[] = [];
       job.timers = T;
@@ -198,7 +203,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
           else setPct(pct);
         }),
       );
-      at(GENESIS_PACING.wrapLineMs, () => setLine(o.lines.length - 2, 85));
+      at(GENESIS_PACING.wrapLineMs, () => (o.lines.length <= 4 ? setPct(85) : setLine(o.lines.length - 2, 85)));
       const afterList = o.after ?? [];
       const afterGap = adaptiveGap(afterList.length, GENESIS_PACING.afterBudgetMs, GENESIS_PACING.afterMinMs, GENESIS_PACING.afterMaxMs);
       afterList.forEach((f, i) =>
@@ -260,14 +265,15 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
         cancel: () => {
           if (job.state === "running") return job.finish?.(true);
           if (job.state !== "queued") return;
-          // Cancelled while waiting: drop it from the queue, but leave its nodes behind.
+          // Cancelled while waiting: drop it from the queue without running setup over the active job.
           job.state = "done";
           queue.splice(queue.indexOf(job), 1);
-          complete(o);
+          if (!o.setup) complete(o);
         },
       };
     };
-    return { run, abort };
+    const isBuilding = () => active !== null;
+    return { run, abort, isBuilding };
   }, [engine]);
 
   useEffect(() => () => genesis.abort(), [genesis]);
@@ -295,6 +301,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
       mode,
       genesis: genesis.run,
       abortGenesis: genesis.abort,
+      isBuilding: genesis.isBuilding,
       building,
       exploring,
       setExploring,

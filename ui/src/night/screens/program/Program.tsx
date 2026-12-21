@@ -116,7 +116,7 @@ export default function Program() {
     reload();
     // Asked of the provider, which outlives this screen: the learner may have left Program and
     // opened this course while the build was running.
-    void appRef.current.reloadRoadmapIfSelected(c.id);
+    void appRef.current.reloadRoadmapIfSelected(c.id, { reset: true });
   };
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [proposing, setProposing] = useState(false);
@@ -205,9 +205,7 @@ export default function Program() {
     };
   }, []);
   const graph = useProgramGraph({ map, states, sprouts, t, vi, onOpen: open, onAddMaterials: focusCard, onShow: show });
-  const { engine, genesis, focus, syncNow } = graph;
-  const buildingRef = useRef(graph.building);
-  buildingRef.current = graph.building;
+  const { engine, genesis, focus, syncNow, isBuilding } = graph;
 
   const setFlag = (id: string, v: string | null) => setBusy((b) => ({ ...b, [id]: v }));
   const setErr = (id: string, v: string | null) => setErrors((b) => ({ ...b, [id]: v }));
@@ -322,12 +320,12 @@ export default function Program() {
         setBuilt((b) => ({ ...b, [c.id]: res.roadmapId }));
         if (!mounted.current) {
           // Left #program before the build finished: refresh shared state without hijacking the active screen.
-          void appRef.current.reloadRoadmapIfSelected(c.id);
+          void appRef.current.reloadRoadmapIfSelected(c.id, { reset: true });
           void reloadCourses();
           return;
         }
         const id = courseNodeId(c.id);
-        if (!engine.has(id) && !buildingRef.current) syncNow();
+        if (!engine.has(id) && !isBuilding()) syncNow();
         animating = true;
         genesis({
           focus: id,
@@ -336,6 +334,9 @@ export default function Program() {
           lines: vi
             ? ["Đang đọc đề cương", "Tìm tuần học và chủ đề", "Nối các chủ đề tiên quyết", "Xếp chặng vào thời gian rảnh"]
             : ["Reading the syllabus", "Finding weeks and topics", "Linking prerequisites", "Placing stages into your free time"],
+          setup: () => {
+            if (!engine.has(id)) syncNow();
+          },
           steps: sproutSteps(engine, c.id, res.sprout),
           after: [() => engine.status(id, "built")],
           doneTitle: vi ? `${courseName(c)} đã dựng xong` : `${courseName(c)} is mapped`,
@@ -344,7 +345,7 @@ export default function Program() {
             locks.current.delete(c.id);
             if (!guard.ok()) return;
             // The shared roadmap loads per course, and selecting the same course again does not reload it.
-            void appRef.current.reloadRoadmapIfSelected(c.id);
+            void appRef.current.reloadRoadmapIfSelected(c.id, { reset: true });
             // A sprout without its links is not kept: the graph read after the map refresh replaces it.
             if (res.edgesRead) setSprouts((x) => ({ ...x, [c.id]: res.sprout }));
             // The course counts as built from `built` until the map refresh agrees.
@@ -391,7 +392,7 @@ export default function Program() {
         }
       }
     },
-    [drafts, mats, engine, genesis, syncNow, vi, reload, reloadCourses, toast, bindRun],
+    [drafts, mats, engine, genesis, syncNow, isBuilding, vi, reload, reloadCourses, toast, bindRun],
   );
 
   const edgeError = (e: unknown) =>
