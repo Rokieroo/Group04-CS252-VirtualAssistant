@@ -22,6 +22,8 @@ export interface GenesisOptions {
   kicker: string;
   title: string;
   lines: string[];
+  /** Runs when this job takes ownership of the overlay, so queued jobs never wipe an active one. */
+  setup?: () => void;
   steps: (() => void)[];
   after?: (() => void)[];
   doneTitle: string;
@@ -158,6 +160,7 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
       clearOut();
       job.state = "running";
       active = job;
+      o.setup?.();
       engine.focusId = job.focus;
       const T: number[] = [];
       job.timers = T;
@@ -167,8 +170,16 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
         t += dt * sp;
         T.push(window.setTimeout(fn, t));
       };
-      const setLine = (i: number, pct?: number) =>
-        setGn((g) => g && { ...g, line: o.lines[Math.max(0, Math.min(i, o.lines.length - 1))] ?? g.line, pct: pct ?? g.pct });
+      let shownLine = 0;
+      const setLine = (i: number, pct?: number) => {
+        const next = Math.min(i, o.lines.length - 1);
+        if (next > shownLine) {
+          shownLine = next;
+          setGn((g) => g && { ...g, line: o.lines[next] ?? g.line, pct: pct ?? g.pct });
+        } else if (pct !== undefined) {
+          setPct(pct);
+        }
+      };
       const setPct = (pct: number) =>
         setGn((g) => g && { ...g, pct: Math.min(100, Math.max(g.pct, pct)) });
       setExploringState(false);
@@ -260,10 +271,10 @@ export function LivingGraphProvider({ children }: { children: ReactNode }) {
         cancel: () => {
           if (job.state === "running") return job.finish?.(true);
           if (job.state !== "queued") return;
-          // Cancelled while waiting: drop it from the queue, but leave its nodes behind.
+          // Cancelled while waiting: drop it from the queue without running setup over the active job.
           job.state = "done";
           queue.splice(queue.indexOf(job), 1);
-          complete(o);
+          if (!o.setup) complete(o);
         },
       };
     };

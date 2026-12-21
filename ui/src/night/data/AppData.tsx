@@ -63,8 +63,9 @@ export interface AppData {
   graph: RoadmapGraphResponse | null;
   reloadRoadmap: () => Promise<void>;
   /** Reload the shared roadmap only if this course is still the selected one (never selects it).
+   *  Pass `{ reset: true }` for post-build reloads so `null` transitions to loading (`undefined`).
    *  Safe to call from a screen that has since unmounted. */
-  reloadRoadmapIfSelected: (courseId: string) => Promise<void>;
+  reloadRoadmapIfSelected: (courseId: string, opts?: { reset?: boolean }) => Promise<void>;
   /** Why the last roadmap load failed (null after a successful one); the last roadmap is kept. */
   roadmapError: string | null;
 }
@@ -377,7 +378,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const reloadRef = useRef(reloadRoadmap);
   reloadRef.current = reloadRoadmap;
   const reloadRoadmapIfSelected = useCallback(
-    async (courseId: string) => (selectedRef.current === courseId ? reloadRef.current() : undefined),
+    async (courseId: string, opts?: { reset?: boolean }) => {
+      if (selectedRef.current !== courseId) return;
+      if (opts?.reset) setRoadmap((r) => (r === null ? undefined : r));
+      return reloadRef.current();
+    },
     [],
   );
   useEffect(() => {
