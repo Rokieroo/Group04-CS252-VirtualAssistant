@@ -244,8 +244,7 @@ def enforce_rate_limit(
             429, blocked[0][3], headers={"Retry-After": str(max(1, retry_after))}
         )
 
-    db.add_all(
-        [RateLimitEvent(user_id=user_id, bucket=bucket, created_at=now_utc) for _ in range(cost)]
-    )
+    for _ in range(cost):
+        db.add(RateLimitEvent(user_id=user_id, bucket=bucket, created_at=now_utc))
     db.commit()
     return now_utc
