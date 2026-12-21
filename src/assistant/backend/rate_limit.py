@@ -117,14 +117,17 @@ def enforce_rate_limit(
     detail: str,
     now: datetime | None = None,
     now_fn: Callable[[], datetime] | None = None,
+    units: int = 1,
 ) -> datetime:
     """Enforce per-user burst/daily and optional global daily quotas.
 
     Raises ``HTTPException(429, ..., headers={"Retry-After": ...})`` when any
     window is full, rolling back so locks release immediately. Recording and
     committing immediately on admission ensures failed/retried LLM requests
-    still count toward quota.
+    still count toward quota. ``units`` reserves multiple quota slots at once
+    (for example, one per 20-page PDF vision chunk).
     """
+    cost = max(1, int(units))
     global_limits = parse_limits(LLM_DAILY_QUOTA_ENV, os.getenv(LLM_DAILY_QUOTA_ENV, ""))
     has_bucket_global = bucket in global_limits
     has_all_global = "all" in global_limits
@@ -228,12 +231,12 @@ def enforce_rate_limit(
             )
         )
 
-    blocked = [w for w in windows if len(w[0]) >= w[1]]
+    blocked = [w for w in windows if len(w[0]) + cost > w[1]]
     if blocked:
         retry_after = max(
             int(span.total_seconds())
-            if limit <= 0
-            else math.ceil((stamps[len(stamps) - limit] + span - now_utc).total_seconds())
+            if limit <= 0 or cost > limit
+            else math.ceil((stamps[len(stamps) + cost - limit - 1] + span - now_utc).total_seconds())
             for stamps, limit, span, _ in blocked
         )
         db.rollback()
@@ -241,8 +244,8 @@ def enforce_rate_limit(
             429, blocked[0][3], headers={"Retry-After": str(max(1, retry_after))}
         )
 
-    db.add(
-        RateLimitEvent(user_id=user_id, bucket=bucket, created_at=now_utc)
+    db.add_all(
+        [RateLimitEvent(user_id=user_id, bucket=bucket, created_at=now_utc) for _ in range(cost)]
     )
     db.commit()
     return now_utc
