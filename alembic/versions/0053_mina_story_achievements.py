@@ -47,11 +47,6 @@ def upgrade() -> None:
             name="uq_mina_story_choices_user_route_beat",
         ),
     )
-    op.create_index(
-        "ix_mina_story_choices_user_route",
-        "mina_story_choices",
-        ["user_id", "route"],
-    )
 
     op.create_table(
         "mina_achievements",
@@ -73,5 +68,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("mina_achievements")
-    op.drop_index("ix_mina_story_choices_user_route", table_name="mina_story_choices")
     op.drop_table("mina_story_choices")

@@ -180,6 +180,19 @@
   cursor: pointer;
 }
 
+.mina-story-continue:focus-visible,
+.mina-story-action-btn:focus-visible {
+  outline: 2px solid var(--color-primary-ink);
+  outline-offset: 2px;
+}
+
+.mina-story-continue:disabled,
+.mina-story-action-btn:disabled,
+.mina-story-secondary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .mina-story-secondary-btn {
   padding: 7px 12px;
   border-radius: 10px;
@@ -194,6 +207,11 @@
 .mina-story-secondary-btn:is(:hover, :focus-visible) {
   border-color: var(--color-primary-ink);
   background: var(--color-tint);
+}
+
+.mina-story-secondary-btn:focus-visible {
+  outline: 2px solid var(--color-primary-ink);
+  outline-offset: 2px;
 }
 
 .mina-story-ending {
@@ -300,6 +318,11 @@
 
 .mina-story-replay:is(:hover, :focus-visible) {
   background: var(--color-tint);
+}
+
+.mina-story-replay:focus-visible {
+  outline: 2px solid var(--color-primary-ink);
+  outline-offset: 2px;
 }
 
 @media (pointer: coarse), (max-width: 600px) {

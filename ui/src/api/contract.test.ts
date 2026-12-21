@@ -28,6 +28,27 @@ import type {
 } from "./pathlyV1Mock";
 import type { SyllabusChange, SyllabusChanges } from "./syllabusUpdate";
 import type { PracticeOut, PracticeQuestion } from "../night/screens/stage/api";
+import type {
+  AddBusyBlockActionPayload,
+  CompanionAction,
+  CompanionActionDiff,
+  ReplanScheduleActionPayload,
+  SetAvailabilityActionPayload,
+  UpdatePreferencesActionPayload,
+  UpdateProfileActionPayload,
+} from "../api";
+import type {
+  AchievementItem,
+  AchievementNotice,
+  AchievementsPayload,
+  CompletedBeat,
+  StoryBeat,
+  StoryChapter,
+  StoryChoiceOption,
+  StoryChoiceResult,
+  StoryEnding,
+  StoryState,
+} from "./companion";
 
 type Schemas = Record<string, { properties: Record<string, unknown> }>;
 const [contract] = Object.values(
@@ -160,7 +181,13 @@ const samples = {
     dead_links: 0,
     dead: [],
     gap_runs: [],
+    providers: {},
   } satisfies CatalogHealth,
+  ProviderStatusOut: {
+    configured: true,
+    requires_key: false,
+    kind: "catalog",
+  },
   SubjectGap: { subject_id: "", name: "", nodes: 0 } satisfies SubjectGap,
   ConnectorHealth: {
     connector: "",
@@ -291,6 +318,156 @@ const samples = {
     fallback_reason: null,
     questions: [],
   } satisfies PracticeOut,
+  StoryChoiceOptionOut: {
+    id: "",
+    text: "",
+  } satisfies StoryChoiceOption,
+  StoryBeatOut: {
+    id: "",
+    chapter_id: "",
+    order: 0,
+    speaker: "",
+    mood: "",
+    text: "",
+    choices: [],
+  } satisfies StoryBeat,
+  CompletedBeatOut: {
+    beat_id: "",
+    speaker: "",
+    mood: "",
+    text: "",
+    choice_id: "",
+    choice_text: "",
+    reaction: "",
+  } satisfies CompletedBeat,
+  StoryChapterOut: {
+    id: "",
+    scene_id: "",
+    order: 0,
+    title: "",
+    setting: "",
+    unlock_hint: "",
+    status: "available",
+    beats_completed: 0,
+    beats_total: 0,
+    completed_beats: [],
+  } satisfies StoryChapter,
+  StoryEndingOut: {
+    id: "",
+    tier: "warm",
+    title: "",
+    summary: "",
+    message: "",
+    is_best: false,
+  } satisfies StoryEnding,
+  StoryStateOut: {
+    route: "friendship",
+    language: "en",
+    affection: 0,
+    max_affection: 0,
+    completed_chapters: 0,
+    total_chapters: 0,
+    all_finished: false,
+    daily_limit_reached: false,
+    chapters: [],
+    current_chapter_id: null,
+    current_beat: null,
+    ending: null,
+  } satisfies StoryState,
+  UnlockedAchievementNoticeOut: {
+    id: "",
+    title: "",
+    description: "",
+  } satisfies AchievementNotice,
+  StoryChoiceResultOut: {
+    beat_id: "",
+    choice_id: "",
+    reaction: "",
+    mood: "",
+    idempotent: false,
+    story: {} as StoryState,
+    newly_unlocked: [],
+  } satisfies StoryChoiceResult,
+  AchievementItemOut: {
+    id: "",
+    category: "chat",
+    title: "",
+    description: "",
+    current: 0,
+    target: 1,
+    unlocked: false,
+    unlocked_at: null,
+  } satisfies AchievementItem,
+  AchievementsOut: {
+    language: "en",
+    items: [],
+    newly_unlocked: [],
+    unlocked_count: 0,
+    total_count: 0,
+  } satisfies AchievementsPayload,
+  ActionDiffOut: {
+    label: "",
+    before: "",
+    after: "",
+  } satisfies CompanionActionDiff,
+  UpdatePreferencesActionPayload: {
+    guide_enabled: null,
+    weekly_reminder: null,
+    weekly_hours: null,
+    max_daily_minutes: null,
+  } satisfies Required<UpdatePreferencesActionPayload>,
+  UpdateProfileActionPayload: {
+    language: null,
+    personality: null,
+  } satisfies Required<UpdateProfileActionPayload>,
+  AddBusyBlockActionPayload: {
+    title: "",
+    starts_at: "",
+    ends_at: "",
+  } satisfies AddBusyBlockActionPayload,
+  SetAvailabilityActionPayload: {
+    windows: [],
+    keep_sessions: true,
+  } satisfies Required<SetAvailabilityActionPayload>,
+  ReplanScheduleActionPayload: {
+    starts_at: "",
+    ends_at: "",
+    max_session_minutes: 60,
+    min_session_minutes: 25,
+    daily_limit_minutes: 120,
+    weekly_limit_minutes: 600,
+    commit: true,
+  } satisfies Required<ReplanScheduleActionPayload>,
+  UpdatePreferencesActionOut: {
+    kind: "update_preferences",
+    title: "",
+    changes: [],
+    payload: {},
+  } satisfies Extract<CompanionAction, { kind: "update_preferences" }>,
+  UpdateProfileActionOut: {
+    kind: "update_profile",
+    title: "",
+    changes: [],
+    payload: {},
+  } satisfies Extract<CompanionAction, { kind: "update_profile" }>,
+  AddBusyBlockActionOut: {
+    kind: "add_busy_block",
+    title: "",
+    changes: [],
+    payload: { title: "", starts_at: "", ends_at: "" },
+  } satisfies Extract<CompanionAction, { kind: "add_busy_block" }>,
+  SetAvailabilityActionOut: {
+    kind: "set_availability",
+    title: "",
+    changes: [],
+    payload: { windows: [] },
+  } satisfies Extract<CompanionAction, { kind: "set_availability" }>,
+  ReplanScheduleActionOut: {
+    kind: "replan_schedule",
+    title: "",
+    changes: [],
+    payload: { starts_at: "", ends_at: "" },
+  } satisfies Extract<CompanionAction, { kind: "replan_schedule" }>,
 };
 
 it.each(Object.entries(samples))("%s matches docs/openapi.json", (name, sample) => {

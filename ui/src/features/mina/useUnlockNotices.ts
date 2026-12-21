@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { AchievementNotice } from "./MinaStory";
+import type { AchievementNotice } from "../../api/companion";
 
 export const UNLOCK_NOTICE_MS = 6000;
 

@@ -6,8 +6,10 @@ import { Mina as MinaSprite } from "../../../../components/Mina";
 import { applyCompanionAction, cardLanguageFor } from "../../../../features/mina/applyAction";
 import { focusFirstMenuItem, moveMenuFocus } from "../../../../features/mina/menuKeys";
 import { MinaActionCard } from "../../../../features/mina/MinaActionCard";
-import { MinaAchievements, type AchievementsPayload } from "../../../../features/mina/MinaAchievements";
-import { MinaStory, type AchievementNotice } from "../../../../features/mina/MinaStory";
+import { extractUnlockedNotices, type AchievementsPayload } from "../../../../api/companion";
+import { MinaAchievements } from "../../../../features/mina/MinaAchievements";
+import { MinaStory } from "../../../../features/mina/MinaStory";
+import { MinaScenesSidebar } from "./MinaScenesSidebar";
 import { useUnlockNotices } from "../../../../features/mina/useUnlockNotices";
 import { useStudySuggestion } from "../../../../features/mina/suggestions";
 import { useApp, useT } from "../../../data/AppData";
@@ -183,7 +185,7 @@ export default function Mina() {
   const [dismissedKinds, setDismissedKinds] = useState<Set<string>>(() => new Set());
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeView, setActiveView] = useState<"chat" | "story" | "achievements">("chat");
-  const [storySceneId, setStorySceneId] = useState<string | null>(null);
+  const [storySceneReq, setStorySceneReq] = useState<{ id: string | null; seq: number }>({ id: null, seq: 0 });
   const { items: unlockedNotices, show: handleUnlocked, clear: clearUnlocked, hold: noticeHold } = useUnlockNotices();
   const menuWrap = useRef<HTMLDivElement>(null);
   const backBtn = useRef<HTMLButtonElement>(null);
@@ -238,13 +240,8 @@ export default function Mina() {
       try {
         const res = await call<AchievementsPayload>("/ai/companion/achievements");
         if (!alive.current || liveSession() !== expectedSession) return;
-        if (res?.newly_unlocked?.length) {
-          const ids = new Set(res.newly_unlocked);
-          const notices = res.items
-            .filter((item) => ids.has(item.id))
-            .map((item) => ({ id: item.id, title: item.title, description: item.description }));
-          if (notices.length > 0) handleUnlocked(notices);
-        }
+        const notices = extractUnlockedNotices(res);
+        if (notices.length > 0) handleUnlocked(notices);
       } catch {
         /* optional: chat keeps working if achievements endpoint is unavailable */
       }
@@ -284,6 +281,7 @@ export default function Mina() {
   useEffect(() => {
     if (lastSession.current === app.session) return;
     lastSession.current = app.session;
+    sending.current = false;
     epoch.current += 1;
     setProfile(null);
     setStatus(null);
@@ -294,16 +292,16 @@ export default function Mina() {
     setNotice("");
     setConfirmClear(false);
     setActiveView("chat");
-    setStorySceneId(null);
+    setStorySceneReq((prev) => ({ id: null, seq: prev.seq + 1 }));
     clearUnlocked();
     if (started) void load();
-  }, [app.session, started, load]);
+  }, [app.session, started, load, clearUnlocked]);
 
   useEffect(() => {
     // Story and Achievements need the room of #chat; the small panel only chats.
     if ((isOff || !docked) && activeView !== "chat") {
       setActiveView("chat");
-      setStorySceneId(null);
+      setStorySceneReq((prev) => ({ id: null, seq: prev.seq + 1 }));
     }
   }, [isOff, docked, activeView]);
 
@@ -405,8 +403,8 @@ export default function Mina() {
         }
         return false;
       } finally {
-        sending.current = false;
-        if (alive.current) setOutgoing(null);
+        if (liveSession() === sentSession) sending.current = false;
+        if (alive.current && liveSession() === sentSession) setOutgoing(null);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -602,12 +600,12 @@ export default function Mina() {
 
   const openStory = (sceneId: string | null = null) => {
     setMenuOpen(false);
-    setStorySceneId(sceneId);
+    setStorySceneReq((prev) => ({ id: sceneId, seq: prev.seq + 1 }));
     setActiveView("story");
   };
   const toggleView = (view: "story" | "achievements") => {
     setMenuOpen(false);
-    setStorySceneId(null);
+    setStorySceneReq((prev) => ({ id: null, seq: prev.seq + 1 }));
     setActiveView((current) => (current === view ? "chat" : view));
   };
 
@@ -643,47 +641,21 @@ export default function Mina() {
       }}
     >
       {/* Mina leans on the panel's top edge; on #chat she sits above the scenes instead. */}
-      <aside className="acc-mina-side" aria-hidden={!docked || undefined}>
-        {/* The story draws Mina in its own scene: never two of her on one screen. */}
-        {activeView !== "story" && <MinaSprite typing={Boolean(outgoing)} mood={mood} />}
-        {docked && ready && !isOff && scenes.length > 0 && (
-          <div className="acc-scenes">
-            <div className="row between" style={{ marginBottom: 8 }}>
-              <span className="kicker">{t("Hangouts", "Điểm hẹn")}</span>
-              <span className="faint mono" style={{ fontSize: 10.5 }}>
-                {status!.unlocks.unlocked_count}/{status!.unlocks.total_scenes}
-              </span>
-            </div>
-            <div className="scenes">
-              {scenes.map((s) =>
-                s.unlocked ? (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className="scene open acc-scene-btn"
-                    title={s.description}
-                    onClick={() => openStory(s.id)}
-                  >
-                    <b>{s.title}</b>
-                    <span className="faint">{t("Unlocked", "Đã mở")}</span>
-                  </button>
-                ) : (
-                  <div key={s.id} className={`scene ${s === nextScene ? "next" : "lock"}`} title={s.description}>
-                    <b>{s.title}</b>
-                    {s === nextScene ? (
-                      <span className="muted">
-                        {status!.unlocks.next_unlock_nodes_remaining} {t("stages to go", "chặng nữa")}
-                      </span>
-                    ) : (
-                      <span>{s.description}</span>
-                    )}
-                  </div>
-                ),
-              )}
-            </div>
-          </div>
-        )}
-      </aside>
+      <MinaScenesSidebar
+        docked={docked}
+        ready={ready}
+        isOff={isOff}
+        activeView={activeView}
+        typing={Boolean(outgoing)}
+        mood={mood}
+        scenes={scenes}
+        nextScene={nextScene}
+        unlockedCount={status?.unlocks?.unlocked_count ?? 0}
+        totalScenes={status?.unlocks?.total_scenes ?? 0}
+        nextUnlockNodesRemaining={status?.unlocks?.next_unlock_nodes_remaining ?? 0}
+        t={t}
+        onOpenScene={openStory}
+      />
 
       <div className="acc-mina-bar">
         {docked && (
@@ -766,9 +738,11 @@ export default function Mina() {
               </div>
               {activeView === "story" ? (
                 <MinaStory
+                  key={activeMode}
                   k12={app.k12}
                   language={lang}
-                  initialSceneId={storySceneId}
+                  initialSceneId={storySceneReq.id}
+                  sceneRequestSeq={storySceneReq.seq}
                   onUnlocked={handleUnlocked}
                 />
               ) : (

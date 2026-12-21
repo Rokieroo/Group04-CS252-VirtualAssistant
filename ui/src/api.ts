@@ -1,5 +1,18 @@
 /** The real workspace API. Session credentials stay in this tab's sessionStorage. */
 import { apiFetch, API_ORIGIN, errorDetail } from "./api/backend";
+export {
+  extractUnlockedNotices,
+  type AchievementItem,
+  type AchievementNotice,
+  type AchievementsPayload,
+  type CompletedBeat,
+  type StoryBeat,
+  type StoryChapter,
+  type StoryChoiceOption,
+  type StoryChoiceResult,
+  type StoryEnding,
+  type StoryState,
+} from "./api/companion";
 
 export type Personality = "warm" | "direct" | "playful";
 export type CompanionMode = "off" | "buddy" | "mentor" | "girlfriend";

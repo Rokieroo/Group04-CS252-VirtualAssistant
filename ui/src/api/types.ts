@@ -241,6 +241,12 @@ export type GapRun = {
   ingest_jobs: number;
 };
 
+export type ProviderStatus = {
+  configured: boolean;
+  requires_key: boolean;
+  kind: "search" | "catalog" | "catalog+search";
+};
+
 export type CatalogHealth = {
   days: number;
   insufficient_nodes: number;
@@ -250,4 +256,5 @@ export type CatalogHealth = {
   dead_links: number;
   dead: DeadLink[];
   gap_runs: GapRun[];
+  providers?: Record<string, ProviderStatus>;
 };

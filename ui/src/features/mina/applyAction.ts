@@ -61,21 +61,25 @@ export async function applyCompanionAction(
     notifyStudyChange();
     return { kind: action.kind };
   }
-  const currentMinute = Math.floor(Date.now() / 60_000) * 60_000;
-  const payload = { ...action.payload };
-  if (
-    Date.parse(payload.starts_at) < currentMinute &&
-    Date.parse(payload.ends_at) > currentMinute
-  ) {
-    payload.starts_at = new Date(currentMinute).toISOString();
+  if (action.kind === "replan_schedule") {
+    const currentMinute = Math.floor(Date.now() / 60_000) * 60_000;
+    const payload = { ...action.payload };
+    if (
+      Date.parse(payload.starts_at) < currentMinute &&
+      Date.parse(payload.ends_at) > currentMinute
+    ) {
+      payload.starts_at = new Date(currentMinute).toISOString();
+    }
+    const plan = await request<{ entries?: unknown[]; empty_reason?: string | null } | undefined>(
+      "/schedule/replan", "POST", payload,
+    );
+    notifyStudyChange();
+    if (plan?.entries?.length !== 0) return { kind: action.kind };
+    return {
+      kind: action.kind,
+      nothingPlanned: plan.empty_reason === "no_availability" ? "no_availability" : "nothing_due",
+    };
   }
-  const plan = await request<{ entries?: unknown[]; empty_reason?: string | null } | undefined>(
-    "/schedule/replan", "POST", payload,
-  );
-  notifyStudyChange();
-  if (plan?.entries?.length !== 0) return { kind: action.kind };
-  return {
-    kind: action.kind,
-    nothingPlanned: plan.empty_reason === "no_availability" ? "no_availability" : "nothing_due",
-  };
+  const exhaustive: never = action;
+  throw new Error(`Unsupported companion action: ${JSON.stringify(exhaustive)}`);
 }

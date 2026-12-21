@@ -719,6 +719,8 @@ def _cascade_delete_user(database, user_id: str) -> None:
         tx.execute(delete(Availability).where(Availability.user_id == user_id))
         tx.execute(delete(BusyBlock).where(BusyBlock.user_id == user_id))
         tx.execute(delete(Job).where(Job.user_id == user_id))
+        tx.execute(delete(MinaStoryChoice).where(MinaStoryChoice.user_id == user_id))
+        tx.execute(delete(MinaAchievement).where(MinaAchievement.user_id == user_id))
         tx.execute(delete(ChatMessage).where(ChatMessage.user_id == user_id))
         tx.execute(delete(Notification).where(Notification.user_id == user_id))
         tx.execute(delete(Roadmap).where(Roadmap.user_id == user_id))

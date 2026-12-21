@@ -41,6 +41,11 @@ describe("MinaActionCard", () => {
     expect(screen.getByText("Giới hạn học mỗi ngày")).toBeTruthy();
     expect(screen.getByText("120 phút")).toBeTruthy();
     expect(screen.getByText("90 phút")).toBeTruthy();
+    const dd = screen.getByText("120 phút").closest("dd")!;
+    expect(dd.hasAttribute("aria-label")).toBe(false);
+    expect(dd.querySelector(".sr-only")?.textContent).toBe("từ 120 phút thành 90 phút");
+    expect(dd.querySelector(".mina-action-card-before")?.getAttribute("aria-hidden")).toBe("true");
+    expect(dd.querySelector(".mina-action-card-after")?.getAttribute("aria-hidden")).toBe("true");
 
     const applyBtn = screen.getByRole("button", { name: "Áp dụng" });
     // Rapid synchronous double-click must only trigger onApply once.

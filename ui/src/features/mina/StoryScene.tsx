@@ -126,81 +126,87 @@ function cafe(rain: boolean): Scene {
   };
 }
 
-const park: Scene = {
-  back: <>
-    <Box x={0} y={0} w={W} h={H} fill="#aee0f5" />
-    <circle cx={690} cy={66} r={28} fill="#ffe08a" />
-    <Cloud x={228} y={74} /><Cloud x={560} y={104} fill="#e9f7fd" /><Cloud x={44} y={120} fill="#e9f7fd" />
-    <path d="M0 214 q150 -66 300 -14 q160 -62 330 0 q140 -46 270 6 v154 h-900 z" fill="#93d0a0" />
-    <path d="M0 252 q220 -40 450 -6 q230 -36 450 6 v108 h-900 z" fill="#74bd85" />
-    <Box x={222} y={164} w={22} h={104} fill="#8a5a43" r={5} />
-    <g fill="#4f9d76"><circle cx={196} cy={140} r={42} /><circle cx={272} cy={140} r={42} /><circle cx={234} cy={102} r={48} /></g>
-    <g fill="#65b98b"><circle cx={216} cy={112} r={24} /><circle cx={262} cy={124} r={18} /></g>
-    <Box x={700} y={196} w={15} h={64} fill="#8a5a43" r={4} />
-    <g fill="#4f9d76"><circle cx={686} cy={176} r={28} /><circle cx={728} cy={178} r={28} /><circle cx={707} cy={150} r={31} /></g>
-    <Dots at={[[320, 286], [584, 278], [628, 296], [160, 296], [780, 288]]} r={5} fill="#fff4b8" />
-    <Dots at={[[342, 298], [604, 292], [186, 282], [752, 300]]} r={5} fill="#ff9fb0" />
-  </>,
-  front: <>
-    <Box x={0} y={316} w={W} h={44} fill="#f6ede0" />
-    <g fill="#e2685f">{Array.from({ length: 13 }, (_, i) => <Box key={i} x={i * 72 + 10} y={316} w={30} h={44} fill="#e2685f" />)}</g>
-    <Box x={0} y={332} w={W} h={12} fill="#c9504a" />
-    <path d="M230 288 q42 -52 84 0" fill="none" stroke="#8a5a43" strokeWidth="6" />
-    <path d="M222 286 h100 l-8 34 h-84 z" fill="#c98f62" /><path d="M224 298 h96 M227 309 h90" stroke="#a36c44" strokeWidth="3" />
-    <path d="M590 318 a40 40 0 0 1 80 0 z" fill="#4f9d76" /><path d="M597 318 a33 33 0 0 1 66 0 z" fill="#f0676a" />
-    <Dots at={[[616, 308], [630, 300], [644, 308]]} r={2.6} fill={INK} />
-  </>,
-};
+function park(): Scene {
+  return {
+    back: <>
+      <Box x={0} y={0} w={W} h={H} fill="#aee0f5" />
+      <circle cx={690} cy={66} r={28} fill="#ffe08a" />
+      <Cloud x={228} y={74} /><Cloud x={560} y={104} fill="#e9f7fd" /><Cloud x={44} y={120} fill="#e9f7fd" />
+      <path d="M0 214 q150 -66 300 -14 q160 -62 330 0 q140 -46 270 6 v154 h-900 z" fill="#93d0a0" />
+      <path d="M0 252 q220 -40 450 -6 q230 -36 450 6 v108 h-900 z" fill="#74bd85" />
+      <Box x={222} y={164} w={22} h={104} fill="#8a5a43" r={5} />
+      <g fill="#4f9d76"><circle cx={196} cy={140} r={42} /><circle cx={272} cy={140} r={42} /><circle cx={234} cy={102} r={48} /></g>
+      <g fill="#65b98b"><circle cx={216} cy={112} r={24} /><circle cx={262} cy={124} r={18} /></g>
+      <Box x={700} y={196} w={15} h={64} fill="#8a5a43" r={4} />
+      <g fill="#4f9d76"><circle cx={686} cy={176} r={28} /><circle cx={728} cy={178} r={28} /><circle cx={707} cy={150} r={31} /></g>
+      <Dots at={[[320, 286], [584, 278], [628, 296], [160, 296], [780, 288]]} r={5} fill="#fff4b8" />
+      <Dots at={[[342, 298], [604, 292], [186, 282], [752, 300]]} r={5} fill="#ff9fb0" />
+    </>,
+    front: <>
+      <Box x={0} y={316} w={W} h={44} fill="#f6ede0" />
+      <g fill="#e2685f">{Array.from({ length: 13 }, (_, i) => <Box key={i} x={i * 72 + 10} y={316} w={30} h={44} fill="#e2685f" />)}</g>
+      <Box x={0} y={332} w={W} h={12} fill="#c9504a" />
+      <path d="M230 288 q42 -52 84 0" fill="none" stroke="#8a5a43" strokeWidth="6" />
+      <path d="M222 286 h100 l-8 34 h-84 z" fill="#c98f62" /><path d="M224 298 h96 M227 309 h90" stroke="#a36c44" strokeWidth="3" />
+      <path d="M590 318 a40 40 0 0 1 80 0 z" fill="#4f9d76" /><path d="M597 318 a33 33 0 0 1 66 0 z" fill="#f0676a" />
+      <Dots at={[[616, 308], [630, 300], [644, 308]]} r={2.6} fill={INK} />
+    </>,
+  };
+}
 
-const hallway: Scene = {
-  back: <>
-    <Box x={0} y={0} w={W} h={H} fill="#dcebf3" />
-    <Box x={0} y={0} w={W} h={26} fill="#c5dae6" />
-    <Box x={0} y={256} w={W} h={104} fill="#e9d6b8" /><Box x={0} y={248} w={W} h={9} fill="#a9c2d1" />
-    {[118, 246].map(x => <g key={x}>
-      <Box x={x} y={52} w={104} h={142} fill="#ffffff" r={5} /><Box x={x + 8} y={60} w={88} h={126} fill="#a9dcf2" />
-      <path d={`M${x + 8} 160 q22 -20 44 -4 q22 -18 44 2 v28 h-88 z`} fill="#8ccb9f" />
-      <path d={`M${x + 52} 60 v126`} stroke="#ffffff" strokeWidth="6" />
-      <path d={`M${x + 8} 60 h28 l-28 44 z`} fill="#fff6d8" opacity=".85" />
-      <path d={`M${x + 14} 256 h92 l34 104 h-98 z`} fill="#fff0cc" opacity=".75" />
-    </g>)}
-    <Box x={582} y={60} w={108} h={196} fill="#a9704c" r={4} /><Box x={590} y={68} w={92} h={188} fill="#c98f62" />
-    <Box x={606} y={84} w={60} h={62} fill="#e9f5fa" r={3} /><path d="M636 84 v62" stroke="#a9704c" strokeWidth="4" />
-    <circle cx={670} cy={170} r={5} fill="#f2c069" />
-    <circle cx={740} cy={92} r={27} fill="#ffffff" stroke="#5a7487" strokeWidth="6" />
-    <path d="M740 92 v-15 M740 92 l11 7" stroke={INK} strokeWidth="4" strokeLinecap="round" />
-    <Box x={714} y={140} w={56} h={70} fill="#d7a878" r={3} />
-    <Box x={720} y={147} w={20} h={26} fill="#ffffff" /><Box x={745} y={151} w={18} h={20} fill="#ffe08a" /><Box x={724} y={180} w={36} h={22} fill="#f7b5b0" />
-  </>,
-  front: <Table top="#e0ae7c" edge="#c08b5b">
-    <Box x={222} y={308} w={92} h={10} fill="#5f8fd0" r={2} /><Box x={230} y={298} w={80} h={10} fill="#f2c069" r={2} /><Box x={226} y={288} w={84} h={10} fill="#e2685f" r={2} />
-    <Box x={590} y={312} w={86} h={7} fill="#ffffff" /><path d="M600 306 l58 -9 3 7 -58 9 z" fill="#f2c069" /><path d="M658 297 l12 1 -9 6 z" fill={INK} />
-    <Box x={688} y={282} w={24} h={37} fill="#9fd6e8" r={6} /><Box x={692} y={274} w={16} h={9} fill="#5f8fd0" r={2} />
-  </Table>,
-};
+function hallway(): Scene {
+  return {
+    back: <>
+      <Box x={0} y={0} w={W} h={H} fill="#dcebf3" />
+      <Box x={0} y={0} w={W} h={26} fill="#c5dae6" />
+      <Box x={0} y={256} w={W} h={104} fill="#e9d6b8" /><Box x={0} y={248} w={W} h={9} fill="#a9c2d1" />
+      {[118, 246].map(x => <g key={x}>
+        <Box x={x} y={52} w={104} h={142} fill="#ffffff" r={5} /><Box x={x + 8} y={60} w={88} h={126} fill="#a9dcf2" />
+        <path d={`M${x + 8} 160 q22 -20 44 -4 q22 -18 44 2 v28 h-88 z`} fill="#8ccb9f" />
+        <path d={`M${x + 52} 60 v126`} stroke="#ffffff" strokeWidth="6" />
+        <path d={`M${x + 8} 60 h28 l-28 44 z`} fill="#fff6d8" opacity=".85" />
+        <path d={`M${x + 14} 256 h92 l34 104 h-98 z`} fill="#fff0cc" opacity=".75" />
+      </g>)}
+      <Box x={582} y={60} w={108} h={196} fill="#a9704c" r={4} /><Box x={590} y={68} w={92} h={188} fill="#c98f62" />
+      <Box x={606} y={84} w={60} h={62} fill="#e9f5fa" r={3} /><path d="M636 84 v62" stroke="#a9704c" strokeWidth="4" />
+      <circle cx={670} cy={170} r={5} fill="#f2c069" />
+      <circle cx={740} cy={92} r={27} fill="#ffffff" stroke="#5a7487" strokeWidth="6" />
+      <path d="M740 92 v-15 M740 92 l11 7" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+      <Box x={714} y={140} w={56} h={70} fill="#d7a878" r={3} />
+      <Box x={720} y={147} w={20} h={26} fill="#ffffff" /><Box x={745} y={151} w={18} h={20} fill="#ffe08a" /><Box x={724} y={180} w={36} h={22} fill="#f7b5b0" />
+    </>,
+    front: <Table top="#e0ae7c" edge="#c08b5b">
+      <Box x={222} y={308} w={92} h={10} fill="#5f8fd0" r={2} /><Box x={230} y={298} w={80} h={10} fill="#f2c069" r={2} /><Box x={226} y={288} w={84} h={10} fill="#e2685f" r={2} />
+      <Box x={590} y={312} w={86} h={7} fill="#ffffff" /><path d="M600 306 l58 -9 3 7 -58 9 z" fill="#f2c069" /><path d="M658 297 l12 1 -9 6 z" fill={INK} />
+      <Box x={688} y={282} w={24} h={37} fill="#9fd6e8" r={6} /><Box x={692} y={274} w={16} h={9} fill="#5f8fd0" r={2} />
+    </Table>,
+  };
+}
 
-const movie: Scene = {
-  back: <>
-    <Box x={0} y={0} w={W} h={H} fill="#33305a" /><Box x={0} y={250} w={W} h={110} fill="#28264a" />
-    <Lights y={24} colours={["#ffd98a", "#ff9fb0", "#9fd6e8"]} />
-    <Box x={150} y={84} w={214} h={132} fill={INK} r={8} /><Box x={159} y={93} w={196} h={114} fill="#f3b38a" />
-    <circle cx={260} cy={158} r={24} fill="#ffe6a8" />
-    <path d="M159 172 q50 -28 98 -4 q50 -26 98 2 v37 h-196 z" fill="#8b5f86" /><path d="M159 188 q98 -20 196 0 v19 h-196 z" fill="#5f4470" />
-    <Box x={226} y={216} w={62} h={9} fill={INK} /><Box x={140} y={225} w={236} h={27} fill="#8a5f4d" r={4} />
-    <Box x={572} y={78} w={58} h={78} fill="#e2685f" r={3} /><circle cx={601} cy={108} r={15} fill="#ffe6a8" /><path d="M582 140 h38" stroke="#fff4e2" strokeWidth="5" />
-    <Box x={646} y={78} w={58} h={78} fill="#5f8fd0" r={3} /><path d="M656 134 l19 -36 19 36 z" fill="#fff4e2" />
-    <path d="M722 252 V158" stroke="#c9b6e0" strokeWidth="5" /><path d="M694 162 l12 -40 h32 l12 40 z" fill="#ffd98a" />
-    <path d="M320 360 v-74 q0 -30 30 -30 h200 q30 0 30 30 v74 z" fill="#a3567a" />
-    <path d="M450 258 v102" stroke="#8b4467" strokeWidth="4" />
-  </>,
-  front: <Table top="#7c5561" edge="#5f3f4d">
-    <Dots at={[[238, 270], [254, 262], [270, 266], [286, 262], [300, 271], [262, 276], [280, 275]]} r={11} fill="#fff1c4" />
-    <path d="M226 274 h86 l-10 45 h-66 z" fill="#ffffff" />
-    <path d="M242 274 h14 l2 45 h-11 z M270 274 h14 l-2 45 h-10 z M298 274 h14 l-10 45 h-8 z" fill="#e2685f" />
-    <path d="M598 276 h38 l-5 43 h-28 z" fill="#5f8fd0" /><Box x={594} y={270} w={46} h={8} fill="#ffffff" r={3} /><path d="M620 270 l8 -26" stroke="#ff9fb0" strokeWidth="5" strokeLinecap="round" />
-    <Box x={660} y={309} w={56} h={10} fill={INK} r={4} />
-  </Table>,
-};
+function movie(): Scene {
+  return {
+    back: <>
+      <Box x={0} y={0} w={W} h={H} fill="#33305a" /><Box x={0} y={250} w={W} h={110} fill="#28264a" />
+      <Lights y={24} colours={["#ffd98a", "#ff9fb0", "#9fd6e8"]} />
+      <Box x={150} y={84} w={214} h={132} fill={INK} r={8} /><Box x={159} y={93} w={196} h={114} fill="#f3b38a" />
+      <circle cx={260} cy={158} r={24} fill="#ffe6a8" />
+      <path d="M159 172 q50 -28 98 -4 q50 -26 98 2 v37 h-196 z" fill="#8b5f86" /><path d="M159 188 q98 -20 196 0 v19 h-196 z" fill="#5f4470" />
+      <Box x={226} y={216} w={62} h={9} fill={INK} /><Box x={140} y={225} w={236} h={27} fill="#8a5f4d" r={4} />
+      <Box x={572} y={78} w={58} h={78} fill="#e2685f" r={3} /><circle cx={601} cy={108} r={15} fill="#ffe6a8" /><path d="M582 140 h38" stroke="#fff4e2" strokeWidth="5" />
+      <Box x={646} y={78} w={58} h={78} fill="#5f8fd0" r={3} /><path d="M656 134 l19 -36 19 36 z" fill="#fff4e2" />
+      <path d="M722 252 V158" stroke="#c9b6e0" strokeWidth="5" /><path d="M694 162 l12 -40 h32 l12 40 z" fill="#ffd98a" />
+      <path d="M320 360 v-74 q0 -30 30 -30 h200 q30 0 30 30 v74 z" fill="#a3567a" />
+      <path d="M450 258 v102" stroke="#8b4467" strokeWidth="4" />
+    </>,
+    front: <Table top="#7c5561" edge="#5f3f4d">
+      <Dots at={[[238, 270], [254, 262], [270, 266], [286, 262], [300, 271], [262, 276], [280, 275]]} r={11} fill="#fff1c4" />
+      <path d="M226 274 h86 l-10 45 h-66 z" fill="#ffffff" />
+      <path d="M242 274 h14 l2 45 h-11 z M270 274 h14 l-2 45 h-10 z M298 274 h14 l-10 45 h-8 z" fill="#e2685f" />
+      <path d="M598 276 h38 l-5 43 h-28 z" fill="#5f8fd0" /><Box x={594} y={270} w={46} h={8} fill="#ffffff" r={3} /><path d="M620 270 l8 -26" stroke="#ff9fb0" strokeWidth="5" strokeLinecap="round" />
+      <Box x={660} y={309} w={56} h={10} fill={INK} r={4} />
+    </Table>,
+  };
+}
 
 const Lantern = ({ x, y, fill }: { x: number; y: number; fill: string }) => <g>
   <path d={`M${x} ${y - 32} v12 M${x} ${y + 24} v14`} stroke="#f2c069" strokeWidth="4" />
@@ -215,24 +221,26 @@ const Stall = ({ x, awning }: { x: number; awning: string }) => <g>
   <Box x={x - 4} y={138} w={188} h={10} fill={awning} r={4} />
   <Dots at={[[x + 40, 224], [x + 62, 224], [x + 84, 224]]} r={10} fill="#e2685f" /><Dots at={[[x + 112, 224], [x + 134, 224]]} r={10} fill="#7fb98f" />
 </g>;
-const festival: Scene = {
-  back: <>
-    <Box x={0} y={0} w={W} h={H} fill="#2b2a58" />
-    <path d="M0 216 v-74 h56 v-32 h70 v52 h66 v-76 h76 v50 h66 v30 h236 v-54 h72 v36 h62 v-66 h78 v52 h60 v-22 h58 v104 z" fill="#3a3870" />
-    <Dots at={[[84, 130], [104, 130], [84, 152], [214, 108], [240, 108], [596, 124], [724, 104], [746, 104], [746, 128]]} r={4} fill="#ffd98a" />
-    <Box x={0} y={250} w={W} h={110} fill="#4a4378" />
-    <Stall x={148} awning="#e2685f" /><Stall x={572} awning="#4f9d9a" />
-    <path d="M0 34 Q225 84 450 40 T900 34" stroke={INK} strokeWidth="3" fill="none" />
-    <Lantern x={176} y={96} fill="#f0605a" /><Lantern x={286} y={98} fill="#f59a4a" />
-    <Lantern x={598} y={66} fill="#f59a4a" /><Lantern x={712} y={64} fill="#f0605a" /><Lantern x={62} y={78} fill="#f59a4a" /><Lantern x={832} y={68} fill="#f59a4a" />
-  </>,
-  front: <Table top="#b5654d" edge="#934c3a">
-    <path d="M236 318 V262" stroke="#e8c79a" strokeWidth="5" /><circle cx={236} cy={264} r={19} fill="#ffb3c4" /><circle cx={230} cy={256} r={7} fill="#ffd3dd" />
-    <path d="M278 318 V270" stroke="#e8c79a" strokeWidth="5" /><Dots at={[[278, 298], [278, 280], [278, 262]]} r={11} fill="#e2685f" />
-    <path d="M588 286 h62 l-8 33 h-46 z" fill="#fff4e2" /><Dots at={[[604, 284], [620, 278], [636, 284]]} r={11} fill="#e6a558" />
-    <Lantern x={694} y={288} fill="#f0605a" />
-  </Table>,
-};
+function festival(): Scene {
+  return {
+    back: <>
+      <Box x={0} y={0} w={W} h={H} fill="#2b2a58" />
+      <path d="M0 216 v-74 h56 v-32 h70 v52 h66 v-76 h76 v50 h66 v30 h236 v-54 h72 v36 h62 v-66 h78 v52 h60 v-22 h58 v104 z" fill="#3a3870" />
+      <Dots at={[[84, 130], [104, 130], [84, 152], [214, 108], [240, 108], [596, 124], [724, 104], [746, 104], [746, 128]]} r={4} fill="#ffd98a" />
+      <Box x={0} y={250} w={W} h={110} fill="#4a4378" />
+      <Stall x={148} awning="#e2685f" /><Stall x={572} awning="#4f9d9a" />
+      <path d="M0 34 Q225 84 450 40 T900 34" stroke={INK} strokeWidth="3" fill="none" />
+      <Lantern x={176} y={96} fill="#f0605a" /><Lantern x={286} y={98} fill="#f59a4a" />
+      <Lantern x={598} y={66} fill="#f59a4a" /><Lantern x={712} y={64} fill="#f0605a" /><Lantern x={62} y={78} fill="#f59a4a" /><Lantern x={832} y={68} fill="#f59a4a" />
+    </>,
+    front: <Table top="#b5654d" edge="#934c3a">
+      <path d="M236 318 V262" stroke="#e8c79a" strokeWidth="5" /><circle cx={236} cy={264} r={19} fill="#ffb3c4" /><circle cx={230} cy={256} r={7} fill="#ffd3dd" />
+      <path d="M278 318 V270" stroke="#e8c79a" strokeWidth="5" /><Dots at={[[278, 298], [278, 280], [278, 262]]} r={11} fill="#e2685f" />
+      <path d="M588 286 h62 l-8 33 h-46 z" fill="#fff4e2" /><Dots at={[[604, 284], [620, 278], [636, 284]]} r={11} fill="#e6a558" />
+      <Lantern x={694} y={288} fill="#f0605a" />
+    </Table>,
+  };
+}
 
 function rooftop(night: boolean): Scene {
   return {
@@ -263,19 +271,19 @@ function rooftop(night: boolean): Scene {
   };
 }
 
-const SCENES: Record<string, Record<"friendship" | "romance", Scene>> = {
-  desk: { friendship: desk(false), romance: desk(true) },
-  cafe: { friendship: cafe(true), romance: cafe(false) },
+const SCENES: Record<string, Record<"friendship" | "romance", () => Scene>> = {
+  desk: { friendship: () => desk(false), romance: () => desk(true) },
+  cafe: { friendship: () => cafe(true), romance: () => cafe(false) },
   picnic: { friendship: park, romance: movie },
   exam_cheer: { friendship: hallway, romance: festival },
-  rooftop: { friendship: rooftop(false), romance: rooftop(true) },
+  rooftop: { friendship: () => rooftop(false), romance: () => rooftop(true) },
 };
 
 /** The chapter's picture with `children` (Mina) between the backdrop and the table. */
 export function StoryScene({ sceneId, route, children }: {
   sceneId: string; route: "friendship" | "romance"; children: ReactNode;
 }) {
-  const scene = (SCENES[sceneId] ?? SCENES.desk)[route];
+  const scene = (SCENES[sceneId] ?? SCENES.desk)[route]();
   const layer = (part: "back" | "front") => (
     <svg className="mina-story-scenery" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice"
       aria-hidden="true" focusable="false">{scene[part]}</svg>

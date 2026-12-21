@@ -1,6 +1,6 @@
 import "./pages/course-setup/study-companion.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiClient, type CompanionMode, type User } from "./api";
+import { ApiClient, uiLanguage, type CompanionMode, type User } from "./api";
 import { authenticate } from "./api/account";
 import { session, SESSION_ENDED } from "./api/backend";
 import { courseServiceFor } from "./api/courses";
@@ -113,6 +113,8 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   const [minaRevision, refreshMina] = useState(0);
   const updateMode = useCallback((profile: User) => {
     setCompanionMode(profile.companion_mode);
+    setAccountLevel(profile.account_level);
+    setProfileLanguage(profile.language ?? null);
     if (profile.companion_mode === "off") setMina(null);
   }, []);
   const promptRequests = useRef(0);
@@ -137,7 +139,9 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
   // An Apply whose outcome is unknown stays flagged after a fallback until the learner dismisses it.
   const [carried, setCarried] = useState("");
   const [accountLevel, setAccountLevel] = useState<User["account_level"]>("university");
+  const [profileLanguage, setProfileLanguage] = useState<User["language"]>(null);
   const k12 = accountLevel === "k12";
+  const appLanguage = uiLanguage({ account_level: accountLevel, language: profileLanguage });
   function selectDetail(id: string | null, course?: OwnedCourse, roadmapId?: string) {
     const url = new URL(location.href);
     if (id) {
@@ -212,8 +216,9 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     let active = true;
     setProfileFailed(false);
     void new ApiClient(token).request<User>("/api/v1/me")
-      .then(({ companion_mode, account_level }) => {
+      .then(({ companion_mode, account_level, language }) => {
         if (active) setAccountLevel(account_level);
+        if (active) setProfileLanguage(language ?? null);
         if (active) setCompanionMode(companion_mode ?? "buddy");
       })
       .catch(() => {
@@ -249,6 +254,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     setCompanionMode(null);
     setProfileFailed(false);
     setAccountLevel("university");
+    setProfileLanguage(null);
     setToken(null);
   }, [sample, switchSample]);
   // Only the learner's own Sign out revokes the bearer; a failed load or a 401 just leaves.
@@ -316,7 +322,7 @@ export default function CoreApp({ mock = false, sample = false, switchSample }: 
     >
       {!mock && token && companionMode && companionMode !== "off" && (
         <MinaPanel key={token} context={minaMinimized ? null : mina} hidden={settings}
-          courseId={minaCourse} k12={k12}
+          courseId={minaCourse} k12={k12} language={appLanguage}
           onSuggest={prompt => openMina({ ...mina, prompt })}
           label={pageLabels[page]} onClose={() => setMinaMinimized(true)}
           docked={page === "Chat"}

@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { call } from "../../api/backend";
-import { MinaAchievements, type AchievementsPayload } from "./MinaAchievements";
+import type { AchievementsPayload } from "../../api/companion";
+import { MinaAchievements } from "./MinaAchievements";
 
 vi.mock("../../api/backend", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/backend")>();
@@ -87,4 +88,47 @@ it("shows Vietnamese labels for k12 and lets users retry after an error", async 
   fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
   expect(await screen.findByText("Lời chào đầu tiên")).toBeTruthy();
   expect(screen.getByText("1/1 đã mở")).toBeTruthy();
+});
+
+it("does not refetch when parent passes a new inline onUnlocked callback and clamps aria-valuenow", async () => {
+  const payload: AchievementsPayload = {
+    language: "en",
+    unlocked_count: 1,
+    total_count: 2,
+    newly_unlocked: [],
+    items: [
+      {
+        id: "over_target",
+        category: "study",
+        title: "Over Achiever",
+        description: "Complete 3 sessions.",
+        current: 5,
+        target: 3,
+        unlocked: true,
+        unlocked_at: "2030-01-07T00:00:00Z",
+      },
+      {
+        id: "zero_target",
+        category: "chat",
+        title: "Zero Target",
+        description: "Edge case.",
+        current: 2,
+        target: 0,
+        unlocked: false,
+        unlocked_at: null,
+      },
+    ],
+  };
+  vi.mocked(call).mockResolvedValue(payload);
+
+  const { rerender } = render(<MinaAchievements onUnlocked={() => {}} />);
+  expect(await screen.findByText("Over Achiever")).toBeTruthy();
+  rerender(<MinaAchievements onUnlocked={() => {}} />);
+  rerender(<MinaAchievements onUnlocked={() => {}} />);
+  expect(call).toHaveBeenCalledTimes(1);
+
+  const overBar = screen.getByRole("progressbar", { name: "Over Achiever" });
+  expect(overBar.getAttribute("aria-valuenow")).toBe("3");
+  const zeroBar = screen.getByRole("progressbar", { name: "Zero Target" });
+  expect(zeroBar.getAttribute("aria-valuenow")).toBe("0");
 });

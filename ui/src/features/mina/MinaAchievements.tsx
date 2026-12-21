@@ -1,27 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Language } from "../../api";
 import { call, errorMessage } from "../../api/backend";
-import type { AchievementNotice } from "./MinaStory";
+import {
+  extractUnlockedNotices,
+  type AchievementItem,
+  type AchievementNotice,
+  type AchievementsPayload,
+} from "../../api/companion";
 import "./achievements.css";
 
-export type AchievementItem = {
-  id: string;
-  category: "chat" | "study" | "story";
-  title: string;
-  description: string;
-  current: number;
-  target: number;
-  unlocked: boolean;
-  unlocked_at: string | null;
-};
-
-export type AchievementsPayload = {
-  language: "en" | "vi";
-  items: AchievementItem[];
-  newly_unlocked: string[];
-  unlocked_count: number;
-  total_count: number;
-};
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
 
 function categoryGlyph(category: AchievementItem["category"], unlocked: boolean): string {
   if (!unlocked) return "○";
@@ -42,27 +32,44 @@ export function MinaAchievements({
   const [data, setData] = useState<AchievementsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const mountedRef = useRef(true);
+  const requestSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const onUnlockedRef = useRef(onUnlocked);
+  onUnlockedRef.current = onUnlocked;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const preferredVi = language ? language === "vi" : k12;
 
   const load = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const seq = ++requestSeqRef.current;
+
     setLoading(true);
     setError("");
     try {
-      const next = await call<AchievementsPayload>("/ai/companion/achievements");
-      setData(next);
-      if (next.newly_unlocked.length > 0 && onUnlocked) {
-        const ids = new Set(next.newly_unlocked);
-        const notices = next.items
-          .filter((item) => ids.has(item.id))
-          .map((item) => ({
-            id: item.id,
-            title: item.title,
-            description: item.description,
-          }));
-        if (notices.length > 0) onUnlocked(notices);
+      const next = await call<AchievementsPayload>("/ai/companion/achievements", {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted || !mountedRef.current || seq !== requestSeqRef.current) {
+        return;
       }
+      setData(next);
+      const notices = extractUnlockedNotices(next);
+      if (notices.length > 0) onUnlockedRef.current?.(notices);
     } catch (caught) {
+      if (isAbortError(caught) || controller.signal.aborted || !mountedRef.current || seq !== requestSeqRef.current) {
+        return;
+      }
       setError(
         errorMessage(
           caught,
@@ -70,9 +77,11 @@ export function MinaAchievements({
         ),
       );
     } finally {
-      setLoading(false);
+      if (mountedRef.current && seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [preferredVi, onUnlocked]);
+  }, [preferredVi]);
 
   useEffect(() => {
     void load();
@@ -104,7 +113,7 @@ export function MinaAchievements({
         </p>
         <button
           type="button"
-          className="mina-story-secondary-btn"
+          className="mina-achievements-retry-btn"
           onClick={() => void load()}
         >
           {vi ? "Thử lại" : "Retry"}
@@ -164,7 +173,7 @@ export function MinaAchievements({
                 className="mina-badge-track"
                 role="progressbar"
                 aria-label={item.title}
-                aria-valuenow={item.current}
+                aria-valuenow={item.target > 0 ? Math.min(item.current, item.target) : 0}
                 aria-valuemin={0}
                 aria-valuemax={item.target}
               >

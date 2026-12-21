@@ -1223,3 +1223,130 @@ it("leaves no stale action cards after a failed send, a cleared chat, or a sessi
   fireEvent.click(screen.getByRole("button", { name: "Switch session" }));
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Session action card" })).toBeNull());
 });
+
+it("re-opens the same scene recap on repeated sidebar click and reloads Story when activeMode changes", async () => {
+  let mode: "buddy" | "mentor" = "buddy";
+  let storyFetches = 0;
+  const finishedStory = () => {
+    const s = sampleStory("en");
+    return {
+      ...s,
+      chapters: [
+        {
+          ...s.chapters[0],
+          status: "finished" as const,
+          beats_completed: 1,
+          completed_beats: [
+            {
+              beat_id: "desk_1",
+              speaker: "Mina",
+              mood: "happy",
+              text: "Desk recap line",
+              choice_id: "a",
+              choice_text: "Start now",
+              reaction: "Let's go!",
+            },
+          ],
+        },
+      ],
+    };
+  };
+  renderNight(
+    <>
+      <Mina />
+      <ChatPage />
+    </>,
+    {
+      route: "chat",
+      api: (m, p, b) => {
+        if (m === "PATCH" && p === "/me") {
+          mode = (b as { companion_mode: "buddy" | "mentor" }).companion_mode;
+          return { ...adult, companion_mode: mode, girlfriend_access: "hidden" };
+        }
+        if (p === "/ai/status") {
+          return {
+            ...status("hidden"),
+            mode,
+            unlocks: {
+              unlocked_count: 1,
+              total_scenes: 1,
+              done_nodes: 2,
+              done_milestones: 0,
+              next_unlock_nodes_remaining: 0,
+              scenes: [{ id: "desk", title: "Study Desk", description: "Start", unlocked: true }],
+            },
+          };
+        }
+        if (p === "/ai/companion/story") {
+          storyFetches += 1;
+          return finishedStory();
+        }
+        return minaApi({ ...adult, companion_mode: mode, girlfriend_access: "hidden" }, "hidden")(m, p, b);
+      },
+    },
+  );
+
+  const hangout = await screen.findByRole("button", { name: /Study Desk/ });
+  fireEvent.click(hangout);
+  expect(await screen.findByText("Desk recap line")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Close recap" }));
+  expect(screen.queryByText("Desk recap line")).toBeNull();
+
+  // Re-clicking the same scene re-opens its recap without an extra GET.
+  fireEvent.click(hangout);
+  expect(await screen.findByText("Desk recap line")).toBeTruthy();
+  expect(storyFetches).toBe(1);
+
+  // Switching mode remounts MinaStory and triggers a fresh story fetch.
+  fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Mentor" }));
+  await waitFor(() => expect(storyFetches).toBe(2));
+});
+
+it("does not let a late reply from the previous session clear the new session's outgoing message", async () => {
+  let resolveFirst!: (val: unknown) => void;
+  let chatCalls = 0;
+  renderNight(
+    <>
+      <Mina />
+      <SessionSwitcher />
+    </>,
+    {
+      api: (m, p, b) => {
+        if (p === "/ai/companion/achievements") return sampleAchievements([], "en");
+        if (m === "POST" && p === "/ai/chat") {
+          chatCalls += 1;
+          if (chatCalls === 1) {
+            return new Promise((resolve) => {
+              resolveFirst = resolve;
+            });
+          }
+          return new Promise(() => {});
+        }
+        return minaApi({ ...adult, girlfriend_access: "hidden" }, "hidden")(m, p, b);
+      },
+    },
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
+  const composer = await screen.findByRole("textbox", { name: "Message Mina" });
+  fireEvent.change(composer, { target: { value: "From session A" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(chatCalls).toBe(1));
+
+  // Switch to session B and send a new message while session A's request is still pending.
+  fireEvent.click(screen.getByRole("button", { name: "Switch session" }));
+  const composerB = await screen.findByRole("textbox", { name: "Message Mina" });
+  fireEvent.change(composerB, { target: { value: "From session B" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(chatCalls).toBe(2));
+  expect(await screen.findByText("From session B")).toBeTruthy();
+
+  // Resolving session A must not clear session B's outgoing bubble.
+  resolveFirst({ reply: "Late A", provider: "llm", fallback_reason: null, safety_flag: false });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.getByText("From session B")).toBeTruthy();
+  expect(screen.queryByText("Late A")).toBeNull();
+});

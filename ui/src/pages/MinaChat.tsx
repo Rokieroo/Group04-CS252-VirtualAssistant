@@ -117,6 +117,8 @@ export function MinaChat({
   const [syncFailed, setSyncFailed] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement>(null);
   const mountedRef = useRef(true);
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
   const refreshSeqRef = useRef(0);
   const historyEpochRef = useRef(0);
   const pendingCountRef = useRef(0);
@@ -135,13 +137,14 @@ export function MinaChat({
   }, []);
 
   const loadStatus = useCallback(async () => {
+    const statusToken = token;
     try {
       const next = await api.request<CompanionStatus>("/api/v1/ai/status");
-      if (mountedRef.current) setStatus(next);
+      if (mountedRef.current && tokenRef.current === statusToken) setStatus(next);
     } catch {
       // Optional enrichment endpoint; chat still operates if unavailable.
     }
-  }, [api]);
+  }, [api, token]);
 
   const refresh = useCallback(async () => {
     if (sendingRef.current || clearingRef.current) {
@@ -264,20 +267,20 @@ export function MinaChat({
 
   const applyProposedAction = useCallback(
     async (action: CompanionAction) => {
+      const applyToken = token;
       const result = await applyCompanionAction(action, (path, method, body) =>
         api.request(`/api/v1${path}`, method, body),
       );
+      if (!mountedRef.current || tokenRef.current !== applyToken) return result;
       if (result.updatedUser) {
         const updated = result.updatedUser;
-        if (mountedRef.current) {
-          setUser((current) => (current ? { ...current, ...updated } : updated));
-        }
+        setUser((current) => (current ? { ...current, ...updated } : updated));
         onProfileChange?.(updated);
       }
       await loadStatus();
       return result;
     },
-    [api, loadStatus, onProfileChange],
+    [api, loadStatus, onProfileChange, token],
   );
 
   async function switchMode(next: CompanionMode) {

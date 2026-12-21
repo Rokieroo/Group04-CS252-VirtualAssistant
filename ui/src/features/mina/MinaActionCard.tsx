@@ -108,15 +108,13 @@ export function MinaActionCard({
         {action.changes.map((diff, index) => (
           <div key={`${diff.label}-${index}`} className="mina-action-card-diff">
             <dt className="mina-action-card-label">{diff.label}</dt>
-            <dd
-              className="mina-action-card-values"
-              aria-label={copy.fromTo(diff.before, diff.after)}
-            >
-              <span className="mina-action-card-before">{diff.before}</span>
+            <dd className="mina-action-card-values">
+              <span className="sr-only">{copy.fromTo(diff.before, diff.after)}</span>
+              <span className="mina-action-card-before" aria-hidden="true">{diff.before}</span>
               <span className="mina-action-card-arrow" aria-hidden="true">
                 →
               </span>
-              <span className="mina-action-card-after">{diff.after}</span>
+              <span className="mina-action-card-after" aria-hidden="true">{diff.after}</span>
             </dd>
           </div>
         ))}

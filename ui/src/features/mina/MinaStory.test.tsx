@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { call } from "../../api/backend";
-import { MinaStory, type StoryState } from "./MinaStory";
+import type { StoryState } from "../../api/companion";
+import { MinaStory } from "./MinaStory";
 
 vi.mock("../../api/backend", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/backend")>();
@@ -152,7 +153,10 @@ it("displays the ending and requires confirmation before restarting", async () =
   fireEvent.click(screen.getByRole("button", { name: "Restart story" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm restart" }));
   await waitFor(() =>
-    expect(call).toHaveBeenCalledWith("/ai/companion/story/restart", { method: "POST" }),
+    expect(call).toHaveBeenCalledWith(
+      "/ai/companion/story/restart",
+      expect.objectContaining({ method: "POST" }),
+    ),
   );
   expect(await screen.findByText("Morning! Ready to start a small study step?")).toBeTruthy();
 });
@@ -218,4 +222,100 @@ it("keeps the unlock hint out of Mina's mouth when the open chapters are done", 
   expect(note.textContent).toContain("Next chapter: Campus Café Hangout");
   expect(screen.getAllByText(/Unlocked after 5/)).toHaveLength(1);
   expect(container.querySelector(".mina-story-dialogue")!.textContent).not.toMatch(/unlock/i);
+});
+
+it("disables both choices and restart while a choice request is busy and tolerates missing newly_unlocked", async () => {
+  let resolveChoice!: (val: unknown) => void;
+  vi.mocked(call)
+    .mockResolvedValueOnce(sampleStory())
+    .mockImplementationOnce(() => new Promise((resolve) => { resolveChoice = resolve; }));
+
+  render(<MinaStory />);
+  const choiceBtn = await screen.findByRole("button", { name: "Let's start with one small topic." }) as HTMLButtonElement;
+  const restartBtn = screen.getByRole("button", { name: "Restart story" }) as HTMLButtonElement;
+
+  fireEvent.click(choiceBtn);
+  expect(choiceBtn.disabled).toBe(true);
+  expect(restartBtn.disabled).toBe(true);
+
+  resolveChoice({
+    beat_id: "desk_1",
+    choice_id: "a",
+    reaction: "Saved cleanly!",
+    mood: "happy",
+    idempotent: false,
+    story: sampleStory({ affection: 6 }),
+  });
+  expect(await screen.findByText("Saved cleanly!")).toBeTruthy();
+});
+
+it("forces friendship route for K-12 even if the server returns romance", async () => {
+  vi.mocked(call).mockResolvedValueOnce(sampleStory({ route: "romance", language: "vi" }));
+  const { container } = render(<MinaStory k12 />);
+  await screen.findByText("Morning! Ready to start a small study step?");
+  expect(container.querySelector(".mina-story")?.getAttribute("data-route")).toBe("friendship");
+  expect(screen.getByRole("img", { name: /Độ thân thiết:/ })).toBeTruthy();
+});
+
+it("re-opens recap when sceneRequestSeq increments without refetching and tracks clientX/clientY hover", async () => {
+  const finished = sampleStory();
+  finished.chapters[0] = {
+    ...finished.chapters[0],
+    status: "finished",
+    beats_completed: 1,
+    completed_beats: [
+      {
+        beat_id: "desk_1",
+        speaker: "Mina",
+        mood: "happy",
+        text: "Recap line",
+        choice_id: "a",
+        choice_text: "My choice",
+        reaction: "Great!",
+      },
+    ],
+  };
+  vi.mocked(call).mockResolvedValueOnce(finished);
+
+  const { rerender } = render(<MinaStory initialSceneId="desk" sceneRequestSeq={1} />);
+  expect(await screen.findByText("Recap line")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Close recap" }));
+  expect(screen.queryByText("Recap line")).toBeNull();
+
+  // Re-clicking the same scene increments seq and re-opens without another GET.
+  rerender(<MinaStory initialSceneId="desk" sceneRequestSeq={2} />);
+  expect(await screen.findByText("Recap line")).toBeTruthy();
+  expect(call).toHaveBeenCalledTimes(1);
+
+  // Resetting initialSceneId to null closes recap and enables portable pointer delta hover.
+  rerender(<MinaStory initialSceneId={null} sceneRequestSeq={3} />);
+  const group = await screen.findByRole("group", { name: "Story choices" });
+  expect(group.dataset.hover).toBe("false");
+  fireEvent.pointerMove(group, { clientX: 10, clientY: 10 });
+  expect(group.dataset.hover).toBe("false");
+  fireEvent.pointerMove(group, { clientX: 25, clientY: 10 });
+  expect(group.dataset.hover).toBe("true");
+});
+
+it("clears the active reaction when language changes", async () => {
+  vi.mocked(call)
+    .mockResolvedValueOnce(sampleStory({ language: "en" }))
+    .mockResolvedValueOnce({
+      beat_id: "desk_1",
+      choice_id: "a",
+      reaction: "English reaction",
+      mood: "happy",
+      idempotent: false,
+      story: sampleStory({ language: "en", affection: 6 }),
+      newly_unlocked: [],
+    })
+    .mockResolvedValueOnce(sampleStory({ language: "vi", affection: 6 }));
+
+  const { rerender } = render(<MinaStory language="en" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Let's start with one small topic." }));
+  expect(await screen.findByText("English reaction")).toBeTruthy();
+
+  rerender(<MinaStory language="vi" />);
+  await waitFor(() => expect(screen.queryByText("English reaction")).toBeNull());
 });

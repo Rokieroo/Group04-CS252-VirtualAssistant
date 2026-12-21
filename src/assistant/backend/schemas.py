@@ -1240,6 +1240,12 @@ class GapRun(Output):
     ingest_jobs: int
 
 
+class ProviderStatusOut(Output):
+    configured: bool
+    requires_key: bool
+    kind: Literal["search", "catalog", "catalog+search"]
+
+
 class CatalogHealth(Output):
     days: int
     insufficient_nodes: int
@@ -1249,6 +1255,7 @@ class CatalogHealth(Output):
     dead_links: int
     dead: list[DeadLink]  # most recently checked first
     gap_runs: list[GapRun]  # newest first
+    providers: dict[str, ProviderStatusOut] = Field(default_factory=dict)
 
 
 # --- Resources & Feedback (issue #65, spec 8.5-8.7) -------------------------
@@ -1908,3 +1915,108 @@ class ProgramPrereqProposeOut(Output):
     provider: Literal["llm", "offline"] = "offline"
     fallback_reason: str | None = None
     edges: list[ProgramMapEdgeOut] = Field(default_factory=list)
+
+
+# --- Companion Mina story & achievements (#613) ----------------------------
+
+
+class StoryChoiceOptionOut(Output):
+    id: str
+    text: str
+
+
+class StoryBeatOut(Output):
+    id: str
+    chapter_id: str
+    order: int
+    speaker: str
+    mood: str
+    text: str
+    choices: list[StoryChoiceOptionOut]
+
+
+class CompletedBeatOut(Output):
+    beat_id: str
+    speaker: str
+    mood: str
+    text: str
+    choice_id: str
+    choice_text: str
+    reaction: str
+
+
+class StoryChapterOut(Output):
+    id: str
+    scene_id: str
+    order: int
+    title: str
+    setting: str
+    unlock_hint: str
+    status: Literal["locked", "available", "finished"]
+    beats_completed: int
+    beats_total: int
+    completed_beats: list[CompletedBeatOut]
+
+
+class StoryEndingOut(Output):
+    id: str
+    tier: Literal["warm", "close", "best"]
+    title: str
+    summary: str
+    message: str
+    is_best: bool
+
+
+class StoryStateOut(Output):
+    route: Literal["friendship", "romance"]
+    language: Literal["en", "vi"]
+    affection: int
+    max_affection: int
+    completed_chapters: int
+    total_chapters: int
+    all_finished: bool
+    daily_limit_reached: bool
+    chapters: list[StoryChapterOut]
+    current_chapter_id: str | None
+    current_beat: StoryBeatOut | None
+    ending: StoryEndingOut | None
+
+
+class StoryChoiceIn(Input):
+    beat_id: str = Field(min_length=1, max_length=64)
+    choice_id: str = Field(min_length=1, max_length=64)
+
+
+class UnlockedAchievementNoticeOut(Output):
+    id: str
+    title: str
+    description: str
+
+
+class StoryChoiceResultOut(Output):
+    beat_id: str
+    choice_id: str
+    reaction: str
+    mood: str
+    idempotent: bool
+    story: StoryStateOut
+    newly_unlocked: list[UnlockedAchievementNoticeOut]
+
+
+class AchievementItemOut(Output):
+    id: str
+    category: Literal["chat", "study", "story"]
+    title: str
+    description: str
+    current: int
+    target: int
+    unlocked: bool
+    unlocked_at: datetime | None
+
+
+class AchievementsOut(Output):
+    language: Literal["en", "vi"]
+    items: list[AchievementItemOut]
+    newly_unlocked: list[str]
+    unlocked_count: int
+    total_count: int

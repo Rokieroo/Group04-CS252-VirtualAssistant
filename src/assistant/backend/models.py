@@ -1213,7 +1213,6 @@ class MinaStoryChoice(Base):
             "beat_id",
             name="uq_mina_story_choices_user_route_beat",
         ),
-        Index("ix_mina_story_choices_user_route", "user_id", "route"),
     )
 
 

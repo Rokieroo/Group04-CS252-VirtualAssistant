@@ -1,8 +1,9 @@
 import { Mina } from "../../components/Mina";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Language } from "../../api";
 import { MinaFrame } from "./frame";
 import { MinaAchievements } from "./MinaAchievements";
-import { MinaStory, type AchievementNotice } from "./MinaStory";
+import { MinaStory } from "./MinaStory";
 import { useUnlockNotices } from "./useUnlockNotices";
 import "./panel.css";
 import { useStudySuggestion } from "./suggestions";
@@ -13,11 +14,12 @@ type PanelView = "chat" | "story" | "achievements";
 
 export function MinaPanel({
   context, label, hidden, onOpen, onClose, children, courseId, onSuggest, k12 = false,
-  docked = false, onExpand, onCollapse,
+  language, docked = false, onExpand, onCollapse,
 }: {
   context: MinaContext | null;
   label: string;
   k12?: boolean;
+  language?: Language;
   courseId?: string;
   onSuggest?: (prompt: string) => void;
   hidden: boolean;
@@ -73,15 +75,16 @@ export function MinaPanel({
     setActiveView((current) => (current === view ? "chat" : view));
   }
 
+  const vi = language ? language === "vi" : k12;
   const expandLabel = docked
-    ? (k12 ? "Thu về khung nhỏ" : "Back to the small chat")
-    : (k12 ? "Mở toàn màn hình" : "Full screen");
-  const storyLabel = k12 ? "Câu chuyện của Mina" : "Mina’s story";
-  const achievementsLabel = k12 ? "Thành tựu của Mina" : "Mina’s achievements";
-  const backLabel = k12 ? "Quay lại trò chuyện" : "Back to chat";
+    ? (vi ? "Thu về khung nhỏ" : "Back to the small chat")
+    : (vi ? "Mở toàn màn hình" : "Full screen");
+  const storyLabel = vi ? "Câu chuyện của Mina" : "Mina’s story";
+  const achievementsLabel = vi ? "Thành tựu của Mina" : "Mina’s achievements";
+  const backLabel = vi ? "Quay lại trò chuyện" : "Back to chat";
 
   return <>
-    {!hidden && !open && <Mina onOpen={onOpen} panelLauncher={launcher} k12={k12}
+    {!hidden && !open && <Mina onOpen={onOpen} panelLauncher={launcher} k12={vi}
       hasSuggestion={Boolean(suggestion)} />}
     <aside ref={panel} id="mina-panel" aria-label={`Mina · ${context?.topic || label}`} hidden={!open}
       data-docked={docked}
@@ -106,7 +109,7 @@ export function MinaPanel({
           aria-pressed={activeView === "story"}
           onClick={() => toggleView("story")}
         >
-          <span aria-hidden="true">♡</span>
+          <span aria-hidden="true">{k12 ? "◈" : "♡"}</span>
         </button>
         <button
           type="button"
@@ -125,20 +128,20 @@ export function MinaPanel({
             {docked ? "⤡" : "⤢"}
           </button>
         )}
-        {!docked && <button type="button" aria-label={k12 ? "Thu nhỏ Mina" : "Minimize Mina"}
-          title={k12 ? "Thu nhỏ Mina" : "Minimize Mina"} ref={close} onClick={minimize}>−</button>}
+        {!docked && <button type="button" aria-label={vi ? "Thu nhỏ Mina" : "Minimize Mina"}
+          title={vi ? "Thu nhỏ Mina" : "Minimize Mina"} ref={close} onClick={minimize}>−</button>}
       </header>
       {unlockedNotices.length > 0 && (
         <div className="mina-achievement-toast" {...noticeHold} role="status" aria-live="polite">
           <span>
-            {k12 ? "Thành tựu mới: " : "Achievement unlocked: "}
+            {vi ? "Thành tựu mới: " : "Achievement unlocked: "}
             <strong>{unlockedNotices.map((item) => item.title).join(", ")}</strong>
           </span>
           <button
             type="button"
             className="mina-dismiss"
             onClick={() => clearUnlocked()}
-            aria-label={k12 ? "Đóng thông báo thành tựu" : "Dismiss achievement notice"}
+            aria-label={vi ? "Đóng thông báo thành tựu" : "Dismiss achievement notice"}
           >
             ×
           </button>
@@ -149,7 +152,7 @@ export function MinaPanel({
           <button className="mina-suggestion" type="button"
             onClick={() => { onSuggest(suggestion); dismiss(); }}>{suggestion}</button>
           <button type="button" className="mina-dismiss" onClick={dismiss}
-            aria-label={k12 ? "Bỏ qua gợi ý" : "Dismiss suggestion"}>×</button>
+            aria-label={vi ? "Bỏ qua gợi ý" : "Dismiss suggestion"}>×</button>
         </div>
       )}
       {activeView !== "chat" && (
@@ -165,9 +168,9 @@ export function MinaPanel({
             </button>
           </div>
           {activeView === "story" ? (
-            <MinaStory k12={k12} onUnlocked={handleUnlocked} />
+            <MinaStory k12={k12} language={language} onUnlocked={handleUnlocked} />
           ) : (
-            <MinaAchievements k12={k12} onUnlocked={handleUnlocked} />
+            <MinaAchievements k12={k12} language={language} onUnlocked={handleUnlocked} />
           )}
         </div>
       )}

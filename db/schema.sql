@@ -1017,8 +1017,6 @@ CREATE TABLE IF NOT EXISTS mina_story_choices (
     CONSTRAINT uq_mina_story_choices_user_route_beat UNIQUE (user_id, route, beat_id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_mina_story_choices_user_route ON mina_story_choices (user_id, route);
-
 CREATE TABLE IF NOT EXISTS mina_achievements (
     user_id        TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     achievement_id VARCHAR(64) NOT NULL,

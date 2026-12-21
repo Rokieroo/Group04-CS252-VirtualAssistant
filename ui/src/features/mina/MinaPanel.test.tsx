@@ -299,3 +299,19 @@ it("opens Story and Achievements inside the panel while preserving chat draft an
   fireEvent.click(screen.getByRole("button", { name: "Dismiss achievement notice" }));
   expect(screen.queryByText(/Achievement unlocked:/)).toBeNull();
 });
+
+it("passes explicit Vietnamese language to labels and avoids the heart glyph for K-12", () => {
+  const { rerender } = render(
+    <MinaPanel context={{}} label="Roadmap" hidden={false} docked language="vi" onOpen={vi.fn()} onClose={vi.fn()}>
+      <textarea aria-label="Draft" />
+    </MinaPanel>,
+  );
+  expect(screen.getByRole("button", { name: "Câu chuyện của Mina" }).textContent).toContain("♡");
+
+  rerender(
+    <MinaPanel context={{}} label="Roadmap" hidden={false} docked k12 language="vi" onOpen={vi.fn()} onClose={vi.fn()}>
+      <textarea aria-label="Draft" />
+    </MinaPanel>,
+  );
+  expect(screen.getByRole("button", { name: "Câu chuyện của Mina" }).textContent).not.toContain("♡");
+});

@@ -8267,6 +8267,13 @@
             },
             "type": "array",
             "title": "Gap Runs"
+          },
+          "providers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProviderStatusOut"
+            },
+            "type": "object",
+            "title": "Providers"
           }
         },
         "type": "object",
@@ -13857,6 +13864,34 @@
         "title": "ProviderAlert",
         "description": "A provider failing more than 20% of its calls in the last hour (#161)."
       },
+      "ProviderStatusOut": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "requires_key": {
+            "type": "boolean",
+            "title": "Requires Key"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "search",
+              "catalog",
+              "catalog+search"
+            ],
+            "title": "Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configured",
+          "requires_key",
+          "kind"
+        ],
+        "title": "ProviderStatusOut"
+      },
       "ProviderUsage": {
         "properties": {
           "provider": {
@@ -16659,6 +16694,7 @@
             "title": "Choice Id"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "beat_id",
