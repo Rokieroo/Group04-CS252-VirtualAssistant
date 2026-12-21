@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from "react";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { SESSION_ENDED } from "../../../api/backend";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -371,5 +372,48 @@ describe("Program screen", () => {
     const alert = await within(card("A101")).findByRole("alert");
     expect(alert.textContent).toContain(".txt");
     expect(alert.textContent).not.toContain("not_pdf");
+  });
+
+  it("does not start the genesis overlay or hijack the screen when #program unmounts mid-build", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let courseLoads = 0;
+    let hide!: () => void;
+    function Host() {
+      const [on, setOn] = useState(true);
+      hide = () => setOn(false);
+      return on ? <Program /> : null;
+    }
+    const base = api([]);
+    renderNight(<Host />, {
+      route: "program",
+      api: (m, p) => {
+        if (m === "GET" && p === "/courses") {
+          courseLoads++;
+          return [];
+        }
+        if (m === "POST" && p === "/courses/crs_c/syllabus") return Response.json({ id: "syl_new" }, { status: 201 });
+        if (m === "POST" && p === "/courses/crs_c/roadmap:generate")
+          return gate.then(() =>
+            Response.json({ id: "rm_c", course_id: "crs_c", nodes: [{ id: "t1", type: "topic", title: "Sets", week: 1 }] }, { status: 201 }),
+          );
+        if (p === "/roadmaps/rm_c/edges") return [];
+        return base(m, p);
+      },
+    });
+    await screen.findByRole("heading", { name: /Tier 2 · Core/ });
+    await waitFor(() => expect(within(card("C202")).getByText("Needs materials")).toBeTruthy());
+    fireEvent.change(await screen.findByTestId("file-crs_c-syllabus"), { target: { files: [new File(["x"], "C202_syllabus.pdf")] } });
+    await waitFor(() => expect(within(card("C202")).getByText("Syllabus added")).toBeTruthy());
+    fireEvent.click(within(card("C202")).getByRole("button", { name: "Build roadmap · C202" }));
+
+    const before = courseLoads;
+    window.location.hash = "#library";
+    act(() => hide());
+    act(() => release());
+    await waitFor(() => expect(courseLoads).toBeGreaterThan(before));
+    expect(document.body.classList.contains("building")).toBe(false);
+    expect(screen.queryByRole("button", { name: "Skip animation" })).toBeNull();
+    expect(window.location.hash).toBe("#library");
   });
 });

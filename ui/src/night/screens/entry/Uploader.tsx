@@ -204,7 +204,7 @@ export function useLaunch() {
                   return;
                 }
                 app.setCourseId(c.id);
-                if (app.course?.id === c.id) void app.reloadRoadmap();
+                void app.reloadRoadmapIfSelected(c.id, { reset: true });
                 setPending(c.id);
               });
             };
@@ -230,10 +230,12 @@ export function useLaunch() {
       const sameSession = guard.ok;
       const { engine } = lg;
       const { map } = out;
-      engine.clear();
-      engine.mode = "curriculum";
-      // The track id (it_cs, k12_vn) is not a name: the hub shows the document or goal name.
-      engine.node({ id: "prog", kind: "hub", label: short(out.name), sub: vi ? `${map.courses.length} môn` : `${map.courses.length} courses`, r: 7 });
+      const setup = () => {
+        engine.clear();
+        engine.mode = "curriculum";
+        // The track id (it_cs, k12_vn) is not a name: the hub shows the document or goal name.
+        engine.node({ id: "prog", kind: "hub", label: short(out.name), sub: vi ? `${map.courses.length} môn` : `${map.courses.length} courses`, r: 7 });
+      };
       const steps = map.courses.map((c) => () => {
         engine.node({ id: "c:" + c.id, kind: "course", label: c.code || short(c.title), sub: c.code ? short(c.title) : undefined, r: 7, status: c.roadmap_id ? "built" : "needs" }, "prog");
         engine.link("prog", "c:" + c.id, "spoke");
@@ -248,6 +250,7 @@ export function useLaunch() {
         kicker,
         title: out.name,
         lines,
+        setup,
         steps,
         gap: 520,
         doneTitle: L.programReady,
