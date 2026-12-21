@@ -610,3 +610,64 @@ def test_naive_timestamp_is_normalized_and_partial_lock_failure_releases(
         finally:
             busy_lock.release()
     unit_engine.dispose()
+
+
+def test_enforce_rate_limit_multi_unit_admission(tmp_path: Path):
+    unit_engine = create_engine(f"sqlite:///{(tmp_path / 'multi.db').as_posix()}")
+    Base.metadata.create_all(unit_engine)
+    try:
+        with Session(unit_engine) as db:
+            db.add(
+                User(
+                    id="multi-u1",
+                    email="multi@example.com",
+                    password_hash="x",
+                    name="Multi",
+                    birth_year=2000,
+                    account_level="university",
+                )
+            )
+            db.commit()
+            t0 = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
+            enforce_rate_limit(
+                db,
+                "multi-u1",
+                "source_upload",
+                per_minute=5,
+                per_day=10,
+                detail="limit",
+                now=t0,
+                units=3,
+            )
+            assert len(list(db.scalars(select(RateLimitEvent)))) == 3
+
+            with pytest.raises(HTTPException) as exc:
+                enforce_rate_limit(
+                    db,
+                    "multi-u1",
+                    "source_upload",
+                    per_minute=5,
+                    per_day=10,
+                    detail="limit",
+                    now=t0,
+                    units=3,
+                )
+            assert exc.value.status_code == 429
+            assert exc.value.headers["Retry-After"] == "60"
+            assert len(list(db.scalars(select(RateLimitEvent)))) == 3
+
+            with pytest.raises(HTTPException) as exc_big:
+                enforce_rate_limit(
+                    db,
+                    "multi-u1",
+                    "source_upload",
+                    per_minute=5,
+                    per_day=10,
+                    detail="limit",
+                    now=t0,
+                    units=6,
+                )
+            assert exc_big.value.status_code == 429
+            assert exc_big.value.headers["Retry-After"] == "60"
+    finally:
+        unit_engine.dispose()
