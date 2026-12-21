@@ -387,6 +387,16 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
     [engine, describe],
   );
 
+  const actionTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (actionTimerRef.current !== null) {
+        clearTimeout(actionTimerRef.current);
+        actionTimerRef.current = null;
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (!exploring) {
       setCard(null);
@@ -611,7 +621,11 @@ function ExploreLayer({ describe }: { describe: React.RefObject<Describe | null>
                   setExploring(false);
                   // After explore mode has let go of the page (inert, focus restore), so an action
                   // that moves focus (Add syllabus focuses a card's button) keeps it.
-                  window.setTimeout(a.run, 0);
+                  if (actionTimerRef.current !== null) clearTimeout(actionTimerRef.current);
+                  actionTimerRef.current = window.setTimeout(() => {
+                    actionTimerRef.current = null;
+                    a.run();
+                  }, 0);
                 }}
               >
                 {a.label}
