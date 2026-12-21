@@ -27,20 +27,21 @@ export default function Library({ arg }: { arg?: string }) {
   const onMine = useCallback((n: number) => count("mine")(n), [count]);
   const onBooks = useCallback((n: number) => count("books")(n), [count]);
   const onPrepared = useCallback((n: number) => count("prepared")(n), [count]);
-  // Every tab shows its count from the start, as in the design: the course in focus is counted
-  // up front; a tab that loads its own list then keeps its count current.
-  const { courses, course } = useApp();
-  const first = course?.id || courses?.[0]?.id || "";
+  // Every tab shows its count from the start, as in the design: all courses are counted up front
+  // (the tabs open as an overview); a tab that loads its own list then keeps its count current.
+  const { courses } = useApp();
+  const ids = (courses ?? []).map((c) => c.id).join("|");
   useEffect(() => {
-    if (!first) return;
+    if (!ids) return;
     let live = true;
     const keep = (t: Tab) => (n: number) => live && setCounts((c) => (c[t] === undefined ? { ...c, [t]: n } : c));
-    countMaterials(first).then(keep("mine"), () => undefined);
-    loadCourseBooks(first).then((r) => keep("books")(r.books.length), () => undefined);
+    const each = ids.split("|");
+    Promise.all(each.map((id) => countMaterials(id))).then((ns) => keep("mine")(sum(ns)), () => undefined);
+    Promise.all(each.map((id) => loadCourseBooks(id))).then((rs) => keep("books")(sum(rs.map((r) => r.books.length))), () => undefined);
     return () => {
       live = false;
     };
-  }, [first]);
+  }, [ids]);
   return (
     <>
       <Head title={L("Library", "Thư viện")} sub={L("Everything you saved, uploaded or enrolled in.", "Mọi tài liệu bạn đã lưu, tải lên hoặc đăng ký.")} />
@@ -65,25 +66,124 @@ export default function Library({ arg }: { arg?: string }) {
   );
 }
 
-/** Pick one course; defaults to the course in focus. */
+const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
+type PickCourse = { id: string; title: string; code?: string | null };
+const courseName = (c: PickCourse) => (c.code && !c.title.includes(c.code) ? `${c.code} · ${c.title}` : c.title);
+
+/** Pick one course; with several, "" (the default) is the all-courses overview. */
 function useCoursePick() {
-  const { courses, course } = useApp();
+  const { courses } = useApp();
   const [picked, setPicked] = useState("");
-  const id = picked || course?.id || courses?.[0]?.id || "";
-  return { id, setPicked, courses: courses ?? [] };
+  const list = courses ?? [];
+  const id = list.some((c) => c.id === picked) ? picked : list.length === 1 ? list[0].id : "";
+  return { id, all: !id && list.length > 1, setPicked, courses: list };
 }
 
-function CoursePicker({ id, onChange, courses }: { id: string; onChange: (id: string) => void; courses: { id: string; title: string; code?: string | null }[] }) {
+function CoursePicker({ id, onChange, courses }: { id: string; onChange: (id: string) => void; courses: PickCourse[] }) {
   const L = useL();
   if (courses.length < 2) return null;
   return (
     <select value={id} onChange={(e) => onChange(e.target.value)} aria-label={L("Course", "Môn học")}>
+      <option value="">{L("All courses", "Tất cả môn học")}</option>
       {courses.map((c) => (
         <option key={c.id} value={c.id}>
-          {c.code && !c.title.includes(c.code) ? `${c.code} · ${c.title}` : c.title}
+          {courseName(c)}
         </option>
       ))}
     </select>
+  );
+}
+
+/** My materials across all courses: one row per course; opening one shows its files and uploads. */
+function MaterialsOverview({ courses, onPick, onCount }: { courses: PickCourse[]; onPick: (id: string) => void; onCount: (n: number) => void }) {
+  const L = useL();
+  const ids = courses.map((c) => c.id).join("|");
+  const counts = useAsync(() => Promise.all(courses.map((c) => countMaterials(c.id))), [ids]);
+  useEffect(() => {
+    if (counts.data) onCount(sum(counts.data));
+  }, [counts.data, onCount]);
+  return (
+    <>
+      <div className="row between pl-bar">
+        <CoursePicker id="" onChange={onPick} courses={courses} />
+        <span className="faint" style={{ fontSize: 12.5 }}>
+          {L("Open a course to see or upload its files.", "Mở một môn học để xem hoặc tải tệp lên.")}
+        </span>
+      </div>
+      {counts.error && (
+        <Alert tone="red" action={<Button sm onClick={counts.reload}>{L("Retry", "Thử lại")}</Button>}>
+          {counts.error}
+        </Alert>
+      )}
+      <div className="lib-grid" aria-label={L("My materials", "Tài liệu của tôi")}>
+        {courses.map((c, i) => {
+          const n = counts.data?.[i];
+          return (
+            <div className="lib-row" key={c.id}>
+              <div style={{ minWidth: 0 }}>
+                <b>{courseName(c)}</b>
+                <div className="faint pl-meta">{n === undefined ? "…" : `${n} ${L(n === 1 ? "file" : "files", "tệp")}`}</div>
+              </div>
+              <Button sm variant="ghost" onClick={() => onPick(c.id)} aria-label={L(`Open ${courseName(c)}`, `Mở ${courseName(c)}`)}>
+                {L("Open", "Mở")}
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** Textbooks of every course, grouped by course. */
+function BooksOverview({ courses, onPick, onCount }: { courses: PickCourse[]; onPick: (id: string) => void; onCount: (n: number) => void }) {
+  const L = useL();
+  const ids = courses.map((c) => c.id).join("|");
+  const all = useAsync(() => Promise.all(courses.map((c) => loadCourseBooks(c.id))), [ids]);
+  useEffect(() => {
+    if (all.data) onCount(sum(all.data.map((r) => r.books.length)));
+  }, [all.data, onCount]);
+  return (
+    <>
+      <div className="row pl-bar">
+        <CoursePicker id="" onChange={onPick} courses={courses} />
+      </div>
+      {all.error ? (
+        <Alert tone="red" action={<Button sm onClick={all.reload}>{L("Retry", "Thử lại")}</Button>}>
+          {all.error}
+        </Alert>
+      ) : !all.data ? (
+        <div role="status" aria-label={L("Loading textbooks…", "Đang tải sách…")}>
+          <Skeleton height={120} />
+        </div>
+      ) : (
+        courses.map((c, i) => (
+          <section key={c.id} aria-label={courseName(c)}>
+            <div className="row between pl-bar">
+              <b>{courseName(c)}</b>
+              <Button sm variant="ghost" onClick={() => onPick(c.id)}>
+                {L("Open", "Mở")}
+              </Button>
+            </div>
+            {all.data![i].books.length ? (
+              <div className="lib-grid">
+                {all.data![i].books.map((b) => (
+                  <div className="lib-row" key={b.id}>
+                    <div style={{ minWidth: 0 }}>
+                      <b>{b.title}</b>
+                      {b.authors && <div className="faint pl-meta">{b.authors}</div>}
+                    </div>
+                    {b.source_page != null && <Chip tone="cite">{L(`Syllabus p.${b.source_page}`, `Đề cương tr.${b.source_page}`)}</Chip>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="faint pl-meta">{L("No textbooks in this syllabus.", "Đề cương chưa có sách giáo khoa.")}</p>
+            )}
+          </section>
+        ))
+      )}
+    </>
   );
 }
 
@@ -117,7 +217,7 @@ const STATUS: Record<string, [string, string, "teal" | "amber" | "red" | undefin
 function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
   const L = useL();
   const toast = useToast();
-  const { id, setPicked, courses } = useCoursePick();
+  const { id, all, setPicked, courses } = useCoursePick();
   const path = "/courses/" + encodeURIComponent(id);
   // The inventory is tagged with its course so a stale one never vouches for another course's filenames.
   const [loaded, setLoaded] = useState<{ path: string; data: Inventory }>();
@@ -231,6 +331,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
         {L("Upload a syllabus first, then add your slides and notes here.", "Hãy tải đề cương lên trước, rồi thêm slide và ghi chú ở đây.")}
       </Empty>
     );
+  if (all) return <MaterialsOverview courses={courses} onPick={setPicked} onCount={onCount} />;
   const title = (nodeId: string) => inv?.nodes.find((n) => n.id === nodeId)?.title;
   return (
     <>
@@ -334,7 +435,7 @@ function MyMaterials({ onCount }: { onCount: (n: number) => void }) {
 
 function Textbooks({ onCount }: { onCount: (n: number) => void }) {
   const L = useL();
-  const { id, setPicked, courses } = useCoursePick();
+  const { id, all, setPicked, courses } = useCoursePick();
   // Tagged with its course: useAsync keeps the previous course's books while the next one loads.
   const books = useAsync(id ? () => loadCourseBooks(id).then((r) => ({ id, ...r })) : null, [id]);
   const data = books.data?.id === id ? books.data : undefined;
@@ -343,6 +444,7 @@ function Textbooks({ onCount }: { onCount: (n: number) => void }) {
   }, [data, onCount]);
   const course = courses.find((c) => c.id === id);
   if (!courses.length) return <Empty title={L("No courses yet", "Chưa có môn học")}>{L("Textbooks come from your syllabus.", "Sách giáo khoa lấy từ đề cương của bạn.")}</Empty>;
+  if (all) return <BooksOverview courses={courses} onPick={setPicked} onCount={onCount} />;
   return (
     <>
       <div className="row pl-bar">

@@ -96,6 +96,27 @@ it("uploads a material from My materials", async () => {
   expect((post?.body as FormData).get("kind")).toBe("material");
 });
 
+it("opens My materials as an all-courses overview and shows a course's files only once it is opened", async () => {
+  const two = [...COURSES, { id: "c2", title: "Operating Systems", code: "CS333" }];
+  renderNight(<Library arg="mine" />, {
+    route: "library",
+    api: api([], (_m, p) => {
+      if (p === "/courses") return two;
+      if (p === "/courses/c1/sources") return [{ id: "p1", file_name: "notes.pdf", page: 1, kind: "material" }];
+      if (p === "/courses/c2/sources") return [];
+      return undefined;
+    }),
+  });
+  const list = await screen.findByLabelText("My materials", { selector: ".lib-grid" });
+  await waitFor(() => expect(within(list).getByText("1 file")).toBeTruthy());
+  expect(within(list).getByText("0 files")).toBeTruthy();
+  expect(screen.queryByText("notes.pdf")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Upload materials" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Open CS163 · Data Structures" }));
+  expect(await screen.findByText("notes.pdf")).toBeTruthy();
+  expect((screen.getByLabelText("Course") as HTMLSelectElement).value).toBe("c1");
+});
+
 it("keeps material uploads off until the file inventory has loaded", async () => {
   const calls: Call[] = [];
   renderNight(<Library arg="mine" />, {
@@ -265,7 +286,11 @@ it("shows only the picked course's textbooks and opens that course's syllabus", 
       return undefined;
     }),
   });
-  expect(await screen.findByText("Introduction to Algorithms")).toBeTruthy();
+  // Several courses open as an overview: every course's textbooks, grouped by course.
+  expect(await screen.findByRole("region", { name: "CS333 · Operating Systems" })).toBeTruthy();
+  expect(screen.getAllByText("Introduction to Algorithms")).toHaveLength(2);
+  fireEvent.change(screen.getByLabelText("Course"), { target: { value: "c1" } });
+  await waitFor(() => expect(screen.getAllByText("Introduction to Algorithms")).toHaveLength(1));
   slow = true;
   fireEvent.change(screen.getByLabelText("Course"), { target: { value: "c2" } });
   expect(await screen.findByRole("status", { name: "Loading textbooks…" })).toBeTruthy();
