@@ -97,3 +97,63 @@ def test_english_reply_is_untouched():
     reply = Companion(provider).reply(context("buddy", language="en"), "I finished studying today")
     assert reply.text == "You did great work today. Do you want to hear a funny story?"
     assert len(provider.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected_pair", "rewritten"),
+    [
+        # "em" addressing the learner must become user_term ("bạn"), NOT self_term ("mình")
+        ("Chào em nhé!", DEFAULT_VIETNAMESE_PRONOUNS, "Chào bạn nhé!"),
+        ("Hôm nay em học tốt lắm!", DEFAULT_VIETNAMESE_PRONOUNS, "Hôm nay bạn học tốt lắm!"),
+        # Under ("chị", "em"): "anh" as self-reference -> "chị" (never "em")
+        ("Để anh giúp em nhé!", VietnamesePronouns("chị", "em"), "Để chị giúp em nhé!"),
+        ("Anh luôn ở đây nghe em kể nè.", VietnamesePronouns("chị", "em"), "Chị luôn ở đây nghe em kể nè."),
+        # Under ("anh", "em"): "chị" as self-reference -> "anh", "chị" as user-address -> "em"
+        ("Chị sẵn sàng giúp em nhé!", VietnamesePronouns("anh", "em"), "Anh sẵn sàng giúp em nhé!"),
+        ("Chào chị nhé!", VietnamesePronouns("anh", "em"), "Chào em nhé!"),
+        ("Hôm nay chị học tốt lắm!", VietnamesePronouns("anh", "em"), "Hôm nay em học tốt lắm!"),
+    ],
+)
+def test_replace_pronouns_is_role_aware_without_inversions(raw, expected_pair, rewritten):
+    assert replace_unchosen_vietnamese_pronouns(raw, expected_pair) == rewritten
+
+
+@pytest.mark.parametrize("message", [
+    "Mình nhớ em quá",
+    "Em nói đúng đó",
+    "Em dễ thương quá",
+])
+def test_calling_mina_em_does_not_infer_chi_em(message):
+    assert resolve_vietnamese_pronouns(message, []) == DEFAULT_VIETNAMESE_PRONOUNS
+
+
+def test_unaccented_chi_and_order_independent_pair_and_learner_self_em():
+    assert resolve_vietnamese_pronouns("goi minh la chi", []) == VietnamesePronouns("em", "chị")
+    assert resolve_vietnamese_pronouns("xưng anh, gọi mình là em", []) == VietnamesePronouns("anh", "em")
+    assert resolve_vietnamese_pronouns("Em mệt quá", []) == VietnamesePronouns("chị", "em")
+
+
+def test_learner_named_anh_does_not_disable_sentence_initial_enforcement():
+    # Sentence-initial "Anh" is a capitalized pronoun, NOT the learner's name.
+    assert has_unchosen_vietnamese_pronoun(
+        "Anh học tốt lắm!", DEFAULT_VIETNAMESE_PRONOUNS, protected_terms=["Anh"]
+    )
+    # Mid-sentence exact-case name "Anh" and multi-word "Quang Anh" stay protected.
+    assert not has_unchosen_vietnamese_pronoun(
+        "Chào Anh nhé!", DEFAULT_VIETNAMESE_PRONOUNS, protected_terms=["Anh"]
+    )
+    assert not has_unchosen_vietnamese_pronoun(
+        "Chào Quang Anh nhé!", DEFAULT_VIETNAMESE_PRONOUNS, protected_terms=["Quang Anh"]
+    )
+    # Learner introducing themselves as "Anh" does not select ("em", "anh").
+    assert (
+        resolve_vietnamese_pronouns("Mình tên là Anh", [], protected_terms=["Anh"])
+        == DEFAULT_VIETNAMESE_PRONOUNS
+    )
+
+
+def test_sentence_initial_em_with_tense_marker_rewrites_as_self_term():
+    replaced = replace_unchosen_vietnamese_pronouns(
+        "Em đã lưu ghi chú giúp anh rồi", DEFAULT_VIETNAMESE_PRONOUNS
+    )
+    assert replaced == "Mình đã lưu ghi chú giúp bạn rồi"

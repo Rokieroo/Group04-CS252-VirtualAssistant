@@ -801,3 +801,223 @@ def test_busy_time_may_run_past_midnight(message, start, end):
     now = datetime(2026, 12, 22, 9, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))
     [action] = parse_companion_actions(message, settings, now, "Asia/Ho_Chi_Minh").actions
     assert (action.payload["starts_at"], action.payload["ends_at"]) == (start, end)
+
+
+# ---------------------------------------------------------------------------
+# Regression tests for decomposed actions package fixes
+# ---------------------------------------------------------------------------
+
+
+def test_multi_clause_availability_merges_into_single_action():
+    settings = _settings()
+    msg = "thêm giờ rảnh sáng thứ 7 8h-11h. thêm giờ rảnh chủ nhật 14h-16h."
+    result = parse_companion_actions(msg, settings, LOCAL_NOW, TZ)
+    assert result.clarification is None
+    assert len(result.actions) == 1
+    action = result.actions[0]
+    assert action.kind == "set_availability"
+    assert len(action.payload["windows"]) == 2
+    assert action.payload["windows"] == [
+        {"starts_at": "2030-01-12T01:00:00Z", "ends_at": "2030-01-12T04:00:00Z"},
+        {"starts_at": "2030-01-13T07:00:00Z", "ends_at": "2030-01-13T09:00:00Z"},
+    ]
+    assert action.payload["keep_sessions"] is True
+
+
+def test_overlapping_availability_merges_via_planner_merge():
+    w1 = AvailabilityWindow(
+        starts_at=datetime(2030, 1, 12, 1, 0, tzinfo=UTC),  # Sat 08:00-10:00 +07
+        ends_at=datetime(2030, 1, 12, 3, 0, tzinfo=UTC),
+    )
+    settings = _settings(availability=(w1,))
+    result = parse_companion_actions("thêm giờ rảnh sáng thứ 7 9h-11h", settings, LOCAL_NOW, TZ)
+    assert len(result.actions) == 1
+    windows = result.actions[0].payload["windows"]
+    # 08:00-10:00 + 09:00-11:00 => single merged 08:00-11:00 window (matches PUT /schedule/availability)
+    assert windows == [
+        {"starts_at": "2030-01-12T01:00:00Z", "ends_at": "2030-01-12T04:00:00Z"},
+    ]
+    assert "tổng 1 khung giờ" in result.actions[0].changes[0].after
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_start", "expected_end"),
+    [
+        # 11pm to 12am (2030-01-08 23:00-24:00 +07 == 16:00-17:00Z)
+        (
+            "I'm busy tomorrow from 11pm to 12am",
+            "2030-01-08T16:00:00Z",
+            "2030-01-08T17:00:00Z",
+        ),
+        (
+            "I'm busy tomorrow from 10pm to 12:30am",
+            "2030-01-08T15:00:00Z",
+            "2030-01-08T17:30:00Z",
+        ),
+        # Vietnamese tối nay 10h đến 12h (2030-01-07 22:00-24:00 +07 == 15:00-17:00Z)
+        (
+            "mình bận tối nay 10h đến 12h",
+            "2030-01-07T15:00:00Z",
+            "2030-01-07T17:00:00Z",
+        ),
+        # Vietnamese "đêm" hours: 1-4h đêm -> AM, 9-11h đêm -> 21-23, 12h đêm -> 0/24
+        (
+            "mình bận ngày mai từ 2h đêm đến 4h đêm",
+            "2030-01-07T19:00:00Z",
+            "2030-01-07T21:00:00Z",
+        ),
+        (
+            "mình bận hôm nay từ 9h đêm đến 11h đêm",
+            "2030-01-07T14:00:00Z",
+            "2030-01-07T16:00:00Z",
+        ),
+        (
+            "mình bận hôm nay từ 10h đêm đến 12h đêm",
+            "2030-01-07T15:00:00Z",
+            "2030-01-07T17:00:00Z",
+        ),
+        # Day-Month English format: "25 Dec"
+        (
+            "I'm busy 25 Dec from 9am to 11am",
+            "2030-12-25T02:00:00Z",
+            "2030-12-25T04:00:00Z",
+        ),
+    ],
+)
+def test_overnight_midnight_dem_and_day_month_parsing(message, expected_start, expected_end):
+    result = parse_companion_actions(message, _settings(), LOCAL_NOW, TZ)
+    assert result.clarification is None
+    assert len(result.actions) == 1
+    assert result.actions[0].kind == "add_busy_block"
+    assert (result.actions[0].payload["starts_at"], result.actions[0].payload["ends_at"]) == (
+        expected_start,
+        expected_end,
+    )
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_kind", "expected_start", "expected_end"),
+    [
+        (
+            "Chị rảnh sáng thứ 7 8h-11h",
+            "set_availability",
+            "2030-01-12T01:00:00Z",
+            "2030-01-12T04:00:00Z",
+        ),
+        (
+            "Tớ bận tối thứ 3 từ 19h đến 21h",
+            "add_busy_block",
+            "2030-01-08T12:00:00Z",
+            "2030-01-08T14:00:00Z",
+        ),
+    ],
+)
+def test_declarative_chi_and_to_pronouns(message, expected_kind, expected_start, expected_end):
+    result = parse_companion_actions(message, _settings(), LOCAL_NOW, TZ)
+    assert result.clarification is None
+    assert len(result.actions) == 1
+    action = result.actions[0]
+    assert action.kind == expected_kind
+    if expected_kind == "set_availability":
+        assert action.payload["windows"] == [
+            {"starts_at": expected_start, "ends_at": expected_end}
+        ]
+    else:
+        assert (action.payload["starts_at"], action.payload["ends_at"]) == (
+            expected_start,
+            expected_end,
+        )
+
+
+def test_mixed_valid_and_forbidden_or_clarification_preserved():
+    mixed_forbidden = parse_companion_actions(
+        "Turn off weekly reminders. Change my password to NewPass123.",
+        _settings(),
+        LOCAL_NOW,
+        TZ,
+    )
+    assert len(mixed_forbidden.actions) == 1
+    assert mixed_forbidden.actions[0].kind == "update_preferences"
+    assert mixed_forbidden.settings_redirect is not None
+    assert "Settings" in mixed_forbidden.settings_redirect
+
+    mixed_clarify = parse_companion_actions(
+        "Turn off weekly reminders. Change my daily study limit.",
+        _settings(),
+        LOCAL_NOW,
+        TZ,
+    )
+    assert len(mixed_clarify.actions) == 1
+    assert mixed_clarify.clarification is not None
+
+
+def test_busy_and_replan_same_clause_and_same_turn_overrides():
+    # Both busy and replan in ONE clause
+    same_clause = parse_companion_actions(
+        "mình bận tối thứ 3 từ 19h đến 21h và xếp lại lịch học tuần này",
+        _settings(max_daily_minutes=120, weekly_hours=10),
+        LOCAL_NOW,
+        TZ,
+    )
+    assert [a.kind for a in same_clause.actions] == ["add_busy_block", "replan_schedule"]
+    replan_only = same_clause.actions[1]
+    # No-op daily limit diff must be omitted when unchanged
+    assert all(d.before != d.after for d in replan_only.changes)
+
+    # Same-turn daily_limit and weekly_hours overrides thread into replan_schedule
+    threaded = parse_companion_actions(
+        "đổi giới hạn học mỗi ngày thành 90 phút và đổi số giờ học mỗi tuần thành 14 giờ rồi xếp lại lịch học tuần này",
+        _settings(max_daily_minutes=120, weekly_hours=10),
+        LOCAL_NOW,
+        TZ,
+    )
+    assert [a.kind for a in threaded.actions] == ["update_preferences", "replan_schedule"]
+    replan = threaded.actions[1]
+    assert replan.payload["daily_limit_minutes"] == 90
+    assert replan.payload["weekly_limit_minutes"] == 840
+    assert any(d.before == "120 phút" and d.after == "90 phút" for d in replan.changes)
+
+
+def test_opposing_boolean_toggles_in_single_clause():
+    vi = parse_companion_actions(
+        "tắt nhắc nhở hằng tuần và bật hướng dẫn bắt đầu",
+        _settings(weekly_reminder=True, guide_enabled=False),
+        LOCAL_NOW,
+        TZ,
+    )
+    assert vi.clarification is None
+    assert len(vi.actions) == 1
+    assert vi.actions[0].payload == {"weekly_reminder": False, "guide_enabled": True}
+
+    en = parse_companion_actions(
+        "turn off weekly reminders and turn on the getting started guide",
+        _settings(weekly_reminder=True, guide_enabled=False),
+        LOCAL_NOW,
+        TZ,
+    )
+    assert en.clarification is None
+    assert len(en.actions) == 1
+    assert en.actions[0].payload == {"weekly_reminder": False, "guide_enabled": True}
+
+
+def test_range_hyphen_not_negative_and_invalid_timezone_falls_back_to_utc():
+    rng = parse_companion_actions(
+        "Set my daily study limit to 1-2 hours",
+        _settings(),
+        LOCAL_NOW,
+        TZ,
+    )
+    assert rng.clarification is None
+    assert len(rng.actions) == 1
+    assert rng.actions[0].payload == {"max_daily_minutes": 120}
+
+    utc_fallback = parse_companion_actions(
+        "I'm busy tomorrow from 9am to 11am",
+        _settings(),
+        datetime(2030, 1, 7, 10, 0, tzinfo=UTC),
+        "Invalid/Timezone",
+    )
+    assert utc_fallback.clarification is None
+    assert len(utc_fallback.actions) == 1
+    assert utc_fallback.actions[0].payload["starts_at"] == "2030-01-08T09:00:00Z"
+    assert utc_fallback.actions[0].payload["ends_at"] == "2030-01-08T11:00:00Z"

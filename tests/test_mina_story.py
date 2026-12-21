@@ -12,11 +12,16 @@ from sqlalchemy.exc import IntegrityError
 from app.companion.engagement import SCENES
 from app.companion.mina import companion_safety_violation
 from app.companion.story import (
+    StoryError,
+    build_story_state,
+    count_finished_chapters,
     get_chapters,
     get_endings,
     max_affection,
+    reached_best_ending,
     resolve_ending,
     resolve_story_route,
+    validate_choice_submission,
 )
 from assistant.backend.config import Settings
 from assistant.backend.main import create_app
@@ -556,3 +561,84 @@ def test_story_user_isolation_and_daily_limit_and_export_delete(
             ).all()
             == []
         )
+
+
+def test_orphan_beat_id_ignored_in_reached_best_ending_and_state():
+    """Orphan beat IDs must not inflate affection or trigger best ending."""
+    # Answer all valid beats with 0 points (lowest choice), plus a huge orphan beat ID
+    answered: dict[str, tuple[str, int]] = {}
+    expected_points = 0
+    for ch in get_chapters("friendship"):
+        for beat in ch.beats:
+            worst = min(beat.choices, key=lambda c: c.points)
+            answered[beat.id] = (worst.id, worst.points)
+            expected_points += worst.points
+    answered["orphan_removed_beat"] = ("a", 99)
+
+    assert reached_best_ending("friendship", answered) is False
+    state = build_story_state(
+        route="friendship",
+        language="en",
+        unlocked_scene_ids={s.id for s in SCENES},
+        answered_choices=answered,
+    )
+    assert state["affection"] == expected_points
+    assert state["all_finished"] is True
+    assert state["ending"]["is_best"] is False
+
+
+def test_answered_chapter_remains_finished_when_unlocked_scenes_shrink():
+    """A chapter whose beats are all answered stays finished even if unlocked_scene_ids shrinks."""
+    chapters = get_chapters("friendship")
+    answered = {}
+    for ch in chapters[:2]:
+        for beat in ch.beats:
+            answered[beat.id] = (beat.choices[0].id, beat.choices[0].points)
+
+    # unlocked_scene_ids shrunk to empty set after finishing chapters 1 and 2
+    finished_count, all_done = count_finished_chapters("friendship", set(answered))
+    assert (finished_count, all_done) == (2, False)
+
+    state = build_story_state(
+        route="friendship",
+        language="en",
+        unlocked_scene_ids=set(),
+        answered_choices=answered,
+    )
+    assert [c["status"] for c in state["chapters"]] == [
+        "finished",
+        "finished",
+        "locked",
+        "locked",
+        "locked",
+    ]
+    assert state["completed_chapters"] == finished_count
+
+
+def test_story_error_uses_pure_domain_codes_without_http_status():
+    """StoryError carries pure code + message (no http_status attribute)."""
+    import pytest
+
+    chapters = get_chapters("friendship")
+    first_beat = chapters[0].beats[0]
+    second_beat = chapters[0].beats[1]
+    locked_beat = chapters[1].beats[0]
+
+    cases = [
+        (set(), {}, "unknown_beat", "a", "not_found"),
+        ({"desk"}, {}, first_beat.id, "invalid", "invalid_choice"),
+        ({"desk"}, {first_beat.id: ("a", 3)}, first_beat.id, "b", "conflict"),
+        ({"desk"}, {}, locked_beat.id, "a", "chapter_locked"),
+        ({"desk"}, {}, second_beat.id, "a", "out_of_order"),
+    ]
+    for unlocked, answered, beat_id, choice_id, expected_code in cases:
+        with pytest.raises(StoryError) as exc_info:
+            validate_choice_submission(
+                route="friendship",
+                unlocked_scene_ids=unlocked,
+                answered_choices=answered,
+                beat_id=beat_id,
+                choice_id=choice_id,
+            )
+        assert exc_info.value.code == expected_code
+        assert not hasattr(exc_info.value, "http_status")

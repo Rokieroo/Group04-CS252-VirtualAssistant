@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-Language = Literal["en", "vi"]
+from app.companion.story import Language
+
 AchievementCategory = Literal["chat", "study", "story"]
 
 
@@ -38,6 +39,14 @@ class AchievementDefinition:
     description_vi: str
     target: int
     measure: Callable[[AchievementFacts], int]
+    target_fn: Callable[[AchievementFacts], int] | None = None
+
+    def resolve_target(self, facts: AchievementFacts) -> int:
+        return self.target_fn(facts) if self.target_fn is not None else self.target
+
+    def format_description(self, target: int, *, vi: bool) -> str:
+        template = self.description_vi if vi else self.description_en
+        return template.format(target=target)
 
 
 ACHIEVEMENTS: tuple[AchievementDefinition, ...] = (
@@ -96,10 +105,11 @@ ACHIEVEMENTS: tuple[AchievementDefinition, ...] = (
         category="story",
         title_en="Full Journey",
         title_vi="Trọn vẹn hành trình",
-        description_en="Finish all 5 story chapters with Mina.",
-        description_vi="Hoàn thành cả 5 chương truyện cùng Mina.",
+        description_en="Finish all {target} story chapters with Mina.",
+        description_vi="Hoàn thành cả {target} chương truyện cùng Mina.",
         target=5,
         measure=lambda f: max(0, f.finished_chapters),
+        target_fn=lambda f: max(1, f.total_chapters),
     ),
     AchievementDefinition(
         id="best_ending",
@@ -147,9 +157,7 @@ def evaluate_achievements(
     newly_unlocked: list[str] = []
 
     for defn in ACHIEVEMENTS:
-        target = (
-            max(1, facts.total_chapters) if defn.id == "all_chapters" else defn.target
-        )
+        target = defn.resolve_target(facts)
         raw_current = defn.measure(facts)
         earned_now = raw_current >= target
         unlocked_at = existing.get(defn.id)
@@ -162,7 +170,7 @@ def evaluate_achievements(
                 "id": defn.id,
                 "category": defn.category,
                 "title": defn.title_vi if vi else defn.title_en,
-                "description": defn.description_vi if vi else defn.description_en,
+                "description": defn.format_description(target, vi=vi),
                 "current": current,
                 "target": target,
                 "unlocked": unlocked,
