@@ -573,10 +573,6 @@ export function Mina({
 
   function choose(next: "walking" | "seated") {
     setMenu(false);
-    if (next === "walking") {
-      placement.current.lift = 0;
-      path.current?.style.setProperty("--mina-lift", "0px");
-    }
     setPose(next);
     writeStoredLauncher(next, placement.current.x);
     launcher.current?.focus({ preventScroll: true });
