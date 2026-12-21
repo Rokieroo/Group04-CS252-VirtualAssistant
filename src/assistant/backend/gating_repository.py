@@ -492,7 +492,7 @@ def sync_checkpoint_score(
 
     Once every answer of a full checkpoint is in, its latest answers score the stage
     like an assessment submit: ``best_test_score`` only rises, and the status follows
-    the same 70% rule (a verified stage is never downgraded). Uses the checkpoint
+    the same ``PASS_THRESHOLD_PCT`` (80%) rule (a verified stage is never downgraded). Uses the checkpoint
     endpoint's pool/membership rules, respects effective prerequisite gates (locked
     stages keep graded attempts without verification), and records downstream unlocks.
     """

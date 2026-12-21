@@ -56,11 +56,19 @@ export function parseCheck(value: unknown, sessionId: string): LearningCheck {
     return { id: q.id, prompt: q.prompt, options, citations };
   });
   if (!unique(questions.map((q) => q.id))) throw invalid();
+  const thresholdPct =
+    typeof value.threshold_pct === "number" &&
+    Number.isFinite(value.threshold_pct) &&
+    value.threshold_pct >= 0 &&
+    value.threshold_pct <= 100
+      ? value.threshold_pct
+      : undefined;
   return {
     id: value.id,
     sessionId,
     title: value.title,
     kind: "subject",
+    ...(thresholdPct !== undefined ? { threshold_pct: thresholdPct } : {}),
     questions,
   };
 }
@@ -90,11 +98,19 @@ export function parseResult(value: unknown, check: LearningCheck): CheckResult {
     return { questionId: e.questionId, text: e.text };
   });
   if (!unique(explanations.map((e) => e.questionId))) throw invalid();
+  const thresholdPct =
+    typeof value.threshold_pct === "number" &&
+    Number.isFinite(value.threshold_pct) &&
+    value.threshold_pct >= 0 &&
+    value.threshold_pct <= 100
+      ? value.threshold_pct
+      : undefined;
   return {
     checkId: check.id,
     sessionId: check.sessionId,
     score: value.score,
     passed: value.passed,
+    ...(thresholdPct !== undefined ? { threshold_pct: thresholdPct } : {}),
     feedback: value.feedback,
     explanations,
   };

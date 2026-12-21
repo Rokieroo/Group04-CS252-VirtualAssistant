@@ -441,7 +441,7 @@ def test_workspace_custom_topic_week_keeps_final_week_exposes_known_and_up_next_
         json={"nodes": [{"title": "Logic", "week": 1, "type": "topic"}]},
     ).json()
     with app.state.database.sessions() as db:
-        # Also verify checkpoint score >= 70% updates program-map progress_pct/verified_passed.
+        # Also verify checkpoint score >= 80% updates program-map progress_pct/verified_passed.
         src = Source(
             id="src-chk-pm",
             course_id=c2["id"],

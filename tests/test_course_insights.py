@@ -499,8 +499,39 @@ def test_insights_exclude_archived_nodes_and_separate_tested_stage_title(app, cl
         last_test_stage_title="Arrays",
     )
     assert "gần nhất về Arrays" in nudge_score["message_vi"]
+    assert "để đạt 80%" in nudge_score["message_vi"]
+    assert "to reach 80%" in nudge_score["message_en"]
     assert "từ lúc mở tài liệu đến lần làm bài đầu tiên" in nudge_score["message_vi"]
     assert "cách đây" not in nudge_score["message_vi"]
+
+    nudge_75 = build_course_insight(
+        course_id="c1",
+        current_week=2,
+        total_stages=2,
+        verified_passed_count=0,
+        self_marked_count=0,
+        remaining_to_pass_stage=2,
+        avg_study_to_test_hours=2.0,
+        last_test_score_pct=75,
+        active_stage_title="Trees",
+        last_test_stage_title="Arrays",
+    )
+    assert nudge_75["tone"] == "nudge"
+    assert "80%" in nudge_75["message_vi"]
+
+    celebrate_80 = build_course_insight(
+        course_id="c1",
+        current_week=2,
+        total_stages=2,
+        verified_passed_count=1,
+        self_marked_count=0,
+        remaining_to_pass_stage=1,
+        avg_study_to_test_hours=2.0,
+        last_test_score_pct=80,
+        active_stage_title="Trees",
+        last_test_stage_title="Arrays",
+    )
+    assert celebrate_80["tone"] == "celebrate"
 
     nudge_delay = build_course_insight(
         course_id="c1",

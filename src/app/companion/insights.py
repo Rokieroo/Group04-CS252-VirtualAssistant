@@ -2,6 +2,8 @@
 
 from typing import Literal
 
+from app.roadmap.gating import PASS_THRESHOLD_PCT
+
 InsightTone = Literal["encourage", "nudge", "celebrate"]
 
 
@@ -19,12 +21,12 @@ def build_course_insight(
     last_test_stage_title: str | None = None,
 ) -> dict:
     """Compute grounded behavioral insight, in Vietnamese and English (#432), from live stage & attempt stats."""
-    if last_test_score_pct is not None and last_test_score_pct >= 70:
+    if last_test_score_pct is not None and last_test_score_pct >= PASS_THRESHOLD_PCT:
         tone: InsightTone = "celebrate"
     elif total_stages > 0 and verified_passed_count >= total_stages:
         tone = "celebrate"
     elif (
-        (last_test_score_pct is not None and last_test_score_pct < 70)
+        (last_test_score_pct is not None and last_test_score_pct < PASS_THRESHOLD_PCT)
         or (avg_study_to_test_hours is not None and avg_study_to_test_hours >= 24)
         or (remaining_to_pass_stage > 0 and self_marked_count > verified_passed_count)
     ):
@@ -60,7 +62,7 @@ def build_course_insight(
                 f"stages of this course (now in Week {current_week})."
             )
     elif tone == "nudge":
-        if last_test_score_pct is not None and last_test_score_pct < 70:
+        if last_test_score_pct is not None and last_test_score_pct < PASS_THRESHOLD_PCT:
             gap_note = (
                 f" (trung bình {round(avg_study_to_test_hours)} giờ từ lúc mở tài liệu đến lần làm bài đầu tiên)"
                 if avg_study_to_test_hours is not None
@@ -74,12 +76,12 @@ def build_course_insight(
             message_vi = (
                 f"Bạn đạt {last_test_score_pct}% ở bài test gần nhất{tested_suffix}{gap_note}. "
                 f"Ôn nhanh 25 phút phần trọng tâm {next_step_label} rồi làm lại "
-                "để đạt 70% mở khóa chặng tiếp theo nhé!"
+                f"để đạt {PASS_THRESHOLD_PCT}% mở khóa chặng tiếp theo nhé!"
             )
             message_en = (
                 f"You scored {last_test_score_pct}% on your latest test{tested_en}{gap_en}. "
                 f"Spend 25 minutes reviewing the key points of {next_step_en}, then try again "
-                "to reach 70% and unlock the next stage!"
+                f"to reach {PASS_THRESHOLD_PCT}% and unlock the next stage!"
             )
         elif self_marked_count > verified_passed_count and remaining_to_pass_stage > 0:
             message_vi = (

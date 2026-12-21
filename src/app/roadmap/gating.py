@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
-PASS_THRESHOLD_PCT = 70
+PASS_THRESHOLD_PCT = 80
 MANUAL_STAGE_STATUSES = frozenset({"in_progress", "self_marked"})
 STAGE_STATUSES = frozenset(
     {
@@ -34,7 +34,11 @@ def resolve_persisted_status(
 ) -> str:
     """Reconcile explicit stage status with legacy known/task/mastery evidence."""
     status = persisted_status or "available"
-    if status == "verified_passed" or known == "tested" or mastery >= 0.7:
+    if (
+        status == "verified_passed"
+        or known == "tested"
+        or mastery >= PASS_THRESHOLD_PCT / 100.0
+    ):
         return "verified_passed"
     if status == "needs_review":
         return "needs_review"

@@ -348,7 +348,7 @@ def test_stage_assessment_endpoint_cites_only_the_learners_material(app, client)
     assert res1.status_code == 200, res1.text
     body1 = res1.json()
     assert body1["node_id"] == hash_node["id"]
-    assert body1["threshold_pct"] == 70
+    assert body1["threshold_pct"] == 80
     assert 3 <= len(body1["questions"]) <= 5
     # Anti-cheat check: zero leaked keys or explanations in HTTP JSON
     raw = res1.text
@@ -907,7 +907,7 @@ def test_stage_assessment_mixed_mode_full_lifecycle_and_anti_cheat(app, client):
     assert "explanation" not in raw
 
     questions = mixed_res.json()["questions"]
-    assert len(questions) == 4
+    assert len(questions) == 5
     assert {q["kind"] for q in questions} == {
         "multiple_choice",
         "true_false",
@@ -991,7 +991,7 @@ def test_stage_assessment_mixed_mode_full_lifecycle_and_anti_cheat(app, client):
     assert pass_body["unlocked_next_node_ids"] == [node_b["id"]]
     with app.state.database.sessions() as db:
         cards = list(db.scalars(select(ReviewCard).where(ReviewCard.node_id == node_a["id"])))
-        assert len(cards) == 4
+        assert len(cards) == 5
 
 
 def test_migration_0037_downgrade_and_upgrade_roundtrip(tmp_path):

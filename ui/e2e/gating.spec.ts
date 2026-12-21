@@ -5,7 +5,7 @@ async function openGraphTab(page: Page) {
   await page.getByRole("tab", { name: "Graph" }).or(page.getByRole("button", { name: "Graph", exact: true })).first().click();
 }
 
-test("Gating: <70% keeps stage locked & offers review, >=70% unlocks and marks mastered (#318)", async ({ page }) => {
+test("Gating: <80% keeps stage locked & offers review, >=80% unlocks and marks mastered (#318)", async ({ page }) => {
   const errors = trackPageErrors(page);
   await page.goto("/#roadmap");
   await openGraphTab(page);
@@ -16,11 +16,11 @@ test("Gating: <70% keeps stage locked & offers review, >=70% unlocks and marks m
   await page.getByRole("dialog", { name: /Stage preview/ }).getByRole("link", { name: /Open stage/ }).click();
   await expect(page).toHaveURL(/#stage\//);
 
-  // Self-marked study cannot bypass the 70% stage gate.
+  // Self-marked study cannot bypass the 80% stage gate.
   const markBtn = page.getByRole("button", { name: "Mark as studied" });
   await expect(markBtn).toBeDisabled();
 
-  // Attempt 1: fail (< 70%) keeps stage locked and directs learner to review sources.
+  // Attempt 1: fail (< 80%) keeps stage locked and directs learner to review sources.
   await page.getByRole("button", { name: "Test me" }).click();
   await page.getByRole("radio", { name: "Only the development team" }).click();
   await page.getByRole("radio", { name: "False" }).click();
@@ -38,7 +38,7 @@ test("Gating: <70% keeps stage locked & offers review, >=70% unlocks and marks m
   await page.getByRole("button", { name: "Back to practice" }).click();
   await expect(markBtn).toBeDisabled();
 
-  // Attempt 2: pass (>= 70%) unlocks mastery.
+  // Attempt 2: pass (>= 80%) unlocks mastery.
   await page.getByRole("button", { name: "Test me" }).click();
   await page.getByRole("radio", { name: /End users, operational staff/ }).click();
   await page.getByRole("radio", { name: "True" }).click();

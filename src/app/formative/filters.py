@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Sequence
+from difflib import SequenceMatcher
 from typing import Protocol, TypeVar
 
 # Issue #532: a model shown a chapter's contents page or the course syllabus asked
@@ -158,11 +159,219 @@ def content_first(passages: Sequence[_P]) -> list[_P]:
     return sorted(passages, key=lambda p: is_overview_page(p.text, p.source_ref))
 
 
+_TYPOGRAPHY_TRANS = str.maketrans(
+    {"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-"}
+)
+_CHOICE_PREFIX_RE = re.compile(r"^\s*(?:[A-Da-d][.)]\s+)")
+_NON_WORD_RE = re.compile(r"[^\w\sÀ-ỹ]+")
+_LEADING_ARTICLE_RE = re.compile(r"^(?:a|an|the|một|các|những)\s+", re.IGNORECASE)
+_QUALITY_TOKEN_RE = re.compile(r"[a-zA-Z0-9_À-ỹ]+")
+_QUALITY_NEGATION_TOKENS = frozenset(
+    {
+        "not",
+        "never",
+        "no",
+        "without",
+        "cannot",
+        "cant",
+        "dont",
+        "doesnt",
+        "didnt",
+        "isnt",
+        "arent",
+        "wont",
+        "không",
+        "chưa",
+        "chẳng",
+    }
+)
+_QUALITY_STOPWORDS = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "and",
+        "or",
+        "of",
+        "to",
+        "in",
+        "for",
+        "with",
+        "on",
+        "at",
+        "by",
+        "is",
+        "are",
+        "was",
+        "were",
+        "của",
+        "và",
+        "các",
+        "một",
+        "những",
+        "cho",
+        "trong",
+        "với",
+    }
+)
+_ALL_OR_NONE_RE = re.compile(
+    r"\b(?:all|none)\s+of\s+(?:the\s+)?(?:above|these|choices|options|answers|statements)\b"
+    r"|\b(?:all|none)\s+(?:of\s+)?(?:the\s+)?(?:choices|options|answers|statements)"
+    r"\s+(?:above\s+)?(?:are\s+)?(?:correct|true|incorrect|false|wrong|apply)\b"
+    r"|\ball\s+are\s+(?:correct|true|valid)\b"
+    r"|\bnone\s+(?:are|is)\s+(?:correct|true|valid)\b"
+    r"|\b(?:both|neither)\s+(?:of\s+the\s+above|[a-d]\s+(?:and|&|nor)\s+[a-d])\b"
+    r"|^(?:both\s+)?[a-d]\s*(?:,|&|\band\b)\s*[a-d](?:\s*(?:,|&|\band\b)\s*[a-d])?(?:\s+only)?$"
+    r"|\btất\s+cả\s+(?:các\s+|những\s+)?(?:đáp\s+án|phương\s+án|câu|ý|lựa\s+chọn|điều)\s+(?:ở\s+)?(?:trên|này)\b"
+    r"|\btất\s+cả\s+(?:(?:các\s+|những\s+)?(?:đáp\s+án|phương\s+án|câu|ý|lựa\s+chọn)\s+)?đều\s+(?:đúng|sai|không\s+đúng)\b"
+    r"|\bkhông\s+(?:có\s+)?(?:đáp\s+án|phương\s+án|câu|ý|lựa\s+chọn|cái)\s+nào\s+(?:đúng|ở\s+trên|trên|phù\s+hợp)\b"
+    r"|\bcả\s+(?:hai|ba|bốn|2|3|4)\s+(?:đáp\s+án|phương\s+án|câu|ý|lựa\s+chọn)(?:\s+(?:trên|đều\s+đúng))?\b"
+    r"|\bcả\s+[a-d]\s*(?:,|và|&)\s*[a-d](?:\s*(?:,|và|&)\s*[a-d])?(?:\s+đều\s+đúng)?\b"
+    r"|\btat\s+ca\s+(?:cac\s+|nhung\s+)?(?:dap\s+an|phuong\s+an|cau|y|lua\s+chon|dieu)\s+(?:o\s+)?(?:tren|nay)\b"
+    r"|\btat\s+ca\s+(?:(?:cac\s+|nhung\s+)?(?:dap\s+an|phuong\s+an|cau|y|lua\s+chon)\s+)?deu\s+(?:dung|sai|khong\s+dung)\b"
+    r"|\bkhong\s+(?:co\s+)?(?:dap\s+an|phuong\s+an|cau|y|lua\s+chon|cai)\s+nao\s+(?:dung|o\s+tren|tren|phu\s+hop)\b",
+    re.IGNORECASE,
+)
+
+# Minimum character length, margin over the longest distractor, and length ratio
+# required to flag a multiple-choice answer as a length giveaway. Short formulas
+# and terms (e.g. "Theta(n log n)" vs "O(n^2)") stay below these thresholds.
+LENGTH_GIVEAWAY_MIN_CHARS = 24
+LENGTH_GIVEAWAY_MIN_DIFF = 15
+LENGTH_GIVEAWAY_MIN_RATIO = 1.6
+
+
+def _norm_choice(text: str) -> str:
+    cleaned = unicodedata.normalize("NFKC", text or "").translate(_TYPOGRAPHY_TRANS)
+    cleaned = _CHOICE_PREFIX_RE.sub("", cleaned)
+    return " ".join(cleaned.split()).casefold().strip(" .,;:!?\"'()")
+
+
+def _canonical_choice_phrase(norm_text: str) -> str:
+    collapsed = " ".join(_NON_WORD_RE.sub(" ", norm_text).split())
+    return _LEADING_ARTICLE_RE.sub("", collapsed).strip()
+
+
+def _choice_has_negation(text: str) -> bool:
+    nfc = unicodedata.normalize("NFC", text or "").replace("'", "").replace("’", "")
+    return any(tok.casefold() in _QUALITY_NEGATION_TOKENS for tok in _QUALITY_TOKEN_RE.findall(nfc))
+
+
+def _token_stem_equal(a: str, b: str) -> bool:
+    if a == b:
+        return True
+    return len(a) >= 4 and len(b) >= 4 and (
+        a + "s" == b or b + "s" == a or a + "es" == b or b + "es" == a
+    )
+
+
+def is_all_or_none_choice(choice: str) -> bool:
+    """True when a choice is an English or Vietnamese 'all/none of the above' option."""
+    norm = _norm_choice(choice)
+    return bool(norm and _ALL_OR_NONE_RE.search(norm))
+
+
+def are_near_duplicate_choices(a: str, b: str) -> bool:
+    """True when two choices are duplicates or near-duplicates (spelling/article/plural variants)."""
+    na, nb = _norm_choice(a), _norm_choice(b)
+    if not na or not nb:
+        return False
+    if na == nb:
+        return True
+    ca, cb = _canonical_choice_phrase(na), _canonical_choice_phrase(nb)
+    if ca and ca == cb:
+        return True
+    if _choice_has_negation(a) != _choice_has_negation(b):
+        return False
+    words_a = ca.split()
+    words_b = cb.split()
+    if words_a and len(words_a) == len(words_b) and all(
+        _token_stem_equal(wa, wb) for wa, wb in zip(words_a, words_b, strict=True)
+    ):
+        return True
+    if min(len(na), len(nb)) >= 12:
+        char_ratio = SequenceMatcher(None, na, nb).ratio()
+        if char_ratio >= 0.90:
+            toks_a = [
+                t for t in _QUALITY_TOKEN_RE.findall(ca) if len(t) >= 2 and t not in _QUALITY_STOPWORDS
+            ]
+            toks_b = [
+                t for t in _QUALITY_TOKEN_RE.findall(cb) if len(t) >= 2 and t not in _QUALITY_STOPWORDS
+            ]
+            if toks_a and toks_b:
+                matched_a = sum(
+                    1 for ta in toks_a if any(_token_stem_equal(ta, tb) for tb in toks_b)
+                )
+                matched_b = sum(
+                    1 for tb in toks_b if any(_token_stem_equal(tb, ta) for ta in toks_a)
+                )
+                union = len(toks_a) + len(toks_b) - min(matched_a, matched_b)
+                jaccard = min(matched_a, matched_b) / max(1, union)
+                if jaccard >= 0.80:
+                    return True
+    return False
+
+
+def is_length_giveaway(choices: Sequence[str], correct_index: int) -> bool:
+    """True when the correct choice is clearly longer than every distractor."""
+    if len(choices) < 2 or correct_index < 0 or correct_index >= len(choices):
+        return False
+    lengths = [len(" ".join((c or "").split())) for c in choices]
+    correct_len = lengths[correct_index]
+    max_distractor = max(length for idx, length in enumerate(lengths) if idx != correct_index)
+    return (
+        correct_len >= LENGTH_GIVEAWAY_MIN_CHARS
+        and (correct_len - max_distractor) >= LENGTH_GIVEAWAY_MIN_DIFF
+        and correct_len >= max_distractor * LENGTH_GIVEAWAY_MIN_RATIO
+    )
+
+
+def mcq_quality_issue(
+    choices: Sequence[str],
+    correct_index: int | None,
+    *,
+    check_length: bool = True,
+) -> str | None:
+    """Return a deterministic quality-gate failure reason for an MCQ, or None when it passes."""
+    if len(choices) < 2 or correct_index is None or not (0 <= correct_index < len(choices)):
+        return "invalid_choices"
+    if any(is_all_or_none_choice(choice) for choice in choices):
+        return "all_or_none_of_the_above"
+    normalized = [_norm_choice(choice) for choice in choices]
+    if len(set(normalized)) != len(normalized):
+        return "duplicate_choice"
+    for idx in range(len(choices)):
+        for other in range(idx + 1, len(choices)):
+            if are_near_duplicate_choices(choices[idx], choices[other]):
+                return "near_duplicate_choice"
+    if check_length and is_length_giveaway(choices, correct_index):
+        return "length_giveaway"
+    return None
+
+
+def passes_mcq_quality_gate(
+    choices: Sequence[str],
+    correct_index: int | None,
+    *,
+    check_length: bool = True,
+) -> bool:
+    """True when an MCQ passes all deterministic distractor and giveaway checks."""
+    return mcq_quality_issue(choices, correct_index, check_length=check_length) is None
+
+
 __all__ = [
+    "LENGTH_GIVEAWAY_MIN_CHARS",
+    "LENGTH_GIVEAWAY_MIN_DIFF",
+    "LENGTH_GIVEAWAY_MIN_RATIO",
+    "are_near_duplicate_choices",
     "content_first",
+    "is_all_or_none_choice",
     "is_contents_line",
     "is_cover_page",
+    "is_length_giveaway",
     "is_meta_question",
     "is_overview_page",
     "is_syllabus_trivia",
+    "mcq_quality_issue",
+    "passes_mcq_quality_gate",
 ]

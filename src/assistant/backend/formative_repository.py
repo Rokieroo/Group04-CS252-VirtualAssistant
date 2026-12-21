@@ -29,6 +29,7 @@ from app.onboarding.frameworks import (
     load_domain_framework,
     node_topics,
 )
+from app.roadmap import PASS_THRESHOLD_PCT
 
 from .catalog_models import NodeMaterial
 from .material_repository import REJECTED
@@ -45,7 +46,7 @@ from .models import (
 
 _WORD_RE = re.compile(r"[a-zA-Z0-9_À-ỹ]{3,}")
 _MAX_PASSAGES = 6
-THRESHOLD_PCT = 70
+THRESHOLD_PCT = PASS_THRESHOLD_PCT
 TIME_LIMIT_SECONDS = 600
 
 

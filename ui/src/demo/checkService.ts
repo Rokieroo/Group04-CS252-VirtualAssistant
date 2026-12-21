@@ -1,5 +1,9 @@
 // Old — retained for legacy demo/reference; not used by the redesigned course journey.
-import type { LearningCheck, LearningCheckService } from "../api/types";
+import {
+  DEFAULT_PASS_THRESHOLD_PCT,
+  type LearningCheck,
+  type LearningCheckService,
+} from "../api/types";
 
 // Public demo only. These answer keys are bundled locally and are NOT secure grading.
 const questionsFor = (courseId: string) =>
@@ -68,6 +72,7 @@ export function createDemoCheckService(): LearningCheckService {
         sessionId: session.id,
         title: "Knowledge check",
         kind: session.courseId === "english" ? "subject" : "workflow-demo",
+        threshold_pct: DEFAULT_PASS_THRESHOLD_PCT,
         questions: keys.map((q, i) => ({
           id: `q${i}`,
           prompt: q.q,
@@ -101,15 +106,17 @@ export function createDemoCheckService(): LearningCheckService {
         ),
       ).length;
       const score = Math.round((correct / entry.keys.length) * 100);
+      const thresholdPct = check.threshold_pct ?? DEFAULT_PASS_THRESHOLD_PCT;
+      const passed = score >= thresholdPct;
       return {
         checkId: check.id,
         sessionId: entry.check.sessionId,
         score,
-        passed: score >= 70,
-        feedback:
-          score >= 70
-            ? "This demo session earns credit once. Retakes do not add extra credit."
-            : "Review the explanations and try again.",
+        passed,
+        threshold_pct: thresholdPct,
+        feedback: passed
+          ? "This demo session earns credit once. Retakes do not add extra credit."
+          : "Review the explanations and try again.",
         explanations: entry.keys.map((q, i) => ({
           questionId: `q${i}`,
           text: q.explanation,

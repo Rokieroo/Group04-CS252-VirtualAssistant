@@ -307,7 +307,7 @@ def test_assessment_submit_drives_adaptive_recommendations_api(app, client, cloc
             )
         }
 
-    # Failing quiz (<70%) recommends basic resource first
+    # Failing quiz (<80%) recommends basic resource first
     fail_sub = client.post(
         f"/api/v1/roadmap-nodes/{node_id}/assessment:submit",
         headers=headers,

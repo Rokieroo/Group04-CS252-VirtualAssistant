@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 import { call } from "../../api/backend";
 import type { CourseInsightsOut } from "../../api/pathlyV1Mock";
+import { DEFAULT_PASS_THRESHOLD_PCT } from "../../api/types";
 import { STUDY_CHANGED } from "./events";
 
 export function reviewPrompt(insight: CourseInsightsOut, courseId: string, k12 = false) {
   if (insight.course_id !== courseId) return "";
   const score = insight.last_test_score_pct;
-  if (typeof score === "number" && score >= 0 && score < 70) {
+  const rawThreshold = (insight as CourseInsightsOut & { threshold_pct?: unknown }).threshold_pct;
+  const threshold =
+    typeof rawThreshold === "number" && Number.isFinite(rawThreshold)
+      ? rawThreshold
+      : DEFAULT_PASS_THRESHOLD_PCT;
+  if (typeof score === "number" && score >= 0 && score < threshold) {
     return k12
       ? "Mình đạt " + score + "% trong bài kiểm tra vừa rồi. Giúp mình ôn lại phần chưa hiểu nhé."
       : "I scored " + score + "% on my last test. Help me review the parts I missed.";

@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.companion import build_course_insight
+from app.roadmap import PASS_THRESHOLD_PCT
 
 from .catalog_models import ExerciseAttempt, NodeExercise
 from .models import (
@@ -231,8 +232,8 @@ def _course_insight_facts(
             (prog is not None and prog.get("status") == "verified_passed")
             or node.status == "verified_passed"
             or node.known == "tested"
-            or (node.best_test_score is not None and node.best_test_score >= 70)
-            or (node_pct is not None and node_pct >= 70 and enough_answers)
+            or (node.best_test_score is not None and node.best_test_score >= PASS_THRESHOLD_PCT)
+            or (node_pct is not None and node_pct >= PASS_THRESHOLD_PCT and enough_answers)
         )
         is_self_marked = (
             not is_verified

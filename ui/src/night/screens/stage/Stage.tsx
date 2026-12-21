@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage } from "../../../api/backend";
 import { fetchNodeExercises } from "../../../api/exercises";
 import { nodeMaterials } from "../../../api/materials";
-import type { RoadmapNode } from "../../../api/types";
+import { DEFAULT_PASS_THRESHOLD_PCT, type RoadmapNode } from "../../../api/types";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { checkKey, readUnsaved } from "../../data/unsaved";
@@ -24,8 +24,6 @@ import { useStageSources } from "./useStageSources";
 
 type Tab = "sources" | "practice" | "files";
 const STUDIED = new Set(["self_marked", "done"]);
-/** The server's pass mark (PASS_THRESHOLD_PCT in src/app/roadmap/gating.py); a check result carries the live value. */
-const PASS_PCT = 70;
 
 /** Stage page (#stage/<roadmapNodeId>): what to study, practice and your files for one stage. */
 export default function Stage({ arg }: { arg?: string }) {
@@ -118,8 +116,12 @@ function StageView({
   }, [node.status, preview]);
 
   const status = override ?? node.status;
+  // Prefer the server's threshold_pct once loaded; fall back to the shared pass mark before then.
+  const [passPct, setPassPct] = useState(DEFAULT_PASS_THRESHOLD_PCT);
   // Mark as studied unlocks once a stage check passed: now (the server's verdict) or before (best score).
-  const [checkPassed, setCheckPassed] = useState(() => (node.best_test_score ?? -1) >= PASS_PCT);
+  const [checkPassed, setCheckPassed] = useState(
+    () => (node.best_test_score ?? -1) >= DEFAULT_PASS_THRESHOLD_PCT,
+  );
   const [checkStart, setCheckStart] = useState(resumeCheck ? 1 : 0);
   const testMe = () => {
     openTab("practice");
@@ -166,6 +168,9 @@ function StageView({
   const onResult = useCallback(
     (r: AssessmentResult) => {
       writes.current++;
+      if (typeof r.threshold_pct === "number" && Number.isFinite(r.threshold_pct)) {
+        setPassPct(r.threshold_pct);
+      }
       if (r.passed) {
         setCheckPassed(true);
         setOverride(r.new_status || "verified_passed");
@@ -205,7 +210,7 @@ function StageView({
         <Button variant="primary" onClick={testMe}>
           {L.testMe}
         </Button>
-        <Button disabled aria-describedby="st-gate" title={L.markGate(PASS_PCT)}>
+        <Button disabled aria-describedby="st-gate" title={L.markGate(passPct)}>
           <svg className="st-lock" viewBox="0 0 16 16" aria-hidden="true">
             <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
             <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
@@ -238,7 +243,7 @@ function StageView({
           <div className="row">{action}</div>
           {gated && (
             <p id="st-gate" className="faint st-gate">
-              {L.markGate(PASS_PCT)}
+              {L.markGate(passPct)}
             </p>
           )}
         </div>

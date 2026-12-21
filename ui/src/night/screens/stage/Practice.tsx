@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { BackendError, errorMessage } from "../../../api/backend";
 import { fetchExercisePointers, fetchNodeExercises, type ExerciseCitation, type ExerciseItem } from "../../../api/exercises";
+import { DEFAULT_PASS_THRESHOLD_PCT } from "../../../api/types";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { checkKey, readUnsaved, useUnsaved } from "../../data/unsaved";
@@ -264,7 +265,11 @@ function StageCheck({
             {L.check} · {result.score_pct}%
           </div>
           <h2 style={{ marginTop: 6 }}>{passed ? L.passed : L.failed}</h2>
-          <p className="muted">{passed ? L.passedSub : L.failedSub(result.threshold_pct ?? data.threshold_pct)}</p>
+          <p className="muted">
+            {passed
+              ? L.passedSub
+              : L.failedSub(result.threshold_pct ?? data.threshold_pct ?? DEFAULT_PASS_THRESHOLD_PCT)}
+          </p>
           {passed && unlocked.length > 0 && (
             <div className="row st-unlocked" data-testid="unlocked">
               <span className="kicker" style={{ color: "var(--teal)" }}>
@@ -367,7 +372,7 @@ function StageCheck({
     <div className="stack">
       <div className="row between">
         <span className="kicker">
-          {L.check} · {data.questions.length} · ≥{data.threshold_pct}%
+          {L.check} · {data.questions.length} · ≥{data.threshold_pct ?? DEFAULT_PASS_THRESHOLD_PCT}%
         </span>
         <Button sm variant="ghost" onClick={onExit}>
           {L.backToPractice}

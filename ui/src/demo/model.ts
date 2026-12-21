@@ -1,4 +1,5 @@
 // Old — retained for legacy demo/reference; not used by the redesigned course journey.
+import { DEFAULT_PASS_THRESHOLD_PCT } from "../api/types";
 import { courses, initialState } from "./fixtures";
 import type { Session, State } from "./domain";
 import { addDays, dateKey, today } from "../time";
@@ -34,9 +35,14 @@ export function saveFuture(s: State, id: string): State {
     ? s
     : { ...s, future: [...s.future, id] };
 }
-export function verify(s: State, id: string, score: number): State {
+export function verify(
+  s: State,
+  id: string,
+  score: number,
+  thresholdPct = DEFAULT_PASS_THRESHOLD_PCT,
+): State {
   if (
-    score < 70 ||
+    score < thresholdPct ||
     s.verified.includes(id) ||
     !s.sessions.some((x) => x.id === id)
   )

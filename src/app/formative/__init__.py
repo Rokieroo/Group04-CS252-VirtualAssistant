@@ -1,15 +1,21 @@
 """Dedicated ADR-004 Option B formative assessment lane (#332)."""
 
 from app.formative.filters import (
+    are_near_duplicate_choices,
     content_first,
+    is_all_or_none_choice,
     is_contents_line,
+    is_length_giveaway,
     is_meta_question,
     is_overview_page,
+    mcq_quality_issue,
+    passes_mcq_quality_gate,
 )
 from app.formative.generator import (
     CHOICE_KINDS,
     DEFAULT_QUESTION_COUNT,
     FORMATIVE_MIXED_SYSTEM_PROMPT,
+    FORMATIVE_OUTLINE_SYSTEM_PROMPT,
     FORMATIVE_SYSTEM_PROMPT,
     MAX_QUESTION_COUNT,
     MIN_QUESTION_COUNT,
@@ -29,6 +35,7 @@ __all__ = [
     "CHOICE_KINDS",
     "DEFAULT_QUESTION_COUNT",
     "FORMATIVE_MIXED_SYSTEM_PROMPT",
+    "FORMATIVE_OUTLINE_SYSTEM_PROMPT",
     "FORMATIVE_SYSTEM_PROMPT",
     "MAX_QUESTION_COUNT",
     "MIN_QUESTION_COUNT",
@@ -37,13 +44,18 @@ __all__ = [
     "FormativeGenerationResult",
     "FormativeQuestion",
     "SourcePassage",
+    "are_near_duplicate_choices",
     "content_first",
     "generate_formative_questions",
     "grade_formative_answer",
+    "is_all_or_none_choice",
     "is_contents_line",
+    "is_length_giveaway",
     "is_meta_question",
     "is_overview_page",
     "is_quote_grounded",
+    "mcq_quality_issue",
     "normalize_for_match",
+    "passes_mcq_quality_gate",
     "verify_grounded_question",
 ]

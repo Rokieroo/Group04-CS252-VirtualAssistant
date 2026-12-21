@@ -36,8 +36,9 @@ describe("learning state invariants", () => {
       baseline: 6,
     });
     expect(verify(s, "past", 50)).toBe(s);
+    expect(verify(s, "past", 75)).toBe(s);
     expect(verify(s, "missing", 100)).toBe(s);
-    const passed = verify(s, "past", 75);
+    const passed = verify(s, "past", 80);
     expect(completion(passed, "english")).toMatchObject({
       verified: 7,
       total: 13,
