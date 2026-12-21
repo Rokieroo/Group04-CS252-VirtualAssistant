@@ -259,6 +259,8 @@ export function MinaStory({
     : null;
   const hasAnyProgress = story.chapters.some((c) => c.beats_completed > 0);
   const nextLocked = story.chapters.find((c) => c.status === "locked");
+  // Every open chapter is played. How to open the next one is the app's to say, not Mina's.
+  const waiting = !reaction && !recapChapter && !story.current_beat && !story.all_finished;
 
   return (
     <section
@@ -399,17 +401,23 @@ export function MinaStory({
             <div className="mina-story-dialogue" ref={line} tabIndex={-1}>
               <span className="mina-story-speaker">Mina</span>
               <p className="mina-story-line">
-                {nextLocked
-                  ? (vi
-                      ? `Hoàn thành thêm chặng học để mở khóa chương tiếp theo: ${nextLocked.title}. (${nextLocked.unlock_hint})`
-                      : `Keep studying to unlock the next chapter: ${nextLocked.title}. (${nextLocked.unlock_hint})`)
-                  : (vi
-                      ? "Bạn đã đi hết các chương đã mở hiện tại!"
-                      : "You’ve finished every unlocked chapter so far!")}
+                {vi
+                  ? "Chuyện hôm nay mình dừng ở đây nhé. Cảm ơn bạn đã ngồi cùng mình!"
+                  : "Let’s pause the story here for today. Thanks for sitting with me!"}
               </p>
             </div>
           )}
         </div>
+      )}
+
+      {waiting && nextLocked && (
+        <p className="mina-story-next" role="note">
+          <span aria-hidden="true">🔒</span>
+          <span>
+            <strong>{vi ? "Chương tiếp theo" : "Next chapter"}: {nextLocked.title}</strong>
+            <small>{nextLocked.unlock_hint}</small>
+          </span>
+        </p>
       )}
 
       <div className="mina-story-chapters">
@@ -450,7 +458,7 @@ export function MinaStory({
                     </button>
                   )}
                 </div>
-                {chapter.id === nextLocked?.id && (
+                {!waiting && chapter.id === nextLocked?.id && (
                   <p className="mina-story-chapter-hint">{chapter.unlock_hint}</p>
                 )}
               </li>

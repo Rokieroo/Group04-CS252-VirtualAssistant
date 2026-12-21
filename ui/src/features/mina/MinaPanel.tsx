@@ -64,6 +64,11 @@ export function MinaPanel({
     requestAnimationFrame(() => launcher.current?.focus({ preventScroll: true }));
   }
 
+  // Story and Achievements need the room of #chat; the small panel only chats.
+  useEffect(() => {
+    if (!docked) setActiveView("chat");
+  }, [docked]);
+
   function toggleView(view: Exclude<PanelView, "chat">) {
     setActiveView((current) => (current === view ? "chat" : view));
   }
@@ -93,7 +98,7 @@ export function MinaPanel({
         minimize();
       }}>
       <header>
-        <button
+        {docked && <><button
           type="button"
           className="mina-header-feature-btn"
           aria-label={storyLabel}
@@ -112,7 +117,7 @@ export function MinaPanel({
           onClick={() => toggleView("achievements")}
         >
           <span aria-hidden="true">★</span>
-        </button>
+        </button></>}
         <span className="mina-panel-slot" ref={setActions} />
         {(docked ? onCollapse : onExpand) && (
           <button type="button" onClick={docked ? onCollapse : onExpand}

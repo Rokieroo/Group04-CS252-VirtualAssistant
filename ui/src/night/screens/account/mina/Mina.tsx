@@ -300,11 +300,12 @@ export default function Mina() {
   }, [app.session, started, load]);
 
   useEffect(() => {
-    if (isOff && activeView !== "chat") {
+    // Story and Achievements need the room of #chat; the small panel only chats.
+    if ((isOff || !docked) && activeView !== "chat") {
       setActiveView("chat");
       setStorySceneId(null);
     }
-  }, [isOff, activeView]);
+  }, [isOff, docked, activeView]);
 
   const prevView = useRef(activeView);
   useEffect(() => {
@@ -692,7 +693,7 @@ export default function Mina() {
             </div>
           </div>
         )}
-        {!isOff && (
+        {docked && !isOff && (
           <div className="acc-mina-tabs">
             <button
               type="button"

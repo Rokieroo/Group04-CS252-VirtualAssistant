@@ -208,3 +208,14 @@ it.each(["friendship", "romance"] as const)("draws one Mina inside a scene of he
   }
   expect(pictures.size).toBe(5);
 });
+
+it("keeps the unlock hint out of Mina's mouth when the open chapters are done", async () => {
+  const story = sampleStory({ current_beat: null, current_chapter_id: null, completed_chapters: 1 });
+  story.chapters[0] = { ...story.chapters[0], status: "finished", beats_completed: 3 };
+  vi.mocked(call).mockResolvedValueOnce(story);
+  const { container } = render(<MinaStory />);
+  const note = await screen.findByRole("note");
+  expect(note.textContent).toContain("Next chapter: Campus Café Hangout");
+  expect(screen.getAllByText(/Unlocked after 5/)).toHaveLength(1);
+  expect(container.querySelector(".mina-story-dialogue")!.textContent).not.toMatch(/unlock/i);
+});

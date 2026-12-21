@@ -187,6 +187,9 @@ it("goes full screen on #chat and back to the page it came from", async () => {
   const view = renderNight(<Mina />, { api: minaApi({ ...adult, girlfriend_access: "hidden" }, "hidden") });
   fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
   fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
+  // The small panel only chats; Story and Achievements belong to #chat.
+  expect(screen.queryByRole("button", { name: "Story" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Achievements" })).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "Full screen" }));
   expect(location.hash).toBe("#chat");
   // The #chat page docks the same panel: no minimise, a way back instead.
@@ -953,7 +956,8 @@ const sampleAchievements = (newly: string[] = [], language: "en" | "vi" = "en") 
 it("opens Story and Achievements from header buttons, keeps draft on Back and Escape, and shows unlock notice after chat", async () => {
   let achCalls = 0;
   const user = { ...adult, girlfriend_access: "hidden" };
-  renderNight(<Mina />, {
+  renderNight(<><Mina /><ChatPage /></>, {
+    route: "chat",
     api: (m, p, b) => {
       if (p === "/ai/companion/story") return sampleStory("en");
       if (p === "/ai/companion/achievements") {
@@ -963,9 +967,6 @@ it("opens Story and Achievements from header buttons, keeps draft on Back and Es
       return minaApi(user, "hidden")(m, p, b);
     },
   });
-
-  fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
 
   const composer = (await screen.findByRole("textbox", { name: "Message Mina" })) as HTMLTextAreaElement;
   fireEvent.change(composer, { target: { value: "Hello Mina!" } });

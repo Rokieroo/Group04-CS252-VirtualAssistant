@@ -273,11 +273,14 @@ it("opens Story and Achievements inside the panel while preserving chat draft an
   });
 
   const onClose = vi.fn();
-  render(
-    <MinaPanel context={{}} label="Roadmap" hidden={false} onOpen={vi.fn()} onClose={onClose}>
+  const panel = (docked: boolean) => (
+    <MinaPanel context={{}} label="Roadmap" hidden={false} docked={docked} onOpen={vi.fn()} onClose={onClose}>
       <textarea aria-label="Draft" />
-    </MinaPanel>,
+    </MinaPanel>
   );
+  const { rerender } = render(panel(false));
+  expect(screen.queryByRole("button", { name: "Mina’s achievements" })).toBeNull();
+  rerender(panel(true));
 
   const draft = screen.getByLabelText("Draft") as HTMLTextAreaElement;
   fireEvent.change(draft, { target: { value: "keep this chat draft" } });
