@@ -122,8 +122,12 @@ def test_grade_diagnostic_score_pct_reflects_only_mapped_reported_courses():
     assert [b["area"] for b in graded["diagnostic_summary"]["skill_bands"]] == [
         "Introduction to Programming (NMLT)"
     ]
-    assert graded["known_course_ids"] == ["nmlt"]
-    assert [c["framework_course_id"] for c in graded["program_map"]["courses"]] == ["nmlt"]
+    # One right answer proves its topic, not the course (#583).
+    assert graded["known_course_ids"] == []
+    (course,) = graded["program_map"]["courses"]
+    assert course["framework_course_id"] == "nmlt"
+    assert course["tested_topics"] == (mapped_q.topic,)
+    assert course["status"] == "in_progress"
 
 
 @pytest.mark.parametrize(

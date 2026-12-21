@@ -13,6 +13,7 @@ export type SectionTarget = "course" | Tab;
 
 export type WarningGroup = {
   id: string;
+  code: string;
   keys: string[];
   reviewable: boolean;
   target: SectionTarget;
@@ -54,6 +55,25 @@ export function sectionOfPath(
   S: SyLabels,
 ): { target: SectionTarget; label: string } {
   return trySectionOfPath(path, S) ?? { target: "weeks", label: S.weeks };
+}
+
+const COURSE_FIELD_LABELS: Record<string, (S: SyLabels) => string> = {
+  code: (S) => S.courseCode,
+  title: (S) => S.courseTitle,
+  credits: (S) => S.credits,
+  term_start: (S) => S.termStart,
+  term_end: (S) => S.termEnd,
+  language: (S) => S.language,
+};
+
+export function formatCourseFields(paths: string[], S: SyLabels): string {
+  const names: string[] = [];
+  for (const p of paths) {
+    const field = /^course\.([a-z_]+)$/.exec(p.trim())?.[1];
+    const label = field ? COURSE_FIELD_LABELS[field]?.(S) : undefined;
+    if (label && !names.includes(label)) names.push(label);
+  }
+  return names.join(", ");
 }
 
 export function formatWeekPaths(
@@ -164,7 +184,8 @@ export function groupBlocking(
     { collapseReviewable: true },
   ).map((g) => {
     const weekWhere = formatWeekPaths(g.paths, weeks, S);
-    const whereLabel = weekWhere || g.sectionLabel;
+    const courseFields = g.target === "course" ? formatCourseFields(g.paths, S) : "";
+    const whereLabel = weekWhere || (courseFields ? `${g.sectionLabel} (${courseFields})` : g.sectionLabel);
     let text = g.message;
     if (g.code === "missing_source") text = S.missingSourceMsg(whereLabel);
     else if (g.code === "ungrounded_field") text = S.ungroundedMsg(whereLabel);
@@ -174,6 +195,7 @@ export function groupBlocking(
     const keys = [...new Set(g.keys)];
     return {
       id: `${g.code}:${g.target}:${keys.join(",")}`,
+      code: g.code,
       keys,
       reviewable: g.reviewable,
       target: g.target,
@@ -224,6 +246,109 @@ export function normalizeDraft(d: SyllabusDraft): SyllabusDraft {
         return out;
       });
       return { ...w, topics, topic_details: details };
+    }),
+  };
+}
+
+/** Order weeks ascending and merge duplicate week numbers, keeping topics, sources, origin and hidden state. */
+export function sortAndMergeWeeks(
+  weeks: SyllabusDraft["weeks"],
+  moved?: Map<string, string>,
+): SyllabusDraft["weeks"] {
+  const ordered = weeks
+    .map((w, idx) => ({ w, idx }))
+    .sort((a, b) => {
+      const ka = Number.isFinite(a.w.week) ? a.w.week : Number.POSITIVE_INFINITY;
+      const kb = Number.isFinite(b.w.week) ? b.w.week : Number.POSITIVE_INFINITY;
+      return ka - kb || a.idx - b.idx;
+    });
+
+  const merged: SyllabusDraft["weeks"] = [];
+  for (const { w, idx } of ordered) {
+    const details: TopicDetail[] = w.topics.map((_, j) => {
+      const d = w.topic_details?.[j] ?? {};
+      return d.source_page == null && w.source_page != null ? { ...d, source_page: w.source_page } : { ...d };
+    });
+    const prev = merged[merged.length - 1];
+    if (prev && Number.isInteger(w.week) && prev.week === w.week) {
+      const nextTopics = [...prev.topics];
+      const nextDetails: TopicDetail[] = [
+        ...(prev.topic_details ?? prev.topics.map((): TopicDetail => ({}))),
+      ];
+      const at = merged.length - 1;
+      moved?.set(`weeks.${idx}`, `weeks.${at}`);
+      w.topics.forEach((title, j) => {
+        const d = details[j];
+        const norm = title.trim().toLocaleLowerCase();
+        const dupIdx = norm ? nextTopics.findIndex((t) => t.trim().toLocaleLowerCase() === norm) : -1;
+        moved?.set(`weeks.${idx}.topics.${j}`, `weeks.${at}.topics.${dupIdx >= 0 ? dupIdx : nextTopics.length}`);
+        if (dupIdx >= 0) {
+          const cur: TopicDetail = nextDetails[dupIdx] ?? {};
+          nextDetails[dupIdx] = {
+            ...cur,
+            origin: cur.origin === "user_custom" && d.origin !== "user_custom" ? d.origin : cur.origin,
+            source_page: cur.source_page ?? d.source_page,
+            hidden: Boolean(cur.hidden && d.hidden) || undefined,
+          };
+        } else {
+          nextTopics.push(title);
+          nextDetails.push(d);
+        }
+      });
+      const readings =
+        prev.readings || w.readings
+          ? [...new Set([...(prev.readings ?? []), ...(w.readings ?? [])])]
+          : undefined;
+      const estimated =
+        prev.estimated === undefined && w.estimated === undefined
+          ? undefined
+          : Boolean(prev.estimated && w.estimated);
+      merged[merged.length - 1] = {
+        ...prev,
+        topics: nextTopics,
+        topic_details: nextDetails,
+        source_page: prev.source_page ?? w.source_page,
+        ...(readings ? { readings } : {}),
+        ...(estimated !== undefined ? { estimated } : {}),
+      };
+    } else {
+      moved?.set(`weeks.${idx}`, `weeks.${merged.length}`);
+      merged.push({
+        ...w,
+        topics: [...w.topics],
+        topic_details: details,
+        ...(w.readings ? { readings: [...w.readings] } : {}),
+      });
+    }
+  }
+  return merged;
+}
+
+/**
+ * Sort a draft's weeks and keep every "check this value" warning, and the learner's "reviewed"
+ * ticks, on the row they were about.
+ */
+export function sortDraftWeeks(
+  draft: SyllabusDraft,
+): Pick<SyllabusDraft, "weeks" | "warnings" | "reviewed_warnings"> {
+  const moved = new Map<string, string>();
+  const weeks = sortAndMergeWeeks(draft.weeks, moved);
+  const follow = (path: string): string => {
+    const m = /^(weeks\.\d+)(\.topics\.\d+)?(.*)$/.exec(path);
+    if (!m) return path;
+    const topic = m[2] ? moved.get(m[1] + m[2]) : undefined;
+    return topic ? topic + m[3] : (moved.get(m[1]) ?? m[1]) + (m[2] ?? "") + m[3];
+  };
+  const sep = "unverified_field:";
+  return {
+    weeks,
+    warnings: draft.warnings.map((w) =>
+      w.code === "unverified_field" && w.path ? { ...w, path: follow(w.path) } : w,
+    ),
+    ...(draft.reviewed_warnings && {
+      reviewed_warnings: draft.reviewed_warnings.map((k) =>
+        k.startsWith(sep) ? sep + follow(k.slice(sep.length)) : k,
+      ),
     }),
   };
 }

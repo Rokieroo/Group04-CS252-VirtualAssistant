@@ -4,7 +4,7 @@ import { pageRanges } from "../../../api/materials";
 import { editLibrary } from "../../../api/personalLibrary";
 import { sendResourceFeedback } from "../../../api/resources";
 import { Alert, Button, Empty, Skeleton, useToast } from "../../ui/kit";
-import { fetchRecommendations, isHttp, matchRecommendation, recordOpen, sendRecommendationEvent } from "./api";
+import { fetchRecommendations, isHttp, matchRecommendation, recordOpen, sendRecommendationEvent, sendSourceFeedback } from "./api";
 import { useLabels } from "./labels";
 import type { SourceRef } from "./SourcePage";
 import type { SourceItem, StageSources } from "./useStageSources";
@@ -53,16 +53,17 @@ export function Sources({ nodeId, data, onOpenSource, onAddFiles }: { nodeId: st
     }
   };
 
-  // Ranked sources have no feedback/pin route of their own yet (backend gap #432).
   const feedback = async (item: SourceItem, helpful: boolean, report = false) => {
     // One answer per source: a second tap while the first is in flight (or after a thumbs-down)
     // would record it twice and swap in two replacements.
     if (sending.current.has(item.key) || leaving.has(item.key)) return;
     sending.current.add(item.key);
     try {
-      const { replacement } = item.key.startsWith("r:")
-        ? await sendResourceFeedback(item.id, { node_id: nodeId, helpful, ...(report ? { reason: "report" } : {}) })
-        : await rankedFeedback(item, helpful);
+      const { replacement } = report
+        ? await reportSource(item)
+        : item.key.startsWith("r:")
+          ? await sendResourceFeedback(item.id, { node_id: nodeId, helpful })
+          : await rankedFeedback(item, helpful);
       if (helpful) {
         setThumbs((t) => ({ ...t, [item.key]: "up" }));
         toast(L.thanks);
@@ -74,10 +75,21 @@ export function Sources({ nodeId, data, onOpenSource, onAddFiles }: { nodeId: st
       if (replacement) setReplaced(true);
       toast(report ? L.reported : replacement ? L.replaced : L.thanks);
     } catch (e) {
-      toast(errorMessage(e, "Could not save feedback."));
+      toast(errorMessage(e, L.feedbackFailed));
     } finally {
       sending.current.delete(item.key);
     }
+  };
+
+  /** Reports go to POST /roadmap-nodes/{node_id}/sources:feedback so the reason is stored and the source hidden. */
+  const reportSource = async (item: SourceItem): Promise<{ replacement: null }> => {
+    const res = await sendSourceFeedback(nodeId, {
+      source_key: item.sourceKey,
+      helpful: false,
+      reason: "report",
+    });
+    if (!res.hidden) await editLibrary(nodeId, item.sourceKey, { state: "hidden" }).catch(() => undefined);
+    return { replacement: null };
   };
 
   /**

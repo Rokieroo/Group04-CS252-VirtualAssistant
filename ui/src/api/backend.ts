@@ -147,7 +147,7 @@ export class BackendError extends Error {
   ) {
     super(
       status === 0
-        ? "Cannot reach the server. Start the backend and check your connection."
+        ? "Cannot reach Pathly. Check your connection and try again."
         : status === 401
           ? "Your session has ended. Please sign in again."
           : code,

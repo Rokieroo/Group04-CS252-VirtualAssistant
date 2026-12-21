@@ -8,6 +8,7 @@ import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Empty, Head, IconButton, Modal, Seg, Skeleton, useToast } from "../../ui/kit";
+import { scrollBehavior } from "../../ui/motion";
 import {
   addTask,
   checkIn,
@@ -18,16 +19,36 @@ import {
   replan,
   type Activity,
   type ScheduleSnapshot,
+  putAvailability,
 } from "./api";
 import { loadPreferences, readStudyTime, type LearningPreferences } from "../account/studyTime";
 import { useL, useNow, useOpenStage } from "./common";
-import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, parts, rangeLabel, stamp, weekDays } from "./when";
+import { FREE_TIME_KEY, readUnsaved, TASK_KEY, useUnsaved } from "../../data/unsaved";
+import { DEFAULT_HORIZON_WEEKS, expandWeeklyPattern, freeTimeEnding, FreeTimeModal, lastWeeklyPattern } from "./FreeTime";
+import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, parts, rangeLabel, splitIntervalByDays, stamp, weekDays, type DaySegment } from "./when";
+import { formatTodayReason } from "./todayReason";
 
 const H0 = 7;
 const HOURS = 16;
 const PX = 44;
+/** Sessions shorter than this lay title and time on one line; none is drawn shorter than MIN. */
+const SHORT_SESSION_PX = 28;
+const MIN_SESSION_PX = 10;
 
 type Proposal = { request: PlanRequest; plan: Plan };
+type TaskWithNode = Task & { roadmap_node_id?: string | null };
+
+/** Compute the visible hour bounds [startHour, endHour] (default 7..23, expanding up to 0..24). */
+export function calendarHourBounds(segments: readonly DaySegment[]): { startHour: number; endHour: number } {
+  let startHour = H0;
+  let endHour = H0 + HOURS;
+  for (const s of segments) {
+    startHour = Math.min(startHour, Math.max(0, Math.floor(s.from)));
+    endHour = Math.max(endHour, Math.min(24, Math.ceil(s.to)));
+  }
+  return { startHour, endHour };
+}
+
 const overlaps = (a: { starts_at: string; ends_at: string }, b: { starts_at: string; ends_at: string }) =>
   Date.parse(a.starts_at) < Date.parse(b.ends_at) && Date.parse(b.starts_at) < Date.parse(a.ends_at);
 const nowMinute = () => Math.floor(Date.now() / 60000) * 60000;
@@ -53,17 +74,16 @@ export function weekRequest(prefs?: LearningPreferences | null): PlanRequest & {
 }
 
 /** Schedule (#340): today, the week/month calendar, progress, own tasks and replanning. */
-export default function Schedule() {
+export default function Schedule({ arg }: { arg?: string }) {
   const L = useL();
   useCrumb([L("Schedule", "Lịch học")]);
-  const { user, courses, course, vi } = useApp();
+  const { user, vi } = useApp();
   const toast = useToast();
   const tz = user?.timezone;
   const snap = useAsync(() => loadSchedule(), []);
   const today = useAsync(() => fetchToday(), []);
   // The Settings budget; a server without preferences leaves the device copy in charge.
   const prefs = useAsync(() => loadPreferences().catch(() => null), []);
-  const budget = readStudyTime(prefs.data);
   const [view, setView] = useState<"week" | "month">("week");
   const now = useNow();
   const todayKey = parts(now, tz).key;
@@ -81,8 +101,26 @@ export default function Schedule() {
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [taskForm, setTaskForm] = useState<Task | "new" | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const [taskForm, setTaskForm] = useState<Task | "new" | null>(() => {
+    const kept = readUnsaved<KeptTask>(TASK_KEY);
+    return kept ? (kept.task ?? "new") : null;
+  });
   const [checking, setChecking] = useState<Entry | null>(null);
+  // The screen remounts when its #hash argument changes, so the initial state covers #schedule/free-time.
+  const [freeOpen, setFreeOpen] = useState(() => arg === "free-time" || readUnsaved(FREE_TIME_KEY) !== null);
+
+  useEffect(() => {
+    if (!error || !errorRef.current) return;
+    errorRef.current.scrollIntoView?.({ behavior: scrollBehavior(), block: "nearest" });
+    errorRef.current.focus?.({ preventScroll: true });
+  }, [error]);
+
+  const closeFreeTime = () => {
+    setFreeOpen(false);
+    // Drop the argument without a hashchange: navigating would remount the screen and lose a proposal.
+    if (location.hash === href("schedule", "free-time")) history.replaceState(history.state, "", href("schedule"));
+  };
 
   const data = snap.data;
   const taskName = (id: string) => data?.tasks.find((t) => t.id === id)?.title || L("Archived task", "Nhiệm vụ đã lưu trữ");
@@ -138,12 +176,17 @@ export default function Schedule() {
       .flatMap((e) => data.blocks.filter((b) => overlaps(e, b)).map((b) => ({ entry: e, block: b })));
   }, [data, now]);
   const week = weekDays(monday);
+  const freeEnds = data ? freeTimeEnding(data.windows, now) : null;
+  const extendFreeTime = () =>
+    act(async () => {
+      if (!data) return;
+      await putAvailability(expandWeeklyPattern(lastWeeklyPattern(data.windows, tz), Date.now(), tz), true);
+      reloadAll();
+    }, L("Free time extended. Your planned sessions stay.", "Đã gia hạn giờ rảnh. Các phiên đã xếp vẫn giữ nguyên."));
+  const hasAvailability = (data?.windows.length ?? 0) > 0;
   const freeMinutes = (data?.windows ?? [])
     .filter((w) => week.includes(parts(w.starts_at, tz).key))
-    .reduce((n, w) => n + Math.max(0, minutesBetween(w.starts_at, w.ends_at)), 0)
-    // No free windows this week yet: show the budget set in Settings instead of 0.
-    || budget.weeklyHours * 60;
-
+    .reduce((n, w) => n + Math.max(0, minutesBetween(w.starts_at, w.ends_at)), 0);
 
   return (
     <>
@@ -162,16 +205,20 @@ export default function Schedule() {
                 ["month", L("Month", "Tháng")],
               ]}
             />
-            <Button href={href("settings")}>
-              {L("Free time", "Thời gian rảnh")}: {Math.round((freeMinutes / 60) * 10) / 10} h/{L("week", "tuần")}
+            <Button disabled={!data} onClick={() => setFreeOpen(true)}>
+              {hasAvailability
+                ? `${L("Free time", "Thời gian rảnh")}: ${Math.round((freeMinutes / 60) * 10) / 10} h/${L("week", "tuần")}`
+                : L("Set free time", "Đặt giờ rảnh")}
             </Button>
           </>
         }
       />
       {error && (
-        <Alert tone="red" action={<Button sm onClick={() => setError("")}>{L("Dismiss", "Đóng")}</Button>}>
-          {error}
-        </Alert>
+        <div ref={errorRef} tabIndex={-1}>
+          <Alert tone="red" action={<Button sm onClick={() => setError("")}>{L("Dismiss", "Đóng")}</Button>}>
+            {error}
+          </Alert>
+        </div>
       )}
       {snap.error && (
         <Alert tone="red" action={<Button sm onClick={snap.reload}>{L("Retry", "Thử lại")}</Button>}>
@@ -179,7 +226,18 @@ export default function Schedule() {
         </Alert>
       )}
       {proposal ? (
-        <ProposalAlert proposal={proposal} taskName={taskName} tz={tz} busy={busy} onAccept={accept} onKeep={() => { setProposal(null); toast(L("Kept your current plan.", "Đã giữ kế hoạch hiện tại.")); }} />
+        <ProposalAlert
+          proposal={proposal}
+          taskName={taskName}
+          tz={tz}
+          busy={busy}
+          onAccept={accept}
+          onSetFreeTime={() => setFreeOpen(true)}
+          onKeep={() => {
+            setProposal(null);
+            toast(L("Kept your current plan.", "Đã giữ kế hoạch hiện tại."));
+          }}
+        />
       ) : behind > 0 ? (
         <div className="alert lav pl-alert" role="status">
           <span aria-hidden="true">↻</span>
@@ -204,7 +262,21 @@ export default function Schedule() {
           ))}
         </Alert>
       )}
-      <TodayStrip day={today} />
+      {freeEnds !== null && (
+        <Alert
+          icon="i"
+          action={
+            <Button sm disabled={busy} onClick={() => void extendFreeTime()}>
+              {L(`Extend ${DEFAULT_HORIZON_WEEKS} weeks`, `Gia hạn ${DEFAULT_HORIZON_WEEKS} tuần`)}
+            </Button>
+          }
+        >
+          {freeEnds > now
+            ? L(`Your free time runs until ${dayLabel(parts(freeEnds, tz).key, vi, { day: "numeric", month: "long" })}. Extend it to keep planning.`, `Giờ rảnh của bạn chỉ còn đến ${dayLabel(parts(freeEnds, tz).key, vi, { day: "numeric", month: "long" })}. Hãy gia hạn để xếp lịch tiếp.`)
+            : L("Your free time has run out. Extend it with the same weekly times.", "Giờ rảnh của bạn đã hết hạn. Hãy gia hạn với khung giờ như cũ.")}
+        </Alert>
+      )}
+      <TodayStrip day={today} data={data} todayKey={todayKey} tz={tz} taskName={taskName} onPick={setChecking} />
       <Notifications snap={data} onRead={(id) => void act(async () => { await markRead(id); snap.reload(); })} />
       {!data ? (
         !snap.error && (
@@ -236,7 +308,7 @@ export default function Schedule() {
           <WeekCalendar days={week} todayKey={todayKey} nowMs={now} data={data} proposal={proposal} taskName={taskName} onPick={setChecking} />
         </>
       ) : (
-        <MonthCalendar todayKey={todayKey} data={data} taskName={taskName} />
+        <MonthCalendar todayKey={todayKey} data={data} proposal={proposal} taskName={taskName} />
       )}
       {data && (
         <TasksCard
@@ -253,6 +325,23 @@ export default function Schedule() {
               snap.reload();
             }, L("Task status updated.", "Đã cập nhật nhiệm vụ."))
           }
+        />
+      )}
+      {freeOpen && data && (
+        <FreeTimeModal
+          windows={data.windows}
+          tz={tz}
+          onClose={closeFreeTime}
+          onSaved={(cleared) => {
+            closeFreeTime();
+            setProposal(null);
+            toast(
+              cleared
+                ? L("Free time cleared.", "Đã xoá thời gian rảnh.")
+                : L("Free time saved. Plan your week to schedule sessions.", "Đã lưu thời gian rảnh. Hãy xếp lịch tuần để đưa phiên học vào lịch."),
+            );
+            reloadAll();
+          }}
         />
       )}
       {taskForm && data && (
@@ -287,12 +376,41 @@ export default function Schedule() {
   );
 }
 
-function ProposalAlert({ proposal, taskName, tz, busy, onAccept, onKeep }: { proposal: Proposal; taskName: (id: string) => string; tz?: string; busy: boolean; onAccept: () => void; onKeep: () => void }) {
+function ProposalAlert({
+  proposal,
+  taskName,
+  tz,
+  busy,
+  onAccept,
+  onKeep,
+  onSetFreeTime,
+}: {
+  proposal: Proposal;
+  taskName: (id: string) => string;
+  tz?: string;
+  busy: boolean;
+  onAccept: () => void;
+  onKeep: () => void;
+  onSetFreeTime: () => void;
+}) {
   const L = useL();
   const { vi } = useApp();
   const { plan } = proposal;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.scrollIntoView?.({ behavior: scrollBehavior(), block: "nearest" });
+    el.focus?.({ preventScroll: true });
+  }, [proposal]);
   return (
-    <div className="alert lav pl-alert" role="status" aria-label={L("Proposed plan", "Kế hoạch đề xuất")}>
+    <div
+      ref={ref}
+      tabIndex={-1}
+      className="alert lav pl-alert"
+      role={plan.entries.length ? "status" : "alert"}
+      aria-label={L("Proposed plan", "Kế hoạch đề xuất")}
+    >
       <span aria-hidden="true">↻</span>
       <div style={{ flex: 1 }}>
         <b>{plan.entries.length ? L(`New plan: ${plan.entries.length} session${plan.entries.length === 1 ? "" : "s"} (dashed).`, `Kế hoạch mới: ${plan.entries.length} phiên học (nét đứt).`) : L("No new sessions fit.", "Không xếp thêm được phiên nào.")}</b>{" "}
@@ -301,7 +419,7 @@ function ProposalAlert({ proposal, taskName, tz, busy, onAccept, onKeep }: { pro
           .map((e) => `${taskName(e.task_id)} → ${stamp(e.starts_at, tz, vi)}`)
           .join(" · ")}
         {plan.entries.length > 3 && " …"}
-        {!plan.entries.length && " " + L("Add free time in Settings or review your task deadlines.", "Thêm thời gian rảnh trong Cài đặt hoặc xem lại hạn nhiệm vụ.")}
+        {!plan.entries.length && " " + L("Set your free time or review your task deadlines.", "Hãy đặt thời gian rảnh hoặc xem lại hạn nhiệm vụ.")}
         {plan.expired_sessions > 0 && (
           <div className="pl-warn">
             {L(
@@ -319,21 +437,40 @@ function ProposalAlert({ proposal, taskName, tz, busy, onAccept, onKeep }: { pro
       <Button sm disabled={busy} onClick={onKeep}>
         {L("Keep current plan", "Giữ kế hoạch cũ")}
       </Button>
-      {plan.entries.length > 0 && (
+      {plan.entries.length > 0 ? (
         <Button sm variant="primary" disabled={busy} onClick={onAccept}>
           {L("Accept new plan", "Dùng kế hoạch mới")}
+        </Button>
+      ) : (
+        <Button sm variant="primary" disabled={busy} onClick={onSetFreeTime}>
+          {L("Set free time", "Đặt giờ rảnh")}
         </Button>
       )}
     </div>
   );
 }
 
-function TodayStrip({ day }: { day: ReturnType<typeof useAsync<Awaited<ReturnType<typeof fetchToday>>>> }) {
+function TodayStrip({
+  day,
+  data,
+  todayKey,
+  tz,
+  taskName,
+  onPick,
+}: {
+  day: ReturnType<typeof useAsync<Awaited<ReturnType<typeof fetchToday>>>>;
+  data?: ScheduleSnapshot;
+  todayKey: string;
+  tz?: string;
+  taskName: (id: string) => string;
+  onPick: (e: Entry) => void;
+}) {
   const L = useL();
   const { vi } = useApp();
   const openStage = useOpenStage();
   const [error, setError] = useState("");
-  const item = (a: Activity, i: number) => {
+  const item = (a: Activity, i: number, showReason = false) => {
+    const reason = formatTodayReason(a.reason, vi);
     const body = (
       <>
         <i className="dot" style={{ background: a.kind === "review" ? "var(--amber)" : "var(--progress)" }} aria-hidden="true" />
@@ -341,6 +478,7 @@ function TodayStrip({ day }: { day: ReturnType<typeof useAsync<Awaited<ReturnTyp
         <span className="faint">
           {a.kind === "review" ? L("review", "ôn tập") + " · " : ""}
           {a.minutes} {L("min", "phút")}
+          {showReason && reason ? ` · ${reason}` : ""}
         </span>
       </>
     );
@@ -349,7 +487,7 @@ function TodayStrip({ day }: { day: ReturnType<typeof useAsync<Awaited<ReturnTyp
         key={i}
         className="today-item"
         href={href("stage", a.node_id)}
-        title={a.reason}
+        title={reason}
         onClick={(e) => {
           e.preventDefault();
           setError("");
@@ -359,11 +497,11 @@ function TodayStrip({ day }: { day: ReturnType<typeof useAsync<Awaited<ReturnTyp
         {body}
       </a>
     ) : a.kind === "review" ? (
-      <a key={i} className="today-item" href={href("review")} title={a.reason}>
+      <a key={i} className="today-item" href={href("review")} title={reason}>
         {body}
       </a>
     ) : (
-      <span key={i} className="today-item" title={a.reason}>
+      <span key={i} className="today-item" title={reason}>
         {body}
       </span>
     );
@@ -376,21 +514,55 @@ function TodayStrip({ day }: { day: ReturnType<typeof useAsync<Awaited<ReturnTyp
     );
   if (!day.data) return <Skeleton height={52} />;
   const d = day.data;
+  const todayNodeIds = new Set(d.items.filter((a) => a.kind === "study" && a.node_id).map((a) => a.node_id!));
+  const extraSessions = (data?.entries ?? []).filter((e) => {
+    if (e.status !== "planned" && e.status !== "completed") return false;
+    if (parts(e.starts_at, tz).key !== todayKey) return false;
+    const task = data?.tasks.find((t) => t.id === e.task_id) as TaskWithNode | undefined;
+    if (e.status === "planned" && task?.roadmap_node_id && todayNodeIds.has(task.roadmap_node_id)) return false;
+    return true;
+  });
+  const entryMinutes = (e: Entry) =>
+    e.status === "completed" && e.actual_minutes > 0 ? e.actual_minutes : Math.max(0, minutesBetween(e.starts_at, e.ends_at));
+  const extraMinutes = extraSessions.reduce((n, e) => n + entryMinutes(e), 0);
+  const totalMinutes = d.total_minutes + extraMinutes;
+  const freeMinutes = d.free_minutes + extraMinutes;
+  const hasAny = d.items.length > 0 || extraSessions.length > 0;
   return (
     <div className="card tight today-strip" aria-label={L("Daily plan", "Kế hoạch hôm nay")}>
       <span className="kicker">
         {L("Today", "Hôm nay")} · {dayLabel(d.day, vi, { weekday: "short", day: "numeric", month: "short" })}
       </span>
-      {d.items.length ? d.items.map(item) : <span className="muted" style={{ fontSize: 13 }}>{L("No sessions planned for today.", "Chưa có phiên học nào cho hôm nay.")}</span>}
+      {hasAny ? (
+        <>
+          {d.items.map((a, i) => item(a, i))}
+          {extraSessions.map((e) => {
+            const mins = entryMinutes(e);
+            const start = fmtH(parts(e.starts_at, tz).h);
+            return (
+              <button key={e.id} type="button" className="today-item pl-today-btn" onClick={() => onPick(e)}>
+                <i className="dot" style={{ background: e.status === "completed" ? "var(--teal)" : "var(--lav)" }} aria-hidden="true" />
+                <span className="wiki">{taskName(e.task_id)}</span>
+                <span className="faint">
+                  {start} · {mins} {L("min", "phút")}
+                  {e.status === "completed" ? ` · ${L("done", "xong")}` : ""}
+                </span>
+              </button>
+            );
+          })}
+        </>
+      ) : (
+        <span className="muted" style={{ fontSize: 13 }}>{L("No sessions planned for today.", "Chưa có phiên học nào cho hôm nay.")}</span>
+      )}
       <span className="faint" style={{ fontSize: 12.5 }}>
-        {L(`${d.total_minutes} of ${d.free_minutes} free minutes planned`, `Đã xếp ${d.total_minutes}/${d.free_minutes} phút rảnh`)}
+        {L(`${totalMinutes} of ${freeMinutes} free minutes planned`, `Đã xếp ${totalMinutes}/${freeMinutes} phút rảnh`)}
       </span>
       {d.deferred.length > 0 && (
         <details className="deferred">
           <summary className="muted">
             {L("Deferred", "Hoạt động dời lại")} ({d.deferred.length})
           </summary>
-          <div className="pl-deferred">{d.deferred.map(item)}</div>
+          <div className="pl-deferred">{d.deferred.map((a, i) => item(a, i, true))}</div>
         </details>
       )}
       {error && (
@@ -438,16 +610,32 @@ function WeekCalendar({
   const { user, vi } = useApp();
   const tz = user?.timezone;
   const wrap = useRef<HTMLDivElement>(null);
+
+  const split = useMemo(() => {
+    const winSegs = data.windows.flatMap((w) => splitIntervalByDays(w, days, tz).map((seg) => ({ w, seg })));
+    const blockSegs = data.blocks.flatMap((b) => splitIntervalByDays(b, days, tz).map((seg) => ({ b, seg })));
+    const entrySegs = data.entries.flatMap((e) => splitIntervalByDays(e, days, tz).map((seg) => ({ e, seg })));
+    const propSegs = (proposal?.plan.entries ?? []).flatMap((e, i) => splitIntervalByDays(e, days, tz).map((seg) => ({ e, i, seg })));
+    const allSegs = [
+      ...winSegs.map((x) => x.seg),
+      ...blockSegs.map((x) => x.seg),
+      ...entrySegs.map((x) => x.seg),
+      ...propSegs.map((x) => x.seg),
+    ];
+    const { startHour, endHour } = calendarHourBounds(allSegs);
+    return { winSegs, blockSegs, entrySegs, propSegs, startHour, endHour, hours: endHour - startHour };
+  }, [data, proposal, days, tz]);
+
   useEffect(() => {
-    if (wrap.current) wrap.current.scrollTop = (16 - H0) * PX;
+    if (wrap.current) wrap.current.scrollTop = Math.max(0, (16 - split.startHour) * PX);
+    // Scroll once on initial mount to the afternoon/evening study hours.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const place = (w: { starts_at: string; ends_at: string }) => {
-    const p = parts(w.starts_at, tz);
-    const h1 = p.h + minutesBetween(w.starts_at, w.ends_at) / 60;
-    // Sessions outside the visible hours stay visible at the top or bottom edge.
-    const top = Math.min(Math.max(p.h, H0), H0 + HOURS - 0.75);
-    const bottom = Math.max(Math.min(h1, H0 + HOURS), top + 0.75);
-    return { key: p.key, from: p.h, to: h1, style: { top: (top - H0) * PX + 2, height: (bottom - top) * PX - 4 } };
+
+  const placeSeg = (seg: DaySegment) => {
+    const top = (seg.from - split.startHour) * PX + 1;
+    const height = Math.max(MIN_SESSION_PX, (seg.to - seg.from) * PX - 2);
+    return { style: { top, height }, short: height < SHORT_SESSION_PX };
   };
   const now = parts(nowMs, tz);
   const ws = days;
@@ -465,56 +653,67 @@ function WeekCalendar({
         </div>
         <div className="cal-row" role="row">
           <div className="times" aria-hidden="true">
-            {Array.from({ length: HOURS }, (_, i) => (
-              <div key={i}>{H0 + i}:00</div>
+            {Array.from({ length: split.hours }, (_, i) => (
+              <div key={split.startHour + i}>{split.startHour + i}:00</div>
             ))}
           </div>
           {ws.map((d) => (
-            <div key={d} className="day" style={{ height: HOURS * PX }} role="gridcell" aria-label={dayLabel(d, vi, { weekday: "long", day: "numeric", month: "long" })}>
-              {data.windows.map((w) => {
-                const p = place(w);
-                return p.key === d && p.from < H0 + HOURS && p.to > H0 ? <div key={w.id} className="free" style={{ top: p.style.top - 2, height: p.style.height + 4 }} title={L("Free time", "Thời gian rảnh")} /> : null;
+            <div key={d} className="day" style={{ height: split.hours * PX }} role="gridcell" aria-label={dayLabel(d, vi, { weekday: "long", day: "numeric", month: "long" })}>
+              {split.winSegs.map(({ w, seg }, idx) => {
+                if (seg.day !== d) return null;
+                const box = placeSeg(seg);
+                return <div key={`${w.id}-${idx}`} className="free" style={{ top: box.style.top - 1, height: box.style.height + 2 }} title={L("Free time", "Thời gian rảnh")} />;
               })}
-              {data.blocks.map((b) => {
-                const p = place(b);
-                return p.key === d ? (
-                  <div key={b.id} className="sess exam pl-class" style={p.style}>
+              {split.blockSegs.map(({ b, seg }, idx) => {
+                if (seg.day !== d) return null;
+                const box = placeSeg(seg);
+                return (
+                  <div key={`${b.id}-${idx}`} className={`sess exam pl-class${box.short ? " pl-sess-short" : ""}`} style={box.style}>
                     <b>{b.title}</b>
                     <small>
-                      {fmtH(p.from)}–{fmtH(p.to)} · {L("busy", "bận")}
+                      {fmtH(seg.from)}–{fmtH(seg.to)} · {L("busy", "bận")}
                     </small>
                   </div>
-                ) : null;
+                );
               })}
-              {data.entries.map((e) => {
-                const p = place(e);
-                if (p.key !== d) return null;
+              {split.entrySegs.map(({ e, seg }, idx) => {
+                if (seg.day !== d) return null;
+                const box = placeSeg(seg);
                 const late = e.status === "planned" && Date.parse(e.ends_at) < nowMs;
                 const cls = e.status === "completed" ? "st-done" : e.status === "missed" || late ? "missed" : "st-available";
                 const conflict = e.status === "planned" && data.blocks.some((b) => overlaps(e, b));
                 const label = e.status === "completed" ? L("done", "xong") : e.status === "missed" ? L("missed", "đã lỡ") : late ? L("check in", "điểm danh") : "";
                 return (
-                  <button key={e.id} type="button" className={`sess pl-sess ${cls}${conflict ? " conflict" : ""}`} style={p.style} onClick={() => onPick(e)}>
+                  <button
+                    key={`${e.id}-${idx}`}
+                    type="button"
+                    className={`sess pl-sess ${cls}${conflict ? " conflict" : ""}${box.short ? " pl-sess-short" : ""}`}
+                    style={box.style}
+                    onClick={() => onPick(e)}
+                  >
                     <b>{taskName(e.task_id)}</b>
                     <small>
-                      {fmtH(p.from)}–{fmtH(p.to)}
+                      {fmtH(seg.from)}–{fmtH(seg.to)}
                       {label && ` · ${label}`}
                     </small>
                   </button>
                 );
               })}
-              {proposal?.plan.entries.map((e, i) => {
-                const p = place(e);
-                return p.key === d ? (
-                  <div key={"g" + i} className="sess st-available ghost" style={p.style}>
+              {split.propSegs.map(({ e, i, seg }, idx) => {
+                if (seg.day !== d) return null;
+                const box = placeSeg(seg);
+                return (
+                  <div key={`g${i}-${idx}`} className={`sess st-available ghost${box.short ? " pl-sess-short" : ""}`} style={box.style}>
                     <b>{taskName(e.task_id)}</b>
                     <small>
-                      {fmtH(p.from)}–{fmtH(p.to)} · {L("proposed", "đề xuất")}
+                      {fmtH(seg.from)}–{fmtH(seg.to)} · {L("proposed", "đề xuất")}
                     </small>
                   </div>
-                ) : null;
+                );
               })}
-              {d === now.key && now.h >= H0 && now.h <= H0 + HOURS && <div className="now-line" style={{ top: (now.h - H0) * PX }} title={`${L("Now", "Bây giờ")} · ${fmtH(now.h)}`} />}
+              {d === now.key && now.h >= split.startHour && now.h <= split.endHour && (
+                <div className="now-line" style={{ top: (now.h - split.startHour) * PX }} title={`${L("Now", "Bây giờ")} · ${fmtH(now.h)}`} />
+              )}
             </div>
           ))}
         </div>
@@ -523,7 +722,17 @@ function WeekCalendar({
   );
 }
 
-function MonthCalendar({ todayKey, data, taskName }: { todayKey: string; data: ScheduleSnapshot; taskName: (id: string) => string }) {
+function MonthCalendar({
+  todayKey,
+  data,
+  proposal,
+  taskName,
+}: {
+  todayKey: string;
+  data: ScheduleSnapshot;
+  proposal: Proposal | null;
+  taskName: (id: string) => string;
+}) {
   const L = useL();
   const { user, vi } = useApp();
   const tz = user?.timezone;
@@ -535,8 +744,14 @@ function MonthCalendar({ todayKey, data, taskName }: { todayKey: string; data: S
   const start = mondayOf(first);
   const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
   const shown = cells[35].slice(0, 7) === month ? cells : cells.slice(0, 35);
-  const events = new Map<string, { label: string; exam?: boolean }[]>();
-  const push = (key: string, ev: { label: string; exam?: boolean }) => events.set(key, [...(events.get(key) ?? []), ev]);
+  const events = new Map<string, { label: string; title: string; exam?: boolean; ghost?: boolean }[]>();
+  const push = (key: string, ev: { label: string; title?: string; exam?: boolean; ghost?: boolean }) =>
+    events.set(key, [...(events.get(key) ?? []), { ...ev, title: ev.title ?? ev.label }]);
+  for (const e of proposal?.plan.entries ?? []) {
+    const p = parts(e.starts_at, tz);
+    const name = taskName(e.task_id);
+    push(p.key, { label: `${name} · ${fmtH(p.h)}`, title: `${name} · ${fmtH(p.h)} (${L("proposed", "đề xuất")})`, ghost: true });
+  }
   for (const e of data.entries) push(parts(e.starts_at, tz).key, { label: taskName(e.task_id) });
   for (const b of data.blocks) push(parts(b.starts_at, tz).key, { label: b.title, exam: true });
   for (const t of data.tasks) if (t.status !== "completed" && t.status !== "cancelled") push(parts(t.due_at, tz).key, { label: `${L("Due", "Hạn")}: ${t.title}`, exam: true });
@@ -570,7 +785,7 @@ function MonthCalendar({ todayKey, data, taskName }: { todayKey: string; data: S
                   <div className="d">{Number(d.slice(8))}</div>
                   {!out &&
                     evs.slice(0, 3).map((e, i) => (
-                      <div key={i} className={`ev${e.exam ? " exam" : ""}`} title={e.label}>
+                      <div key={i} className={`ev${e.exam ? " exam" : ""}${e.ghost ? " ghost" : ""}`} title={e.title}>
                         {e.label}
                       </div>
                     ))}
@@ -640,10 +855,17 @@ function TasksCard({ tasks, tz, busy, onAdd, onEdit, onPlan, onToggle }: { tasks
   );
 }
 
+/** A task form that was open when the session expired or the page reloaded. */
+type KeptTask = { task: Task | null; values: Record<string, string> };
+
 function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals: { id: string; title: string }[]; onClose: () => void; onSaved: (msg: string) => void }) {
   const L = useL();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [kept] = useState(() => readUnsaved<KeptTask>(TASK_KEY)?.values);
+  const [values, setValues] = useState(kept);
+  const unsaved = useMemo(() => ({ task, values }), [task, values]);
+  useUnsaved(TASK_KEY, unsaved, Boolean(values));
   const title = task ? L("Edit task", "Sửa nhiệm vụ") : L("Add a task", "Thêm nhiệm vụ");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -666,20 +888,24 @@ function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals
   }
   return (
     <Modal title={title} onClose={onClose}>
-      <form className="stack" onSubmit={(e) => void submit(e)}>
+      <form
+        className="stack"
+        onSubmit={(e) => void submit(e)}
+        onChange={(e) => setValues(Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v)])))}
+      >
         <h3>{title}</h3>
         <label className="field">
           {L("Task title", "Tên nhiệm vụ")}
-          <input name="title" required maxLength={200} defaultValue={task?.title} />
+          <input name="title" required maxLength={200} defaultValue={kept?.title ?? task?.title} />
         </label>
         <div className="grid g2">
           <label className="field">
             {L("Minutes", "Số phút")}
-            <input name="minutes" type="number" min={Math.max(1, task?.completed_minutes ?? 1)} max={10080} required defaultValue={task?.duration_minutes ?? 45} />
+            <input name="minutes" type="number" min={Math.max(1, task?.completed_minutes ?? 1)} max={10080} required defaultValue={kept?.minutes ?? task?.duration_minutes ?? 45} />
           </label>
           <label className="field">
             {L("Priority", "Mức ưu tiên")}
-            <select name="priority" defaultValue={String(task?.priority ?? 2)}>
+            <select name="priority" defaultValue={kept?.priority ?? String(task?.priority ?? 2)}>
               <option value="1">{L("High", "Cao")}</option>
               <option value="2">{L("Normal", "Bình thường")}</option>
               <option value="3">{L("Low", "Thấp")}</option>
@@ -690,11 +916,11 @@ function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals
           <div className="grid g2">
             <label className="field">
               {L("Deadline", "Hạn chót")}
-              <input name="due" type="datetime-local" required defaultValue={localAfter(1440)} />
+              <input name="due" type="datetime-local" required defaultValue={kept?.due ?? localAfter(1440)} />
             </label>
             <label className="field">
               {L("Goal", "Mục tiêu")}
-              <select name="goal" defaultValue="">
+              <select name="goal" defaultValue={kept?.goal ?? ""}>
                 <option value="">{L("No goal", "Không có mục tiêu")}</option>
                 {goals.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -727,15 +953,25 @@ function CheckInModal({ entry, title, tz, onClose, onDone }: { entry: Entry; tit
   const L = useL();
   const { vi } = useApp();
   const length = minutesBetween(entry.starts_at, entry.ends_at);
-  const [minutes, setMinutes] = useState(length);
+  const [rawMinutes, setRawMinutes] = useState(String(length));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const early = Date.now() < Date.parse(entry.starts_at);
+  const trimmed = rawMinutes.trim();
+  const parsed = Number(trimmed);
+  const isWhole = /^\d+$/.test(trimmed);
+  const validMinutes = isWhole && parsed >= 1 && parsed <= length;
+  const minutesHint = validMinutes
+    ? ""
+    : trimmed && !isWhole
+      ? L("Enter a whole number of minutes (e.g. 30).", "Hãy nhập số phút là số nguyên (ví dụ: 30).")
+      : L(`Enter a whole number between 1 and ${length} minutes.`, `Hãy nhập số nguyên từ 1 đến ${length} phút.`);
   const send = async (status: "completed" | "missed") => {
+    if (status === "completed" && !validMinutes) return;
     setBusy(true);
     setError("");
     try {
-      await checkIn(entry.id, status, minutes);
+      await checkIn(entry.id, status, status === "completed" ? parsed : undefined);
       onDone(status === "completed" ? L("Progress recorded.", "Đã ghi nhận tiến độ.") : L("Marked missed. Propose a new plan to reschedule.", "Đã đánh dấu lỡ. Hãy xếp lại lịch."));
     } catch (e) {
       setError(errorMessage(e));
@@ -755,8 +991,25 @@ function CheckInModal({ entry, title, tz, onClose, onDone }: { entry: Entry; tit
           <>
             <label className="field">
               {L("Minutes studied", "Số phút đã học")}
-              <input type="number" min={1} max={length} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
+              <input
+                type="number"
+                min={1}
+                max={length}
+                step={1}
+                inputMode="numeric"
+                value={rawMinutes}
+                onChange={(e) => setRawMinutes(e.target.value)}
+              />
             </label>
+            {minutesHint ? (
+              <p role="alert" className="pl-err" style={{ margin: 0 }}>
+                {minutesHint}
+              </p>
+            ) : (
+              <p className="faint" style={{ fontSize: 12, margin: 0 }}>
+                {L(`Whole minutes, 1–${length}.`, `Số phút nguyên, từ 1 đến ${length}.`)}
+              </p>
+            )}
             {early && <p className="faint" style={{ fontSize: 12.5, margin: 0 }}>{L("You can check in once the session starts.", "Bạn có thể điểm danh khi phiên học bắt đầu.")}</p>}
             {error && (
               <p role="alert" className="pl-err">
@@ -770,7 +1023,7 @@ function CheckInModal({ entry, title, tz, onClose, onDone }: { entry: Entry; tit
               <Button disabled={busy || early} onClick={() => void send("missed")}>
                 {L("Missed", "Đã lỡ")}
               </Button>
-              <Button variant="primary" disabled={busy || early || minutes < 1 || minutes > length} onClick={() => void send("completed")}>
+              <Button variant="primary" disabled={busy || early || !validMinutes} onClick={() => void send("completed")}>
                 {L("Complete", "Hoàn thành")}
               </Button>
             </div>

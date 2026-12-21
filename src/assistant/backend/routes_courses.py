@@ -120,8 +120,10 @@ def list_courses(
 @router.patch("/courses/{course_id}", response_model=CourseOut)
 def update_course(course_id: str, data: CourseUpdate, db: DB, user: CurrentUser):
     course = owned_course(db, course_id, user.id)
-    if data.hidden is not None:
-        course.hidden = data.hidden
+    changes = data.model_dump(exclude_none=True)
+    if changes:
+        for key, value in changes.items():
+            setattr(course, key, value)
         db.commit()
         db.refresh(course)
     return course
@@ -358,10 +360,12 @@ def propose_concepts(
     for name, (pages, notes) in decks.items():
         # Each deck revises only what it cites; other decks' concepts stay known by name.
         deck_previous = [{**c, "source_pages": pages_in(c, name)} for c in previous]
-        concepts = extract_concepts(llm, pages, notes, deck_previous)
-        # shortcut: a deck with text but no concepts means every LLM call failed (quota,
-        # network, bad JSON); report it rather than look like an empty deck.
-        if not concepts and (any(pages) or any(notes)):
+        failed: list[list[int]] = []
+        concepts = extract_concepts(llm, pages, notes, deck_previous, failed)
+        # A syllabus or agenda legitimately holds no concept and must not stop the other
+        # files; an empty result after a failed LLM call (quota, network, bad JSON) is
+        # reported rather than shown as an empty deck.
+        if not concepts and failed:
             raise HTTPException(503, "concepts_unavailable")
         save_concepts(db, course_id, concepts, name)
     try:

@@ -62,7 +62,8 @@ async function loadPerformance(courses: Course[]): Promise<Perf[]> {
       const name = courseName(course);
       try {
         const ws = await courseWorkspace(course);
-        return { course, name, data: ws && ws.stages.length ? { est: estimateCourse(ws), mix: statusMix(ws), weeks: masteryByWeek(ws) } : null };
+        const hasTopics = Boolean(ws && ws.stages.some((s) => !s.hidden && s.type !== "milestone"));
+        return { course, name, data: hasTopics && ws ? { est: estimateCourse(ws), mix: statusMix(ws), weeks: masteryByWeek(ws) } : null };
       } catch (e) {
         return { course, name, data: null, error: errorMessage(e) };
       }

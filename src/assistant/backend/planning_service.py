@@ -9,7 +9,7 @@ from inspect import signature
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.planner import WorkItem, build_plan, minutes
@@ -113,8 +113,13 @@ def lock_task_for_edit(db: Session, task_id: str, user_id: str, extra_assignees=
 
 
 def invalidate_future(
-    db: Session, user_id: str, now: datetime, task_id: str | None = None
+    db: Session,
+    user_id: str,
+    now: datetime,
+    task_id: str | None = None,
+    keep_within: list[tuple[datetime, datetime]] | None = None,
 ):
+    """Drop future planned sessions, except those lying wholly inside ``keep_within``."""
     query = delete(ScheduleEntry).where(
         ScheduleEntry.user_id == user_id,
         ScheduleEntry.status == "planned",
@@ -122,6 +127,15 @@ def invalidate_future(
     )
     if task_id is not None:
         query = query.where(ScheduleEntry.task_id == task_id)
+    if keep_within:
+        query = query.where(
+            ~or_(
+                *(
+                    and_(ScheduleEntry.starts_at >= start, ScheduleEntry.ends_at <= end)
+                    for start, end in keep_within
+                )
+            )
+        )
     db.execute(query)
 
 

@@ -58,6 +58,24 @@ function setup(arg?: string) {
 const nodeEl = (c: HTMLElement, id: string) => c.querySelector<SVGGElement>(`.g-node[data-id="${id}"]`)!;
 const panel = (c: HTMLElement) => c.querySelector<HTMLElement>(".kg-panel")!;
 
+it("picks a nearby node on a touch tap without selecting on a pan", async () => {
+  const { container } = setup();
+  await screen.findByRole("button", { name: /^Alpha,/ });
+  const svg = container.querySelector(".kg-svg")!;
+  const vp = container.querySelector(".kg-vp")!;
+  const halo = nodeEl(container, "a").querySelector(".halo")!;
+  const clientX = Number(halo.getAttribute("cx")) + 18;
+  const clientY = Number(halo.getAttribute("cy"));
+  Object.defineProperty(vp, "getScreenCTM", { value: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) });
+  const touch = { clientX, clientY, pointerId: 2, isPrimary: true, pointerType: "touch", button: 0 };
+  fireEvent.pointerDown(svg, touch);
+  fireEvent.pointerMove(svg, { ...touch, clientX: clientX + 30 });
+  fireEvent.pointerUp(svg, touch);
+  expect(container.querySelector(".kg.has-sel")).toBeNull();
+  fireEvent.pointerDown(svg, touch);
+  fireEvent.pointerUp(svg, touch);
+  await waitFor(() => expect(nodeEl(container, "a").classList.contains("sel")).toBe(true));
+});
 it("selecting a node opens the panel without remounting the svg", async () => {
   const { container } = setup();
   const alpha = await screen.findByRole("button", { name: /^Alpha,/ });
@@ -366,4 +384,94 @@ it("drops edit feedback that finishes after another node was opened", async () =
   await new Promise((r) => setTimeout(r, 50));
   expect(within(panel(container)).getByRole("heading", { name: "Gamma" })).toBeTruthy();
   expect(within(panel(container)).queryByText(/is now a prerequisite/)).toBeNull();
+});
+
+it("moves focus into the panel when opened from List view, closes on Escape from anywhere, and returns focus (Bug 12)", async () => {
+  const { container } = setup();
+  await screen.findByRole("button", { name: /^Alpha,/ });
+  fireEvent.click(screen.getByRole("button", { name: "List view" }));
+  fireEvent.click(within(container.querySelector(".kg-list")!).getByRole("button", { name: "Gamma" }));
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Gamma" })).toBeTruthy());
+  expect(document.activeElement).toBe(panel(container));
+
+  // Even if focus moves elsewhere, Escape from anywhere closes the panel and returns focus sensibly.
+  (document.activeElement as HTMLElement)?.blur();
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await waitFor(() => expect(container.querySelector(".kg.has-sel")).toBeNull());
+  expect(document.activeElement).toBe(nodeEl(container, "c"));
+});
+
+it("selects the first match when pressing Enter in Search concepts (Bug 12)", async () => {
+  const { container } = setup();
+  await screen.findByRole("button", { name: /^Alpha,/ });
+  const search = screen.getByRole("searchbox", { name: "Search concepts" });
+  search.focus();
+  fireEvent.change(search, { target: { value: "gam" } });
+  fireEvent.keyDown(search, { key: "Enter" });
+  await waitFor(() => expect(within(panel(container)).getByRole("heading", { name: "Gamma" })).toBeTruthy());
+  expect(nodeEl(container, "c").classList.contains("sel")).toBe(true);
+});
+
+it("translates legend, list view and panel texts into Vietnamese (Bug 13)", async () => {
+  const { container } = renderNight(<KnowledgeGraph arg="a" />, {
+    route: "graph",
+    api: (_m, path) => {
+      if (path === "/me") return { name: "Lan", account_level: "k12" };
+      if (path === "/courses") return [COURSE];
+      if (path === "/courses/c1/roadmaps") return [{ id: "r1", course_id: "c1", title: "CS163", created_at: "2026-01-01", nodes: [] }];
+      if (path === "/roadmaps/r1/graph")
+        return {
+          ...GRAPH,
+          nodes: GRAPH.nodes.map((n) => (n.id === "a" ? { ...n, sources_status: "insufficient" } : n)),
+        };
+      if (path.endsWith("/resources")) return { resources: [] };
+      if (path.endsWith("/sources")) return { sources: [] };
+      return undefined;
+    },
+  });
+
+  // Panel Vietnamese texts
+  await waitFor(() => expect(panel(container)).toBeTruthy());
+  const p = within(panel(container));
+  expect(await p.findByRole("heading", { name: "Alpha" })).toBeTruthy();
+  expect(p.getByText("Đề cương tr.3")).toBeTruthy();
+  expect(p.getByText(/Tuần 1 của CS163/)).toBeTruthy();
+  // Shown once the stage's sources have loaded.
+  expect(await p.findByText("Chưa có nguồn đã kiểm chứng.")).toBeTruthy();
+  expect(p.getByText(/Chúng tôi vẫn đang kiểm tra các nguồn/)).toBeTruthy();
+
+  // Legend Vietnamese texts
+  const legend = container.querySelector(".kg-legend")!;
+  for (const label of ["Đã xong", "Đang học", "Có thể học", "Đang khoá", "Cần ôn lại", "Đã biết"]) {
+    expect(within(legend as HTMLElement).getByText(label)).toBeTruthy();
+  }
+
+  // List view Vietnamese headers, None, caption, and empty filter state
+  fireEvent.click(screen.getByRole("button", { name: "Dạng danh sách" }));
+  const listEl = container.querySelector(".kg-list") as HTMLElement;
+  expect(within(listEl).getByRole("columnheader", { name: "Khái niệm" })).toBeTruthy();
+  expect(within(listEl).getByRole("columnheader", { name: "Tuần" })).toBeTruthy();
+  expect(within(listEl).getByRole("columnheader", { name: "Trạng thái" })).toBeTruthy();
+  expect(within(listEl).getByRole("columnheader", { name: "Thành thạo" })).toBeTruthy();
+  expect(within(listEl).getAllByText("Không có").length).toBeGreaterThan(0);
+  expect(listEl.querySelector("caption")?.textContent).toContain("Các khái niệm theo thứ tự tiên quyết");
+
+  fireEvent.change(screen.getByRole("searchbox", { name: "Tìm khái niệm" }), { target: { value: "zzzzz" } });
+  expect(within(listEl).getByText("Không có khái niệm nào khớp với bộ lọc hiện tại.")).toBeTruthy();
+});
+
+it("uses Vietnamese Retry button in NodePanel when source loading fails (Bug 13)", async () => {
+  const { container } = renderNight(<KnowledgeGraph arg="a" />, {
+    route: "graph",
+    api: (_m, path) => {
+      if (path === "/me") return { name: "Lan", account_level: "k12" };
+      if (path === "/courses") return [COURSE];
+      if (path === "/courses/c1/roadmaps") return [{ id: "r1", course_id: "c1", title: "CS163", created_at: "2026-01-01", nodes: [] }];
+      if (path === "/roadmaps/r1/graph") return GRAPH;
+      if (path.endsWith("/resources") || path.endsWith("/sources")) return Response.json({ detail: "boom" }, { status: 500 });
+      return undefined;
+    },
+  });
+  await waitFor(() => expect(panel(container)).toBeTruthy());
+  expect(await within(panel(container)).findByRole("button", { name: "Thử lại" })).toBeTruthy();
 });

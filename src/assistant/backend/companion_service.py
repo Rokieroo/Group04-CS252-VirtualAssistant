@@ -659,23 +659,31 @@ def companion_status(
         )
         for node in nodes:
             task = tasks_by_node.get(node.id)
-            is_done = node.known is not None or (
-                task is not None and task.status == "completed"
-            )
-            if is_done:
+            # Scenes are earned by study: a passed stage check, a placement question answered
+            # right or a finished session. Ticking "Known" yourself earns none (#578).
+            if not (
+                node.status == "verified_passed"
+                or node.known == "tested"
+                or (task is not None and task.status == "completed")
+            ):
+                continue
+            if node.type == "milestone":
+                done_milestones += 1
+                recent_milestone_title = node.title
+            else:
                 done_nodes += 1
-                if node.type == "milestone":
-                    done_milestones += 1
-                    recent_milestone_title = node.title
 
+    # The app's language: the learner's choice in Settings, else Vietnamese for K-12.
+    language = user.language or ("vi" if user.account_level == "k12" else "en")
     triggers = compute_triggers(
         done_nodes_recent=done_nodes,
         recent_milestone_title=recent_milestone_title,
         streak_days=streak_days,
         missed_sessions_7d=missed_sessions_7d,
         daily_goal_met=daily_goal_met,
+        language=language,
     )
-    unlocks = compute_unlocks(done_nodes, done_milestones, mode)
+    unlocks = compute_unlocks(done_nodes, done_milestones, mode, language)
     return CompanionStatusOut(
         mode=mode,
         personality=user.personality,

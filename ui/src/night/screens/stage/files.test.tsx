@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderNight } from "../../test/renderNight";
+import { useLabels } from "./labels";
 import { MyFiles } from "./MyFiles";
 import { SourcePage } from "./SourcePage";
+import { Sources } from "./Sources";
+import type { StageSources } from "./useStageSources";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
@@ -123,4 +130,210 @@ it("offers a retry when a stage's files cannot be read", async () => {
   fail = false;
   fireEvent.click(retry);
   expect(await screen.findByText("No files for this stage yet.")).toBeTruthy();
+});
+
+it("accepts .txt, omits .md from accept, and maps unsupported file errors to sentences (no raw code)", async () => {
+  vi.stubEnv("VITE_BACKEND_MODE", "api");
+  vi.resetModules();
+  try {
+    const backend = await import("../../../api/backend");
+    backend.installSampleTransport(undefined, false);
+    backend.session.set("tok-files");
+    const uploads: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const p = new URL(String(url), "http://x").pathname.split("/api/v1")[1] ?? "";
+        const m = (init?.method ?? "GET").toUpperCase();
+        if (p === "/me") return Response.json(ME);
+        if (p === "/courses") return Response.json(COURSES);
+        if (p.endsWith("/roadmaps")) return Response.json([]);
+        if (p === "/roadmap-nodes/n1/materials" && m === "GET") return Response.json({ files: [] });
+        if (p === "/courses/c1/sources" && m === "POST") {
+          const file = (init?.body as FormData).get("file") as File;
+          uploads.push(file.name);
+          return Response.json({ file_name: file.name, pages: 1, status: "processed" }, { status: 201 });
+        }
+        if (p === "/courses/c1/sources" && m === "GET")
+          return Response.json([{ id: "t1", file_name: "notes.txt", kind: "material", page: 1, text: "Hello" }]);
+        if (p === "/roadmap-nodes/n1/materials" && m === "POST") return Response.json({ ok: true }, { status: 201 });
+        return Response.json({ detail: "not_found" }, { status: 404 });
+      }),
+    );
+    const { AppDataProvider } = await import("../../data/AppData");
+    const { ToastProvider } = await import("../../ui/kit");
+    const { MyFiles: LiveMyFiles } = await import("./MyFiles");
+    render(
+      <AppDataProvider>
+        <ToastProvider>
+          <LiveMyFiles nodeId="n1" />
+        </ToastProvider>
+      </AppDataProvider>,
+    );
+    const input = (await screen.findByLabelText("Choose files")) as HTMLInputElement;
+    expect(input.accept).toContain(".txt");
+    expect(input.accept).not.toContain(".md");
+
+    // Wait until course loads so the picker is enabled
+    await waitFor(() => expect((screen.getByRole("button", { name: "Choose files" }) as HTMLButtonElement).disabled).toBe(false));
+
+    // .md is rejected client-side with a full sentence, never raw "not_pdf"
+    fireEvent.change(input, { target: { files: [new File(["# hi"], "notes.md", { type: "text/markdown" })] } });
+    const status = await screen.findByRole("status");
+    await waitFor(() => expect(status.textContent).toContain("plain-text (.txt)"));
+    expect(status.textContent).not.toContain("not_pdf");
+    expect(uploads).toEqual([]);
+
+    // .txt uploads cleanly
+    fireEvent.change(input, { target: { files: [new File(["hello"], "notes.txt", { type: "text/plain" })] } });
+    await waitFor(() => expect(uploads).toEqual(["notes.txt"]));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Added 1 file to this stage."));
+  } finally {
+    vi.resetModules();
+  }
+});
+
+it("warns when an uploaded photo returns scanned_pdf instead of showing plain Added 1 file with a green tick", async () => {
+  vi.stubEnv("VITE_BACKEND_MODE", "api");
+  vi.resetModules();
+  try {
+    const backend = await import("../../../api/backend");
+    backend.installSampleTransport(undefined, false);
+    backend.session.set("tok-scan");
+    let attachedFiles: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const p = new URL(String(url), "http://x").pathname.split("/api/v1")[1] ?? "";
+        const m = (init?.method ?? "GET").toUpperCase();
+        if (p === "/me") return Response.json(ME);
+        if (p === "/courses") return Response.json(COURSES);
+        if (p.endsWith("/roadmaps")) return Response.json([]);
+        if (p === "/roadmap-nodes/n1/materials" && m === "GET") return Response.json({ files: attachedFiles });
+        if (p === "/courses/c1/sources" && m === "POST") {
+          attachedFiles = [{ file_name: "board.jpg", status: "attached", pages: [{ source_id: "img1", page: 1 }] }];
+          return Response.json({ file_name: "board.jpg", pages: 1, status: "processed", warning: "scanned_pdf" }, { status: 201 });
+        }
+        if (p === "/courses/c1/sources" && m === "GET")
+          return Response.json([{ id: "img1", file_name: "board.jpg", kind: "material", page: 1, text: "" }]);
+        if (p === "/roadmap-nodes/n1/materials" && m === "POST") return Response.json({ ok: true }, { status: 201 });
+        return Response.json({ detail: "not_found" }, { status: 404 });
+      }),
+    );
+    const { AppDataProvider } = await import("../../data/AppData");
+    const { ToastProvider } = await import("../../ui/kit");
+    const { MyFiles: LiveMyFiles } = await import("./MyFiles");
+    render(
+      <AppDataProvider>
+        <ToastProvider>
+          <LiveMyFiles nodeId="n1" />
+        </ToastProvider>
+      </AppDataProvider>,
+    );
+    await waitFor(() => expect((screen.getByRole("button", { name: "Choose files" }) as HTMLButtonElement).disabled).toBe(false));
+    const input = screen.getByLabelText("Choose files") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(["img"], "board.jpg", { type: "image/jpeg" })] } });
+
+    const matches = await screen.findAllByText(/Saved board\.jpg, but its text could not be read, so it will not be used for questions\./);
+    expect(matches.length).toBeGreaterThan(0);
+    expect(screen.queryByText("Added 1 file to this stage.")).toBeNull();
+    const row = await screen.findByTestId("stage-file");
+    expect(row.textContent).toContain("!");
+    expect(row.textContent).not.toContain("✓");
+  } finally {
+    vi.resetModules();
+  }
+});
+
+it("sends Source Report to POST /roadmap-nodes/{node_id}/sources:feedback with reason and only shows toast on success", async () => {
+  const calls: Call[] = [];
+  let failReport = true;
+  const replaced: string[] = [];
+  const stageSources: StageSources = {
+    loading: false,
+    error: null,
+    items: [
+      {
+        key: "s:src-1",
+        id: "src-1",
+        sourceKey: "src-1",
+        group: "verified",
+        title: "Sorting guide",
+        url: "https://example.edu/sort",
+        domain: "example.edu",
+        format: "article",
+        fmt: "Article",
+        minutes: 10,
+        lang: "EN",
+        score: 88,
+        reason: "Covers merge sort",
+        quote: "",
+        institution: "MIT",
+        license: "CC-BY",
+        pages: [],
+        sourceId: null,
+        pinned: false,
+      },
+    ],
+    ownCount: 0,
+    searching: false,
+    insufficient: false,
+    takenDown: false,
+    reload: () => {},
+    searchAgain: async () => {},
+    replace: (key) => replaced.push(key),
+    setPinned: () => {},
+  };
+
+  renderNight(<Sources nodeId="n1" data={stageSources} onOpenSource={() => {}} onAddFiles={() => {}} />, {
+    route: "stage",
+    api: api(calls, (m, p) => {
+      if (m === "POST" && p === "/roadmap-nodes/n1/sources:feedback") {
+        return failReport ? Response.json({ detail: "server_down" }, { status: 500 }) : Response.json({ status: "ok", hidden: true });
+      }
+      return undefined;
+    }),
+  });
+
+  // First click fails: must NOT show the "re-check" toast and must NOT hide the source.
+  const reportBtn = await screen.findByRole("button", { name: "Report" });
+  fireEvent.click(reportBtn);
+  await waitFor(() => expect(calls.filter((c) => c.path === "/roadmap-nodes/n1/sources:feedback")).toHaveLength(1));
+  expect(screen.queryByText("Thanks. We’ll re-check this source.")).toBeNull();
+  expect(replaced).toEqual([]);
+
+  // Second click succeeds: sends reason "report", shows toast, and hides the source.
+  failReport = false;
+  fireEvent.click(reportBtn);
+  await waitFor(() => expect(screen.getByText("Thanks. We’ll re-check this source.")).toBeTruthy());
+  expect(calls.filter((c) => c.path === "/roadmap-nodes/n1/sources:feedback")[1].body).toEqual({
+    source_key: "src-1",
+    helpful: false,
+    reason: "report",
+  });
+  await waitFor(() => expect(replaced).toEqual(["s:src-1"]));
+});
+
+it("exports accurate practiceLine and AI checkLine labels in English and Vietnamese", async () => {
+  function Probe() {
+    const L = useLabels();
+    return (
+      <div>
+        <p data-testid="p">{L.practiceLine}</p>
+        <p data-testid="c">{L.checkLine}</p>
+      </div>
+    );
+  }
+  renderNight(<Probe />, { api: api([]) });
+  expect(await screen.findByTestId("p")).toBeTruthy();
+  expect(screen.getByTestId("p").textContent).toBe("Every item is copied from a cited source.");
+  expect(screen.getByTestId("p").textContent).not.toContain("never writes");
+  expect(screen.getByTestId("c").textContent).toBe("Questions are written by AI for this stage. Each one cites the page it is based on.");
+  cleanup();
+
+  renderNight(<Probe />, {
+    api: api([], (_m, p) => (p === "/me" ? { ...ME, account_level: "k12" } : undefined)),
+  });
+  await waitFor(() => expect(screen.getByTestId("p").textContent).toBe("Mọi câu đều chép từ nguồn có trích dẫn."));
+  expect(screen.getByTestId("c").textContent).toContain("AI");
 });

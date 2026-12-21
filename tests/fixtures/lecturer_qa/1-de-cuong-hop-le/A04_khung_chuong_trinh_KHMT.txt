@@ -1,0 +1,15 @@
+CHƯƠNG TRÌNH ĐÀO TẠO NGÀNH KHOA HỌC MÁY TÍNH
+Khung chương trình - 8 môn, 29 tín chỉ
+
+Học kỳ 1
+CSC10001 Nhập môn lập trình - 4 tín chỉ
+MTH00010 Giải tích 1 - 4 tín chỉ
+Học kỳ 2
+CSC10002 Kỹ thuật lập trình - 4 tín chỉ - Tiên quyết: CSC10001
+MTH00030 Đại số tuyến tính - 3 tín chỉ
+Học kỳ 3
+CSC10004 Cấu trúc dữ liệu và giải thuật - 4 tín chỉ - Tiên quyết: CSC10002
+CSC10006 Cơ sở dữ liệu - 4 tín chỉ - Tiên quyết: CSC10002
+Học kỳ 4
+CSC14003 Cơ sở trí tuệ nhân tạo - 3 tín chỉ - Tiên quyết: CSC10004
+CSC14005 Nhập môn học máy - 3 tín chỉ - Tiên quyết: CSC14003, MTH00030

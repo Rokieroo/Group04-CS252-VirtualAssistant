@@ -2,7 +2,7 @@
    course-req, mats/mat, legend, chip, bar. Classes here are prefixed pg-. */
 .pg-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .pg .prog-bar{align-items:stretch}
-.pg-meter{display:flex;flex-direction:column;gap:10px;flex:1 1 380px;min-width:260px}
+.pg-meter{display:flex;flex-direction:column;gap:10px;flex:1 1 380px;min-width:min(260px,100%)}
 .pg-meter .bar{height:6px}
 .pg-hint{font:500 11px var(--mono);letter-spacing:.02em}
 .pg .prog-bar .drop.mini{align-self:center}
@@ -19,8 +19,8 @@
 .pg-edge{cursor:help}
 .pg-edge:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
 .pg-lock{color:var(--amber)}
-.pg-x{width:22px;height:22px;font-size:10px}
-.pg-link{background:none;border:0;padding:0 2px;color:var(--lav);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--lav) 40%,transparent)}
+.pg-x{width:24px;height:24px;font-size:10px}
+.pg-link{background:none;border:0;min-height:24px;display:inline-flex;align-items:center;padding:2px 4px;color:var(--lav);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--lav) 40%,transparent)}
 .pg-link:hover{color:var(--text)}
 .pg-link:focus-visible{outline:2px solid var(--lav);outline-offset:2px;border-radius:4px}
 .pg-add-pre{gap:8px;margin-top:8px}
@@ -36,3 +36,8 @@
 /* Code line and state chip share one row; the code line truncates instead of pushing the chip down. */
 .pg-card>.row.between:first-child{flex-wrap:nowrap}
 .pg-card>.row.between:first-child .chip{flex:none}
+@media (pointer:coarse){
+  .pg-x{width:44px;height:44px;font-size:13px}
+  .pg-link{min-height:44px;padding:4px 6px}
+  .pg-add-pre select{min-height:44px}
+}

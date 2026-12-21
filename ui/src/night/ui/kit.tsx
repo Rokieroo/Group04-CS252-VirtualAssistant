@@ -190,13 +190,19 @@ export function Status({ tone, label }: { tone: StatusTone; label?: string }) {
     </span>
   );
 }
-export function Legend({ tones = Object.keys(STATUS_LABEL) as StatusTone[] }: { tones?: StatusTone[] }) {
+export function Legend({
+  tones = Object.keys(STATUS_LABEL) as StatusTone[],
+  labels = STATUS_LABEL,
+}: {
+  tones?: StatusTone[];
+  labels?: Partial<Record<StatusTone, string>>;
+}) {
   return (
     <div className="legend">
       {tones.map((t) => (
         <span key={t} className={`st-${t}`}>
           <i className="dot" />
-          {STATUS_LABEL[t]}
+          {labels[t] ?? STATUS_LABEL[t]}
         </span>
       ))}
     </div>

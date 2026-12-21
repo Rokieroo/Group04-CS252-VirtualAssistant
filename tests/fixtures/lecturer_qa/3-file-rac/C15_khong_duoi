@@ -1,0 +1,30 @@
+COURSE SYLLABUS
+Course: Operating Systems
+Course Code: CS333
+Credits: 3
+Term: 2027-01-11 to 2027-04-30
+
+LEARNING OUTCOMES
+CLO1: Explain process management, threads and CPU scheduling.
+CLO2: Analyze synchronization problems and deadlocks.
+CLO3: Evaluate virtual memory and file system designs.
+
+WEEKLY SCHEDULE
+Week 1: Introduction and operating system structures
+Week 2: Processes and interprocess communication
+Week 3: Threads and concurrency
+Week 4: CPU scheduling algorithms
+Week 5: Synchronization, mutexes and semaphores
+Week 6: Deadlocks
+Week 7: Midterm Exam
+Week 8: Main memory and paging
+Week 9: Virtual memory and page replacement
+Week 10: File systems
+
+ASSESSMENT
+Lab assignments: 25% (due week 9)
+Midterm exam: 30% (week 7)
+Final exam: 45% (2027-04-27)
+
+TEXTBOOK
+Abraham Silberschatz, Peter B. Galvin, Greg Gagne. Operating System Concepts, 10th Edition, Wiley (required).

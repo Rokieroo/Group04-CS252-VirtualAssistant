@@ -61,8 +61,14 @@ def put_availability(
         for start, end in windows
     ]
     db.add_all(rows)
-    # Changing availability explicitly invalidates only future, unchecked sessions.
-    invalidate_future(db, user.id, request.app.state.now())
+    # Changing availability explicitly invalidates only future, unchecked sessions;
+    # ``keep_sessions`` keeps those that still fit the new windows (#581).
+    invalidate_future(
+        db,
+        user.id,
+        request.app.state.now(),
+        keep_within=windows if data.keep_sessions else None,
+    )
     db.commit()
     return rows
 

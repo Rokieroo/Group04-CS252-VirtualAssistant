@@ -6,7 +6,11 @@ import { stageTone } from "../roadmap/model";
  * There is no grade API: the estimate is the learner's own evidence on the weeks each assessment
  * covers, weighted like the syllabus. It is a guide, never a grade, and says how much it rests on.
  */
-type WsStage = CourseWorkspace["stages"][number];
+type WsStage = CourseWorkspace["stages"][number] & { type?: string };
+type WsLike = Omit<CourseWorkspace, "stages"> & { stages: WsStage[] };
+
+/** Topic stages only (milestones are exams/deadlines, not study stages; matches roadmap/model.ts). */
+const isTopicStage = (s: WsStage) => !s.hidden && s.type !== "milestone";
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -46,8 +50,8 @@ export type CourseEstimate = {
   weakest: { id: string; title: string; score: number }[];
 };
 
-export function estimateCourse(ws: CourseWorkspace): CourseEstimate {
-  const stages = ws.stages.filter((s) => !s.hidden);
+export function estimateCourse(ws: WsLike): CourseEstimate {
+  const stages = ws.stages.filter(isTopicStage);
   const assessments = ws.assessments.map((a): AssessmentEstimate => {
     const W = a.resolved_week;
     // An assessment covers every week up to its own; one with no week covers the whole course.
@@ -82,10 +86,10 @@ export function estimateCourse(ws: CourseWorkspace): CourseEstimate {
 export type StatusMix = { done: number; review: number; progress: number; available: number; locked: number };
 export const MIX_ORDER = ["done", "review", "progress", "available", "locked"] as const;
 
-export function statusMix(ws: CourseWorkspace): StatusMix {
+export function statusMix(ws: WsLike): StatusMix {
   const mix: StatusMix = { done: 0, review: 0, progress: 0, available: 0, locked: 0 };
   for (const s of ws.stages) {
-    if (s.hidden) continue;
+    if (!isTopicStage(s)) continue;
     const t = stageTone(s.status, s.known, s.gate_locked);
     mix[t === "known" ? "done" : t] += 1;
   }
@@ -93,11 +97,11 @@ export function statusMix(ws: CourseWorkspace): StatusMix {
 }
 
 /** Mean mastery (0–1) of each dated week's stages, in week order. */
-export function masteryByWeek(ws: CourseWorkspace): { week: number; mastery: number; stages: number }[] {
+export function masteryByWeek(ws: WsLike): { week: number; mastery: number; stages: number }[] {
   const by = new Map<number, number[]>();
   for (const s of ws.stages) {
     const w = weekOf(s);
-    if (s.hidden || w == null) continue;
+    if (!isTopicStage(s) || w == null) continue;
     by.set(w, [...(by.get(w) ?? []), clamp(s.mastery ?? 0)]);
   }
   return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([week, xs]) => ({ week, mastery: mean(xs)!, stages: xs.length }));

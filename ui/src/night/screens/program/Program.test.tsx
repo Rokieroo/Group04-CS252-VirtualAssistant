@@ -347,4 +347,29 @@ describe("Program screen", () => {
     expect(uploads[0]).toEqual({ kind: null, material_kind: "slides" });
     await waitFor(() => expect(within(card("A101")).getByText("Chapter 1.pdf")).toBeTruthy());
   });
+
+  it("accepts .txt in the bulk dropzone and maps unsupported .md uploads to a readable error (Bug 6)", async () => {
+    const calls: string[] = [];
+    const base = api(calls);
+    renderNight(<Program />, {
+      route: "program",
+      api: (m, p) => {
+        if (m === "POST" && p === "/courses/crs_a/sources")
+          return Response.json({ file_name: "A101_notes.txt", pages: 1, status: "processed" }, { status: 201 });
+        return base(m, p);
+      },
+    });
+    await screen.findByRole("heading", { name: /Tier 1/ });
+    const bulk = screen.getByTestId("program-files") as HTMLInputElement;
+    expect(bulk.accept).toContain(".txt");
+    expect(bulk.accept).not.toContain(".md");
+
+    fireEvent.change(bulk, { target: { files: [new File(["hello"], "A101_notes.txt", { type: "text/plain" })] } });
+    await waitFor(() => expect(within(card("A101")).getByText("A101_notes.txt")).toBeTruthy());
+
+    fireEvent.change(bulk, { target: { files: [new File(["# md"], "A101_readme.md", { type: "text/markdown" })] } });
+    const alert = await within(card("A101")).findByRole("alert");
+    expect(alert.textContent).toContain(".txt");
+    expect(alert.textContent).not.toContain("not_pdf");
+  });
 });

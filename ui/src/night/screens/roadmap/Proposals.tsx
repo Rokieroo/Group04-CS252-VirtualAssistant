@@ -161,8 +161,9 @@ export const Proposals = forwardRef<ProposalsHandle, { courseId: string; ws: Wor
         setBusy(false);
       }
     }
-    const askMina = (extra: string, nodeId?: string, topic?: string) =>
-      mina.open({ courseId, nodeId, topic, prompt: L.minaRevise(title, courseId, extra) });
+    const askMina = (extra: string, nodeId?: string, topic?: string) => {
+      mina.open({ courseId, nodeId, topic, prompt: L.minaRevise(title, extra) });
+    };
 
     const validGoal = goal.trim() && hours > 0 && hours <= 80;
     return (

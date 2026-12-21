@@ -678,3 +678,62 @@ it("does not immediately retry a failed course roadmap in TodayCard (#524)", asy
   fireEvent.click(within(today).getByText("Paging"));
   await waitFor(() => expect(gets.filter((p) => p === "/courses/c2/roadmaps")).toHaveLength(2));
 });
+
+describe("Update existing progress preservation and refused-file cleanup (bugs 1 & 2)", () => {
+  it("preserves progress via syllabus-changes:apply and toasts when updating an existing course with a roadmap", async () => {
+    const calls: string[] = [];
+    const roadmap = { ...ROADMAP, id: "r-existing", course_id: "c1" };
+    renderNight(<Upload />, {
+      route: "upload",
+      api: (m, p) => {
+        calls.push(`${m} ${p}`);
+        if (p === "/me") return ME;
+        if (m === "GET" && p === "/courses") return [COURSE];
+        if (p === "/courses/c1/sources") return { file_name: "CS163.txt", pages: 2 };
+        if (p === "/courses/c1/syllabus:parse")
+          return { parsed: JSON.parse(SYLLABUS.raw_text), warnings: [], pages: 2, status: "draft", source_pages: { 1: "x" } };
+        if (p === "/courses/c1/syllabus") return { id: "s-updated" };
+        if (p === "/courses/c1/roadmaps") return [roadmap];
+        if (p === "/roadmaps/r-existing/syllabus-changes")
+          return {
+            roadmap_id: "r-existing",
+            changes: [{ key: "chg1", action: "add", kind: "topic", title: "Tries", week: 5, node_id: null, before_title: null, before_week: null }],
+            schedule: { moved: [], added: [], dropped: [] },
+            can_undo: false,
+          };
+        if (p === "/roadmaps/r-existing/syllabus-changes:apply") return roadmap;
+        if (p === "/roadmaps/r-existing/edges") return EDGES;
+        if (p === "/roadmaps/r-existing/graph") return { nodes: roadmap.nodes, edges: [] };
+      },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "One course" }));
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["Week 1"], "CS163.txt", { type: "text/plain" })] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Update existing" }));
+    expect(await screen.findByText(/earned progress was kept/i)).toBeTruthy();
+    const skip = await screen.findByRole("button", { name: "Skip animation" }, { timeout: 3000 });
+    act(() => fireEvent.click(skip));
+    await waitFor(() => expect(location.hash).toBe("#roadmap"), { timeout: 3000 });
+    expect(calls).toContain("POST /roadmaps/r-existing/syllabus-changes:apply");
+    expect(calls).not.toContain("POST /courses/c1/roadmap:generate");
+  });
+
+  it("deletes the empty course and hides Retry on definitive refusal, but keeps Retry on 503", async () => {
+    const calls: string[] = [];
+    renderNight(<Start />, {
+      route: "start",
+      api: (m, p) => {
+        calls.push(`${m} ${p}`);
+        if (m === "POST" && p === "/courses") return COURSE;
+        if (p === "/courses/c1/sources") return { file_name: "notes.txt", pages: 1 };
+        if (p === "/courses/c1/syllabus:parse") return Response.json({ detail: "not_a_syllabus" }, { status: 422 });
+        if (m === "DELETE" && p === "/courses/c1") return new Response(null, { status: 204 });
+      },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "One course" }));
+    fireEvent.change(screen.getByTestId("entry-file"), { target: { files: [new File(["hello"], "notes.txt", { type: "text/plain" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze & build" }));
+    expect(await screen.findByText("This doesn’t look like a syllabus.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(calls).toContain("DELETE /courses/c1");
+  });
+});

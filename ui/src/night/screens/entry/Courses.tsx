@@ -315,6 +315,11 @@ export default function Courses() {
   const [guideHidden, setGuideHidden] = useState(() => readJSON(GUIDE_KEY, false));
   const [hidden, setHidden] = useState<string[]>(() => readJSON(HIDDEN_KEY, []));
   const [showHidden, setShowHidden] = useState(false);
+  useEffect(() => {
+    setGuideHidden(readJSON(GUIDE_KEY, false));
+    setHidden(readJSON(HIDDEN_KEY, []));
+    setShowHidden(false);
+  }, [app.session]);
   const avail = useAsync(() => call<unknown[]>("/availability").catch(() => [] as unknown[]), []);
   // Canonical course progress (#323): completed canonical stages over all of them, counted
   // before the gate overlay. Reloaded with the course list.

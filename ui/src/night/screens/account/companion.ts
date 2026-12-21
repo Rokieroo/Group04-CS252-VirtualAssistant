@@ -100,9 +100,29 @@ async function patchMe(body: object) {
   return saved.girlfriend_access === undefined ? call<User>("/me") : saved;
 }
 
-/** Switch Mina's mode (confirming age first when the backend asks for it). */
-export async function saveCompanionMode(next: CompanionMode, access: GirlfriendAccess) {
-  if (next === "girlfriend" && access === "confirm") await call("/me/confirm-adult", { method: "POST" });
+/** Shared copy for the 18+ confirmation modal before enabling Girlfriend mode. */
+export function adultConfirmCopy(vi: boolean) {
+  return vi
+    ? {
+        title: "Bạn đã đủ 18 tuổi chưa?",
+        body: "Chế độ Bạn gái chỉ dành cho người trưởng thành (18+), nội dung lành mạnh và không mang tính tình dục. Bạn có thể đổi lại chế độ khác bất cứ lúc nào.",
+        cancel: "Hủy",
+        confirm: "Tôi đã đủ 18 tuổi",
+      }
+    : {
+        title: "Are you 18 or older?",
+        body: "This mode is for adults only, is non-sexual, and you can switch back to another mode any time.",
+        cancel: "Cancel",
+        confirm: "I am 18 or older",
+      };
+}
+
+/** Switch Mina's mode (confirming age first only after explicit adult confirmation). */
+export async function saveCompanionMode(next: CompanionMode, access: GirlfriendAccess, adultConfirmed = false) {
+  if (next === "girlfriend" && access === "confirm") {
+    if (!adultConfirmed) throw new Error("Adult age confirmation required.");
+    await call("/me/confirm-adult", { method: "POST" });
+  }
   return patchMe({ companion_mode: next });
 }
 export const savePersonality = (p: Personality) => patchMe({ personality: p });

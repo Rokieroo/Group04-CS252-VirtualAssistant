@@ -88,6 +88,17 @@ input.sy-cell[type]:focus{border-color:var(--lav);background:color-mix(in srgb,v
 .sy-bulk{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 10px}
 input.sy-cell::placeholder{color:var(--muted);opacity:1}
 .sy-list li+li{margin-top:4px}
+/* Phones: three columns left the topic title 22px wide. Stack each week: number and source on
+   one line, then every topic's title on a line of its own above its options (#584). */
+@media (max-width:640px){
+  .sy-weeks,.sy-weeks tbody{display:block}
+  .sy-weeks thead{display:none}
+  .sy-weeks tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--line);padding:8px 0}
+  .sy-weeks td{border:0;padding:4px 0}
+  .sy-weeks td:nth-child(2){grid-column:1/-1;order:3}
+  .sy-weeks .sy-topic{grid-template-columns:minmax(0,1fr) auto}
+  .sy-weeks .sy-topic input[type=text]{grid-column:1/-1;width:100%}
+}
 .sy-review{flex-basis:100%}
 .rm-course{width:auto;max-width:260px}
 

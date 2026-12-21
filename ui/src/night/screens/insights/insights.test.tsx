@@ -211,3 +211,22 @@ it("displays each course's distinct error when multiple courses fail on Overview
   expect(alert.textContent).toContain("CS163 · Data Structures (boom)");
   expect(alert.textContent).toContain("CS202 · Operating Systems (unavailable)");
 });
+
+it("counts only topic stages (ignoring milestones) in charts and performance totals (Bug 11)", async () => {
+  const wsWithMilestones = {
+    ...WS,
+    stages: [
+      ...WS.stages,
+      stage("m1", "Midterm exam", 1, { type: "milestone", status: "available" }),
+      stage("m2", "Final exam", 3, { type: "milestone", status: "locked" }),
+    ],
+  };
+  renderNight(<Insights />, {
+    route: "insights",
+    api: api((p) => (p === "/courses/c1/workspace" ? wsWithMilestones : undefined)),
+  });
+  const mix = await screen.findByRole("region", { name: "Where each course stands" });
+  expect(within(mix).getByLabelText("CS163 · Done: 1 of 3 stages")).toBeTruthy();
+  expect(within(mix).getByLabelText("CS163 · Available: 2 of 3 stages")).toBeTruthy();
+  expect(within(mix).queryByLabelText(/of 5 stages/)).toBeNull();
+});

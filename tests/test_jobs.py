@@ -224,18 +224,18 @@ def test_link_verdicts_and_public_url_guard():
     assert check_url("http://127.0.0.1:8000/") is None  # never contacted
 
 
-def test_check_url_falls_back_to_get_and_never_follows_redirects():
+def test_check_url_sends_one_get_and_never_follows_redirects():
     seen = []
 
     def reply(request):
         seen.append(request.method)
         if request.url.path == "/moved":
             return httpx.Response(302, headers={"Location": "http://127.0.0.1/"})
-        return httpx.Response(405 if request.method == "HEAD" else 200)
+        return httpx.Response(200, content=b"<title>Linked list</title>")
 
     transport = httpx.MockTransport(reply)
     assert check_url("https://93.184.216.34/page", transport=transport) == 200
-    assert seen == ["HEAD", "GET"]
+    assert seen == ["GET"]
     assert check_url("https://93.184.216.34/moved", transport=transport) == 302
 
 

@@ -188,7 +188,9 @@ export const editTask = (id: string, change: Partial<Pick<Task, "title" | "prior
   call<Task>(`/tasks/${enc(id)}`, json("PATCH", change));
 export const addGoal = (title: string, due_at?: string | null) => call<Goal>("/goals", json("POST", due_at === undefined ? { title } : { title, due_at }));
 export const editGoal = (id: string, title: string, due_at?: string | null) => call<Goal>(`/goals/${enc(id)}`, json("PATCH", { title, due_at }));
-export const putAvailability = (windows: { starts_at: string; ends_at: string }[]) => call("/availability", json("PUT", { windows }));
+/** `keepSessions`: planned sessions that still fit the new windows stay (extending free time). */
+export const putAvailability = (windows: { starts_at: string; ends_at: string }[], keepSessions = false) =>
+  call("/availability", json("PUT", { windows, ...(keepSessions ? { keep_sessions: true } : {}) }));
 export const addBusyBlock = (b: { title: string; starts_at: string; ends_at: string }) => call<BusyBlock>("/busy-blocks", json("POST", b));
 export const removeBusyBlock = (id: string) => call(`/busy-blocks/${enc(id)}`, { method: "DELETE" });
 export const replan = (r: PlanRequest, commit = false) => call<Plan>("/schedule/replan", json("POST", commit ? { ...r, commit: true } : r));
@@ -276,8 +278,23 @@ export async function uploadMaterial(
   }
 }
 
-/** Built-in prepared course (classic TutorialCourses). Enrollment is kept in this browser until a catalog contract lands. */
-// Prepared-course enrolment is local until the API exists (backend gap #430).
+export interface PreparedLesson {
+  title: string;
+  text: string;
+}
+export interface PreparedCourse {
+  id: string;
+  title: string;
+  lessons: PreparedLesson[];
+  enrolled: boolean;
+}
+/** The built-in Getting Started course; the UI shows its own localized title and lessons. */
+export const BUILTIN_PREPARED_ID = "builtin:getting-started:v1";
+export const fetchPreparedCourses = () => call<PreparedCourse[]>("/prepared-courses");
+export const enrollPreparedCourse = (id: string) => call<PreparedCourse>(`/prepared-courses/${enc(id)}/enrollment`, { method: "PUT" });
+export const leavePreparedCourse = (id: string) => call<PreparedCourse>(`/prepared-courses/${enc(id)}/enrollment`, { method: "DELETE" });
+
+/** Preview-only localStorage fallback for built-in prepared course enrollment (live mode uses /prepared-courses). */
 export const PREPARED_KEY = "pathly.preview.tutorial-enrollment.v1";
 export function readEnrollment(): boolean {
   try {

@@ -98,3 +98,28 @@ it("averages mastery per dated week in week order", () => {
   expect(weeks[0]).toMatchObject({ mastery: 0.5, stages: 2 });
   expect(weeks[1].mastery).toBeCloseTo(0.4);
 });
+
+it("excludes milestone entries from stage counts, status mix, mastery and assessments (Bug 11)", () => {
+  const withMilestones = ws(
+    [
+      stage("t1", 1, { best_test_score: 80, status: "verified_passed", mastery: 0.8, type: "topic" } as never),
+      stage("t2", 2, { mastery: 0.4, type: "topic" } as never),
+      stage("m1", 2, { status: "locked", mastery: 0, type: "milestone" } as never),
+      stage("m2", 3, { status: "available", mastery: 0, type: "milestone" } as never),
+    ],
+    [{ id: "fin", title: "Final", resolved_week: 3, weight: 100 }],
+  );
+  const est = estimateCourse(withMilestones);
+  expect(est.total).toBe(2);
+  expect(est.verified).toBe(1);
+  expect(est.assessments[0].covered).toBe(2);
+  expect(est.mastery).toBeCloseTo(0.6);
+
+  expect(statusMix(withMilestones)).toEqual({ done: 1, review: 0, progress: 0, available: 1, locked: 0 });
+  const weeks = masteryByWeek(withMilestones);
+  expect(weeks.map((w) => [w.week, w.stages])).toEqual([
+    [1, 1],
+    [2, 1],
+  ]);
+  expect(weeks[1].mastery).toBeCloseTo(0.4);
+});

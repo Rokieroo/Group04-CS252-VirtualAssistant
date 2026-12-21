@@ -1,0 +1,19 @@
+COURSE OUTLINE
+Course: Software Engineering Ethics
+Code: CS390
+
+LEARNING OUTCOMES
+CLO1: Identify ethical issues in software projects.
+CLO2: Apply the ACM Code of Ethics to case studies.
+CLO3: Evaluate privacy and fairness trade-offs.
+
+TOPICS
+- Professional codes of ethics
+- Privacy and data protection
+- Algorithmic fairness
+- Intellectual property and open source
+- Whistleblowing and accountability
+
+ASSESSMENT
+Essay: 40%
+Group presentation: 60%

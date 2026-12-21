@@ -29,7 +29,8 @@ Return one JSON object with classification fields and extracted content:
        multiple grades like Lớp 10, Lớp 11, Lớp 12).
    - confidence: float in [0.0, 1.0] for the input_type classification.
    - classification_reason: one short sentence explaining why this input_type fits.
-   - guidance_message: one clear Vietnamese sentence telling the learner how Pathly will
+   - guidance_message: one clear sentence in the document's language (English for English
+     documents, Vietnamese for Vietnamese documents) telling the learner how Pathly will
      process this document (preserve original weeks, estimate weeks from chapters/units, or
      build a multi-course prerequisite map).
 

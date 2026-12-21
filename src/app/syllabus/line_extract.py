@@ -5,7 +5,14 @@ from __future__ import annotations
 import re
 
 from app.syllabus.anchors import SYLLABUS_HEADING
-from app.syllabus.preview_models import _DATE, _LEADING_BULLET, _UNIT_LINE, _WEEK, _key
+from app.syllabus.preview_models import (
+    _DATE,
+    _LEADING_BULLET,
+    _UNIT_LINE,
+    _WEEK,
+    Warning,
+    _key,
+)
 from app.syllabus.schema import MAX_WEEK
 
 # "Tuần 1 (07/09/2026 – 13/09/2026): ..." puts the week's dates between number and topic.
@@ -50,6 +57,14 @@ _BARE_WEIGHT = re.compile(
 # Table-shaped syllabi (#291), as PDF text joins their cells with " | ":
 # "Mã học phần (Course code) | MI1122": a label, an optional gloss, then the value.
 _LABEL_END = r"(?:\s*\([^)]*\))?\s*[:：|]\s*"
+# "Số tín chỉ: 3" / "Khối lượng: 3 tín chỉ": the credits label and its value.
+_CREDITS_LABEL = (
+    r"(?:(?:(?:number of )?credits|tín chỉ|số tín chỉ)"
+    + _LABEL_END
+    + r"(\d+(?:[.,]\d+)?)|(?:khối lượng|workload)"
+    + _LABEL_END
+    + r"(\d+(?:[.,]\d+)?)\s*(?:tín chỉ|credits?))"
+)
 # A CLO row's other columns: linked PLOs and the I/R/M contribution level.
 _CLO_NOISE = re.compile(
     r"^(?:(?:P?LO\s*\d+(?:\.\d+)*|[IRMTU])(?:\s*[,;/]\s*(?:P?LO\s*\d+(?:\.\d+)*|[IRMTU]))*[,;]?)$",
@@ -432,6 +447,154 @@ def _is_structural_line(line: str) -> bool:
     )
 
 
+def _weight_value(raw: str) -> float | None:
+    """A printed weight ("30", "-10", "− 5", "12,5") as a number, else None."""
+    try:
+        return float(raw.replace("−", "-").replace(" ", "").replace(",", "."))
+    except ValueError:
+        return None
+
+
+def _valid_weight(raw: str) -> bool:
+    value = _weight_value(raw)
+    return value is not None and 0 <= value <= 100
+
+
+# source_drop_warnings re-reads the rows the parser drops: any week number, signed weights.
+_SIGNED_NUMBER = r"[−-]?\s*\d+(?:[.,]\d+)?"
+_ANY_WEEK_LINE = re.compile(
+    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(-?\d+){_WEEK_DATES}\s*[:|.\-–]\s*(.+)$",
+    re.IGNORECASE,
+)
+_ANY_LONE_WEEK_LINE = re.compile(
+    rf"^\s*{_LEADING_BULLET}(?:week|tuần)\s*(-?\d+){_WEEK_DATES}\s*[:|.\-–]?\s*$",
+    re.IGNORECASE,
+)
+_SIGNED_LABELLED_WEIGHT = re.compile(
+    rf"^\s*{_LEADING_BULLET}(.+?)\s*[:|]\s*({_SIGNED_NUMBER})\s*%(.*)$"
+)
+_SIGNED_BARE_WEIGHT = re.compile(
+    rf"^\s*{_LEADING_BULLET}([^\d%|:−-]{{2,40}}?)\s+({_SIGNED_NUMBER})\s*%\s*$"
+)
+_SIGNED_CELL_WEIGHT = re.compile(rf"^({_SIGNED_NUMBER})\s*%?$")
+
+
+def source_drop_warnings(
+    pages: list[str], *, is_program_curriculum: bool = False
+) -> list[Warning]:
+    """Emit non-blocking warnings for out-of-range weeks, bad weights, and conflicting credits."""
+    invalid_weeks: list[int] = []
+    bad_weights: list[float] = []
+    credit_values: list[float] = []
+
+    def note_weight(raw: str) -> None:
+        value = _weight_value(raw)
+        if value is not None and not 0 <= value <= 100:
+            bad_weights.append(value)
+
+    weight_col: int | None = None
+    title_col = 0
+    for content in pages:
+        pending_credits = False
+        for raw_line in content.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            field_line = re.sub(rf"^\s*{_LEADING_BULLET}", "", line)
+
+            # 1. Conflicting credits (single-course syllabi only)
+            if not is_program_curriculum:
+                if pending_credits:
+                    pending_credits = False
+                    if not _is_structural_line(field_line) and not SYLLABUS_HEADING.search(field_line):
+                        cm = re.match(r"(\d+(?:[.,]\d+)?)", field_line.split("|")[0].strip())
+                        if cm:
+                            credit_values.append(float(cm.group(1).replace(",", ".")))
+                if cm_in := re.match(_CREDITS_LABEL + r"\b", field_line, re.IGNORECASE):
+                    val_str = next(g for g in cm_in.groups() if g)
+                    credit_values.append(float(val_str.replace(",", ".")))
+                elif "|" not in field_line and _LONE_COURSE_LABELS["credits"].fullmatch(field_line):
+                    pending_credits = True
+
+            # 2. Out-of-range weeks (outside 1..MAX_WEEK)
+            week_match = _ANY_WEEK_LINE.match(line) or _ANY_LONE_WEEK_LINE.match(line)
+            if week_match:
+                week_num = int(week_match.group(1))
+                if not 1 <= week_num <= MAX_WEEK:
+                    invalid_weeks.append(week_num)
+
+            # 3. Ignored negative or >100% assessment weights
+            cells = [cell.strip() for cell in line.split("|")]
+            header = next(
+                (i for i, cell in enumerate(cells) if _WEIGHT_CELL.search(cell)), None
+            )
+            if len(cells) > 1 and header is not None:
+                weight_col = header
+                candidate_indices = [*range(header), *range(header + 1, len(cells))]
+                title_col = next(
+                    (
+                        i
+                        for i in candidate_indices
+                        if re.search(r"[^\W\d_]{3,}", cells[i])
+                        and not _ROW_NUMBER.match(cells[i])
+                    ),
+                    1 if header == 0 else 0,
+                )
+            elif len(cells) == 1 and _NUMBERED_HEADING.match(line):
+                weight_col = None
+            elif (
+                weight_col is not None
+                and len(cells) > max(weight_col, title_col)
+                and (cw := _SIGNED_CELL_WEIGHT.fullmatch(cells[weight_col]))
+                and re.search(r"[^\W\d_]", cells[title_col])
+            ):
+                note_weight(cw.group(1))
+
+            assess_line = week_match.group(2).strip() if week_match and week_match.lastindex == 2 else line
+            if wm := _SIGNED_LABELLED_WEIGHT.match(assess_line):
+                if not week_match or _ASSESSMENT_HINT.search(wm.group(1)):
+                    note_weight(wm.group(2))
+            elif (
+                not week_match
+                and (wm := _SIGNED_BARE_WEIGHT.match(line))
+                and _ASSESSMENT_HINT.search(wm.group(1))
+            ):
+                note_weight(wm.group(2))
+
+    warnings: list[Warning] = []
+    if invalid_weeks:
+        joined_weeks = ", ".join(f"Week {w}" for w in dict.fromkeys(invalid_weeks))
+        warnings.append(
+            Warning(
+                "invalid_week_dropped",
+                f"Ignored week number(s) outside 1–{MAX_WEEK}: {joined_weeks}.",
+                False,
+                "weeks",
+            )
+        )
+    if bad_weights:
+        joined_weights = ", ".join(f"{w:g}%" for w in dict.fromkeys(bad_weights))
+        warnings.append(
+            Warning(
+                "invalid_weight_ignored",
+                f"Ignored out-of-range assessment weight(s) (must be 0–100%): {joined_weights}.",
+                False,
+                "assessments",
+            )
+        )
+    if len(set(credit_values)) > 1:
+        joined_credits = ", ".join(f"{v:g}" for v in dict.fromkeys(credit_values))
+        warnings.append(
+            Warning(
+                "conflicting_credits",
+                f"Document lists conflicting credit values ({joined_credits}); please verify course credits.",
+                False,
+                "course.credits",
+            )
+        )
+    return warnings
+
+
 def _line_extract(pages: list[str]) -> dict:
     """Conservative offline fallback for explicitly labelled lines; no invented rows."""
     data: dict = {"course": {}, "outcomes": [], "weeks": [], "assessments": [], "textbooks": []}
@@ -440,11 +603,7 @@ def _line_extract(pages: list[str]) -> dict:
         "title": r"(?:course title|course|tên (?:môn|học phần|ngành)|môn(?:\s+học)?)"
         + _LABEL_END
         + r"(.+)",
-        "credits": r"(?:(?:(?:number of )?credits|tín chỉ|số tín chỉ)"
-        + _LABEL_END
-        + r"(\d+(?:[.,]\d+)?)|(?:khối lượng|workload)"
-        + _LABEL_END
-        + r"(\d+(?:[.,]\d+)?)\s*(?:tín chỉ|credits?))",
+        "credits": _CREDITS_LABEL,
         "term_start": r"(?:term start|ngày bắt đầu)" + _LABEL_END + r"(.+)",
         "term_end": r"(?:term end|ngày kết thúc)" + _LABEL_END + r"(.+)",
     }
@@ -605,20 +764,31 @@ def _line_extract(pages: list[str]) -> dict:
                     rf"^\s*{_LEADING_BULLET}(.+?)\s*[:|]\s*(\d+(?:[.,]\d+)?)\s*%(.*)$",
                     assess_line,
                 ):
-                    if not week_match or _ASSESSMENT_HINT.search(match.group(1)):
+                    if (
+                        (not week_match or _ASSESSMENT_HINT.search(match.group(1)))
+                        and _valid_weight(match.group(2))
+                    ):
                         add_assessment(_assessment(*match.groups(), page))
                 elif (
                     not week_match
                     and (match := _BARE_WEIGHT.match(line))
                     and _ASSESSMENT_HINT.search(match.group(1))
+                    and _valid_weight(match.group(2))
                 ):  # "Labs 30%"
                     add_assessment(_assessment(match.group(1), match.group(2), "", page))
-                elif not week_match and (match := _TABLE_WEIGHT.match(line)):  # "2 Giữa kỳ 20 % ..."
+                elif (
+                    not week_match
+                    and (match := _TABLE_WEIGHT.match(line))
+                    and _valid_weight(match.group(2))
+                ):  # "2 Giữa kỳ 20 % ..."
                     add_assessment(
                         _assessment(match.group(1), match.group(2), line[match.end() :], page)
                     )
                 elif (
-                    not week_match and (match := _LONE_WEIGHT.match(line)) and label
+                    not week_match
+                    and (match := _LONE_WEIGHT.match(line))
+                    and label
+                    and _valid_weight(match.group(1))
                 ):  # "Midterm" ... "30%"
                     last_vertical_assessment = add_assessment(
                         _assessment(label, match.group(1), "", page)

@@ -1,0 +1,33 @@
+ĐỀ CƯƠNG MÔN HỌC
+Tên môn học: Nhập môn Trí tuệ nhân tạo
+Mã môn học: CSC14009
+Số tín chỉ: 4
+Ngày bắt đầu: 05/01/2027
+Ngày kết thúc: 25/04/2027
+
+CHUẨN ĐẦU RA
+CLO1: Giải thích các khái niệm nền tảng của trí tuệ nhân tạo và tác tử thông minh.
+CLO2: Cài đặt các thuật toán tìm kiếm có và không có thông tin.
+CLO3: Xây dựng và đánh giá mô hình học máy cơ bản.
+
+NỘI DUNG THEO TUẦN
+Tuần 1: Giới thiệu trí tuệ nhân tạo và tác tử thông minh
+Tuần 2: Tìm kiếm mù: BFS, DFS, UCS
+Tuần 3: Tìm kiếm có thông tin: Greedy, A*
+Tuần 4: Tìm kiếm cục bộ: Hill Climbing, Simulated Annealing
+Tuần 5: Tìm kiếm đối kháng: Minimax, Alpha-Beta
+Tuần 6: Bài toán thỏa mãn ràng buộc (CSP)
+Tuần 7: Logic mệnh đề và suy diễn
+Tuần 8: Thi giữa kỳ
+Tuần 9: Logic vị từ bậc nhất
+Tuần 10: Xác suất và mạng Bayes
+Tuần 11: Cây quyết định
+Tuần 12: Mạng nơ-ron cơ bản
+
+ĐÁNH GIÁ
+Bài tập lập trình: 30% (nộp tuần 11)
+Thi giữa kỳ: 30% (tuần 8)
+Thi cuối kỳ: 40% (ngày 20/04/2027)
+
+TÀI LIỆU
+Stuart Russell, Peter Norvig. Artificial Intelligence: A Modern Approach, 4th Edition, Pearson (giáo trình chính).

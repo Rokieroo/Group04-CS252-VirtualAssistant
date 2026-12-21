@@ -12,12 +12,26 @@
 .pl-lessons{padding-left:20px;margin:0}
 .pl-lessons p{font-size:13px;margin:2px 0 0}
 .pl-alert{margin-bottom:16px;align-items:center}
+.pl-alert:focus{outline:2px solid var(--lav);outline-offset:2px}
 .pl-notes{gap:8px;margin-bottom:14px}
 .pl-deferred{display:flex;flex-direction:column;margin-top:6px}
 .pl-deferred .today-item{font-size:13px}
+button.today-item.pl-today-btn{background:none;border:0;padding:5px 0;cursor:pointer;text-align:left}
+button.today-item.pl-today-btn:hover .wiki{color:var(--text);text-decoration:underline;text-underline-offset:3px}
 button.sess.pl-sess{font:inherit;font-size:12px;text-align:left;cursor:pointer}
 button.sess.pl-sess:focus-visible{outline:2px solid var(--lav);outline-offset:1px}
+.sess.pl-sess-short{padding:2px 8px;display:flex;align-items:center;gap:6px}
+.sess.pl-sess-short b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sess.pl-sess-short small{white-space:nowrap;flex:none}
 .sess.pl-class{border-color:var(--line2);color:var(--muted);background:var(--surface-subtle)}
+.month .m .ev.ghost{border:1px dashed color-mix(in srgb,var(--lav) 55%,transparent);background:color-mix(in srgb,var(--lav) 7%,transparent)}
+.ft-days{display:flex;flex-direction:column;gap:8px}
+.ft-day{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-subtle)}
+.ft-day-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ft-empty{display:block;font-size:12px;margin-top:4px}
+.ft-ranges{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ft-range{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ft-range input[type="time"]{width:auto;min-width:118px;background:var(--surface-input);border:1px solid var(--line2);border-radius:var(--r-sm);padding:6px 10px}
 .pl-progress{margin-top:12px}
 .pl-insight{margin-top:16px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--lav) 25%,transparent);border-radius:12px;background:color-mix(in srgb,var(--lav) 6%,transparent)}
 .pl-insight p{margin:6px 0 4px;font:italic 16px/1.45 var(--serif);color:var(--alert-lav-text)}

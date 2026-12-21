@@ -130,9 +130,12 @@ def canonical_progress_pct(nodes: Sequence[RoadmapNode], raw_statuses: dict[str,
 
     Completion counts from the raw statuses, before the gate overlay: a completed stage
     a new strict prerequisite locks keeps its credit (it stays locked for display).
-    A learner's own topics stay out of canonical progress (pathly-v1).
+    A learner's own topics stay out of canonical progress (pathly-v1), and so do
+    milestones: an exam date is not a stage to study, and every screen counts topics (#580).
     """
-    canonical = [node for node in nodes if node.origin != "user_custom"]
+    canonical = [
+        node for node in nodes if node.origin != "user_custom" and node.type != "milestone"
+    ]
     if not canonical:
         return 0.0
     done = sum(raw_statuses.get(node.id) in DONE_STATUSES for node in canonical)

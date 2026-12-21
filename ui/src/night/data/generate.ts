@@ -83,6 +83,11 @@ export async function generateRoadmap(syllabusId: string, courseId: string): Pro
     throw error;
   }
   forgetBuildKey(courseId, syllabusId);
+  return withEdges(r);
+}
+
+/** A stored roadmap as the build screens use it, with its edges when they can be read. */
+export async function withEdges(r: Roadmap): Promise<Generated> {
   let edges: Edge[] | null = null;
   for (let attempt = 0; attempt < 2 && !edges; attempt++) {
     try {
@@ -92,7 +97,7 @@ export async function generateRoadmap(syllabusId: string, courseId: string): Pro
     }
   }
   return {
-    roadmap: { id: r.id, course_id: r.course_id, nodes: resolveRoadmapWeeks(r.nodes), edges: edges ?? [], overloaded_weeks: [] },
+    roadmap: { id: r.id, course_id: r.course_id, nodes: resolveRoadmapWeeks(r.nodes ?? []), edges: edges ?? [], overloaded_weeks: [] },
     edgesRead: edges != null,
   };
 }

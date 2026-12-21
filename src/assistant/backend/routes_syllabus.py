@@ -30,6 +30,7 @@ from app.syllabus import (
     GarbledSyllabus,
     InvalidSyllabusResponse,
     NotASyllabus,
+    SyllabusTooLong,
     course_code_warning,
     merge_previous_syllabus_json,
     parse_five_blocks,
@@ -174,6 +175,8 @@ def preview_syllabus(
         raise HTTPException(422, "garbled_syllabus") from None
     except NotASyllabus:
         raise HTTPException(422, "not_a_syllabus") from None
+    except SyllabusTooLong:
+        raise HTTPException(422, "syllabus_too_long") from None
     except InvalidSyllabusResponse:
         if quota_error is not None:
             # preview.py maps ValueError to InvalidSyllabusResponse; surface bad quota config.

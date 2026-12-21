@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from "react";
+import { UPLOAD_ACCEPT } from "../../../concepts";
 import { Bar, Button, Chip, type Tone } from "../../ui/kit";
 import {
   blockers,
@@ -23,7 +24,7 @@ const PROGRESS: Record<string, { en: string; vi: string }> = {
   locked: { en: "Locked", vi: "Đang khoá" },
 };
 const ACCEPT_SYLLABUS = ".pdf,.docx,.txt";
-const ACCEPT_MATERIAL = ".pdf,.docx,.pptx,.jpg,.jpeg,.png";
+const ACCEPT_MATERIAL = UPLOAD_ACCEPT;
 
 export interface CardActions {
   onUpload: (course: ProgramCourse, kind: "syllabus" | MatKind, files: File[]) => void;

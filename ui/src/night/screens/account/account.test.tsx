@@ -82,6 +82,31 @@ it("offers girlfriend mode to an adult who still has to confirm their age", asyn
   });
   const modes = await openMina();
   fireEvent.click(await modes.findByRole("menuitemradio", { name: /Girlfriend · 18\+ · confirm age/ }));
+
+  // Confirmation modal appears first; no API call yet.
+  const dialog = await screen.findByRole("dialog", { name: "Are you 18 or older?" });
+  expect(within(dialog).getByText(/non-sexual/i)).toBeTruthy();
+  expect(calls).not.toContain("POST /me/confirm-adult");
+  expect(calls).not.toContain("PATCH /me");
+
+  // Cancel leaves everything unchanged.
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog", { name: "Are you 18 or older?" })).toBeNull();
+  expect(calls).not.toContain("POST /me/confirm-adult");
+
+  // Escape also leaves everything unchanged.
+  fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: /Girlfriend · 18\+ · confirm age/ }));
+  expect(await screen.findByRole("dialog", { name: "Are you 18 or older?" })).toBeTruthy();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "Are you 18 or older?" })).toBeNull();
+  expect(calls).not.toContain("POST /me/confirm-adult");
+
+  // Confirming calls /me/confirm-adult then PATCH /me.
+  fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: /Girlfriend · 18\+ · confirm age/ }));
+  const confirmDialog = await screen.findByRole("dialog", { name: "Are you 18 or older?" });
+  fireEvent.click(within(confirmDialog).getByRole("button", { name: "I am 18 or older" }));
   await waitFor(() => expect(calls).toContain("PATCH /me"));
   expect(calls.indexOf("POST /me/confirm-adult")).toBeGreaterThan(-1);
   expect(calls.indexOf("POST /me/confirm-adult")).toBeLessThan(calls.indexOf("PATCH /me"));
@@ -198,11 +223,16 @@ it("saves study time and the weekly reminder, and applies the accent", async () 
     },
   });
   const weekly = await screen.findByRole("slider", { name: "Free hours per week" });
+  expect(weekly.getAttribute("step")).toBe("1");
+  expect(screen.getByRole("slider", { name: "Most hours in one day" }).getAttribute("step")).toBe("0.5");
   fireEvent.change(weekly, { target: { value: "10" } });
   fireEvent.click(screen.getByRole("button", { name: "Save study time" }));
   await waitFor(() => expect(patches).toContainEqual({ weekly_hours: 10, max_daily_minutes: 120 }));
 
-  const reminder = await screen.findByRole("switch", { name: "Weekly messages" });
+  const freeTimeLink = screen.getByRole("link", { name: "Set free time" });
+  expect(freeTimeLink.getAttribute("href")).toBe("#schedule/free-time");
+
+  const reminder = await screen.findByRole("switch", { name: "Sunday recap reminder" });
   await waitFor(() => expect(reminder.getAttribute("aria-checked")).toBe("true"));
   fireEvent.click(reminder);
   await waitFor(() => expect(patches).toContainEqual({ weekly_reminder: false }));
@@ -710,4 +740,155 @@ it("switches between Night and Light themes in sync between Settings and the top
   expect(document.documentElement.dataset.theme).toBe("dark");
   expect(localStorage.getItem(THEME_KEY)).toBe("dark");
   expect(nightBtn.getAttribute("aria-pressed")).toBe("true");
+});
+
+it("does not re-send an old prompt when collapsing full-screen Mina back to the small chat", async () => {
+  const sent: string[] = [];
+  location.hash = "#roadmap";
+  renderNight(
+    <>
+      <Mina />
+      <ChatPage />
+      <Opener />
+    </>,
+    { route: "chat", api: minaApi({ ...adult, girlfriend_access: "hidden" }, "hidden", sent) },
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "ask" }));
+  expect(await screen.findByText("Sure!")).toBeTruthy();
+  expect(sent).toEqual(["Explain merge sort"]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Back to the small chat" }));
+  await new Promise((r) => setTimeout(r, 50));
+  expect(sent).toEqual(["Explain merge sort"]);
+  expect(screen.getByText("Merge sort")).toBeTruthy();
+});
+
+it("asks for 18+ confirmation in Settings before enabling Girlfriend mode and shows the 18+ hint", async () => {
+  const calls: string[] = [];
+  let me: Record<string, unknown> = { ...adult, language: "vi", girlfriend_access: "confirm" };
+  renderNight(<Settings />, {
+    route: "settings",
+    api: (m, p, body) => {
+      calls.push(`${m} ${p}`);
+      if (p === "/me/confirm-adult" && m === "POST") return { ok: true };
+      if (p === "/me" && m === "PATCH") {
+        me = { ...me, ...(body as object), girlfriend_access: "available" };
+        return me;
+      }
+      if (p === "/me") return me;
+      if (p === "/courses") return [];
+      if (p === "/me/learning-preferences") return { guide_enabled: true, weekly_reminder: true };
+      return undefined;
+    },
+  });
+  const modes = within(await screen.findByRole("radiogroup", { name: "Chế độ của Mina" }));
+  const gfRadio = modes.getByRole("radio", { name: /Bạn gái.*18\+/ });
+  fireEvent.click(gfRadio);
+
+  const dialog = await screen.findByRole("dialog", { name: "Bạn đã đủ 18 tuổi chưa?" });
+  expect(calls).not.toContain("POST /me/confirm-adult");
+  expect(calls).not.toContain("PATCH /me");
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "Hủy" }));
+  expect(screen.queryByRole("dialog", { name: "Bạn đã đủ 18 tuổi chưa?" })).toBeNull();
+  expect(calls).not.toContain("POST /me/confirm-adult");
+
+  fireEvent.click(gfRadio);
+  const dialog2 = await screen.findByRole("dialog", { name: "Bạn đã đủ 18 tuổi chưa?" });
+  fireEvent.click(within(dialog2).getByRole("button", { name: "Tôi đã đủ 18 tuổi" }));
+  await waitFor(() => expect(calls).toContain("PATCH /me"));
+  expect(calls.indexOf("POST /me/confirm-adult")).toBeGreaterThan(-1);
+  expect(calls.indexOf("POST /me/confirm-adult")).toBeLessThan(calls.indexOf("PATCH /me"));
+});
+
+it("shows a toast and focuses #view when turning Mina off from the chat menu", async () => {
+  let me: Record<string, unknown> = { ...adult, girlfriend_access: "hidden" };
+  renderNight(<Mina />, {
+    api: (m, p, body) => {
+      if (m === "PATCH" && p === "/me") {
+        me = { ...me, ...(body as object) };
+        return me;
+      }
+      return minaApi(me, "hidden")(m, p, body);
+    },
+  });
+  await openMina();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Turn off Mina" }));
+  expect(await screen.findByText(/Mina is off.*Settings/i)).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(document.getElementById("view")));
+});
+
+it("renders markdown formatting in assistant replies safely while leaving user messages untouched", async () => {
+  const api = (m: string, p: string, b: unknown) => {
+    if (p === "/ai/messages") {
+      return [
+        { id: "u1", role: "user", content: "Check **raw** and - literal" },
+        {
+          id: "a1",
+          role: "assistant",
+          content: "Here is **Plan**\n*Focus* now:\n- **Week 1**: Recursion\n- *Week 2*: <img src=x onerror=alert(1)>",
+        },
+      ];
+    }
+    return minaApi({ ...adult, girlfriend_access: "hidden" }, "hidden")(m, p, b);
+  };
+  const { container } = renderNight(<Mina />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
+
+  const bubbles = await waitFor(() => {
+    const els = container.querySelectorAll(".acc-log .bubble");
+    expect(els.length).toBe(2);
+    return els;
+  });
+  const [userBubble, assistantBubble] = bubbles;
+  expect(userBubble.textContent).toContain("Check **raw** and - literal");
+  expect(userBubble.querySelector("strong, em, ul")).toBeNull();
+
+  expect(assistantBubble.querySelector("strong")?.textContent).toBe("Plan");
+  expect(assistantBubble.querySelector("em")?.textContent).toBe("Focus");
+  expect(assistantBubble.querySelector("br")).toBeTruthy();
+  const items = assistantBubble.querySelectorAll("ul li");
+  expect(items).toHaveLength(2);
+  expect(items[0].querySelector("strong")?.textContent).toBe("Week 1");
+  expect(items[1].textContent).toContain("<img src=x onerror=alert(1)>");
+  expect(assistantBubble.querySelector("img")).toBeNull();
+});
+
+it("translates proactive trigger page names in Vietnamese", async () => {
+  const user = { ...adult, language: "vi", girlfriend_access: "hidden" };
+  const api = (m: string, p: string, b: unknown) => {
+    if (p === "/ai/status") {
+      return {
+        ...status("hidden"),
+        triggers: [{ kind: "review_due", title: "Nhắc ôn tập", message: "Đến lúc ôn lại rồi.", cta_page: "Schedule" }],
+      };
+    }
+    return minaApi(user, "hidden")(m, p, b);
+  };
+  renderNight(<Mina />, { api });
+  fireEvent.click(await screen.findByRole("button", { name: "Tùy chọn Mina" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Mở trò chuyện" }));
+  expect(await screen.findByRole("button", { name: "Mở Lịch học" })).toBeTruthy();
+});
+
+it("surfaces a 422 validation error from study time instead of claiming saved on this device only", async () => {
+  renderNight(<Settings />, {
+    route: "settings",
+    api: (m, p) => {
+      if (p === "/me") return adult;
+      if (p === "/courses") return [];
+      if (p === "/me/learning-preferences") {
+        if (m === "PATCH") return Response.json({ detail: "weekly_hours must be an integer" }, { status: 422 });
+        return { guide_enabled: true, weekly_reminder: true, weekly_hours: 6, max_daily_minutes: 120 };
+      }
+      return undefined;
+    },
+  });
+  const weekly = await screen.findByRole("slider", { name: "Free hours per week" });
+  fireEvent.change(weekly, { target: { value: "10" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save study time" }));
+  expect(await screen.findByText(/weekly_hours must be an integer/)).toBeTruthy();
+  expect(screen.queryByText(/saved on this device only/)).toBeNull();
+  expect(localStorage.getItem("pathly.night.studyTime")).toBeNull();
 });
