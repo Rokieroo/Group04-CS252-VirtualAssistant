@@ -5,11 +5,11 @@ import { useApp, useT } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { useCrumb } from "../../shell/Shell";
 import { SignOutButton } from "../../shell/SignOutButton";
-import { Alert, Button, Card, Head, Kicker, Modal, Seg, Skeleton, ThemeIcon, useToast } from "../../ui/kit";
+import { Alert, Button, Card, Head, Kicker, Seg, Skeleton, ThemeIcon, useToast } from "../../ui/kit";
 import "./account.css";
 import { ACCENTS, THEMES, accentSwatch, setAccent, setThemeMode, useAccent, useThemeMode } from "../../theme/theme";
+import { ConfirmAdultModal } from "./ConfirmAdultModal";
 import {
-  adultConfirmCopy,
   girlfriendAccess,
   modeOptions,
   MOODS,
@@ -111,7 +111,6 @@ export default function Settings() {
   const [confirmAdult, setConfirmAdult] = useState(false);
   const [mood, setMood] = useState<Mood>(readMood);
   const modes = modeOptions(vi, access);
-  const adultCopy = adultConfirmCopy(vi);
 
   // PATCH /me answers a UserOut without `girlfriend_access`: keep the profile's value so the
   // Girlfriend option (and the mode itself) don't vanish after any save.
@@ -437,31 +436,15 @@ export default function Settings() {
         </Card>
       </div>
       {confirmAdult && (
-        <Modal title={adultCopy.title} onClose={() => setConfirmAdult(false)}>
-          <div className="stack">
-            <div>
-              <h3>{adultCopy.title}</h3>
-              <p className="muted" style={{ fontSize: 13, margin: "4px 0 0" }}>
-                {adultCopy.body}
-              </p>
-            </div>
-            <div className="row" style={{ justifyContent: "flex-end" }}>
-              {/* Cancel comes first, so the dialog opens with focus on the safe choice. */}
-              <Button variant="ghost" onClick={() => setConfirmAdult(false)}>
-                {adultCopy.cancel}
-              </Button>
-              <Button
-                disabled={minaBusy}
-                onClick={() => {
-                  setConfirmAdult(false);
-                  void chooseMode("girlfriend", true);
-                }}
-              >
-                {adultCopy.confirm}
-              </Button>
-            </div>
-          </div>
-        </Modal>
+        <ConfirmAdultModal
+          vi={vi}
+          disabled={minaBusy}
+          onCancel={() => setConfirmAdult(false)}
+          onConfirm={() => {
+            setConfirmAdult(false);
+            void chooseMode("girlfriend", true);
+          }}
+        />
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Mina, findNearestClearX, hitPath, menuOpensBelow, protectedZone, resetLauncherMemory, viewportBounds } from "./Mina";
 
@@ -216,6 +216,72 @@ describe("Mina control avoidance, modals, and lift reset", () => {
       modal.remove();
     } finally {
       vi.useRealTimers();
+      unmount();
+      view.remove();
+    }
+  });
+
+  it("does not poll via setInterval while seated and re-checks on #view DOM mutations (#24)", async () => {
+    localStorage.setItem("pathly.mina.launcher", JSON.stringify({ pose: "seated", x: 50 }));
+    const rect = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, right: left + width, bottom: top + height, width, height, x: left, y: top, toJSON: () => {} }) as DOMRect;
+    const view = document.createElement("main");
+    view.id = "view";
+    document.body.appendChild(view);
+    vi.spyOn(view, "getBoundingClientRect").mockReturnValue(rect(0, 0, 1000, 800));
+    const intervalSpy = vi.spyOn(window, "setInterval");
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+      cb(0);
+      return 1;
+    });
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+    const { container, unmount } = render(<Mina onOpen={vi.fn()} />);
+    try {
+      const rail = container.querySelector(".mina-path") as HTMLElement;
+      const launcher = screen.getByRole("button", { name: "Mina’s options" });
+      vi.spyOn(rail, "getBoundingClientRect").mockReturnValue(rect(100, 760, 800, 0));
+      vi.spyOn(launcher, "getBoundingClientRect").mockReturnValue(rect(410, 620, 100, 140));
+      expect(intervalSpy).not.toHaveBeenCalled();
+
+      const blocker = document.createElement("button");
+      blocker.textContent = "Action";
+      vi.spyOn(blocker, "getBoundingClientRect").mockReturnValue(rect(400, 650, 120, 44));
+      view.appendChild(blocker);
+      await Promise.resolve();
+      const movedX = parseFloat(rail.style.getPropertyValue("--mina-position"));
+      expect(Number.isFinite(movedX)).toBe(true);
+      expect(rail.dataset.avoiding).toBe("false");
+    } finally {
+      unmount();
+      view.remove();
+    }
+  });
+
+  it("updates data-behind-modal while seated when a modal outside #view is added or removed", async () => {
+    localStorage.setItem("pathly.mina.launcher", JSON.stringify({ pose: "seated", x: 50 }));
+    const view = document.createElement("main");
+    view.id = "view";
+    document.body.appendChild(view);
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) =>
+      window.setTimeout(() => cb(0), 0),
+    );
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => window.clearTimeout(id));
+
+    const { container, unmount } = render(<Mina onOpen={vi.fn()} />);
+    const modal = document.createElement("div");
+    modal.className = "modal";
+    try {
+      const rail = container.querySelector(".mina-path") as HTMLElement;
+      expect(rail.dataset.behindModal).toBe("false");
+
+      document.body.appendChild(modal);
+      await waitFor(() => expect(rail.dataset.behindModal).toBe("true"));
+
+      modal.remove();
+      await waitFor(() => expect(rail.dataset.behindModal).toBe("false"));
+    } finally {
+      modal.remove();
       unmount();
       view.remove();
     }

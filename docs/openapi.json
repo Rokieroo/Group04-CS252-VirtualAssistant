@@ -9297,6 +9297,11 @@
           "llm_cost_usd": {
             "type": "number",
             "title": "Llm Cost Usd"
+          },
+          "total_cost_usd": {
+            "type": "number",
+            "title": "Total Cost Usd",
+            "default": 0.0
           }
         },
         "type": "object",

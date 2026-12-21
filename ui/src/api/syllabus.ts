@@ -499,7 +499,10 @@ export function restoreSavedSyllabus(saved: Syllabus): SyllabusDraft {
     })),
     weeks: parsed.weeks || [],
     assessments: saved.assessments.map((a) => {
-      // A saved null means "not stored", so the parsed value stays.
+      // shortcut: backend Assessment.weight is non-null Float default 0.0 (models.py, schemas.py,
+      // parse.py:_number), so null is coerced to 0 on save. Keep restoring p.weight === null &&
+      // a.weight === 0 as undefined until assessments.weight becomes nullable; explicit 0% sent by
+      // confirmationPayload keeps p.weight === 0 and therefore survives reload as 0.
       const p = parsed.assessments?.find((row) => row.name === a.name);
       return {
         ...p,

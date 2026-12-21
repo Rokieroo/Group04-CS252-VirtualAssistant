@@ -23,7 +23,20 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
 OUT = Path(__file__).parent
-FONT = r"C:\Windows\Fonts\arial.ttf"
+_FONT_CANDIDATES = (
+    os.environ.get("QA_FONT", ""),
+    r"C:\Windows\Fonts\arial.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/Library/Fonts/Arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+)
+FONT = next((p for p in _FONT_CANDIDATES if p and Path(p).is_file()), None)
+if FONT is None:
+    raise FileNotFoundError(
+        "No Unicode TTF font found for generating QA fixtures; set QA_FONT to a .ttf path."
+    )
 pdfmetrics.registerFont(TTFont("Arial", FONT))
 random.seed(252)
 
@@ -305,7 +318,6 @@ def main():
         b"RIFF" + struct.pack("<I", 36 + rate) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate, 1, 8) + b"data" + struct.pack("<I", rate) + bytes([128]) * rate
     )
     (junk / "C14_script.js").write_text("console.log('hello')\n", encoding="utf-8")
-    (junk / "C15_khong_duoi").write_text(VALID_EN, encoding="utf-8")
     # 4. Tài liệu học
     pdf(LECTURE, mat / "D01_lecture2_processes.pdf")
     p = Presentation()

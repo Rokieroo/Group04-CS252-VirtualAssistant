@@ -277,3 +277,48 @@ def test_llm_explicit_goal_courses_prioritized_when_expanded_exceeds_eight():
     assert {"m11_luong_giac", "m11_day_so", "m11_gioi_han", "m11_dao_ham"}.issubset(
         selected_courses
     )
+
+
+def test_tier2_stays_locked_when_prereq_unsatisfied_and_up_next_prefers_in_progress():
+    framework = load_domain_framework("it_cs")
+    bank = {q.course_id: q for q in _DIAGNOSTIC_BANK["it_cs"]}
+    nmlt_q = bank["nmlt"]
+    ktlt_q = bank["ktlt"]
+    session = DiagnosticSession(
+        diagnostic_id="diag_prereq_lock",
+        track="it_cs",
+        goal_text="Programming fundamentals",
+        self_level="basic",
+        weekly_hours=6.0,
+        provider="offline",
+        fallback_reason="not_configured",
+        framework=framework,
+        mapped_course_ids=("nmlt", "ktlt"),
+        questions=(nmlt_q, ktlt_q),
+    )
+
+    # Wrong on nmlt (Tier 1), 1 right answer on ktlt (Tier 2): ktlt must stay locked.
+    locked_res = grade_diagnostic_session(
+        session,
+        answers=[
+            {"question_id": nmlt_q.id, "selected_index": (nmlt_q.correct_index + 1) % 4},
+            {"question_id": ktlt_q.id, "selected_index": ktlt_q.correct_index},
+        ],
+    )
+    by_id = {c["framework_course_id"]: c for c in locked_res["program_map"]["courses"]}
+    assert by_id["nmlt"]["status"] == "available"
+    assert by_id["ktlt"]["status"] == "locked"
+    assert locked_res["program_map"]["up_next"]["course_id"] == "crs_nmlt"
+
+    # Right on nmlt (1 right -> in_progress, unlocks ktlt) and skip ktlt: up_next picks nmlt.
+    in_prog_res = grade_diagnostic_session(
+        session,
+        answers=[
+            {"question_id": nmlt_q.id, "selected_index": nmlt_q.correct_index},
+            {"question_id": ktlt_q.id, "selected_index": None, "unsure": True},
+        ],
+    )
+    by_id = {c["framework_course_id"]: c for c in in_prog_res["program_map"]["courses"]}
+    assert by_id["nmlt"]["status"] == "in_progress"
+    assert by_id["ktlt"]["status"] == "available"
+    assert in_prog_res["program_map"]["up_next"]["course_id"] == "crs_nmlt"

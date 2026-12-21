@@ -41,6 +41,8 @@ export interface AppData {
   sessionExpired: boolean;
   /** Internal #hash route to return to after signing back in from an expired session. */
   returnTo: Route | null;
+  /** Account id that owned the expired session for `returnTo`. */
+  returnOwner: string | null;
   user: User | null;
   /** A K-12 account (safety rules and K-12 content). Not the language: use `vi` for that. */
   k12: boolean;
@@ -125,6 +127,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [token, setTokenState] = useState<string | null>(() => session.get() || null);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [returnTo, setReturnTo] = useState<Route | null>(null);
+  const [returnOwner, setReturnOwner] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [userError, setUserError] = useState<string | null>(null);
   const [userRun, setUserRun] = useState(0);
@@ -168,6 +171,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         session.set(t);
         setSessionExpired(false);
         setReturnTo(null);
+        setReturnOwner(null);
       } else {
         session.clear();
       }
@@ -187,6 +191,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     tokenRef.current = null;
     setSessionExpired(false);
     setReturnTo(null);
+    setReturnOwner(null);
     setTokenState(null);
     resetAccount();
   }, [token, mode, resetAccount]);
@@ -195,12 +200,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     const end = (expired: boolean) => {
       if (expired) {
         // Only the first report of an expiry still has the learner's work on screen.
-        if (tokenRef.current) suspendUnsaved(userRef.current?.id);
+        if (tokenRef.current) {
+          suspendUnsaved(userRef.current?.id);
+          setReturnOwner(userRef.current?.id ?? null);
+        }
         setReturnTo(safeInternalRoute(location.hash));
         setSessionExpired(true);
       } else {
         forgetUnsaved();
         setReturnTo(null);
+        setReturnOwner(null);
         setSessionExpired(false);
       }
       tokenRef.current = null;
@@ -216,6 +225,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         tokenRef.current = next;
         setSessionExpired(false);
         setReturnTo(null);
+        setReturnOwner(null);
         resetAccount();
         setTokenState(next);
       } else {
@@ -405,6 +415,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       signOut,
       sessionExpired,
       returnTo,
+      returnOwner,
       user,
       k12: user?.account_level === "k12",
       vi: uiLanguage(user) === "vi",
@@ -423,7 +434,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       reloadRoadmapIfSelected,
       roadmapError,
     }),
-    [mode, token, gen, liveSession, setToken, signOut, sessionExpired, returnTo, user, userError, reloadUser, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap, reloadRoadmapIfSelected, roadmapError],
+    [mode, token, gen, liveSession, setToken, signOut, sessionExpired, returnTo, returnOwner, user, userError, reloadUser, courses, coursesError, reloadCourses, course, setCourseId, roadmap, graph, reloadRoadmap, reloadRoadmapIfSelected, roadmapError],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

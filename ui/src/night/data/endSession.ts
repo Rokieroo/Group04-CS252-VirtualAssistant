@@ -4,6 +4,7 @@ import { clearDrafts } from "../screens/entry/drafts";
 import { useApp } from "./AppData";
 
 const ACCOUNT_STORAGE_KEYS = [
+  "pathly.night.course",
   "pathly.night.studyTime",
   "pathly.night.minaMood",
   "pathly.night.guide.hidden",

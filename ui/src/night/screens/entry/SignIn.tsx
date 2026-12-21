@@ -42,7 +42,7 @@ export default function SignIn() {
   const vi = isVietnameseBrowser();
   const L = signInCopy(vi);
   useCrumb([L.crumb]);
-  const { setToken, sessionExpired, returnTo } = useApp();
+  const { setToken, sessionExpired, returnTo, returnOwner } = useApp();
   const [mode, setMode] = useState<Mode>("login");
   const [form, setForm] = useState<AuthForm>({ email: "", password: "", birthYear: "", level: "university" });
   const [errors, setErrors] = useState<AuthErrors>({});
@@ -76,11 +76,12 @@ export default function SignIn() {
     setBusy(true);
     try {
       const target = returnTo;
+      const targetOwner = returnOwner;
       const { token, userId } = await authenticate(form, mode);
       claimAccountStorage(userId);
       claimUnsaved(userId);
       setToken(token);
-      if (target) navigate(target.id, target.arg, true);
+      if (target && targetOwner && userId && targetOwner === userId) navigate(target.id, target.arg, true);
       else navigate("courses");
     } catch (err) {
       setFailure(authFailure(err, mode, vi));
