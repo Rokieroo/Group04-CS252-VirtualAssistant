@@ -24,6 +24,11 @@ from app.formative import (
 )
 from app.llm import LLMClient, can_invoke_llm
 from app.materials import REVIEW, count_bilingual_hits
+from app.onboarding.frameworks import (
+    COURSE_CODE_MAP,
+    load_domain_framework,
+    node_topics,
+)
 
 from .catalog_models import NodeMaterial
 from .material_repository import REJECTED
@@ -182,6 +187,61 @@ def _eligible_sources(
 
     ranked = [src for src, _, _ in sorted(chosen, key=_priority)]
     return ranked, has_content_material
+
+
+OUTLINE_FILE = "Pathly_course_outline.txt"
+
+
+def _framework_node(course: Course) -> dict | None:
+    """The built-in curriculum entry a goal-first course was seeded from."""
+    framework = load_domain_framework("k12_vn" if course.level == "k12" else "it_cs")
+    for entry in framework["nodes"]:
+        if (entry.get("code") or COURSE_CODE_MAP.get(entry["id"], entry["id"].upper())) == course.code:
+            return entry
+    return None
+
+
+def ensure_course_outline(db, course: Course, now: datetime | None) -> None:
+    """Give a built-in course its curated outline as a source, so its stages have a check.
+
+    Goal-first courses start without any document, and a stage without a check can never be
+    passed, which locked the whole course. Only the repository's own curriculum is stored,
+    with the syllabus it was taken from: never an AI outline (``origin = "ai_draft"``)."""
+    if course.origin != "curriculum_seed":
+        return
+    if db.scalar(select(Source.id).where(Source.course_id == course.id).limit(1)):
+        return
+    entry = _framework_node(course)
+    if entry is None:
+        return
+    language = "vi" if course.language == "vi" else "en"
+    vi = language == "vi"
+    reference = (entry.get("source") or {}).get("reference") or ""
+    clos = (entry.get("clos_vi") if vi else None) or entry.get("clos") or []
+    lines = [
+        f"{'Đề cương môn' if vi else 'Course outline'}: {course.title}",
+        *([f"{'Nguồn' if vi else 'Source'}: {reference}"] if reference else []),
+        "",
+        "Chủ đề" if vi else "Topics",
+        *(f"{i}. {topic}" for i, topic in enumerate(node_topics(entry, language), 1)),
+        "",
+        "Chuẩn đầu ra" if vi else "Learning outcomes",
+        *(f"- {clo}" for clo in clos),
+    ]
+    db.add(
+        Source(
+            course_id=course.id,
+            file_name=OUTLINE_FILE,
+            page=1,
+            text="\n".join(lines),
+            kind="syllabus",
+            created_at=now or utcnow(),
+        )
+    )
+    try:
+        db.commit()
+    except IntegrityError:  # another stage of this course stored it first
+        db.rollback()
 
 
 def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[SourcePassage]:
@@ -396,6 +456,7 @@ def get_or_create_stage_assessment(
     """
     node_id, title, user_id = node.id, node.title, user.id
     course_id, language = course.id, course.language or "vi"
+    ensure_course_outline(db, course, now)
     effective_mode = "mixed" if mode == "mixed" else "mcq"
     existing = _stored_questions(db, node_id, user_id)
     if (

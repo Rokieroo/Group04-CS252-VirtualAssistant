@@ -17,8 +17,14 @@ from app.formative.filters import is_syllabus_trivia
 from app.formative.generator import outline_anchor
 from app.llm import LLMResult
 from app.onboarding import map_goal_to_courses
+from app.onboarding.frameworks import (
+    COURSE_CODE_MAP,
+    load_domain_framework,
+    node_topics,
+)
 from app.onboarding.goal_mapper import GoalNotCoveredError
-from assistant.backend.models import FormativeAssessment
+from assistant.backend.formative_repository import ensure_course_outline
+from assistant.backend.models import Course, FormativeAssessment, RoadmapNode, Source
 
 ROOT = Path(__file__).resolve().parents[1]
 VI_FIRST = [("user", "Chào Mina, mình hơi nản."), ("assistant", "Cố lên nhé, mình ở đây!")]
@@ -314,3 +320,60 @@ def test_a_goal_outside_the_track_gets_no_computer_science_quiz(client, headers,
     ("k12_vn", "Ôn thi học kỳ lớp 11")])
 def test_a_broad_goal_in_the_field_still_starts_from_the_core_courses(track, goal):
     assert map_goal_to_courses(track, goal, "basic")[0]
+
+
+def _goal_first_stage(client, headers, **changes):
+    body = {"track": "it_cs", "goal_text": "Learn algorithms and data structures",
+            "self_level": "basic", **changes}
+    start = client.post("/api/v1/onboarding/diagnostic:start", headers=headers, json=body).json()
+    done = client.post(
+        f"/api/v1/onboarding/diagnostic/{start['diagnostic_id']}:submit", headers=headers,
+        json={"answers": [{"question_id": q["id"], "selected_index": None, "unsure": True}
+                          for q in start["questions"]]})
+    assert done.status_code == 200, done.text
+    return done.json()["program_map"]
+
+
+def test_a_goal_first_stage_can_be_tested_without_uploading_anything(client, app, headers):
+    program = _goal_first_stage(client, headers)
+    node = program["up_next"]["node_id"]
+    url = f"/api/v1/roadmap-nodes/{node}/assessment"
+    with app.state.database.sessions() as db:
+        assert db.scalars(select(Source.id)).all() == []
+    client.get(url, headers=headers)
+    client.get(url, headers=headers)
+    with app.state.database.sessions() as db:
+        stage = db.get(RoadmapNode, node)
+        (outline,) = db.scalars(select(Source)).all()  # stored once
+        assert outline.kind == "syllabus" and stage.title in outline.text
+        assert "Pathly" in outline.file_name
+
+
+@pytest.mark.parametrize("track", ["it_cs", "k12_vn"])
+@pytest.mark.parametrize("language", ["en", "vi"])
+def test_every_built_in_stage_is_named_by_its_course_outline(app, account, track, language):
+    with app.state.database.sessions() as db:
+        for entry in load_domain_framework(track)["nodes"]:
+            code = entry.get("code") or COURSE_CODE_MAP.get(entry["id"], entry["id"].upper())
+            course = Course(owner_id=account["user"]["id"], title=entry["name"], code=code,
+                            origin="curriculum_seed", language=language,
+                            level="k12" if track == "k12_vn" else "university")
+            db.add(course)
+            db.flush()
+            ensure_course_outline(db, course, None)
+            source = db.scalar(select(Source).where(Source.course_id == course.id))
+            passage = SourcePassage(
+                source_ref="o · p.1", source_page=1, text=source.text, is_outline=True)
+            for topic in node_topics(entry, language):
+                assert outline_anchor(topic, [passage]), (entry["id"], topic)
+
+
+def test_only_built_in_courses_get_an_outline(app, account):
+    with app.state.database.sessions() as db:
+        for origin, code in (("ai_draft", "MTH251"), ("curriculum_seed", "XYZ999"),
+                             ("syllabus_import", "MTH251")):
+            course = Course(owner_id=account["user"]["id"], title="C", code=code, origin=origin)
+            db.add(course)
+            db.flush()
+            ensure_course_outline(db, course, None)
+        assert db.scalars(select(Source.id)).all() == []
