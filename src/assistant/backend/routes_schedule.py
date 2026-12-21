@@ -62,7 +62,19 @@ def put_availability(
     ]
     db.add_all(rows)
     # Changing availability explicitly invalidates only future, unchecked sessions.
-    invalidate_future(db, user.id, request.app.state.now())
+    now = request.app.state.now()
+    if data.keep_sessions:
+        for entry in db.scalars(
+            select(ScheduleEntry).where(
+                ScheduleEntry.user_id == user.id,
+                ScheduleEntry.status == "planned",
+                ScheduleEntry.starts_at >= now,
+            )
+        ).all():
+            if not any(s <= entry.starts_at and entry.ends_at <= e for s, e in windows):
+                db.delete(entry)
+    else:
+        invalidate_future(db, user.id, now)
     db.commit()
     return rows
 

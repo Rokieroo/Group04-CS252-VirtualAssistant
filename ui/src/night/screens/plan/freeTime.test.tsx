@@ -253,3 +253,20 @@ it("opens the free-time modal via #schedule/free-time and from the empty proposa
   fireEvent.click(within(alert).getByRole("button", { name: "Set free time" }));
   expect(await screen.findByRole("dialog", { name: "Free time" })).toBeTruthy();
 });
+
+it("offers to extend free time that is ending or over, with the same weekly times and keeping sessions", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-21T03:00:00.000Z")); // Monday 10:00+07:00
+  const slot = (day: string) => ({ id: day, starts_at: `${day}T12:00:00.000Z`, ends_at: `${day}T14:00:00.000Z` });
+  const calls: Call[] = [];
+  // Mondays and Wednesdays 19:00-21:00, the last one already past.
+  const state = { windows: ["2026-12-07", "2026-12-09", "2026-12-14", "2026-12-16"].map(slot) };
+  renderNight(<Schedule />, { route: "schedule", api: makeScheduleApi(calls, state) });
+  expect(await screen.findByText(/Your free time has run out/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Extend 8 weeks" }));
+  await waitFor(() => expect(screen.queryByText(/Your free time has run out/)).toBeNull());
+  const put = calls.find((c) => c.method === "PUT")!.body as { keep_sessions: boolean; windows: { starts_at: string }[] };
+  expect(put.keep_sessions).toBe(true);
+  expect(put.windows).toHaveLength(16);
+  expect(put.windows.slice(0, 2).map((w) => w.starts_at)).toEqual(["2026-12-21T12:00:00.000Z", "2026-12-23T12:00:00.000Z"]);
+});

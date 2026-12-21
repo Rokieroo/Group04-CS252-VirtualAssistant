@@ -104,10 +104,10 @@ export default function Syllabus({ arg }: { arg?: string }) {
   useEffect(() => {
     if (saved.data !== undefined) {
       // Edits put aside when this learner's session expired are newer than any saved copy.
-      const back = readUnsaved<{ draft: SyllabusDraft; edited: Set<string> }>(syllabusKey(activeCourse.current));
+      const back = readUnsaved<{ draft: SyllabusDraft; edited: string[] }>(syllabusKey(activeCourse.current));
       setDraftCourse(activeCourse.current);
       setDraft(back?.draft ?? saved.data);
-      setEdited(back?.edited ?? new Set());
+      setEdited(new Set(back?.edited));
       setCourseOpen(undefined);
       setDone(false);
       setError("");
@@ -116,7 +116,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
     // Runs once per load; the toast and its language must not reload the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved.data]);
-  const unsaved = useMemo(() => ({ draft, edited }), [draft, edited]);
+  const unsaved = useMemo(() => ({ draft, edited: [...edited] }), [draft, edited]);
   useUnsaved(syllabusKey(draftCourse), unsaved, draft?.status === "draft");
 
   const warnings = useMemo(() => {

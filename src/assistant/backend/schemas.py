@@ -260,6 +260,8 @@ class TimeRange(Input):
 
 class AvailabilityPut(Input):
     windows: list[TimeRange] = Field(max_length=200)
+    # Extending free time: keep the planned sessions that still fit the new windows (#581).
+    keep_sessions: bool = False
 
 
 class WindowOut(Output):
@@ -1223,8 +1225,12 @@ class RecommendationOut(Output):
     dismissed_at: Timestamp | None = None
 
 
+RecommendationStatus = Literal["ready", "searching", "insufficient", "no_search_keys"]
+
+
 class NodeRecommendationsOut(Output):
     node_id: str
+    status: RecommendationStatus = "ready"
     recommendations: list[RecommendationOut] = Field(default_factory=list)
 
 

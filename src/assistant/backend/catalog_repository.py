@@ -588,6 +588,7 @@ def nodes_sources(
                     "institution",
                     "license",
                     "format",
+                    "lang",
                     "duration_min",
                     "proficiency_level",
                     "is_free",

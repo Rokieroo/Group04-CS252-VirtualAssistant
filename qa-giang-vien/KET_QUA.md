@@ -29,7 +29,9 @@
 >
 > Mã đã gộp với `main` ở commit 6504122 (gồm PR #574 và #575). Sau khi gộp đã chạy lại với AI thật: nạp file, kiểm tra đầu vào, kiểm tra chặng, mở cảnh, ngôn ngữ của Mina (14/14) và "Update existing".
 >
-> Phần đang sửa chỉ nằm trong bộ nhớ của tab. Nó bị xóa khi đăng xuất, khi người khác đăng nhập, hoặc khi tải lại trang. Các hộp thoại nhỏ (giờ rảnh, thêm việc) chưa được giữ.
+> Phần đang sửa (đề cương, bài kiểm tra chặng, hộp thoại giờ rảnh và nhiệm vụ) giữ được qua lần hết phiên và lần tải lại trang. Nó bị xóa khi đăng xuất hoặc khi người khác đăng nhập.
+>
+> Giờ rảnh sắp hết hoặc đã hết hạn: có nút gia hạn 8 tuần, giữ nguyên phiên đã xếp. Môn cũ mang tên file được đổi sang tên trong đề cương (migration 0052).
 
 - Ngày: 2026-12-20. Bản test: commit `4049535`.
 - Môi trường: backend, giao diện và database riêng (SQLite). AI thật là Gemini, 85 lượt gọi được ghi nhận, khoảng 0,03 USD. Không có key YouTube hay tìm kiếm web, và không chạy worker.

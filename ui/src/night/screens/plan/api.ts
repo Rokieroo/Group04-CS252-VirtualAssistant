@@ -188,7 +188,9 @@ export const editTask = (id: string, change: Partial<Pick<Task, "title" | "prior
   call<Task>(`/tasks/${enc(id)}`, json("PATCH", change));
 export const addGoal = (title: string, due_at?: string | null) => call<Goal>("/goals", json("POST", due_at === undefined ? { title } : { title, due_at }));
 export const editGoal = (id: string, title: string, due_at?: string | null) => call<Goal>(`/goals/${enc(id)}`, json("PATCH", { title, due_at }));
-export const putAvailability = (windows: { starts_at: string; ends_at: string }[]) => call("/availability", json("PUT", { windows }));
+/** `keepSessions`: planned sessions that still fit the new windows stay (extending free time). */
+export const putAvailability = (windows: { starts_at: string; ends_at: string }[], keepSessions = false) =>
+  call("/availability", json("PUT", { windows, ...(keepSessions ? { keep_sessions: true } : {}) }));
 export const addBusyBlock = (b: { title: string; starts_at: string; ends_at: string }) => call<BusyBlock>("/busy-blocks", json("POST", b));
 export const removeBusyBlock = (id: string) => call(`/busy-blocks/${enc(id)}`, { method: "DELETE" });
 export const replan = (r: PlanRequest, commit = false) => call<Plan>("/schedule/replan", json("POST", commit ? { ...r, commit: true } : r));

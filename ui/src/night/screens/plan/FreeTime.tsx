@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import type { Window as FreeWindow } from "../../../api";
 import { errorMessage } from "../../../api/backend";
 import { Alert, Button, Modal } from "../../ui/kit";
+import { FREE_TIME_KEY, readUnsaved, useUnsaved } from "../../data/unsaved";
 import { putAvailability } from "./api";
 import { useL } from "./common";
 import { addDays, dayOf, formatClock, minutesOfDay, parseClock, parts, zonedTimeToUtcMs } from "./when";
@@ -78,6 +79,22 @@ export function prefillWeeklyPattern(
     pattern[wd] = nextWeek.length ? nextWeek : rangesOnDay(windows, key, tz);
   }
   return pattern;
+}
+
+/** Days before the last free window at which the schedule offers to extend it. */
+export const RENEW_WITHIN_DAYS = 14;
+
+/** The weekly pattern of the last 7 days that have free time, also once it has all passed. */
+export function lastWeeklyPattern(windows: readonly { starts_at: string; ends_at: string }[], tz?: string): WeeklyPattern {
+  const last = Math.max(...windows.map((w) => Date.parse(w.starts_at)).filter(Number.isFinite));
+  if (!Number.isFinite(last)) return emptyPattern();
+  return prefillWeeklyPattern(windows, zonedTimeToUtcMs(addDays(parts(last, tz).key, -6), 0, tz), tz);
+}
+
+/** The last day with free time when it is near or past, else null: time to extend it. */
+export function freeTimeEnding(windows: readonly { ends_at: string }[], nowMs: number): number | null {
+  const last = Math.max(...windows.map((w) => Date.parse(w.ends_at)).filter(Number.isFinite));
+  return Number.isFinite(last) && last - nowMs <= RENEW_WITHIN_DAYS * 86_400_000 ? last : null;
 }
 
 /** Validate one weekday's ranges: complete times, end > start, and no overlaps. */
@@ -182,7 +199,15 @@ export function FreeTimeModal({
   onSaved: (cleared: boolean) => void;
 }) {
   const L = useL();
-  const [days, setDays] = useState<EditableRange[][]>(() => withIds(prefillWeeklyPattern(windows, Date.now(), tz)));
+  const [kept] = useState(() => readUnsaved<DayRange[][]>(FREE_TIME_KEY));
+  const [initial] = useState(() => {
+    if (kept) return withIds(kept as WeeklyPattern);
+    const next = prefillWeeklyPattern(windows, Date.now(), tz);
+    // Free time that has run out still says when this learner is usually free.
+    return withIds(next.some((d) => d.length) ? next : lastWeeklyPattern(windows, tz));
+  });
+  const [days, setDays] = useState<EditableRange[][]>(initial);
+  useUnsaved(FREE_TIME_KEY, days, Boolean(kept) || days !== initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 

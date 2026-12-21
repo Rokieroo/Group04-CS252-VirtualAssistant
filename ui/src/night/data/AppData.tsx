@@ -4,7 +4,7 @@ import { backendEnabled, BackendError, call, session, SESSION_ENDED } from "../.
 import { fetchRoadmapGraph, type RoadmapGraphResponse } from "../../api/graph";
 import type { Roadmap } from "../../api/types";
 import { parseHash, type Route } from "../router";
-import { forgetUnsaved, suspendUnsaved } from "./unsaved";
+import { forgetUnsaved, setUnsavedOwner, suspendUnsaved } from "./unsaved";
 
 /** A course as GET /courses returns it. */
 export interface Course {
@@ -143,6 +143,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const tokenRef = useRef(token);
   const userRef = useRef(user);
   userRef.current = user;
+  useEffect(() => setUnsavedOwner(user?.id), [user]);
   const coursesRef = useRef(courses);
   coursesRef.current = courses;
   /** Start a new generation and drop everything the previous account owned. */

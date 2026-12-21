@@ -7599,6 +7599,11 @@
             "type": "array",
             "maxItems": 200,
             "title": "Windows"
+          },
+          "keep_sessions": {
+            "type": "boolean",
+            "title": "Keep Sessions",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -11456,6 +11461,17 @@
           "node_id": {
             "type": "string",
             "title": "Node Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "searching",
+              "insufficient",
+              "no_search_keys"
+            ],
+            "title": "Status",
+            "default": "ready"
           },
           "recommendations": {
             "items": {

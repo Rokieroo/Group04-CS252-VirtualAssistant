@@ -86,3 +86,390 @@ pointers:
     license: CC-BY-NC-SA-4.0
     no_ai_ingest: true
     subjects: [k12.trigonometry]
+
+  # === Issue #558: Core IT/CS, Math, Physics, and K-12 exercise pointers =========
+  # Link-only metadata (URL, section, exercises, license, no_ai_ingest: true).
+  # Providers and licenses strictly obey data/policy/catalog_sources.yaml (ADR 004).
+
+  # --- OpenStax Introduction to Computer Science (CC-BY-NC-SA-4.0) ---------------
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/3-review-questions
+    section: chapter 3
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [ds, ds.lists, ds.trees, ds.algorithms]
+
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/4-review-questions
+    section: chapter 4
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [prog.systems]
+
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/5-review-questions
+    section: chapter 5
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [prog.systems]
+
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/6-review-questions
+    section: chapter 6
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [os, os.process, os.memory, os.files]
+
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/7-review-questions
+    section: chapter 7
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [prog, prog.basics, prog.oop]
+
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/8-review-questions
+    section: chapter 8
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [db, db.sql, db.design, db.transactions]
+
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/13-review-questions
+    section: chapter 13
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [cloud, cloud.virtual, cloud.distributed, cloud.services]
+
+  - provider: openstax
+    title: Introduction to Computer Science
+    url: https://openstax.org/books/introduction-computer-science/pages/14-review-questions
+    section: chapter 14
+    exercises: the Review Questions
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [sec, sec.crypto, sec.access]
+
+  # --- OpenStax Introduction to Python Programming (CC-BY-NC-SA-4.0) -------------
+  - provider: openstax
+    title: Introduction to Python Programming
+    url: https://openstax.org/books/introduction-python-programming/pages/2-9-chapter-summary
+    section: chapter 2
+    exercises: the Practice Problems
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [prog, prog.basics]
+
+  - provider: openstax
+    title: Introduction to Python Programming
+    url: https://openstax.org/books/introduction-python-programming/pages/11-6-chapter-summary
+    section: chapter 11
+    exercises: the Practice Problems
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [prog.oop]
+
+  # --- OpenStax Calculus, Linear Algebra, Statistics, Physics --------------------
+  - provider: openstax
+    title: Calculus Volume 1
+    url: https://openstax.org/books/calculus-volume-1/pages/3-review-exercises
+    section: chapter 3
+    exercises: the Review Exercises
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [math.analysis, math.calculus]
+
+  - provider: openstax
+    title: Calculus Volume 1
+    url: https://openstax.org/books/calculus-volume-1/pages/5-review-exercises
+    section: chapter 5
+    exercises: the Review Exercises
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [math.analysis, math.calculus]
+
+  - provider: openstax
+    title: Calculus Volume 3
+    url: https://openstax.org/books/calculus-volume-3/pages/4-review-exercises
+    section: chapter 4
+    exercises: the Review Exercises
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [math.calculus, math.optimization]
+
+  - provider: openstax
+    title: Introductory Statistics 2e
+    url: https://openstax.org/books/introductory-statistics-2e/pages/3-chapter-review
+    section: chapter 3
+    exercises: the Chapter Review exercises
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [math.probability, math.stats, k12.probability]
+
+  - provider: openstax
+    title: Introductory Statistics 2e
+    url: https://openstax.org/books/introductory-statistics-2e/pages/9-chapter-review
+    section: chapter 9
+    exercises: the Chapter Review exercises
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [math.stats]
+
+  - provider: openstax
+    title: Algebra and Trigonometry 2e
+    url: https://openstax.org/books/algebra-and-trigonometry-2e/pages/11-review-exercises
+    section: chapter 11
+    exercises: the Review Exercises
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [math.algebra, math.linear]
+
+  - provider: openstax
+    title: Algebra and Trigonometry 2e
+    url: https://openstax.org/books/algebra-and-trigonometry-2e/pages/13-review-exercises
+    section: chapter 13
+    exercises: the Review Exercises
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [k12.math, k12.functions, k12.probability]
+
+  - provider: openstax
+    title: University Physics Volume 1
+    url: https://openstax.org/books/university-physics-volume-1/pages/5-problems
+    section: chapter 5
+    exercises: the Problems
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [physics.mechanics, physics.classical]
+
+  - provider: openstax
+    title: University Physics Volume 1
+    url: https://openstax.org/books/university-physics-volume-1/pages/15-problems
+    section: chapter 15
+    exercises: the Problems
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [physics.oscillations, k12.oscillations]
+
+  - provider: openstax
+    title: University Physics Volume 1
+    url: https://openstax.org/books/university-physics-volume-1/pages/16-problems
+    section: chapter 16
+    exercises: the Problems
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [physics.oscillations, k12.oscillations]
+
+  - provider: openstax
+    title: University Physics Volume 2
+    url: https://openstax.org/books/university-physics-volume-2/pages/1-problems
+    section: chapter 1
+    exercises: the Problems
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [physics.thermodynamics, physics.heat]
+
+  - provider: openstax
+    title: University Physics Volume 2
+    url: https://openstax.org/books/university-physics-volume-2/pages/5-problems
+    section: chapter 5
+    exercises: the Problems
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [physics.em, physics.electrostatics, k12.electricity]
+
+  - provider: openstax
+    title: University Physics Volume 2
+    url: https://openstax.org/books/university-physics-volume-2/pages/10-problems
+    section: chapter 10
+    exercises: the Problems
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [physics.circuits, k12.electricity]
+
+  # --- MIT OpenCourseWare Problem Sets & Labs (CC-BY-NC-SA-4.0) ------------------
+  - provider: mit_ocw
+    title: "MIT 6.0001: Introduction to Computer Science and Programming in Python"
+    url: https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/pages/assignments/
+    section: Problem Sets 0-5
+    exercises: Assignments and problem sets
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [prog, prog.basics, prog.oop]
+
+  - provider: mit_ocw
+    title: "MIT 6.006: Introduction to Algorithms"
+    url: https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/pages/assignments/
+    section: Problem Sets 0-8
+    exercises: Algorithm design and analysis problem sets
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [ds, ds.lists, ds.trees, ds.algorithms]
+
+  - provider: mit_ocw
+    title: "MIT 18.06SC: Linear Algebra"
+    url: https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/ax-b-and-the-four-subspaces/
+    section: Unit I-III
+    exercises: Problem sets and exam practice
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [math.algebra, math.linear]
+
+  - provider: mit_ocw
+    title: "MIT 6.042J: Mathematics for Computer Science"
+    url: https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-fall-2010/pages/assignments/
+    section: Problem Sets 1-12
+    exercises: Discrete mathematics problem sets
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [math.discrete]
+
+  - provider: mit_ocw
+    title: "MIT 18.05: Introduction to Probability and Statistics"
+    url: https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/problem-sets/
+    section: Problem Sets 1-11
+    exercises: Probability and statistical inference problem sets
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [math.probability, math.stats]
+
+  - provider: mit_ocw
+    title: "MIT 18.330: Introduction to Numerical Analysis"
+    url: https://ocw.mit.edu/courses/18-330-introduction-to-numerical-analysis-spring-2012/pages/assignments/
+    section: Problem Sets 1-8
+    exercises: Numerical methods problem sets
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [math.numerical]
+
+  - provider: mit_ocw
+    title: "MIT 6.830: Database Systems"
+    url: https://ocw.mit.edu/courses/6-830-database-systems-fall-2010/pages/assignments/
+    section: Problem Sets & Labs
+    exercises: Relational database and transaction assignments
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [db, db.sql, db.design, db.transactions]
+
+  - provider: mit_ocw
+    title: "MIT 6.828: Operating System Engineering"
+    url: https://ocw.mit.edu/courses/6-828-operating-system-engineering-fall-2012/pages/labs/
+    section: Labs 1-6
+    exercises: OS kernel, memory, process, and file system labs
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [os, os.process, os.memory, os.files]
+
+  - provider: mit_ocw
+    title: "MIT 6.034: Artificial Intelligence"
+    url: https://ocw.mit.edu/courses/6-034-artificial-intelligence-fall-2010/pages/assignments/
+    section: Labs 0-4
+    exercises: Search, games, and knowledge representation labs
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [ai, ai.search, ai.logic]
+
+  - provider: mit_ocw
+    title: "MIT 6.867: Machine Learning"
+    url: https://ocw.mit.edu/courses/6-867-machine-learning-fall-2006/pages/assignments/
+    section: Homework 1-5
+    exercises: Supervised, unsupervised, and neural network homework
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [ml, ml.supervised, ml.neural, ml.clustering]
+
+  - provider: mit_ocw
+    title: "MIT 6.005: Software Construction"
+    url: https://ocw.mit.edu/courses/6-005-software-construction-spring-2016/pages/problem-sets/
+    section: Problem Sets 0-4
+    exercises: Testing, specifications, and software construction sets
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [se, se.testing, se.process]
+
+  - provider: mit_ocw
+    title: "MIT 6.824: Distributed Computer Systems Engineering"
+    url: https://ocw.mit.edu/courses/6-824-distributed-computer-systems-engineering-spring-2006/pages/labs/
+    section: Labs 1-8
+    exercises: Distributed systems and fault-tolerance labs
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [cloud, cloud.virtual, cloud.distributed, cloud.services]
+
+  - provider: mit_ocw
+    title: "MIT 6.858: Computer Systems Security"
+    url: https://ocw.mit.edu/courses/6-858-computer-systems-security-fall-2014/pages/labs/
+    section: Labs 1-4
+    exercises: Cryptography, web security, and access control labs
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [sec, sec.crypto, sec.access]
+
+  # --- Khan Academy K-12 Practice (CC-BY-NC-SA-4.0, manual-only provider) --------
+  - provider: khan_academy
+    title: "Toán lớp 11 (Việt Nam): Dãy số, cấp số và giới hạn"
+    url: https://vi.khanacademy.org/math/toan-lop-11-viet-nam
+    section: Chương II-III (Dãy số và Giới hạn)
+    exercises: Bài tập thực hành trên Khan Academy
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [k12.math, k12.functions]
+
+  - provider: khan_academy
+    title: "Toán lớp 11 (Việt Nam): Quan hệ song song và vuông góc trong không gian"
+    url: https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:quan-he-song-song-trong-khong-gian-toan-lop-11-kntt
+    section: Hình học không gian
+    exercises: Bài tập thực hành hình học không gian
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [k12.geometry]
+
+  - provider: khan_academy
+    title: "Toán lớp 11 (Việt Nam): Các quy tắc tính xác suất"
+    url: https://vi.khanacademy.org/math/toan-lop-11-viet-nam/xe94abefcd88472f9:cac-quy-tac-tinh-xac-suat-toan-lop-11-kntt
+    section: Xác suất THPT
+    exercises: Bài tập thực hành quy tắc cộng và nhân xác suất
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [k12.probability]
+
+  - provider: khan_academy
+    title: "High School Physics: Oscillations and Waves"
+    url: https://www.khanacademy.org/science/highschool-physics/x6679aa2c65c01e53:waves
+    section: Waves and oscillations unit
+    exercises: Practice exercises and unit quiz
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [k12.physics, k12.oscillations]
+
+  - provider: khan_academy
+    title: "High School Physics: Electricity and Electromagnetics"
+    url: https://www.khanacademy.org/science/highschool-physics/x6679aa2c65c01e53:electromagnetics
+    section: Electromagnetics unit
+    exercises: Practice exercises and unit quiz
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [k12.physics, k12.electricity]
+
+  - provider: khan_academy
+    title: "Computers and the Internet: Digital Information and Safety"
+    url: https://www.khanacademy.org/computing/computers-and-internet
+    section: Digital information & online data security
+    exercises: Interactive practice exercises
+    license: CC-BY-NC-SA-4.0
+    no_ai_ingest: true
+    subjects: [k12.it, k12.digital]

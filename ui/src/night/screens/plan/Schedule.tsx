@@ -19,10 +19,12 @@ import {
   replan,
   type Activity,
   type ScheduleSnapshot,
+  putAvailability,
 } from "./api";
 import { loadPreferences, readStudyTime, type LearningPreferences } from "../account/studyTime";
 import { useL, useNow, useOpenStage } from "./common";
-import { FreeTimeModal } from "./FreeTime";
+import { FREE_TIME_KEY, readUnsaved, TASK_KEY, useUnsaved } from "../../data/unsaved";
+import { expandWeeklyPattern, freeTimeEnding, FreeTimeModal, lastWeeklyPattern } from "./FreeTime";
 import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, parts, rangeLabel, stamp, weekDays, zonedTimeToUtcMs } from "./when";
 
 const H0 = 7;
@@ -191,9 +193,12 @@ export default function Schedule({ arg }: { arg?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const errorRef = useRef<HTMLDivElement>(null);
-  const [taskForm, setTaskForm] = useState<Task | "new" | null>(null);
+  const [taskForm, setTaskForm] = useState<Task | "new" | null>(() => {
+    const kept = readUnsaved<KeptTask>(TASK_KEY);
+    return kept ? (kept.task ?? "new") : null;
+  });
   const [checking, setChecking] = useState<Entry | null>(null);
-  const [freeOpen, setFreeOpen] = useState(arg === "free-time");
+  const [freeOpen, setFreeOpen] = useState(() => arg === "free-time" || readUnsaved(FREE_TIME_KEY) !== null);
 
   useEffect(() => {
     if (arg === "free-time") setFreeOpen(true);
@@ -270,6 +275,21 @@ export default function Schedule({ arg }: { arg?: string }) {
       .flatMap((e) => data.blocks.filter((b) => overlaps(e, b)).map((b) => ({ entry: e, block: b })));
   }, [data, now]);
   const week = weekDays(monday);
+  const freeEnds = data ? freeTimeEnding(data.windows, now) : null;
+  const extendFreeTime = async () => {
+    if (!data) return;
+    setBusy(true);
+    setError("");
+    try {
+      await putAvailability(expandWeeklyPattern(lastWeeklyPattern(data.windows, tz), Date.now(), tz), true);
+      toast(L("Free time extended. Your planned sessions stay.", "Đã gia hạn giờ rảnh. Các phiên đã xếp vẫn giữ nguyên."));
+      reloadAll();
+    } catch (e) {
+      setError(errorMessage(e, L("Could not extend your free time.", "Không gia hạn được giờ rảnh.")));
+    } finally {
+      setBusy(false);
+    }
+  };
   const hasAvailability = (data?.windows.length ?? 0) > 0;
   const freeMinutes = (data?.windows ?? [])
     .filter((w) => week.includes(parts(w.starts_at, tz).key))
@@ -347,6 +367,20 @@ export default function Schedule({ arg }: { arg?: string }) {
               {L(`overlaps “${block.title}”.`, `trùng với “${block.title}”.`)}
             </div>
           ))}
+        </Alert>
+      )}
+      {freeEnds !== null && (
+        <Alert
+          icon="i"
+          action={
+            <Button sm disabled={busy} onClick={() => void extendFreeTime()}>
+              {L("Extend 8 weeks", "Gia hạn 8 tuần")}
+            </Button>
+          }
+        >
+          {freeEnds > now
+            ? L(`Your free time runs until ${dayLabel(parts(freeEnds, tz).key, vi, { day: "numeric", month: "long" })}. Extend it to keep planning.`, `Giờ rảnh của bạn chỉ còn đến ${dayLabel(parts(freeEnds, tz).key, vi, { day: "numeric", month: "long" })}. Hãy gia hạn để xếp lịch tiếp.`)
+            : L("Your free time has run out. Extend it with the same weekly times.", "Giờ rảnh của bạn đã hết hạn. Hãy gia hạn với khung giờ như cũ.")}
         </Alert>
       )}
       <TodayStrip day={today} data={data} todayKey={todayKey} tz={tz} taskName={taskName} onPick={setChecking} />
@@ -928,10 +962,17 @@ function TasksCard({ tasks, tz, busy, onAdd, onEdit, onPlan, onToggle }: { tasks
   );
 }
 
+/** A task form that was open when the session expired or the page reloaded. */
+type KeptTask = { task: Task | null; values: Record<string, string> };
+
 function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals: { id: string; title: string }[]; onClose: () => void; onSaved: (msg: string) => void }) {
   const L = useL();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [kept] = useState(() => readUnsaved<KeptTask>(TASK_KEY)?.values);
+  const [values, setValues] = useState(kept);
+  const unsaved = useMemo(() => ({ task, values }), [task, values]);
+  useUnsaved(TASK_KEY, unsaved, Boolean(values));
   const title = task ? L("Edit task", "Sửa nhiệm vụ") : L("Add a task", "Thêm nhiệm vụ");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -954,20 +995,24 @@ function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals
   }
   return (
     <Modal title={title} onClose={onClose}>
-      <form className="stack" onSubmit={(e) => void submit(e)}>
+      <form
+        className="stack"
+        onSubmit={(e) => void submit(e)}
+        onChange={(e) => setValues(Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v)])))}
+      >
         <h3>{title}</h3>
         <label className="field">
           {L("Task title", "Tên nhiệm vụ")}
-          <input name="title" required maxLength={200} defaultValue={task?.title} />
+          <input name="title" required maxLength={200} defaultValue={kept?.title ?? task?.title} />
         </label>
         <div className="grid g2">
           <label className="field">
             {L("Minutes", "Số phút")}
-            <input name="minutes" type="number" min={Math.max(1, task?.completed_minutes ?? 1)} max={10080} required defaultValue={task?.duration_minutes ?? 45} />
+            <input name="minutes" type="number" min={Math.max(1, task?.completed_minutes ?? 1)} max={10080} required defaultValue={kept?.minutes ?? task?.duration_minutes ?? 45} />
           </label>
           <label className="field">
             {L("Priority", "Mức ưu tiên")}
-            <select name="priority" defaultValue={String(task?.priority ?? 2)}>
+            <select name="priority" defaultValue={kept?.priority ?? String(task?.priority ?? 2)}>
               <option value="1">{L("High", "Cao")}</option>
               <option value="2">{L("Normal", "Bình thường")}</option>
               <option value="3">{L("Low", "Thấp")}</option>
@@ -978,11 +1023,11 @@ function TaskModal({ task, goals, onClose, onSaved }: { task: Task | null; goals
           <div className="grid g2">
             <label className="field">
               {L("Deadline", "Hạn chót")}
-              <input name="due" type="datetime-local" required defaultValue={localAfter(1440)} />
+              <input name="due" type="datetime-local" required defaultValue={kept?.due ?? localAfter(1440)} />
             </label>
             <label className="field">
               {L("Goal", "Mục tiêu")}
-              <select name="goal" defaultValue="">
+              <select name="goal" defaultValue={kept?.goal ?? ""}>
                 <option value="">{L("No goal", "Không có mục tiêu")}</option>
                 {goals.map((g) => (
                   <option key={g.id} value={g.id}>

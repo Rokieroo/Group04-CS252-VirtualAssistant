@@ -2,9 +2,10 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { SESSION_ENDED } from "../../api/backend";
+import { SESSION_ENDED, session } from "../../api/backend";
 import { useApp } from "../data/AppData";
-import { claimUnsaved, forgetUnsaved, readUnsaved, syllabusKey } from "../data/unsaved";
+import { claimUnsaved, forgetUnsaved, readUnsaved, restoreAfterReload, saveForReload, syllabusKey } from "../data/unsaved";
+import Schedule from "../screens/plan/Schedule";
 import Stage from "../screens/stage/Stage";
 import Syllabus from "../screens/roadmap/Syllabus";
 import { renderNight } from "./renderNight";
@@ -41,6 +42,7 @@ const api = (m: string, p: string, b: unknown) => {
     patches.push(b);
     return COURSE;
   }
+  if (m === "GET" && ["/tasks", "/goals", "/availability", "/busy-blocks", "/schedule", "/notifications"].includes(p)) return [];
   if (p === "/roadmap-nodes/n1/assessment") return { node_id: "n1", title: "Merge sort", threshold_pct: 70, questions: [QUESTION] };
   return undefined;
 };
@@ -140,4 +142,50 @@ it("reopens an interrupted stage check with the answers already given", async ()
   expect(((await screen.findByRole("radio", { name: /O\(n\)$/ })) as HTMLInputElement).checked).toBe(true);
   expect(screen.getByRole("tab", { name: /Practice/ }).getAttribute("aria-selected")).toBe("true");
   expect((screen.getByRole("button", { name: "Submit answers" }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+it("brings syllabus edits back after a page reload, leaving no copy in storage", async () => {
+  await editTitle();
+  await screen.findByText("leave");
+  saveForReload();
+  cleanup(); // the page goes away; the new one starts below
+  restoreAfterReload();
+  expect(sessionStorage.getItem("pathly.unsaved")).toBeNull();
+  syllabus();
+  await waitFor(async () => expect((await titleField()).value).toBe("Sorting and searching"));
+});
+
+it("drops the reload copy when another session is signed in, and on sign-out", async () => {
+  await editTitle();
+  saveForReload();
+  cleanup();
+  const kept = sessionStorage.getItem("pathly.unsaved")!;
+  expect(JSON.parse(kept).token).toBe(session.get());
+  sessionStorage.setItem("pathly.unsaved", JSON.stringify({ ...JSON.parse(kept), token: "someone-else" }));
+  restoreAfterReload();
+  expect(readUnsaved(syllabusKey("c1"))).toBeNull();
+  sessionStorage.setItem("pathly.unsaved", kept);
+  forgetUnsaved();
+  expect(sessionStorage.getItem("pathly.unsaved")).toBeNull();
+});
+
+it("reopens the task and free-time dialogs with what was entered", async () => {
+  const schedule = () => renderNight(<><Schedule /><SignOut /></>, { route: "schedule", api });
+  schedule();
+  fireEvent.click(await screen.findByRole("button", { name: "Add task" }));
+  fireEvent.change(screen.getByLabelText("Task title"), { target: { value: "Write the report" } });
+  await expire();
+  claimUnsaved("user-a");
+  schedule();
+  expect(((await screen.findByLabelText("Task title")) as HTMLInputElement).value).toBe("Write the report");
+  cleanup();
+  forgetUnsaved();
+  schedule();
+  fireEvent.click(await screen.findByRole("button", { name: "Set free time" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add range for Monday" }));
+  fireEvent.change(screen.getByLabelText("Monday range 1 start"), { target: { value: "18:15" } });
+  await expire();
+  claimUnsaved("user-a");
+  schedule();
+  expect(((await screen.findByLabelText("Monday range 1 start")) as HTMLInputElement).value).toBe("18:15");
 });

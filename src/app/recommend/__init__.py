@@ -12,15 +12,16 @@ MMR then picks a set that mixes formats under the domain limit (spec 11.5).
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
-from app.catalog.matching import stem
+from app.catalog.matching import OTHER_LANGUAGE, stem
 from app.catalog.proficiency import classify_proficiency_heuristic, proficiency_fit
 from app.catalog.taxonomy import cosine, encode, normalize
 from app.curator import select_shown
-from app.curator.selection import FORMAT_NAMES
+from app.curator.selection import FORMAT_NAMES, MAX_PER_DOMAIN
 from app.search import canonical_url
 from app.vetting import THRESHOLD, Learner, Node, ScoredResource
 
@@ -39,7 +40,6 @@ __all__ = [
 VERIFICATION = {"user_material": "private", "catalog": "verified", "external": "unverified"}
 STRONG = 0.8  # spec 11.8: a source this good counts towards stopping the search
 ENOUGH = 3  # strong database sources that make an external search unnecessary
-OTHER_LANGUAGE = 0.9  # fit of a page in an allowed language other than the learner's first
 SIMILAR_PENALTY = 0.3  # share of score lost by a copy of a source the learner found unhelpful
 _FILLER = {"and", "the", "for", "with", "from", "into", "cua", "va", "cac", "trong"}
 
@@ -143,12 +143,39 @@ def recommend(
             * oer_mul,
         )
         eligible[resource.url] = replace(candidate, resource=replace(resource, score=score))
-    chosen = select_shown(
-        (c.resource for c in eligible.values()),
-        pinned=[c.resource for c in own],
-        est_minutes=node.est_minutes,
-        top_k=limit,
-    )
+    is_k12 = learner.k12 or learner.level in {"k12", "high_school"}
+    preferred = learner.langs[0] if learner.langs else ("vi" if is_k12 else "")
+    if is_k12 and preferred:
+        # K-12 learners see preferred-language (vi) sources strictly ahead of fallback (en).
+        pref_res = [c.resource for c in eligible.values() if c.resource.lang == preferred]
+        other_res = [c.resource for c in eligible.values() if c.resource.lang != preferred]
+        chosen = select_shown(
+            pref_res,
+            pinned=[c.resource for c in own],
+            est_minutes=node.est_minutes,
+            top_k=limit,
+        )
+        if len(chosen.resources) < limit and other_res:
+            used_domains = Counter(r.domain for r in chosen.resources if not r.pinned)
+            seen_per_domain: Counter[str] = Counter()
+            fallback_pool = []
+            for res in sorted(other_res, key=lambda r: r.score, reverse=True):
+                if used_domains[res.domain] + seen_per_domain[res.domain] < MAX_PER_DOMAIN:
+                    fallback_pool.append(res)
+                    seen_per_domain[res.domain] += 1
+            chosen = select_shown(
+                fallback_pool,
+                pinned=chosen.resources,
+                est_minutes=node.est_minutes,
+                top_k=limit,
+            )
+    else:
+        chosen = select_shown(
+            (c.resource for c in eligible.values()),
+            pinned=[c.resource for c in own],
+            est_minutes=node.est_minutes,
+            top_k=limit,
+        )
     by_url = {c.resource.url: c for c in own} | eligible
     return [_recommendation(node, by_url[r.url]) for r in chosen.resources]
 
@@ -201,10 +228,13 @@ def _host(url: str) -> str:
 def _fit(lang: str, learner: Learner) -> float:
     """Pages in the learner's first language fit best; other allowed ones a little less.
 
-    Level and language are already hard filters upstream (the catalog's audience
-    match, vetting's language rule and judged ``level_fit``), so only preference is left.
+    Level and K-12 safety remain hard filters upstream; catalog and vetting allow both
+    ``en`` and ``vi`` and rank the preferred language higher with ``OTHER_LANGUAGE`` (#558).
     """
-    return 1.0 if not lang or not learner.langs or lang == learner.langs[0] else OTHER_LANGUAGE
+    if not lang:
+        return 1.0
+    preferred = learner.langs[0] if learner.langs else ("vi" if learner.k12 else "")
+    return 1.0 if not preferred or lang == preferred else OTHER_LANGUAGE
 
 
 def _feedback(title: str, unhelpful: list[list[float]]) -> float:

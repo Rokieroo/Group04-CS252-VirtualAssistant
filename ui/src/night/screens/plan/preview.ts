@@ -62,7 +62,7 @@ previewRoute("PUT", /^\/availability$/, ({ body }) => {
   }));
   previewState.write(WINDOWS, next);
   const now = Date.now();
-  previewState.write(ENTRIES, entries().filter((e) => e.status !== "planned" || Date.parse(e.starts_at) < now));
+  if (!body.keep_sessions) previewState.write(ENTRIES, entries().filter((e) => e.status !== "planned" || Date.parse(e.starts_at) < now));
   return Response.json(next);
 });
 

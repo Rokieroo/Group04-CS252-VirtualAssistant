@@ -1,10 +1,14 @@
 """Regressions from the lecturer test run of 2026-12-20 (#578, #579, #580, #583)."""
 
 import json
+from pathlib import Path
 
-from sqlalchemy import select
+from alembic.config import Config
+from conftest import availability, plan, task
+from sqlalchemy import create_engine, select, text
 from test_companion import context
 
+from alembic import command
 from app.companion import Companion, compute_unlocks
 from app.companion.engagement import SCENES, compute_triggers
 from app.formative import SourcePassage, generate_formative_questions
@@ -13,6 +17,7 @@ from app.formative.generator import outline_anchor
 from app.llm import LLMResult
 from assistant.backend.models import FormativeAssessment
 
+ROOT = Path(__file__).resolve().parents[1]
 VI_FIRST = [("user", "Chào Mina, mình hơi nản."), ("assistant", "Cố lên nhé, mình ở đây!")]
 
 
@@ -218,3 +223,65 @@ def test_a_course_takes_the_title_its_syllabus_states(client):
     assert (kept["title"], kept["hidden"]) == ("Operating Systems", True)
     assert client.patch(url, headers=headers, json={"title": "  "}).status_code == 422
     assert client.patch(url, headers=_auth(client, "other@example.com"), json={"title": "x"}).status_code == 404
+
+
+def test_extending_free_time_keeps_planned_sessions_that_still_fit(client, headers):
+    availability(client, headers)
+    task(client, headers)
+    planned = plan(client, headers)["entries"]
+    assert len(planned) == 2
+    windows = [
+        {k: w[k] for k in ("starts_at", "ends_at")}
+        for w in client.get("/api/v1/availability", headers=headers).json()
+    ]
+
+    def put(windows, **extra):
+        res = client.put(
+            "/api/v1/availability", headers=headers, json={"windows": windows, **extra}
+        )
+        assert res.status_code == 200, res.text
+        return client.get("/api/v1/schedule", headers=headers).json()
+
+    later = {"starts_at": "2030-03-04T09:00:00+07:00", "ends_at": "2030-03-04T10:00:00+07:00"}
+    assert len(put([*windows, later], keep_sessions=True)) == 2
+    # A session outside the new windows goes; without the flag every future one does.
+    first = {k: planned[0][k] for k in ("starts_at", "ends_at")}
+    assert len(put([first], keep_sessions=True)) == 1
+    assert put([first]) == []
+
+
+def test_migration_0052_names_old_courses_after_their_syllabus(tmp_path):
+    cfg = Config(str(ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(ROOT / "alembic"))
+    engine = create_engine(f"sqlite:///{(tmp_path / 'titles.db').as_posix()}")
+    try:
+        with engine.begin() as conn:
+            cfg.attributes["connection"] = conn
+            command.upgrade(cfg, "0051_course_language_backfill")
+        with engine.begin() as conn:
+            conn.execute(text(
+                "INSERT INTO users (id, email, password_hash) VALUES ('u1', 'a@example.com', 'h')"))
+            for cid, title, parsed in (
+                ("from-file", "A03 CS333 operating systems", "Operating Systems"),
+                ("renamed", "My OS course", "Operating Systems"),
+                ("no-title", "A03 CS333 operating systems", ""),
+            ):
+                conn.execute(text("INSERT INTO courses (id, owner_id, title) VALUES (:i, 'u1', :t)"),
+                             {"i": cid, "t": title})
+                conn.execute(text("INSERT INTO course_info (course_id, title) VALUES (:i, :t)"),
+                             {"i": cid, "t": parsed})
+                conn.execute(text(
+                    "INSERT INTO sources (id, course_id, file_name, page, text) "
+                    "VALUES (:i, :i, 'A03_CS333_operating_systems.txt', 1, 'x')"), {"i": cid})
+        with engine.begin() as conn:
+            cfg.attributes["connection"] = conn
+            command.upgrade(cfg, "head")
+        with engine.connect() as conn:
+            titles = dict(conn.execute(text("SELECT id, title FROM courses")).all())
+        assert titles == {
+            "from-file": "Operating Systems",
+            "renamed": "My OS course",
+            "no-title": "A03 CS333 operating systems",
+        }
+    finally:
+        engine.dispose()
