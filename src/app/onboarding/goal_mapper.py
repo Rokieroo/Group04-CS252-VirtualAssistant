@@ -41,14 +41,15 @@ class GoalNotCoveredError(ValueError):
 # ("I want to learn coding"); it then starts from the core courses. Diacritics are folded.
 _BROAD_GOAL_CUES: dict[str, tuple[str, ...]] = {
     "it_cs": (
-        "programming", "programmer", "program", "coding", "coder", "code", "software",
-        "developer", "computer", "computing", "computer science", "cs", "tech",
-        "technology", "apps", "lap trinh", "phan mem", "may tinh", "tin hoc",
-        "cong nghe thong tin", "cntt", "khoa hoc may tinh", "ung dung",
+        "programming", "programmer", "coding", "coder", "code", "software",
+        "developer", "computer", "computing", "computer science", "technology",
+        "lap trinh", "phan mem", "may tinh", "tin hoc",
+        "cong nghe thong tin", "cntt", "khoa hoc may tinh",
     ),
     "k12_vn": (
-        # Not bare "anh": it is also a pronoun, and "tieng anh" covers English.
-        "toan", "ly", "vat li", "hoa", "tin", "tieng anh", "lop", "thpt", "on thi",
+        # Unambiguous phrases only: bare "anh", "hoa", "ly", "tin", "toan" match unrelated goals.
+        "mon toan", "toan hoc", "mon ly", "vat li", "vat ly", "mon hoa", "hoa hoc",
+        "mon tin", "tin hoc", "tieng anh", "lop", "thpt", "on thi",
         "tot nghiep", "dai hoc", "hoc ky", "math", "physics", "chemistry", "english",
         "informatics", "grade", "high school", "exam",
     ),
@@ -100,6 +101,7 @@ _STOP_WORDS: frozenset[str] = frozenset(
         "prepare",
         "prep",
         "exam",
+        "program",
         "va",
         "cua",
         "cho",
@@ -128,7 +130,7 @@ _STOP_WORDS: frozenset[str] = frozenset(
 )
 
 _COURSE_ALIASES: dict[str, tuple[str, ...]] = {
-    "nmlt": ("program", "lập trình", "cơ bản", "nmlt", "beginner", "fundamental"),
+    "nmlt": ("programming", "lập trình", "cơ bản", "nmlt", "beginner", "fundamental"),
     "ktlt": ("pointer", "con trỏ", "recursion", "đệ quy", "ktlt", "c++", "fundamental"),
     "calculus": (
         "calculus",

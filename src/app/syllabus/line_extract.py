@@ -549,12 +549,23 @@ def source_drop_warnings(
                 and re.search(r"[^\W\d_]", cells[title_col])
             ):
                 note_weight(cw.group(1))
+            elif (
+                weight_col is not None
+                and len(cells) > 1
+                and header is None
+                and (
+                    len(cells) <= max(weight_col, title_col)
+                    or not _SIGNED_CELL_WEIGHT.fullmatch(cells[weight_col])
+                )
+            ):
+                # A new multi-column header (no weight cell) ends the previous grading table.
+                weight_col = None
 
             assess_line = week_match.group(2).strip() if week_match and week_match.lastindex == 2 else line
-            if wm := _SIGNED_LABELLED_WEIGHT.match(assess_line):
-                if not week_match or _ASSESSMENT_HINT.search(wm.group(1)):
-                    note_weight(wm.group(2))
-            elif (
+            if (
+                (wm := _SIGNED_LABELLED_WEIGHT.match(assess_line))
+                and _ASSESSMENT_HINT.search(wm.group(1))
+            ) or (
                 not week_match
                 and (wm := _SIGNED_BARE_WEIGHT.match(line))
                 and _ASSESSMENT_HINT.search(wm.group(1))

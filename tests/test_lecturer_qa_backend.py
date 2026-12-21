@@ -274,6 +274,7 @@ def test_migration_0052_names_old_courses_after_their_syllabus(tmp_path):
                 ("from-file", "A03 CS333 operating systems", "Operating Systems"),
                 ("renamed", "My OS course", "Operating Systems"),
                 ("no-title", "A03 CS333 operating systems", ""),
+                ("ws-title", "A03 CS333 operating systems", "\t\n  "),
             ):
                 conn.execute(text("INSERT INTO courses (id, owner_id, title) VALUES (:i, 'u1', :t)"),
                              {"i": cid, "t": title})
@@ -291,6 +292,7 @@ def test_migration_0052_names_old_courses_after_their_syllabus(tmp_path):
             "from-file": "Operating Systems",
             "renamed": "My OS course",
             "no-title": "A03 CS333 operating systems",
+            "ws-title": "A03 CS333 operating systems",
         }
     finally:
         engine.dispose()
@@ -382,3 +384,153 @@ def test_only_built_in_courses_get_an_outline(app, account):
 def test_a_pronoun_does_not_make_an_unrelated_goal_broad():
     with pytest.raises(GoalNotCoveredError):
         map_goal_to_courses("k12_vn", "Anh muốn học nấu ăn", "basic")
+
+
+@pytest.mark.parametrize(("track", "goal"), [
+    ("k12_vn", "học chụp ảnh"),
+    ("k12_vn", "cắm hoa"),
+    ("k12_vn", "tâm lý"),
+    ("k12_vn", "đọc tin tức"),
+    ("it_cs", "workout program"),
+    ("it_cs", "play cs"),
+])
+def test_ambiguous_single_word_cues_do_not_match_broad_goals(track, goal):
+    with pytest.raises(GoalNotCoveredError):
+        map_goal_to_courses(track, goal, "basic")
+
+
+@pytest.mark.parametrize(("track", "goal"), [
+    ("k12_vn", "ôn thi môn toán"),
+    ("it_cs", "learn software engineering"),
+])
+def test_unambiguous_domain_goals_still_map_to_courses(track, goal):
+    assert map_goal_to_courses(track, goal, "basic")[0]
+
+
+def test_outline_anchor_llm_failure_returns_empty_instead_of_synthesizing():
+    from app.llm import RetryableError
+
+    class FailingModel:
+        def complete(self, prompt, **kwargs):
+            raise RetryableError("rate limit")
+
+    result = generate_formative_questions(
+        "CPU scheduling algorithms", [OUTLINE], llm=FailingModel(), language="en", mode="mixed"
+    )
+    assert result.questions == []
+    assert result.provider == "offline"
+    assert result.fallback_reason is not None
+
+
+def test_outline_anchor_normalizes_kind_whitespace_and_case():
+    mixed_case = [
+        _item("Which algorithm gives every ready process a fixed time slice?", kind=" Multiple_Choice "),
+        {**_item("Shortest-job-first can starve long processes.", kind="true_false", index=0), "kind": " TRUE_FALSE "},
+        _item("What does a larger time quantum make round robin behave like?", kind="multiple_choice", index=0),
+    ]
+    result = generate_formative_questions(
+        "CPU scheduling algorithms", [OUTLINE], llm=_QuizModel(mixed_case), language="en", mode="mixed"
+    )
+    assert len(result.questions) == 3
+
+
+def test_full_lecture_notes_under_syllabus_kind_are_not_marked_outline(app, client, headers):
+    from assistant.backend.formative_repository import _node_passages
+
+    course = client.post(
+        "/api/v1/courses", headers=headers, json={"title": "OS", "code": "CS333", "language": "en"}
+    ).json()
+    roadmap = client.post(
+        f"/api/v1/courses/{course['id']}/roadmap:generate",
+        headers=headers,
+        json={"nodes": [{"title": "Processes", "week": 1, "type": "topic"}]},
+    ).json()
+    node_id = roadmap["nodes"][0]["id"]
+    with app.state.database.sessions() as db:
+        db.add_all([
+            Source(
+                course_id=course["id"],
+                file_name="lecture_notes.txt",
+                page=1,
+                kind="syllabus",
+                text=_LESSON.decode("utf-8"),
+            ),
+            Source(
+                course_id=course["id"],
+                file_name="overview_outline.txt",
+                page=1,
+                kind="syllabus",
+                text=OUTLINE.text,
+            ),
+        ])
+        db.commit()
+        passages = _node_passages(db, node_id, "Processes", course["id"])
+    by_ref = {p.source_ref.split(" · ", 1)[0]: p.is_outline for p in passages}
+    assert by_ref["lecture_notes.txt"] is False
+    assert by_ref["overview_outline.txt"] is True
+
+
+def test_companion_rewrite_accumulates_usage_on_wrong_language_and_guards_none_tokens():
+    class UsageReplies:
+        def __init__(self, responses):
+            self.responses = list(responses)
+            self.calls = 0
+            self.last_usage = None
+
+        def complete(self, messages):
+            text, usage = self.responses[self.calls]
+            self.calls += 1
+            self.last_usage = usage
+            return text
+
+    # Rewrite stays in wrong language: usage from BOTH calls must still be summed.
+    provider = UsageReplies([
+        ("Deadlock là khi hai tiến trình chờ nhau.", (10, 5, 0.001)),
+        ("Deadlock vẫn là tiếng Việt ở lần viết lại.", (8, 4, 0.002)),
+    ])
+    reply = Companion(provider).reply(context(history=VI_FIRST), "What is a deadlock?")
+    assert (reply.input_tokens, reply.output_tokens) == (18, 9)
+    assert reply.cost_usd == pytest.approx(0.003)
+
+    # Rewrite reports None token counts: must not raise TypeError.
+    none_provider = UsageReplies([
+        ("Deadlock là khi hai tiến trình chờ nhau.", (10, 5, 0.001)),
+        ("A deadlock is when two processes wait for each other.", (None, None, None)),
+    ])
+    reply2 = Companion(none_provider).reply(context(history=VI_FIRST), "What is a deadlock?")
+    assert (reply2.input_tokens, reply2.output_tokens) == (10, 5)
+    assert reply2.cost_usd is None
+
+
+def test_course_update_strips_code_and_rejects_nul_characters(client):
+    headers = _auth(client, "nulcheck@example.com")
+    course = client.post("/api/v1/courses", headers=headers, json={"title": "OS"}).json()
+    url = f"/api/v1/courses/{course['id']}"
+    assert client.patch(url, headers=headers, json={"title": "OS\x00Bad"}).status_code == 422
+    assert client.patch(url, headers=headers, json={"code": "CS333\x00"}).status_code == 422
+    updated = client.patch(url, headers=headers, json={"code": "  CS333  "})
+    assert updated.status_code == 200
+    assert updated.json()["code"] == "CS333"
+
+
+def test_third_assessment_attempt_remembers_attempt_one_prompts(app, client):
+    from assistant.backend.formative_repository import _graded_prompts
+
+    headers = _auth(client, "attempt3@example.com")
+    _, nodes = _course(client, headers, topics=1)
+    node_id = nodes[0]["id"]
+    first_qs, _ = _take(app, client, headers, node_id, correct=False)
+    first_prompts = {q["prompt"] for q in first_qs}
+    second_qs, _ = _take(app, client, headers, node_id, correct=False)
+    second_prompts = {q["prompt"] for q in second_qs}
+    with app.state.database.sessions() as db:
+        current_rows = list(
+            db.scalars(select(FormativeAssessment).where(FormativeAssessment.node_id == node_id))
+        )
+        user_id = current_rows[0].user_id
+        remembered = set(_graded_prompts(db, current_rows, node_id, user_id))
+    assert first_prompts <= remembered
+    assert second_prompts <= remembered
+    history = client.get(f"/api/v1/roadmap-nodes/{node_id}/assessment/attempts", headers=headers)
+    assert history.status_code == 200
+    assert all("seen_prompts" not in row for row in history.json()["attempts"])

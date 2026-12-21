@@ -23,7 +23,20 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
 OUT = Path(__file__).parent
-FONT = r"C:\Windows\Fonts\arial.ttf"
+_FONT_CANDIDATES = (
+    os.environ.get("QA_FONT", ""),
+    r"C:\Windows\Fonts\arial.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/Library/Fonts/Arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+)
+FONT = next((p for p in _FONT_CANDIDATES if p and Path(p).is_file()), None)
+if FONT is None:
+    raise FileNotFoundError(
+        "No Unicode TTF font found for generating QA fixtures; set QA_FONT to a .ttf path."
+    )
 pdfmetrics.registerFont(TTFont("Arial", FONT))
 random.seed(252)
 

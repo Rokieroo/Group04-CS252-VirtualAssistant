@@ -32,14 +32,21 @@ def visible_due_cards(query, user_id: str, now):
             Exercise,
             (Exercise.id == Item.exercise_id) & (Exercise.verification_status == "verified"),
         )
+        .outerjoin(Source, Source.id == Item.source_id)
+        .outerjoin(Course, Course.id == Source.course_id)
         .where(
             ReviewCard.user_id == user_id,
             ReviewCard.due_at <= now,
             Item.status != "formative",
             ~Item.id.startswith("formative:"),
             (Item.exercise_id.is_(None)) | (Exercise.id.is_not(None)),
-            # A learner's own material stays theirs; catalog exercises have no owner.
-            (Exercise.owner_id.is_(None)) | (Exercise.owner_id == user_id),
+            # Match _can_review: catalog exercises have no owner; legacy items
+            # (exercise_id IS NULL) must belong to one of this learner's courses.
+            (
+                (Item.exercise_id.is_not(None))
+                & ((Exercise.owner_id.is_(None)) | (Exercise.owner_id == user_id))
+            )
+            | (Item.exercise_id.is_(None) & (Course.owner_id == user_id)),
         )
     )
 

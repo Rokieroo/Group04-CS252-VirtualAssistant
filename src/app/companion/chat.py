@@ -337,13 +337,16 @@ class Companion:
             # An earlier message in the other language can pull the whole reply along (#578):
             # ask once for the same reply in the language of this message.
             rewritten = self._in_language(context, message, language, text)
+            rewrite_usage = getattr(self.provider, "last_usage", None)
+            if isinstance(rewrite_usage, tuple) and len(rewrite_usage) == 3:
+                r_in, r_out, r_cost = rewrite_usage
+                if r_in is not None:
+                    in_tok = (in_tok or 0) + r_in
+                if r_out is not None:
+                    out_tok = (out_tok or 0) + r_out
+                cost = None if cost is None or r_cost is None else cost + r_cost
             if rewritten is not None:
                 text = rewritten
-                usage = getattr(self.provider, "last_usage", None)
-                if isinstance(usage, tuple) and len(usage) == 3:
-                    in_tok = (in_tok or 0) + usage[0]
-                    out_tok = (out_tok or 0) + usage[1]
-                    cost = None if cost is None or usage[2] is None else cost + usage[2]
         if is_girlfriend:
             violation = mina_reply_violation(text)
             if violation is not None:

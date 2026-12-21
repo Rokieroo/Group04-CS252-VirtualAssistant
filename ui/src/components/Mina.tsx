@@ -441,8 +441,8 @@ export function Mina({
 
   useEffect(() => { redraw.current?.(); }, [menu, pose, typing, mood]);
 
-  // Periodically (~4x/sec, never per frame) ensure Mina doesn't cover interactive controls
-  // inside #view or sit above an open modal. Skipped while being dragged or while her menu is open.
+  // Poll at 250ms only while walking; when seated/standing or under reduced motion, re-check on
+  // scroll, resize and #view DOM changes instead of ticking continuously. Skipped while dragged or menu open.
   useEffect(() => {
     if (!launcherMode) return;
     const rail = path.current;
@@ -511,9 +511,41 @@ export function Mina({
       currentRail.dataset.avoiding = "true";
     };
 
+    let raf = 0;
+    const scheduleCheck = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        check();
+      });
+    };
     check();
-    const timer = window.setInterval(check, OVERLAP_INTERVAL_MS);
-    return () => window.clearInterval(timer);
+    const polling = pose === "walking" && !reduced?.matches;
+    let timer = 0;
+    let observer: MutationObserver | null = null;
+    if (polling) {
+      timer = window.setInterval(check, OVERLAP_INTERVAL_MS);
+    } else {
+      window.addEventListener("scroll", scheduleCheck, { passive: true, capture: true });
+      window.addEventListener("resize", scheduleCheck, { passive: true });
+      const view = document.getElementById("view");
+      if (view && typeof MutationObserver === "function") {
+        observer = new MutationObserver(scheduleCheck);
+        observer.observe(view, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["hidden", "open", "aria-hidden"],
+        });
+      }
+    }
+    return () => {
+      if (timer) window.clearInterval(timer);
+      if (raf) window.cancelAnimationFrame(raf);
+      if (observer) observer.disconnect();
+      window.removeEventListener("scroll", scheduleCheck, true);
+      window.removeEventListener("resize", scheduleCheck);
+    };
   }, [launcherMode, launcher, menu, pose]);
 
   useEffect(() => {

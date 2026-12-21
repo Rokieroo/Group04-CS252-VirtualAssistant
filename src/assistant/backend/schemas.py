@@ -509,6 +509,16 @@ class CourseUpdate(Input):
     title: Title | None = None
     code: str | None = Field(default=None, max_length=64)
 
+    @field_validator("code")
+    @classmethod
+    def strip_code(cls, value: str | None) -> str | None:
+        return value.strip() if value is not None else None
+
+    @field_validator("title", "code")
+    @classmethod
+    def text_has_no_nul(cls, value: str | None) -> str | None:
+        return no_nul_character(value)
+
 
 class CourseOut(Output):
     id: str
@@ -1019,6 +1029,7 @@ class DailyCost(Output):
     searches: int
     cost_usd: float  # what that day's source searches spent
     llm_cost_usd: float  # every LLM call that day: searches and other features (#433)
+    total_cost_usd: float = 0.0  # search API + every LLM call that day, no double-counting
 
 
 class FeatureCost(Output):

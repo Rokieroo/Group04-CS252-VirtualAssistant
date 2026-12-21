@@ -31,6 +31,7 @@ afterEach(() => {
 describe("Bug 1: per-account localStorage cleanup", () => {
   const seedStorage = () => {
     // Per-account keys that must be cleared
+    localStorage.setItem("pathly.night.course", "c-old");
     localStorage.setItem("pathly.night.studyTime", JSON.stringify({ weeklyHours: 20, dailyHours: 4 }));
     localStorage.setItem("pathly.night.minaMood", "stressed");
     localStorage.setItem("pathly.night.guide.hidden", "true");
@@ -44,7 +45,7 @@ describe("Bug 1: per-account localStorage cleanup", () => {
     localStorage.setItem("pathly.mina.launcher", JSON.stringify({ pose: "seated", x: -40 }));
   };
 
-  const ACCOUNT_KEYS = ["pathly.night.studyTime", "pathly.night.minaMood", "pathly.night.guide.hidden", "pathly.night.hiddenCourses", "pathly.mina.trigger.2026-12-20.nudge", "pathly.mina.trigger.2026-12-19.welcome", "pathly.preview.tutorial-enrollment.v1"];
+  const ACCOUNT_KEYS = ["pathly.night.course", "pathly.night.studyTime", "pathly.night.minaMood", "pathly.night.guide.hidden", "pathly.night.hiddenCourses", "pathly.mina.trigger.2026-12-20.nudge", "pathly.mina.trigger.2026-12-19.welcome", "pathly.preview.tutorial-enrollment.v1"];
 
   it("starts another account from the defaults and keeps device preferences", () => {
     claimAccountStorage("user-a");
@@ -75,12 +76,13 @@ describe("Bug 2: session expiry notice and return route", () => {
     expect(safeInternalRoute("")).toBeNull();
   });
 
-  it("shows expiry notice on 401 expiry, not on normal sign-out, and returns to the page after signing back in", async () => {
+  it("shows expiry notice on 401 expiry, not on normal sign-out, and returns to the page after the same user signs back in", async () => {
     window.location.hash = "#stage/n42";
     function Harness() {
       const app = useApp();
       return (
         <>
+          <output data-testid="uid">{app.user?.id ?? "none"}</output>
           <button type="button" onClick={() => app.signOut()}>
             normal sign out
           </button>
@@ -88,30 +90,65 @@ describe("Bug 2: session expiry notice and return route", () => {
         </>
       );
     }
-    renderNight(<Harness />, {
+    const { unmount } = renderNight(<Harness />, {
       route: "signin",
       api: (_m, p) => {
-        if (p === "/auth/login") return { access_token: "fresh-tok" };
+        if (p === "/auth/login") return { access_token: "fresh-tok", user: { id: "u1" } };
         if (p === "/me") return { id: "u1", name: "A", account_level: "university" };
         if (p === "/courses") return [];
         return undefined;
       },
     });
     expect(screen.queryByText("Your session ended. Sign in again to continue.")).toBeNull();
+    await waitFor(() => expect(screen.getByTestId("uid").textContent).toBe("u1"));
 
-    // Normal sign-out must NOT show the expiry banner.
-    fireEvent.click(screen.getByRole("button", { name: "normal sign out" }));
-    expect(screen.queryByText("Your session ended. Sign in again to continue.")).toBeNull();
-
-    // Session expiry (401) captures #stage/n42 and shows the notice.
+    // Session expiry (401) captures #stage/n42 and its owner (u1), and shows the notice.
     act(() => void window.dispatchEvent(new Event(SESSION_ENDED)));
     expect(await screen.findByText("Your session ended. Sign in again to continue.")).toBeTruthy();
 
-    // Signing back in returns to #stage/n42.
+    // Signing back in as the same user returns to #stage/n42.
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@b.co" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "longenough1" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(window.location.hash).toBe("#stage/n42"));
+
+    // Normal sign-out must NOT show the expiry banner.
+    fireEvent.click(screen.getByRole("button", { name: "normal sign out" }));
+    expect(screen.queryByText("Your session ended. Sign in again to continue.")).toBeNull();
+    unmount();
+  });
+
+  it("lands User B on #courses instead of User A's expired #stage/n42 route (#18)", async () => {
+    window.location.hash = "#stage/n42";
+    function Harness() {
+      const app = useApp();
+      return (
+        <>
+          <output data-testid="uid">{app.user?.id ?? "none"}</output>
+          <SignIn />
+        </>
+      );
+    }
+    renderNight(<Harness />, {
+      route: "signin",
+      api: (_m, p) => {
+        if (p === "/auth/login") return { access_token: "user-b-tok", user: { id: "user-b" } };
+        if (p === "/me") return { id: "user-a", name: "A", account_level: "university" };
+        if (p === "/courses") return [];
+        return undefined;
+      },
+    });
+    await waitFor(() => expect(screen.getByTestId("uid").textContent).toBe("user-a"));
+
+    // User A expires on #stage/n42.
+    act(() => void window.dispatchEvent(new Event(SESSION_ENDED)));
+    expect(await screen.findByText("Your session ended. Sign in again to continue.")).toBeTruthy();
+
+    // User B signs in and must NOT be redirected to User A's #stage/n42.
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "b@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "longenough1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(window.location.hash).toBe("#courses"));
   });
 });
 
@@ -143,6 +180,9 @@ describe("Bug 3: SignIn Vietnamese localization & accessible error placement", (
 
   it("keeps validation error text outside the <label> and wired with aria-describedby", async () => {
     renderNight(<SignIn />, { route: "signin" });
+    fireEvent.click(screen.getByRole("tab", { name: "Create account" }));
+    expect(screen.getByText("Middle & high school (Vietnam K-12)")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Sign in" }));
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "not-an-email" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 

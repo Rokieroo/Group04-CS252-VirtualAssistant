@@ -458,9 +458,16 @@ def test_cost_report_adds_feature_spend_to_the_day_and_lists_search(app, client,
     yesterday, today = report["daily"]
     assert yesterday["day"] == (now - timedelta(days=1)).date().isoformat()
     assert yesterday["searches"] == 0 and yesterday["llm_cost_usd"] == pytest.approx(0.004)
+    assert yesterday["total_cost_usd"] == pytest.approx(0.004)
     assert today["searches"] == 1
     assert today["cost_usd"] == pytest.approx(0.035)  # the search's own spend, as before
     assert today["llm_cost_usd"] == pytest.approx(0.033)  # search LLM + ask
+    # Exact non-double-counted daily total: search_api (0.005) + search_llm (0.03) + ask (0.003).
+    assert today["total_cost_usd"] == pytest.approx(0.038)
+    kpi_total = report["totals"]["search_cost_usd"] + sum(
+        row["cost_usd"] for row in report["by_feature"]
+    )
+    assert sum(row["total_cost_usd"] for row in report["daily"]) == pytest.approx(kpi_total)
 
 
 def test_llm_usage_persistence_failure_does_not_fail_request(app, monkeypatch):
