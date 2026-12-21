@@ -4,6 +4,8 @@ Only public http(s) addresses are contacted, redirects are not followed and no
 body is downloaded: the daily check needs a status code, not the page.
 """
 
+import re
+
 import httpx
 
 from app.vetting.fetch import FetchError, pinned_client, public_address, send_pinned
@@ -14,6 +16,28 @@ USER_AGENT = (
 )
 # Sites that block bots or rate-limit say nothing about the link itself.
 _INCONCLUSIVE = {401, 403, 429}
+# Maximum HTML prefix inspected when checking a 200 response for empty/stub pages (#577).
+MAX_SNIFF_BYTES = 64 * 1024
+_INDEX_OF_RE = re.compile(r"<title[^>]*>\s*Index of\s*/", re.IGNORECASE)
+_DISAMBIG_MARKERS = (
+    "mw-disambig",
+    "Thể loại:Trang định hướng",
+    "Category:Disambiguation pages",
+)
+
+
+def is_empty_or_disambig(body: str) -> str | None:
+    """Return a short reason when an HTTP 200 page is a directory listing or disambig stub."""
+    if not body:
+        return None
+    sample = body[:MAX_SNIFF_BYTES]
+    if _INDEX_OF_RE.search(sample):
+        return "directory_listing"
+    sample_lower = sample.casefold()
+    for marker in _DISAMBIG_MARKERS:
+        if marker.casefold() in sample_lower:
+            return "disambiguation_page"
+    return None
 
 
 def is_public_url(url: str) -> bool:
