@@ -2,6 +2,11 @@ import "./MinaExpression.css";
 
 export type ExpressionMood = "happy" | "neutral" | "tired" | "stressed";
 
+/** The painted face under each overlay; "browless" leaves room for the worried brows. */
+const ART: Record<ExpressionMood, string> = {
+  happy: "open", neutral: "open", tired: "blink", stressed: "browless",
+};
+
 export function normalizeExpressionMood(mood?: string): ExpressionMood {
   if (mood === "happy" || mood === "tired" || mood === "stressed") return mood;
   return "neutral";
@@ -25,10 +30,7 @@ function sparklePath(cx: number, cy: number, r: number): string {
 export function MinaExpression({ mood = "neutral" }: { mood?: string }) {
   const active = normalizeExpressionMood(mood);
   const base = import.meta.env.BASE_URL ?? "/";
-  const src =
-    active === "tired"
-      ? `${base}companion-motion/mina-portrait-blink.png`
-      : `${base}companion-motion/mina-portrait-open.png`;
+  const src = `${base}companion-motion/mina-portrait-${ART[active]}.png`;
 
   return (
     <div
@@ -165,22 +167,19 @@ export function MinaExpression({ mood = "neutral" }: { mood?: string }) {
 
         {active === "stressed" && (
           <g data-expression="stressed">
-            {/* Mask original neutral brows cleanly */}
-            <ellipse cx="195" cy="211" rx="18" ry="8" transform="rotate(-10 195 211)" fill="#fbc5ae" />
-            <ellipse cx="322" cy="189" rx="22" ry="9" transform="rotate(-6 322 189)" fill="#fdc9b1" />
-            {/* Worried brows angled upward toward the center */}
+            {/* Worried brows, raised toward the centre and kept inside the skin between the locks */}
             <path
-              d="M 164 230 Q 190 222 214 202"
+              d="M 188 218.5 Q 199 216 205.5 206"
               fill="none"
               stroke="#181539"
-              strokeWidth="8.5"
+              strokeWidth="6.5"
               strokeLinecap="round"
             />
             <path
-              d="M 294 188 Q 322 195 348 205"
+              d="M 309 184.5 Q 326 186 339 198.5"
               fill="none"
               stroke="#181539"
-              strokeWidth="8.5"
+              strokeWidth="6.5"
               strokeLinecap="round"
             />
             {/* Mask original smile */}
