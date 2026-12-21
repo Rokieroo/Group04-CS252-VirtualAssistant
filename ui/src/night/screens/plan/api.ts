@@ -288,6 +288,8 @@ export interface PreparedCourse {
   lessons: PreparedLesson[];
   enrolled: boolean;
 }
+/** The built-in Getting Started course; the UI shows its own localized title and lessons. */
+export const BUILTIN_PREPARED_ID = "builtin:getting-started:v1";
 export const fetchPreparedCourses = () => call<PreparedCourse[]>("/prepared-courses");
 export const enrollPreparedCourse = (id: string) => call<PreparedCourse>(`/prepared-courses/${enc(id)}/enrollment`, { method: "PUT" });
 export const leavePreparedCourse = (id: string) => call<PreparedCourse>(`/prepared-courses/${enc(id)}/enrollment`, { method: "DELETE" });

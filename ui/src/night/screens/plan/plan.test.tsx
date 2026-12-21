@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderNight } from "../../test/renderNight";
 import Library from "./Library";
 import Recap from "./Recap";
-import Schedule, { formatTodayReason } from "./Schedule";
+import Schedule from "./Schedule";
+import { formatTodayReason } from "./todayReason";
 
 afterEach(cleanup);
 beforeEach(() => {

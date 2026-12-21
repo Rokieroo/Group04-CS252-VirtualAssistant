@@ -1,3 +1,6 @@
+import { BackendError, errorMessage } from "../../../api/backend";
+import { ApiError } from "../../../api/courses";
+import { ERRORS } from "../../../concepts";
 import { useApp } from "../../data/AppData";
 
 /**
@@ -130,17 +133,8 @@ const EN = {
       ? `Saved ${names}, but their text could not be read, so they will not be used for questions.`
       : `Saved ${names}, but its text could not be read, so it will not be used for questions.`,
   unreadableTag: "text not readable",
-  uploadErrors: {
-    not_pdf: "Only PDF, DOCX, PPTX, JPG/PNG photos and plain-text (.txt) files are supported.",
-    unsupported_type: "Only PDF, DOCX, PPTX, JPG/PNG photos and plain-text (.txt) files are supported.",
-    file_too_large: "This file is larger than 20 MB. Split or compress it first.",
-    invalid_pdf: "This PDF is damaged or cannot be opened.",
-    invalid_file: "This file is damaged or has no readable text.",
-    scanned_pdf: "No readable text in this file. You can paste the page content instead.",
-    upload_in_progress: "This file is already being uploaded. Wait for it to finish.",
-    concepts_unavailable: "Pathly could not read this file right now. Try again later.",
-    unreachable: "Cannot reach Pathly. Check your connection and try again.",
-  } as Record<string, string>,
+  // The upload error sentences the rest of the app shows (concepts.ts), plus a lost connection.
+  uploadErrors: { ...ERRORS, unreachable: "Cannot reach Pathly. Check your connection and try again." } as Record<string, string>,
   uploadFailed: (name: string) => `Could not upload ${name}.`,
   updateFileFailed: "Could not update this file.",
   belongs: (f: string) => `Does ${f} belong to this stage?`,
@@ -174,6 +168,7 @@ const EN = {
 };
 export type StageLabels = typeof EN;
 
+const VI_UNSUPPORTED = "Chỉ hỗ trợ tệp PDF, DOCX, PPTX, ảnh JPG/PNG và văn bản thuần (.txt).";
 const VI: StageLabels = {
   ...EN,
   stage: "Chặng",
@@ -294,8 +289,8 @@ const VI: StageLabels = {
   unreadableSaved: (names) => `Đã lưu ${names}, nhưng không đọc được chữ nên sẽ không dùng để tạo câu hỏi.`,
   unreadableTag: "không đọc được chữ",
   uploadErrors: {
-    not_pdf: "Chỉ hỗ trợ tệp PDF, DOCX, PPTX, ảnh JPG/PNG và văn bản thuần (.txt).",
-    unsupported_type: "Chỉ hỗ trợ tệp PDF, DOCX, PPTX, ảnh JPG/PNG và văn bản thuần (.txt).",
+    not_pdf: VI_UNSUPPORTED,
+    unsupported_type: VI_UNSUPPORTED,
     file_too_large: "Tệp này lớn hơn 20 MB. Hãy chia nhỏ hoặc nén trước khi tải lên.",
     invalid_pdf: "Tệp PDF này bị hỏng hoặc không mở được.",
     invalid_file: "Tệp này bị hỏng hoặc không có văn bản đọc được.",
@@ -332,6 +327,22 @@ const VI: StageLabels = {
   openStage: "Mở chặng",
 };
 
+export const stageLabels = (vi: boolean): StageLabels => (vi ? VI : EN);
+
 export function useLabels(): StageLabels {
-  return useApp().vi ? VI : EN;
+  return stageLabels(useApp().vi);
+}
+
+const isCode = (s: string) => /^[a-z0-9_]+$/i.test(s);
+
+/** Map upload errors to human sentences in the active language, never exposing a raw code. */
+export function formatUploadError(e: unknown, fileName: string, L: StageLabels): string {
+  if (e instanceof ApiError) return L.uploadErrors[e.code] ?? L.uploadFailed(fileName);
+  if (e instanceof BackendError) {
+    if (e.status === 0) return L.uploadErrors.unreachable;
+    if (L.uploadErrors[e.code]) return L.uploadErrors[e.code];
+    if (isCode(e.code)) return L.uploadFailed(fileName);
+  }
+  const msg = errorMessage(e, L.uploadFailed(fileName));
+  return isCode(msg) ? L.uploadFailed(fileName) : msg;
 }

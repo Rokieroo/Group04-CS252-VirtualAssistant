@@ -183,7 +183,11 @@ describe("update existing course preserves progress (bug 1)", () => {
       if (p === "/courses/c1/syllabus:parse")
         return Response.json({ parsed: JSON.parse(SYLLABUS.raw_text), warnings: [], pages: 1, status: "draft", source_pages: { 1: "x" } });
       if (p === "/courses/c1/syllabus") return Response.json({ id: "s2" }, { status: 201 });
-      if (p === "/courses/c1/roadmaps") return Response.json([{ ...ROADMAP, id: "r-new", course_id: "c1" }, { ...ROADMAP, id: "r-old", course_id: "c1" }]);
+      if (p === "/courses/c1/roadmaps")
+        return Response.json([
+          { ...ROADMAP, id: "r-old", course_id: "c1", created_at: "2026-01-01T00:00:00Z" },
+          { ...ROADMAP, id: "r-new", course_id: "c1", created_at: "2026-02-01T00:00:00Z" },
+        ]);
       if (p === "/roadmaps/r-new/syllabus-changes")
         return Response.json({
           roadmap_id: "r-new",
@@ -343,19 +347,15 @@ describe("cleanup of rejected uploads (bug 2)", () => {
 
 describe("5-digit course codes and syllabus_too_long (bugs 3 & 4)", () => {
   it("detects A04 5-digit curriculum as curriculum and keeps A01–A03 and 2-de-cuong-kho/*.txt as subject", async () => {
-    const load = (m: string) => import(/* @vite-ignore */ m);
-    const fs = (await load("node:fs")) as {
-      readFileSync(p: string): Uint8Array;
-      readdirSync(p: string): string[];
-    };
-    const path = (await load("node:path")) as {
-      join(...parts: string[]): string;
-      resolve(...parts: string[]): string;
-    };
-    const proc = (await load("node:process")) as { cwd(): string };
-    const qaRoot = path.resolve(proc.cwd(), "..", "tests", "fixtures", "lecturer_qa");
+    // As in css.test.ts: paths relative to this file, not to where vitest was started. Node's own
+    // URL, because jsdom's resolves a relative file: URL to http:.
+    type Fs = { readFileSync(file: URL): Uint8Array; readdirSync(dir: URL): string[] };
+    const node = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process;
+    const fs = node.getBuiltinModule("node:fs") as Fs;
+    const { URL: FileURL } = node.getBuiltinModule("node:url") as { URL: typeof URL };
+    const qaRoot = new FileURL("../../../../../tests/fixtures/lecturer_qa/", import.meta.url);
     const readBytes = (rel: string): Uint8Array<ArrayBuffer> => {
-      const u = fs.readFileSync(path.join(qaRoot, rel));
+      const u = fs.readFileSync(new FileURL(rel, qaRoot));
       const out = new Uint8Array(new ArrayBuffer(u.byteLength));
       out.set(u);
       return out;
@@ -381,10 +381,10 @@ describe("5-digit course codes and syllabus_too_long (bugs 3 & 4)", () => {
     expect(looksLikeCurriculum(a03)).toBe(false);
     expect(await detectKind(new File([a03], "A03_CS333_operating_systems.txt", { type: "text/plain" }), "auto")).toBe("subject");
 
-    const hardFiles = fs.readdirSync(path.join(qaRoot, "2-de-cuong-kho")).filter((f) => f.endsWith(".txt"));
+    const hardFiles = fs.readdirSync(new FileURL("2-de-cuong-kho/", qaRoot)).filter((f) => f.endsWith(".txt"));
     expect(hardFiles.length).toBeGreaterThanOrEqual(7);
     for (const name of hardFiles) {
-      const text = readTxt(path.join("2-de-cuong-kho", name));
+      const text = readTxt(`2-de-cuong-kho/${encodeURIComponent(name)}`);
       expect(looksLikeCurriculum(text), name).toBe(false);
       expect(await detectKind(new File([text], name, { type: "text/plain" }), "auto"), name).toBe("subject");
     }

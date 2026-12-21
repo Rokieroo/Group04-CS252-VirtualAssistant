@@ -1,4 +1,5 @@
 /* Entry screens (#336, #417): sign-in, first run, upload, courses home. Theme classes do most of it. */
+.si-field{display:flex;flex-direction:column;gap:6px}
 .si-error{color:var(--red);font-size:12.5px}
 .si-consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted)}
 .si-consent input{width:auto;margin-top:3px}

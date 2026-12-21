@@ -406,6 +406,28 @@ export async function confirmSyllabus(
   );
   return { ...d, id: saved.id, course_id: id, status: "confirmed" };
 }
+
+/** Sum of the weights the learner can see (unset or unreadable weights add nothing). */
+export const weightTotal = (assessments: SyllabusDraft["assessments"]) =>
+  assessments.reduce((n, a) => n + (a.weight != null && Number.isFinite(a.weight) ? a.weight : 0), 0);
+
+type Named = { id: string; title?: string | null; code?: string | null };
+
+/**
+ * Give a course the title and code its syllabus header names (empty values change nothing).
+ * Returns the renamed course, or null when nothing differed.
+ */
+export async function renameCourse<C extends Named>(course: C, header: { title?: unknown; code?: unknown }): Promise<C | null> {
+  const patch: { title?: string; code?: string } = {};
+  const title = String(header.title ?? "").trim();
+  const code = String(header.code ?? "").trim();
+  if (title && title !== (course.title ?? "").trim()) patch.title = title;
+  if (code && code !== (course.code ?? "").trim()) patch.code = code;
+  if (!Object.keys(patch).length) return null;
+  const saved = await call<C | null>(`/courses/${encodeURIComponent(course.id)}`, { method: "PATCH", body: JSON.stringify(patch) });
+  return saved?.id ? saved : { ...course, ...patch };
+}
+
 export function syllabusError(error: unknown): string {
   if (!(error instanceof BackendError))
     return error instanceof Error

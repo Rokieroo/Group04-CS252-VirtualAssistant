@@ -146,3 +146,37 @@ export function localAfter(minutes: number) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 export const isoOf = (local: string) => new Date(local).toISOString();
+
+export interface DaySegment {
+  day: string;
+  from: number;
+  to: number;
+}
+
+/**
+ * Split an interval across the visible calendar days (`days`) in `tz` so late-night and
+ * midnight-crossing sessions render cleanly on each day they touch without clamping or overlap.
+ */
+export function splitIntervalByDays(
+  interval: { starts_at: string; ends_at: string },
+  days: readonly string[],
+  tz?: string,
+): DaySegment[] {
+  const startMs = Date.parse(interval.starts_at);
+  const endMs = Date.parse(interval.ends_at);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return [];
+  const segs: DaySegment[] = [];
+  for (const day of days) {
+    const dayStart = zonedTimeToUtcMs(day, 0, tz);
+    const dayEnd = zonedTimeToUtcMs(addDays(day, 1), 0, tz);
+    if (endMs <= dayStart || startMs >= dayEnd) continue;
+    const s = Math.max(startMs, dayStart);
+    const e = Math.min(endMs, dayEnd);
+    if (e <= s) continue;
+    const from = s === dayStart ? 0 : parts(s, tz).h;
+    let to = e === dayEnd ? 24 : parts(e, tz).h;
+    if (to <= from) to = Math.min(24, from + (e - s) / 3_600_000);
+    if (to > from) segs.push({ day, from, to });
+  }
+  return segs;
+}

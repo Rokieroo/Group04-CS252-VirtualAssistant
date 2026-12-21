@@ -8,7 +8,7 @@ import { useAsync } from "../../data/useAsync";
 import { href } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Chip, Empty, Head, Modal, Skeleton, Tabs, useToast } from "../../ui/kit";
-import { countMaterials, enrollPreparedCourse, fetchPreparedCourses, leavePreparedCourse, loadCourseBooks, uploadMaterial, type PreparedCourse } from "./api";
+import { BUILTIN_PREPARED_ID, countMaterials, enrollPreparedCourse, fetchPreparedCourses, leavePreparedCourse, loadCourseBooks, uploadMaterial, type PreparedCourse } from "./api";
 import { SourceReader, useL } from "./common";
 import { LibrarySaved } from "./LibrarySaved";
 import { guessKind, toApiMaterialKind, type ApiMaterialKind } from "../program/model";
@@ -389,8 +389,6 @@ const LESSONS: [string, string, string, string][] = [
   ["Plan your study time", "Lên lịch học", "Set your free time, then let Schedule place stages around your classes. Work that could not fit is shown too.", "Đặt thời gian rảnh, Lịch học sẽ xếp các bước học quanh giờ lên lớp. Phần chưa xếp được cũng được hiện ra."],
 ];
 
-const BUILTIN_GETTING_STARTED = "builtin:getting-started:v1";
-
 function Prepared({ onCount }: { onCount: (n: number) => void }) {
   const L = useL();
   const toast = useToast();
@@ -404,10 +402,10 @@ function Prepared({ onCount }: { onCount: (n: number) => void }) {
   }, [prepared.data, onCount]);
 
   const displayTitle = (c: PreparedCourse) =>
-    c.id === BUILTIN_GETTING_STARTED ? L("Getting Started", "Bắt đầu với Pathly") : c.title;
+    c.id === BUILTIN_PREPARED_ID ? L("Getting Started", "Bắt đầu với Pathly") : c.title;
 
   const displayLessons = (c: PreparedCourse) =>
-    c.id === BUILTIN_GETTING_STARTED
+    c.id === BUILTIN_PREPARED_ID
       ? LESSONS.map(([en, vi, ten, tvi]) => ({ title: L(en, vi), text: L(ten, tvi) }))
       : c.lessons;
 

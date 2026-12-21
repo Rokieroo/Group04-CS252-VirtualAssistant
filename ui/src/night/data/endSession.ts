@@ -22,11 +22,13 @@ const ACCOUNT_OWNER_KEY = "pathly.night.accountOwner";
  * after the hourly session expiry, keeps theirs. Device preferences (theme, accent, Mina's
  * position) always stay.
  */
-export function claimAccountStorage(userId: string) {
+export function claimAccountStorage(userId: string | undefined) {
   try {
-    if (localStorage.getItem(ACCOUNT_OWNER_KEY) === userId) return;
+    if (userId && localStorage.getItem(ACCOUNT_OWNER_KEY) === userId) return;
     clearAccountStorage();
-    localStorage.setItem(ACCOUNT_OWNER_KEY, userId);
+    // An unknown account cannot prove it owns what is kept: start it from the defaults too.
+    if (userId) localStorage.setItem(ACCOUNT_OWNER_KEY, userId);
+    else localStorage.removeItem(ACCOUNT_OWNER_KEY);
   } catch {
     /* localStorage unavailable or blocked: nothing was kept either */
   }

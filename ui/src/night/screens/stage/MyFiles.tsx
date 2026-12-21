@@ -1,26 +1,14 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
-import { BackendError, errorMessage } from "../../../api/backend";
-import { ApiError, uploadSource } from "../../../api/courses";
+import { useRef, useState, type DragEvent } from "react";
+import { errorMessage } from "../../../api/backend";
+import { uploadSource } from "../../../api/courses";
 import { decideMaterial, nodeMaterials, pageRanges, type MaterialFile } from "../../../api/materials";
 import { UPLOAD_ACCEPT } from "../../../concepts";
 import { useApp } from "../../data/AppData";
 import { useAsync } from "../../data/useAsync";
 import { Alert, Button, Card, Skeleton, useToast } from "../../ui/kit";
 import { attachUpload } from "./api";
-import { useLabels, type StageLabels } from "./labels";
+import { formatUploadError, useLabels } from "./labels";
 import { previewFiles, setPreviewFiles } from "./preview";
-
-/** Map upload errors to human sentences in the active language, never exposing a raw code. */
-export function formatUploadError(e: unknown, fileName: string, L: StageLabels): string {
-  if (e instanceof ApiError) return L.uploadErrors[e.code] ?? L.uploadFailed(fileName);
-  if (e instanceof BackendError) {
-    if (e.status === 0) return L.uploadErrors.unreachable;
-    if (L.uploadErrors[e.code]) return L.uploadErrors[e.code];
-    if (/^[a-z0-9_]+$/i.test(e.code)) return L.uploadFailed(fileName);
-  }
-  const msg = errorMessage(e, L.uploadFailed(fileName));
-  return /^[a-z0-9_]+$/i.test(msg) ? L.uploadFailed(fileName) : msg;
-}
 
 /**
  * My files tab: the learner's slides, notes and past exams on this stage. Uploads go to the
@@ -50,10 +38,8 @@ export function MyFiles({ nodeId, onChanged, onCount }: { nodeId: string; onChan
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  // Per stage: StageView is keyed by the node, so another stage starts with an empty list.
   const [unreadable, setUnreadable] = useState<string[]>([]);
-  useEffect(() => {
-    setUnreadable([]);
-  }, [nodeId]);
 
   const add = async (files: File[]) => {
     if (!files.length || !course) return;

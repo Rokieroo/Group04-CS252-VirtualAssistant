@@ -8,116 +8,28 @@ import { claimAccountStorage } from "../../data/endSession";
 import { claimUnsaved } from "../../data/unsaved";
 import { navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
-import { Alert, Legend, Seg, type StatusTone } from "../../ui/kit";
+import { Alert, Legend, Seg } from "../../ui/kit";
+import { statusLabels } from "../graph/copy";
+import { isVietnameseBrowser, signInCopy } from "./signInCopy";
 import "./preview";
 import "./entry.css";
 
 type Mode = "login" | "register";
 
-/** Detect Vietnamese browser language for pre-auth copy (navigator.language starts with "vi"). */
-export function isVietnameseBrowser(lang = typeof navigator !== "undefined" ? navigator.language : ""): boolean {
-  return (lang || "").toLowerCase().startsWith("vi");
-}
-
-const VI_LEGEND: Record<StatusTone, string> = {
-  done: "Đã xong",
-  progress: "Đang học",
-  available: "Có thể học",
-  locked: "Đang khoá",
-  review: "Cần ôn lại",
-  known: "Đã biết",
-};
-
-function copy(vi: boolean) {
-  return vi
-    ? {
-        crumb: "Đăng nhập",
-        heroLine1: "Mỗi môn học là",
-        heroLine2: "một chòm sao.",
-        heroSub: "Tải đề cương lên. Pathly lập bản đồ kiến thức cần học, soi đường qua từng chặng và xếp gọn vào tuần của bạn.",
-        account: "Tài khoản",
-        signIn: "Đăng nhập",
-        createAccount: "Tạo tài khoản",
-        sessionEnded: "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.",
-        email: "Email",
-        password: "Mật khẩu",
-        birthYear: "Năm sinh",
-        level: "Cấp học",
-        university: "Đại học",
-        universitySub: "Đề cương, chuẩn đầu ra, tín chỉ",
-        k12: "K-12",
-        k12Sub: "Chương trình THCS, THPT",
-        consent: "Phụ huynh hoặc người giám hộ đồng ý cho tôi dùng Pathly (bắt buộc dưới 18 tuổi).",
-        working: "Đang xử lý…",
-        birthNote: "Chúng tôi chỉ dùng năm sinh để hiển thị tính năng phù hợp lứa tuổi.",
-        newHere: "Chưa có tài khoản?",
-        createAnAccount: "Tạo tài khoản",
-        emailInvalid: "Nhập địa chỉ email hợp lệ.",
-        passwordShort: "Mật khẩu phải có ít nhất 8 ký tự.",
-        passwordWeak: "Mật khẩu cần ít nhất một chữ cái và một chữ số.",
-        birthRange: (year: number) => `Năm sinh phải nằm trong khoảng 1900 đến ${year}.`,
-        consentRequired: "Dưới 18 tuổi cần có sự đồng ý của phụ huynh hoặc người giám hộ trước khi đăng ký.",
-      }
-    : {
-        crumb: "Sign in",
-        heroLine1: "Every course is",
-        heroLine2: "a constellation.",
-        heroSub: "Upload a syllabus. Pathly maps what you need to know, lights the path through it, and fits it into your week.",
-        account: "Account",
-        signIn: "Sign in",
-        createAccount: "Create account",
-        sessionEnded: "Your session ended. Sign in again to continue.",
-        email: "Email",
-        password: "Password",
-        birthYear: "Birth year",
-        level: "Level",
-        university: "University",
-        universitySub: "Syllabi, CLOs, credits",
-        k12: "K-12",
-        k12Sub: "Chương trình THCS, THPT",
-        consent: "My parent or guardian agrees to me using Pathly (required under 18).",
-        working: "Working…",
-        birthNote: "We use your birth year only for age-appropriate features.",
-        newHere: "New to Pathly?",
-        createAnAccount: "Create an account",
-        emailInvalid: "Enter a valid email address.",
-        passwordShort: "Password must be at least 8 characters.",
-        passwordWeak: "Password needs at least one letter and one digit.",
-        birthRange: (year: number) => `Birth year must be between 1900 and ${year}.`,
-        consentRequired: "Under 18, a parent or guardian must agree before you register.",
-      };
-}
-
 /** Why sign-in failed, in the learner's words. */
 export function authFailure(e: unknown, mode: Mode, vi = false): string {
+  const L = signInCopy(vi);
   if (e instanceof BackendError) {
-    if (e.status === 0) {
-      return vi
-        ? "Không thể kết nối tới Pathly. Kiểm tra kết nối mạng rồi thử lại."
-        : "Cannot reach Pathly. Check your connection and try again.";
-    }
-    if (mode === "login" && e.status === 401)
-      return vi ? "Email hoặc mật khẩu không đúng." : "That email and password don’t match.";
-    if (e.status === 429)
-      return vi
-        ? "Đăng nhập tạm khóa do nhập sai mật khẩu quá nhiều lần. Vui lòng thử lại sau 15 phút."
-        : "Sign-in is paused after too many wrong passwords. Try again in 15 minutes.";
-    if (e.status === 409)
-      return vi
-        ? "Email này đã có tài khoản. Hãy đăng nhập."
-        : "An account with this email already exists. Sign in instead.";
-    if (e.status === 422 && /consent/i.test(e.code))
-      return vi
-        ? "Dưới 18 tuổi cần có sự đồng ý của phụ huynh hoặc người giám hộ trước khi đăng ký."
-        : "Under 18, a parent or guardian must agree before you register.";
+    if (e.status === 0) return L.offline;
+    if (mode === "login" && e.status === 401) return L.wrongPassword;
+    if (e.status === 429) return L.tooMany;
+    if (e.status === 409) return L.exists;
+    if (e.status === 422 && /consent/i.test(e.code)) return L.consentRequired;
     // FastAPI validation messages arrive as "Value error, …"; show only the sentence.
-    if (e.status === 422) {
-      const cleaned = e.code.replace(/(^|;\s*)Value error,\s*/g, "$1");
-      return cleaned || (vi ? "Vui lòng kiểm tra lại thông tin và thử lại." : "Please check the form and try again.");
-    }
+    if (e.status === 422) return e.code.replace(/(^|;\s*)Value error,\s*/g, "$1") || L.checkForm;
   }
-  if (vi) return mode === "register" ? "Tạo tài khoản không thành công. Vui lòng thử lại." : "Đăng nhập không thành công. Vui lòng thử lại.";
-  return errorMessage(e, "Sign-in failed. Please try again.");
+  // Server messages are English: a Vietnamese learner gets the plain sentence instead.
+  return vi ? L.failed(mode === "register") : errorMessage(e, L.failed(mode === "register"));
 }
 
 /** What the server's Register schema also refuses: a password with no letter or no digit. */
@@ -128,7 +40,7 @@ export function weakPassword(password: string) {
 /** Sign in / create account (#336): spec S1 checks from src/auth.ts. */
 export default function SignIn() {
   const vi = isVietnameseBrowser();
-  const L = copy(vi);
+  const L = signInCopy(vi);
   useCrumb([L.crumb]);
   const { setToken, sessionExpired, returnTo } = useApp();
   const [mode, setMode] = useState<Mode>("login");
@@ -165,10 +77,10 @@ export default function SignIn() {
     try {
       const target = returnTo;
       const { token, userId } = await authenticate(form, mode);
-      if (userId) claimAccountStorage(userId);
+      claimAccountStorage(userId);
       claimUnsaved(userId);
       setToken(token);
-      if (target && target.id !== "signin") navigate(target.id, target.arg, true);
+      if (target) navigate(target.id, target.arg, true);
       else navigate("courses");
     } catch (err) {
       setFailure(authFailure(err, mode, vi));
@@ -178,7 +90,7 @@ export default function SignIn() {
   };
 
   const field = (key: "email" | "password" | "birthYear", label: string, type: string, extra: Record<string, string | number> = {}) => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div className="si-field">
       <label className="field">
         {label}
         <input
@@ -210,7 +122,7 @@ export default function SignIn() {
         </h1>
         <p className="sub">{L.heroSub}</p>
         <div className="row" style={{ marginTop: 28 }}>
-          <Legend labels={vi ? VI_LEGEND : undefined} />
+          <Legend labels={statusLabels(vi)} />
         </div>
       </div>
       <div className="card auth-card">

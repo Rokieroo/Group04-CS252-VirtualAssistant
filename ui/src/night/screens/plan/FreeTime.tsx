@@ -30,6 +30,9 @@ const WEEKDAYS: readonly [string, string][] = [
 
 export type DayValidationCode = "incomplete" | "order" | "overlap";
 
+/** 23:59, the latest value a native <input type="time"> holds. */
+const LAST_MINUTE = 23 * 60 + 59;
+
 const emptyPattern = (): WeeklyPattern => [[], [], [], [], [], [], []];
 
 /** Extract non-overlapping HH:MM ranges falling on local day `key` in `tz`. */
@@ -46,7 +49,7 @@ function rangesOnDay(windows: readonly { starts_at: string; ends_at: string }[],
     if (e <= s) continue;
     const startMin = s === dayStart ? 0 : minutesOfDay(s, tz);
     // Native <input type="time"> represents 00:00..23:59; clamp exact midnight end to 23:59.
-    const endMin = e === dayEnd ? 23 * 60 + 59 : minutesOfDay(e, tz);
+    const endMin = e === dayEnd ? LAST_MINUTE : minutesOfDay(e, tz);
     if (endMin > startMin) found.push({ s: startMin, e: endMin });
   }
   found.sort((a, b) => a.s - b.s || a.e - b.e);
@@ -169,9 +172,9 @@ function nextDefaultRange(existing: readonly DayRange[]): DayRange {
     .filter((r): r is { s: number; e: number } => r.s !== null && r.e !== null)
     .sort((a, b) => a.e - b.e);
   const lastEnd = parsed[parsed.length - 1]?.e ?? 21 * 60;
-  if (lastEnd + 90 <= 23 * 60 + 59) {
+  if (lastEnd + 90 <= LAST_MINUTE) {
     const s = lastEnd + 30;
-    return { start: formatClock(s), end: formatClock(Math.min(23 * 60 + 59, s + 60)) };
+    return { start: formatClock(s), end: formatClock(Math.min(LAST_MINUTE, s + 60)) };
   }
   const firstStart = Math.min(...parsed.map((r) => r.s));
   if (firstStart >= 90) {
@@ -242,7 +245,7 @@ export function FreeTimeModal({
     setBusy(true);
     setError("");
     try {
-      const expanded = expandWeeklyPattern(days, Date.now(), tz, DEFAULT_HORIZON_WEEKS, MAX_AVAILABILITY_WINDOWS);
+      const expanded = expandWeeklyPattern(days, Date.now(), tz);
       await putAvailability(expanded);
       onSaved(expanded.length === 0);
     } catch (err) {
@@ -260,8 +263,8 @@ export function FreeTimeModal({
             <h3>{title}</h3>
             <p className="muted" style={{ fontSize: 12.5, margin: "4px 0 0" }}>
               {L(
-                "Set when you are free each week. Pathly applies this schedule for up to 8 weeks.",
-                "Đặt khung giờ bạn rảnh mỗi tuần. Pathly áp dụng lịch này trong tối đa 8 tuần.",
+                `Set when you are free each week. Pathly applies this schedule for up to ${DEFAULT_HORIZON_WEEKS} weeks.`,
+                `Đặt khung giờ bạn rảnh mỗi tuần. Pathly áp dụng lịch này trong tối đa ${DEFAULT_HORIZON_WEEKS} tuần.`,
               )}
               {tz ? ` (${tz})` : ""}
             </p>
@@ -353,8 +356,8 @@ export function FreeTimeModal({
         {totalRanges * DEFAULT_HORIZON_WEEKS > MAX_AVAILABILITY_WINDOWS && (
           <p role="status" className="muted">
             {L(
-              `Only ${MAX_AVAILABILITY_WINDOWS} time slots can be saved. Later weeks may be skipped. Reduce the number of weekly slots to cover all 8 weeks.`,
-              `Chỉ lưu được ${MAX_AVAILABILITY_WINDOWS} khung giờ. Một số tuần cuối có thể bị bỏ qua. Hãy giảm số khung giờ mỗi tuần để lưu đủ 8 tuần.`,
+              `Only ${MAX_AVAILABILITY_WINDOWS} time slots can be saved. Later weeks may be skipped. Reduce the number of weekly slots to cover all ${DEFAULT_HORIZON_WEEKS} weeks.`,
+              `Chỉ lưu được ${MAX_AVAILABILITY_WINDOWS} khung giờ. Một số tuần cuối có thể bị bỏ qua. Hãy giảm số khung giờ mỗi tuần để lưu đủ ${DEFAULT_HORIZON_WEEKS} tuần.`,
             )}
           </p>
         )}

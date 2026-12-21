@@ -2,7 +2,6 @@ import "./preview";
 import "./program.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackendError, errorMessage } from "../../../api/backend";
-import { ApiError } from "../../../api/courses";
 import type { SyllabusDraft } from "../../../api/core";
 import { syllabusError } from "../../../api/syllabus";
 import { useApp } from "../../data/AppData";
@@ -12,6 +11,7 @@ import { navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Bar, Button, Chip, Empty, Skeleton, useToast } from "../../ui/kit";
 import { scrollBehavior } from "../../ui/motion";
+import { formatUploadError, stageLabels } from "../stage/labels";
 import { CourseCard, type CardActions } from "./CourseCard";
 import {
   courseName,
@@ -62,24 +62,6 @@ const saveHint = (courseId: string, name: string, kind: MatKind) => {
     /* hints are only a nicety */
   }
 };
-
-function materialError(e: unknown, vi: boolean) {
-  const code = e instanceof ApiError ? e.code : e instanceof BackendError ? e.code : null;
-  if (e instanceof BackendError && e.status === 0)
-    return vi ? "Không thể kết nối tới Pathly. Kiểm tra kết nối mạng rồi thử lại." : "Cannot reach Pathly. Check your connection and try again.";
-  if (code === "not_pdf" || code === "unsupported_type")
-    return vi
-      ? "Chỉ hỗ trợ tệp PDF, DOCX, PPTX, ảnh (JPG/PNG) hoặc văn bản thuần (.txt)."
-      : "Only PDF, DOCX, PPTX, JPG/PNG photos and plain-text (.txt) files are supported.";
-  if (code === "file_too_large") return vi ? "Tệp lớn hơn 20 MB." : "The file is larger than 20 MB.";
-  if (code === "invalid_pdf") return vi ? "Tệp PDF này bị hỏng hoặc không mở được." : "This PDF is damaged or cannot be opened.";
-  if (code === "invalid_file") return vi ? "Tệp này bị hỏng hoặc không có văn bản đọc được." : "This file is damaged or has no readable text.";
-  if (code === "scanned_pdf")
-    return vi ? "Không đọc được chữ trong tệp này." : "No readable text could be found in this file.";
-  if (code === "upload_in_progress") return vi ? "Tệp đang được xử lý, thử lại sau ít phút." : "That file is still being processed. Try again in a moment.";
-  if (code && /^[a-z0-9_]+$/i.test(code)) return vi ? "Không thể tải tệp lên. Vui lòng thử lại." : "Could not upload this file. Please try again.";
-  return syllabusError(e);
-}
 
 /**
  * Your roadmap (#337): every course of the programme by tier, with what each still needs.
@@ -219,10 +201,12 @@ export default function Program() {
       setFlag(c.id, kind);
       setErr(c.id, null);
       let added = 0;
+      let current = files[0]?.name ?? "";
       const scanned: string[] = [];
       try {
         for (const file of kind === "syllabus" ? files.slice(0, 1) : files) {
           guard.check();
+          current = file.name;
           if (kind === "syllabus") {
             const draft = await addSyllabus(c.id, file, guard);
             if (!guard.ok()) return true;
@@ -264,7 +248,7 @@ export default function Program() {
           );
       } catch (e) {
         if (!guard.ok()) return true;
-        setErr(c.id, kind === "syllabus" ? syllabusError(e) : materialError(e, vi));
+        setErr(c.id, kind === "syllabus" ? syllabusError(e) : formatUploadError(e, current, stageLabels(vi)));
       } finally {
         locks.current.delete(c.id);
         setFlag(c.id, null);

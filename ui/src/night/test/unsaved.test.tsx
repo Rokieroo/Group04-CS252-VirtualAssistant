@@ -189,3 +189,12 @@ it("reopens the task and free-time dialogs with what was entered", async () => {
   schedule();
   expect(((await screen.findByLabelText("Monday range 1 start")) as HTMLInputElement).value).toBe("18:15");
 });
+
+it("ignores an unreadable reload copy and removes it", () => {
+  for (const bad of ["{not json", "null", JSON.stringify({ token: session.get(), items: "x" })]) {
+    sessionStorage.setItem("pathly.unsaved", bad);
+    expect(() => restoreAfterReload()).not.toThrow();
+    expect(sessionStorage.getItem("pathly.unsaved")).toBeNull();
+    expect(readUnsaved(syllabusKey("c1"))).toBeNull();
+  }
+});

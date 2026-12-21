@@ -12,16 +12,15 @@
  * The backend answers each call only when it is done (no streaming), so callers get `step()`
  * after every call to show progress, then play the genesis animation from the result.
  */
-import { resolveRoadmapWeeks } from "../../../api/assessmentWeek";
 import { BackendError, call, session } from "../../../api/backend";
-import { liveCoreService, type Edge, type RoadmapDraft, type SyllabusDraft, type Warning } from "../../../api/core";
+import { liveCoreService, type RoadmapDraft, type SyllabusDraft, type Warning } from "../../../api/core";
 import { readPages } from "../../../api/demoParser";
-import { syllabusError, validateDraft } from "../../../api/syllabus";
+import { renameCourse, syllabusError, validateDraft } from "../../../api/syllabus";
 import { applySyllabusChanges, fetchSyllabusChanges } from "../../../api/syllabusUpdate";
 import type { Roadmap } from "../../../api/types";
 import type { Level } from "../../../auth";
-import type { Course } from "../../data/AppData";
-import { generateRoadmap } from "../../data/generate";
+import { latestRoadmap, type Course } from "../../data/AppData";
+import { generateRoadmap, withEdges } from "../../data/generate";
 import { keepDraft } from "./drafts";
 
 export type Kind = "auto" | "subject" | "curriculum";
@@ -270,23 +269,15 @@ export async function runCoursePipeline(
   }
 
   if (createdHere) {
-    const parsedTitle = String(draft.course?.title?.value ?? "").trim();
-    const parsedCode = String(draft.course?.code?.value ?? "").trim();
-    const patch: { title?: string; code?: string } = {};
-    if (parsedTitle && parsedTitle !== course.title) patch.title = parsedTitle;
-    if (parsedCode && parsedCode !== (course.code ?? "").trim()) patch.code = parsedCode;
-    if (Object.keys(patch).length > 0) {
-      try {
-        guard.check();
-        const updated = await call<Course>(`/courses/${encodeURIComponent(course.id)}`, {
-          method: "PATCH",
-          body: JSON.stringify(patch),
-        });
-        course = { ...course, ...patch, ...(updated?.id ? updated : {}) };
+    try {
+      guard.check();
+      const renamed = await renameCourse(course, { title: draft.course?.title?.value, code: draft.course?.code?.value });
+      if (renamed) {
+        course = renamed;
         onCourse?.(course);
-      } catch (e) {
-        if (e instanceof SessionChanged) throw e;
       }
+    } catch (e) {
+      if (e instanceof SessionChanged) throw e; // naming is best effort: the build goes on
     }
   }
 
@@ -302,34 +293,16 @@ export async function runCoursePipeline(
   const saved = await liveCoreService.confirm(draft);
   step(2);
   if (existing) {
+    // Updating a course keeps its roadmap (and the learner's progress on it): apply the changes.
     guard.check();
-    const existingRoadmaps = await call<Roadmap[]>(`/courses/${encodeURIComponent(course.id)}/roadmaps`);
-    const current = existingRoadmaps[0] ?? null;
+    const current = latestRoadmap(await call<Roadmap[]>(`/courses/${encodeURIComponent(course.id)}/roadmaps`));
     if (current) {
       guard.check();
-      const diff = await fetchSyllabusChanges(current.id);
-      let updated = current;
-      if (diff.changes.length > 0) {
-        guard.check();
-        updated = await applySyllabusChanges(
-          current.id,
-          diff.changes.map((c) => c.key),
-        );
-      }
-      let edges: Edge[] = [];
-      try {
-        guard.check();
-        edges = await call<Edge[]>(`/roadmaps/${encodeURIComponent(updated.id)}/edges`);
-      } catch (e) {
-        if (e instanceof SessionChanged) throw e;
-      }
-      const roadmap: RoadmapDraft = {
-        id: updated.id,
-        course_id: updated.course_id ?? course.id,
-        nodes: resolveRoadmapWeeks(updated.nodes ?? []),
-        edges,
-        overloaded_weeks: [],
-      };
+      const { changes } = await fetchSyllabusChanges(current.id);
+      guard.check();
+      const updated = changes.length ? await applySyllabusChanges(current.id, changes.map((c) => c.key)) : current;
+      guard.check();
+      const { roadmap } = await withEdges(updated);
       const topics = roadmap.nodes.filter((n) => n.type === "topic").length;
       step(3, `${topics} stage${topics === 1 ? "" : "s"}`);
       step(4, `${roadmap.edges.length} link${roadmap.edges.length === 1 ? "" : "s"}`);

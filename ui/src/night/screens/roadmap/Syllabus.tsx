@@ -10,7 +10,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { BackendError, call } from "../../../api/backend";
 import { liveCoreService, type SyllabusDraft } from "../../../api/core";
 import { setNodeKnown } from "../../../api/placement";
-import { fetchSavedSyllabus, syllabusError, validateDraft } from "../../../api/syllabus";
+import { fetchSavedSyllabus, renameCourse, syllabusError, validateDraft, weightTotal } from "../../../api/syllabus";
 import type { Roadmap } from "../../../api/types";
 import { useApp } from "../../data/AppData";
 import { DateField } from "../../../components/DateField";
@@ -121,10 +121,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
 
   const warnings = useMemo(() => {
     if (!draft) return [];
-    const total = draft.assessments.reduce(
-      (n, a) => n + (a.weight != null && Number.isFinite(a.weight) ? a.weight : 0),
-      0,
-    );
+    const total = weightTotal(draft.assessments);
     return validateDraft(draft).map((w) => ({ ...w, message: S.warning(w.code, w.message, total) }));
   }, [draft, S]);
   const blocking = useMemo(() => warnings.filter((w) => w.blocking), [warnings]);
@@ -233,20 +230,15 @@ export default function Syllabus({ arg }: { arg?: string }) {
     setError("");
     try {
       const next = await liveCoreService.confirm({ ...cleanDraft(draft), course_id: draft.course_id ?? courseId });
-      const editedTitle = edited.has("course.title") ? String(draft.course?.title?.value ?? "").trim() : "";
-      const editedCode = edited.has("course.code") ? String(draft.course?.code?.value ?? "").trim() : "";
-      const patch: { title?: string; code?: string } = {};
-      if (editedTitle && editedTitle !== (courseLabel?.title ?? "").trim()) patch.title = editedTitle;
-      if (editedCode && editedCode !== (courseLabel?.code ?? "").trim()) patch.code = editedCode;
-      if (Object.keys(patch).length > 0) {
-        const patched = await call(`/courses/${encodeURIComponent(courseId)}`, {
-          method: "PATCH",
-          body: JSON.stringify(patch),
-        })
-          .then(() => true)
-          .catch(() => false);
-        if (patched) await reloadCourses();
-      }
+      // The course name follows the header only where the learner changed it (best effort).
+      const renamed = await renameCourse(
+        { id: courseId, title: courseLabel?.title, code: courseLabel?.code },
+        {
+          title: edited.has("course.title") ? draft.course?.title?.value : "",
+          code: edited.has("course.code") ? draft.course?.code?.value : "",
+        },
+      ).catch(() => null);
+      if (renamed) await reloadCourses();
       setDraft(normalizeDraft(next));
       dropDraft(courseId);
       setEdited(new Set());
@@ -335,16 +327,13 @@ export default function Syllabus({ arg }: { arg?: string }) {
     tabsCardRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }
 
-  const hasAnyWeight = draft.assessments.some((a) => a.weight != null);
-  const weightOutOfRange = draft.assessments.some(
-    (a) => a.weight != null && (!Number.isFinite(a.weight) || a.weight < 0 || a.weight > 100),
-  );
-  const total = draft.assessments.reduce(
-    (n, a) => n + (a.weight != null && Number.isFinite(a.weight) ? a.weight : 0),
-    0,
-  );
-  const weightsSumOff = hasAnyWeight && (!Number.isFinite(total) || Math.abs(total - 100) > 1 + 1e-9);
+  // validateDraft owns the weight rules; the screen only reads its verdict.
+  const hasWarning = (code: string) => warnings.some((w) => w.code === code);
+  const hasAnyWeight = !hasWarning("missing_weights");
+  const weightOutOfRange = hasWarning("weight_range");
+  const weightsSumOff = hasWarning("weights_sum");
   const weightsOff = weightOutOfRange || weightsSumOff;
+  const total = weightTotal(draft.assessments);
   const ed = (k: string) => (edited.has(k) ? " edited" : "");
 
   let body = null;

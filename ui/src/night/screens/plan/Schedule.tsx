@@ -24,48 +24,19 @@ import {
 import { loadPreferences, readStudyTime, type LearningPreferences } from "../account/studyTime";
 import { useL, useNow, useOpenStage } from "./common";
 import { FREE_TIME_KEY, readUnsaved, TASK_KEY, useUnsaved } from "../../data/unsaved";
-import { expandWeeklyPattern, freeTimeEnding, FreeTimeModal, lastWeeklyPattern } from "./FreeTime";
-import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, parts, rangeLabel, stamp, weekDays, zonedTimeToUtcMs } from "./when";
+import { DEFAULT_HORIZON_WEEKS, expandWeeklyPattern, freeTimeEnding, FreeTimeModal, lastWeeklyPattern } from "./FreeTime";
+import { addDays, dayLabel, fmtH, isoOf, localAfter, minutesBetween, mondayOf, parts, rangeLabel, splitIntervalByDays, stamp, weekDays, type DaySegment } from "./when";
+import { formatTodayReason } from "./todayReason";
 
 const H0 = 7;
 const HOURS = 16;
 const PX = 44;
+/** Sessions shorter than this lay title and time on one line; none is drawn shorter than MIN. */
+const SHORT_SESSION_PX = 28;
+const MIN_SESSION_PX = 10;
 
 type Proposal = { request: PlanRequest; plan: Plan };
 type TaskWithNode = Task & { roadmap_node_id?: string | null };
-export interface DaySegment {
-  day: string;
-  from: number;
-  to: number;
-}
-
-/**
- * Split an interval across the visible calendar days (`days`) in `tz` so late-night and
- * midnight-crossing sessions render cleanly on each day they touch without clamping or overlap.
- */
-export function splitIntervalByDays(
-  interval: { starts_at: string; ends_at: string },
-  days: readonly string[],
-  tz?: string,
-): DaySegment[] {
-  const startMs = Date.parse(interval.starts_at);
-  const endMs = Date.parse(interval.ends_at);
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return [];
-  const segs: DaySegment[] = [];
-  for (const day of days) {
-    const dayStart = zonedTimeToUtcMs(day, 0, tz);
-    const dayEnd = zonedTimeToUtcMs(addDays(day, 1), 0, tz);
-    if (endMs <= dayStart || startMs >= dayEnd) continue;
-    const s = Math.max(startMs, dayStart);
-    const e = Math.min(endMs, dayEnd);
-    if (e <= s) continue;
-    const from = s === dayStart ? 0 : parts(s, tz).h;
-    let to = e === dayEnd ? 24 : parts(e, tz).h;
-    if (to <= from) to = Math.min(24, from + (e - s) / 3_600_000);
-    if (to > from) segs.push({ day, from, to });
-  }
-  return segs;
-}
 
 /** Compute the visible hour bounds [startHour, endHour] (default 7..23, expanding up to 0..24). */
 export function calendarHourBounds(segments: readonly DaySegment[]): { startHour: number; endHour: number } {
@@ -78,68 +49,6 @@ export function calendarHourBounds(segments: readonly DaySegment[]): { startHour
   return { startHour, endHour };
 }
 
-/** Translate backend /today reasons and remove internal FSRS jargon in both EN and VI. */
-export function formatTodayReason(raw: string, vi: boolean): string {
-  if (!raw) return "";
-  const translateSegment = (seg: string, index: number): string => {
-    const s = seg.trim();
-    const review = /^(\d+)\s+FSRS\s+review\s+cards?\s+due(?:,\s*oldest\s+overdue\s+by\s+(\d+)\s+days?)?$/i.exec(s);
-    if (review) {
-      const n = Number(review[1]);
-      const overdue = review[2] ? Number(review[2]) : null;
-      if (vi) return `${n} thẻ ôn tập đến hạn${overdue ? `, thẻ cũ nhất quá hạn ${overdue} ngày` : ""}`;
-      return `${n} review ${n === 1 ? "card" : "cards"} due${overdue ? `, oldest overdue by ${overdue} ${overdue === 1 ? "day" : "days"}` : ""}`;
-    }
-    const fitCards = /^enough time today for (\d+)\/(\d+) cards$/i.exec(s);
-    if (fitCards) return vi ? `đủ thời gian hôm nay cho ${fitCards[1]}/${fitCards[2]} thẻ` : s;
-    const fitStudy = /^study (\d+)\/(\d+) min today$/i.exec(s);
-    if (fitStudy) return vi ? `học ${fitStudy[1]}/${fitStudy[2]} phút hôm nay` : s;
-    if (/^this stage's study week has started$/i.test(s)) {
-      return vi ? "Tuần học của bước này đã bắt đầu" : "This stage's study week has started";
-    }
-    if (/^due today$/i.test(s)) {
-      if (vi) return index === 0 ? "Hạn hôm nay" : "hạn hôm nay";
-      return index === 0 ? "Due today" : "due today";
-    }
-    const dueIn = /^due in (\d+) days?$/i.exec(s);
-    if (dueIn) {
-      const n = Number(dueIn[1]);
-      if (vi) return index === 0 ? `Hạn còn ${n} ngày` : `hạn còn ${n} ngày`;
-      return `${index === 0 ? "Due" : "due"} in ${n} ${n === 1 ? "day" : "days"}`;
-    }
-    const overdueBy = /^overdue by (\d+) days?$/i.exec(s);
-    if (overdueBy) {
-      const n = Number(overdueBy[1]);
-      if (vi) return index === 0 ? `Quá hạn ${n} ngày` : `quá hạn ${n} ngày`;
-      return `${index === 0 ? "Overdue" : "overdue"} by ${n} ${n === 1 ? "day" : "days"}`;
-    }
-    if (/^prerequisites completed$/i.test(s)) {
-      if (vi) return index === 0 ? "Đã hoàn thành điều kiện tiên quyết" : "đã hoàn thành điều kiện tiên quyết";
-      return index === 0 ? "Prerequisites completed" : "prerequisites completed";
-    }
-    if (/^next stage on the roadmap$/i.test(s)) {
-      return vi ? "Bước tiếp theo trong lộ trình" : "Next stage on the roadmap";
-    }
-    if (/^scheduled on your study plan for today$/i.test(s)) {
-      return vi ? "Đã xếp trong lịch học hôm nay" : "Scheduled on your study plan for today";
-    }
-    const cpLeft = /^(.+?)\s+(today|in (\d+) days?),\s*(\d+)\s+prerequisite stages?\s+left$/i.exec(s);
-    if (cpLeft) {
-      const whenVi = cpLeft[3] ? `sau ${cpLeft[3]} ngày nữa` : "hôm nay";
-      return vi ? `${cpLeft[1]} ${whenVi}, còn ${cpLeft[4]} bước tiên quyết` : s;
-    }
-    const cpReady = /^(.+?)\s+(today|in (\d+) days?):\s*prerequisites done,\s*review before the assessment$/i.exec(s);
-    if (cpReady) {
-      const whenVi = cpReady[3] ? `sau ${cpReady[3]} ngày nữa` : "hôm nay";
-      return vi ? `${cpReady[1]} ${whenVi}: đã xong điều kiện tiên quyết, ôn lại trước bài kiểm tra` : s;
-    }
-    return s.replace(/\bFSRS\s+/gi, "");
-  };
-  return raw
-    .split(" · ")
-    .map((seg, i) => translateSegment(seg, i))
-    .join(" · ");
-}
 const overlaps = (a: { starts_at: string; ends_at: string }, b: { starts_at: string; ends_at: string }) =>
   Date.parse(a.starts_at) < Date.parse(b.ends_at) && Date.parse(b.starts_at) < Date.parse(a.ends_at);
 const nowMinute = () => Math.floor(Date.now() / 60000) * 60000;
@@ -198,11 +107,8 @@ export default function Schedule({ arg }: { arg?: string }) {
     return kept ? (kept.task ?? "new") : null;
   });
   const [checking, setChecking] = useState<Entry | null>(null);
+  // The screen remounts when its #hash argument changes, so the initial state covers #schedule/free-time.
   const [freeOpen, setFreeOpen] = useState(() => arg === "free-time" || readUnsaved(FREE_TIME_KEY) !== null);
-
-  useEffect(() => {
-    if (arg === "free-time") setFreeOpen(true);
-  }, [arg]);
 
   useEffect(() => {
     if (!error || !errorRef.current) return;
@@ -212,13 +118,8 @@ export default function Schedule({ arg }: { arg?: string }) {
 
   const closeFreeTime = () => {
     setFreeOpen(false);
-    if (location.hash === href("schedule", "free-time")) {
-      try {
-        history.replaceState(history.state, "", href("schedule"));
-      } catch {
-        /* ignore */
-      }
-    }
+    // Drop the argument without a hashchange: navigating would remount the screen and lose a proposal.
+    if (location.hash === href("schedule", "free-time")) history.replaceState(history.state, "", href("schedule"));
   };
 
   const data = snap.data;
@@ -276,20 +177,12 @@ export default function Schedule({ arg }: { arg?: string }) {
   }, [data, now]);
   const week = weekDays(monday);
   const freeEnds = data ? freeTimeEnding(data.windows, now) : null;
-  const extendFreeTime = async () => {
-    if (!data) return;
-    setBusy(true);
-    setError("");
-    try {
+  const extendFreeTime = () =>
+    act(async () => {
+      if (!data) return;
       await putAvailability(expandWeeklyPattern(lastWeeklyPattern(data.windows, tz), Date.now(), tz), true);
-      toast(L("Free time extended. Your planned sessions stay.", "Đã gia hạn giờ rảnh. Các phiên đã xếp vẫn giữ nguyên."));
       reloadAll();
-    } catch (e) {
-      setError(errorMessage(e, L("Could not extend your free time.", "Không gia hạn được giờ rảnh.")));
-    } finally {
-      setBusy(false);
-    }
-  };
+    }, L("Free time extended. Your planned sessions stay.", "Đã gia hạn giờ rảnh. Các phiên đã xếp vẫn giữ nguyên."));
   const hasAvailability = (data?.windows.length ?? 0) > 0;
   const freeMinutes = (data?.windows ?? [])
     .filter((w) => week.includes(parts(w.starts_at, tz).key))
@@ -374,7 +267,7 @@ export default function Schedule({ arg }: { arg?: string }) {
           icon="i"
           action={
             <Button sm disabled={busy} onClick={() => void extendFreeTime()}>
-              {L("Extend 8 weeks", "Gia hạn 8 tuần")}
+              {L(`Extend ${DEFAULT_HORIZON_WEEKS} weeks`, `Gia hạn ${DEFAULT_HORIZON_WEEKS} tuần`)}
             </Button>
           }
         >
@@ -741,8 +634,8 @@ function WeekCalendar({
 
   const placeSeg = (seg: DaySegment) => {
     const top = (seg.from - split.startHour) * PX + 1;
-    const height = Math.max(10, (seg.to - seg.from) * PX - 2);
-    return { top, height };
+    const height = Math.max(MIN_SESSION_PX, (seg.to - seg.from) * PX - 2);
+    return { style: { top, height }, short: height < SHORT_SESSION_PX };
   };
   const now = parts(nowMs, tz);
   const ws = days;
@@ -769,13 +662,13 @@ function WeekCalendar({
               {split.winSegs.map(({ w, seg }, idx) => {
                 if (seg.day !== d) return null;
                 const box = placeSeg(seg);
-                return <div key={`${w.id}-${idx}`} className="free" style={{ top: box.top - 1, height: box.height + 2 }} title={L("Free time", "Thời gian rảnh")} />;
+                return <div key={`${w.id}-${idx}`} className="free" style={{ top: box.style.top - 1, height: box.style.height + 2 }} title={L("Free time", "Thời gian rảnh")} />;
               })}
               {split.blockSegs.map(({ b, seg }, idx) => {
                 if (seg.day !== d) return null;
                 const box = placeSeg(seg);
                 return (
-                  <div key={`${b.id}-${idx}`} className={`sess exam pl-class${box.height < 28 ? " pl-sess-short" : ""}`} style={box}>
+                  <div key={`${b.id}-${idx}`} className={`sess exam pl-class${box.short ? " pl-sess-short" : ""}`} style={box.style}>
                     <b>{b.title}</b>
                     <small>
                       {fmtH(seg.from)}–{fmtH(seg.to)} · {L("busy", "bận")}
@@ -794,8 +687,8 @@ function WeekCalendar({
                   <button
                     key={`${e.id}-${idx}`}
                     type="button"
-                    className={`sess pl-sess ${cls}${conflict ? " conflict" : ""}${box.height < 28 ? " pl-sess-short" : ""}`}
-                    style={box}
+                    className={`sess pl-sess ${cls}${conflict ? " conflict" : ""}${box.short ? " pl-sess-short" : ""}`}
+                    style={box.style}
                     onClick={() => onPick(e)}
                   >
                     <b>{taskName(e.task_id)}</b>
@@ -810,7 +703,7 @@ function WeekCalendar({
                 if (seg.day !== d) return null;
                 const box = placeSeg(seg);
                 return (
-                  <div key={`g${i}-${idx}`} className={`sess st-available ghost${box.height < 28 ? " pl-sess-short" : ""}`} style={box}>
+                  <div key={`g${i}-${idx}`} className={`sess st-available ghost${box.short ? " pl-sess-short" : ""}`} style={box.style}>
                     <b>{taskName(e.task_id)}</b>
                     <small>
                       {fmtH(seg.from)}–{fmtH(seg.to)} · {L("proposed", "đề xuất")}
@@ -1065,16 +958,14 @@ function CheckInModal({ entry, title, tz, onClose, onDone }: { entry: Entry; tit
   const [busy, setBusy] = useState(false);
   const early = Date.now() < Date.parse(entry.starts_at);
   const trimmed = rawMinutes.trim();
-  const parsed = trimmed === "" ? NaN : Number(trimmed);
-  const isWhole = /^\d+$/.test(trimmed) && Number.isInteger(parsed);
+  const parsed = Number(trimmed);
+  const isWhole = /^\d+$/.test(trimmed);
   const validMinutes = isWhole && parsed >= 1 && parsed <= length;
-  const minutesHint = !trimmed
-    ? L(`Enter a whole number between 1 and ${length} minutes.`, `Hãy nhập số nguyên từ 1 đến ${length} phút.`)
-    : !isWhole
+  const minutesHint = validMinutes
+    ? ""
+    : trimmed && !isWhole
       ? L("Enter a whole number of minutes (e.g. 30).", "Hãy nhập số phút là số nguyên (ví dụ: 30).")
-      : parsed < 1 || parsed > length
-        ? L(`Enter a whole number between 1 and ${length} minutes.`, `Hãy nhập số nguyên từ 1 đến ${length} phút.`)
-        : "";
+      : L(`Enter a whole number between 1 and ${length} minutes.`, `Hãy nhập số nguyên từ 1 đến ${length} phút.`);
   const send = async (status: "completed" | "missed") => {
     if (status === "completed" && !validMinutes) return;
     setBusy(true);

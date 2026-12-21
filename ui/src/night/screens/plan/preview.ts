@@ -6,7 +6,7 @@
 import type { Entry, Plan, Task, Window as FreeWindow } from "../../../api";
 import type { Roadmap } from "../../../api/types";
 import { previewRoute, previewState, recordedRequest } from "../../data/preview";
-import { readEnrollment, writeEnrollment } from "./api";
+import { BUILTIN_PREPARED_ID, readEnrollment, writeEnrollment } from "./api";
 
 const TASKS = "plan.tasks";
 const ENTRIES = "plan.entries";
@@ -66,32 +66,19 @@ previewRoute("PUT", /^\/availability$/, ({ body }) => {
   return Response.json(next);
 });
 
-const PREVIEW_PREPARED_ID = "builtin:getting-started:v1";
-const previewPreparedCourse = (enrolled: boolean) => ({
-  id: PREVIEW_PREPARED_ID,
-  title: "Getting Started",
-  lessons: [],
-  enrolled,
-});
+const previewPreparedCourse = (enrolled: boolean) => ({ id: BUILTIN_PREPARED_ID, title: "Getting Started", lessons: [], enrolled });
 previewRoute("GET", /^\/prepared-courses$/, () => Response.json([previewPreparedCourse(readEnrollment())]));
-previewRoute("PUT", /^\/prepared-courses\/([^/]+)\/enrollment$/, ({ match }) => {
-  if (decodeURIComponent(match[1]) !== PREVIEW_PREPARED_ID) return notFound();
+const setEnrollment = (enrolled: boolean) => ({ match }: { match: RegExpMatchArray }) => {
+  if (decodeURIComponent(match[1]) !== BUILTIN_PREPARED_ID) return notFound();
   try {
-    writeEnrollment(true);
-    return Response.json(previewPreparedCourse(true));
+    writeEnrollment(enrolled);
+    return Response.json(previewPreparedCourse(enrolled));
   } catch {
     return Response.json({ detail: "Could not save enrollment in this browser." }, { status: 500 });
   }
-});
-previewRoute("DELETE", /^\/prepared-courses\/([^/]+)\/enrollment$/, ({ match }) => {
-  if (decodeURIComponent(match[1]) !== PREVIEW_PREPARED_ID) return notFound();
-  try {
-    writeEnrollment(false);
-    return Response.json(previewPreparedCourse(false));
-  } catch {
-    return Response.json({ detail: "Could not save enrollment in this browser." }, { status: 500 });
-  }
-});
+};
+previewRoute("PUT", /^\/prepared-courses\/([^/]+)\/enrollment$/, setEnrollment(true));
+previewRoute("DELETE", /^\/prepared-courses\/([^/]+)\/enrollment$/, setEnrollment(false));
 
 /** Place each pending task's remaining minutes at 19:00 on the following days. */
 previewRoute("POST", /^\/schedule\/replan$/, ({ body }) => {
