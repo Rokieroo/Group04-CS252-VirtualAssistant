@@ -11,6 +11,8 @@ from dataclasses import dataclass, replace
 
 from app.formative.filters import (
     content_first,
+    has_duplicate_choices,
+    has_position_dependent_choice,
     is_contents_line,
     is_meta_question,
     is_overview_page,
@@ -534,7 +536,12 @@ def verify_grounded_question(
         if not isinstance(raw_choices, list):
             return None
         choices = [str(c).strip() for c in raw_choices if str(c).strip()]
-        if len(choices) < 3 or len(choices) > 4 or len(set(choices)) != len(choices):
+        if (
+            len(choices) < 3
+            or len(choices) > 4
+            or has_duplicate_choices(choices)
+            or has_position_dependent_choice(choices)
+        ):
             return None
         raw_idx = candidate.get("correct_index")
         if not isinstance(raw_idx, int) or isinstance(raw_idx, bool):

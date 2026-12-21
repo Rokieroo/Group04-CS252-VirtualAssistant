@@ -2,6 +2,8 @@
 
 from app.formative.filters import (
     content_first,
+    has_duplicate_choices,
+    has_position_dependent_choice,
     is_contents_line,
     is_meta_question,
     is_overview_page,
@@ -40,6 +42,8 @@ __all__ = [
     "content_first",
     "generate_formative_questions",
     "grade_formative_answer",
+    "has_duplicate_choices",
+    "has_position_dependent_choice",
     "is_contents_line",
     "is_meta_question",
     "is_overview_page",
