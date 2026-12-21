@@ -9,8 +9,9 @@ import "./roadmap.css";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { BackendError, call } from "../../../api/backend";
 import { liveCoreService, type SyllabusDraft } from "../../../api/core";
+import { AI_DRAFT_ID, confirmGoalSyllabus } from "../../../api/onboarding";
 import { setNodeKnown } from "../../../api/placement";
-import { fetchSavedSyllabus, renameCourse, syllabusError, validateDraft, weightTotal } from "../../../api/syllabus";
+import { confirmationPayload, fetchSavedSyllabus, renameCourse, syllabusError, validateDraft, weightTotal } from "../../../api/syllabus";
 import type { Roadmap } from "../../../api/types";
 import { useApp } from "../../data/AppData";
 import { DateField } from "../../../components/DateField";
@@ -51,8 +52,16 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const S = useSyLabels();
   const toast = useToast();
   const courseId = arg || course?.id || "";
-  const courseLabel = courses?.find((c) => c.id === courseId);
-  useCrumb([courseLabel ? { label: courseLabel.code || courseLabel.title, href: href("roadmap", courseId) } : { label: "Roadmap", href: "#roadmap" }, S.title]);
+  const isUnsavedAiDraft = courseId === AI_DRAFT_ID;
+  const courseLabel = isUnsavedAiDraft ? undefined : courses?.find((c) => c.id === courseId);
+  useCrumb([
+    isUnsavedAiDraft
+      ? { label: S.aiDraft, href: href("start") }
+      : courseLabel
+        ? { label: courseLabel.code || courseLabel.title, href: href("roadmap", courseId) }
+        : { label: "Roadmap", href: "#roadmap" },
+    S.title,
+  ]);
 
   const saved = useAsync(
     courseId
@@ -62,13 +71,15 @@ export default function Syllabus({ arg }: { arg?: string }) {
           Promise.resolve(pendingDraft(courseId)).then(
             (pending) =>
               pending ??
-              fetchSavedSyllabus(courseId).then(normalizeDraft, (e: unknown) => {
-                if (e instanceof BackendError && e.status === 404) return null;
-                throw e;
-              }),
+              (isUnsavedAiDraft
+                ? null
+                : fetchSavedSyllabus(courseId).then(normalizeDraft, (e: unknown) => {
+                    if (e instanceof BackendError && e.status === 404) return null;
+                    throw e;
+                  })),
           )
       : null,
-    [courseId],
+    [courseId, isUnsavedAiDraft],
   );
   const [draft, setDraft] = useState<SyllabusDraft | null>(null);
   const [edited, setEdited] = useState<Set<string>>(new Set());
@@ -93,7 +104,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const tabsCardRef = useRef<HTMLDivElement>(null);
   // Does this course have a roadmap yet? A confirmed syllabus without one offers "Build roadmap".
   const roadmapsPath = `/courses/${encodeURIComponent(courseId)}/roadmaps`;
-  const roadmaps = useAsync(courseId ? () => call<Roadmap[]>(roadmapsPath) : null, [courseId, roadmap?.id]);
+  const roadmaps = useAsync(courseId && !isUnsavedAiDraft ? () => call<Roadmap[]>(roadmapsPath) : null, [courseId, isUnsavedAiDraft, roadmap?.id]);
   // A build outlives the screen: once the learner left it (or this course), it must not navigate.
   const mounted = useRef(false);
   const cancelGenesisRef = useRef<(() => void) | null>(null);
@@ -169,6 +180,11 @@ export default function Syllabus({ arg }: { arg?: string }) {
       </Empty>
     );
 
+  const isAiDraftCourse = courseLabel?.origin === "ai_draft";
+  const hasUploadedSource = draft.pages > 0 || Object.keys(draft.source_pages ?? {}).length > 0;
+  const aiDraft = isUnsavedAiDraft || (isAiDraftCourse && !hasUploadedSource);
+  // Nothing cites an AI outline, so its topics can be reworded or removed until it is first saved.
+  const freeTopics = aiDraft && !draft.id;
   const mark = (key: string) => setEdited((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
   const update = (patch: Partial<SyllabusDraft>) => {
     setDraft((d) => (d ? { ...d, ...patch, status: "draft" } : d));
@@ -235,7 +251,29 @@ export default function Syllabus({ arg }: { arg?: string }) {
     setBusy(true);
     setError("");
     try {
-      const next = await liveCoreService.confirm({ ...cleanDraft(draft), course_id: draft.course_id ?? courseId });
+      const cleaned = cleanDraft(draft, freeTopics);
+      if (isUnsavedAiDraft) {
+        if (validateDraft(cleaned).some((w) => w.blocking)) {
+          setError(syllabusError(new BackendError(422, "has_blocking_warnings")));
+          return;
+        }
+        const title = String(cleaned.course?.title?.value ?? "").trim() || S.aiDraft;
+        const made = await confirmGoalSyllabus({
+          title,
+          level: cleaned.ai_draft?.level ?? (k12 ? "k12" : "university"),
+          language: cleaned.ai_draft?.language ?? (k12 ? "vi" : "en"),
+          syllabus: confirmationPayload(cleaned),
+        });
+        dropDraft(AI_DRAFT_ID);
+        setDraft({ ...cleaned, id: made.syllabus.id, course_id: made.course.id, status: "confirmed" });
+        setEdited(new Set());
+        await reloadCourses();
+        setCourseId(made.course.id);
+        toast(S.confirmed);
+        navigate("syllabus", made.course.id, true);
+        return;
+      }
+      const next = await liveCoreService.confirm({ ...cleaned, course_id: draft.course_id ?? courseId });
       // The course name follows the header only where the learner changed it (best effort).
       const renamed = await renameCourse(
         { id: courseId, title: courseLabel?.title, code: courseLabel?.code },
@@ -244,7 +282,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
           code: edited.has("course.code") ? draft.course?.code?.value : "",
         },
       ).catch(() => null);
-      if (renamed) await reloadCourses();
+      if (renamed || isAiDraftCourse) await reloadCourses();
       setDraft(normalizeDraft(next));
       dropDraft(courseId);
       setEdited(new Set());
@@ -469,7 +507,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
       <>
         {draft.weeks.length ? (
           <>
-            <p className="faint sy-protected-hint">{S.protectedHint}</p>
+            <p className="faint sy-protected-hint">{freeTopics ? S.aiDraftTopics : S.protectedHint}</p>
             {(estIdx.length > 0 || hideTargets.length > 0) && (
               <div className="sy-bulk">
                 {estIdx.length > 0 && (
@@ -581,6 +619,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
                           {w.topics.map((t, j) => {
                             const d = details[j];
                             const custom = d.origin === "user_custom";
+                            const editable = custom || freeTopics;
                             const stage = !custom ? stageByTitle.get(t.trim().toLocaleLowerCase()) : undefined;
                             const isKnown = stage ? (knownOverride[stage.id] ?? stage.known) : false;
                             const k = `w.${i}.${j}`;
@@ -590,16 +629,16 @@ export default function Syllabus({ arg }: { arg?: string }) {
                                   type="text"
                                   aria-label={S.topicLabel(w.week, j + 1)}
                                   value={t}
-                                  readOnly={!custom}
-                                  title={custom ? undefined : S.original}
+                                  readOnly={!editable}
+                                  title={editable ? undefined : aiDraft ? S.aiDraft : S.original}
                                   onChange={(e) => {
                                     mark(k);
                                     const value = e.target.value; // one title; commas stay inside it
                                     editWeek(i, (x) => ({ ...x, topics: x.topics.map((v, n) => (n === j ? value : v)) }));
                                   }}
                                 />
-                                <Chip tone={custom ? "lav" : undefined}>{custom ? S.custom : S.original}</Chip>
-                                {custom ? (
+                                <Chip tone={custom ? "lav" : undefined}>{custom ? S.custom : aiDraft ? S.aiDraft : S.original}</Chip>
+                                {editable ? (
                                   <Button
                                     sm
                                     variant="ghost"
@@ -894,11 +933,11 @@ export default function Syllabus({ arg }: { arg?: string }) {
     <div className="sy">
       <Head
         title={S.title}
-        sub={S.sub}
+        sub={aiDraft ? S.aiDraftSub : S.sub}
         actions={
           <div className="stack sy-actions">
             <div className="row">
-              <Button href={href("roadmap")}>{S.back}</Button>
+              <Button href={isUnsavedAiDraft ? href("start") : href("roadmap")}>{S.back}</Button>
               <Button variant="primary" disabled={busy || building || done || blocking.length > 0} aria-describedby={blocking.length ? "sy-blocking" : undefined} onClick={() => void confirm()}>
                 {busy ? S.confirming : S.confirm}
               </Button>
@@ -911,6 +950,13 @@ export default function Syllabus({ arg }: { arg?: string }) {
           </div>
         }
       />
+      {aiDraft && (
+        <div className="sy-warn">
+          <Alert>
+            <b>{S.aiDraft}</b> · {S.aiDraftNote}
+          </Alert>
+        </div>
+      )}
       {canBuild && (
         <div className="sy-warn">
           <Alert

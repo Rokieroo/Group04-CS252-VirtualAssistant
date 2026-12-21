@@ -56,6 +56,8 @@ export type SyllabusDraft = {
   warnings: Warning[];
   status: "draft" | "confirmed";
   source_pages?: Record<number, string>;
+  /** Present while an AI-drafted outline has no server course yet (#588). */
+  ai_draft?: { level: "university" | "k12"; language: "en" | "vi" };
 };
 export type Edge = {
   parent_id: string;
