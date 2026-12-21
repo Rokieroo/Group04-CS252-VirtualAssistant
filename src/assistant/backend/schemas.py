@@ -1577,6 +1577,42 @@ class StageQuestionOut(Output):
     quote: str
 
 
+class PracticeIn(Input):
+    # Prompts already practised, so a new set asks something else.
+    avoid: list[
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+    ] = Field(default_factory=list, max_length=25)
+
+    @field_validator("avoid")
+    @classmethod
+    def cap_avoid_total_chars(cls, value: list[str]) -> list[str]:
+        if sum(len(prompt) for prompt in value) > 4000:
+            raise ValueError("avoid prompts cannot exceed 4000 characters total")
+        return value
+
+
+class PracticeQuestionOut(Output):
+    """An ungraded AI question. It carries its answer: practice never changes progress."""
+
+    prompt: str
+    choices: list[str]
+    correct_index: int
+    explanation: str
+    origin: Literal["ai_formative"]
+    source_id: str | None = None
+    location: str
+    source_ref: str
+    source_page: int
+    quote: str
+
+
+class PracticeOut(Output):
+    node_id: str
+    provider: Literal["llm", "offline"]
+    fallback_reason: str | None = None
+    questions: list[PracticeQuestionOut]
+
+
 class StageAssessmentAttemptSummaryOut(Output):
     """Anti-cheat safe summary of the latest stage assessment attempt."""
 

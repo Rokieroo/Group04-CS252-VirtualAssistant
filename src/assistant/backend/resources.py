@@ -17,6 +17,7 @@ import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -24,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.curator import Curation
 from app.finder import SearchStats, find_resources
-from app.llm import get_client
+from app.llm import get_client, live_llm_configured
 from app.recommend import STRONG, needs_external
 from app.search import (
     CatalogSearch,
@@ -32,8 +33,10 @@ from app.search import (
     WebSearch,
     YouTubeSearch,
     canonical_url,
+    filter_pii,
     node_signature,
 )
+from app.search.ai import AISearch
 from app.search.openalex import OpenAlexSearch
 from app.search.openstax import OpenStaxSearch
 from app.search.wikipedia import WikibooksSearch, WikipediaSearch
@@ -63,11 +66,14 @@ from .provider_quota import remaining_calls
 log = logging.getLogger(__name__)
 
 
-def default_search(db: Session, quota: Mapping[str, int]) -> SearchService:
+def default_search(db: Session | None, quota: Mapping[str, int]) -> SearchService:
     """The production providers, catalog first; ``quota`` caps the external ones."""
+    catalog = CatalogSearch(session=db).preload() if db is not None else CatalogSearch()
     return SearchService(
         [
-            CatalogSearch(session=db),
+            catalog,
+            # Early: only the first results are vetted, and broad ones fill the list.
+            AISearch(lambda: make_llm()),
             WikipediaSearch(),
             WikibooksSearch(),
             OpenStaxSearch(),
@@ -86,8 +92,14 @@ make_llm = get_client
 make_fetcher = SafeFetcher
 
 def external_search_configured() -> bool:
-    """True when a keyed provider (web or YouTube search) or a custom search factory is set."""
-    return make_search is not default_search or WebSearch().is_configured() or YouTubeSearch().is_configured()
+    """True when web or YouTube search has a key, the model can suggest pages, or a custom
+    search factory is set."""
+    return (
+        make_search is not default_search
+        or WebSearch().is_configured()
+        or YouTubeSearch().is_configured()
+        or live_llm_configured()
+    )
 
 
 SEARCHES_PER_HOUR = 20  # per learner: searches cost provider quota and judge calls
@@ -238,7 +250,10 @@ def search_signature(
     """
     if outcomes is None:
         outcomes = _outcomes(db, course.id)
-    return node_signature(node.title, list(outcomes), course.level, course.language)
+    # The course is part of the key: one short stage title can belong to two fields.
+    return node_signature(
+        f"{node.title} · {course.title}", list(outcomes), course.level, course.language
+    )
 
 
 def learner_for(
@@ -366,24 +381,37 @@ def search_resources(db: Session, payload: dict, now: datetime) -> dict:
         db.flush()
         return {"search_id": search.id, "status": selection["status"], "shown": selection["source_count"],
                 "cache_hit": False, "cost_usd": 0.0, "catalog_sufficient": True}
+    node_id = node.id
+    user_id = roadmap.user_id
+    course_title = course.title
     outcomes = _outcomes(db, course.id)
-    target = Node(node.title, outcomes, node.duration_minutes)
+    target = Node(
+        node.title, outcomes, node.duration_minutes, course=filter_pii(course_title)
+    )
     learner = learner_for(course, user)
-
     signature = search_signature(db, node, course, outcomes=outcomes)
+    # Release the SQLite write lock from refresh_node_sources before reading quotas or searching.
+    db.commit()
+
     # A nightly refresh searches again even while the results it renews are still valid.
     cached = None if payload.get("refresh") else cached_search(db, signature, now)
     if cached is not None:
         curation, stats = Curation.from_dict(cached), None
     else:
-        service = make_search(db, remaining_calls(db, roadmap.user_id, now))
-        curation, stats = _search(target, learner, course, service)
+        quota = remaining_calls(db, user_id, now)
+        service = make_search(db, quota)
+        holds_pg_quota_lock = bool(quota) and db.get_bind().dialect.name == "postgresql"
+        if not holds_pg_quota_lock:
+            db.rollback()
+        curation, stats = _search(target, learner, SimpleNamespace(title=course_title), service)
+        if db.get(RoadmapNode, node_id) is None:
+            return {"status": "node_deleted"}
         # Results a quota cut short would stand in for a full search for 7 days.
         if not getattr(service, "last_skipped", None):
             store_search(db, signature, asdict(curation), now)
 
-    _link(db, node.id, curation)
-    search = _log(db, node, roadmap.user_id, curation, stats, now)
+    _link(db, node_id, curation)
+    search = _log(db, node, user_id, curation, stats, now)
     if stats is not None:
         for failing in failing_providers(db, now):
             log.warning("provider=%(provider)s failed %(errors)d of %(calls)d calls "

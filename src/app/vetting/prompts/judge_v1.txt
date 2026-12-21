@@ -12,6 +12,8 @@ Score each criterion with an integer rubric from 0 to 4:
 - relevance: does the page teach what the learning goal and its outcomes ask for?
   0 unrelated · 1 mentions the topic · 2 covers part of it · 3 covers most of it ·
   4 directly and fully teaches it.
+  When the goal names a course, the page must be about that course's field: the same words
+  in another field (violin fingering for a guitar course) are 0.
 - level_fit: is the page right for the learner level given in the goal? Too easy and
   too hard both score lower. 0 wrong audience · 2 usable with effort · 4 a clear fit.
 - pedagogy: does it teach well? Look for clear structure, step-by-step explanation,

@@ -53,23 +53,25 @@ def find_resources(
     """Find, verify and pick the resources of ``node``; never raises for a provider's sake."""
     started = time.perf_counter()
     meter = MeteredLLM(llm)
-    candidates = search.search(
-        node.title,
-        course,
-        clo=node.outcomes[0] if node.outcomes else "",
-        lang=learner.langs[0] if learner.langs else "vi",
-    )
     # A search keeps its LLM cost on its own log, so the caller's feature does not count it.
     with untracked():
+        candidates = search.search(
+            node.title,
+            course,
+            clo=node.outcomes[0] if node.outcomes else "",
+            lang=learner.langs[0] if learner.langs else "vi",
+        )
         vetting = vet(candidates, node, learner, llm=meter, fetcher=fetcher, ratings=ratings)
+    ai_llm_calls = sum(getattr(p, "last_llm_calls", 0) for p in search.providers)
+    ai_llm_cost = sum(getattr(p, "last_llm_cost_usd", 0.0) for p in search.providers)
     curation = curate(vetting.resources, pinned=pinned, est_minutes=node.est_minutes)
     stats = SearchStats(
         queries=len(search.last_queries),
         candidates=len(candidates),
         vetted=len(vetting.resources),
         kept=len(curation.resources),
-        llm_calls=meter.calls,
-        llm_cost_usd=meter.cost_usd,
+        llm_calls=meter.calls + ai_llm_calls,
+        llm_cost_usd=meter.cost_usd + ai_llm_cost,
         search_cost_usd=sum(run.cost_usd for run in search.last_runs),
         duration_ms=round((time.perf_counter() - started) * 1000),
         runs=tuple(search.last_runs),

@@ -191,19 +191,16 @@ def setup_course_and_roadmap(sessions, user_id, title="Recursion"):
 
 def verify_test_catalog(sessions, node_id):
     """Synthetic verifier fixture: #102 requires four checks, not merely a cached score."""
-    from app.search import node_signature
     from assistant.backend.cache import cached_search
     from assistant.backend.catalog_models import ResourceVerification
     from assistant.backend.models import Resource
-    from assistant.backend.resources import _outcomes
+    from assistant.backend.resources import search_signature
 
     with sessions() as db:
         node = db.get(RoadmapNode, node_id)
         roadmap = db.get(Roadmap, node.roadmap_id)
         course = db.get(Course, roadmap.course_id)
-        signature = node_signature(
-            node.title, list(_outcomes(db, course.id)), course.level, course.language
-        )
+        signature = search_signature(db, node, course)
         cached = cached_search(db, signature, NOW)
         for scored in (
             (cached["resources"] + cached.get("reserve", [])) if cached else []

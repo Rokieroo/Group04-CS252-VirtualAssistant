@@ -699,6 +699,55 @@ it("returns preview assessment attempts newest-first and honors limit (#524)", a
   });
 });
 
+it("creates ungraded AI practice, explains the answer with its source, and asks for new questions next time", async () => {
+  const q = (prompt: string) => ({ prompt, choices: ["O(1)", "O(n)"], correct_index: 1, explanation: "Each element moves once.", source_id: "p1", source_ref: "Week4_slides.pdf", source_page: 12, quote: "Merging takes linear time." });
+  let n = 0;
+  const calls = setup((m, p) => (m === "POST" && p === "/roadmap-nodes/n1/practice:generate" ? { questions: [q(`Question ${++n}?`)] } : undefined));
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create practice questions" }));
+  const box = within(await screen.findByTestId("ai-practice-q"));
+  expect(box.queryByText(/Each element moves once/)).toBeNull();
+  fireEvent.click(box.getByRole("radio", { name: /O\(1\)/ }));
+  expect(box.getByText("Not quite. Answer: O(n)")).toBeTruthy();
+  expect(box.getByText(/Each element moves once/)).toBeTruthy();
+  expect(box.getByRole("button", { name: /Week4_slides\.pdf/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "New set" }));
+  await screen.findByText(/Question 2\?/);
+  expect(calls.filter((c) => c.path.endsWith("practice:generate")).map((c) => c.body)).toEqual([{ avoid: [] }, { avoid: ["Question 1?"] }]);
+  expect(calls.some((c) => c.path.endsWith("assessment:submit"))).toBe(false);
+});
+
+it("keeps Create practice questions label when an empty set returns", async () => {
+  setup((m, p) => (m === "POST" && p === "/roadmap-nodes/n1/practice:generate" ? { questions: [] } : undefined));
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create practice questions" }));
+  expect(await screen.findByText(/No questions could be written/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Create practice questions" })).toBeTruthy();
+});
+
+it("returns cited Practice.txt items from preview /practice:generate and honors avoid", async () => {
+  installPreview();
+  const first = await call<{ node_id: string; provider: string; questions: { prompt: string; source_ref: string; source_page: number; origin: string; location: string; quote: string }[] }>(
+    "/roadmap-nodes/pv-practice-node/practice:generate",
+    { method: "POST", body: JSON.stringify({ avoid: [] }) },
+  );
+  expect(first.node_id).toBe("pv-practice-node");
+  expect(first.provider).toBe("offline");
+  expect(first.questions.length).toBeGreaterThanOrEqual(2);
+  for (const q of first.questions) {
+    expect(q.origin).toBe("ai_formative");
+    expect(q.source_ref).toBe("Practice.txt");
+    expect(q.source_page).toBe(1);
+    expect(q.location).toBe("p.1");
+    expect(q.quote.length).toBeGreaterThan(20);
+  }
+  const second = await call<{ questions: { prompt: string }[] }>(
+    "/roadmap-nodes/pv-practice-node/practice:generate",
+    { method: "POST", body: JSON.stringify({ avoid: [first.questions[0].prompt] }) },
+  );
+  expect(second.questions.map((q) => q.prompt)).not.toContain(first.questions[0].prompt);
+});
+
 it("enables Mark as studied on soft gating and keeps it disabled on strict gating (#588)", async () => {
   const softCalls = setup((_m, p) =>
     p === "/courses" ? [{ id: "c1", title: "Chess mastery", origin: "ai_draft", gating_mode: "soft" }] : undefined,

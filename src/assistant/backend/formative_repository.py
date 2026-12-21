@@ -6,6 +6,7 @@ import json
 import random
 import re
 import threading
+from collections import OrderedDict
 from datetime import datetime
 from typing import Protocol
 from uuid import uuid4
@@ -22,6 +23,7 @@ from app.formative import (
     is_overview_page,
     is_quote_grounded,
 )
+from app.formative.generator import normalize_for_match
 from app.llm import LLMClient, can_invoke_llm
 from app.materials import REVIEW, count_bilingual_hits
 from app.onboarding.frameworks import (
@@ -29,6 +31,7 @@ from app.onboarding.frameworks import (
     load_domain_framework,
     node_topics,
 )
+from app.vetting.injection import strip_commands
 
 from .catalog_models import NodeMaterial
 from .material_repository import REJECTED
@@ -56,6 +59,60 @@ _GENERATION_LOCKS: tuple[threading.RLock, ...] = tuple(
     threading.RLock() for _ in range(_GENERATION_LOCK_STRIPES)
 )
 _GENERATION_ATTEMPTS = 2
+_PRACTICE_SEEN_MAX_KEYS = 2048
+_PRACTICE_SEEN_MAX_PROMPTS = 40
+_SIMILARITY_THRESHOLD = 0.75
+# shortcut: in-process LRU; replace with a shared store (DB/Redis) if scaled to multiple workers.
+_PRACTICE_SEEN: OrderedDict[tuple[str, str], list[str]] = OrderedDict()
+_PRACTICE_SEEN_LOCK = threading.Lock()
+
+
+def _record_practice_prompts(user_id: str, node_id: str, prompts: list[str]) -> None:
+    cleaned = [p.strip() for p in prompts if p and p.strip()]
+    if not cleaned:
+        return
+    key = (user_id, node_id)
+    with _PRACTICE_SEEN_LOCK:
+        existing = list(_PRACTICE_SEEN.pop(key, []))
+        seen_norm = {normalize_for_match(p) for p in existing}
+        for prompt in cleaned:
+            norm = normalize_for_match(prompt)
+            if norm and norm not in seen_norm:
+                seen_norm.add(norm)
+                existing.append(prompt)
+        _PRACTICE_SEEN[key] = existing[-_PRACTICE_SEEN_MAX_PROMPTS:]
+        while len(_PRACTICE_SEEN) > _PRACTICE_SEEN_MAX_KEYS:
+            _PRACTICE_SEEN.popitem(last=False)
+
+
+def _practice_seen_prompts(user_id: str, node_id: str) -> list[str]:
+    key = (user_id, node_id)
+    with _PRACTICE_SEEN_LOCK:
+        prompts = _PRACTICE_SEEN.get(key)
+        if prompts is None:
+            return []
+        _PRACTICE_SEEN.move_to_end(key)
+        return list(prompts)
+
+
+def _prompt_tokens(prompt: str) -> set[str]:
+    return set(normalize_for_match(prompt).split())
+
+
+def _is_reserved_prompt(
+    prompt: str, reserved_norm: set[str], reserved_tokens: list[set[str]]
+) -> bool:
+    norm = normalize_for_match(prompt)
+    if norm in reserved_norm:
+        return True
+    tokens = set(norm.split())
+    if not tokens:
+        return False
+    return any(
+        (len(tokens & other) / len(tokens | other)) >= _SIMILARITY_THRESHOLD
+        for other in reserved_tokens
+        if other
+    )
 
 
 def _generation_lock(user_id: str, node_id: str) -> threading.RLock:
@@ -517,6 +574,7 @@ def get_or_create_stage_assessment(
             stale_ids = [row.id for row in existing]
             passages = _node_passages(db, node_id, title, course_id)
             db.rollback()  # end the read transaction: hold no lock during generation
+            avoid_prompts = [*seen, *_practice_seen_prompts(user_id, node_id)]
             generated = generate_formative_questions(
                 title,
                 passages,
@@ -524,7 +582,7 @@ def get_or_create_stage_assessment(
                 language=language,
                 count=DEFAULT_QUESTION_COUNT,
                 mode=effective_mode,
-                avoid_prompts=seen,
+                avoid_prompts=avoid_prompts,
             )
             if db.scalar(select(RoadmapNode.id).where(RoadmapNode.id == node_id)) is None:
                 db.rollback()  # archived or deleted while generating: nothing to store
@@ -571,3 +629,60 @@ def get_or_create_stage_assessment(
                 continue
             return _payload(node_id, title, generated.provider, generated.fallback_reason, rows)
     raise HTTPException(409, "assessment_sources_changed")
+
+
+def generate_practice(
+    db,
+    node: RoadmapNode,
+    course: Course,
+    user: User,
+    *,
+    llm: LLMClient | None,
+    avoid: list[str],
+    now: datetime | None = None,
+) -> dict:
+    """Fresh ungraded questions for a stage, cited like its check and never stored (#600).
+
+    They come with their answers, so none may repeat a question of the stage check."""
+    node_id, title = node.id, node.title
+    language = course.language or "vi"
+    ensure_course_outline(db, course, now)
+    check = [row.prompt for row in _stored_questions(db, node_id, user.id)]
+    passages = _node_passages(db, node_id, title, course.id)
+    db.rollback()  # hold no transaction while the model writes
+    sanitized_avoid = [
+        cleaned
+        for p in avoid
+        if (cleaned := " ".join(strip_commands(p).split())[:300])
+    ]
+    made = generate_formative_questions(
+        title,
+        passages,
+        llm=llm,
+        language=language,
+        mode="mcq",
+        avoid_prompts=[*check, *sanitized_avoid],
+    )
+    latest_check = [row.prompt for row in _stored_questions(db, node_id, user.id)]
+    db.rollback()
+    reserved_prompts = [*check, *latest_check]
+    reserved_norm = {normalize_for_match(p) for p in reserved_prompts if p}
+    reserved_tokens = [_prompt_tokens(p) for p in reserved_prompts if p]
+    questions = []
+    for q in made.questions:
+        if q.correct_index is None or q.source_page is None:
+            continue
+        if _is_reserved_prompt(q.prompt, reserved_norm, reserved_tokens):
+            continue
+        choices, correct = _shuffled(q)
+        questions.append({
+            "prompt": q.prompt, "choices": choices, "correct_index": correct,
+            "explanation": q.explanation, "source_id": q.source_id,
+            "location": f"p.{q.source_page}", "origin": "ai_formative",
+            "source_ref": q.source_ref, "source_page": q.source_page, "quote": q.quote,
+        })
+    _record_practice_prompts(user.id, node_id, [q["prompt"] for q in questions])
+    return {
+        "node_id": node_id, "provider": made.provider,
+        "fallback_reason": made.fallback_reason, "questions": questions,
+    }

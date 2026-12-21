@@ -108,7 +108,16 @@ class CatalogSearch(SearchProvider):
         self.session = session
         self.now = now
         self._entries: list[_Entry] = []
+        self._preloaded = False
         self._signature: tuple[tuple[str, int, int], ...] | None = None
+
+    def preload(self) -> CatalogSearch:
+        """Snapshot database rows into memory so search holds no DB transaction during network I/O."""
+        if self.session is not None:
+            self._entries = self._database_entries()
+            self._preloaded = True
+            self.session = None
+        return self
 
     def _files(self) -> list[Path]:
         if not self.directory.exists():
@@ -187,6 +196,8 @@ class CatalogSearch(SearchProvider):
         )
 
     def _load(self) -> list[_Entry]:
+        if self._preloaded:
+            return self._entries
         if self.session is not None:
             return self._database_entries()
         files = self._files()

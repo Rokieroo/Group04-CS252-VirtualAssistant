@@ -6,7 +6,7 @@
  * from the recording.
  */
 import { previewRoute, previewState, recordedRequest } from "../../data/preview";
-import type { AssessmentAttempt, AssessmentResult, StageAssessment } from "./api";
+import type { AssessmentAttempt, AssessmentResult, PracticeOut, PracticeQuestion, StageAssessment } from "./api";
 
 const NODE = /^\/roadmap-nodes\/([^/]+)/;
 const re = (tail: string) => new RegExp(NODE.source + tail + "$");
@@ -81,6 +81,71 @@ previewRoute("GET", re("/assessment"), async ({ match }) => {
   const source = pages.find((p) => p.file_name === SOURCE.source_ref && p.page === SOURCE.source_page && p.text?.includes(QUOTE));
   const questions = QUESTIONS.map((q) => ({ ...q, source_id: source?.id ?? null }));
   const out: StageAssessment = { node_id: id(match), title: "Stage check", threshold_pct: 70, time_limit_seconds: 600, questions };
+  return Response.json(out);
+});
+
+const PRACTICE_QUESTIONS: Omit<PracticeQuestion, "source_id">[] = [
+  {
+    prompt: "Which operational group should you include alongside end users and sponsors when framing a system?",
+    choices: ["Operational staff", "Unrelated departments", "Competing vendors", "External advertisers"],
+    correct_index: 0,
+    explanation: "The page explicitly names operational staff among the stakeholders affected by the system.",
+    origin: "ai_formative",
+    location: "p.1",
+    source_ref: "Practice.txt",
+    source_page: 1,
+    quote: QUOTE,
+  },
+  {
+    prompt: "Why does the sample text instruct teams to identify regulators during problem framing?",
+    choices: [
+      "They write all user stories",
+      "They are affected by the system and must be considered as stakeholders",
+      "They replace project sponsors",
+      "They run daily stand-ups",
+    ],
+    correct_index: 1,
+    explanation: "The passage lists regulators as one of the groups affected by the system.",
+    origin: "ai_formative",
+    location: "p.1",
+    source_ref: "Practice.txt",
+    source_page: 1,
+    quote: QUOTE,
+  },
+  {
+    prompt: "Which choice is NOT listed as a stakeholder group in the problem-statement note?",
+    choices: ["End users", "Operational staff", "Project sponsors", "Social media influencers"],
+    correct_index: 3,
+    explanation: "Only end users, operational staff, project sponsors, and regulators are named.",
+    origin: "ai_formative",
+    location: "p.1",
+    source_ref: "Practice.txt",
+    source_page: 1,
+    quote: QUOTE,
+  },
+];
+
+previewRoute("POST", re("/practice:generate"), async ({ match, body }) => {
+  const { responses } = (await import("../../../demo-data/course.json")).default;
+  const pages = Object.entries(responses as Record<string, unknown>)
+    .filter(([path]) => path.startsWith("GET /courses/") && path.endsWith("/sources"))
+    .flatMap(([, rows]) => rows as { id: string; file_name: string; page: number; text: string }[]);
+  const source = pages.find((p) => p.file_name === SOURCE.source_ref && p.page === SOURCE.source_page && p.text?.includes(QUOTE));
+  const rawAvoid = (body as { avoid?: unknown } | null)?.avoid;
+  const avoid = new Set(
+    Array.isArray(rawAvoid)
+      ? rawAvoid.map((item) => String(item).trim().toLowerCase().replace(/\s+/g, " "))
+      : [],
+  );
+  const questions: PracticeQuestion[] = PRACTICE_QUESTIONS
+    .filter((q) => !avoid.has(q.prompt.trim().toLowerCase().replace(/\s+/g, " ")))
+    .map((q) => ({ ...q, source_id: source?.id ?? null }));
+  const out: PracticeOut = {
+    node_id: id(match),
+    provider: "offline",
+    fallback_reason: "preview",
+    questions,
+  };
   return Response.json(out);
 });
 

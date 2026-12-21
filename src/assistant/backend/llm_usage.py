@@ -22,6 +22,7 @@ FEATURES = (
     "ask",
     "companion",
     "exercise_gen",
+    "practice_gen",
     "roadmap_generate",
 )
 

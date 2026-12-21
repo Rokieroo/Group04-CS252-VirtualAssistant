@@ -27,6 +27,7 @@ import type {
   StageAssessmentOut,
 } from "./pathlyV1Mock";
 import type { SyllabusChange, SyllabusChanges } from "./syllabusUpdate";
+import type { PracticeOut, PracticeQuestion } from "../night/screens/stage/api";
 
 type Schemas = Record<string, { properties: Record<string, unknown> }>;
 const [contract] = Object.values(
@@ -272,6 +273,24 @@ const samples = {
     question_results: [],
     recommended_resources: [],
   } satisfies AssessmentSubmitOut,
+  PracticeQuestionOut: {
+    prompt: "",
+    choices: [],
+    correct_index: 0,
+    explanation: "",
+    origin: "ai_formative",
+    source_id: null,
+    location: "",
+    source_ref: "",
+    source_page: 1,
+    quote: "",
+  } satisfies Required<PracticeQuestion>,
+  PracticeOut: {
+    node_id: "",
+    provider: "offline",
+    fallback_reason: null,
+    questions: [],
+  } satisfies PracticeOut,
 };
 
 it.each(Object.entries(samples))("%s matches docs/openapi.json", (name, sample) => {
