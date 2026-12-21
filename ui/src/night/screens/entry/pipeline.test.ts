@@ -353,7 +353,7 @@ describe("5-digit course codes and syllabus_too_long (bugs 3 & 4)", () => {
       resolve(...parts: string[]): string;
     };
     const proc = (await load("node:process")) as { cwd(): string };
-    const qaRoot = path.resolve(proc.cwd(), "..", "qa-giang-vien", "files");
+    const qaRoot = path.resolve(proc.cwd(), "..", "tests", "fixtures", "lecturer_qa");
     const readBytes = (rel: string): Uint8Array<ArrayBuffer> => {
       const u = fs.readFileSync(path.join(qaRoot, rel));
       const out = new Uint8Array(new ArrayBuffer(u.byteLength));

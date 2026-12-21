@@ -36,7 +36,7 @@
 - Ngày: 2026-12-20. Bản test: commit `4049535`.
 - Môi trường: backend, giao diện và database riêng (SQLite). AI thật là Gemini, 85 lượt gọi được ghi nhận, khoảng 0,03 USD. Không có key YouTube hay tìm kiếm web, và không chạy worker.
 - Cách test: lái trình duyệt thật (Chromium) ở 1440×900 và 375×812, đối chiếu với `KY_VONG.md` viết trước đó.
-- Ảnh bằng chứng: thư mục `anh/`. Tạo lại bộ file: chạy `make_files.py`.
+- Ảnh bằng chứng: thư mục `anh/`. Tạo lại bộ file: chạy `tests/fixtures/lecturer_qa/make_files.py`; các file nằm cạnh script.
 
 ## Kết luận
 

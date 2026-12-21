@@ -24,7 +24,7 @@ from assistant.backend import routes_core
 from assistant.backend.models import Source
 
 ROOT = Path(__file__).resolve().parents[1]
-QA_FILES = ROOT / "qa-giang-vien" / "files"
+QA_FILES = ROOT / "tests" / "fixtures" / "lecturer_qa"
 EVAL_SYLLABI = ROOT / "eval" / "syllabus"
 
 

@@ -22,7 +22,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
-OUT = Path(__file__).parent / "files"
+OUT = Path(__file__).parent
 FONT = r"C:\Windows\Fonts\arial.ttf"
 pdfmetrics.registerFont(TTFont("Arial", FONT))
 random.seed(252)
