@@ -359,6 +359,27 @@ def _generate_roadmap(
     return payload
 
 
+def _auto_schedule_roadmap(db, user, roadmap: Roadmap, nodes: list[RoadmapNode], now) -> None:
+    """Best-effort auto-scheduling after creating a syllabus roadmap (#608)."""
+    weekly_hours = getattr(user, "weekly_hours", None)
+    if not weekly_hours or float(weekly_hours) <= 0:
+        return
+    try:
+        plan_roadmap(
+            db,
+            user,
+            roadmap,
+            nodes,
+            getattr(user, "max_daily_minutes", None),
+            None,
+            now,
+            weekly_minutes=round(float(weekly_hours) * 60),
+        )
+    except Exception as exc:  # noqa: BLE001 - never fail roadmap creation on schedule warning
+        logger.warning("auto_schedule skipped for roadmap=%s: %s", roadmap.id, type(exc).__name__)
+        db.rollback()
+
+
 def _build_roadmap(
     course: Course,
     request: Request,
