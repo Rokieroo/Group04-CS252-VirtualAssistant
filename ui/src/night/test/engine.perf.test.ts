@@ -107,7 +107,7 @@ it("runs no continuous loop with prefers-reduced-motion, but still renders a cha
 
 it("measures the SVG once, not every frame (no forced layout after the frame's writes)", () => {
   const { engine, svg } = setup();
-  document.body.classList.add("building");
+  engine.setFit("build");
   for (let i = 0; i < 30; i++) {
     window.dispatchEvent(new MouseEvent("pointermove", { clientX: 700 + i, clientY: 450 }));
     frame();

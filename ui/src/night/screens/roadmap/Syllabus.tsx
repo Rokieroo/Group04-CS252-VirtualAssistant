@@ -14,9 +14,10 @@ import { fetchSavedSyllabus, renameCourse, syllabusError, validateDraft, weightT
 import type { Roadmap } from "../../../api/types";
 import { useApp } from "../../data/AppData";
 import { DateField } from "../../../components/DateField";
-import { generateRoadmap } from "../../data/generate";
 import { useAsync } from "../../data/useAsync";
 import { readUnsaved, syllabusKey, useUnsaved } from "../../data/unsaved";
+import { courseGenesisOptions } from "../../graph/data";
+import { useLivingGraph } from "../../graph/LivingGraph";
 import { href, navigate } from "../../router";
 import { useCrumb } from "../../shell/Shell";
 import { Alert, Button, Chip, Empty, Head, Skeleton, Tabs, useToast } from "../../ui/kit";
@@ -26,6 +27,7 @@ import {
   activeBuilds,
   buildListeners,
   cleanDraft,
+  commitSyllabusRoadmap,
   groupBlocking,
   groupNotices,
   normalizeDraft,
@@ -44,7 +46,8 @@ const Page = ({ n, S }: { n?: number | null; S: SyLabels }) =>
 
 export default function Syllabus({ arg }: { arg?: string }) {
   const fieldPrefix = useId();
-  const { course, courses, roadmap, graph, reloadRoadmap, reloadCourses, setCourseId, liveSession, k12 } = useApp();
+  const { course, courses, roadmap, graph, reloadRoadmap, reloadRoadmapIfSelected, reloadCourses, setCourseId, liveSession, k12, vi } = useApp();
+  const lg = useLivingGraph();
   const S = useSyLabels();
   const toast = useToast();
   const courseId = arg || course?.id || "";
@@ -93,10 +96,13 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const roadmaps = useAsync(courseId ? () => call<Roadmap[]>(roadmapsPath) : null, [courseId, roadmap?.id]);
   // A build outlives the screen: once the learner left it (or this course), it must not navigate.
   const mounted = useRef(false);
+  const cancelGenesisRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      cancelGenesisRef.current?.();
+      cancelGenesisRef.current = null;
     };
   }, []);
   const activeCourse = useRef(courseId);
@@ -259,36 +265,76 @@ export default function Syllabus({ arg }: { arg?: string }) {
     const owns = () => mounted.current && activeCourse.current === courseId && liveSession() === g;
     setError("");
     const task = (async () => {
-      let committed = false;
-      try {
-        const { roadmap: generated, edgesRead } = await generateRoadmap(draft.id, courseId);
-        committed = true;
-        // save() deletes every stored edge missing from its list: only with the edges actually read.
-        if (edgesRead) await liveCoreService.save(generated);
-      } catch (e) {
-        // Once committed, the roadmap exists: a failed edge re-sync is not a failed build. A failed
-        // POST may still have committed (a lost reply): ask the server before offering Build again,
-        // so a retry never generates a second roadmap.
-        if (!committed) {
-          const list = await call<Roadmap[]>(roadmapsPath).catch(() => null);
-          if (liveSession() !== g) return;
-          committed = Boolean(list?.length);
-          if (!committed) {
-            if (!owns()) return;
-            setError(`${S.buildFailed} ${syllabusError(e)}`);
-            // Build comes back only after a successful empty list; a failed check offers its retry.
-            if (list) roadmaps.setData(list);
-            else roadmaps.reload();
-            return;
-          }
-        }
+      const result = await commitSyllabusRoadmap(draft.id, courseId, roadmapsPath, () => liveSession() === g);
+      if (!result) return;
+      if (!result.ok) {
+        if (!owns()) return;
+        setError(`${S.buildFailed} ${syllabusError(result.error)}`);
+        // Build comes back only after a successful empty list; a failed check offers its retry.
+        if (result.roadmaps) roadmaps.setData(result.roadmaps);
+        else roadmaps.reload();
+        return;
       }
-      if (liveSession() !== g) return;
-      // AppData refuses this refresh once another course is selected, so it is safe after leaving.
-      if (course?.id === courseId) await reloadRoadmap();
-      if (!owns()) return;
-      if (course?.id !== courseId) setCourseId(courseId); // selecting the course loads its new roadmap
-      navigate("roadmap", courseId);
+      // Refresh the selected course immediately (avoids stale `course` closure when courses finish loading late).
+      const refresh = reloadRoadmapIfSelected(courseId);
+      const topics = result.nodes.filter((n) => n.type === "topic");
+      const openRoadmap = () => {
+        if (!owns()) return;
+        setCourseId(courseId);
+        navigate("roadmap", courseId);
+      };
+      if (topics.length > 0 && owns()) {
+        const targetCourse = courseLabel ?? {
+          id: courseId,
+          title: courseField("title") || courseId,
+          code: courseField("code") || null,
+        };
+        await new Promise<void>((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            cancelGenesisRef.current = null;
+            resolve();
+          };
+          const anim = lg.genesis(
+            courseGenesisOptions({
+              engine: lg.engine,
+              course: targetCourse,
+              topics,
+              edges: result.edges,
+              kicker: draft.file_name || targetCourse.code || S.title,
+              counts: {
+                weeks: draft.weeks.length,
+                outcomes: draft.outcomes.length,
+                assessments: draft.assessments.length,
+              },
+              vi,
+              onDone: () => {
+                // Wait briefly for the roadmap refresh so skipping genesis never flashes empty hub-only nodes.
+                let timer = 0;
+                const bounded = Promise.race([
+                  refresh,
+                  new Promise<void>((r) => {
+                    timer = window.setTimeout(r, 1500);
+                  }),
+                ]).finally(() => window.clearTimeout(timer));
+                void bounded.then(() => {
+                  finish();
+                  openRoadmap();
+                });
+              },
+            }),
+          );
+          cancelGenesisRef.current = () => {
+            anim.cancel();
+            finish();
+          };
+        });
+        return;
+      }
+      await refresh;
+      openRoadmap();
     })();
     activeBuilds.set(key, task);
     notifyBuilds();

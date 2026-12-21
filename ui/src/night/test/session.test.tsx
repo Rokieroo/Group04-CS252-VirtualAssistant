@@ -201,6 +201,69 @@ it("aborting genesis (session ended) stops its timers, hides the overlay and run
   expect(screen.getByTestId("building").textContent).toBe("false");
 });
 
+it("genesis switches the SVG to fit-to-view while building, advances progress monotonically, frames nodes, and restores slice afterwards", async () => {
+  vi.useFakeTimers();
+  const onDone = vi.fn();
+  const statuses: string[] = [];
+  function ProbeFit() {
+    const g = useLivingGraph();
+    return (
+      <button
+        onClick={() => {
+          g.engine.clear();
+          g.engine.mode = "subject";
+          g.engine.node({ id: "hub", kind: "hub", label: "CS163", r: 7 });
+          g.genesis({
+            kicker: "CS163",
+            title: "Algorithms",
+            lines: ["Step 1", "Step 2", "Step 3", "Step 4", "Done"],
+            steps: [
+              () => {
+                g.engine.node({ id: "n1", label: "Arrays" }, "hub");
+                g.engine.link("hub", "n1", "spoke");
+              },
+              () => {
+                g.engine.node({ id: "n2", label: "Trees" }, "n1");
+                g.engine.link("n1", "n2");
+              },
+              () => {
+                g.engine.node({ id: "n3", label: "Graphs" }, "n2");
+                g.engine.link("n2", "n3");
+              },
+            ],
+            after: [() => statuses.push("n1"), () => statuses.push("n2")],
+            doneTitle: "Ready",
+            doneLine: "Opening",
+            onDone,
+          });
+        }}
+      >
+        start fit
+      </button>
+    );
+  }
+  renderNight(<ProbeFit />);
+  const svg = document.querySelector("#backdrop svg")!;
+  expect(svg.getAttribute("preserveAspectRatio")).toBe("xMidYMid slice");
+  fireEvent.click(screen.getByText("start fit"));
+  expect(svg.getAttribute("preserveAspectRatio")).toBe("xMidYMid meet");
+  const bar = () => parseFloat((document.querySelector(".genesis .bar > i") as HTMLElement)?.style.width || "0");
+  const samples: number[] = [bar()];
+  for (let i = 0; i < 6; i++) {
+    act(() => void vi.advanceTimersByTime(600));
+    samples.push(bar());
+  }
+  for (let i = 1; i < samples.length; i++) {
+    expect(samples[i]).toBeGreaterThanOrEqual(samples[i - 1]);
+  }
+  expect(samples.at(-1)!).toBeGreaterThan(80);
+  act(() => void vi.advanceTimersByTime(4000));
+  // `after` callbacks are idempotent (finish() re-runs them to guarantee final state on skip or completion).
+  expect(new Set(statuses)).toEqual(new Set(["n1", "n2"]));
+  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(svg.getAttribute("preserveAspectRatio")).toBe("xMidYMid slice");
+});
+
 it("a reloadRoadmap bound to the previous course neither publishes it nor cancels the new course's load", async () => {
   let seen: ReturnType<typeof useApp> | null = null;
   function Hold() {

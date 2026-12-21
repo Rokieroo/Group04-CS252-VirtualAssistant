@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { programGraph } from "../screens/program/useProgramGraph";
 import type { ProgramMap } from "../screens/program/programApi";
-import { buildSteps, courseGraph, courseHubId, genesisOrder, weekNodeId } from "./data";
+import { buildSteps, courseGenesisOptions, courseGraph, courseHubId, genesisOrder, weekNodeId } from "./data";
 import { GraphEngine } from "./engine";
 
 const COURSE = { id: "c1", title: "CS163 · Data Structures", code: "CS163" };
@@ -153,7 +153,7 @@ describe("programme map → living graph", () => {
     const topics = Array.from({ length: 70 }, (_, i) => topic(`t${i + 1}`, Math.floor(i / 2) + 1));
     const { nodes, links } = courseGraph({ id: "math11", title: "Toán 11", code: "TOAN11" }, topics, [], { vi: true });
     engine.sync(nodes, links, "subject");
-    engine.setFit(true);
+    engine.setFit("explore");
     engine.settle(400);
     const [vx, vy, vw, vh] = (svg.getAttribute("viewBox") ?? "0 0 0 0").split(" ").map(Number);
     expect(vw).toBeGreaterThan(1440);
@@ -171,5 +171,107 @@ describe("programme map → living graph", () => {
     }
     engine.unmount();
     host.remove();
+  });
+
+  it("writes initial SVG coordinates on node() and link() immediately and highlights sprouted nodes on focus", () => {
+    const frames: FrameRequestCallback[] = [];
+    const origRaf = globalThis.requestAnimationFrame;
+    const origCancel = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = (cb) => {
+      frames.push(cb);
+      return frames.length;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+    try {
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const engine = new GraphEngine();
+      engine.mount(host);
+      engine.focusId = "hub";
+      const hub = engine.node({ id: "hub", kind: "hub", label: "CS163", r: 7 });
+      expect(hub.g.getAttribute("transform")).toBe(`translate(${hub.x.toFixed(1)} ${hub.y.toFixed(1)})`);
+      // Run one frame while only the hub exists so hover locks onto hub.
+      frames.splice(0).forEach((cb) => cb(16));
+      expect(hub.g.classList.contains("hl")).toBe(true);
+      const child = engine.node({ id: "t1", label: "Arrays" }, "hub");
+      expect(child.g.getAttribute("transform")).toBe(`translate(${child.x.toFixed(1)} ${child.y.toFixed(1)})`);
+      expect(Math.hypot(child.x - hub.x, child.y - hub.y)).toBeGreaterThan(50);
+      engine.link("hub", "t1", "spoke");
+      const line = host.querySelector("#gLinks line")!;
+      expect(line.getAttribute("x1")).toBe(hub.x.toFixed(1));
+      expect(line.getAttribute("y1")).toBe(hub.y.toFixed(1));
+      expect(line.getAttribute("x2")).toBe(child.x.toFixed(1));
+      expect(line.getAttribute("y2")).toBe(child.y.toFixed(1));
+      // Next rendered frame must highlight the newly sprouted node and link automatically.
+      frames.splice(0).forEach((cb) => cb(32));
+      expect(child.g.classList.contains("hl")).toBe(true);
+      expect(line.classList.contains("hl")).toBe(true);
+      engine.unmount();
+      host.remove();
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
+      globalThis.cancelAnimationFrame = origCancel;
+    }
+  });
+
+  it("keeps the explore-mode viewBox deadband steady for small node drift", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const engine = new GraphEngine();
+    engine.mount(host);
+    const svg = host.querySelector("svg")!;
+    engine.sync(
+      [
+        { id: "hub", kind: "hub", label: "CS163", r: 7 },
+        { id: "a", label: "Arrays" },
+        { id: "b", label: "Trees" },
+      ],
+      [
+        { source: "hub", target: "a", cls: "spoke" },
+        { source: "a", target: "b" },
+      ],
+      "subject",
+    );
+    engine.setFit("explore");
+    engine.settle(400);
+    const initial = svg.getAttribute("viewBox");
+    const spy = vi.spyOn(svg, "setAttribute");
+    // Tiny <=8px drift must stay inside the deadband without rewriting viewBox.
+    engine.nodes[1].x += 3;
+    (engine as unknown as { syncViewBox(force?: boolean): void }).syncViewBox(false);
+    expect(spy.mock.calls.filter(([k]) => k === "viewBox")).toHaveLength(0);
+    expect(svg.getAttribute("viewBox")).toBe(initial);
+    engine.unmount();
+    host.remove();
+  });
+
+  it("builds canonical bilingual course genesis options and filters milestones from after steps", () => {
+    const engine = new GraphEngine();
+    const optsEn = courseGenesisOptions({
+      engine,
+      course: COURSE,
+      topics: [topic("a", 1, "mastered"), { ...topic("m1", 2), type: "milestone" }],
+      edges: [],
+      kicker: "CS163.pdf",
+      counts: { weeks: 4, outcomes: 2, assessments: 1, pages: 5 },
+    });
+    expect(optsEn.lines).toHaveLength(5);
+    expect(optsEn.lines[0]).toBe("Reading 5 pages");
+    expect(optsEn.lines[2]).toBe("Mapping 1 stages");
+    expect(optsEn.after).toHaveLength(1);
+    expect(optsEn.doneTitle).toBe("Your course map is ready");
+
+    const optsVi = courseGenesisOptions({
+      engine,
+      course: COURSE,
+      topics: [topic("a", 1), topic("b", 2)],
+      edges: [{ parent_id: "a", child_id: "b" }],
+      kicker: "CS163.pdf",
+      counts: { weeks: 4, outcomes: 2, assessments: 1 },
+      vi: true,
+    });
+    expect(optsVi.lines).toHaveLength(4);
+    expect(optsVi.lines[1]).toBe("Dựng 2 chặng");
+    expect(optsVi.doneTitle).toBe("Bản đồ môn học đã sẵn sàng");
   });
 });

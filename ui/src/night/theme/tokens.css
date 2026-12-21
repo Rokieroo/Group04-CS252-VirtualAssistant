@@ -16,6 +16,7 @@
   --serif: 'Newsreader', Georgia, serif;
   --r: 16px;
   --r-sm: 10px;
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
 
   /* 1. Canvas & elevation surfaces */
   --bg: #0b0a12;

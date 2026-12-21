@@ -10,6 +10,7 @@
 import type { RoadmapGraphNode } from "../../api/graph";
 import { toneOf } from "../screens/graph/model";
 import type { GLinkInput, GNodeInput, GraphEngine, GStatus } from "./engine";
+import type { GenesisOptions } from "./LivingGraph";
 
 export interface TopicLike {
   id: string;
@@ -134,4 +135,82 @@ export function buildSteps(engine: GraphEngine, nodes: GNodeInput[], links: GLin
     engine.node(n, near);
     own.forEach((l) => engine.link(l.source, l.target, l.cls ?? ""));
   });
+}
+
+/**
+ * Reset the background engine to the course's hub node and prepare the genesis steps/status
+ * illuminations so upload and syllabus-build play the exact same construction sequence.
+ */
+export function prepareCourseGenesis(
+  engine: GraphEngine,
+  course: CourseLike,
+  topics: TopicLike[],
+  edges: EdgeLike[],
+  { vi = false }: { vi?: boolean } = {},
+) {
+  const topicNodes = topics.filter((n) => !n.type || n.type === "topic");
+  const { nodes, links } = courseGraph(course, topicNodes, edges, { vi, fresh: true });
+  engine.clear();
+  engine.mode = "subject";
+  engine.node(nodes[0]);
+  return {
+    steps: buildSteps(engine, nodes.slice(1), links),
+    after: topicNodes.map((n) => () => engine.status(n.id, conceptStatus(n))),
+  };
+}
+
+export interface CourseGenesisInput {
+  engine: GraphEngine;
+  course: CourseLike;
+  topics: TopicLike[];
+  edges: EdgeLike[];
+  kicker: string;
+  counts: { weeks: number; outcomes: number; assessments: number; pages?: number };
+  vi?: boolean;
+  onDone?: () => void;
+}
+
+/** Canonical genesis configuration shared by upload and syllabus-review course builds. */
+export function courseGenesisOptions({
+  engine,
+  course,
+  topics,
+  edges,
+  kicker,
+  counts,
+  vi = false,
+  onDone,
+}: CourseGenesisInput): GenesisOptions {
+  const topicNodes = topics.filter((n) => !n.type || n.type === "topic");
+  const { steps, after } = prepareCourseGenesis(engine, course, topicNodes, edges, { vi });
+  const links = edges.length;
+  const lead =
+    counts.pages != null
+      ? [vi ? `Đọc ${counts.pages} trang` : `Reading ${counts.pages} page${counts.pages === 1 ? "" : "s"}`]
+      : [];
+  const lines = vi
+    ? [
+        ...lead,
+        `Tìm thấy ${counts.weeks} tuần · ${counts.outcomes} mục tiêu · ${counts.assessments} bài kiểm tra`,
+        `Dựng ${topicNodes.length} chặng`,
+        `Nối ${links} điều kiện tiên quyết`,
+        "Xếp các chặng vào thời gian rảnh",
+      ]
+    : [
+        ...lead,
+        `Found ${counts.weeks} weeks · ${counts.outcomes} outcomes · ${counts.assessments} assessments`,
+        `Mapping ${topicNodes.length} stages`,
+        `Linking ${links} prerequisites`,
+        "Placing stages into your free time",
+      ];
+  return {
+    kicker,
+    title: course.title,
+    lines,
+    steps,
+    after,
+    doneTitle: vi ? "Bản đồ môn học đã sẵn sàng" : "Your course map is ready",
+    doneLine: vi ? "Đang mở lộ trình" : "Opening your roadmap",
+    onDone,
+  };
 }
