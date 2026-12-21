@@ -19,7 +19,7 @@ from .models import AuthSession, Job, NodeResource, Resource, SearchCacheEntry
 
 CHECK_EVERY = timedelta(hours=24)
 DEAD_AFTER = 2  # consecutive dead checks before a link is removed (spec 11.7)
-BATCH = 25  # links per job: worst case 25 x 2 requests x 5 s stays inside the lease
+BATCH = 25  # links per job: worst case 25 requests x 5 s stays inside the lease
 JOB_RETENTION = timedelta(days=30)
 HEAD_REFUSED = {405, 501}  # Method Not Allowed / Not Implemented: no verdict on the page
 DAILY = ("check_links", "check_pointer_links", "prune", catalog_verification.KIND)
@@ -92,7 +92,7 @@ def check_pointer_links(db: Session, payload: dict, now: datetime) -> dict:
         .order_by(ExercisePointer.id)
         .limit(BATCH)
     ).all()
-    statuses = [vetting.check_url(pointer.url, methods=("HEAD",)) for pointer in due]
+    statuses = [vetting.check_url(pointer.url, head_only=True) for pointer in due]
     if len(due) >= 3 and all(status is None for status in statuses):
         raise NetworkDown
     dead = 0

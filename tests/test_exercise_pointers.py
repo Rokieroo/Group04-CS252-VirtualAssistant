@@ -211,14 +211,14 @@ def test_the_link_check_does_not_fall_back_to_get_for_a_pointer(monkeypatch):
 
     monkeypatch.setattr(fetch, "public_address", lambda url, *args: "203.0.113.7")
     transport = httpx.MockTransport(head_not_allowed)
-    assert links.check_url(POINTER["url"], transport=transport, methods=("HEAD",)) == 405
+    assert links.check_url(POINTER["url"], transport=transport, head_only=True) == 405
     assert sent == ["HEAD"]
     links.check_url(POINTER["url"], transport=transport)  # other links may try a GET
-    assert sent == ["HEAD", "HEAD", "GET"]
+    assert sent == ["HEAD", "GET"]
 
 
 def test_a_dead_pointer_stops_showing_after_two_checks(app, client, headers, clock, monkeypatch):
-    monkeypatch.setattr(maintenance.vetting, "check_url", lambda url, methods: 404)
+    monkeypatch.setattr(maintenance.vetting, "check_url", lambda url, head_only: 404)
     node = generate(client, headers, [{"title": "Solution ladder", "week": 1}])["nodes"][0]
     seed(app)
     for day in range(2):
@@ -230,7 +230,7 @@ def test_a_dead_pointer_stops_showing_after_two_checks(app, client, headers, clo
 
 
 def test_a_server_that_refuses_head_does_not_hide_the_pointer(app, client, headers, clock, monkeypatch):
-    monkeypatch.setattr(maintenance.vetting, "check_url", lambda url, methods: 405)
+    monkeypatch.setattr(maintenance.vetting, "check_url", lambda url, head_only: 405)
     node = generate(client, headers, [{"title": "Solution ladder", "week": 1}])["nodes"][0]
     seed(app)
     for day in range(3):
@@ -246,7 +246,7 @@ def test_a_server_that_refuses_head_does_not_hide_the_pointer(app, client, heade
 def test_a_manual_only_provider_is_never_checked_automatically(app, client, headers, clock, monkeypatch):
     checked = []
     monkeypatch.setattr(
-        maintenance.vetting, "check_url", lambda url, methods: checked.append(url) or 404
+        maintenance.vetting, "check_url", lambda url, head_only: checked.append(url) or 404
     )
     node = generate(client, headers, [{"title": "Solution ladder", "week": 1}])["nodes"][0]
     openlearn = Pointer(  # automated: false in data/policy/catalog_sources.yaml
