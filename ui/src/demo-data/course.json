@@ -1,14 +1,14 @@
 {
   "schema": "3a63a2c65d9cd8b2c15f83fcd0daa5359bfdc609822aaec88273a8fb2cec15cf",
   "responses": {
-    "POST /roadmap-nodes/00000000-0000-0000-0000-000000000758/exercises/c2dae7f9-7528-5526-afde-cddacd6ee379/hints": {
-      "exercise_id": "c2dae7f9-7528-5526-afde-cddacd6ee379",
+    "POST /roadmap-nodes/00000000-0000-0000-0000-00010000000a/exercises/7020eda5-dd40-5119-95e9-bb5c09ca34e0/hints": {
+      "exercise_id": "7020eda5-dd40-5119-95e9-bb5c09ca34e0",
       "level": 1,
       "content": "Hint level 1: this exercise uses the concept 'Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.'. Most relevant source for this stage: Practice.txt. Which detail in the prompt relates most closely to that concept?",
       "refused": false,
       "reason": null,
       "citation": {
-        "source_id": "00000000-0000-0000-0000-000000000766",
+        "source_id": "00000000-0000-0000-0000-000100000018",
         "resource_id": null,
         "title": "Practice.txt",
         "page": 1,
@@ -17,12 +17,12 @@
         "license": "private"
       }
     },
-    "POST /roadmap-nodes/00000000-0000-0000-0000-000000000758/ask": {
+    "POST /roadmap-nodes/00000000-0000-0000-0000-00010000000a/ask": {
       "answer": "To identify the stakeholders in a problem statement, list the end users, operational staff, project sponsors, and regulators affected by the system.",
       "found": true,
       "citations": [
         {
-          "source_id": "00000000-0000-0000-0000-000000000766",
+          "source_id": "00000000-0000-0000-0000-000100000018",
           "page": 1,
           "quote": "To identify the stakeholders in a problem statement, list the end users, operational staff, project sponsors, and regulators affected by the system.",
           "file_name": "Practice.txt"
@@ -32,8 +32,8 @@
       "provider": "offline",
       "fallback_reason": "not_configured"
     },
-    "GET /courses/00000000-0000-0000-0000-00000000076a/sources": [],
-    "GET /courses/00000000-0000-0000-0000-00000000076a/roadmaps": [],
+    "GET /courses/00000000-0000-0000-0000-00010000001c/sources": [],
+    "GET /courses/00000000-0000-0000-0000-00010000001c/roadmaps": [],
     "GET /me": {
       "id": "00000000-0000-0000-0000-000000000001",
       "email": "sample@example.com",
@@ -51,7 +51,7 @@
     },
     "GET /courses": [
       {
-        "id": "00000000-0000-0000-0000-00000000074e",
+        "id": "00000000-0000-0000-0000-000100000000",
         "title": "CSC10014 · Problem framing",
         "code": "CSC10014",
         "origin": "syllabus_import",
@@ -60,7 +60,7 @@
         "hidden": false
       },
       {
-        "id": "00000000-0000-0000-0000-00000000076a",
+        "id": "00000000-0000-0000-0000-00010000001c",
         "title": "Independent study",
         "code": null,
         "origin": "syllabus_import",
@@ -69,9 +69,9 @@
         "hidden": false
       }
     ],
-    "GET /courses/00000000-0000-0000-0000-00000000074e/sources": [
+    "GET /courses/00000000-0000-0000-0000-000100000000/sources": [
       {
-        "id": "00000000-0000-0000-0000-000000000766",
+        "id": "00000000-0000-0000-0000-000100000018",
         "file_name": "Practice.txt",
         "page": 1,
         "text": "Problem framing\nTo identify the stakeholders in a problem statement, list the end users, operational staff, project sponsors, and regulators affected by the system.\nExercise 1: Identify the stakeholders in a problem statement.\nAnswer: End users, operational staff, project sponsors, and regulators.",
@@ -80,17 +80,17 @@
         "created_at": "2026-11-23T09:00:00Z"
       }
     ],
-    "GET /courses/00000000-0000-0000-0000-00000000074e/syllabus": {
-      "id": "00000000-0000-0000-0000-00000000074f",
-      "syllabus_id": "00000000-0000-0000-0000-00000000074f",
-      "course_id": "00000000-0000-0000-0000-00000000074e",
+    "GET /courses/00000000-0000-0000-0000-000100000000/syllabus": {
+      "id": "00000000-0000-0000-0000-000100000001",
+      "syllabus_id": "00000000-0000-0000-0000-000100000001",
+      "course_id": "00000000-0000-0000-0000-000100000000",
       "raw_text": "{\"course\": {\"code\": {\"value\": \"CSC10014\", \"source_page\": 1}, \"title\": {\"value\": \"Problem Framing and Solution Architecture\", \"source_page\": 1}, \"credits\": {\"value\": \"4\", \"source_page\": 1}}, \"outcomes\": [{\"source_page\": 1, \"code\": \"CLO1\", \"text\": \"Frame business problems, distinguish Functional vs Non-Functional Requirements, and evaluate 4 product risks (Value, Usability, Feasibility, Viability).\", \"bloom_level\": \"understand\"}, {\"source_page\": 1, \"code\": \"CLO2\", \"text\": \"Select optimal solution tiers on the Solution Ladder ranging from manual human processes to LLM/Agent tools.\", \"bloom_level\": \"understand\"}, {\"source_page\": 1, \"code\": \"CLO3\", \"text\": \"Decompose tasks into Use Cases, model include vs extend relationships in UML diagrams, and draft rigorous specifications.\", \"bloom_level\": \"understand\"}, {\"source_page\": 1, \"code\": \"CLO4\", \"text\": \"Architect end-to-end success pipelines with 5 key components: Trigger, Steps, Checkpoint, Result, and Saving metrics.\", \"bloom_level\": \"understand\"}], \"weeks\": [{\"source_page\": 1, \"week\": 1, \"topics\": [\"Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.\"], \"readings\": [], \"estimated\": false}, {\"source_page\": 1, \"week\": 2, \"topics\": [\"Task Decomposition, Anatomy of a Task, Use Case Diagram (include vs extend), MoSCoW Prioritisation.\"], \"readings\": [], \"estimated\": false}, {\"source_page\": 1, \"week\": 3, \"topics\": [\"Pitfalls & Success Pipelines, Human-in-the-loop, Checkpoints, 4 Pipeline Patterns.\"], \"readings\": [], \"estimated\": false}, {\"source_page\": 1, \"week\": 4, \"topics\": [\"System Architecture, API Design, Data Modeling, and Defensive Safeguards.\"], \"readings\": [], \"estimated\": false}, {\"source_page\": 1, \"week\": 5, \"topics\": [\"Engineering Quality, Red-teaming, Benchmark Dataset Construction, and AI Evaluation.\"], \"readings\": [], \"estimated\": false}, {\"source_page\": 1, \"week\": 6, \"topics\": [\"Midterm Milestone Report and Phase 1 Project Presentation.\"], \"readings\": [], \"estimated\": false}, {\"source_page\": 1, \"week\": 7, \"topics\": [\"Retrieval Integration, LLM Interface, and Cite-or-Refuse Citation Strategies.\"], \"readings\": [], \"estimated\": false}, {\"source_page\": 1, \"week\": 8, \"topics\": [\"Performance Optimization, Caching, Asynchronous Job Queues, and Background Workers.\"], \"readings\": [], \"estimated\": false}, {\"source_page\": 1, \"week\": 9, \"topics\": [\"Staging Deployment, CI/CD, Containerization with Docker Compose, and Runtime Monitoring.\"], \"readings\": [], \"estimated\": false}, {\"source_page\": 1, \"week\": 10, \"topics\": [\"Final Capstone Project Defense and Real-world Evaluation.\"], \"readings\": [], \"estimated\": false}], \"assessments\": [{\"source_page\": 1, \"title\": \"Weekly Homework & Quizzes\", \"kind\": \"quiz\", \"weight\": 20.0, \"due\": \"week 8\"}, {\"source_page\": 1, \"title\": \"Midterm Project Milestone\", \"kind\": \"midterm\", \"weight\": 30.0, \"due\": \"week 6\"}, {\"source_page\": 1, \"title\": \"Final Capstone Project Defense\", \"kind\": \"final\", \"weight\": 50.0, \"due\": \"week 10\"}], \"textbooks\": []}",
       "created_at": "2026-11-23T09:00:00Z",
       "input_type": null,
       "confidence": null,
       "guidance_message": null,
       "course_info": {
-        "id": "00000000-0000-0000-0000-00000000074e",
+        "id": "00000000-0000-0000-0000-000100000000",
         "code": "CSC10014",
         "title": "Problem Framing and Solution Architecture",
         "credits": 4.0,
@@ -102,32 +102,32 @@
       },
       "learning_outcomes": [
         {
-          "id": "00000000-0000-0000-0000-000000000750",
-          "syllabus_id": "00000000-0000-0000-0000-00000000074f",
+          "id": "00000000-0000-0000-0000-000100000002",
+          "syllabus_id": "00000000-0000-0000-0000-000100000001",
           "code": "CLO1",
           "description": "Frame business problems, distinguish Functional vs Non-Functional Requirements, and evaluate 4 product risks (Value, Usability, Feasibility, Viability).",
           "bloom_level": "understand",
           "source_page": 1
         },
         {
-          "id": "00000000-0000-0000-0000-000000000751",
-          "syllabus_id": "00000000-0000-0000-0000-00000000074f",
+          "id": "00000000-0000-0000-0000-000100000003",
+          "syllabus_id": "00000000-0000-0000-0000-000100000001",
           "code": "CLO2",
           "description": "Select optimal solution tiers on the Solution Ladder ranging from manual human processes to LLM/Agent tools.",
           "bloom_level": "understand",
           "source_page": 1
         },
         {
-          "id": "00000000-0000-0000-0000-000000000752",
-          "syllabus_id": "00000000-0000-0000-0000-00000000074f",
+          "id": "00000000-0000-0000-0000-000100000004",
+          "syllabus_id": "00000000-0000-0000-0000-000100000001",
           "code": "CLO3",
           "description": "Decompose tasks into Use Cases, model include vs extend relationships in UML diagrams, and draft rigorous specifications.",
           "bloom_level": "understand",
           "source_page": 1
         },
         {
-          "id": "00000000-0000-0000-0000-000000000753",
-          "syllabus_id": "00000000-0000-0000-0000-00000000074f",
+          "id": "00000000-0000-0000-0000-000100000005",
+          "syllabus_id": "00000000-0000-0000-0000-000100000001",
           "code": "CLO4",
           "description": "Architect end-to-end success pipelines with 5 key components: Trigger, Steps, Checkpoint, Result, and Saving metrics.",
           "bloom_level": "understand",
@@ -136,8 +136,8 @@
       ],
       "assessments": [
         {
-          "id": "00000000-0000-0000-0000-000000000755",
-          "syllabus_id": "00000000-0000-0000-0000-00000000074f",
+          "id": "00000000-0000-0000-0000-000100000007",
+          "syllabus_id": "00000000-0000-0000-0000-000100000001",
           "name": "Midterm Project Milestone",
           "kind": "midterm",
           "weight": 30.0,
@@ -147,8 +147,8 @@
           "source_page": 1
         },
         {
-          "id": "00000000-0000-0000-0000-000000000754",
-          "syllabus_id": "00000000-0000-0000-0000-00000000074f",
+          "id": "00000000-0000-0000-0000-000100000006",
+          "syllabus_id": "00000000-0000-0000-0000-000100000001",
           "name": "Weekly Homework & Quizzes",
           "kind": "quiz",
           "weight": 20.0,
@@ -158,8 +158,8 @@
           "source_page": 1
         },
         {
-          "id": "00000000-0000-0000-0000-000000000756",
-          "syllabus_id": "00000000-0000-0000-0000-00000000074f",
+          "id": "00000000-0000-0000-0000-000100000008",
+          "syllabus_id": "00000000-0000-0000-0000-000100000001",
           "name": "Final Capstone Project Defense",
           "kind": "final",
           "weight": 50.0,
@@ -171,18 +171,18 @@
       ],
       "textbooks": []
     },
-    "GET /courses/00000000-0000-0000-0000-00000000074e/roadmaps": [
+    "GET /courses/00000000-0000-0000-0000-000100000000/roadmaps": [
       {
-        "id": "00000000-0000-0000-0000-000000000757",
-        "roadmap_id": "00000000-0000-0000-0000-000000000757",
-        "course_id": "00000000-0000-0000-0000-00000000074e",
+        "id": "00000000-0000-0000-0000-000100000009",
+        "roadmap_id": "00000000-0000-0000-0000-000100000009",
+        "course_id": "00000000-0000-0000-0000-000100000000",
         "user_id": "00000000-0000-0000-0000-000000000001",
         "title": "CSC10014 · Problem framing roadmap",
         "created_at": "2026-11-23T09:00:00Z",
         "nodes": [
           {
-            "id": "00000000-0000-0000-0000-000000000758",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-00010000000a",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "topic",
             "kind": "topic",
             "title": "Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.",
@@ -199,8 +199,8 @@
             "best_test_score": null
           },
           {
-            "id": "00000000-0000-0000-0000-000000000759",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-00010000000b",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "topic",
             "kind": "topic",
             "title": "Task Decomposition, Anatomy of a Task, Use Case Diagram (include vs extend), MoSCoW Prioritisation.",
@@ -217,8 +217,8 @@
             "best_test_score": null
           },
           {
-            "id": "00000000-0000-0000-0000-00000000075a",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-00010000000c",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "topic",
             "kind": "topic",
             "title": "Pitfalls & Success Pipelines, Human-in-the-loop, Checkpoints, 4 Pipeline Patterns.",
@@ -235,8 +235,8 @@
             "best_test_score": null
           },
           {
-            "id": "00000000-0000-0000-0000-00000000075b",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-00010000000d",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "topic",
             "kind": "topic",
             "title": "System Architecture, API Design, Data Modeling, and Defensive Safeguards.",
@@ -253,8 +253,8 @@
             "best_test_score": null
           },
           {
-            "id": "00000000-0000-0000-0000-00000000075c",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-00010000000e",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "topic",
             "kind": "topic",
             "title": "Engineering Quality, Red-teaming, Benchmark Dataset Construction, and AI Evaluation.",
@@ -271,8 +271,8 @@
             "best_test_score": null
           },
           {
-            "id": "00000000-0000-0000-0000-00000000075d",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-00010000000f",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "topic",
             "kind": "topic",
             "title": "Midterm Milestone Report and Phase 1 Project Presentation.",
@@ -289,8 +289,8 @@
             "best_test_score": null
           },
           {
-            "id": "00000000-0000-0000-0000-00000000075e",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-000100000010",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "milestone",
             "kind": "milestone",
             "title": "Midterm Project Milestone",
@@ -302,20 +302,20 @@
             "est_minutes": 30,
             "due_at": null,
             "covers": [
-              "00000000-0000-0000-0000-000000000758",
-              "00000000-0000-0000-0000-000000000759",
-              "00000000-0000-0000-0000-00000000075a",
-              "00000000-0000-0000-0000-00000000075b",
-              "00000000-0000-0000-0000-00000000075c",
-              "00000000-0000-0000-0000-00000000075d"
+              "00000000-0000-0000-0000-00010000000a",
+              "00000000-0000-0000-0000-00010000000b",
+              "00000000-0000-0000-0000-00010000000c",
+              "00000000-0000-0000-0000-00010000000d",
+              "00000000-0000-0000-0000-00010000000e",
+              "00000000-0000-0000-0000-00010000000f"
             ],
             "status": "available",
             "gate_locked": false,
             "best_test_score": null
           },
           {
-            "id": "00000000-0000-0000-0000-00000000075f",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-000100000011",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "topic",
             "kind": "topic",
             "title": "Retrieval Integration, LLM Interface, and Cite-or-Refuse Citation Strategies.",
@@ -332,8 +332,8 @@
             "best_test_score": null
           },
           {
-            "id": "00000000-0000-0000-0000-000000000760",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-000100000012",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "topic",
             "kind": "topic",
             "title": "Performance Optimization, Caching, Asynchronous Job Queues, and Background Workers.",
@@ -350,8 +350,8 @@
             "best_test_score": null
           },
           {
-            "id": "00000000-0000-0000-0000-000000000761",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-000100000013",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "milestone",
             "kind": "milestone",
             "title": "Weekly Homework & Quizzes",
@@ -363,22 +363,22 @@
             "est_minutes": 30,
             "due_at": null,
             "covers": [
-              "00000000-0000-0000-0000-000000000758",
-              "00000000-0000-0000-0000-000000000759",
-              "00000000-0000-0000-0000-00000000075a",
-              "00000000-0000-0000-0000-00000000075b",
-              "00000000-0000-0000-0000-00000000075c",
-              "00000000-0000-0000-0000-00000000075d",
-              "00000000-0000-0000-0000-00000000075f",
-              "00000000-0000-0000-0000-000000000760"
+              "00000000-0000-0000-0000-00010000000a",
+              "00000000-0000-0000-0000-00010000000b",
+              "00000000-0000-0000-0000-00010000000c",
+              "00000000-0000-0000-0000-00010000000d",
+              "00000000-0000-0000-0000-00010000000e",
+              "00000000-0000-0000-0000-00010000000f",
+              "00000000-0000-0000-0000-000100000011",
+              "00000000-0000-0000-0000-000100000012"
             ],
             "status": "available",
             "gate_locked": false,
             "best_test_score": null
           },
           {
-            "id": "00000000-0000-0000-0000-000000000762",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-000100000014",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "topic",
             "kind": "topic",
             "title": "Staging Deployment, CI/CD, Containerization with Docker Compose, and Runtime Monitoring.",
@@ -395,8 +395,8 @@
             "best_test_score": null
           },
           {
-            "id": "00000000-0000-0000-0000-000000000763",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-000100000015",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "topic",
             "kind": "topic",
             "title": "Final Capstone Project Defense and Real-world Evaluation.",
@@ -413,8 +413,8 @@
             "best_test_score": null
           },
           {
-            "id": "00000000-0000-0000-0000-000000000764",
-            "roadmap_id": "00000000-0000-0000-0000-000000000757",
+            "id": "00000000-0000-0000-0000-000100000016",
+            "roadmap_id": "00000000-0000-0000-0000-000100000009",
             "type": "milestone",
             "kind": "milestone",
             "title": "Final Capstone Project Defense",
@@ -426,16 +426,16 @@
             "est_minutes": 30,
             "due_at": null,
             "covers": [
-              "00000000-0000-0000-0000-000000000758",
-              "00000000-0000-0000-0000-000000000759",
-              "00000000-0000-0000-0000-00000000075a",
-              "00000000-0000-0000-0000-00000000075b",
-              "00000000-0000-0000-0000-00000000075c",
-              "00000000-0000-0000-0000-00000000075d",
-              "00000000-0000-0000-0000-00000000075f",
-              "00000000-0000-0000-0000-000000000760",
-              "00000000-0000-0000-0000-000000000762",
-              "00000000-0000-0000-0000-000000000763"
+              "00000000-0000-0000-0000-00010000000a",
+              "00000000-0000-0000-0000-00010000000b",
+              "00000000-0000-0000-0000-00010000000c",
+              "00000000-0000-0000-0000-00010000000d",
+              "00000000-0000-0000-0000-00010000000e",
+              "00000000-0000-0000-0000-00010000000f",
+              "00000000-0000-0000-0000-000100000011",
+              "00000000-0000-0000-0000-000100000012",
+              "00000000-0000-0000-0000-000100000014",
+              "00000000-0000-0000-0000-000100000015"
             ],
             "status": "available",
             "gate_locked": false,
@@ -446,17 +446,17 @@
         "fallback_reason": null
       }
     ],
-    "GET /roadmaps/00000000-0000-0000-0000-000000000757": {
-      "id": "00000000-0000-0000-0000-000000000757",
-      "roadmap_id": "00000000-0000-0000-0000-000000000757",
-      "course_id": "00000000-0000-0000-0000-00000000074e",
+    "GET /roadmaps/00000000-0000-0000-0000-000100000009": {
+      "id": "00000000-0000-0000-0000-000100000009",
+      "roadmap_id": "00000000-0000-0000-0000-000100000009",
+      "course_id": "00000000-0000-0000-0000-000100000000",
       "user_id": "00000000-0000-0000-0000-000000000001",
       "title": "CSC10014 · Problem framing roadmap",
       "created_at": "2026-11-23T09:00:00Z",
       "nodes": [
         {
-          "id": "00000000-0000-0000-0000-000000000758",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-00010000000a",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "topic",
           "kind": "topic",
           "title": "Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.",
@@ -473,8 +473,8 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-000000000759",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-00010000000b",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "topic",
           "kind": "topic",
           "title": "Task Decomposition, Anatomy of a Task, Use Case Diagram (include vs extend), MoSCoW Prioritisation.",
@@ -491,8 +491,8 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-00000000075a",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-00010000000c",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "topic",
           "kind": "topic",
           "title": "Pitfalls & Success Pipelines, Human-in-the-loop, Checkpoints, 4 Pipeline Patterns.",
@@ -509,8 +509,8 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-00000000075b",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-00010000000d",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "topic",
           "kind": "topic",
           "title": "System Architecture, API Design, Data Modeling, and Defensive Safeguards.",
@@ -527,8 +527,8 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-00000000075c",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-00010000000e",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "topic",
           "kind": "topic",
           "title": "Engineering Quality, Red-teaming, Benchmark Dataset Construction, and AI Evaluation.",
@@ -545,8 +545,8 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-00000000075d",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-00010000000f",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "topic",
           "kind": "topic",
           "title": "Midterm Milestone Report and Phase 1 Project Presentation.",
@@ -563,8 +563,8 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-00000000075e",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-000100000010",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "milestone",
           "kind": "milestone",
           "title": "Midterm Project Milestone",
@@ -576,20 +576,20 @@
           "est_minutes": 30,
           "due_at": null,
           "covers": [
-            "00000000-0000-0000-0000-000000000758",
-            "00000000-0000-0000-0000-000000000759",
-            "00000000-0000-0000-0000-00000000075a",
-            "00000000-0000-0000-0000-00000000075b",
-            "00000000-0000-0000-0000-00000000075c",
-            "00000000-0000-0000-0000-00000000075d"
+            "00000000-0000-0000-0000-00010000000a",
+            "00000000-0000-0000-0000-00010000000b",
+            "00000000-0000-0000-0000-00010000000c",
+            "00000000-0000-0000-0000-00010000000d",
+            "00000000-0000-0000-0000-00010000000e",
+            "00000000-0000-0000-0000-00010000000f"
           ],
           "status": "available",
           "gate_locked": false,
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-00000000075f",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-000100000011",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "topic",
           "kind": "topic",
           "title": "Retrieval Integration, LLM Interface, and Cite-or-Refuse Citation Strategies.",
@@ -606,8 +606,8 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-000000000760",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-000100000012",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "topic",
           "kind": "topic",
           "title": "Performance Optimization, Caching, Asynchronous Job Queues, and Background Workers.",
@@ -624,8 +624,8 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-000000000761",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-000100000013",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "milestone",
           "kind": "milestone",
           "title": "Weekly Homework & Quizzes",
@@ -637,22 +637,22 @@
           "est_minutes": 30,
           "due_at": null,
           "covers": [
-            "00000000-0000-0000-0000-000000000758",
-            "00000000-0000-0000-0000-000000000759",
-            "00000000-0000-0000-0000-00000000075a",
-            "00000000-0000-0000-0000-00000000075b",
-            "00000000-0000-0000-0000-00000000075c",
-            "00000000-0000-0000-0000-00000000075d",
-            "00000000-0000-0000-0000-00000000075f",
-            "00000000-0000-0000-0000-000000000760"
+            "00000000-0000-0000-0000-00010000000a",
+            "00000000-0000-0000-0000-00010000000b",
+            "00000000-0000-0000-0000-00010000000c",
+            "00000000-0000-0000-0000-00010000000d",
+            "00000000-0000-0000-0000-00010000000e",
+            "00000000-0000-0000-0000-00010000000f",
+            "00000000-0000-0000-0000-000100000011",
+            "00000000-0000-0000-0000-000100000012"
           ],
           "status": "available",
           "gate_locked": false,
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-000000000762",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-000100000014",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "topic",
           "kind": "topic",
           "title": "Staging Deployment, CI/CD, Containerization with Docker Compose, and Runtime Monitoring.",
@@ -669,8 +669,8 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-000000000763",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-000100000015",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "topic",
           "kind": "topic",
           "title": "Final Capstone Project Defense and Real-world Evaluation.",
@@ -687,8 +687,8 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-000000000764",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757",
+          "id": "00000000-0000-0000-0000-000100000016",
+          "roadmap_id": "00000000-0000-0000-0000-000100000009",
           "type": "milestone",
           "kind": "milestone",
           "title": "Final Capstone Project Defense",
@@ -700,16 +700,16 @@
           "est_minutes": 30,
           "due_at": null,
           "covers": [
-            "00000000-0000-0000-0000-000000000758",
-            "00000000-0000-0000-0000-000000000759",
-            "00000000-0000-0000-0000-00000000075a",
-            "00000000-0000-0000-0000-00000000075b",
-            "00000000-0000-0000-0000-00000000075c",
-            "00000000-0000-0000-0000-00000000075d",
-            "00000000-0000-0000-0000-00000000075f",
-            "00000000-0000-0000-0000-000000000760",
-            "00000000-0000-0000-0000-000000000762",
-            "00000000-0000-0000-0000-000000000763"
+            "00000000-0000-0000-0000-00010000000a",
+            "00000000-0000-0000-0000-00010000000b",
+            "00000000-0000-0000-0000-00010000000c",
+            "00000000-0000-0000-0000-00010000000d",
+            "00000000-0000-0000-0000-00010000000e",
+            "00000000-0000-0000-0000-00010000000f",
+            "00000000-0000-0000-0000-000100000011",
+            "00000000-0000-0000-0000-000100000012",
+            "00000000-0000-0000-0000-000100000014",
+            "00000000-0000-0000-0000-000100000015"
           ],
           "status": "available",
           "gate_locked": false,
@@ -719,140 +719,140 @@
       "provider": "offline",
       "fallback_reason": null
     },
-    "GET /roadmaps/00000000-0000-0000-0000-000000000757/edges": [
+    "GET /roadmaps/00000000-0000-0000-0000-000100000009/edges": [
       {
-        "parent_id": "00000000-0000-0000-0000-000000000758",
-        "child_id": "00000000-0000-0000-0000-000000000759",
+        "parent_id": "00000000-0000-0000-0000-00010000000a",
+        "child_id": "00000000-0000-0000-0000-00010000000b",
         "kind": "strict",
         "origin": "llm",
         "confidence": 0.92,
         "reason": "Requirements specify constraints derived from the framed problem"
       },
       {
-        "parent_id": "00000000-0000-0000-0000-000000000759",
-        "child_id": "00000000-0000-0000-0000-00000000075a",
+        "parent_id": "00000000-0000-0000-0000-00010000000b",
+        "child_id": "00000000-0000-0000-0000-00010000000c",
         "kind": "strict",
         "origin": "llm",
         "confidence": 0.85,
         "reason": "Success pipelines connect decomposed tasks into an executable workflow"
       },
       {
-        "parent_id": "00000000-0000-0000-0000-00000000075a",
-        "child_id": "00000000-0000-0000-0000-00000000075b",
+        "parent_id": "00000000-0000-0000-0000-00010000000c",
+        "child_id": "00000000-0000-0000-0000-00010000000d",
         "kind": "soft",
         "origin": "week_order",
         "confidence": 1.0,
         "reason": ""
       },
       {
-        "parent_id": "00000000-0000-0000-0000-00000000075b",
-        "child_id": "00000000-0000-0000-0000-00000000075c",
+        "parent_id": "00000000-0000-0000-0000-00010000000d",
+        "child_id": "00000000-0000-0000-0000-00010000000e",
         "kind": "soft",
         "origin": "week_order",
         "confidence": 1.0,
         "reason": ""
       },
       {
-        "parent_id": "00000000-0000-0000-0000-00000000075c",
-        "child_id": "00000000-0000-0000-0000-00000000075d",
+        "parent_id": "00000000-0000-0000-0000-00010000000e",
+        "child_id": "00000000-0000-0000-0000-00010000000f",
         "kind": "soft",
         "origin": "week_order",
         "confidence": 1.0,
         "reason": ""
       },
       {
-        "parent_id": "00000000-0000-0000-0000-00000000075d",
-        "child_id": "00000000-0000-0000-0000-00000000075f",
+        "parent_id": "00000000-0000-0000-0000-00010000000f",
+        "child_id": "00000000-0000-0000-0000-000100000011",
         "kind": "soft",
         "origin": "week_order",
         "confidence": 1.0,
         "reason": ""
       },
       {
-        "parent_id": "00000000-0000-0000-0000-00000000075f",
-        "child_id": "00000000-0000-0000-0000-000000000760",
+        "parent_id": "00000000-0000-0000-0000-000100000011",
+        "child_id": "00000000-0000-0000-0000-000100000012",
         "kind": "soft",
         "origin": "week_order",
         "confidence": 1.0,
         "reason": ""
       },
       {
-        "parent_id": "00000000-0000-0000-0000-000000000760",
-        "child_id": "00000000-0000-0000-0000-000000000762",
+        "parent_id": "00000000-0000-0000-0000-000100000012",
+        "child_id": "00000000-0000-0000-0000-000100000014",
         "kind": "soft",
         "origin": "week_order",
         "confidence": 1.0,
         "reason": ""
       },
       {
-        "parent_id": "00000000-0000-0000-0000-000000000762",
-        "child_id": "00000000-0000-0000-0000-000000000763",
+        "parent_id": "00000000-0000-0000-0000-000100000014",
+        "child_id": "00000000-0000-0000-0000-000100000015",
         "kind": "strict",
         "origin": "llm",
         "confidence": 0.8,
         "reason": "Final project presentation demonstrates the deployed system"
       },
       {
-        "parent_id": "00000000-0000-0000-0000-000000000759",
-        "child_id": "00000000-0000-0000-0000-00000000075b",
+        "parent_id": "00000000-0000-0000-0000-00010000000b",
+        "child_id": "00000000-0000-0000-0000-00010000000d",
         "kind": "strict",
         "origin": "llm",
         "confidence": 0.88,
         "reason": "Architecture decisions satisfy functional and non-functional requirements"
       },
       {
-        "parent_id": "00000000-0000-0000-0000-00000000075a",
-        "child_id": "00000000-0000-0000-0000-00000000075c",
+        "parent_id": "00000000-0000-0000-0000-00010000000c",
+        "child_id": "00000000-0000-0000-0000-00010000000e",
         "kind": "strict",
         "origin": "llm",
         "confidence": 0.88,
         "reason": "Evaluation benchmarks measure the reliability of the built pipeline"
       },
       {
-        "parent_id": "00000000-0000-0000-0000-00000000075b",
-        "child_id": "00000000-0000-0000-0000-000000000760",
+        "parent_id": "00000000-0000-0000-0000-00010000000d",
+        "child_id": "00000000-0000-0000-0000-000100000012",
         "kind": "strict",
         "origin": "llm",
         "confidence": 0.85,
         "reason": "Performance optimization targets bottlenecks in the designed architecture"
       },
       {
-        "parent_id": "00000000-0000-0000-0000-00000000075b",
-        "child_id": "00000000-0000-0000-0000-000000000762",
+        "parent_id": "00000000-0000-0000-0000-00010000000d",
+        "child_id": "00000000-0000-0000-0000-000100000014",
         "kind": "strict",
         "origin": "llm",
         "confidence": 0.85,
         "reason": "Deployment packages and serves the architected system components"
       },
       {
-        "parent_id": "00000000-0000-0000-0000-00000000075b",
-        "child_id": "00000000-0000-0000-0000-00000000075f",
+        "parent_id": "00000000-0000-0000-0000-00010000000d",
+        "child_id": "00000000-0000-0000-0000-000100000011",
         "kind": "strict",
         "origin": "llm",
         "confidence": 0.82,
         "reason": "Retrieval components integrate into the overall system architecture"
       },
       {
-        "parent_id": "00000000-0000-0000-0000-00000000075c",
-        "child_id": "00000000-0000-0000-0000-000000000762",
+        "parent_id": "00000000-0000-0000-0000-00010000000e",
+        "child_id": "00000000-0000-0000-0000-000100000014",
         "kind": "strict",
         "origin": "llm",
         "confidence": 0.82,
         "reason": "Evaluation verifies quality thresholds before deployment"
       },
       {
-        "parent_id": "00000000-0000-0000-0000-000000000758",
-        "child_id": "00000000-0000-0000-0000-00000000075a",
+        "parent_id": "00000000-0000-0000-0000-00010000000a",
+        "child_id": "00000000-0000-0000-0000-00010000000c",
         "kind": "strict",
         "origin": "user",
         "confidence": 1.0,
         "reason": ""
       }
     ],
-    "GET /roadmaps/00000000-0000-0000-0000-000000000757/graph": {
+    "GET /roadmaps/00000000-0000-0000-0000-000100000009/graph": {
       "nodes": [
         {
-          "id": "00000000-0000-0000-0000-000000000758",
+          "id": "00000000-0000-0000-0000-00010000000a",
           "type": "topic",
           "title": "Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.",
           "week": 1,
@@ -862,8 +862,8 @@
           "est_minutes": 480,
           "due_at": null,
           "outcome_ids": [
-            "00000000-0000-0000-0000-000000000750",
-            "00000000-0000-0000-0000-000000000751"
+            "00000000-0000-0000-0000-000100000002",
+            "00000000-0000-0000-0000-000100000003"
           ],
           "source_pages": [],
           "status": "pending",
@@ -878,7 +878,7 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-000000000759",
+          "id": "00000000-0000-0000-0000-00010000000b",
           "type": "topic",
           "title": "Task Decomposition, Anatomy of a Task, Use Case Diagram (include vs extend), MoSCoW Prioritisation.",
           "week": 2,
@@ -888,7 +888,7 @@
           "est_minutes": 480,
           "due_at": null,
           "outcome_ids": [
-            "00000000-0000-0000-0000-000000000752"
+            "00000000-0000-0000-0000-000100000004"
           ],
           "source_pages": [],
           "status": "pending",
@@ -903,7 +903,7 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-00000000075a",
+          "id": "00000000-0000-0000-0000-00010000000c",
           "type": "topic",
           "title": "Pitfalls & Success Pipelines, Human-in-the-loop, Checkpoints, 4 Pipeline Patterns.",
           "week": 3,
@@ -913,7 +913,7 @@
           "est_minutes": 480,
           "due_at": null,
           "outcome_ids": [
-            "00000000-0000-0000-0000-000000000753"
+            "00000000-0000-0000-0000-000100000005"
           ],
           "source_pages": [],
           "status": "pending",
@@ -928,7 +928,7 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-00000000075b",
+          "id": "00000000-0000-0000-0000-00010000000d",
           "type": "topic",
           "title": "System Architecture, API Design, Data Modeling, and Defensive Safeguards.",
           "week": 4,
@@ -951,7 +951,7 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-00000000075c",
+          "id": "00000000-0000-0000-0000-00010000000e",
           "type": "topic",
           "title": "Engineering Quality, Red-teaming, Benchmark Dataset Construction, and AI Evaluation.",
           "week": 5,
@@ -974,7 +974,7 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-00000000075d",
+          "id": "00000000-0000-0000-0000-00010000000f",
           "type": "topic",
           "title": "Midterm Milestone Report and Phase 1 Project Presentation.",
           "week": 6,
@@ -997,7 +997,7 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-00000000075e",
+          "id": "00000000-0000-0000-0000-000100000010",
           "type": "milestone",
           "title": "Midterm Project Milestone",
           "week": 6,
@@ -1020,7 +1020,7 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-00000000075f",
+          "id": "00000000-0000-0000-0000-000100000011",
           "type": "topic",
           "title": "Retrieval Integration, LLM Interface, and Cite-or-Refuse Citation Strategies.",
           "week": 7,
@@ -1043,7 +1043,7 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-000000000760",
+          "id": "00000000-0000-0000-0000-000100000012",
           "type": "topic",
           "title": "Performance Optimization, Caching, Asynchronous Job Queues, and Background Workers.",
           "week": 8,
@@ -1066,7 +1066,7 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-000000000761",
+          "id": "00000000-0000-0000-0000-000100000013",
           "type": "milestone",
           "title": "Weekly Homework & Quizzes",
           "week": 8,
@@ -1089,7 +1089,7 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-000000000762",
+          "id": "00000000-0000-0000-0000-000100000014",
           "type": "topic",
           "title": "Staging Deployment, CI/CD, Containerization with Docker Compose, and Runtime Monitoring.",
           "week": 9,
@@ -1112,7 +1112,7 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-000000000763",
+          "id": "00000000-0000-0000-0000-000100000015",
           "type": "topic",
           "title": "Final Capstone Project Defense and Real-world Evaluation.",
           "week": 10,
@@ -1135,7 +1135,7 @@
           "best_test_score": null
         },
         {
-          "id": "00000000-0000-0000-0000-000000000764",
+          "id": "00000000-0000-0000-0000-000100000016",
           "type": "milestone",
           "title": "Final Capstone Project Defense",
           "week": 10,
@@ -1160,320 +1160,320 @@
       ],
       "edges": [
         {
-          "parent": "00000000-0000-0000-0000-000000000758",
-          "child": "00000000-0000-0000-0000-000000000759",
+          "parent": "00000000-0000-0000-0000-00010000000a",
+          "child": "00000000-0000-0000-0000-00010000000b",
           "kind": "strict",
           "origin": "llm",
           "confidence": 0.92,
           "reason": "Requirements specify constraints derived from the framed problem"
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000759",
-          "child": "00000000-0000-0000-0000-00000000075a",
+          "parent": "00000000-0000-0000-0000-00010000000b",
+          "child": "00000000-0000-0000-0000-00010000000c",
           "kind": "strict",
           "origin": "llm",
           "confidence": 0.85,
           "reason": "Success pipelines connect decomposed tasks into an executable workflow"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075a",
-          "child": "00000000-0000-0000-0000-00000000075b",
+          "parent": "00000000-0000-0000-0000-00010000000c",
+          "child": "00000000-0000-0000-0000-00010000000d",
           "kind": "soft",
           "origin": "week_order",
           "confidence": 1.0,
           "reason": ""
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075b",
-          "child": "00000000-0000-0000-0000-00000000075c",
+          "parent": "00000000-0000-0000-0000-00010000000d",
+          "child": "00000000-0000-0000-0000-00010000000e",
           "kind": "soft",
           "origin": "week_order",
           "confidence": 1.0,
           "reason": ""
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075c",
-          "child": "00000000-0000-0000-0000-00000000075d",
+          "parent": "00000000-0000-0000-0000-00010000000e",
+          "child": "00000000-0000-0000-0000-00010000000f",
           "kind": "soft",
           "origin": "week_order",
           "confidence": 1.0,
           "reason": ""
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075d",
-          "child": "00000000-0000-0000-0000-00000000075f",
+          "parent": "00000000-0000-0000-0000-00010000000f",
+          "child": "00000000-0000-0000-0000-000100000011",
           "kind": "soft",
           "origin": "week_order",
           "confidence": 1.0,
           "reason": ""
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075f",
-          "child": "00000000-0000-0000-0000-000000000760",
+          "parent": "00000000-0000-0000-0000-000100000011",
+          "child": "00000000-0000-0000-0000-000100000012",
           "kind": "soft",
           "origin": "week_order",
           "confidence": 1.0,
           "reason": ""
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000760",
-          "child": "00000000-0000-0000-0000-000000000762",
+          "parent": "00000000-0000-0000-0000-000100000012",
+          "child": "00000000-0000-0000-0000-000100000014",
           "kind": "soft",
           "origin": "week_order",
           "confidence": 1.0,
           "reason": ""
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000762",
-          "child": "00000000-0000-0000-0000-000000000763",
+          "parent": "00000000-0000-0000-0000-000100000014",
+          "child": "00000000-0000-0000-0000-000100000015",
           "kind": "strict",
           "origin": "llm",
           "confidence": 0.8,
           "reason": "Final project presentation demonstrates the deployed system"
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000759",
-          "child": "00000000-0000-0000-0000-00000000075b",
+          "parent": "00000000-0000-0000-0000-00010000000b",
+          "child": "00000000-0000-0000-0000-00010000000d",
           "kind": "strict",
           "origin": "llm",
           "confidence": 0.88,
           "reason": "Architecture decisions satisfy functional and non-functional requirements"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075a",
-          "child": "00000000-0000-0000-0000-00000000075c",
+          "parent": "00000000-0000-0000-0000-00010000000c",
+          "child": "00000000-0000-0000-0000-00010000000e",
           "kind": "strict",
           "origin": "llm",
           "confidence": 0.88,
           "reason": "Evaluation benchmarks measure the reliability of the built pipeline"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075b",
-          "child": "00000000-0000-0000-0000-000000000760",
+          "parent": "00000000-0000-0000-0000-00010000000d",
+          "child": "00000000-0000-0000-0000-000100000012",
           "kind": "strict",
           "origin": "llm",
           "confidence": 0.85,
           "reason": "Performance optimization targets bottlenecks in the designed architecture"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075b",
-          "child": "00000000-0000-0000-0000-000000000762",
+          "parent": "00000000-0000-0000-0000-00010000000d",
+          "child": "00000000-0000-0000-0000-000100000014",
           "kind": "strict",
           "origin": "llm",
           "confidence": 0.85,
           "reason": "Deployment packages and serves the architected system components"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075b",
-          "child": "00000000-0000-0000-0000-00000000075f",
+          "parent": "00000000-0000-0000-0000-00010000000d",
+          "child": "00000000-0000-0000-0000-000100000011",
           "kind": "strict",
           "origin": "llm",
           "confidence": 0.82,
           "reason": "Retrieval components integrate into the overall system architecture"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075c",
-          "child": "00000000-0000-0000-0000-000000000762",
+          "parent": "00000000-0000-0000-0000-00010000000e",
+          "child": "00000000-0000-0000-0000-000100000014",
           "kind": "strict",
           "origin": "llm",
           "confidence": 0.82,
           "reason": "Evaluation verifies quality thresholds before deployment"
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000758",
-          "child": "00000000-0000-0000-0000-00000000075a",
+          "parent": "00000000-0000-0000-0000-00010000000a",
+          "child": "00000000-0000-0000-0000-00010000000c",
           "kind": "strict",
           "origin": "user",
           "confidence": 1.0,
           "reason": ""
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000758",
-          "child": "00000000-0000-0000-0000-00000000075e",
+          "parent": "00000000-0000-0000-0000-00010000000a",
+          "child": "00000000-0000-0000-0000-000100000010",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000759",
-          "child": "00000000-0000-0000-0000-00000000075e",
+          "parent": "00000000-0000-0000-0000-00010000000b",
+          "child": "00000000-0000-0000-0000-000100000010",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075a",
-          "child": "00000000-0000-0000-0000-00000000075e",
+          "parent": "00000000-0000-0000-0000-00010000000c",
+          "child": "00000000-0000-0000-0000-000100000010",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075b",
-          "child": "00000000-0000-0000-0000-00000000075e",
+          "parent": "00000000-0000-0000-0000-00010000000d",
+          "child": "00000000-0000-0000-0000-000100000010",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075c",
-          "child": "00000000-0000-0000-0000-00000000075e",
+          "parent": "00000000-0000-0000-0000-00010000000e",
+          "child": "00000000-0000-0000-0000-000100000010",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075d",
-          "child": "00000000-0000-0000-0000-00000000075e",
+          "parent": "00000000-0000-0000-0000-00010000000f",
+          "child": "00000000-0000-0000-0000-000100000010",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000758",
-          "child": "00000000-0000-0000-0000-000000000761",
+          "parent": "00000000-0000-0000-0000-00010000000a",
+          "child": "00000000-0000-0000-0000-000100000013",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000759",
-          "child": "00000000-0000-0000-0000-000000000761",
+          "parent": "00000000-0000-0000-0000-00010000000b",
+          "child": "00000000-0000-0000-0000-000100000013",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075a",
-          "child": "00000000-0000-0000-0000-000000000761",
+          "parent": "00000000-0000-0000-0000-00010000000c",
+          "child": "00000000-0000-0000-0000-000100000013",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075b",
-          "child": "00000000-0000-0000-0000-000000000761",
+          "parent": "00000000-0000-0000-0000-00010000000d",
+          "child": "00000000-0000-0000-0000-000100000013",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075c",
-          "child": "00000000-0000-0000-0000-000000000761",
+          "parent": "00000000-0000-0000-0000-00010000000e",
+          "child": "00000000-0000-0000-0000-000100000013",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075d",
-          "child": "00000000-0000-0000-0000-000000000761",
+          "parent": "00000000-0000-0000-0000-00010000000f",
+          "child": "00000000-0000-0000-0000-000100000013",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075f",
-          "child": "00000000-0000-0000-0000-000000000761",
+          "parent": "00000000-0000-0000-0000-000100000011",
+          "child": "00000000-0000-0000-0000-000100000013",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000760",
-          "child": "00000000-0000-0000-0000-000000000761",
+          "parent": "00000000-0000-0000-0000-000100000012",
+          "child": "00000000-0000-0000-0000-000100000013",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000758",
-          "child": "00000000-0000-0000-0000-000000000764",
+          "parent": "00000000-0000-0000-0000-00010000000a",
+          "child": "00000000-0000-0000-0000-000100000016",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000759",
-          "child": "00000000-0000-0000-0000-000000000764",
+          "parent": "00000000-0000-0000-0000-00010000000b",
+          "child": "00000000-0000-0000-0000-000100000016",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075a",
-          "child": "00000000-0000-0000-0000-000000000764",
+          "parent": "00000000-0000-0000-0000-00010000000c",
+          "child": "00000000-0000-0000-0000-000100000016",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075b",
-          "child": "00000000-0000-0000-0000-000000000764",
+          "parent": "00000000-0000-0000-0000-00010000000d",
+          "child": "00000000-0000-0000-0000-000100000016",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075c",
-          "child": "00000000-0000-0000-0000-000000000764",
+          "parent": "00000000-0000-0000-0000-00010000000e",
+          "child": "00000000-0000-0000-0000-000100000016",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075d",
-          "child": "00000000-0000-0000-0000-000000000764",
+          "parent": "00000000-0000-0000-0000-00010000000f",
+          "child": "00000000-0000-0000-0000-000100000016",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-00000000075f",
-          "child": "00000000-0000-0000-0000-000000000764",
+          "parent": "00000000-0000-0000-0000-000100000011",
+          "child": "00000000-0000-0000-0000-000100000016",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000760",
-          "child": "00000000-0000-0000-0000-000000000764",
+          "parent": "00000000-0000-0000-0000-000100000012",
+          "child": "00000000-0000-0000-0000-000100000016",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000762",
-          "child": "00000000-0000-0000-0000-000000000764",
+          "parent": "00000000-0000-0000-0000-000100000014",
+          "child": "00000000-0000-0000-0000-000100000016",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
           "reason": "Milestone covers topic"
         },
         {
-          "parent": "00000000-0000-0000-0000-000000000763",
-          "child": "00000000-0000-0000-0000-000000000764",
+          "parent": "00000000-0000-0000-0000-000100000015",
+          "child": "00000000-0000-0000-0000-000100000016",
           "kind": "covers",
           "origin": "milestone_covers",
           "confidence": 1.0,
@@ -1481,86 +1481,86 @@
         }
       ]
     },
-    "GET /roadmaps/00000000-0000-0000-0000-000000000757/graph/layout": {
+    "GET /roadmaps/00000000-0000-0000-0000-000100000009/graph/layout": {
       "positions": []
     },
-    "GET /roadmaps/00000000-0000-0000-0000-000000000757/sources:summary": {
-      "roadmap_id": "00000000-0000-0000-0000-000000000757",
+    "GET /roadmaps/00000000-0000-0000-0000-000100000009/sources:summary": {
+      "roadmap_id": "00000000-0000-0000-0000-000100000009",
       "nodes": [
         {
-          "node_id": "00000000-0000-0000-0000-000000000758",
+          "node_id": "00000000-0000-0000-0000-00010000000a",
           "status": "ready",
           "source_count": 1,
           "user_material_count": 1
         },
         {
-          "node_id": "00000000-0000-0000-0000-000000000759",
+          "node_id": "00000000-0000-0000-0000-00010000000b",
           "status": "insufficient",
           "source_count": 0,
           "user_material_count": 0
         },
         {
-          "node_id": "00000000-0000-0000-0000-00000000075a",
+          "node_id": "00000000-0000-0000-0000-00010000000c",
           "status": "insufficient",
           "source_count": 0,
           "user_material_count": 0
         },
         {
-          "node_id": "00000000-0000-0000-0000-00000000075b",
+          "node_id": "00000000-0000-0000-0000-00010000000d",
           "status": "insufficient",
           "source_count": 0,
           "user_material_count": 0
         },
         {
-          "node_id": "00000000-0000-0000-0000-00000000075c",
+          "node_id": "00000000-0000-0000-0000-00010000000e",
           "status": "insufficient",
           "source_count": 0,
           "user_material_count": 0
         },
         {
-          "node_id": "00000000-0000-0000-0000-00000000075d",
+          "node_id": "00000000-0000-0000-0000-00010000000f",
           "status": "insufficient",
           "source_count": 0,
           "user_material_count": 0
         },
         {
-          "node_id": "00000000-0000-0000-0000-00000000075e",
+          "node_id": "00000000-0000-0000-0000-000100000010",
           "status": "insufficient",
           "source_count": 0,
           "user_material_count": 0
         },
         {
-          "node_id": "00000000-0000-0000-0000-00000000075f",
+          "node_id": "00000000-0000-0000-0000-000100000011",
           "status": "insufficient",
           "source_count": 0,
           "user_material_count": 0
         },
         {
-          "node_id": "00000000-0000-0000-0000-000000000760",
+          "node_id": "00000000-0000-0000-0000-000100000012",
           "status": "insufficient",
           "source_count": 0,
           "user_material_count": 0
         },
         {
-          "node_id": "00000000-0000-0000-0000-000000000761",
+          "node_id": "00000000-0000-0000-0000-000100000013",
           "status": "insufficient",
           "source_count": 0,
           "user_material_count": 0
         },
         {
-          "node_id": "00000000-0000-0000-0000-000000000762",
+          "node_id": "00000000-0000-0000-0000-000100000014",
           "status": "insufficient",
           "source_count": 0,
           "user_material_count": 0
         },
         {
-          "node_id": "00000000-0000-0000-0000-000000000763",
+          "node_id": "00000000-0000-0000-0000-000100000015",
           "status": "insufficient",
           "source_count": 0,
           "user_material_count": 0
         },
         {
-          "node_id": "00000000-0000-0000-0000-000000000764",
+          "node_id": "00000000-0000-0000-0000-000100000016",
           "status": "insufficient",
           "source_count": 0,
           "user_material_count": 0
@@ -1590,9 +1590,9 @@
           "title": "Review: Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.",
           "minutes": 2,
           "reason": "1 FSRS review card due",
-          "node_id": "00000000-0000-0000-0000-000000000758",
+          "node_id": "00000000-0000-0000-0000-00010000000a",
           "review_item_ids": [
-            "00000000-0000-0000-0000-000000000769"
+            "00000000-0000-0000-0000-00010000001b"
           ],
           "sources": []
         },
@@ -1601,7 +1601,7 @@
           "title": "Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.",
           "minutes": 480,
           "reason": "This stage's study week has started · due in 7 days",
-          "node_id": "00000000-0000-0000-0000-000000000758",
+          "node_id": "00000000-0000-0000-0000-00010000000a",
           "review_item_ids": [],
           "sources": []
         }
@@ -1609,9 +1609,9 @@
     },
     "GET /reviews/due": [
       {
-        "item_id": "00000000-0000-0000-0000-000000000769",
+        "item_id": "00000000-0000-0000-0000-00010000001b",
         "user_id": "00000000-0000-0000-0000-000000000001",
-        "node_id": "00000000-0000-0000-0000-000000000758",
+        "node_id": "00000000-0000-0000-0000-00010000000a",
         "due_at": "2026-11-23T09:00:00Z",
         "stability": 0.0,
         "difficulty": 0.0,
@@ -1621,7 +1621,7 @@
         "prompt": "Identify the stakeholders in a problem statement.",
         "choices": null,
         "type": "short",
-        "source_id": "00000000-0000-0000-0000-000000000766",
+        "source_id": "00000000-0000-0000-0000-000100000018",
         "origin": "user_material",
         "location": "Exercise 1:"
       }
@@ -1632,9 +1632,9 @@
       "upcoming_milestones": [],
       "review_nodes": [
         {
-          "id": "00000000-0000-0000-0000-000000000758",
+          "id": "00000000-0000-0000-0000-00010000000a",
           "title": "Orientation, Problem Framing, Solution Ladder, Functional vs Non-Functional Requirements.",
-          "roadmap_id": "00000000-0000-0000-0000-000000000757"
+          "roadmap_id": "00000000-0000-0000-0000-000100000009"
         }
       ],
       "reminder_due": false,
@@ -1657,18 +1657,18 @@
     "GET /schedule": [],
     "GET /notifications": [],
     "GET /ai/messages": [],
-    "GET /concepts/00000000-0000-0000-0000-000000000758/sources": {
-      "node_id": "00000000-0000-0000-0000-000000000758",
+    "GET /concepts/00000000-0000-0000-0000-00010000000a/sources": {
+      "node_id": "00000000-0000-0000-0000-00010000000a",
       "status": "ready",
       "source_count": 1,
       "user_material_count": 1,
       "sources": [
         {
           "kind": "user_material",
-          "id": "00000000-0000-0000-0000-000000000766",
+          "id": "00000000-0000-0000-0000-000100000018",
           "title": "Practice.txt",
           "url": null,
-          "source_id": "00000000-0000-0000-0000-000000000766",
+          "source_id": "00000000-0000-0000-0000-000100000018",
           "pages": [
             1
           ],
@@ -1684,15 +1684,15 @@
         }
       ]
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000758/materials": {
-      "node_id": "00000000-0000-0000-0000-000000000758",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000a/materials": {
+      "node_id": "00000000-0000-0000-0000-00010000000a",
       "files": [
         {
           "file_name": "Practice.txt",
           "status": "attached",
           "pages": [
             {
-              "source_id": "00000000-0000-0000-0000-000000000766",
+              "source_id": "00000000-0000-0000-0000-000100000018",
               "page": 1,
               "confidence": 1.0,
               "method": "manual"
@@ -1701,15 +1701,15 @@
         }
       ]
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000758/exercises": {
-      "node_id": "00000000-0000-0000-0000-000000000758",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000a/exercises": {
+      "node_id": "00000000-0000-0000-0000-00010000000a",
       "role": "practice",
       "status": "ready",
       "required": 1,
       "count": 1,
       "exercises": [
         {
-          "id": "c2dae7f9-7528-5526-afde-cddacd6ee379",
+          "id": "7020eda5-dd40-5119-95e9-bb5c09ca34e0",
           "origin": "user_material",
           "type": "short",
           "prompt": "Identify the stakeholders in a problem statement.",
@@ -1719,7 +1719,7 @@
           "auto_grade": false,
           "location": "Exercise 1:",
           "citation": {
-            "source_id": "00000000-0000-0000-0000-000000000766",
+            "source_id": "00000000-0000-0000-0000-000100000018",
             "resource_id": null,
             "title": "Practice.txt",
             "page": 1,
@@ -1731,11 +1731,11 @@
       ],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000758/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-000000000758",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000a/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-00010000000a",
       "exercises": [
         {
-          "id": "c2dae7f9-7528-5526-afde-cddacd6ee379",
+          "id": "7020eda5-dd40-5119-95e9-bb5c09ca34e0",
           "origin": "user_material",
           "type": "short",
           "prompt": "Identify the stakeholders in a problem statement.",
@@ -1745,7 +1745,7 @@
           "auto_grade": false,
           "location": "Exercise 1:",
           "citation": {
-            "source_id": "00000000-0000-0000-0000-000000000766",
+            "source_id": "00000000-0000-0000-0000-000100000018",
             "resource_id": null,
             "title": "Practice.txt",
             "page": 1,
@@ -1758,18 +1758,18 @@
         }
       ]
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000758/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-000000000758",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000a/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-00010000000a",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000758/recommendations": {
-      "node_id": "00000000-0000-0000-0000-000000000758",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000a/recommendations": {
+      "node_id": "00000000-0000-0000-0000-00010000000a",
       "status": "searching",
       "recommendations": [
         {
-          "id": "00000000-0000-0000-0000-00000000076b",
-          "node_id": "00000000-0000-0000-0000-000000000758",
-          "resource_ref": "material:00000000-0000-0000-0000-000000000766",
+          "id": "00000000-0000-0000-0000-00010000001d",
+          "node_id": "00000000-0000-0000-0000-00010000000a",
+          "resource_ref": "material:00000000-0000-0000-0000-000100000018",
           "kind": "user_material",
           "verification_status": "private",
           "rank": 1,
@@ -1782,24 +1782,24 @@
         }
       ]
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000758/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000a/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "GET /concepts/00000000-0000-0000-0000-000000000759/sources": {
-      "node_id": "00000000-0000-0000-0000-000000000759",
+    "GET /concepts/00000000-0000-0000-0000-00010000000b/sources": {
+      "node_id": "00000000-0000-0000-0000-00010000000b",
       "status": "insufficient",
       "source_count": 0,
       "user_material_count": 0,
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000759/materials": {
-      "node_id": "00000000-0000-0000-0000-000000000759",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000b/materials": {
+      "node_id": "00000000-0000-0000-0000-00010000000b",
       "files": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000759/exercises": {
-      "node_id": "00000000-0000-0000-0000-000000000759",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000b/exercises": {
+      "node_id": "00000000-0000-0000-0000-00010000000b",
       "role": "practice",
       "status": "insufficient",
       "required": 1,
@@ -1807,37 +1807,37 @@
       "exercises": [],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000759/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-000000000759",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000b/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-00010000000b",
       "exercises": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000759/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-000000000759",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000b/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-00010000000b",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000759/recommendations": {
-      "node_id": "00000000-0000-0000-0000-000000000759",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000b/recommendations": {
+      "node_id": "00000000-0000-0000-0000-00010000000b",
       "status": "searching",
       "recommendations": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000759/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000b/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "GET /concepts/00000000-0000-0000-0000-00000000075a/sources": {
-      "node_id": "00000000-0000-0000-0000-00000000075a",
+    "GET /concepts/00000000-0000-0000-0000-00010000000c/sources": {
+      "node_id": "00000000-0000-0000-0000-00010000000c",
       "status": "insufficient",
       "source_count": 0,
       "user_material_count": 0,
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075a/materials": {
-      "node_id": "00000000-0000-0000-0000-00000000075a",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000c/materials": {
+      "node_id": "00000000-0000-0000-0000-00010000000c",
       "files": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075a/exercises": {
-      "node_id": "00000000-0000-0000-0000-00000000075a",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000c/exercises": {
+      "node_id": "00000000-0000-0000-0000-00010000000c",
       "role": "practice",
       "status": "insufficient",
       "required": 1,
@@ -1845,40 +1845,40 @@
       "exercises": [],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075a/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-00000000075a",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000c/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-00010000000c",
       "exercises": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075a/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-00000000075a",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000c/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-00010000000c",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075a/recommendations": {
-      "node_id": "00000000-0000-0000-0000-00000000075a",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000c/recommendations": {
+      "node_id": "00000000-0000-0000-0000-00010000000c",
       "status": "searching",
       "recommendations": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075a/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000c/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "GET /concepts/00000000-0000-0000-0000-00000000075b/sources": {
-      "node_id": "00000000-0000-0000-0000-00000000075b",
+    "GET /concepts/00000000-0000-0000-0000-00010000000d/sources": {
+      "node_id": "00000000-0000-0000-0000-00010000000d",
       "status": "insufficient",
       "source_count": 0,
       "user_material_count": 0,
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075b/materials": {
-      "node_id": "00000000-0000-0000-0000-00000000075b",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000d/materials": {
+      "node_id": "00000000-0000-0000-0000-00010000000d",
       "files": [
         {
           "file_name": "Practice.txt",
           "status": "suggested",
           "pages": [
             {
-              "source_id": "00000000-0000-0000-0000-000000000766",
+              "source_id": "00000000-0000-0000-0000-000100000018",
               "page": 1,
               "confidence": 0.3,
               "method": "auto"
@@ -1887,8 +1887,8 @@
         }
       ]
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075b/exercises": {
-      "node_id": "00000000-0000-0000-0000-00000000075b",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000d/exercises": {
+      "node_id": "00000000-0000-0000-0000-00010000000d",
       "role": "practice",
       "status": "insufficient",
       "required": 1,
@@ -1896,37 +1896,37 @@
       "exercises": [],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075b/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-00000000075b",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000d/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-00010000000d",
       "exercises": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075b/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-00000000075b",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000d/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-00010000000d",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075b/recommendations": {
-      "node_id": "00000000-0000-0000-0000-00000000075b",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000d/recommendations": {
+      "node_id": "00000000-0000-0000-0000-00010000000d",
       "status": "searching",
       "recommendations": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075b/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000d/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "GET /concepts/00000000-0000-0000-0000-00000000075c/sources": {
-      "node_id": "00000000-0000-0000-0000-00000000075c",
+    "GET /concepts/00000000-0000-0000-0000-00010000000e/sources": {
+      "node_id": "00000000-0000-0000-0000-00010000000e",
       "status": "insufficient",
       "source_count": 0,
       "user_material_count": 0,
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075c/materials": {
-      "node_id": "00000000-0000-0000-0000-00000000075c",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000e/materials": {
+      "node_id": "00000000-0000-0000-0000-00010000000e",
       "files": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075c/exercises": {
-      "node_id": "00000000-0000-0000-0000-00000000075c",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000e/exercises": {
+      "node_id": "00000000-0000-0000-0000-00010000000e",
       "role": "practice",
       "status": "insufficient",
       "required": 1,
@@ -1934,40 +1934,40 @@
       "exercises": [],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075c/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-00000000075c",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000e/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-00010000000e",
       "exercises": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075c/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-00000000075c",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000e/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-00010000000e",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075c/recommendations": {
-      "node_id": "00000000-0000-0000-0000-00000000075c",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000e/recommendations": {
+      "node_id": "00000000-0000-0000-0000-00010000000e",
       "status": "searching",
       "recommendations": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075c/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000e/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "GET /concepts/00000000-0000-0000-0000-00000000075d/sources": {
-      "node_id": "00000000-0000-0000-0000-00000000075d",
+    "GET /concepts/00000000-0000-0000-0000-00010000000f/sources": {
+      "node_id": "00000000-0000-0000-0000-00010000000f",
       "status": "insufficient",
       "source_count": 0,
       "user_material_count": 0,
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075d/materials": {
-      "node_id": "00000000-0000-0000-0000-00000000075d",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000f/materials": {
+      "node_id": "00000000-0000-0000-0000-00010000000f",
       "files": [
         {
           "file_name": "Practice.txt",
           "status": "suggested",
           "pages": [
             {
-              "source_id": "00000000-0000-0000-0000-000000000766",
+              "source_id": "00000000-0000-0000-0000-000100000018",
               "page": 1,
               "confidence": 0.3,
               "method": "auto"
@@ -1976,8 +1976,8 @@
         }
       ]
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075d/exercises": {
-      "node_id": "00000000-0000-0000-0000-00000000075d",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000f/exercises": {
+      "node_id": "00000000-0000-0000-0000-00010000000f",
       "role": "practice",
       "status": "insufficient",
       "required": 1,
@@ -1985,40 +1985,40 @@
       "exercises": [],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075d/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-00000000075d",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000f/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-00010000000f",
       "exercises": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075d/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-00000000075d",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000f/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-00010000000f",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075d/recommendations": {
-      "node_id": "00000000-0000-0000-0000-00000000075d",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000f/recommendations": {
+      "node_id": "00000000-0000-0000-0000-00010000000f",
       "status": "searching",
       "recommendations": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075d/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-00010000000f/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "GET /concepts/00000000-0000-0000-0000-00000000075e/sources": {
-      "node_id": "00000000-0000-0000-0000-00000000075e",
+    "GET /concepts/00000000-0000-0000-0000-000100000010/sources": {
+      "node_id": "00000000-0000-0000-0000-000100000010",
       "status": "insufficient",
       "source_count": 0,
       "user_material_count": 0,
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075e/materials": {
-      "node_id": "00000000-0000-0000-0000-00000000075e",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000010/materials": {
+      "node_id": "00000000-0000-0000-0000-000100000010",
       "files": [
         {
           "file_name": "Practice.txt",
           "status": "suggested",
           "pages": [
             {
-              "source_id": "00000000-0000-0000-0000-000000000766",
+              "source_id": "00000000-0000-0000-0000-000100000018",
               "page": 1,
               "confidence": 0.3,
               "method": "auto"
@@ -2027,15 +2027,15 @@
         }
       ]
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075e/exercises": {
-      "node_id": "00000000-0000-0000-0000-00000000075e",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000010/exercises": {
+      "node_id": "00000000-0000-0000-0000-000100000010",
       "role": "practice",
       "status": "ready",
       "required": 1,
       "count": 1,
       "exercises": [
         {
-          "id": "c2dae7f9-7528-5526-afde-cddacd6ee379",
+          "id": "7020eda5-dd40-5119-95e9-bb5c09ca34e0",
           "origin": "user_material",
           "type": "short",
           "prompt": "Identify the stakeholders in a problem statement.",
@@ -2045,7 +2045,7 @@
           "auto_grade": false,
           "location": "Exercise 1:",
           "citation": {
-            "source_id": "00000000-0000-0000-0000-000000000766",
+            "source_id": "00000000-0000-0000-0000-000100000018",
             "resource_id": null,
             "title": "Practice.txt",
             "page": 1,
@@ -2057,37 +2057,37 @@
       ],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075e/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-00000000075e",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000010/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-000100000010",
       "exercises": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075e/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-00000000075e",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000010/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-000100000010",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075e/recommendations": {
-      "node_id": "00000000-0000-0000-0000-00000000075e",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000010/recommendations": {
+      "node_id": "00000000-0000-0000-0000-000100000010",
       "status": "searching",
       "recommendations": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075e/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000010/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "GET /concepts/00000000-0000-0000-0000-00000000075f/sources": {
-      "node_id": "00000000-0000-0000-0000-00000000075f",
+    "GET /concepts/00000000-0000-0000-0000-000100000011/sources": {
+      "node_id": "00000000-0000-0000-0000-000100000011",
       "status": "insufficient",
       "source_count": 0,
       "user_material_count": 0,
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075f/materials": {
-      "node_id": "00000000-0000-0000-0000-00000000075f",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000011/materials": {
+      "node_id": "00000000-0000-0000-0000-000100000011",
       "files": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075f/exercises": {
-      "node_id": "00000000-0000-0000-0000-00000000075f",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000011/exercises": {
+      "node_id": "00000000-0000-0000-0000-000100000011",
       "role": "practice",
       "status": "insufficient",
       "required": 1,
@@ -2095,37 +2095,37 @@
       "exercises": [],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075f/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-00000000075f",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000011/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-000100000011",
       "exercises": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075f/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-00000000075f",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000011/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-000100000011",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075f/recommendations": {
-      "node_id": "00000000-0000-0000-0000-00000000075f",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000011/recommendations": {
+      "node_id": "00000000-0000-0000-0000-000100000011",
       "status": "searching",
       "recommendations": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-00000000075f/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000011/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "GET /concepts/00000000-0000-0000-0000-000000000760/sources": {
-      "node_id": "00000000-0000-0000-0000-000000000760",
+    "GET /concepts/00000000-0000-0000-0000-000100000012/sources": {
+      "node_id": "00000000-0000-0000-0000-000100000012",
       "status": "insufficient",
       "source_count": 0,
       "user_material_count": 0,
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000760/materials": {
-      "node_id": "00000000-0000-0000-0000-000000000760",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000012/materials": {
+      "node_id": "00000000-0000-0000-0000-000100000012",
       "files": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000760/exercises": {
-      "node_id": "00000000-0000-0000-0000-000000000760",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000012/exercises": {
+      "node_id": "00000000-0000-0000-0000-000100000012",
       "role": "practice",
       "status": "insufficient",
       "required": 1,
@@ -2133,44 +2133,44 @@
       "exercises": [],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000760/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-000000000760",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000012/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-000100000012",
       "exercises": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000760/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-000000000760",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000012/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-000100000012",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000760/recommendations": {
-      "node_id": "00000000-0000-0000-0000-000000000760",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000012/recommendations": {
+      "node_id": "00000000-0000-0000-0000-000100000012",
       "status": "searching",
       "recommendations": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000760/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000012/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "GET /concepts/00000000-0000-0000-0000-000000000761/sources": {
-      "node_id": "00000000-0000-0000-0000-000000000761",
+    "GET /concepts/00000000-0000-0000-0000-000100000013/sources": {
+      "node_id": "00000000-0000-0000-0000-000100000013",
       "status": "insufficient",
       "source_count": 0,
       "user_material_count": 0,
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000761/materials": {
-      "node_id": "00000000-0000-0000-0000-000000000761",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000013/materials": {
+      "node_id": "00000000-0000-0000-0000-000100000013",
       "files": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000761/exercises": {
-      "node_id": "00000000-0000-0000-0000-000000000761",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000013/exercises": {
+      "node_id": "00000000-0000-0000-0000-000100000013",
       "role": "practice",
       "status": "ready",
       "required": 1,
       "count": 1,
       "exercises": [
         {
-          "id": "c2dae7f9-7528-5526-afde-cddacd6ee379",
+          "id": "7020eda5-dd40-5119-95e9-bb5c09ca34e0",
           "origin": "user_material",
           "type": "short",
           "prompt": "Identify the stakeholders in a problem statement.",
@@ -2180,7 +2180,7 @@
           "auto_grade": false,
           "location": "Exercise 1:",
           "citation": {
-            "source_id": "00000000-0000-0000-0000-000000000766",
+            "source_id": "00000000-0000-0000-0000-000100000018",
             "resource_id": null,
             "title": "Practice.txt",
             "page": 1,
@@ -2192,37 +2192,37 @@
       ],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000761/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-000000000761",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000013/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-000100000013",
       "exercises": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000761/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-000000000761",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000013/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-000100000013",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000761/recommendations": {
-      "node_id": "00000000-0000-0000-0000-000000000761",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000013/recommendations": {
+      "node_id": "00000000-0000-0000-0000-000100000013",
       "status": "searching",
       "recommendations": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000761/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000013/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "GET /concepts/00000000-0000-0000-0000-000000000762/sources": {
-      "node_id": "00000000-0000-0000-0000-000000000762",
+    "GET /concepts/00000000-0000-0000-0000-000100000014/sources": {
+      "node_id": "00000000-0000-0000-0000-000100000014",
       "status": "insufficient",
       "source_count": 0,
       "user_material_count": 0,
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000762/materials": {
-      "node_id": "00000000-0000-0000-0000-000000000762",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000014/materials": {
+      "node_id": "00000000-0000-0000-0000-000100000014",
       "files": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000762/exercises": {
-      "node_id": "00000000-0000-0000-0000-000000000762",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000014/exercises": {
+      "node_id": "00000000-0000-0000-0000-000100000014",
       "role": "practice",
       "status": "insufficient",
       "required": 1,
@@ -2230,40 +2230,40 @@
       "exercises": [],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000762/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-000000000762",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000014/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-000100000014",
       "exercises": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000762/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-000000000762",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000014/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-000100000014",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000762/recommendations": {
-      "node_id": "00000000-0000-0000-0000-000000000762",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000014/recommendations": {
+      "node_id": "00000000-0000-0000-0000-000100000014",
       "status": "searching",
       "recommendations": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000762/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000014/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "GET /concepts/00000000-0000-0000-0000-000000000763/sources": {
-      "node_id": "00000000-0000-0000-0000-000000000763",
+    "GET /concepts/00000000-0000-0000-0000-000100000015/sources": {
+      "node_id": "00000000-0000-0000-0000-000100000015",
       "status": "insufficient",
       "source_count": 0,
       "user_material_count": 0,
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000763/materials": {
-      "node_id": "00000000-0000-0000-0000-000000000763",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000015/materials": {
+      "node_id": "00000000-0000-0000-0000-000100000015",
       "files": [
         {
           "file_name": "Practice.txt",
           "status": "suggested",
           "pages": [
             {
-              "source_id": "00000000-0000-0000-0000-000000000766",
+              "source_id": "00000000-0000-0000-0000-000100000018",
               "page": 1,
               "confidence": 0.3,
               "method": "auto"
@@ -2272,8 +2272,8 @@
         }
       ]
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000763/exercises": {
-      "node_id": "00000000-0000-0000-0000-000000000763",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000015/exercises": {
+      "node_id": "00000000-0000-0000-0000-000100000015",
       "role": "practice",
       "status": "insufficient",
       "required": 1,
@@ -2281,40 +2281,40 @@
       "exercises": [],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000763/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-000000000763",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000015/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-000100000015",
       "exercises": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000763/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-000000000763",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000015/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-000100000015",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000763/recommendations": {
-      "node_id": "00000000-0000-0000-0000-000000000763",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000015/recommendations": {
+      "node_id": "00000000-0000-0000-0000-000100000015",
       "status": "searching",
       "recommendations": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000763/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000015/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "GET /concepts/00000000-0000-0000-0000-000000000764/sources": {
-      "node_id": "00000000-0000-0000-0000-000000000764",
+    "GET /concepts/00000000-0000-0000-0000-000100000016/sources": {
+      "node_id": "00000000-0000-0000-0000-000100000016",
       "status": "insufficient",
       "source_count": 0,
       "user_material_count": 0,
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000764/materials": {
-      "node_id": "00000000-0000-0000-0000-000000000764",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000016/materials": {
+      "node_id": "00000000-0000-0000-0000-000100000016",
       "files": [
         {
           "file_name": "Practice.txt",
           "status": "suggested",
           "pages": [
             {
-              "source_id": "00000000-0000-0000-0000-000000000766",
+              "source_id": "00000000-0000-0000-0000-000100000018",
               "page": 1,
               "confidence": 0.3,
               "method": "auto"
@@ -2323,15 +2323,15 @@
         }
       ]
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000764/exercises": {
-      "node_id": "00000000-0000-0000-0000-000000000764",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000016/exercises": {
+      "node_id": "00000000-0000-0000-0000-000100000016",
       "role": "practice",
       "status": "ready",
       "required": 1,
       "count": 1,
       "exercises": [
         {
-          "id": "c2dae7f9-7528-5526-afde-cddacd6ee379",
+          "id": "7020eda5-dd40-5119-95e9-bb5c09ca34e0",
           "origin": "user_material",
           "type": "short",
           "prompt": "Identify the stakeholders in a problem statement.",
@@ -2341,7 +2341,7 @@
           "auto_grade": false,
           "location": "Exercise 1:",
           "citation": {
-            "source_id": "00000000-0000-0000-0000-000000000766",
+            "source_id": "00000000-0000-0000-0000-000100000018",
             "resource_id": null,
             "title": "Practice.txt",
             "page": 1,
@@ -2353,27 +2353,27 @@
       ],
       "sources": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000764/exercises:review": {
-      "node_id": "00000000-0000-0000-0000-000000000764",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000016/exercises:review": {
+      "node_id": "00000000-0000-0000-0000-000100000016",
       "exercises": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000764/exercise-pointers": {
-      "node_id": "00000000-0000-0000-0000-000000000764",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000016/exercise-pointers": {
+      "node_id": "00000000-0000-0000-0000-000100000016",
       "pointers": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000764/recommendations": {
-      "node_id": "00000000-0000-0000-0000-000000000764",
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000016/recommendations": {
+      "node_id": "00000000-0000-0000-0000-000100000016",
       "status": "searching",
       "recommendations": []
     },
-    "GET /roadmap-nodes/00000000-0000-0000-0000-000000000764/resources": {
+    "GET /roadmap-nodes/00000000-0000-0000-0000-000100000016/resources": {
       "status": "searching",
       "resources": [],
       "gaps": []
     },
-    "POST /roadmaps/00000000-0000-0000-0000-000000000757/placement": {
-      "id": "00000000-0000-0000-0000-000000000779",
-      "roadmap_id": "00000000-0000-0000-0000-000000000757",
+    "POST /roadmaps/00000000-0000-0000-0000-000100000009/placement": {
+      "id": "00000000-0000-0000-0000-00010000002b",
+      "roadmap_id": "00000000-0000-0000-0000-000100000009",
       "status": "finished",
       "asked": 0,
       "max_questions": 10,
@@ -2381,25 +2381,25 @@
       "known": [],
       "unknown": [],
       "skipped": [
-        "00000000-0000-0000-0000-000000000758",
-        "00000000-0000-0000-0000-000000000759",
-        "00000000-0000-0000-0000-00000000075a",
-        "00000000-0000-0000-0000-00000000075b",
-        "00000000-0000-0000-0000-00000000075c",
-        "00000000-0000-0000-0000-00000000075d",
-        "00000000-0000-0000-0000-00000000075f",
-        "00000000-0000-0000-0000-000000000760",
-        "00000000-0000-0000-0000-000000000762",
-        "00000000-0000-0000-0000-000000000763"
+        "00000000-0000-0000-0000-00010000000a",
+        "00000000-0000-0000-0000-00010000000b",
+        "00000000-0000-0000-0000-00010000000c",
+        "00000000-0000-0000-0000-00010000000d",
+        "00000000-0000-0000-0000-00010000000e",
+        "00000000-0000-0000-0000-00010000000f",
+        "00000000-0000-0000-0000-000100000011",
+        "00000000-0000-0000-0000-000100000012",
+        "00000000-0000-0000-0000-000100000014",
+        "00000000-0000-0000-0000-000100000015"
       ],
       "total_minutes": 5088,
       "known_minutes": 0,
       "last_attempt": null
     },
-    "POST /reviews/00000000-0000-0000-0000-000000000769?rating=1": {
-      "item_id": "00000000-0000-0000-0000-000000000769",
+    "POST /reviews/00000000-0000-0000-0000-00010000001b?rating=1": {
+      "item_id": "00000000-0000-0000-0000-00010000001b",
       "user_id": "00000000-0000-0000-0000-000000000001",
-      "node_id": "00000000-0000-0000-0000-000000000758",
+      "node_id": "00000000-0000-0000-0000-00010000000a",
       "rating": 1,
       "due_at": "2026-11-23T09:01:00Z",
       "stability": 0.212,
@@ -2411,10 +2411,10 @@
       "scheduled_days": 0.0007,
       "retrievability": 1.0
     },
-    "POST /reviews/00000000-0000-0000-0000-000000000769?rating=2": {
-      "item_id": "00000000-0000-0000-0000-000000000769",
+    "POST /reviews/00000000-0000-0000-0000-00010000001b?rating=2": {
+      "item_id": "00000000-0000-0000-0000-00010000001b",
       "user_id": "00000000-0000-0000-0000-000000000001",
-      "node_id": "00000000-0000-0000-0000-000000000758",
+      "node_id": "00000000-0000-0000-0000-00010000000a",
       "rating": 2,
       "due_at": "2026-11-23T09:05:30Z",
       "stability": 1.2931,
@@ -2426,10 +2426,10 @@
       "scheduled_days": 0.0038,
       "retrievability": 1.0
     },
-    "POST /reviews/00000000-0000-0000-0000-000000000769?rating=3": {
-      "item_id": "00000000-0000-0000-0000-000000000769",
+    "POST /reviews/00000000-0000-0000-0000-00010000001b?rating=3": {
+      "item_id": "00000000-0000-0000-0000-00010000001b",
       "user_id": "00000000-0000-0000-0000-000000000001",
-      "node_id": "00000000-0000-0000-0000-000000000758",
+      "node_id": "00000000-0000-0000-0000-00010000000a",
       "rating": 3,
       "due_at": "2026-11-23T09:10:00Z",
       "stability": 2.3065,
@@ -2441,10 +2441,10 @@
       "scheduled_days": 0.0069,
       "retrievability": 1.0
     },
-    "POST /reviews/00000000-0000-0000-0000-000000000769?rating=4": {
-      "item_id": "00000000-0000-0000-0000-000000000769",
+    "POST /reviews/00000000-0000-0000-0000-00010000001b?rating=4": {
+      "item_id": "00000000-0000-0000-0000-00010000001b",
       "user_id": "00000000-0000-0000-0000-000000000001",
-      "node_id": "00000000-0000-0000-0000-000000000758",
+      "node_id": "00000000-0000-0000-0000-00010000000a",
       "rating": 4,
       "due_at": "2026-12-03T09:00:00Z",
       "stability": 8.2956,
