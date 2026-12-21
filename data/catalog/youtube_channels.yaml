@@ -1,0 +1,73 @@
+# Official university and open-education YouTube channels allowlist
+# (ADR 004: provider `youtube_university`, method api, per-video status.license).
+#
+# Policy:
+#   - Only official university and open-education channels belong in this file.
+#   - Each `channel_id` was read from the channel's public @handle page on 2026-12-21.
+#     Do the same before adding a channel, then set `verified: true`.
+#   - Metadata only, link-only, NO transcripts, refreshed within 30 days
+#     (YouTube API Services Developer Policies III.E.4).
+#   - Subject IDs must exist in `data/catalog/subjects.yaml`.
+channels:
+  - handle: "@mitocw"
+    channel_id: "UCEBb1b_L6zDS3xTUrIALZOw"
+    name: "MIT OpenCourseWare"
+    institution: "Massachusetts Institute of Technology"
+    level: undergrad
+    language: en
+    subjects: [ct, ds, os, ai, prog, ml, math.algebra, math.analysis, math.probability, physics.mechanics, physics.em]
+    verified: true  # handle page checked 2026-12-21
+
+  - handle: "@stanfordonline"
+    channel_id: "UCBa5G_ESCn8Yd4vw5U-gIcg"
+    name: "Stanford Online"
+    institution: "Stanford University"
+    level: undergrad
+    language: en
+    subjects: [ai, ml, db, ds, se, sec, math.algebra, math.probability]
+    verified: true  # handle page checked 2026-12-21
+
+  - handle: "@cs50"
+    channel_id: "UCcabW7890RKJzL968QWEykA"
+    name: "CS50"
+    institution: "Harvard University"
+    level: undergrad
+    language: en
+    subjects: [ct, prog, ds, db, ai, sec, se]
+    verified: true  # handle page checked 2026-12-21
+
+  - handle: "@YaleCourses"
+    channel_id: "UC4EY_qnSeAP1xGsh61eOoJA"
+    name: "YaleCourses"
+    institution: "Yale University"
+    level: undergrad
+    language: en
+    subjects: [physics.mechanics, physics.em, math.analysis]
+    verified: true  # handle page checked 2026-12-21
+
+  - handle: "@3blue1brown"
+    channel_id: "UCYO_jab_esuFRV4b17AJtAw"
+    name: "3Blue1Brown"
+    institution: "3Blue1Brown (Open Math Education)"
+    level: undergrad
+    language: en
+    subjects: [math.algebra, math.analysis, math.probability, ml]
+    verified: true  # handle page checked 2026-12-21
+
+  - handle: "@khanacademy"
+    channel_id: "UC4a-Gbdw7vOaccHmFo40b9g"
+    name: "Khan Academy"
+    institution: "Khan Academy"
+    level: k12
+    language: en
+    subjects: [k12.math, k12.physics, k12.it, math.algebra, math.analysis, math.probability]
+    verified: true  # handle page checked 2026-12-21
+
+  - handle: "@Computerphile"
+    channel_id: "UC9-y-6csu5WGm29I7JiwpnA"
+    name: "Computerphile"
+    institution: "University of Nottingham"
+    level: undergrad
+    language: en
+    subjects: [ct, ds, os, net, sec, ai, prog]
+    verified: true  # handle page checked 2026-12-21

@@ -6,18 +6,69 @@ died, and how the gap count moved after each ``fill_gaps`` or re-match run.
 """
 
 import json
+import logging
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
+
+from app.search.web import WebSearch
+from app.search.youtube import YouTubeSearch, youtube_api_key
 
 from .catalog_jobs import FILL, INGEST
 from .catalog_repository import REMATCH, gap_subjects, insufficient_nodes
 from .maintenance import DEAD_AFTER
 from .models import Job, Resource, Subject
 
+log = logging.getLogger(__name__)
+
 DEAD_SHOWN = 20  # dead links listed by name; the rest are only counted
 RUNS_SHOWN = 14  # recent gap runs, about two weeks of nights
+_PROVIDERS_LOGGED = False
+
+
+def provider_status() -> dict[str, dict[str, Any]]:
+    """Configured yes/no state for every search and catalog provider (never secrets)."""
+    web_ok = WebSearch().is_configured()
+    yt_ok = YouTubeSearch().is_configured()
+    yt_catalog_ok = bool(youtube_api_key())
+    return {
+        "catalog": {"configured": True, "requires_key": False, "kind": "search"},
+        "wikipedia": {"configured": True, "requires_key": False, "kind": "search"},
+        "wikibooks": {"configured": True, "requires_key": False, "kind": "search"},
+        "openstax": {"configured": True, "requires_key": False, "kind": "catalog+search"},
+        "openalex_works": {"configured": True, "requires_key": False, "kind": "search"},
+        "mit_ocw": {"configured": True, "requires_key": False, "kind": "catalog"},
+        "open_yale": {"configured": True, "requires_key": False, "kind": "catalog"},
+        "manual_yaml": {"configured": True, "requires_key": False, "kind": "catalog"},
+        "web": {"configured": web_ok, "requires_key": True, "kind": "search"},
+        "youtube": {"configured": yt_ok, "requires_key": True, "kind": "search"},
+        "youtube_university": {
+            "configured": yt_catalog_ok,
+            "requires_key": True,
+            "kind": "catalog",
+        },
+    }
+
+
+def log_provider_status(logger: logging.Logger | None = None) -> dict[str, dict[str, Any]]:
+    """Log configured ``yes``/``no`` per provider without ever logging API keys."""
+    status = provider_status()
+    summary = " ".join(
+        f"{name}={'yes' if info['configured'] else 'no'}" for name, info in status.items()
+    )
+    (logger or log).info("catalog_providers %s", summary)
+    return status
+
+
+def log_provider_status_once(logger: logging.Logger | None = None) -> dict[str, dict[str, Any]]:
+    """Log active providers once per worker process (safe to call from job handlers)."""
+    global _PROVIDERS_LOGGED
+    if not _PROVIDERS_LOGGED:
+        _PROVIDERS_LOGGED = True
+        return log_provider_status(logger)
+    return provider_status()
 
 
 def _result(job: Job) -> dict:
@@ -76,6 +127,7 @@ def catalog_health(db: Session, *, now: datetime, days: int) -> dict:
             ).all()
         ),
         "connectors": _connectors(db, since),
+        "providers": log_provider_status(),
         "dead_links": db.scalar(select(func.count()).select_from(Resource).where(dead)),
         "dead": [
             {"id": r.id, "title": r.title, "url": r.url, "http_status": r.http_status,

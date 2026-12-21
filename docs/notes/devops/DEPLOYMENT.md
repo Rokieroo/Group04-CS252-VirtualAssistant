@@ -133,9 +133,10 @@ In accordance with **ADR 002**, the staging infrastructure decouples frontend ho
    - `JWT_SECRET`: Random 32+ character secure secret string.
    - `LLM_PROVIDER`: `gemini` (or `fake` for mock responses).
    - `LLM_API_KEY`: Google Gemini API Key.
-   - `YOUTUBE_API_KEY`: YouTube Data API key for the resource finder (optional; empty disables the provider).
-   - `SEARCH_API_KEY`: Web search provider key for the resource finder (optional; empty disables the provider).
-   - `PROVIDER_DAILY_QUOTA` / `PROVIDER_LEARNER_DAILY_QUOTA`: daily calls per provider across all learners / per learner, e.g. `youtube=90,web=2000` (optional; unset is unlimited). Past a quota the worker answers from the catalog only; the admin cost dashboard shows each provider's calls, error rate and p95 latency, and warns when one fails more than 20% of its calls in an hour.
+   - `YOUTUBE_API_KEY`: YouTube Data API v3 key for live video search and the `youtube_university` catalog connector (optional; empty disables them; `GOOGLE_API_KEY` is ignored so Gemini keys cannot misfire).
+   - `WEB_SEARCH_API_KEY`: Serper API key for Google web search (optional; empty disables web search; legacy `SEARCH_API_KEY` is still accepted at lowest priority).
+   - `WEB_SEARCH_API_URL`: optional Serper-compatible endpoint (empty defaults to `https://google.serper.dev/search`).
+   - `PROVIDER_DAILY_QUOTA` / `PROVIDER_LEARNER_DAILY_QUOTA`: daily calls per provider across all learners / per learner, e.g. `youtube=80,web=2000` (optional; unset is unlimited). Past a quota the worker answers from the catalog only; the admin cost dashboard shows each provider's calls, error rate and p95 latency, and warns when one fails more than 20% of its calls in an hour.
 5. Set **Health Check Path**: `/api/v1/health`.
 6. Click **Create Web Service**. Render builds the image, executes database migrations, and exposes an endpoint such as `https://study-companion-api.onrender.com`.
 
@@ -145,7 +146,7 @@ Slow work (syllabus parsing, resource search) and the daily link check run in th
 
 1. On Render Dashboard: **New +** -> **Background Worker**, same repository and branch, **Runtime: Docker**.
 2. **Docker Command**: `python -m assistant.backend.worker`.
-3. **Environment Variables**: the same values as the API (at least `DATABASE_URL`, plus `LLM_*`, `YOUTUBE_API_KEY`, `SEARCH_API_KEY`, `PROVIDER_*_QUOTA`). An Environment Group shared by both services keeps them in one place.
+3. **Environment Variables**: the same values as the API (at least `DATABASE_URL`, plus `LLM_*`, `YOUTUBE_API_KEY`, `WEB_SEARCH_API_KEY`, `WEB_SEARCH_API_URL`, `PROVIDER_*_QUOTA`). An Environment Group shared by both services keeps them in one place.
 4. Deploy the API first: it applies migrations, the worker does not.
 5. Scale by adding instances; workers claim jobs atomically, and the daily link check is enqueued once per day however many run.
 
@@ -201,6 +202,32 @@ Requests are spaced per domain at `rate_limit_per_sec` and capped at 1,200 per d
 - **Health**: `GET /api/v1/admin/catalog/health?days=7` (also under `#costs`): insufficient nodes per subject, sources per status, connector failures, dead links and each gap run's before/after count.
 - **Copy the catalog to staging**: `python dev.py db snapshot-catalog --out catalog.json` on a machine with a verified catalog, then `python -m devcli db seed-catalog --file catalog.json` on staging (`docker compose exec api ...` locally). Only shared rows travel; a load merges by natural key and is safe to repeat. Sources whose checks are older than 30 days arrive as they are and the worker re-verifies them.
 - **Dev and CI**: `python dev.py db seed-catalog --sample` (Compose service `catalog-seed` runs it) loads `data/catalog/snapshots/csc10014-sample.json`, re-stamped as freshly checked by `seed:sample`. Never use `--sample` on staging.
+
+### Step 7: Enabling YouTube & Google Web Search (`YOUTUBE_API_KEY`, `WEB_SEARCH_API_KEY`)
+
+Out of the box, Pathly runs offline-safe with its internal catalog plus keyless open APIs (MIT OCW, OpenStax, Wikipedia, Wikibooks, OpenAlex). Set two optional keys to activate live Google web search, live YouTube search, and the `youtube_university` verified catalog connector:
+
+1. **YouTube Data API v3 (`YOUTUBE_API_KEY`)**
+   - In Google Cloud Console, enable **YouTube Data API v3** on a project and create an API key restricted to that API.
+   - Set `YOUTUBE_API_KEY` in `.env` (local Docker), `deploy/.env` (production Compose), or the shared Render Environment Group so **both** `api` and `worker` receive it.
+   - `GOOGLE_API_KEY` is intentionally **not** read by YouTube providers so a Gemini / `google-genai` key cannot misfire as a configured YouTube key.
+2. **Google Web Search via Serper (`WEB_SEARCH_API_KEY`)**
+   - **Why Serper (not Google Custom Search JSON API):** Google's Custom Search JSON API accepts no new customers and shuts down on **2027-01-01**. Pathly uses [Serper](https://serper.dev) (`https://google.serper.dev/search`) as its Google search provider.
+   - Create an API key at Serper and set `WEB_SEARCH_API_KEY` (optionally override the endpoint with `WEB_SEARCH_API_URL`). The legacy `SEARCH_API_KEY` name is still accepted at lowest priority, but prefer `WEB_SEARCH_API_KEY`.
+3. **Quotas**
+   - **YouTube Data API v3:** default free quota is **10,000 units/day**. Live `search.list` costs **100 units/call** (~100 calls/day max), whereas the `youtube_university` catalog connector uses `channels.list` + `playlists.list` + `playlistItems.list` + `videos.list` (**1 unit/call**, ~3 units per 50 videos). Set e.g. `PROVIDER_DAILY_QUOTA=youtube=80,web=2000` to keep daily headroom for catalog ingest.
+   - **Serper:** metered per query (~$0.001/query at list price after starter credits); bound spend with `PROVIDER_DAILY_QUOTA` and `PROVIDER_LEARNER_DAILY_QUOTA`.
+4. **Ingesting official university YouTube channels into the verified catalog**
+   - First review `data/catalog/youtube_channels.yaml` (confirm each `@handle` resolves to the official university channel, pin its `channel_id`, and set `verified: true`).
+   - Run the ingest command (locally or via `docker compose exec api ...`):
+
+     ```bash
+     python dev.py ai catalog-ingest --benchmark --connector youtube_university
+     ```
+
+     (Replace `--benchmark` with `--syllabus <syllabus_id_or_gold.json>` for one syllabus, or omit `--connector` to run all connectors. Without `YOUTUBE_API_KEY`, `youtube_university` is skipped cleanly with `missing_api_key`.)
+   - Once `YOUTUBE_API_KEY` is set, the worker's nightly `fill_gaps` and monthly refresh jobs also schedule `youtube_university` automatically and re-verify within 30 days (per YouTube Developer Policies III.E.4).
+   - Check which providers are active in worker/health logs (`catalog_providers ... web=yes/no youtube=yes/no youtube_university=yes/no`); keys are never printed.
 
 ## 4. Releases (#69)
 

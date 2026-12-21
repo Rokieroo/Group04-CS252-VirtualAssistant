@@ -637,7 +637,7 @@ def register(sub: argparse._SubParsersAction) -> None:
     ingest.add_argument(
         "--connector",
         action="append",
-        help="run only this connector (mit_ocw, openstax, open_yale, manual_yaml); repeatable",
+        help="run only this connector (mit_ocw, openstax, open_yale, manual_yaml, youtube_university); repeatable",
     )
     ingest.add_argument("--since", help="ISO date; connectors with modification dates skip older entries")
     ingest.add_argument(

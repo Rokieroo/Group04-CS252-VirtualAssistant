@@ -154,6 +154,10 @@ class _Upsert:
             # Keep proficiency updates separate from subject-retag detection so filling
             # a missing proficiency_level never strips LLM tags or semantic vectors.
             retag = _assign(row, metadata_values)
+            if row.ingested_at != self.now:
+                # Refresh timestamp for API freshness policies (e.g. YouTube <= 30 days)
+                # without counting an unchanged record as a metadata update.
+                row.ingested_at = self.now
             prof_changed = False
             if (
                 row.proficiency_level is None
@@ -298,6 +302,9 @@ def ingest(
         report.error = exc.reason
     except RateBudgetExceeded:
         report.error = "rate_budget"
+    skip_reason = getattr(connector, "last_skip_reason", None)
+    if skip_reason and report.error is None and report.records == 0:
+        report.skipped[skip_reason] += 1
     return report
 
 

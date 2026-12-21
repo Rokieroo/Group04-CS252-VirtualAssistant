@@ -1,9 +1,11 @@
 """One external web-search API adapter (spec 11.2).
 
-The default endpoint is Serper (a small JSON API that works well for
-Vietnamese and English queries).  Set ``WEB_SEARCH_API_URL`` to a compatible
-endpoint if the team chooses another vendor; response parsing also accepts the
-common Brave, Google Custom Search, and Tavily shapes.
+The default endpoint is Serper (``https://google.serper.dev/search``), which
+returns Google search results for Vietnamese and English queries.  Google's own
+Custom Search JSON API accepts no new customers and shuts down on 2027-01-01,
+so Serper is the Google search provider.  Set ``WEB_SEARCH_API_URL`` to a
+compatible endpoint if the team chooses another vendor; response parsing also
+accepts the common Brave, Google Custom Search, and Tavily shapes.
 """
 
 from __future__ import annotations
@@ -44,8 +46,8 @@ class WebSearch(SearchProvider):
         self.api_key = api_key
         self.endpoint = (
             endpoint
-            or os.getenv("WEB_SEARCH_API_URL")
-            or os.getenv("SERPER_API_URL")
+            or os.getenv("WEB_SEARCH_API_URL", "").strip()
+            or os.getenv("SERPER_API_URL", "").strip()
             or DEFAULT_WEB_SEARCH_URL
         )
         self.client = client
@@ -54,13 +56,14 @@ class WebSearch(SearchProvider):
         self.last_error: str | None = None
 
     def _key(self) -> str:
-        if self.api_key:
-            return self.api_key
+        if self.api_key and self.api_key.strip():
+            return self.api_key.strip()
         for name in (
             "WEB_SEARCH_API_KEY",
             "SERPER_API_KEY",
             "BRAVE_SEARCH_API_KEY",
             "TAVILY_API_KEY",
+            "SEARCH_API_KEY",
         ):
             value = os.getenv(name, "").strip()
             if value:

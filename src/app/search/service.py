@@ -264,16 +264,21 @@ class SearchService:
             return []
 
         # Catalog is quota-free and must be first, even if a caller supplied
-        # providers in another order.
+        # providers in another order. External providers are interleaved in
+        # round-robin order so later providers (YouTube, web search) are not
+        # truncated off by ``max_results`` after earlier free providers fill it.
         providers = sorted(
             self.providers,
             key=lambda provider: getattr(provider, "name", "").casefold() != "catalog",
         )
-        collected: list[Candidate] = []
+        catalog_collected: list[Candidate] = []
+        external_buckets: list[list[Candidate]] = []
         seen_urls: set[str] = set()
 
         for provider in providers:
             provider_name = getattr(provider, "name", "") or type(provider).__name__
+            is_catalog = provider_name.casefold() == "catalog"
+            bucket: list[Candidate] = catalog_collected if is_catalog else []
             provider_queries = self.last_queries
             if concept is not None and getattr(provider, "concept_lookup", False):
                 provider_queries = [concept] if concept else []  # nothing specific to look up
@@ -329,7 +334,17 @@ class SearchService:
                     if not url or url in seen_urls:
                         continue
                     seen_urls.add(url)
-                    collected.append(candidate)
+                    bucket.append(candidate)
+            if not is_catalog and bucket:
+                external_buckets.append(bucket)
+
+        collected = list(catalog_collected)
+        if external_buckets:
+            depth = max(len(bucket) for bucket in external_buckets)
+            for idx in range(depth):
+                for bucket in external_buckets:
+                    if idx < len(bucket):
+                        collected.append(bucket[idx])
 
         self.last_candidates = collected[: self.max_results]
         return self.last_candidates
