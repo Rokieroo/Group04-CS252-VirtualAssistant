@@ -727,6 +727,8 @@ def _build_roadmap(
     # Material uploaded before this roadmap existed is mapped onto it in the background.
     enqueue_mapping(db, course, now)
     db.commit()
+    if not data.nodes and syllabus is not None and topic_nodes:
+        _auto_schedule_roadmap(db, user, roadmap, nodes, now)
     return _roadmap_payload(
         roadmap,
         nodes,
