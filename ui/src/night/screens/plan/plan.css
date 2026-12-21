@@ -55,3 +55,6 @@ button.sess.pl-sess:focus-visible{outline:2px solid var(--lav);outline-offset:1p
 .lib-grid>.lib-row,.lib-grid>.lib-row:first-child{grid-template-columns:minmax(0,1fr);align-content:space-between;gap:12px;padding:16px;background:var(--glass);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(14px)}
 .lib-grid>.lib-row:hover{border-color:var(--line2)}
 .lib-actions{gap:6px}
+.pl-book-section{margin-top:20px}
+.pl-book-section:first-of-type{margin-top:0}
+.pl-book-heading{margin:0;font-size:15px;font-weight:600;line-height:1.35}
