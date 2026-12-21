@@ -158,31 +158,41 @@ def content_first(passages: Sequence[_P]) -> list[_P]:
     return sorted(passages, key=lambda p: is_overview_page(p.text, p.source_ref))
 
 
+_WORD_RE = re.compile(r"[^\W_]+")
+
 _POSITION_CHOICE_RE = re.compile(
     r"^\s*(?:"
-    r"all\s+of\s+the\s+above"
-    r"|none\s+of\s+the\s+above"
-    r"|both\s+[a-d]\s+and\s+[a-d]"
-    r"|tất\s+cả\s+(?:các\s+)?(?:đáp\s+án|phương\s+án|lựa\s+chọn|câu)\s+trên"
-    r"|không\s+có\s+(?:đáp\s+án|phương\s+án)\s+nào\s+(?:đúng|trên)"
-    r"|cả\s+[a-d]\s+và\s+[a-d]"
+    r"all\s+of\s+(?:the\s+above|these)(?:\s+(?:are|is)\s+(?:correct|true))?"
+    r"|none\s+of\s+(?:the\s+above|these)(?:\s+(?:are|is)\s+(?:correct|true))?"
+    r"|both\s+\(?[a-d]\)?\s+(?:and|&)\s+\(?[a-d]\)?(?:\s+(?:are|is)\s+(?:correct|true))?"
+    r"|neither\s+\(?[a-d]\)?\s+nor\s+\(?[a-d]\)?(?:\s+(?:are|is)\s+(?:correct|true))?"
+    r"|tất\s+cả\s+(?:(?:các\s+)?(?:đáp\s+án|phương\s+án|lựa\s+chọn|câu|ý)\s+trên"
+    r"(?:\s+đều\s+(?:đúng|sai))?|đều\s+(?:đúng|sai))"
+    r"|không\s+có\s+(?:đáp\s+án|phương\s+án|lựa\s+chọn|câu|ý)\s+nào\s+(?:đúng|trên)"
+    r"|cả\s+(?:\(?[a-d]\)?\s+và\s+\(?[a-d]\)?"
+    r"|(?:hai|2|3)\s+(?:đáp\s+án|phương\s+án|lựa\s+chọn|câu|ý)(?:\s+trên)?)"
+    r"(?:\s+đều\s+(?:đúng|sai))?"
     r")\s*[.!?]?\s*$",
     re.IGNORECASE,
 )
 
 
 def _choice_key(text: str) -> str:
-    """Fold case, Unicode width, whitespace, and trailing punctuation for choice dedupe."""
+    """Fold case, Unicode width, whitespace, and trailing prose punctuation for choice dedupe."""
     normalized = unicodedata.normalize("NFKC", text or "").casefold()
-    return " ".join(normalized.split()).strip(" .,:;!?")
+    collapsed = " ".join(normalized.split())
+    if not collapsed:
+        return ""
+    stripped = re.sub(r"(?<=[a-z\u00c0-\u1ef9]{2})[.,;:!?]+$", "", collapsed)
+    return stripped or collapsed
 
 
 _PLACEHOLDER_CHOICE_RE = re.compile(
     r"^\s*(?:"
-    r"n/?a|tbd|todo|none|other|unknown|null|undefined"
+    r"n/a|n\.a\.|not\s+applicable|tbd|todo|other"
     r"|option\s*[a-d1-4]|choice\s*[a-d1-4]"
     r"|đáp\s+án\s+(?:khác|[a-d1-4])|phương\s+án\s+(?:khác|[a-d1-4])"
-    r"|[-_.?…\s]+"
+    r"|(?:\.{2,}|-{2,}|_{2,}|\?{2,}|…+)"
     r")\s*[.!?]?\s*$",
     re.IGNORECASE,
 )
@@ -190,16 +200,16 @@ _PLACEHOLDER_CHOICE_RE = re.compile(
 
 def has_placeholder_choice(choices: Sequence[str]) -> bool:
     """True when any choice is a meaningless placeholder (e.g. N/A, TBD, Option A)."""
-    return any(bool(_PLACEHOLDER_CHOICE_RE.match(unicodedata.normalize("NFC", c or ""))) for c in choices)
+    return any(bool(_PLACEHOLDER_CHOICE_RE.match(unicodedata.normalize("NFKC", c or ""))) for c in choices)
 
 
-def is_weak_prompt(prompt: str) -> bool:
+def is_weak_prompt(prompt: str, *, min_words: int = 4) -> bool:
     """True when a prompt is too short or terse to assess real understanding."""
-    cleaned = unicodedata.normalize("NFC", prompt or "").strip()
+    cleaned = unicodedata.normalize("NFKC", prompt or "").strip()
     if len(cleaned) < 15:
         return True
-    words = [w for w in re.findall(r"[A-Za-z0-9À-ỹ]+", cleaned) if w]
-    return len(words) < 4
+    words = _WORD_RE.findall(cleaned)
+    return len(words) < min_words
 
 
 def has_duplicate_choices(choices: Sequence[str]) -> bool:
@@ -210,7 +220,7 @@ def has_duplicate_choices(choices: Sequence[str]) -> bool:
 
 def has_position_dependent_choice(choices: Sequence[str]) -> bool:
     """True when any choice refers to option order (unsafe when choices are shuffled)."""
-    return any(bool(_POSITION_CHOICE_RE.match(unicodedata.normalize("NFC", c or ""))) for c in choices)
+    return any(bool(_POSITION_CHOICE_RE.match(unicodedata.normalize("NFKC", c or ""))) for c in choices)
 
 
 __all__ = [

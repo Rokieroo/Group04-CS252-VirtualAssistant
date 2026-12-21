@@ -524,7 +524,8 @@ def verify_grounded_question(
         return None
 
     prompt = str(candidate.get("prompt") or "").strip()
-    if len(prompt) < 10 or (kind in CHOICE_KINDS and is_weak_prompt(prompt)):
+    min_words = 3 if kind == "true_false" else 4
+    if len(prompt) < 10 or (kind in CHOICE_KINDS and is_weak_prompt(prompt, min_words=min_words)):
         return None
 
     quote = str(candidate.get("quote") or "").strip()
