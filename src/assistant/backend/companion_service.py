@@ -17,16 +17,22 @@ from sqlalchemy.orm import Session
 
 from app.companion import (
     DAILY_CHAT_LIMIT_MINUTES,
+    AvailabilityWindow,
     Companion,
+    CompanionAction,
     CompanionContext,
+    CurrentSettings,
     NextSession,
     PendingTask,
     companion_mode,
     compute_daily_chat_minutes,
     compute_triggers,
     compute_unlocks,
+    detect_action_language,
+    format_action_confirmation_reply,
     girlfriend_access_state,
     girlfriend_mode_allowed,
+    parse_companion_actions,
 )
 from app.companion.chat import ProviderTimeout, ProviderUnavailable
 from app.companion.mina import mina_language
@@ -35,9 +41,35 @@ from app.planner import minutes
 from app.safety import SAFE_REDACTION_MESSAGE, build_crisis_reply
 
 from .companion_context import _live_context_snapshot
-from .models import ChatMessage, Course, Roadmap, RoadmapNode, ScheduleEntry, Task, User
+from .models import (
+    Availability,
+    ChatMessage,
+    Course,
+    Roadmap,
+    RoadmapNode,
+    ScheduleEntry,
+    Task,
+    User,
+)
 from .planning_service import _to_study, progress_report
-from .schemas import ChatOut, ChatRequest, CompanionStatusOut
+from .schemas import (
+    ActionDiffOut,
+    AddBusyBlockActionOut,
+    AddBusyBlockActionPayload,
+    AvailabilityWindowPayload,
+    ChatOut,
+    ChatRequest,
+    CompanionActionOut,
+    CompanionStatusOut,
+    ReplanScheduleActionOut,
+    ReplanScheduleActionPayload,
+    SetAvailabilityActionOut,
+    SetAvailabilityActionPayload,
+    UpdatePreferencesActionOut,
+    UpdatePreferencesActionPayload,
+    UpdateProfileActionOut,
+    UpdateProfileActionPayload,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -399,6 +431,90 @@ def _format_roadmap_proposal_reply(
     )
 
 
+_GUARD_REASONS_BLOCKING_ACTIONS = frozenset(
+    {"mina_scope", "mina_identity", "mina_boundary", "mina_greeting"}
+)
+
+
+def _current_user_settings(db: Session, user: User) -> CurrentSettings:
+    availability_rows = db.scalars(
+        select(Availability)
+        .where(Availability.user_id == user.id)
+        .order_by(Availability.starts_at)
+    ).all()
+    return CurrentSettings(
+        language=user.language,
+        personality=user.personality,
+        weekly_reminder=bool(user.weekly_reminder),
+        guide_enabled=bool(user.guide_enabled),
+        weekly_hours=user.weekly_hours,
+        max_daily_minutes=user.max_daily_minutes,
+        account_level=user.account_level,
+        availability=tuple(
+            AvailabilityWindow(starts_at=row.starts_at, ends_at=row.ends_at)
+            for row in availability_rows
+        ),
+    )
+
+
+def _serialize_companion_actions(
+    actions: tuple[CompanionAction, ...],
+) -> list[CompanionActionOut]:
+    serialized: list[CompanionActionOut] = []
+    for action in actions:
+        changes = [
+            ActionDiffOut(label=diff.label, before=diff.before, after=diff.after)
+            for diff in action.changes
+        ]
+        if action.kind == "update_preferences":
+            serialized.append(
+                UpdatePreferencesActionOut(
+                    title=action.title,
+                    changes=changes,
+                    payload=UpdatePreferencesActionPayload(**action.payload),
+                )
+            )
+        elif action.kind == "update_profile":
+            serialized.append(
+                UpdateProfileActionOut(
+                    title=action.title,
+                    changes=changes,
+                    payload=UpdateProfileActionPayload(**action.payload),
+                )
+            )
+        elif action.kind == "add_busy_block":
+            serialized.append(
+                AddBusyBlockActionOut(
+                    title=action.title,
+                    changes=changes,
+                    payload=AddBusyBlockActionPayload(**action.payload),
+                )
+            )
+        elif action.kind == "set_availability":
+            serialized.append(
+                SetAvailabilityActionOut(
+                    title=action.title,
+                    changes=changes,
+                    payload=SetAvailabilityActionPayload(
+                        windows=[
+                            AvailabilityWindowPayload(**w)
+                            for w in action.payload["windows"]
+                        ],
+                        keep_sessions=bool(action.payload.get("keep_sessions", False)),
+                    ),
+                )
+            )
+        elif action.kind == "replan_schedule":
+            serialized.append(
+                ReplanScheduleActionOut(
+                    title=action.title,
+                    changes=changes,
+                    payload=ReplanScheduleActionPayload(**action.payload),
+                )
+            )
+    return serialized
+
+
 def companion_reply(
     db: Session,
     user: User,
@@ -463,7 +579,32 @@ def companion_reply(
     except ProviderUnavailable as exc:
         raise HTTPException(503, "Pathly could not reach the chat model. Your message was not sent. Please try again.") from exc
     reply_text = reply.text
-    if mode != "girlfriend" and _has_direct_roadmap_personalize_intent(data.message or ""):
+    proposed_actions: list[CompanionActionOut] = []
+    handled_by_action = False
+    if reply.fallback_reason not in _GUARD_REASONS_BLOCKING_ACTIONS:
+        current_settings = _current_user_settings(db, user)
+        parsed = parse_companion_actions(
+            data.message or "",
+            current_settings,
+            now.astimezone(ZoneInfo(user.timezone)),
+            user.timezone,
+        )
+        if parsed.actions:
+            action_lang = detect_action_language(data.message or "", current_settings)
+            reply_text = format_action_confirmation_reply(parsed.actions, action_lang)
+            proposed_actions = _serialize_companion_actions(parsed.actions)
+            handled_by_action = True
+        elif parsed.settings_redirect:
+            reply_text = parsed.settings_redirect
+            handled_by_action = True
+        elif parsed.clarification:
+            reply_text = parsed.clarification
+            handled_by_action = True
+    if (
+        not handled_by_action
+        and mode != "girlfriend"
+        and _has_direct_roadmap_personalize_intent(data.message or "")
+    ):
         target_course, owned_courses = _resolve_proposal_course(db, user, data)
         if target_course is None:
             if len(owned_courses) > 1:
@@ -525,6 +666,7 @@ def companion_reply(
         reply=reply_text,
         provider=reply.provider,
         fallback_reason=reply.fallback_reason,
+        actions=proposed_actions,
     )
 
 

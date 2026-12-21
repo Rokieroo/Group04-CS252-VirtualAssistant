@@ -43,8 +43,83 @@ export type Report = {
   total_tasks: number; completed_tasks: number; planned_minutes: number; completed_minutes: number;
   missed_sessions: number; completion_percent: number; start_date: string; end_date: string;
 };
-export type Message = { id: string; role: "user" | "assistant"; content: string };
-export type ChatReply = { reply: string; provider: "llm" | "offline"; fallback_reason: string | null; safety_flag?: boolean };
+export type CompanionActionDiff = {
+  label: string;
+  before: string;
+  after: string;
+};
+export type UpdatePreferencesActionPayload = {
+  guide_enabled?: boolean | null;
+  weekly_reminder?: boolean | null;
+  weekly_hours?: number | null;
+  max_daily_minutes?: number | null;
+};
+export type UpdateProfileActionPayload = {
+  language?: Language | null;
+  personality?: Personality | null;
+};
+export type AddBusyBlockActionPayload = {
+  title: string;
+  starts_at: string;
+  ends_at: string;
+};
+export type SetAvailabilityActionPayload = {
+  windows: Array<{ starts_at: string; ends_at: string }>;
+  keep_sessions?: boolean;
+};
+export type ReplanScheduleActionPayload = {
+  starts_at: string;
+  ends_at: string;
+  max_session_minutes?: number;
+  min_session_minutes?: number;
+  daily_limit_minutes?: number;
+  weekly_limit_minutes?: number;
+  commit?: boolean;
+};
+export type CompanionAction =
+  | {
+      kind: "update_preferences";
+      title: string;
+      changes: CompanionActionDiff[];
+      payload: UpdatePreferencesActionPayload;
+    }
+  | {
+      kind: "update_profile";
+      title: string;
+      changes: CompanionActionDiff[];
+      payload: UpdateProfileActionPayload;
+    }
+  | {
+      kind: "add_busy_block";
+      title: string;
+      changes: CompanionActionDiff[];
+      payload: AddBusyBlockActionPayload;
+    }
+  | {
+      kind: "set_availability";
+      title: string;
+      changes: CompanionActionDiff[];
+      payload: SetAvailabilityActionPayload;
+    }
+  | {
+      kind: "replan_schedule";
+      title: string;
+      changes: CompanionActionDiff[];
+      payload: ReplanScheduleActionPayload;
+    };
+export type Message = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  actions?: CompanionAction[];
+};
+export type ChatReply = {
+  reply: string;
+  provider: "llm" | "offline";
+  fallback_reason: string | null;
+  safety_flag?: boolean;
+  actions?: CompanionAction[];
+};
 export type CompanionScene = { id: string; title: string; description: string; unlocked: boolean };
 export type CompanionUnlocks = {
   unlocked_count: number;

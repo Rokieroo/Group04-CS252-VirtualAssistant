@@ -1,5 +1,16 @@
 """Companion: motivating, grounded chat by mode and personality (spec 6.1)."""
 
+from app.companion.actions import (
+    ActionDiff,
+    ActionKind,
+    ActionParseResult,
+    AvailabilityWindow,
+    CompanionAction,
+    CurrentSettings,
+    detect_action_language,
+    format_action_confirmation_reply,
+    parse_companion_actions,
+)
 from app.companion.chat import (
     ChatProvider,
     Companion,
@@ -31,10 +42,16 @@ __all__ = [
     "MODES",
     "PERSONALITIES",
     "SYSTEM_PROMPT",
+    "ActionDiff",
+    "ActionKind",
+    "ActionParseResult",
+    "AvailabilityWindow",
     "ChatProvider",
     "Companion",
+    "CompanionAction",
     "CompanionContext",
     "CompanionReply",
+    "CurrentSettings",
     "InsightTone",
     "NextSession",
     "PendingTask",
@@ -45,6 +62,9 @@ __all__ = [
     "compute_triggers",
     "compute_unlocks",
     "daily_limit_reply",
+    "detect_action_language",
+    "format_action_confirmation_reply",
     "girlfriend_access_state",
     "girlfriend_mode_allowed",
+    "parse_companion_actions",
 ]

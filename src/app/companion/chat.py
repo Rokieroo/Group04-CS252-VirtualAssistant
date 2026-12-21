@@ -24,11 +24,14 @@ from app.companion.mina import (
     SCOPE_REPLY,
     MinaLanguage,
     companion_safety_violation,
+    has_unchosen_vietnamese_pronoun,
     matches_mina_language,
     mina_greeting,
     mina_language,
     mina_reply_violation,
     outside_mina_scope,
+    replace_unchosen_vietnamese_pronouns,
+    resolve_vietnamese_pronouns,
 )
 from app.companion.offline import (
     MOOD_NOTES,
@@ -327,6 +330,10 @@ class Companion:
         else:
             in_tok, out_tok, cost = None, None, None
         text = text[:MAX_REPLY_CHARS]
+        pronouns = resolve_vietnamese_pronouns(message, context.history)
+        # Names and titles from the learner's data may contain "Anh" without addressing anyone.
+        names = [context.name, *_snapshot_titles(context.facts())] if language == "vi" else []
+        correction: str | None = None
         if (
             not is_girlfriend
             and context.language is None
@@ -336,7 +343,16 @@ class Companion:
         ):
             # An earlier message in the other language can pull the whole reply along (#578):
             # ask once for the same reply in the language of this message.
-            rewritten = self._in_language(context, message, language, text)
+            name = "Vietnamese" if language == "vi" else "English"
+            correction = f"Write that same reply entirely in {name}."
+        elif language == "vi" and has_unchosen_vietnamese_pronoun(text, pronouns, names):
+            correction = (
+                "Viết lại đúng câu trả lời đó, giữ nguyên nội dung, nhưng tự xưng "
+                f'"{pronouns.self_term}" và gọi người học là "{pronouns.user_term}".'
+            )
+        if correction is not None:
+            # At most one retry a turn, whichever rule asked for it.
+            rewritten = self._rewrite(context, message, language, text, correction)
             if rewritten is not None:
                 text = rewritten
                 usage = getattr(self.provider, "last_usage", None)
@@ -344,6 +360,8 @@ class Companion:
                     in_tok = (in_tok or 0) + usage[0]
                     out_tok = (out_tok or 0) + usage[1]
                     cost = None if cost is None or usage[2] is None else cost + usage[2]
+        if language == "vi":
+            text = replace_unchosen_vietnamese_pronouns(text, pronouns, names)
         if is_girlfriend:
             violation = mina_reply_violation(text)
             if violation is not None:
@@ -393,17 +411,21 @@ class Companion:
             cost_usd=cost,
         )
 
-    def _in_language(
-        self, context: CompanionContext, message: str, language: MinaLanguage, text: str
+    def _rewrite(
+        self,
+        context: CompanionContext,
+        message: str,
+        language: MinaLanguage,
+        text: str,
+        correction: str,
     ) -> str | None:
-        """The reply written again in ``language``, or None when that did not work either."""
-        name = "Vietnamese" if language == "vi" else "English"
+        """The reply written again after ``correction``, or None when it is not usable."""
         try:
             rewritten = self.provider.complete(
                 [
                     *self._messages(context, message, language),
                     {"role": "assistant", "content": text},
-                    {"role": "user", "content": f"Write that same reply entirely in {name}."},
+                    {"role": "user", "content": correction},
                 ]
             )[:MAX_REPLY_CHARS]
         except ProviderUnavailable:
@@ -436,6 +458,13 @@ class Companion:
                 "Use Vietnamese pronouns only in Vietnamese replies."
             )
             system.extend((COMMON_PROMPT, language_prompt))
+        if language == "vi":
+            pair = resolve_vietnamese_pronouns(message, context.history)
+            system.append(
+                f'In Vietnamese, call yourself "{pair.self_term}" and the learner '
+                f'"{pair.user_term}" for this whole turn, even if earlier assistant replies '
+                "used another pair. Never guess the learner's gender."
+            )
         safe_message = (message or "")[:MAX_REPLY_CHARS]
         return [
             {"role": "system", "content": "\n".join(system)},

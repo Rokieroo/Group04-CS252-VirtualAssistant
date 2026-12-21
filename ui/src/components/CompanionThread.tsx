@@ -30,6 +30,8 @@ type Props = {
   onMoodChange?: (mood: string) => void;
   /** Mood chosen outside the composer (e.g. Mina's options menu); hides the picker. */
   mood?: string;
+  /** Optional renderer for session-only confirmation cards beneath an assistant message. */
+  renderMessageActions?: (message: Message) => ReactNode;
 };
 
 export function CompanionThread({
@@ -51,6 +53,7 @@ export function CompanionThread({
   starterPrompts,
   onMoodChange,
   mood: outsideMood,
+  renderMessageActions,
 }: Props) {
   const chatEnd = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -143,6 +146,7 @@ export function CompanionThread({
           <div key={message.id} className={`workspace-message ${message.role}`}>
             <b>{message.role === "user" ? "You" : name}</b>
             <p>{message.content}</p>
+            {message.role === "assistant" && renderMessageActions?.(message)}
           </div>
         ))}
         {typing && (

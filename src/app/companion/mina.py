@@ -1,6 +1,8 @@
 """Language selection and scope checks for Mina's conversations."""
 
 import re
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Literal
 from unicodedata import combining, normalize
 
@@ -450,3 +452,351 @@ def matches_mina_language(reply: str, language: MinaLanguage) -> bool:
         and bool(_ENGLISH_WORD.search(reply.casefold()))
         and not _VIETNAMESE_ADDRESS.search(reply.casefold())
     )
+
+
+# ---------------------------------------------------------------------------
+# Vietnamese pronoun resolution, detection, and careful fallback replacement.
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class VietnamesePronouns:
+    """Resolved Vietnamese pronoun pair (Mina's self-reference, learner address)."""
+
+    self_term: Literal["mình", "em", "chị", "anh"] = "mình"
+    user_term: Literal["bạn", "anh", "em", "chị"] = "bạn"
+
+
+DEFAULT_VIETNAMESE_PRONOUNS = VietnamesePronouns("mình", "bạn")
+
+_VI_DIACRITIC_RE = re.compile(r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]")
+_UNACCENTED_VI_CUE_RE = re.compile(
+    r"\b(?:chao|cam on|hom nay|hom qua|ngay mai|minh|ban|giup|khong|nhe|nha|nhi|"
+    r"met|vui|buon|hoc|xong|roi|qua|lam|oi|goi|xung|dung|thoi|ke|chuyen|khoe)\b"
+)
+
+# Exclusions: words containing anh / em / chị that are NOT address or self pronouns.
+_NON_ADDRESS_CASE_SENSITIVE_RE = re.compile(
+    r"\bEM\b"
+    r"|\b(?:Minh|Lan|Tuấn|Quốc|Hải|Ngọc|Đức|Việt|Hoàng|Thảo|Phương|Quỳnh|Khánh|"
+    r"Bảo|Gia|Nhật|Thế|Hồng|Mai|Linh|Tú|Kiều|Trâm|Tâm|Vân|Hà|Huy|Duy|Nam|Đình|"
+    r"Trung|Xuân|Kim|Thanh)\s+Anh\b"
+)
+_NON_ADDRESS_VI_RE = re.compile(
+    r"(?:"
+    r"\b(?:tiếng|tieng|nước|nuoc|người|nguoi|vương quốc|vuong quoc|đế quốc|de quoc|"
+    r"bảng|bang|môn|mon|bài|bai|từ|tu|chữ|chu|sách|sach|lớp|lop|thi|học|hoc|"
+    r"dịch(?:\s+sang)?|dich(?:\s+sang)?|nói|noi|viết|viet|bằng|bang|sang)\s+anh\b"
+    r"|\banh\s+(?:văn|van|ngữ|ngu|hùng|hung|dũng|dung|minh|tài|tai|tuấn|tuan|quốc|quoc|mỹ|my)\b"
+    r"|\b(?:anh\s*[-–/]\s*(?:việt|viet)|(?:việt|viet)\s*[-–/]\s*anh)\b"
+    r"|\b(?:tinh|tinh)\s+anh\b"
+    r"|\b(?:đàn|dan)\s+(?:anh|chị|chi|em)\b"
+    r"|\b(?:trẻ|tre)\s+em\b"
+    r"|\bem\s+(?:bé|be|nhỏ|nho|út|ut|gái|gai|trai|ruột|ruot|họ|ho|dâu|dau|rể|re|"
+    r"ấy|ay|ta|kia|đó|do|này|nay)\b"
+    r"|\banh\s+(?:trai|ruột|ruot|cả|ca|hai|ba|tư|tu|họ|ho|rể|re|"
+    r"ấy|ay|ta|kia|đó|do|này|nay|bạn|ban|em|chị|chi)\b"
+    r"|\b(?:chị|chi)\s+(?:gái|gai|ruột|ruot|cả|ca|hai|ba|họ|ho|dâu|dau|"
+    r"ấy|ay|ta|kia|đó|do|này|nay|em)\b"
+    r"|\b(?:ông|ong|thằng|thang|người|nguoi|cậu|cau|bác|bac)\s+anh\b"
+    r"|\b(?:cô|co|thằng|thang|đứa|dua|người|nguoi|bé|be|chú|chu)\s+em\b"
+    r"|\b(?:bà|ba|cô|co|người|nguoi)\s+(?:chị|chi)\b"
+    r"|\b(?:anh|chị|chi|em)\s+(?:(?:của|cua)\s+)?(?:mình|minh|tôi|toi|tớ|to|"
+    r"bạn|ban|cậu|cau|họ|ho|nó|no|nhà\s+mình|nha\s+minh|nhà\s+bạn|nha\s+ban)\b"
+    r"|(?:\d+(?:\.\d+)?)\s*em\b"
+    r"|\b(?:đơn vị|don vi|thẻ|the|thuật toán|thuat toan|sóng|song|mô hình|mo hinh)\s+em\b"
+    r"|['’]em\b"
+    r"|\bchi[-\s]?(?:square|squared|test)\b"
+    r")",
+    re.IGNORECASE,
+)
+
+# Explicit reset to neutral mình/bạn (checked on NFC-lowercased text with quotes unwrapped).
+_NEUTRAL_RESET_RE = re.compile(
+    r"(?:"
+    r"\b(?:gọi|goi|xưng(?:\s+hô)?|xung(?:\s+ho)?|cứ gọi|cu goi|chỉ gọi|chi goi)\s+"
+    r"(?:mình|minh|tôi|toi|tớ|to|nhau)?\s*(?:là|la|bằng|bang)?\s*"
+    r"(?:mình\s*[/,\-–\s]\s*bạn|minh\s*[/,\-–\s]\s*ban|"
+    r"bạn\s*[/,\-–\s]\s*mình|ban\s*[/,\-–\s]\s*minh|"
+    r"bạn|ban)(?:\s+(?:thôi|thoi|nhé|nhe|nha|đi|di|nhỉ|nhi))?\b"
+    r"|\b(?:đừng|dung|không cần|khong can|khỏi|khoi|thôi đừng|thoi dung)\s+"
+    r"(?:gọi|goi|xưng|xung)(?:\s+(?:mình|minh|tôi|toi|tớ|to))?\s+"
+    r"(?:là|la)?\s*(?:anh|em|chị|chi)\b"
+    r"|\b(?:mình|minh|tôi|toi|tớ|to)\s+(?:không|khong)\s+(?:phải|phai)\s+"
+    r"(?:là|la)?\s*(?:anh|chị|chi|em)\b"
+    r"|\b(?:xưng|xung|dùng|dung)\s+(?:mình|minh)\s*(?:/|-|và|va|với|voi)\s*(?:bạn|ban)\b"
+    r")"
+)
+
+_EXPLICIT_USER_ANH_RE = re.compile(
+    r"\b(?:gọi|goi)\s+(?:mình|minh|tôi|toi|anh)?\s*(?:là|la)\s+anh\b"
+    r"|\b(?:xưng|xung)\s+em\s+(?:gọi|goi|với|voi)\s+anh\b"
+    r"|\b(?:xưng|xung)\s+anh\s*[/,\-–\s]\s*em\b"
+)
+_EXPLICIT_USER_CHI_RE = re.compile(
+    r"\b(?:gọi|goi)\s+(?:mình|minh|tôi|toi|chị)?\s*(?:là|la)\s+chị\b"
+    r"|\b(?:xưng|xung)\s+em\s+(?:gọi|goi|với|voi)\s+chị\b"
+    r"|\b(?:xưng|xung)\s+chị\s*[/,\-–\s]\s*em\b"
+)
+_EXPLICIT_USER_EM_WITH_ANH_RE = re.compile(
+    r"\b(?:gọi|goi)\s+(?:mình|minh|tôi|toi|em)?\s*(?:là|la)\s+em\b.*\b(?:xưng|xung)\s+anh\b"
+    r"|\b(?:xưng|xung)\s+anh\s+(?:gọi|goi|với|voi)\s+em\b"
+)
+_EXPLICIT_USER_EM_RE = re.compile(
+    r"\b(?:gọi|goi)\s+(?:mình|minh|tôi|toi|em)?\s*(?:là|la)\s+em\b"
+    r"|\b(?:xưng|xung)\s+chị\s+(?:gọi|goi|với|voi)\s+em\b"
+)
+
+# Direct address toward Mina in user messages.
+_USER_CALLS_MINA_CHI_RE = re.compile(
+    r"\b(?:chào|chao|cảm ơn|cam on|nhờ|nho|hỏi|hoi|giúp|giup)\s+chị\b"
+    r"|\bchị\s+(?:ơi|oi|mina|à|a|nhé|nhe|nha|có thể|co the|giúp|giup|kể|ke|khỏe|khoe|thế nào|the nao)\b"
+)
+_USER_CALLS_MINA_CHI_UNACCENTED_RE = re.compile(
+    r"\b(?:chao|cam on|nho|hoi|giup)\s+chi\b"
+    r"|\bchi\s+(?:oi|mina|nhe|nha|co the|giup|ke|khoe|the nao)\b"
+)
+_USER_CALLS_MINA_ANH_RE = re.compile(
+    r"\b(?:chào|chao|cảm ơn|cam on|nhờ|nho|hỏi|hoi)\s+anh\b"
+    r"|\banh\s+(?:ơi|oi|mina|có thể|co the|giúp|giup|kể|ke|khỏe|khoe|thế nào|the nao)\b"
+)
+_USER_CALLS_MINA_EM_RE = re.compile(
+    r"\b(?:chào|chao|cảm ơn|cam on|nhờ|nho|hỏi|hoi)\s+em\b"
+    r"|\bem\s+(?:ơi|oi|mina|khỏe|khoe|thế nào|the nao|có thể|co the|kể|ke|giúp|giup)\b"
+    r"|\b(?:nhé|nhe|nha|nhỉ|nhi|nè|ne|à|a|ạ|đi|di)\s+em(?=\s*[,!?.…:;)]|$)"
+)
+
+
+def _find_protected_spans(
+    text: str, protected_terms: Sequence[str] = ()
+) -> list[tuple[int, int]]:
+    """Return character spans in ``text`` that must never count as gendered address."""
+    spans: list[tuple[int, int]] = []
+    for match in _NON_ADDRESS_CASE_SENSITIVE_RE.finditer(text):
+        spans.append(match.span())
+    for match in _NON_ADDRESS_VI_RE.finditer(text):
+        spans.append(match.span())
+    for term in protected_terms:
+        cleaned = (term or "").strip()
+        if not cleaned:
+            continue
+        flags = 0 if cleaned.casefold() in {"anh", "em", "chị"} else re.IGNORECASE
+        for match in re.finditer(rf"(?<!\w){re.escape(cleaned)}(?!\w)", text, flags=flags):
+            spans.append(match.span())
+    return spans
+
+
+def _mask_spans(text: str, spans: list[tuple[int, int]]) -> str:
+    if not spans:
+        return text
+    chars = list(text)
+    for start, end in spans:
+        for idx in range(start, end):
+            chars[idx] = " "
+    return "".join(chars)
+
+
+def _is_vietnamese_user_message(text: str) -> bool:
+    if _VI_DIACRITIC_RE.search(text.casefold()):
+        return True
+    if mina_language(text) == "vi":
+        return True
+    folded = _fold(text)
+    vi_hits = len(_UNACCENTED_VI_CUE_RE.findall(folded))
+    en_hits = len(_ENGLISH_WORD.findall(text.casefold()))
+    return vi_hits >= 2 and vi_hits >= en_hits
+
+
+def _pronoun_choice_in_user_message(raw_message: str) -> VietnamesePronouns | None:
+    """Return the pronoun pair explicitly chosen in one user message, or None."""
+    text = normalize("NFC", raw_message or "").strip()
+    if not text or not _is_vietnamese_user_message(text):
+        return None
+    unquoted = re.sub(r'["“”\'‘’`]', " ", text).casefold()
+    unquoted = re.sub(r"\s+", " ", unquoted).strip()
+
+    # 1. Explicit neutral reset wins over any negated mention of anh/em/chị.
+    if _NEUTRAL_RESET_RE.search(unquoted):
+        return DEFAULT_VIETNAMESE_PRONOUNS
+    if _EXPLICIT_USER_ANH_RE.search(unquoted):
+        return VietnamesePronouns("em", "anh")
+    if _EXPLICIT_USER_CHI_RE.search(unquoted):
+        return VietnamesePronouns("em", "chị")
+    if _EXPLICIT_USER_EM_WITH_ANH_RE.search(unquoted):
+        return VietnamesePronouns("anh", "em")
+    if _EXPLICIT_USER_EM_RE.search(unquoted):
+        return VietnamesePronouns("chị", "em")
+
+    # 2. Mask non-address exclusions (tiếng Anh, nước Anh, anh trai mình, trẻ em, chị của mình, ...).
+    masked = _mask_spans(text, _find_protected_spans(text)).casefold()
+    has_diacritics = bool(_VI_DIACRITIC_RE.search(text.casefold()))
+
+    # Detect who the learner called Mina.
+    calls_mina_chi = bool(_USER_CALLS_MINA_CHI_RE.search(masked)) or (
+        not has_diacritics and bool(_USER_CALLS_MINA_CHI_UNACCENTED_RE.search(masked))
+    )
+    calls_mina_anh = bool(_USER_CALLS_MINA_ANH_RE.search(masked))
+    calls_mina_em = bool(_USER_CALLS_MINA_EM_RE.search(masked))
+
+    # Remove direct Mina-vocatives before checking how the learner refers to themselves.
+    without_mina_addr = _USER_CALLS_MINA_CHI_RE.sub(" ", masked)
+    if not has_diacritics:
+        without_mina_addr = _USER_CALLS_MINA_CHI_UNACCENTED_RE.sub(" ", without_mina_addr)
+    without_mina_addr = _USER_CALLS_MINA_ANH_RE.sub(" ", without_mina_addr)
+    without_mina_addr = _USER_CALLS_MINA_EM_RE.sub(" ", without_mina_addr)
+
+    self_anh = bool(re.search(r"\banh\b", without_mina_addr))
+    self_chi = bool(re.search(r"\bchị\b", without_mina_addr))
+    self_em = bool(re.search(r"\bem\b", without_mina_addr))
+
+    if self_anh:
+        return VietnamesePronouns("em", "anh")
+    if self_chi:
+        return VietnamesePronouns("em", "chị")
+    if calls_mina_chi:
+        return VietnamesePronouns("chị", "em")
+    if calls_mina_anh:
+        return VietnamesePronouns("anh", "em")
+    if self_em:
+        return VietnamesePronouns("chị", "em")
+    # Calling Mina "em" alone (e.g. "Em ơi") without stating learner's own pronoun
+    # must NOT infer whether the learner is "anh" or "chị".
+    if calls_mina_em:
+        return None
+    return None
+
+
+def resolve_vietnamese_pronouns(
+    message: str, history: Sequence[tuple[str, str]]
+) -> VietnamesePronouns:
+    """Resolve the Vietnamese pronoun pair from the learner's OWN messages only.
+
+    Scans user rows in ``history`` chronologically followed by ``message``; never reads
+    assistant rows or context values. Most recent explicit choice wins; defaults to mình/bạn.
+    """
+    resolved = DEFAULT_VIETNAMESE_PRONOUNS
+    for role, content in history:
+        if role != "user":
+            continue
+        choice = _pronoun_choice_in_user_message(content)
+        if choice is not None:
+            resolved = choice
+    current_choice = _pronoun_choice_in_user_message(message)
+    if current_choice is not None:
+        resolved = current_choice
+    return resolved
+
+
+def has_unchosen_vietnamese_pronoun(
+    reply: str,
+    expected: VietnamesePronouns,
+    protected_terms: Sequence[str] = (),
+) -> bool:
+    """Return True if a Vietnamese reply uses gendered anh/em/chị not chosen by the learner."""
+    text = normalize("NFC", reply or "")
+    if not text:
+        return False
+    allowed = {expected.self_term, expected.user_term}
+    disallowed = {"anh", "em", "chị"} - allowed
+    if not disallowed:
+        return False
+    masked = _mask_spans(text, _find_protected_spans(text, protected_terms)).casefold()
+    pattern = r"\b(?:" + "|".join(sorted(disallowed)) + r")\b"
+    return bool(re.search(pattern, masked))
+
+
+def _match_case(original: str, target: str) -> str:
+    if original.isupper() and len(original) > 1:
+        return target.upper()
+    if original and original[0].isupper():
+        return target[0].upper() + target[1:]
+    return target
+
+
+_ADDRESS_PRE_CUES = (
+    r"hả|à|ạ|nhé|nha|nhỉ|ơi|nè|nhá|đấy|đó|chứ|ha|hen|chào|cảm ơn|chúc|thương|yêu|nhớ|"
+    r"với|cho|của|về|cùng|bên|cạnh|giúp|nghe|hỏi|kể|nói|nhắn|thấy|hiểu|tin|mừng cho|"
+    r"ủng hộ|động viên|khen|tự hào về|nếu|khi|vì|nên|nhưng|mà|thì|để|rằng|là|biết|"
+    r"hôm nay|tối nay|sáng nay|chiều nay|hôm qua|ngày mai|tuần này|lúc này|bây giờ|giờ|"
+    r"chắc|có vẻ|mong|hy vọng"
+)
+_ADDRESS_POST_CUES = (
+    r"ơi|à|ạ|nhé|nha|nhỉ|nè|nhá|đấy|đó|hả|ha|hen|"
+    r"đã|đang|vừa|sẽ|có|cần|muốn|nên|hãy|cứ|học|làm|nghỉ|ngủ|ăn|uống|nhớ|đừng|chưa|"
+    r"không|rất|quá|hơi|giỏi|tuyệt|mệt|vui|buồn|ổn|khỏe|thấy|thích|biết|nghĩ|kể|nói|"
+    r"thử|xem|xong|bận|rảnh|cố|đạt|hoàn thành|chọn|giữ|tập trung|thế nào|sao"
+)
+_SELF_PRE_CUES = (
+    r"thì|là|và|nhưng|mà|nên|vì|nếu|khi|để|cho|với|của|cùng|bên|hỏi|kể|nói|nhắn|nghe|"
+    r"giúp|bảo|gọi|nhớ|tin|kể cho|nói với|nhắn cho"
+)
+_SELF_POST_CUES = (
+    r"có|đã|đang|vừa|sẽ|luôn|vẫn|ở|đây|nghe|hiểu|thấy|nghĩ|tin|biết|muốn|thích|vui|"
+    r"mừng|tự hào|sẵn sàng|giúp|kể|nói|hỏi|cũng|thì|không|chưa|rất|hơi|chắc|mong|chúc|"
+    r"hy vọng|hứa|xin|cảm ơn|thương|nhớ|bên|cùng|đồng hành|là|nhé|nha|nhỉ|nè|nhá|đi|"
+    r"với|thôi|nào|đấy|đó"
+)
+
+
+def _is_clear_address_or_self(text: str, start: int, end: int, term: str) -> bool:
+    """Return True only when ``text[start:end]`` is clearly vocative or pronoun use."""
+    before = text[:start]
+    after = text[end:]
+    if term in ("anh", "chị"):
+        if re.search(rf"(?:{_ADDRESS_PRE_CUES})\s+$", before, re.IGNORECASE):
+            return True
+        if re.search(r",\s*$", before) and re.match(r"^\s*(?:[,!?.…:;)]|$)", after):
+            return True
+        if re.match(rf"^\s+(?:{_ADDRESS_POST_CUES})\b", after, re.IGNORECASE):
+            return True
+        return bool(re.search(r"(?:^|[.!?…:\n—–])\s*$", before) and re.match(r"^\s*(?:[,!?.…]|\s+(?:\w+))", after))
+    # term == "em" (self-reference by Mina)
+    if re.search(rf"(?:{_SELF_PRE_CUES})\s+$", before, re.IGNORECASE):
+        return True
+    if re.match(rf"^\s+(?:{_SELF_POST_CUES})\b", after, re.IGNORECASE):
+        return True
+    return bool(re.search(r"(?:^|[.!?…:\n—–])\s*$", before) and re.match(rf"^\s+(?:{_SELF_POST_CUES})\b", after, re.IGNORECASE))
+
+
+def replace_unchosen_vietnamese_pronouns(
+    reply: str,
+    expected: VietnamesePronouns,
+    protected_terms: Sequence[str] = (),
+) -> str:
+    """Carefully replace clearly-address unchosen gendered pronouns, keeping capitalisation.
+
+    Leaves protected non-address spans and ambiguous occurrences untouched.
+    """
+    text = normalize("NFC", reply or "")
+    if not text:
+        return text
+    allowed = {expected.self_term, expected.user_term}
+    disallowed = {"anh", "em", "chị"} - allowed
+    if not disallowed:
+        return text
+
+    protected = _find_protected_spans(text, protected_terms)
+
+    def _in_protected(start: int, end: int) -> bool:
+        return any(ps < end and start < pe for ps, pe in protected)
+
+    pattern = re.compile(
+        r"\b(" + "|".join(sorted(disallowed)) + r")\b",
+        re.IGNORECASE,
+    )
+    parts: list[str] = []
+    cursor = 0
+    for match in pattern.finditer(text):
+        start, end = match.span()
+        if _in_protected(start, end):
+            continue
+        raw_word = match.group(1)
+        lower_word = raw_word.casefold()
+        if not _is_clear_address_or_self(text, start, end, lower_word):
+            continue
+        target = expected.self_term if lower_word == "em" else expected.user_term
+        parts.append(text[cursor:start])
+        parts.append(_match_case(raw_word, target))
+        cursor = end
+    parts.append(text[cursor:])
+    return "".join(parts)

@@ -1,0 +1,415 @@
+/* Visual-novel story stage for Mina. Supports light, dark, and night themes. */
+.mina-story {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+}
+
+.mina-story-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mina-story-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.mina-story-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-alt);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mina-story-hearts {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--color-companion, #d9548f);
+  letter-spacing: 0.04em;
+}
+
+.mina-story-heart-empty {
+  opacity: 0.28;
+}
+
+.mina-story-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 230px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--color-line);
+  overflow: hidden;
+  transition: background 260ms ease;
+}
+
+/* Scene CSS gradients (light and dark adaptive via light-dark()). */
+.mina-story-stage[data-scene="desk"] {
+  background:
+    radial-gradient(circle at 82% 18%, light-dark(#fff2cc, #6b5322) 0%, transparent 48%),
+    linear-gradient(155deg, light-dark(#eef4ff, #1b243b) 0%, light-dark(#fceee3, #2b2235) 100%);
+}
+
+.mina-story-stage[data-scene="cafe"] {
+  background:
+    radial-gradient(circle at 20% 15%, light-dark(#ffe6c7, #5e3f24) 0%, transparent 50%),
+    linear-gradient(155deg, light-dark(#f8ede3, #2b1f1c) 0%, light-dark(#e9d8cc, #1f1b2b) 100%);
+}
+
+.mina-story-stage[data-scene="picnic"] {
+  background:
+    radial-gradient(circle at 75% 16%, light-dark(#fff6d6, #4b3d69) 0%, transparent 45%),
+    linear-gradient(160deg, light-dark(#dff4ea, #1a2d33) 0%, light-dark(#d8ecff, #1d1a35) 100%);
+}
+
+.mina-story-stage[data-scene="exam_cheer"] {
+  background:
+    radial-gradient(circle at 80% 14%, light-dark(#ffdcb8, #7d4727) 0%, transparent 46%),
+    linear-gradient(155deg, light-dark(#e8f0ff, #211c3a) 0%, light-dark(#fde7ee, #361f2e) 100%);
+}
+
+.mina-story-stage[data-scene="rooftop"] {
+  background:
+    radial-gradient(circle at 22% 16%, light-dark(#d8d2ff, #4c3f91) 0%, transparent 42%),
+    radial-gradient(circle at 82% 24%, light-dark(#f5d7ff, #2f5778) 0%, transparent 38%),
+    linear-gradient(165deg, light-dark(#dce4ff, #10142b) 0%, light-dark(#ece3ff, #1c1538) 100%);
+}
+
+.mina-story-scene-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-surface) 84%, transparent);
+  border: 1px solid var(--color-line);
+}
+
+.mina-story-scene-meta strong {
+  font-size: 13px;
+}
+
+.mina-story-scene-meta small {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.mina-story-character {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  min-height: 84px;
+}
+
+.mina-story-dialogue {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  border: 1px solid var(--color-line);
+}
+
+.mina-story-speaker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary-ink);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mina-story-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mina-story-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mina-story-choice-btn {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13.5px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+.mina-story-dialogue:focus,
+.mina-story-ending:focus {
+  outline: none;
+}
+
+.mina-story-choices[data-hover="true"] .mina-story-choice-btn:hover:not(:disabled),
+.mina-story-choice-btn:focus-visible:not(:disabled) {
+  border-color: var(--color-primary-ink);
+  background: var(--color-tint);
+  outline: 2px solid var(--color-primary-ink);
+  outline-offset: 1px;
+}
+
+.mina-story-choice-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mina-story-continue,
+.mina-story-action-btn {
+  align-self: flex-end;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-primary-ink);
+  background: var(--color-primary);
+  color: var(--color-on-primary, #ffffff);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mina-story-secondary-btn {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mina-story-secondary-btn:is(:hover, :focus-visible) {
+  border-color: var(--color-primary-ink);
+  background: var(--color-tint);
+}
+
+.mina-story-ending {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--color-primary-ink);
+  background: color-mix(in srgb, var(--color-tint) 65%, var(--color-surface));
+}
+
+.mina-story-ending h4 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.mina-story-ending p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.mina-story-chapters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mina-story-chapters-heading {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.mina-story-chapter-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mina-story-chapter-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-alt);
+}
+
+.mina-story-chapter-item[data-status="locked"] {
+  opacity: 0.72;
+}
+
+.mina-story-chapter-item[data-status="available"] {
+  border-color: var(--color-primary-ink);
+}
+
+.mina-story-chapter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.mina-story-replay {
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-primary-ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mina-story-replay:is(:hover, :focus-visible) {
+  background: var(--color-tint);
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .mina-story-replay {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+.mina-story-chapter-name {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.mina-story-chapter-badge {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.mina-story-chapter-item[data-status="finished"] .mina-story-chapter-badge {
+  color: var(--color-success);
+  border-color: color-mix(in srgb, var(--color-success) 45%, transparent);
+}
+
+.mina-story-chapter-item[data-status="available"] .mina-story-chapter-badge {
+  color: var(--color-primary-ink);
+  border-color: color-mix(in srgb, var(--color-primary-ink) 45%, transparent);
+}
+
+.mina-story-chapter-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.mina-story-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-alt);
+}
+
+.mina-story-recap-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 13px;
+}
+
+.mina-story-recap-entry:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.mina-story-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-line);
+}
+
+.mina-story-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--color-warning);
+  background: var(--color-warning-bg);
+  font-size: 12.5px;
+}
+
+.mina-story-notice {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-alt);
+  font-size: 13px;
+}
+
+.mina-story-error {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--color-danger);
+  background: var(--color-danger-bg);
+  color: var(--color-text);
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mina-story-stage,
+  .mina-story-choice-btn {
+    transition: none;
+  }
+}

@@ -644,4 +644,84 @@ describe("MinaChat", () => {
     expect(screen.queryByText("Old question")).toBeNull();
     expect(screen.queryByText("Old answer")).toBeNull();
   });
+
+  it("renders session-only action confirmation cards, applies via existing endpoints, and notifies listeners", async () => {
+    const onProfileChange = vi.fn();
+    const studyEvents: Event[] = [];
+    const onStudy = (event: Event) => studyEvents.push(event);
+    window.addEventListener("pathly:study-changed", onStudy);
+
+    const fetchMock = stubFetch((path, init) => {
+      if (path === "/api/v1/me" && (!init.method || init.method === "GET")) {
+        return json({ ...baseUser, companion_mode: "buddy", language: "vi" });
+      }
+      if (path === "/api/v1/me" && init.method === "PATCH") {
+        const patch = JSON.parse(String(init.body));
+        return json({ ...baseUser, companion_mode: "buddy", ...patch });
+      }
+      if (path === "/api/v1/me/learning-preferences" && init.method === "PATCH") {
+        return json({ guide_enabled: true, weekly_reminder: false, weekly_hours: 10, max_daily_minutes: 90 });
+      }
+      if (path === "/api/v1/ai/messages") return json([]);
+      if (path === "/api/v1/ai/status") return json({ ...baseStatus, mode: "buddy" });
+      if (path === "/api/v1/ai/chat" && init.method === "POST") {
+        return json({
+          reply: "Mình đã chuẩn bị đề xuất bên dưới. Nhấn Áp dụng để xác nhận nhé.",
+          provider: "offline",
+          fallback_reason: "not_configured",
+          actions: [
+            {
+              kind: "update_preferences",
+              title: "Cập nhật tùy chọn học tập",
+              changes: [
+                { label: "Giới hạn học mỗi ngày", before: "120 phút", after: "90 phút" },
+              ],
+              payload: { max_daily_minutes: 90 },
+            },
+            {
+              kind: "update_profile",
+              title: "Cập nhật hồ sơ",
+              changes: [{ label: "Ngôn ngữ", before: "Tiếng Việt", after: "Tiếng Anh" }],
+              payload: { language: "en" },
+            },
+          ],
+        });
+      }
+    });
+
+    try {
+      render(
+        <MinaChat
+          token="tok"
+          onUnauthorized={vi.fn()}
+          onProfileChange={onProfileChange}
+        />,
+      );
+      const input = (await screen.findByLabelText("Message")) as HTMLTextAreaElement;
+      fireEvent.change(input, { target: { value: "đổi giới hạn học mỗi ngày thành 90 phút" } });
+      fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+      expect(await screen.findByRole("heading", { name: "Cập nhật tùy chọn học tập" })).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Cập nhật hồ sơ" })).toBeTruthy();
+
+      const applyButtons = screen.getAllByRole("button", { name: "Áp dụng" });
+      fireEvent.click(applyButtons[0]);
+      expect(await screen.findByText("Đã áp dụng")).toBeTruthy();
+
+      const prefCall = fetchMock.mock.calls.find(
+        ([u, i]) => String(u).endsWith("/api/v1/me/learning-preferences") && i?.method === "PATCH",
+      );
+      expect(JSON.parse(String(prefCall?.[1]?.body))).toEqual({ max_daily_minutes: 90 });
+
+      fireEvent.click(applyButtons[1]);
+      await vi.waitFor(() =>
+        expect(onProfileChange).toHaveBeenCalledWith(
+          expect.objectContaining({ language: "en" }),
+        ),
+      );
+      expect(studyEvents.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      window.removeEventListener("pathly:study-changed", onStudy);
+    }
+  });
 });

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useApp } from "../../data/AppData";
 import { useMina } from "../../shell/mina";
 import { renderNight } from "../../test/renderNight";
+import Schedule from "../plan/Schedule";
 import Catalog from "./Catalog";
 import ChatPage from "./ChatPage";
 import Costs from "./Costs";
@@ -891,4 +893,329 @@ it("surfaces a 422 validation error from study time instead of claiming saved on
   expect(await screen.findByText(/weekly_hours must be an integer/)).toBeTruthy();
   expect(screen.queryByText(/saved on this device only/)).toBeNull();
   expect(localStorage.getItem("pathly.night.studyTime")).toBeNull();
+});
+
+const sampleStory = (language: "en" | "vi" = "en") => ({
+  route: "friendship" as const,
+  language,
+  affection: 3,
+  max_affection: 45,
+  completed_chapters: 0,
+  total_chapters: 5,
+  all_finished: false,
+  daily_limit_reached: false,
+  current_chapter_id: "desk",
+  current_beat: {
+    id: "desk_1",
+    chapter_id: "desk",
+    order: 1,
+    speaker: "Mina",
+    mood: "happy",
+    text: language === "vi" ? "Chào buổi sáng bên bàn học!" : "Morning! Ready for a small study step?",
+    choices: [{ id: "a", text: language === "vi" ? "Bắt đầu thôi!" : "Let's start!" }],
+  },
+  ending: null,
+  chapters: [
+    {
+      id: "desk",
+      scene_id: "desk",
+      order: 1,
+      title: language === "vi" ? "Bàn học" : "Study Desk",
+      setting: "Sunlit desk.",
+      unlock_hint: "Starting spot.",
+      status: "available" as const,
+      beats_completed: 0,
+      beats_total: 3,
+      completed_beats: [],
+    },
+  ],
+});
+
+const sampleAchievements = (newly: string[] = [], language: "en" | "vi" = "en") => ({
+  language,
+  unlocked_count: newly.length ? 1 : 0,
+  total_count: 8,
+  newly_unlocked: newly,
+  items: [
+    {
+      id: "first_message",
+      category: "chat" as const,
+      title: language === "vi" ? "Lời chào đầu tiên" : "First Hello",
+      description: language === "vi" ? "Gửi tin nhắn đầu tiên cho Mina." : "Send your first message to Mina.",
+      current: newly.length ? 1 : 0,
+      target: 1,
+      unlocked: newly.length > 0,
+      unlocked_at: newly.length ? "2030-01-07T00:00:00Z" : null,
+    },
+  ],
+});
+
+it("opens Story and Achievements from header buttons, keeps draft on Back and Escape, and shows unlock notice after chat", async () => {
+  let achCalls = 0;
+  const user = { ...adult, girlfriend_access: "hidden" };
+  renderNight(<Mina />, {
+    api: (m, p, b) => {
+      if (p === "/ai/companion/story") return sampleStory("en");
+      if (p === "/ai/companion/achievements") {
+        achCalls += 1;
+        return sampleAchievements(achCalls === 1 ? ["first_message"] : [], "en");
+      }
+      return minaApi(user, "hidden")(m, p, b);
+    },
+  });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
+
+  const composer = (await screen.findByRole("textbox", { name: "Message Mina" })) as HTMLTextAreaElement;
+  fireEvent.change(composer, { target: { value: "Hello Mina!" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  // Chat reply appears and triggers an immediate achievement check & non-blocking unlock notice.
+  expect(await screen.findByText("Sure!")).toBeTruthy();
+  expect(await screen.findByText(/Achievement unlocked:/)).toBeTruthy();
+  expect(screen.getByText("First Hello")).toBeTruthy();
+
+  // Type an unsent draft, open Story, then go Back -> draft and messages survive.
+  fireEvent.change(composer, { target: { value: "keep my night draft" } });
+  fireEvent.click(screen.getByRole("button", { name: "Story" }));
+  expect(await screen.findByText("Morning! Ready for a small study step?")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Back to chat/ }));
+  expect((screen.getByRole("textbox", { name: "Message Mina" }) as HTMLTextAreaElement).value).toBe("keep my night draft");
+  expect(screen.getByText("Sure!")).toBeTruthy();
+
+  // Open Achievements, press Escape -> returns to chat without minimizing and keeps the draft.
+  fireEvent.click(screen.getByRole("button", { name: "Achievements" }));
+  expect(await screen.findByRole("heading", { name: "Achievements" })).toBeTruthy();
+  const panel = screen.getByRole("region", { name: "Mina" });
+  fireEvent.keyDown(panel, { key: "Escape" });
+  expect(panel.hidden).toBe(false);
+  expect((screen.getByRole("textbox", { name: "Message Mina" }) as HTMLTextAreaElement).value).toBe("keep my night draft");
+});
+
+it("uses the night language hook for Story and Achievements buttons and opens Story from an unlocked Hangout on #chat", async () => {
+  const user = { ...adult, language: "vi", girlfriend_access: "hidden" };
+  renderNight(
+    <>
+      <Mina />
+      <ChatPage />
+    </>,
+    {
+      route: "chat",
+      api: (m, p, b) => {
+        if (p === "/ai/status") {
+          return {
+            ...status("hidden"),
+            unlocks: {
+              unlocked_count: 1,
+              total_scenes: 2,
+              done_nodes: 2,
+              done_milestones: 0,
+              next_unlock_nodes_remaining: 3,
+              scenes: [
+                { id: "desk", title: "Bàn học", description: "Điểm khởi đầu", unlocked: true },
+                { id: "cafe", title: "Quán cà phê", description: "Mở sau 5 chủ đề", unlocked: false },
+              ],
+            },
+          };
+        }
+        if (p === "/ai/companion/story") return sampleStory("vi");
+        if (p === "/ai/companion/achievements") return sampleAchievements([], "vi");
+        return minaApi(user, "hidden")(m, p, b);
+      },
+    },
+  );
+
+  // Header buttons in Vietnamese even for a university account (uses night language hook, not only k12).
+  expect(await screen.findByRole("button", { name: "Câu chuyện" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Thành tựu" })).toBeTruthy();
+
+  // Unlocked hangout is a button that opens Story; locked hangout is not a button.
+  const unlockedHangout = await screen.findByRole("button", { name: /Bàn học/ });
+  expect(screen.queryByRole("button", { name: /Quán cà phê/ })).toBeNull();
+  fireEvent.click(unlockedHangout);
+  expect(await screen.findByText("Chào buổi sáng bên bàn học!")).toBeTruthy();
+});
+
+it("renders MinaActionCard in night chat, applies via shared helper, refreshes language and Schedule, supports cancel, and prevents double-apply", async () => {
+  let currentUser: Record<string, unknown> = { ...adult, language: "en", girlfriend_access: "hidden" };
+  let scheduleLoads = 0;
+  let busyBlockPosts = 0;
+  let resolveBusy!: (val: unknown) => void;
+  const patches: unknown[] = [];
+
+  renderNight(
+    <>
+      <Schedule />
+      <Mina />
+    </>,
+    {
+      route: "schedule",
+      api: (m, p, b) => {
+        if (p === "/me" && m === "GET") return currentUser;
+        if (p === "/me" && m === "PATCH") {
+          patches.push(b);
+          currentUser = { ...currentUser, ...(b as object) };
+          return currentUser;
+        }
+        if (p === "/courses") return [];
+        if (p === "/tasks" || p === "/goals" || p === "/availability" || p === "/notifications") return [];
+        if (p === "/schedule") {
+          scheduleLoads += 1;
+          return [];
+        }
+        if (p === "/busy-blocks" && m === "GET") return [];
+        if (p === "/busy-blocks" && m === "POST") {
+          busyBlockPosts += 1;
+          return new Promise((resolve) => {
+            resolveBusy = resolve;
+          });
+        }
+        if (p === "/today") return { items: [], reviews_due: 0 };
+        if (p === "/me/learning-preferences") return { guide_enabled: true, weekly_reminder: false };
+        if (p === "/ai/messages") return [];
+        if (p === "/ai/status") return status("hidden");
+        if (p === "/ai/companion/achievements") return sampleAchievements([], "en");
+        if (m === "POST" && p === "/ai/chat") {
+          return {
+            reply: "I prepared these changes for you to review.",
+            provider: "llm",
+            fallback_reason: null,
+            safety_flag: false,
+            actions: [
+              {
+                kind: "update_profile",
+                title: "Switch app language",
+                changes: [{ label: "Language", before: "English", after: "Vietnamese" }],
+                payload: { language: "vi" },
+              },
+              {
+                kind: "add_busy_block",
+                title: "Block Friday evening",
+                changes: [{ label: "Busy block", before: "Free", after: "18:00–20:00" }],
+                payload: {
+                  title: "Club meeting",
+                  starts_at: "2030-01-11T18:00:00Z",
+                  ends_at: "2030-01-11T20:00:00Z",
+                },
+              },
+              {
+                kind: "update_preferences",
+                title: "Lower daily study limit",
+                changes: [{ label: "Daily cap", before: "120 min", after: "60 min" }],
+                payload: { max_daily_minutes: 60 },
+              },
+            ],
+          };
+        }
+        return undefined;
+      },
+    },
+  );
+
+  await waitFor(() => expect(scheduleLoads).toBeGreaterThanOrEqual(1));
+  const initialScheduleLoads = scheduleLoads;
+
+  fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
+  const composer = await screen.findByRole("textbox", { name: "Message Mina" });
+  fireEvent.change(composer, { target: { value: "Switch to Vietnamese and block Friday" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  const langCard = (await screen.findByRole("heading", { name: "Switch app language" })).closest("section")!;
+  const busyCard = screen.getByRole("heading", { name: "Block Friday evening" }).closest("section")!;
+  const prefCard = screen.getByRole("heading", { name: "Lower daily study limit" }).closest("section")!;
+
+  // Cancel the preferences card -> no PATCH to learning-preferences, shows Cancelled.
+  fireEvent.click(within(prefCard).getByRole("button", { name: "Cancel" }));
+  expect(within(prefCard).getByText("Cancelled")).toBeTruthy();
+
+  // Apply language card -> PATCH /me, immediate UI language switch to Vietnamese!
+  fireEvent.click(within(langCard).getByRole("button", { name: "Apply" }));
+  await waitFor(() => expect(patches).toContainEqual({ language: "vi" }));
+  expect(await screen.findByRole("button", { name: "Câu chuyện" })).toBeTruthy();
+  expect(document.documentElement.lang).toBe("vi");
+
+  // Double-click Apply on busy block card -> only 1 POST sent, and open Schedule page refreshes!
+  const applyBusy = within(busyCard).getByRole("button", { name: "Áp dụng" });
+  fireEvent.click(applyBusy);
+  fireEvent.click(applyBusy);
+  expect(busyBlockPosts).toBe(1);
+  resolveBusy({ id: "bb-1" });
+  expect(await within(busyCard).findByText("Đã áp dụng")).toBeTruthy();
+  await waitFor(() => expect(scheduleLoads).toBeGreaterThan(initialScheduleLoads));
+});
+
+function SessionSwitcher() {
+  const app = useApp();
+  return (
+    <button type="button" onClick={() => app.setToken("next-learner-token")}>
+      Switch session
+    </button>
+  );
+}
+
+it("leaves no stale action cards after a failed send, a cleared chat, or a session switch", async () => {
+  let failNext = false;
+  const user = { ...adult, girlfriend_access: "hidden" };
+  renderNight(
+    <>
+      <Mina />
+      <SessionSwitcher />
+    </>,
+    {
+      api: (m, p, b) => {
+        if (m === "DELETE" && p.startsWith("/ai/messages")) return new Response(null, { status: 204 });
+        if (p === "/ai/companion/achievements") return sampleAchievements([], "en");
+        if (m === "POST" && p === "/ai/chat") {
+          if (failNext) return Response.json({ detail: "Temporary outage" }, { status: 503 });
+          return {
+            reply: "Review this change.",
+            provider: "llm",
+            fallback_reason: null,
+            safety_flag: false,
+            actions: [
+              {
+                kind: "update_preferences",
+                title: "Session action card",
+                changes: [{ label: "Daily cap", before: "120", after: "90" }],
+                payload: { max_daily_minutes: 90 },
+              },
+            ],
+          };
+        }
+        return minaApi(user, "hidden")(m, p, b);
+      },
+    },
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Mina’s options" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open chat" }));
+  const composer = await screen.findByRole("textbox", { name: "Message Mina" });
+
+  // 1. Failed send adds no card.
+  failNext = true;
+  fireEvent.change(composer, { target: { value: "fail me" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText(/Temporary outage/)).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Session action card" })).toBeNull();
+
+  // 2. Successful send shows card; clearing chat removes it.
+  failNext = false;
+  fireEvent.change(composer, { target: { value: "change daily cap" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByRole("heading", { name: "Session action card" })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Clear conversation" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "Session action card" })).toBeNull());
+
+  // 3. Another successful send shows card; switching session clears it immediately.
+  fireEvent.change(composer, { target: { value: "change again" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByRole("heading", { name: "Session action card" })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Switch session" }));
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "Session action card" })).toBeNull());
 });

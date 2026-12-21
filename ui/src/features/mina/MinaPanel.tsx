@@ -1,11 +1,15 @@
 import { Mina } from "../../components/Mina";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MinaFrame } from "./frame";
+import { MinaAchievements } from "./MinaAchievements";
+import { MinaStory, type AchievementNotice } from "./MinaStory";
+import { useUnlockNotices } from "./useUnlockNotices";
 import "./panel.css";
 import { useStudySuggestion } from "./suggestions";
 
 // requestId tells a repeated Ask Mina apart from reopening the same context.
 export type MinaContext = { courseId?: string; nodeId?: string; topic?: string; prompt?: string; requestId?: number };
+type PanelView = "chat" | "story" | "achievements";
 
 export function MinaPanel({
   context, label, hidden, onOpen, onClose, children, courseId, onSuggest, k12 = false,
@@ -30,8 +34,11 @@ export function MinaPanel({
   const panel = useRef<HTMLElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
   const [started, setStarted] = useState(false);
   const [actions, setActions] = useState<HTMLElement | null>(null);
+  const [activeView, setActiveView] = useState<PanelView>("chat");
+  const { items: unlockedNotices, show: handleUnlocked, clear: clearUnlocked, hold: noticeHold } = useUnlockNotices();
   const wasOpen = useRef(false);
 
   useEffect(() => {
@@ -46,25 +53,66 @@ export function MinaPanel({
     wasOpen.current = open;
   }, [open, context, docked]);
 
+  useEffect(() => {
+    if (activeView !== "chat") {
+      back.current?.focus({ preventScroll: true });
+    }
+  }, [activeView]);
+
   function minimize() {
     onClose();
     requestAnimationFrame(() => launcher.current?.focus({ preventScroll: true }));
   }
 
+  function toggleView(view: Exclude<PanelView, "chat">) {
+    setActiveView((current) => (current === view ? "chat" : view));
+  }
+
   const expandLabel = docked
     ? (k12 ? "Thu về khung nhỏ" : "Back to the small chat")
     : (k12 ? "Mở toàn màn hình" : "Full screen");
+  const storyLabel = k12 ? "Câu chuyện của Mina" : "Mina’s story";
+  const achievementsLabel = k12 ? "Thành tựu của Mina" : "Mina’s achievements";
+  const backLabel = k12 ? "Quay lại trò chuyện" : "Back to chat";
+
   return <>
     {!hidden && !open && <Mina onOpen={onOpen} panelLauncher={launcher} k12={k12}
       hasSuggestion={Boolean(suggestion)} />}
     <aside ref={panel} id="mina-panel" aria-label={`Mina · ${context?.topic || label}`} hidden={!open}
       data-docked={docked}
+      data-view={activeView}
       onKeyDown={event => {
-        if (docked || event.key !== "Escape" || event.defaultPrevented ||
+        if (event.key !== "Escape" || event.defaultPrevented ||
             event.currentTarget.querySelector('[role="menu"]')) return;
+        if (activeView !== "chat") {
+          event.preventDefault();
+          setActiveView("chat");
+          return;
+        }
+        if (docked) return;
         minimize();
       }}>
       <header>
+        <button
+          type="button"
+          className="mina-header-feature-btn"
+          aria-label={storyLabel}
+          title={storyLabel}
+          aria-pressed={activeView === "story"}
+          onClick={() => toggleView("story")}
+        >
+          <span aria-hidden="true">♡</span>
+        </button>
+        <button
+          type="button"
+          className="mina-header-feature-btn"
+          aria-label={achievementsLabel}
+          title={achievementsLabel}
+          aria-pressed={activeView === "achievements"}
+          onClick={() => toggleView("achievements")}
+        >
+          <span aria-hidden="true">★</span>
+        </button>
         <span className="mina-panel-slot" ref={setActions} />
         {(docked ? onCollapse : onExpand) && (
           <button type="button" onClick={docked ? onCollapse : onExpand}
@@ -75,7 +123,23 @@ export function MinaPanel({
         {!docked && <button type="button" aria-label={k12 ? "Thu nhỏ Mina" : "Minimize Mina"}
           title={k12 ? "Thu nhỏ Mina" : "Minimize Mina"} ref={close} onClick={minimize}>−</button>}
       </header>
-      {suggestion && onSuggest && suggestion !== context?.prompt && (
+      {unlockedNotices.length > 0 && (
+        <div className="mina-achievement-toast" {...noticeHold} role="status" aria-live="polite">
+          <span>
+            {k12 ? "Thành tựu mới: " : "Achievement unlocked: "}
+            <strong>{unlockedNotices.map((item) => item.title).join(", ")}</strong>
+          </span>
+          <button
+            type="button"
+            className="mina-dismiss"
+            onClick={() => clearUnlocked()}
+            aria-label={k12 ? "Đóng thông báo thành tựu" : "Dismiss achievement notice"}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      {activeView === "chat" && suggestion && onSuggest && suggestion !== context?.prompt && (
         <div className="mina-suggestion-row">
           <button className="mina-suggestion" type="button"
             onClick={() => { onSuggest(suggestion); dismiss(); }}>{suggestion}</button>
@@ -83,9 +147,30 @@ export function MinaPanel({
             aria-label={k12 ? "Bỏ qua gợi ý" : "Dismiss suggestion"}>×</button>
         </div>
       )}
-      <MinaFrame.Provider value={{ compact: !docked, actions }}>
-        {(started || open) && children}
-      </MinaFrame.Provider>
+      {activeView !== "chat" && (
+        <div className="mina-subview">
+          <div className="mina-subview-bar">
+            <button
+              ref={back}
+              type="button"
+              className="mina-subview-back"
+              onClick={() => setActiveView("chat")}
+            >
+              ← {backLabel}
+            </button>
+          </div>
+          {activeView === "story" ? (
+            <MinaStory k12={k12} onUnlocked={handleUnlocked} />
+          ) : (
+            <MinaAchievements k12={k12} onUnlocked={handleUnlocked} />
+          )}
+        </div>
+      )}
+      <div className="mina-chat-shell" hidden={activeView !== "chat"}>
+        <MinaFrame.Provider value={{ compact: !docked, actions }}>
+          {(started || open) && children}
+        </MinaFrame.Provider>
+      </div>
     </aside>
   </>;
 }

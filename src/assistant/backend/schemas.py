@@ -12,6 +12,7 @@ from pydantic import (
     Field,
     StringConstraints,
     field_validator,
+    model_serializer,
     model_validator,
 )
 
@@ -400,11 +401,109 @@ class ChatRequest(Input):
     context_snapshot: dict[str, Any] | None = None
 
 
+class ActionDiffOut(Output):
+    label: str
+    before: str
+    after: str
+
+
+class UpdatePreferencesActionPayload(Output):
+    guide_enabled: bool | None = None
+    weekly_reminder: bool | None = None
+    weekly_hours: int | None = Field(default=None, ge=2, le=30)
+    max_daily_minutes: int | None = Field(default=None, ge=30, le=480)
+
+    @model_serializer(mode="wrap")
+    def _omit_none(self, handler):
+        return {k: v for k, v in handler(self).items() if v is not None}
+
+
+class UpdateProfileActionPayload(Output):
+    language: Language | None = None
+    personality: Personality | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_none(self, handler):
+        return {k: v for k, v in handler(self).items() if v is not None}
+
+
+class AddBusyBlockActionPayload(Output):
+    title: Title = "Busy"
+    starts_at: Timestamp
+    ends_at: Timestamp
+
+
+class AvailabilityWindowPayload(Output):
+    starts_at: Timestamp
+    ends_at: Timestamp
+
+
+class SetAvailabilityActionPayload(Output):
+    windows: list[AvailabilityWindowPayload] = Field(max_length=200)
+    keep_sessions: bool = False
+
+
+class ReplanScheduleActionPayload(Output):
+    starts_at: Timestamp
+    ends_at: Timestamp
+    max_session_minutes: int = Field(default=60, ge=5, le=240)
+    min_session_minutes: int = Field(default=15, ge=1, le=120)
+    daily_limit_minutes: int = Field(default=240, ge=1, le=1440)
+    weekly_limit_minutes: int = Field(default=10080, ge=25, le=10080)
+    commit: bool = True
+
+
+class UpdatePreferencesActionOut(Output):
+    kind: Literal["update_preferences"] = "update_preferences"
+    title: str
+    changes: list[ActionDiffOut]
+    payload: UpdatePreferencesActionPayload
+
+
+class UpdateProfileActionOut(Output):
+    kind: Literal["update_profile"] = "update_profile"
+    title: str
+    changes: list[ActionDiffOut]
+    payload: UpdateProfileActionPayload
+
+
+class AddBusyBlockActionOut(Output):
+    kind: Literal["add_busy_block"] = "add_busy_block"
+    title: str
+    changes: list[ActionDiffOut]
+    payload: AddBusyBlockActionPayload
+
+
+class SetAvailabilityActionOut(Output):
+    kind: Literal["set_availability"] = "set_availability"
+    title: str
+    changes: list[ActionDiffOut]
+    payload: SetAvailabilityActionPayload
+
+
+class ReplanScheduleActionOut(Output):
+    kind: Literal["replan_schedule"] = "replan_schedule"
+    title: str
+    changes: list[ActionDiffOut]
+    payload: ReplanScheduleActionPayload
+
+
+CompanionActionOut = Annotated[
+    UpdatePreferencesActionOut
+    | UpdateProfileActionOut
+    | AddBusyBlockActionOut
+    | SetAvailabilityActionOut
+    | ReplanScheduleActionOut,
+    Field(discriminator="kind"),
+]
+
+
 class ChatOut(Output):
     reply: str
     provider: Literal["llm", "offline"]
     fallback_reason: str | None = None
     safety_flag: bool = False
+    actions: list[CompanionActionOut] = Field(default_factory=list)
 
 
 class MessageOut(Output):
@@ -1521,7 +1620,7 @@ class StageAssessmentAttemptSummaryOut(Output):
     score_pct: float | None = None
     best_test_score: float | None = None
     passed: bool | None = None
-    threshold_pct: int = 70
+    threshold_pct: int = 80
     new_status: str
     weak_topics: list[str] = Field(default_factory=list)
     recommended_level: Literal["basic", "intermediate", "advanced"] | None = None
@@ -1530,7 +1629,7 @@ class StageAssessmentAttemptSummaryOut(Output):
 class StageAssessmentOut(Output):
     node_id: str
     title: str
-    threshold_pct: int = 70
+    threshold_pct: int = 80
     time_limit_seconds: int = 600
     provider: Literal["llm", "offline"] = "offline"
     fallback_reason: str | None = None
@@ -1592,7 +1691,7 @@ class AssessmentSubmitOut(Output):
     score_pct: float
     best_test_score: float
     passed: bool
-    threshold_pct: int = 70
+    threshold_pct: int = 80
     new_status: str
     unlocked_next_node_ids: list[str] = Field(default_factory=list)
     weak_topics: list[str] = Field(default_factory=list)

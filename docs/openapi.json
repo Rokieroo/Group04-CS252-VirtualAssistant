@@ -3723,6 +3723,132 @@
         }
       }
     },
+    "/api/v1/ai/companion/achievements": {
+      "get": {
+        "tags": [
+          "AI companion"
+        ],
+        "summary": "Get Achievements",
+        "operationId": "get_achievements_api_v1_ai_companion_achievements_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AchievementsOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ai/companion/story": {
+      "get": {
+        "tags": [
+          "AI companion"
+        ],
+        "summary": "Get Story",
+        "operationId": "get_story_api_v1_ai_companion_story_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryStateOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ai/companion/story/choices": {
+      "post": {
+        "tags": [
+          "AI companion"
+        ],
+        "summary": "Submit Story Choice",
+        "operationId": "submit_story_choice_api_v1_ai_companion_story_choices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoryChoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryChoiceResultOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown story beat"
+          },
+          "409": {
+            "description": "Chapter locked, out-of-order beat, or conflicting choice"
+          },
+          "422": {
+            "description": "Invalid choice"
+          },
+          "429": {
+            "description": "Daily companion limit reached"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ai/companion/story/restart": {
+      "post": {
+        "tags": [
+          "AI companion"
+        ],
+        "summary": "Restart Story",
+        "operationId": "restart_story_api_v1_ai_companion_story_restart_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryStateOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}": {
       "get": {
         "tags": [
@@ -5846,7 +5972,7 @@
           "Program Map"
         ],
         "summary": "Post Stage Assessment Submit",
-        "description": "Grade stage quiz (>= 70%), update FSRS & gating states, unlock dependents.",
+        "description": "Grade stage quiz (>= 80%), update FSRS & gating states, unlock dependents.",
         "operationId": "post_stage_assessment_submit_api_v1_roadmap_nodes__node_id__assessment_submit_post",
         "security": [
           {
@@ -6951,6 +7077,191 @@
   },
   "components": {
     "schemas": {
+      "AchievementItemOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "study",
+              "story"
+            ],
+            "title": "Category"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "current": {
+            "type": "integer",
+            "title": "Current"
+          },
+          "target": {
+            "type": "integer",
+            "title": "Target"
+          },
+          "unlocked": {
+            "type": "boolean",
+            "title": "Unlocked"
+          },
+          "unlocked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlocked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "category",
+          "title",
+          "description",
+          "current",
+          "target",
+          "unlocked",
+          "unlocked_at"
+        ],
+        "title": "AchievementItemOut"
+      },
+      "AchievementsOut": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "vi"
+            ],
+            "title": "Language"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AchievementItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "newly_unlocked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Newly Unlocked"
+          },
+          "unlocked_count": {
+            "type": "integer",
+            "title": "Unlocked Count"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "language",
+          "items",
+          "newly_unlocked",
+          "unlocked_count",
+          "total_count"
+        ],
+        "title": "AchievementsOut"
+      },
+      "ActionDiffOut": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "before": {
+            "type": "string",
+            "title": "Before"
+          },
+          "after": {
+            "type": "string",
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "before",
+          "after"
+        ],
+        "title": "ActionDiffOut"
+      },
+      "AddBusyBlockActionOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "add_busy_block",
+            "title": "Kind",
+            "default": "add_busy_block"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDiffOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AddBusyBlockActionPayload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "changes",
+          "payload"
+        ],
+        "title": "AddBusyBlockActionOut"
+      },
+      "AddBusyBlockActionPayload": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "default": "Busy"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "AddBusyBlockActionPayload"
+      },
       "AdminPointerOut": {
         "properties": {
           "id": {
@@ -7448,7 +7759,7 @@
           "threshold_pct": {
             "type": "integer",
             "title": "Threshold Pct",
-            "default": 70
+            "default": 80
           },
           "new_status": {
             "type": "string",
@@ -7612,6 +7923,26 @@
           "windows"
         ],
         "title": "AvailabilityPut"
+      },
+      "AvailabilityWindowPayload": {
+        "properties": {
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "AvailabilityWindowPayload"
       },
       "Body_upload_source_api_v1_courses__course_id__sources_post": {
         "properties": {
@@ -7804,6 +8135,39 @@
             "type": "boolean",
             "title": "Safety Flag",
             "default": false
+          },
+          "actions": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/UpdatePreferencesActionOut"
+                },
+                {
+                  "$ref": "#/components/schemas/UpdateProfileActionOut"
+                },
+                {
+                  "$ref": "#/components/schemas/AddBusyBlockActionOut"
+                },
+                {
+                  "$ref": "#/components/schemas/SetAvailabilityActionOut"
+                },
+                {
+                  "$ref": "#/components/schemas/ReplanScheduleActionOut"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "add_busy_block": "#/components/schemas/AddBusyBlockActionOut",
+                  "replan_schedule": "#/components/schemas/ReplanScheduleActionOut",
+                  "set_availability": "#/components/schemas/SetAvailabilityActionOut",
+                  "update_preferences": "#/components/schemas/UpdatePreferencesActionOut",
+                  "update_profile": "#/components/schemas/UpdateProfileActionOut"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Actions"
           }
         },
         "type": "object",
@@ -8207,6 +8571,49 @@
           "scenes"
         ],
         "title": "CompanionUnlocksOut"
+      },
+      "CompletedBeatOut": {
+        "properties": {
+          "beat_id": {
+            "type": "string",
+            "title": "Beat Id"
+          },
+          "speaker": {
+            "type": "string",
+            "title": "Speaker"
+          },
+          "mood": {
+            "type": "string",
+            "title": "Mood"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "choice_id": {
+            "type": "string",
+            "title": "Choice Id"
+          },
+          "choice_text": {
+            "type": "string",
+            "title": "Choice Text"
+          },
+          "reaction": {
+            "type": "string",
+            "title": "Reaction"
+          }
+        },
+        "type": "object",
+        "required": [
+          "beat_id",
+          "speaker",
+          "mood",
+          "text",
+          "choice_id",
+          "choice_text",
+          "reaction"
+        ],
+        "title": "CompletedBeatOut"
       },
       "ConceptGraphOut": {
         "properties": {
@@ -13677,6 +14084,90 @@
         ],
         "title": "ReminderStatus"
       },
+      "ReplanScheduleActionOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "replan_schedule",
+            "title": "Kind",
+            "default": "replan_schedule"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDiffOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReplanScheduleActionPayload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "changes",
+          "payload"
+        ],
+        "title": "ReplanScheduleActionOut"
+      },
+      "ReplanScheduleActionPayload": {
+        "properties": {
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "max_session_minutes": {
+            "type": "integer",
+            "maximum": 240.0,
+            "minimum": 5.0,
+            "title": "Max Session Minutes",
+            "default": 60
+          },
+          "min_session_minutes": {
+            "type": "integer",
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Min Session Minutes",
+            "default": 15
+          },
+          "daily_limit_minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Daily Limit Minutes",
+            "default": 240
+          },
+          "weekly_limit_minutes": {
+            "type": "integer",
+            "maximum": 10080.0,
+            "minimum": 25.0,
+            "title": "Weekly Limit Minutes",
+            "default": 10080
+          },
+          "commit": {
+            "type": "boolean",
+            "title": "Commit",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "ReplanScheduleActionPayload"
+      },
       "ReportOut": {
         "properties": {
           "completed_nodes": {
@@ -15098,6 +15589,59 @@
         "title": "ScheduleImpactOut",
         "description": "Titles of the roadmap's tasks whose future sessions move, appear or go."
       },
+      "SetAvailabilityActionOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "set_availability",
+            "title": "Kind",
+            "default": "set_availability"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDiffOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SetAvailabilityActionPayload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "changes",
+          "payload"
+        ],
+        "title": "SetAvailabilityActionOut"
+      },
+      "SetAvailabilityActionPayload": {
+        "properties": {
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityWindowPayload"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Windows"
+          },
+          "keep_sessions": {
+            "type": "boolean",
+            "title": "Keep Sessions",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "windows"
+        ],
+        "title": "SetAvailabilityActionPayload"
+      },
       "SkillBandOut": {
         "properties": {
           "area": {
@@ -15319,7 +15863,7 @@
           "threshold_pct": {
             "type": "integer",
             "title": "Threshold Pct",
-            "default": 70
+            "default": 80
           },
           "new_status": {
             "type": "string",
@@ -15431,7 +15975,7 @@
           "threshold_pct": {
             "type": "integer",
             "title": "Threshold Pct",
-            "default": 70
+            "default": 80
           },
           "new_status": {
             "type": "string",
@@ -15502,7 +16046,7 @@
           "threshold_pct": {
             "type": "integer",
             "title": "Threshold Pct",
-            "default": 70
+            "default": 80
           },
           "time_limit_seconds": {
             "type": "integer",
@@ -15679,6 +16223,344 @@
         ],
         "title": "StageQuestionOut",
         "description": "Anti-cheat question contract: never exposes correct_index, expected_answer, or explanation."
+      },
+      "StoryBeatOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "chapter_id": {
+            "type": "string",
+            "title": "Chapter Id"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          },
+          "speaker": {
+            "type": "string",
+            "title": "Speaker"
+          },
+          "mood": {
+            "type": "string",
+            "title": "Mood"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/StoryChoiceOptionOut"
+            },
+            "type": "array",
+            "title": "Choices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "chapter_id",
+          "order",
+          "speaker",
+          "mood",
+          "text",
+          "choices"
+        ],
+        "title": "StoryBeatOut"
+      },
+      "StoryChapterOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "scene_id": {
+            "type": "string",
+            "title": "Scene Id"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "setting": {
+            "type": "string",
+            "title": "Setting"
+          },
+          "unlock_hint": {
+            "type": "string",
+            "title": "Unlock Hint"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "locked",
+              "available",
+              "finished"
+            ],
+            "title": "Status"
+          },
+          "beats_completed": {
+            "type": "integer",
+            "title": "Beats Completed"
+          },
+          "beats_total": {
+            "type": "integer",
+            "title": "Beats Total"
+          },
+          "completed_beats": {
+            "items": {
+              "$ref": "#/components/schemas/CompletedBeatOut"
+            },
+            "type": "array",
+            "title": "Completed Beats"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scene_id",
+          "order",
+          "title",
+          "setting",
+          "unlock_hint",
+          "status",
+          "beats_completed",
+          "beats_total",
+          "completed_beats"
+        ],
+        "title": "StoryChapterOut"
+      },
+      "StoryChoiceIn": {
+        "properties": {
+          "beat_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Beat Id"
+          },
+          "choice_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Choice Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "beat_id",
+          "choice_id"
+        ],
+        "title": "StoryChoiceIn"
+      },
+      "StoryChoiceOptionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "StoryChoiceOptionOut"
+      },
+      "StoryChoiceResultOut": {
+        "properties": {
+          "beat_id": {
+            "type": "string",
+            "title": "Beat Id"
+          },
+          "choice_id": {
+            "type": "string",
+            "title": "Choice Id"
+          },
+          "reaction": {
+            "type": "string",
+            "title": "Reaction"
+          },
+          "mood": {
+            "type": "string",
+            "title": "Mood"
+          },
+          "idempotent": {
+            "type": "boolean",
+            "title": "Idempotent"
+          },
+          "story": {
+            "$ref": "#/components/schemas/StoryStateOut"
+          },
+          "newly_unlocked": {
+            "items": {
+              "$ref": "#/components/schemas/UnlockedAchievementNoticeOut"
+            },
+            "type": "array",
+            "title": "Newly Unlocked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "beat_id",
+          "choice_id",
+          "reaction",
+          "mood",
+          "idempotent",
+          "story",
+          "newly_unlocked"
+        ],
+        "title": "StoryChoiceResultOut"
+      },
+      "StoryEndingOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "warm",
+              "close",
+              "best"
+            ],
+            "title": "Tier"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "is_best": {
+            "type": "boolean",
+            "title": "Is Best"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tier",
+          "title",
+          "summary",
+          "message",
+          "is_best"
+        ],
+        "title": "StoryEndingOut"
+      },
+      "StoryStateOut": {
+        "properties": {
+          "route": {
+            "type": "string",
+            "enum": [
+              "friendship",
+              "romance"
+            ],
+            "title": "Route"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "vi"
+            ],
+            "title": "Language"
+          },
+          "affection": {
+            "type": "integer",
+            "title": "Affection"
+          },
+          "max_affection": {
+            "type": "integer",
+            "title": "Max Affection"
+          },
+          "completed_chapters": {
+            "type": "integer",
+            "title": "Completed Chapters"
+          },
+          "total_chapters": {
+            "type": "integer",
+            "title": "Total Chapters"
+          },
+          "all_finished": {
+            "type": "boolean",
+            "title": "All Finished"
+          },
+          "daily_limit_reached": {
+            "type": "boolean",
+            "title": "Daily Limit Reached"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/StoryChapterOut"
+            },
+            "type": "array",
+            "title": "Chapters"
+          },
+          "current_chapter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Chapter Id"
+          },
+          "current_beat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryBeatOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryEndingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "route",
+          "language",
+          "affection",
+          "max_affection",
+          "completed_chapters",
+          "total_chapters",
+          "all_finished",
+          "daily_limit_reached",
+          "chapters",
+          "current_chapter_id",
+          "current_beat",
+          "ending"
+        ],
+        "title": "StoryStateOut"
       },
       "SubjectGap": {
         "properties": {
@@ -16596,6 +17478,29 @@
         ],
         "title": "TokenOut"
       },
+      "UnlockedAchievementNoticeOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description"
+        ],
+        "title": "UnlockedAchievementNoticeOut"
+      },
       "Unscheduled": {
         "properties": {
           "task_id": {
@@ -16618,6 +17523,159 @@
           "reason"
         ],
         "title": "Unscheduled"
+      },
+      "UpdatePreferencesActionOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "update_preferences",
+            "title": "Kind",
+            "default": "update_preferences"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDiffOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/UpdatePreferencesActionPayload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "changes",
+          "payload"
+        ],
+        "title": "UpdatePreferencesActionOut"
+      },
+      "UpdatePreferencesActionPayload": {
+        "properties": {
+          "guide_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guide Enabled"
+          },
+          "weekly_reminder": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Reminder"
+          },
+          "weekly_hours": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 2.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Hours"
+          },
+          "max_daily_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 480.0,
+                "minimum": 30.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Daily Minutes"
+          }
+        },
+        "type": "object",
+        "title": "UpdatePreferencesActionPayload"
+      },
+      "UpdateProfileActionOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "update_profile",
+            "title": "Kind",
+            "default": "update_profile"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDiffOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/UpdateProfileActionPayload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "changes",
+          "payload"
+        ],
+        "title": "UpdateProfileActionOut"
+      },
+      "UpdateProfileActionPayload": {
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "vi"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "personality": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "warm",
+                  "direct",
+                  "playful"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personality"
+          }
+        },
+        "type": "object",
+        "title": "UpdateProfileActionPayload"
       },
       "UploadOut": {
         "properties": {

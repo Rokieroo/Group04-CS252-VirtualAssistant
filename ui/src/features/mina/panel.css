@@ -17,6 +17,23 @@
   font-size: 20px; width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; cursor: pointer;
 }
 #mina-panel > header > button:is(:hover, :focus-visible), #mina-panel > header .companion-menu-btn:is(:hover, :focus-visible) { background: var(--color-tint); color: var(--color-primary-ink); }
+#mina-panel > header > .mina-header-feature-btn { font-size: 16px; }
+#mina-panel > header > .mina-header-feature-btn[aria-pressed="true"] { background: var(--color-tint); color: var(--color-primary-ink); }
+#mina-panel .mina-chat-shell[hidden] { display: none; }
+#mina-panel .mina-subview { display: flex; flex-direction: column; min-height: 0; }
+#mina-panel .mina-subview-bar { display: flex; align-items: center; padding: 4px 12px 0; }
+#mina-panel .mina-subview-back {
+  border: 1px solid var(--color-line); border-radius: 9px; background: var(--color-surface-alt);
+  color: var(--color-text); padding: 5px 10px; font-size: 12.5px; font-weight: 500; cursor: pointer;
+}
+#mina-panel .mina-subview-back:is(:hover, :focus-visible) { background: var(--color-tint); color: var(--color-primary-ink); border-color: var(--color-primary-ink); }
+#mina-panel .mina-achievement-toast {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 6px 12px 2px; padding: 7px 10px; border-radius: 10px; font-size: 12.5px;
+  border: 1px solid color-mix(in srgb, var(--color-success) 50%, var(--color-line));
+  background: color-mix(in srgb, var(--color-success-bg) 75%, var(--color-surface));
+  color: var(--color-text);
+}
 #mina-panel .mina-title-actions { display: contents; border: 0; margin: 0; padding: 0; }
 #mina-panel .companion-menu-popover { z-index: 5; }
 #mina-panel .live-workspace { padding: 0; }
@@ -31,9 +48,11 @@
   overflow: visible; display: flex; flex-direction: column;
   max-height: max(220px, calc(100dvh - 24px - var(--mina-head)));
 }
-#mina-panel[data-docked="false"] > header, #mina-panel[data-docked="false"] > .mina-suggestion-row { flex: none; }
+#mina-panel[data-docked="false"] > header, #mina-panel[data-docked="false"] > .mina-suggestion-row, #mina-panel[data-docked="false"] > .mina-achievement-toast { flex: none; }
 /* Mina is positioned against the panel, so this scroller does not clip her. */
-#mina-panel[data-docked="false"] > .live-workspace { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#mina-panel[data-docked="false"] > .mina-chat-shell:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#mina-panel[data-docked="false"] > .mina-chat-shell > .live-workspace,
+#mina-panel[data-docked="false"] > .mina-subview { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 #mina-panel[data-docked="false"] .companion-compose textarea { max-height: 30dvh; }
 #mina-panel[data-docked="false"] .companion-sidebar {
   /* Her flat sleeves end exactly on the panel's top border, near its left corner. */
