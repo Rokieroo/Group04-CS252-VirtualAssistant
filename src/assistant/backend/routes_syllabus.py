@@ -25,6 +25,7 @@ from app.llm import (
     live_llm_configured,
     warn_live_fallback,
 )
+from app.onboarding.frameworks import resolve_goal_language
 from app.roadmap import resolve_week, week_topics
 from app.syllabus import (
     GarbledSyllabus,
@@ -39,6 +40,7 @@ from app.syllabus import (
 from app.syllabus import (
     preview_syllabus as parse_preview,
 )
+from app.syllabus.ai_draft import GoalNotDraftable, draft_syllabus, is_k12_blocked
 from app.syllabus.goals import goals_syllabus
 from app.syllabus.preview import Warning
 
@@ -66,7 +68,15 @@ from .rate_limit import (
     rate_limit_response,
 )
 from .routes_courses import owned_course
-from .schemas import SyllabusIn, SyllabusOut, SyllabusParseIn
+from .schemas import (
+    SyllabusDraftConfirmIn,
+    SyllabusDraftConfirmOut,
+    SyllabusDraftIn,
+    SyllabusDraftOut,
+    SyllabusIn,
+    SyllabusOut,
+    SyllabusParseIn,
+)
 from .syllabus_repository import (
     latest_syllabus,
     syllabus_children,
@@ -215,6 +225,109 @@ def preview_syllabus(
         "file_name": data.file_name,
         "source_pages": {number: text for number, text in enumerate(pages, 1)},
     }
+
+
+@router.post(
+    "/syllabus:draft",
+    response_model=SyllabusDraftOut,
+    responses=rate_limit_response("Syllabus parse rate limit reached"),
+)
+def draft_goal_syllabus(data: SyllabusDraftIn, db: DB, user: CurrentUser, request: Request):
+    """Draft an outline with the model for a goal no course covers (#588).
+
+    Creates no course, syllabus, or source until the learner confirms the outline via
+    ``POST /syllabus:draft/confirm``; stage checks may never quote it (ADR 004).
+    """
+    client = _core_attr("get_client", get_client)()
+    if not can_invoke_llm(client):
+        raise HTTPException(503, "llm_unavailable")
+    k12 = user.account_level == "k12"
+    language = resolve_goal_language("k12_vn" if k12 else "it_cs", data.goal_text)
+    enforce_rate_limit(
+        db,
+        user.id,
+        "syllabus_parse",
+        per_minute=SYLLABUS_PARSE_PER_MINUTE,
+        per_day=SYLLABUS_PARSE_PER_DAY,
+        detail="Syllabus parse rate limit reached",
+        now_fn=request.app.state.now,
+    )
+    try:
+        with track_llm_usage(db, "syllabus_draft", request.app.state.now()):
+            outline = draft_syllabus(
+                client,
+                data.goal_text,
+                level=data.self_level,
+                weekly_hours=data.weekly_hours,
+                language=language,
+                k12=k12,
+            )
+    except GoalNotDraftable:
+        raise HTTPException(422, "goal_not_draftable") from None
+    except InvalidSyllabusResponse:
+        warn_live_fallback("syllabus_draft", "invalid_json")
+        raise HTTPException(502, "invalid_llm_response") from None
+    except (RetryableError, RuntimeError) as exc:
+        warn_live_fallback("syllabus_draft", classify_llm_error(exc), error=type(exc).__name__)
+        raise HTTPException(503, "llm_unavailable") from None
+    return {
+        "title": outline["title"],
+        "level": "k12" if k12 else "university",
+        "language": language,
+        "outcomes": [
+            {"code": f"CLO{i}", "text": text} for i, text in enumerate(outline["outcomes"], 1)
+        ],
+        "weeks": outline["weeks"],
+    }
+
+
+@router.post(
+    "/syllabus:draft/confirm",
+    response_model=SyllabusDraftConfirmOut,
+    status_code=201,
+)
+def confirm_draft_syllabus(
+    data: SyllabusDraftConfirmIn, db: DB, user: CurrentUser, request: Request
+):
+    """Persist a confirmed AI-drafted outline, atomically creating its course and syllabus (#588).
+
+    Marks the course ``origin = "ai_draft"`` with ``gating_mode = "soft"`` and stores no source,
+    so stage checks may never quote the AI outline (ADR 004).
+    """
+    k12 = user.account_level == "k12"
+    if k12:
+        parsed = data.syllabus.parsed if isinstance(data.syllabus.parsed, dict) else {}
+        texts = [data.title]
+        course_info = parsed.get("course_info")
+        if isinstance(course_info, dict) and isinstance(course_info.get("title"), str):
+            texts.append(course_info["title"])
+        for row in parsed.get("outcomes") or []:
+            if isinstance(row, dict) and isinstance(row.get("text"), str):
+                texts.append(row["text"])
+            elif isinstance(row, str):
+                texts.append(row)
+        for row in parsed.get("weeks") or []:
+            if isinstance(row, dict):
+                for topic in row.get("topics") or []:
+                    if isinstance(topic, str):
+                        texts.append(topic)
+        for row in data.syllabus.outcomes or []:
+            if isinstance(row.text, str):
+                texts.append(row.text)
+        if any(is_k12_blocked(text) for text in texts):
+            raise HTTPException(422, "goal_not_draftable")
+    course = Course(
+        owner_id=user.id,
+        title=data.title,
+        origin="ai_draft",
+        level="k12" if k12 else data.level,
+        language=data.language,
+        gating_mode="soft",
+    )
+    db.add(course)
+    db.flush()
+    syllabus = _save_syllabus(db, course.id, data.syllabus, now=request.app.state.now())
+    return {"course": course, "syllabus": syllabus}
 
 
 def _course_syllabus(db, course_id: str, syllabus_id: str) -> Syllabus:
@@ -571,6 +684,31 @@ def _save_syllabus(
             else None,
             tb_rows,
         )
+    if course is not None and course.origin == "ai_draft" and "parsed" in data.model_fields_set:
+        parsed_file = (
+            str(data.parsed.get("file_name") or "").strip()
+            if isinstance(data.parsed, dict)
+            else ""
+        )
+        has_content = isinstance(data.parsed, dict) and bool(
+            data.parsed.get("weeks") or data.parsed.get("outcomes")
+        )
+        if (
+            parsed_file
+            and has_content
+            and db.scalar(
+                select(Source.id)
+                .where(
+                    Source.course_id == course_id,
+                    Source.file_name == parsed_file,
+                    Source.kind == "syllabus",
+                )
+                .limit(1)
+            )
+        ):
+            # Flip only once a real parsed syllabus backed by uploaded pages is confirmed (#588).
+            course.origin = "syllabus_import"
+            course.gating_mode = "strict"
     if course is not None and course.language != previous_course_language:
         node_ids_subq = (
             select(RoadmapNode.id)

@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { BackendError } from "../../../api/backend";
 import {
+  AI_DRAFT_ID,
+  draftGoalSyllabus,
   startDiagnostic,
   submitDiagnostic,
   type DiagnosticAnswer,
@@ -15,7 +17,9 @@ import {
   type SelfLevel,
 } from "../../../api/onboarding";
 import { useApp } from "../../data/AppData";
+import { navigate } from "../../router";
 import { Alert, Bar, Button, Chip, Seg, Skeleton } from "../../ui/kit";
+import { keepDraft } from "./drafts";
 import { bindSession, type ProgramMap } from "./pipeline";
 
 export type GoalResult = DiagnosticResult<ProgramMap>;
@@ -61,8 +65,14 @@ export function gateLabels(vi: boolean) {
     fallback: vi ? "Dựng một môn từ mục tiêu này" : "Build one course from this goal",
     failStart: vi ? "Chưa chuẩn bị được bài kiểm tra." : "We couldn’t prepare your test.",
     notCovered: vi ? "Pathly chưa có môn nào cho mục tiêu này." : "Pathly has no courses for this goal yet.",
-    notCoveredIt: vi ? "Hiện Pathly hỗ trợ Công nghệ thông tin và Khoa học máy tính, ví dụ lập trình web, thuật toán, học máy. Hãy viết lại mục tiêu, hoặc tải đề cương môn của bạn lên." : "Goals work for IT and computer science for now, such as web development, algorithms or machine learning. Try rewording your goal, or upload a syllabus for your subject.",
-    notCoveredK12: vi ? "Hiện Pathly hỗ trợ các môn THPT như Toán, Lý, Hoá, Tin, Tiếng Anh. Hãy viết lại mục tiêu, ví dụ “Ôn Toán 11 thi học kỳ”." : "Goals work for high-school subjects for now, such as Math, Physics, Chemistry, Informatics and English. Try rewording it, for example “Prepare for my Math 11 exam”.",
+    notCoveredIt: vi ? "Hiện Pathly hỗ trợ Công nghệ thông tin và Khoa học máy tính, ví dụ lập trình web, thuật toán, học máy. Hãy viết lại mục tiêu, tải đề cương của bạn lên, hoặc để AI soạn đề cương nháp." : "Goals work for IT and computer science for now, such as web development, algorithms or machine learning. Try rewording your goal, upload a syllabus, or let AI draft one.",
+    notCoveredK12: vi ? "Hiện Pathly hỗ trợ các môn THPT như Toán, Lý, Hoá, Tin, Tiếng Anh. Hãy viết lại mục tiêu, ví dụ “Ôn Toán 11 thi học kỳ”, hoặc để AI soạn đề cương nháp." : "Goals work for high-school subjects for now, such as Math, Physics, Chemistry, Informatics and English. Try rewording it, for example “Prepare for my Math 11 exam”, or let AI draft a syllabus.",
+    draftWithAi: vi ? "Để AI soạn đề cương nháp" : "Draft a syllabus with AI",
+    drafting: vi ? "AI đang soạn đề cương nháp…" : "AI is drafting your syllabus…",
+    notDraftable: vi ? "AI không soạn được đề cương cho mục tiêu này." : "AI can’t draft a syllabus for this goal.",
+    notDraftableSub: vi ? "Hãy viết rõ điều bạn muốn học, ví dụ “Chơi cờ vua lên trình độ câu lạc bộ”." : "Say clearly what you want to learn, for example “Play chess at club level”.",
+    failDraft: vi ? "Chưa soạn được đề cương." : "We couldn’t draft a syllabus.",
+    draftLater: vi ? "AI đang bận hoặc hết lượt. Thử lại sau ít phút." : "The AI is busy or out of quota. Try again in a few minutes.",
     failSubmit: vi ? "Chưa chấm được bài." : "We couldn’t score your answers.",
     offline: vi ? "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại." : "The server can’t be reached. Check your connection and try again.",
     later: vi ? "Thử lại sau ít phút, hoặc dựng một môn từ mục tiêu này." : "Try again in a moment, or build one course from this goal.",
@@ -186,8 +196,8 @@ export function GoalGate({
   const [diag, setDiag] = useState<DiagnosticStart | null>(null);
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, DiagnosticAnswer>>({});
-  const [loading, setLoading] = useState<"start" | "submit" | null>(null);
-  const [error, setError] = useState<{ title: string; detail: string; retry?: () => void } | null>(null);
+  const [loading, setLoading] = useState<"start" | "submit" | "draft" | null>(null);
+  const [error, setError] = useState<{ title: string; detail: string; retry?: () => void; draft?: boolean } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -264,12 +274,46 @@ export function GoalGate({
       if (e instanceof BackendError && e.status === 422 && e.code === "goal_not_covered") {
         // Nothing to retry: the goal itself has to change, so go back to it.
         setStep("goal");
-        setError({ title: L.notCovered, detail: app.k12 ? L.notCoveredK12 : L.notCoveredIt });
+        setError({ title: L.notCovered, detail: app.k12 ? L.notCoveredK12 : L.notCoveredIt, draft: true });
       } else setError({ ...failure(e, L.failStart, L), retry: () => void start() });
     } finally {
       if (alive.current) setLoading((l) => (l === "start" ? null : l));
     }
   }, [bind, app.k12, goal, level, hours, submit, L]);
+
+  const draft = async () => {
+    const guard = bind();
+    setLoading("draft");
+    setError(null);
+    try {
+      guard.check();
+      const made = await draftGoalSyllabus({ goal_text: goal.trim(), self_level: level, weekly_hours: Number(hours) });
+      if (!guard.ok() || !alive.current) return;
+      // Same path as an upload that needs review: no course is created until the learner confirms.
+      keepDraft(AI_DRAFT_ID, {
+        id: "",
+        course_id: "",
+        course: { title: { value: made.title }, language: { value: made.language } },
+        ai_draft: { level: made.level, language: made.language },
+        raw_text: "",
+        file_name: "",
+        pages: 0,
+        status: "draft",
+        warnings: [],
+        outcomes: made.outcomes.map((o) => ({ ...o, description: o.text })),
+        weeks: made.weeks,
+        assessments: [],
+        textbooks: [],
+      });
+      navigate("syllabus", AI_DRAFT_ID);
+    } catch (e) {
+      if (!guard.ok() || !alive.current) return;
+      if (e instanceof BackendError && e.code === "goal_not_draftable") setError({ title: L.notDraftable, detail: L.notDraftableSub });
+      else setError({ title: L.failDraft, detail: e instanceof BackendError && e.status === 0 ? L.offline : L.draftLater, draft: true });
+    } finally {
+      if (alive.current) setLoading(null);
+    }
+  };
 
   const busy = disabled || loading !== null;
   const n = step === "goal" ? 1 : step === "level" ? 2 : 3;
@@ -298,10 +342,16 @@ export function GoalGate({
         <Alert
           tone="red"
           action={
-            error.retry && (
+            error.retry ? (
               <Button sm onClick={error.retry} disabled={busy}>
                 {L.retry}
               </Button>
+            ) : (
+              error.draft && (
+                <Button sm onClick={() => void draft()} disabled={busy}>
+                  {L.draftWithAi}
+                </Button>
+              )
             )
           }
         >
@@ -325,7 +375,7 @@ export function GoalGate({
       {loading ? (
         <div className="stack" role="status" aria-live="polite">
           <h2 className="en-gate-h" ref={heading} tabIndex={-1}>
-            {loading === "start" ? L.preparing : L.scoring}
+            {loading === "start" ? L.preparing : loading === "draft" ? L.drafting : L.scoring}
           </h2>
           <Skeleton height={big ? 140 : 110} />
         </div>

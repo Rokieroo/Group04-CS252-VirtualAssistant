@@ -276,7 +276,10 @@ function CourseCard({ course, L, onHide, progress, rm }: { course: Course; L: La
   return (
     <div className="card hover course-card en-course">
       <div className="row between" style={{ flexWrap: "nowrap" }}>
-        <span className="code">{code}</span>
+        <span className="code">
+          {code}
+          {course.origin === "ai_draft" ? (vi ? " · AI soạn" : " · AI draft") : ""}
+        </span>
         <More label={`${L.options}: ${course.title}`} items={[{ label: L.hide, run: onHide }]} />
       </div>
       <h2>
