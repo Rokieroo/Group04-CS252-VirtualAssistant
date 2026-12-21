@@ -1166,7 +1166,11 @@ class FormativeAssessment(Base):
 
 
 class NodeStatusEvent(Base):
-    """Immutable transition log for stage progress, gating unlocks, and quizzes (#323)."""
+    """Transition log for stage progress, gating unlocks, and quizzes (#323).
+
+    Rows with ``reason="practice_generated"`` are transient anti-cheat records
+    (pruned to recent batches, not stage progress transitions).
+    """
 
     __tablename__ = "node_status_events"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)

@@ -6,7 +6,6 @@ import json
 import random
 import re
 import threading
-from collections import OrderedDict
 from datetime import datetime
 from typing import Protocol
 from uuid import uuid4
@@ -60,40 +59,77 @@ _GENERATION_LOCKS: tuple[threading.RLock, ...] = tuple(
     threading.RLock() for _ in range(_GENERATION_LOCK_STRIPES)
 )
 _GENERATION_ATTEMPTS = 2
-_PRACTICE_SEEN_MAX_KEYS = 2048
 _PRACTICE_SEEN_MAX_PROMPTS = 40
 _SIMILARITY_THRESHOLD = 0.75
-# shortcut: in-process LRU; replace with a shared store (DB/Redis) if scaled to multiple workers.
-_PRACTICE_SEEN: OrderedDict[tuple[str, str], list[str]] = OrderedDict()
-_PRACTICE_SEEN_LOCK = threading.Lock()
+_PRACTICE_EVENT_LOCK = threading.Lock()
+_last_practice_event_us = 0
 
 
-def _record_practice_prompts(user_id: str, node_id: str, prompts: list[str]) -> None:
-    cleaned = [p.strip() for p in prompts if p and p.strip()]
+def _practice_event_id(ts: datetime) -> str:
+    """Time-ordered id fitting String(36) so same-timestamp batches sort deterministically."""
+    global _last_practice_event_us
+    ts_us = int(ts.timestamp() * 1_000_000)
+    with _PRACTICE_EVENT_LOCK:
+        ts_us = max(ts_us, _last_practice_event_us + 1)
+        _last_practice_event_us = ts_us
+    return f"{ts_us:014x}-{uuid4().hex[:21]}"
+
+
+def _record_practice_prompts(
+    db, user_id: str, node_id: str, prompts: list[str], *, now: datetime | None = None
+) -> None:
+    cleaned = list(dict.fromkeys(p.strip() for p in prompts if p and p.strip()))
     if not cleaned:
         return
-    key = (user_id, node_id)
-    with _PRACTICE_SEEN_LOCK:
-        existing = list(_PRACTICE_SEEN.pop(key, []))
-        seen_norm = {normalize_for_match(p) for p in existing}
-        for prompt in cleaned:
-            norm = normalize_for_match(prompt)
+    ts = now or utcnow()
+    db.add(NodeStatusEvent(
+        id=_practice_event_id(ts), node_id=node_id, user_id=user_id,
+        from_status=None, to_status="practice_generated", reason="practice_generated",
+        result_json=json.dumps({"prompts": cleaned}, ensure_ascii=False),
+        created_at=ts,
+    ))
+    db.flush()
+    # Keep at most 40 rows (worst case: 40 single-prompt batches).
+    older = db.scalars(
+        select(NodeStatusEvent.id)
+        .where(NodeStatusEvent.node_id == node_id, NodeStatusEvent.user_id == user_id,
+               NodeStatusEvent.reason == "practice_generated")
+        .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
+        .offset(_PRACTICE_SEEN_MAX_PROMPTS)
+    ).all()
+    if older:
+        db.execute(delete(NodeStatusEvent).where(NodeStatusEvent.id.in_(older)))
+    db.commit()  # persist even when track_llm_usage(keep_empty=False) logs no row
+
+
+def _practice_seen_prompts(db, user_id: str, node_id: str) -> list[str]:
+    rows = db.scalars(
+        select(NodeStatusEvent)
+        .where(NodeStatusEvent.node_id == node_id, NodeStatusEvent.user_id == user_id,
+               NodeStatusEvent.reason == "practice_generated")
+        .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
+        .limit(_PRACTICE_SEEN_MAX_PROMPTS)
+    )
+    recent: list[str] = []
+    seen_norm: set[str] = set()
+    for event in rows:
+        try:
+            payload = json.loads(event.result_json or "{}")
+        except ValueError:
+            continue
+        batch = payload.get("prompts")
+        if not isinstance(batch, list):
+            continue
+        for p in reversed(batch):
+            if not isinstance(p, str):
+                continue
+            norm = normalize_for_match(p)
             if norm and norm not in seen_norm:
                 seen_norm.add(norm)
-                existing.append(prompt)
-        _PRACTICE_SEEN[key] = existing[-_PRACTICE_SEEN_MAX_PROMPTS:]
-        while len(_PRACTICE_SEEN) > _PRACTICE_SEEN_MAX_KEYS:
-            _PRACTICE_SEEN.popitem(last=False)
-
-
-def _practice_seen_prompts(user_id: str, node_id: str) -> list[str]:
-    key = (user_id, node_id)
-    with _PRACTICE_SEEN_LOCK:
-        prompts = _PRACTICE_SEEN.get(key)
-        if prompts is None:
-            return []
-        _PRACTICE_SEEN.move_to_end(key)
-        return list(prompts)
+                recent.append(p)
+                if len(recent) >= _PRACTICE_SEEN_MAX_PROMPTS:
+                    return list(reversed(recent))
+    return list(reversed(recent))
 
 
 def _prompt_tokens(prompt: str) -> set[str]:
@@ -574,8 +610,8 @@ def get_or_create_stage_assessment(
                 return _cached_payload(node_id, title, existing, llm)
             stale_ids = [row.id for row in existing]
             passages = _node_passages(db, node_id, title, course_id)
+            avoid_prompts = [*seen, *_practice_seen_prompts(db, user_id, node_id)]
             db.rollback()  # end the read transaction: hold no lock during generation
-            avoid_prompts = [*seen, *_practice_seen_prompts(user_id, node_id)]
             generated = generate_formative_questions(
                 title,
                 passages,
@@ -646,9 +682,10 @@ def generate_practice(
 
     They come with their answers, so none may repeat a question of the stage check."""
     node_id, title = node.id, node.title
+    user_id = user.id
     language = course.language or "vi"
     ensure_course_outline(db, course, now)
-    check = [row.prompt for row in _stored_questions(db, node_id, user.id)]
+    check = [row.prompt for row in _stored_questions(db, node_id, user_id)]
     passages = _node_passages(db, node_id, title, course.id)
     db.rollback()  # hold no transaction while the model writes
     sanitized_avoid = [
@@ -665,25 +702,34 @@ def generate_practice(
         mode="mcq",
         avoid_prompts=[*check, *sanitized_avoid],
     )
-    latest_check = [row.prompt for row in _stored_questions(db, node_id, user.id)]
+    latest_check = [row.prompt for row in _stored_questions(db, node_id, user_id)]
     db.rollback()
     reserved_prompts = [*check, *latest_check]
     reserved_norm = {normalize_for_match(p) for p in reserved_prompts if p}
     reserved_tokens = [_prompt_tokens(p) for p in reserved_prompts if p]
+    avoid_norm = {normalize_for_match(p) for p in sanitized_avoid}
+    avoid_tokens = [_prompt_tokens(p) for p in sanitized_avoid]
     questions = []
+    avoided_questions = []
     for q in made.questions:
         if q.correct_index is None or q.source_page is None:
             continue
         if _is_reserved_prompt(q.prompt, reserved_norm, reserved_tokens):
             continue
         choices, correct = _shuffled(q)
-        questions.append({
+        item = {
             "prompt": q.prompt, "choices": choices, "correct_index": correct,
             "explanation": q.explanation, "source_id": q.source_id,
             "location": f"p.{q.source_page}", "origin": "ai_formative",
             "source_ref": q.source_ref, "source_page": q.source_page, "quote": q.quote,
-        })
-    _record_practice_prompts(user.id, node_id, [q["prompt"] for q in questions])
+        }
+        (avoided_questions if _is_reserved_prompt(q.prompt, avoid_norm, avoid_tokens) else questions).append(item)
+    if not questions:
+        questions = avoided_questions
+    if db.scalar(select(RoadmapNode.id).where(RoadmapNode.id == node_id)) is None:
+        db.rollback()  # archived or deleted while generating: nothing to store
+        raise HTTPException(404, "Roadmap node not found")
+    _record_practice_prompts(db, user_id, node_id, [q["prompt"] for q in questions], now=now)
     return {
         "node_id": node_id, "provider": made.provider,
         "fallback_reason": made.fallback_reason, "questions": questions,

@@ -404,12 +404,12 @@ def search_resources(db: Session, payload: dict, now: datetime) -> dict:
         if not holds_pg_quota_lock:
             db.rollback()
         curation, stats = _search(target, learner, SimpleNamespace(title=course_title), service)
-        if db.get(RoadmapNode, node_id) is None:
-            return {"status": "node_deleted"}
         # Results a quota cut short would stand in for a full search for 7 days.
         if not getattr(service, "last_skipped", None):
             store_search(db, signature, asdict(curation), now)
 
+    if db.get(RoadmapNode, node_id, populate_existing=True) is None:
+        return {"status": "node_deleted"}
     _link(db, node_id, curation)
     search = _log(db, node, user_id, curation, stats, now)
     if stats is not None:

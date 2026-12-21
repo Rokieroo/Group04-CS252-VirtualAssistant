@@ -258,6 +258,11 @@ class SearchService:
         self.last_runs = []
         self.last_record_error = None
         self.last_skipped = set()
+        for provider in self.providers:
+            if hasattr(provider, "last_llm_calls"):
+                provider.last_llm_calls = 0
+            if hasattr(provider, "last_llm_cost_usd"):
+                provider.last_llm_cost_usd = 0.0
         for raw in raw_queries:
             filtered = _clean(filter_pii(str(raw)))[:240].strip()
             if filtered and filtered not in self.last_queries:
@@ -288,10 +293,6 @@ class SearchService:
                 )
             elif concept is not None and getattr(provider, "concept_lookup", False):
                 provider_queries = [concept] if concept else []  # nothing specific to look up
-            if hasattr(provider, "last_llm_calls"):
-                provider.last_llm_calls = 0
-            if hasattr(provider, "last_llm_cost_usd"):
-                provider.last_llm_cost_usd = 0.0
             bucket: list[Candidate] = []
             for search_query in provider_queries:
                 if not self._spend(provider_name):

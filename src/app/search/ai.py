@@ -51,7 +51,11 @@ SYSTEM = (
 
 
 class AISearch(SearchProvider):
-    """One model call per search; failures are recorded and degrade to ``[]``."""
+    """One model call per search; failures are recorded and degrade to ``[]``.
+
+    Callers reusing an instance must zero ``last_llm_calls`` and ``last_llm_cost_usd``
+    before each search.
+    """
 
     name = "ai"
     topic_lookup = True
@@ -65,8 +69,6 @@ class AISearch(SearchProvider):
     def search(
         self, query: str, *, lang: str = "vi", kind: str | None = None, safe: bool = True
     ) -> list[Candidate]:
-        self.last_llm_calls = 0
-        self.last_llm_cost_usd = 0.0
         if not query.strip():
             return []
         try:
@@ -77,8 +79,8 @@ class AISearch(SearchProvider):
                 BLOCKS.wrap("learning_goal", query), system=SYSTEM, json_schema=SCHEMA,
                 max_tokens=2048, temperature=0.1, timeout_ms=TIMEOUT_MS,
             )
-            self.last_llm_calls = 1
-            self.last_llm_cost_usd = float(getattr(result, "cost_usd", 0.0) or 0.0)
+            self.last_llm_calls += 1
+            self.last_llm_cost_usd += float(getattr(result, "cost_usd", 0.0) or 0.0)
             parsed = json.loads(result.text)
             if not isinstance(parsed, dict):
                 self.last_error = "invalid_json"
