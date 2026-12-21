@@ -1137,7 +1137,7 @@ it("renders MinaActionCard in night chat, applies via shared helper, refreshes l
   // Apply language card -> PATCH /me, immediate UI language switch to Vietnamese!
   fireEvent.click(within(langCard).getByRole("button", { name: "Apply" }));
   await waitFor(() => expect(patches).toContainEqual({ language: "vi" }));
-  expect(await screen.findByRole("button", { name: "Câu chuyện" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Mở toàn màn hình" })).toBeTruthy();
   expect(document.documentElement.lang).toBe("vi");
 
   // Double-click Apply on busy block card -> only 1 POST sent, and open Schedule page refreshes!
