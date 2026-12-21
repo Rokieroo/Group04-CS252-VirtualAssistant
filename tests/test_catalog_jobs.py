@@ -4,7 +4,9 @@ Offline: connectors are fakes and every fetcher serves fixed responses.
 """
 
 import json
+import sqlite3
 import time
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 
@@ -87,6 +89,50 @@ def test_verification_waits_an_hour_when_a_domain_budget_is_spent(app, client, c
         assert (result["checked"], result["deferred"]) == (0, True)
         assert chained.run_after == clock[0] + timedelta(hours=1)
         assert db.get(Resource, resource.id).verification_status == "pending"
+
+
+@pytest.mark.parametrize("kind", ["verify", "ingest"])
+def test_catalog_jobs_never_hold_the_database_while_they_read_the_network(
+    tmp_path, clock, monkeypatch, kind
+):
+    """On SQLite an open write blocks sign-ups, so nothing may be written before a fetch."""
+    database = Database(f"sqlite:///{tmp_path / 'busy.db'}")
+    database.create_schema()
+    writes = []
+
+    def write_from_the_api():
+        other = sqlite3.connect(tmp_path / "busy.db", timeout=0.05)
+        other.execute("BEGIN IMMEDIATE")  # raises "database is locked" while the job writes
+        other.close()
+        writes.append(True)
+
+    class Reading(Pages):
+        def fetch(self, url):
+            write_from_the_api()
+            return page(url)
+
+    class Connector:
+        name = "slow"
+
+        def fetch(self, subjects, since=None):
+            for n in range(3):
+                write_from_the_api()
+                yield replace(
+                    record(), external_id=f"r{n}", url=f"https://ocw.mit.edu/courses/r{n}/"
+                )
+
+    monkeypatch.setattr(catalog_verification, "open_fetcher", lambda sources: Reading())
+    with database.sessions() as db:
+        if kind == "verify":
+            for n in range(3):
+                add_resource(db, clock[0], status="pending", days=2, number=n)
+            db.commit()
+            result = catalog_verification.verify_catalog(db, {}, clock[0])
+            assert result["checked"] == 3
+        else:
+            assert ingest(db, Connector(), ["ct.use-cases"], now=clock[0]).records == 3
+    database.engine.dispose()
+    assert len(writes) == 3
 
 
 # --- schedule ----------------------------------------------------------------------
