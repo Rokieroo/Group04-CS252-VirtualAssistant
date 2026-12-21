@@ -19,18 +19,13 @@
   touch-action: none;
   user-select: none;
   pointer-events: auto;
-  transition: opacity 160ms ease;
 }
 .mina-path[data-avoiding="true"] .mina-launcher {
   pointer-events: none;
-  opacity: 0.32;
 }
 /* While she stands over a control only this layer takes clicks, cut out around the control. */
 .mina-hit { position: absolute; inset: 0; pointer-events: none; }
 .mina-path[data-avoiding="true"] .mina-hit { pointer-events: auto; }
-.mina-path[data-avoiding="true"] .mina-launcher:focus-visible {
-  opacity: 0.85;
-}
 .mina-path[data-behind-modal="true"] {
   z-index: 0;
 }

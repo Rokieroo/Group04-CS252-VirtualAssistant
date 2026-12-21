@@ -199,11 +199,13 @@ describe("Mina control avoidance, modals, and lift reset", () => {
       expect(Number.isFinite(movedX)).toBe(true);
       expect(rail.dataset.avoiding).toBe("false");
 
+      rail.style.setProperty("--mina-lift", "240px");
       // Resume walking while still overlapping -> click-through (data-avoiding="true").
       fireEvent.click(launcher);
       fireEvent.click(screen.getByRole("button", { name: "Resume walking" }));
       expect(rail.dataset.avoiding).toBe("true");
-      expect(rail.style.getPropertyValue("--mina-lift")).toBe("0px");
+      // She keeps walking at the height she was dropped at.
+      expect(rail.style.getPropertyValue("--mina-lift")).toBe("240px");
 
       // Opening a modal sets data-behind-modal="true" on next tick.
       const modal = document.createElement("div");
