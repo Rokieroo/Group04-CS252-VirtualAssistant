@@ -135,7 +135,7 @@ const CAMERA = {
 } as const;
 
 const PHYSICS = {
-  smooth: { damp: 0.85, repulsion: 7000, maxRepulsion: 4.5, maxSpeed: 7 },
+  smooth: { damp: 0.85, repulsion: 9000, maxRepulsion: 4.5, maxSpeed: 7 },
   fast: { damp: 0.82, repulsion: 9000, maxRepulsion: 8, maxSpeed: Infinity },
   largeCount: 24,
   cutoffSmall: 260_000,
@@ -416,7 +416,10 @@ export class GraphEngine {
     const len = b.kind === "course" ? 250 : cls.includes("spoke") ? 170 : cls.includes("pre") ? 230 : 100;
     this.links.push({ a, b, len, cls, el, at: x1 + " " + y1 + " " + x2 + " " + y2 });
     this.linkSet.add(key);
-    if (this.focusId || this.hover) this.focusDirty = true;
+    if (this.focusId || this.hover) {
+      this.focusDirty = true;
+      if (this.svg) this.wake();
+    }
   }
 
   status(id: string, s: GStatus) {

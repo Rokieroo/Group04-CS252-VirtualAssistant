@@ -291,17 +291,18 @@ def strip_course_metadata(
     credits: float | None = None
     prereqs: list[str] = []
 
-    # Tails come in any order ("(4 TC, BB) - Tiên quyết: X"): peel them until none is left.
+    # Tails come in any order ("(4 TC, BB) - Tiên quyết: X" or "Tiên quyết: X - 3 TC"):
+    # strip credit/type tails before prerequisite tails so "- 3 TC" is never swallowed.
     while True:
         before = text
-        if m := _PREREQ_TAIL_RE.search(text):
-            prereqs += [code for code in _prereq_codes(m.group(1)) if code not in prereqs]
-            text = text[: m.start()].strip(_TITLE_TRIM)
         for pattern in (_PAREN_CREDITS_TAIL, _PAREN_TYPE_TAIL, _EXPLICIT_CREDITS_TAIL):
             if m := pattern.search(text):
                 if pattern is not _PAREN_TYPE_TAIL:
                     credits = credits or _credits(m.group(1))
                 text = text[: m.start()].strip(_TITLE_TRIM)
+        if m := _PREREQ_TAIL_RE.search(text):
+            prereqs += [code for code in _prereq_codes(m.group(1)) if code not in prereqs]
+            text = text[: m.start()].strip(_TITLE_TRIM)
         if text == before:
             break
 
@@ -405,9 +406,11 @@ def _extract_program_internal(
     grade_hits: dict[tuple[str, int], tuple[str, int]] = {}
     prereq_mentions: list[tuple[str, str]] = []
     deferred_plain: list[dict] = []
+    deferred_prereqs: list[tuple[str, str]] = []
     active_tier: int | None = None
     active_semester: int | None = None
     last_code: str | None = None
+    last_is_deferred = False
     doc_prefix = _subject_prefix(pages)
 
     def _entry(
@@ -426,7 +429,7 @@ def _extract_program_internal(
         semester: int | None,
         row_prereqs: list[str],
     ) -> None:
-        nonlocal last_code
+        nonlocal last_code, last_is_deferred
         if existing := courses_by_code.get(code):
             if existing["credits"] is None:
                 existing["credits"] = credits
@@ -438,6 +441,7 @@ def _extract_program_internal(
             )
         prereq_mentions.extend((parent, code) for parent in row_prereqs if parent != code)
         last_code = code
+        last_is_deferred = False
 
     def _record_row(row: tuple[str, str, float | None, int | None, list[str]]) -> None:
         code, title, credits, row_sem, row_prereqs = row
@@ -454,7 +458,11 @@ def _extract_program_internal(
                 i += 1
                 continue
             if raw_text and (pm_page := _PAGE_MARKER_RE.match(raw)):
-                current_page = int(pm_page.group(1))
+                parsed_page = int(pm_page.group(1))
+                # raw_text always arrives as [raw_text] (len == 1), so markers >= 1 number pasted pages
+                # while refusing page 0 or negative values.
+                if parsed_page >= 1:
+                    current_page = parsed_page
                 i += 1
                 continue
             if sm_head := _SEMESTER_HEADING_RE.match(raw):
@@ -561,6 +569,8 @@ def _extract_program_internal(
                                 current_page,
                                 active_semester,
                             ))
+                            last_code = code
+                            last_is_deferred = True
                         i += 1
                         continue
 
@@ -575,11 +585,15 @@ def _extract_program_internal(
                 grade_hits.setdefault((prefix, grade), (raw[:120], current_page))
 
             if last_code and (pm := _PREREQ_LINE.search(raw)):
-                prereq_mentions.extend(
+                pairs = [
                     (parent, last_code)
                     for parent in _prereq_codes(pm.group(1))
                     if parent != last_code
-                )
+                ]
+                if last_is_deferred:
+                    deferred_prereqs.extend(pairs)
+                else:
+                    prereq_mentions.extend(pairs)
             i += 1
 
     # Admit plain whitespace "CODE Title" rows without credits/table/number layout only
@@ -587,6 +601,7 @@ def _extract_program_internal(
     if len(deferred_plain) >= 3:
         for entry in deferred_plain:
             courses_by_code.setdefault(entry["code"], entry)
+        prereq_mentions.extend(deferred_prereqs)
 
     courses = list(courses_by_code.values())
     has_curriculum = bool(CURRICULUM_HEADING.search("\n".join(pages[:2])))

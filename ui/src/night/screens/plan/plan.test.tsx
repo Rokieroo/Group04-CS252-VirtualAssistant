@@ -541,21 +541,29 @@ it("counts and lists today's planned and completed own-task sessions in the Toda
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     vi.setSystemTime(new Date("2026-12-10T12:00:00.000Z"));
+    const studyTask = { id: "t-study", owner_id: "u1", assignee_id: "u1", goal_id: null, team_id: null, title: "Heaps", description: "", duration_minutes: 60, completed_minutes: 0, priority: 2, due_at: hours(96), status: "pending", roadmap_node_id: "n-other" };
+    const ownTask = { id: "t1", owner_id: "u1", assignee_id: "u1", goal_id: null, team_id: null, title: "Quicksort", description: "", duration_minutes: 90, completed_minutes: 0, priority: 2, due_at: hours(96), status: "pending" };
     const entries = [
       { id: "e1", task_id: "t1", starts_at: "2026-12-10T09:00:00.000Z", ends_at: "2026-12-10T10:00:00.000Z", status: "completed", actual_minutes: 60 },
       { id: "e2", task_id: "t1", starts_at: "2026-12-10T15:00:00.000Z", ends_at: "2026-12-10T15:45:00.000Z", status: "planned", actual_minutes: 0 },
+      { id: "e3", task_id: "t-study", starts_at: "2026-12-10T16:00:00.000Z", ends_at: "2026-12-10T16:30:00.000Z", status: "planned", actual_minutes: 0 },
     ];
     renderNight(<Schedule />, {
       route: "schedule",
       api: scheduleApi({
+        "/tasks": [ownTask, studyTask],
         "/schedule": entries,
-        "/today": { day: "2026-12-10", total_minutes: 0, free_minutes: 0, items: [], deferred: [] },
+        // Backend subtracted only planned non-study e2 (45 min) from 120 free min -> 75.
+        "/today": { day: "2026-12-10", total_minutes: 0, free_minutes: 75, items: [], deferred: [] },
       }),
     });
     const strip = await screen.findByLabelText("Daily plan");
     await waitFor(() => expect(within(strip).queryByText("No sessions planned for today.")).toBeNull());
-    expect(within(strip).getByText("105 of 105 free minutes planned")).toBeTruthy();
+    // total = 60 (completed) + 45 (planned non-study) + 30 (planned study) = 135
+    // free = 75 + 45 (only planned non-study added back) = 120
+    expect(within(strip).getByText("135 of 120 free minutes planned")).toBeTruthy();
     expect(within(strip).getAllByRole("button", { name: /Quicksort/ })).toHaveLength(2);
+    expect(within(strip).getAllByRole("button", { name: /Heaps/ })).toHaveLength(1);
   } finally {
     vi.useRealTimers();
   }

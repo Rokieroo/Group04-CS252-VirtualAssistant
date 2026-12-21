@@ -243,7 +243,7 @@ function StageCheck({
   onShowSources: () => void;
 }) {
   const L = useLabels();
-  const { reloadRoadmap, roadmap } = useApp();
+  const { reloadRoadmap, roadmap, course } = useApp();
   const { data, error, loading, reload } = useAsync<StageAssessment>(() => fetchAssessment(nodeId), [nodeId]);
   // A choice index for multiple choice / true-false, the learner's text for fill-in and written answers.
   // Answers given before this learner's session expired are kept (same questions until graded).
@@ -264,7 +264,7 @@ function StageCheck({
   if (!data?.questions.length)
     return (
       <Empty title={L.noQuestions} action={<Button onClick={onExit}>{L.backToPractice}</Button>}>
-        {L.noQuestionsSub}
+        {course?.origin === "ai_draft" ? L.noQuestionsAi : L.noQuestionsSub}
       </Empty>
     );
 

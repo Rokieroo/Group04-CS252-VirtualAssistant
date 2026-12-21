@@ -24,13 +24,25 @@ function dropReloadCopy() {
   }
 }
 
+/** Non-secret synchronous fingerprint of the session token so reload state never stores the bearer token. */
+export function sessionTag(token: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < token.length; i++) {
+    const c = token.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+  }
+  return `${h1.toString(16).padStart(8, "0")}${h2.toString(16).padStart(8, "0")}`;
+}
+
 /** Put this tab's work where the reloaded page finds it. */
 export function saveForReload() {
   const token = session.get();
   const items = [...(held?.open ? held.items : []), ...live];
   if (!token || !items.length) return;
   try {
-    sessionStorage.setItem(RELOAD_KEY, JSON.stringify({ token, owner: owner ?? held?.owner ?? null, items }));
+    sessionStorage.setItem(RELOAD_KEY, JSON.stringify({ session: sessionTag(token), owner: owner ?? held?.owner ?? null, items }));
   } catch {
     /* storage blocked or full: a reload loses the work, as before */
   }
@@ -42,8 +54,9 @@ export function restoreAfterReload() {
     const raw = sessionStorage.getItem(RELOAD_KEY);
     dropReloadCopy();
     if (!raw) return;
-    const kept = JSON.parse(raw) as { token: string; owner: string | null; items: [string, unknown][] };
-    if (kept.token && kept.token === session.get()) held = { owner: kept.owner, open: true, items: new Map(kept.items) };
+    const kept = JSON.parse(raw) as { session: string; owner: string | null; items: [string, unknown][] };
+    const current = session.get();
+    if (current && kept.session && kept.session === sessionTag(current)) held = { owner: kept.owner, open: true, items: new Map(kept.items) };
   } catch {
     /* storage blocked or an unreadable copy */
   }

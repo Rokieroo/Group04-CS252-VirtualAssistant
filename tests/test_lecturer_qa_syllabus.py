@@ -616,3 +616,83 @@ def test_bug8_guidance_message_follows_document_language(client, monkeypatch):
     )
     assert resp.status_code == 200, resp.text
     assert detect_language(resp.json()["guidance_message"]) == "en", resp.json()["guidance_message"]
+
+
+def test_deferred_plain_rows_attach_prereqs_to_own_row_not_earlier_course():
+    text_three_plain = (
+        "CSC10001: Intro (4 TC)\n"
+        "CSC10002 Data Structures\n"
+        "CSC10003 Algorithms\n"
+        "CSC10004 Databases\n"
+        "Prerequisite: CSC10002\n"
+    )
+    courses, edges = extract_program_courses([text_three_plain])
+    assert {c["code"] for c in courses} == {"CSC10001", "CSC10002", "CSC10003", "CSC10004"}
+    assert {(e["parent_course_code"], e["child_course_code"]) for e in edges} == {
+        ("CSC10002", "CSC10004")
+    }
+
+    text_two_plain = (
+        "CSC10001: Intro (4 TC)\n"
+        "CSC10002 Data Structures\n"
+        "CSC10003 Algorithms\n"
+        "Prerequisite: CSC10002\n"
+    )
+    courses_two, edges_two = extract_program_courses([text_two_plain])
+    assert {c["code"] for c in courses_two} == {"CSC10001"}
+    assert edges_two == []
+
+
+def test_prereq_before_credits_and_page_zero_marker():
+    courses, edges = extract_program_curriculum_fallback(
+        "--- page 0 ---\nCSC14005: ML - Tiên quyết: CSC14003 - 3 TC\n"
+        "CSC14003: AI - 3 TC\n"
+    )
+    by_code = {c["code"]: c for c in courses}
+    assert by_code["CSC14005"]["credits"] == 3.0
+    assert by_code["CSC14005"]["source_page"] == 1
+    assert {(e["parent_course_code"], e["child_course_code"]) for e in edges} == {
+        ("CSC14003", "CSC14005")
+    }
+
+
+def test_non_assessment_percentage_and_following_table_do_not_warn_invalid_weight():
+    doc = (
+        "COURSE SYLLABUS\n"
+        "Course: Systems\n"
+        "Week 1: Scheduling\n"
+        "Week 2: Performance\n"
+        "CPU utilization: 150%\n"
+        "No. | Assessment | Weight (%)\n"
+        "1 | Midterm | 40\n"
+        "2 | Final | 60\n"
+        "Week | Topic | Duration\n"
+        "1 | Intro | 120\n"
+        "2 | Threads | 150\n"
+    )
+    preview = preview_syllabus([doc], None)
+    assert not any(w.code == "invalid_weight_ignored" for w in preview.warnings), preview.warnings
+
+
+def test_markdown_table_divider_keeps_grading_column_and_resets_at_duration_table():
+    doc = (
+        "COURSE SYLLABUS\n"
+        "Course: Systems\n"
+        "Week 1: Scheduling\n"
+        "Week 2: Performance\n"
+        "| No. | Assessment | Weight (%) |\n"
+        "| --- | --- | --- |\n"
+        "| 1 | Midterm | 150% |\n"
+        "| 2 | Optional Lab | - |\n"
+        "| 3 | Final | 60% |\n"
+        "| Week | Topic | Duration |\n"
+        "| --- | --- | --- |\n"
+        "| 1 | Intro | 120 |\n"
+        "| 2 | Threads | 180 |\n"
+    )
+    preview = preview_syllabus([doc], None)
+    weight_warnings = [w for w in preview.warnings if w.code == "invalid_weight_ignored"]
+    assert len(weight_warnings) == 1, preview.warnings
+    assert "150%" in weight_warnings[0].message
+    assert "120" not in weight_warnings[0].message
+    assert "180" not in weight_warnings[0].message

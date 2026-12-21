@@ -1,3 +1,4 @@
+import { resolveRoadmapWeeks } from "../../../api/assessmentWeek";
 import { call } from "../../../api/backend";
 import { liveCoreService, type SyllabusDraft, type TopicDetail, type Warning } from "../../../api/core";
 import { manuallyReviewable, warningKey } from "../../../api/syllabus";
@@ -353,13 +354,14 @@ export function sortDraftWeeks(
   };
 }
 
-/** Drop empty topics the learner added but never named, keeping topic_details aligned. */
-export function cleanDraft(d: SyllabusDraft): SyllabusDraft {
+/** Drop empty user-added topics (or any blank topic in free-topic AI-draft mode), keeping topic_details aligned. */
+export function cleanDraft(d: SyllabusDraft, freeTopics = false): SyllabusDraft {
   return {
     ...d,
     weeks: d.weeks.map((w) => {
       const keep = w.topics.map(
-        (t, j) => Boolean(t.trim()) || w.topic_details?.[j]?.origin !== "user_custom",
+        (t, j) =>
+          Boolean(t.trim()) || (!freeTopics && w.topic_details?.[j]?.origin !== "user_custom"),
       );
       return {
         ...w,
@@ -414,7 +416,7 @@ export async function commitSyllabusRoadmap(
       if (latest) {
         const edges = await call<EdgeLike[]>(`/roadmaps/${encodeURIComponent(latest.id)}/edges`).catch(() => []);
         if (!isCurrentSession()) return null;
-        built = { nodes: latest.nodes, edges };
+        built = { nodes: resolveRoadmapWeeks(latest.nodes), edges };
       }
     }
   }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { SESSION_ENDED, session } from "../../api/backend";
 import { useApp } from "../data/AppData";
-import { claimUnsaved, forgetUnsaved, readUnsaved, restoreAfterReload, saveForReload, syllabusKey } from "../data/unsaved";
+import { claimUnsaved, forgetUnsaved, readUnsaved, restoreAfterReload, saveForReload, sessionTag, syllabusKey } from "../data/unsaved";
 import Schedule from "../screens/plan/Schedule";
 import Stage from "../screens/stage/Stage";
 import Syllabus from "../screens/roadmap/Syllabus";
@@ -160,8 +160,9 @@ it("drops the reload copy when another session is signed in, and on sign-out", a
   saveForReload();
   cleanup();
   const kept = sessionStorage.getItem("pathly.unsaved")!;
-  expect(JSON.parse(kept).token).toBe(session.get());
-  sessionStorage.setItem("pathly.unsaved", JSON.stringify({ ...JSON.parse(kept), token: "someone-else" }));
+  expect(kept).not.toContain(session.get());
+  expect(JSON.parse(kept).session).toBe(sessionTag(session.get()));
+  sessionStorage.setItem("pathly.unsaved", JSON.stringify({ ...JSON.parse(kept), session: "someone-else" }));
   restoreAfterReload();
   expect(readUnsaved(syllabusKey("c1"))).toBeNull();
   sessionStorage.setItem("pathly.unsaved", kept);
@@ -191,7 +192,7 @@ it("reopens the task and free-time dialogs with what was entered", async () => {
 });
 
 it("ignores an unreadable reload copy and removes it", () => {
-  for (const bad of ["{not json", "null", JSON.stringify({ token: session.get(), items: "x" })]) {
+  for (const bad of ["{not json", "null", JSON.stringify({ session: sessionTag(session.get()), items: "x" })]) {
     sessionStorage.setItem("pathly.unsaved", bad);
     expect(() => restoreAfterReload()).not.toThrow();
     expect(sessionStorage.getItem("pathly.unsaved")).toBeNull();

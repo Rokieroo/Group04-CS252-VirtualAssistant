@@ -107,20 +107,28 @@ def cost_report(db: Session, *, now: datetime, days: int) -> dict:
     ).mappings()
 
     day = func.date(searches.created_at).label("day")
-    daily = {
-        str(row["day"]): {**row, "day": str(row["day"])}
-        for row in db.execute(
-            select(
-                day,
-                func.count().label("searches"),
-                _total(cost).label("cost_usd"),
-                _total(searches.llm_cost_usd).label("llm_cost_usd"),
-            )
-            .where(window)
-            .group_by(day)
-            .order_by(day)
-        ).mappings()
-    }
+    search_api_by_day: dict[str, float] = {}
+    daily = {}
+    for row in db.execute(
+        select(
+            day,
+            func.count().label("searches"),
+            _total(cost).label("cost_usd"),
+            _total(searches.llm_cost_usd).label("llm_cost_usd"),
+            _total(searches.search_cost_usd).label("search_cost_usd"),
+        )
+        .where(window)
+        .group_by(day)
+        .order_by(day)
+    ).mappings():
+        key = str(row["day"])
+        search_api_by_day[key] = row["search_cost_usd"]
+        daily[key] = {
+            "day": key,
+            "searches": row["searches"],
+            "cost_usd": row["cost_usd"],
+            "llm_cost_usd": row["llm_cost_usd"],
+        }
 
     usage = LLMUsage
     features = db.execute(
@@ -161,6 +169,10 @@ def cost_report(db: Session, *, now: datetime, days: int) -> dict:
             key, {"day": key, "searches": 0, "cost_usd": 0.0, "llm_cost_usd": 0.0}
         )
         entry["llm_cost_usd"] += row["cost_usd"]
+
+    for key, entry in daily.items():
+        # Search API spend + every LLM call that day, without double-counting search LLM spend.
+        entry["total_cost_usd"] = search_api_by_day.get(key, 0.0) + entry["llm_cost_usd"]
 
     total_cost = llm_cost + search_cost
     return {

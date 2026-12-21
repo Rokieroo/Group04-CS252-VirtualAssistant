@@ -19,7 +19,7 @@ const EN = {
   university: "University",
   universitySub: "Syllabi, CLOs, credits",
   k12: "K-12",
-  k12Sub: "Chương trình THCS, THPT",
+  k12Sub: "Middle & high school (Vietnam K-12)",
   consent: "My parent or guardian agrees to me using Pathly (required under 18).",
   working: "Working…",
   birthNote: "We use your birth year only for age-appropriate features.",

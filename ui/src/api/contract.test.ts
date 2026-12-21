@@ -142,7 +142,7 @@ const samples = {
     cost_usd: 0,
   } satisfies ProviderUsage,
   ProviderAlert: { provider: "", calls: 0, errors: 0, error_rate: 0 } satisfies ProviderAlert,
-  DailyCost: { day: "", searches: 0, cost_usd: 0, llm_cost_usd: 0 } satisfies DailyCost,
+  DailyCost: { day: "", searches: 0, cost_usd: 0, llm_cost_usd: 0, total_cost_usd: 0 } satisfies DailyCost,
   FeatureCost: {
     feature: "",
     uses: 0,

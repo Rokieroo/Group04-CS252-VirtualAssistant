@@ -305,18 +305,21 @@ def _node_passages(db, node_id: str, node_title: str, course_id: str) -> list[So
     """Gather attached and course-local document passages balanced across files."""
     ranked, _ = _eligible_sources(db, node_id, node_title, course_id)
     selected = _round_robin_by_file(ranked, limit=_MAX_PASSAGES)
-    return [
-        SourcePassage(
-            source_ref=f"{src.file_name} · p.{src.page}",
-            source_page=src.page,
-            text=_source_text(src),
-            origin="ai_formative",
-            is_paginated=True,
-            source_id=src.id,
-            is_outline=src.kind == "syllabus",
+    out: list[SourcePassage] = []
+    for src in selected:
+        combined = _source_text(src)
+        out.append(
+            SourcePassage(
+                source_ref=f"{src.file_name} · p.{src.page}",
+                source_page=src.page,
+                text=combined,
+                origin="ai_formative",
+                is_paginated=True,
+                source_id=src.id,
+                is_outline=src.kind == "syllabus" and is_overview_page(combined, src.file_name),
+            )
         )
-        for src in selected
-    ]
+    return out
 
 
 def _serialize_question(row: FormativeAssessment) -> dict:
@@ -453,26 +456,59 @@ def _sources_still_usable(db, questions, course_id: str, node_id: str) -> bool:
 
 
 def _graded_prompts(db, existing: list[FormativeAssessment], node_id: str, user_id: str) -> list[str]:
-    """The stored set's questions once it was graded, else none.
+    """Prompts from recent graded attempts once the current stored set was graded.
 
     Grading shows every answer, so taking the same set again would only test memory of the
-    result page: a retake gets other questions (#579). Every submit stores its result, so
-    the latest one tells whether it graded this set."""
+    result page: a retake avoids the current set and prior recent attempts (#579). Keeping
+    this empty while the latest submit did not grade ``existing`` leaves untouched sets cached."""
     if not existing:
         return []
-    latest = db.scalar(
-        select(NodeStatusEvent.result_json)
-        .where(
-            NodeStatusEvent.node_id == node_id,
-            NodeStatusEvent.user_id == user_id,
-            NodeStatusEvent.reason == "assessment_submit",
-            NodeStatusEvent.result_json.is_not(None),
+    events = list(
+        db.scalars(
+            select(NodeStatusEvent.result_json)
+            .where(
+                NodeStatusEvent.node_id == node_id,
+                NodeStatusEvent.user_id == user_id,
+                NodeStatusEvent.reason == "assessment_submit",
+                NodeStatusEvent.result_json.is_not(None),
+            )
+            .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
+            .limit(10)
         )
-        .order_by(NodeStatusEvent.created_at.desc(), NodeStatusEvent.id.desc())
-        .limit(1)
     )
-    graded = {row.get("question_id") for row in json.loads(latest or "{}").get("question_results") or []}
-    return [row.prompt for row in existing] if graded & {row.id for row in existing} else []
+    if not events:
+        return []
+    parsed_events: list[dict] = []
+    for raw in events:
+        try:
+            payload = json.loads(raw or "{}")
+        except ValueError:
+            continue
+        if isinstance(payload, dict):
+            parsed_events.append(payload)
+    current_ids = {row.id for row in existing}
+    # Match any recent submit against the current set's UUIDs so same-timestamp submits
+    # (e.g. frozen clock) never lose the match to UUID ordering.
+    if not any(
+        {
+            r.get("question_id")
+            for r in (payload.get("question_results") or ())
+            if isinstance(r, dict)
+        }
+        & current_ids
+        for payload in parsed_events
+    ):
+        return []
+    prompts: list[str] = [row.prompt for row in existing]
+    for payload in parsed_events:
+        for p in payload.get("seen_prompts") or ():
+            if isinstance(p, str) and p.strip():
+                prompts.append(p)
+        for row in payload.get("question_results") or ():
+            p = row.get("prompt") if isinstance(row, dict) else None
+            if isinstance(p, str) and p.strip():
+                prompts.append(p)
+    return list(dict.fromkeys(prompts))
 
 
 def _shuffled(question: FormativeQuestion) -> tuple[list[str], int | None]:

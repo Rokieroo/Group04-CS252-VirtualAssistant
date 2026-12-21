@@ -507,7 +507,14 @@ class CourseUpdate(Input):
     hidden: bool | None = None
     # The course is created before its syllabus is read, named after the file (#582).
     title: Title | None = None
-    code: str | None = Field(default=None, max_length=64)
+    code: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)] | None
+    ) = None
+
+    @field_validator("title", "code")
+    @classmethod
+    def text_has_no_nul(cls, value: str | None) -> str | None:
+        return no_nul_character(value)
 
 
 class CourseOut(Output):
@@ -687,6 +694,55 @@ class SyllabusParseIn(BaseModel):
     kind: Literal["syllabus", "goals"] = "syllabus"
 
 
+class SyllabusDraftIn(Input):
+    """A goal no course covers, for an AI-drafted outline (#588)."""
+
+    goal_text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+    ]
+    self_level: Literal["basic", "intermediate", "advanced"] = "basic"
+    weekly_hours: float = Field(default=6.0, gt=0, le=80)
+
+    @field_validator("goal_text")
+    @classmethod
+    def goal_text_has_no_nul(cls, value):
+        return no_nul_character(value)
+
+
+class SyllabusDraftOutcome(BaseModel):
+    code: str
+    text: str
+
+
+class SyllabusDraftWeek(BaseModel):
+    week: int
+    topics: list[str]
+
+
+class SyllabusDraftOut(BaseModel):
+    """An unsaved AI-drafted outline: no course exists until the learner confirms it (#588)."""
+
+    title: str
+    level: AccountLevel
+    language: Language
+    outcomes: list[SyllabusDraftOutcome]
+    weeks: list[SyllabusDraftWeek]
+
+
+class SyllabusDraftConfirmIn(Input):
+    """Confirm an AI-drafted outline, atomically creating its course and syllabus (#588)."""
+
+    title: Title
+    level: AccountLevel = "university"
+    language: Language = "en"
+    syllabus: SyllabusIn
+
+    @field_validator("title")
+    @classmethod
+    def title_has_no_nul(cls, value):
+        return no_nul_character(value)
+
+
 class RoadmapNodeIn(FlexibleInput):
     type: str | None = None
     kind: str | None = None
@@ -752,6 +808,13 @@ class SyllabusOut(Output):
     learning_outcomes: list[LearningOutcomeOut] = Field(default_factory=list)
     assessments: list[AssessmentOut] = Field(default_factory=list)
     textbooks: list[CourseTextbookOut] = Field(default_factory=list)
+
+
+class SyllabusDraftConfirmOut(BaseModel):
+    """The course and confirmed syllabus created from an AI-drafted outline (#588)."""
+
+    course: CourseOut
+    syllabus: SyllabusOut
 
 
 class RoadmapNodeOut(Output):
@@ -1019,6 +1082,7 @@ class DailyCost(Output):
     searches: int
     cost_usd: float  # what that day's source searches spent
     llm_cost_usd: float  # every LLM call that day: searches and other features (#433)
+    total_cost_usd: float = 0.0  # search API + every LLM call that day, no double-counting
 
 
 class FeatureCost(Output):
@@ -1357,7 +1421,7 @@ class ProgramCourseOut(Output):
         "needs_review",
     ]
     progress_pct: int
-    origin: Literal["curriculum_seed", "syllabus_import"]
+    origin: Literal["curriculum_seed", "syllabus_import", "ai_draft"]
     selection_reason: str | None = None
     estimated_hours: float | None = None
     scheduled_start_date: str | None = None
