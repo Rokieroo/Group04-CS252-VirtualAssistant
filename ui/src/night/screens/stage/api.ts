@@ -104,13 +104,21 @@ export type PracticeQuestion = {
   choices: string[];
   correct_index: number;
   explanation: string;
+  origin?: "ai_formative";
   source_id: string | null;
+  location?: string;
   source_ref: string;
   source_page: number;
   quote: string;
 };
+export type PracticeOut = {
+  node_id: string;
+  provider: "llm" | "offline";
+  fallback_reason: string | null;
+  questions: PracticeQuestion[];
+};
 export const generatePractice = (nodeId: string, avoid: string[]) =>
-  call<{ questions: PracticeQuestion[] }>(`${node(nodeId)}/practice:generate`, { method: "POST", body: JSON.stringify({ avoid }) });
+  call<PracticeOut>(`${node(nodeId)}/practice:generate`, { method: "POST", body: JSON.stringify({ avoid }) });
 
 export type Hint = { level: number; content: string; refused: boolean; reason: string | null; citation: ExerciseCitation };
 export const fetchHint = (nodeId: string, exerciseId: string, level: number) =>

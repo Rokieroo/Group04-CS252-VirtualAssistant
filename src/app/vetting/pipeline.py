@@ -49,8 +49,8 @@ class Node:
     title: str
     outcomes: tuple[str, ...] = ()
     est_minutes: int | None = None
-    course: str = ""  # what a short title such as "Finger placement" is about
     fast_moving: bool = True  # IT-like subject whose material ages (freshness)
+    course: str = ""  # what a short title such as "Finger placement" is about
 
 
 @dataclass(frozen=True)

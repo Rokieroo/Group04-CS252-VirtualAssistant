@@ -12111,10 +12111,10 @@
           "avoid": {
             "items": {
               "type": "string",
-              "maxLength": 1000
+              "maxLength": 300
             },
             "type": "array",
-            "maxItems": 60,
+            "maxItems": 25,
             "title": "Avoid"
           }
         },

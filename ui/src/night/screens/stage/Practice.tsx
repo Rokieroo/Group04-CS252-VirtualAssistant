@@ -172,10 +172,10 @@ function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s
     setBusy(true);
     setError(null);
     try {
-      const { questions } = await generatePractice(nodeId, seen.slice(-60));
+      const { questions } = await generatePractice(nodeId, seen.slice(-25));
       setSet(questions);
       setPicked({});
-      setSeen((s) => [...s, ...questions.map((q) => q.prompt)]);
+      setSeen((s) => [...s, ...questions.map((q) => q.prompt.slice(0, 300))].slice(-25));
     } catch (e) {
       setError(e instanceof BackendError && e.status === 429 ? L.aiPracticeLimit : L.aiPracticeFailed);
     } finally {
@@ -186,8 +186,8 @@ function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s
     <Card>
       <div className="row between">
         <h3>{L.aiPractice}</h3>
-        <Button sm variant={set ? "ghost" : "primary"} disabled={busy} onClick={() => void make()}>
-          {busy ? L.aiPracticeBusy : set ? L.aiPracticeMore : L.aiPracticeMake}
+        <Button sm variant={set?.length ? "ghost" : "primary"} disabled={busy} onClick={() => void make()}>
+          {busy ? L.aiPracticeBusy : set?.length ? L.aiPracticeMore : L.aiPracticeMake}
         </Button>
       </div>
       <p className="faint" style={{ fontSize: 12.5, margin: "6px 0 0" }}>{L.aiPracticeSub}</p>
@@ -198,7 +198,7 @@ function AiPractice({ nodeId, onOpenSource }: { nodeId: string; onOpenSource: (s
         const mine = picked[i];
         const done = mine !== undefined;
         return (
-          <fieldset key={q.prompt} className="stack" style={{ gap: 6, margin: "18px 0 0", padding: 0, border: 0, minWidth: 0 }} data-testid="ai-practice-q">
+          <fieldset key={`${i}-${q.prompt}`} className="stack" style={{ gap: 6, margin: "18px 0 0", padding: 0, border: 0, minWidth: 0 }} data-testid="ai-practice-q">
             <legend className="st-prompt">{i + 1}. {q.prompt}</legend>
             {q.choices.map((c, j) => (
               <label key={`${j}-${c}`} className={`btn st-choice${mine === j ? " on" : ""}`}>

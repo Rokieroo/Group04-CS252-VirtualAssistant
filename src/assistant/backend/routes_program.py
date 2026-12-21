@@ -205,6 +205,7 @@ def post_practice(
 ):
     """Write a new set of cited, ungraded practice questions for a stage (#600)."""
     node, _, course = _owned_node_context(db, node_id, user.id)
+    now = request.app.state.now()
     if can_invoke_llm(llm):
         enforce_rate_limit(
             db,
@@ -213,12 +214,11 @@ def post_practice(
             per_minute=PRACTICE_PER_MINUTE,
             per_day=PRACTICE_PER_DAY,
             detail="Practice rate limit reached",
-            now_fn=request.app.state.now,
+            now=now,
         )
-        db.commit()
-    with track_llm_usage(db, "practice_gen", request.app.state.now(), keep_empty=False):
+    with track_llm_usage(db, "practice_gen", now, keep_empty=False):
         return generate_practice(
-            db, node, course, user, llm=llm, avoid=data.avoid, now=request.app.state.now()
+            db, node, course, user, llm=llm, avoid=data.avoid, now=now
         )
 
 

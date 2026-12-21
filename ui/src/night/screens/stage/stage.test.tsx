@@ -716,3 +716,34 @@ it("creates ungraded AI practice, explains the answer with its source, and asks 
   expect(calls.filter((c) => c.path.endsWith("practice:generate")).map((c) => c.body)).toEqual([{ avoid: [] }, { avoid: ["Question 1?"] }]);
   expect(calls.some((c) => c.path.endsWith("assessment:submit"))).toBe(false);
 });
+
+it("keeps Create practice questions label when an empty set returns", async () => {
+  setup((m, p) => (m === "POST" && p === "/roadmap-nodes/n1/practice:generate" ? { questions: [] } : undefined));
+  fireEvent.click(await screen.findByRole("tab", { name: /Practice/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create practice questions" }));
+  expect(await screen.findByText(/No questions could be written/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Create practice questions" })).toBeTruthy();
+});
+
+it("returns cited Practice.txt items from preview /practice:generate and honors avoid", async () => {
+  installPreview();
+  const first = await call<{ node_id: string; provider: string; questions: { prompt: string; source_ref: string; source_page: number; origin: string; location: string; quote: string }[] }>(
+    "/roadmap-nodes/pv-practice-node/practice:generate",
+    { method: "POST", body: JSON.stringify({ avoid: [] }) },
+  );
+  expect(first.node_id).toBe("pv-practice-node");
+  expect(first.provider).toBe("offline");
+  expect(first.questions.length).toBeGreaterThanOrEqual(2);
+  for (const q of first.questions) {
+    expect(q.origin).toBe("ai_formative");
+    expect(q.source_ref).toBe("Practice.txt");
+    expect(q.source_page).toBe(1);
+    expect(q.location).toBe("p.1");
+    expect(q.quote.length).toBeGreaterThan(20);
+  }
+  const second = await call<{ questions: { prompt: string }[] }>(
+    "/roadmap-nodes/pv-practice-node/practice:generate",
+    { method: "POST", body: JSON.stringify({ avoid: [first.questions[0].prompt] }) },
+  );
+  expect(second.questions.map((q) => q.prompt)).not.toContain(first.questions[0].prompt);
+});
