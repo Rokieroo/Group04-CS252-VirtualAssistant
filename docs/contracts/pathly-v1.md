@@ -16,6 +16,7 @@
     4. *Retake questions:* Grading shows every answer, so the first `GET .../assessment` after a graded attempt returns a new question set (#579). An ungraded set stays the same between reads.
     5. *Syllabus-only courses:* When the course has no study material, questions test the stage's topic and cite the syllabus line that names it (`source_page` + `quote`); the `explanation` must say why the answer is right (#579).
     6. *Entry test:* A right answer marks its own topic as tested. A whole course counts as known only after at least 3 questions about it (#583).
+    7. *AI-drafted courses (#588):* `POST /syllabus:draft` drafts an outline for a goal no course covers without creating a course; `POST /syllabus:draft/confirm` creates the course (`course_origin = ai_draft`, soft gating) and syllabus atomically. The outline is never stored as a source, so a stage has no check until the learner adds material; `self_marked` opens the next stage meanwhile. Saving a parsed syllabus backed by uploaded `kind="syllabus"` pages flips the course to `syllabus_import` and `strict` gating.
   - **LLM Telemetry (`#327`):** AI-backed endpoints include additive `provider: "llm" | "offline"` and `fallback_reason: str | None` so callers and QA can distinguish live model execution from deterministic offline fallbacks.
 - **Note on Examples:** Specific values in the payloads below (`CS163`, `Hash Tables`, `Week 6`, scores, etc.) are **illustrative examples only** — the **JSON field names, types, endpoints, and enums** are the binding contract for all teams.
 
@@ -28,7 +29,7 @@
   "track": "it_cs | k12_vn",
   "input_type": "detailed_weekly | outcomes_or_topics | program_curriculum",
   "topic_origin": "syllabus | user_custom",
-  "course_origin": "curriculum_seed | syllabus_import",
+  "course_origin": "curriculum_seed | syllabus_import | ai_draft",
   "course_edge_origin": "curriculum_seed | llm_inferred | user",
   "stage_edge_kind": "strict | soft",
   "stage_edge_origin": "llm | user | week_order",

@@ -698,3 +698,25 @@ it("returns preview assessment attempts newest-first and honors limit (#524)", a
     submitted_at: expect.any(String),
   });
 });
+
+it("enables Mark as studied on soft gating and keeps it disabled on strict gating (#588)", async () => {
+  const softCalls = setup((_m, p) =>
+    p === "/courses" ? [{ id: "c1", title: "Chess mastery", origin: "ai_draft", gating_mode: "soft" }] : undefined,
+  );
+  const softBtn = (await screen.findByRole("button", { name: "Mark as studied" })) as HTMLButtonElement;
+  expect(softBtn.disabled).toBe(false);
+  fireEvent.click(softBtn);
+  await waitFor(() =>
+    expect(softCalls.find((c) => c.method === "PATCH")).toMatchObject({
+      path: "/roadmap-nodes/n1/progress",
+      body: { status: "self_marked" },
+    }),
+  );
+
+  cleanup();
+  setup((_m, p) =>
+    p === "/courses" ? [{ id: "c1", title: "Algorithms", code: "CS163", gating_mode: "strict" }] : undefined,
+  );
+  const strictBtn = (await screen.findByRole("button", { name: "Mark as studied" })) as HTMLButtonElement;
+  expect(strictBtn.disabled).toBe(true);
+});

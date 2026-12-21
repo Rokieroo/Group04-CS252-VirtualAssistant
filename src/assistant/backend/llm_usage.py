@@ -16,7 +16,14 @@ from .models import LLMUsage
 logger = logging.getLogger(__name__)
 
 # The features the cost page lists; "search" comes from resource_searches instead.
-FEATURES = ("syllabus_parse", "ask", "companion", "exercise_gen", "roadmap_generate")
+FEATURES = (
+    "syllabus_parse",
+    "syllabus_draft",
+    "ask",
+    "companion",
+    "exercise_gen",
+    "roadmap_generate",
+)
 
 
 @contextmanager

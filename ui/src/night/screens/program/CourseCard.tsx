@@ -95,7 +95,7 @@ export function CourseCard({
     >
       <div className="row between">
         <span className="code mono faint pg-code">
-          {[course.code, tierLabel, course.origin === "curriculum_seed" ? (vi ? "khung chương trình" : "from curriculum") : null]
+          {[course.code, tierLabel, course.origin === "curriculum_seed" ? (vi ? "khung chương trình" : "from curriculum") : course.origin === "ai_draft" ? (vi ? "AI soạn" : "AI draft") : null]
             .filter(Boolean)
             .join(" · ")}
         </span>

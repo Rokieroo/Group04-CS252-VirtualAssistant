@@ -1151,6 +1151,112 @@
         }
       }
     },
+    "/api/v1/syllabus:draft": {
+      "post": {
+        "tags": [
+          "Syllabus and roadmap"
+        ],
+        "summary": "Draft Goal Syllabus",
+        "description": "Draft an outline with the model for a goal no course covers (#588).\n\nCreates no course, syllabus, or source until the learner confirms the outline via\n``POST /syllabus:draft/confirm``; stage checks may never quote it (ADR 004).",
+        "operationId": "draft_goal_syllabus_api_v1_syllabus_draft_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyllabusDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyllabusDraftOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Syllabus parse rate limit reached",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1.0
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/syllabus:draft/confirm": {
+      "post": {
+        "tags": [
+          "Syllabus and roadmap"
+        ],
+        "summary": "Confirm Draft Syllabus",
+        "description": "Persist a confirmed AI-drafted outline, atomically creating its course and syllabus (#588).\n\nMarks the course ``origin = \"ai_draft\"`` with ``gating_mode = \"soft\"`` and stores no source,\nso stage checks may never quote the AI outline (ADR 004).",
+        "operationId": "confirm_draft_syllabus_api_v1_syllabus_draft_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyllabusDraftConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyllabusDraftConfirmOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/courses/{course_id}/syllabus": {
       "get": {
         "tags": [
@@ -12299,7 +12405,8 @@
             "type": "string",
             "enum": [
               "curriculum_seed",
-              "syllabus_import"
+              "syllabus_import",
+              "ai_draft"
             ],
             "title": "Origin"
           },
@@ -15830,6 +15937,183 @@
           "roadmap_id"
         ],
         "title": "SyllabusChangesOut"
+      },
+      "SyllabusDraftConfirmIn": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "university",
+              "k12"
+            ],
+            "title": "Level",
+            "default": "university"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "vi"
+            ],
+            "title": "Language",
+            "default": "en"
+          },
+          "syllabus": {
+            "$ref": "#/components/schemas/SyllabusIn"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "syllabus"
+        ],
+        "title": "SyllabusDraftConfirmIn",
+        "description": "Confirm an AI-drafted outline, atomically creating its course and syllabus (#588)."
+      },
+      "SyllabusDraftConfirmOut": {
+        "properties": {
+          "course": {
+            "$ref": "#/components/schemas/CourseOut"
+          },
+          "syllabus": {
+            "$ref": "#/components/schemas/SyllabusOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "course",
+          "syllabus"
+        ],
+        "title": "SyllabusDraftConfirmOut",
+        "description": "The course and confirmed syllabus created from an AI-drafted outline (#588)."
+      },
+      "SyllabusDraftIn": {
+        "properties": {
+          "goal_text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Goal Text"
+          },
+          "self_level": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Self Level",
+            "default": "basic"
+          },
+          "weekly_hours": {
+            "type": "number",
+            "maximum": 80.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Weekly Hours",
+            "default": 6.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "goal_text"
+        ],
+        "title": "SyllabusDraftIn",
+        "description": "A goal no course covers, for an AI-drafted outline (#588)."
+      },
+      "SyllabusDraftOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "university",
+              "k12"
+            ],
+            "title": "Level"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "vi"
+            ],
+            "title": "Language"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/SyllabusDraftOutcome"
+            },
+            "type": "array",
+            "title": "Outcomes"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/SyllabusDraftWeek"
+            },
+            "type": "array",
+            "title": "Weeks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "level",
+          "language",
+          "outcomes",
+          "weeks"
+        ],
+        "title": "SyllabusDraftOut",
+        "description": "An unsaved AI-drafted outline: no course exists until the learner confirms it (#588)."
+      },
+      "SyllabusDraftOutcome": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "SyllabusDraftOutcome"
+      },
+      "SyllabusDraftWeek": {
+        "properties": {
+          "week": {
+            "type": "integer",
+            "title": "Week"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week",
+          "topics"
+        ],
+        "title": "SyllabusDraftWeek"
       },
       "SyllabusIn": {
         "properties": {
