@@ -20,7 +20,15 @@ from app.language import detect_language
 from app.search import Candidate
 from app.vetting.fetch import FetchResult
 
-__all__ = ["Document", "collapse", "detect_language", "read_document", "readable_pages"]
+__all__ = [
+    "Document",
+    "collapse",
+    "detect_language",
+    "fold_ascii_words",
+    "has_adult_topic",
+    "read_document",
+    "readable_pages",
+]
 
 WORDS_PER_MINUTE = 200
 _SPACE = re.compile(r"\s+")
@@ -57,6 +65,17 @@ def _is_adult(html: str) -> bool:
     )
 
 
+def fold_ascii_words(text: str) -> str:
+    """Lowercase, fold accents (đ→d), and normalize non-alphanumeric/+ runs to single spaces."""
+    folded = unicodedata.normalize("NFD", text.casefold().replace("đ", "d"))
+    return re.sub(r"[^a-z0-9+]+", " ", folded.encode("ascii", "ignore").decode())
+
+
+def has_adult_topic(text: str) -> bool:
+    """True when text names an adult topic, with or without accents or word separators."""
+    return bool(_ADULT_TOPIC.search(fold_ascii_words(text)))
+
+
 def _adult_topic(title: str, *urls: str) -> bool:
     """True when a title or URL names an adult topic, with or without accents.
 
@@ -64,9 +83,7 @@ def _adult_topic(title: str, *urls: str) -> bool:
     Only a URL's host and path count: a query string can echo any search term.
     """
     pages = [urlsplit(url)._replace(query="", fragment="").geturl() for url in urls]
-    folded = unicodedata.normalize("NFD", unquote(" ".join([title, *pages])).casefold().replace("đ", "d"))
-    words = re.sub(r"[^a-z0-9+]+", " ", folded.encode("ascii", "ignore").decode())
-    return bool(_ADULT_TOPIC.search(words))
+    return has_adult_topic(unquote(" ".join([title, *pages])))
 
 
 def _minutes(text: str) -> int:

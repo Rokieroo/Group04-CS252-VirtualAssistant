@@ -708,11 +708,22 @@ class SyllabusDraftWeek(BaseModel):
 
 
 class SyllabusDraftOut(BaseModel):
-    """The new course and its unsaved outline: the learner reviews it before anything is built."""
+    """An unsaved AI-drafted outline: no course exists until the learner confirms it (#588)."""
 
-    course: CourseOut
+    title: str
+    level: AccountLevel
+    language: Language
     outcomes: list[SyllabusDraftOutcome]
     weeks: list[SyllabusDraftWeek]
+
+
+class SyllabusDraftConfirmIn(Input):
+    """Confirm an AI-drafted outline, atomically creating its course and syllabus (#588)."""
+
+    title: Title
+    level: AccountLevel = "university"
+    language: Language = "en"
+    syllabus: SyllabusIn
 
 
 class RoadmapNodeIn(FlexibleInput):
@@ -780,6 +791,13 @@ class SyllabusOut(Output):
     learning_outcomes: list[LearningOutcomeOut] = Field(default_factory=list)
     assessments: list[AssessmentOut] = Field(default_factory=list)
     textbooks: list[CourseTextbookOut] = Field(default_factory=list)
+
+
+class SyllabusDraftConfirmOut(BaseModel):
+    """The course and confirmed syllabus created from an AI-drafted outline (#588)."""
+
+    course: CourseOut
+    syllabus: SyllabusOut
 
 
 class RoadmapNodeOut(Output):

@@ -6,18 +6,24 @@ never stored as a source, so no stage check can quote it (ADR 004).
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Literal
 
 from app.llm import LLMClient
 from app.llm.blocks import BLOCKS
 from app.syllabus.preview_models import InvalidSyllabusResponse
+from app.vetting.document import fold_ascii_words, has_adult_topic
 
-MIN_WEEKS, MAX_WEEKS, MAX_TOPICS = 4, 12, 4
-# A backstop behind the prompt for K-12 accounts, in English and Vietnamese.
-_K12_BLOCKED = (
-    "18+", "nsfw", "porn", "erotic", "casino", "betting", "gambling", "cá độ", "cờ bạc",
-    "đánh bạc", "khiêu dâm",
-)
+MIN_WEEKS, MAX_WEEKS, MAX_TOPICS = 4, 12, 3
+# Gambling/betting terms complement the shared adult-topic matcher for K-12 goals.
+_K12_GAMBLING = re.compile(r"\b(?:casino|betting|gambling|ca do|co bac|danh bac)\b")
+
+
+def is_k12_blocked(goal: str) -> bool:
+    return has_adult_topic(goal) or bool(_K12_GAMBLING.search(fold_ascii_words(goal)))
+
+
+_is_k12_blocked = is_k12_blocked
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -56,7 +62,7 @@ def draft_syllabus(
     k12: bool,
 ) -> dict[str, Any]:
     """A weekly outline ``{"title", "outcomes", "weeks"}`` for ``goal``."""
-    if k12 and any(word in goal.casefold() for word in _K12_BLOCKED):
+    if k12 and _is_k12_blocked(goal):
         raise GoalNotDraftable(goal)
     audience = "a high-school student under 18" if k12 else "an adult self-learner"
     system = (
@@ -84,22 +90,44 @@ def draft_syllabus(
     ).text
     try:
         data = json.loads(answer)
-        if data["can_draft"] is False:
+        if not isinstance(data, dict):
+            raise InvalidSyllabusResponse("unusable outline")
+        can_draft = data["can_draft"]
+        if not isinstance(can_draft, bool):
+            raise InvalidSyllabusResponse("unusable outline")
+        if not can_draft:
             raise GoalNotDraftable(goal)
+        raw_title = data["title"]
+        raw_outcomes = data["outcomes"]
+        raw_weeks = data["weeks"]
+        if (
+            not isinstance(raw_title, str)
+            or not isinstance(raw_outcomes, list)
+            or not isinstance(raw_weeks, list)
+            or not all(isinstance(item, str) for item in raw_outcomes)
+        ):
+            raise InvalidSyllabusResponse("unusable outline")
         seen: set[str] = set()
         weeks = []
-        for row in data["weeks"][:MAX_WEEKS]:
+        for row in raw_weeks[:MAX_WEEKS]:
+            if not isinstance(row, dict):
+                raise InvalidSyllabusResponse("unusable outline")
+            raw_topics = row["topics"]
+            if not isinstance(raw_topics, list) or not all(
+                isinstance(item, str) for item in raw_topics
+            ):
+                raise InvalidSyllabusResponse("unusable outline")
             topics = []
-            for raw in row["topics"][:MAX_TOPICS]:
+            for raw in raw_topics[:MAX_TOPICS]:
                 topic = _clean(raw, 160)
                 if len(topic) >= 3 and topic.casefold() not in seen:
                     seen.add(topic.casefold())
                     topics.append(topic)
             if topics:
                 weeks.append({"week": len(weeks) + 1, "topics": topics})
-        outcomes = [text for raw in data["outcomes"][:6] if (text := _clean(raw, 300))]
-        title = _clean(data["title"], 120)
-    except GoalNotDraftable:
+        outcomes = [text for raw in raw_outcomes[:6] if (text := _clean(raw, 300))]
+        title = _clean(raw_title, 120)
+    except (GoalNotDraftable, InvalidSyllabusResponse):
         raise
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise InvalidSyllabusResponse("unusable outline") from exc

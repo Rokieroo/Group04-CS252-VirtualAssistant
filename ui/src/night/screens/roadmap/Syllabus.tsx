@@ -9,8 +9,9 @@ import "./roadmap.css";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { BackendError, call } from "../../../api/backend";
 import { liveCoreService, type SyllabusDraft } from "../../../api/core";
+import { AI_DRAFT_ID, confirmGoalSyllabus } from "../../../api/onboarding";
 import { setNodeKnown } from "../../../api/placement";
-import { fetchSavedSyllabus, syllabusError, validateDraft } from "../../../api/syllabus";
+import { confirmationPayload, fetchSavedSyllabus, syllabusError, validateDraft } from "../../../api/syllabus";
 import type { Roadmap } from "../../../api/types";
 import { useApp } from "../../data/AppData";
 import { DateField } from "../../../components/DateField";
@@ -48,8 +49,16 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const S = useSyLabels();
   const toast = useToast();
   const courseId = arg || course?.id || "";
-  const courseLabel = courses?.find((c) => c.id === courseId);
-  useCrumb([courseLabel ? { label: courseLabel.code || courseLabel.title, href: href("roadmap", courseId) } : { label: "Roadmap", href: "#roadmap" }, S.title]);
+  const isUnsavedAiDraft = courseId === AI_DRAFT_ID;
+  const courseLabel = isUnsavedAiDraft ? undefined : courses?.find((c) => c.id === courseId);
+  useCrumb([
+    isUnsavedAiDraft
+      ? { label: S.aiDraft, href: href("start") }
+      : courseLabel
+        ? { label: courseLabel.code || courseLabel.title, href: href("roadmap", courseId) }
+        : { label: "Roadmap", href: "#roadmap" },
+    S.title,
+  ]);
 
   const saved = useAsync(
     courseId
@@ -59,13 +68,15 @@ export default function Syllabus({ arg }: { arg?: string }) {
           Promise.resolve(pendingDraft(courseId)).then(
             (pending) =>
               pending ??
-              fetchSavedSyllabus(courseId).then(normalizeDraft, (e: unknown) => {
-                if (e instanceof BackendError && e.status === 404) return null;
-                throw e;
-              }),
+              (isUnsavedAiDraft
+                ? null
+                : fetchSavedSyllabus(courseId).then(normalizeDraft, (e: unknown) => {
+                    if (e instanceof BackendError && e.status === 404) return null;
+                    throw e;
+                  })),
           )
       : null,
-    [courseId],
+    [courseId, isUnsavedAiDraft],
   );
   const [draft, setDraft] = useState<SyllabusDraft | null>(null);
   const [edited, setEdited] = useState<Set<string>>(new Set());
@@ -90,7 +101,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
   const tabsCardRef = useRef<HTMLDivElement>(null);
   // Does this course have a roadmap yet? A confirmed syllabus without one offers "Build roadmap".
   const roadmapsPath = `/courses/${encodeURIComponent(courseId)}/roadmaps`;
-  const roadmaps = useAsync(courseId ? () => call<Roadmap[]>(roadmapsPath) : null, [courseId, roadmap?.id]);
+  const roadmaps = useAsync(courseId && !isUnsavedAiDraft ? () => call<Roadmap[]>(roadmapsPath) : null, [courseId, isUnsavedAiDraft, roadmap?.id]);
   // A build outlives the screen: once the learner left it (or this course), it must not navigate.
   const mounted = useRef(false);
   useEffect(() => {
@@ -166,7 +177,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
       </Empty>
     );
 
-  const aiDraft = courseLabel?.origin === "ai_draft";
+  const aiDraft = isUnsavedAiDraft || courseLabel?.origin === "ai_draft";
   // Nothing cites an AI outline, so its topics can be reworded or removed until it is first saved.
   const freeTopics = aiDraft && !draft.id;
   const mark = (key: string) => setEdited((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
@@ -235,7 +246,29 @@ export default function Syllabus({ arg }: { arg?: string }) {
     setBusy(true);
     setError("");
     try {
-      const next = await liveCoreService.confirm({ ...cleanDraft(draft), course_id: draft.course_id ?? courseId });
+      const cleaned = cleanDraft(draft, freeTopics);
+      if (isUnsavedAiDraft) {
+        if (validateDraft(cleaned).some((w) => w.blocking)) {
+          setError(syllabusError(new BackendError(422, "has_blocking_warnings")));
+          return;
+        }
+        const title = String(cleaned.course?.title?.value ?? "").trim() || S.aiDraft;
+        const made = await confirmGoalSyllabus({
+          title,
+          level: cleaned.ai_draft?.level ?? (k12 ? "k12" : "university"),
+          language: cleaned.ai_draft?.language ?? (k12 ? "vi" : "en"),
+          syllabus: confirmationPayload(cleaned),
+        });
+        dropDraft(AI_DRAFT_ID);
+        setDraft({ ...cleaned, id: made.syllabus.id, course_id: made.course.id, status: "confirmed" });
+        setEdited(new Set());
+        await reloadCourses();
+        setCourseId(made.course.id);
+        toast(S.confirmed);
+        navigate("syllabus", made.course.id, true);
+        return;
+      }
+      const next = await liveCoreService.confirm({ ...cleaned, course_id: draft.course_id ?? courseId });
       const editedTitle = edited.has("course.title") ? String(draft.course?.title?.value ?? "").trim() : "";
       const editedCode = edited.has("course.code") ? String(draft.course?.code?.value ?? "").trim() : "";
       const patch: { title?: string; code?: string } = {};
@@ -249,6 +282,9 @@ export default function Syllabus({ arg }: { arg?: string }) {
           .then(() => true)
           .catch(() => false);
         if (patched) await reloadCourses();
+      } else if (aiDraft) {
+        // Confirming a real syllabus on an ai_draft course flips its origin and gating_mode server-side.
+        await reloadCourses();
       }
       setDraft(normalizeDraft(next));
       dropDraft(courseId);
@@ -867,7 +903,7 @@ export default function Syllabus({ arg }: { arg?: string }) {
         actions={
           <div className="stack sy-actions">
             <div className="row">
-              <Button href={href("roadmap")}>{S.back}</Button>
+              <Button href={isUnsavedAiDraft ? href("start") : href("roadmap")}>{S.back}</Button>
               <Button variant="primary" disabled={busy || building || done || blocking.length > 0} aria-describedby={blocking.length ? "sy-blocking" : undefined} onClick={() => void confirm()}>
                 {busy ? S.confirming : S.confirm}
               </Button>

@@ -164,16 +164,15 @@ describe("Self-study gate", () => {
     expect(screen.queryByRole("button", { name: "Build one course from this goal" })).toBeNull();
   });
 
-  it("drafts a syllabus with AI and opens it for review, saving nothing yet", async () => {
+  it("drafts a syllabus with AI and opens it for review without creating a course yet", async () => {
     const calls: { method: string; path: string; body: unknown }[] = [];
-    const course = { id: "crs_ai", title: "Chess mastery", origin: "ai_draft", level: "university", gating_mode: "soft" };
     const base = api(calls, ME, Response.json({ detail: "goal_not_covered" }, { status: 422 }));
     renderNight(<Start />, {
       route: "start",
       api: (m, p, b) => {
         const out = base(m, p, b);
         return p === "/syllabus:draft"
-          ? { course, outcomes: [{ code: "CLO1", text: "Win basic endgames" }], weeks: [{ week: 1, topics: ["Opening principles"] }] }
+          ? { title: "Chess mastery", level: "university", language: "en", outcomes: [{ code: "CLO1", text: "Win basic endgames" }], weeks: [{ week: 1, topics: ["Opening principles"] }] }
           : out;
       },
     });
@@ -182,10 +181,47 @@ describe("Self-study gate", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Start the test" }));
     fireEvent.click(await screen.findByRole("button", { name: "Draft a syllabus with AI" }));
-    await waitFor(() => expect(location.hash).toBe("#syllabus/crs_ai"));
+    await waitFor(() => expect(location.hash).toBe("#syllabus/ai-draft"));
     expect(calls.find((c) => c.path === "/syllabus:draft")?.body).toEqual({ goal_text: "grandmaster chess", self_level: "basic", weekly_hours: 6 });
-    expect(readDraft("crs_ai")?.weeks).toEqual([{ week: 1, topics: ["Opening principles"] }]);
-    expect(calls.some((c) => c.path === "/courses/crs_ai/syllabus")).toBe(false);
+    expect(readDraft("ai-draft")?.weeks).toEqual([{ week: 1, topics: ["Opening principles"] }]);
+    expect(readDraft("ai-draft")?.ai_draft).toEqual({ level: "university", language: "en" });
+    expect(calls.some((c) => c.path === "/courses" && c.method === "POST")).toBe(false);
+    expect(calls.some((c) => c.path.includes("/syllabus") && c.path !== "/syllabus:draft")).toBe(false);
+  });
+
+  it("shows a clear message when AI refuses to draft a goal (goal_not_draftable)", async () => {
+    const calls: { method: string; path: string; body: unknown }[] = [];
+    const base = api(calls, ME, Response.json({ detail: "goal_not_covered" }, { status: 422 }));
+    renderNight(<Start />, {
+      route: "start",
+      api: (m, p, b) =>
+        p === "/syllabus:draft" ? Response.json({ detail: "goal_not_draftable" }, { status: 422 }) : base(m, p, b),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "No syllabus? Start from a goal →" }));
+    fireEvent.change(screen.getByLabelText("Your goal"), { target: { value: "asdf qwer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start the test" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a syllabus with AI" }));
+    expect(await screen.findByText("AI can’t draft a syllabus for this goal.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Draft a syllabus with AI" })).toBeNull();
+  });
+
+  it("keeps the draft action available when the AI service returns 503", async () => {
+    const calls: { method: string; path: string; body: unknown }[] = [];
+    const base = api(calls, ME, Response.json({ detail: "goal_not_covered" }, { status: 422 }));
+    renderNight(<Start />, {
+      route: "start",
+      api: (m, p, b) =>
+        p === "/syllabus:draft" ? Response.json({ detail: "llm_unavailable" }, { status: 503 }) : base(m, p, b),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "No syllabus? Start from a goal →" }));
+    fireEvent.change(screen.getByLabelText("Your goal"), { target: { value: "grandmaster chess" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start the test" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a syllabus with AI" }));
+    expect(await screen.findByText("We couldn’t draft a syllabus.")).toBeTruthy();
+    expect(screen.getByText(/busy or out of quota/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Draft a syllabus with AI" })).toBeTruthy();
   });
 
   it("asks in Vietnamese and sends the K-12 track for K-12 learners", async () => {

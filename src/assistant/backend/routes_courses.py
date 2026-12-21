@@ -236,7 +236,6 @@ def upload_source(
     numbered exercises quoted, in a job."""
     course = owned_course(db, course_id, user.id)
     name = _sanitize_file_name(file.filename)
-    replaces_ai_draft = kind == "syllabus" and course.origin == "ai_draft"
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "file_too_large")
@@ -284,8 +283,6 @@ def upload_source(
         )
         for number, (text, note) in enumerate(zip(pages, notes, strict=True), start=1)
     )
-    if replaces_ai_draft:  # a real syllabus now stands behind this course (#588)
-        db.get(Course, course_id).origin = "syllabus_import"
     db.flush()
     # The mapping job quotes the file's numbered exercises once its pages are on nodes.
     job = (

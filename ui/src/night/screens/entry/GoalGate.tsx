@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { BackendError } from "../../../api/backend";
 import {
+  AI_DRAFT_ID,
   draftGoalSyllabus,
   startDiagnostic,
   submitDiagnostic,
@@ -288,11 +289,12 @@ export function GoalGate({
       guard.check();
       const made = await draftGoalSyllabus({ goal_text: goal.trim(), self_level: level, weekly_hours: Number(hours) });
       if (!guard.ok() || !alive.current) return;
-      // Same path as an upload that needs review: nothing is saved until the learner confirms.
-      keepDraft(made.course.id, {
+      // Same path as an upload that needs review: no course is created until the learner confirms.
+      keepDraft(AI_DRAFT_ID, {
         id: "",
-        course_id: made.course.id,
-        course: { title: { value: made.course.title } },
+        course_id: "",
+        course: { title: { value: made.title }, language: { value: made.language } },
+        ai_draft: { level: made.level, language: made.language },
         raw_text: "",
         file_name: "",
         pages: 0,
@@ -303,10 +305,7 @@ export function GoalGate({
         assessments: [],
         textbooks: [],
       });
-      await app.reloadCourses();
-      if (!guard.ok() || !alive.current) return;
-      app.setCourseId(made.course.id);
-      navigate("syllabus", made.course.id);
+      navigate("syllabus", AI_DRAFT_ID);
     } catch (e) {
       if (!guard.ok() || !alive.current) return;
       if (e instanceof BackendError && e.code === "goal_not_draftable") setError({ title: L.notDraftable, detail: L.notDraftableSub });
