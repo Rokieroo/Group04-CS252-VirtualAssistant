@@ -522,7 +522,7 @@ def test_youtube_search_error_fallback_and_payload_shapes(monkeypatch):
         def __init__(self, resp):
             self.resp = resp
 
-        def get(self, url, params):
+        def get(self, url, params, headers=None):
             if isinstance(self.resp, Exception):
                 raise self.resp
             return self.resp
@@ -533,9 +533,9 @@ def test_youtube_search_error_fallback_and_payload_shapes(monkeypatch):
                 {
                     "items": [
                         "bad",
-                        {"id": {"videoId": "v1"}, "snippet": {"title": "  ", "description": "no title"}},
-                        {"id": {"videoId": "v2"}, "snippet": {"title": "BFS Lecture", "description": "MIT"}},
-                        {"id": {"videoId": "v3"}, "snippet": {"title": "DFS Lecture", "description": "MIT"}},
+                        {"id": {"videoId": "vid001"}, "snippet": {"title": "  ", "description": "no title"}},
+                        {"id": {"videoId": "vid002"}, "snippet": {"title": "BFS Lecture", "description": "MIT"}},
+                        {"id": {"videoId": "vid003"}, "snippet": {"title": "DFS Lecture", "description": "MIT"}},
                     ]
                 }
             )
@@ -543,7 +543,7 @@ def test_youtube_search_error_fallback_and_payload_shapes(monkeypatch):
         max_results=1,
     )
     res = yt.search("bfs", kind="video", lang="en")
-    assert [(c.url, c.title) for c in res] == [("https://www.youtube.com/watch?v=v2", "BFS Lecture")]
+    assert [(c.url, c.title) for c in res] == [("https://www.youtube.com/watch?v=vid002", "BFS Lecture")]
 
     assert YouTubeSearch(api_key="k", client=FakeClient(FakeResp(["not-a-dict"]))).search("bfs") == []
     assert YouTubeSearch(api_key="k", client=FakeClient(FakeResp({"items": "not-a-list"}))).search("bfs") == []
@@ -612,9 +612,11 @@ def test_youtube_search_ignores_google_api_key_and_strips_filetype(monkeypatch):
     assert YouTubeSearch()._key() == "yt-primary-key"
 
     captured_params: list[dict[str, str]] = []
+    captured_headers: list[dict[str, str]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured_params.append(dict(request.url.params))
+        captured_headers.append(dict(request.headers))
         return httpx.Response(
             200,
             json={"items": [{"id": {"videoId": "vid12345"}, "snippet": {"title": "Binary Trees"}}]},
@@ -623,7 +625,8 @@ def test_youtube_search_ignores_google_api_key_and_strips_filetype(monkeypatch):
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         res = YouTubeSearch(client=client).search("binary trees lecture notes filetype:pdf", lang="en")
     assert [r.url for r in res] == ["https://www.youtube.com/watch?v=vid12345"]
-    assert captured_params[0]["key"] == "yt-primary-key"
+    assert "key" not in captured_params[0]
+    assert captured_headers[0]["x-goog-api-key"] == "yt-primary-key"
     assert "filetype:" not in captured_params[0]["q"].casefold()
 
 
@@ -663,3 +666,87 @@ def test_search_service_interleaves_external_providers_so_youtube_and_web_are_no
     assert results[0].provider == "catalog"
     providers_kept = {c.provider for c in results}
     assert {"catalog", "wikipedia", "openalex_works", "youtube", "web"} <= providers_kept
+
+
+def test_youtube_search_validates_video_id_filters_age_restricted_and_never_leaks_key(caplog):
+    import logging
+
+    secret = "yt-search-secret-xyz123"
+    seen_urls: list[str] = []
+    seen_headers: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_urls.append(str(request.url))
+        seen_headers.append(dict(request.headers))
+        if request.url.path.endswith("/search"):
+            return httpx.Response(
+                200,
+                json={
+                    "items": [
+                        {"id": {"videoId": "bad"}, "snippet": {"title": "Too short id"}},
+                        {"id": {"videoId": "vid/../../x"}, "snippet": {"title": "Invalid chars"}},
+                        {"id": {"videoId": "vidSafe01"}, "snippet": {"title": "Graph BFS"}},
+                        {"id": {"videoId": "vidAge001"}, "snippet": {"title": "Restricted BFS"}},
+                    ]
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "id": "vidSafe01",
+                        "snippet": {"description": "Clean lecture https://example.com   extra"},
+                        "contentDetails": {"duration": "PT15M"},
+                    },
+                    {
+                        "id": "vidAge001",
+                        "snippet": {"description": "Age gated"},
+                        "contentDetails": {"duration": "PT15M"},
+                        "contentRating": {"ytRating": "ytAgeRestricted"},
+                    },
+                ]
+            },
+        )
+
+    with (
+        caplog.at_level(logging.INFO, logger="httpx"),
+        httpx.Client(transport=httpx.MockTransport(handler)) as client,
+    ):
+        results = YouTubeSearch(api_key=secret, client=client).search(
+            "graphs GV: Nguyễn Văn An student@hcmut.edu.vn", lang="en"
+        )
+    assert [(r.url, r.snippet) for r in results] == [
+        ("https://www.youtube.com/watch?v=vidSafe01", "Clean lecture extra")
+    ]
+    assert seen_urls
+    assert all(secret not in url for url in seen_urls)
+    assert all(headers.get("x-goog-api-key") == secret for headers in seen_headers)
+    assert "hcmut.edu.vn" not in seen_urls[0]
+    assert all(secret not in rec.getMessage() for rec in caplog.records)
+
+
+def test_web_search_validates_https_filters_pii_and_checks_hostname(monkeypatch):
+    with pytest.raises(ValueError, match="https://"):
+        WebSearch(api_key="k", endpoint="http://insecure.example/search")
+    with pytest.raises(ValueError, match="https://"):
+        WebSearch(api_key="k", endpoint="https://tavily.com@serper.example/search")
+
+    captured: list[tuple[str, dict[str, str], dict]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        captured.append((str(request.url), dict(request.headers), json.loads(request.content)))
+        return httpx.Response(
+            200, json={"organic": [{"link": "https://mit.edu/bfs", "title": "BFS"}]}
+        )
+
+    # Subdomain spoofing ("tavily.com.serper.example") must NOT get Authorization: Bearer.
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        web = WebSearch(api_key="k", endpoint="https://tavily.com.serper.example/search", client=client)
+        web.search("bfs contact a@b.edu", lang="en")
+    _, headers, body = captured[0]
+    assert "authorization" not in headers
+    assert headers["x-api-key"] == "k"
+    assert "a@b.edu" not in body["q"]

@@ -243,6 +243,9 @@ def test_admin_sees_gaps_resources_connectors_and_dead_links(
     assert health["insufficient_nodes"] == 2 and health["gaps"][0]["nodes"] >= 1
     assert {row["connector"]: (row["runs"], row["errors"], row["last_error"])
             for row in health["connectors"]} == {"fake": (1, 0, None), "open_yale": (1, 1, "boom")}
+    assert "providers" in health
+    assert health["providers"]["catalog"]["configured"] is True
+    assert set(health["providers"]["catalog"].keys()) == {"configured", "requires_key", "kind"}
     assert (health["dead_links"], health["dead"][0]["http_status"]) == (1, 404)
     assert health["gap_runs"][0]["kind"] == "fill_gaps"
 
@@ -327,3 +330,99 @@ def test_seed_catalog_command_loads_the_sample_once(tmp_path, monkeypatch, capsy
     args = build_parser().parse_args(["db", "seed-catalog", "--sample"])
     assert args.func(args) == 0 and f"'resources': {expected_resources}" in capsys.readouterr().out
     assert args.func(args) == 0 and "no new rows" in capsys.readouterr().out
+
+
+def test_verify_catalog_defers_mark_stale_past_network_down_and_handles_write_lock(
+    tmp_path, clock, monkeypatch
+):
+    database = Database(f"sqlite:///{tmp_path / 'stale.db'}")
+    database.create_schema()
+    writes = []
+
+    def write_from_the_api():
+        other = sqlite3.connect(tmp_path / "stale.db", timeout=0.05)
+        other.execute("BEGIN IMMEDIATE")
+        other.close()
+        writes.append(True)
+
+    class OfflineReading(Pages):
+        def fetch(self, url):
+            write_from_the_api()
+            return page(url, status=None, error="network")
+
+    monkeypatch.setattr(catalog_verification, "open_fetcher", lambda sources: OfflineReading())
+    with database.sessions() as db:
+        expired = add_resource(db, clock[0], status="verified", days=35, number=99)
+        for n in range(3):
+            add_resource(db, clock[0], status="pending", days=2, number=n)
+        db.commit()
+        expired_id = expired.id
+        with pytest.raises(jobs.NetworkDown):
+            catalog_verification.verify_catalog(db, {}, clock[0])
+        db.rollback()
+        # Because mark_stale moved after NetworkDown, expired verified resource stays visible.
+        assert db.get(Resource, expired_id).verification_status == "verified"
+    database.engine.dispose()
+    assert len(writes) == 3
+
+
+def test_verify_catalog_raises_network_down_on_mixed_automated_and_manual_batch(
+    app, client, clock, monkeypatch
+):
+    offline = Pages(*(page(f"https://source{n}.edu/solution-ladder", status=None, error="network") for n in range(3)))
+    monkeypatch.setattr(catalog_verification, "open_fetcher", lambda sources: offline)
+
+    sources = catalog_verification.load_sources()
+    non_auto = replace(sources.providers["mit_ocw"], automated=False)
+    mixed_sources = replace(sources, providers={**sources.providers, "mit_ocw": non_auto})
+    monkeypatch.setattr(catalog_verification, "load_sources", lambda: mixed_sources)
+
+    with app.state.database.sessions() as db:
+        for n in range(3):
+            add_resource(db, clock[0], status="pending", days=2, number=n)
+        manual_url = "https://ocw.mit.edu/courses/manual-check/"
+        db.add(Resource(
+            url=manual_url,
+            canonical_url=manual_url,
+            title="MIT Course",
+            provider="mit_ocw",
+            verification_status="pending",
+        ))
+        db.commit()
+        with pytest.raises(jobs.NetworkDown):
+            catalog_verification.verify_catalog(db, {}, clock[0])
+
+
+def test_verify_catalog_skips_concurrent_delete_and_admin_rejected_resource(
+    app, client, clock, monkeypatch
+):
+    urls = [f"https://source{n}.edu/solution-ladder" for n in range(2)]
+    sessions = app.state.database.sessions
+    with sessions() as db:
+        deleted = add_resource(db, clock[0], status="pending", days=2, number=0)
+        rejected = add_resource(db, clock[0], status="pending", days=2, number=1)
+        db.commit()
+        deleted_id, rejected_id = deleted.id, rejected.id
+
+    class MutatingPages(Pages):
+        def fetch(self, url):
+            if url == urls[0]:
+                with sessions() as other:
+                    row = other.get(Resource, deleted_id)
+                    other.delete(row)
+                    other.commit()
+            if url == urls[1]:
+                with sessions() as other:
+                    catalog_verification.reject_by_admin(
+                        other, rejected_id, reason="takedown", admin_id="admin-1", now=clock[0]
+                    )
+                    other.commit()
+            return page(url)
+
+    monkeypatch.setattr(catalog_verification, "open_fetcher", lambda sources: MutatingPages())
+    with sessions() as db:
+        result = catalog_verification.verify_catalog(db, {}, clock[0])
+        db.commit()
+        assert result["checked"] == 0
+        assert db.get(Resource, deleted_id) is None
+        assert db.get(Resource, rejected_id).verification_status == "rejected"

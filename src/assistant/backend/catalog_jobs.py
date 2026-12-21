@@ -23,10 +23,15 @@ from datetime import time as clock
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.catalog.connectors import CONNECTORS, ConnectorError, build_connectors
+from app.catalog.connectors import (
+    CONNECTORS,
+    KEYED_CONNECTORS,
+    ConnectorError,
+    build_connectors,
+)
 from app.catalog.sources import load_sources
 from app.catalog.taxonomy import subjects as taxonomy
-from app.search.youtube import youtube_api_key
+from app.search.youtube_client import youtube_api_key
 
 from . import catalog_verification
 from .catalog_ingest import ingest
@@ -50,11 +55,18 @@ def broad_subjects() -> list[str]:
     return [row["id"] for row in taxonomy() if row.get("depth") == 2]
 
 
+_KEYED_CONFIGURED = {
+    "youtube_university": lambda: bool(youtube_api_key()),
+}
+
+
 def active_connectors() -> tuple[str, ...]:
     """Connectors scheduled by background jobs: always keyless ones, plus keyed ones when set."""
     names = list(CONNECTORS)
-    if youtube_api_key():
-        names.append("youtube_university")
+    for name in KEYED_CONNECTORS:
+        check = _KEYED_CONFIGURED.get(name)
+        if check is not None and check():
+            names.append(name)
     return tuple(names)
 
 
@@ -105,9 +117,6 @@ def _verification_queued(db: Session) -> bool:
 @handler(FILL)
 def fill_gaps(db: Session, payload: dict, now: datetime) -> dict:
     """Match the gap nodes again, then queue ingests for the labels they still lack."""
-    from .catalog_health import log_provider_status_once
-
-    log_provider_status_once()
     matched = rematch_insufficient(db, now)
     gaps = gap_subjects(db)
     today = now.date().isoformat()
@@ -127,9 +136,6 @@ def ingest_catalog(db: Session, payload: dict, now: datetime) -> dict:
     A provider that fails is reported in the result, not raised: retrying at
     once would not help, and the next scheduled run reads it again.
     """
-    from .catalog_health import log_provider_status_once
-
-    log_provider_status_once()
     name, subject = payload["connector"], payload["subject"]
     sources = load_sources()
     with catalog_verification.open_fetcher(sources) as fetcher:

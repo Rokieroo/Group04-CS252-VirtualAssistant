@@ -624,7 +624,7 @@ def register(sub: argparse._SubParsersAction) -> None:
 
     ingest = ai_sub.add_parser(
         "catalog-ingest",
-        help="ingest catalog resources (MIT OCW, OpenStax, Open Yale, manual YAML) for syllabus subjects",
+        help="ingest catalog resources (MIT OCW, OpenStax, Open Yale, manual YAML, YouTube university) for syllabus subjects",
     )
     ingest.add_argument(
         "--syllabus",

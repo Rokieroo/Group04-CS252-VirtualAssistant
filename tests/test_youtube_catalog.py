@@ -62,18 +62,21 @@ class FakeResponse:
 
 
 class FakeYouTubeClient:
-    """Deterministic YouTube Data API v3 fake; records every endpoint and param."""
+    """Deterministic YouTube Data API v3 fake; records every endpoint, param, and header."""
 
-    def __init__(self, *, channels=None, playlists=None, playlist_items=None, videos=None, error=None):
+    def __init__(self, *, channels=None, playlists=None, playlist_items=None, videos=None, error=None, playlist_errors=None):
         self.channels = channels or {}
         self.playlists = playlists or {}
         self.playlist_items = playlist_items or {}
         self.videos = videos or {}
         self.error = error
+        self.playlist_errors = playlist_errors or {}
         self.calls: list[tuple[str, dict]] = []
+        self.headers_seen: list[dict[str, str]] = []
 
-    def get(self, url: str, *, params: dict):
+    def get(self, url: str, *, params: dict, headers: dict | None = None):
         self.calls.append((url, dict(params)))
+        self.headers_seen.append(dict(headers or {}))
         if self.error is not None:
             if isinstance(self.error, Exception):
                 raise self.error
@@ -84,7 +87,10 @@ class FakeYouTubeClient:
         if url.endswith("/playlists"):
             return FakeResponse({"items": self.playlists.get(params.get("channelId"), [])})
         if url.endswith("/playlistItems"):
-            key = (params.get("playlistId"), params.get("pageToken"))
+            playlist_id = params.get("playlistId")
+            if playlist_id in self.playlist_errors:
+                return self.playlist_errors[playlist_id]
+            key = (playlist_id, params.get("pageToken"))
             return FakeResponse(self.playlist_items.get(key, {"items": []}))
         if url.endswith("/videos"):
             ids = params.get("id", "").split(",")
@@ -104,11 +110,12 @@ def _video_item(
     published_at: str = "2026-12-01T10:00:00Z",
     live_broadcast: str = "none",
     description: str = "University lecture on data structures and binary trees.",
+    yt_rating: str | None = None,
 ) -> dict:
     status = {"privacyStatus": privacy}
     if license_name is not None:
         status["license"] = license_name
-    return {
+    item = {
         "id": video_id,
         "snippet": {
             "channelId": channel_id,
@@ -123,6 +130,9 @@ def _video_item(
         "status": status,
         "contentDetails": {"duration": "PT48M10S"},
     }
+    if yt_rating is not None:
+        item["contentRating"] = {"ytRating": yt_rating}
+    return item
 
 
 def _clear_all_search_env(monkeypatch):
@@ -168,6 +178,7 @@ def test_connector_resolves_handle_and_id_parses_metadata_and_uses_cheap_endpoin
         level="undergrad",
         language="en",
         subjects=("ds", "ct"),
+        verified=True,
     )
     id_channel = YouTubeChannel(
         name="MIT Direct",
@@ -176,6 +187,7 @@ def test_connector_resolves_handle_and_id_parses_metadata_and_uses_cheap_endpoin
         level="undergrad",
         language="en",
         subjects=("ai",),
+        verified=True,
     )
     client = FakeYouTubeClient(
         channels={
@@ -256,11 +268,17 @@ def test_connector_resolves_handle_and_id_parses_metadata_and_uses_cheap_endpoin
     )
     sources = load_sources()
     assert all(check_record(rec, sources) is None for rec in records)
-    # Never leaks API key in fetched_from, never uses search.list, never requests captions.
+    # Never leaks API key in URL params, fetched_from, never uses search.list, never requests captions.
     assert all(secret not in rec.fetched_from for rec in records)
+    assert all("key" not in params for _, params in client.calls)
+    assert all(headers.get("X-Goog-Api-Key") == secret for headers in client.headers_seen)
     endpoints = [url for url, _ in client.calls]
     assert all("search" not in url for url in endpoints)
     assert all("captions" not in str(params) for _, params in client.calls)
+    # videos.list omits redundant maxResults and requests contentRating.
+    video_calls = [params for url, params in client.calls if url.endswith("/videos")]
+    assert video_calls and all("maxResults" not in params for params in video_calls)
+    assert all("contentRating" in params["part"] for params in video_calls)
     # Handle resolution used forHandle= without '@', and id lookup used id=.
     channel_calls = [params for url, params in client.calls if url.endswith("/channels")]
     assert channel_calls[0]["forHandle"] == "mitocw"
@@ -304,13 +322,16 @@ def test_course_playlist_gives_the_subject_and_descriptions_never_do():
     )
     connector = YouTubeCatalogConnector(
         provider, api_key="k", client=client,
-        channels=[YouTubeChannel(name="MIT", channel_id=MIT_ID, subjects=("ds",))],
+        channels=[YouTubeChannel(name="MIT", channel_id=MIT_ID, subjects=("ds",), verified=True)],
     )
     records = list(connector.fetch(["ds", "net"]))
     assert [r.external_id for r in records] == ["vidLec0009"]
-    assert "ds" in {s.split(".")[0] for s in records[0].subjects}
-    assert not any(s.startswith("net") for s in records[0].subjects)
+    # Auto-inferred keyword tags stay empty on CatalogRecord.subjects (never rule:curated).
+    assert records[0].subjects == ()
     assert records[0].description == ""
+    from app.catalog.connectors import labels
+    assert "ds" in {s.split(".")[0] for s in labels(records[0])}
+    assert not any(s.startswith("net") for s in labels(records[0]))
 
     list(connector.fetch(["ds"]))  # the next syllabus of the same run
     assert sum(url.endswith("/playlists") for url, _ in client.calls) == 1
@@ -335,10 +356,11 @@ def test_license_mapping_and_visibility_filters():
     assert unlicensed is not None and unlicensed.license is None
     assert check_record(unlicensed, load_sources()) is None  # waits for review (per_item)
 
-    # Non-public or live/upcoming broadcasts are rejected.
+    # Non-public, live/upcoming broadcasts, and age-restricted videos are rejected.
     assert video_record(provider, _video_item("vidPriv01", "Private", privacy="private"), ch, allowed_channel_id=MIT_ID) is None
     assert video_record(provider, _video_item("vidLive01", "Live Q&A", live_broadcast="live"), ch, allowed_channel_id=MIT_ID) is None
     assert video_record(provider, _video_item("vidUpcm01", "Upcoming", live_broadcast="upcoming"), ch, allowed_channel_id=MIT_ID) is None
+    assert video_record(provider, _video_item("vidAgeR01", "Age restricted", yt_rating="ytAgeRestricted"), ch, allowed_channel_id=MIT_ID) is None
 
 
 # --- Allowlist rejects other channels ---------------------------------------------
@@ -346,7 +368,7 @@ def test_license_mapping_and_visibility_filters():
 
 def test_allowlist_rejects_videos_from_other_channels():
     provider = load_sources().providers["youtube_university"]
-    ch = YouTubeChannel(name="MIT OCW", channel_id=MIT_ID, subjects=("ds",))
+    ch = YouTubeChannel(name="MIT OCW", channel_id=MIT_ID, subjects=("ds",), verified=True)
 
     # Direct record parsing rejects mismatched channelId.
     spoofed = _video_item("vidSpoof1", "Binary Trees Tutorial", channel_id=OTHER_ID)
@@ -400,7 +422,7 @@ def test_allowlist_rejects_videos_from_other_channels():
 )
 def test_quota_and_403_errors_raise_secret_free_connector_error(error_reply, expected_reason):
     provider = load_sources().providers["youtube_university"]
-    ch = YouTubeChannel(name="MIT OCW", channel_id=MIT_ID, subjects=("ds",))
+    ch = YouTubeChannel(name="MIT OCW", channel_id=MIT_ID, subjects=("ds",), verified=True)
     secret = "secret-yt-key-do-not-leak"
     connector = YouTubeCatalogConnector(
         provider,
@@ -428,7 +450,7 @@ def test_missing_key_skips_cleanly_without_http_calls_even_when_google_api_key_s
     connector = YouTubeCatalogConnector(
         provider,
         client=fake_http,
-        channels=[YouTubeChannel(name="MIT OCW", channel_id=MIT_ID, subjects=("ds",))],
+        channels=[YouTubeChannel(name="MIT OCW", channel_id=MIT_ID, subjects=("ds",), verified=True)],
     )
     with (
         caplog.at_level(logging.INFO, logger="app.catalog.connectors.youtube"),
@@ -462,7 +484,7 @@ def test_connector_registration_upsert_verification_and_jobs(app, client, clock,
     assert isinstance(built, YouTubeCatalogConnector)
 
     # Upsert idempotently, refresh ingested_at on later re-ingest, and verify via verify_resource.
-    ch = YouTubeChannel(name="MIT OCW", channel_id=MIT_ID, subjects=("ds",))
+    ch = YouTubeChannel(name="MIT OCW", channel_id=MIT_ID, subjects=("ds",), verified=True)
     fake_http = FakeYouTubeClient(
         channels={
             MIT_ID: {"items": [{"id": MIT_ID, "contentDetails": {"relatedPlaylists": {"uploads": "UU1"}}}]}
@@ -546,8 +568,12 @@ def test_catalog_health_reports_provider_status_without_leaking_keys(
     assert health["providers"]["web"]["configured"] is True
     assert health["providers"]["youtube"]["configured"] is True
     assert health["providers"]["youtube_university"]["configured"] is True
+    # GET /catalog/health is pure (no INFO log side-effect).
+    assert not any("catalog_providers" in rec.message for rec in caplog.records)
     # Secrets never appear anywhere in the health payload or log output.
     payload_text = str(health)
+    with caplog.at_level(logging.INFO, logger="assistant.backend.catalog_health"):
+        catalog_health.log_provider_status()
     log_text = "\n".join(rec.message for rec in caplog.records)
     assert "catalog_providers" in log_text
     assert "web=yes" in log_text and "youtube=yes" in log_text and "youtube_university=yes" in log_text
@@ -590,7 +616,7 @@ def test_live_search_reads_full_descriptions_and_drops_shorts():
         def __init__(self, details):
             self.details = details
 
-        def get(self, url, *, params):
+        def get(self, url, *, params, headers=None):
             if url.endswith("/videos"):
                 if isinstance(self.details, Exception):
                     raise self.details
@@ -615,3 +641,118 @@ def test_live_search_reads_full_descriptions_and_drops_shorts():
     # Details only improve a result: without them the search still answers.
     found = YouTubeSearch("k", client=Client(RuntimeError("down"))).search("heaps")
     assert [c.snippet for c in found] == ["Cut ...", "Cut ..."]
+
+
+def test_youtube_client_never_leaks_key_in_httpx_logs_urls_or_error_cause(caplog):
+    from app.search.youtube_client import YouTubeAPIError, youtube_get
+
+    secret = "yt-secret-header-only-987654"
+    seen: list[httpx.Request] = []
+
+    def ok_handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"items": []})
+
+    with (
+        caplog.at_level(logging.INFO, logger="httpx"),
+        httpx.Client(transport=httpx.MockTransport(ok_handler)) as client,
+    ):
+        payload = youtube_get(
+            "https://www.googleapis.com/youtube/v3/videos",
+            api_key=secret,
+            params={"part": "snippet", "id": "vid12345"},
+            client=client,
+            retry_delays=(),
+        )
+    assert payload == {"items": []}
+    assert len(seen) == 1
+    assert "key" not in seen[0].url.params
+    assert seen[0].headers["x-goog-api-key"] == secret
+    assert secret not in str(seen[0].url)
+    assert all(secret not in rec.getMessage() for rec in caplog.records)
+
+    def err_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": {"message": "boom"}})
+
+    caplog.clear()
+    with (
+        caplog.at_level(logging.INFO, logger="httpx"),
+        httpx.Client(transport=httpx.MockTransport(err_handler)) as client,
+        pytest.raises(YouTubeAPIError) as exc_info,
+    ):
+        youtube_get(
+            "https://www.googleapis.com/youtube/v3/videos",
+            api_key=secret,
+            params={"part": "snippet", "id": "vid12345"},
+            client=client,
+            retry_delays=(),
+        )
+    assert exc_info.value.reason == "http_500"
+    assert exc_info.value.__cause__ is None
+    assert secret not in str(exc_info.value)
+    assert all(secret not in rec.getMessage() for rec in caplog.records)
+
+
+def test_connector_skips_unverified_channels_and_isolates_playlist_404(caplog):
+    provider = load_sources().providers["youtube_university"]
+    unverified = YouTubeChannel(
+        name="Unverified Uni", channel_id=MIT_ID, subjects=("ds",), verified=False
+    )
+    verified = YouTubeChannel(
+        name="Verified Uni", channel_id=MIT_ID, subjects=("ds",), verified=True
+    )
+    fake_http = FakeYouTubeClient(
+        channels={
+            MIT_ID: {"items": [{"id": MIT_ID, "contentDetails": {"relatedPlaylists": {"uploads": "UU_ok"}}}]}
+        },
+        playlists={
+            MIT_ID: [
+                {"id": "PLmissing", "snippet": {"title": "Data Structures Missing"}},
+                {"id": "PLgood", "snippet": {"title": "Data Structures Good"}},
+            ]
+        },
+        playlist_errors={"PLmissing": FakeResponse({"error": {"code": 404}}, status=404)},
+        playlist_items={
+            ("PLgood", None): {"items": [{"contentDetails": {"videoId": "vidGood01"}}]},
+            ("UU_ok", None): {"items": [{"contentDetails": {"videoId": "vidUp0001"}}]},
+        },
+        videos={
+            "vidGood01": _video_item("vidGood01", "Binary Trees Lecture"),
+            "vidUp0001": _video_item("vidUp0001", "Heaps Lecture"),
+        },
+    )
+    with caplog.at_level(logging.WARNING, logger="app.catalog.connectors.youtube"):
+        connector = YouTubeCatalogConnector(
+            provider, api_key="k", client=fake_http, channels=[unverified, verified]
+        )
+        records = list(connector.fetch(["ds"]))
+    assert [r.external_id for r in records] == ["vidGood01", "vidUp0001"]
+    assert any("skipping unverified channel" in rec.message for rec in caplog.records)
+    assert any("playlist returned 404" in rec.message for rec in caplog.records)
+
+
+def test_load_channels_warns_on_malformed_entries_and_rejects_bool_max_videos(tmp_path, caplog):
+    yaml_file = tmp_path / "channels.yaml"
+    yaml_file.write_text(
+        yaml.safe_dump({
+            "channels": [
+                "not-a-dict",
+                {"name": "Missing both"},
+                {"name": "Bad id", "channel_id": "BAD"},
+                {
+                    "name": "ValidBool",
+                    "channel_id": MIT_ID,
+                    "subjects": ["ds"],
+                    "verified": True,
+                    "max_videos": True,
+                },
+            ]
+        }),
+        encoding="utf-8",
+    )
+    with caplog.at_level(logging.WARNING, logger="app.catalog.connectors.youtube"):
+        loaded = load_channels(yaml_file)
+    assert len(loaded) == 1
+    assert loaded[0].name == "ValidBool"
+    assert loaded[0].max_videos == 50  # bool rejected, default used
+    assert sum("allowlist skipped" in rec.message for rec in caplog.records) == 3

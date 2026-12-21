@@ -10,6 +10,7 @@ import threading
 
 # Importing these modules registers their job handlers.
 from . import maintenance, material_repository, resources  # noqa: F401
+from .catalog_health import log_provider_status
 from .config import Settings
 from .database import Database
 from .jobs import run_once
@@ -61,6 +62,7 @@ def main() -> None:
         # Finish the current job, then exit.
         signal.signal(signum, lambda *_: stop.set())
     log.info("worker started")
+    log_provider_status(log)
     serve(database, stop)
     database.engine.dispose()
 

@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from dotenv import load_dotenv
 
 from app.db import psycopg_url
+from app.search.web import web_search_api_key, web_search_api_url
+from app.search.youtube_client import youtube_api_key
 
 
 def _flag(value: str) -> bool:
@@ -84,21 +86,9 @@ class Settings:
             llm_api_key=os.getenv("COMPANION_LLM_API_KEY", ""),
             llm_model=os.getenv("COMPANION_LLM_MODEL", ""),
             llm_timeout_seconds=float(os.getenv("COMPANION_LLM_TIMEOUT_SECONDS", "15")),
-            youtube_api_key=(
-                os.getenv("YOUTUBE_API_KEY", "").strip()
-                or os.getenv("YOUTUBE_DATA_API_KEY", "").strip()
-            ),
-            web_search_api_key=(
-                os.getenv("WEB_SEARCH_API_KEY", "").strip()
-                or os.getenv("SERPER_API_KEY", "").strip()
-                or os.getenv("BRAVE_SEARCH_API_KEY", "").strip()
-                or os.getenv("TAVILY_API_KEY", "").strip()
-                or os.getenv("SEARCH_API_KEY", "").strip()
-            ),
-            web_search_api_url=(
-                os.getenv("WEB_SEARCH_API_URL", "").strip()
-                or os.getenv("SERPER_API_URL", "").strip()
-            ),
+            youtube_api_key=youtube_api_key(),
+            web_search_api_key=web_search_api_key(),
+            web_search_api_url=web_search_api_url(),
             search_api_key=os.getenv("SEARCH_API_KEY", "").strip(),
             run_migrations=_flag(os.getenv("RUN_MIGRATIONS", "1")),
             db_pool_size=int(os.getenv("DB_POOL_SIZE", "5")),

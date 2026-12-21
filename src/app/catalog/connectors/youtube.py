@@ -26,13 +26,12 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Collection, Iterable, Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-import httpx
 import yaml
 
 from app.catalog.connectors.base import (
@@ -44,22 +43,32 @@ from app.catalog.connectors.base import (
     wanted,
 )
 from app.catalog.sources import Provider
-from app.search.http import error_code, plain_text
-from app.search.youtube import MIN_SECONDS, duration_seconds, youtube_api_key
+from app.search.http import plain_text
+from app.search.youtube_client import (
+    DEFAULT_TIMEOUT,
+    MIN_SECONDS,
+    VIDEO_ID_RE,
+    YOUTUBE_API_BASE,
+    YouTubeAPIError,
+    duration_seconds,
+    is_age_restricted,
+    validate_youtube_api_base,
+    youtube_api_key,
+    youtube_get,
+)
 
 log = logging.getLogger(__name__)
 
-YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
 CHANNELS_URL = f"{YOUTUBE_API_BASE}/channels"
 PLAYLISTS_URL = f"{YOUTUBE_API_BASE}/playlists"
 PLAYLIST_ITEMS_URL = f"{YOUTUBE_API_BASE}/playlistItems"
 VIDEOS_URL = f"{YOUTUBE_API_BASE}/videos"
-DEFAULT_TIMEOUT = 10.0
 PAGE_SIZE = 50
 DEFAULT_MAX_VIDEOS_PER_CHANNEL = 50
 MAX_METADATA_AGE_DAYS = 30  # YouTube API Services Developer Policies III.E.4
 MAX_TITLE_CHARS = 300
 MAX_PLAYLISTS_LISTED = 600  # per channel; Khan Academy has about 550
+MAX_PLAYLIST_PAGES = 20  # safety cap per playlist read (up to 1,000 items)
 MAX_COURSES_PER_FETCH = 10  # matching playlists read per channel and subject set
 MAX_VIDEOS_PER_COURSE = 50
 
@@ -67,13 +76,6 @@ LICENSES: dict[str, str] = {
     "creativeCommon": "CC-BY-3.0",
     "youtube": "ALL-RIGHTS-RESERVED",
 }
-_QUOTA_REASONS = frozenset({
-    "quotaExceeded",
-    "dailyLimitExceeded",
-    "dailyLimitExceededUnreg",
-    "rateLimitExceeded",
-})
-_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,32}$")
 _CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{20,}$")
 
 DEFAULT_CHANNELS_FILE = Path(__file__).resolve().parents[4] / "data/catalog/youtube_channels.yaml"
@@ -103,15 +105,22 @@ def load_channels(path: Path = DEFAULT_CHANNELS_FILE) -> tuple[YouTubeChannel, .
     if not isinstance(entries, list):
         return ()
     channels: list[YouTubeChannel] = []
-    for item in entries:
+    for index, item in enumerate(entries):
         if not isinstance(item, dict):
+            log.warning("youtube_university allowlist skipped non-dict entry index=%d", index)
             continue
         channel_id = (str(item.get("channel_id") or "").strip()) or None
         handle_raw = (str(item.get("handle") or "").strip()) or None
         handle = f"@{handle_raw.lstrip('@')}" if handle_raw else None
         if not channel_id and not handle:
+            log.warning("youtube_university allowlist skipped entry without id/handle index=%d", index)
             continue
         if channel_id and not _CHANNEL_ID_RE.match(channel_id):
+            log.warning(
+                "youtube_university allowlist skipped invalid channel_id index=%d name=%s",
+                index,
+                item.get("name"),
+            )
             continue
         level = str(item.get("level") or "undergrad").strip()
         if level not in LEVELS:
@@ -120,7 +129,11 @@ def load_channels(path: Path = DEFAULT_CHANNELS_FILE) -> tuple[YouTubeChannel, .
             str(s).strip() for s in (item.get("subjects") or ()) if str(s).strip()
         )
         max_videos_raw = item.get("max_videos", DEFAULT_MAX_VIDEOS_PER_CHANNEL)
-        max_videos = max(1, int(max_videos_raw)) if isinstance(max_videos_raw, int) else DEFAULT_MAX_VIDEOS_PER_CHANNEL
+        max_videos = (
+            max(1, max_videos_raw)
+            if isinstance(max_videos_raw, int) and not isinstance(max_videos_raw, bool)
+            else DEFAULT_MAX_VIDEOS_PER_CHANNEL
+        )
         channels.append(
             YouTubeChannel(
                 name=str(item.get("name") or handle or channel_id).strip(),
@@ -177,7 +190,9 @@ def video_record(
     if not isinstance(item, dict):
         return None
     video_id = str(item.get("id") or "").strip()
-    if not _VIDEO_ID_RE.match(video_id):
+    if not VIDEO_ID_RE.match(video_id):
+        return None
+    if is_age_restricted(item):
         return None
     snippet = item.get("snippet")
     if not isinstance(snippet, dict):
@@ -223,29 +238,16 @@ def video_record(
     )
 
 
-def _error_reason_from_response(response: Any) -> str | None:
-    """Inspect a YouTube JSON error payload for quota exhaustion, never leaking secrets."""
-    try:
-        payload = response.json()
-    except Exception:  # noqa: BLE001
-        return None
-    if not isinstance(payload, dict):
-        return None
-    err = payload.get("error")
-    if not isinstance(err, dict):
-        return None
-    errors = err.get("errors")
-    if isinstance(errors, list):
-        for entry in errors:
-            if isinstance(entry, dict) and entry.get("reason") in _QUOTA_REASONS:
-                return "quota_exceeded"
-    return None
-
-
 def _api_base(endpoint: str | None) -> str:
-    if endpoint and endpoint.endswith("/videos"):
-        return endpoint.removesuffix("/videos")
-    return YOUTUBE_API_BASE
+    candidate = (
+        endpoint.removesuffix("/videos")
+        if endpoint and endpoint.endswith("/videos")
+        else YOUTUBE_API_BASE
+    )
+    try:
+        return validate_youtube_api_base(candidate)
+    except YouTubeAPIError as exc:
+        raise ConnectorError(exc.reason) from None
 
 
 class YouTubeCatalogConnector:
@@ -313,17 +315,33 @@ class YouTubeCatalogConnector:
         videos_url = f"{base}/videos"
 
         for channel in self.channels():
+            if not channel.verified:
+                log.warning(
+                    "youtube_university skipping unverified channel name=%s",
+                    channel.name,
+                )
+                continue
             if channel.subjects and not (wanted(channel.subjects) & asked):
                 continue
-            resolved_id, uploads_id = self._resolve_channel(channels_url, api_key, channel)
-            if not resolved_id or not uploads_id:
-                continue
+            try:
+                resolved_id, uploads_id = self._resolve_channel(channels_url, api_key, channel)
+                if not resolved_id or not uploads_id:
+                    continue
+                playlists = self._channel_playlists(base, api_key, resolved_id)
+            except ConnectorError as exc:
+                if exc.reason == "api_404":
+                    log.warning(
+                        "youtube_university channel returned 404 name=%s",
+                        channel.name,
+                    )
+                    continue
+                raise
             scope = wanted(channel.subjects) if channel.subjects else asked
             useful = asked & scope
             seen: set[str] = set()
             courses = [
                 (playlist_id, title)
-                for playlist_id, title in self._channel_playlists(base, api_key, resolved_id)
+                for playlist_id, title in playlists
                 if labels(self._course_probe(title)) & useful
             ]
             cap = self.max_videos_per_channel or channel.max_videos
@@ -332,15 +350,24 @@ class YouTubeCatalogConnector:
                 (uploads_id, "", cap),
             ]
             for playlist_id, course, limit in reads:
-                video_ids = [
-                    video_id
-                    for video_id in self._playlist_video_ids(
-                        # Only uploads are sorted newest first, so only they can stop early.
-                        playlist_url, api_key, playlist_id, limit=limit, since=since_utc,
-                        newest_first=not course,
-                    )
-                    if video_id not in seen
-                ]
+                try:
+                    video_ids = [
+                        video_id
+                        for video_id in self._playlist_video_ids(
+                            # Only uploads are sorted newest first, so only they can stop early.
+                            playlist_url, api_key, playlist_id, limit=limit, since=since_utc,
+                            newest_first=not course,
+                        )
+                        if video_id not in seen
+                    ]
+                except ConnectorError as exc:
+                    if exc.reason == "api_404":
+                        log.warning(
+                            "youtube_university playlist returned 404 playlist_id=%s",
+                            playlist_id,
+                        )
+                        continue
+                    raise
                 seen.update(video_ids)
                 for offset in range(0, len(video_ids), PAGE_SIZE):
                     batch = video_ids[offset : offset + PAGE_SIZE]
@@ -359,7 +386,8 @@ class YouTubeCatalogConnector:
                             continue
                         found = labels(record) & scope
                         if found & asked:
-                            yield replace(record, subjects=tuple(sorted(found)))
+                            # Keep subjects=() so automatic tagger labels aren't stored as rule:curated.
+                            yield record
 
     def _course_probe(self, title: str) -> CatalogRecord:
         """A playlist as a record, so its title is read by the same tagger as a course's."""
@@ -377,11 +405,11 @@ class YouTubeCatalogConnector:
         page_token: str | None = None
         while len(found) < MAX_PLAYLISTS_LISTED:
             params: dict[str, Any] = {
-                "key": api_key, "part": "snippet", "channelId": channel_id, "maxResults": PAGE_SIZE,
+                "part": "snippet", "channelId": channel_id, "maxResults": PAGE_SIZE,
             }
             if page_token:
                 params["pageToken"] = page_token
-            payload = self._get(f"{base}/playlists", params)
+            payload = self._get(f"{base}/playlists", params, api_key=api_key)
             items = payload.get("items")
             if not isinstance(items, list) or not items:
                 break
@@ -396,42 +424,37 @@ class YouTubeCatalogConnector:
         self._playlists[channel_id] = found
         return found
 
-    def _get(self, url: str, params: dict[str, Any]) -> dict[str, Any]:
+    def _get(
+        self,
+        url: str,
+        params: dict[str, Any],
+        *,
+        api_key: str | None = None,
+    ) -> dict[str, Any]:
         throttle = getattr(self.fetcher, "throttle", None)
         if throttle is not None:
             host = urlsplit(url).hostname
             if host:
                 throttle.wait(host)
         try:
-            if self.client is not None:
-                response = self.client.get(url, params=params)
-            else:
-                response = httpx.get(url, params=params, timeout=self.timeout)
-            if getattr(response, "status_code", 200) >= 400:
-                quota_reason = _error_reason_from_response(response)
-                if quota_reason:
-                    raise ConnectorError(quota_reason)
-                raise ConnectorError(f"api_{response.status_code}")
-            response.raise_for_status()
-            payload = response.json()
-        except ConnectorError:
-            raise
-        except httpx.HTTPStatusError as exc:
-            quota_reason = _error_reason_from_response(exc.response)
-            if quota_reason:
-                raise ConnectorError(quota_reason) from exc
-            raise ConnectorError(f"api_{exc.response.status_code}") from exc
-        except Exception as exc:
-            raise ConnectorError(f"api_{error_code(exc)}") from exc
-        if not isinstance(payload, dict):
-            raise ConnectorError("bad_api_response")
-        return payload
+            return youtube_get(
+                url,
+                api_key=api_key if api_key is not None else self._key(),
+                params=params,
+                client=self.client,
+                timeout=self.timeout,
+            )
+        except YouTubeAPIError as exc:
+            if exc.reason in {"quota_exceeded", "bad_api_response", "invalid_endpoint"}:
+                raise ConnectorError(exc.reason) from None
+            if exc.status_code is not None:
+                raise ConnectorError(f"api_{exc.status_code}") from None
+            raise ConnectorError(f"api_{exc.reason}") from None
 
     def _resolve_channel(
         self, channels_url: str, api_key: str, channel: YouTubeChannel
     ) -> tuple[str | None, str | None]:
         params: dict[str, Any] = {
-            "key": api_key,
             "part": "contentDetails,snippet",
             "maxResults": 1,
         }
@@ -441,7 +464,7 @@ class YouTubeCatalogConnector:
             params["forHandle"] = channel.handle.lstrip("@")
         else:
             return None, None
-        payload = self._get(channels_url, params)
+        payload = self._get(channels_url, params, api_key=api_key)
         items = payload.get("items")
         if not isinstance(items, list) or not items:
             log.warning("youtube_university channel not found name=%s", channel.name)
@@ -475,16 +498,17 @@ class YouTubeCatalogConnector:
         found: list[str] = []
         seen: set[str] = set()
         page_token: str | None = None
-        while len(found) < limit:
+        pages = 0
+        while len(found) < limit and pages < MAX_PLAYLIST_PAGES:
             params: dict[str, Any] = {
-                "key": api_key,
                 "part": "contentDetails,snippet",
                 "playlistId": playlist_id,
                 "maxResults": min(PAGE_SIZE, limit - len(found)),
             }
             if page_token:
                 params["pageToken"] = page_token
-            payload = self._get(playlist_url, params)
+            payload = self._get(playlist_url, params, api_key=api_key)
+            pages += 1
             items = payload.get("items")
             if not isinstance(items, list) or not items:
                 break
@@ -506,7 +530,7 @@ class YouTubeCatalogConnector:
                 if since is not None and published is not None and published < since:
                     hit_old = True
                     continue
-                if vid and _VIDEO_ID_RE.match(vid) and vid not in seen:
+                if vid and VIDEO_ID_RE.match(vid) and vid not in seen:
                     seen.add(vid)
                     found.append(vid)
                     if len(found) >= limit:
@@ -526,11 +550,10 @@ class YouTubeCatalogConnector:
         payload = self._get(
             videos_url,
             {
-                "key": api_key,
-                "part": "snippet,status,contentDetails",
+                "part": "snippet,status,contentDetails,contentRating",
                 "id": ",".join(video_ids),
-                "maxResults": len(video_ids),
             },
+            api_key=api_key,
         )
         items = payload.get("items")
         if not isinstance(items, list):

@@ -365,9 +365,6 @@ def request_searches(
 @handler("search_resources")
 def search_resources(db: Session, payload: dict, now: datetime) -> dict:
     """Find, link and log the resources of ``payload["node_id"]``."""
-    from .catalog_health import log_provider_status_once
-
-    log_provider_status_once()
     node = db.get(RoadmapNode, payload["node_id"])
     if node is None:
         return {"status": "node_deleted"}
